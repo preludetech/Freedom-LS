@@ -516,6 +516,27 @@ def test_an_answer_with_no_version_exports_a_blank_version_cell(staff_client):
     assert row["Your name (version)"] == ""
 
 
+def test_an_answered_question_taken_off_the_path_exports_a_blank_version_cell(
+    staff_client,
+):
+    course, form = gated_course_with_form()
+    choice = _form_questions(form)[2]
+    gate = QuestionOptionFactory(question=choice, value="gate", order=9)
+    other = QuestionOptionFactory(question=choice, value="other", order=10)
+    gated_page = FormPageFactory(form=form, order=2, condition_option=gate)
+    follow_up = FormQuestionFactory(
+        form_page=gated_page, type="short_text", order=0, question="Follow up"
+    )
+    version = save_question_version(follow_up, [], "c1").version
+    application = _application_for(course, form)
+    _answer(application, follow_up, text_answer="Kept", question_version=version)
+    _answer(application, choice).selected_options.add(other)
+
+    row = _export_row(staff_client, application)
+
+    assert (row["Follow up"], row["Follow up (version)"]) == ("Not asked", "")
+
+
 def _answer_on_new_versioned_questions(
     form: Form, application: CourseApplication, count: int
 ) -> None:

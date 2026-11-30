@@ -23,6 +23,7 @@ from freedom_ls.site_aware_models.admin_filters import (
 from .models import (
     FormDeclaration,
     FormProgress,
+    FormQuestion,
     FormStrategy,
     QuestionAnswer,
     QuestionAnswerFile,
@@ -245,31 +246,42 @@ class QuestionAnswerAdmin(ReadOnlyAdminMixin, SiteAwareModelAdmin):
         "text_answer",
     )
     ordering = ("-updated_at",)
-    readonly_fields = ("updated_at",)
+    readonly_fields = ("answered_question", "answered_selected_options", "updated_at")
     list_select_related = ("form_progress", "question", "question_version")
 
     def get_queryset(self, request: HttpRequest) -> QuerySet[QuestionAnswer]:
         return without_quiz_answers(super().get_queryset(request), "form_progress")
 
+    # The question and options read from the answered version, as the list's
+    # columns do, so a later revision does not change what an answer shows.
     fieldsets = (
-        (None, {"fields": ("form_progress", "question")}),
-        ("Answer", {"fields": ("selected_options", "text_answer")}),
+        (None, {"fields": ("form_progress", "answered_question")}),
+        ("Answer", {"fields": ("answered_selected_options", "text_answer")}),
         ("Metadata", {"fields": ("updated_at",)}),
     )
 
+    @staticmethod
+    def _answered(obj: QuestionAnswer) -> FormQuestion:
+        return answered_questions([obj])[obj.question_id]
+
     @admin.display(description="Question", ordering="question")
     def question_text(self, obj: QuestionAnswer) -> str:
-        return answered_questions([obj])[obj.question_id].question[:50]
+        return self._answered(obj).question[:50]
+
+    @admin.display(description="Question")
+    def answered_question(self, obj: QuestionAnswer) -> str:
+        return self._answered(obj).question
+
+    @admin.display(description="Selected options")
+    def answered_selected_options(self, obj: QuestionAnswer) -> str:
+        selected = answered_options(obj, self._answered(obj))
+        return ", ".join(option.text for option in selected) or "-"
 
     @admin.display(description="Answer")
-    def answer_preview(self, obj):
-        question = answered_questions([obj])[obj.question_id]
+    def answer_preview(self, obj: QuestionAnswer) -> str:
         if obj.text_answer:
-            return format_answer(question.type, obj.text_answer)[:50]
-        selected = answered_options(obj, question)
-        if selected:
-            return ", ".join(opt.text for opt in selected)[:50]
-        return "-"
+            return format_answer(self._answered(obj).type, obj.text_answer)[:50]
+        return self.answered_selected_options(obj)[:50]
 
 
 @admin.register(QuestionAnswerFile)

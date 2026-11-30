@@ -1012,6 +1012,9 @@ def save_form_question(
                 question=question,
                 order=idx,
                 value=str(option.value),  # Convert to string for CharField
+                # Written even when the file has none: the dump drops None, so
+                # a removed `correct:` would otherwise leave the stored one.
+                correct=option.correct,
             )
             option_uuids.append((idx, option_obj.id))
             saved_options.append(option_obj)

@@ -134,6 +134,32 @@ def test_an_uploads_answer_records_the_questions_latest_version(
 
 
 @pytest.mark.django_db
+def test_an_upload_in_a_served_sitting_records_the_served_version(
+    mock_site_context, client
+):
+    form = FormFactory(strategy=FormStrategy.QUIZ)
+    page = FormPageFactory(form=form, order=0)
+    question: FormQuestion = FormQuestionFactory(
+        form_page=page, type="file_upload", order=0
+    )
+    served = save_question_version(question, [], "c1").version
+    form_progress: FormProgress = FormProgressFactory(form=form, user=UserFactory())
+    ensure_served_paper(form_progress)
+    question.question = "Changed"
+    question.save()
+    save_question_version(question, [], "c2")
+    client.force_login(form_progress.user)
+
+    client.post(
+        _upload_url(form_progress, question),
+        {"file": _png_upload()},
+        HTTP_HX_REQUEST="true",
+    )
+
+    assert form_progress.answers.get(question=question).question_version == served
+
+
+@pytest.mark.django_db
 def test_an_upload_moves_an_existing_answer_to_the_latest_version(
     mock_site_context, client, sitting
 ):

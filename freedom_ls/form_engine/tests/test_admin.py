@@ -395,6 +395,59 @@ def test_the_answer_admin_question_column_reads_the_wording_of_the_answered_vers
     assert question_admin.question_text(loaded) == "Original wording"
 
 
+def _answer_on_version_one_then_revised() -> QuestionAnswer:
+    quiz = versioned_quiz()
+    answer = QuestionAnswerFactory(
+        question=quiz.question, question_version=quiz.question.versions.get(number=1)
+    )
+    answer.selected_options.add(quiz.right)
+    revise_to_version_two(quiz)
+    loaded: QuestionAnswer = QuestionAnswer.objects.select_related("question").get(
+        pk=answer.pk
+    )
+    return loaded
+
+
+@pytest.mark.django_db
+def test_the_answer_detail_question_reads_the_wording_of_the_answered_version(
+    mock_site_context,
+) -> None:
+    loaded = _answer_on_version_one_then_revised()
+
+    question_admin = QuestionAnswerAdmin(QuestionAnswer, admin.site)
+
+    assert question_admin.answered_question(loaded) == "Original wording"
+
+
+@pytest.mark.django_db
+def test_the_answer_detail_options_read_the_text_of_the_answered_version(
+    mock_site_context,
+) -> None:
+    loaded = _answer_on_version_one_then_revised()
+
+    question_admin = QuestionAnswerAdmin(QuestionAnswer, admin.site)
+
+    assert question_admin.answered_selected_options(loaded) == "Original right"
+
+
+def test_the_answer_detail_shows_the_answered_fields_in_place_of_the_live_ones() -> (
+    None
+):
+    question_admin = QuestionAnswerAdmin(QuestionAnswer, admin.site)
+
+    shown = [
+        name for _title, group in question_admin.fieldsets for name in group["fields"]
+    ]
+
+    assert shown == [
+        "form_progress",
+        "answered_question",
+        "answered_selected_options",
+        "text_answer",
+        "updated_at",
+    ]
+
+
 @pytest.mark.django_db
 def test_the_answer_file_admin_question_reads_the_wording_of_the_answered_version(
     mock_site_context,

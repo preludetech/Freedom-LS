@@ -19,6 +19,7 @@ Checklist for taking this spec from idea to merged PR. Commands tick their own i
 - [x] (cmd) Run `/sdd:do_qa` to execute the QA plan
 - [x] (cmd) Run `/sdd:qa_fix` to decide and fix what QA left open
 - [ ] (user) Review the code and the QA report
+- [ ] (user) Accepted gap (code review of PR 300): a survey or application answer is pinned to the question's latest version when the page is submitted, as the spec's "Saving answers" section says. A revision saved by `content_save` while the page is open pins the answer to a version the person did not see. Decide later whether the page should post the version it was rendered on.
 - [x] (user) Decide whether `content_save` should print the `Question versions: N new, M revised, K unchanged` line on a run that saves no questions (it now prints only when at least one question was saved, because printing it always broke an existing post-transaction output test); if yes, make it unconditional and update that test
 - [x] (user) Decide whether an unanswered row on check-your-answers for a quiz-scored application form should show the live wording (spec) or the pinned served version (current behaviour, since a quiz sitting's served paper pins every question); if live, change `application_check_answers` in `course_applications/views.py` to use the live question for unanswered rows
 

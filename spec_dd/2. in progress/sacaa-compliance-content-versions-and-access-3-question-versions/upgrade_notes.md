@@ -27,7 +27,7 @@ requires_tailwind_rebuild: false
   code or management commands that delete `FormQuestion` rows must delete the pinned answers, then
   call `freedom_ls.form_engine.models.delete_question_versions(questions)` (development commands
   only), then delete the questions.
-- **Helper signatures changed.** `freedom_ls.form_engine.queries.answer_value(answer, question)`
+- **Helper signatures changed.** `freedom_ls.form_engine.exports.answer_value(answer, question)`
   and `freedom_ls.form_engine.exports.answer_cell(answer, question, *, is_asked=True)` now take the
   question the answer was given on. Build it with
   `freedom_ls.form_engine.models.answered_questions(answers)`, which maps question id to the

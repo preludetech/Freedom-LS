@@ -6448,6 +6448,25 @@ def test_check_your_answers_shows_selected_options_of_the_answered_version(
 
 
 @pytest.mark.django_db
+def test_check_your_answers_query_count_does_not_grow_with_the_number_of_answers(
+    client, mock_site_context, django_assert_max_num_queries
+):
+    course, form = gated_course_with_form()
+    app = _applied(client, course)
+    name, years, _choice, why = _questions_on(form, 1)[:4]
+    QuestionAnswerFactory(form_progress=app.form_progress, question=name)
+    # The first load runs queries later loads do not, which would hide growth.
+    client.get(_check_url(app))
+    with CaptureQueriesContext(connection) as captured:
+        client.get(_check_url(app))
+    QuestionAnswerFactory(form_progress=app.form_progress, question=years)
+    QuestionAnswerFactory(form_progress=app.form_progress, question=why)
+
+    with django_assert_max_num_queries(len(captured)):
+        client.get(_check_url(app))
+
+
+@pytest.mark.django_db
 def test_check_your_answers_shows_an_unanswered_row_on_the_live_question(
     client, mock_site_context
 ):

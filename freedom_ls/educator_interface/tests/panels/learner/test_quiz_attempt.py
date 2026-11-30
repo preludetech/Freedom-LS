@@ -664,6 +664,22 @@ def test_a_sitting_without_a_served_paper_says_it_predates_the_record(
     assert ("Question B" in text) is left_out_shown
 
 
+def test_a_sitting_without_a_served_paper_says_its_wording_is_the_current_one(
+    logged_in_client: Callable[[User], Client],
+) -> None:
+    organisation = OrganisationFactory()
+    form = _quiz()
+    page = _form_page(form=form, title="Only page", order=1)
+    _question(page, "Question A", 1, [("A one", True)])
+    sitting = _paper_sitting(organisation, form)
+
+    text = _paper_text(
+        _holder_client(organisation, logged_in_client), organisation, sitting
+    )
+
+    assert "wording and the answer key are the quiz's current ones" in text
+
+
 def test_a_served_item_deleted_since_shows_the_missing_note_and_no_stale_score_note(
     logged_in_client: Callable[[User], Client],
 ) -> None:

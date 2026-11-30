@@ -328,3 +328,29 @@ def test_a_revert_makes_a_new_number(saved, question):
 
     assert result.version is not None
     assert result.version.number == 3
+
+
+def test_filtering_a_version_backed_questions_options_stays_on_that_question(
+    question: FormQuestion,
+) -> None:
+    QuestionOptionFactory(question=question, text="Own", correct=True, order=5)
+    QuestionOptionFactory(text="Foreign", correct=True)
+    version = save_question_version(question, _options(question), "c1").version
+    assert version is not None
+    pinned = version.as_question(question)
+
+    texts = [option.text for option in pinned.options.filter(correct=True)]
+
+    assert "Foreign" not in texts
+    assert "Own" in texts
+
+
+def test_reading_a_version_backed_questions_options_costs_no_query(
+    question: FormQuestion, django_assert_num_queries
+) -> None:
+    version = save_question_version(question, _options(question), "c1").version
+    assert version is not None
+    pinned = version.as_question(question)
+
+    with django_assert_num_queries(0):
+        list(pinned.options.all())

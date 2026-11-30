@@ -152,7 +152,10 @@ class CourseApplicationResource(SiteAwareModelResource):
     def _version_cell(self, application: CourseApplication, question_id: UUID) -> str:
         if application.form_progress is None:
             return ""
-        question = self._answered[application.form_progress.pk].get(question_id)
+        pk = application.form_progress.pk
+        if question_id in self._off_path[pk]:
+            return ""
+        question = self._answered[pk].get(question_id)
         if question is None or question.pinned_version is None:
             return ""
         return str(question.pinned_version.number)

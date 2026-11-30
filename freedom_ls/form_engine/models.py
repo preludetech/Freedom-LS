@@ -624,8 +624,12 @@ class FormQuestionVersion(SiteAwareModel):
         options = [self._option(row, question) for row in self.option_rows()]
         # The related manager returns a prefetched relation straight from this cache,
         # so question.options.all() yields the version's options with no query.
-        # Readers must use .all(): .filter() and .order_by() would query the live rows.
-        cached: QuerySet[QuestionOption] = QuerySet(model=QuestionOption)
+        # Readers must use .all(): .filter() and .order_by() would query this
+        # question's live rows, which is why the queryset is scoped to it. The base
+        # manager, because a version is read where no request sets a site.
+        cached: QuerySet[QuestionOption] = QuestionOption._base_manager.filter(
+            question_id=live.pk
+        )
         cached._result_cache = options
         vars(cached)["_prefetch_done"] = True
         vars(question)["_prefetched_objects_cache"] = {"options": cached}
@@ -1348,8 +1352,9 @@ class FormProgress(SiteAwareModel):
             # empty selection, or the learner is marked down for a question
             # the review list never names.
             answer = answers.get(question.id)
-            # Worded and marked as the version the learner answered, not the
-            # live row a later revision may have changed.
+            # A served paper's question is the version it pins, so this is worded
+            # and marked as the learner saw it. A sitting with no served paper has
+            # the live question here: its current wording and answer key.
             selected_options = (
                 answered_options(answer, question) if answer is not None else []
             )

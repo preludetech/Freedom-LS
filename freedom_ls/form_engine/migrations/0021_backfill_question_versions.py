@@ -4,17 +4,18 @@ Version 1 holds each question as it stood when this migration ran. A question
 edited before then shows its later wording: no history from before exists.
 """
 
+from collections.abc import Iterable
 from uuid import UUID
 
 from django.db import migrations
 from django.db.backends.base.schema import BaseDatabaseSchemaEditor
 from django.db.migrations.state import StateApps
-from django.db.models import OuterRef, Subquery
+from django.db.models import Model, OuterRef, Subquery
 
 CHUNK = 500
 
 
-def _version_options(options) -> list[dict[str, object]]:
+def _version_options(options: Iterable[Model]) -> list[dict[str, object]]:
     # A copy of form_engine.models.version_options: a migration must not import app code.
     rows = sorted(options, key=lambda o: (o.order, str(o.id)))
     return [

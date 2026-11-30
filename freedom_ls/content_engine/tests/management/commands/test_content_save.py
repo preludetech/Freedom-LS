@@ -7209,7 +7209,10 @@ def test_removing_time_limit_minutes_clears_it_on_the_next_load(
 _VERSIONED_QUESTION_UUID = "50000000-0000-0000-0000-000000000001"
 
 
-def _write_versioned_form(repo_dir: Path, question_text: str = "Pick one?") -> None:
+def _write_versioned_form(
+    repo_dir: Path, question_text: str = "Pick one?", correct_option: int | None = None
+) -> None:
+    correct = {correct_option: "    correct: true\n"}
     form_dir = repo_dir / "form"
     form_dir.mkdir(parents=True, exist_ok=True)
     (form_dir / "form.md").write_text(
@@ -7230,10 +7233,10 @@ options:
   - text: Option 1
     value: opt1
     uuid: 50000000-0000-0000-0000-000000000004
-  - text: Option 2
+{correct.get(1, "")}  - text: Option 2
     value: opt2
     uuid: 50000000-0000-0000-0000-000000000005
-uuid: {_VERSIONED_QUESTION_UUID}
+{correct.get(2, "")}uuid: {_VERSIONED_QUESTION_UUID}
 """
     )
 
@@ -7331,3 +7334,19 @@ def test_summary_and_revised_lines_print_as_specified(
         line.startswith("  ") and line.endswith("(pick_one): v1 → v2 (question)")
         for line in lines
     )
+
+
+@pytest.mark.django_db
+def test_moving_correct_to_another_option_clears_it_on_the_first(
+    site, mock_site_context, versioned_form_repo
+):
+    _write_versioned_form(versioned_form_repo, correct_option=1)
+    save_content_to_db(versioned_form_repo, site.name)
+    _write_versioned_form(versioned_form_repo, correct_option=2)
+
+    save_content_to_db(versioned_form_repo, site.name)
+
+    version = FormQuestionVersion.unfiltered.get(
+        question_id=_VERSIONED_QUESTION_UUID, number=2
+    )
+    assert [row.value for row in version.option_rows() if row.correct] == ["opt2"]

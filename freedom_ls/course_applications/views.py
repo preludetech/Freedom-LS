@@ -952,6 +952,7 @@ def application_check_answers(request: HttpRequest, pk: UUID) -> HttpResponse:
     # per-row queries.
     prefetch_related_objects(
         [form_progress],
+        "answers__question",
         "answers__question_version",
         "answers__selected_options",
         "answers__answer_file",

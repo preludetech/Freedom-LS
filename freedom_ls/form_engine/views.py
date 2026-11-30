@@ -42,23 +42,24 @@ def _owned_file_question(
 ) -> tuple[FormProgress, FormQuestion]:
     """The sitting and the file question, or 404.
 
-    The question is matched against the sitting's own form, so a question id
-    lifted from another form reaches nothing. A question the sitting is not
-    asked is refused too, judged on `sitting_path` so a completed sitting is
-    held to what it was asked rather than to what its answers would open now.
+    The question is taken from `sitting_path`, which holds only the sitting's
+    own form, so a question id lifted from another form reaches nothing. A
+    question the sitting is not asked is refused too, and a completed sitting
+    is held to what it was asked rather than to what its answers would open
+    now. A served paper's question comes back on the version the paper pins.
     """
     form_progress = get_object_or_404(
         owned_form_progress(request).select_related("form"),
         pk=progress_pk,
     )
-    question = get_object_or_404(
-        FormQuestion,
-        pk=question_pk,
-        form_page__form=form_progress.form,
-        type=QuestionType.FILE_UPLOAD,
-    )
-    if not sitting_path(form_progress).has_question(question.id):
-        raise Http404("This question is not asked in this sitting.")
+    asked = {
+        str(question.id): question
+        for question in sitting_path(form_progress).questions()
+        if question.type == QuestionType.FILE_UPLOAD
+    }
+    question = asked.get(str(question_pk))
+    if question is None:
+        raise Http404("This file question is not asked in this sitting.")
     return form_progress, question
 
 
