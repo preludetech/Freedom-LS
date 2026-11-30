@@ -26,7 +26,7 @@ Checklist for taking this spec from idea to merged PR. Commands tick their own i
 - [ ] (user) Decide whether FLS needs its own scan for private panel_framework imports. The package dropped test_hosts_import_only_public_names, which scanned FLS, so no guard now stops FLS importing a private framework name. If yes, add an FLS invariant test that imports only names from the package's public lists
 - [ ] (user) Decide whether to keep htmx.config.defaultSettleDelay = 0 in the package's Playwright conftest (django-panel-framework tests/playwright/conftest.py). It stops test_editable_list_flow failing about 1 run in 5 on SQLite, where a click inside htmx's 20ms settle window was dropped. If not, find why htmx drops that request and fix it in the package
 - [ ] (user) Review the package's v0.2.0 change (default shell, committed compiled stylesheet, vendored htmx and Alpine, CUSTOMISING.md) in the paired django-panel-framework worktree, commit cd9351e
-- [ ] (user) Decide whether to fast-forward the package's `main` to `v0.2.0`. The tag is on the branch `extract_panels_framework-5-package-and-install`; `main` is still at the `v0.1.0` commit
+- [x] (user) Decide whether to fast-forward the package's `main` to `v0.2.0`. The tag is on the branch `extract_panels_framework-5-package-and-install`; `main` is still at the `v0.1.0` commit
 - [ ] (user) Decide whether FLS's educator and account shells should later be rebuilt on the package's `panel_framework/shell/base.html`. They still carry their own copy of the shell
 
 ## 4. Documentation and pull request
