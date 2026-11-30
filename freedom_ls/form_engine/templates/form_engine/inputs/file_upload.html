@@ -26,6 +26,7 @@ which happen without a page load.
                accept="{{ limits.accept }}"
                hx-post="{% url 'form_engine:question_file_upload' progress_pk=form_progress.pk question_pk=question.pk %}"
                hx-trigger="change"
+               hx-include="[name='rendered_version_{{ question.id }}']"
                hx-target="#question-{{ question.id }}-file"
                hx-swap="outerHTML"
                x-on:htmx:confirm="checkSize" />

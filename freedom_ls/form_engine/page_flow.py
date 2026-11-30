@@ -22,7 +22,7 @@ from django.http import Http404, HttpRequest, HttpResponse, QueryDict
 from django.shortcuts import render
 
 from .conditions import SittingPath
-from .models import Form, FormPage, FormProgress, FormQuestion
+from .models import Form, FormPage, FormProgress, FormQuestion, latest_versions
 from .paging import (
     build_page_links,
     rejected_answers_message,
@@ -194,6 +194,16 @@ def page_context(
         "page_children": current.path.children_of(current.page),
         "question_positions": current.path.question_positions(),
         "existing_answers": form_progress.existing_answers_dict(current.questions),
+        # Posted back with the page, so each answer is recorded against the
+        # wording it was given under. A pinned question's version is the
+        # sitting's own, and a read-only page posts nothing.
+        "rendered_versions": (
+            {}
+            if read_only
+            else latest_versions(
+                q.id for q in current.questions if q.pinned_version is None
+            )
+        ),
         "page_links": build_page_links(
             form_progress, current.number, url_for_page, current.path
         ),

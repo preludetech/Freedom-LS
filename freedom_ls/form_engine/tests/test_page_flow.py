@@ -29,6 +29,7 @@ from freedom_ls.form_engine.models import (
     FormProgress,
     FormQuestion,
     QuestionOption,
+    save_question_version,
 )
 from freedom_ls.form_engine.page_flow import (
     PageSubmission,
@@ -218,6 +219,24 @@ def test_context_names_the_next_page_when_there_is_one(two_page_form, sitting):
     assert context["has_next_page"] is True
     assert context["next_page_url"] == "/page/2/"
     assert context["previous_page_url"] is None
+
+
+@pytest.mark.django_db
+def test_context_names_the_latest_version_of_each_question_on_the_page(
+    two_page_form, sitting
+):
+    current = resolve_page(full_path(two_page_form), 2)
+    question = current.questions[0]
+    save_question_version(question, [], "c1")
+    question.question = "Changed"
+    question.save()
+    latest = save_question_version(question, [], "c2").version
+
+    context = page_context(
+        two_page_form, current, sitting, PageSubmission(), _url_for_page
+    )
+
+    assert context["rendered_versions"] == {question.id: latest}
 
 
 @pytest.mark.django_db

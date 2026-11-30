@@ -26,7 +26,7 @@ from freedom_ls.form_engine.models import (
     FormQuestion,
     QuestionAnswer,
     QuestionAnswerFile,
-    latest_versions,
+    answer_versions,
 )
 from freedom_ls.form_engine.permissions import can_download_answer_files
 from freedom_ls.form_engine.queries import without_quiz_answers
@@ -128,9 +128,7 @@ def partial_question_file_upload(
         )
 
     with transaction.atomic():
-        version = question.pinned_version or latest_versions([question.id]).get(
-            question.id
-        )
+        version = answer_versions([question], request.POST).get(question.id)
         answer, _created = QuestionAnswer.objects.get_or_create(
             form_progress=form_progress,
             question_id=question.id,

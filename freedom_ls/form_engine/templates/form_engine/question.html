@@ -24,6 +24,18 @@
         <p class="clear-both text-sm text-muted">Select all that apply.</p>
     {% endif %}
 
+    {% comment %}
+    The version this page shows, posted back so the answer is recorded against
+    the wording the person read. Named outside the `question_` prefix: the exam
+    runner counts every `question_*` field as a question. It sits outside the
+    file widget, which the upload view swaps whole.
+    {% endcomment %}
+    {% with rendered_version=rendered_versions|get_dict_item:question.id %}
+        {% if rendered_version and not read_only %}
+            <input type="hidden" name="rendered_version_{{ question.id }}" value="{{ rendered_version.id }}" />
+        {% endif %}
+    {% endwith %}
+
     {% with rejected=rejected_answers|get_dict_item:question.id %}
         <div class="space-y-2 clear-both">
             {% if question.type == "multiple_choice" %}

@@ -12,12 +12,19 @@ from freedom_ls.form_engine.conditions import SittingPath, served_path
 from freedom_ls.form_engine.enums import QuestionType
 from freedom_ls.form_engine.factories import (
     FormPageFactory,
+    FormProgressFactory,
     FormQuestionFactory,
     QuestionAnswerFactory,
     QuestionOptionFactory,
     served_paper_of,
 )
-from freedom_ls.form_engine.models import Form, FormPage, FormQuestion, QuestionOption
+from freedom_ls.form_engine.models import (
+    Form,
+    FormPage,
+    FormQuestion,
+    QuestionOption,
+    save_question_version,
+)
 from freedom_ls.form_engine.templatetags.form_engine_tags import (
     answer_display,
     phone_field_state,
@@ -88,6 +95,71 @@ def _render(
             "rejected_answers": rejected_answers or {},
         },
     )
+
+
+@pytest.mark.django_db
+def test_question_posts_the_version_it_was_rendered_on(mock_site_context):
+    page = FormPageFactory(order=0)
+    question: FormQuestion = FormQuestionFactory(
+        form_page=page, type="short_text", order=0
+    )
+    version = save_question_version(question, [], "c1").version
+    assert version is not None
+
+    markup = render_to_string(
+        "form_engine/question.html",
+        {
+            "question": question,
+            "existing_answers": {},
+            "rejected_answers": {},
+            "rendered_versions": {question.id: version},
+        },
+    )
+
+    assert f'name="rendered_version_{question.id}" value="{version.id}"' in markup
+
+
+@pytest.mark.django_db
+def test_read_only_question_posts_no_rendered_version(mock_site_context):
+    page = FormPageFactory(order=0)
+    question: FormQuestion = FormQuestionFactory(
+        form_page=page, type="short_text", order=0
+    )
+    version = save_question_version(question, [], "c1").version
+
+    markup = render_to_string(
+        "form_engine/question.html",
+        {
+            "question": question,
+            "existing_answers": {},
+            "rejected_answers": {},
+            "rendered_versions": {question.id: version},
+            "read_only": True,
+        },
+    )
+
+    assert "rendered_version_" not in markup
+
+
+@pytest.mark.django_db
+def test_file_question_sends_its_rendered_version_with_the_upload(mock_site_context):
+    page = FormPageFactory(order=0)
+    question: FormQuestion = FormQuestionFactory(
+        form_page=page, type="file_upload", order=0
+    )
+    form_progress = FormProgressFactory(form=page.form)
+
+    markup = render_to_string(
+        "form_engine/question.html",
+        {
+            "question": question,
+            "form_progress": form_progress,
+            "existing_answers": {},
+            "rejected_answers": {},
+        },
+    )
+
+    assert f"hx-include=\"[name='rendered_version_{question.id}']\"" in markup
 
 
 @pytest.mark.django_db

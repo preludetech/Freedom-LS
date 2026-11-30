@@ -134,6 +134,27 @@ def test_an_uploads_answer_records_the_questions_latest_version(
 
 
 @pytest.mark.django_db
+def test_an_uploads_answer_records_the_version_the_page_was_rendered_on(
+    mock_site_context, client, sitting
+):
+    form_progress, question = sitting
+    rendered = save_question_version(question, [], "c1").version
+    assert rendered is not None
+    question.question = "Changed"
+    question.save()
+    save_question_version(question, [], "c2")
+    client.force_login(form_progress.user)
+
+    client.post(
+        _upload_url(form_progress, question),
+        {"file": _png_upload(), f"rendered_version_{question.id}": str(rendered.id)},
+        HTTP_HX_REQUEST="true",
+    )
+
+    assert form_progress.answers.get(question=question).question_version == rendered
+
+
+@pytest.mark.django_db
 def test_an_upload_in_a_served_sitting_records_the_served_version(
     mock_site_context, client
 ):

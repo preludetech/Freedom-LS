@@ -43,6 +43,7 @@ from freedom_ls.form_engine.models import (
     FormPage,
     FormProgress,
     FormQuestion,
+    FormQuestionVersion,
     FormStrategy,
     QuestionAnswer,
     QuestionAnswerFile,
@@ -1836,6 +1837,89 @@ def test_save_answers_records_the_pinned_version_over_a_later_one(
     progress: FormProgress = FormProgressFactory(form=form)
 
     progress.save_answers([question], _post([question]))
+
+    assert progress.answers.get().question_version == pinned
+
+
+def _two_versions(
+    question: FormQuestion,
+) -> tuple[FormQuestionVersion, FormQuestionVersion]:
+    first = save_question_version(question, [], "c1").version
+    question.question = "Changed"
+    question.save()
+    second = save_question_version(question, [], "c2").version
+    assert first is not None
+    assert second is not None
+    return first, second
+
+
+@pytest.mark.django_db
+def test_save_answers_records_the_version_the_page_was_rendered_on(
+    mock_site_context: Site,
+) -> None:
+    form: Form = FormFactory()
+    question = _text_question(form)
+    rendered, _latest = _two_versions(question)
+    progress: FormProgress = FormProgressFactory(form=form)
+    post = _post([question])
+    post[f"rendered_version_{question.id}"] = str(rendered.id)
+
+    progress.save_answers([question], post)
+
+    assert progress.answers.get().question_version == rendered
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize(
+    "posted", ["not-an-id", "7b0f3c1e-5d1b-4a57-9d0e-3f1c2b4a5d6e"]
+)
+def test_save_answers_records_the_latest_version_when_the_rendered_one_is_unknown(
+    mock_site_context: Site, posted: str
+) -> None:
+    form: Form = FormFactory()
+    question = _text_question(form)
+    _first, latest = _two_versions(question)
+    progress: FormProgress = FormProgressFactory(form=form)
+    post = _post([question])
+    post[f"rendered_version_{question.id}"] = posted
+
+    progress.save_answers([question], post)
+
+    assert progress.answers.get().question_version == latest
+
+
+@pytest.mark.django_db
+def test_save_answers_refuses_a_rendered_version_of_another_question(
+    mock_site_context: Site,
+) -> None:
+    form: Form = FormFactory()
+    question = _text_question(form)
+    _first, latest = _two_versions(question)
+    other = _text_question(form, 1)
+    foreign = save_question_version(other, [], "c1").version
+    assert foreign is not None
+    progress: FormProgress = FormProgressFactory(form=form)
+    post = _post([question])
+    post[f"rendered_version_{question.id}"] = str(foreign.id)
+
+    progress.save_answers([question], post)
+
+    assert progress.answers.get().question_version == latest
+
+
+@pytest.mark.django_db
+def test_save_answers_records_the_pinned_version_over_the_rendered_one(
+    mock_site_context: Site,
+) -> None:
+    form: Form = FormFactory()
+    question = _text_question(form)
+    pinned, later = _two_versions(question)
+    question.pinned_version = pinned
+    progress: FormProgress = FormProgressFactory(form=form)
+    post = _post([question])
+    post[f"rendered_version_{question.id}"] = str(later.id)
+
+    progress.save_answers([question], post)
 
     assert progress.answers.get().question_version == pinned
 

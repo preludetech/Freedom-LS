@@ -52,6 +52,7 @@ from .submissions import (
     has_submitted_answer,
     submitted_option_ids,
     submitted_phone_country,
+    submitted_rendered_version_id,
     submitted_text_answer,
 )
 from .typed_answers import RejectedAnswer, answer_error, question_bounds_error
@@ -704,6 +705,35 @@ def latest_versions(question_ids: Iterable[UUID]) -> dict[UUID, FormQuestionVers
     return {version.question_id: version for version in versions}
 
 
+def answer_versions(
+    questions: Sequence[FormQuestion], post_data: QueryDict
+) -> dict[UUID, FormQuestionVersion]:
+    """The version an answer to each of these questions is recorded against, by
+    question id. A question with no version is absent.
+
+    A question a served paper pins keeps its pinned version. Any other takes the
+    version the page posted as the one it was rendered on, so a revision saved
+    while the page was open does not put the answer on wording the person never
+    saw. A page that posted none, or one that is not a version of that question,
+    falls back to the question's latest.
+    """
+    versions: dict[UUID, FormQuestionVersion] = {}
+    posted: dict[UUID, UUID] = {}
+    for question in questions:
+        if question.pinned_version is not None:
+            versions[question.id] = question.pinned_version
+            continue
+        version_id = submitted_rendered_version_id(question, post_data)
+        if version_id is not None:
+            posted[version_id] = question.id
+    if posted:
+        for version in FormQuestionVersion.unfiltered.filter(id__in=posted):
+            if posted[version.id] == version.question_id:
+                versions[version.question_id] = version
+    versions.update(latest_versions(q.id for q in questions if q.id not in versions))
+    return versions
+
+
 def delete_question_versions(questions: Iterable[FormQuestion]) -> None:
     """Remove every version of these questions. For development commands only; callers
     delete the answers pinned to the versions first, or the PROTECT foreign key refuses."""
@@ -938,7 +968,7 @@ class FormProgress(SiteAwareModel):
         """
         rejected: dict[UUID, RejectedAnswer] = {}
         questions = list(questions)
-        latest = latest_versions(q.id for q in questions if q.pinned_version is None)
+        versions = answer_versions(questions, post_data)
         for question in questions:
             if question.type == QuestionType.FILE_UPLOAD:
                 # A file never rides the page POST, so a page submission carries
@@ -967,7 +997,7 @@ class FormProgress(SiteAwareModel):
             answer, _created = QuestionAnswer.objects.get_or_create(
                 form_progress=self, question_id=question.id, site=self.site
             )
-            answer.question_version = question.pinned_version or latest.get(question.id)
+            answer.question_version = versions.get(question.id)
             if text is not None:
                 answer.text_answer = text
             else:

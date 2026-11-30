@@ -4,6 +4,8 @@ requires_template_review: true
 changed_template_paths:
   - freedom_ls/course_applications/templates/course_applications/check_your_answers.html
   - freedom_ls/form_engine/templates/admin/form_engine/_answers.html
+  - freedom_ls/form_engine/templates/form_engine/question.html
+  - freedom_ls/form_engine/templates/form_engine/inputs/file_upload.html
   - freedom_ls/educator_interface/templates/educator_interface/panels/quiz_attempt_paper_region.html
 requires_settings_change: false
 changed_settings: []
@@ -53,5 +55,9 @@ requires_tailwind_rebuild: false
     (the answered version's options) instead of `row.answer.selected_options.all`.
   - `quiz_attempt_paper_region.html` drops the "Question and option wording is the quiz's current
     wording." note, since the paper now shows the version the learner answered.
+  - `form_engine/question.html` writes a hidden `rendered_version_<question id>` field for each
+    question in `rendered_versions`, and the file input in `inputs/file_upload.html` sends it with
+    `hx-include`. An override without them still saves answers, pinned to the question's latest
+    version at submit instead of the version the page showed.
 - `content_save` now prints `Question versions: N new, M revised, K unchanged` (plus one line per
   revised question) on a run that saves questions. Update any script that parses its output.
