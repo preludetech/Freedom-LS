@@ -327,6 +327,29 @@ def test_the_start_page_during_a_wait_shows_the_reason_and_a_disabled_try_again_
 
 
 @pytest.mark.django_db
+def test_the_wait_line_wrapper_carries_the_countdown_component_and_its_data(
+    mock_site_context: object, client: Client
+) -> None:
+    course, _user = _waiting_course(client)
+
+    with _after(DURING_THE_WAIT):
+        response = client.get(_start_page_url(course))
+
+    tree = lxml.html.fromstring(response.content)
+    wrapper = tree.xpath("//*[@data-testid='attempt-wait-reason']/..")[0]
+    decision = response.context["attempt_decision"]
+    assert (
+        wrapper.get("x-data"),
+        wrapper.get("data-remaining-seconds"),
+        wrapper.get("data-button-id"),
+    ) == (
+        "attemptCountdown",
+        str(decision.remaining_seconds),
+        "attempt-retry-button",
+    )
+
+
+@pytest.mark.django_db
 def test_the_start_page_after_the_wait_shows_the_try_again_link_and_no_wait_line(
     mock_site_context: object, client: Client
 ) -> None:

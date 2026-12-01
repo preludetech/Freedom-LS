@@ -21,6 +21,7 @@ from pytest_django.live_server_helper import LiveServer
 from django.utils import timezone
 
 from freedom_ls.accounts.models import User
+from freedom_ls.base.tests.templatetags.wait_duration_cases import WAIT_DURATION_CASES
 from freedom_ls.conftest import reverse_url
 from freedom_ls.content_engine.models import Course
 from freedom_ls.form_engine.conditions import ServedPaper
@@ -43,6 +44,7 @@ from freedom_ls.form_engine.models import (
 from freedom_ls.learner_interface.tests.helpers import (
     course_with_form,
     course_with_single_question_form,
+    form_attempt,
 )
 from freedom_ls.learner_management.tests.helpers import register_user_for_course
 from freedom_ls.tests.playwright_helpers import (
@@ -842,4 +844,62 @@ def test_the_one_minute_warning_is_announced_when_the_countdown_crosses_it(
     expect(page.get_by_test_id("one-minute-warning")).to_be_visible(timeout=10000)
     expect(page.get_by_test_id("assertive-warning")).to_have_text(
         "1 minute left. This page is saved and submitted when time runs out."
+    )
+
+
+def test_the_try_again_button_turns_active_when_the_wait_ends_without_a_reload(
+    live_server: LiveServer,
+    logged_in_page: Page,
+    logged_in_user: User,
+) -> None:
+    page = logged_in_page
+    form = FormFactory(
+        title="Waiting Quiz",
+        strategy=FormStrategy.QUIZ,
+        quiz_pass_percentage=50,
+        max_attempts=3,
+        retry_wait_minutes=[1],
+    )
+    form_page = FormPageFactory(form=form, title="Page 1", order=0)
+    question = FormQuestionFactory(
+        form_page=form_page, question="What is 2+2?", type="multiple_choice", order=0
+    )
+    QuestionOptionFactory(question=question, text="4", correct=True, order=0)
+    course = course_with_form(form, title="Waiting Course", slug="waiting-course")
+    register_user_for_course(course, logged_in_user)
+    # A minute's wait with 52 seconds already gone leaves a few seconds to watch.
+    form_attempt(
+        course,
+        logged_in_user,
+        form,
+        scores={"score": 0, "max_score": 1},
+        completed_time=timezone.now() - timedelta(seconds=52),
+    )
+
+    navigate_to_form(page, live_server, course)
+
+    button = page.get_by_test_id("try-again-button")
+    wait_line = page.get_by_test_id("attempt-wait-reason")
+    expect(button, "the button is disabled while the wait runs").to_be_disabled()
+    for seconds, expected in WAIT_DURATION_CASES:
+        formatted = page.evaluate(
+            "([seconds]) => Alpine.$data(document.querySelector('[x-data=\"attemptCountdown\"]'))._format(seconds)",
+            [seconds],
+        )
+        assert formatted == expected, f"the countdown formats {seconds} seconds"
+    expect(
+        wait_line.get_by_text("You can try again now."),
+        "the wait line reads that you can try again now",
+    ).to_be_visible(timeout=15000)
+    expect(button, "the button is enabled without a reload").to_be_enabled()
+    expect(
+        page.get_by_test_id("attempt-open-status"),
+        "the status line announces it",
+    ).to_have_text("You can try again now.")
+
+    button.click()
+
+    expect(page).to_have_url(re.compile(r"/fill_form/1$"))
+    assert FormProgress.objects.filter(user=logged_in_user, form=form).count() == 2, (
+        "a new sitting exists"
     )

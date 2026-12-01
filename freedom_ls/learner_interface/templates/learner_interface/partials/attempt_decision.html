@@ -21,9 +21,19 @@ and the including page spaces what is emitted.
         </p>
     {% endif %}
     {% if attempt_decision.refusal == "waiting" and not paused %}
-        <p id="attempt-wait-reason" class="text-left {{ item_class }}" data-testid="attempt-wait-reason">
-            You can try again at {% local_time attempt_decision.opens_at %} (in {{ attempt_decision.remaining_seconds|wait_duration }}).
-        </p>
+        <div x-data="attemptCountdown"
+             class="text-left {{ item_class }}"
+             data-remaining-seconds="{{ attempt_decision.remaining_seconds }}"
+             data-button-id="attempt-retry-button">
+            <p id="attempt-wait-reason" data-testid="attempt-wait-reason">
+                <span x-show="waiting" x-transition>
+                    You can try again at {% local_time attempt_decision.opens_at %}
+                    (in <span x-text="text" x-bind:aria-hidden="waiting">{{ attempt_decision.remaining_seconds|wait_duration }}</span>).
+                </span>
+                <span x-show="open" x-transition x-cloak>You can try again now.</span>
+            </p>
+            <p class="sr-only" role="status" x-text="announcement" data-testid="attempt-open-status"></p>
+        </div>
     {% endif %}
 {% endif %}
 

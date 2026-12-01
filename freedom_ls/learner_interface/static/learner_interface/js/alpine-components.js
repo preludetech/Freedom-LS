@@ -446,6 +446,63 @@ document.addEventListener("alpine:init", () => {
         },
     }));
 
+    // attemptCountdown — the wait before the next sitting at an attempt-limited quiz.
+    //
+    // Usage:
+    //   x-data="attemptCountdown"  data-remaining-seconds="{N}"  data-button-id="{id}"
+    //   on the wait line's wrapper. The button it enables sits in the page footer,
+    //   outside this scope, so it is found by id.
+    //
+    // The deadline is set once from the server's remaining seconds, never from a
+    // clock time, so a browser clock that disagrees with the server cannot enable
+    // the button early. The server checks every start again whatever this shows.
+    Alpine.data("attemptCountdown", () => ({
+        text: "",
+        waiting: true,
+        open: false,
+        announcement: "",
+        _deadline: 0,
+        _buttonId: "",
+        _interval: null,
+        _onVisibility: null,
+        init() {
+            this._buttonId = this.$el.dataset.buttonId;
+            this._deadline = Date.now() + Number(this.$el.dataset.remainingSeconds) * 1000;
+            this._onVisibility = () => {
+                if (!document.hidden) this.tick();
+            };
+            document.addEventListener("visibilitychange", this._onVisibility);
+            this.tick();
+            this._interval = setInterval(() => this.tick(), 1000);
+        },
+        tick() {
+            const left = Math.max(0, Math.ceil((this._deadline - Date.now()) / 1000));
+            this.text = this._format(left);
+            if (left === 0 && this.waiting) this._openUp();
+        },
+        _openUp() {
+            this.waiting = false;
+            this.open = true;
+            clearInterval(this._interval);
+            const button = document.getElementById(this._buttonId);
+            if (button) button.removeAttribute("disabled");
+            this.announcement = "You can try again now.";
+        },
+        // Matches the server's wait_duration filter.
+        _format(seconds) {
+            const h = Math.floor(seconds / 3600);
+            const m = Math.floor((seconds % 3600) / 60);
+            const s = seconds % 60;
+            if (h > 0) return `${h} h ${m} min`;
+            if (m > 0) return `${m} min ${s} s`;
+            return `${s} s`;
+        },
+        destroy() {
+            clearInterval(this._interval);
+            document.removeEventListener("visibilitychange", this._onVisibility);
+        },
+    }));
+
     // examCountdown — the timed quiz's countdown, and the browser's submit at 0:00.
     //
     // Usage:
