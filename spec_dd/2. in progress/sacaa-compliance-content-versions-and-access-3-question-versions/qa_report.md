@@ -1,120 +1,91 @@
 # QA report: immutable question versions, pinned per sitting
 
+Result: all 7 tests passed. No bugs.
+
 ## Methodology
 
-The run followed `3. frontend_qa.md` against this branch's dev server. Screenshots were collected into `screenshots/` beside this report, and every image referenced below exists there. Tests 1 to 6 were run in a browser. Test 7 was run in the terminal (it is a command, not a page).
+Tests followed `3. frontend_qa.md` on this branch's server. Screenshots were collected into `screenshots/` beside this report, and every image linked below exists there. Test 7 is a terminal test and has no screenshot. Desktop was run for every test; mobile (375) and tablet (768) were run for the pages that changed (Tests 1, 4 and 5).
 
 ## Diff scoping
 
-Class: **FULL**. The change touched 50 files under `freedom_ls/`, including the templates `check_your_answers.html`, `quiz_attempt_paper.html` and the admin `_answers.html`. Nothing was skipped. Desktop, tablet and mobile passes were all in scope. Tablet and mobile were run only on the pages with layout risk (1.3, 1.6, 4.1, 6.1), not on every test.
+Class: FULL. Triggering changes: templates under `course_applications`, `educator_interface` and `form_engine`; `form_engine` models, served paper and views; `content_save`; `danger_content_delete`; `qa_helpers`. Nothing was skipped.
 
 ## Smoke gate
 
-Outcome: **pass**. Pages loaded: `/` and `/courses/qa-versioned-course/1/complete`.
-
-## Design check
-
-No design states tested.
-
-## Bug B1: Results page ticks the learner's answer by the live option's correct flag, not the answered version's
-
-Manifestations:
-- 1.3, desktop
-- 1.3, mobile
-- 1.6, tablet
-
-![](screenshots/page-2026-11-27T06-15-25-053Z.png)
-![](screenshots/page-2026-11-27T06-21-19-920Z.png)
-![](screenshots/page-2026-11-27T06-21-26-087Z.png)
-
-Expected: under "Your answer", "45 minutes" (wrong under version 1) shows the "Marked incorrect" icon, matching version 1 where "30 minutes" is correct.
-
-Actual: it shows the green "Marked correct" icon. `FormProgress.get_incorrect_quiz_answers()` builds `learner_selected` from `answer.selected_options` (the live `QuestionOption` rows, where "45 minutes" became correct in version 2) instead of `answered_options(answer, question)` or the version-backed options. Layout is otherwise fine on mobile (no overflow, scrollWidth 375) and tablet.
-
-## Bug B2: Question answers admin list shows the live question wording next to a version-pinned answer
-
-Manifestation:
-- 5.2, desktop
-
-![](screenshots/page-2026-11-27T06-19-59-544Z.png)
-
-Expected: the `QuestionAnswerAdmin` changelist "Question" column shows the wording of the version the answer records (v1 "What is the reserve fuel for a VFR day flight?"), like the `answer_preview` column beside it.
-
-Actual: the "Question" column (`list_display` "question", the FK's str) shows the live v2 wording "What is the minimum reserve fuel for a VFR day fli…".
-
-## Layout probe
-
-No layout records were produced, so the layout probe did not run. Mobile and tablet viewport checks were recorded as ordinary test records:
-
-| Test | Viewport | Screenshot | Result |
-|---|---|---|---|
-| 1.3 | mobile | [shot](screenshots/page-2026-11-27T06-21-19-920Z.png) | fail (B1 tick), layout fine |
-| 1.6 | mobile | [shot](screenshots/page-2026-11-27T06-21-19-920Z.png) | pass, no overflow, no console errors |
-| 1.6 | tablet | [shot](screenshots/page-2026-11-27T06-21-26-087Z.png) | pass, no overflow (B1 tick present) |
-| 4.1 | tablet | [shot](screenshots/page-2026-11-27T06-21-35-555Z.png) | pass |
-| 4.1 | mobile | [shot](screenshots/page-2026-11-27T06-21-41-759Z.png) | pass, option labels wrap |
+Pass. Pages loaded: `/` and `/courses/qa-versioned-course/1/complete`.
 
 ## Test results
 
-| Test | Viewport | Status | Screenshot | Notes |
+| Test | Viewport | Result | Notes |
+|---|---|---|---|
+| 1 Results page shows answered version (S1) | desktop, mobile, tablet | pass | 50%, 1/2, no outdated-score notice. The incorrect list shows only Q1 with v1 wording; learner answer 45 minutes, correct answer 30 minutes. No console errors. |
+| 2 New sitting served new version | desktop | pass | Run as `versions-learner-3@email.com` (see Data changes). Q1 showed v2 wording. After answering 45 minutes and Red, the result was 2/2, 100%. |
+| 3 Sitting in flight keeps pinned version (S2) | desktop | pass | Q1 stayed on v1 wording on first load and on 3 reloads. After answering 30 minutes and Red, the result was 2/2, marked on v1. Back after submit showed the bfcache copy of the quiz intro. A reload showed the completed attempt, and `fill_form/1` redirects to the intro. No error page and still 1 sitting. |
+| 4 Educator attempt review | desktop, mobile, tablet | pass | S1 shows v1 wording, with 30 minutes as the correct answer and 45 minutes as the learner's answer, marked incorrect. The "current wording" caveat is gone. There is no options-added list and no outdated notice. The Test 2 attempt shows v2 wording. L1 Quiz C still shows "This quiz has changed since the attempt was marked". |
+| 5 Admin answer views | desktop, mobile | pass | See below. |
+| 6 Application check-your-answers, export | desktop | pass | Check-your-answers showed v1 wording. Edit opened v2 wording, and after saving it showed v2. Submitted; the dashboard shows "Waiting for review". CSV: the column "Your pilot licence number" is followed by "Your pilot licence number (version)" = 2. A second, unversioned application exports blank version cells, and its answer columns are unchanged. |
+| 7 content_save output | terminal | pass | See below. |
+
+### Test 5 detail
+
+- The survey sitting admin page shows "How did you hear about us?" (v1) = Friend.
+- The Question answers list shows the survey row with v1 wording and Friend.
+- A new survey sitting reads v2 "How did you first hear about us?". It was run as `versions-learner-2@email.com` (see Data changes). At 375 the options were full width and the Next bar fit.
+- Two plan checks do not apply: the S1 Answers section on the form progress admin page, and the S1 Q1 row in the Question answers list. Answers to quizzes are not shown in the admin, by an earlier product decision (`docs/product/admin-interface.md`). S1's admin page says "Answers to quizzes are not shown in the admin." and the list omits quiz rows. This is the documented design, not a failure. The plan's Test 5 wording is out of date and should be updated to cover only the survey checks.
+- Admin console errors were Django admin's RelatedObjectLookups unload policy warning and a favicon 404. Neither relates to this branch.
+
+### Test 7 detail
+
+Run in a scratch copy of `demo_content` in its own git repo.
+
+- Run 1 printed `Question versions: 4 new, 0 revised, 73 unchanged`.
+- Run 2 printed `0 new, 0 revised, 77 unchanged`.
+- After rewording "Which planet is the largest?" in `functionality_demo_shuffled_quiz` and committing, the next run printed `0 new, 1 revised, 76 unchanged` and the line `functionality_demo_shuffled_quiz/2. quiz/1. the solar system.yaml: v1 → v2 (question)`. There is no `(<slug>)` because that question has no slug. The spec prints the slug only when there is one.
+- Every run needed `--allow-course-retire`. The existing retire guard refused because the QA-seeded courses are not in `demo_content`, which is expected.
+- `danger_content_delete --yes` succeeded (85 question versions, 429 forms and 104 courses deleted). Afterwards there were 0 courses, forms, questions and versions.
+- Re-running `content_save ./demo_content DemoDev` gave 77 new, 0 revised, 0 unchanged.
+
+## Design check
+
+No design records and no design states tested.
+
+## Layout probe
+
+All probes were clean (no flags).
+
+| Test | Viewport | URL | Screenshot | Result |
 |---|---|---|---|---|
-| 1.1 | desktop | pass | [shot](screenshots/page-2026-11-27T06-15-25-053Z.png) | Score 1/2, 50%, passed; no outdated-score notice |
-| 1.2 | desktop | pass | [shot](screenshots/page-2026-11-27T06-15-25-053Z.png) | Incorrect list names Q1 with v1 wording; Q2 absent; correct answer "30 minutes" |
-| 1.3 | desktop | fail | [shot](screenshots/page-2026-11-27T06-15-25-053Z.png) | B1 |
-| 1.3 | mobile | fail | [shot](screenshots/page-2026-11-27T06-21-19-920Z.png) | B1 |
-| 1.6 | mobile | pass | [shot](screenshots/page-2026-11-27T06-21-19-920Z.png) | Stacks cleanly; the full-page capture right after login caught the sign-in toast and outline drawer mid-animation, a reloaded viewport shot is clean |
-| 1.6 | tablet | pass | [shot](screenshots/page-2026-11-27T06-21-26-087Z.png) | Fine at 768 |
-| 2.1 | desktop | pass | [shot](screenshots/page-2026-11-27T06-17-12-239Z.png) | New sitting (versions-learner-3) shows v2 wording |
-| 2.2 | desktop | pass | [shot](screenshots/page-2026-11-27T06-17-34-521Z.png) | 2/2, 100%, passed |
-| 3.1 | desktop | pass | [shot](screenshots/page-2026-11-27T06-18-06-014Z.png) | S2 resumed with v1 wording |
-| 3.2 | desktop | pass | [shot](screenshots/page-2026-11-27T06-18-19-753Z.png) | 2/2, marked on v1 |
-| 3.3 | desktop | pass | none | Reload mid-sitting kept v1 wording |
-| 3.4 | desktop | pass | none | Back after submit: quiz item page, one previous attempt, no error, no new sitting |
-| 4.1 | desktop | pass | [shot](screenshots/page-2026-11-27T06-19-16-669Z.png) | S1 review: v1 wording, correct/learner's answers, marked incorrect, 1/2 passed |
-| 4.1 | tablet | pass | [shot](screenshots/page-2026-11-27T06-21-35-555Z.png) | Fits 768 |
-| 4.1 | mobile | pass | [shot](screenshots/page-2026-11-27T06-21-41-759Z.png) | Stacks at 375 |
-| 4.2 | desktop | pass | [shot](screenshots/page-2026-11-27T06-19-16-669Z.png) | Caveat line, options-added list and outdated notice all absent |
-| 4.3 | desktop | pass | [shot](screenshots/page-2026-11-27T06-19-26-079Z.png) | Test 2 attempt shows v2 wording |
-| 4.4 | desktop | pass | [shot](screenshots/page-2026-11-27T06-19-39-964Z.png) | Unversioned L1 Quiz C still shows its outdated notice and live marks |
-| 5.1 | desktop | pass | [shot](screenshots/page-2026-11-27T06-19-49-607Z.png) | Form progress admin shows v1 wording with "45 minutes" |
-| 5.2 | desktop | fail | [shot](screenshots/page-2026-11-27T06-19-59-544Z.png) | B2 |
-| 5.3 | desktop | pass | [shot](screenshots/page-2026-11-27T06-20-01-738Z.png) | Survey sitting admin shows v1 wording with "Friend" |
-| 5.4 | desktop | pass | [shot](screenshots/page-2026-11-27T06-20-42-095Z.png) | New survey sitting shows v2 wording |
-| 6.1 | desktop | pass | [shot](screenshots/page-2026-11-27T06-20-17-287Z.png) | Check-your-answers shows v1 "Your licence number" |
-| 6.1 | mobile | skip | none | Application already submitted in 6.4, so the page was no longer reachable |
-| 6.2 | desktop | pass | [shot](screenshots/page-2026-11-27T06-20-20-397Z.png) | Edit shows live v2 wording; same answer saved |
-| 6.3 | desktop | pass | [shot](screenshots/page-2026-11-27T06-20-23-612Z.png) | Now shows "Your pilot licence number" (pinned to v2) |
-| 6.4 | desktop | pass | none | Submitted; dashboard shows waiting for review |
-| 6.5 | desktop | pass | none | Export via `CourseApplicationResource.export`: live header, value ZA-PPL-123456 |
-| 6.6 | desktop | pass | none | "(version)" column right after the question column, holding 2 |
-| 6.7 | desktop | skip | none | No unversioned application on DemoDev; blank cell covered by `course_applications/tests/test_resources.py` |
-| 7.1 | desktop | pass | none | Second run: "0 new, 0 revised, 73 unchanged" |
-| 7.2 | desktop | pass | none | "0 new, 1 revised, 72 unchanged" and `functionality_demo_shuffled_quiz/2. quiz/1. the solar system.yaml: v1 → v2 (question)` (no slug, so no brackets) |
-| 7.3 | desktop | pass | none | `danger_content_delete --yes` left no content; re-running `content_save` gave 73 new |
+| 1 | desktop | /courses/qa-versioned-course/1/complete | ![](screenshots/page-2026-12-01T10-41-56-895Z.png) | clean |
+| 2 | desktop | /courses/qa-versioned-course/1/fill_form/1 | ![](screenshots/page-2026-12-01T10-42-23-532Z.png) | clean |
+| 2 | desktop | /courses/qa-versioned-course/1/complete | ![](screenshots/page-2026-12-01T10-43-06-300Z.png) | clean |
+| 3 | desktop | /courses/qa-versioned-course/1/complete | ![](screenshots/page-2026-12-01T10-43-37-612Z.png) | clean |
+| 4 | desktop | /educator/organisations/demodev/quiz-attempts/a3ce5c94-48f7-4dfb-902c-8e9f638103c9 | ![](screenshots/page-2026-12-01T10-44-43-079Z.png) | clean |
+| 5 | desktop | /admin/freedom_ls_form_engine/formprogress/45a0d89d-5588-44de-b4b5-7d93fb95ec7e/change/ | ![](screenshots/page-2026-12-01T10-45-44-543Z.png) | clean |
+| 6 | desktop | /applications/application/<pk>/check-your-answers/ | ![](screenshots/page-2026-12-01T10-46-22-387Z.png) | clean |
+| 1 | mobile | /courses/qa-versioned-course/1/complete | ![](screenshots/page-2026-12-01T10-47-39-519Z.png) | clean |
+| 5 | mobile | /courses/qa-versioned-course/2/fill_form/1 | ![](screenshots/page-2026-12-01T10-47-52-726Z.png) | clean |
+| 4 | mobile | /educator/organisations/demodev/quiz-attempts/a3ce5c94-48f7-4dfb-902c-8e9f638103c9 | ![](screenshots/page-2026-12-01T10-48-06-090Z.png) | clean |
+| 4 | tablet | /educator/organisations/demodev/quiz-attempts/a3ce5c94-48f7-4dfb-902c-8e9f638103c9 | ![](screenshots/page-2026-12-01T10-48-24-431Z.png) | clean |
+| 1 | tablet | /courses/qa-versioned-course/1/complete | ![](screenshots/page-2026-12-01T10-48-34-764Z.png) | clean |
+
+Other screenshots referenced: Test 3 in-flight quiz page ![](screenshots/page-2026-12-01T10-43-26-395Z.png); Test 4 L1 Quiz C notice ![](screenshots/page-2026-12-01T10-45-17-361Z.png); Test 6 edit page with v2 wording ![](screenshots/page-2026-12-01T10-46-31-250Z.png); Test 1 capture-check shot, superseded ![](screenshots/page-2026-12-01T10-41-49-192Z.png).
 
 ## Data changes
 
-| What changed | Command | Files written |
+| What changed | Made by | Files written |
 |---|---|---|
-| Dev DB was empty (no DemoDev site). Built the QA plan §0 versioned scenario: 3 learner/applicant users, QA Versioned Course (quiz + survey), QA Versioned Application Course, 7 question versions, sittings S1 (completed 1/2), S2 (in progress, pinned v1), survey sitting, draft application | `uv run python manage.py create_demo_data --yes`; `uv run python manage.py content_save ./demo_content DemoDev`; `uv run python manage.py qa_create_attempt_review_scenario`; `uv run python manage.py qa_create_question_versions_scenario` | `freedom_ls/qa_helpers/management/commands/qa_create_question_versions_scenario.py`, `freedom_ls/qa_helpers/management/commands/qa_create_attempt_review_scenario.py` |
-| The quiz has no retake after a pass, so Test 2 needed a learner with no sitting: added versions-learner-3@email.com registered on qa-versioned-course | `uv run python manage.py qa_create_question_versions_scenario` | `freedom_ls/qa_helpers/management/commands/qa_create_question_versions_scenario.py` |
-| Test 7 wipes content by design; dev content and QA scenarios were rebuilt from scratch afterwards | `uv run python manage.py danger_content_delete --yes`; `uv run python manage.py content_save ./demo_content DemoDev`; `uv run python manage.py qa_create_attempt_review_scenario`; `uv run python manage.py qa_create_question_versions_scenario` | none |
+| Test 2 run as `versions-learner-3@email.com` (seeded by `qa_create_question_versions_scenario` for this purpose), because `versions-learner@email.com` passed S1 and the quiz offers no retake after a pass. Product behaviour, not a bug. | QA run | none |
+| Started a survey sitting for `versions-learner-2@email.com`, left open and unanswered, to check a new sitting is served v2. The survey allows no retake after completion for `versions-learner`. | QA run | none |
+| Submitted `versions-applicant`'s application (Test 6). Ran `qa_create_application_review_accounts` and `qa_create_second_application_form_course` to get an application with unversioned questions for the blank-version export check. | management commands | none |
+| Test 7 wiped all content with `danger_content_delete --yes` (every site), then reloaded `demo_content` into DemoDev and re-ran `qa_create_attempt_review_scenario` and `qa_create_question_versions_scenario`, so the QA scenarios exist again with fresh pks. Courses held by other sites before the wipe (not from `demo_content`/DemoDev) are gone. The dev database is disposable and rebuilds from the setup script. | management commands | none |
 
 ## Bug status
 
-| Bug | Title | Status |
-|---|---|---|
-| B1 | Results page ticks the learner's answer by the live option's correct flag, not the answered version's | **FIXED** (commit: 523324733). Re-verified: "45 minutes" now carries "Marked incorrect" ([screenshot](screenshots/page-2026-11-27T06-34-31-158Z.png)) |
-| B2 | Question answers admin list shows the live question wording next to a version-pinned answer | **FIXED** (commit: 0bd9bcfec). Re-verified: the Question column reads v1 "What is the reserve fuel for a VFR day flight?" ([screenshot](screenshots/page-2026-11-27T06-39-50-979Z.png)) |
-| — | Test run after the fixes | **FIXED** (commit: 0bd9bcfec). The run after the fixes (9c37e67c2..HEAD, targeted) passed: 21382 passed, 0 failed, 3 skipped |
+No bug records. No bugs found.
 
 ## General notes
 
-- Test 1's "45 minutes" check is the same defect as B1: the text is right but its marked-correct icon is wrong.
-- Test 2 and the survey check in 5.4 used versions-learner-3, because versions-learner cannot retake after a pass.
-- 6.5 and 6.6 ran the export through `CourseApplicationResource.export`, the resource the admin export action uses. The admin CSV download itself was not clicked through.
-- 7.1 and 7.2 ran on a git copy of `demo_content`. The first `content_save` needed `--allow-course-retire` because the QA-created courses are not in `demo_content`.
-- Not tested: 6.7 (no unversioned application on DemoDev) and 6.1 on mobile (the application was already submitted).
-- A screenshot (`page-2026-11-27T06-21-11-391Z.png`) is present in `screenshots/` but is not referenced by any record. It is likely the transient post-login capture noted under 1.6.
-
-status: ok · reason: 2 bugs — 2 fixed, 0 unresolved; report rendered, screenshots verified
+- The plan's Test 5 wording was out of date (see Test 5 detail). This run corrected `3. frontend_qa.md`: Test 5 now checks the documented "not shown in the admin" behaviour, and Tests 2 and 5 name the learners who can still start a sitting.
+- Test 3: one reload after selecting answers triggered the player's unsaved-answers beforeunload guard. It was dismissed and the page kept v1.
+- The fixed-position dev branch badge sits over content in full-page mobile captures. It is dev tooling only.
+- The monospace question id under each question on the educator review is the documented educator-interface design.
