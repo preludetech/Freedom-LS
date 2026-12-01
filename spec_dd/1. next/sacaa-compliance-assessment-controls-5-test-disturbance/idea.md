@@ -64,6 +64,12 @@ learner who never returns leaves an open attempt forever.
   they run one at a time. The front matter key needs a `Form` model field of the same name, a
   migration, the bundled copy in `claude_plugins/fls-content/validate/schema.py`, the authoring
   docs and the educator preview row.
+- The wait after a failed sitting, from `sacaa-compliance-assessment-controls-2-attempt-limits`,
+  runs from that sitting's `completed_time`. A disturbed sitting's `completed_time` must therefore
+  be the moment it was disturbed, not the moment cleanup ran, or the wait starts late.
+- `sacaa-compliance-assessment-controls-2-attempt-limits` adds `Form.max_attempts` and
+  `Form.retry_wait_minutes` in migrations `0023_form_max_attempts` and
+  `0024_form_retry_wait_minutes`. This spec's own `Form` migration comes after those.
 
 ## Open until the spec
 
