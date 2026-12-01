@@ -29,6 +29,7 @@ SaaS phrasing marks copy that has drifted off-voice: "unlock potential", "empowe
 | Marketing site      | Slightly warmer, benefit-led, still grounded in specifics. Screenshots are of the real app. |
 | Error messages      | Human, brief, helpful. Name the problem, suggest the fix, leave blame out. A failure that may have left work half done says so and says how to see what changed before it says run it again. |
 | Docs / tutorials    | Patient, thorough. Assume competence, not familiarity. Include the "why". Contributor docs are written for someone new to Django. |
+| Product docs        | High-level. Say what the product does today, for an evaluator or operator: no implementation detail, no upgrade history. |
 | Community (Discord) | Casual, collegial, encouraging. Credit contributors by name and welcome first-timers warmly. |
 | Conference talks    | Energetic but grounded. Open with a real problem, show real solutions. |
 
