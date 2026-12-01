@@ -10,7 +10,7 @@
 <text x="40.0" y="114.0" fill="#111827">sacaa-compliance-content-</text>
 <text x="40.0" y="129.0" fill="#111827">versions-and-access-3-</text>
 <text x="40.0" y="144.0" fill="#111827">question-versions</text>
-<rect x="24.0" y="175.0" width="250" height="65" rx="6" fill="#dcfce7" stroke="#16a34a" stroke-width="1.5"/>
+<rect x="24.0" y="175.0" width="250" height="65" rx="6" fill="#dbeafe" stroke="#2563eb" stroke-width="1.5"/>
 <path d="M32.0,175.0 H30.0 A6,6 0 0 0 24.0,181.0 V234.0 A6,6 0 0 0 30.0,240.0 H32.0 Z" fill="#991b1b"/>
 <text x="40.0" y="197.0" fill="#111827">sacaa-compliance-assessment-</text>
 <text x="40.0" y="212.0" fill="#111827">controls-4-inactivity-auto-</text>
