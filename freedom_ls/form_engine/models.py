@@ -153,6 +153,14 @@ class Form(TitledContent, MarkdownContent):
         ),
     )
 
+    max_attempts = models.PositiveSmallIntegerField(
+        default=0,
+        help_text=_(
+            "The most sittings a learner may complete at one placement of a quiz. "
+            "If 0 (default), the number of sittings is not limited."
+        ),
+    )
+
     class Meta:
         constraints = [
             models.UniqueConstraint(
@@ -162,6 +170,11 @@ class Form(TitledContent, MarkdownContent):
 
     def __str__(self):
         return self.title
+
+    def is_attempt_limited(self) -> bool:
+        """Whether this is a quiz that caps sittings or makes a learner wait
+        after a failed one."""
+        return self.strategy == FormStrategy.QUIZ and self.max_attempts > 0
 
     def effective_declaration_text(self) -> str:
         """The author's own declaration when set, else the site-wide default."""

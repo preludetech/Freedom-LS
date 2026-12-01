@@ -1,7 +1,14 @@
 from enum import StrEnum
 from pathlib import Path
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
+from pydantic import (
+    BaseModel,
+    ConfigDict,
+    Field,
+    StrictInt,
+    field_validator,
+    model_validator,
+)
 
 from freedom_ls.content_base.schema import (
     BaseBaseContentModel,
@@ -136,6 +143,16 @@ class Form(
         description="QUIZ only. Minutes a learner has to finish a sitting, counted from when it starts. Default none.",
     )
 
+    max_attempts: StrictInt = Field(
+        default=0,
+        ge=0,
+        le=32767,
+        description=(
+            "QUIZ only. The most sittings a learner may complete at one placement of the quiz. "
+            "0 (default) means no limit."
+        ),
+    )
+
     @model_validator(mode="after")
     def validate_quiz_fields(self):
         """Validate that quiz fields are set correctly based on strategy."""
@@ -165,6 +182,7 @@ class Form(
                 "shuffle_options": self.shuffle_options,
                 "time_limit_minutes": self.time_limit_minutes,
                 "requires_declaration": self.requires_declaration,
+                "max_attempts": self.max_attempts,
                 "declaration_text": self.declaration_text,
             }
             for name, is_on in knobs.items():

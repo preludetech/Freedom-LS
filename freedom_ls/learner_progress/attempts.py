@@ -17,6 +17,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from datetime import datetime, timedelta
+from enum import StrEnum
 from typing import cast
 
 from django.db import transaction
@@ -193,6 +194,73 @@ def close_left_signed_sitting(
         return None if finalised is not None else open_sitting
 
 
+class AttemptRefusal(StrEnum):
+    PASSED = "passed"
+    NO_ATTEMPTS_LEFT = "no_attempts_left"
+    WAITING = "waiting"
+
+
+@dataclass(frozen=True)
+class AttemptDecision:
+    """Whether a new sitting may start at a placement, and the numbers a page shows."""
+
+    used: int
+    max_attempts: int
+    left: int | None
+    opens_at: datetime | None = None
+    remaining_seconds: int = 0
+    refusal: AttemptRefusal | None = None
+
+
+class AttemptRefused(Exception):  # noqa: N818
+    """A start was refused under the lock. Carries the decision that refused it."""
+
+    def __init__(self, decision: AttemptDecision) -> None:
+        super().__init__(decision.refusal)
+        self.decision = decision
+
+
+def attempt_decision(
+    course_progress: CourseProgress,
+    collection_item: ContentCollectionItem,
+    form: Form,
+    now: datetime,
+) -> AttemptDecision:
+    """The one place the attempt limit is decided. `now` is passed in so the
+    caller under the lock and the page that explains the refusal can be tested
+    against a fixed instant."""
+    sittings = list(completed_attempts(course_progress, collection_item))
+    used = len(sittings)
+    if not form.is_attempt_limited():
+        return AttemptDecision(used=used, max_attempts=0, left=None)
+    left = max(form.max_attempts - used, 0) if form.max_attempts else None
+    refusal = AttemptRefusal.NO_ATTEMPTS_LEFT if left == 0 else None
+    return AttemptDecision(
+        used=used, max_attempts=form.max_attempts, left=left, refusal=refusal
+    )
+
+
+def start_refusal(
+    course_progress: CourseProgress,
+    collection_item: ContentCollectionItem,
+    now: datetime,
+) -> AttemptDecision | None:
+    """The decision, when it refuses a start that would create a sitting.
+
+    None when the form is not attempt-limited, when an open sitting is held
+    (the learner resumes it whatever the count says), or when the start is
+    allowed. The gate and the locked start both ask here, so the advisory
+    answer and the enforced one cannot drift apart."""
+    form = cast("Form", collection_item.child)
+    if (
+        not form.is_attempt_limited()
+        or get_latest_incomplete(course_progress, collection_item) is not None
+    ):
+        return None
+    decision = attempt_decision(course_progress, collection_item, form, now)
+    return decision if decision.refusal is not None else None
+
+
 def start_attempt(
     course_progress: CourseProgress,
     collection_item: ContentCollectionItem,
@@ -212,6 +280,10 @@ def start_attempt(
     IP address set. It is saved against the sitting returned, in the same
     transaction that creates or resumes it, unless that sitting is already
     signed. The lock is what stops two posts of one signature writing two rows.
+
+    Raises `AttemptRefused` when the form limits attempts and the learner may
+    not start another sitting. Nothing is created then, but a stale sitting
+    completed on the way stays completed.
     """
     with transaction.atomic():
         CourseProgress.objects.select_for_update().get(pk=course_progress.pk)
@@ -225,18 +297,25 @@ def start_attempt(
                 collection_item,
                 kept_if_untouched_since=kept_if_untouched_since,
             )
-        sitting = get_or_create_incomplete(course_progress, collection_item)
-        if (
-            declaration is not None
-            and not FormDeclaration.objects.filter(form_progress=sitting).exists()
-        ):
-            declaration.form_progress = sitting
-            # Set from the record, as get_or_create_incomplete does for the
-            # sitting, so the declaration shares its sitting's site with no
-            # request in scope.
-            declaration.site_id = course_progress.site_id
-            declaration.save()
-        return sitting
+        # Asked after the stale handling, so a sitting the lines above just
+        # completed is counted.
+        refused = start_refusal(course_progress, collection_item, timezone.now())
+        if refused is None:
+            sitting = get_or_create_incomplete(course_progress, collection_item)
+            if (
+                declaration is not None
+                and not FormDeclaration.objects.filter(form_progress=sitting).exists()
+            ):
+                declaration.form_progress = sitting
+                # Set from the record, as get_or_create_incomplete does for the
+                # sitting, so the declaration shares its sitting's site with no
+                # request in scope.
+                declaration.site_id = course_progress.site_id
+                declaration.save()
+            return sitting
+    # Raised after the block so the transaction commits: a stale sitting completed
+    # above stays completed.
+    raise AttemptRefused(refused)
 
 
 @dataclass(frozen=True)

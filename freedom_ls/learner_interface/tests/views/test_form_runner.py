@@ -67,6 +67,8 @@ from freedom_ls.learner_management.factories import LearnerCourseRegistrationFac
 from freedom_ls.learner_management.tests.helpers import register_user_for_course
 from freedom_ls.learner_progress.attempts import (
     START_REUSE_WINDOW,
+    AttemptDecision,
+    AttemptRefusal,
     get_latest_incomplete,
     get_or_create_incomplete,
 )
@@ -3218,6 +3220,7 @@ def test_not_started_form_shows_start_button(mock_site_context):
         incomplete_form_progress=None,
         completed_form_progress=FormProgress.objects.none(),
         is_last_item=False,
+        decision=None,
     )
 
     assert len(buttons) == 1
@@ -3236,6 +3239,7 @@ def test_started_form_shows_continue_button(mock_site_context):
         incomplete_form_progress=incomplete_progress,
         completed_form_progress=FormProgress.objects.none(),
         is_last_item=False,
+        decision=None,
     )
 
     assert len(buttons) == 1
@@ -3256,6 +3260,7 @@ def test_completed_non_quiz_not_last_shows_next_button(mock_site_context):
         incomplete_form_progress=None,
         completed_form_progress=FormProgress.objects.filter(id=completed_progress.id),
         is_last_item=False,
+        decision=None,
     )
 
     assert len(buttons) == 1
@@ -3278,6 +3283,7 @@ def test_completed_non_quiz_last_shows_finish_course_button(
         incomplete_form_progress=None,
         completed_form_progress=FormProgress.objects.filter(id=completed_progress.id),
         is_last_item=True,
+        decision=None,
     )
 
     assert len(buttons) == 1
@@ -3310,6 +3316,7 @@ def test_passed_quiz_not_last_shows_next_button(mock_site_context):
         incomplete_form_progress=None,
         completed_form_progress=FormProgress.objects.filter(id=completed_progress.id),
         is_last_item=False,
+        decision=None,
     )
 
     assert len(buttons) == 1
@@ -3341,6 +3348,7 @@ def test_passed_quiz_last_shows_finish_course_button(mock_site_context):
         incomplete_form_progress=None,
         completed_form_progress=FormProgress.objects.filter(id=completed_progress.id),
         is_last_item=True,
+        decision=None,
     )
 
     assert len(buttons) == 1
@@ -3372,6 +3380,7 @@ def test_failed_quiz_shows_try_again_button(mock_site_context):
         incomplete_form_progress=None,
         completed_form_progress=FormProgress.objects.filter(id=completed_progress.id),
         is_last_item=False,
+        decision=None,
     )
 
     assert len(buttons) == 1
@@ -3403,6 +3412,7 @@ def test_failed_quiz_last_item_shows_only_try_again(mock_site_context):
         incomplete_form_progress=None,
         completed_form_progress=FormProgress.objects.filter(id=completed_progress.id),
         is_last_item=True,
+        decision=None,
     )
 
     assert len(buttons) == 1
@@ -3432,6 +3442,7 @@ def test_quiz_passed_against_its_own_pass_mark_shows_next(mock_site_context):
         incomplete_form_progress=None,
         completed_form_progress=FormProgress.objects.filter(id=completed_progress.id),
         is_last_item=False,
+        decision=None,
     )
 
     assert len(buttons) == 1
@@ -3465,6 +3476,7 @@ def test_quiz_failed_against_a_high_pass_mark_shows_try_again(mock_site_context)
         incomplete_form_progress=None,
         completed_form_progress=FormProgress.objects.filter(id=completed_progress.id),
         is_last_item=False,
+        decision=None,
     )
 
     assert len(buttons) == 1
@@ -3494,11 +3506,40 @@ def test_quiz_with_no_pass_mark_shows_next(mock_site_context):
         incomplete_form_progress=None,
         completed_form_progress=FormProgress.objects.filter(id=completed_progress.id),
         is_last_item=False,
+        decision=None,
     )
 
     assert len(buttons) == 1
     assert buttons[0]["text"] == "Next"
     assert buttons[0]["action"] == "next"
+
+
+@pytest.mark.django_db
+def test_failed_latest_sitting_with_no_attempts_left_shows_no_buttons(
+    mock_site_context,
+):
+    """A refused retry leaves nothing to press on a failed quiz."""
+    quiz = FormFactory(strategy=FormStrategy.QUIZ, quiz_pass_percentage=80)
+    completed_progress: FormProgress = FormProgressFactory(
+        form=quiz,
+        completed_time=timezone.now(),
+        scores={"score": 1, "max_score": 2},
+    )
+
+    buttons = form_start_page_buttons(
+        form=quiz,
+        incomplete_form_progress=None,
+        completed_form_progress=FormProgress.objects.filter(id=completed_progress.id),
+        is_last_item=False,
+        decision=AttemptDecision(
+            used=2,
+            max_attempts=2,
+            left=0,
+            refusal=AttemptRefusal.NO_ATTEMPTS_LEFT,
+        ),
+    )
+
+    assert buttons == []
 
 
 # The quiz runner must let a learner tell a single-select question from a

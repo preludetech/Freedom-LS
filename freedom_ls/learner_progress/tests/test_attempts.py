@@ -8,7 +8,7 @@ course must not resume one record's attempt under the other.
 from __future__ import annotations
 
 from collections.abc import Callable
-from datetime import timedelta
+from datetime import UTC, datetime, timedelta
 from typing import cast
 from unittest.mock import patch
 
@@ -48,6 +48,9 @@ from freedom_ls.learner_management.factories import (
 )
 from freedom_ls.learner_progress.attempts import (
     START_REUSE_WINDOW,
+    AttemptRefusal,
+    AttemptRefused,
+    attempt_decision,
     close_left_signed_sitting,
     finalise_stale_incomplete,
     get_or_create_incomplete,
@@ -715,3 +718,162 @@ class TestTimedSittings:
         first.refresh_from_db()
         assert left_open is None
         assert first.completion_reason == CompletionReason.TIME_EXPIRED
+
+
+# The attempt limit: how many completed sittings a placement allows.
+
+DECIDED_AT = datetime(2030, 1, 1, 12, 0, 0, tzinfo=UTC)
+
+CappedPlacement = tuple[
+    CourseProgress, ContentCollectionItem, Form, FormQuestion, QuestionOption
+]
+
+
+@pytest.fixture
+def capped_placement(
+    course_with_scored_quiz: Callable[..., ScoredQuiz],
+) -> CappedPlacement:
+    """A scored quiz that allows two sittings, with a learner's record."""
+    course, form, question, right, _wrong = course_with_scored_quiz()
+    Form.objects.filter(pk=form.pk).update(max_attempts=2)
+    form.refresh_from_db()
+    record: CourseProgress = CourseProgressFactory(course=course)
+    collection_item = ContentCollectionItem.objects.get(
+        collection_id=course.id, child_id=form.id
+    )
+    return record, collection_item, form, question, right
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize(
+    ("sittings", "left", "refusal"),
+    [
+        (0, 2, None),
+        (1, 1, None),
+        (2, 0, AttemptRefusal.NO_ATTEMPTS_LEFT),
+    ],
+)
+def test_attempt_decision_counts_completed_sittings_against_the_cap(
+    capped_placement: CappedPlacement,
+    sit_quiz: SitQuiz,
+    sittings: int,
+    left: int,
+    refusal: AttemptRefusal | None,
+) -> None:
+    record, collection_item, form, question, right = capped_placement
+    for _ in range(sittings):
+        sit_quiz(record, form, question, right)
+
+    decision = attempt_decision(record, collection_item, form, DECIDED_AT)
+
+    assert (decision.used, decision.left, decision.refusal) == (
+        sittings,
+        left,
+        refusal,
+    )
+
+
+@pytest.mark.django_db
+def test_a_sitting_with_no_verdict_counts_toward_the_cap(
+    course_with_scored_quiz: Callable[..., ScoredQuiz], sit_quiz: SitQuiz
+) -> None:
+    course, form, question, right, _wrong = course_with_scored_quiz(
+        pass_percentage=None
+    )
+    Form.objects.filter(pk=form.pk).update(max_attempts=1)
+    form.refresh_from_db()
+    record: CourseProgress = CourseProgressFactory(course=course)
+    collection_item = ContentCollectionItem.objects.get(
+        collection_id=course.id, child_id=form.id
+    )
+    sit_quiz(record, form, question, right)
+
+    decision = attempt_decision(record, collection_item, form, DECIDED_AT)
+
+    assert decision.refusal == AttemptRefusal.NO_ATTEMPTS_LEFT
+
+
+@pytest.mark.django_db
+def test_a_quiz_without_a_cap_reports_its_sittings_and_no_refusal(
+    scored_placement: tuple[
+        CourseProgress, ContentCollectionItem, Form, FormQuestion, QuestionOption
+    ],
+    sit_quiz: SitQuiz,
+) -> None:
+    record, collection_item, form, question, right = scored_placement
+    sit_quiz(record, form, question, right)
+    sit_quiz(record, form, question, right)
+
+    decision = attempt_decision(record, collection_item, form, DECIDED_AT)
+
+    assert (decision.used, decision.left, decision.refusal) == (2, None, None)
+
+
+@pytest.mark.django_db
+def test_a_second_placement_of_the_form_starts_from_zero(
+    capped_placement: CappedPlacement, sit_quiz: SitQuiz
+) -> None:
+    record, _collection_item, form, question, right = capped_placement
+    sit_quiz(record, form, question, right)
+    other_course = CourseFactory()
+    other_item: ContentCollectionItem = ContentCollectionItemFactory(
+        collection_object=other_course, child_object=form, order=0
+    )
+    other_record: CourseProgress = CourseProgressFactory(
+        course=other_course, learner=record.learner
+    )
+
+    decision = attempt_decision(other_record, other_item, form, DECIDED_AT)
+
+    assert decision.used == 0
+
+
+@pytest.mark.django_db
+def test_a_new_record_for_the_same_learner_and_course_starts_from_zero(
+    capped_placement: CappedPlacement, sit_quiz: SitQuiz
+) -> None:
+    record, collection_item, form, question, right = capped_placement
+    sit_quiz(record, form, question, right)
+    new_record: CourseProgress = CourseProgressFactory(course=record.course)
+
+    decision = attempt_decision(new_record, collection_item, form, DECIDED_AT)
+
+    assert decision.used == 0
+
+
+@pytest.mark.django_db
+def test_start_attempt_at_the_cap_raises_and_writes_nothing(
+    capped_placement: CappedPlacement, sit_quiz: SitQuiz
+) -> None:
+    record, collection_item, form, question, right = capped_placement
+    sit_quiz(record, form, question, right)
+    sit_quiz(record, form, question, right)
+    written = (
+        FormProgress.objects.count(),
+        CourseFormAttempt.objects.count(),
+        FormDeclaration.objects.count(),
+    )
+
+    with pytest.raises(AttemptRefused) as refused:
+        start_attempt(record, collection_item, declaration=_unsaved_declaration())
+
+    assert refused.value.decision.refusal == AttemptRefusal.NO_ATTEMPTS_LEFT
+    assert (
+        FormProgress.objects.count(),
+        CourseFormAttempt.objects.count(),
+        FormDeclaration.objects.count(),
+    ) == written
+
+
+@pytest.mark.django_db
+def test_start_attempt_at_the_cap_returns_an_open_sitting(
+    capped_placement: CappedPlacement, sit_quiz: SitQuiz
+) -> None:
+    record, collection_item, form, question, right = capped_placement
+    sit_quiz(record, form, question, right)
+    sit_quiz(record, form, question, right)
+    open_sitting = get_or_create_incomplete(record, collection_item)
+
+    resumed = start_attempt(record, collection_item)
+
+    assert resumed.pk == open_sitting.pk

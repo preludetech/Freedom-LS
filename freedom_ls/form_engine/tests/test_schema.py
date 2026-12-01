@@ -851,3 +851,52 @@ def test_a_time_limit_on_a_non_quiz_form_is_rejected(strategy: str) -> None:
 def test_a_time_limit_of_zero_or_less_is_rejected(minutes: int) -> None:
     with pytest.raises(ValidationError):
         Form.model_validate(_quiz_with_limit(time_limit_minutes=minutes))
+
+
+def test_max_attempts_defaults_to_no_limit() -> None:
+    form = Form.model_validate(_quiz_with_limit())
+
+    assert form.max_attempts == 0
+
+
+def test_a_quiz_form_accepts_max_attempts() -> None:
+    form = Form.model_validate(_quiz_with_limit(max_attempts=3))
+
+    assert form.max_attempts == 3
+
+
+@pytest.mark.parametrize("strategy", ["UNSCORED", "CATEGORY_VALUE_SUM"])
+def test_max_attempts_on_a_non_quiz_form_is_rejected(strategy: str) -> None:
+    with pytest.raises(
+        ValidationError,
+        match="max_attempts should only be set when strategy is QUIZ",
+    ):
+        Form.model_validate(
+            {
+                "content_type": "FORM",
+                "file_path": "forms/survey/form.md",
+                "title": "Survey",
+                "strategy": strategy,
+                "max_attempts": 3,
+            }
+        )
+
+
+def test_a_zero_max_attempts_on_a_non_quiz_form_is_accepted() -> None:
+    form = Form.model_validate(
+        {
+            "content_type": "FORM",
+            "file_path": "forms/survey/form.md",
+            "title": "Survey",
+            "strategy": "UNSCORED",
+            "max_attempts": 0,
+        }
+    )
+
+    assert form.max_attempts == 0
+
+
+@pytest.mark.parametrize("value", [32768, -1, True, 2.0])
+def test_an_invalid_max_attempts_is_rejected(value: object) -> None:
+    with pytest.raises(ValidationError):
+        Form.model_validate(_quiz_with_limit(max_attempts=value))

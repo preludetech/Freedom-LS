@@ -114,12 +114,16 @@ from freedom_ls.learner_management.queries import (
     own_organisation_for_course,
 )
 from freedom_ls.learner_progress.attempts import (
+    AttemptDecision,
+    AttemptRefused,
+    attempt_decision,
     close_left_signed_sitting,
     completed_attempts,
     finalise_stale_incomplete,
     get_latest_incomplete,
     sittings_at_placement,
     start_attempt,
+    start_refusal,
 )
 from freedom_ls.learner_progress.models import CourseProgress, TopicProgress
 from freedom_ls.learner_progress.queries import (
@@ -2018,6 +2022,18 @@ def view_topic(
     return render(request, "learner_interface/course_topic.html", context)
 
 
+def _page_attempt_decision(
+    course_progress: CourseProgress | None,
+    collection_item: ContentCollectionItem,
+    form: Form,
+) -> AttemptDecision | None:
+    """The decision a page shows. None for a form that is not an
+    attempt-limited quiz, which keeps its pages free of the extra query."""
+    if course_progress is None or not form.is_attempt_limited():
+        return None
+    return attempt_decision(course_progress, collection_item, form, timezone.now())
+
+
 def view_form(
     request,
     form,
@@ -2058,6 +2074,8 @@ def view_form(
             incomplete_form_progress, current_path(incomplete_form_progress)
         )
 
+    decision = _page_attempt_decision(course_progress, collection_item, form)
+
     # Determine which buttons to show
     buttons = (
         []
@@ -2067,12 +2085,14 @@ def view_form(
             incomplete_form_progress=incomplete_form_progress,
             completed_form_progress=completed_form_progress,
             is_last_item=is_last_item,
+            decision=decision,
         )
     )
 
     context = {
         "course": course,
         "form": form,
+        "attempt_decision": decision,
         "incomplete_form_progress": incomplete_form_progress,
         "completed_form_progress": completed_form_progress,
         "index": index,
@@ -2097,6 +2117,12 @@ class FormStartGate:
     course_progress: CourseProgress | None
     decision: CourseAccessDecision
     course_index: PlayerCourseIndex | None
+
+
+def _start_page_redirect(course_slug: str, index: int) -> HttpResponseRedirect:
+    return redirect(
+        "learner_interface:view_course_item", course_slug=course_slug, index=index
+    )
 
 
 def _form_start_gate(request: HttpRequest, course: Course, index: int) -> FormStartGate:
@@ -2135,13 +2161,10 @@ def _form_start_gate(request: HttpRequest, course: Course, index: int) -> FormSt
         # Nothing grants this learner the course, so there is no record to
         # attempt the form in. Send them back to the read-only start screen
         # rather than mint an attempt with no record behind it.
-        return refused(
-            redirect(
-                "learner_interface:view_course_item",
-                course_slug=course.slug,
-                index=index,
-            )
-        )
+        return refused(_start_page_redirect(course.slug, index))
+    # Advisory: start_attempt asks again under the lock.
+    if start_refusal(course_progress, collection_item, timezone.now()) is not None:
+        return refused(_start_page_redirect(course.slug, index))
     return FormStartGate(None, collection_item, course_progress, decision, course_index)
 
 
@@ -2207,11 +2230,14 @@ def form_start(request: HttpRequest, course_slug: str, index: int) -> HttpRespon
     else:
         # Finalise a stale incomplete attempt (submit-on-exit forms only), then resume
         # or create the sitting, serialised per record so concurrent starts share one.
-        form_progress = start_attempt(
-            course_progress,
-            collection_item,
-            kept_if_untouched_since=_latest_pause_start(course_progress),
-        )
+        try:
+            form_progress = start_attempt(
+                course_progress,
+                collection_item,
+                kept_if_untouched_since=_latest_pause_start(course_progress),
+            )
+        except AttemptRefused:
+            return _start_page_redirect(course_slug, index)
     ensure_served_paper(form_progress)
     return _form_page_redirect(course_slug, index, form_progress)
 
@@ -2258,16 +2284,19 @@ def form_declaration(
     elif request.method == "POST":
         # A PermissionDenied from the client IP lookup propagates as a 403.
         ip = get_client_ip(request)
-        form_progress = start_attempt(
-            course_progress,
-            collection_item,
-            kept_if_untouched_since=_latest_pause_start(course_progress),
-            declaration=FormDeclaration(
-                declaration_text=text,
-                typed_name=declaration_form.cleaned_data["typed_name"],
-                ip_address=ip or None,
-            ),
-        )
+        try:
+            form_progress = start_attempt(
+                course_progress,
+                collection_item,
+                kept_if_untouched_since=_latest_pause_start(course_progress),
+                declaration=FormDeclaration(
+                    declaration_text=text,
+                    typed_name=declaration_form.cleaned_data["typed_name"],
+                    ip_address=ip or None,
+                ),
+            )
+        except AttemptRefused:
+            return _start_page_redirect(course_slug, index)
         ensure_served_paper(form_progress)
         return _form_page_redirect(course_slug, index, form_progress)
 

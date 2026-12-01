@@ -50,6 +50,8 @@
             {% comment %}=== PREVIOUS ATTEMPTS ==={% endcomment %}
             {% include "learner_interface/partials/exam_previous_attempts.html" %}
 
+            {% include "learner_interface/partials/attempt_decision.html" with page="start" %}
+
             {% comment %}=== CTA ==={% endcomment %}
             {% if not paused %}
             {% if form.time_limit_minutes %}

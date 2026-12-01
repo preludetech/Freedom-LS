@@ -7204,6 +7204,23 @@ def test_removing_time_limit_minutes_clears_it_on_the_next_load(
     assert reloaded.time_limit_minutes is None
 
 
+@pytest.mark.django_db
+def test_removing_max_attempts_resets_it_on_the_next_load(
+    make_temp_file: Callable[[str, str], Path], mock_site_context: Site
+) -> None:
+    capped = _save_quiz(
+        make_temp_file, mock_site_context, _QUIZ_FRONT_MATTER + "max_attempts: 3\n"
+    )
+    assert capped.max_attempts == 3
+
+    reloaded = _save_quiz(
+        make_temp_file, mock_site_context, _QUIZ_FRONT_MATTER + f"uuid: {capped.id}\n"
+    )
+
+    assert reloaded.pk == capped.pk
+    assert reloaded.max_attempts == 0
+
+
 # Question versions.
 
 _VERSIONED_QUESTION_UUID = "50000000-0000-0000-0000-000000000001"

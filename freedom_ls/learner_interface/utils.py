@@ -28,6 +28,7 @@ from freedom_ls.deadlines.resolver import NO_DEADLINE, CourseDeadlines
 from freedom_ls.form_engine.models import Form, FormProgress, FormStrategy
 from freedom_ls.form_engine.queries import quiz_verdict
 from freedom_ls.learner_management.queries import is_registered_for_course_expression
+from freedom_ls.learner_progress.attempts import AttemptDecision, AttemptRefusal
 from freedom_ls.learner_progress.models import (
     CourseFormAttempt,
     CourseProgress,
@@ -946,13 +947,16 @@ def form_start_page_buttons(
     incomplete_form_progress: FormProgress | None,
     completed_form_progress: QuerySet[FormProgress],
     is_last_item: bool,
-) -> list[dict[str, str]]:
+    *,
+    decision: AttemptDecision | None,
+) -> list[dict[str, str | bool]]:
     """
     Determine which buttons to show on the form start page.
 
-    Returns a list of button dicts with 'text' and 'action' keys.
+    Returns a list of button dicts with 'text' and 'action' keys. `decision` is
+    the attempt limit's verdict for an attempt-limited quiz, None for any other form.
     """
-    buttons = []
+    buttons: list[dict[str, str | bool]] = []
 
     # If user has incomplete progress, show Continue button
     if incomplete_form_progress:
@@ -966,7 +970,9 @@ def form_start_page_buttons(
         # A failed quiz offers only a retry: the item after it is BLOCKED, so a
         # Next button here would bounce the learner to the course detail page.
         if quiz_verdict(form, latest_completed) is False:
-            buttons.append({"text": "Try Again", "action": "try_again"})
+            refusal = decision.refusal if decision is not None else None
+            if refusal != AttemptRefusal.NO_ATTEMPTS_LEFT:
+                buttons.append({"text": "Try Again", "action": "try_again"})
         elif is_last_item:
             buttons.append({"text": "Finish Course", "action": "finish_course"})
         else:
