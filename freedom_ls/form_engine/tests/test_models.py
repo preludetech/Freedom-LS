@@ -2231,19 +2231,23 @@ def test_answered_options_of_an_unpinned_answer_cost_no_query_when_prefetched(
 
 @pytest.mark.django_db
 @pytest.mark.parametrize(
-    ("strategy", "max_attempts", "expected"),
+    ("strategy", "max_attempts", "waits", "expected"),
     [
-        (FormStrategy.QUIZ, 2, True),
-        (FormStrategy.QUIZ, 0, False),
-        (FormStrategy.UNSCORED, 2, False),
+        (FormStrategy.QUIZ, 2, [], True),
+        (FormStrategy.QUIZ, 0, [], False),
+        (FormStrategy.QUIZ, 0, [5], True),
+        (FormStrategy.UNSCORED, 2, [], False),
     ],
 )
-def test_is_attempt_limited_follows_strategy_and_cap(
+def test_is_attempt_limited_follows_strategy_cap_and_waits(
     mock_site_context: Site,
     strategy: FormStrategy,
     max_attempts: int,
+    waits: list[int],
     expected: bool,
 ) -> None:
-    form = FormFactory(strategy=strategy, max_attempts=max_attempts)
+    form = FormFactory(
+        strategy=strategy, max_attempts=max_attempts, retry_wait_minutes=waits
+    )
 
     assert form.is_attempt_limited() is expected

@@ -13,6 +13,20 @@ register = template.Library()
 FORMATS = ("", "short")
 
 
+@register.filter
+def wait_duration(seconds: int) -> str:
+    """Seconds as the wait countdown shows them: "2 h 15 min" from an hour,
+    "14 min 5 s" under an hour, "45 s" under a minute. The browser's countdown
+    formats the same way, so the page reads the same with or without it."""
+    hours, rest = divmod(seconds, 3600)
+    minutes, secs = divmod(rest, 60)
+    if hours:
+        return f"{hours} h {minutes} min"
+    if minutes:
+        return f"{minutes} min {secs} s"
+    return f"{secs} s"
+
+
 @register.simple_tag(takes_context=True)
 def local_time(
     context: Context, value: datetime, format: Literal["", "short"] = ""

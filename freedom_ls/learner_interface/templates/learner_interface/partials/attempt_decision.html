@@ -5,6 +5,7 @@ form, which renders nothing), page ("start" or "results"), paused and
 item_class. No wrapper element: a branch that has nothing to say emits nothing,
 and the including page spaces what is emitted.
 {% endcomment %}
+{% load time_tags %}
 {% if attempt_decision %}
     {% if attempt_decision.refusal == "passed" %}
         {% if page == "start" %}
@@ -19,4 +20,27 @@ and the including page spaces what is emitted.
             Attempts: {{ attempt_decision.used }} of {{ attempt_decision.max_attempts }} used, {{ attempt_decision.left }} left.
         </p>
     {% endif %}
+    {% if attempt_decision.refusal == "waiting" and not paused %}
+        <p id="attempt-wait-reason" class="text-left {{ item_class }}" data-testid="attempt-wait-reason">
+            You can try again at {% local_time attempt_decision.opens_at %} (in {{ attempt_decision.remaining_seconds|wait_duration }}).
+        </p>
+    {% endif %}
 {% endif %}
+
+{% partialdef attempt-retry-button %}
+{% comment %}
+A real submit button, so it can be disabled and still start the sitting with
+a plain GET once it is enabled. Reads action_url, label and testid.
+{% endcomment %}
+<form method="get" action="{{ action_url }}">
+    <c-button type="submit"
+              disabled="disabled"
+              id="attempt-retry-button"
+              aria_describedby="attempt-wait-reason"
+              icon_left="retry"
+              size="small"
+              data-testid="{{ testid }}">
+        {{ label }}
+    </c-button>
+</form>
+{% endpartialdef %}

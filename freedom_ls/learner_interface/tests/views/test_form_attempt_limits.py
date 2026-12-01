@@ -3,18 +3,22 @@ that starts one, and its start page says how many are left."""
 
 from __future__ import annotations
 
+import datetime
 from typing import cast
 
 import lxml.html
 import pytest
+import time_machine
 
 from django.http import HttpResponse
 from django.test import Client
 from django.urls import reverse
+from django.utils import timezone
 
 from freedom_ls.accounts.factories import UserFactory
 from freedom_ls.accounts.models import User
 from freedom_ls.content_engine.models import Course
+from freedom_ls.deadlines.factories import CoursePauseFactory
 from freedom_ls.form_engine.declarations import declaration_text_hash
 from freedom_ls.form_engine.factories import (
     FormFactory,
@@ -31,6 +35,7 @@ from freedom_ls.form_engine.models import (
 from freedom_ls.learner_interface.tests.helpers import course_with_form, form_attempt
 from freedom_ls.learner_management.tests.helpers import register_user_for_course
 from freedom_ls.learner_progress.models import CourseFormAttempt
+from freedom_ls.learner_progress.tests.helpers import course_progress_record
 
 MAX_ATTEMPTS = 2
 
@@ -243,3 +248,112 @@ def test_the_start_page_after_a_pass_shows_the_passed_note_and_no_count_on_every
 
     assert "attempt-passed-note" in first & second
     assert "attempt-count" not in first | second
+
+
+WAIT_MINUTES = 30
+DURING_THE_WAIT = datetime.timedelta(minutes=10)
+AFTER_THE_WAIT = datetime.timedelta(minutes=WAIT_MINUTES + 1)
+
+
+def _waiting_course(client: Client) -> tuple[Course, User]:
+    """A quiz with a wait and a learner whose one failed sitting just completed."""
+    form = _quiz(retry_wait_minutes=[WAIT_MINUTES])
+    course, user = _learner_course(client, form)
+    form_attempt(
+        course,
+        user,
+        form,
+        scores={"score": 0, "max_score": 1},
+        completed_time=timezone.now(),
+    )
+    return course, user
+
+
+def _after(delay: datetime.timedelta) -> time_machine.travel:
+    """The clock moved on by `delay`, so a login session stays valid."""
+    return time_machine.travel(timezone.now() + delay)
+
+
+def _try_again_button(response: HttpResponse) -> lxml.html.HtmlElement:
+    tree = lxml.html.fromstring(response.content)
+    return tree.xpath("//*[@data-testid='try-again-button']")[0]
+
+
+@pytest.mark.django_db
+def test_form_start_during_a_wait_redirects_to_the_start_page_and_writes_nothing(
+    mock_site_context: object, client: Client
+) -> None:
+    course, _user = _waiting_course(client)
+    written = _written()
+
+    with _after(DURING_THE_WAIT):
+        response = client.get(
+            reverse("learner_interface:form_start", kwargs=_kwargs(course))
+        )
+
+    assert _location(response) == _start_page_url(course)
+    assert _written() == written
+
+
+@pytest.mark.django_db
+def test_the_start_page_during_a_wait_shows_the_reason_and_a_disabled_try_again_button(
+    mock_site_context: object, client: Client
+) -> None:
+    course, _user = _waiting_course(client)
+
+    with _after(DURING_THE_WAIT):
+        response = client.get(_start_page_url(course))
+
+    button = _try_again_button(response)
+    form_element = button.getparent()
+    while form_element.tag != "form":
+        form_element = form_element.getparent()
+    assert "attempt-wait-reason" in _testids(response)
+    assert (
+        button.tag,
+        button.get("id"),
+        button.get("disabled"),
+        button.get("aria-describedby"),
+        form_element.get("method"),
+        form_element.get("action"),
+    ) == (
+        "button",
+        "attempt-retry-button",
+        "disabled",
+        "attempt-wait-reason",
+        "get",
+        reverse("learner_interface:form_start", kwargs=_kwargs(course)),
+    )
+
+
+@pytest.mark.django_db
+def test_the_start_page_after_the_wait_shows_the_try_again_link_and_no_wait_line(
+    mock_site_context: object, client: Client
+) -> None:
+    course, _user = _waiting_course(client)
+
+    with _after(AFTER_THE_WAIT):
+        response = client.get(_start_page_url(course))
+
+    link = _try_again_button(response)
+    assert (link.tag, link.get("href")) == (
+        "a",
+        reverse("learner_interface:form_start", kwargs=_kwargs(course)),
+    )
+    assert "attempt-wait-reason" not in _testids(response)
+
+
+@pytest.mark.django_db
+def test_a_paused_learner_mid_wait_is_sent_to_the_detail_page_with_no_wait_line_or_button(
+    mock_site_context: object, client: Client
+) -> None:
+    course, user = _waiting_course(client)
+    CoursePauseFactory(course_progress=course_progress_record(course, user))
+
+    with _after(DURING_THE_WAIT):
+        response = client.get(_start_page_url(course))
+
+    assert response.status_code == 302
+    assert _location(response) == reverse(
+        "learner_interface:course_detail", kwargs={"course_slug": course.slug}
+    )

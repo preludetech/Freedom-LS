@@ -971,7 +971,11 @@ def form_start_page_buttons(
         # Next button here would bounce the learner to the course detail page.
         if quiz_verdict(form, latest_completed) is False:
             refusal = decision.refusal if decision is not None else None
-            if refusal != AttemptRefusal.NO_ATTEMPTS_LEFT:
+            if refusal == AttemptRefusal.WAITING:
+                buttons.append(
+                    {"text": "Try Again", "action": "try_again", "wait": True}
+                )
+            elif refusal != AttemptRefusal.NO_ATTEMPTS_LEFT:
                 buttons.append({"text": "Try Again", "action": "try_again"})
         elif is_last_item:
             buttons.append({"text": "Finish Course", "action": "finish_course"})

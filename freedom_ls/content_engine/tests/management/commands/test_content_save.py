@@ -7221,6 +7221,25 @@ def test_removing_max_attempts_resets_it_on_the_next_load(
     assert reloaded.max_attempts == 0
 
 
+@pytest.mark.django_db
+def test_removing_retry_wait_minutes_resets_it_on_the_next_load(
+    make_temp_file: Callable[[str, str], Path], mock_site_context: Site
+) -> None:
+    waiting = _save_quiz(
+        make_temp_file,
+        mock_site_context,
+        _QUIZ_FRONT_MATTER + "retry_wait_minutes: [5, 10]\n",
+    )
+    assert waiting.retry_wait_minutes == [5, 10]
+
+    reloaded = _save_quiz(
+        make_temp_file, mock_site_context, _QUIZ_FRONT_MATTER + f"uuid: {waiting.id}\n"
+    )
+
+    assert reloaded.pk == waiting.pk
+    assert reloaded.retry_wait_minutes == []
+
+
 # Question versions.
 
 _VERSIONED_QUESTION_UUID = "50000000-0000-0000-0000-000000000001"

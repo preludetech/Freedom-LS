@@ -13,6 +13,7 @@ from typing import cast
 from unittest.mock import patch
 
 import pytest
+import time_machine
 
 from django.db import DatabaseError
 from django.db.models import Model
@@ -1017,3 +1018,219 @@ def test_two_concurrent_starts_after_the_last_sitting_went_stale_are_both_refuse
     assert [type(outcome) for outcome in outcomes] == [AttemptRefused] * 2
     assert FormProgress.objects.count() == sittings_before
     assert stale.completed_time is not None
+
+
+# The wait after a failed sitting.
+
+WAITS = [10, 30, 60]
+
+
+@pytest.fixture
+def waiting_placement(
+    course_with_scored_quiz: Callable[..., ScoredQuiz],
+) -> CappedPlacement:
+    """A scored quiz with no cap that makes a learner wait 10, 30, then 60 minutes."""
+    course, form, question, right, _wrong = course_with_scored_quiz()
+    Form.objects.filter(pk=form.pk).update(retry_wait_minutes=WAITS)
+    form.refresh_from_db()
+    record: CourseProgress = CourseProgressFactory(course=course)
+    return _placement(record, course, form, question, right)
+
+
+def _sit_at(
+    sit_quiz: SitQuiz,
+    placement: CappedPlacement,
+    *,
+    passed: bool,
+    completed: datetime,
+) -> FormProgress:
+    """A sitting completed at `completed`, answered right or wrong."""
+    record, _collection_item, form, question, right = placement
+    option = right if passed else question.options.get(correct=False)
+    sitting = sit_quiz(record, form, question, option)
+    FormProgress.objects.filter(pk=sitting.pk).update(completed_time=completed)
+    return sitting
+
+
+def _fail_failures_ending_at(
+    sit_quiz: SitQuiz,
+    placement: CappedPlacement,
+    failures: int,
+    last_completed: datetime,
+) -> None:
+    for index in range(failures):
+        _sit_at(
+            sit_quiz,
+            placement,
+            passed=False,
+            completed=last_completed - timedelta(days=failures - 1 - index),
+        )
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize(
+    ("failures", "wait_minutes"),
+    [(1, 10), (2, 30), (3, 60), (4, 60)],
+)
+def test_the_nth_failure_waits_the_nth_entry_and_the_last_entry_repeats(
+    waiting_placement: CappedPlacement,
+    sit_quiz: SitQuiz,
+    failures: int,
+    wait_minutes: int,
+) -> None:
+    record, collection_item, form, *_ = waiting_placement
+    _fail_failures_ending_at(sit_quiz, waiting_placement, failures, DECIDED_AT)
+
+    decision = attempt_decision(record, collection_item, form, DECIDED_AT)
+
+    assert decision.refusal == AttemptRefusal.WAITING
+    assert decision.opens_at == DECIDED_AT + timedelta(minutes=wait_minutes)
+
+
+@pytest.mark.django_db
+def test_a_wait_with_no_time_left_is_open(
+    waiting_placement: CappedPlacement, sit_quiz: SitQuiz
+) -> None:
+    record, collection_item, form, *_ = waiting_placement
+    _sit_at(
+        sit_quiz,
+        waiting_placement,
+        passed=False,
+        completed=DECIDED_AT - timedelta(minutes=WAITS[0]),
+    )
+
+    decision = attempt_decision(record, collection_item, form, DECIDED_AT)
+
+    assert (decision.refusal, decision.opens_at) == (None, None)
+
+
+@pytest.mark.django_db
+def test_remaining_seconds_rounds_a_fraction_up(
+    waiting_placement: CappedPlacement, sit_quiz: SitQuiz
+) -> None:
+    record, collection_item, form, *_ = waiting_placement
+    _sit_at(
+        sit_quiz,
+        waiting_placement,
+        passed=False,
+        completed=DECIDED_AT - timedelta(minutes=WAITS[0]) + timedelta(seconds=0.4),
+    )
+
+    decision = attempt_decision(record, collection_item, form, DECIDED_AT)
+
+    assert decision.remaining_seconds == 1
+
+
+@pytest.mark.django_db
+def test_a_latest_sitting_with_no_verdict_ends_the_wait(
+    course_with_scored_quiz: Callable[..., ScoredQuiz], sit_quiz: SitQuiz
+) -> None:
+    course, form, question, right, _wrong = course_with_scored_quiz(
+        pass_percentage=None
+    )
+    Form.objects.filter(pk=form.pk).update(retry_wait_minutes=WAITS)
+    form.refresh_from_db()
+    record: CourseProgress = CourseProgressFactory(course=course)
+    placement = _placement(record, course, form, question, right)
+    sit_quiz(record, form, question, right)
+
+    decision = attempt_decision(record, placement[1], form, DECIDED_AT)
+
+    assert decision.refusal is None
+
+
+@pytest.mark.django_db
+def test_a_cap_and_a_wait_both_due_report_no_attempts_left_with_no_opening_time(
+    waiting_placement: CappedPlacement, sit_quiz: SitQuiz
+) -> None:
+    record, collection_item, form, *_ = waiting_placement
+    Form.objects.filter(pk=form.pk).update(max_attempts=1)
+    form.refresh_from_db()
+    _sit_at(sit_quiz, waiting_placement, passed=False, completed=DECIDED_AT)
+
+    decision = attempt_decision(record, collection_item, form, DECIDED_AT)
+
+    assert (decision.refusal, decision.opens_at) == (
+        AttemptRefusal.NO_ATTEMPTS_LEFT,
+        None,
+    )
+
+
+@pytest.mark.django_db
+def test_failures_are_counted_per_placement(
+    waiting_placement: CappedPlacement, sit_quiz: SitQuiz
+) -> None:
+    record, _collection_item, form, question, right = waiting_placement
+    _fail_failures_ending_at(
+        sit_quiz, waiting_placement, 2, DECIDED_AT - timedelta(days=5)
+    )
+    other_course = CourseFactory()
+    other_item: ContentCollectionItem = ContentCollectionItemFactory(
+        collection_object=other_course, child_object=form, order=0
+    )
+    other_record: CourseProgress = CourseProgressFactory(
+        course=other_course, learner=record.learner
+    )
+    other_placement = (other_record, other_item, form, question, right)
+    _sit_at(sit_quiz, other_placement, passed=False, completed=DECIDED_AT)
+
+    decision = attempt_decision(other_record, other_item, form, DECIDED_AT)
+
+    assert decision.opens_at == DECIDED_AT + timedelta(minutes=WAITS[0])
+
+
+@pytest.mark.django_db
+def test_failures_are_counted_per_course_progress_record(
+    waiting_placement: CappedPlacement, sit_quiz: SitQuiz
+) -> None:
+    record, collection_item, form, question, right = waiting_placement
+    _fail_failures_ending_at(
+        sit_quiz, waiting_placement, 2, DECIDED_AT - timedelta(days=5)
+    )
+    new_record: CourseProgress = CourseProgressFactory(course=record.course)
+    new_placement = (new_record, collection_item, form, question, right)
+    _sit_at(sit_quiz, new_placement, passed=False, completed=DECIDED_AT)
+
+    decision = attempt_decision(new_record, collection_item, form, DECIDED_AT)
+
+    assert decision.opens_at == DECIDED_AT + timedelta(minutes=WAITS[0])
+
+
+@pytest.mark.django_db
+def test_a_time_expired_failure_starts_the_wait_at_its_expiry(
+    waiting_placement: CappedPlacement,
+) -> None:
+    record, collection_item, form, *_ = waiting_placement
+    Form.objects.filter(pk=form.pk).update(time_limit_minutes=5)
+    form.refresh_from_db()
+    sitting = get_or_create_incomplete(record, collection_item)
+    started = DECIDED_AT - timedelta(hours=1)
+    FormProgress.objects.filter(pk=sitting.pk).update(start_time=started)
+    sitting = FormProgress.objects.get(pk=sitting.pk)
+
+    with time_machine.travel(DECIDED_AT):
+        assert sitting.complete_if_expired(timezone.now())
+
+    expiry = started + timedelta(minutes=5)
+    decision = attempt_decision(
+        record, collection_item, form, expiry + timedelta(minutes=1)
+    )
+    assert decision.opens_at == expiry + timedelta(minutes=WAITS[0])
+
+
+@pytest.mark.django_db
+def test_start_attempt_during_a_wait_raises_and_writes_nothing(
+    waiting_placement: CappedPlacement, sit_quiz: SitQuiz
+) -> None:
+    record, collection_item, *_ = waiting_placement
+    _sit_at(sit_quiz, waiting_placement, passed=False, completed=timezone.now())
+    written = (FormProgress.objects.count(), CourseFormAttempt.objects.count())
+
+    with pytest.raises(AttemptRefused) as refused:
+        start_attempt(record, collection_item)
+
+    assert refused.value.decision.refusal == AttemptRefusal.WAITING
+    assert (
+        FormProgress.objects.count(),
+        CourseFormAttempt.objects.count(),
+    ) == written

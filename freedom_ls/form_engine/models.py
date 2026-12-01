@@ -161,6 +161,16 @@ class Form(TitledContent, MarkdownContent):
         ),
     )
 
+    retry_wait_minutes = models.JSONField(
+        default=list,
+        blank=True,
+        help_text=_(
+            "Minutes a learner waits after a failed sitting of a quiz before the next one may start. "
+            "Entry N applies after the Nth failed sitting, and the last entry repeats after that. "
+            "If empty (default), there is no wait."
+        ),
+    )
+
     class Meta:
         constraints = [
             models.UniqueConstraint(
@@ -174,7 +184,9 @@ class Form(TitledContent, MarkdownContent):
     def is_attempt_limited(self) -> bool:
         """Whether this is a quiz that caps sittings or makes a learner wait
         after a failed one."""
-        return self.strategy == FormStrategy.QUIZ and self.max_attempts > 0
+        return self.strategy == FormStrategy.QUIZ and (
+            self.max_attempts > 0 or bool(self.retry_wait_minutes)
+        )
 
     def effective_declaration_text(self) -> str:
         """The author's own declaration when set, else the site-wide default."""

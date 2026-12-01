@@ -75,6 +75,9 @@
                                   size="small">
                             {{ button.text }}
                         </c-button>
+                    {% elif button.action == "try_again" and button.wait %}
+                        {% url 'learner_interface:form_start' course.slug index as retry_url %}
+                        {% include "learner_interface/partials/attempt_decision.html#attempt-retry-button" with action_url=retry_url label=button.text testid="try-again-button" %}
                     {% elif button.action == "try_again" %}
                         <c-button href="{% url 'learner_interface:form_start' course.slug index %}"
                                   data-testid="try-again-button"

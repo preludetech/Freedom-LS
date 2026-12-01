@@ -15,6 +15,7 @@ apart, and it cannot tell a course attempt from a standalone one.
 
 from __future__ import annotations
 
+import math
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 from enum import StrEnum
@@ -221,6 +222,19 @@ class AttemptRefused(Exception):  # noqa: N818
         self.decision = decision
 
 
+def _wait_ends(form: Form, sittings: list[FormProgress]) -> datetime | None:
+    """When the wait after the latest failed sitting ends. None when the form
+    has no waits or the latest sitting did not fail."""
+    waits = form.retry_wait_minutes
+    if not waits or not sittings or quiz_verdict(form, sittings[0]) is not False:
+        return None
+    # Entry N follows the Nth failure at this placement, and the last entry
+    # repeats for every failure after the list runs out.
+    failures = sum(1 for sitting in sittings if quiz_verdict(form, sitting) is False)
+    wait = waits[min(failures, len(waits)) - 1]
+    return cast("datetime", sittings[0].completed_time) + timedelta(minutes=wait)
+
+
 def attempt_decision(
     course_progress: CourseProgress,
     collection_item: ContentCollectionItem,
@@ -238,14 +252,26 @@ def attempt_decision(
     # A pass is checked first: passing as the last allowed sitting reads as
     # passed, not as out of attempts.
     latest_verdict = quiz_verdict(form, sittings[0]) if sittings else None
+    # The wait is only worked out when it can be the reason, so opens_at is
+    # None under every other refusal.
+    opens_at: datetime | None = None
     if latest_verdict is True:
         refusal = AttemptRefusal.PASSED
     elif left == 0:
         refusal = AttemptRefusal.NO_ATTEMPTS_LEFT
+    elif (wait_ends := _wait_ends(form, sittings)) is not None and now < wait_ends:
+        refusal = AttemptRefusal.WAITING
+        opens_at = wait_ends
     else:
         refusal = None
+    remaining_seconds = math.ceil((opens_at - now).total_seconds()) if opens_at else 0
     return AttemptDecision(
-        used=used, max_attempts=form.max_attempts, left=left, refusal=refusal
+        used=used,
+        max_attempts=form.max_attempts,
+        left=left,
+        opens_at=opens_at,
+        remaining_seconds=remaining_seconds,
+        refusal=refusal,
     )
 
 

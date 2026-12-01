@@ -3542,6 +3542,35 @@ def test_failed_latest_sitting_with_no_attempts_left_shows_no_buttons(
     assert buttons == []
 
 
+@pytest.mark.django_db
+def test_failed_latest_sitting_during_a_wait_shows_a_waiting_try_again(
+    mock_site_context,
+):
+    quiz = FormFactory(strategy=FormStrategy.QUIZ, quiz_pass_percentage=80)
+    completed_progress: FormProgress = FormProgressFactory(
+        form=quiz,
+        completed_time=timezone.now(),
+        scores={"score": 1, "max_score": 2},
+    )
+
+    buttons = form_start_page_buttons(
+        form=quiz,
+        incomplete_form_progress=None,
+        completed_form_progress=FormProgress.objects.filter(id=completed_progress.id),
+        is_last_item=False,
+        decision=AttemptDecision(
+            used=1,
+            max_attempts=0,
+            left=None,
+            opens_at=timezone.now(),
+            remaining_seconds=60,
+            refusal=AttemptRefusal.WAITING,
+        ),
+    )
+
+    assert buttons == [{"text": "Try Again", "action": "try_again", "wait": True}]
+
+
 # The quiz runner must let a learner tell a single-select question from a
 # multi-select one before they answer it. Under exact-set scoring a misread
 # multi-select scores zero, so the distinction is not decorative.

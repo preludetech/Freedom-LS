@@ -900,3 +900,37 @@ def test_a_zero_max_attempts_on_a_non_quiz_form_is_accepted() -> None:
 def test_an_invalid_max_attempts_is_rejected(value: object) -> None:
     with pytest.raises(ValidationError):
         Form.model_validate(_quiz_with_limit(max_attempts=value))
+
+
+def test_retry_wait_minutes_defaults_to_no_wait() -> None:
+    form = Form.model_validate(_quiz_with_limit())
+
+    assert form.retry_wait_minutes == []
+
+
+def test_retry_wait_minutes_on_a_non_quiz_form_is_rejected() -> None:
+    with pytest.raises(
+        ValidationError,
+        match="retry_wait_minutes should only be set when strategy is QUIZ",
+    ):
+        Form.model_validate(
+            {
+                "content_type": "FORM",
+                "file_path": "forms/survey/form.md",
+                "title": "Survey",
+                "strategy": "UNSCORED",
+                "retry_wait_minutes": [5],
+            }
+        )
+
+
+@pytest.mark.parametrize("value", [[0], [-1], [True], [1.5], []])
+def test_an_invalid_retry_wait_minutes_is_rejected(value: list[object]) -> None:
+    with pytest.raises(ValidationError):
+        Form.model_validate(_quiz_with_limit(retry_wait_minutes=value))
+
+
+def test_a_wait_list_without_a_cap_is_accepted() -> None:
+    form = Form.model_validate(_quiz_with_limit(retry_wait_minutes=[5], max_attempts=0))
+
+    assert form.retry_wait_minutes == [5]
