@@ -571,11 +571,20 @@ def _quiz_facts(
         if form.time_limit_minutes is None
         else format_quiz_time_limit(form.time_limit_minutes)
     )
+    attempts_allowed = str(form.max_attempts) if form.max_attempts else "No limit"
+    waits = form.retry_wait_minutes
+    waits_text = (
+        f"{', '.join(str(wait) for wait in waits)} minute{'' if waits == [1] else 's'}"
+        if waits
+        else "None"
+    )
     return [
         ("Pages", str(total_pages)),
         ("Questions", str(question_count)),
         ("Pass mark", pass_mark),
         ("Time limit", time_limit),
+        ("Attempts allowed", attempts_allowed),
+        ("Waits after a failed attempt", waits_text),
         ("Shows incorrect answers", yes_no(form.quiz_show_incorrect)),
         ("Submits on exit", yes_no(form.submit_on_exit)),
         ("Shuffle pages", yes_no(form.shuffle_pages)),

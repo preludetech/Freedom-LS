@@ -2115,6 +2115,8 @@ def test_a_multi_page_quiz_row_shows_its_facts_in_place_of_the_count_chips(
         "Questions": "2",
         "Pass mark": "80%",
         "Time limit": "None set",
+        "Attempts allowed": "No limit",
+        "Waits after a failed attempt": "None",
         "Shows incorrect answers": "Yes",
         "Submits on exit": "Yes",
         "Shuffle pages": "No",
@@ -2135,6 +2137,31 @@ def test_a_timed_quiz_row_shows_its_time_limit_in_words(
     document = _drawing_page_preview(staff_client, form, None)
 
     assert _quiz_facts_block(document)["Time limit"] == "1 hour 30 minutes"
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize(
+    ("max_attempts", "retry_wait_minutes", "attempts_allowed", "waits"),
+    [
+        (3, [60, 120, 150], "3", "60, 120, 150 minutes"),
+        (0, [], "No limit", "None"),
+    ],
+)
+def test_a_quiz_row_shows_its_attempt_limit_and_waits(
+    staff_client: Client,
+    max_attempts: int,
+    retry_wait_minutes: list[int],
+    attempts_allowed: str,
+    waits: str,
+) -> None:
+    form, _pages = _quiz(
+        1, max_attempts=max_attempts, retry_wait_minutes=retry_wait_minutes
+    )
+
+    facts = _quiz_facts_block(_drawing_page_preview(staff_client, form, None))
+
+    assert facts["Attempts allowed"] == attempts_allowed
+    assert facts["Waits after a failed attempt"] == waits
 
 
 @pytest.mark.django_db
