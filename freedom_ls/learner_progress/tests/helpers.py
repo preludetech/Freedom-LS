@@ -2,20 +2,24 @@
 
 from __future__ import annotations
 
+import threading
 from collections.abc import Sequence
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 from typing import cast
+from uuid import UUID
 
 import pytest
 
+from django.db import connection
 from django.db.models import Model
 from django.utils import timezone
 
 from freedom_ls.accounts import admin as accounts_admin
 from freedom_ls.accounts.models import User
 from freedom_ls.content_engine.factories import CourseFactory
-from freedom_ls.content_engine.models import Course
+from freedom_ls.content_engine.models import ContentCollectionItem, Course
 from freedom_ls.learner_management.factories import (
     CohortCourseRegistrationFactory,
     CohortFactory,
@@ -29,6 +33,7 @@ from freedom_ls.learner_management.models import (
 )
 from freedom_ls.learner_management.queries import learner_for_course
 from freedom_ls.learner_management.tests.helpers import register_user_for_course
+from freedom_ls.learner_progress.attempts import AttemptRefused, start_attempt
 from freedom_ls.learner_progress.factories import CourseProgressFactory
 from freedom_ls.learner_progress.models import CourseProgress
 from freedom_ls.learner_progress.utils import ensure_course_progress_record
@@ -206,3 +211,28 @@ def stub_unlinked(monkeypatch: pytest.MonkeyPatch, count: int) -> list[list[User
 
     monkeypatch.setattr(accounts_admin, "USER_ERASURE_UNLINKED_RECORDS", [collect])
     return calls
+
+
+def concurrent_starts(
+    record: CourseProgress, collection_item: ContentCollectionItem
+) -> list[UUID | AttemptRefused]:
+    """Run `start_attempt` for one record and placement in two threads released
+    together, and return each thread's outcome: the sitting's pk, or the
+    `AttemptRefused` it raised. Each thread closes its own connection."""
+    barrier = threading.Barrier(2)
+
+    def _start() -> UUID | AttemptRefused:
+        try:
+            barrier.wait()
+            return start_attempt(
+                CourseProgress._base_manager.get(pk=record.pk),
+                ContentCollectionItem._base_manager.get(pk=collection_item.pk),
+            ).pk
+        except AttemptRefused as refused:
+            return refused
+        finally:
+            connection.close()
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        futures = [pool.submit(_start) for _ in range(2)]
+        return [future.result() for future in futures]

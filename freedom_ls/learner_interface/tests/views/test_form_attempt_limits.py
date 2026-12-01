@@ -172,3 +172,36 @@ def test_a_signed_declaration_post_at_the_cap_redirects_to_the_start_page_and_wr
 
     assert _location(response) == _start_page_url(course)
     assert _written() == written
+
+
+def _declaration_quiz_at_the_cap(client: Client) -> Course:
+    form = _quiz(max_attempts=MAX_ATTEMPTS, requires_declaration=True)
+    course, user = _learner_course(client, form)
+    _use_up_sittings(course, user, form, MAX_ATTEMPTS)
+    return course
+
+
+@pytest.mark.django_db
+def test_form_declaration_at_the_cap_redirects_to_the_start_page(
+    mock_site_context: object, client: Client
+) -> None:
+    course = _declaration_quiz_at_the_cap(client)
+
+    response = client.get(
+        reverse("learner_interface:form_declaration", kwargs=_kwargs(course))
+    )
+
+    assert _location(response) == _start_page_url(course)
+
+
+@pytest.mark.django_db
+def test_form_start_of_a_declaration_quiz_at_the_cap_redirects_to_the_start_page(
+    mock_site_context: object, client: Client
+) -> None:
+    course = _declaration_quiz_at_the_cap(client)
+
+    response = client.get(
+        reverse("learner_interface:form_start", kwargs=_kwargs(course))
+    )
+
+    assert _location(response) == _start_page_url(course)

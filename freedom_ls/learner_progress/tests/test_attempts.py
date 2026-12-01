@@ -18,12 +18,13 @@ from django.db import DatabaseError
 from django.db.models import Model
 from django.utils import timezone
 
+from freedom_ls.accounts.factories import UserFactory
 from freedom_ls.content_engine.factories import (
     ContentCollectionItemFactory,
     CourseFactory,
     TopicFactory,
 )
-from freedom_ls.content_engine.models import ContentCollectionItem
+from freedom_ls.content_engine.models import ContentCollectionItem, Course
 from freedom_ls.form_engine.conditions import current_path
 from freedom_ls.form_engine.factories import (
     FormDeclarationFactory,
@@ -66,6 +67,10 @@ from freedom_ls.learner_progress.models import (
     CourseFormAttempt,
     CourseProgress,
     TopicProgress,
+)
+from freedom_ls.learner_progress.tests.helpers import (
+    concurrent_starts,
+    course_progress_record,
 )
 from freedom_ls.learner_progress.tests.quiz_fixtures import ScoredQuiz, SitQuiz
 from freedom_ls.tests.retire import retire
@@ -738,6 +743,30 @@ def capped_placement(
     Form.objects.filter(pk=form.pk).update(max_attempts=2)
     form.refresh_from_db()
     record: CourseProgress = CourseProgressFactory(course=course)
+    return _placement(record, course, form, question, right)
+
+
+@pytest.fixture
+def committed_capped_placement(
+    course_with_scored_quiz: Callable[..., ScoredQuiz],
+) -> CappedPlacement:
+    """The same placement for a test that commits. The record is the one the
+    registration signal mints on commit, so a second record is never inserted
+    for the same registration."""
+    course, form, question, right, _wrong = course_with_scored_quiz()
+    Form.objects.filter(pk=form.pk).update(max_attempts=2)
+    form.refresh_from_db()
+    record = course_progress_record(course, UserFactory())
+    return _placement(record, course, form, question, right)
+
+
+def _placement(
+    record: CourseProgress,
+    course: Course,
+    form: Form,
+    question: FormQuestion,
+    right: QuestionOption,
+) -> CappedPlacement:
     collection_item = ContentCollectionItem.objects.get(
         collection_id=course.id, child_id=form.id
     )
@@ -877,3 +906,68 @@ def test_start_attempt_at_the_cap_returns_an_open_sitting(
     resumed = start_attempt(record, collection_item)
 
     assert resumed.pk == open_sitting.pk
+
+
+def _stale_last_sitting(
+    capped_placement: CappedPlacement, sit_quiz: SitQuiz
+) -> FormProgress:
+    """One sitting completed of two allowed, and the second open, answered and
+    past the reuse window on a submit-on-exit form."""
+    record, collection_item, form, question, right = capped_placement
+    Form.objects.filter(pk=form.pk).update(submit_on_exit=True)
+    sit_quiz(record, form, question, right)
+    stale = get_or_create_incomplete(record, collection_item)
+    QuestionAnswerFactory(form_progress=stale, question=question)
+    FormProgress.objects.filter(pk=stale.pk).update(
+        start_time=timezone.now() - START_REUSE_WINDOW - timedelta(seconds=1)
+    )
+    return stale
+
+
+@pytest.mark.django_db
+def test_start_attempt_counts_the_stale_sitting_it_completes(
+    capped_placement: CappedPlacement, sit_quiz: SitQuiz
+) -> None:
+    record, collection_item, *_ = capped_placement
+    stale = _stale_last_sitting(capped_placement, sit_quiz)
+
+    with pytest.raises(AttemptRefused):
+        start_attempt(record, collection_item)
+
+    stale.refresh_from_db()
+    assert stale.completed_time is not None
+
+
+# transaction=True: the starts run in two threads, each on its own connection
+@pytest.mark.django_db(transaction=True)
+def test_two_concurrent_starts_for_the_last_sitting_create_one_sitting(
+    mock_site_context: object,
+    committed_capped_placement: CappedPlacement,
+    sit_quiz: SitQuiz,
+) -> None:
+    record, collection_item, form, question, right = committed_capped_placement
+    sit_quiz(record, form, question, right)
+    sittings_before = FormProgress.objects.count()
+
+    concurrent_starts(record, collection_item)
+
+    assert FormProgress.objects.count() == sittings_before + 1
+
+
+# transaction=True: the starts run in two threads, each on its own connection
+@pytest.mark.django_db(transaction=True)
+def test_two_concurrent_starts_after_the_last_sitting_went_stale_are_both_refused(
+    mock_site_context: object,
+    committed_capped_placement: CappedPlacement,
+    sit_quiz: SitQuiz,
+) -> None:
+    record, collection_item, *_ = committed_capped_placement
+    stale = _stale_last_sitting(committed_capped_placement, sit_quiz)
+    sittings_before = FormProgress.objects.count()
+
+    outcomes = concurrent_starts(record, collection_item)
+
+    stale.refresh_from_db()
+    assert [type(outcome) for outcome in outcomes] == [AttemptRefused] * 2
+    assert FormProgress.objects.count() == sittings_before
+    assert stale.completed_time is not None
