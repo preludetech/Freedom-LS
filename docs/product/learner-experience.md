@@ -1,6 +1,6 @@
 # Learner Experience
 
-_Last updated: 2026-11-27_
+_Last updated: 2026-12-01_
 
 ## Summary
 
@@ -14,7 +14,7 @@ _Last updated: 2026-11-27_
 - The course player unlocks items in sequence and resumes automatically where the learner left off.
 - A course can offer **reference material**, such as a glossary or regulations, outside its learning path. A learner who can open the course reads it from the course player at any time, without unlocking anything first, and reading it records no progress. Visitors see it listed on the course detail page. See [Reference Material](#reference-material).
 - A registered learner can **revise a course's questions** in the course player. Once they finish a section, its scored choice questions join their revision bank, and a spaced-repetition scheduler decides which come back and when. See [Revision](#revision).
-- Multi-page forms, quiz feedback (pass/fail, score, optional reveal of incorrect answers), and a course finish page are all built in. A quiz can be set to shuffle its pages, questions and answer options, with a different order for each learner and each re-sit. A quiz page can also serve a set number of questions drawn at random from a larger pool, with its own selection for each learner and each re-sit. A quiz can also require the learner to sign a declaration before every attempt. A quiz can carry a time limit, with a countdown while the learner sits it and an automatic submit when time runs out; see [quiz time limit](#quiz-time-limit).
+- Multi-page forms, quiz feedback (pass/fail, score, optional reveal of incorrect answers), and a course finish page are all built in. A quiz can be set to shuffle its pages, questions and answer options, with a different order for each learner and each re-sit. A quiz page can also serve a set number of questions drawn at random from a larger pool, with its own selection for each learner and each re-sit. A quiz can also require the learner to sign a declaration before every attempt. A quiz can carry a time limit, with a countdown while the learner sits it and an automatic submit when time runs out; see [quiz time limit](#quiz-time-limit). A quiz can also cap how many attempts a learner gets and make them wait after a failed one; see [quiz attempt limits](#quiz-attempt-limits).
 - A form, whether an application form or one in a course, can show a page, a question or a block of text only to learners whose earlier answers call for it. A learner sees and is counted against only what applies to them. See [Multi-Page Forms](#multi-page-forms).
 - A form question can ask for text, a number, a date, a time, an email address, a URL, a phone number, a file upload, or a choice made from radio buttons, checkboxes or a dropdown. An answer that does not fit its question's type is refused at submission, with the reason shown on the question itself, rather than stored as typed.
 - A registered learner sees each deadline as upcoming, due today, missed or closed, in the course player and on the dashboard card; the course detail page shows only the course's time limit as a length, the same for everyone. By default nothing is enforced, but staff can switch the mark off, close incomplete items after their deadline, and end course access after the time limit, each after an optional grace window, while the learner's progress is kept. A learner's course can carry a pause or extensions, which the learner sees, but nothing in the product creates one today. See [Deadlines](#deadlines).
@@ -297,6 +297,16 @@ An author can give a quiz a time limit; see [content editing workflow](./content
 
 Staff see whether an attempt was submitted by the learner or ran out of time on the attempt review, along with the limit that applied, and in the [cohort report](./reports.md).
 
+## Quiz Attempt Limits
+
+![Quiz start page during a wait after a failed attempt](screenshots/learner_quiz_attempt_limits.png)
+
+An author can cap how many attempts a learner gets at a quiz, and can make a learner wait after a failed attempt before the next one; either can be used alone. See [content editing workflow](./content-editing-workflow.md#course-frontmatter-options). Attempts are counted for each place the quiz appears in a course, so the same quiz in another course counts from zero.
+
+The learner is told how many attempts they have used and have left on the quiz's start page and on their results page. A learner who has used them all sees "No attempts left" and cannot retry. While a wait runs they are told when they can try again and see a countdown, and the retry becomes available when it ends, without reloading the page. On a quiz with a cap or a wait, a learner who passes cannot retake it. The server refuses an attempt that breaks the limit, so typing the quiz's address does not get around it. A quiz with neither behaves as before.
+
+Nobody can grant a learner an extra attempt or reset their count.
+
 ## Quiz Feedback
 
 ![Quiz feedback](screenshots/learner_quiz_feedback.png)
@@ -313,7 +323,7 @@ Scores are frozen when an attempt is submitted and are never recalculated, so a 
 
 A survey or other unscored form confirms that answers were recorded, and does not promise marking that is not coming.
 
-Learners can attempt a quiz more than once. On a quiz the author has set to shuffle, each learner gets their own order of pages, questions and answer options, and every re-sit gets a new one, so learners cannot compare answers by position. The order is fixed once the sitting starts: it stays the same through reloads, going back and forth, and resuming later. Questions are numbered in the order that learner sees them, and the review of incorrect answers uses those same numbers. On a page that draws from a pool, each sitting gets its own draw, fixed in the same way. The learner sees only the drawn questions, the question count they are shown is what one sitting serves, and results and marking cover only those questions. The learner is not told a quiz is shuffled or drawn from a larger pool, and a quiz that does neither is unchanged. See [content editing workflow](./content-editing-workflow.md#course-frontmatter-options) for how an author turns shuffling or a draw on.
+Learners can attempt a quiz more than once, unless the author has [limited attempts](#quiz-attempt-limits). On a quiz the author has set to shuffle, each learner gets their own order of pages, questions and answer options, and every re-sit gets a new one, so learners cannot compare answers by position. The order is fixed once the sitting starts: it stays the same through reloads, going back and forth, and resuming later. Questions are numbered in the order that learner sees them, and the review of incorrect answers uses those same numbers. On a page that draws from a pool, each sitting gets its own draw, fixed in the same way. The learner sees only the drawn questions, the question count they are shown is what one sitting serves, and results and marking cover only those questions. The learner is not told a quiz is shuffled or drawn from a larger pool, and a quiz that does neither is unchanged. See [content editing workflow](./content-editing-workflow.md#course-frontmatter-options) for how an author turns shuffling or a draw on.
 
 ## Course Finish Page
 

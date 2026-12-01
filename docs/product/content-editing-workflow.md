@@ -1,6 +1,6 @@
 # Content Editing Workflow
 
-_Last updated: 2026-11-28_
+_Last updated: 2026-12-01_
 
 ## Summary
 
@@ -116,6 +116,8 @@ shared_with:
 **Quiz declarations.** A QUIZ form can set `requires_declaration: true` to make the learner sign a declaration before every attempt. The author can give the wording in `declaration_text`; a quiz that leaves it empty shows the site's default text, which an operator can change with the `FORM_DECLARATION_DEFAULT_TEXT` setting. Validation rejects both keys on any other form type, rejects `declaration_text` without `requires_declaration`, and rejects `requires_declaration` on a form a course names as its `application_form`. What learners see is in [learner experience](./learner-experience.md#quiz-declaration).
 
 **Quiz time limit.** A QUIZ form can set `time_limit_minutes` to limit how long one sitting may run, in minutes; without it the quiz has no limit. It is separate from a course's `time_limit_days`, which counts days from registration. Removing the option and re-running `content_save` removes the limit, and a change applies to sittings already open, not only to new ones. What learners see is in [learner experience](./learner-experience.md#quiz-time-limit).
+
+**Quiz attempt limits.** A QUIZ form can set `max_attempts` to cap how many attempts a learner may complete at one placement of the quiz, and `retry_wait_minutes` to make the learner wait after a failed attempt before starting the next. `retry_wait_minutes` is a list of minutes, one per failed attempt, and its last entry repeats for every later failure. Without either key there is no cap and no wait. Validation rejects both keys on any other form type. What learners see is in [learner experience](./learner-experience.md#quiz-attempt-limits).
 
 Other course metadata — learning outcomes, difficulty (`beginner`, `intermediate`, `advanced`, `all_levels`), estimated duration, description, `price` — is authored the same way. A price is set only in the course file. See [course prices](./learner-experience.md#course-prices) for what a price can be and where it shows.
 
