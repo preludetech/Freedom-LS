@@ -53,6 +53,7 @@ from pydantic import (
     BeforeValidator,
     ConfigDict,
     Field,
+    StrictInt,
     ValidationInfo,
     field_validator,
     model_validator,
@@ -1055,6 +1056,23 @@ class Form(
         False,
         description="QUIZ only. If True, the learner signs a declaration before every attempt. Default False.",
     )
+    max_attempts: StrictInt = Field(
+        default=0,
+        ge=0,
+        le=32767,
+        description=(
+            "QUIZ only. The most sittings a learner may complete at one placement of the quiz. "
+            "0 (default) means no limit."
+        ),
+    )
+    retry_wait_minutes: list[StrictInt] = Field(
+        default=[],
+        description=(
+            "QUIZ only. Minutes a learner waits after a failed sitting before the next one may start. "
+            "Entry N applies after the Nth failed sitting, and the last entry repeats for every failure "
+            "after the list runs out. Each entry is at least 1. Default none (no wait)."
+        ),
+    )
     declaration_text: str = Field(
         "",
         description=(
@@ -1092,6 +1110,8 @@ class Form(
                 "shuffle_options": self.shuffle_options,
                 "time_limit_minutes": self.time_limit_minutes,
                 "requires_declaration": self.requires_declaration,
+                "max_attempts": self.max_attempts,
+                "retry_wait_minutes": self.retry_wait_minutes,
                 "declaration_text": self.declaration_text,
             }
             for name, is_on in knobs.items():
@@ -1099,6 +1119,17 @@ class Form(
                     raise ValueError(
                         f"{name} should only be set when strategy is QUIZ (in {self.file_path})"
                     )
+        if any(wait < 1 for wait in self.retry_wait_minutes):
+            raise ValueError(
+                f"retry_wait_minutes entries must be at least 1 (in {self.file_path})"
+            )
+        if (
+            "retry_wait_minutes" in self.model_fields_set
+            and not self.retry_wait_minutes
+        ):
+            raise ValueError(
+                f"retry_wait_minutes must not be an empty list; remove the key for no wait (in {self.file_path})"
+            )
         if self.declaration_text and not self.requires_declaration:
             raise ValueError(
                 f"declaration_text should only be set when requires_declaration is true (in {self.file_path})"

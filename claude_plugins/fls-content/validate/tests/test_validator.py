@@ -978,16 +978,56 @@ def test_shuffle_knobs_group_and_locked_validate_on_a_quiz(tmp_path: Path) -> No
 
 
 @pytest.mark.parametrize(
-    "knob", ["shuffle_pages", "shuffle_questions", "shuffle_options"]
+    ("knob", "value"),
+    [
+        ("shuffle_pages", "true"),
+        ("shuffle_questions", "true"),
+        ("shuffle_options", "true"),
+        ("max_attempts", "3"),
+        ("retry_wait_minutes", "[5]"),
+    ],
 )
-def test_a_shuffle_knob_on_a_non_quiz_form_fails(tmp_path: Path, knob: str) -> None:
+def test_a_quiz_knob_on_a_non_quiz_form_fails(
+    tmp_path: Path, knob: str, value: str
+) -> None:
     form_dir = write_shuffle_form(
-        tmp_path, f"strategy: CATEGORY_VALUE_SUM\n{knob}: true\n"
+        tmp_path, f"strategy: CATEGORY_VALUE_SUM\n{knob}: {value}\n"
     )
 
     result = run_validator(form_dir)
 
     assert_validator_fails(result, f"{knob} should only be set when strategy is QUIZ")
+
+
+def test_a_quiz_with_attempt_limit_and_retry_waits_validates(tmp_path: Path) -> None:
+    form_dir = write_shuffle_form(
+        tmp_path, QUIZ_HEADER + "max_attempts: 3\nretry_wait_minutes: [60, 120]\n"
+    )
+
+    result = run_validator(form_dir)
+
+    assert result.returncode == 0, result.stdout + result.stderr
+
+
+@pytest.mark.parametrize(
+    ("header", "message"),
+    [
+        ("retry_wait_minutes: [0]", "retry_wait_minutes entries must be at least 1"),
+        ("retry_wait_minutes: [-5]", "retry_wait_minutes entries must be at least 1"),
+        ("retry_wait_minutes: [true]", "retry_wait_minutes"),
+        ("retry_wait_minutes: [1.5]", "retry_wait_minutes"),
+        ("retry_wait_minutes: []", "retry_wait_minutes must not be an empty list"),
+        ("max_attempts: 32768", "max_attempts"),
+    ],
+)
+def test_an_invalid_attempt_limit_or_retry_wait_fails(
+    tmp_path: Path, header: str, message: str
+) -> None:
+    form_dir = write_shuffle_form(tmp_path, QUIZ_HEADER + header + "\n")
+
+    result = run_validator(form_dir)
+
+    assert_validator_fails(result, message)
 
 
 @pytest.mark.parametrize("group", ["''", "' padded '"])
