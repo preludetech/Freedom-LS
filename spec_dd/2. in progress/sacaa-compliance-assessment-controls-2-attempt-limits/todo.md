@@ -11,7 +11,7 @@ Checklist for taking this spec from idea to merged PR. Commands tick their own i
 
 ## 2. Plan
 
-- [ ] (cmd) Run `/sdd:plan_from_spec` to generate the implementation plan and QA plan
+- [x] (cmd) Run `/sdd:plan_from_spec` to generate the implementation plan and QA plan
 - [ ] (user) Review both plans and edit where needed
 
 ## 3. Implementation and QA
@@ -24,6 +24,8 @@ Checklist for taking this spec from idea to merged PR. Commands tick their own i
 ## 4. Documentation and pull request
 
 - [ ] (cmd) Run `/sdd:document` to run the project's documentation hooks
+- [ ] (cmd) Run `/sdd:document`: in `claude_plugins/fls-dev/skills/alpine-js/SKILL.md`, add an `attemptCountdown` row to the inventory table beside `examCountdown` (app `learner_interface`, template `learner_interface/partials/attempt_decision.html`; counts down the wait before the next sitting from `data-remaining-seconds`, enables the button named by `data-button-id` at zero and announces it once) (spec requirement 17)
+- [ ] (cmd) Run `/sdd:document`: in `spec_dd/1. next/sacaa-compliance-assessment-controls-5-test-disturbance/idea.md`, add that a disturbed sitting's `completed_time` must be the moment it was disturbed, not the moment cleanup ran, or the wait after a failed sitting starts late, and that the spec adds a `Form` migration after this one's (spec "Documentation and downstream")
 - [ ] (cmd) Run `/sdd:make_pr_quickly` to open the pull request
 
 ## 5. Cleanup
