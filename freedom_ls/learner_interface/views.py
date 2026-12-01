@@ -3129,13 +3129,15 @@ def _revision_due_badge(
 def _revision_dashboard_context(
     user: User, course: Course, record: CourseProgress
 ) -> dict[str, object]:
-    has_bank = bank_questions(record).exists()
-    due_count = _due_count(user, record, timezone.now()) if has_bank else 0
+    due_count = _due_count(user, record, timezone.now())
+    # A due question is in the bank, so the bank is only counted when none is due.
+    has_bank = due_count > 0 or bank_questions(record).exists()
     return {
         "course": course,
         "has_bank": has_bank,
         "due_count": due_count,
         "due_number": _due_number(due_count),
+        "revision_due_text": f"{_due_number(due_count)} due" if has_bank else None,
     }
 
 
@@ -3164,7 +3166,11 @@ def _render_revision_page(
             "item_title": "Revision",
             "revision_is_current": True,
             # The access gate has already passed, so only the bank decides.
-            "revision_due_text": _revision_due_badge(user, record, timezone.now()),
+            "revision_due_text": (
+                context["revision_due_text"]
+                if "revision_due_text" in context
+                else _revision_due_badge(user, record, timezone.now())
+            ),
             **_time_zone_context(request),
         },
     )
