@@ -22,6 +22,8 @@ A form lives in a **numbered subdirectory** (e.g. `03. quiz/`) containing:
 | `shuffle_questions` | `bool` | No (default `false`) | QUIZ only. Each sitting serves each page's questions in a random order. `group` keeps questions together |
 | `shuffle_options` | `bool` | No (default `false`) | QUIZ only. Each sitting serves each question's options in a random order. `locked` pins an option |
 | `time_limit_minutes` | `int` (> 0) | No (default none) | QUIZ only. Minutes a learner has to finish a sitting, counted from when it starts. When time runs out the sitting is submitted with the answers saved so far. Remove the line to remove the limit. See "Timing a quiz" below |
+| `max_attempts` | `int` (0–32767) | No (default `0`) | QUIZ only. The most sittings a learner may complete at one placement of the quiz. `0` means no limit |
+| `retry_wait_minutes` | `list[int]` (each >= 1) | No (default none) | QUIZ only. Minutes a learner waits after a failed sitting before the next one may start. Entry N applies after the Nth failed sitting, and the last entry repeats for every failure after the list runs out. Leave the key out for no wait |
 | `requires_declaration` | `bool` | No (default `false`) | QUIZ only. The learner signs a declaration before every attempt. A form a course names as its `application_form` must not set it |
 | `declaration_text` | `str` | No | QUIZ only, and only with `requires_declaration: true`. The declaration the learner signs. Leave it out to use the site's default text |
 | `sections` | `list[path]` | No | Paths to the topic markdown files or `part.yaml` files the questions test, relative to `form.md`'s directory. Questions inherit this list unless they set their own `sections:` |
@@ -33,7 +35,7 @@ A form lives in a **numbered subdirectory** (e.g. `03. quiz/`) containing:
 | `due_time` | `str` | No | Quoted 24-hour `"HH:MM"`. Needs `due_date` or `due_days_after_registration`. Without it the form is due at the end of that day. |
 | `uuid` | `str` | No | Written by `content_save --generate-uuids`, then you commit the result — **omit on new files** |
 
-A shuffle knob set to `true` on a `CATEGORY_VALUE_SUM` or `UNSCORED` form fails validation with `<knob> should only be set when strategy is QUIZ`. `time_limit_minutes` follows the same rule: any value on a non-QUIZ form fails with the same error. The knobs go in `form.md` only, never in a page header.
+A shuffle knob set to `true` on a `CATEGORY_VALUE_SUM` or `UNSCORED` form fails validation with `<knob> should only be set when strategy is QUIZ`. `time_limit_minutes`, `max_attempts` and `retry_wait_minutes` follow the same rule: any value on a non-QUIZ form fails with the same error. On a QUIZ form, `max_attempts` must be a whole number from 0 to 32767. `retry_wait_minutes` entries must be whole numbers of at least 1, so `0`, a negative number or a decimal fails validation. `retry_wait_minutes: []` fails with `retry_wait_minutes must not be an empty list; remove the key for no wait`. The knobs go in `form.md` only, never in a page header.
 
 `requires_declaration` and `declaration_text` follow the same QUIZ-only rule, with the same error. `declaration_text` without `requires_declaration: true` fails with `declaration_text should only be set when requires_declaration is true`. A form that a course's `access_config` names as its `application_form` cannot set `requires_declaration: true`: the validator reports `application_form <path> names a form (<file>) with requires_declaration: true` on the course. Name a form without it, or remove it from that form.
 
@@ -50,6 +52,8 @@ strategy: QUIZ
 title: Module Knowledge Check
 quiz_show_incorrect: true
 quiz_pass_percentage: 80
+max_attempts: 3
+retry_wait_minutes: [1, 2]
 ---
 ```
 
