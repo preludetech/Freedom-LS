@@ -6,7 +6,11 @@ item_class. No wrapper element: a branch that has nothing to say emits nothing,
 and the including page spaces what is emitted.
 {% endcomment %}
 {% if attempt_decision %}
-    {% if attempt_decision.refusal == "no_attempts_left" %}
+    {% if attempt_decision.refusal == "passed" %}
+        {% if page == "start" %}
+            <p class="text-left text-muted {{ item_class }}" data-testid="attempt-passed-note">You passed this quiz, so it can't be retaken.</p>
+        {% endif %}
+    {% elif attempt_decision.refusal == "no_attempts_left" %}
         <c-callout tone="warning" title="No attempts left" class="text-left {{ item_class }}" data-testid="attempt-no-attempts-left">
             You have used all {{ attempt_decision.max_attempts }} attempts.
         </c-callout>

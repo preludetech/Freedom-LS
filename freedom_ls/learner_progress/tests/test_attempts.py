@@ -789,9 +789,10 @@ def test_attempt_decision_counts_completed_sittings_against_the_cap(
     left: int,
     refusal: AttemptRefusal | None,
 ) -> None:
-    record, collection_item, form, question, right = capped_placement
+    record, collection_item, form, question, _right = capped_placement
+    wrong = question.options.get(correct=False)
     for _ in range(sittings):
-        sit_quiz(record, form, question, right)
+        sit_quiz(record, form, question, wrong)
 
     decision = attempt_decision(record, collection_item, form, DECIDED_AT)
 
@@ -871,12 +872,54 @@ def test_a_new_record_for_the_same_learner_and_course_starts_from_zero(
 
 
 @pytest.mark.django_db
-def test_start_attempt_at_the_cap_raises_and_writes_nothing(
+def test_a_pass_at_an_attempt_limited_quiz_reports_passed(
     capped_placement: CappedPlacement, sit_quiz: SitQuiz
 ) -> None:
     record, collection_item, form, question, right = capped_placement
     sit_quiz(record, form, question, right)
+
+    decision = attempt_decision(record, collection_item, form, DECIDED_AT)
+
+    assert decision.refusal == AttemptRefusal.PASSED
+
+
+@pytest.mark.django_db
+def test_a_pass_as_the_last_allowed_sitting_reports_passed_not_no_attempts_left(
+    capped_placement: CappedPlacement, sit_quiz: SitQuiz
+) -> None:
+    record, collection_item, form, question, right = capped_placement
+    wrong = question.options.get(correct=False)
+    sit_quiz(record, form, question, wrong)
     sit_quiz(record, form, question, right)
+
+    decision = attempt_decision(record, collection_item, form, DECIDED_AT)
+
+    assert decision.refusal == AttemptRefusal.PASSED
+
+
+@pytest.mark.django_db
+def test_a_pass_at_a_quiz_with_neither_key_reports_no_refusal(
+    scored_placement: tuple[
+        CourseProgress, ContentCollectionItem, Form, FormQuestion, QuestionOption
+    ],
+    sit_quiz: SitQuiz,
+) -> None:
+    record, collection_item, form, question, right = scored_placement
+    sit_quiz(record, form, question, right)
+
+    decision = attempt_decision(record, collection_item, form, DECIDED_AT)
+
+    assert decision.refusal is None
+
+
+@pytest.mark.django_db
+def test_start_attempt_at_the_cap_raises_and_writes_nothing(
+    capped_placement: CappedPlacement, sit_quiz: SitQuiz
+) -> None:
+    record, collection_item, form, question, _right = capped_placement
+    wrong = question.options.get(correct=False)
+    sit_quiz(record, form, question, wrong)
+    sit_quiz(record, form, question, wrong)
     written = (
         FormProgress.objects.count(),
         CourseFormAttempt.objects.count(),
@@ -898,9 +941,10 @@ def test_start_attempt_at_the_cap_raises_and_writes_nothing(
 def test_start_attempt_at_the_cap_returns_an_open_sitting(
     capped_placement: CappedPlacement, sit_quiz: SitQuiz
 ) -> None:
-    record, collection_item, form, question, right = capped_placement
-    sit_quiz(record, form, question, right)
-    sit_quiz(record, form, question, right)
+    record, collection_item, form, question, _right = capped_placement
+    wrong = question.options.get(correct=False)
+    sit_quiz(record, form, question, wrong)
+    sit_quiz(record, form, question, wrong)
     open_sitting = get_or_create_incomplete(record, collection_item)
 
     resumed = start_attempt(record, collection_item)
@@ -913,9 +957,10 @@ def _stale_last_sitting(
 ) -> FormProgress:
     """One sitting completed of two allowed, and the second open, answered and
     past the reuse window on a submit-on-exit form."""
-    record, collection_item, form, question, right = capped_placement
+    record, collection_item, form, question, _right = capped_placement
+    wrong = question.options.get(correct=False)
     Form.objects.filter(pk=form.pk).update(submit_on_exit=True)
-    sit_quiz(record, form, question, right)
+    sit_quiz(record, form, question, wrong)
     stale = get_or_create_incomplete(record, collection_item)
     QuestionAnswerFactory(form_progress=stale, question=question)
     FormProgress.objects.filter(pk=stale.pk).update(
@@ -945,8 +990,9 @@ def test_two_concurrent_starts_for_the_last_sitting_create_one_sitting(
     committed_capped_placement: CappedPlacement,
     sit_quiz: SitQuiz,
 ) -> None:
-    record, collection_item, form, question, right = committed_capped_placement
-    sit_quiz(record, form, question, right)
+    record, collection_item, form, question, _right = committed_capped_placement
+    wrong = question.options.get(correct=False)
+    sit_quiz(record, form, question, wrong)
     sittings_before = FormProgress.objects.count()
 
     concurrent_starts(record, collection_item)

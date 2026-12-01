@@ -26,6 +26,7 @@ from django.utils import timezone
 
 from freedom_ls.content_engine.models import ContentCollectionItem
 from freedom_ls.form_engine.models import Form, FormDeclaration, FormProgress
+from freedom_ls.form_engine.queries import quiz_verdict
 from freedom_ls.learner_progress.models import CourseFormAttempt, CourseProgress
 
 # A sitting opened this recently is reused by a second start rather than finalised:
@@ -234,7 +235,15 @@ def attempt_decision(
     if not form.is_attempt_limited():
         return AttemptDecision(used=used, max_attempts=0, left=None)
     left = max(form.max_attempts - used, 0) if form.max_attempts else None
-    refusal = AttemptRefusal.NO_ATTEMPTS_LEFT if left == 0 else None
+    # A pass is checked first: passing as the last allowed sitting reads as
+    # passed, not as out of attempts.
+    latest_verdict = quiz_verdict(form, sittings[0]) if sittings else None
+    if latest_verdict is True:
+        refusal = AttemptRefusal.PASSED
+    elif left == 0:
+        refusal = AttemptRefusal.NO_ATTEMPTS_LEFT
+    else:
+        refusal = None
     return AttemptDecision(
         used=used, max_attempts=form.max_attempts, left=left, refusal=refusal
     )

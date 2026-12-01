@@ -205,3 +205,41 @@ def test_form_start_of_a_declaration_quiz_at_the_cap_redirects_to_the_start_page
     )
 
     assert _location(response) == _start_page_url(course)
+
+
+def _passed_course(client: Client) -> Course:
+    form = _quiz(max_attempts=MAX_ATTEMPTS)
+    course, user = _learner_course(client, form)
+    form_attempt(course, user, form, scores={"score": 1, "max_score": 1})
+    FormProgress.objects.filter(completed_time__isnull=True).update(
+        completed_time="2030-01-01T00:00:00Z"
+    )
+    return course
+
+
+@pytest.mark.django_db
+def test_form_start_after_a_pass_redirects_to_the_start_page_and_writes_nothing(
+    mock_site_context: object, client: Client
+) -> None:
+    course = _passed_course(client)
+    written = _written()
+
+    response = client.get(
+        reverse("learner_interface:form_start", kwargs=_kwargs(course))
+    )
+
+    assert _location(response) == _start_page_url(course)
+    assert _written() == written
+
+
+@pytest.mark.django_db
+def test_the_start_page_after_a_pass_shows_the_passed_note_and_no_count_on_every_visit(
+    mock_site_context: object, client: Client
+) -> None:
+    course = _passed_course(client)
+
+    first = _testids(client.get(_start_page_url(course)))
+    second = _testids(client.get(_start_page_url(course)))
+
+    assert "attempt-passed-note" in first & second
+    assert "attempt-count" not in first | second
