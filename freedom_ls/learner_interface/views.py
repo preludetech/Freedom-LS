@@ -2710,6 +2710,9 @@ def course_form_complete(request, course_slug, index):
         "incorrect_answers": incorrect_answers,
         "stored_score_outdated": score_outdated,
         "quiz_verdict": quiz_verdict,
+        "attempt_decision": _page_attempt_decision(
+            course_progress, collection_item, form
+        ),
         "time_expired": form_progress.completion_reason
         == CompletionReason.TIME_EXPIRED,
         "next_url": next_url,

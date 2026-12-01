@@ -357,3 +357,114 @@ def test_a_paused_learner_mid_wait_is_sent_to_the_detail_page_with_no_wait_line_
     assert _location(response) == reverse(
         "learner_interface:course_detail", kwargs={"course_slug": course.slug}
     )
+
+
+def _results_url(course: Course) -> str:
+    return reverse("learner_interface:course_form_complete", kwargs=_kwargs(course))
+
+
+@pytest.mark.django_db
+def test_the_results_page_after_a_fail_with_sittings_left_shows_the_count_and_the_retry_link(
+    capped_course: tuple[Course, Form, User], client: Client
+) -> None:
+    course, form, user = capped_course
+    _use_up_sittings(course, user, form, 1)
+
+    response = client.get(_results_url(course))
+
+    start_url = reverse("learner_interface:form_start", kwargs=_kwargs(course))
+    tree = lxml.html.fromstring(response.content)
+    assert "attempt-count" in _testids(response)
+    assert tree.xpath(f"//a[@href='{start_url}']")
+
+
+@pytest.mark.django_db
+def test_the_results_page_with_no_attempts_left_says_so_and_offers_no_retry(
+    capped_course: tuple[Course, Form, User], client: Client
+) -> None:
+    course, form, user = capped_course
+    _use_up_sittings(course, user, form, MAX_ATTEMPTS)
+
+    response = client.get(_results_url(course))
+
+    start_url = reverse("learner_interface:form_start", kwargs=_kwargs(course))
+    tree = lxml.html.fromstring(response.content)
+    assert "attempt-no-attempts-left" in _testids(response)
+    assert "retry-quiz-button" not in _testids(response)
+    assert not tree.xpath(f"//a[@href='{start_url}']")
+    assert not tree.xpath("//*[@id='attempt-retry-button']")
+
+
+@pytest.mark.django_db
+def test_the_results_page_during_a_wait_shows_the_reason_and_a_disabled_retry_button(
+    mock_site_context: object, client: Client
+) -> None:
+    course, _user = _waiting_course(client)
+
+    with _after(DURING_THE_WAIT):
+        response = client.get(_results_url(course))
+
+    tree = lxml.html.fromstring(response.content)
+    button = tree.xpath("//*[@data-testid='retry-quiz-button']")[0]
+    assert "attempt-wait-reason" in _testids(response)
+    assert (button.tag, button.get("id"), button.get("disabled")) == (
+        "button",
+        "attempt-retry-button",
+        "disabled",
+    )
+    assert button.get("aria-describedby") == "attempt-wait-reason"
+
+
+@pytest.mark.django_db
+def test_a_paused_learner_mid_wait_sees_no_wait_line_or_button_on_the_results_page(
+    mock_site_context: object, client: Client
+) -> None:
+    course, user = _waiting_course(client)
+    CoursePauseFactory(course_progress=course_progress_record(course, user))
+
+    with _after(DURING_THE_WAIT):
+        response = client.get(_results_url(course))
+
+    assert _testids(response).isdisjoint(
+        {"attempt-wait-reason", "retry-quiz-button", "attempt-count"}
+    )
+    assert b"attempt-retry-button" not in response.content
+
+
+@pytest.mark.django_db
+def test_the_results_page_of_a_passed_sitting_renders_nothing_from_the_attempt_partial(
+    mock_site_context: object, client: Client
+) -> None:
+    course = _passed_course(client)
+
+    testids = _testids(client.get(_results_url(course)))
+
+    assert testids.isdisjoint(
+        {
+            "attempt-count",
+            "attempt-passed-note",
+            "attempt-no-attempts-left",
+            "attempt-wait-reason",
+        }
+    )
+
+
+@pytest.mark.django_db
+def test_the_results_page_of_a_quiz_without_the_keys_renders_nothing_from_the_attempt_partial(
+    mock_site_context: object, client: Client
+) -> None:
+    form = _quiz()
+    course, user = _learner_course(client, form)
+    form_attempt(
+        course,
+        user,
+        form,
+        scores={"score": 0, "max_score": 1},
+        completed_time=timezone.now(),
+    )
+
+    testids = _testids(client.get(_results_url(course)))
+
+    assert testids.isdisjoint(
+        {"attempt-count", "attempt-no-attempts-left", "attempt-wait-reason"}
+    )

@@ -36,6 +36,10 @@
                                 You needed {{ form.quiz_pass_percentage }}% to pass.
                             {% elif item_closed %}
                                 You needed {{ form.quiz_pass_percentage }}% to pass. This quiz has closed, so it can't be retaken.
+                            {% elif attempt_decision.refusal == "no_attempts_left" %}
+                                You needed {{ form.quiz_pass_percentage }}% to pass.
+                            {% elif attempt_decision.refusal == "waiting" %}
+                                You need {{ form.quiz_pass_percentage }}% to pass. Review the material before your next attempt.
                             {% else %}
                                 You need {{ form.quiz_pass_percentage }}% to pass. Review the material and try again.
                             {% endif %}
@@ -66,6 +70,8 @@
                 </div>
 
             </div>
+
+            {% include "learner_interface/partials/attempt_decision.html" with page="results" item_class="mb-8" %}
 
             {% comment %}Score ring + fraction{% endcomment %}
             {% if percentage is not None %}
@@ -252,7 +258,8 @@
         still looks like the rest of the player. Previous steps back through the
         course. Going back into this form is Retry quiz's job, which is why that
         button keeps its own place on the right. A closed form refuses a new sitting, so
-        its failed results offer no Retry quiz; and since a closed item unlocks nothing
+        its failed results offer no Retry quiz; neither does a quiz whose attempts are
+        all used, while a learner waiting out a retry wait gets a disabled one; and since a closed item unlocks nothing
         after it, the view withholds next_url when the next item is locked, which
         leaves Return to course.
         A learner whose access ended gets no footer: retrying, the next item and
@@ -262,10 +269,14 @@
         {% endcomment %}
         {% if not access_ended and not paused %}
             <c-player-footer :previous_url="previous_url" class="mt-8">
-                {% if quiz_verdict == "failed" and not item_closed %}
-                    <c-button href="{{ retry_url }}" icon_left="retry" size="small">
-                        Retry quiz
-                    </c-button>
+                {% if quiz_verdict == "failed" and not item_closed and attempt_decision.refusal != "no_attempts_left" %}
+                    {% if attempt_decision.refusal == "waiting" %}
+                        {% include "learner_interface/partials/attempt_decision.html#attempt-retry-button" with action_url=retry_url label="Retry quiz" testid="retry-quiz-button" %}
+                    {% else %}
+                        <c-button href="{{ retry_url }}" icon_left="retry" size="small">
+                            Retry quiz
+                        </c-button>
+                    {% endif %}
                 {% else %}
                     {% if next_url %}
                         <c-button href="{{ next_url }}" icon_right="next" size="small">
