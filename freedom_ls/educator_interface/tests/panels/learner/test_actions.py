@@ -2529,6 +2529,32 @@ def test_restart_dialog_names_the_cohort_only_for_a_cohort_run(
 
 
 @pytest.mark.django_db
+def test_restart_dialog_says_not_started_for_a_zero_percent_run_with_no_activity(
+    staff_client: Client,
+) -> None:
+    """A run whose progress record sits at 0% with nothing started used to read
+    "is 0% through this course" instead of "has not started this course"."""
+    organisation = OrganisationFactory()
+    learner, course = _individual_run(organisation)
+    resolved = learner_for_course(learner.user, course)
+    assert resolved is not None
+    CourseProgressFactory(
+        learner=learner,
+        course=course,
+        learner_registration=resolved.registration,
+        progress_percentage=0,
+    )
+
+    text = _get_fragment(
+        staff_client,
+        _learner_restart_url(organisation, learner) + f"?course={course.pk}",
+    )
+
+    assert f"{learner.user.display_name} has not started this course." in text
+    assert "0% through this course" not in text
+
+
+@pytest.mark.django_db
 def test_restart_dialog_addresses_the_learners_own_user_as_you_and_sends_no_notification_line(
     mock_site_context: Site,
     logged_in_client,
