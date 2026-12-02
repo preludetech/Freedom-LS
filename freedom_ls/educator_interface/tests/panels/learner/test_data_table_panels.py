@@ -6,6 +6,7 @@ CSV export.
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from datetime import UTC, datetime, timedelta
 from typing import TYPE_CHECKING, cast
 from uuid import uuid4
@@ -37,6 +38,8 @@ from freedom_ls.educator_interface.tests.helpers import (
     _history_rows,
     _interface_url,
     _learner_page,
+    _learner_reregister_url,
+    _learner_unregister_url,
     _record_run,
     _row_details,
 )
@@ -50,13 +53,17 @@ from freedom_ls.learner_management.factories import (
 from freedom_ls.learner_management.learner_actions import (
     move_between_cohorts,
     register_for_course,
+    restart_course,
 )
 from freedom_ls.learner_management.models import (
     Cohort,
     CohortMembership,
+    Learner,
+    LearnerCourseRegistration,
 )
 from freedom_ls.learner_management.role_assignment import assign_role
 from freedom_ls.organisations.factories import OrganisationFactory
+from freedom_ls.organisations.models import Organisation
 from freedom_ls.tests.retire import retire
 
 if TYPE_CHECKING:
@@ -747,3 +754,104 @@ def test_the_registrations_card_marks_a_live_course_with_no_retired_badge(
     document = _learner_page(staff_client, learner, "overview")
 
     assert document.cssselect("[data-testid='retired-badge']") == []
+
+
+def _restarted_individual_learner() -> tuple[Learner, LearnerCourseRegistration]:
+    """A learner whose individual registration was superseded by a restart."""
+    learner = cast(Learner, LearnerFactory(organisation=OrganisationFactory()))
+    course = CourseFactory(title="Algebra")
+    earlier = cast(
+        LearnerCourseRegistration,
+        LearnerCourseRegistrationFactory(learner=learner, course=course),
+    )
+    restart_course(learner, course, actor=UserFactory(), reason="Fresh start")
+    return learner, earlier
+
+
+def _restarted_cohort_learner() -> Learner:
+    """A cohort learner whose cohort registration a restart closed."""
+    organisation = OrganisationFactory()
+    learner = cast(Learner, LearnerFactory(organisation=organisation))
+    cohort = CohortFactory(organisation=organisation, name="Evening group")
+    CohortMembershipFactory(learner=learner, cohort=cohort)
+    course = CourseFactory(title="Algebra")
+    CohortCourseRegistrationFactory(cohort=cohort, course=course)
+    restart_course(learner, course, actor=UserFactory(), reason="Fresh start")
+    return learner
+
+
+@pytest.mark.django_db
+def test_the_registrations_card_marks_a_superseded_individual_row_an_earlier_run_without_actions(
+    staff_client: Client,
+) -> None:
+    learner, earlier = _restarted_individual_learner()
+
+    document = _learner_page(staff_client, learner, "overview")
+
+    rows = document.cssselect("[data-testid='registration-row']")
+    marked = [row for row in rows if "Earlier run" in row.text_content()]
+    (earlier_row,) = marked
+    assert "Active" not in earlier_row.text_content()
+    assert not earlier_row.cssselect("[data-item-footer]")
+    assert str(earlier.pk) not in lxml.html.tostring(earlier_row, encoding="unicode")
+
+
+@pytest.mark.django_db
+def test_the_registrations_card_marks_a_closed_cohort_row_an_earlier_run_without_actions(
+    staff_client: Client,
+) -> None:
+    learner = _restarted_cohort_learner()
+
+    document = _learner_page(staff_client, learner, "overview")
+
+    rows = document.cssselect("[data-testid='registration-row']")
+    (earlier_row,) = [row for row in rows if "via Evening group" in row.text_content()]
+    assert "Earlier run" in earlier_row.text_content()
+    assert not earlier_row.cssselect("[data-item-footer]")
+
+
+@pytest.mark.django_db
+def test_the_registrations_card_shows_a_restart_registration_as_staff_restart_with_actions(
+    staff_client: Client,
+) -> None:
+    learner, _earlier = _restarted_individual_learner()
+
+    document = _learner_page(staff_client, learner, "overview")
+
+    rows = document.cssselect("[data-testid='registration-row']")
+    (current_row,) = [row for row in rows if "Earlier run" not in row.text_content()]
+    text = " ".join(current_row.text_content().split())
+    assert "Individual" in text
+    assert "Started: Staff restart" in text
+    assert "Active" in text
+    assert "Deactivate" in current_row.cssselect("[data-item-footer]")[0].text_content()
+
+
+@pytest.mark.django_db
+def test_the_registrations_card_shows_an_ordinary_registration_without_a_start_label(
+    staff_client: Client,
+) -> None:
+    learner = LearnerFactory(organisation=OrganisationFactory())
+    LearnerCourseRegistrationFactory(learner=learner, course=CourseFactory())
+
+    document = _learner_page(staff_client, learner, "overview")
+
+    (row,) = document.cssselect("[data-testid='registration-row']")
+    assert "Started:" not in row.text_content()
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize(
+    "dialog_url", [_learner_unregister_url, _learner_reregister_url]
+)
+def test_the_registration_dialogs_answer_404_for_a_superseded_row(
+    staff_client: Client, dialog_url: Callable[[Organisation, Learner], str]
+) -> None:
+    learner, earlier = _restarted_individual_learner()
+
+    response = staff_client.get(
+        dialog_url(learner.organisation, learner) + f"?registration={earlier.pk}",
+        HTTP_HX_REQUEST="true",
+    )
+
+    assert response.status_code == 404
