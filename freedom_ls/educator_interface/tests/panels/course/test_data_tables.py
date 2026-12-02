@@ -19,7 +19,10 @@ from freedom_ls.accounts.models import User
 from freedom_ls.content_engine.factories import CourseFactory
 from freedom_ls.content_engine.models import Course, CourseAudience, CourseVisibility
 from freedom_ls.course_interest.factories import CourseInterestFactory
-from freedom_ls.educator_interface.panels.course.data_tables import CourseDataTable
+from freedom_ls.educator_interface.panels.course.data_tables import (
+    CourseDataTable,
+    CourseLearnerRegistrationDataTable,
+)
 from freedom_ls.educator_interface.tests.helpers import (
     _get_document,
     _interface_url,
@@ -31,6 +34,7 @@ from freedom_ls.learner_management.factories import (
     CohortMembershipFactory,
     LearnerCourseRegistrationFactory,
 )
+from freedom_ls.learner_management.learner_actions import restart_course
 from freedom_ls.organisations.factories import OrganisationFactory
 from freedom_ls.organisations.models import Organisation
 from freedom_ls.role_based_permissions.utils import assign_object_role
@@ -357,3 +361,42 @@ def test_course_cards_leave_out_the_status_label_for_a_live_course(
         for card in document.cssselect("li.panel-data-table-card")
     }
     assert status_labels_by_card == {True: ["Status"], False: []}
+
+
+@pytest.mark.django_db
+class TestRestartedLearnersCountOnce:
+    def test_the_course_table_counts_a_restarted_learner_once(
+        self, mock_site_context: Site, site_aware_request: RequestFactory
+    ) -> None:
+        organisation = OrganisationFactory()
+        earlier = LearnerCourseRegistrationFactory(
+            learner__organisation=organisation, is_active=True
+        )
+        restart_course(
+            earlier.learner, earlier.course, actor=UserFactory(), reason="Fresh start"
+        )
+        request = _organisation_request(site_aware_request, organisation)
+        query = CourseDataTable.parse_query(request, "courses")
+
+        page = CourseDataTable.get_rows(
+            request, CourseDataTable.get_queryset(request), query
+        )
+
+        row = _find_row(page, earlier.course)
+        assert (row.direct_learner_count, row.total_learner_count) == (1, 1)
+
+    def test_the_learner_registrations_table_lists_one_row_for_a_restarted_learner(
+        self, mock_site_context: Site, site_aware_request: RequestFactory
+    ) -> None:
+        organisation = OrganisationFactory()
+        earlier = LearnerCourseRegistrationFactory(
+            learner__organisation=organisation, is_active=True
+        )
+        restart = restart_course(
+            earlier.learner, earlier.course, actor=UserFactory(), reason="Fresh start"
+        )
+        request = _organisation_request(site_aware_request, organisation)
+
+        rows = list(CourseLearnerRegistrationDataTable.get_queryset(request))
+
+        assert [row.pk for row in rows] == [restart.pk]
