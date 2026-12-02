@@ -93,6 +93,7 @@ from freedom_ls.learner_management.queries import (
     registerable_courses_for,
     registerable_courses_for_learner,
     registered_course_pairs,
+    run_numbers,
     site_level_admins,
     staff_of,
     visible_staff,
@@ -2976,3 +2977,89 @@ def test_the_registered_expression_skips_a_closed_cohort_run(mock_site_context) 
     )
 
     assert list(registered) == []
+
+
+def _restart_of(
+    previous: LearnerCourseRegistration | CohortCourseRegistration,
+    learner: Learner,
+) -> LearnerCourseRegistration:
+    link = (
+        {"previous_cohort_registration": previous}
+        if isinstance(previous, CohortCourseRegistration)
+        else {"previous_learner_registration": previous}
+    )
+    return cast(
+        LearnerCourseRegistration,
+        LearnerCourseRegistrationFactory(
+            learner=learner,
+            course=previous.course,
+            start_reason=RunStartReason.RESTARTED,
+            restart_reason="Fresh start",
+            **link,
+        ),
+    )
+
+
+@pytest.mark.django_db
+def test_run_numbers_count_an_individual_chain_from_one(mock_site_context) -> None:
+    first: LearnerCourseRegistration = LearnerCourseRegistrationFactory()
+    LearnerCourseRegistration.objects.filter(pk=first.pk).update(
+        superseded_at=timezone.now()
+    )
+    second = _restart_of(first, first.learner)
+    LearnerCourseRegistration.objects.filter(pk=second.pk).update(
+        superseded_at=timezone.now()
+    )
+    third = _restart_of(second, first.learner)
+
+    numbers = run_numbers(
+        [
+            LearnerCourseRegistration._base_manager.get(pk=registration.pk)
+            for registration in (third, first, second)
+        ]
+    )
+
+    assert numbers == {first.pk: 1, second.pk: 2, third.pk: 3}
+
+
+@pytest.mark.django_db
+def test_run_numbers_start_a_cohort_chain_at_the_cohort_registration(
+    mock_site_context,
+) -> None:
+    learner, cohort_registration, restart = _restarted_cohort_member()
+    LearnerCourseRegistration.objects.filter(pk=restart.pk).update(
+        superseded_at=timezone.now()
+    )
+    second_restart = _restart_of(restart, learner)
+
+    numbers = run_numbers(
+        [
+            second_restart,
+            LearnerCourseRegistration._base_manager.get(pk=restart.pk),
+            cohort_registration,
+        ]
+    )
+
+    assert numbers == {
+        cohort_registration.pk: 1,
+        restart.pk: 2,
+        second_restart.pk: 3,
+    }
+
+
+@pytest.mark.django_db
+def test_run_numbers_count_a_link_to_a_registration_left_out_as_one_earlier_run(
+    mock_site_context,
+) -> None:
+    _, _, restart = _restarted_cohort_member()
+
+    assert run_numbers([restart]) == {restart.pk: 2}
+
+
+@pytest.mark.django_db
+def test_run_numbers_give_a_registration_nobody_restarted_run_one(
+    mock_site_context,
+) -> None:
+    registration: LearnerCourseRegistration = LearnerCourseRegistrationFactory()
+
+    assert run_numbers([registration]) == {registration.pk: 1}

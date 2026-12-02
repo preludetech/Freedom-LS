@@ -20,29 +20,51 @@ from freedom_ls.learner_management.models import CohortMembership, Learner
 from freedom_ls.learner_management.queries import cohorts_visible_to
 from freedom_ls.learner_progress.queries import (
     LearnerRegistrationProgress,
+    earlier_runs_for_learner,
     registrations_with_progress_for_learner,
 )
 from freedom_ls.panel_framework.quick_view import QuickView
 
-__all__ = ["LearnerQuickView", "visible_registrations_with_progress"]
+__all__ = [
+    "LearnerQuickView",
+    "visible_earlier_runs",
+    "visible_registrations_with_progress",
+]
 
 
-def visible_registrations_with_progress(
-    learner: Learner, request: OrganisationScopedRequest
+def _through_visible_cohorts(
+    entries: list[LearnerRegistrationProgress], request: OrganisationScopedRequest
 ) -> list[LearnerRegistrationProgress]:
-    """The learner's active registrations with progress, minus any made
-    through a cohort the educator cannot see: such a row would name that
-    cohort."""
+    """`entries` minus any made through a cohort the educator cannot see: such
+    a row would name that cohort."""
     visible_cohort_ids = set(
         cohorts_visible_to(request.user, request.organisation).values_list(
             "pk", flat=True
         )
     )
     return [
-        registration
-        for registration in registrations_with_progress_for_learner(learner)
-        if registration.cohort is None or registration.cohort.pk in visible_cohort_ids
+        entry
+        for entry in entries
+        if entry.cohort is None or entry.cohort.pk in visible_cohort_ids
     ]
+
+
+def visible_registrations_with_progress(
+    learner: Learner, request: OrganisationScopedRequest
+) -> list[LearnerRegistrationProgress]:
+    """The learner's active registrations with progress, minus any made
+    through a cohort the educator cannot see."""
+    return _through_visible_cohorts(
+        registrations_with_progress_for_learner(learner), request
+    )
+
+
+def visible_earlier_runs(
+    learner: Learner, request: OrganisationScopedRequest
+) -> list[LearnerRegistrationProgress]:
+    """The learner's earlier runs with progress, minus any through a cohort
+    the educator cannot see."""
+    return _through_visible_cohorts(earlier_runs_for_learner(learner), request)
 
 
 class LearnerQuickView(QuickView):
