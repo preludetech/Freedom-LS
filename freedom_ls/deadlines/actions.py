@@ -35,7 +35,11 @@ from freedom_ls.learner_management.utils import (
     learner_webhook_payload,
 )
 from freedom_ls.learner_progress.models import CourseProgress
-from freedom_ls.learner_progress.queries import completed_collection_item_ids
+from freedom_ls.learner_progress.queries import (
+    EarlierRunError,
+    completed_collection_item_ids,
+    require_current_run,
+)
 from freedom_ls.site_aware_models.time_zones import site_time_zone
 
 
@@ -63,6 +67,10 @@ def _check(record: CourseProgress, reason: str) -> str:
             _("Keep the reason to %(limit)d characters or fewer.")
             % {"limit": REASON_LENGTH}
         )
+    try:
+        require_current_run(record)
+    except EarlierRunError:
+        raise DeadlineActionError(_("This course was restarted.")) from None
     if record.completed_time is not None:
         raise DeadlineActionError(_("This course is complete."))
     return reason
