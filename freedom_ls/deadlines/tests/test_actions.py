@@ -42,7 +42,10 @@ from freedom_ls.learner_progress.factories import (
     TopicProgressFactory,
 )
 from freedom_ls.learner_progress.models import CourseProgress
-from freedom_ls.learner_progress.tests.helpers import course_progress_record
+from freedom_ls.learner_progress.tests.helpers import (
+    course_progress_record,
+    earlier_run_record,
+)
 from freedom_ls.site_aware_models.factories import SiteTimeZoneConfigFactory
 from freedom_ls.tests.audit_assertions import assert_entry
 
@@ -1084,3 +1087,30 @@ class TestExtendDeadline:
         ).extension
 
         assert extension.pk is not None
+
+
+@pytest.mark.django_db
+class TestEarlierRun:
+    @pytest.mark.parametrize("cohort", [False, True])
+    @pytest.mark.parametrize("action", ["pause", "resume", "extend"])
+    def test_an_action_on_an_earlier_run_is_refused(
+        self, mock_site_context, cohort, action
+    ):
+        earlier = earlier_run_record(cohort=cohort)
+        CoursePauseFactory(course_progress=earlier)
+        attempts = {
+            "pause": lambda: pause_course(earlier, actor=UserFactory(), reason="Away"),
+            "resume": lambda: resume_course(
+                earlier, actor=UserFactory(), reason="Back"
+            ),
+            "extend": lambda: extend_deadline(
+                earlier,
+                actor=UserFactory(),
+                reason="Late",
+                target_kind=ExtensionTarget.COURSE,
+                days=3,
+            ),
+        }
+
+        with pytest.raises(DeadlineActionError, match="was restarted"):
+            attempts[action]()
