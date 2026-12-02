@@ -21,6 +21,9 @@ form is preferred.
 | `due_date` | date | No | Fixed due date as a YAML date, e.g. `2026-03-14`. A date with a time (`2026-03-14 00:00:00`) is rejected. Not allowed together with `due_days_after_registration`. |
 | `due_days_after_registration` | `int` (>= 0) | No | Due this many days after the learner registers for the course. Not allowed together with `due_date`. |
 | `due_time` | `str` | No | Time of day the item falls due, a **quoted** 24-hour `"HH:MM"` such as `"17:00"`. Needs `due_date` or `due_days_after_registration`. Without it the item is due at the end of that day. |
+| `presence_interval_seconds` | `int` (>= 0) | No | Seconds the learner may go without interacting with the page before they are taken away from it. `0` turns off a rule the topic's part sets. The shortest rule is 21 seconds. Remove the key to remove the rule. See "Presence rule" below |
+| `presence_warning_seconds` | `int` (> 0) | No (default `60`) | Seconds before the end of the interval at which the learner is warned. At least `20`, and shorter than the interval. Needs `presence_interval_seconds` |
+| `presence_exit` | `dashboard` or `logout` | No (default `dashboard`) | Where the learner goes when the rule lapses: their dashboard, or signed out. Needs `presence_interval_seconds` |
 | `uuid` | `str` | No | Written by `content_save --generate-uuids`, then you commit the result — **omit on new files** |
 | `tags` | `list[str]` | No | Optional tag list |
 | `meta` | `dict` | No | Arbitrary metadata for downstream use |
@@ -46,6 +49,27 @@ due_time: "17:00"
 Due dates apply to TOPIC and FORM files only, not to ACTIVITY, ARTICLE or `course.md`. A topic in a reference part (one
 listed under `reference:` in `course.md`) must carry no due key: validation rejects it, because reference material has no
 deadline. See `course-files.md`, "Reference parts".
+
+### Presence rule
+
+A topic can require the learner to keep interacting with its page. Set `presence_interval_seconds` to the number of seconds the learner may go without clicking, typing, scrolling, touching or moving a pointer. A warning dialog opens `presence_warning_seconds` before the end (default 60), and when the interval lapses the learner is sent to their dashboard (`presence_exit: dashboard`, the default) or signed out (`presence_exit: logout`). Write the keys in the topic's own `content.md` frontmatter; a topic with no keys follows the rule of the part that holds it, if any (see `course-files.md`, "Presence rule on a part").
+
+```yaml
+---
+content_type: TOPIC
+title: Key ideas
+presence_interval_seconds: 150
+presence_warning_seconds: 30
+presence_exit: logout
+---
+```
+
+- A topic's own rule replaces its part's rule whole. The keys are never merged, so a topic that sets only `presence_interval_seconds` gets the default warning (60) and exit (`dashboard`), not the part's.
+- `presence_interval_seconds: 0` turns the part's rule off for this topic. `presence_warning_seconds` and `presence_exit` must be absent beside `0`.
+- `presence_warning_seconds` and `presence_exit` need `presence_interval_seconds`. The warning must be at least 20 seconds and shorter than the interval, so the shortest interval is 21 seconds. Because the default warning is 60, any interval of 60 or less needs an explicit `presence_warning_seconds` (for example `presence_interval_seconds: 45` with `presence_warning_seconds: 20`).
+- Watching a video or reading a PDF is not interaction. A topic with long media under a short rule shows the warning part-way through, so set the interval longer than the media, or put `presence_interval_seconds: 0` on that topic.
+- Remove the keys and re-run `content_save` to remove the rule.
+- Applies to TOPIC, FORM and COURSE_PART files only, not ACTIVITY, ARTICLE or `course.md`. See `demo_content/functionality_demo_presence_rule` for a working example.
 
 ### Heading rule (load-bearing)
 

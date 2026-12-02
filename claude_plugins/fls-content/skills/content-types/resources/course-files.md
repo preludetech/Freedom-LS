@@ -506,10 +506,28 @@ One `part.yaml` per course-part subdirectory; its presence identifies the direct
 | `description` | `str` | No | Optional description |
 | `uuid` | `str` | No | Written by `content_save --generate-uuids`, then you commit the result — **omit on new files, and NEVER EDIT existing UUIDs** |
 | `children` | `list` | No | Explicit ordered child list; if omitted, auto-discovered |
+| `presence_interval_seconds` | `int` (>= 0) | No | Seconds a learner may go without interacting with a page of this part before they are taken away from it. Every topic and form in the part follows it unless it sets its own rule. `0` is the same as leaving it out. The shortest rule is 21 seconds. See "Presence rule on a part" below |
+| `presence_warning_seconds` | `int` (> 0) | No (default `60`) | Seconds before the end of the interval at which the learner is warned. At least `20`, shorter than the interval. Needs `presence_interval_seconds` |
+| `presence_exit` | `dashboard` or `logout` | No (default `dashboard`) | Where the learner goes when the rule lapses: their dashboard, or signed out. Needs `presence_interval_seconds` |
 | `tags` | `list[str]` | No | Optional tag list |
 | `meta` | `dict` | No | Arbitrary metadata |
 
 Note: COURSE_PART has **no `content`** field; a part has no markdown body.
+
+### Presence rule on a part
+
+The three presence keys on `part.yaml` give every topic and form in the part the same rule. The keys and their limits are the same as on a topic (see `topic-files.md`, "Presence rule"): the warning defaults to 60 seconds, the exit to `dashboard`, and the warning is at least 20 seconds and shorter than the interval, so the shortest interval is 21 seconds.
+
+A topic or form that sets its own `presence_interval_seconds` replaces the part's rule whole (keys are never merged). `presence_interval_seconds: 0` on a topic or form turns the part's rule off for that child. A part takes `0` the same as no key, and `presence_warning_seconds` or `presence_exit` beside `0` fails validation.
+
+```yaml
+---
+content_type: COURSE_PART
+presence_interval_seconds: 150
+title: Enforced part
+```
+
+Watching a video or reading a PDF is not interaction, so a topic with long media under a short part rule meets the warning; give that topic `presence_interval_seconds: 0` or a longer interval of its own. Remove the keys and re-run `content_save` to remove the rule. See `demo_content/functionality_demo_presence_rule` for an enforced part with a topic that turns it off and a quiz under it.
 
 ### Example (new part — no uuid)
 
