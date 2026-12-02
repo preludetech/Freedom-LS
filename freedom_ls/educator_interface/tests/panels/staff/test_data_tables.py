@@ -787,3 +787,23 @@ def test_the_viewers_own_row_offers_neither_state_action(role_holder_client):
 
     assert _state_triggers(row, "deactivate") == []
     assert _state_triggers(row, "reactivate") == []
+
+
+@pytest.mark.django_db
+def test_a_staff_members_quick_view_trigger_says_it_has_no_full_page(
+    role_holder_client,
+):
+    """Staff has no page per member, so the trigger used to hand the drawer
+    the quick view's own URL as a "full page", which only redirects to the
+    list. The trigger now marks itself so the drawer drops its link."""
+    organisation = OrganisationFactory()
+    _grant_staff_member(organisation, first_name="Ada", last_name="Lovelace")
+    client = role_holder_client(organisation, "organisation_admin")
+
+    document = _get_document(client, _interface_url(organisation.slug, "staff"))
+
+    triggers = document.xpath(
+        '//a[@aria-label="Quick view: Ada Lovelace"][@aria-controls="quick-view"]'
+    )
+    assert triggers
+    assert all(t.get("data-no-full-page") is not None for t in triggers)
