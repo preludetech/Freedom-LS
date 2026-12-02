@@ -2677,3 +2677,39 @@ def test_choice_question_with_sections_and_no_explanation_warns_but_passes(
 
     assert result.returncode == 0, result.stdout + result.stderr
     assert "no explanation" in result.stderr
+
+
+PRESENCE_KEYS = "presence_interval_seconds: 300\npresence_warning_seconds: 30\npresence_exit: logout\n"
+
+
+def write_presence_file(directory: Path, content_type: str, keys: str) -> Path:
+    """Write a TOPIC, COURSE_PART or FORM file carrying the given presence keys."""
+    if content_type == "FORM":
+        return write_shuffle_form(directory, "strategy: CATEGORY_VALUE_SUM\n" + keys)
+    suffix = "md" if content_type == "TOPIC" else "yaml"
+    path = directory / f"item.{suffix}"
+    path.write_text(
+        f"---\ncontent_type: {content_type}\ntitle: Item\n{keys}---\n",
+        encoding="utf-8",
+    )
+    return path
+
+
+@pytest.mark.parametrize("content_type", ["TOPIC", "COURSE_PART", "FORM"])
+def test_presence_keys_are_accepted(tmp_path: Path, content_type: str) -> None:
+    path = write_presence_file(tmp_path, content_type, PRESENCE_KEYS)
+
+    result = run_validator(path)
+
+    assert result.returncode == 0, result.stdout + result.stderr
+
+
+@pytest.mark.parametrize("content_type", ["TOPIC", "COURSE_PART", "FORM"])
+def test_a_presence_warning_without_an_interval_fails(
+    tmp_path: Path, content_type: str
+) -> None:
+    path = write_presence_file(tmp_path, content_type, "presence_warning_seconds: 30\n")
+
+    result = run_validator(path)
+
+    assert_validator_fails(result, "need presence_interval_seconds")
