@@ -1,0 +1,8 @@
+{% comment %}
+One warning callout per queued message tagged auto_exit, which is never a toast.
+{% endcomment %}
+{% for message in messages %}
+    {% if 'auto_exit' in message.tags %}
+        <c-callout tone="warning" data-testid="auto-exit-callout">{{ message }}</c-callout>
+    {% endif %}
+{% endfor %}

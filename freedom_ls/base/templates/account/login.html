@@ -6,6 +6,7 @@
 {% endblock head_title %}
 
 {% block content %}
+    {% include "partials/auto_exit_callout.html" %}
     {% element h1 %}{% trans "Log in" %}{% endelement %}
 
     {% if form.errors %}

@@ -4,11 +4,13 @@ from __future__ import annotations
 
 import json
 from datetime import UTC, datetime, timedelta
+from urllib.parse import quote
 
 import pytest
 
 from django.contrib.messages import get_messages
 from django.contrib.messages.storage.session import SessionStorage
+from django.contrib.sessions.backends.db import SessionStore
 from django.http import HttpRequest, HttpResponse
 from django.test import RequestFactory
 from django.urls import reverse
@@ -472,3 +474,55 @@ def test_a_server_auto_exit_redirects_the_way_the_request_can_follow(
 
     assert response.status_code == status
     assert response[header] == reverse("learner_interface:dashboard")
+
+
+def _logout_record() -> tuple[LastInteraction, HttpRequest]:
+    record, _ = _lapsed_record()
+    LastInteraction._base_manager.filter(pk=record.pk).update(exit=PresenceExit.LOGOUT)
+    loaded = last_interaction_for(record.user, with_placement=True)
+    assert loaded is not None
+    request = RequestFactory().post("/")
+    request.session = SessionStore()
+    request.session.create()
+    request.user = loaded.user
+    request._messages = SessionStorage(request)
+    return loaded, request
+
+
+@pytest.mark.django_db
+def test_a_logout_auto_exit_signs_the_user_out_and_targets_the_login_page(
+    mock_site_context,
+) -> None:
+    record, request = _logout_record()
+    assert record.course_progress is not None
+    course_home = reverse(
+        "learner_interface:course_home",
+        kwargs={"course_slug": record.course_progress.course.slug},
+    )
+
+    response = perform_auto_exit(request, record, AutoExitTrigger.SERVER_CHECK)
+
+    assert not request.user.is_authenticated
+    assert response["Location"] == (
+        f"{reverse('account_login')}?next={quote(course_home, safe='/')}"
+    )
+    queued = list(get_messages(request))
+    assert [AUTO_EXIT_TAG in message.extra_tags for message in queued] == [True]
+
+
+@pytest.mark.django_db
+def test_the_loser_of_a_logout_auto_exit_race_stays_signed_in(
+    mock_site_context,
+) -> None:
+    record, request = _logout_record()
+    LastInteraction._base_manager.filter(pk=record.pk).update(
+        last_interaction_at=LAPSED_AT + timedelta(minutes=10),
+        course_progress=None,
+        collection_item=None,
+        interval_seconds=None,
+    )
+
+    perform_auto_exit(request, record, AutoExitTrigger.SERVER_CHECK)
+
+    assert request.user.is_authenticated
+    assert not AutoExit.objects.exists()

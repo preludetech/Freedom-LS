@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from datetime import timedelta
 
 import pytest
@@ -185,3 +186,43 @@ def test_an_idle_learner_lands_on_the_dashboard_and_back_reloads_the_topic(
         LastInteraction._base_manager.get(user=logged_in_user).collection_item_id
         == placement.pk
     )
+
+
+def test_an_idle_learner_on_a_logout_topic_is_signed_out_and_signing_in_returns_them(
+    live_server: LiveServer, logged_in_page: Page, logged_in_user: User
+) -> None:
+    """A learner idles past a logout rule on an enforced topic.
+
+    - The dialog says they will be signed out.
+    - They land on the login page with the callout.
+    - Signing in returns them to the course.
+    """
+    page = logged_in_page
+    course, _ = _enforced_topic(
+        logged_in_user,
+        title="Safety rules",
+        presence_interval_seconds=120,
+        presence_warning_seconds=60,
+        presence_exit="logout",
+    )
+    page.clock.install()
+    page.goto(_topic_url(live_server, course))
+    expect(page.get_by_test_id("presence-clock")).to_be_attached()
+    LastInteraction._base_manager.filter(user=logged_in_user).update(
+        last_interaction_at=timezone.now() - timedelta(minutes=5)
+    )
+
+    page.clock.fast_forward(65_000)
+    expect(page.get_by_test_id("presence-dialog")).to_contain_text("sign you out")
+    page.clock.fast_forward(60_000)
+
+    expect(page).to_have_url(re.compile(r"/accounts/login/"))
+    expect(page.get_by_test_id("auto-exit-callout")).to_contain_text("Safety rules")
+
+    page.locator("input[name=login]").fill(logged_in_user.email)
+    page.locator("input[name=password]").fill("testpass")
+    page.locator("form:has(input[name=password]) button[type=submit]").click()
+
+    # The course home forwards a one-item course to its first page.
+    expect(page).to_have_url(re.compile(rf"/courses/{course.slug}/"))
+    expect(page.get_by_test_id("presence-clock")).to_be_attached()

@@ -181,3 +181,51 @@ def test_the_dashboard_after_an_exit_shows_a_callout_linking_back_not_a_toast(
         "learner_interface:course_home", kwargs={"course_slug": course.slug}
     )
     assert page.cssselect("#toast-region-polite [data-severity]") == []
+
+
+def _login_target(course: Course) -> str:
+    next_url = reverse(
+        "learner_interface:course_home", kwargs={"course_slug": course.slug}
+    )
+    return f"{reverse('account_login')}?next={next_url}"
+
+
+def _logout_stamp(user, record, placement) -> None:
+    LastInteractionFactory(
+        user=user,
+        last_interaction_at=NOW,
+        course_progress=record,
+        collection_item=placement,
+        interval_seconds=150,
+        warning_seconds=60,
+        exit=PresenceExit.LOGOUT,
+    )
+
+
+@pytest.mark.django_db
+def test_a_logout_exit_answers_the_login_target_and_signs_the_learner_out(
+    mock_site_context,
+) -> None:
+    course, placement, user, record, client = _setup()
+    _logout_stamp(user, record, placement)
+
+    with time_machine.travel(NOW + timedelta(seconds=150), tick=False):
+        response = client.post(_url(course))
+
+    assert response.json() == {"redirect": _login_target(course)}
+    assert "_auth_user_id" not in client.session
+
+
+@pytest.mark.django_db
+def test_the_login_page_after_a_logout_exit_shows_a_callout_not_a_toast(
+    mock_site_context,
+) -> None:
+    course, placement, user, record, client = _setup(title="Safety rules")
+    _logout_stamp(user, record, placement)
+    with time_machine.travel(NOW + timedelta(seconds=150), tick=False):
+        client.post(_url(course))
+
+    page = lxml.html.fromstring(client.get(_login_target(course)).content)
+
+    assert len(page.cssselect('[data-testid="auto-exit-callout"]')) == 1
+    assert page.cssselect("#toast-region-polite [data-severity]") == []

@@ -23,9 +23,9 @@ Escape reaches it as a cancel event.
             <h2 id="presence-dialog-title" class="text-lg font-semibold">Are you still there?</h2>
             <div id="presence-dialog-body" class="mt-3">
                 <p x-show="counting" x-transition>
-                    We'll take you back to your dashboard in <span role="timer" x-text="text"></span> unless you carry on.
+                    {% if presence_rule.exit == "logout" %}We'll sign you out in{% else %}We'll take you back to your dashboard in{% endif %} <span role="timer" x-text="text"></span> unless you carry on.
                 </p>
-                <p x-show="leaving" x-transition x-cloak>Taking you to your dashboard.</p>
+                <p x-show="leaving" x-transition x-cloak>{% if presence_rule.exit == "logout" %}Signing you out.{% else %}Taking you to your dashboard.{% endif %}</p>
             </div>
             <div class="mt-6 flex justify-end">
                 <c-button autofocus="true" x-on:click="stillHere" data-testid="presence-still-here">I'm still here</c-button>

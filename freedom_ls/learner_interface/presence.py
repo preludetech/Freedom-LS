@@ -6,7 +6,10 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta
 from typing import TYPE_CHECKING
 
+from allauth.account.adapter import get_adapter
+
 from django.contrib import messages
+from django.contrib.auth.views import redirect_to_login
 from django.db import transaction
 from django.http import HttpRequest, HttpResponse, JsonResponse
 from django.urls import reverse
@@ -216,19 +219,42 @@ def presence_clock_context(
     }
 
 
-def _dashboard_message(
-    course: Course, collection_item: ContentCollectionItem, interval_seconds: int
+def _exit_message(
+    course: Course,
+    collection_item: ContentCollectionItem,
+    interval_seconds: int,
+    exit: str,
 ) -> str:
-    """The callout the dashboard shows after an exit. The titles are escaped."""
+    """The callout the exit's landing page shows. The titles are escaped."""
     child = collection_item.child
+    title = child.title if child else ""
+    duration = presence_duration_text(interval_seconds)
+    if exit == PresenceExit.LOGOUT:
+        return format_html(
+            "You were signed out because there was no activity on {} for {}. "
+            "Sign in to carry on.",
+            title,
+            duration,
+        )
     return format_html(
         "There was no activity on {} for {}, so we brought you back here. "
         '<a href="{}">Go back to {}</a>',
-        child.title if child else "",
-        presence_duration_text(interval_seconds),
+        title,
+        duration,
         reverse("learner_interface:course_home", kwargs={"course_slug": course.slug}),
         course.title,
     )
+
+
+def _exit_target(course: Course, exit: str) -> str:
+    """Where the learner lands: the dashboard, or the login page that returns them
+    to the course."""
+    if exit == PresenceExit.LOGOUT:
+        next_url = reverse(
+            "learner_interface:course_home", kwargs={"course_slug": course.slug}
+        )
+        return redirect_to_login(next_url, reverse("account_login")).url
+    return reverse("learner_interface:dashboard")
 
 
 def _exit_response(
@@ -253,7 +279,6 @@ def perform_auto_exit(
     record with `last_interaction_for(user, with_placement=True)`.
     """
     now = timezone.now()
-    target = reverse("learner_interface:dashboard")
     lapse = record.lapses_at()
     if (
         lapse is None
@@ -263,7 +288,8 @@ def perform_auto_exit(
         or record.warning_seconds is None
         or record.exit is None
     ):
-        return _exit_response(request, target, trigger)
+        return _exit_response(request, reverse("learner_interface:dashboard"), trigger)
+    target = _exit_target(record.course_progress.course, record.exit)
     with transaction.atomic():
         # Only the request that still sees the lapsed stamp records the exit;
         # a second tab or a late retry matches nothing and writes nothing.
@@ -290,12 +316,17 @@ def perform_auto_exit(
                 exit=record.exit,
                 trigger=trigger,
             )
+            if record.exit == PresenceExit.LOGOUT:
+                # Signed out first: the message is stored after the session is
+                # flushed, so the login page still has it.
+                get_adapter(request).logout(request)
             messages.warning(
                 request,
-                _dashboard_message(
+                _exit_message(
                     record.course_progress.course,
                     record.collection_item,
                     record.interval_seconds,
+                    record.exit,
                 ),
                 extra_tags=AUTO_EXIT_TAG,
             )
