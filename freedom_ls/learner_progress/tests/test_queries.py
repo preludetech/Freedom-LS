@@ -28,15 +28,23 @@ from freedom_ls.learner_progress.factories import (
     CourseProgressFactory,
     TopicProgressFactory,
 )
+from freedom_ls.learner_progress.models import CourseProgress
 from freedom_ls.learner_progress.queries import (
+    EarlierRunError,
     LearnerRegistrationProgress,
     completion_instants,
     course_progress_by_course_for,
     course_progress_for,
+    earlier_run_expression,
+    is_earlier_run,
     registrations_with_progress_for_learner,
+    require_current_run,
     started_course_exists,
 )
-from freedom_ls.learner_progress.tests.helpers import course_progress_record
+from freedom_ls.learner_progress.tests.helpers import (
+    course_progress_record,
+    earlier_run_record,
+)
 from freedom_ls.learner_progress.utils import ensure_course_progress_record
 
 # The bulk resolver must agree with the single-course one, course for course.
@@ -693,3 +701,41 @@ def test_completion_instants_leaves_out_a_quiz_that_was_only_failed(
     sit_quiz(record, form, question, wrong)
 
     assert completion_instants([record.pk]) == {}
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("cohort", [False, True])
+def test_a_restart_makes_the_run_it_replaced_an_earlier_run(
+    mock_site_context: object, cohort: bool
+) -> None:
+    earlier = earlier_run_record(cohort=cohort)
+    current = course_progress_for(earlier.learner.user, earlier.course)
+    assert current is not None
+
+    assert is_earlier_run(earlier) is True
+    assert is_earlier_run(current) is False
+    assert list(
+        CourseProgress.objects.filter(earlier_run_expression(), learner=earlier.learner)
+    ) == [earlier]
+
+
+@pytest.mark.django_db
+def test_a_record_nobody_restarted_is_not_an_earlier_run(
+    mock_site_context: object,
+) -> None:
+    record = CourseProgressFactory()
+
+    require_current_run(record)
+
+    assert is_earlier_run(record) is False
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("cohort", [False, True])
+def test_require_current_run_refuses_an_earlier_run(
+    mock_site_context: object, cohort: bool
+) -> None:
+    earlier = earlier_run_record(cohort=cohort)
+
+    with pytest.raises(EarlierRunError):
+        require_current_run(earlier)

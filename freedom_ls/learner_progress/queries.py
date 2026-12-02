@@ -9,7 +9,10 @@ from django.db.models import Exists, F, OuterRef, Q
 
 from freedom_ls.form_engine.models import FormProgress
 from freedom_ls.form_engine.queries import attempt_completes_form
-from freedom_ls.learner_management.queries import learner_for_course
+from freedom_ls.learner_management.queries import (
+    closed_for_learner_expression,
+    learner_for_course,
+)
 from freedom_ls.learner_progress.models import (
     CourseFormAttempt,
     CourseProgress,
@@ -28,6 +31,35 @@ if TYPE_CHECKING:
         Learner,
         LearnerCourseRegistration,
     )
+
+
+def earlier_run_expression() -> Q:
+    """True on a course progress record that a later run of the same learner and course follows.
+
+    A run is closed either because its own registration was superseded or,
+    for a cohort run, because a restart registration closed the cohort
+    registration for this learner alone.
+    """
+    return Q(learner_registration__superseded_at__isnull=False) | Q(
+        closed_for_learner_expression(
+            OuterRef("learner_id"), OuterRef("cohort_registration_id")
+        )
+    )
+
+
+def is_earlier_run(record: CourseProgress) -> bool:
+    return CourseProgress._base_manager.filter(
+        earlier_run_expression(), pk=record.pk
+    ).exists()
+
+
+class EarlierRunError(Exception):
+    """A write reached a run that a restart has closed."""
+
+
+def require_current_run(record: CourseProgress) -> None:
+    if is_earlier_run(record):
+        raise EarlierRunError
 
 
 def started_course_exists(learner: OuterRef | UUID, course: OuterRef | UUID) -> Exists:

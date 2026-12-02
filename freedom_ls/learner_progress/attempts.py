@@ -29,6 +29,7 @@ from freedom_ls.content_engine.models import ContentCollectionItem
 from freedom_ls.form_engine.models import Form, FormDeclaration, FormProgress
 from freedom_ls.form_engine.queries import quiz_verdict
 from freedom_ls.learner_progress.models import CourseFormAttempt, CourseProgress
+from freedom_ls.learner_progress.queries import require_current_run
 
 # A sitting opened this recently is reused by a second start rather than finalised:
 # a double click or two tabs opened together belong to one sitting.
@@ -105,7 +106,11 @@ def get_or_create_incomplete(
     The attempt and its course side are written together: a `FormProgress` with
     no `CourseFormAttempt` reads as one sat outside a course, so a half-written
     pair would silently stop counting toward the record's percentage.
+
+    Raises `EarlierRunError` for a run a restart has closed: a sitting there
+    would be one nothing can ever close or count.
     """
+    require_current_run(course_progress)
     incomplete = get_latest_incomplete(course_progress, collection_item)
     if incomplete:
         return incomplete
@@ -185,6 +190,7 @@ def close_left_signed_sitting(
     """
     with transaction.atomic():
         CourseProgress.objects.select_for_update().get(pk=course_progress.pk)
+        require_current_run(course_progress)
         open_sitting = _open_sitting_unless_expired(course_progress, collection_item)
         if open_sitting is None or _kept_open(open_sitting, signing=True):
             return open_sitting
@@ -322,6 +328,7 @@ def start_attempt(
     """
     with transaction.atomic():
         CourseProgress.objects.select_for_update().get(pk=course_progress.pk)
+        require_current_run(course_progress)
         open_sitting = _open_sitting_unless_expired(course_progress, collection_item)
         reusable = open_sitting is not None and _kept_open(
             open_sitting, signing=declaration is not None
