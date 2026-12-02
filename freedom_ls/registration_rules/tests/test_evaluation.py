@@ -13,6 +13,7 @@ from django.db.models.signals import post_save
 from django.test.utils import CaptureQueriesContext
 from django.utils import timezone
 
+from freedom_ls.accounts.factories import UserFactory
 from freedom_ls.comms.models import Notification
 from freedom_ls.content_engine.factories import CourseFactory
 from freedom_ls.content_engine.models import CourseAudience
@@ -31,6 +32,7 @@ from freedom_ls.learner_management.factories import (
     LearnerCourseRegistrationFactory,
     LearnerFactory,
 )
+from freedom_ls.learner_management.learner_actions import restart_course
 from freedom_ls.learner_management.models import Learner, LearnerCourseRegistration
 from freedom_ls.learner_progress.factories import CourseProgressFactory
 from freedom_ls.learner_progress.models import CourseProgress
@@ -1877,3 +1879,93 @@ def test_a_rule_registers_nobody_once_its_course_is_closed_to_the_organisation(
     # Assert
     assert result.registered == ()
     assert not LearnerCourseRegistration.objects.filter(learner=learner).exists()
+
+
+@pytest.fixture
+def restarted_rule_run(title_rule, unmatched_learner):
+    """A rule-owned run that staff restarted: the superseded row, its link and the restart row."""
+    superseded, link = _rule_made_registration(title_rule, unmatched_learner)
+    restart = restart_course(
+        unmatched_learner,
+        title_rule.course,
+        actor=UserFactory(),
+        reason="Needs another go",
+    )
+    return superseded, link, restart
+
+
+@pytest.mark.django_db
+def test_a_restarted_run_is_not_retracted_when_the_learner_stops_matching(
+    title_rule, restarted_rule_run
+):
+    # Arrange
+    superseded, link, restart = restarted_rule_run
+    drop_ambient_request()
+
+    # Act
+    result = evaluate_rule(title_rule.pk, title_rule.site_id)
+
+    # Assert
+    superseded.refresh_from_db()
+    link.refresh_from_db()
+    restart.refresh_from_db()
+    assert (
+        result.retracted,
+        superseded.is_active,
+        link.is_retracted,
+        restart.is_active,
+    ) == ((), True, False, True)
+
+
+@pytest.mark.django_db
+def test_a_restarted_run_is_not_reactivated_or_registered_over_when_the_learner_matches(
+    title_rule, job_title, unmatched_learner, restarted_rule_run
+):
+    # Arrange
+    superseded, link, _ = restarted_rule_run
+    RuleRegistration._base_manager.filter(pk=link.pk).update(is_retracted=True)
+    LearnerCourseRegistration._base_manager.filter(pk=superseded.pk).update(
+        is_active=False
+    )
+    LearnerHRAttributesFactory(learner=unmatched_learner, job_title=job_title)
+    drop_ambient_request()
+
+    # Act
+    result = evaluate_rule(title_rule.pk, title_rule.site_id)
+
+    # Assert
+    superseded.refresh_from_db()
+    link.refresh_from_db()
+    assert (
+        result.registered,
+        result.reactivated,
+        superseded.is_active,
+        link.is_retracted,
+        LearnerCourseRegistration._base_manager.filter(
+            learner=unmatched_learner, course=title_rule.course
+        ).count(),
+    ) == ((), (), False, True, 2)
+
+
+@pytest.mark.django_db
+def test_applying_stale_changes_leaves_a_superseded_row_alone(
+    title_rule, unmatched_learner, restarted_rule_run
+):
+    # Arrange
+    superseded, link, _ = restarted_rule_run
+    changes = RuleChanges(
+        reactivate=(unmatched_learner.pk,), retract=(unmatched_learner.pk,)
+    )
+    drop_ambient_request()
+
+    # Act
+    result = apply_rule_changes(title_rule, changes)
+
+    # Assert
+    superseded.refresh_from_db()
+    link.refresh_from_db()
+    assert (result.retracted, superseded.is_active, link.is_retracted) == (
+        (),
+        True,
+        False,
+    )
