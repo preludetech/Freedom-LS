@@ -10,6 +10,7 @@ from typing import cast
 from django.http import HttpRequest, HttpResponse
 from django.urls import Resolver404, resolve
 from django.utils import timezone
+from django.utils.cache import add_never_cache_headers
 
 from freedom_ls.accounts.models import User
 from freedom_ls.learner_interface.presence import (
@@ -54,6 +55,10 @@ class PresenceMiddleware:
             # Before the view: a stale request must write nothing of its own.
             return perform_auto_exit(request, record, AutoExitTrigger.SERVER_CHECK)
         response = self.get_response(request)
+        if kind is RequestKind.NAVIGATION and presence_enforced(request):
+            # A history navigation must re-request the page so the server
+            # re-stamps the rule; a cached copy would leave the clock unenforced.
+            add_never_cache_headers(response)
         if (
             kind is RequestKind.NAVIGATION
             and record is not None

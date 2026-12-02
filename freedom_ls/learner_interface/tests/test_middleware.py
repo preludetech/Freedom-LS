@@ -172,6 +172,22 @@ def test_a_navigation_to_an_unenforced_page_clears_the_snapshot(
 
 
 @pytest.mark.django_db
+def test_an_enforced_page_is_not_storable_so_back_reloads_it(
+    mock_site_context,
+) -> None:
+    """A history navigation served an enforced page from the HTTP cache, so the
+    server never re-stamped the rule. Only enforced pages are marked no-store."""
+    course, _user, client = _learner()
+
+    with time_machine.travel(STAMPED_AT + timedelta(seconds=30), tick=False):
+        enforced = client.get(_urls(course)["enforced"])
+        unenforced = client.get(_urls(course)["unenforced"])
+
+    assert "no-store" in enforced["Cache-Control"]
+    assert "no-store" not in unenforced.get("Cache-Control", "")
+
+
+@pytest.mark.django_db
 def test_a_ruleless_record_is_no_exit_on_an_enforced_page(mock_site_context) -> None:
     course, user, client = _learner()
     LastInteraction._base_manager.filter(user=user).update(
