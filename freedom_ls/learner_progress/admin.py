@@ -394,3 +394,47 @@ class CourseFormAttemptAdmin(ReadOnlyAdminMixin, SiteAwareModelAdmin):
     @admin.display(boolean=True, description="Complete")
     def is_complete(self, obj: CourseFormAttempt) -> bool:
         return obj.form_progress.completed_time is not None
+
+
+@admin.register(AutoExit)
+class AutoExitAdmin(ReadOnlyAdminMixin, SiteAwareModelAdmin):
+    """The record of every time the presence rule took a learner off a page."""
+
+    list_display = [
+        "learner",
+        "course",
+        "collection_item",
+        "exited_at",
+        "exit",
+        "trigger",
+    ]
+    list_select_related = [
+        "course_progress__learner__user",
+        "course_progress__course",
+        "collection_item",
+    ]
+    list_filter = ["exit", "trigger", ("exited_at", InclusiveRangeDateTimeFilter)]
+    list_filter_submit = True
+    ordering = ("-exited_at",)
+    fields = [
+        "course_progress",
+        "collection_item",
+        "last_interaction_at",
+        "exited_at",
+        "observed_at",
+        "interval_seconds",
+        "warning_seconds",
+        "exit",
+        "trigger",
+    ]
+    readonly_fields = fields
+
+    @admin.display(
+        description="Learner", ordering="course_progress__learner__user__email"
+    )
+    def learner(self, obj: AutoExit) -> str:
+        return obj.course_progress.learner.user.email
+
+    @admin.display(description="Course", ordering="course_progress__course__title")
+    def course(self, obj: AutoExit) -> str:
+        return obj.course_progress.course.title

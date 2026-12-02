@@ -32,11 +32,13 @@ from freedom_ls.learner_progress.admin import (
     quiz_result,
 )
 from freedom_ls.learner_progress.factories import (
+    AutoExitFactory,
     CourseFormAttemptFactory,
     CourseProgressFactory,
     TopicProgressFactory,
 )
 from freedom_ls.learner_progress.models import (
+    AutoExit,
     CourseFormAttempt,
     CourseProgress,
     TopicProgress,
@@ -472,3 +474,24 @@ def test_learner_admin_hides_force_delete_from_staff(
 
     assert "Force delete" not in changelist.content.decode()
     assert "Force delete" not in change.content.decode()
+
+
+def test_auto_exit_admin_lists_rows_and_offers_no_add_change_or_delete(
+    superuser_client: Client,
+) -> None:
+    auto_exit = AutoExitFactory()
+    prefix = "admin:freedom_ls_learner_progress_autoexit"
+
+    listing = superuser_client.get(reverse(f"{prefix}_changelist"))
+    add = superuser_client.get(reverse(f"{prefix}_add"))
+    delete = superuser_client.get(reverse(f"{prefix}_delete", args=[auto_exit.pk]))
+    change = superuser_client.post(
+        reverse(f"{prefix}_change", args=[auto_exit.pk]), {"exit": "logout"}
+    )
+
+    assert listing.status_code == 200
+    assert auto_exit.course_progress.learner.user.email in listing.content.decode()
+    assert add.status_code == 403
+    assert delete.status_code == 403
+    assert change.status_code == 403
+    assert AutoExit.objects.get(pk=auto_exit.pk).exit == auto_exit.exit
