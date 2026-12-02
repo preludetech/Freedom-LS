@@ -88,6 +88,7 @@ from freedom_ls.reports.gather import (
     _truncate_to_budget,
     _unique_abbreviations,
     _wordmark_size_class,
+    active_registrations,
     attempt_number_of,
     build_confusion_block,
     build_progress_data,
@@ -3414,3 +3415,21 @@ class TestEarlierRunsInLearnerCourseDetails:
 
         assert detail.run.course_has_several_runs is False
         assert detail.run.number == 1
+
+
+@pytest.mark.django_db
+class TestActiveRegistrationsAreCurrentRuns:
+    @pytest.mark.parametrize("cohort", [False, True])
+    def test_a_restarted_course_yields_only_the_restart_registration(
+        self, mock_site_context, cohort: bool
+    ) -> None:
+        earlier = earlier_run_record(cohort=cohort)
+        learner = Learner.objects.prefetch_related(
+            "learnercourseregistration_set",
+            "cohortmembership_set__cohort__course_registrations",
+        ).get(pk=earlier.learner_id)
+
+        (current,) = active_registrations(learner)
+
+        assert isinstance(current, LearnerCourseRegistration)
+        assert current.superseded_at is None
