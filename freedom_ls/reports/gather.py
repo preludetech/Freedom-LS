@@ -14,7 +14,7 @@ from __future__ import annotations
 import dataclasses
 import statistics
 from collections import defaultdict
-from collections.abc import Iterable, Sequence
+from collections.abc import Iterable, Mapping, Sequence
 from datetime import datetime
 from uuid import UUID
 
@@ -60,6 +60,7 @@ from freedom_ls.reports.indexes import (
     load_progress_index,
     load_quiz_questions,
     load_registrations,
+    load_restarted_runs,
     load_roster,
     load_selected_options_by_pair,
     resolve_site_name,
@@ -582,6 +583,7 @@ def _build_learner_row(
     catalogue: CourseCatalogue,
     progress: ProgressIndex,
     retired_item_ids: frozenset[UUID],
+    restarted: bool = False,
 ) -> LearnerRow:
     completed_count, total_count = _completion_counts(
         items, learner_id, progress, retired_item_ids
@@ -605,6 +607,7 @@ def _build_learner_row(
         last_completed_at=last_at,
         quiz_cells=quiz_cells,
         last_completed_retired=last_retired,
+        restarted=restarted,
     )
 
 
@@ -626,6 +629,7 @@ def _build_summary_tables(
                     last_completed_at=row.last_completed_at,
                     cells=[row.quiz_cells[column.form_id] for column in chunk],
                     last_completed_retired=row.last_completed_retired,
+                    restarted=row.restarted,
                 )
                 for row in learner_rows
             ],
@@ -642,11 +646,13 @@ def _build_course_section(
     progress: ProgressIndex,
     confusions_by_quiz: dict[UUID, ConfusionBlock],
     max_quiz_columns: int,
+    restarted_course_ids: Mapping[UUID, frozenset[UUID]] | None = None,
 ) -> CourseSection:
     course = reg.course
     items = catalogue.course_items[reg.course_id]
     retired_item_ids = catalogue.retired_item_ids_by_course[reg.course_id]
     quiz_columns = _build_quiz_columns(items, retired_item_ids)
+    restarted_course_ids = restarted_course_ids or {}
     learner_rows = [
         _build_learner_row(
             learner_id,
@@ -656,6 +662,7 @@ def _build_course_section(
             catalogue,
             progress,
             retired_item_ids,
+            restarted=reg.course_id in restarted_course_ids.get(learner_id, ()),
         )
         for learner_id in roster.learner_ids
     ]
@@ -706,6 +713,7 @@ def _build_learner_detail(
     catalogue: CourseCatalogue,
     progress: ProgressIndex,
     now: datetime,
+    restarted_course_ids: Mapping[UUID, frozenset[UUID]] | None = None,
 ) -> LearnerDetail:
     user = roster.learners_by_id[learner_id]
     all_items = catalogue.all_items
@@ -742,6 +750,7 @@ def _build_learner_detail(
         quiz_results=quiz_results,
         report_generated_at=now,
         flags=[],
+        restarted=bool((restarted_course_ids or {}).get(learner_id)),
     )
     return dataclasses.replace(detail, flags=_evaluate_at_risk_flags(detail))
 
@@ -791,6 +800,10 @@ class ProgressCore:
     roster: CohortRoster
     catalogue: CourseCatalogue
     progress: ProgressIndex
+    # Every registration whose records the figures read: the cohort's own and
+    # the restart registrations that replaced a member's cohort run.
+    run_registrations: list[CohortCourseRegistration | LearnerCourseRegistration]
+    restarted_course_ids: dict[UUID, frozenset[UUID]]
 
 
 def _load_progress_core(cohort_id: str, site_id: int) -> ProgressCore:
@@ -800,10 +813,23 @@ def _load_progress_core(cohort_id: str, site_id: int) -> ProgressCore:
     # cohort is refused without paying for them.
     roster = load_roster(cohort, site_id)
     catalogue = build_course_catalogue(registrations)
+    restarted = load_restarted_runs(site_id, registrations, roster)
+    run_registrations: list[CohortCourseRegistration | LearnerCourseRegistration] = [
+        *registrations,
+        *restarted.registrations,
+    ]
     progress = load_progress_index(
-        site_id, registrations, roster.learner_ids, catalogue
+        site_id, run_registrations, roster.learner_ids, catalogue
     )
-    return ProgressCore(cohort, registrations, roster, catalogue, progress)
+    return ProgressCore(
+        cohort,
+        registrations,
+        roster,
+        catalogue,
+        progress,
+        run_registrations,
+        restarted.course_ids_by_learner,
+    )
 
 
 def _summarise(detail: LearnerDetail) -> LearnerSummary:
@@ -829,7 +855,12 @@ def gather_cohort_progress(cohort_id: str, site_id: int) -> CohortProgressData:
     summaries = [
         _summarise(
             _build_learner_detail(
-                learner_id, core.roster, core.catalogue, core.progress, now
+                learner_id,
+                core.roster,
+                core.catalogue,
+                core.progress,
+                now,
+                core.restarted_course_ids,
             )
         )
         for learner_id in core.roster.learner_ids
@@ -886,7 +917,7 @@ def gather_cohort_report_data(
     cohort, registrations, roster = core.cohort, core.registrations, core.roster
     catalogue, progress = core.catalogue, core.progress
     first_attempt_ids = load_first_attempt_ids(
-        site_id, registrations, roster.learner_ids, catalogue.quiz_form_ids
+        site_id, core.run_registrations, roster.learner_ids, catalogue.quiz_form_ids
     )
     questions = build_question_index(
         *load_quiz_questions(site_id, catalogue.quiz_form_ids)
@@ -916,11 +947,19 @@ def gather_cohort_report_data(
             progress,
             confusions_by_quiz,
             config.REPORTS_MAX_QUIZ_COLUMNS,
+            core.restarted_course_ids,
         )
         for reg in registrations
     ]
     learner_details = [
-        _build_learner_detail(learner_id, roster, catalogue, progress, now)
+        _build_learner_detail(
+            learner_id,
+            roster,
+            catalogue,
+            progress,
+            now,
+            core.restarted_course_ids,
+        )
         for learner_id in roster.learner_ids
     ]
     figures = cohort_figures(learner_details)

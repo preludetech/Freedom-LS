@@ -25,7 +25,7 @@ from typing import Literal, NamedTuple, TypedDict, cast
 from uuid import UUID
 
 from django.core.exceptions import ValidationError
-from django.db.models import Count, F, Q, QuerySet, Window
+from django.db.models import Count, F, OuterRef, Q, QuerySet, Window
 from django.db.models.functions import RowNumber
 
 from freedom_ls.accounts.models import User
@@ -48,6 +48,11 @@ from freedom_ls.learner_management.models import (
     CohortCourseRegistration,
     CohortMembership,
     LearnerCourseRegistration,
+)
+from freedom_ls.learner_management.queries import (
+    NOT_SUPERSEDED,
+    closed_cohort_registration_pairs,
+    closed_for_learner_expression,
 )
 from freedom_ls.learner_progress.models import CourseFormAttempt, TopicProgress
 from freedom_ls.organisations.models import Organisation
@@ -365,12 +370,75 @@ def _registration_ids(
 def _registration_filter(record_path: str, ids: RegistrationIds) -> Q:
     """Rows whose course progress record was minted by one of the registrations.
 
+    A cohort registration's record does not count for a learner whose run a
+    restart closed: their current run is the restart registration's record,
+    which the caller passes among the individual registrations. Dropping the
+    closed record here, before any fold, is the only place the choice can be
+    made without mixing runs, since the folds key on the learner.
+
     record_path is the lookup path to the record, e.g. "course_progress"; empty
     when the queryset is CourseProgress itself.
     """
     path = f"{record_path}__" if record_path else ""
-    return Q(**{f"{path}cohort_registration__in": ids.cohort}) | Q(
-        **{f"{path}learner_registration__in": ids.individual}
+    return (
+        Q(**{f"{path}cohort_registration__in": ids.cohort})
+        & ~closed_for_learner_expression(
+            OuterRef(f"{path}learner"), OuterRef(f"{path}cohort_registration")
+        )
+    ) | Q(**{f"{path}learner_registration__in": ids.individual})
+
+
+@dataclasses.dataclass(frozen=True)
+class RestartedRuns:
+    """The cohort members whose run of a cohort course a restart replaced."""
+
+    # Each such member's non-superseded individual registration for the course:
+    # their current run, active or not.
+    registrations: list[LearnerCourseRegistration]
+    course_ids_by_learner: dict[UUID, frozenset[UUID]]
+
+
+def load_restarted_runs(
+    site_id: int,
+    registrations: Sequence[CohortCourseRegistration],
+    roster: CohortRoster,
+) -> RestartedRuns:
+    """The roster's restart registrations for the cohort's courses, in two queries.
+
+    Found by learner and course rather than by walking links, so a member
+    restarted more than once is still found: the conditional unique constraint
+    leaves at most one non-superseded registration per learner and course.
+    """
+    course_id_by_registration = {
+        registration.pk: registration.course_id for registration in registrations
+    }
+    restarted_pairs = {
+        (learner_id, course_id_by_registration[registration_id])
+        for learner_id, registration_id in closed_cohort_registration_pairs(
+            roster.learner_ids
+        )
+        if registration_id in course_id_by_registration
+    }
+    # _base_manager: the loaders are keyed on site_id explicitly because a
+    # background task has no request to scope the site-aware manager.
+    current = [
+        registration
+        for registration in LearnerCourseRegistration._base_manager.filter(
+            NOT_SUPERSEDED,
+            site_id=site_id,
+            learner_id__in={learner_id for learner_id, _ in restarted_pairs},
+            course_id__in=set(course_id_by_registration.values()),
+        )
+        if (registration.learner_id, registration.course_id) in restarted_pairs
+    ]
+    course_ids: dict[UUID, set[UUID]] = defaultdict(set)
+    for registration in current:
+        course_ids[registration.learner_id].add(registration.course_id)
+    return RestartedRuns(
+        registrations=current,
+        course_ids_by_learner={
+            learner_id: frozenset(ids) for learner_id, ids in course_ids.items()
+        },
     )
 
 

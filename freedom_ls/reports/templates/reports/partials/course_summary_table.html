@@ -43,7 +43,7 @@ and the column budget is the constraint that decides whether a table splits.
     <tbody>
       {% for row in table.rows %}
       <tr>
-        <td class="cell-learner">{{ row.full_name }}</td>
+        <td class="cell-learner">{{ row.full_name }}{% if row.restarted %} <span class="chip chip-neutral">Staff restart</span>{% endif %}</td>
         {% if not table.continued %}
         <td class="cell-completion">{% include "reports/partials/completion_bar.html" with percentage=row.completion_percentage completed=row.completed_item_count total=row.total_item_count only %}</td>
         <td class="cell-last-item">{% if row.last_completed_title %}{{ row.last_completed_title }}{% if row.last_completed_retired %} <span class="chip chip-neutral">Retired</span>{% endif %}{% else %}—{% endif %}</td>

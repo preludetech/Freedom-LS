@@ -190,6 +190,20 @@ class TestBuildReportHtml:
 
         assert _dangling_anchor_links(html) == []
 
+    def test_a_restarted_learner_is_labelled_in_their_own_section(
+        self,
+    ) -> None:
+        data = full_report_data()
+        restarted = dataclasses.replace(data.learners[0], restarted=True)
+        data = dataclasses.replace(data, learners=[restarted, *data.learners[1:]])
+
+        html = build_report_html(data)
+
+        assert html.count("Staff restart") == 1
+
+    def test_a_report_without_restarts_carries_no_label(self) -> None:
+        assert "Staff restart" not in build_report_html(full_report_data())
+
     def test_requester_name_replaces_the_system_fallback(self) -> None:
         html = build_report_html(full_report_data())
 
