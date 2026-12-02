@@ -42,6 +42,11 @@ with one run shows neither its run number nor how it started.
             {% partialdef last-completed %}
                 {% if detail.last_completed_at %}{{ detail.last_completed_title }}, <c-date :value="detail.last_completed_at" />{% else %}Nothing completed yet{% endif %}
             {% endpartialdef %}
+            {% partialdef restart-trigger %}
+                <c-data-table-actions>
+                    <c-modal-trigger url="{{ row_action_urls.restart_course }}?course={{ detail.course_id }}" label="Restart course" aria_label="Restart {{ detail.course_title }}" variant="secondary" size="small" />
+                </c-data-table-actions>
+            {% endpartialdef %}
             <c-panel-table caption="Courses for {{ learner_name }}" cards="true" cards_when_narrow="true">
                 <c-slot name="head">
                     <tr>
@@ -50,6 +55,7 @@ with one run shows neither its run number nor how it started.
                         <th scope="col">Progress</th>
                         <th scope="col">Items</th>
                         <th scope="col">Last completed</th>
+                        <th scope="col"><span class="sr-only">Actions</span></th>
                     </tr>
                 </c-slot>
                 {% for detail, sharers in details %}
@@ -59,12 +65,14 @@ with one run shows neither its run number nor how it started.
                         <td><div class="w-32"><c-panel-progress-bar percentage="{{ detail.completion_percentage }}" label="{{ detail.course_title }} progress" /></div></td>
                         <td class="whitespace-nowrap tabular-nums">{{ detail.completed_item_count }} of {{ detail.total_item_count }}</td>
                         <td>{% partial last-completed %}</td>
+                        <td>{% if detail.run.is_current and row_action_urls.restart_course %}{% partial restart-trigger %}{% endif %}</td>
                     </tr>
                 {% endfor %}
                 <c-slot name="card_rows">
                     {% for detail, sharers in details %}
                         <c-panel-table-card>
                             <c-slot name="content">{% partial course-cell %}</c-slot>
+                            {% if detail.run.is_current and row_action_urls.restart_course %}<c-slot name="footer">{% partial restart-trigger %}</c-slot>{% endif %}
                             <c-panel-definition-row label="Status">{% partial status-cell %}</c-panel-definition-row>
                             <c-panel-definition-row label="Progress"><c-panel-progress-bar percentage="{{ detail.completion_percentage }}" label="{{ detail.course_title }} progress" /></c-panel-definition-row>
                             <c-panel-definition-row label="Items">{{ detail.completed_item_count }} of {{ detail.total_item_count }}</c-panel-definition-row>
