@@ -5,7 +5,7 @@
         <c-panel-list>
             {% for row in rows %}
                 <c-panel-list-row :title="row.course.title" :detail="row.detail" data-testid="registration-row">
-                    {% if row.is_individual and row.is_active and row_action_urls.deactivate_registration %}
+                    {% if row.is_individual and not row.is_earlier_run and row.is_active and row_action_urls.deactivate_registration %}
                         <c-slot name="footer">
                             <c-data-table-actions>
                                 <c-modal-trigger url="{{ row_action_urls.deactivate_registration }}?registration={{ row.registration.pk }}" label="Deactivate" variant="secondary" size="small" />
