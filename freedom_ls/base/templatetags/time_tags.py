@@ -16,15 +16,16 @@ FORMATS = ("", "short")
 @register.filter
 def wait_duration(seconds: int) -> str:
     """Seconds as the wait countdown shows them: "2 h 15 min" from an hour,
-    "14 min 5 s" under an hour, "45 s" under a minute. The browser's countdown
-    formats the same way, so the page reads the same with or without it."""
+    "14 min 5 s" under an hour, "45 s" under a minute. Each number is joined to its
+    unit with a no-break space so the line never wraps between them. The browser's
+    countdown formats the same way, so the page reads the same with or without it."""
     hours, rest = divmod(seconds, 3600)
     minutes, secs = divmod(rest, 60)
     if hours:
-        return f"{hours} h {minutes} min"
+        return f"{hours}\u00a0h\u00a0{minutes}\u00a0min"
     if minutes:
-        return f"{minutes} min {secs} s"
-    return f"{secs} s"
+        return f"{minutes}\u00a0min\u00a0{secs}\u00a0s"
+    return f"{secs}\u00a0s"
 
 
 @register.simple_tag(takes_context=True)

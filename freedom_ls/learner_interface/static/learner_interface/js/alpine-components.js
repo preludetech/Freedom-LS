@@ -488,14 +488,15 @@ document.addEventListener("alpine:init", () => {
             if (button) button.removeAttribute("disabled");
             this.announcement = "You can try again now.";
         },
-        // Matches the server's wait_duration filter.
+        // Matches the server's wait_duration filter, including the no-break space between
+        // each number and its unit.
         _format(seconds) {
             const h = Math.floor(seconds / 3600);
             const m = Math.floor((seconds % 3600) / 60);
             const s = seconds % 60;
-            if (h > 0) return `${h} h ${m} min`;
-            if (m > 0) return `${m} min ${s} s`;
-            return `${s} s`;
+            if (h > 0) return `${h}\u00a0h\u00a0${m}\u00a0min`;
+            if (m > 0) return `${m}\u00a0min\u00a0${s}\u00a0s`;
+            return `${s}\u00a0s`;
         },
         destroy() {
             clearInterval(this._interval);
