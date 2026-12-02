@@ -17,13 +17,15 @@ Checklist for taking this spec from idea to merged PR. Commands tick their own i
 ## 3. Implementation and QA
 
 - [x] (cmd) Run `/sdd:implement_plan` to execute the implementation plan
-- [ ] (cmd) Run `/sdd:do_qa` to execute the QA plan
+- [x] (cmd) Run `/sdd:do_qa` to execute the QA plan
 - [ ] (cmd) Run `/sdd:qa_fix` to decide and fix what QA left open
 - [ ] (user) Review the code and the QA report
 - [ ] (user) Decide whether to fix the learner dashboard query bound on main: `test_dashboard_queries_stay_within_a_fixed_bound` (freedom_ls/learner_interface/tests/views/test_course_revision.py) counts 63 queries on main too, so this branch raised `DASHBOARD_QUERIES` from 60 to 63; then either cut the queries on main or keep 63
 - [ ] (user) Decide how downstream projects get the drf-spectacular enum override: this branch added `SPECTACULAR_SETTINGS['ENUM_NAME_OVERRIDES']` (`RegistrationKindEnum` -> `freedom_ls.learner_progress.api.REGISTRATION_KINDS`) to `config/settings_base.py`, which projects installing FLS do not inherit; then either keep it in settings and record it in the upgrade notes, or move the fix into FLS code
 - [ ] (user) Decide whether the Courses tab should show a Closed date for a cohort run whose restart registration was later deactivated: today `closed_at` comes from the following restart registration, which is not in the tab's list when inactive, so Closed renders '-' (freedom_ls/reports/gather.py, run label builder); then either load the closing restart registration or accept '-'
 - [ ] (user) Decide whether resuming an earlier run with no open pause should be refused: `resume_course` (freedom_ls/deadlines/actions.py) returns before the earlier-run check when nothing is paused, so it is a silent no-op rather than 'This course was restarted.'; then either move the check first or keep the no-op
+- [ ] (user) Decide what to do about QA bug: an earlier run's quiz attempt cannot be opened, the attempt quick view and review page answer 404 for an earlier run's sitting; decide how earlier-run sittings are scoped (organisation and cohort visibility) before the attempt views return them (TDD: failing test first, then fix)
+- [ ] (user) Decide whether a learner's own deadline override carries to the restart run: the plan copies the registration deadline config and turns cohort overrides into learner overrides, but leaves the earlier run's LearnerDeadlineOverride rows behind, while QA test 11.1 expects a learner's 30-day relative deadline to carry; then either copy learner overrides in carry_deadline_config_on_restart (freedom_ls/deadlines/signals.py) or correct QA test 11.1
 
 ## 4. Documentation and pull request
 
