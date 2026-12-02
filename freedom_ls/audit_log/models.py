@@ -23,7 +23,7 @@ REASON_LENGTH = 500
 
 
 def set_null_by_instance(
-    collector: Collector, field: Field, sub_objs: QuerySet[AuditLogEntry], using: str
+    collector: Collector, field: Field, sub_objs: QuerySet[models.Model], using: str
 ) -> None:
     """SET_NULL for the actor FK. Django's own hands the collector a queryset,
     which it nulls through `QuerySet.update()`; the instances go through

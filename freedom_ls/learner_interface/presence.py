@@ -6,14 +6,23 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta
 from typing import TYPE_CHECKING
 
-from django.http import HttpRequest
+from django.contrib import messages
+from django.db import transaction
+from django.http import HttpRequest, HttpResponse, JsonResponse
 from django.urls import reverse
+from django.utils import timezone
+from django.utils.html import format_html
 
+from freedom_ls.accounts.utils import redirect_to_auth
 from freedom_ls.content_base.enums import PresenceExit
 from freedom_ls.content_engine.models import CoursePart, Topic
 from freedom_ls.content_engine.models.courses import live_collection_items
 from freedom_ls.form_engine.models import Form
-from freedom_ls.learner_progress.models import LastInteraction
+from freedom_ls.learner_progress.models import (
+    AutoExit,
+    AutoExitTrigger,
+    LastInteraction,
+)
 
 if TYPE_CHECKING:
     from freedom_ls.accounts.models import User
@@ -26,6 +35,9 @@ DEFAULT_WARNING_SECONDS = 60
 # one interaction. It is also the most the server's stamp can run ahead of the
 # learner's own last interaction.
 PING_WRITE_GAP = timedelta(seconds=5)
+
+# Tags the dashboard's message so it renders as a callout, never a toast.
+AUTO_EXIT_TAG = "auto_exit"
 
 _ENFORCED_ATTRIBUTE = "presence_enforced"
 
@@ -197,4 +209,94 @@ def presence_clock_context(
             kwargs={"course_slug": course.slug, "index": index},
         ),
         "presence_form_page": form_page,
+        "presence_exit_url": reverse(
+            "learner_interface:presence_auto_exit",
+            kwargs={"course_slug": course.slug, "index": index},
+        ),
     }
+
+
+def _dashboard_message(
+    course: Course, collection_item: ContentCollectionItem, interval_seconds: int
+) -> str:
+    """The callout the dashboard shows after an exit. The titles are escaped."""
+    child = collection_item.child
+    return format_html(
+        "There was no activity on {} for {}, so we brought you back here. "
+        '<a href="{}">Go back to {}</a>',
+        child.title if child else "",
+        presence_duration_text(interval_seconds),
+        reverse("learner_interface:course_home", kwargs={"course_slug": course.slug}),
+        course.title,
+    )
+
+
+def _exit_response(
+    request: HttpRequest, target: str, trigger: AutoExitTrigger
+) -> HttpResponse:
+    # Only the page's own countdown call is answered in JSON: its script does the
+    # navigation. Everything else gets the redirect shape the request can follow.
+    if trigger == AutoExitTrigger.CLIENT_COUNTDOWN:
+        return JsonResponse({"redirect": target})
+    # HX-Redirect rather than HX-Location: the exit must be a full page load, so
+    # the page's clock is torn down.
+    return redirect_to_auth(request, auth_url=target)
+
+
+def perform_auto_exit(
+    request: HttpRequest, record: LastInteraction, trigger: AutoExitTrigger
+) -> HttpResponse:
+    """Record one auto exit from the record's snapshot and send the learner to its exit.
+
+    The rule and placement come from the record, never from the page that
+    noticed: the page the learner last used owns the clock. Callers load the
+    record with `last_interaction_for(user, with_placement=True)`.
+    """
+    now = timezone.now()
+    target = reverse("learner_interface:dashboard")
+    lapse = record.lapses_at()
+    if (
+        lapse is None
+        or record.course_progress is None
+        or record.collection_item is None
+        or record.interval_seconds is None
+        or record.warning_seconds is None
+        or record.exit is None
+    ):
+        return _exit_response(request, target, trigger)
+    with transaction.atomic():
+        # Only the request that still sees the lapsed stamp records the exit;
+        # a second tab or a late retry matches nothing and writes nothing.
+        # The base manager, as in last_interaction_for.
+        won = LastInteraction._base_manager.filter(
+            pk=record.pk, last_interaction_at=record.last_interaction_at
+        ).update(
+            last_interaction_at=now,
+            course_progress=None,
+            collection_item=None,
+            interval_seconds=None,
+            warning_seconds=None,
+            exit=None,
+        )
+        if won:
+            AutoExit.objects.create(
+                course_progress=record.course_progress,
+                collection_item=record.collection_item,
+                last_interaction_at=record.last_interaction_at,
+                exited_at=lapse,
+                observed_at=now,
+                interval_seconds=record.interval_seconds,
+                warning_seconds=record.warning_seconds,
+                exit=record.exit,
+                trigger=trigger,
+            )
+            messages.warning(
+                request,
+                _dashboard_message(
+                    record.course_progress.course,
+                    record.collection_item,
+                    record.interval_seconds,
+                ),
+                extra_tags=AUTO_EXIT_TAG,
+            )
+    return _exit_response(request, target, trigger)

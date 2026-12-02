@@ -1,10 +1,13 @@
 """Factories for learner_progress models."""
 
+from datetime import timedelta
+
 import factory
 
 from django.utils import timezone
 
 from freedom_ls.accounts.factories import UserFactory
+from freedom_ls.content_base.enums import PresenceExit
 from freedom_ls.content_engine.factories import (
     ContentCollectionItemFactory,
     CourseFactory,
@@ -16,6 +19,8 @@ from freedom_ls.learner_management.factories import (
     LearnerFactory,
 )
 from freedom_ls.learner_progress.models import (
+    AutoExit,
+    AutoExitTrigger,
     CourseFormAttempt,
     CourseProgress,
     LastInteraction,
@@ -116,3 +121,29 @@ class LastInteractionFactory(SiteAwareFactory):
 
     user = factory.SubFactory(UserFactory)
     last_interaction_at = factory.LazyFunction(timezone.now)
+
+
+class AutoExitFactory(SiteAwareFactory):
+    """One recorded auto exit from a 150 second rule on a topic placement."""
+
+    class Meta:
+        model = AutoExit
+
+    course_progress = factory.SubFactory(CourseProgressFactory)
+    collection_item = factory.SubFactory(
+        ContentCollectionItemFactory,
+        collection_object=factory.SelfAttribute("..course_progress.course"),
+        child_object=factory.SubFactory(TopicFactory),
+        site=factory.SelfAttribute("..site"),
+    )
+    last_interaction_at = factory.LazyFunction(
+        lambda: timezone.now() - timedelta(minutes=5)
+    )
+    exited_at = factory.LazyAttribute(
+        lambda o: o.last_interaction_at + timedelta(seconds=o.interval_seconds)
+    )
+    observed_at = factory.LazyAttribute(lambda o: o.exited_at)
+    interval_seconds = 150
+    warning_seconds = 60
+    exit = PresenceExit.DASHBOARD
+    trigger = AutoExitTrigger.CLIENT_COUNTDOWN

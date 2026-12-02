@@ -33,6 +33,15 @@ document.addEventListener("alpine:init", () => {
         });
     }
 
+    // m:ss, or h:mm:ss from an hour up. Shared by the countdowns that show a clock.
+    function formatClock(seconds) {
+        const h = Math.floor(seconds / 3600);
+        const m = Math.floor((seconds % 3600) / 60);
+        const s = String(seconds % 60).padStart(2, "0");
+        if (h > 0) return `${h}:${String(m).padStart(2, "0")}:${s}`;
+        return `${m}:${s}`;
+    }
+
     // Set by examRunnerForm the first time the learner edits an answer on this
     // page. Without it the guard fires on a page nobody has touched, warning
     // about unsaved changes that do not exist. Only real interaction raises an
@@ -586,7 +595,7 @@ document.addEventListener("alpine:init", () => {
         // One clock read decides both the text and the submit.
         tick() {
             const left = this.remaining();
-            this.text = this._format(Math.floor(left));
+            this.text = formatClock(Math.floor(left));
             if (this._warns) this._warn(left);
             if (left <= 0 && !this.submitted) this.submitTimeUp();
         },
@@ -606,13 +615,6 @@ document.addEventListener("alpine:init", () => {
         },
         _copy(ref) {
             return this.$refs[ref].textContent.replace(/\s+/g, " ").trim();
-        },
-        _format(seconds) {
-            const h = Math.floor(seconds / 3600);
-            const m = Math.floor((seconds % 3600) / 60);
-            const s = String(seconds % 60).padStart(2, "0");
-            if (h > 0) return `${h}:${String(m).padStart(2, "0")}:${s}`;
-            return `${m}:${s}`;
         },
         submitTimeUp() {
             this.submitted = true;
@@ -635,30 +637,51 @@ document.addEventListener("alpine:init", () => {
         },
     }));
 
-    // presenceClock — tells the server the learner is still interacting with a page
-    // that has a presence rule.
+    // presenceClock — the page's presence rule: tells the server the learner is still
+    // interacting, warns when the rule is about to lapse, and exits the learner when it does.
     //
     // Usage:
-    //   x-data="presenceClock"  data-interval-seconds="{N}"  data-ping-url="{url}"
+    //   x-data="presenceClock"  data-interval-seconds="{N}"  data-warning-seconds="{N}"
+    //   data-ping-url="{url}"  data-exit-url="{url}"
     //   rendered only on an enforced page, so a boosted swap to any other page
-    //   removes it and destroy() runs.
+    //   removes it and destroy() runs. The template holds the dialog (x-ref="dialog")
+    //   and binds text, leaving, counting, stillHere and onCancel.
     //
-    // Trusted pointer, key, wheel, scroll and touch events each stamp the time
-    // and ask for a ping. Pings are throttled leading and trailing over a window
+    // Trusted pointer, key, wheel, scroll and touch events each reset the clock and
+    // ask for a ping. Pings are throttled leading and trailing over a window
     // of min(interval / 4, 5 s): the server stamps its own time when a ping
     // arrives, so a wider window would let its clock run further ahead of the
     // learner's last interaction.
+    //
+    // The clock is elapsed time, not a tick count, and takes the larger of the
+    // performance and wall clock deltas, so a suspended tab or a changed device
+    // clock cannot hide lost time. The server decides: the exit URL answers with
+    // the exit or with how many seconds the page really has left.
     Alpine.data("presenceClock", () => ({
+        text: "",
+        leaving: false,
+        _intervalSeconds: 0,
+        _warningSeconds: 0,
         _lastInteraction: null,
         _pingUrl: "",
+        _exitUrl: "",
         _windowMs: 0,
         _windowTimer: null,
         _pending: false,
+        _tickTimer: null,
+        _returnFocus: null,
         _onInteraction: null,
+        _onVisibility: null,
+        _onPageShow: null,
+        get counting() {
+            return !this.leaving;
+        },
         init() {
-            const interval = Number(this.$el.dataset.intervalSeconds);
+            this._intervalSeconds = Number(this.$el.dataset.intervalSeconds);
+            this._warningSeconds = Number(this.$el.dataset.warningSeconds);
             this._pingUrl = this.$el.dataset.pingUrl;
-            this._windowMs = Math.min(interval / 4, 5) * 1000;
+            this._exitUrl = this.$el.dataset.exitUrl;
+            this._windowMs = Math.min(this._intervalSeconds / 4, 5) * 1000;
             this._lastInteraction = { perf: performance.now(), date: Date.now() };
             this._onInteraction = (event) => this._interact(event);
             for (const name of PRESENCE_EVENTS) {
@@ -667,11 +690,103 @@ document.addEventListener("alpine:init", () => {
                     passive: true,
                 });
             }
+            this._onVisibility = () => this.tick();
+            // A page restored from the back/forward cache asks the server again.
+            this._onPageShow = (event) => {
+                if (event.persisted) window.location.reload();
+                else this.tick();
+            };
+            document.addEventListener("visibilitychange", this._onVisibility);
+            window.addEventListener("pageshow", this._onPageShow);
+            this.tick();
+            this._tickTimer = setInterval(() => this.tick(), 1000);
+        },
+        remaining() {
+            const elapsed =
+                Math.max(
+                    performance.now() - this._lastInteraction.perf,
+                    Date.now() - this._lastInteraction.date,
+                ) / 1000;
+            return this._intervalSeconds - elapsed;
+        },
+        // One clock read decides the text, the dialog and the exit.
+        tick() {
+            if (this.leaving) return;
+            const left = this.remaining();
+            this.text = formatClock(Math.max(0, Math.ceil(left)));
+            if (left <= 0) {
+                // A tab that comes back already past zero exits without a dialog.
+                this._exit();
+            } else if (left <= this._warningSeconds) {
+                this._openDialog();
+            }
         },
         _interact(event) {
-            if (!event.isTrusted) return;
+            if (!event.isTrusted || this.leaving) return;
+            this._reset();
+        },
+        // Restarts the clock. When the dialog was open the server may already be
+        // close to its own lapse, so the ping goes at once, not on the throttle.
+        _reset() {
             this._lastInteraction = { perf: performance.now(), date: Date.now() };
-            this._requestPing();
+            if (this._closeDialog()) this._ping();
+            else this._requestPing();
+        },
+        stillHere() {
+            if (!this.leaving) this._reset();
+        },
+        onCancel(event) {
+            event.preventDefault();
+            if (!this.leaving) this._reset();
+        },
+        _openDialog() {
+            const dialog = this.$refs.dialog;
+            if (dialog.open) return;
+            this._returnFocus = document.activeElement;
+            dialog.showModal();
+        },
+        _closeDialog() {
+            const dialog = this.$refs.dialog;
+            if (!dialog.open) return false;
+            dialog.close();
+            if (this._returnFocus && this._returnFocus.isConnected) {
+                this._returnFocus.focus();
+            }
+            this._returnFocus = null;
+            return true;
+        },
+        _exit() {
+            this.leaving = true;
+            postJson(this._exitUrl)
+                .then((response) => {
+                    if (!response.ok) throw new Error("exit refused");
+                    return response.json();
+                })
+                .then((body) => {
+                    if (body.redirect) {
+                        // A deliberate leave: no "Leave site?" prompt.
+                        runnerNavigating = true;
+                        window.location.assign(body.redirect);
+                    } else if (body.seconds_left === null) {
+                        this._closeDialog();
+                        this.destroy();
+                    } else {
+                        this._rearm(body.seconds_left);
+                    }
+                })
+                // The server decides, so a page that cannot reach it asks by reloading.
+                .catch(() => window.location.reload());
+        },
+        // Sets the clock so remaining() is the server's number.
+        _rearm(secondsLeft) {
+            const elapsedMs = (this._intervalSeconds - secondsLeft) * 1000;
+            this._lastInteraction = {
+                perf: performance.now() - elapsedMs,
+                date: Date.now() - elapsedMs,
+            };
+            this.leaving = false;
+            this._closeDialog();
+            this.tick();
         },
         // The first interaction after a quiet window pings at once and opens the
         // window; interactions inside it set a flag, and a window that closes
@@ -694,7 +809,10 @@ document.addEventListener("alpine:init", () => {
             postJson(this._pingUrl)
                 .then((response) => response.json())
                 .then((body) => {
-                    if (body.seconds_left === null) this.destroy();
+                    if (body.seconds_left === null) {
+                        this._closeDialog();
+                        this.destroy();
+                    }
                 })
                 .catch(() => {});
         },
@@ -704,9 +822,15 @@ document.addEventListener("alpine:init", () => {
                     capture: true,
                 });
             }
+            document.removeEventListener("visibilitychange", this._onVisibility);
+            window.removeEventListener("pageshow", this._onPageShow);
+            clearInterval(this._tickTimer);
             clearTimeout(this._windowTimer);
+            this._tickTimer = null;
             this._windowTimer = null;
             this._pending = false;
+            const dialog = this.$refs && this.$refs.dialog;
+            if (dialog && dialog.open) dialog.close();
         },
     }));
 

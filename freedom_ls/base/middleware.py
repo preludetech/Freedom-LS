@@ -57,6 +57,11 @@ class HtmxMessagesMiddleware:
         if 300 <= response.status_code < 400:
             return response
 
+        # A 204 carrying HX-Redirect is a redirect in HTMX's eyes: the queued
+        # messages belong to the page the browser loads next.
+        if response.has_header("HX-Redirect"):
+            return response
+
         content_type = response.get("Content-Type", "")
         if "text/html" not in content_type:
             return response

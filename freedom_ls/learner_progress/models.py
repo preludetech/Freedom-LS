@@ -1,11 +1,14 @@
 from __future__ import annotations
 
+from collections.abc import Iterable
 from datetime import datetime, timedelta
 
 from django.conf import settings
 from django.core.exceptions import ObjectDoesNotExist, ValidationError
 from django.db import models
 
+from freedom_ls.audit_log.exceptions import AppendOnlyError
+from freedom_ls.audit_log.models import set_null_by_instance
 from freedom_ls.content_base.enums import PresenceExit
 from freedom_ls.content_engine.models import ContentCollectionItem, Course, Topic
 from freedom_ls.form_engine.models import Form, FormProgress
@@ -16,7 +19,11 @@ from freedom_ls.learner_management.models import (
     LearnerCourseRegistration,
     UpdatedAtInUpdateFieldsMixin,
 )
-from freedom_ls.site_aware_models.models import SiteAwareModel, TimestampedModel
+from freedom_ls.site_aware_models.models import (
+    SiteAwareManager,
+    SiteAwareModel,
+    TimestampedModel,
+)
 
 
 class CourseItemProgress(SiteAwareModel):
@@ -331,3 +338,67 @@ class LastInteraction(SiteAwareModel):
     def is_stale(self, now: datetime) -> bool:
         lapse = self.lapses_at()
         return lapse is not None and now > lapse + self.server_tolerance()
+
+
+class AutoExitTrigger(models.TextChoices):
+    CLIENT_COUNTDOWN = "client_countdown", "Page countdown"
+    SERVER_CHECK = "server_check", "Server check"
+
+
+class AutoExitQuerySet(models.QuerySet["AutoExit"]):
+    """`create()` and `bulk_create()` work; every call that would change or
+    remove existing rows raises."""
+
+    def update(self, **kwargs: object) -> int:
+        raise AppendOnlyError()
+
+    def delete(self) -> tuple[int, dict[str, int]]:
+        raise AppendOnlyError()
+
+    def bulk_update(
+        self,
+        objs: Iterable[AutoExit],
+        fields: Iterable[str],
+        batch_size: int | None = None,
+    ) -> int:
+        raise AppendOnlyError()
+
+
+class AutoExit(SiteAwareModel):
+    """One time the presence rule took a learner off a page.
+
+    The rule and the placement are copied from the learner's LastInteraction, so
+    the row reads correctly after the author changes the rule.
+    """
+
+    course_progress = models.ForeignKey(
+        CourseProgress, on_delete=models.CASCADE, related_name="auto_exits"
+    )
+    collection_item = models.ForeignKey(
+        ContentCollectionItem,
+        null=True,
+        on_delete=set_null_by_instance,
+        related_name="+",
+    )
+    last_interaction_at = models.DateTimeField()
+    # The instant the rule lapsed; observed_at is when something noticed.
+    exited_at = models.DateTimeField()
+    observed_at = models.DateTimeField()
+    interval_seconds = models.PositiveIntegerField()
+    warning_seconds = models.PositiveIntegerField()
+    exit = models.CharField(max_length=20, choices=PresenceExit.choices)
+    trigger = models.CharField(max_length=20, choices=AutoExitTrigger.choices)
+
+    objects = SiteAwareManager.from_queryset(AutoExitQuerySet)()
+    unscoped = AutoExitQuerySet.as_manager()
+
+    class Meta:
+        # Django's own internals read through the base manager; naming the
+        # unscoped one makes them carry the append-only guards too.
+        base_manager_name = "unscoped"
+        indexes = [
+            models.Index(fields=["course_progress", "collection_item", "exited_at"])
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.course_progress} auto exit at {self.exited_at:%Y-%m-%d %H:%M}"

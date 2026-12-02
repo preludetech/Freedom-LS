@@ -187,6 +187,39 @@ class TestHtmxMessagesMiddleware:
 
         assert b"toast-region-" not in result.content
 
+    def test_htmx_redirect_header_on_a_204_leaves_the_message_queued(self) -> None:
+        factory = RequestFactory()
+        request = _request_with_messages(
+            factory,
+            htmx=True,
+            messages_to_queue=[(message_constants.WARNING, "Brought you back")],
+        )
+        response = HttpResponse(status=204, content_type="text/html")
+        response["HX-Redirect"] = "/"
+        middleware = HtmxMessagesMiddleware(_make_get_response(response))
+
+        result = middleware(request)
+
+        assert result.content == b""
+        assert request._messages.used is False
+
+    @pytest.mark.parametrize("oob", [False, True], ids=["page", "oob"])
+    def test_a_message_tagged_auto_exit_is_never_a_toast(self, oob: bool) -> None:
+        factory = RequestFactory()
+        request = _request_with_messages(factory, htmx=False)
+        request._messages.add(message_constants.WARNING, "Brought back", "auto_exit")
+        request._messages.add(message_constants.WARNING, "Heads up")
+
+        body = render_to_string(
+            "partials/messages.html",
+            {"messages": request._messages, "oob": oob},
+            request=request,
+        )
+
+        assert body.count('data-severity="warning"') == 1
+        assert "Heads up" in body
+        assert "Brought back" not in body
+
     def test_htmx_json_response_fragment_not_appended(self) -> None:
         factory = RequestFactory()
         request = _request_with_messages(

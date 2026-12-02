@@ -5,6 +5,7 @@ import uuid
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 from enum import StrEnum
+from math import ceil
 from typing import TYPE_CHECKING, cast
 
 from pydantic import ValidationError as PydanticValidationError
@@ -126,7 +127,11 @@ from freedom_ls.learner_progress.attempts import (
     start_attempt,
     start_refusal,
 )
-from freedom_ls.learner_progress.models import CourseProgress, TopicProgress
+from freedom_ls.learner_progress.models import (
+    AutoExitTrigger,
+    CourseProgress,
+    TopicProgress,
+)
 from freedom_ls.learner_progress.queries import (
     completed_collection_item_ids,
     course_progress_by_course_for,
@@ -169,7 +174,9 @@ from .presence import (
     PresenceRule,
     enforced_presence_rule,
     is_navigation,
+    last_interaction_for,
     mark_presence_enforced,
+    perform_auto_exit,
     presence_clock_context,
     record_interaction,
 )
@@ -1686,6 +1693,40 @@ def record_presence_interaction(
         skip_within=PING_WRITE_GAP,
     )
     return JsonResponse({"seconds_left": rule.interval_seconds})
+
+
+# A page clock a little ahead of the server's still exits.
+CLIENT_EXIT_LEAD = timedelta(seconds=5)
+
+
+@login_required
+@require_POST
+def presence_auto_exit(
+    request: HttpRequest, course_slug: str, index: int
+) -> HttpResponse:
+    """The page's clock reached zero. Exits the learner when the stored
+    interaction agrees, and otherwise says how long the page has left."""
+    user = cast("User", request.user)
+    course = get_object_or_404(Course, slug=course_slug)
+    decision = _course_access_decision(user, course)
+    collection_item = get_collection_item_for_index(course, index)
+    record = last_interaction_for(user, with_placement=True)
+    if (
+        record is None
+        or record.interval_seconds is None
+        or record.collection_item_id != collection_item.pk
+    ):
+        # Another page owns the clock, or nothing does: this page starts over.
+        rule = enforced_presence_rule(
+            course, collection_item, paused=decision.paused_at is not None, closed=False
+        )
+        return JsonResponse({"seconds_left": rule.interval_seconds if rule else None})
+    now = timezone.now()
+    lapse = cast("datetime", record.lapses_at())
+    if now >= lapse - CLIENT_EXIT_LEAD:
+        return perform_auto_exit(request, record, AutoExitTrigger.CLIENT_COUNTDOWN)
+    # Another tab or a late ping moved the record.
+    return JsonResponse({"seconds_left": ceil((lapse - now).total_seconds())})
 
 
 @login_required

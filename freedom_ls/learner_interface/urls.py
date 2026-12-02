@@ -59,6 +59,11 @@ urlpatterns = [
         name="record_presence_interaction",
     ),
     path(
+        "courses/<slug:course_slug>/<int:index>/auto-exit",
+        views.presence_auto_exit,
+        name="presence_auto_exit",
+    ),
+    path(
         "courses/<slug:course_slug>/<int:index>/",
         views.view_course_item,
         name="view_course_item",

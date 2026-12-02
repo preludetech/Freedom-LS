@@ -11,6 +11,7 @@ from django.db.models import Case, ProtectedError, Value, When
 from django.utils import timezone
 
 from freedom_ls.accounts.factories import UserFactory
+from freedom_ls.audit_log.exceptions import AppendOnlyError
 from freedom_ls.content_engine.factories import (
     ActivityFactory,
     ContentCollectionItemFactory,
@@ -18,7 +19,12 @@ from freedom_ls.content_engine.factories import (
     CoursePartFactory,
     TopicFactory,
 )
-from freedom_ls.content_engine.models import Course, CoursePart, Topic
+from freedom_ls.content_engine.models import (
+    ContentCollectionItem,
+    Course,
+    CoursePart,
+    Topic,
+)
 from freedom_ls.form_engine.factories import FormFactory
 from freedom_ls.form_engine.models import Form, FormProgress
 from freedom_ls.learner_management.factories import (
@@ -30,12 +36,14 @@ from freedom_ls.learner_management.factories import (
 )
 from freedom_ls.learner_management.models import CohortMembership
 from freedom_ls.learner_progress.factories import (
+    AutoExitFactory,
     CourseFormAttemptFactory,
     CourseProgressFactory,
     LastInteractionFactory,
     TopicProgressFactory,
 )
 from freedom_ls.learner_progress.models import (
+    AutoExit,
     CourseProgress,
     LastInteraction,
     TopicProgress,
@@ -777,3 +785,43 @@ def test_last_interaction_is_stale_only_past_the_lapse_and_the_tolerance(
     now = record.last_interaction_at + timedelta(seconds=seconds_after_interaction)
 
     assert record.is_stale(now) is stale
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize(
+    "refused_call",
+    [
+        lambda: AutoExit.objects.update(interval_seconds=1),
+        lambda: AutoExit.objects.all().delete(),
+        lambda: AutoExit.objects.bulk_update([], ["interval_seconds"]),
+    ],
+    ids=["update", "delete", "bulk_update"],
+)
+def test_auto_exit_querysets_refuse_changes(mock_site_context, refused_call) -> None:
+    AutoExitFactory()
+
+    with pytest.raises(AppendOnlyError):
+        refused_call()
+
+
+@pytest.mark.django_db
+def test_deleting_a_placement_keeps_its_auto_exits_with_no_placement(
+    mock_site_context,
+) -> None:
+    auto_exit: AutoExit = AutoExitFactory()
+    ContentCollectionItem.objects.get(pk=auto_exit.collection_item_id).delete()
+
+    kept = AutoExit.unscoped.get(pk=auto_exit.pk)
+
+    assert kept.collection_item_id is None
+
+
+@pytest.mark.django_db
+def test_deleting_the_course_progress_removes_its_auto_exits(
+    mock_site_context,
+) -> None:
+    auto_exit: AutoExit = AutoExitFactory()
+
+    auto_exit.course_progress.delete()
+
+    assert not AutoExit.unscoped.filter(pk=auto_exit.pk).exists()

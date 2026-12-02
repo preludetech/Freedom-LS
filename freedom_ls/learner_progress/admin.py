@@ -26,13 +26,19 @@ from freedom_ls.site_aware_models.admin_filters import (
 )
 
 from .force_delete_admin import LEARNER_TARGET, USER_TARGET, ForceDeleteAdminMixin
-from .models import CourseFormAttempt, CourseProgress, LastInteraction, TopicProgress
+from .models import (
+    AutoExit,
+    CourseFormAttempt,
+    CourseProgress,
+    LastInteraction,
+    TopicProgress,
+)
 
 admin.site.unregister(User)
 
 # A user force delete takes these rows, though their admins refuse delete.
 USER_ERASURE_CASCADE_MODELS.update(
-    {CourseProgress, TopicProgress, CourseFormAttempt, LastInteraction}
+    {CourseProgress, TopicProgress, CourseFormAttempt, LastInteraction, AutoExit}
 )
 
 

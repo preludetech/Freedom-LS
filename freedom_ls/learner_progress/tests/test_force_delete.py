@@ -43,6 +43,7 @@ from freedom_ls.learner_management.models import (
     LearnerCourseRegistration,
 )
 from freedom_ls.learner_progress.factories import (
+    AutoExitFactory,
     CourseFormAttemptFactory,
     CourseProgressFactory,
     LastInteractionFactory,
@@ -58,6 +59,7 @@ from freedom_ls.learner_progress.force_delete import (
     user_progress_roots,
 )
 from freedom_ls.learner_progress.models import (
+    AutoExit,
     CourseFormAttempt,
     CourseProgress,
     LastInteraction,
@@ -160,6 +162,24 @@ def test_force_delete_removes_the_users_last_interaction(
 
     assert count == 1
     assert not LastInteraction._base_manager.filter(user_id=user.pk).exists()
+
+
+def test_force_delete_removes_the_users_auto_exits(
+    mock_site_context: Site, request_for: HttpRequest, actor: User
+) -> None:
+    auto_exit = AutoExitFactory()
+    user = auto_exit.course_progress.learner.user
+
+    count = force_delete_users(
+        [user],
+        actor=actor,
+        reason="Erasure requested",
+        request=request_for,
+        admin_site=admin.site,
+    )
+
+    assert count == 1
+    assert not AutoExit.unscoped.filter(pk=auto_exit.pk).exists()
 
 
 def test_force_delete_writes_one_entry_that_outlives_the_user(
@@ -529,6 +549,21 @@ def test_force_delete_learners_removes_that_learners_rows_and_keeps_the_rest(
         pk=loaded_user.standalone_form_progress.pk
     ).exists()
     assert FormProgress._base_manager.count() == 1
+
+
+def test_force_delete_learners_removes_their_auto_exits_and_last_interaction(
+    mock_site_context: Site, request_for: HttpRequest, actor: User
+) -> None:
+    auto_exit = AutoExitFactory()
+    progress = auto_exit.course_progress
+    interaction = LastInteractionFactory(
+        user=progress.learner.user, course_progress=progress
+    )
+
+    _delete_learners([progress.learner], request_for, actor)
+
+    assert not AutoExit.unscoped.filter(pk=auto_exit.pk).exists()
+    assert not LastInteraction._base_manager.filter(pk=interaction.pk).exists()
 
 
 def test_force_delete_learners_writes_one_entry_per_learner_in_its_organisation(

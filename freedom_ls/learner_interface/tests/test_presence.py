@@ -2,11 +2,16 @@
 
 from __future__ import annotations
 
+import json
 from datetime import UTC, datetime, timedelta
 
 import pytest
 
+from django.contrib.messages import get_messages
+from django.contrib.messages.storage.session import SessionStorage
+from django.http import HttpRequest, HttpResponse
 from django.test import RequestFactory
+from django.urls import reverse
 
 from freedom_ls.accounts.factories import UserFactory
 from freedom_ls.content_base.enums import PresenceExit
@@ -18,9 +23,12 @@ from freedom_ls.content_engine.factories import (
 from freedom_ls.content_engine.models import Course
 from freedom_ls.form_engine.factories import FormFactory
 from freedom_ls.learner_interface.presence import (
+    AUTO_EXIT_TAG,
     PresenceRule,
     enforced_presence_rule,
     is_navigation,
+    last_interaction_for,
+    perform_auto_exit,
     presence_duration_text,
     record_interaction,
     resolve_presence_rule,
@@ -29,7 +37,11 @@ from freedom_ls.learner_progress.factories import (
     LastInteractionFactory,
     TopicProgressFactory,
 )
-from freedom_ls.learner_progress.models import LastInteraction
+from freedom_ls.learner_progress.models import (
+    AutoExit,
+    AutoExitTrigger,
+    LastInteraction,
+)
 from freedom_ls.learner_progress.tests.helpers import course_progress_record
 
 
@@ -314,3 +326,149 @@ def test_is_navigation(headers: dict[str, str], expected: bool) -> None:
     request = RequestFactory().get("/", **headers)
 
     assert is_navigation(request) is expected
+
+
+LAPSED_AT = datetime(2026, 5, 4, 10, 0, tzinfo=UTC)
+
+
+def _lapsed_record(**topic_fields: object) -> tuple[LastInteraction, object]:
+    """A record on a 150 second topic whose last interaction was at LAPSED_AT."""
+    course, placement = _placement(presence_interval_seconds=150, **topic_fields)
+    user = UserFactory()
+    record = LastInteractionFactory(
+        user=user,
+        last_interaction_at=LAPSED_AT,
+        course_progress=course_progress_record(course, user),
+        collection_item=placement,
+        interval_seconds=150,
+        warning_seconds=60,
+        exit=PresenceExit.DASHBOARD,
+    )
+    loaded = last_interaction_for(user, with_placement=True)
+    assert loaded is not None
+    return loaded, record
+
+
+def _exit_request(*, htmx: bool = False) -> HttpRequest:
+    headers = {"HTTP_HX_REQUEST": "true"} if htmx else {}
+    request = RequestFactory().post("/", **headers)
+    request.session = {}
+    request._messages = SessionStorage(request)
+    return request
+
+
+@pytest.mark.django_db
+def test_an_auto_exit_is_written_from_the_records_snapshot(mock_site_context) -> None:
+    record, _ = _lapsed_record()
+
+    perform_auto_exit(_exit_request(), record, AutoExitTrigger.CLIENT_COUNTDOWN)
+
+    auto_exit = AutoExit.objects.get()
+    assert (
+        auto_exit.course_progress_id,
+        auto_exit.collection_item_id,
+        auto_exit.last_interaction_at,
+        auto_exit.exited_at,
+        auto_exit.interval_seconds,
+        auto_exit.warning_seconds,
+        auto_exit.exit,
+        auto_exit.trigger,
+    ) == (
+        record.course_progress_id,
+        record.collection_item_id,
+        LAPSED_AT,
+        LAPSED_AT + timedelta(seconds=150),
+        150,
+        60,
+        PresenceExit.DASHBOARD,
+        AutoExitTrigger.CLIENT_COUNTDOWN,
+    )
+    assert auto_exit.observed_at > auto_exit.exited_at
+
+
+@pytest.mark.django_db
+def test_an_auto_exit_clears_the_record(mock_site_context) -> None:
+    record, _ = _lapsed_record()
+
+    perform_auto_exit(_exit_request(), record, AutoExitTrigger.SERVER_CHECK)
+
+    cleared = last_interaction_for(record.user)
+    assert cleared is not None
+    assert (
+        cleared.course_progress_id,
+        cleared.collection_item_id,
+        cleared.interval_seconds,
+        cleared.warning_seconds,
+        cleared.exit,
+    ) == (None, None, None, None, None)
+
+
+@pytest.mark.django_db
+def test_an_auto_exit_queues_one_tagged_message_that_escapes_the_title(
+    mock_site_context,
+) -> None:
+    record, _ = _lapsed_record(title="<b>Unit</b>")
+    request = _exit_request()
+
+    perform_auto_exit(request, record, AutoExitTrigger.SERVER_CHECK)
+
+    queued = list(get_messages(request))
+    assert len(queued) == 1
+    assert AUTO_EXIT_TAG in queued[0].extra_tags
+    assert "&lt;b&gt;Unit&lt;/b&gt;" in queued[0].message
+    assert "<b>Unit</b>" not in queued[0].message
+
+
+@pytest.mark.django_db
+def test_an_auto_exit_another_request_already_recorded_writes_nothing(
+    mock_site_context,
+) -> None:
+    record, _ = _lapsed_record()
+    LastInteraction._base_manager.filter(pk=record.pk).update(
+        last_interaction_at=LAPSED_AT + timedelta(minutes=10),
+        course_progress=None,
+        collection_item=None,
+        interval_seconds=None,
+    )
+    request = _exit_request()
+
+    response = perform_auto_exit(request, record, AutoExitTrigger.SERVER_CHECK)
+
+    assert not AutoExit.objects.exists()
+    assert list(get_messages(request)) == []
+    assert response["Location"] == reverse("learner_interface:dashboard")
+
+
+@pytest.mark.django_db
+def test_a_countdown_auto_exit_answers_with_the_redirect_as_json(
+    mock_site_context,
+) -> None:
+    record, _ = _lapsed_record()
+
+    response = perform_auto_exit(
+        _exit_request(), record, AutoExitTrigger.CLIENT_COUNTDOWN
+    )
+
+    assert response.status_code == 200
+    assert json.loads(response.content) == {
+        "redirect": reverse("learner_interface:dashboard")
+    }
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize(
+    ("htmx", "status", "header"),
+    [(False, 302, "Location"), (True, 204, "HX-Redirect")],
+    ids=["plain", "htmx"],
+)
+def test_a_server_auto_exit_redirects_the_way_the_request_can_follow(
+    mock_site_context, htmx: bool, status: int, header: str
+) -> None:
+    record, _ = _lapsed_record()
+
+    response: HttpResponse = perform_auto_exit(
+        _exit_request(htmx=htmx), record, AutoExitTrigger.SERVER_CHECK
+    )
+
+    assert response.status_code == status
+    assert response[header] == reverse("learner_interface:dashboard")
