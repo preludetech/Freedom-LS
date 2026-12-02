@@ -173,6 +173,22 @@ def test_the_audit_log_target_column_reads_the_target_label(staff_client: Client
 
 
 @pytest.mark.django_db
+def test_the_audit_log_switches_to_cards_by_its_containers_width(
+    staff_client: Client,
+):
+    """The audit log used to stay a table behind a sideways scroll in a narrow container."""
+    organisation = OrganisationFactory()
+    AuditLogEntryFactory(target=organisation, reason="because")
+
+    document = _get_document(staff_client, _audit_log_url(organisation))
+
+    (table_region,) = document.cssselect("div[role=region].overflow-x-auto")
+    assert "@min-[58rem]:block" in table_region.get("class")
+    assert "md:block" not in table_region.get("class")
+    assert document.cssselect("div.\\@container")
+
+
+@pytest.mark.django_db
 def test_the_audit_row_toggle_is_named_by_the_label_not_the_action_code(
     staff_client: Client,
 ):
