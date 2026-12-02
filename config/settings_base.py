@@ -244,6 +244,13 @@ TEMPLATES = [
 WSGI_APPLICATION = "config.wsgi.application"
 
 
+# A choice set that several serializer fields share gets one schema name.
+SPECTACULAR_SETTINGS = {
+    "ENUM_NAME_OVERRIDES": {
+        "RegistrationKindEnum": "freedom_ls.learner_progress.api.REGISTRATION_KINDS",
+    },
+}
+
 # Password validation
 # https://docs.djangoproject.com/en/6.0/ref/settings/#auth-password-validators
 
