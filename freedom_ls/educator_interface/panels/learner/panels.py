@@ -25,6 +25,7 @@ from freedom_ls.educator_interface.panels.learner.actions import (
 )
 from freedom_ls.educator_interface.panels.learner.last_active import last_active_text
 from freedom_ls.educator_interface.panels.learner.quick_view import (
+    visible_earlier_runs,
     visible_registrations_with_progress,
 )
 from freedom_ls.learner_management.models import Learner
@@ -101,9 +102,9 @@ class LearnerAccountPanel(Panel):
 
 
 class LearnerCoursesPanel(Panel):
-    """A table row per visible registration, and nothing else: the course
-    name opens the learner course page, which holds the quiz results and the
-    completed items.
+    """A table row per visible registration, each current run followed by its
+    course's earlier runs, and nothing else: the course name opens the learner
+    course page, which holds the quiz results and the completed items.
 
     The row holds the recomputed completion and flags. Runs live and
     uncached, so a refresh after an educator action reads the current
@@ -128,11 +129,15 @@ class LearnerCoursesPanel(Panel):
             entry.registration
             for entry in sorted(visible, key=lambda entry: entry.course.title)
         ]
-        details = gather_learner_course_details(learner, registrations, learner.site_id)
+        earlier = visible_earlier_runs(learner, request)
+        earlier_registrations = [entry.registration for entry in earlier]
+        details = gather_learner_course_details(
+            learner, registrations, learner.site_id, earlier_registrations
+        )
         # The registrations' courses arrive with their organisations prefetched.
         courses = {
             registration.course_id: registration.course
-            for registration in registrations
+            for registration in [*registrations, *earlier_registrations]
         }
         context = super().get_context_data()
         context["learner_name"] = learner.user.display_name

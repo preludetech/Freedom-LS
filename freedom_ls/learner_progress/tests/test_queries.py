@@ -36,6 +36,7 @@ from freedom_ls.learner_progress.queries import (
     course_progress_by_course_for,
     course_progress_for,
     earlier_run_expression,
+    earlier_runs_for_learner,
     is_earlier_run,
     registrations_with_progress_for_learner,
     require_current_run,
@@ -739,3 +740,41 @@ def test_require_current_run_refuses_an_earlier_run(
 
     with pytest.raises(EarlierRunError):
         require_current_run(earlier)
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("cohort", [False, True])
+def test_earlier_runs_pair_the_closed_run_with_its_own_record(
+    mock_site_context: object, cohort: bool
+) -> None:
+    earlier = earlier_run_record(cohort=cohort)
+
+    (run,) = earlier_runs_for_learner(earlier.learner)
+
+    assert run.registration.course_id == earlier.course_id
+    assert run.progress_percentage == earlier.progress_percentage
+    assert (run.cohort is not None) is cohort
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("cohort", [False, True])
+def test_earlier_runs_leave_out_the_current_run(
+    mock_site_context: object, cohort: bool
+) -> None:
+    earlier = earlier_run_record(cohort=cohort)
+
+    current = registrations_with_progress_for_learner(earlier.learner)
+    runs = earlier_runs_for_learner(earlier.learner)
+
+    assert {entry.registration.pk for entry in current}.isdisjoint(
+        {entry.registration.pk for entry in runs}
+    )
+
+
+@pytest.mark.django_db
+def test_a_learner_nobody_restarted_has_no_earlier_runs(
+    mock_site_context: object,
+) -> None:
+    registration = LearnerCourseRegistrationFactory()
+
+    assert earlier_runs_for_learner(registration.learner) == []

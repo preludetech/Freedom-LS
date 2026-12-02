@@ -53,7 +53,14 @@ from freedom_ls.learner_management.models import (
 from freedom_ls.learner_management.queries import cohort_counts
 from freedom_ls.learner_progress.factories import TopicProgressFactory
 from freedom_ls.learner_progress.models import CourseProgress
-from freedom_ls.learner_progress.tests.helpers import course_progress_record
+from freedom_ls.learner_progress.queries import (
+    earlier_runs_for_learner,
+    registrations_with_progress_for_learner,
+)
+from freedom_ls.learner_progress.tests.helpers import (
+    course_progress_record,
+    earlier_run_record,
+)
 from freedom_ls.learner_progress.utils import ensure_course_progress_record
 from freedom_ls.organisations.factories import OrganisationFactory
 from freedom_ls.organisations.utils import get_default_organisation
@@ -104,6 +111,7 @@ from freedom_ls.reports.indexes import (
 from freedom_ls.reports.report_data import (
     AtRiskFlag,
     CorrectOption,
+    LearnerCourseDetail,
     LearnerDetail,
     LearnerRow,
     LearnerSummary,
@@ -3346,3 +3354,63 @@ class TestGatherCourseDetailsForLearners:
         assert sorted(
             (d.cohort_name is not None, d.completion_percentage) for d in entries
         ) == [(False, 0), (True, 50)]
+
+
+@pytest.mark.django_db
+class TestEarlierRunsInLearnerCourseDetails:
+    def _details(self, cohort: bool) -> list[LearnerCourseDetail]:
+        earlier = earlier_run_record(cohort=cohort)
+        learner = earlier.learner
+        current = [
+            entry.registration
+            for entry in registrations_with_progress_for_learner(learner)
+        ]
+        past = [entry.registration for entry in earlier_runs_for_learner(learner)]
+        return gather_learner_course_details(learner, current, learner.site_id, past)
+
+    @pytest.mark.parametrize("cohort", [False, True])
+    def test_the_current_run_comes_first_and_the_earlier_run_after_it(
+        self, mock_site_context, cohort: bool
+    ) -> None:
+        current, earlier = self._details(cohort)
+
+        assert (current.run.is_current, current.run.number) == (True, 2)
+        assert (earlier.run.is_current, earlier.run.number) == (False, 1)
+
+    @pytest.mark.parametrize("cohort", [False, True])
+    def test_an_earlier_run_closes_when_the_restart_registration_was_made(
+        self, mock_site_context, cohort: bool
+    ) -> None:
+        current, earlier = self._details(cohort)
+
+        assert current.run.closed_at is None
+        assert earlier.run.closed_at is not None
+        assert earlier.run.closed_at >= earlier.run.started_at
+        assert abs(earlier.run.closed_at - current.run.started_at) < timedelta(
+            seconds=5
+        )
+
+    def test_the_run_labels_say_how_each_run_started(self, mock_site_context) -> None:
+        current, earlier = self._details(False)
+
+        assert (current.run.start_reason, current.run.restart_reason) == (
+            "restarted",
+            "Fresh start",
+        )
+        assert (earlier.run.start_reason, earlier.run.restart_reason) == (
+            "registered",
+            "",
+        )
+        assert current.run.course_has_several_runs is True
+
+    def test_a_course_with_one_run_is_not_marked_as_having_several(
+        self, mock_site_context
+    ) -> None:
+        registration: LearnerCourseRegistration = LearnerCourseRegistrationFactory()
+
+        (detail,) = gather_learner_course_details(
+            registration.learner, [registration], registration.site_id
+        )
+
+        assert detail.run.course_has_several_runs is False
+        assert detail.run.number == 1

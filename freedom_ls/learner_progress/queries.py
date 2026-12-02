@@ -422,6 +422,51 @@ def registrations_with_progress_for_learner(
         .select_related("cohort", "course")
         .prefetch_related("course__organisations")
     )
+    return _paired_with_records(learner, individual_registrations, cohort_registrations)
+
+
+def earlier_runs_for_learner(learner: Learner) -> list[LearnerRegistrationProgress]:
+    """This learner's earlier runs: their superseded individual registrations
+    and the cohort registrations a restart closed for them, each paired with
+    its `CourseProgress` record if one exists.
+
+    A run stays listed whether or not its registration is still active, and
+    a cohort run whether or not the learner is still in the cohort, since
+    both are history. Costs the same fixed number of queries as
+    `registrations_with_progress_for_learner`.
+    """
+    from freedom_ls.learner_management.models import (
+        CohortCourseRegistration,
+        LearnerCourseRegistration,
+    )
+    from freedom_ls.learner_management.queries import (
+        closed_cohort_registration_pairs,
+    )
+
+    individual_registrations = list(
+        LearnerCourseRegistration.objects.filter(
+            learner=learner, superseded_at__isnull=False
+        )
+        .select_related("course")
+        .prefetch_related("course__organisations")
+    )
+    closed_cohort_ids = [
+        cohort_registration_id
+        for _, cohort_registration_id in closed_cohort_registration_pairs([learner.pk])
+    ]
+    cohort_registrations = list(
+        CohortCourseRegistration.objects.filter(pk__in=closed_cohort_ids)
+        .select_related("cohort", "course")
+        .prefetch_related("course__organisations")
+    )
+    return _paired_with_records(learner, individual_registrations, cohort_registrations)
+
+
+def _paired_with_records(
+    learner: Learner,
+    individual_registrations: list[LearnerCourseRegistration],
+    cohort_registrations: list[CohortCourseRegistration],
+) -> list[LearnerRegistrationProgress]:
     records = CourseProgress.objects.filter(learner=learner)
     record_by_individual_registration = {
         record.learner_registration_id: record
@@ -435,13 +480,13 @@ def registrations_with_progress_for_learner(
     }
 
     results: list[LearnerRegistrationProgress] = []
-    for registration in individual_registrations:
-        record = record_by_individual_registration.get(registration.pk)
+    for individual in individual_registrations:
+        record = record_by_individual_registration.get(individual.pk)
         results.append(
             LearnerRegistrationProgress(
-                course=registration.course,
+                course=individual.course,
                 cohort=None,
-                registration=registration,
+                registration=individual,
                 progress_percentage=(
                     record.progress_percentage if record is not None else None
                 ),
@@ -450,13 +495,13 @@ def registrations_with_progress_for_learner(
                 ),
             )
         )
-    for registration in cohort_registrations:
-        record = record_by_cohort_registration.get(registration.pk)
+    for cohort_registration in cohort_registrations:
+        record = record_by_cohort_registration.get(cohort_registration.pk)
         results.append(
             LearnerRegistrationProgress(
-                course=registration.course,
-                cohort=registration.cohort,
-                registration=registration,
+                course=cohort_registration.course,
+                cohort=cohort_registration.cohort,
+                registration=cohort_registration,
                 progress_percentage=(
                     record.progress_percentage if record is not None else None
                 ),

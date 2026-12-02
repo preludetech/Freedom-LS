@@ -182,6 +182,21 @@ class AtRiskFlag:
 
 
 @dataclasses.dataclass(frozen=True)
+class RunLabel:
+    """Where one registration sits among the learner's runs of its course."""
+
+    is_current: bool
+    number: int
+    course_has_several_runs: bool
+    start_reason: str  # a RunStartReason value
+    restart_reason: str  # "" unless the run is a restart registration
+    started_at: datetime
+    # `superseded_at`, or when the restart registration that follows a cohort
+    # run was made. None while the run is current.
+    closed_at: datetime | None
+
+
+@dataclasses.dataclass(frozen=True)
 class LearnerCourseDetail:
     """One course registration as the learner drill-down shows it."""
 
@@ -197,6 +212,7 @@ class LearnerCourseDetail:
     last_completed_at: datetime | None
     flags: list[AtRiskFlag]
     progress_status: ProgressStatus
+    run: RunLabel
     # The registration's course progress record, or None when the learner
     # has not started the course and so has none.
     course_progress_id: UUID | None = None

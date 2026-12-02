@@ -181,6 +181,38 @@ def closed_cohort_registration_pairs(
     )
 
 
+def run_numbers(
+    registrations: Iterable[LearnerCourseRegistration | CohortCourseRegistration],
+) -> dict[UUID, int]:
+    """Each registration's run number: its position along the previous links
+    of its chain, oldest run 1. Give it one learner's registrations for one
+    or more courses, the whole of each chain.
+
+    Reads only the link ids, so it costs no query. A link to a registration
+    outside the given ones counts as one earlier run, which is right for a
+    cohort run the caller left out, as a cohort run always starts its chain.
+    """
+    registrations = list(registrations)
+    by_id = {registration.pk: registration for registration in registrations}
+    numbers: dict[UUID, int] = {}
+    for registration in registrations:
+        number = 1
+        current: LearnerCourseRegistration | CohortCourseRegistration | None = (
+            registration
+        )
+        while isinstance(current, LearnerCourseRegistration):
+            previous_id = (
+                current.previous_learner_registration_id
+                or current.previous_cohort_registration_id
+            )
+            if previous_id is None:
+                break
+            number += 1
+            current = by_id.get(previous_id)
+        numbers[registration.pk] = number
+    return numbers
+
+
 def held_by_active_staff_member(member_filter: Q) -> Q:
     """Both staff conditions in one Q, so they land on one membership join.
 
