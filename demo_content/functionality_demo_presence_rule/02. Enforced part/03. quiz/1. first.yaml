@@ -1,0 +1,17 @@
+---
+content_type: FORM_PAGE
+title: First page
+uuid: a0d10eca-6fc5-4ef3-b0cb-84f0938d99b0
+---
+options:
+- correct: true
+  text: 'Yes'
+  uuid: b0fe8d47-4428-41bf-bf73-7f974cbc176a
+  value: 'yes'
+- text: 'No'
+  uuid: 09dcf36b-1024-4189-bbb9-8f85abfbeb5a
+  value: 'no'
+question: Is this the first page of the quiz?
+required: true
+type: multiple_choice
+uuid: a5fbe83b-43db-4829-aed2-74545b2ff7b5

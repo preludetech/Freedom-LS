@@ -1,0 +1,17 @@
+---
+content_type: FORM_PAGE
+title: Second page
+uuid: 7f13b2d5-1de4-47ad-a131-9226ffdf5d55
+---
+options:
+- correct: true
+  text: 'No'
+  uuid: 98cb3079-8153-4949-a301-5d7b4cc44ab6
+  value: 'no'
+- text: 'Yes'
+  uuid: 6078c1a0-9b6e-4b2c-9ef2-58469941b73a
+  value: 'yes'
+question: Is this the last page of the quiz?
+required: true
+type: multiple_choice
+uuid: 746e8ff3-77c3-4d3b-9e83-39d3dae4c6d1
