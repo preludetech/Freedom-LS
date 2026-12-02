@@ -1174,7 +1174,9 @@ def gather_learner_course_details(
     ids = _registration_ids(shown)
     record_id_by_registration = _record_id_by_registration(
         CourseProgress.objects.filter(
-            _registration_filter("", ids), learner=learner, site_id=site_id
+            _registration_filter("", ids, keep_closed=True),
+            learner=learner,
+            site_id=site_id,
         ).values_list("id", "cohort_registration_id", "learner_registration_id")
     )
     catalogue, progress = _load_course_inputs(shown, [learner.pk], site_id)
