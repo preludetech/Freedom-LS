@@ -77,6 +77,8 @@
 - [reference_dev_org_baseline_command.md](reference_dev_org_baseline_command.md) — qa_create_dev_org_baseline: one-shot demodev checklist (QA cohort A/B/inactive/empty, Penny pending, Quinn quiz, Dan deactivated, Cora limited staff, old audit, Alice-Cora conversation); restores Penny
 - [reference_attempt_review_scenario_command.md](reference_attempt_review_scenario_command.md) — qa_create_attempt_review_scenario: educator quiz attempt review seed (L1 4 Quiz A sittings w/ shuffled served papers, legacy/changed/deleted-item quizzes, L2 2nd org, cohort E/L3, survey); PROTECT on answered questions; security hook trips on dot-k-e-y text
 
+- [reference_self_register_like_browser.md](reference_self_register_like_browser.md) — register an existing user like the browser does: self_register(user, get_default_organisation(site), course) -> Learner + registration + CourseProgress; used for functionality-demo-presence-rule
+
 ## Recurring requests
 
 **"Re-arm the course_completed event for one more page load"** (Sep 2026, google-analytics-setup,

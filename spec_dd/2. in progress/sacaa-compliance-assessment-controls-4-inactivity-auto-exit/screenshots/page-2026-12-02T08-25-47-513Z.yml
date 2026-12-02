@@ -1,0 +1,138 @@
+- generic [active] [ref=f3e1]:
+  - banner [ref=f3e2]:
+    - link [ref=f3e3] [cursor=pointer]:
+      - /url: /
+      - img "FirstClass" [ref=f3e4]
+      - heading "FirstClass" [level=1] [ref=f3e5]
+    - navigation [ref=f3e6]:
+      - generic [ref=f3e7]:
+        - generic [ref=f3e8]:
+          - button "Notifications, none new" [ref=f3e9]
+          - status:
+            - generic [ref=f3e13]: Notifications, none new
+        - button "Open user menu for demodev@email.com" [ref=f3e15] [cursor=pointer]:
+          - generic [ref=f3e16]:
+            - generic [ref=f3e17]: Open user menu for demodev@email.com
+            - generic [aria-hidden] [ref=f3e18]: DE
+  - generic:
+    - status
+    - alert
+  - main [ref=f3e19]:
+    - generic [ref=f3e21]:
+      - dialog "Course outline" [ref=f3e22]:
+        - generic [ref=f3e25]:
+          - generic [ref=f3e26]:
+            - paragraph [ref=f3e27]: Course outline
+            - paragraph [ref=f3e28]: Functionality Demo - presence rule
+            - generic [ref=f3e30]:
+              - progressbar "Progress for Functionality Demo - presence rule" [ref=f3e31]: 0%
+              - generic [ref=f3e32]: 0% complete
+          - navigation "Course outline" [ref=f3e33]:
+            - list [ref=f3e34]:
+              - listitem [ref=f3e35]:
+                - generic [ref=f3e36]:
+                  - generic [ref=f3e37]: "1."
+                  - generic [ref=f3e38]: Not started
+                  - generic [ref=f3e42]: Start here
+              - listitem [ref=f3e43]:
+                - button "2. Locked Enforced part" [ref=f3e44] [cursor=pointer]:
+                  - generic [ref=f3e45]:
+                    - generic [ref=f3e46]: "2."
+                    - generic [ref=f3e47]: Locked
+                    - generic [ref=f3e51]: Enforced part
+              - listitem [ref=f3e57]:
+                - generic [ref=f3e58]:
+                  - generic [ref=f3e59]: "3."
+                  - generic [ref=f3e60]: Locked
+                  - generic [ref=f3e64]: No rule here
+      - generic [ref=f3e65]:
+        - generic [ref=f3e67]:
+          - navigation "Breadcrumb" [ref=f3e70]:
+            - list [ref=f3e71]:
+              - listitem [ref=f3e72]:
+                - link "Functionality Demo - presence rule" [ref=f3e73] [cursor=pointer]:
+                  - /url: /courses/functionality-demo-presence-rule/detail/
+              - listitem [ref=f3e74]:
+                - generic [aria-hidden] [ref=f3e75]: ">"
+                - generic "Start here" [ref=f3e76]
+          - generic [ref=f3e77]:
+            - heading "Start here" [level=1] [ref=f3e79]
+            - paragraph [ref=f3e80]: This page needs some activity at least every 45 seconds.
+        - alert [ref=f3e81]
+        - generic [ref=f3e83]:
+          - paragraph [ref=f3e85]: This page signs you out after 45 seconds without interaction, with a warning 20 seconds before. Leave it alone to see the warning dialog and the sign-out.
+          - button "Next" [ref=f3e88] [cursor=pointer]
+  - contentinfo [ref=f3e92]:
+    - generic [ref=f3e93]:
+      - paragraph [ref=f3e94]: © 2026 FirstClass
+      - navigation "Legal" [ref=f3e95]:
+        - link "Terms and Conditions" [ref=f3e96] [cursor=pointer]:
+          - /url: /accounts/legal/terms/
+        - link "Privacy Policy" [ref=f3e97] [cursor=pointer]:
+          - /url: /accounts/legal/privacy/
+  - generic [ref=f3e98] [cursor=pointer]: sacaa-compliance-assessment-controls-4-inactivity-auto-exit
+  - list [ref=f3e100]:
+    - listitem [ref=f3e101]:
+      - link "Hide »" [ref=f3e102] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f3e103]:
+      - link "Toggle Theme" [ref=f3e104] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f3e107]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f3e108] [cursor=pointer]
+      - link "History /courses/functionality-demo-presence-rule/1/" [ref=f3e109] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f3e110]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f3e111] [cursor=pointer]
+      - link "Versions Django 6.0.4" [ref=f3e112] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f3e113]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f3e114] [cursor=pointer]
+      - 'link "Time CPU: 177.50ms (237.26ms)" [ref=f3e115] [cursor=pointer]':
+        - /url: "#"
+    - listitem [ref=f3e116]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f3e117] [cursor=pointer]
+      - link "Settings" [ref=f3e118] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f3e119]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f3e120] [cursor=pointer]
+      - link "Headers" [ref=f3e121] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f3e122]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f3e123] [cursor=pointer]
+      - link "Request view_course_item" [ref=f3e124] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f3e125]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f3e126] [cursor=pointer]
+      - link "SQL 76 queries in 70.04ms" [ref=f3e127] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f3e128]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f3e129] [cursor=pointer]
+      - link "Static files 13 files used" [ref=f3e130] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f3e131]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f3e132] [cursor=pointer]
+      - link "Templates learner_interface/course_topic.html" [ref=f3e133] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f3e134]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f3e135] [cursor=pointer]
+      - link "Alerts" [ref=f3e136] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f3e137]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f3e138] [cursor=pointer]
+      - link "Cache 0 calls in 0.00ms" [ref=f3e139] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f3e140]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f3e141] [cursor=pointer]
+      - link "Signals 132 receivers of 15 signals" [ref=f3e142] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f3e143]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f3e144] [cursor=pointer]
+      - link "Community" [ref=f3e145] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f3e146]:
+      - checkbox "Enable for next and successive requests" [ref=f3e147] [cursor=pointer]
+      - generic [ref=f3e148]: Intercept redirects
+    - listitem [ref=f3e149]:
+      - checkbox "Enable for next and successive requests" [ref=f3e150] [cursor=pointer]
+      - generic [ref=f3e151]: Profiling

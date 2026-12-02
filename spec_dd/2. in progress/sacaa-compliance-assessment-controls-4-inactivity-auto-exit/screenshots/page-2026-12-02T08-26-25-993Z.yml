@@ -1,0 +1,55 @@
+- generic [ref=f3e1]:
+  - banner [ref=f3e2]:
+    - link [ref=f3e3] [cursor=pointer]:
+      - /url: /
+      - img "FirstClass" [ref=f3e4]
+      - heading "FirstClass" [level=1] [ref=f3e5]
+    - navigation [ref=f3e6]:
+      - generic [ref=f3e7]:
+        - generic [ref=f3e8]:
+          - button "Notifications, none new" [ref=f3e9]
+          - status:
+            - generic [ref=f3e13]: Notifications, none new
+        - button "Open user menu for demodev@email.com" [ref=f3e15] [cursor=pointer]:
+          - generic [ref=f3e16]:
+            - generic [ref=f3e17]: Open user menu for demodev@email.com
+            - generic [aria-hidden] [ref=f3e18]: DE
+  - generic:
+    - status
+    - alert
+  - main [ref=f3e19]:
+    - generic [ref=f3e65]:
+      - generic [ref=f3e67]:
+        - navigation "Breadcrumb" [ref=f3e70]:
+          - list [ref=f3e71]:
+            - listitem [ref=f3e72]:
+              - link "Functionality Demo - presence rule" [ref=f3e73] [cursor=pointer]:
+                - /url: /courses/functionality-demo-presence-rule/detail/
+            - listitem [ref=f3e74]:
+              - generic [aria-hidden] [ref=f3e75]: ">"
+              - generic "Start here" [ref=f3e76]
+        - generic [ref=f3e77]:
+          - heading "Start here" [level=1] [ref=f3e79]
+          - paragraph [ref=f3e80]: This page needs some activity at least every 45 seconds.
+      - generic:
+        - dialog [ref=f3e154]:
+          - heading "Are you still there?" [level=2] [ref=f3e155]
+          - paragraph [ref=f3e157]:
+            - text: We'll sign you out in
+            - timer [ref=f3e158]: 0:18
+            - text: unless you carry on.
+          - button "I'm still here" [active] [ref=f3e160] [cursor=pointer]
+        - alert [ref=f3e81]: We'll sign you out in 20 seconds unless you carry on.
+      - generic [ref=f3e83]:
+        - paragraph [ref=f3e85]: This page signs you out after 45 seconds without interaction, with a warning 20 seconds before. Leave it alone to see the warning dialog and the sign-out.
+        - button "Next" [ref=f3e88] [cursor=pointer]
+  - contentinfo [ref=f3e92]:
+    - generic [ref=f3e93]:
+      - paragraph [ref=f3e94]: © 2026 FirstClass
+      - navigation "Legal" [ref=f3e95]:
+        - link "Terms and Conditions" [ref=f3e96] [cursor=pointer]:
+          - /url: /accounts/legal/terms/
+        - link "Privacy Policy" [ref=f3e97] [cursor=pointer]:
+          - /url: /accounts/legal/privacy/
+  - generic [ref=f3e98] [cursor=pointer]: sacaa-compliance-assessment-controls-4-inactivity-auto-exit
+  - generic "Show toolbar" [ref=f3e153]: DJDT
