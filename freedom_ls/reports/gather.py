@@ -1026,6 +1026,12 @@ def active_registrations(
         for registration in individual
         if registration.previous_cohort_registration_id is not None
     }
+    restarted_course_ids = {
+        registration.course_id
+        for registration in individual
+        if registration.superseded_at is None
+        and registration.start_reason == RunStartReason.RESTARTED
+    }
     registrations: list[LearnerCourseRegistration | CohortCourseRegistration] = [
         registration
         for registration in individual
@@ -1037,6 +1043,7 @@ def active_registrations(
                 registration
                 for registration in membership.cohort.course_registrations.all()
                 if registration.pk not in replaced_cohort_registration_ids
+                and registration.course_id not in restarted_course_ids
             )
     return registrations
 

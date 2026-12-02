@@ -51,8 +51,8 @@ from freedom_ls.learner_management.models import (
 )
 from freedom_ls.learner_management.queries import (
     NOT_SUPERSEDED,
-    closed_cohort_registration_pairs,
     closed_for_learner_expression,
+    replaced_cohort_registration_pairs,
 )
 from freedom_ls.learner_progress.models import CourseFormAttempt, TopicProgress
 from freedom_ls.organisations.models import Organisation
@@ -421,10 +421,9 @@ def load_restarted_runs(
     }
     restarted_pairs = {
         (learner_id, course_id_by_registration[registration_id])
-        for learner_id, registration_id in closed_cohort_registration_pairs(
-            roster.learner_ids
+        for learner_id, registration_id in replaced_cohort_registration_pairs(
+            roster.learner_ids, registrations
         )
-        if registration_id in course_id_by_registration
     }
     # _base_manager: the loaders are keyed on site_id explicitly because a
     # background task has no request to scope the site-aware manager.
