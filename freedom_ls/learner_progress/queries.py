@@ -234,6 +234,7 @@ def course_progress_by_course_for(
     """
     from freedom_ls.learner_management.models import LearnerCourseRegistration
     from freedom_ls.learner_management.queries import (
+        NOT_SUPERSEDED,
         access_granting_cohort_registrations,
     )
 
@@ -276,7 +277,7 @@ def course_progress_by_course_for(
 
     individual_rows = (
         LearnerCourseRegistration.objects.filter(
-            learner__user=user, course_id__in=course_ids
+            NOT_SUPERSEDED, learner__user=user, course_id__in=course_ids
         )
         .order_by("course_id", "-is_active", "-registered_at")
         .values_list("course_id", "id", "learner_id")
@@ -352,11 +353,14 @@ def registrations_with_progress_for_learner(
     """
     from freedom_ls.learner_management.models import LearnerCourseRegistration
     from freedom_ls.learner_management.queries import (
+        NOT_SUPERSEDED,
         access_granting_cohort_registrations,
     )
 
     individual_registrations = list(
-        LearnerCourseRegistration.objects.filter(learner=learner, is_active=True)
+        LearnerCourseRegistration.objects.filter(
+            NOT_SUPERSEDED, learner=learner, is_active=True
+        )
         .select_related("course")
         .prefetch_related("course__organisations")
     )

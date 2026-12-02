@@ -2830,3 +2830,18 @@ class TestVisibleAndPickableStaff:
 
         assert list(visible_staff(actor, organisation)) == []
         assert list(pickable_staff(actor, organisation)) == []
+
+
+@pytest.mark.django_db
+def test_latest_registration_skips_a_superseded_one(mock_site_context):
+    previous = LearnerCourseRegistrationFactory(superseded_at=timezone.now())
+    current = LearnerCourseRegistrationFactory(
+        learner=previous.learner,
+        course=previous.course,
+        start_reason="restarted",
+        restart_reason="Fresh start",
+        previous_learner_registration=previous,
+        is_active=False,
+    )
+
+    assert latest_registration(previous.learner.user, previous.course) == current

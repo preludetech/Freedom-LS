@@ -37,13 +37,14 @@ def is_registered_for_course(user: RequestUser, course: Course) -> bool:
     """
     from freedom_ls.learner_management.models import LearnerCourseRegistration
     from freedom_ls.learner_management.queries import (
+        LEARNER_REGISTRATION_GRANTS_ACCESS,
         access_granting_cohort_registrations,
     )
 
     if not user.is_authenticated:
         return False
     direct = LearnerCourseRegistration.objects.filter(
-        learner__user=user, learner__is_active=True, course=course, is_active=True
+        LEARNER_REGISTRATION_GRANTS_ACCESS, learner__user=user, course=course
     ).exists()
     if direct:
         return True
