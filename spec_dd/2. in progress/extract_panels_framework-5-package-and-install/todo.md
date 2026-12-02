@@ -28,6 +28,9 @@ Checklist for taking this spec from idea to merged PR. Commands tick their own i
 - [ ] (user) Review the package's v0.2.0 change (default shell, committed compiled stylesheet, vendored htmx and Alpine, CUSTOMISING.md) in the paired django-panel-framework worktree, commit cd9351e
 - [x] (user) Decide whether to fast-forward the package's `main` to `v0.2.0`. The tag is on the branch `extract_panels_framework-5-package-and-install`; `main` is still at the `v0.1.0` commit
 - [ ] (user) Decide whether FLS's educator and account shells should later be rebuilt on the package's `panel_framework/shell/base.html`. They still carry their own copy of the shell
+- [ ] (user) Decide how the bulk selection bar fits at 375 and 768 (QA bug B4): with four promoted actions plus More it wraps taller than the toolbar it replaces (245px vs 185px at 375, 97px vs 67px at 768). Either move actions into More below some width, or drop the "at the toolbar's height" rule for narrow widths
+- [ ] (user) Tag a new django-panel-framework release (e.g. v0.2.1) from the paired package worktree and bump the FLS pin: package commits dffa49e, a926524 and 94cc6a9 fix QA bugs B1–B3, but installs of the pinned v0.2.0 do not get them
+- [ ] (user) Decide whether a failed setup-email send should start the 15-minute resend cooldown and log "Setup email resent" (QA escalation on test 6.10; record_and_resend_setup_email, same on main)
 
 ## 4. Documentation and pull request
 
