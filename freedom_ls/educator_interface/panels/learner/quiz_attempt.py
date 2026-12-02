@@ -25,6 +25,7 @@ from freedom_ls.educator_interface.panels.common.request import (
     OrganisationSectionConfig,
 )
 from freedom_ls.educator_interface.panels.learner.quick_view import (
+    visible_earlier_runs,
     visible_registrations_with_progress,
 )
 from freedom_ls.educator_interface.paths import interface_path
@@ -81,7 +82,7 @@ def openable_sitting_ids(
     """The sittings among `sitting_ids` this educator may open: completed
     quiz sittings with a course form attempt, sat by the learner the course
     progress record belongs to, whom the educator sees in this organisation,
-    on a registration the Courses tab shows them.
+    on a current or earlier-run registration the Courses tab shows them.
 
     A registration made through a cohort the educator cannot see is hidden
     on the tab, so its sittings must not open from a guessed URL either.
@@ -114,7 +115,10 @@ def openable_sitting_ids(
         for entry in (
             shown[learner_id]
             if learner_id in shown
-            else visible_registrations_with_progress(learners[learner_id], request)
+            else [
+                *visible_registrations_with_progress(learners[learner_id], request),
+                *visible_earlier_runs(learners[learner_id], request),
+            ]
         )
     }
     return {

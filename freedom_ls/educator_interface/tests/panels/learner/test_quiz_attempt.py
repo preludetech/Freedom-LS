@@ -75,6 +75,7 @@ from freedom_ls.learner_progress.factories import (
     CourseFormAttemptFactory,
     CourseProgressFactory,
 )
+from freedom_ls.learner_progress.models import CourseProgress
 from freedom_ls.learner_progress.tests.helpers import earlier_run_record
 from freedom_ls.organisations.factories import OrganisationFactory
 from freedom_ls.organisations.models import Organisation
@@ -421,6 +422,58 @@ def test_a_sitting_the_educator_may_not_open_is_a_404(
     assert response.status_code == 404
 
 
+def _sitting_on_record(record: CourseProgress) -> FormProgress:
+    attempt = CourseFormAttemptFactory(
+        form=FormFactory(strategy=FormStrategy.QUIZ),
+        course_progress=record,
+        form_progress__completed_time=timezone.now(),
+        form_progress__scores={"score": 2, "max_score": 3},
+    )
+    return cast(FormProgress, attempt.form_progress)
+
+
+@pytest.mark.parametrize("suffix", ["", "/__quick-view"])
+@pytest.mark.parametrize("cohort", [False, True])
+def test_an_earlier_runs_sitting_opens_as_the_courses_tab_links_it(
+    cohort: bool,
+    suffix: str,
+    logged_in_client: Callable[[User], Client],
+) -> None:
+    """The review page and quick view answered 404 for a sitting on an earlier
+    run, though the Courses tab linked it."""
+    record = earlier_run_record(cohort=cohort)
+    sitting = _sitting_on_record(record)
+    organisation = record.learner.organisation
+
+    response = _admin_client(organisation, logged_in_client).get(
+        _interface_url(organisation.slug, f"quiz-attempts/{sitting.pk}{suffix}"),
+        HTTP_HX_REQUEST="true",
+    )
+
+    assert response.status_code == 200
+
+
+@pytest.mark.parametrize("suffix", ["", "/__quick-view"])
+def test_an_earlier_runs_sitting_through_a_hidden_cohort_is_a_404(
+    suffix: str,
+    logged_in_client: Callable[[User], Client],
+) -> None:
+    record = earlier_run_record(cohort=True)
+    sitting = _sitting_on_record(record)
+    organisation = record.learner.organisation
+    visible = CohortFactory(organisation=organisation)
+    CohortMembershipFactory(cohort=visible, learner=record.learner)
+    educator = cast(User, UserFactory(staff=True))
+    assign_object_role(educator, visible, "cohort_admin")
+
+    response = logged_in_client(educator).get(
+        _interface_url(organisation.slug, f"quiz-attempts/{sitting.pk}{suffix}"),
+        HTTP_HX_REQUEST="true",
+    )
+
+    assert response.status_code == 404
+
+
 def test_the_bare_section_path_is_a_404(
     logged_in_client: Callable[[User], Client],
 ) -> None:
@@ -460,7 +513,7 @@ def test_openable_sitting_ids_costs_no_more_queries_for_twenty_sittings_than_for
         ]
 
     two = sit(2)
-    with django_assert_max_num_queries(12) as bound:
+    with django_assert_max_num_queries(17) as bound:
         openable_sitting_ids(
             cast(OrganisationScopedRequest, _scoped_request(organisation, viewer)),
             [s.pk for s in two],
@@ -487,7 +540,7 @@ def test_the_page_stays_under_its_query_bound(
 
     # The attempt's facts are looked up once per request, not once each for
     # the title, the back link and the subtitle.
-    with django_assert_max_num_queries(45):
+    with django_assert_max_num_queries(48):
         response = client.get(url)
 
     assert response.status_code == 200
@@ -501,7 +554,7 @@ def test_the_quick_view_stays_under_its_query_bound(
     sitting = _sitting(LearnerFactory(organisation=organisation))
     client = _admin_client(organisation, logged_in_client)
 
-    with django_assert_max_num_queries(29):
+    with django_assert_max_num_queries(35):
         response = _get_quick_view(client, organisation, f"quiz-attempts/{sitting.pk}")
 
     assert response.status_code == 200
