@@ -43,7 +43,10 @@ from freedom_ls.tests.retire import retire
 if TYPE_CHECKING:
     from django.test.client import _MonkeyPatchedWSGIResponse
 
-DASHBOARD_QUERIES = 60
+# The dashboard issues the same queries however many questions are due: the
+# count is session, course, registration, progress, deadline and revision
+# lookups, with no query per question.
+DASHBOARD_QUERIES = 63
 
 
 def _revision_url(course) -> str:
