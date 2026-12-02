@@ -1429,9 +1429,6 @@ def test_a_course_left_with_nothing_to_complete_keeps_its_stored_percentage_and_
     assert (record.progress_percentage, record.completed_time) == (100, finished_at)
 
 
-# Announcing a restart: one webhook and one notification per restart.
-
-
 def _individual_run() -> CourseProgress:
     registration = LearnerCourseRegistrationFactory()
     return cast(
