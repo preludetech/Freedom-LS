@@ -230,7 +230,7 @@ def test_the_attention_tile_counts_every_flagged_learner_beyond_the_list_cap(
     document = lxml.html.fromstring(response.content.decode())
     assert ATTENTION_LIST_MAX == 12
     assert _tiles(response)["Learners needing attention"] == "15"
-    assert len(document.xpath("//li/a[@aria-controls='quick-view']")) == 12
+    assert len(document.xpath("//li/div/div/a[@aria-controls='quick-view']")) == 12
     assert "Showing 12 of 15 learners flagged." in response.content.decode()
 
 
@@ -534,11 +534,37 @@ def test_an_attention_row_has_one_learner_link_and_a_named_quick_view_trigger(
     response = _load_region(logged_in_client(user), organisation)
 
     document = lxml.html.fromstring(response.content.decode())
-    (row,) = document.xpath("//li[./a[@aria-controls='quick-view']]")
-    (button,) = row.xpath("./a[@aria-controls='quick-view']")
+    (button,) = document.xpath(
+        "//li//a[@aria-controls='quick-view'][@aria-label='Quick view: Learner Alpha']"
+    )
+    (row,) = button.xpath("ancestor::li[1]")
     assert len(row.xpath(f".//a[@href='{learner_path}'][not(@aria-controls)]")) == 1
-    assert button.get("aria-label") == "Quick view: Learner Alpha"
     assert button.get("hx-get") == f"{learner_path}/__quick-view"
+
+
+@pytest.mark.django_db
+def test_an_attention_rows_learner_quick_view_trigger_sits_beside_the_name(
+    educator: tuple[Organisation, AbstractBaseUser],
+    logged_in_client: Callable[[AbstractBaseUser], Client],
+) -> None:
+    """The learner's trigger used to be the row's last child, at the far right
+    of the row, while the cohort's sat beside its name. It now follows the
+    learner's name block directly."""
+    organisation, user = educator
+    (learner,) = _members(_registered_cohort(organisation), ["Alpha"])
+    learner_path = _interface_path(organisation, f"learners/{learner.pk}")
+
+    response = _load_region(logged_in_client(user), organisation)
+
+    document = lxml.html.fromstring(response.content.decode())
+    (button,) = document.xpath(
+        "//li//a[@aria-controls='quick-view'][@aria-label='Quick view: Learner Alpha']"
+    )
+    (row,) = button.xpath("ancestor::li[1]")
+    assert button.getparent() is not row
+    name_block = button.getprevious()
+    assert name_block is not None
+    assert len(name_block.xpath(f".//a[@href='{learner_path}']")) == 1
 
 
 @pytest.mark.django_db
@@ -562,7 +588,7 @@ def test_an_attention_row_names_each_flagged_cohorts_active_courses_without_an_i
     response = _load_region(logged_in_client(user), organisation)
 
     document = lxml.html.fromstring(response.content.decode())
-    (row,) = document.xpath("//li[./a[@aria-controls='quick-view']]")
+    (row,) = document.xpath("//li[./div/div/a[@aria-controls='quick-view']]")
     (cohort_item,) = row.xpath(".//li[span/a[contains(., 'Night class')]]")
     (cohort_link,) = cohort_item.xpath("./span/a[not(@aria-controls)]")
     assert cohort_link.text_content().strip() == "Night class"
@@ -589,7 +615,9 @@ def test_an_attention_rows_cohort_list_shows_no_list_markers(
     response = _load_region(logged_in_client(user), organisation)
 
     document = lxml.html.fromstring(response.content.decode())
-    (cohort_list,) = document.xpath("//li[./a[@aria-controls='quick-view']]//ul")
+    (cohort_list,) = document.xpath(
+        "//li[./div/div/a[@aria-controls='quick-view']]//ul"
+    )
     assert "list-none" in cohort_list.get("class").split()
 
 
