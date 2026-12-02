@@ -1,0 +1,147 @@
+- generic [active] [ref=f3e1]:
+  - banner [ref=f3e2]:
+    - link [ref=f3e3] [cursor=pointer]:
+      - /url: /
+      - img "FirstClass" [ref=f3e4]
+      - heading "FirstClass" [level=1] [ref=f3e5]
+    - navigation [ref=f3e6]:
+      - generic [ref=f3e7]:
+        - generic [ref=f3e8]:
+          - button "Notifications, 2 new" [ref=f3e9]
+          - status:
+            - generic [ref=f3e13]: Notifications, 2 new
+            - generic [aria-hidden] [ref=f3e14]: "2"
+        - button "Open user menu for demodev@email.com" [ref=f3e16] [cursor=pointer]:
+          - generic [ref=f3e17]:
+            - generic [ref=f3e18]: Open user menu for demodev@email.com
+            - generic [aria-hidden] [ref=f3e19]: DE
+  - generic:
+    - status
+    - alert
+  - main [ref=f3e20]:
+    - generic [ref=f3e22]:
+      - dialog "Course outline" [ref=f3e23]:
+        - generic [ref=f3e26]:
+          - generic [ref=f3e27]:
+            - paragraph [ref=f3e28]: Course outline
+            - paragraph [ref=f3e29]: Functionality Demo - show end with Quiz
+            - generic [ref=f3e31]:
+              - progressbar "Progress for Functionality Demo - show end with Quiz" [ref=f3e32]: 25%
+              - generic [ref=f3e33]: 25% complete
+          - navigation "Course outline" [ref=f3e34]:
+            - list [ref=f3e35]:
+              - listitem [ref=f3e36]:
+                - generic [ref=f3e37]:
+                  - generic [ref=f3e38]: "1."
+                  - generic [ref=f3e39]: Completed
+                  - link "Content title 2 - Before Quiz" [ref=f3e44] [cursor=pointer]:
+                    - /url: /courses/functionality-demo-show-end-with-quiz/1/
+              - listitem [ref=f3e45]:
+                - generic [ref=f3e46]:
+                  - generic [ref=f3e47]: "2."
+                  - generic [ref=f3e48]: Not started
+                  - generic [ref=f3e52]: Mid course Quiz
+              - listitem [ref=f3e53]:
+                - generic [ref=f3e54]:
+                  - generic [ref=f3e55]: "3."
+                  - generic [ref=f3e56]: Locked
+                  - generic [ref=f3e60]: Content title 4 - After quiz
+              - listitem [ref=f3e61]:
+                - generic [ref=f3e62]:
+                  - generic [ref=f3e63]: "4."
+                  - generic [ref=f3e64]: Locked
+                  - generic [ref=f3e68]: End course Quiz
+      - generic [ref=f3e69]:
+        - navigation "Breadcrumb" [ref=f3e74]:
+          - list [ref=f3e75]:
+            - listitem [ref=f3e76]:
+              - link "Functionality Demo - show end with Quiz" [ref=f3e77] [cursor=pointer]:
+                - /url: /courses/functionality-demo-show-end-with-quiz/detail/
+            - listitem [ref=f3e78]:
+              - generic [aria-hidden] [ref=f3e79]: ">"
+              - generic "Mid course Quiz" [ref=f3e80]
+        - generic [ref=f3e82]:
+          - heading "Mid course Quiz" [level=1] [ref=f3e87]
+          - generic [ref=f3e88]:
+            - generic [ref=f3e89]: 6 questions
+            - generic [ref=f3e92]: 2 pages
+          - paragraph [ref=f3e95]: "Attempts: 0 of 3 used, 3 left."
+          - generic [ref=f3e96]:
+            - link "Previous" [ref=f3e98] [cursor=pointer]:
+              - /url: /courses/functionality-demo-show-end-with-quiz/1/
+            - link "Start Form" [ref=f3e102] [cursor=pointer]:
+              - /url: /courses/functionality-demo-show-end-with-quiz/2/start_form
+  - contentinfo [ref=f3e106]:
+    - generic [ref=f3e107]:
+      - paragraph [ref=f3e108]: © 2026 FirstClass
+      - navigation "Legal" [ref=f3e109]:
+        - link "Terms and Conditions" [ref=f3e110] [cursor=pointer]:
+          - /url: /accounts/legal/terms/
+        - link "Privacy Policy" [ref=f3e111] [cursor=pointer]:
+          - /url: /accounts/legal/privacy/
+  - generic [ref=f3e112] [cursor=pointer]: sacaa-compliance-assessment-controls-2-attempt-limits
+  - list [ref=f3e114]:
+    - listitem [ref=f3e115]:
+      - link "Hide »" [ref=f3e116] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f3e117]:
+      - link "Toggle Theme" [ref=f3e118] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f3e121]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f3e122] [cursor=pointer]
+      - link "History /courses/functionality-demo-show-end-with-quiz/2/" [ref=f3e123] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f3e124]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f3e125] [cursor=pointer]
+      - link "Versions Django 6.0.4" [ref=f3e126] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f3e127]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f3e128] [cursor=pointer]
+      - 'link "Time CPU: 254.82ms (331.17ms)" [ref=f3e129] [cursor=pointer]':
+        - /url: "#"
+    - listitem [ref=f3e130]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f3e131] [cursor=pointer]
+      - link "Settings" [ref=f3e132] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f3e133]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f3e134] [cursor=pointer]
+      - link "Headers" [ref=f3e135] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f3e136]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f3e137] [cursor=pointer]
+      - link "Request view_course_item" [ref=f3e138] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f3e139]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f3e140] [cursor=pointer]
+      - link "SQL 73 queries in 83.25ms" [ref=f3e141] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f3e142]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f3e143] [cursor=pointer]
+      - link "Static files 13 files used" [ref=f3e144] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f3e145]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f3e146] [cursor=pointer]
+      - link "Templates learner_interface/course_form.html" [ref=f3e147] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f3e148]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f3e149] [cursor=pointer]
+      - link "Alerts" [ref=f3e150] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f3e151]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f3e152] [cursor=pointer]
+      - link "Cache 0 calls in 0.00ms" [ref=f3e153] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f3e154]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f3e155] [cursor=pointer]
+      - link "Signals 132 receivers of 15 signals" [ref=f3e156] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f3e157]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f3e158] [cursor=pointer]
+      - link "Community" [ref=f3e159] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f3e160]:
+      - checkbox "Enable for next and successive requests" [ref=f3e161] [cursor=pointer]
+      - generic [ref=f3e162]: Intercept redirects
+    - listitem [ref=f3e163]:
+      - checkbox "Enable for next and successive requests" [ref=f3e164] [cursor=pointer]
+      - generic [ref=f3e165]: Profiling
