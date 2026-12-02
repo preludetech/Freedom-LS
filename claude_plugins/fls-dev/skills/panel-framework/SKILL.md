@@ -652,9 +652,10 @@ page of an app holds which action is that app's skill.
   `<c-panel-definition-row label>`; no value floats under the title without its label. A custom
   `card_template_name` labels its values the same way the default card does.
 - A card's buttons sit in its item footer (`data-item-footer`, `mt-3`), 12px under the last field,
-  never pressed against it. The footer draws a full-width rule above its buttons, so the buttons
-  read as acting on the content above the rule. A card with buttons for several items (a staff
-  card's roles) gives each item's buttons the same rule.
+  never pressed against it. A card that holds both per-item buttons and whole-row buttons (a staff
+  card: each role's buttons, then the person's) draws one rule above the whole-row buttons. The
+  rule spans the card's content column, not the card edge to edge. A card with only whole-row
+  buttons draws no rule.
 
 ## What enforces it
 
@@ -788,8 +789,9 @@ What QA checks in a screenshot of a panel-framework page, at every viewport.
 - No badge is followed by a sentence saying the same thing, and no two badges on one row say the
   same thing.
 - A long filter list has a search field above its options.
-- On cards, "Select all on this page" sits above a rule, clear of the first card; a card's buttons
-  sit under a full-width rule.
+- On cards, "Select all on this page" sits above a rule, clear of the first card. On a card with
+  per-item buttons, one rule the width of the card's content separates them from the whole-row
+  buttons below.
 - An empty state has even padding on all sides and is no taller than a few rows of the list it
   stands in for.
 - A bulk result shows counts ("N records changed", "N records already up to date") and names only

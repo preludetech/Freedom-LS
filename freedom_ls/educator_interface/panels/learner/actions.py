@@ -6,6 +6,7 @@ from collections.abc import Mapping
 from typing import cast
 
 from panel_framework.actions import (
+    INLINE_FORM_TEMPLATE,
     ConfirmAction,
     EditAction,
     FormPanelAction,
@@ -134,7 +135,8 @@ class EditLearnerNameAction(EditAction):
     label = "Edit name"
     action_name = "edit_name"
     renders_in_footer = False
-    template_name = "educator_interface/partials/learner_name_form.html"
+    template_name = INLINE_FORM_TEMPLATE
+    inline_form_id = "learner-name-form"
     autofocus_first_field = False
 
     def __init__(self, learner: Learner) -> None:

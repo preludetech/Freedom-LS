@@ -22,8 +22,8 @@ unavailable), add_staff (the action, or None).
                     <div class="text-sm">
                         {% if educator.target == "cohort" and remove_from_cohort_url and educator.role in grantable %}
                             <c-data-table-actions>
-                                {% if change_role_url %}<c-modal-trigger url="{{ change_role_url }}?user={{ educator.user.pk }}&role={{ educator.role }}" label="Change role" aria_label="Change role for {{ educator.user.display_name }}" variant="secondary" size="small" />{% endif %}
-                                <c-modal-trigger url="{{ remove_from_cohort_url }}?user={{ educator.user.pk }}&role={{ educator.role }}" label="Remove from cohort" aria_label="Remove {{ educator.user.display_name }} from cohort" variant="secondary" size="small" />
+                                {% if change_role_url %}<c-panel-button-table-cell url="{{ change_role_url }}?user={{ educator.user.pk }}&role={{ educator.role }}" label="Change role" aria_label="Change role for {{ educator.user.display_name }}" />{% endif %}
+                                <c-panel-button-table-cell url="{{ remove_from_cohort_url }}?user={{ educator.user.pk }}&role={{ educator.role }}" label="Remove from cohort" aria_label="Remove {{ educator.user.display_name }} from cohort" />
                             </c-data-table-actions>
                         {% endif %}
                     </div>
@@ -31,6 +31,6 @@ unavailable), add_staff (the action, or None).
             {% endfor %}
         </ul>
     {% else %}
-        <p class="text-sm text-muted">No staff assigned to this cohort.</p>
+        <c-panel-empty-state size="compact" message="No staff assigned to this cohort." />
     {% endif %}
 {% endblock panel_body %}

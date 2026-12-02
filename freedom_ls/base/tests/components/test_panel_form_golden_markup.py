@@ -192,12 +192,12 @@ GOLDEN_INLINE_FORM_WITHOUT_FILE_FIELD = """
       data-refocus-id="id_name"
       x-on:htmx:after-request="refocus"
       class="flex flex-col gap-3 space-y-0">
-    <div class="flex flex-wrap gap-3">
-            <div class="form-field min-w-48 grow">
+    <div class="flex max-w-md flex-col gap-4" data-form-fields>
+            <div class="form-field">
                 <label for="id_name">Name:</label>
                 <input type="text" name="name" required id="id_name">
             </div>
-            <div class="form-field min-w-48 grow">
+            <div class="form-field">
                 <label for="id_note">Note:</label>
                 <input type="text" name="note" required id="id_note">
             </div>

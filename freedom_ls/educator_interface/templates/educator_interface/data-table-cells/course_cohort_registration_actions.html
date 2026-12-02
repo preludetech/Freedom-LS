@@ -5,6 +5,6 @@ registration_row_ids narrows that to the active cohorts they may act on.
 {% endcomment %}
 <c-data-table-actions>
     {% if object.is_active and object.cohort_id in registration_row_ids and row_action_urls.deactivate_cohort_registration %}
-        <c-modal-trigger url="{{ row_action_urls.deactivate_cohort_registration }}?registration={{ object.pk }}" label="Deactivate" aria_label="Deactivate {{ object.cohort.name }}" variant="secondary" size="small" />
+        <c-panel-button-table-cell url="{{ row_action_urls.deactivate_cohort_registration }}?registration={{ object.pk }}" label="Deactivate" aria_label="Deactivate {{ object.cohort.name }}" />
     {% endif %}
 </c-data-table-actions>

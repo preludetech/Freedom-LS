@@ -15,6 +15,7 @@ from allauth.account.models import EmailAddress
 from allauth.core import ratelimit
 from allauth.utils import get_form_class
 from panel_framework.actions import (
+    INLINE_FORM_TEMPLATE,
     ConfirmAction,
     EditAction,
     FormPanelAction,
@@ -151,7 +152,8 @@ class EditNameAction(AccountEditAction):
     label = "Edit name"
     action_name = "edit_name"
     capability = CHANGE_OWN_NAME
-    template_name = "accounts/partials/name_form.html"
+    template_name = INLINE_FORM_TEMPLATE
+    inline_form_id = "account-name-form"
     success_message = "Name saved"
     # The preview shows the name's initials, but the panel's refresh event
     # would re-render its upload form and drop a file the user has chosen.
@@ -167,7 +169,8 @@ class UploadProfilePictureAction(AccountEditAction):
     label = "Upload picture"
     action_name = "upload_profile_picture"
     capability = CHANGE_OWN_PROFILE_PICTURE
-    template_name = "accounts/partials/profile_picture_form.html"
+    template_name = INLINE_FORM_TEMPLATE
+    inline_form_id = "account-picture-form"
     success_message = "Profile picture saved"
 
     def __init__(self, user: User) -> None:
@@ -364,7 +367,8 @@ class ChangePasswordAction(FormPanelAction):
     autofocus_first_field = False
     capability = CHANGE_OWN_PASSWORD
     success_events = (PASSWORD_CHANGED,)
-    template_name = "accounts/partials/password_form.html"
+    template_name = INLINE_FORM_TEMPLATE
+    inline_form_id = "account-password-form"
 
     def __init__(self, user: User) -> None:
         self.has_password = user.has_usable_password()

@@ -11,7 +11,11 @@ from typing import cast
 from uuid import UUID
 
 from panel_framework.lazy_panels import LazyBodyPanel
+from panel_framework.panels import entry_count_text
+from panel_framework.tables import list_page_links
+from panel_framework.views import StatusBadge
 
+from django.core.paginator import Page, Paginator
 from django.db.models import Count, Prefetch, QuerySet
 
 from freedom_ls.educator_interface.avatars import learner_avatars
@@ -35,11 +39,14 @@ from freedom_ls.reports.report_data import (
     AtRiskFlag,
     CohortProgressData,
     over_limit_message,
-    over_limit_reason,
 )
 from freedom_ls.reports.screen_cache import cached_cohort_progress_many
 
+#: The query parameter that carries the Needs attention list's page number.
+ATTENTION_PAGE_PARAM = "attention-page"
+
 __all__ = [
+    "ATTENTION_PAGE_PARAM",
     "CohortFlags",
     "CohortGather",
     "CohortProgressRow",
@@ -91,7 +98,10 @@ class CohortProgressRow:
     cohort: Cohort
     mean_completion: int | None
     learner_count: int
-    flagged_count: int
+    # None for a cohort over the report size limit, which has no gather.
+    flagged_count: int | None
+    # Shown in the progress bar's place for a cohort over the report size limit.
+    over_limit_badge: StatusBadge | None = None
 
 
 @dataclasses.dataclass(frozen=True)
@@ -107,21 +117,15 @@ class ExcludedCohort:
             self.cohort.name, self.learner_count, reports_config.REPORTS_MAX_LEARNERS
         )
 
-    @property
-    def reason(self) -> str:
-        """The message after the cohort's name, for a template that links the name."""
-        return over_limit_reason(
-            self.learner_count, reports_config.REPORTS_MAX_LEARNERS
-        )
-
 
 @dataclasses.dataclass(frozen=True)
 class GatheredFigures:
     average_progress: int | None
-    # Distinct flagged learners, not capped to the rows shown.
+    # Distinct flagged learners, across every page.
     attention_count: int
-    # The first ATTENTION_LIST_MAX by lowest completion.
-    attention_rows: list[FlaggedLearnerRow]
+    # One page of the flagged learners, ATTENTION_LIST_MAX to a page, lowest
+    # completion first.
+    attention_page: Page[FlaggedLearnerRow]
     cohort_rows: list[CohortProgressRow]
     excluded: list[ExcludedCohort]
     # The oldest gather behind the figures; None when no cohort was gathered.
@@ -221,7 +225,14 @@ def _flagged_learner_rows(gathers: list[CohortGather]) -> list[FlaggedLearnerRow
     )
 
 
-def _cohort_rows(gathers: list[CohortGather]) -> list[CohortProgressRow]:
+def _over_limit_badge() -> StatusBadge:
+    limit = reports_config.REPORTS_MAX_LEARNERS
+    return StatusBadge(tone="warning", label=f"Over the {limit} learner limit")
+
+
+def _cohort_rows(
+    gathers: list[CohortGather], excluded: list[ExcludedCohort]
+) -> list[CohortProgressRow]:
     rows = [
         CohortProgressRow(
             cohort,
@@ -231,7 +242,16 @@ def _cohort_rows(gathers: list[CohortGather]) -> list[CohortProgressRow]:
         )
         for cohort, data in gathers
     ]
-    # An empty cohort has no mean, so it sorts after every cohort that has one.
+    # A cohort over the report size limit is a row like the rest, with a
+    # warning where its progress bar would be.
+    rows.extend(
+        CohortProgressRow(
+            entry.cohort, None, entry.learner_count, None, _over_limit_badge()
+        )
+        for entry in excluded
+    )
+    # A cohort with no mean, empty or over the limit, sorts after every
+    # cohort that has one.
     return sorted(
         rows,
         key=lambda row: (
@@ -242,15 +262,21 @@ def _cohort_rows(gathers: list[CohortGather]) -> list[CohortProgressRow]:
     )
 
 
-def gathered_figures(cohorts: list[Cohort]) -> GatheredFigures:
-    """The dashboard figures that need each cohort's progress gather."""
+def gathered_figures(
+    cohorts: list[Cohort], attention_page: str | None = None
+) -> GatheredFigures:
+    """The dashboard figures that need each cohort's progress gather.
+
+    `attention_page` is the raw page number of the Needs attention list; an
+    absent or bad one gives the first page, one past the end the last.
+    """
     gathers, excluded = _gather_visible(cohorts)
     flagged = _flagged_learner_rows(gathers)
     return GatheredFigures(
         average_progress=_average_progress(gathers),
         attention_count=len(flagged),
-        attention_rows=flagged[:ATTENTION_LIST_MAX],
-        cohort_rows=_cohort_rows(gathers),
+        attention_page=Paginator(flagged, ATTENTION_LIST_MAX).get_page(attention_page),
+        cohort_rows=_cohort_rows(gathers, excluded),
         excluded=excluded,
         figures_as_of=min(
             (data.generated_at for _cohort, data in gathers), default=None
@@ -293,10 +319,13 @@ class DashboardPanel(LazyBodyPanel):
 
     def get_loaded_context(self) -> dict[str, object]:
         request = cast("OrganisationScopedRequest", self.request)
-        figures = gathered_figures(self.visible_cohorts)
+        figures = gathered_figures(
+            self.visible_cohorts, request.GET.get(ATTENTION_PAGE_PARAM)
+        )
+        attention_rows = list(figures.attention_page)
         course_ids = {
             registration.course_id
-            for row in figures.attention_rows
+            for row in attention_rows
             for entry in row.cohorts
             for registration in entry.cohort.course_registrations.all()
         }
@@ -309,7 +338,11 @@ class DashboardPanel(LazyBodyPanel):
                 .filter(pk__in=course_ids)
                 .values_list("pk", flat=True)
             ),
-            "avatars": learner_avatars(
-                row.learner_id for row in figures.attention_rows
+            "avatars": learner_avatars(row.learner_id for row in attention_rows),
+            "attention_entry_count": entry_count_text(
+                figures.attention_page, "learner flagged", "learners flagged"
+            ),
+            "attention_pagination": list_page_links(
+                figures.attention_page, ATTENTION_PAGE_PARAM
             ),
         }

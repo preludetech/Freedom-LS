@@ -8,8 +8,10 @@ cohorts, inline, is_organisation_admin; when loaded, figures and avatars
 (each flagged learner's avatar by learner id).
 
 The region has no card of its own, so everything it draws sits inside a tile
-or a card: the date the figures are from is each card's description, and a
-cohort left out of the figures is a notice in the Cohort progress card.
+or a card: the date the figures are from is each card's description. A cohort
+over the report size limit is a row of the Cohort progress list like the rest,
+with a warning badge where its progress bar would be. The Needs attention list
+is paged; a page link refetches this region with its page number.
 {% endcomment %}
 
 {% block region_content %}
@@ -54,9 +56,9 @@ cohort left out of the figures is a notice in the Cohort progress card.
 
 {% block loaded_body %}
     <c-panel-card title="Needs attention" landmark="true" description="{% if figures.figures_as_of %}Figures as of {{ figures.figures_as_of|display_datetime }}{% endif %}">
-        {% if figures.attention_rows %}
+        {% if figures.attention_page %}
             <c-panel-attention-list>
-                {% for row in figures.attention_rows %}
+                {% for row in figures.attention_page %}
                     {% resolve_url_path_template row 'educator_interface:interface' 'learners/{learner_id}' as learner_url %}
                     {% learner_avatar avatars row.learner_id as avatar %}
                     <c-panel-attention-row :subject="row.full_name" :href="learner_url" :user_id="avatar.user_id" :picture_url="avatar.picture_url" quick_view_url="{{ learner_url }}/__quick-view">
@@ -81,24 +83,22 @@ cohort left out of the figures is a notice in the Cohort progress card.
                     </c-panel-attention-row>
                 {% endfor %}
             </c-panel-attention-list>
-            {% include "reports/partials/cap_disclosure.html" with shown=figures.attention_rows|length total=figures.attention_count noun="learners flagged" %}
+            {% include "panel_framework/partials/table_footer.html" with entry_count=attention_entry_count page_obj=figures.attention_page pagination=attention_pagination flush="true" %}
         {% else %}
             <c-panel-empty-state message="Nobody needs attention right now." />
         {% endif %}
     </c-panel-card>
 
     <c-panel-card title="Cohort progress" landmark="true" description="{% if figures.figures_as_of %}Figures as of {{ figures.figures_as_of|display_datetime }}{% endif %}">
-        <div class="space-y-4">
-        {% for excluded in figures.excluded %}
-            {% resolve_url_path_template excluded 'educator_interface:interface' 'cohorts/{cohort.pk}' as excluded_url %}
-            <c-panel-callout tone="warning" data-excluded-cohort><a href="{{ excluded_url }}" class="font-bold text-on-surface no-underline hover:text-primary">{{ excluded.cohort.name }}</a> {{ excluded.reason }}</c-panel-callout>
-        {% endfor %}
         {% if figures.cohort_rows %}
             <c-panel-list>
                 {% for row in figures.cohort_rows %}
                     {% resolve_url_path_template row 'educator_interface:interface' 'cohorts/{cohort.pk}' as cohort_url %}
-                    <c-panel-list-row :title="row.cohort.name" :href="cohort_url" detail="{{ row.learner_count }} learner{{ row.learner_count|pluralize }}, {{ row.flagged_count }} flagged">
-                        {% include "panel_framework/partials/quick_view_button.html" with href=cohort_url url=cohort_url|add:"/__quick-view" label=row.cohort.name extra_class="" %}
+                    <c-panel-list-row :title="row.cohort.name" :href="cohort_url" detail="{{ row.learner_count }} learner{{ row.learner_count|pluralize }}{% if row.flagged_count is not None %}, {{ row.flagged_count }} flagged{% endif %}">
+                        <c-slot name="trigger">{% include "panel_framework/partials/quick_view_button.html" with href=cohort_url url=cohort_url|add:"/__quick-view" label=row.cohort.name extra_class="" %}</c-slot>
+                        {% if row.over_limit_badge %}
+                            <c-panel-status-badge :badge="row.over_limit_badge" data-over-limit />
+                        {% else %}
                         <div class="w-32 text-right">
                             {% if row.mean_completion is None %}
                                 <span aria-hidden="true" class="text-muted">—</span><span class="sr-only">No progress to show</span>
@@ -106,13 +106,13 @@ cohort left out of the figures is a notice in the Cohort progress card.
                                 <c-panel-progress-bar :percentage="row.mean_completion" label="{{ row.cohort.name }} progress" />
                             {% endif %}
                         </div>
+                        {% endif %}
                     </c-panel-list-row>
                 {% endfor %}
             </c-panel-list>
         {% else %}
             <c-panel-empty-state message="No cohorts could be included in these figures." />
         {% endif %}
-        </div>
     </c-panel-card>
 {% endblock loaded_body %}
 

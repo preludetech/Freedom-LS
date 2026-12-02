@@ -89,7 +89,7 @@ class FailedLatestQuizAttemptRule:
     id = "failed_latest_quiz"
     label = "Failed most recent quiz"
     severity = SEVERITY_ERROR
-    reason_adds_information = True
+    reason_adds_information = False
 
     def evaluate(self, learner: LearnerDetailLike) -> str | None:
         latest: QuizResultLike | None = None

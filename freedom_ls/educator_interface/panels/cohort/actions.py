@@ -5,6 +5,7 @@ from __future__ import annotations
 from typing import cast
 
 from panel_framework.actions import (
+    INLINE_FORM_TEMPLATE,
     ConfirmAction,
     DeleteAction,
     EditAction,
@@ -62,7 +63,6 @@ from freedom_ls.learner_management.models import (
 from freedom_ls.learner_management.queries import (
     ADD_COHORTMEMBERSHIP,
     ADD_LEARNER,
-    cohort_course_count,
     cohort_is_empty,
     import_into_cohort_in_progress,
     learners_visible_to,
@@ -159,7 +159,8 @@ class EditCohortAction(RequiresActiveCohortMixin, EditAction):
 
     blocked_phrase = "change its name"
     renders_in_footer = False
-    template_name = "educator_interface/partials/cohort_name_form.html"
+    template_name = INLINE_FORM_TEMPLATE
+    inline_form_id = "cohort-name-form"
     autofocus_first_field = False
 
     def refuse_inactive(self, ctx: PanelContext) -> HttpResponse:
@@ -195,14 +196,7 @@ class CohortStateAction(ConfirmAction):
         raise NotImplementedError
 
     def get_confirm_context(self, ctx: PanelContext) -> dict[str, object]:
-        cohort = cast(Cohort, ctx.instance)
-        not_empty_sentence = cohort_not_empty_sentence(cohort)
-        return {
-            "cohort": cohort,
-            "cohort_course_count": cohort_course_count(cohort),
-            "not_empty_sentence": not_empty_sentence,
-            "is_empty": not not_empty_sentence,
-        }
+        return {"cohort": cast(Cohort, ctx.instance)}
 
     def refuse_unchanged(self, ctx: PanelContext, cohort: Cohort) -> HttpResponse:
         """The 422 for a cohort already in `target_state`."""

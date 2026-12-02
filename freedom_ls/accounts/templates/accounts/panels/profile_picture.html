@@ -1,21 +1,13 @@
-{% extends "panel_framework/panels/panel.html" %}
+{% extends "panel_framework/panels/form_panel.html" %}
 {% comment %}
 The stored profile picture, or the initials, beside the upload form, with
-Remove picture and Save picture in the card footer. The
-preview sits outside the form so a refused upload swaps only the form.
-Context: stored_user, upload (the upload action's form context).
+Remove picture and Save picture in the card footer. The preview sits outside
+the form so a refused upload swaps only the form. Context: stored_user.
 {% endcomment %}
 
-{% block panel_body %}
+{% block panel_form %}
     <div class="flex flex-col items-center gap-6 sm:flex-row sm:items-start">
         {% include "accounts/partials/profile_picture_preview.html" with stored_user=stored_user only %}
-        <div class="w-full min-w-0">
-            {% include "accounts/partials/profile_picture_form.html" with form=upload.form action_url=upload.action_url %}
-        </div>
+        <div class="w-full min-w-0">{{ block.super }}</div>
     </div>
-{% endblock panel_body %}
-
-{% block panel_actions %}
-    {{ block.super }}
-    {% include "panel_framework/partials/inline_record_form_submit.html" with form_id="account-picture-form" label="Save picture" %}
-{% endblock panel_actions %}
+{% endblock panel_form %}

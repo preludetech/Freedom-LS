@@ -619,9 +619,7 @@ class TestLearnerCoursesPanel:
 
         assert tab_queries(4) <= tab_queries(1)
 
-    def test_a_course_with_nothing_completed_says_so_and_flags_no_activity(
-        self, logged_in_client
-    ):
+    def test_a_course_with_nothing_completed_says_so_once(self, logged_in_client):
         learner = LearnerFactory()
         course = CourseFactory(title="Algebra")
         ContentCollectionItemFactory(
@@ -634,7 +632,7 @@ class TestLearnerCoursesPanel:
 
         assert "Nothing completed yet" in text
         assert "Not started" in text
-        assert "No recorded activity" in text
+        assert "No recorded activity" not in text
 
 
 @pytest.mark.django_db
@@ -697,7 +695,8 @@ def test_the_name_panel_email_row_uses_the_full_width_and_sits_apart_from_the_fo
     (definition_list,) = name.cssselect("dl")
     classes = definition_list.get("class").split()
     assert not any(c.startswith(("grid-cols-2", "md:grid-cols")) for c in classes)
-    assert "mb-3" in classes
+    # The panel body spaces the row from the form with its own gap.
+    assert "gap-3" in definition_list.getparent().get("class").split()
 
 
 @pytest.mark.django_db
@@ -838,7 +837,7 @@ def test_learner_courses_tab_names_the_owner_of_a_shared_course_only(
 
 @pytest.mark.django_db
 class TestFlagReasonsOnTheCoursesTab:
-    def test_an_idle_learner_shows_the_badge_without_its_reason(
+    def test_an_idle_learner_shows_not_started_alone(
         self, logged_in_client: Callable[[User], Client]
     ) -> None:
         cohort, idle, _failed = cohort_with_idle_and_failed_learners()
@@ -846,10 +845,11 @@ class TestFlagReasonsOnTheCoursesTab:
 
         text = _courses_panel(client, cohort.organisation.slug, idle)
 
-        assert "No recorded activity" in text
+        assert "Not started" in text
+        assert "No recorded activity" not in text
         assert IDLE_REASON not in text
 
-    def test_a_learner_who_failed_a_quiz_shows_the_failed_quiz_reason(
+    def test_a_learner_who_failed_a_quiz_shows_the_badge_without_its_reason(
         self, logged_in_client: Callable[[User], Client]
     ) -> None:
         cohort, _idle, failed = cohort_with_idle_and_failed_learners()
@@ -857,4 +857,5 @@ class TestFlagReasonsOnTheCoursesTab:
 
         text = _courses_panel(client, cohort.organisation.slug, failed)
 
-        assert FAILED_QUIZ_REASON in text
+        assert "Failed most recent quiz" in text
+        assert FAILED_QUIZ_REASON not in text

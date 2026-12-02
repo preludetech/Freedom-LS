@@ -7,9 +7,9 @@ registrations for. A row they may not act on leaves the cell empty.
 <c-data-table-actions>
     {% if object.learner_id in registration_row_ids %}
         {% if object.is_active and row_action_urls.deactivate_registration %}
-            <c-modal-trigger url="{{ row_action_urls.deactivate_registration }}?registration={{ object.pk }}" label="Deactivate" aria_label="Deactivate {{ object.learner.user.display_name }}" variant="secondary" size="small" />
+            <c-panel-button-table-cell url="{{ row_action_urls.deactivate_registration }}?registration={{ object.pk }}" label="Deactivate" aria_label="Deactivate {{ object.learner.user.display_name }}" />
         {% elif not object.is_active and row_action_urls.reactivate_registration %}
-            <c-modal-trigger url="{{ row_action_urls.reactivate_registration }}?registration={{ object.pk }}" label="Reactivate" aria_label="Reactivate {{ object.learner.user.display_name }}" variant="secondary" size="small" />
+            <c-panel-button-table-cell url="{{ row_action_urls.reactivate_registration }}?registration={{ object.pk }}" label="Reactivate" aria_label="Reactivate {{ object.learner.user.display_name }}" />
         {% endif %}
     {% endif %}
 </c-data-table-actions>

@@ -745,7 +745,7 @@ def test_a_rename_answers_204_with_the_new_title_for_the_page(
 
 
 @pytest.mark.django_db
-def test_deactivate_fragment_names_how_many_courses_stop_giving_access(
+def test_deactivate_fragment_says_what_learners_keep_and_lose_without_counting(
     staff_client: Client,
 ) -> None:
     organisation = OrganisationFactory()
@@ -756,11 +756,16 @@ def test_deactivate_fragment_names_how_many_courses_stop_giving_access(
     )
 
     assert "Deactivate Evening group" in text
-    assert "stop giving access to its 2 courses" in text
+    assert (
+        "Learners keep their place and their progress, but lose the course access "
+        "this cohort gives them." in text
+    )
+    assert "You can reactivate the cohort at any time." in text
+    assert "2 courses" not in text
 
 
 @pytest.mark.django_db
-def test_deactivate_fragment_says_why_a_non_empty_cohort_cannot_be_deleted(
+def test_deactivate_fragment_of_a_non_empty_cohort_does_not_mention_deleting(
     staff_client: Client,
 ) -> None:
     organisation = OrganisationFactory()
@@ -773,10 +778,8 @@ def test_deactivate_fragment_says_why_a_non_empty_cohort_cannot_be_deleted(
         staff_client, _cohort_url(organisation, cohort, "/__actions/deactivate")
     )
 
-    assert (
-        "Evening group can't be deleted while it has 1 learner and 1 course "
-        "registration, counting inactive learners and inactive registrations." in text
-    )
+    assert "delete" not in text.lower()
+    assert "1 learner" not in text
 
 
 @pytest.mark.django_db
@@ -871,7 +874,7 @@ def test_a_cohort_state_change_locks_the_cohort_row_before_writing_its_entry(
 
 
 @pytest.mark.django_db
-def test_reactivate_fragment_names_how_many_courses_give_access_again(
+def test_reactivate_fragment_says_what_learners_get_back_without_counting(
     staff_client: Client,
 ) -> None:
     organisation = OrganisationFactory()
@@ -882,7 +885,8 @@ def test_reactivate_fragment_names_how_many_courses_give_access_again(
     )
 
     assert "Reactivate Old group" in text
-    assert "give access to its 3 courses again" in text
+    assert "Learners get back the course access this cohort gives them." in text
+    assert "3 courses" not in text
 
 
 @pytest.mark.django_db

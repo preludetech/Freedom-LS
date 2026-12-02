@@ -9,9 +9,9 @@ actions column and the Staff card, so both offer the same buttons.
 {% endcomment %}
 <c-data-table-actions layout="line">
     {% if entry.role in object.actionable_roles and row_action_urls.deactivate_role %}
-        <c-modal-trigger url="{{ row_action_urls.deactivate_role }}?user={{ object.pk }}&role={{ entry.role }}" label="Deactivate role" aria_label="Deactivate {{ entry.display_name }} for {{ object.display_name }}" variant="secondary" size="small" />
+        <c-panel-button-table-cell url="{{ row_action_urls.deactivate_role }}?user={{ object.pk }}&role={{ entry.role }}" label="Deactivate role" aria_label="Deactivate {{ entry.display_name }} for {{ object.display_name }}" />
     {% endif %}
     {% if object.is_active and entry.target == "cohort" and entry.role in object.actionable_roles and row_action_urls.change_cohorts %}
-        <c-modal-trigger url="{{ row_action_urls.change_cohorts }}?user={{ object.pk }}&role={{ entry.role }}" label="Change cohorts" aria_label="Change {{ entry.display_name }} cohorts for {{ object.display_name }}" variant="secondary" size="small" />
+        <c-panel-button-table-cell url="{{ row_action_urls.change_cohorts }}?user={{ object.pk }}&role={{ entry.role }}" label="Change cohorts" aria_label="Change {{ entry.display_name }} cohorts for {{ object.display_name }}" />
     {% endif %}
 </c-data-table-actions>

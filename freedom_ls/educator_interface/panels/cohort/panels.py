@@ -6,7 +6,7 @@ from dataclasses import dataclass
 from typing import cast
 
 from panel_framework.actions import PanelAction
-from panel_framework.panels import InstanceDetailsPanel, Panel
+from panel_framework.panels import FormPanel, InstanceDetailsPanel, Panel
 
 from django.db.models import Count, F, Q
 from django.http import HttpRequest
@@ -145,14 +145,13 @@ class CohortCourseCompletionPanel(Panel):
         return context
 
 
-class CohortNamePanel(Panel):
+class CohortNamePanel(FormPanel):
     """The cohort's name as a field with Save, posted inline to the edit
     action. Hidden when the edit action is not available, as on an inactive
     cohort."""
 
     title = "Name"
     capability = CHANGE_COHORT
-    template_name = "educator_interface/panels/cohort_name.html"
     refresh_events = (COHORT_CHANGED,)
 
     def get_actions(self) -> list[PanelAction]:
@@ -168,11 +167,6 @@ class CohortNamePanel(Panel):
 
     def is_shown(self) -> bool:
         return super().is_shown() and bool(self.available_actions)
-
-    def get_context_data(self) -> dict[str, object]:
-        context = super().get_context_data()
-        context["rename"] = self.available_actions[0].get_context_data(self.ctx)
-        return context
 
 
 class CohortStaffPanel(Panel):
