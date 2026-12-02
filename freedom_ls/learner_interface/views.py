@@ -140,6 +140,7 @@ from freedom_ls.learner_progress.queries import (
     course_progress_by_course_for,
     course_progress_for,
     require_current_run,
+    update_current_run,
 )
 from freedom_ls.learner_progress.utils import ensure_course_progress_record
 from freedom_ls.organisations.utils import get_default_organisation
@@ -1938,21 +1939,24 @@ def view_course_item(request, course_slug, index):
     # background percentage recalculation never looks like a visit. started_at
     # is stamped once, on first content access, and never re-stamped.
     if course_progress is not None and not paused:
-        # Before the touch below and every write view_topic and view_form make.
-        require_current_run(course_progress)
+        # The touch refuses a closed run, so it also stands before every write
+        # view_topic and view_form make.
         now = timezone.now()
-        course_progress.last_accessed_item = current_collection_item
-        course_progress.last_accessed_time = now
-        if course_progress.started_at is None:
-            course_progress.started_at = now
+        first_access = course_progress.started_at is None
+        update_current_run(
+            course_progress,
+            last_accessed_item=current_collection_item,
+            last_accessed_time=now,
+            started_at=now if first_access else course_progress.started_at,
+            # update() skips auto_now, and a visit moves the row's stamp.
+            updated_at=now,
+        )
+        if first_access:
             record_course_started(
                 request,
                 course,
                 via_cohort=course_progress.cohort_registration_id is not None,
             )
-        course_progress.save(
-            update_fields=["last_accessed_item", "last_accessed_time", "started_at"]
-        )
 
     presence_rule = _stamp_presence(
         request,
