@@ -659,7 +659,10 @@ document.addEventListener("alpine:init", () => {
     // the exit or with how many seconds the page really has left.
     Alpine.data("presenceClock", () => ({
         text: "",
+        announcement: "",
         leaving: false,
+        _announced: false,
+        _onBlur: null,
         _intervalSeconds: 0,
         _warningSeconds: 0,
         _lastInteraction: null,
@@ -698,8 +701,16 @@ document.addEventListener("alpine:init", () => {
                     window.location.reload();
                 } else this.tick();
             };
+            // A click into an iframe never reaches the document's listeners; the
+            // window loses focus to the frame instead, and that counts once.
+            this._onBlur = () => {
+                if (document.activeElement && document.activeElement.tagName === "IFRAME") {
+                    this._interact({ isTrusted: true });
+                }
+            };
             document.addEventListener("visibilitychange", this._onVisibility);
             window.addEventListener("pageshow", this._onPageShow);
+            window.addEventListener("blur", this._onBlur);
             this.tick();
             this._tickTimer = setInterval(() => this.tick(), 1000);
         },
@@ -721,6 +732,7 @@ document.addEventListener("alpine:init", () => {
                 this._exit();
             } else if (left <= this._warningSeconds) {
                 this._openDialog();
+                this._announce(left);
             }
         },
         _interact(event) {
@@ -731,6 +743,8 @@ document.addEventListener("alpine:init", () => {
         // close to its own lapse, so the ping goes at once, not on the throttle.
         _reset() {
             this._lastInteraction = { perf: performance.now(), date: Date.now() };
+            this._announced = false;
+            this.announcement = "";
             if (this._closeDialog()) this._ping();
             else this._requestPing();
         },
@@ -745,7 +759,22 @@ document.addEventListener("alpine:init", () => {
             const dialog = this.$refs.dialog;
             if (dialog.open) return;
             this._returnFocus = document.activeElement;
+            if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+            // The warning must not stack under an open sidebar.
+            for (const panel of document.querySelectorAll("dialog.side-panel-dialog[open]")) {
+                panel.close();
+            }
             dialog.showModal();
+        },
+        // Said once, when twenty seconds remain; the timer text is not live.
+        _announce(left) {
+            if (this._announced || left > 20 || !this.$refs.dialog.open) return;
+            this._announced = true;
+            this.announcement = `We'll ${
+                this.$el.dataset.exit === "logout"
+                    ? "sign you out"
+                    : "take you back to your dashboard"
+            } in ${Math.ceil(left)} seconds unless you carry on.`;
         },
         _closeDialog() {
             const dialog = this.$refs.dialog;
@@ -829,6 +858,7 @@ document.addEventListener("alpine:init", () => {
             }
             document.removeEventListener("visibilitychange", this._onVisibility);
             window.removeEventListener("pageshow", this._onPageShow);
+            window.removeEventListener("blur", this._onBlur);
             clearInterval(this._tickTimer);
             clearTimeout(this._windowTimer);
             this._tickTimer = null;

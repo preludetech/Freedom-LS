@@ -34,5 +34,7 @@ Escape reaches it as a cancel event.
                 <c-button autofocus="true" x-on:click="stillHere" data-testid="presence-still-here">I'm still here</c-button>
             </div>
         </dialog>
+        <div role="alert" aria-live="assertive" aria-atomic="true" class="sr-only"
+             data-testid="presence-announcement" x-text="announcement"></div>
     </div>
 {% endif %}

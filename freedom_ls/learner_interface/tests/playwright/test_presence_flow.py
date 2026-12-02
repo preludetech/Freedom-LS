@@ -354,3 +354,159 @@ def test_a_timed_quiz_submits_itself_when_the_time_limit_is_due_first(
 
     expect(page).to_have_url(re.compile(r"/1/complete$"), timeout=15000)
     assert FormProgress.objects.get(user=logged_in_user).completed_time is not None
+
+
+def _two_topic_course(
+    logged_in_user: User, first: dict[str, object], second: dict[str, object]
+) -> Course:
+    """A free course the learner is registered on, with two topics in order."""
+    course: Course = CourseFactory(access_config={"access_type": "free"})
+    LearnerCourseRegistrationFactory(
+        learner__user=logged_in_user, course=course, is_active=True
+    )
+    for order, fields in enumerate((first, second)):
+        ContentCollectionItemFactory(
+            collection_object=course, child_object=TopicFactory(**fields), order=order
+        )
+    return course
+
+
+def test_the_clock_follows_boosted_next_to_another_rule_and_stops_on_an_unenforced_page(
+    live_server: LiveServer, logged_in_page: Page, logged_in_user: User
+) -> None:
+    """A learner moves through three topics with the boosted Next button.
+
+    - The second topic's rule replaces the first's, and its dialog opens on its schedule.
+    - The third topic has no rule, so no clock remains and no exit is requested.
+    """
+    page = logged_in_page
+    course = _two_topic_course(
+        logged_in_user,
+        {"presence_interval_seconds": 300, "presence_warning_seconds": 60},
+        {"presence_interval_seconds": 120, "presence_warning_seconds": 60},
+    )
+    ContentCollectionItemFactory(
+        collection_object=course, child_object=TopicFactory(), order=2
+    )
+    exit_requests: list[str] = []
+    page.on(
+        "request",
+        lambda request: (
+            exit_requests.append(request.url)
+            if request.url.endswith("/auto-exit")
+            else None
+        ),
+    )
+    page.clock.install()
+    page.goto(_topic_url(live_server, course))
+    clock = page.get_by_test_id("presence-clock")
+    expect(clock).to_have_attribute("data-interval-seconds", "300")
+
+    page.get_by_role("button", name="Next").click()
+    expect(page).to_have_url(re.compile(r"/2/?$"))
+    expect(clock).to_have_attribute("data-interval-seconds", "120")
+    dialog = page.get_by_test_id("presence-dialog")
+    expect(dialog).to_be_hidden()
+    page.clock.fast_forward(65_000)
+    expect(dialog).to_be_visible()
+    page.keyboard.press("a")
+    expect(dialog).to_be_hidden()
+
+    page.get_by_role("button", name="Next").click()
+    expect(page).to_have_url(re.compile(r"/3/?$"))
+    expect(page.get_by_test_id("presence-clock")).to_have_count(0)
+    page.clock.fast_forward(400_000)
+    expect(dialog).to_have_count(0)
+    assert exit_requests == []
+
+
+def test_the_warning_opens_over_an_open_sidebar_and_closes_it(
+    live_server: LiveServer, logged_in_page: Page, logged_in_user: User
+) -> None:
+    """A learner idles on a topic with the course outline open on a narrow screen."""
+    page = logged_in_page
+    course, _ = _enforced_topic(
+        logged_in_user, presence_interval_seconds=120, presence_warning_seconds=60
+    )
+    page.set_viewport_size({"width": 375, "height": 812})
+    page.clock.install()
+    page.goto(_topic_url(live_server, course))
+    expect(page.get_by_test_id("presence-clock")).to_be_attached()
+    page.get_by_role("button", name="Open course outline").click()
+    outline = page.locator("dialog.side-panel-dialog[open]")
+    expect(outline).to_have_count(1)
+
+    page.clock.fast_forward(65_000)
+
+    expect(page.get_by_test_id("presence-dialog")).to_be_visible()
+    expect(outline).to_have_count(0)
+
+
+def test_the_warning_is_announced_once_at_twenty_seconds(
+    live_server: LiveServer, logged_in_page: Page, logged_in_user: User
+) -> None:
+    """A learner idles with the warning open until twenty seconds remain.
+
+    - The live region is empty before then.
+    - It holds one announcement at twenty seconds, unchanged on the next tick.
+    - Starting over empties it again.
+    """
+    page = logged_in_page
+    course, _ = _enforced_topic(
+        logged_in_user, presence_interval_seconds=120, presence_warning_seconds=60
+    )
+    page.clock.install()
+    page.goto(_topic_url(live_server, course))
+    expect(page.get_by_test_id("presence-clock")).to_be_attached()
+    region = page.get_by_test_id("presence-announcement")
+
+    page.clock.fast_forward(65_000)
+    expect(page.get_by_test_id("presence-dialog")).to_be_visible()
+    expect(region).to_have_text("")
+
+    page.clock.fast_forward(37_000)
+    announced = region.text_content()
+    assert announced
+    page.clock.fast_forward(2_000)
+    expect(region).to_have_text(announced)
+
+    page.keyboard.press("a")
+    expect(region).to_have_text("")
+
+
+def test_a_click_into_an_iframe_counts_as_one_interaction(
+    live_server: LiveServer, logged_in_page: Page, logged_in_user: User
+) -> None:
+    """A learner clicks inside an embedded frame, which document listeners never see."""
+    page = logged_in_page
+    course, _ = _enforced_topic(
+        logged_in_user, presence_interval_seconds=300, presence_warning_seconds=60
+    )
+    pings: list[str] = []
+    page.on(
+        "request",
+        lambda request: (
+            pings.append(request.url) if request.url.endswith("/interaction") else None
+        ),
+    )
+    page.goto(_topic_url(live_server, course))
+    expect(page.get_by_test_id("presence-clock")).to_be_attached()
+    page.evaluate(
+        """() => {
+            const frame = document.createElement("iframe");
+            frame.id = "embedded";
+            frame.srcdoc = "<p>embedded</p>";
+            frame.style.cssText = "width:200px;height:100px;position:fixed;top:0;left:0;z-index:9999";
+            document.body.appendChild(frame);
+        }"""
+    )
+    expect(page.frame_locator("#embedded").locator("p")).to_be_visible()
+    LastInteraction._base_manager.filter(user=logged_in_user).update(
+        last_interaction_at=timezone.now() - timedelta(minutes=1)
+    )
+    before = len(pings)
+
+    with page.expect_response(lambda response: response.url.endswith("/interaction")):
+        page.frame_locator("#embedded").locator("p").click()
+
+    assert len(pings) == before + 1
