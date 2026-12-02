@@ -163,6 +163,7 @@ from .dashboard_sections import (
     requested_section_slug,
 )
 from .forms import FormDeclarationForm
+from .presence import PresenceRule, enforced_presence_rule
 from .utils import (
     BLOCKED,
     CLOSED,
@@ -1781,6 +1782,10 @@ def view_course_item(request, course_slug, index):
             update_fields=["last_accessed_item", "last_accessed_time", "started_at"]
         )
 
+    presence_rule = enforced_presence_rule(
+        course, current_collection_item, paused=paused, closed=closed
+    )
+
     if isinstance(current_item, Topic):
         return view_topic(
             request,
@@ -1793,6 +1798,7 @@ def view_course_item(request, course_slug, index):
             collection_item=current_collection_item,
             course_progress=course_progress,
             paused=paused,
+            presence_rule=presence_rule,
         )
 
     if isinstance(current_item, Form):
@@ -1808,6 +1814,7 @@ def view_course_item(request, course_slug, index):
             collection_item=current_collection_item,
             course_progress=course_progress,
             paused=paused,
+            presence_rule=presence_rule,
         )
 
     raise Http404("Unsupported course item type.")
@@ -1973,6 +1980,7 @@ def view_topic(
     collection_item: ContentCollectionItem,
     course_progress: CourseProgress | None,
     paused: bool = False,
+    presence_rule: PresenceRule | None = None,
 ):
     topic_progress = None
     if course_progress is not None and paused:
@@ -2017,6 +2025,7 @@ def view_topic(
         "previous_url": previous_url,
         "is_last_item": is_last_item,
         "is_course_complete": is_course_complete,
+        "presence_rule": presence_rule,
         **player_context,
     }
     return render(request, "learner_interface/course_topic.html", context)
@@ -2047,6 +2056,7 @@ def view_form(
     collection_item: ContentCollectionItem,
     course_progress: CourseProgress | None,
     paused: bool = False,
+    presence_rule: PresenceRule | None = None,
 ):
     """Show the front page of the form"""
 

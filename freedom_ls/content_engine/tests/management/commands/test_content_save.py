@@ -7157,6 +7157,73 @@ def test_save_run_keeps_both_options_of_a_question_live_when_they_share_a_value(
     ] == [False, False]
 
 
+def _save_topic(
+    make_temp_file: Callable[[str, str], Path],
+    mock_site_context: Site,
+    front_matter: str,
+) -> Topic:
+    temp_file = make_temp_file(
+        ".md",
+        f"---\ncontent_type: TOPIC\ntitle: Timed topic\n{front_matter}---\nBody\n",
+    )
+    (item,) = parse_single_file(temp_file)
+    return cast(Topic, save_topic(item, mock_site_context, temp_file.parent))
+
+
+_PRESENCE_KEYS = (
+    "presence_interval_seconds: 150\npresence_warning_seconds: 30\n"
+    "presence_exit: logout\n"
+)
+
+
+@pytest.mark.django_db
+def test_topic_presence_columns_save(
+    make_temp_file: Callable[[str, str], Path], mock_site_context: Site
+) -> None:
+    topic = _save_topic(make_temp_file, mock_site_context, _PRESENCE_KEYS)
+
+    assert (
+        topic.presence_interval_seconds,
+        topic.presence_warning_seconds,
+        topic.presence_exit,
+    ) == (150, 30, "logout")
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize(
+    ("kept_keys", "expected"),
+    [
+        (
+            "presence_interval_seconds: 150\npresence_exit: logout\n",
+            (150, None, "logout"),
+        ),
+        (
+            "presence_interval_seconds: 150\npresence_warning_seconds: 30\n",
+            (150, 30, None),
+        ),
+        ("", (None, None, None)),
+    ],
+)
+def test_removing_a_presence_key_clears_its_column_on_the_next_load(
+    make_temp_file: Callable[[str, str], Path],
+    mock_site_context: Site,
+    kept_keys: str,
+    expected: tuple[int | None, int | None, str | None],
+) -> None:
+    topic = _save_topic(make_temp_file, mock_site_context, _PRESENCE_KEYS)
+
+    reloaded = _save_topic(
+        make_temp_file, mock_site_context, kept_keys + f"uuid: {topic.id}\n"
+    )
+
+    assert reloaded.pk == topic.pk
+    assert (
+        reloaded.presence_interval_seconds,
+        reloaded.presence_warning_seconds,
+        reloaded.presence_exit,
+    ) == expected
+
+
 def _save_quiz(
     make_temp_file: Callable[[str, str], Path],
     mock_site_context: Site,

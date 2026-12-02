@@ -16,6 +16,7 @@ from freedom_ls.content_base.schema import (
     ContentType,
     DueDateFields,
     PlacementDueDate,
+    PresenceRuleFields,
 )
 
 
@@ -131,3 +132,70 @@ def test_a_placement_with_a_contradictory_due_value_is_refused(
 ) -> None:
     with pytest.raises(ValidationError, match=message):
         PlacementDueDate.model_validate({"path": "topics/intro.md", **fields})
+
+
+class _PresenceFile(PresenceRuleFields):
+    """PresenceRuleFields plus the file_path its error messages name."""
+
+    file_path: str = "topics/intro.md"
+
+
+@pytest.mark.parametrize(
+    "fields",
+    [
+        {},
+        {"presence_interval_seconds": 0},
+        {"presence_interval_seconds": 21, "presence_warning_seconds": 20},
+        {"presence_interval_seconds": 150},
+        {"presence_interval_seconds": 150, "presence_exit": "logout"},
+    ],
+)
+def test_valid_presence_rules_are_accepted(fields: dict[str, object]) -> None:
+    parsed = _PresenceFile.model_validate(fields)
+
+    assert parsed.presence_interval_seconds == fields.get("presence_interval_seconds")
+
+
+@pytest.mark.parametrize(
+    ("fields", "message"),
+    [
+        ({"presence_warning_seconds": 30}, "need presence_interval_seconds"),
+        ({"presence_exit": "logout"}, "need presence_interval_seconds"),
+        (
+            {"presence_interval_seconds": 0, "presence_warning_seconds": 30},
+            "presence_interval_seconds is 0",
+        ),
+        (
+            {"presence_interval_seconds": 0, "presence_exit": "dashboard"},
+            "presence_interval_seconds is 0",
+        ),
+        (
+            {"presence_interval_seconds": 120, "presence_warning_seconds": 19},
+            "at least 20",
+        ),
+        (
+            {"presence_interval_seconds": 120, "presence_warning_seconds": 120},
+            "below 120",
+        ),
+        (
+            {"presence_interval_seconds": 120, "presence_warning_seconds": 200},
+            "below 120",
+        ),
+        ({"presence_interval_seconds": 60}, "below 60"),
+        ({"presence_interval_seconds": 20}, "below 20"),
+        (
+            {"presence_interval_seconds": 120, "presence_exit": "elsewhere"},
+            "presence_exit",
+        ),
+    ],
+)
+def test_invalid_presence_rules_are_refused(
+    fields: dict[str, object], message: str
+) -> None:
+    with pytest.raises(ValidationError, match=message):
+        _PresenceFile.model_validate(fields)
+
+
+def test_a_presence_error_names_the_file() -> None:
+    with pytest.raises(ValidationError, match=r"topics/intro\.md: "):
+        _PresenceFile.model_validate({"presence_exit": "logout"})

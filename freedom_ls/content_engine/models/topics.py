@@ -5,6 +5,7 @@ from typing import TYPE_CHECKING
 from django.db import models
 from django.urls import reverse
 
+from freedom_ls.content_base.enums import PresenceExit
 from freedom_ls.content_base.models import MarkdownContent, TitledContent
 from freedom_ls.content_base.schema import ContentType as SchemaContentTypes
 
@@ -19,6 +20,11 @@ class Topic(TitledContent, MarkdownContent):
     CONTENT_TYPE = SchemaContentTypes.TOPIC
 
     category = models.CharField(max_length=200, blank=True, default="")
+    presence_interval_seconds = models.PositiveIntegerField(null=True, blank=True)
+    presence_warning_seconds = models.PositiveIntegerField(null=True, blank=True)
+    presence_exit = models.CharField(  # noqa: DJ001
+        max_length=20, choices=PresenceExit.choices, null=True, blank=True
+    )
     testing_questions: models.ManyToManyField[FormQuestion, FormQuestionTopic] = (
         models.ManyToManyField(
             "freedom_ls_form_engine.FormQuestion",

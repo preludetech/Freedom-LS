@@ -45,6 +45,7 @@ from freedom_ls.base.git_utils import (
 )
 from freedom_ls.content_base.schema import (
     DUE_DATE_FIELD_NAMES,
+    PRESENCE_FIELD_NAMES,
     BaseBaseContentModel,
     BaseContentModel,
     DueDateFields,
@@ -567,10 +568,21 @@ def placement_due_columns(
     return due_date_columns(child_schema)
 
 
+def presence_columns(item: BaseBaseContentModel) -> dict[str, object]:
+    """The three presence columns, None for each key the file omits. Written on every load,
+    because the dump drops None and a removed key must clear its column."""
+    return {name: getattr(item, name) for name in PRESENCE_FIELD_NAMES}
+
+
 def save_topic(item, site, base_path):
     """Save a Topic to the database."""
     return save_with_uuid(
-        Topic, item, site, base_path, exclude_fields=DUE_DATE_FIELD_NAMES
+        Topic,
+        item,
+        site,
+        base_path,
+        exclude_fields=DUE_DATE_FIELD_NAMES | PRESENCE_FIELD_NAMES,
+        **presence_columns(item),
     )
 
 

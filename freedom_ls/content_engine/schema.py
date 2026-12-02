@@ -30,6 +30,7 @@ from freedom_ls.content_base.schema import (
     DueDateFields,
     MarkdownContentModel,
     PlacementDueDate,
+    PresenceRuleFields,
 )
 from freedom_ls.content_engine.prices import price_errors
 
@@ -106,6 +107,7 @@ class Topic(
     BaseContentModel,
     MarkdownContentModel,
     DueDateFields,
+    PresenceRuleFields,
     content_type=ContentType.TOPIC,
 ):
     pass

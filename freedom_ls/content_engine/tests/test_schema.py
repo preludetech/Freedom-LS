@@ -677,6 +677,42 @@ def test_a_topic_file_carries_due_date_fields() -> None:
     assert topic.due_date == date(2026, 3, 14)
 
 
+def _presence_topic(**fields: object) -> Topic:
+    return Topic.model_validate(
+        {
+            "content_type": "TOPIC",
+            "title": "Intro",
+            "file_path": Path("timed/intro.md"),
+            **fields,
+        }
+    )
+
+
+def test_a_topic_file_carries_a_presence_rule() -> None:
+    topic = _presence_topic(
+        presence_interval_seconds=150,
+        presence_warning_seconds=30,
+        presence_exit="logout",
+    )
+
+    assert (
+        topic.presence_interval_seconds,
+        topic.presence_warning_seconds,
+        topic.presence_exit,
+    ) == (150, 30, "logout")
+
+
+def test_a_topic_without_a_presence_rule_leaves_its_keys_unset() -> None:
+    topic = _presence_topic()
+
+    assert topic.presence_interval_seconds is None
+
+
+def test_a_topic_refuses_an_inconsistent_presence_rule() -> None:
+    with pytest.raises(ValidationError, match=r"timed/intro\.md: .*presence_interval"):
+        _presence_topic(presence_warning_seconds=30)
+
+
 def test_course_audience_defaults_to_organisation_learners():
     course = Course.model_validate(_course())
 
