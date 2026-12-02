@@ -14,6 +14,7 @@ from django.contrib.sites.models import Site
 from django.core import mail
 from django.http import Http404
 from django.test import Client, RequestFactory
+from django.utils import timezone
 
 from freedom_ls.accounts.factories import UserFactory
 from freedom_ls.audit_log.models import AuditLogEntry
@@ -1166,6 +1167,39 @@ def test_bulk_unregister_deactivates_individual_registrations(staff_client: Clie
     assert not LearnerCourseRegistration.objects.get(
         learner=registered, course=course
     ).is_active
+
+
+@pytest.mark.django_db
+def test_bulk_unregister_skips_a_superseded_registration_and_deactivates_the_restart(
+    staff_client: Client,
+):
+    organisation = OrganisationFactory()
+    course = CourseFactory()
+    restarted = _bulk_learner(organisation=organisation)
+    earlier = LearnerCourseRegistrationFactory(learner=restarted, course=course)
+    LearnerCourseRegistration.objects.filter(pk=earlier.pk).update(
+        superseded_at=timezone.now()
+    )
+    current = LearnerCourseRegistrationFactory(learner=restarted, course=course)
+    only_superseded = _bulk_learner(organisation=organisation)
+    old = LearnerCourseRegistrationFactory(learner=only_superseded, course=course)
+    LearnerCourseRegistration.objects.filter(pk=old.pk).update(
+        superseded_at=timezone.now()
+    )
+
+    response = _bulk_confirm_with(
+        staff_client,
+        organisation,
+        "deactivate_registration",
+        [restarted, only_superseded],
+        course=str(course.pk),
+    )
+
+    assert "1 learner changed." in _bulk_text(response)
+    current.refresh_from_db()
+    old.refresh_from_db()
+    assert not current.is_active
+    assert old.is_active
 
 
 @pytest.mark.django_db

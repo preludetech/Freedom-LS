@@ -30,6 +30,7 @@ from freedom_ls.learner_management.models import (
 )
 from freedom_ls.learner_management.queries import (
     COURSE_NOT_OPEN_MESSAGE,
+    NOT_SUPERSEDED,
     CourseNotOpenError,
     cohort_learner_count,
     cohorts_visible_to,
@@ -168,7 +169,7 @@ class LearnerRegistrationDeactivation(ConfirmAction):
     ) -> QuerySet[LearnerCourseRegistration]:
         return (
             self.registration_scope(ctx)
-            .filter(is_active=True)
+            .filter(NOT_SUPERSEDED, is_active=True)
             .select_related("learner__user", "course")
         )
 
@@ -233,7 +234,7 @@ class LearnerRegistrationReactivation(ConfirmAction):
     ) -> QuerySet[LearnerCourseRegistration]:
         return (
             self.registration_scope(ctx)
-            .filter(is_active=False)
+            .filter(NOT_SUPERSEDED, is_active=False)
             .select_related("learner__user", "course")
         )
 

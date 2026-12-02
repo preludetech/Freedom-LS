@@ -86,7 +86,7 @@ def _individual(
     _register(user, course, site)
     registration: LearnerCourseRegistration = (
         LearnerCourseRegistration._base_manager.get(
-            learner__user=user, course=course, site=site
+            superseded_at__isnull=True, learner__user=user, course=course, site=site
         )
     )
     if registration.is_active != is_active:

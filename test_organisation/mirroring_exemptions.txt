@@ -35,3 +35,4 @@ freedom_ls/form_engine/tests/test_answer_templates.py  # tests of the answers/ t
 freedom_ls/deadlines/tests/test_force_delete.py  # checks that the learner_progress user force delete takes deadline rows; deadlines has no force-delete module
 freedom_ls/form_engine/tests/test_question_versions.py  # tests of the FormQuestionVersion model family, kept apart from the large test_models.py
 freedom_ls/learner_progress/tests/test_restart.py  # restarts a course through learner_management's service and checks learner_progress's readers; mirrors no single module
+freedom_ls/learner_management/tests/invariants/  # reads source files for registration lookups that name no run; mirrors no module
