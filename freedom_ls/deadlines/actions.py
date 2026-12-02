@@ -183,7 +183,8 @@ def resume_course(
     now: datetime | None = None,
 ) -> CoursePause | None:
     """End the record's open pause, moving its deadlines by the days paused. None, writing
-    nothing, when the record is not paused, so a repeated post is a no-op.
+    nothing, when the record is not paused, so a repeated post is a no-op. With no open
+    pause it returns before the earlier-run check, which is safe because nothing is written.
 
     Setting `resume_announced_at` here keeps the sweep from announcing a pause staff
     already ended."""

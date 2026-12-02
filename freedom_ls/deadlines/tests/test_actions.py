@@ -1114,3 +1114,24 @@ class TestEarlierRun:
 
         with pytest.raises(DeadlineActionError, match="was restarted"):
             attempts[action]()
+
+    @pytest.mark.parametrize("cohort", [False, True])
+    def test_resuming_an_earlier_run_with_no_open_pause_writes_nothing(
+        self, mock_site_context, cohort
+    ):
+        """Resume returns before the earlier-run check when nothing is paused. That is
+        safe: no pause changes and no audit entry, webhook or notification is written."""
+        earlier = earlier_run_record(cohort=cohort)
+        actor = UserFactory()
+        pauses_before = list(CoursePause.objects.values())
+        audit_before = AuditLogEntry.unscoped.count()
+        notifications_before = Notification.objects.count()
+        _fired[0].reset_mock()
+
+        result = resume_course(earlier, actor=actor, reason="Back")
+
+        assert result is None
+        assert list(CoursePause.objects.values()) == pauses_before
+        assert AuditLogEntry.unscoped.count() == audit_before
+        assert Notification.objects.count() == notifications_before
+        assert _fired[0].call_args_list == []
