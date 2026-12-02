@@ -44,6 +44,15 @@ AUTO_EXIT_TAG = "auto_exit"
 
 _ENFORCED_ATTRIBUTE = "presence_enforced"
 
+# The columns that hold a rule and its placement, emptied when the clock stops.
+CLEARED_SNAPSHOT: dict[str, None] = {
+    "course_progress": None,
+    "collection_item": None,
+    "interval_seconds": None,
+    "warning_seconds": None,
+    "exit": None,
+}
+
 
 @dataclass(frozen=True)
 class PresenceRule:
@@ -296,14 +305,7 @@ def perform_auto_exit(
         # The base manager, as in last_interaction_for.
         won = LastInteraction._base_manager.filter(
             pk=record.pk, last_interaction_at=record.last_interaction_at
-        ).update(
-            last_interaction_at=now,
-            course_progress=None,
-            collection_item=None,
-            interval_seconds=None,
-            warning_seconds=None,
-            exit=None,
-        )
+        ).update(last_interaction_at=now, **CLEARED_SNAPSHOT)
         if won:
             AutoExit.objects.create(
                 course_progress=record.course_progress,

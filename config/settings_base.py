@@ -195,6 +195,7 @@ MIDDLEWARE = [
     "allauth.account.middleware.AccountMiddleware",
     "freedom_ls.accounts.middleware.LastActiveMiddleware",
     "freedom_ls.accounts.middleware.RegistrationCompletionMiddleware",
+    "freedom_ls.learner_interface.middleware.PresenceMiddleware",
     "axes.middleware.AxesMiddleware",
 ]
 
