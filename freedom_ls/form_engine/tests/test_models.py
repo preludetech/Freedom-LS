@@ -2253,6 +2253,7 @@ def test_is_attempt_limited_follows_strategy_cap_and_waits(
     assert form.is_attempt_limited() is expected
 
 
+@pytest.mark.django_db
 def test_a_course_restarted_completion_keeps_the_answers_and_ignores_the_time_limit(
     mock_site_context,
 ):
