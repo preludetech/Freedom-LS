@@ -23,12 +23,16 @@ from freedom_ls.learner_management.factories import (
 )
 from freedom_ls.learner_management.learner_actions import (
     CourseRestartError,
+    add_to_cohort,
     deactivate_registration,
+    move_between_cohorts,
     register_for_course,
     restart_course,
     self_register,
 )
 from freedom_ls.learner_management.models import (
+    CohortCourseRegistration,
+    CohortMembership,
     Learner,
     LearnerCourseRegistration,
     RunStartReason,
@@ -36,8 +40,11 @@ from freedom_ls.learner_management.models import (
 from freedom_ls.learner_management.queries import (
     CourseNotOpenError,
     learner_for_course,
+    members_keeping_access,
+    other_grants_for,
 )
 from freedom_ls.learner_management.signals import registration_restarted
+from freedom_ls.learner_management.utils import is_registered_for_course
 from freedom_ls.learner_progress.factories import (
     CourseProgressFactory,
     TopicProgressFactory,
@@ -53,6 +60,10 @@ pytestmark = pytest.mark.django_db
 
 
 def _row(model: type[CourseProgress] | type[TopicProgress], pk: object) -> object:
+    return model._base_manager.filter(pk=pk).values().get()
+
+
+def _row_of(model: type[CohortCourseRegistration], pk: object) -> object:
     return model._base_manager.filter(pk=pk).values().get()
 
 
@@ -164,15 +175,6 @@ def _retired_course(world: _World) -> None:
     retire(world.course)
 
 
-def _cohort_run(world: _World) -> None:
-    LearnerCourseRegistration._base_manager.filter(pk=world.registration.pk).update(
-        is_active=False
-    )
-    cohort = CohortFactory(organisation=world.learner.organisation)
-    CohortMembershipFactory(cohort=cohort, learner=world.learner)
-    CohortCourseRegistrationFactory(cohort=cohort, course=world.course)
-
-
 @pytest.mark.parametrize(
     ("arrange", "reason", "error"),
     [
@@ -182,7 +184,6 @@ def _cohort_run(world: _World) -> None:
         (_inactive_learner, "Fresh start", CourseRestartError),
         (lambda world: None, "   ", CourseRestartError),
         (_retired_course, "Fresh start", CourseNotOpenError),
-        (_cohort_run, "Fresh start", CourseRestartError),
     ],
     ids=[
         "no_run",
@@ -191,7 +192,6 @@ def _cohort_run(world: _World) -> None:
         "inactive_learner",
         "blank_reason",
         "retired_course",
-        "cohort_run",
     ],
 )
 def test_restart_refusals_change_nothing(world: _World, arrange, reason, error) -> None:
@@ -312,3 +312,249 @@ def test_an_earlier_registration_cannot_be_deleted_on_its_own(world: _World) -> 
 
     with pytest.raises(RestrictedError):
         world.registration.delete()
+
+
+class _CohortWorld:
+    """Two members of one cohort, each with a record under its registration."""
+
+    def __init__(self) -> None:
+        self.course: Course = CourseFactory()
+        self.actor: User = UserFactory()
+        self.learner: Learner = LearnerFactory()
+        self.other: Learner = LearnerFactory(organisation=self.learner.organisation)
+        self.cohort = CohortFactory(organisation=self.learner.organisation)
+        CohortMembershipFactory(cohort=self.cohort, learner=self.learner)
+        CohortMembershipFactory(cohort=self.cohort, learner=self.other)
+        self.registration = CohortCourseRegistrationFactory(
+            cohort=self.cohort, course=self.course
+        )
+        self.record = CourseProgressFactory(
+            learner=self.learner,
+            course=self.course,
+            learner_registration=None,
+            cohort_registration=self.registration,
+            progress_percentage=60,
+        )
+        self.other_record = CourseProgressFactory(
+            learner=self.other,
+            course=self.course,
+            learner_registration=None,
+            cohort_registration=self.registration,
+            progress_percentage=30,
+        )
+
+    def restart(self, reason: str = "Fresh start") -> LearnerCourseRegistration:
+        return restart_course(
+            self.learner, self.course, actor=self.actor, reason=reason
+        )
+
+
+@pytest.fixture
+def cohort_world(mock_site_context) -> _CohortWorld:
+    return _CohortWorld()
+
+
+def _resolved_record(world: _CohortWorld) -> CourseProgress:
+    record = course_progress_for(world.learner.user, world.course)
+    assert record is not None
+    return record
+
+
+def test_cohort_restart_leaves_the_cohort_registration_and_other_members_unchanged(
+    cohort_world: _CohortWorld,
+) -> None:
+    registration_before = _row_of(
+        CohortCourseRegistration, cohort_world.registration.pk
+    )
+    other_before = _row(CourseProgress, cohort_world.other_record.pk)
+    record_before = _row(CourseProgress, cohort_world.record.pk)
+
+    cohort_world.restart()
+
+    assert (
+        _row_of(CohortCourseRegistration, cohort_world.registration.pk)
+        == registration_before
+    )
+    assert _row(CourseProgress, cohort_world.other_record.pk) == other_before
+    assert _row(CourseProgress, cohort_world.record.pk) == record_before
+
+
+def test_cohort_restart_links_the_restart_registration_to_the_cohort_registration(
+    cohort_world: _CohortWorld,
+) -> None:
+    registration = cohort_world.restart()
+
+    assert registration.previous_cohort_registration == cohort_world.registration
+    assert registration.previous_learner_registration is None
+    assert registration.start_reason == RunStartReason.RESTARTED
+
+
+def test_every_resolver_returns_the_restart_record_for_a_cohort_learner(
+    cohort_world: _CohortWorld,
+) -> None:
+    registration = cohort_world.restart()
+
+    resolved = learner_for_course(cohort_world.learner.user, cohort_world.course)
+    record = _resolved_record(cohort_world)
+    by_course = course_progress_by_course_for(
+        cohort_world.learner.user, [cohort_world.course]
+    )
+
+    assert resolved is not None
+    assert resolved.registration == registration
+    assert record.learner_registration == registration
+    assert record.progress_percentage == 0
+    assert by_course[cohort_world.course.pk] == record
+
+
+def test_the_restart_run_stays_current_after_joining_a_second_cohort(
+    cohort_world: _CohortWorld, django_capture_on_commit_callbacks
+) -> None:
+    registration = cohort_world.restart()
+    second = CohortFactory(organisation=cohort_world.learner.organisation)
+    CohortCourseRegistrationFactory(cohort=second, course=cohort_world.course)
+
+    with django_capture_on_commit_callbacks(execute=True):
+        add_to_cohort(cohort_world.learner, second)
+
+    resolved = learner_for_course(cohort_world.learner.user, cohort_world.course)
+    assert resolved is not None
+    assert resolved.registration == registration
+    assert _resolved_record(cohort_world).learner_registration == registration
+    assert (
+        course_progress_by_course_for(cohort_world.learner.user, [cohort_world.course])[
+            cohort_world.course.pk
+        ].learner_registration
+        == registration
+    )
+
+
+def test_a_second_cohort_restart_supersedes_the_first_and_the_cohort_run_stays_closed(
+    cohort_world: _CohortWorld,
+) -> None:
+    first = cohort_world.restart()
+    second = cohort_world.restart("Again")
+
+    first.refresh_from_db()
+    assert first.superseded_at is not None
+    assert second.previous_learner_registration == first
+    resolved = learner_for_course(cohort_world.learner.user, cohort_world.course)
+    assert resolved is not None
+    assert resolved.registration == second
+
+
+@pytest.mark.parametrize("individual_is_active", [True, False])
+def test_a_cohort_restart_supersedes_an_individual_registration_the_learner_also_holds(
+    cohort_world: _CohortWorld, individual_is_active: bool
+) -> None:
+    individual = LearnerCourseRegistrationFactory(
+        learner=cohort_world.learner,
+        course=cohort_world.course,
+        is_active=individual_is_active,
+    )
+
+    registration = cohort_world.restart()
+
+    individual.refresh_from_db()
+    assert individual.superseded_at is not None
+    assert list(
+        LearnerCourseRegistration._base_manager.filter(
+            learner=cohort_world.learner,
+            course=cohort_world.course,
+            superseded_at__isnull=True,
+        )
+    ) == [registration]
+
+
+def test_a_cohort_move_carries_nothing_from_the_closed_record(
+    cohort_world: _CohortWorld, django_capture_on_commit_callbacks
+) -> None:
+    destination = CohortFactory(organisation=cohort_world.learner.organisation)
+    destination_registration = CohortCourseRegistrationFactory(
+        cohort=destination, course=cohort_world.course
+    )
+    registration = cohort_world.restart()
+    restart_record = _resolved_record(cohort_world)
+
+    with django_capture_on_commit_callbacks(execute=True):
+        move_between_cohorts(cohort_world.learner, cohort_world.cohort, destination)
+
+    cohort_world.record.refresh_from_db()
+    assert cohort_world.record.cohort_registration == cohort_world.registration
+    assert cohort_world.record.progress_percentage == 60
+    restart_record.refresh_from_db()
+    assert restart_record.learner_registration == registration
+    assert restart_record.cohort_registration is None
+    assert not CourseProgress._base_manager.filter(
+        pk=cohort_world.record.pk, cohort_registration=destination_registration
+    ).exists()
+
+
+def test_members_keeping_access_names_a_restarted_cohort_learner(
+    cohort_world: _CohortWorld,
+) -> None:
+    cohort_world.restart()
+
+    assert cohort_world.learner in members_keeping_access(cohort_world.registration)
+    assert cohort_world.other not in members_keeping_access(cohort_world.registration)
+    assert other_grants_for(cohort_world.learner, cohort_world.course) == [
+        cohort_world.cohort
+    ]
+
+
+def test_deactivating_the_restart_registration_removes_access_while_in_the_cohort(
+    cohort_world: _CohortWorld,
+) -> None:
+    cohort_world.restart()
+    assert is_registered_for_course(cohort_world.learner.user, cohort_world.course)
+
+    deactivate_registration(cohort_world.learner, cohort_world.course)
+
+    assert not is_registered_for_course(cohort_world.learner.user, cohort_world.course)
+    assert cohort_world.other.user in _users_registered(cohort_world)
+
+
+def _users_registered(world: _CohortWorld) -> list[User]:
+    return [
+        learner.user
+        for learner in (world.learner, world.other)
+        if is_registered_for_course(learner.user, world.course)
+    ]
+
+
+def _deactivate_the_cohort(world: _CohortWorld) -> None:
+    world.cohort.is_active = False
+    world.cohort.save(update_fields=["is_active"])
+
+
+def _deactivate_the_cohort_registration(world: _CohortWorld) -> None:
+    world.registration.is_active = False
+    world.registration.save(update_fields=["is_active"])
+
+
+def _remove_from_the_cohort(world: _CohortWorld) -> None:
+    CohortMembership._base_manager.filter(
+        learner=world.learner, cohort=world.cohort
+    ).delete()
+
+
+@pytest.mark.parametrize(
+    "change",
+    [
+        _deactivate_the_cohort,
+        _deactivate_the_cohort_registration,
+        _remove_from_the_cohort,
+    ],
+    ids=["cohort", "cohort_registration", "membership"],
+)
+def test_ending_the_cohort_grant_leaves_the_restarted_learner_as_they_were(
+    cohort_world: _CohortWorld, change
+) -> None:
+    registration = cohort_world.restart()
+
+    change(cohort_world)
+
+    assert is_registered_for_course(cohort_world.learner.user, cohort_world.course)
+    resolved = learner_for_course(cohort_world.learner.user, cohort_world.course)
+    assert resolved is not None
+    assert resolved.registration == registration

@@ -10,6 +10,7 @@ from dataclasses import dataclass
 from uuid import UUID
 
 from django.db import IntegrityError, transaction
+from django.db.models import OuterRef
 
 from freedom_ls.content_engine.models import ContentCollectionItem, Course
 from freedom_ls.learner_management.models import (
@@ -18,6 +19,7 @@ from freedom_ls.learner_management.models import (
     Learner,
     LearnerCourseRegistration,
 )
+from freedom_ls.learner_management.queries import closed_for_learner_expression
 from freedom_ls.learner_progress.models import CourseProgress
 
 
@@ -175,6 +177,9 @@ def plan_progress_carry(
     }
     source_records = (
         CourseProgress._base_manager.filter(
+            # A cohort run a restart closed carries nothing; the restart
+            # registration's own record is never under a cohort registration.
+            ~closed_for_learner_expression(learner, OuterRef("cohort_registration")),
             learner=learner,
             cohort_registration__cohort=source,
             cohort_registration__is_active=True,
