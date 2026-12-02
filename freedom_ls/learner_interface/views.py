@@ -2103,6 +2103,7 @@ def view_form(
         "course": course,
         "form": form,
         "attempt_decision": decision,
+        "presence_rule": presence_rule,
         "incomplete_form_progress": incomplete_form_progress,
         "completed_form_progress": completed_form_progress,
         "index": index,

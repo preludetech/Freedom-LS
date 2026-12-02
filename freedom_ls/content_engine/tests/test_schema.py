@@ -842,3 +842,70 @@ def test_a_reference_key_on_a_part_is_refused() -> None:
                 "reference": [{"path": "glossary/part.yaml"}],
             }
         )
+
+
+def _presence_part(**fields: object) -> CoursePart:
+    return CoursePart.model_validate(
+        {
+            "content_type": "COURSE_PART",
+            "title": "Part",
+            "file_path": Path("timed/part.yaml"),
+            **fields,
+        }
+    )
+
+
+def test_a_part_file_carries_a_presence_rule() -> None:
+    part = _presence_part(
+        presence_interval_seconds=150,
+        presence_warning_seconds=30,
+        presence_exit="logout",
+    )
+
+    assert (
+        part.presence_interval_seconds,
+        part.presence_warning_seconds,
+        part.presence_exit,
+    ) == (150, 30, "logout")
+
+
+@pytest.mark.parametrize(
+    "fields",
+    [
+        {"presence_interval_seconds": 0},
+        {"presence_interval_seconds": 21, "presence_warning_seconds": 20},
+    ],
+)
+def test_a_part_accepts_an_off_or_minimal_presence_rule(
+    fields: dict[str, object],
+) -> None:
+    part = _presence_part(**fields)
+
+    assert part.presence_interval_seconds == fields["presence_interval_seconds"]
+
+
+@pytest.mark.parametrize(
+    ("fields", "message"),
+    [
+        ({"presence_warning_seconds": 30}, "need presence_interval_seconds"),
+        ({"presence_exit": "logout"}, "need presence_interval_seconds"),
+        (
+            {"presence_interval_seconds": 0, "presence_warning_seconds": 30},
+            "presence_interval_seconds is 0",
+        ),
+        (
+            {"presence_interval_seconds": 120, "presence_warning_seconds": 19},
+            "at least 20",
+        ),
+        (
+            {"presence_interval_seconds": 120, "presence_warning_seconds": 120},
+            "below 120",
+        ),
+        ({"presence_interval_seconds": 60}, "below 60"),
+    ],
+)
+def test_a_part_refuses_an_inconsistent_presence_rule(
+    fields: dict[str, object], message: str
+) -> None:
+    with pytest.raises(ValidationError, match=message):
+        _presence_part(**fields)

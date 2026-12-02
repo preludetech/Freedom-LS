@@ -887,7 +887,8 @@ def save_course_part(item, site, base_path):
         item,
         site,
         base_path,
-        exclude_fields={"children"},
+        exclude_fields={"children"} | PRESENCE_FIELD_NAMES,
+        **presence_columns(item),
     )
 
 
@@ -900,8 +901,11 @@ def save_form(item, site, base_path):
         item,
         site,
         base_path,
-        exclude_fields=DUE_DATE_FIELD_NAMES | {"sections", "time_limit_minutes"},
+        exclude_fields=DUE_DATE_FIELD_NAMES
+        | PRESENCE_FIELD_NAMES
+        | {"sections", "time_limit_minutes"},
         time_limit_minutes=item.time_limit_minutes,
+        **presence_columns(item),
     )
 
 

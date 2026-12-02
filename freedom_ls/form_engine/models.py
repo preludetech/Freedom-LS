@@ -23,6 +23,7 @@ from django.utils.translation import gettext
 from django.utils.translation import gettext_lazy as _
 
 from freedom_ls.base.storage import storage_for_alias
+from freedom_ls.content_base.enums import PresenceExit
 from freedom_ls.content_base.models import (
     BaseContent,
     MarkdownContent,
@@ -159,6 +160,12 @@ class Form(TitledContent, MarkdownContent):
             "The most sittings a learner may complete at one placement of a quiz. "
             "If 0 (default), the number of sittings is not limited."
         ),
+    )
+
+    presence_interval_seconds = models.PositiveIntegerField(null=True, blank=True)
+    presence_warning_seconds = models.PositiveIntegerField(null=True, blank=True)
+    presence_exit = models.CharField(  # noqa: DJ001
+        max_length=20, choices=PresenceExit.choices, null=True, blank=True
     )
 
     retry_wait_minutes = models.JSONField(

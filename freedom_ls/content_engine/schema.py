@@ -583,7 +583,9 @@ class Course(BaseContentModel, content_type=ContentType.COURSE):
         return self
 
 
-class CoursePart(BaseContentModel, content_type=ContentType.COURSE_PART):
+class CoursePart(
+    BaseContentModel, PresenceRuleFields, content_type=ContentType.COURSE_PART
+):
     """
     A part of a course, this could represent a chapter or a similar. It may contain multiple topics and forms.
     """

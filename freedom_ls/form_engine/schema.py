@@ -16,6 +16,7 @@ from freedom_ls.content_base.schema import (
     ContentType,
     DueDateFields,
     MarkdownContentModel,
+    PresenceRuleFields,
 )
 from freedom_ls.form_engine.typed_answers import question_bounds_error
 
@@ -89,6 +90,7 @@ class Form(
     BaseContentModel,
     MarkdownContentModel,
     DueDateFields,
+    PresenceRuleFields,
     content_type=ContentType.FORM,
 ):
     """

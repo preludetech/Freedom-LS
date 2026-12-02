@@ -13,6 +13,7 @@ from django.db.models import F, Q
 from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 
+from freedom_ls.content_base.enums import PresenceExit
 from freedom_ls.content_base.models import MarkdownContent, TitledContent
 from freedom_ls.content_base.schema import ContentType as SchemaContentTypes
 from freedom_ls.site_aware_models.models import SiteAwareModel, TimestampedModel
@@ -597,6 +598,11 @@ class CoursePart(TitledContent):
     CONTENT_TYPE = SchemaContentTypes.COURSE_PART
 
     category = models.CharField(max_length=200, blank=True, default="")
+    presence_interval_seconds = models.PositiveIntegerField(null=True, blank=True)
+    presence_warning_seconds = models.PositiveIntegerField(null=True, blank=True)
+    presence_exit = models.CharField(  # noqa: DJ001
+        max_length=20, choices=PresenceExit.choices, null=True, blank=True
+    )
     items = GenericRelation(
         "ContentCollectionItem",
         content_type_field="collection_type",

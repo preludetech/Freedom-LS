@@ -948,3 +948,64 @@ def test_a_wait_list_without_a_cap_is_accepted() -> None:
     form = Form.model_validate(_quiz_with_limit(retry_wait_minutes=[5], max_attempts=0))
 
     assert form.retry_wait_minutes == [5]
+
+
+def _presence_form(strategy: str = "UNSCORED", **fields: object) -> dict[str, object]:
+    return {
+        "content_type": "FORM",
+        "file_path": "forms/timed/form.md",
+        "title": "Timed form",
+        "strategy": strategy,
+        **fields,
+    }
+
+
+@pytest.mark.parametrize("strategy", ["UNSCORED", "CATEGORY_VALUE_SUM"])
+def test_a_non_quiz_form_accepts_a_presence_rule(strategy: str) -> None:
+    form = Form.model_validate(
+        _presence_form(
+            strategy,
+            presence_interval_seconds=150,
+            presence_warning_seconds=30,
+            presence_exit="logout",
+        )
+    )
+
+    assert (
+        form.presence_interval_seconds,
+        form.presence_warning_seconds,
+        form.presence_exit,
+    ) == (150, 30, "logout")
+
+
+@pytest.mark.parametrize(
+    ("fields", "message"),
+    [
+        ({"presence_warning_seconds": 30}, "need presence_interval_seconds"),
+        ({"presence_exit": "dashboard"}, "need presence_interval_seconds"),
+        (
+            {"presence_interval_seconds": 0, "presence_exit": "logout"},
+            "presence_interval_seconds is 0",
+        ),
+        (
+            {"presence_interval_seconds": 120, "presence_warning_seconds": 19},
+            "at least 20",
+        ),
+        (
+            {"presence_interval_seconds": 120, "presence_warning_seconds": 200},
+            "below 120",
+        ),
+        ({"presence_interval_seconds": 20}, "below 20"),
+    ],
+)
+def test_a_form_refuses_an_inconsistent_presence_rule(
+    fields: dict[str, object], message: str
+) -> None:
+    with pytest.raises(ValidationError, match=message):
+        Form.model_validate(_presence_form(**fields))
+
+
+def test_a_form_with_the_rule_off_is_accepted() -> None:
+    form = Form.model_validate(_presence_form(presence_interval_seconds=0))
+
+    assert form.presence_interval_seconds == 0

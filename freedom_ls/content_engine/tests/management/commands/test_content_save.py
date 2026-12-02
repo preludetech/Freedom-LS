@@ -45,6 +45,7 @@ from freedom_ls.content_engine.management.commands.content_save import (
     markdown_translate,
     save_content_to_db,
     save_course,
+    save_course_part,
     save_file_to_db,
     save_form,
     save_form_content,
@@ -7217,6 +7218,107 @@ def test_removing_a_presence_key_clears_its_column_on_the_next_load(
     )
 
     assert reloaded.pk == topic.pk
+    assert (
+        reloaded.presence_interval_seconds,
+        reloaded.presence_warning_seconds,
+        reloaded.presence_exit,
+    ) == expected
+
+
+def _save_part(
+    make_temp_file: Callable[[str, str], Path],
+    mock_site_context: Site,
+    front_matter: str,
+) -> CoursePart:
+    temp_file = make_temp_file(
+        ".yaml", f"content_type: COURSE_PART\ntitle: Timed part\n{front_matter}"
+    )
+    (item,) = parse_single_file(temp_file)
+    return cast(CoursePart, save_course_part(item, mock_site_context, temp_file.parent))
+
+
+_PRESENCE_REMOVAL_CASES = [
+    (
+        "presence_interval_seconds: 150\npresence_exit: logout\n",
+        (150, None, "logout"),
+    ),
+    (
+        "presence_interval_seconds: 150\npresence_warning_seconds: 30\n",
+        (150, 30, None),
+    ),
+    ("", (None, None, None)),
+]
+
+
+@pytest.mark.django_db
+def test_part_presence_columns_save(
+    make_temp_file: Callable[[str, str], Path], mock_site_context: Site
+) -> None:
+    part = _save_part(make_temp_file, mock_site_context, _PRESENCE_KEYS)
+
+    assert (
+        part.presence_interval_seconds,
+        part.presence_warning_seconds,
+        part.presence_exit,
+    ) == (150, 30, "logout")
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize(("kept_keys", "expected"), _PRESENCE_REMOVAL_CASES)
+def test_removing_a_presence_key_from_a_part_clears_its_column(
+    make_temp_file: Callable[[str, str], Path],
+    mock_site_context: Site,
+    kept_keys: str,
+    expected: tuple[int | None, int | None, str | None],
+) -> None:
+    part = _save_part(make_temp_file, mock_site_context, _PRESENCE_KEYS)
+
+    reloaded = _save_part(
+        make_temp_file, mock_site_context, kept_keys + f"uuid: {part.id}\n"
+    )
+
+    assert reloaded.pk == part.pk
+    assert (
+        reloaded.presence_interval_seconds,
+        reloaded.presence_warning_seconds,
+        reloaded.presence_exit,
+    ) == expected
+
+
+@pytest.mark.django_db
+def test_form_presence_columns_save(
+    make_temp_file: Callable[[str, str], Path], mock_site_context: Site
+) -> None:
+    form = _save_quiz(
+        make_temp_file, mock_site_context, _QUIZ_FRONT_MATTER + _PRESENCE_KEYS
+    )
+
+    assert (
+        form.presence_interval_seconds,
+        form.presence_warning_seconds,
+        form.presence_exit,
+    ) == (150, 30, "logout")
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize(("kept_keys", "expected"), _PRESENCE_REMOVAL_CASES)
+def test_removing_a_presence_key_from_a_form_clears_its_column(
+    make_temp_file: Callable[[str, str], Path],
+    mock_site_context: Site,
+    kept_keys: str,
+    expected: tuple[int | None, int | None, str | None],
+) -> None:
+    form = _save_quiz(
+        make_temp_file, mock_site_context, _QUIZ_FRONT_MATTER + _PRESENCE_KEYS
+    )
+
+    reloaded = _save_quiz(
+        make_temp_file,
+        mock_site_context,
+        _QUIZ_FRONT_MATTER + kept_keys + f"uuid: {form.id}\n",
+    )
+
+    assert reloaded.pk == form.pk
     assert (
         reloaded.presence_interval_seconds,
         reloaded.presence_warning_seconds,

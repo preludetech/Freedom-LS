@@ -5,7 +5,13 @@ from __future__ import annotations
 import pytest
 
 from freedom_ls.content_base.enums import PresenceExit
-from freedom_ls.content_engine.factories import CourseFactory, TopicFactory
+from freedom_ls.content_engine.factories import (
+    CourseFactory,
+    CoursePartFactory,
+    TopicFactory,
+)
+from freedom_ls.content_engine.models import Course
+from freedom_ls.form_engine.factories import FormFactory
 from freedom_ls.learner_interface.presence import (
     PresenceRule,
     enforced_presence_rule,
@@ -18,6 +24,16 @@ def _placement(**topic_fields: object):
     course = CourseFactory()
     placement = course.items.create(child=TopicFactory(**topic_fields), order=0)
     return course, placement
+
+
+def _part_with_topic(part_fields: dict[str, object], **topic_fields: object):
+    """A course holding one part that holds one topic; returns the course, the part and
+    the topic's placement."""
+    course = CourseFactory()
+    part = CoursePartFactory(**part_fields)
+    course.items.create(child=part, order=0)
+    placement = part.items.create(child=TopicFactory(**topic_fields), order=0)
+    return course, part, placement
 
 
 @pytest.mark.django_db
@@ -74,6 +90,94 @@ def test_an_open_page_enforces_its_rule(mock_site_context) -> None:
 
     assert rule is not None
     assert rule.interval_seconds == 150
+
+
+@pytest.mark.django_db
+def test_a_part_rule_reaches_a_child_with_none(mock_site_context) -> None:
+    course, _, placement = _part_with_topic(
+        {
+            "presence_interval_seconds": 300,
+            "presence_warning_seconds": 40,
+            "presence_exit": PresenceExit.LOGOUT,
+        }
+    )
+
+    assert resolve_presence_rule(course, placement) == PresenceRule(
+        interval_seconds=300, warning_seconds=40, exit=PresenceExit.LOGOUT
+    )
+
+
+@pytest.mark.django_db
+def test_a_part_rule_reaches_a_form(mock_site_context) -> None:
+    course = CourseFactory()
+    part = CoursePartFactory(presence_interval_seconds=300)
+    course.items.create(child=part, order=0)
+    placement = part.items.create(child=FormFactory(), order=0)
+
+    rule = resolve_presence_rule(course, placement)
+
+    assert rule is not None
+    assert rule.interval_seconds == 300
+
+
+@pytest.mark.django_db
+def test_a_child_with_zero_turns_off_an_enforced_part(mock_site_context) -> None:
+    course, _, placement = _part_with_topic(
+        {"presence_interval_seconds": 300}, presence_interval_seconds=0
+    )
+
+    assert resolve_presence_rule(course, placement) is None
+
+
+@pytest.mark.django_db
+def test_a_child_rule_replaces_the_part_rule_whole(mock_site_context) -> None:
+    course, _, placement = _part_with_topic(
+        {
+            "presence_interval_seconds": 300,
+            "presence_warning_seconds": 40,
+            "presence_exit": PresenceExit.LOGOUT,
+        },
+        presence_interval_seconds=120,
+    )
+
+    assert resolve_presence_rule(course, placement) == PresenceRule(
+        interval_seconds=120, warning_seconds=60, exit=PresenceExit.DASHBOARD
+    )
+
+
+@pytest.mark.django_db
+def test_a_topic_placed_in_two_parts_resolves_per_placement(mock_site_context) -> None:
+    course = CourseFactory()
+    topic = TopicFactory()
+    enforced_part = CoursePartFactory(presence_interval_seconds=300)
+    plain_part = CoursePartFactory()
+    course.items.create(child=enforced_part, order=0)
+    course.items.create(child=plain_part, order=1)
+    enforced_placement = enforced_part.items.create(child=topic, order=0)
+    plain_placement = plain_part.items.create(child=topic, order=0)
+
+    assert resolve_presence_rule(course, enforced_placement) is not None
+    assert resolve_presence_rule(course, plain_placement) is None
+
+
+@pytest.mark.django_db
+def test_a_top_level_child_has_no_part_to_inherit_from(mock_site_context) -> None:
+    course, placement = _placement()
+    course.items.create(child=CoursePartFactory(presence_interval_seconds=300), order=1)
+
+    assert resolve_presence_rule(course, placement) is None
+
+
+@pytest.mark.django_db
+def test_a_second_resolution_reads_the_memoized_collection_walk(
+    mock_site_context, django_assert_max_num_queries
+) -> None:
+    course, _, placement = _part_with_topic({"presence_interval_seconds": 300})
+    course = Course.objects.get(pk=course.pk)
+    resolve_presence_rule(course, placement)
+
+    with django_assert_max_num_queries(0):
+        resolve_presence_rule(course, placement)
 
 
 @pytest.mark.parametrize(
