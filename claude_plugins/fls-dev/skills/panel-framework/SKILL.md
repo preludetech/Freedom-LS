@@ -187,6 +187,11 @@ which site a request belongs to. The host says so through a setting.
   | Selection bar | small | `ghost`, text only |
   | Text action in content ("Edit", "Change", "Clear all") | small | `link` |
 
+  A hand-written button takes the wrapper for its place, which sets the size and the default
+  variant, and never a `size` of its own: `<c-panel-button-table-cell>` in a table row or card,
+  `<c-panel-button-footer>` in a panel footer, `<c-panel-button-header>` in a panel or page
+  header, `<c-panel-button-dialog>` in a dialog footer. Each renders a `<c-modal-trigger>` when it
+  is given `url`, else a `<c-panel-button>`.
   Every trigger the framework renders is `size="small"` (`{% render_action %}`,
   `<c-modal-trigger>`). The dialog footer's pair is full size from `md` up and small below it. A
   panel holds at most one `primary` button outside a dialog.
@@ -205,9 +210,9 @@ which site a request belongs to. The host says so through a setting.
   the title's left edge, inside `<c-data-table-actions>`. Each button is as wide as its label; none
   stretches to fill the line or shares a line with the detail. The row's trailing slot holds a
   badge, figure or progress bar, never the entry's buttons. A quick view trigger
-  (`partials/quick_view_button.html`) is the one control that may sit there, beside the bar or
-  figure of a row that names a record. A desktop table row keeps its buttons
-  in its actions cell.
+  (`partials/quick_view_button.html`) sits directly after the name of the record it opens, at the
+  left: the `trigger` slot of `<c-panel-list-row>` and `<c-panel-attention-row>`. It never sits at
+  the row's far end. A desktop table row keeps its buttons in its actions cell.
 - On a card, a button for one item sits under that item, inside the item's block; the card never
   gathers every item's buttons under one shared label. Where the same label repeats for several
   items, each button's accessible name names its item ("Deactivate Organisation admin").
@@ -306,6 +311,12 @@ panel with framework actions that call the other app's forms and flows.
   the pager at the right, never a bare pager.
 - An empty table shows `<c-panel-empty-state>` inside the data table's empty row, which carries
   `hover:bg-transparent` so the empty state takes no row hover.
+- Every empty message is `<c-panel-empty-state>`: full size where it stands in for a whole panel
+  body or table, `size="compact"` for a line inside a panel that holds other content. No template
+  writes its own muted "No … yet" paragraph. The component owns its padding (24px above and below,
+  16px each side), and the row or card that holds it adds none.
+- On cards, "Select all on this page" is the header of the card list: it sits above a full-width
+  rule that separates it from the first card, as the column headers sit above a table's rows.
 - A person in a list row is `<c-panel-attention-row>`: the name `text-sm font-semibold`, the chip
   `size="sm"` with its centre on the name's first line. `<c-panel-avatar-chip size="lg">` is for a
   page header only.
@@ -322,6 +333,12 @@ panel with framework actions that call the other app's forms and flows.
   avatar shows by default.
 - A row of figures is `<c-panel-stat-row>`, a grid at every width (two columns on a phone), so the
   labels line up.
+- A record a list cannot show a figure for (a cohort over the report's learner limit) is a row
+  like the rest, in its place in the list's order. A short warning takes the place of the figure
+  or bar. It is never a callout above the list.
+- A list that holds more records than it shows is paged with the table footer
+  (`partials/table_footer.html`: the count at the left, `<c-panel-pagination>` at the right). It
+  never stops at "Showing N of M".
 - A list of records in a panel is rows that share one shape: the name in `font-medium`, the
   detail under it in `text-sm text-muted` ("via Group A", "Individual"), the figure at the end in
   `tabular-nums`. A progress bar in a row is `<c-panel-progress-bar size="small">`: a thin bar, with
@@ -365,6 +382,10 @@ panel with framework actions that call the other app's forms and flows.
   (selects and grouped checklists, one group per facet, never a chip cloud; chips show the values
   already applied). Sort opens a menu of columns; choosing the active column again flips its
   direction.
+- A filter with more than `FILTER_SEARCH_THRESHOLD` (8) options opens with a search field above
+  its options, in the popover and in the filter sheet. Typing narrows the options by label, case
+  ignored, and hides a group with no option left. The `filterSearch` Alpine component runs it. A
+  popover's option list scrolls inside the popover.
 - Controls that belong together sit together: Filter next to Sort, the search field next to its
   filters, each sized to its content.
 - From `md` up the toolbar is one row: search, filters, "Add filter", "Clear all" and Export. The
@@ -417,11 +438,19 @@ panel with framework actions that call the other app's forms and flows.
 - Body text in a dialog is one size, the base size; only the title in `<c-modal-header>` differs.
   Lists, consequences, notices and errors in the body take no `text-sm`.
 - A confirm dialog states what is true now and what the action changes, naming the records it
-  touches. A disabled confirm's reason is body text in the dialog's body, never in the footer:
-  directly under the field that causes it (the picker), or at the end of the body when no field
-  does. The footer holds Cancel and the disabled confirm only, and the confirm names the reason
-  with `aria-describedby`. A bulk confirm waiting on its picker gives
-  "Choose a <field label> first." as that reason, worded from the picker field's label.
+  touches. It says each thing once: the body never repeats the title, so a bulk confirm titled
+  "Deactivate 2 cohorts?" opens its body with the skip lines and consequences.
+- A dialog's body is short and is about the dialog's own action. A Deactivate confirm says what
+  deactivating changes and that it can be undone. It says nothing about deleting and gives no
+  count the decision does not turn on.
+- A dialog waiting on a required field (a bulk confirm's picker) shows no prompt and keeps its
+  confirm enabled. Submitting without a value returns the dialog with the field's own error under
+  the field (`partials/field_error.html`), as any form does.
+- A confirm that would change nothing is disabled, and its reason is a
+  `<c-panel-callout tone="warning">` in the body ("Nothing to change: all 3 selected learners will
+  be skipped."), which the confirm names with `aria-describedby`. The title is the action's label
+  ("Add to cohort?") and the body holds no sentence counting zero records. A disabled confirm's
+  reason is never in the footer.
 - A list of options in a dialog (radio choices, search results) is separated by space. An option
   draws no border of its own and options have no dividers between them; the group's own container
   is the one box.
@@ -473,7 +502,10 @@ the selection clears. Every control stays inside the bar at 375px.
 
 - Actions are ghost, text-only, `size="small"` buttons. `promote_bulk_actions` gives the first
   `PROMOTED_BULK_ACTION_COUNT` (4) permitted non-destructive actions a button each.
-- Every other action sits under a "More" menu. A destructive action (`BulkAction.destructive`, a
+- On a phone the bar lists every action, one per line, each starting at the same left edge under
+  the count, destructive ones last in error text. There is no "More" menu on a phone; the bar
+  scrolls when the actions run past its height.
+- From `md` up, every other action sits under a "More" menu. A destructive action (`BulkAction.destructive`, a
   `variant` of `"error"`) never takes a button: it is last in the menu, in error text, under a rule
   when a non-destructive entry sits above it.
 - The count reads "N selected". "Select all N" (a `variant="link"` button) selects every row the
@@ -495,9 +527,14 @@ the selection clears. Every control stays inside the bar at 375px.
   clothes; a list goes to an import page with a preview.
 - A record's own name is a field on its Settings panel, posted inline to the `edit` action
   (`renders_in_footer = False`), not a dialog. Dialogs are for confirmations and multi-field forms.
+- A form in a panel is a `FormPanel`, which lays every form out the same way: the fields stacked
+  one under another in a column capped at `max-w-md`, each with its label above, its help text and
+  its error under it. Two fields never share a row and no field stretches to the panel's width. A
+  panel adds content around the fields through the `panel_form_before` and `panel_form_after`
+  blocks; no panel template includes `partials/inline_record_form.html` itself.
 - A form in a panel puts its submit button(s) in the card footer (the `actions` slot,
   right-aligned above the rule, where Deactivate sits), never beside or under the fields. The
-  fields and their error lines stay in the body. An inline form panel renders
+  fields and their error lines stay in the body. `FormPanel`'s template renders
   `partials/inline_record_form.html` in `panel_body` and fills `panel_actions` with
   `{{ block.super }}` then `partials/inline_record_form_submit.html` (`form_id`, optional `label`).
   The submit names its form with `form=`, so the form posts with JavaScript off and the button
@@ -597,7 +634,9 @@ page of an app holds which action is that app's skill.
   of WCAG 2.5.8).
 - A status badge stays on one line, so its label is short: a few words naming the state, short
   enough to fit a 375px phone card's value cell. The detail goes in the flag's reason beside it,
-  never in the label.
+  never in the label. A reason shows only when it adds a fact the badge lacks (a number of days);
+  a sentence that restates the badge is left out. Two badges never say the same thing: a status
+  badge that already covers a flag ("Not started" and "No recorded activity") shows alone.
 - Vertical space follows one scale, and the components own it:
   - 4px (`space-y-1`) inside one field: the items of one list value (8px, `space-y-2`, for course
     rows).
@@ -613,7 +652,9 @@ page of an app holds which action is that app's skill.
   `<c-panel-definition-row label>`; no value floats under the title without its label. A custom
   `card_template_name` labels its values the same way the default card does.
 - A card's buttons sit in its item footer (`data-item-footer`, `mt-3`), 12px under the last field,
-  never pressed against it.
+  never pressed against it. The footer draws a full-width rule above its buttons, so the buttons
+  read as acting on the content above the rule. A card with buttons for several items (a staff
+  card's roles) gives each item's buttons the same rule.
 
 ## What enforces it
 
@@ -736,13 +777,26 @@ What QA checks in a screenshot of a panel-framework page, at every viewport.
   and the chevron turns up while open; a group opened inside a popover draws no second box.
 - A confirmation shows as a modal over the page it came from, JavaScript on or off; body text in a
   dialog is one size.
-- A disabled confirm has its reason in the dialog's body, under the field that causes it, at the
-  body's text size, and its footer holds Cancel and the confirm on one line; a bulk picker dialog
-  with nothing chosen reads "Choose a cohort first." (or the picker's own field).
+- A bulk picker dialog with nothing chosen shows no prompt and an enabled confirm; submitted
+  empty, it shows the field's error under the picker. A confirm with nothing to change is disabled
+  under a warning callout, and its footer holds Cancel and the confirm on one line.
+- No dialog body repeats its title, and a Deactivate dialog does not mention deleting.
+- Fields in a panel form sit one under another in a narrow column; none shares a row or runs the
+  panel's width.
+- A quick view eye sits right after its record's name, never at the row's far end.
+- A list that has more records than fit shows a pager, never a bare "Showing N of M".
+- No badge is followed by a sentence saying the same thing, and no two badges on one row say the
+  same thing.
+- A long filter list has a search field above its options.
+- On cards, "Select all on this page" sits above a rule, clear of the first card; a card's buttons
+  sit under a full-width rule.
+- An empty state has even padding on all sides and is no taller than a few rows of the list it
+  stands in for.
 - A bulk result shows counts ("N records changed", "N records already up to date") and names only
   failed rows.
 - The selection bar sits above the table, in the toolbar's place, at every viewport, and stays in
-  view while the page scrolls.
+  view while the page scrolls. On a phone its actions are one per line on one left edge, with no
+  "More".
 - The table toolbar is one row at tablet and desktop widths; the search field is the part that
   shrinks.
 - A numbered list with per-entry actions (the course outline) is a data table: rows spaced by
