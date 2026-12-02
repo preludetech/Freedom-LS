@@ -755,3 +755,25 @@ def test_a_restart_registration_grants_access_after_its_predecessor_is_supersede
     )
 
     assert is_registered_for_course(previous.learner.user, previous.course)
+
+
+@pytest.mark.django_db
+def test_a_cohort_run_a_restart_closed_grants_no_access_to_that_learner(
+    mock_site_context,
+):
+    cohort_registration = CohortCourseRegistrationFactory()
+    learner = LearnerFactory(organisation=cohort_registration.cohort.organisation)
+    other = LearnerFactory(organisation=cohort_registration.cohort.organisation)
+    CohortMembershipFactory(cohort=cohort_registration.cohort, learner=learner)
+    CohortMembershipFactory(cohort=cohort_registration.cohort, learner=other)
+    LearnerCourseRegistrationFactory(
+        learner=learner,
+        course=cohort_registration.course,
+        start_reason="restarted",
+        restart_reason="Fresh start",
+        previous_cohort_registration=cohort_registration,
+        is_active=False,
+    )
+
+    assert not is_registered_for_course(learner.user, cohort_registration.course)
+    assert is_registered_for_course(other.user, cohort_registration.course)

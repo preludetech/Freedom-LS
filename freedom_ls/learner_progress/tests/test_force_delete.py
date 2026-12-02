@@ -34,6 +34,7 @@ from freedom_ls.form_engine.models import (
     QuestionAnswerFile,
 )
 from freedom_ls.learner_management.factories import (
+    CohortCourseRegistrationFactory,
     CohortFactory,
     CohortMembershipFactory,
     LearnerCourseRegistrationFactory,
@@ -41,6 +42,7 @@ from freedom_ls.learner_management.factories import (
 )
 from freedom_ls.learner_management.learner_actions import restart_course
 from freedom_ls.learner_management.models import (
+    CohortCourseRegistration,
     CohortMembership,
     Learner,
     LearnerCourseRegistration,
@@ -680,6 +682,34 @@ def test_force_delete_of_a_learner_with_a_restart_chain_takes_every_run(
     count = _delete_learners([learner], request_for, actor)
 
     assert count == 1
+    assert not LearnerCourseRegistration._base_manager.filter(
+        learner_id=learner.pk
+    ).exists()
+
+
+def test_force_delete_of_a_learner_with_a_cohort_chain_keeps_the_cohort_registration(
+    mock_site_context: Site, request_for: HttpRequest, actor: User
+) -> None:
+    learner: Learner = LearnerFactory()
+    course = CourseFactory()
+    cohort = CohortFactory(organisation=learner.organisation)
+    CohortMembershipFactory(cohort=cohort, learner=learner)
+    cohort_registration = CohortCourseRegistrationFactory(cohort=cohort, course=course)
+    CourseProgressFactory(
+        learner=learner,
+        course=course,
+        learner_registration=None,
+        cohort_registration=cohort_registration,
+    )
+    restart_course(learner, course, actor=actor, reason="Again")
+    restart_course(learner, course, actor=actor, reason="Once more")
+
+    count = _delete_learners([learner], request_for, actor)
+
+    assert count == 1
+    assert CohortCourseRegistration._base_manager.filter(
+        pk=cohort_registration.pk
+    ).exists()
     assert not LearnerCourseRegistration._base_manager.filter(
         learner_id=learner.pk
     ).exists()
