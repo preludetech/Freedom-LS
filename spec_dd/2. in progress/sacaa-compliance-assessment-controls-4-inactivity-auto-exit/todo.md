@@ -25,7 +25,7 @@ Checklist for taking this spec from idea to merged PR. Commands tick their own i
 - [x] (cmd) Run `/sdd:document` to run the project's documentation hooks
 - [x] (cmd) Add rows for presence rule, interaction, `LastInteraction`, auto exit and enforced page, and "interaction" under the taken words beside **last active**, in `claude_plugins/fls-dev/skills/domain-glossary/SKILL.md` (spec, "Documentation and downstream")
 - [x] (cmd) Add `presenceClock` to the component inventory in `claude_plugins/fls-dev/skills/alpine-js/SKILL.md` (spec, "Documentation and downstream")
-- [ ] (cmd) Run `/sdd:make_pr_quickly` to open the pull request
+- [x] (cmd) Run `/sdd:make_pr_quickly` to open the pull request
 
 ## 5. Cleanup
 
