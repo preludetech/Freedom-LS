@@ -130,8 +130,15 @@ class ResolvedRegistration(NamedTuple):
     registration: LearnerCourseRegistration | CohortCourseRegistration
 
 
-#: An individual registration grants access while it and its Learner are both active.
-LEARNER_REGISTRATION_GRANTS_ACCESS = Q(is_active=True, learner__is_active=True)
+#: A registration no restart has followed. Every lookup of "the learner's
+#: registration for this course" carries it, so two runs never match one key.
+NOT_SUPERSEDED = Q(superseded_at__isnull=True)
+
+#: An individual registration grants access while it and its Learner are both
+#: active and no restart has followed it.
+LEARNER_REGISTRATION_GRANTS_ACCESS = (
+    Q(is_active=True, learner__is_active=True) & NOT_SUPERSEDED
+)
 
 #: A cohort registration grants access while it and its cohort are both active. The
 #: staff member's own activity is tested where the staff member is looked up: see held_by_active_staff_member.
@@ -393,7 +400,9 @@ def latest_registration(user: User, course: Course) -> LearnerCourseRegistration
     from freedom_ls.learner_management.models import LearnerCourseRegistration
 
     return (
-        LearnerCourseRegistration.objects.filter(learner__user=user, course=course)
+        LearnerCourseRegistration.objects.filter(
+            NOT_SUPERSEDED, learner__user=user, course=course
+        )
         .select_related("learner__organisation")
         .order_by("-is_active", "-learner__is_active", "-registered_at")
         .first()
@@ -656,6 +665,7 @@ def members_keeping_access(
             Q(
                 learnercourseregistration__course_id=registration.course_id,
                 learnercourseregistration__is_active=True,
+                learnercourseregistration__superseded_at__isnull=True,
             )
             | Q(cohortmembership__cohort_id__in=other_cohorts)
         )
@@ -691,7 +701,7 @@ def _courses_reached(learner: Learner, *, excluding: Cohort | None = None) -> se
     """Ids of the courses the learner reaches through an active individual
     registration or a cohort they belong to other than `excluding`."""
     held_individually = LearnerCourseRegistration.objects.filter(
-        learner=learner, is_active=True
+        NOT_SUPERSEDED, learner=learner, is_active=True
     ).values_list("course_id", flat=True)
     through_cohorts = access_granting_cohort_registrations().filter(
         cohort__cohortmembership__learner=learner
@@ -733,7 +743,10 @@ def courses_lost_by_any(learners: QuerySet[Learner], removing: Cohort) -> list[C
     granted_ids = [course.pk for course in granted]
     reached: set[tuple[UUID, UUID]] = set(
         LearnerCourseRegistration.objects.filter(
-            learner_id__in=ids, course_id__in=granted_ids, is_active=True
+            NOT_SUPERSEDED,
+            learner_id__in=ids,
+            course_id__in=granted_ids,
+            is_active=True,
         ).values_list("learner_id", "course_id")
     )
     memberships: list[tuple[UUID, UUID]] = list(
@@ -1061,7 +1074,11 @@ def holds_registration_for_any_expression(
     site_condition = {} if site is None else {"site": site}
     return Exists(
         LearnerCourseRegistration.objects.filter(
-            learner=OuterRef("pk"), course__in=courses, is_active=True, **site_condition
+            NOT_SUPERSEDED,
+            learner=OuterRef("pk"),
+            course__in=courses,
+            is_active=True,
+            **site_condition,
         )
     ) | Exists(
         access_granting_cohort_registrations().filter(
@@ -1081,7 +1098,7 @@ def registrations_of(
     site = learner.site
     return (
         LearnerCourseRegistration.objects.filter(
-            site=site, learner=learner, is_active=True
+            NOT_SUPERSEDED, site=site, learner=learner, is_active=True
         ),
         access_granting_cohort_registrations().filter(
             site=site, cohort__cohortmembership__learner=learner

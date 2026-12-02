@@ -9,6 +9,7 @@ from django.core.exceptions import ObjectDoesNotExist, ValidationError
 from django.db import models
 from django.utils.translation import gettext_lazy as _
 
+from freedom_ls.audit_log.models import REASON_LENGTH
 from freedom_ls.panel_framework.models import RunStatus
 from freedom_ls.site_aware_models.models import SiteAwareModel, TimestampedModel
 
@@ -270,6 +271,14 @@ class CohortMembership(SiteAwareModel, TimestampedModel):
         return f"{self.learner} - {self.cohort}"
 
 
+class RunStartReason(models.TextChoices):
+    """How a run of a course began. The column is wide enough for further
+    reasons."""
+
+    REGISTERED = "registered", _("Registered")
+    RESTARTED = "restarted", _("Staff restart")
+
+
 class LearnerCourseRegistration(
     UpdatedAtInUpdateFieldsMixin, LoadedIsActiveMixin, SiteAwareModel
 ):
@@ -289,6 +298,35 @@ class LearnerCourseRegistration(
     )
     registered_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
+    start_reason = models.CharField(
+        max_length=20, choices=RunStartReason.choices, default=RunStartReason.REGISTERED
+    )
+    started_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="+",
+    )
+    restart_reason = models.CharField(max_length=REASON_LENGTH, blank=True)
+    # The run this one replaced, when that run was an individual registration.
+    previous_learner_registration = models.OneToOneField(
+        "self",
+        null=True,
+        blank=True,
+        on_delete=models.RESTRICT,
+        related_name="superseded_by",
+    )
+    # The run this one replaced, when that run came through a cohort.
+    previous_cohort_registration = models.ForeignKey(
+        "CohortCourseRegistration",
+        null=True,
+        blank=True,
+        on_delete=models.RESTRICT,
+        related_name="restart_registrations",
+    )
+    # Set once a restart has followed this registration.
+    superseded_at = models.DateTimeField(null=True, blank=True)
 
     class Meta:
         indexes = [
@@ -299,8 +337,38 @@ class LearnerCourseRegistration(
         constraints = [
             models.UniqueConstraint(
                 fields=["site", "learner", "course"],
+                condition=models.Q(superseded_at__isnull=True),
                 name="unique_learner_course_registration",
-            )
+            ),
+            models.CheckConstraint(
+                condition=(
+                    models.Q(
+                        start_reason="registered",
+                        previous_learner_registration__isnull=True,
+                        previous_cohort_registration__isnull=True,
+                    )
+                    | (
+                        models.Q(start_reason="restarted")
+                        & ~models.Q(restart_reason="")
+                        & (
+                            models.Q(
+                                previous_learner_registration__isnull=False,
+                                previous_cohort_registration__isnull=True,
+                            )
+                            | models.Q(
+                                previous_learner_registration__isnull=True,
+                                previous_cohort_registration__isnull=False,
+                            )
+                        )
+                    )
+                ),
+                name="registration_previous_link_matches_start_reason",
+            ),
+            models.UniqueConstraint(
+                fields=["learner", "previous_cohort_registration"],
+                condition=models.Q(previous_cohort_registration__isnull=False),
+                name="unique_learner_previous_cohort_registration",
+            ),
         ]
 
     def clean(self) -> None:

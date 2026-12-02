@@ -20,6 +20,7 @@ import time_machine
 from django.contrib.auth.models import AnonymousUser
 from django.db import connection, transaction
 from django.test.utils import CaptureQueriesContext
+from django.utils import timezone
 
 from freedom_ls.accounts.factories import UserFactory
 from freedom_ls.accounts.models import User
@@ -731,3 +732,26 @@ class TestCohortRegistrationAudit:
             run_then_fail()
 
         assert AuditLogEntry.unscoped.count() == 0
+
+
+@pytest.mark.django_db
+def test_a_superseded_registration_alone_grants_no_access(mock_site_context):
+    registration = LearnerCourseRegistrationFactory(superseded_at=timezone.now())
+
+    assert not is_registered_for_course(registration.learner.user, registration.course)
+
+
+@pytest.mark.django_db
+def test_a_restart_registration_grants_access_after_its_predecessor_is_superseded(
+    mock_site_context,
+):
+    previous = LearnerCourseRegistrationFactory(superseded_at=timezone.now())
+    LearnerCourseRegistrationFactory(
+        learner=previous.learner,
+        course=previous.course,
+        start_reason="restarted",
+        restart_reason="Fresh start",
+        previous_learner_registration=previous,
+    )
+
+    assert is_registered_for_course(previous.learner.user, previous.course)

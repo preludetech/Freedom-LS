@@ -37,8 +37,12 @@ from freedom_ls.learner_management.models import (
     CohortMembership,
     Learner,
     LearnerCourseRegistration,
+    RunStartReason,
 )
-from freedom_ls.learner_management.signals import cohort_membership_moved
+from freedom_ls.learner_management.signals import (
+    cohort_membership_moved,
+    registration_restarted,
+)
 from freedom_ls.learner_management.utils import (
     fire_webhook_event_on_commit,
     learner_webhook_payload,
@@ -371,11 +375,34 @@ def ensure_course_progress_on_learner_registration(
         # and not on a creation either -- an import of a past enrolment would
         # otherwise announce one that was never active.
         return
+    # A restart is announced by its own signal, so the registration it creates
+    # is not announced as a new one.
+    announce = (created or reactivated) and (
+        instance.start_reason != RunStartReason.RESTARTED
+    )
     transaction.on_commit(
         lambda: _ensure_and_announce(
-            instance, announce=created or reactivated, created=created, notify=created
+            instance, announce=announce, created=created, notify=created
         )
     )
+
+
+@receiver(
+    registration_restarted, dispatch_uid="learner_progress.registration_restarted"
+)
+def handle_registration_restarted(
+    sender: type[Learner],
+    learner: Learner,
+    course: Course,
+    previous_registration: LearnerCourseRegistration | CohortCourseRegistration,
+    registration: LearnerCourseRegistration,
+    actor: object,
+    reason: str,
+    **kwargs: object,
+) -> None:
+    """Give the new run its record inside the restart's transaction: the
+    post_save receiver mints it only on commit, and later steps need it now."""
+    ensure_course_progress_record(learner, course, registration)
 
 
 @receiver(post_save, sender=CohortCourseRegistration)
