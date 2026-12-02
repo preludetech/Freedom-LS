@@ -33,7 +33,9 @@ from freedom_ls.learner_management.models import (
     CohortCourseRegistration,
     Learner,
     LearnerCourseRegistration,
+    RunStartReason,
 )
+from freedom_ls.learner_management.queries import run_numbers
 from freedom_ls.learner_progress.models import CourseProgress
 from freedom_ls.reports.at_risk import AT_RISK_RULES, LearnerDetailLike
 from freedom_ls.reports.config import config
@@ -85,6 +87,7 @@ from freedom_ls.reports.report_data import (
     QuizConfusion,
     QuizResult,
     ReportTooLargeError,
+    RunLabel,
     SummaryRow,
     SummaryTable,
 )
@@ -115,6 +118,7 @@ __all__ = [
     "QuizConfusion",
     "QuizResult",
     "ReportTooLargeError",
+    "RunLabel",
     "SummaryRow",
     "SummaryTable",
     "build_progress_data",
@@ -1004,24 +1008,116 @@ def _load_course_inputs(
     return catalogue, progress
 
 
+def _run_labels(
+    current: Sequence[LearnerCourseRegistration | CohortCourseRegistration],
+    earlier: Sequence[LearnerCourseRegistration | CohortCourseRegistration] = (),
+) -> dict[UUID, RunLabel]:
+    """Each registration's place among the learner's runs of its course.
+
+    A run is closed by its own `superseded_at`, or, for a cohort run, by the
+    moment the restart registration that follows it was made, read from the
+    same list so no query is needed. Whether a run is current is the caller's
+    word, since a cohort run's closing restart registration may be inactive
+    and so missing from the list.
+    """
+    registrations = [*current, *earlier]
+    current_ids = {registration.pk for registration in current}
+    numbers = run_numbers(registrations)
+    run_count_by_course: dict[UUID, int] = defaultdict(int)
+    for registration in registrations:
+        run_count_by_course[registration.course_id] += 1
+    several_courses = {
+        registration.course_id
+        for registration in registrations
+        if numbers[registration.pk] > 1
+        or run_count_by_course[registration.course_id] > 1
+    } | {registration.course_id for registration in earlier}
+    followed_at: dict[UUID, datetime] = {}
+    for registration in registrations:
+        if isinstance(registration, LearnerCourseRegistration):
+            previous_id = (
+                registration.previous_learner_registration_id
+                or registration.previous_cohort_registration_id
+            )
+            if previous_id is not None:
+                followed_at[previous_id] = registration.registered_at
+    labels: dict[UUID, RunLabel] = {}
+    for registration in registrations:
+        if isinstance(registration, LearnerCourseRegistration):
+            start_reason = registration.start_reason
+            restart_reason = registration.restart_reason
+            closed_at = registration.superseded_at
+        else:
+            start_reason = RunStartReason.REGISTERED
+            restart_reason = ""
+            closed_at = followed_at.get(registration.pk)
+        labels[registration.pk] = RunLabel(
+            is_current=registration.pk in current_ids,
+            number=numbers[registration.pk],
+            course_has_several_runs=registration.course_id in several_courses,
+            start_reason=start_reason,
+            restart_reason=restart_reason,
+            started_at=registration.registered_at,
+            closed_at=closed_at,
+        )
+    return labels
+
+
+def _current_runs_with_earlier_after(
+    current: Sequence[LearnerCourseRegistration | CohortCourseRegistration],
+    earlier: Sequence[LearnerCourseRegistration | CohortCourseRegistration],
+    labels: dict[UUID, RunLabel],
+) -> list[LearnerCourseRegistration | CohortCourseRegistration]:
+    """Each current run followed by its course's earlier runs, newest first.
+
+    A course with earlier runs but no current run on the list comes last, in
+    title order, so its history is never dropped.
+    """
+    earlier_by_course: dict[
+        UUID, list[LearnerCourseRegistration | CohortCourseRegistration]
+    ] = defaultdict(list)
+    for registration in sorted(
+        earlier,
+        key=lambda r: (labels[r.pk].number, labels[r.pk].started_at),
+        reverse=True,
+    ):
+        earlier_by_course[registration.course_id].append(registration)
+    ordered: list[LearnerCourseRegistration | CohortCourseRegistration] = []
+    for registration in current:
+        ordered.append(registration)
+        ordered.extend(earlier_by_course.pop(registration.course_id, []))
+    for runs in sorted(earlier_by_course.values(), key=lambda r: r[0].course.title):
+        ordered.extend(runs)
+    return ordered
+
+
 def gather_learner_course_details(
     learner: Learner,
     registrations: Sequence[LearnerCourseRegistration | CohortCourseRegistration],
     site_id: int,
+    earlier_registrations: Sequence[
+        LearnerCourseRegistration | CohortCourseRegistration
+    ] = (),
 ) -> list[LearnerCourseDetail]:
-    """One entry per registration, in the order given, keyed by the registration's course progress record.
+    """One entry per registration, keyed by the registration's course progress record.
 
-    A learner holding one course through a cohort and individually has two
-    records, and each registration reads only its own.
+    Each of `registrations` comes in the order given, followed by the
+    `earlier_registrations` of its course, newest run first. A learner holding
+    one course through a cohort and individually has two records, and each
+    registration reads only its own.
     """
     now = timezone.now()
-    ids = _registration_ids(registrations)
+    labels = _run_labels(registrations, earlier_registrations)
+    shown = _current_runs_with_earlier_after(
+        registrations, earlier_registrations, labels
+    )
+    ids = _registration_ids(shown)
     record_id_by_registration = _record_id_by_registration(
         CourseProgress.objects.filter(
             _registration_filter("", ids), learner=learner, site_id=site_id
         ).values_list("id", "cohort_registration_id", "learner_registration_id")
     )
-    catalogue, progress = _load_course_inputs(registrations, [learner.pk], site_id)
+    catalogue, progress = _load_course_inputs(shown, [learner.pk], site_id)
     return [
         _build_course_detail(
             registration,
@@ -1029,8 +1125,9 @@ def gather_learner_course_details(
             catalogue,
             progress,
             now,
+            labels[registration.pk],
         )
-        for registration in registrations
+        for registration in shown
     ]
 
 
@@ -1057,13 +1154,19 @@ def gather_course_details_for_learners(
     )
     details: dict[UUID, list[LearnerCourseDetail]] = {}
     for learner in learners:
+        labels = _run_labels(registrations_by_learner[learner.pk])
         record_ids = _record_id_by_registration(
             (record.pk, record.cohort_registration_id, record.learner_registration_id)
             for record in learner.course_progress_records.all()
         )
         details[learner.pk] = [
             _build_course_detail(
-                registration, record_ids.get(registration.pk), catalogue, progress, now
+                registration,
+                record_ids.get(registration.pk),
+                catalogue,
+                progress,
+                now,
+                labels[registration.pk],
             )
             for registration in registrations_by_learner[learner.pk]
         ]
@@ -1076,6 +1179,7 @@ def _build_course_detail(
     catalogue: CourseCatalogue,
     progress: ProgressIndex,
     now: datetime,
+    run: RunLabel,
 ) -> LearnerCourseDetail:
     items = catalogue.course_items[registration.course_id]
     retired_item_ids = catalogue.retired_item_ids_by_course[registration.course_id]
@@ -1134,6 +1238,7 @@ def _build_course_detail(
         last_completed_at=last_at,
         flags=_evaluate_at_risk_flags(risk_input),
         progress_status=progress_status(completion),
+        run=run,
         course_progress_id=record_id,
         passable_quiz_count=len(passable_quiz_ids),
         passed_quiz_count=sum(

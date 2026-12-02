@@ -26,6 +26,10 @@ from freedom_ls.educator_interface.panels.common.question_detail import (
 from freedom_ls.educator_interface.panels.common.request import (
     OrganisationScopedRequest,
 )
+from freedom_ls.educator_interface.panels.learner.quick_view import (
+    visible_earlier_runs,
+    visible_registrations_with_progress,
+)
 from freedom_ls.educator_interface.panels.learner.quiz_attempt import (
     openable_sitting_ids,
     quiz_attempt_paper_context,
@@ -71,6 +75,7 @@ from freedom_ls.learner_progress.factories import (
     CourseFormAttemptFactory,
     CourseProgressFactory,
 )
+from freedom_ls.learner_progress.tests.helpers import earlier_run_record
 from freedom_ls.organisations.factories import OrganisationFactory
 from freedom_ls.organisations.models import Organisation
 from freedom_ls.role_based_permissions.utils import assign_object_role
@@ -1224,3 +1229,33 @@ def test_a_sitting_on_a_revised_question_lists_no_option_added_since() -> None:
     context = quiz_attempt_paper_context(sitting)
 
     assert context["options_added_since"] == {}
+
+
+def test_a_sitting_of_an_earlier_run_opens_when_the_earlier_runs_are_shown(
+    mock_site_context: object,
+) -> None:
+    earlier = earlier_run_record(cohort=False)
+    organisation = earlier.learner.organisation
+    sitting = CourseFormAttemptFactory(
+        course_progress=earlier,
+        form=FormFactory(strategy=FormStrategy.QUIZ),
+        form_progress__user=earlier.learner.user,
+        form_progress__completed_time=timezone.now(),
+    ).form_progress
+    request = cast(
+        OrganisationScopedRequest,
+        _scoped_request(organisation, organisation_admin_viewer(organisation)),
+    )
+    current = visible_registrations_with_progress(earlier.learner, request)
+    earlier_runs = visible_earlier_runs(earlier.learner, request)
+
+    without = openable_sitting_ids(
+        request, [sitting.pk], shown_registrations={earlier.learner.pk: current}
+    )
+    with_earlier = openable_sitting_ids(
+        request,
+        [sitting.pk],
+        shown_registrations={earlier.learner.pk: [*current, *earlier_runs]},
+    )
+
+    assert (without, with_earlier) == (set(), {sitting.pk})
