@@ -970,14 +970,35 @@ class CourseRiskInput:
 def active_registrations(
     learner: Learner,
 ) -> list[LearnerCourseRegistration | CohortCourseRegistration]:
-    """The learner's active individual registrations, then the active
-    registrations of their active cohorts, read from prefetched relations only."""
-    registrations: list[LearnerCourseRegistration | CohortCourseRegistration] = list(
-        learner.learnercourseregistration_set.all()
-    )
+    """The learner's current runs: their active individual registrations that a
+    restart has not superseded, then the active registrations of their active
+    cohorts that no restart registration has replaced, read from prefetched
+    relations only.
+
+    The individual registrations must be prefetched whole, inactive and
+    superseded rows included: a restart registration is the learner's run of
+    its course even when it is deactivated or has itself been restarted, and
+    the cohort registration it replaced is only known by its
+    `previous_cohort_registration_id`.
+    """
+    individual = list(learner.learnercourseregistration_set.all())
+    replaced_cohort_registration_ids = {
+        registration.previous_cohort_registration_id
+        for registration in individual
+        if registration.previous_cohort_registration_id is not None
+    }
+    registrations: list[LearnerCourseRegistration | CohortCourseRegistration] = [
+        registration
+        for registration in individual
+        if registration.is_active and registration.superseded_at is None
+    ]
     for membership in learner.cohortmembership_set.all():
         if membership.cohort.is_active:
-            registrations.extend(membership.cohort.course_registrations.all())
+            registrations.extend(
+                registration
+                for registration in membership.cohort.course_registrations.all()
+                if registration.pk not in replaced_cohort_registration_ids
+            )
     return registrations
 
 

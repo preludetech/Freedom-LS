@@ -28,6 +28,7 @@ from freedom_ls.learner_management.models import (
     LearnerCourseRegistration,
 )
 from freedom_ls.learner_management.queries import (
+    NOT_SUPERSEDED,
     cohorts_visible_to,
     courses_visible_to,
     learners_visible_to,
@@ -71,6 +72,7 @@ class CourseDataTable(DataTable):
                 direct_learner_count=Count(
                     "learner_registrations",
                     filter=Q(learner_registrations__is_active=True)
+                    & Q(learner_registrations__superseded_at__isnull=True)
                     & Q(learner_registrations__learner__in=visible_learners),
                     distinct=True,
                 ),
@@ -87,7 +89,7 @@ class CourseDataTable(DataTable):
                 Prefetch(
                     "learner_registrations",
                     queryset=LearnerCourseRegistration.objects.filter(
-                        learner__in=visible_learners
+                        NOT_SUPERSEDED, learner__in=visible_learners
                     ).select_related("learner"),
                 ),
             )
@@ -205,7 +207,10 @@ class CourseLearnerRegistrationDataTable(DataTable):
         organisation = cast(OrganisationScopedRequest, request).organisation
         return (
             LearnerCourseRegistration.objects.select_related("learner__user", "course")
-            .filter(learner__in=learners_visible_to(request.user, organisation))
+            .filter(
+                NOT_SUPERSEDED,
+                learner__in=learners_visible_to(request.user, organisation),
+            )
             .order_by("learner__user__first_name", "learner__user__last_name")
         )
 

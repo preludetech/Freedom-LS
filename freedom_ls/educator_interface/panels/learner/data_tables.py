@@ -38,6 +38,7 @@ from freedom_ls.learner_management.queries import (
     learner_status,
     learners_visible_to,
 )
+from freedom_ls.learner_progress.models import CourseProgress
 from freedom_ls.panel_framework.filters import TableFilter
 from freedom_ls.panel_framework.tables import (
     BadgeColumn,
@@ -77,6 +78,21 @@ class LearnerCourseSummary:
     progress_percentage: int | None
 
 
+def _current_run_records(
+    learner: Learner,
+    registrations: Sequence[LearnerCourseRegistration | CohortCourseRegistration],
+) -> list[CourseProgress]:
+    """The learner's course progress records that belong to a current run, from
+    the prefetched records only, so an earlier run's record feeds no figure."""
+    current_ids = {registration.pk for registration in registrations}
+    return [
+        record
+        for record in learner.course_progress_records.all()
+        if (record.cohort_registration_id or record.learner_registration_id)
+        in current_ids
+    ]
+
+
 def learner_course_summaries(learner: Learner) -> list[LearnerCourseSummary]:
     """The courses a learner reaches through an active individual registration
     or an active registration of an active cohort, in the order found.
@@ -84,12 +100,13 @@ def learner_course_summaries(learner: Learner) -> list[LearnerCourseSummary]:
     Reads only the caches `LearnerDataTable.get_queryset` prefetches, so a
     page of learners costs the same number of queries as one learner.
     """
+    registrations = active_registrations(learner)
     courses: dict[UUID, Course] = {}
-    for registration in active_registrations(learner):
+    for registration in registrations:
         courses.setdefault(registration.course_id, registration.course)
 
     furthest: dict[UUID, int] = {}
-    for record in learner.course_progress_records.all():
+    for record in _current_run_records(learner, registrations):
         furthest[record.course_id] = max(
             furthest.get(record.course_id, 0), record.progress_percentage
         )
@@ -134,12 +151,12 @@ def ranked_course_summaries(
     of them is, and its activity is the latest `last_accessed_time` across the
     learner's course progress records for it.
     """
+    registrations = active_registrations(learner)
     courses = {
-        registration.course_id: registration.course
-        for registration in active_registrations(learner)
+        registration.course_id: registration.course for registration in registrations
     }
     last_activity: dict[UUID, datetime] = {}
-    for record in learner.course_progress_records.all():
+    for record in _current_run_records(learner, registrations):
         accessed = record.last_accessed_time
         latest = last_activity.get(record.course_id)
         if accessed is not None and (latest is None or accessed > latest):
@@ -255,9 +272,9 @@ class LearnerDataTable(DataTable):
                 ),
                 Prefetch(
                     "learnercourseregistration_set",
-                    queryset=LearnerCourseRegistration.objects.filter(is_active=True)
-                    .select_related("course")
-                    .prefetch_related("course__organisations"),
+                    queryset=LearnerCourseRegistration.objects.select_related(
+                        "course"
+                    ).prefetch_related("course__organisations"),
                 ),
                 "course_progress_records",
             )

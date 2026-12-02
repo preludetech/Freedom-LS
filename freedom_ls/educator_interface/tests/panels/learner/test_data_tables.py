@@ -55,6 +55,7 @@ from freedom_ls.learner_management.factories import (
     LearnerCourseRegistrationFactory,
     LearnerFactory,
 )
+from freedom_ls.learner_management.learner_actions import restart_course
 from freedom_ls.learner_management.models import Cohort, Learner
 from freedom_ls.learner_progress.factories import CourseProgressFactory
 from freedom_ls.learner_progress.models import CourseProgress
@@ -1304,3 +1305,67 @@ def test_learners_list_names_the_owner_under_the_shared_course_entry_only(
     rows = _shared_by_notes_by_row(document)
     assert _notes_for(rows, "Shared Learner") == ["Shared by Northwind Logistics"]
     assert _notes_for(rows, "Own Learner") == []
+
+
+@pytest.mark.django_db
+def test_learners_list_courses_cell_shows_a_restarted_course_once_at_the_new_runs_progress(
+    role_holder_client,
+):
+    organisation = OrganisationFactory()
+    learner = _make_learner(organisation=organisation)
+    record = _registered_with_progress(
+        learner, "Intro to Freedom", topic_count=2, completed=2
+    )
+    restart_course(learner, record.course, actor=UserFactory(), reason="Fresh start")
+
+    response = role_holder_client(organisation).get(_learners_url(organisation.slug))
+
+    (cell,) = _row_cells(response, "Courses")
+    assert cell.text_content().count("Intro to Freedom") == 1
+    assert "0%" in cell.text_content()
+    assert "100%" not in cell.text_content()
+
+
+@pytest.mark.django_db
+def test_learners_list_courses_cell_shows_a_cohort_course_restarted_twice_once(
+    role_holder_client,
+):
+    organisation = OrganisationFactory()
+    learner = _make_learner(organisation=organisation)
+    cohort = _make_cohort(organisation=organisation)
+    CohortMembershipFactory(learner=learner, cohort=cohort)
+    registration = CohortCourseRegistrationFactory(
+        cohort=cohort, course=CourseFactory(title="Cohort Course"), is_active=True
+    )
+    for _ in range(2):
+        restart_course(
+            learner, registration.course, actor=UserFactory(), reason="Fresh start"
+        )
+
+    response = role_holder_client(organisation).get(_learners_url(organisation.slug))
+
+    (cell,) = _row_cells(response, "Courses")
+    assert cell.text_content().count("Cohort Course") == 1
+
+
+@pytest.mark.django_db
+def test_learners_list_courses_cell_leaves_out_a_course_whose_restart_registration_is_deactivated(
+    role_holder_client,
+):
+    organisation = OrganisationFactory()
+    learner = _make_learner(organisation=organisation)
+    cohort = _make_cohort(organisation=organisation)
+    CohortMembershipFactory(learner=learner, cohort=cohort)
+    registration = CohortCourseRegistrationFactory(
+        cohort=cohort, course=CourseFactory(title="Cohort Course"), is_active=True
+    )
+    restarted = restart_course(
+        learner, registration.course, actor=UserFactory(), reason="Fresh start"
+    )
+    restarted.is_active = False
+    restarted.save(update_fields=["is_active"])
+
+    response = role_holder_client(organisation).get(_learners_url(organisation.slug))
+
+    (cell,) = _row_cells(response, "Courses")
+    assert "Cohort Course" not in cell.text_content()
