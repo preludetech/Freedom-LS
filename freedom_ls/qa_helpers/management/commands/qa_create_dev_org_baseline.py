@@ -135,7 +135,7 @@ def _individual_registration(
 ) -> LearnerCourseRegistration:
     reg: LearnerCourseRegistration | None = (
         LearnerCourseRegistration._base_manager.filter(
-            learner=learner, course=course
+            superseded_at__isnull=True, learner=learner, course=course
         ).first()
     )
     if reg is None:

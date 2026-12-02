@@ -184,7 +184,7 @@ def command(site_name: str) -> None:
 
     gated = Course.objects.get(title=LEARNER_B_COURSE_TITLE, site=site)
     existing = LearnerCourseRegistration.objects.filter(
-        learner__user=learner_b, course=gated
+        superseded_at__isnull=True, learner__user=learner_b, course=gated
     ).first()
     if existing is None:
         LearnerCourseRegistrationFactory(

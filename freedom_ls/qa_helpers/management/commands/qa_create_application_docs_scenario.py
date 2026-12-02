@@ -261,6 +261,7 @@ def _enroll_in_progress(
     """Register the learner on a free course and mark it partially complete."""
     learner = ensure_learner(user, get_default_organisation(site))
     registration, _ = LearnerCourseRegistration.objects.get_or_create(
+        superseded_at__isnull=True,
         learner=learner,
         course=course,
         site=site,

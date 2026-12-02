@@ -295,7 +295,7 @@ def _individual_registration(
     learner: Learner, course: Course, site: Site
 ) -> LearnerCourseRegistration:
     registration = LearnerCourseRegistration._base_manager.filter(
-        learner=learner, course=course
+        superseded_at__isnull=True, learner=learner, course=course
     ).first()
     if registration is None:
         return cast(

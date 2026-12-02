@@ -225,7 +225,7 @@ def _registration_without_record(
     bulk_create skips post_save, which is the only place a record is minted.
     """
     reg = LearnerCourseRegistration._base_manager.filter(
-        learner=learner, course=course
+        superseded_at__isnull=True, learner=learner, course=course
     ).first()
     if reg is None:
         reg = LearnerCourseRegistration._base_manager.bulk_create(

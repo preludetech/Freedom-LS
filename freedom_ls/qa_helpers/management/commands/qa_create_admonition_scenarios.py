@@ -123,7 +123,7 @@ def _registration_and_record(
     learner: Learner, course: Course, site: Site
 ) -> tuple[LearnerCourseRegistration, CourseProgress]:
     registration = LearnerCourseRegistration._base_manager.filter(
-        learner=learner, course=course
+        superseded_at__isnull=True, learner=learner, course=course
     ).first()
     if registration is None:
         registration = cast(
