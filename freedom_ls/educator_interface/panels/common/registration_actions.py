@@ -319,21 +319,27 @@ class LearnerRestart(ReasonMixin, ConfirmAction):
         self, ctx: PanelContext
     ) -> tuple[LearnerCourseRegistration | CohortCourseRegistration, int | None]:
         """The registration that is the learner's current run of the course, and
-        how far through it they are (None before any progress exists)."""
+        how far through it they are (None while nothing has been done on it)."""
         learner = self.learner(ctx)
         course = cast(Course, self.get_row_object(ctx))
         resolved = learner_for_course(learner.user, course)
         if resolved is None:
             raise Http404
-        percentage = next(
+        entry = next(
             (
-                entry.progress_percentage
+                entry
                 for entry in self._visible_runs(ctx)
                 if entry.registration.pk == resolved.registration.pk
             ),
             None,
         )
-        return resolved.registration, percentage
+        if (
+            entry is None
+            or entry.progress_percentage is None
+            or (entry.progress_percentage == 0 and entry.last_accessed_time is None)
+        ):
+            return resolved.registration, None
+        return resolved.registration, entry.progress_percentage
 
     def get_title(self, ctx: PanelContext) -> str:
         request = cast(OrganisationScopedRequest, ctx.request)
