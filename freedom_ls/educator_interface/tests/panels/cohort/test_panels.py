@@ -10,7 +10,9 @@ import pytest
 
 from django.contrib.auth.base_user import AbstractBaseUser
 from django.contrib.sites.models import Site
+from django.db import connection
 from django.test import Client
+from django.test.utils import CaptureQueriesContext
 from django.utils import timezone
 
 from freedom_ls.accounts.factories import UserFactory
@@ -31,6 +33,7 @@ from freedom_ls.learner_management.factories import (
     CohortFactory,
     LearnerFactory,
 )
+from freedom_ls.learner_management.learner_actions import restart_course
 from freedom_ls.learner_management.models import (
     Cohort,
     CohortCourseRegistration,
@@ -39,6 +42,8 @@ from freedom_ls.learner_management.models import (
 )
 from freedom_ls.learner_management.role_assignment import assign_role
 from freedom_ls.learner_progress.factories import CourseProgressFactory
+from freedom_ls.learner_progress.models import CourseProgress
+from freedom_ls.learner_progress.utils import ensure_course_progress_record
 from freedom_ls.organisations.factories import OrganisationFactory
 from freedom_ls.organisations.models import Organisation
 
@@ -165,6 +170,67 @@ def test_course_completion_falls_when_the_completed_member_leaves(
     card = _completion_card(_cohort_page(staff_client, cohort))
 
     assert "0 of 1 completed" in " ".join(card.text_content().split())
+
+
+def _restart_in_place(
+    registration: CohortCourseRegistration, learner: Learner
+) -> CourseProgress:
+    """Restart `learner` off the cohort registration and return the new run's record."""
+    restart = restart_course(
+        learner, registration.course, actor=UserFactory(), reason="Fresh start"
+    )
+    return ensure_course_progress_record(learner, registration.course, restart)
+
+
+@pytest.mark.django_db
+def test_a_member_restarted_from_a_completed_run_counts_at_the_new_run(
+    mock_site_context: Site,
+    staff_client: Client,
+    completion_scenario: tuple[Cohort, CohortCourseRegistration, Learner],
+) -> None:
+    cohort, registration, done = completion_scenario
+    _add_cohort_progress(registration, _add_member(cohort), completed=True)
+    _restart_in_place(registration, done)
+
+    card = _completion_card(_cohort_page(staff_client, cohort))
+
+    assert "1 of 3 completed" in " ".join(card.text_content().split())
+
+
+@pytest.mark.django_db
+def test_a_member_restarted_twice_counts_once_at_the_latest_run(
+    mock_site_context: Site,
+    staff_client: Client,
+    completion_scenario: tuple[Cohort, CohortCourseRegistration, Learner],
+) -> None:
+    cohort, registration, done = completion_scenario
+    _restart_in_place(registration, done)
+    second = _restart_in_place(registration, done)
+    CourseProgress.objects.filter(pk=second.pk).update(completed_time=timezone.now())
+
+    card = _completion_card(_cohort_page(staff_client, cohort))
+
+    assert "1 of 2 completed" in " ".join(card.text_content().split())
+
+
+@pytest.mark.django_db
+def test_the_completion_panel_query_count_is_fixed_whatever_the_restarts(
+    mock_site_context: Site,
+    staff_client: Client,
+    completion_scenario: tuple[Cohort, CohortCourseRegistration, Learner],
+    django_assert_max_num_queries: Callable[..., object],
+) -> None:
+    cohort, registration, done = completion_scenario
+    _cohort_page(staff_client, cohort)
+    with CaptureQueriesContext(connection) as before:
+        _cohort_page(staff_client, cohort)
+    _restart_in_place(registration, done)
+    other = _add_member(cohort)
+    _add_cohort_progress(registration, other, completed=False)
+    _restart_in_place(registration, other)
+
+    with django_assert_max_num_queries(len(before.captured_queries) + 3):
+        _cohort_page(staff_client, cohort)
 
 
 @pytest.mark.django_db

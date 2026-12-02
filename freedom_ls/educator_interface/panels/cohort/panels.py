@@ -4,11 +4,12 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from typing import cast
+from uuid import UUID
 
 from panel_framework.actions import PanelAction
 from panel_framework.panels import FormPanel, InstanceDetailsPanel, Panel
 
-from django.db.models import Count, F, Q
+from django.db.models import Q
 from django.http import HttpRequest
 
 from freedom_ls.content_engine.models import Course
@@ -36,13 +37,21 @@ from freedom_ls.educator_interface.panels.staff.actions import (
 )
 from freedom_ls.educator_interface.paths import interface_path
 from freedom_ls.learner_management.capabilities import can
-from freedom_ls.learner_management.models import Cohort
+from freedom_ls.learner_management.models import (
+    Cohort,
+    CohortCourseRegistration,
+    CohortMembership,
+    LearnerCourseRegistration,
+)
 from freedom_ls.learner_management.queries import (
     ASSIGN_COHORT_VIEWER,
     CHANGE_COHORT,
+    NOT_SUPERSEDED,
+    closed_cohort_registration_pairs,
     cohort_counts,
     cohort_educators,
 )
+from freedom_ls.learner_progress.models import CourseProgress
 
 __all__ = [
     "CohortCourseCompletionPanel",
@@ -98,51 +107,107 @@ class CohortCourseCompletionPanel(Panel):
 
     def get_context_data(self) -> dict[str, object]:
         cohort = cast(Cohort, self.instance)
-        # Course progress records minted for members who have since been
-        # deactivated or have left the cohort are kept for ever, so the counts are
-        # narrowed to current, active members or they would disagree with the
-        # Learners tab.
-        current_member = Q(
-            course_progress_records__learner__is_active=True,
-            course_progress_records__learner__cohortmembership__cohort_id=F(
-                "cohort_id"
-            ),
-        )
-        registrations = (
+        registrations = list(
             cohort.course_registrations.filter(is_active=True)
             .select_related("course")
             .prefetch_related("course__organisations")
-            .annotate(
-                record_count=Count(
-                    "course_progress_records", filter=current_member, distinct=True
-                ),
-                completed_count=Count(
-                    "course_progress_records",
-                    filter=current_member
-                    & Q(course_progress_records__completed_time__isnull=False),
-                    distinct=True,
-                ),
-            )
             .order_by("course__title")
         )
-        context = super().get_context_data()
-        context["completions"] = [
-            CourseCompletion(
-                course=registration.course,
-                completed_count=registration.completed_count,
-                record_count=registration.record_count,
-                percentage=(
-                    registration.completed_count * 100 // registration.record_count
-                    if registration.record_count
-                    else 0
-                ),
-                shared_by=registration.course.shared_by(
-                    cast(OrganisationScopedRequest, self.request).organisation
-                ),
+        completed_by_registration = self._completed_by_registration(
+            cohort, registrations
+        )
+        completions: list[CourseCompletion] = []
+        for registration in registrations:
+            completed = completed_by_registration[registration.pk]
+            completed_count = sum(completed)
+            record_count = len(completed)
+            completions.append(
+                CourseCompletion(
+                    course=registration.course,
+                    completed_count=completed_count,
+                    record_count=record_count,
+                    percentage=(
+                        completed_count * 100 // record_count if record_count else 0
+                    ),
+                    shared_by=registration.course.shared_by(
+                        cast(OrganisationScopedRequest, self.request).organisation
+                    ),
+                )
             )
-            for registration in registrations
-        ]
+        context = super().get_context_data()
+        context["completions"] = completions
         return context
+
+    @staticmethod
+    def _completed_by_registration(
+        cohort: Cohort, registrations: list[CohortCourseRegistration]
+    ) -> dict[UUID, list[bool]]:
+        """Per cohort registration, whether each current member's current run is complete.
+
+        Course progress records minted for members who have since been
+        deactivated or have left the cohort are kept for ever, so only current,
+        active members count or the figures would disagree with the Learners
+        tab. A member whose cohort run a restart closed counts through the
+        record of their restart registration instead; the closed record is
+        never counted. One query reads every record, whatever the member count.
+        """
+        member_ids = list(
+            CohortMembership.objects.filter(
+                cohort=cohort, learner__is_active=True
+            ).values_list("learner_id", flat=True)
+        )
+        registration_ids = [registration.pk for registration in registrations]
+        closed = {
+            (learner_id, registration_id)
+            for learner_id, registration_id in closed_cohort_registration_pairs(
+                member_ids
+            )
+            if registration_id in registration_ids
+        }
+        course_by_registration = {
+            registration.pk: registration.course_id for registration in registrations
+        }
+        restart_registrations = {
+            (registration.learner_id, registration.course_id): registration.pk
+            for registration in LearnerCourseRegistration.objects.filter(
+                NOT_SUPERSEDED,
+                learner_id__in={learner_id for learner_id, _ in closed},
+                course_id__in=set(course_by_registration.values()),
+            )
+        }
+        restart_registration_for_closed = {
+            pair: restart_registrations[(pair[0], course_by_registration[pair[1]])]
+            for pair in closed
+            if (pair[0], course_by_registration[pair[1]]) in restart_registrations
+        }
+        registration_for_restart = {
+            restart_id: registration_id
+            for (_, registration_id), restart_id in (
+                restart_registration_for_closed.items()
+            )
+        }
+        completed_by_registration: dict[UUID, list[bool]] = {
+            registration_id: [] for registration_id in registration_ids
+        }
+        records = CourseProgress.objects.filter(
+            Q(cohort_registration_id__in=registration_ids)
+            | Q(learner_registration_id__in=registration_for_restart),
+            learner_id__in=member_ids,
+        ).values_list(
+            "learner_id",
+            "cohort_registration_id",
+            "learner_registration_id",
+            "completed_time",
+        )
+        for learner_id, cohort_id, restart_id, completed_time in records:
+            if cohort_id is not None:
+                if (learner_id, cohort_id) in closed:
+                    continue
+                owner = cohort_id
+            else:
+                owner = registration_for_restart[restart_id]
+            completed_by_registration[owner].append(completed_time is not None)
+        return completed_by_registration
 
 
 class CohortNamePanel(FormPanel):
