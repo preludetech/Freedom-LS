@@ -13,6 +13,7 @@ from freedom_ls.learner_management.factories import (
     LearnerCourseRegistrationFactory,
     LearnerFactory,
 )
+from freedom_ls.learner_management.models import RunStartReason
 from freedom_ls.learner_progress.factories import CourseProgressFactory
 from freedom_ls.learner_progress.models import CourseProgress
 from freedom_ls.learner_progress.tests.helpers import (
@@ -282,6 +283,23 @@ class TestPlanProgressCarry:
         world = make_move_world()
         cohort_record(world, world.source, CourseFactory(), 30)
         cohort_registration(world.destination, CourseFactory())
+
+        assert plan_progress_carry(world.learner, world.source, world.destination) == []
+
+    def test_skips_a_record_whose_cohort_registration_a_restart_closed(
+        self, mock_site_context
+    ):
+        world = make_move_world()
+        course = CourseFactory()
+        source_registration, _ = cohort_record(world, world.source, course, 80)
+        cohort_registration(world.destination, course)
+        LearnerCourseRegistrationFactory(
+            learner=world.learner,
+            course=course,
+            start_reason=RunStartReason.RESTARTED,
+            restart_reason="Fresh start",
+            previous_cohort_registration=source_registration,
+        )
 
         assert plan_progress_carry(world.learner, world.source, world.destination) == []
 

@@ -26,6 +26,7 @@ from freedom_ls.audit_log.writer import record_entry
 from freedom_ls.content_engine.models import Course
 from freedom_ls.learner_management.models import (
     Cohort,
+    CohortCourseRegistration,
     CohortMembership,
     Learner,
     LearnerCourseRegistration,
@@ -416,7 +417,7 @@ class CourseRestartError(ValueError):
 
 def _restart_details(
     course: Course,
-    previous: LearnerCourseRegistration,
+    previous: LearnerCourseRegistration | CohortCourseRegistration,
     registration: LearnerCourseRegistration,
     learner: Learner,
 ) -> dict[str, JSONValue]:
@@ -427,16 +428,22 @@ def _restart_details(
         .values_list("pk", flat=True)
         .first()
     )
-    return {
+    details: dict[str, JSONValue] = {
         "course_id": str(course.pk),
         "course_title": course.title,
         "previous_registration_id": str(previous.pk),
-        "previous_registration_kind": "learner",
+        "previous_registration_kind": (
+            "learner" if isinstance(previous, LearnerCourseRegistration) else "cohort"
+        ),
         "previous_course_progress_id": (
             str(previous_record_id) if previous_record_id is not None else None
         ),
         "registration_id": str(registration.pk),
     }
+    if isinstance(previous, CohortCourseRegistration):
+        details["cohort_id"] = str(previous.cohort_id)
+        details["cohort_name"] = previous.cohort.name
+    return details
 
 
 def restart_course(
@@ -463,12 +470,23 @@ def restart_course(
         previous = resolved.registration
         if not previous.is_active:
             raise CourseRestartError("This registration is deactivated.")
-        if not isinstance(previous, LearnerCourseRegistration):
-            raise CourseRestartError(
-                "A course held through a cohort cannot be restarted."
-            )
-        previous.superseded_at = timezone.now()
-        previous.save(update_fields=["superseded_at"])
+        now = timezone.now()
+        if isinstance(previous, LearnerCourseRegistration):
+            previous.superseded_at = now
+            previous.save(update_fields=["superseded_at"])
+            previous_individual: LearnerCourseRegistration | None = previous
+            previous_cohort: CohortCourseRegistration | None = None
+        else:
+            # The cohort registration stays as it is for every other member. An
+            # individual registration the learner also holds is superseded
+            # too, or the one-per-course constraint would refuse the new row.
+            for held in LearnerCourseRegistration._base_manager.filter(
+                NOT_SUPERSEDED, learner=learner, course=course
+            ):
+                held.superseded_at = now
+                held.save(update_fields=["superseded_at"])
+            previous_individual = None
+            previous_cohort = previous
         registration = LearnerCourseRegistration._base_manager.create(
             site=learner.site,
             learner=learner,
@@ -477,7 +495,8 @@ def restart_course(
             started_by=actor,
             restart_reason=reason,
             self_registered=False,
-            previous_learner_registration=previous,
+            previous_learner_registration=previous_individual,
+            previous_cohort_registration=previous_cohort,
         )
         registration_restarted.send(
             sender=Learner,
