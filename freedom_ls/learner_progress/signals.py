@@ -24,6 +24,7 @@ from django.db.models.signals import post_delete, post_save
 from django.dispatch import receiver
 from django.utils import timezone
 
+from freedom_ls.accounts.models import User
 from freedom_ls.content_engine.models import ContentCollectionItem, Course, CoursePart
 from freedom_ls.content_engine.signals import (
     course_retirement_changed,
@@ -400,9 +401,54 @@ def handle_registration_restarted(
     reason: str,
     **kwargs: object,
 ) -> None:
-    """Give the new run its record inside the restart's transaction: the
-    post_save receiver mints it only on commit, and later steps need it now."""
-    ensure_course_progress_record(learner, course, registration)
+    """Give the new run its record inside the restart's transaction, then
+    announce the restart: the post_save receiver mints the record only on
+    commit, and the webhook names it.
+
+    Integrators always hear about a restart. The learner is notified unless
+    they restarted the course themselves, because that person is looking at
+    the result.
+    """
+    from freedom_ls.comms.notify import raise_notification
+
+    record = ensure_course_progress_record(learner, course, registration)
+    # Read through the reverse relation, which both registration kinds share.
+    previous_record_id = (
+        previous_registration.course_progress_records.filter(learner=learner)
+        .values_list("pk", flat=True)
+        .first()
+    )
+    fire_webhook_event_on_commit(
+        "registration.restarted",
+        {
+            **learner_webhook_payload(learner),
+            "course_id": str(course.pk),
+            "course_title": course.title,
+            "previous_registration_id": str(previous_registration.pk),
+            "previous_registration_kind": (
+                "learner"
+                if isinstance(previous_registration, LearnerCourseRegistration)
+                else "cohort"
+            ),
+            "previous_course_progress_id": (
+                str(previous_record_id) if previous_record_id is not None else None
+            ),
+            "registration_id": str(registration.pk),
+            "course_progress_id": str(record.pk),
+            "registered_at": registration.registered_at.isoformat(),
+            "reason": reason,
+            "actor_id": str(cast("User", actor).pk),
+        },
+        learner.site,
+    )
+    if cast("User", actor).pk != learner.user_id:
+        raise_notification(
+            user=learner.user,
+            category="course.restarted",
+            target=course,
+            site_id=registration.site_id,
+            data={"course_title": course.title},
+        )
 
 
 @receiver(post_save, sender=CohortCourseRegistration)
