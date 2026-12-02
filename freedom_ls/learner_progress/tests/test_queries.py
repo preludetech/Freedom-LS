@@ -778,3 +778,35 @@ def test_a_learner_nobody_restarted_has_no_earlier_runs(
     registration = LearnerCourseRegistrationFactory()
 
     assert earlier_runs_for_learner(registration.learner) == []
+
+
+@pytest.mark.django_db
+def test_a_cohort_joined_after_a_restart_adds_no_second_current_run(
+    mock_site_context: object,
+) -> None:
+    """A learner restarted on a course who then joins a second cohort holding it
+    has one current run, the restart registration. The later cohort's
+    registration used to appear as a second current run."""
+    course = CourseFactory()
+    earlier = earlier_run_record(cohort=True, course=course)
+    learner = earlier.learner
+    later_cohort = CohortFactory(organisation=learner.organisation)
+    later_registration = CohortCourseRegistrationFactory(
+        cohort=later_cohort, course=course
+    )
+    CohortMembershipFactory(cohort=later_cohort, learner=learner)
+
+    current = registrations_with_progress_for_learner(learner)
+    earlier_runs = earlier_runs_for_learner(learner)
+
+    assert [type(entry.registration) for entry in current] == [
+        LearnerCourseRegistration
+    ]
+    assert later_registration.pk not in {e.registration.pk for e in earlier_runs}
+    assert is_earlier_run(earlier) is True
+    assert (
+        CourseProgress.objects.filter(
+            earlier_run_expression(), cohort_registration=later_registration
+        ).count()
+        == 0
+    )

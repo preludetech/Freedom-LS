@@ -44,9 +44,9 @@ from freedom_ls.learner_management.queries import (
     ASSIGN_COHORT_VIEWER,
     CHANGE_COHORT,
     NOT_SUPERSEDED,
-    closed_cohort_registration_pairs,
     cohort_counts,
     cohort_educators,
+    replaced_cohort_registration_pairs,
 )
 from freedom_ls.learner_progress.models import CourseProgress
 from freedom_ls.panel_framework.actions import PanelAction
@@ -158,10 +158,9 @@ class CohortCourseCompletionPanel(Panel):
         registration_ids = [registration.pk for registration in registrations]
         closed = {
             (learner_id, registration_id)
-            for learner_id, registration_id in closed_cohort_registration_pairs(
-                member_ids
+            for learner_id, registration_id in replaced_cohort_registration_pairs(
+                member_ids, registrations
             )
-            if registration_id in registration_ids
         }
         course_by_registration = {
             registration.pk: registration.course_id for registration in registrations

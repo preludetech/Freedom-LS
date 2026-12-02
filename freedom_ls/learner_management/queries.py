@@ -149,19 +149,34 @@ COHORT_REGISTRATION_GRANTS_ACCESS = Q(is_active=True, cohort__is_active=True)
 def closed_for_learner_expression(
     learner: OuterRef | Learner | UUID,
     cohort_registration: OuterRef | CohortCourseRegistration | UUID,
-) -> Exists:
-    """True where a restart registration of this learner follows this cohort registration.
+) -> Q:
+    """True where a restart registration of this learner replaces this cohort registration.
 
-    The cohort registration stays active for every other member; for this
-    learner it no longer grants access or carries a run.
+    That is a restart registration whose previous link is this cohort
+    registration, and equally the learner's current restart registration for
+    the same course, which wins over a cohort the learner joined after the
+    restart. The cohort registration stays active for every other member; for
+    this learner it no longer grants access or carries a run.
     """
     # _base_manager: a subquery has no request site. It is keyed on the learner
     # and the cohort registration, so it cannot match across sites.
-    return Exists(
+    linked = Exists(
         LearnerCourseRegistration._base_manager.filter(
             Q(learner=learner, previous_cohort_registration=cohort_registration)
         )
     )
+    # One filter() call, so both conditions land on the same joined row.
+    same_course_restart = Exists(
+        CohortCourseRegistration._base_manager.filter(
+            Q(
+                pk=cohort_registration,
+                course__learner_registrations__learner=learner,
+                course__learner_registrations__superseded_at__isnull=True,
+                course__learner_registrations__start_reason=RunStartReason.RESTARTED,
+            )
+        )
+    )
+    return Q(linked) | Q(same_course_restart)
 
 
 def closed_cohort_registration_pairs(
@@ -179,6 +194,43 @@ def closed_cohort_registration_pairs(
             learner_id__in=list(learner_ids), previous_cohort_registration__isnull=False
         ).values_list("learner_id", "previous_cohort_registration_id")
     )
+
+
+def replaced_cohort_registration_pairs(
+    learner_ids: Iterable[UUID],
+    registrations: Iterable[CohortCourseRegistration],
+) -> set[tuple[UUID, UUID]]:
+    """(learner id, cohort registration id) pairs where a restart registration
+    replaces the cohort registration, for bulk readers: the pairs a restart
+    closed, plus every given registration whose course the learner holds a
+    current restart registration for, including a cohort joined after the
+    restart.
+
+    The learners are members of the cohorts the registrations belong to. Same
+    scoping as `closed_cohort_registration_pairs`.
+    """
+    learner_ids = list(learner_ids)
+    registrations = list(registrations)
+    registration_ids = {registration.pk for registration in registrations}
+    pairs = {
+        pair
+        for pair in closed_cohort_registration_pairs(learner_ids)
+        if pair[1] in registration_ids
+    }
+    restarted = set(
+        LearnerCourseRegistration._base_manager.filter(
+            NOT_SUPERSEDED,
+            learner_id__in=learner_ids,
+            start_reason=RunStartReason.RESTARTED,
+        ).values_list("learner_id", "course_id")
+    )
+    pairs.update(
+        (learner_id, registration.pk)
+        for learner_id, course_id in restarted
+        for registration in registrations
+        if registration.course_id == course_id
+    )
+    return pairs
 
 
 def run_numbers(
@@ -235,7 +287,7 @@ def access_granting_cohort_registrations() -> QuerySet[CohortCourseRegistration]
     return CohortCourseRegistration.objects.filter(COHORT_REGISTRATION_GRANTS_ACCESS)
 
 
-def _closed_for_member() -> Exists:
+def _closed_for_member() -> Q:
     """closed_for_learner_expression for the member learner joined on a cohort
     registration query, so a restarted learner's closed cohort run grants
     nothing."""
