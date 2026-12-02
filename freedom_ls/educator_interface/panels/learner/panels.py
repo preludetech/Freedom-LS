@@ -5,7 +5,7 @@ from __future__ import annotations
 from typing import cast
 
 from panel_framework.actions import PanelAction
-from panel_framework.panels import InstanceDetailsPanel, Panel
+from panel_framework.panels import FormPanel, InstanceDetailsPanel, Panel
 
 from django.http import HttpRequest
 
@@ -57,7 +57,7 @@ class LearnerDetailsPanel(InstanceDetailsPanel):
         ]
 
 
-class LearnerNamePanel(Panel):
+class LearnerNamePanel(FormPanel):
     """The learner's first and last name as fields with Save, posted inline
     to the edit action, as the cohort's Name panel is. Shown only to someone
     who may change the name."""
@@ -75,7 +75,6 @@ class LearnerNamePanel(Panel):
 
     def get_context_data(self) -> dict[str, object]:
         context = super().get_context_data()
-        context["rename"] = self.available_actions[0].get_context_data(self.ctx)
         context["email"] = cast(Learner, self.instance).user.email
         return context
 

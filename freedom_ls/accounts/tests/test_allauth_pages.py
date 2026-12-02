@@ -66,10 +66,11 @@ def test_the_email_and_password_pages_redirect_to_personal_details(
     )
 
 
-def test_the_set_password_page_still_answers_for_a_user_with_no_password(
+def test_the_set_password_page_answers_in_the_entrance_layout(
     signed_in: tuple[Client, User],
 ) -> None:
-    """A claimed application sends its new user here with a `next`."""
+    """A claimed application sends its new user here with a `next`. It is a
+    step on the way in, laid out like the login page, not an account panel."""
     client, user = signed_in
     user.set_unusable_password()
     user.save()
@@ -79,8 +80,10 @@ def test_the_set_password_page_still_answers_for_a_user_with_no_password(
 
     html = response.content.decode()
     assert response.status_code == 200
-    assert 'id="sidebar-nav"' in html
-    assert "data-page-header" in html
+    assert 'id="sidebar-nav"' not in html
+    assert "data-page-header" not in html
+    assert 'name="password1"' in html
+    assert 'value="/somewhere/"' in html
 
 
 def test_reauthenticate_page_has_no_account_sidebar(

@@ -37,12 +37,12 @@ generated before the cohort grew is still offered.
                         <td class="max-sm:hidden">{{ row.report.requested_by.display_name|default:"the system" }}</td>
                         <td class="text-right whitespace-nowrap">
                             {% if row.kind == "ready" %}
-                                <c-button variant="secondary" size="small" icon_left="download" href="{{ row.pdf_url }}" hx-boost="false" aria_label="Download the report generated {{ row.report.finished_at|display_datetime }}">Download</c-button>
+                                <c-panel-button-table-cell icon_left="download" href="{{ row.pdf_url }}" hx-boost="false" aria_label="Download the report generated {{ row.report.finished_at|display_datetime }}">Download</c-panel-button-table-cell>
                             {% elif row.kind == "in_flight" %}
                                 <span class="inline-flex items-center gap-2 text-muted"><c-icon name="loading" class="size-4 animate-spin" /> Generating…</span>
                             {% elif row.kind == "stalled" %}
                                 <span class="text-muted">Taking longer than expected.</span>
-                                <c-button variant="link" size="small" hx-get="{{ base_url }}" hx-target="#{{ region_id }}" hx-swap="outerHTML" href="{{ page_url }}">Check again</c-button>
+                                <c-panel-button-table-cell variant="link" hx-get="{{ base_url }}" hx-target="#{{ region_id }}" hx-swap="outerHTML" href="{{ page_url }}">Check again</c-panel-button-table-cell>
                             {% elif over_limit_message %}
                                 <span class="text-muted">Not generated</span>
                             {% else %}

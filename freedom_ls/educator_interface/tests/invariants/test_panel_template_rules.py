@@ -62,6 +62,22 @@ def test_no_educator_button_hand_writes_a_touch_height() -> None:
     assert offenders == []
 
 
+def test_no_educator_button_sets_its_own_size() -> None:
+    """A button takes the wrapper for its place, which sets the size."""
+    offenders = template_rules.buttons_setting_their_own_size(
+        EDUCATOR_TEMPLATES_DIR, ("button", "panel-button", "modal-trigger")
+    )
+
+    assert offenders == []
+
+
+def test_no_educator_template_includes_the_inline_form_itself() -> None:
+    """A form in a panel is a FormPanel, which lays it out."""
+    assert (
+        template_rules.inline_forms_outside_a_form_panel(EDUCATOR_TEMPLATES_DIR) == []
+    )
+
+
 def test_every_educator_expand_chevron_turns_when_its_control_opens() -> None:
     assert template_rules.expand_chevrons_that_do_not_turn(EDUCATOR_TEMPLATES_DIR) == []
 

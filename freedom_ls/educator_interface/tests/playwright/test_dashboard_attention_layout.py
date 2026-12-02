@@ -90,8 +90,11 @@ def test_the_dashboard_canvas_holds_only_boxes(
         page.set_viewport_size(viewport)
         page.goto(interface_url(live_server, organisation.slug, "dashboard"))
         progress = page.get_by_role("region", name="Cohort progress")
-        notice = progress.locator("[data-excluded-cohort]")
-        expect(notice).to_contain_text("Big Cohort has 2 learners")
+        # The over-limit cohort is a row of the list, its warning where the
+        # progress bar would be.
+        over_limit = progress.get_by_role("listitem").filter(has_text="Big Cohort")
+        expect(over_limit).to_contain_text("2 learners")
+        expect(over_limit.locator("[data-over-limit]")).to_be_visible()
         expect(progress.get_by_text("Figures as of")).to_be_visible()
         expect(
             page.get_by_role("region", name="Needs attention").get_by_text(

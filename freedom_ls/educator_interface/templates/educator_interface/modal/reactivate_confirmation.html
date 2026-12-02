@@ -1,15 +1,11 @@
 {% extends "panel_framework/modal/confirm.html" %}
 {% comment %}
-The dialog a ReactivateCohortAction's GET returns. Context: cohort,
-cohort_course_count.
+The dialog a ReactivateCohortAction's GET returns. Context: cohort.
 {% endcomment %}
 
 {% block title %}Reactivate {{ cohort }}?{% endblock title %}
 
 {% block body %}
-    <p>
-        The cohort's registrations give access to its {{ cohort_course_count }}
-        course{{ cohort_course_count|pluralize }} again.
-    </p>
-    <p>Learners and their progress were kept. You can deactivate the cohort again at any time.</p>
+    <p>Learners get back the course access this cohort gives them. Their progress was kept.</p>
+    <p>You can deactivate the cohort again at any time.</p>
 {% endblock body %}

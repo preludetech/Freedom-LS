@@ -589,7 +589,8 @@ class TestNeedsAttentionCard:
         )
         text = " ".join(row.text_content().split())
         assert "Not started" in text
-        assert "No recorded activity" in text
+        # "Not started" already says it: the flag's badge is left out.
+        assert "No recorded activity" not in text
         assert "Has not started any course item." not in text
         assert region.get("aria-busy") is None
 
@@ -1765,7 +1766,7 @@ def test_needs_attention_card_renders_a_skeleton_that_fetches_its_body(
 
 @pytest.mark.django_db
 class TestFlagReasonsOnCohortSurfaces:
-    def test_the_needs_attention_list_prints_the_failed_quiz_reason_not_the_idle_one(
+    def test_the_needs_attention_list_badges_each_flag_once_with_no_sentence(
         self, logged_in_client: Callable[[AbstractBaseUser], Client]
     ) -> None:
         cohort, _idle, _failed = cohort_with_idle_and_failed_learners()
@@ -1776,11 +1777,13 @@ class TestFlagReasonsOnCohortSurfaces:
         )
 
         text = " ".join(region.text_content().split())
-        assert "No recorded activity" in text
+        assert "Not started" in text
+        assert "No recorded activity" not in text
         assert IDLE_REASON not in text
-        assert FAILED_QUIZ_REASON in text
+        assert "Failed most recent quiz" in text
+        assert FAILED_QUIZ_REASON not in text
 
-    def test_the_report_body_prints_the_failed_quiz_reason_not_the_idle_one(
+    def test_the_report_body_badges_each_flag_once_with_no_sentence(
         self, logged_in_client: Callable[[AbstractBaseUser], Client]
     ) -> None:
         cohort, _idle, _failed = cohort_with_idle_and_failed_learners()
@@ -1789,6 +1792,8 @@ class TestFlagReasonsOnCohortSurfaces:
         region = _body_region(client, _body_url(cohort.organisation.slug, cohort.pk))
 
         text = " ".join(region.text_content().split())
-        assert "No recorded activity" in text
+        assert "Not started" in text
+        assert "No recorded activity" not in text
         assert IDLE_REASON not in text
-        assert FAILED_QUIZ_REASON in text
+        assert "Failed most recent quiz" in text
+        assert FAILED_QUIZ_REASON not in text

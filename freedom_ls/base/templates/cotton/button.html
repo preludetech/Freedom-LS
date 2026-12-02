@@ -51,7 +51,7 @@ class="{{ computed_class }} {% if tone == 'error' %}text-error{% else %}text-mut
 {% if aria_label %} aria-label="{{ aria_label }}"{% endif %}
 {% if aria_describedby %} aria-describedby="{{ aria_describedby }}"{% endif %}
 data-variant="{{ variant }}"
-class="btn btn-{{ variant }}{% if size == 'small' %} btn-sm{% endif %} {{ class }}"
+class="btn btn-{{ variant }}{% if size == 'small' %} btn-sm{% endif %}{% if tone == 'error' %} text-error{% endif %} {{ class }}"
 {{ attrs }}
 >
 {% if loading %}

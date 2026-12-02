@@ -8,7 +8,7 @@
     <c-panel-card>
         <div class="flex flex-wrap items-center justify-between gap-3">
             <c-chip>{{ learner_import.file_name }} &middot; {{ learner_import.row_count }} row{{ learner_import.row_count|pluralize }}</c-chip>
-            <c-button variant="secondary" size="small" href="{{ upload_url }}" icon_left="retry">Upload a different file</c-button>
+            <c-panel-button-footer href="{{ upload_url }}" icon_left="retry">Upload a different file</c-panel-button-footer>
         </div>
     </c-panel-card>
     <c-panel-stat-row>
@@ -29,7 +29,7 @@
     {% partialdef rows inline %}
     <div id="import-rows">
     <c-panel-card title="Rows" flush="true">
-        <c-slot name="header_action">{% if label %}<c-button variant="link" size="small" href="{{ preview_url }}">Clear filter</c-button>{% endif %}</c-slot>
+        <c-slot name="header_action">{% if label %}<c-panel-button-header variant="link" href="{{ preview_url }}">Clear filter</c-panel-button-header>{% endif %}</c-slot>
         {% if page_obj.paginator.count %}
         <c-panel-table caption="Rows" cards="true" capped="true" data-import-rows="true">
             <c-slot name="head">
@@ -90,11 +90,11 @@
             </ul>
             <form method="post" class="mt-4 flex sm:justify-end">
                 {% csrf_token %}
-                <c-button type="submit" size="small" class="w-full sm:w-auto">Add {{ add_count }} learner{{ add_count|pluralize }}</c-button>
+                <c-panel-button-footer variant="primary" type="submit" class="w-full sm:w-auto">Add {{ add_count }} learner{{ add_count|pluralize }}</c-panel-button-footer>
             </form>
         {% else %}
             <p class="font-semibold">Nothing can be added: every row has an error or is already a member.</p>
-            <p class="mt-4"><c-button href="{{ upload_url }}" size="small" class="w-full sm:w-auto">Upload a different file</c-button></p>
+            <p class="mt-4"><c-panel-button-footer variant="primary" href="{{ upload_url }}" class="w-full sm:w-auto">Upload a different file</c-panel-button-footer></p>
         {% endif %}
     </c-panel-card>
 {% endblock standalone_main %}

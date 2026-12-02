@@ -12,5 +12,5 @@ action_url (the action's URL, for Add another).
 </c-modal-body>
 
 <c-modal-footer cancel="Close">
-    <c-button variant="primary" hx-get="{{ action_url }}" hx-target="#app-modal-body" hx-swap="innerHTML">Add another</c-button>
+    <c-panel-button-dialog hx-get="{{ action_url }}" hx-target="#app-modal-body" hx-swap="innerHTML">Add another</c-panel-button-dialog>
 </c-modal-footer>

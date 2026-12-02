@@ -123,7 +123,7 @@ def test_bulk_cohort_deactivate_confirmation_counts_changes_and_skips(
     )
 
     text = _bulk_text(response)
-    assert "Deactivate 2 cohorts." in text
+    assert "Deactivate 2 cohorts?" in text
     assert "1 is already inactive and will be skipped." in text
 
 
@@ -158,7 +158,7 @@ def test_bulk_cohort_reactivate_confirmation_counts_changes_and_skips(
     )
 
     text = _bulk_text(response)
-    assert "Reactivate 1 cohort." in text
+    assert "Reactivate 1 cohort?" in text
     assert "It gives access to its courses again." in text
     assert "1 is already active and will be skipped." in text
 
@@ -212,7 +212,7 @@ def test_bulk_cohort_register_confirmation_counts_changes_and_skips(
     )
 
     text = _bulk_text(response)
-    assert "Register 1 cohort for Algebra." in text
+    assert "Register 1 cohort for Algebra?" in text
     assert "1 is already registered and will be skipped." in text
     assert "1 is inactive and will be skipped." in text
 
@@ -379,7 +379,7 @@ def test_bulk_cohort_unregister_confirmation_counts_changes_and_skips(
     )
 
     text = _bulk_text(response)
-    assert "Deactivate the Algebra registration for 1 cohort." in text
+    assert "Deactivate the Algebra registration for 1 cohort?" in text
     assert "1 is not registered and will be skipped." in text
     assert "1 is inactive and will be skipped." in text
 

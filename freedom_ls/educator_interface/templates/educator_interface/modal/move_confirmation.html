@@ -59,9 +59,9 @@ empty_message (with form_title) replaces the form when there is no cohort to mov
 
     <c-modal-footer>
         {% if destination %}
-            <c-button type="submit" variant="primary" loading="true" loading_text="Moving…">Move</c-button>
+            <c-panel-button-dialog type="submit" loading="true" loading_text="Moving…">Move</c-panel-button-dialog>
         {% else %}
-            <c-button type="submit" variant="primary" disabled="true" aria_describedby="move-disabled-reason">Move</c-button>
+            <c-panel-button-dialog type="submit" disabled="true" aria_describedby="move-disabled-reason">Move</c-panel-button-dialog>
         {% endif %}
     </c-modal-footer>
 </form>

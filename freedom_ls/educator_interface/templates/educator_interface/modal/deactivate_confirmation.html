@@ -1,20 +1,12 @@
 {% extends "panel_framework/modal/confirm.html" %}
 {% comment %}
-The dialog a DeactivateCohortAction's GET returns. Context: cohort,
-cohort_course_count, is_empty, not_empty_sentence.
+The dialog a DeactivateCohortAction's GET returns. It says what deactivating
+changes and that it can be undone, and nothing about deleting. Context: cohort.
 {% endcomment %}
 
 {% block title %}Deactivate {{ cohort }}?{% endblock title %}
 
 {% block body %}
-    <p>Learners stay in the cohort and keep their progress.</p>
-    <p>
-        While the cohort is inactive, its registrations stop giving access to its
-        {{ cohort_course_count }} course{{ cohort_course_count|pluralize }}.
-        Learners with another registration for a course keep access to it.
-    </p>
+    <p>Learners keep their place and their progress, but lose the course access this cohort gives them.</p>
     <p>You can reactivate the cohort at any time.</p>
-    {% if not is_empty %}
-        <p>{{ not_empty_sentence }}</p>
-    {% endif %}
 {% endblock body %}

@@ -19,7 +19,7 @@ panel-built page nothing sits on the canvas outside a box.
             <p>{% trans "You can still change your email address." %}</p>
         </div>
         <c-slot name="actions">
-            <c-button variant="secondary" size="small" href="{{ email_url }}">{% trans "Change email address" %}</c-button>
+            <c-panel-button-footer href="{{ email_url }}">{% trans "Change email address" %}</c-panel-button-footer>
         </c-slot>
     </c-panel-card>
 {% endblock content %}

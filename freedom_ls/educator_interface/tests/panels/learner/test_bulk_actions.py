@@ -163,11 +163,13 @@ def test_a_bulk_dialog_title_counts_the_rows_that_will_change(staff_client: Clie
     document = lxml.html.fromstring(response.content.decode())
     (title,) = document.cssselect("#app-modal-title")
     assert title.text_content().strip() == "Reactivate 1 learner?"
-    assert "Reactivate 1 learner." in _bulk_text(response)
+    assert "Reactivate 1 learner?" in _bulk_text(response)
 
 
 @pytest.mark.django_db
-def test_a_bulk_dialog_title_says_zero_when_nothing_will_change(staff_client: Client):
+def test_a_bulk_dialog_title_is_the_action_label_when_nothing_will_change(
+    staff_client: Client,
+):
     organisation = OrganisationFactory()
     active = _bulk_learner(organisation=organisation)
 
@@ -175,7 +177,8 @@ def test_a_bulk_dialog_title_says_zero_when_nothing_will_change(staff_client: Cl
 
     document = lxml.html.fromstring(response.content.decode())
     (title,) = document.cssselect("#app-modal-title")
-    assert title.text_content().strip() == "Reactivate 0 learners?"
+    assert title.text_content().strip() == "Reactivate?"
+    assert "0 learners" not in document.text_content()
     assert document.cssselect("button[type='submit'][disabled]")
 
 
@@ -234,7 +237,7 @@ def test_bulk_deactivate_confirmation_says_what_changes_and_what_is_skipped(
     response = _bulk_post(staff_client, organisation, "deactivate", [*active, inactive])
 
     text = _bulk_text(response)
-    assert "Deactivate 2 learners." in text
+    assert "Deactivate 2 learners?" in text
     assert "They lose access to this organisation's courses." in text
     assert "1 is already inactive and will be skipped." in text
 
@@ -253,9 +256,13 @@ def test_bulk_confirm_with_every_learner_skipped_names_why_it_is_disabled(
     document = lxml.html.fromstring(response.content.decode())
     [reason] = document.cssselect("[data-modal-scroll] #bulk-confirm-reason")
     assert not document.cssselect("footer #bulk-confirm-reason")
+    # A warning callout, not a muted line.
+    assert "callout" in reason.get("class").split()
+    assert reason.get("data-tone") == "warning" or "warning" in reason.get("class")
     assert (
         " ".join(reason.text_content().split())
-        == "Nothing to change: all 2 selected learners will be skipped."
+        == "Nothing to change: all 2 selected learners will be skipped. "
+        "2 are already inactive and will be skipped."
     )
     [button] = document.cssselect("button[type='submit']")
     assert button.get("disabled") is not None
@@ -362,7 +369,7 @@ def test_bulk_reactivate_confirmation_pluralises_for_one_learner(
     response = _bulk_post(staff_client, organisation, "reactivate", [inactive])
 
     text = _bulk_text(response)
-    assert "Reactivate 1 learner." in text
+    assert "Reactivate 1 learner?" in text
     assert (
         "Their access returns through their existing cohorts and registrations." in text
     )
@@ -565,7 +572,7 @@ def test_the_first_add_to_cohort_confirmation_renders_the_picker_unbound(
     assert response.status_code == 200
     assert document.cssselect("select[name='cohort']")
     assert not document.cssselect(".text-error")
-    assert document.cssselect("button[disabled]")
+    assert not document.cssselect("button[disabled]")
 
 
 @pytest.mark.django_db
@@ -608,12 +615,12 @@ def test_refresh_with_a_cohort_shows_what_the_cohort_would_change(
 
     text = _bulk_text(response)
     assert response.status_code == 200
-    assert "Add 1 learner to Evening." in text
+    assert "Add 1 learner to Evening?" in text
     assert "2 are already in the cohort and will be skipped." in text
 
 
 @pytest.mark.django_db
-def test_refresh_without_a_cohort_answers_200_with_confirm_disabled(
+def test_refresh_without_a_cohort_answers_200_with_no_error(
     staff_client: Client,
 ):
     organisation = OrganisationFactory()
@@ -625,25 +632,28 @@ def test_refresh_without_a_cohort_answers_200_with_confirm_disabled(
 
     document = lxml.html.fromstring(response.content.decode())
     assert response.status_code == 200
-    assert document.cssselect("button[disabled]")
+    assert not document.cssselect(".text-error")
 
 
-def _disabled_confirm_reason(response) -> str:
+def _assert_the_picker_waits_without_a_prompt(response) -> None:
+    """A picker with nothing chosen shows no prompt and keeps its confirm
+    enabled: the field shows its own error if the dialog is submitted empty."""
     document = lxml.html.fromstring(response.content.decode())
-    [reason] = document.cssselect("#bulk-confirm-reason")
+    assert not document.cssselect("#bulk-confirm-reason")
+    assert not document.cssselect("[role='alert']:not([hidden])")
+    assert " first." not in document.text_content()
     [confirm_form] = [
         form
         for form in document.cssselect("form")
         if form.cssselect("input[name='confirmed']")
     ]
     [button] = confirm_form.cssselect("button[type='submit']")
-    assert button.get("disabled") is not None
-    assert button.get("aria-describedby") == "bulk-confirm-reason"
-    return " ".join(reason.text_content().split())
+    assert button.get("disabled") is None
+    assert button.get("aria-describedby") is None
 
 
 @pytest.mark.django_db
-def test_a_bulk_picker_with_no_cohort_chosen_says_to_choose_one(
+def test_a_bulk_picker_with_no_cohort_chosen_shows_no_prompt(
     staff_client: Client,
 ):
     organisation = OrganisationFactory()
@@ -652,11 +662,36 @@ def test_a_bulk_picker_with_no_cohort_chosen_says_to_choose_one(
     response = _bulk_cohort_post(staff_client, organisation, "add_to_cohort", [learner])
 
     assert response.status_code == 200
-    assert _disabled_confirm_reason(response) == "Choose a cohort first."
+    _assert_the_picker_waits_without_a_prompt(response)
 
 
 @pytest.mark.django_db
-def test_a_bulk_picker_refreshed_without_a_cohort_says_to_choose_one(
+def test_a_bulk_picker_confirmed_with_no_cohort_shows_the_field_error(
+    staff_client: Client,
+):
+    organisation = OrganisationFactory()
+    learner = _bulk_learner(organisation=organisation)
+
+    response = _bulk_cohort_post(
+        staff_client,
+        organisation,
+        "add_to_cohort",
+        [learner],
+        confirmed="1",
+        expected_count="1",
+    )
+
+    document = lxml.html.fromstring(response.content.decode())
+    assert response.status_code == 422
+    [error] = document.cssselect("#id_cohort_error")
+    assert error.get("role") == "alert"
+    assert error.text_content().strip() == "This field is required."
+    assert not document.cssselect("#bulk-confirm-reason")
+    assert learner.cohortmembership_set.count() == 0
+
+
+@pytest.mark.django_db
+def test_a_bulk_picker_refreshed_without_a_cohort_shows_no_prompt(
     staff_client: Client,
 ):
     organisation = OrganisationFactory()
@@ -667,11 +702,11 @@ def test_a_bulk_picker_refreshed_without_a_cohort_says_to_choose_one(
     )
 
     assert response.status_code == 200
-    assert _disabled_confirm_reason(response) == "Choose a cohort first."
+    _assert_the_picker_waits_without_a_prompt(response)
 
 
 @pytest.mark.django_db
-def test_a_bulk_picker_with_no_course_chosen_says_to_choose_one(
+def test_a_bulk_picker_with_no_course_chosen_shows_no_prompt(
     staff_client: Client,
 ):
     organisation = OrganisationFactory()
@@ -679,7 +714,7 @@ def test_a_bulk_picker_with_no_course_chosen_says_to_choose_one(
 
     response = _bulk_post(staff_client, organisation, "register_for_course", [learner])
 
-    assert _disabled_confirm_reason(response) == "Choose a course first."
+    _assert_the_picker_waits_without_a_prompt(response)
 
 
 @pytest.mark.django_db
@@ -982,7 +1017,7 @@ def test_bulk_register_confirmation_counts_changes_and_skips(staff_client: Clien
 
     text = _bulk_text(response)
     assert response.status_code == 200
-    assert "Register 1 learner for Algebra." in text
+    assert "Register 1 learner for Algebra?" in text
     assert "1 is already registered individually and will be skipped." in text
 
 
@@ -1113,7 +1148,7 @@ def test_bulk_unregister_confirmation_counts_learners_who_keep_access_through_a_
     )
 
     text = _bulk_text(response)
-    assert "Deactivate the Algebra registration for 2 learners." in text
+    assert "Deactivate the Algebra registration for 2 learners?" in text
     assert "1 keeps access through a cohort." in text
     assert "1 is not registered individually and will be skipped." in text
 
@@ -1181,7 +1216,7 @@ def test_bulk_resend_confirmation_skips_learners_who_set_up_their_account(
     )
 
     text = _bulk_text(response)
-    assert "Resend the setup email to 1 learner." in text
+    assert "Resend the setup email to 1 learner?" in text
     assert "1 learner is already set up and will be skipped." in text
 
 
