@@ -30,6 +30,7 @@ from freedom_ls.content_engine.signals import (
     course_retirement_changed,
     part_placement_removed,
 )
+from freedom_ls.form_engine.enums import CompletionReason
 from freedom_ls.form_engine.models import FormProgress
 from freedom_ls.form_engine.signals import form_attempt_completed
 from freedom_ls.learner_management.models import (
@@ -56,6 +57,8 @@ from freedom_ls.learner_progress.models import (
 )
 from freedom_ls.learner_progress.queries import (
     completed_collection_item_ids,
+    earlier_run_expression,
+    is_earlier_run,
 )
 from freedom_ls.learner_progress.utils import (
     calculate_course_progress_percentage,
@@ -76,6 +79,10 @@ def recalculate_progress_percentage(record: CourseProgress) -> None:
     player, so a background recalculation must not look like a visit, and no
     receiver listens on CourseProgress saves.
     """
+    # A run a restart has closed keeps the percentage it ended on: it records
+    # what the learner achieved, and a content change must not move it.
+    if is_earlier_run(record):
+        return
     new_percentage = calculate_course_progress_percentage(
         record.course, completed_collection_item_ids(record)
     )
@@ -388,6 +395,26 @@ def ensure_course_progress_on_learner_registration(
     )
 
 
+def close_open_sittings_of_earlier_runs(learner: Learner, course: Course) -> None:
+    """Complete every sitting still open in a closed run of this learner's course.
+
+    A sitting left open there could never be finished by the learner, and the
+    housekeeping sweep would score it later against a run nobody is on. It ends
+    as the learner's own submission would: answers kept, scored, timed now.
+    """
+    earlier_records = CourseProgress._base_manager.select_for_update(
+        of=("self",)
+    ).filter(earlier_run_expression(), learner=learner, course=course)
+    for record in earlier_records:
+        # The record is locked first and the sitting second, the order a
+        # learner's request takes them in.
+        open_sittings = FormProgress._base_manager.filter(
+            course_attempt__course_progress=record, completed_time__isnull=True
+        )
+        for sitting in open_sittings:
+            sitting.complete(CompletionReason.COURSE_RESTARTED)
+
+
 @receiver(
     registration_restarted, dispatch_uid="learner_progress.registration_restarted"
 )
@@ -412,6 +439,7 @@ def handle_registration_restarted(
     from freedom_ls.comms.notify import raise_notification
 
     record = ensure_course_progress_record(learner, course, registration)
+    close_open_sittings_of_earlier_runs(learner, course)
     # Read through the reverse relation, which both registration kinds share.
     previous_record_id = (
         previous_registration.course_progress_records.filter(learner=learner)

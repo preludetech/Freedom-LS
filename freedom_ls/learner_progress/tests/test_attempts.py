@@ -69,9 +69,11 @@ from freedom_ls.learner_progress.models import (
     CourseProgress,
     TopicProgress,
 )
+from freedom_ls.learner_progress.queries import EarlierRunError
 from freedom_ls.learner_progress.tests.helpers import (
     concurrent_starts,
     course_progress_record,
+    earlier_run_record,
 )
 from freedom_ls.learner_progress.tests.quiz_fixtures import ScoredQuiz, SitQuiz
 from freedom_ls.tests.retire import retire
@@ -1234,3 +1236,27 @@ def test_start_attempt_during_a_wait_raises_and_writes_nothing(
         FormProgress.objects.count(),
         CourseFormAttempt.objects.count(),
     ) == written
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("cohort", [False, True])
+@pytest.mark.parametrize(
+    "write",
+    [get_or_create_incomplete, start_attempt, close_left_signed_sitting],
+)
+def test_an_attempt_write_to_an_earlier_run_raises_and_writes_nothing(
+    mock_site_context: object,
+    write: Callable[[CourseProgress, ContentCollectionItem], object],
+    cohort: bool,
+) -> None:
+    course = CourseFactory()
+    collection_item = ContentCollectionItemFactory(
+        collection_object=course, child_object=FormFactory(), order=0
+    )
+    earlier = earlier_run_record(cohort=cohort, course=course)
+
+    with pytest.raises(EarlierRunError):
+        write(earlier, collection_item)
+
+    assert not CourseFormAttempt._base_manager.filter(course_progress=earlier).exists()
+    assert not FormProgress._base_manager.exists()

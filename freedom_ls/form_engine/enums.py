@@ -53,6 +53,7 @@ class CompletionReason(models.TextChoices):
 
     LEARNER_SUBMITTED = "learner_submitted", _("Learner submitted")
     TIME_EXPIRED = "time_expired", _("Time ran out")
+    COURSE_RESTARTED = "course_restarted", _("Course restarted")
 
 
 class FormStrategy(models.TextChoices):

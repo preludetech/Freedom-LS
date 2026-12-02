@@ -3,7 +3,10 @@ the readers that must resolve to the new one."""
 
 from __future__ import annotations
 
+from datetime import timedelta
+
 import pytest
+import time_machine
 
 from django.apps import apps
 from django.db.models import RestrictedError
@@ -13,7 +16,11 @@ from freedom_ls.accounts.factories import UserFactory
 from freedom_ls.accounts.models import User
 from freedom_ls.audit_log.models import AuditLogEntry
 from freedom_ls.content_engine.factories import CourseFactory
-from freedom_ls.content_engine.models import Course
+from freedom_ls.content_engine.models import ContentCollectionItem, Course
+from freedom_ls.form_engine.enums import CompletionReason
+from freedom_ls.form_engine.factories import QuestionAnswerFactory
+from freedom_ls.form_engine.models import Form, FormProgress
+from freedom_ls.form_engine.sweeps import complete_expired_sittings
 from freedom_ls.learner_management.factories import (
     CohortCourseRegistrationFactory,
     CohortFactory,
@@ -46,6 +53,7 @@ from freedom_ls.learner_management.queries import (
 from freedom_ls.learner_management.signals import registration_restarted
 from freedom_ls.learner_management.utils import is_registered_for_course
 from freedom_ls.learner_progress.factories import (
+    CourseFormAttemptFactory,
     CourseProgressFactory,
     TopicProgressFactory,
 )
@@ -54,12 +62,15 @@ from freedom_ls.learner_progress.queries import (
     course_progress_by_course_for,
     course_progress_for,
 )
+from freedom_ls.learner_progress.tests.quiz_fixtures import ScoredQuiz
 from freedom_ls.tests.retire import retire
 
 pytestmark = pytest.mark.django_db
 
 
-def _row(model: type[CourseProgress] | type[TopicProgress], pk: object) -> object:
+def _row(
+    model: type[CourseProgress | TopicProgress | FormProgress], pk: object
+) -> object:
     return model._base_manager.filter(pk=pk).values().get()
 
 
@@ -558,3 +569,91 @@ def test_ending_the_cohort_grant_leaves_the_restarted_learner_as_they_were(
     resolved = learner_for_course(cohort_world.learner.user, cohort_world.course)
     assert resolved is not None
     assert resolved.registration == registration
+
+
+class _TimedQuizWorld:
+    """A learner part-way through a timed quiz, with the sitting still open."""
+
+    def __init__(self, scored_quiz: ScoredQuiz) -> None:
+        self.course, self.form, self.question, self.right, _ = scored_quiz
+        Form.objects.filter(pk=self.form.pk).update(time_limit_minutes=30)
+        self.learner: Learner = LearnerFactory()
+        self.registration = LearnerCourseRegistrationFactory(
+            learner=self.learner, course=self.course
+        )
+        self.record = CourseProgressFactory(
+            learner=self.learner,
+            course=self.course,
+            learner_registration=self.registration,
+            progress_percentage=0,
+        )
+        attempt = CourseFormAttemptFactory(
+            course_progress=self.record,
+            collection_item=ContentCollectionItem.objects.get(
+                collection_id=self.course.pk, child_id=self.form.pk
+            ),
+            form=self.form,
+        )
+        self.sitting: FormProgress = attempt.form_progress
+        answer = QuestionAnswerFactory(
+            form_progress=self.sitting, question=self.question
+        )
+        answer.selected_options.add(self.right)
+
+    def restart(self) -> LearnerCourseRegistration:
+        return restart_course(
+            self.learner, self.course, actor=UserFactory(), reason="Fresh start"
+        )
+
+
+@pytest.fixture
+def timed_quiz_world(course_with_scored_quiz) -> _TimedQuizWorld:
+    return _TimedQuizWorld(course_with_scored_quiz())
+
+
+def test_a_restart_completes_the_open_sitting_of_the_earlier_run_with_a_score(
+    timed_quiz_world: _TimedQuizWorld,
+) -> None:
+    timed_quiz_world.restart()
+
+    sitting = FormProgress._base_manager.get(pk=timed_quiz_world.sitting.pk)
+    assert sitting.completion_reason == CompletionReason.COURSE_RESTARTED
+    assert sitting.completed_time is not None
+    assert sitting.scores == {"score": 1, "max_score": 1}
+    assert sitting.answers.count() == 1
+
+
+def test_closing_the_open_sitting_leaves_the_earlier_run_row_as_it_was(
+    timed_quiz_world: _TimedQuizWorld,
+) -> None:
+    before = _row(CourseProgress, timed_quiz_world.record.pk)
+
+    timed_quiz_world.restart()
+
+    assert _row(CourseProgress, timed_quiz_world.record.pk) == before
+
+
+def test_the_sweep_changes_nothing_on_an_earlier_run_after_a_restart(
+    timed_quiz_world: _TimedQuizWorld,
+) -> None:
+    timed_quiz_world.restart()
+    sitting_before = _row(FormProgress, timed_quiz_world.sitting.pk)
+    record_before = _row(CourseProgress, timed_quiz_world.record.pk)
+
+    with time_machine.travel(timezone.now() + timedelta(hours=3), tick=False):
+        sweep = complete_expired_sittings()
+
+    assert sweep.completed == 0
+    assert _row(FormProgress, timed_quiz_world.sitting.pk) == sitting_before
+    assert _row(CourseProgress, timed_quiz_world.record.pk) == record_before
+
+
+def test_a_sitting_the_learner_already_finished_keeps_its_reason(
+    timed_quiz_world: _TimedQuizWorld,
+) -> None:
+    timed_quiz_world.sitting.complete()
+
+    timed_quiz_world.restart()
+
+    sitting = FormProgress._base_manager.get(pk=timed_quiz_world.sitting.pk)
+    assert sitting.completion_reason == CompletionReason.LEARNER_SUBMITTED

@@ -2,9 +2,11 @@ from __future__ import annotations
 
 import contextlib
 import uuid
+from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 from enum import StrEnum
+from functools import wraps
 from math import ceil
 from typing import TYPE_CHECKING, cast
 
@@ -133,9 +135,11 @@ from freedom_ls.learner_progress.models import (
     TopicProgress,
 )
 from freedom_ls.learner_progress.queries import (
+    EarlierRunError,
     completed_collection_item_ids,
     course_progress_by_course_for,
     course_progress_for,
+    require_current_run,
 )
 from freedom_ls.learner_progress.utils import ensure_course_progress_record
 from freedom_ls.organisations.utils import get_default_organisation
@@ -1230,6 +1234,35 @@ class PlayerRoute(StrEnum):
     REVISION = "revision"
 
 
+EARLIER_RUN_MESSAGE = "This course was restarted. Open it again to continue."
+
+
+def refuse_earlier_run[**P](
+    view: Callable[P, HttpResponse],
+) -> Callable[P, HttpResponse]:
+    """Answer a write that reached a run a restart has closed.
+
+    Every learner view resolves the record from the course, so this only meets
+    a request that was in flight when a restart committed. An HTMX post gets a
+    422 its target can show; any other request goes to the course home, which
+    resolves the new run.
+    """
+
+    @wraps(view)
+    def wrapper(*args: P.args, **kwargs: P.kwargs) -> HttpResponse:
+        request = cast("HttpRequest", args[0])
+        try:
+            return view(*args, **kwargs)
+        except EarlierRunError:
+            if request.headers.get("HX-Request") == "true":
+                return HttpResponse(EARLIER_RUN_MESSAGE, status=422)
+            return redirect(
+                "learner_interface:course_home", course_slug=kwargs["course_slug"]
+            )
+
+    return wrapper
+
+
 def _course_access_decision(user: RequestUser, course: Course) -> CourseAccessDecision:
     """A retired or hidden course 404s before the backend is asked, so a redirect never confirms it exists."""
     raise_404_if_unavailable(user, course)
@@ -1318,6 +1351,7 @@ def _save_page_and_complete(
         # Record first, then sitting: the order start_attempt takes them in.
         # complete()'s receivers write the record while the sitting is held.
         CourseProgress.objects.select_for_update().get(pk=course_progress.pk)
+        require_current_run(course_progress)
         locked = FormProgress.objects.select_for_update(of=("self",)).get(pk=sitting.pk)
         if not in_window(locked, now):
             return False
@@ -1751,6 +1785,7 @@ def presence_auto_exit(
 
 
 @login_required
+@refuse_earlier_run
 def view_course_item(request, course_slug, index):
     course = get_object_or_404(Course, slug=course_slug)
     # Hidden-course 404 plus the content-access gate. Closes the hole where an
@@ -1903,6 +1938,8 @@ def view_course_item(request, course_slug, index):
     # background percentage recalculation never looks like a visit. started_at
     # is stamped once, on first content access, and never re-stamped.
     if course_progress is not None and not paused:
+        # Before the touch below and every write view_topic and view_form make.
+        require_current_run(course_progress)
         now = timezone.now()
         course_progress.last_accessed_item = current_collection_item
         course_progress.last_accessed_time = now
@@ -2353,6 +2390,7 @@ def _form_page_redirect(
 
 
 @login_required
+@refuse_earlier_run
 def form_start(request: HttpRequest, course_slug: str, index: int) -> HttpResponse:
     """Start or resume a form for the current user."""
 
@@ -2405,6 +2443,7 @@ def form_start(request: HttpRequest, course_slug: str, index: int) -> HttpRespon
 
 
 @login_required
+@refuse_earlier_run
 def form_declaration(
     request: HttpRequest, course_slug: str, index: int
 ) -> HttpResponse:
@@ -2604,6 +2643,7 @@ def _render_form_fill_page(
 
 
 @login_required
+@refuse_earlier_run
 def form_fill_page(
     request: HttpRequest, course_slug: str, index: int, page_number: int
 ) -> HttpResponse:
@@ -2700,6 +2740,7 @@ def form_fill_page(
 
     submission = PageSubmission()
     if request.method == "POST":
+        require_current_run(cast("CourseProgress", course_progress))
         submission = submit_page(current, request.POST, form_progress)
         # The answers just saved can change which pages come next, and so what
         # a rejected page's count and page-jump nav show.
@@ -3404,6 +3445,7 @@ def course_revision_start(request: HttpRequest, course_slug: str) -> HttpRespons
 
 @login_required
 @require_POST
+@refuse_earlier_run
 def partial_course_revision_answer(
     request: HttpRequest, course_slug: str
 ) -> HttpResponse:
@@ -3413,6 +3455,7 @@ def partial_course_revision_answer(
         # Not a plain redirect: htmx would draw the page it lands on inside the card.
         return _revision_redirect(request, gate.url)
     course, record = gate
+    require_current_run(record)
     state = _revision_state(request, course)
     if state is None:
         return _revision_page_redirect(request, course)
@@ -3479,6 +3522,7 @@ def partial_course_revision_next(
 
 
 @login_required
+@refuse_earlier_run
 def course_finish(request, course_slug):
     """Mark the course progress as complete for this user and render a completion page."""
 
@@ -3499,6 +3543,7 @@ def course_finish(request, course_slug):
     course_progress = _ensure_player_course_progress(request.user, course)
     if course_progress is None:
         raise Http404("No course progress record for this learner and course.")
+    require_current_run(course_progress)
 
     # Mark as complete if not already. A course is complete when every item in
     # it is, so an unread topic or an unpassed quiz withholds the completion —
@@ -3577,6 +3622,7 @@ def _posted_page(path: SittingPath, post_data: QueryDict) -> CurrentPage | None:
 
 @login_required
 @require_POST
+@refuse_earlier_run
 def form_submit_and_exit(
     request: HttpRequest, course_slug: str, index: int
 ) -> HttpResponse:
@@ -3647,6 +3693,8 @@ def form_submit_and_exit(
     # saved (resumable), not scored, so never finalise one here — send the
     # learner back to the form start screen instead.
     course_progress = _ensure_player_course_progress(request.user, course)
+    if course_progress is not None:
+        require_current_run(course_progress)
     # A closed form, or one whose learner's access has ended, can no longer be
     # continued, so its open attempt is finalised whatever its exit strategy; the
     # learner would otherwise be stuck with it.
@@ -3740,6 +3788,7 @@ if TYPE_CHECKING:
 
 @login_required
 @require_POST
+@refuse_earlier_run
 def partial_course_revision_guessed(
     request: HttpRequest, course_slug: str
 ) -> HttpResponse:
@@ -3749,6 +3798,7 @@ def partial_course_revision_guessed(
         # Not a plain redirect: htmx would draw the page it lands on inside the card.
         return _revision_redirect(request, gate.url)
     course, record = gate
+    require_current_run(record)
     state = _revision_state(request, course)
     if state is None:
         return _revision_page_redirect(request, course)

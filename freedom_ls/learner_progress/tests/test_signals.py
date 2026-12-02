@@ -51,6 +51,7 @@ from freedom_ls.learner_progress.factories import (
     TopicProgressFactory,
 )
 from freedom_ls.learner_progress.models import CourseProgress, TopicProgress
+from freedom_ls.learner_progress.queries import course_progress_for
 from freedom_ls.learner_progress.signals import _ensure_and_announce
 from freedom_ls.learner_progress.tests.helpers import (
     age_updated_at,
@@ -1560,3 +1561,27 @@ def test_completing_the_new_run_fires_course_completed_with_the_new_records_id(
         "course.completed",
         str(new_record.pk),
     )
+
+
+@pytest.mark.django_db
+def test_a_content_change_recalculates_the_current_run_and_leaves_the_earlier_run(
+    mock_site_context: object,
+) -> None:
+    course, earlier, kept, retiring = _course_with_two_topics_one_completed()
+    restart_course(earlier.learner, course, actor=UserFactory(), reason="Fresh start")
+    current = course_progress_for(earlier.learner.user, course)
+    assert current is not None
+    TopicProgressFactory(
+        course_progress=current,
+        collection_item=ContentCollectionItem.objects.get(child_id=kept.pk),
+        topic=kept,
+        complete_time=timezone.now(),
+    )
+    before = CourseProgress._base_manager.filter(pk=earlier.pk).values().get()
+    retire(retiring)
+
+    course_retirement_changed.send(sender=Course, site=course.site, course=course)
+
+    current.refresh_from_db()
+    assert current.progress_percentage == 100
+    assert CourseProgress._base_manager.filter(pk=earlier.pk).values().get() == before
