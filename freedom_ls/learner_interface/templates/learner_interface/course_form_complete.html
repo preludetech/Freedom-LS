@@ -71,7 +71,10 @@
 
             </div>
 
-            {% include "learner_interface/partials/attempt_decision.html" with page="results" item_class="mb-8" %}
+            {% comment %}A closed quiz or ended access rules out any further sitting, so nothing here applies.{% endcomment %}
+            {% if not access_ended and not item_closed %}
+                {% include "learner_interface/partials/attempt_decision.html" with page="results" item_class="mb-8" %}
+            {% endif %}
 
             {% comment %}Score ring + fraction{% endcomment %}
             {% if percentage is not None %}

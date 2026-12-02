@@ -930,6 +930,20 @@ def test_an_invalid_retry_wait_minutes_is_rejected(value: list[object]) -> None:
         Form.model_validate(_quiz_with_limit(retry_wait_minutes=value))
 
 
+def test_a_retry_wait_of_one_year_is_accepted() -> None:
+    form = Form.model_validate(_quiz_with_limit(retry_wait_minutes=[525600]))
+
+    assert form.retry_wait_minutes == [525600]
+
+
+def test_a_retry_wait_longer_than_one_year_is_rejected() -> None:
+    with pytest.raises(
+        ValidationError,
+        match="retry_wait_minutes entries must be at most 525600",
+    ):
+        Form.model_validate(_quiz_with_limit(retry_wait_minutes=[5, 525601]))
+
+
 def test_a_wait_list_without_a_cap_is_accepted() -> None:
     form = Form.model_validate(_quiz_with_limit(retry_wait_minutes=[5], max_attempts=0))
 

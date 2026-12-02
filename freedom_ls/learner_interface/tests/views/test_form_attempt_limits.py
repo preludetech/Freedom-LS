@@ -132,6 +132,36 @@ def test_the_start_page_at_the_cap_says_no_attempts_are_left_and_offers_no_retry
 
 
 @pytest.mark.django_db
+def test_the_start_page_with_an_open_sitting_at_the_cap_offers_continue_and_no_refusal(
+    capped_course: tuple[Course, Form, User], client: Client
+) -> None:
+    """The cap was lowered under an open sitting: the learner resumes it."""
+    course, form, user = capped_course
+    _use_up_sittings(course, user, form, MAX_ATTEMPTS)
+    form_attempt(course, user, form)
+
+    testids = _testids(client.get(_start_page_url(course)))
+
+    assert "continue-form-button" in testids
+    assert "attempt-no-attempts-left" not in testids
+
+
+@pytest.mark.django_db
+def test_the_start_page_past_the_cap_counts_the_sittings_used(
+    capped_course: tuple[Course, Form, User], client: Client
+) -> None:
+    """The cap was lowered below the sittings already completed."""
+    course, form, user = capped_course
+    _use_up_sittings(course, user, form, MAX_ATTEMPTS + 1)
+
+    response = client.get(_start_page_url(course))
+
+    tree = lxml.html.fromstring(response.content)
+    callout = tree.xpath("//*[@data-testid='attempt-no-attempts-left']")[0]
+    assert f"You have used all {MAX_ATTEMPTS + 1} attempts." in callout.text_content()
+
+
+@pytest.mark.django_db
 def test_the_start_page_with_sittings_left_shows_the_count_and_try_again(
     capped_course: tuple[Course, Form, User], client: Client
 ) -> None:

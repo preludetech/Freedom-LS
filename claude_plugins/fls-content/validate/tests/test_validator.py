@@ -1001,7 +1001,7 @@ def test_a_quiz_knob_on_a_non_quiz_form_fails(
 
 def test_a_quiz_with_attempt_limit_and_retry_waits_validates(tmp_path: Path) -> None:
     form_dir = write_shuffle_form(
-        tmp_path, QUIZ_HEADER + "max_attempts: 3\nretry_wait_minutes: [60, 120]\n"
+        tmp_path, QUIZ_HEADER + "max_attempts: 3\nretry_wait_minutes: [60, 525600]\n"
     )
 
     result = run_validator(form_dir)
@@ -1014,6 +1014,10 @@ def test_a_quiz_with_attempt_limit_and_retry_waits_validates(tmp_path: Path) -> 
     [
         ("retry_wait_minutes: [0]", "retry_wait_minutes entries must be at least 1"),
         ("retry_wait_minutes: [-5]", "retry_wait_minutes entries must be at least 1"),
+        (
+            "retry_wait_minutes: [525601]",
+            "retry_wait_minutes entries must be at most 525600",
+        ),
         ("retry_wait_minutes: [true]", "retry_wait_minutes"),
         ("retry_wait_minutes: [1.5]", "retry_wait_minutes"),
         ("retry_wait_minutes: []", "retry_wait_minutes must not be an empty list"),

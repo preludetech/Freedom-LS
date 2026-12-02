@@ -1003,6 +1003,9 @@ GROUP_DESCRIPTION = (
     "together, in authored order, when the page's questions shuffle. QUIZ forms only"
 )
 
+# One year. A longer wait overflows the datetime it is added to.
+MAX_RETRY_WAIT_MINUTES = 525_600
+
 
 class Form(
     BaseContentModel,
@@ -1070,7 +1073,7 @@ class Form(
         description=(
             "QUIZ only. Minutes a learner waits after a failed sitting before the next one may start. "
             "Entry N applies after the Nth failed sitting, and the last entry repeats for every failure "
-            "after the list runs out. Each entry is at least 1. Default none (no wait)."
+            "after the list runs out. Each entry is from 1 to 525600 (one year). Default none (no wait)."
         ),
     )
     declaration_text: str = Field(
@@ -1122,6 +1125,10 @@ class Form(
         if any(wait < 1 for wait in self.retry_wait_minutes):
             raise ValueError(
                 f"retry_wait_minutes entries must be at least 1 (in {self.file_path})"
+            )
+        if any(wait > MAX_RETRY_WAIT_MINUTES for wait in self.retry_wait_minutes):
+            raise ValueError(
+                f"retry_wait_minutes entries must be at most {MAX_RETRY_WAIT_MINUTES} (one year) (in {self.file_path})"
             )
         if (
             "retry_wait_minutes" in self.model_fields_set

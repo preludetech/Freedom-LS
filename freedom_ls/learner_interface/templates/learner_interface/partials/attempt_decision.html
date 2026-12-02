@@ -1,26 +1,27 @@
 {% comment %}
 What an attempt-limited quiz tells the learner about their sittings: the count,
 and why a new one cannot start. Reads attempt_decision (None for any other
-form, which renders nothing), page ("start" or "results"), paused and
-item_class. No wrapper element: a branch that has nothing to say emits nothing,
+form, which renders nothing), page ("start" or "results"), paused,
+sitting_open and item_class. While a sitting is open the learner resumes it,
+so only the count shows. No wrapper element: a branch that has nothing to say emits nothing,
 and the including page spaces what is emitted.
 {% endcomment %}
 {% load time_tags %}
 {% if attempt_decision %}
-    {% if attempt_decision.refusal == "passed" %}
+    {% if attempt_decision.refusal == "passed" and not sitting_open %}
         {% if page == "start" %}
             <p class="text-left text-muted {{ item_class }}" data-testid="attempt-passed-note">You passed this quiz, so it can't be retaken.</p>
         {% endif %}
-    {% elif attempt_decision.refusal == "no_attempts_left" %}
+    {% elif attempt_decision.refusal == "no_attempts_left" and not sitting_open %}
         <c-callout tone="warning" title="No attempts left" class="text-left {{ item_class }}" data-testid="attempt-no-attempts-left">
-            You have used all {{ attempt_decision.max_attempts }} attempts.
+            You have used all {{ attempt_decision.used }} attempts.
         </c-callout>
     {% elif attempt_decision.max_attempts %}
         <p class="text-left text-muted {{ item_class }}" data-testid="attempt-count">
             Attempts: {{ attempt_decision.used }} of {{ attempt_decision.max_attempts }} used, {{ attempt_decision.left }} left.
         </p>
     {% endif %}
-    {% if attempt_decision.refusal == "waiting" and not paused %}
+    {% if attempt_decision.refusal == "waiting" and not paused and not sitting_open %}
         <div x-data="attemptCountdown"
              class="text-left {{ item_class }}"
              data-remaining-seconds="{{ attempt_decision.remaining_seconds }}"

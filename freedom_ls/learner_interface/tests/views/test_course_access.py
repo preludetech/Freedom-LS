@@ -1373,6 +1373,34 @@ def test_failed_results_tell_an_ended_learner_their_access_ended(
 
 @pytest.mark.django_db
 @time_machine.travel(AFTER_END, tick=False)
+def test_failed_results_show_an_ended_learner_no_attempt_count_or_wait(
+    mock_site_context,
+):
+    course, form = _ended_course()
+    form.strategy = FormStrategy.QUIZ
+    form.quiz_pass_percentage = 70
+    form.max_attempts = 2
+    form.retry_wait_minutes = [525600]
+    form.save()
+    user, _record, client = _ended_learner(course)
+    form_attempt(
+        course,
+        user,
+        form,
+        completed_time=REGISTERED_AT,
+        scores={"score": 1, "max_score": 2},
+    )
+
+    content = client.get(_player_urls(course)["course_form_complete"]).content.decode()
+
+    assert "Your access to this course has ended." in content
+    for testid in ("attempt-count", "attempt-no-attempts-left", "attempt-wait-reason"):
+        assert f'data-testid="{testid}"' not in content
+    assert "You can try again" not in content
+
+
+@pytest.mark.django_db
+@time_machine.travel(AFTER_END, tick=False)
 def test_the_results_page_shows_no_outline_or_next_step_to_an_ended_learner_who_keeps_nothing(
     mock_site_context,
 ):

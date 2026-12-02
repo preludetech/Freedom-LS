@@ -4418,6 +4418,25 @@ def test_results_page_of_a_closed_failed_quiz_says_it_cannot_be_retaken(
     assert "try again" not in content
 
 
+@pytest.mark.django_db
+@time_machine.travel(AFTER_CLOSE, tick=False)
+def test_results_page_of_a_closed_failed_quiz_shows_no_attempt_count_or_wait(
+    mock_site_context, client
+):
+    course = _closed_quiz_with_failed_sitting(client)
+    form = course.items.get().child
+    form.max_attempts = 2
+    form.retry_wait_minutes = [525600]
+    form.save()
+
+    content = client.get(_complete_url(course)).content.decode()
+
+    assert "This quiz has closed, so it can't be retaken." in content
+    for testid in ("attempt-count", "attempt-no-attempts-left", "attempt-wait-reason"):
+        assert f'data-testid="{testid}"' not in content
+    assert "You can try again" not in content
+
+
 def _closed_quiz_with_failed_sitting_then_a_topic(client: Client) -> Course:
     """The closed, failed quiz with a topic after it that the failure keeps locked."""
     course = _closed_quiz_with_failed_sitting(client)
