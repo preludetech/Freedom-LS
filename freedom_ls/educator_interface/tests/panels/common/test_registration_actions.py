@@ -13,6 +13,7 @@ from django.contrib.sites.models import Site
 from django.db.models import QuerySet
 from django.http import Http404, HttpResponse
 from django.test import RequestFactory
+from django.utils import timezone
 
 from freedom_ls.accounts.factories import UserFactory
 from freedom_ls.content_engine.factories import CourseFactory
@@ -196,6 +197,28 @@ def test_a_learner_registration_of_the_wrong_state_is_a_404(
     learner = LearnerFactory()
     registration = LearnerCourseRegistrationFactory(
         learner=learner, is_active=is_active
+    )
+
+    with pytest.raises(Http404):
+        action().get_row_object(_learner_ctx(learner, registration.pk))
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize(
+    ("action", "is_active"),
+    [(_OneLearnerDeactivation, True), (_OneLearnerReactivation, False)],
+)
+def test_a_superseded_learner_registration_is_a_404(
+    mock_site_context: Site,
+    action: type[LearnerRegistrationDeactivation | LearnerRegistrationReactivation],
+    is_active: bool,
+) -> None:
+    learner = LearnerFactory()
+    registration = LearnerCourseRegistrationFactory(
+        learner=learner, is_active=is_active
+    )
+    LearnerCourseRegistration.objects.filter(pk=registration.pk).update(
+        superseded_at=timezone.now()
     )
 
     with pytest.raises(Http404):

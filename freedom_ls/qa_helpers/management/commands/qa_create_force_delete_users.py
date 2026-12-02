@@ -206,7 +206,7 @@ def _ensure_cohort(site: Site, organisation: Organisation) -> Cohort:
 def _ensure_registration(learner: Learner, course: Course) -> CourseProgress:
     """The learner's registration and its record, minted now rather than on commit."""
     registration = LearnerCourseRegistration._base_manager.filter(
-        learner=learner, course=course
+        superseded_at__isnull=True, learner=learner, course=course
     ).first()
     if registration is None:
         registration = cast(
