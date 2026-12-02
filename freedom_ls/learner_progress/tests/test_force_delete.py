@@ -21,6 +21,7 @@ from freedom_ls.accounts import admin as accounts_admin
 from freedom_ls.accounts.factories import LegalConsentFactory, UserFactory
 from freedom_ls.accounts.models import LegalConsent, User
 from freedom_ls.audit_log.models import AuditLogEntry
+from freedom_ls.content_engine.factories import CourseFactory
 from freedom_ls.form_engine.factories import (
     FormProgressFactory,
     QuestionAnswerFactory,
@@ -35,8 +36,10 @@ from freedom_ls.form_engine.models import (
 from freedom_ls.learner_management.factories import (
     CohortFactory,
     CohortMembershipFactory,
+    LearnerCourseRegistrationFactory,
     LearnerFactory,
 )
+from freedom_ls.learner_management.learner_actions import restart_course
 from freedom_ls.learner_management.models import (
     CohortMembership,
     Learner,
@@ -660,3 +663,23 @@ def test_force_delete_of_learners_already_deleted_returns_zero(
 
     assert _delete_learners([gone], request_for, actor) == 0
     assert not AuditLogEntry.unscoped.exists()
+
+
+def test_force_delete_of_a_learner_with_a_restart_chain_takes_every_run(
+    mock_site_context: Site, request_for: HttpRequest, actor: User
+) -> None:
+    learner: Learner = LearnerFactory()
+    course = CourseFactory()
+    registration = LearnerCourseRegistrationFactory(learner=learner, course=course)
+    CourseProgressFactory(
+        learner=learner, course=course, learner_registration=registration
+    )
+    restart_course(learner, course, actor=actor, reason="Again")
+    restart_course(learner, course, actor=actor, reason="Once more")
+
+    count = _delete_learners([learner], request_for, actor)
+
+    assert count == 1
+    assert not LearnerCourseRegistration._base_manager.filter(
+        learner_id=learner.pk
+    ).exists()
