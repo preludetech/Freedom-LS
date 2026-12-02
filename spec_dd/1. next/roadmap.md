@@ -11,7 +11,6 @@ Priority: 🔴 High · 🟠 Medium · 🟡 Low · ⚪ Priority not set
 
 ### In progress
 
-- 🔴 High · `sacaa-compliance-assessment-controls-2-attempt-limits` (SACAA compliance)
 - 🔴 High · `sacaa-compliance-assessment-controls-4-inactivity-auto-exit` (SACAA compliance)
 - 🔴 High · `sacaa-compliance-assessment-controls-7-course-restart` (SACAA compliance)
 - 🔴 High · `extract_panels_framework-5-package-and-install` (Panel framework extraction)
@@ -84,7 +83,6 @@ Learner record retention, question versions and access, and assessment controls,
 
 ### In progress
 
-- `sacaa-compliance-assessment-controls-2-attempt-limits` — **in progress** — Quizzes cap attempts and set escalating waits between failed attempts, enforced at the start gate. Collides with `sacaa-compliance-assessment-controls-5-test-disturbance`.
 - `sacaa-compliance-assessment-controls-7-course-restart` — **in progress** — Staff restart a learner's course with a reason; the earlier run is kept read-only.
 - `sacaa-compliance-assessment-controls-4-inactivity-auto-exit` — **in progress** — Topics, forms and course parts require interaction every N minutes, warn, then exit to the dashboard or log out.
 
