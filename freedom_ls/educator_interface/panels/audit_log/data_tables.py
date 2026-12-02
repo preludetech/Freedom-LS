@@ -124,6 +124,7 @@ class AuditLogEntryTable(DataTable):
 
     page_size = 25
     card_template_name = "educator_interface/partials/audit_log_card.html"
+    cards_when_narrow = True
     default_sort = "-created_at"
     noun = "entries"
     noun_singular = "entry"
