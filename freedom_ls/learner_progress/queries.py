@@ -62,6 +62,23 @@ def require_current_run(record: CourseProgress) -> None:
         raise EarlierRunError
 
 
+def update_current_run(record: CourseProgress, **values: object) -> None:
+    """Write fields to a run in one statement that matches only a current run.
+
+    Same guarantee as require_current_run followed by a save, without the extra
+    query: a run a restart has closed matches nothing, and raises.
+    """
+    written = (
+        CourseProgress._base_manager.filter(pk=record.pk)
+        .exclude(earlier_run_expression())
+        .update(**values)
+    )
+    if not written:
+        raise EarlierRunError
+    for field, value in values.items():
+        setattr(record, field, value)
+
+
 def started_course_exists(learner: OuterRef | UUID, course: OuterRef | UUID) -> Exists:
     """Whether the learner has started the course, from any registration's record.
 
