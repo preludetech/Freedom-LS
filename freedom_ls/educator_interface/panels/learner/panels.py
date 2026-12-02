@@ -18,6 +18,7 @@ from freedom_ls.educator_interface.panels.learner.actions import (
     EditLearnerNameAction,
     RegisterLearnerForCourseAction,
     ResendSetupEmailAction,
+    RestartCourseAction,
     learner_state_actions,
 )
 from freedom_ls.educator_interface.panels.learner.last_active import last_active_text
@@ -123,7 +124,7 @@ class LearnerCoursesPanel(Panel):
 
     def get_actions(self) -> list[PanelAction]:
         # Register for a course sits with the registrations it adds to.
-        return [RegisterLearnerForCourseAction()]
+        return [RegisterLearnerForCourseAction(), RestartCourseAction()]
 
     def get_context_data(self) -> dict[str, object]:
         learner = cast(Learner, self.instance)

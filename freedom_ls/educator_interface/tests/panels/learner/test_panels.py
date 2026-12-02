@@ -152,7 +152,7 @@ class TestLearnerCoursesPanel:
         (card_list,) = document.cssselect("ul[data-row-cards]")
         assert "list-none" in card_list.get("class").split()
 
-    def test_two_registrations_render_two_rows_under_the_five_column_headings(
+    def test_two_registrations_render_two_rows_under_the_six_column_headings(
         self, logged_in_client
     ):
         learner = LearnerFactory()
@@ -168,7 +168,14 @@ class TestLearnerCoursesPanel:
 
         (table,) = document.cssselect("table")
         headings = [th.text_content().strip() for th in table.cssselect("thead th")]
-        assert headings == ["Course", "Status", "Progress", "Items", "Last completed"]
+        assert headings == [
+            "Course",
+            "Status",
+            "Progress",
+            "Items",
+            "Last completed",
+            "Actions",
+        ]
         assert len(table.cssselect("tbody tr")) == 2
 
     def test_the_courses_table_has_a_caption_naming_the_learner(self, logged_in_client):
@@ -991,3 +998,58 @@ class TestEarlierRunsOnTheCoursesTab:
             rows = _rows(client, learner)
 
         assert len(rows) == 3
+
+
+def _restart_triggers(document: lxml.html.HtmlElement) -> list[lxml.html.HtmlElement]:
+    return [
+        button
+        for button in document.cssselect("button[hx-get]")
+        if "restart_course" in (button.get("hx-get") or "")
+    ]
+
+
+@pytest.mark.django_db
+class TestRestartTriggerOnTheCoursesTab:
+    def test_each_current_run_has_one_trigger_naming_its_course(
+        self, logged_in_client: Callable[[User], Client]
+    ) -> None:
+        learner = LearnerFactory()
+        for title in ("Algebra", "Biology"):
+            LearnerCourseRegistrationFactory(
+                learner=learner, course=CourseFactory(title=title)
+            )
+        client = logged_in_client(_org_admin(learner.organisation))
+
+        document = lxml.html.fromstring(
+            _courses_panel_html(client, learner.organisation.slug, learner)
+        )
+
+        table_triggers = _restart_triggers(document.cssselect("table")[0])
+        assert sorted(t.get("aria-label") for t in table_triggers) == [
+            "Restart Algebra",
+            "Restart Biology",
+        ]
+
+    def test_a_restarted_learner_at_zero_percent_still_has_the_trigger(
+        self, logged_in_client: Callable[[User], Client]
+    ) -> None:
+        earlier = earlier_run_record(cohort=False)
+        learner = earlier.learner
+        client = logged_in_client(_org_admin(learner.organisation))
+
+        document = lxml.html.fromstring(
+            _courses_panel_html(client, learner.organisation.slug, learner)
+        )
+
+        (trigger,) = _restart_triggers(document.cssselect("table")[0])
+        assert trigger.get("aria-label") == f"Restart {earlier.course.title}"
+
+    def test_an_earlier_run_row_has_no_trigger(
+        self, logged_in_client: Callable[[User], Client]
+    ) -> None:
+        earlier = earlier_run_record(cohort=False)
+        client = logged_in_client(_org_admin(earlier.learner.organisation))
+
+        _current_row, earlier_row = _rows(client, earlier.learner)
+
+        assert _restart_triggers(earlier_row) == []

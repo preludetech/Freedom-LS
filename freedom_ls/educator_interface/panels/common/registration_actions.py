@@ -8,10 +8,11 @@ from __future__ import annotations
 from typing import cast
 
 from django.db.models import QuerySet
-from django.http import HttpResponse
+from django.http import Http404, HttpResponse
 from django.shortcuts import render
 
 from freedom_ls.accounts.models import User
+from freedom_ls.content_engine.models import Course
 from freedom_ls.educator_interface.events import LEARNER_CHANGED, REGISTRATION_CHANGED
 from freedom_ls.educator_interface.panels.common.actions import (
     inactive_cohort_response,
@@ -19,9 +20,14 @@ from freedom_ls.educator_interface.panels.common.actions import (
 from freedom_ls.educator_interface.panels.common.request import (
     OrganisationScopedRequest,
 )
+from freedom_ls.educator_interface.panels.learner.quick_view import (
+    visible_registrations_with_progress,
+)
 from freedom_ls.learner_management.learner_actions import (
+    CourseRestartError,
     deactivate_registration,
     register_for_course,
+    restart_course,
 )
 from freedom_ls.learner_management.models import (
     CohortCourseRegistration,
@@ -35,13 +41,16 @@ from freedom_ls.learner_management.queries import (
     cohort_learner_count,
     cohorts_visible_to,
     is_course_available_to_organisation,
+    learner_for_course,
     members_keeping_access,
     other_grants_for,
 )
 from freedom_ls.learner_management.utils import deactivate_cohort_registration
+from freedom_ls.learner_progress.queries import LearnerRegistrationProgress
 from freedom_ls.organisations.utils import get_default_organisation
 from freedom_ls.panel_framework.actions import (
     ConfirmAction,
+    ReasonMixin,
     changed_response,
     count_noun,
     join_prose,
@@ -57,6 +66,7 @@ __all__ = [
     "CohortRegistrationDeactivation",
     "LearnerRegistrationDeactivation",
     "LearnerRegistrationReactivation",
+    "LearnerRestart",
     "registration_changed_response",
 ]
 
@@ -268,4 +278,108 @@ class LearnerRegistrationReactivation(ConfirmAction):
             # The course may have gained organisations since the registration
             # was made, leaving it closed to this learner's organisation.
             return self._refused(ctx, str(error))
+        return registration_changed_response(learner)
+
+
+class LearnerRestart(ReasonMixin, ConfirmAction):
+    """Restarts one learner's current run of one course, after confirmation.
+    The course travels as the row parameter, so one dialog serves an
+    individual and a cohort run. A subclass says which learner."""
+
+    label = "Restart course"
+    action_name = "restart_course"
+    renders_in_footer = False
+    capability = CHANGE_LEARNER_REGISTRATION
+    reason_required = True
+    confirm_label = "Restart course"
+    confirm_variant = "error"
+    loading_text = "Restarting…"
+    template_name = "educator_interface/modal/restart_course_confirmation.html"
+    row_param = "course"
+
+    def learner(self, ctx: PanelContext) -> Learner:
+        raise NotImplementedError
+
+    def _visible_runs(self, ctx: PanelContext) -> list[LearnerRegistrationProgress]:
+        learner = self.learner(ctx)
+        request = cast(OrganisationScopedRequest, ctx.request)
+        return ctx.once(
+            (type(self), ctx.base_url, "visible_runs", learner.pk),
+            lambda: visible_registrations_with_progress(learner, request),
+        )
+
+    def get_row_queryset(self, ctx: PanelContext) -> QuerySet[Course]:
+        # The courses of the learner's current runs that this viewer may see:
+        # the registrations the Courses tab lists for them, and no others.
+        return Course.objects.filter(
+            pk__in=[entry.course.pk for entry in self._visible_runs(ctx)]
+        )
+
+    def _current_run(
+        self, ctx: PanelContext
+    ) -> tuple[LearnerCourseRegistration | CohortCourseRegistration, int | None]:
+        """The registration that is the learner's current run of the course, and
+        how far through it they are (None before any progress exists)."""
+        learner = self.learner(ctx)
+        course = cast(Course, self.get_row_object(ctx))
+        resolved = learner_for_course(learner.user, course)
+        if resolved is None:
+            raise Http404
+        percentage = next(
+            (
+                entry.progress_percentage
+                for entry in self._visible_runs(ctx)
+                if entry.registration.pk == resolved.registration.pk
+            ),
+            None,
+        )
+        return resolved.registration, percentage
+
+    def get_title(self, ctx: PanelContext) -> str:
+        request = cast(OrganisationScopedRequest, ctx.request)
+        course = cast(Course, self.get_row_object(ctx))
+        name = self.learner(ctx).user.display_name
+        return f"Restart {name}'s {course.label_for(request.organisation)}?"
+
+    def get_confirm_context(self, ctx: PanelContext) -> dict[str, object]:
+        learner = self.learner(ctx)
+        registration, percentage = self._current_run(ctx)
+        return {
+            "learner": learner,
+            "course": self.get_row_object(ctx),
+            "cohort": (
+                registration.cohort
+                if isinstance(registration, CohortCourseRegistration)
+                else None
+            ),
+            "percentage": percentage,
+            "is_own_course": ctx.request.user.pk == learner.user_id,
+        }
+
+    def get_hidden_fields(self, ctx: PanelContext) -> dict[str, str]:
+        # The registration the dialog was opened on travels with the form, so a
+        # submit can tell that the run was restarted in the meantime.
+        registration, _ = self._current_run(ctx)
+        return {
+            **super().get_hidden_fields(ctx),
+            "current_registration": str(registration.pk),
+        }
+
+    def handle_confirmed_submit(self, ctx: PanelContext) -> HttpResponse:
+        learner = self.learner(ctx)
+        course = cast(Course, self.get_row_object(ctx))
+        posted = ctx.request.POST.get("current_registration", "")
+        resolved = learner_for_course(learner.user, course)
+        if resolved is None or str(resolved.registration.pk) != posted:
+            return self.refuse(
+                ctx,
+                "This course was already restarted.",
+                title="Course already restarted",
+            )
+        try:
+            restart_course(
+                learner, course, actor=cast("User", ctx.request.user), reason=ctx.reason
+            )
+        except (CourseRestartError, CourseNotOpenError) as error:
+            return self.refuse(ctx, str(error), title="Cannot restart this course")
         return registration_changed_response(learner)

@@ -1,0 +1,28 @@
+{% extends "panel_framework/modal/confirm.html" %}
+{% comment %}
+The dialog a RestartCourseAction's GET returns. Context: learner, course,
+cohort (None for an individual run), percentage (None before any progress),
+is_own_course (the viewer is the learner), reason_form, and refusal on a 422
+re-render. A viewer restarting their own course is addressed as "you" and is
+not told a notification goes out, because none is raised for them.
+{% endcomment %}
+
+{% block body %}
+    {% with name=learner.user.display_name %}
+        <p>
+            {% if percentage is None %}
+                {% if is_own_course %}You have{% else %}{{ name }} has{% endif %} not started this course.
+            {% elif percentage >= 100 %}
+                {% if is_own_course %}You have{% else %}{{ name }} has{% endif %} completed this course.
+            {% else %}
+                {% if is_own_course %}You are{% else %}{{ name }} is{% endif %} {{ percentage }}% through this course.
+            {% endif %}
+        </p>
+        <p>{% if is_own_course %}You start{% else %}They start{% endif %} again from the beginning and must complete every item and pass every assessment again. Nothing from this run counts.</p>
+        <p>This run stays readable as an earlier run. Its progress, attempts and answers cannot be changed.</p>
+        <p>Attempt counts, learning time and the deadline clock start again.</p>
+        {% if cohort %}<p>Only {% if is_own_course %}you restart{% else %}{{ name }} restarts{% endif %}. {{ cohort.name }} and its other learners are not changed.</p>{% endif %}
+        {% if not is_own_course %}<p>{{ name }} is told their course was restarted.</p>{% endif %}
+        <p>This cannot be undone.</p>
+    {% endwith %}
+{% endblock body %}
