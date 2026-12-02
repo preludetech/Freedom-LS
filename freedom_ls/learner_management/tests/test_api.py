@@ -21,10 +21,14 @@ from freedom_ls.content_engine.factories import CourseFactory
 from freedom_ls.learner_management.factories import (
     CohortCourseRegistrationFactory,
     CohortFactory,
+    CohortMembershipFactory,
     LearnerCourseRegistrationFactory,
     LearnerFactory,
 )
-from freedom_ls.learner_management.learner_actions import deactivate_registration
+from freedom_ls.learner_management.learner_actions import (
+    deactivate_registration,
+    restart_course,
+)
 from freedom_ls.learner_management.models import (
     CohortCourseRegistration,
     LearnerCourseRegistration,
@@ -51,6 +55,10 @@ LEARNER_EXPECTED_FIELDS = {
     "organisation_name",
     "self_registered",
     "is_active",
+    "start_reason",
+    "superseded_at",
+    "previous_learner_registration_id",
+    "previous_cohort_registration_id",
     "registered_at",
     "updated_at",
 }
@@ -410,3 +418,90 @@ def test_deactivating_a_cohort_registration_shows_up_in_the_next_updated_since_p
     assert [(row["id"], row["is_active"]) for row in body["results"]] == [
         (str(registration.pk), False)
     ]
+
+
+def _row(client, auth, registration):
+    return _detail(client, auth, registration)
+
+
+def test_a_registered_run_has_no_supersession_or_previous_link(client, auth):
+    registration = LearnerCourseRegistrationFactory()
+
+    row = _row(client, auth, registration)
+
+    assert (
+        row["start_reason"],
+        row["superseded_at"],
+        row["previous_learner_registration_id"],
+        row["previous_cohort_registration_id"],
+    ) == ("registered", None, None, None)
+
+
+def test_a_restart_supersedes_the_earlier_registration_and_links_back_to_it(
+    client, auth
+):
+    earlier = LearnerCourseRegistrationFactory()
+    restart = restart_course(
+        earlier.learner, earlier.course, actor=UserFactory(), reason="Fresh start"
+    )
+
+    earlier_row = _row(client, auth, earlier)
+    restart_row = _row(client, auth, restart)
+
+    assert earlier_row["superseded_at"] is not None
+    assert (
+        restart_row["start_reason"],
+        restart_row["superseded_at"],
+        restart_row["previous_learner_registration_id"],
+        restart_row["previous_cohort_registration_id"],
+    ) == ("restarted", None, str(earlier.pk), None)
+
+
+def test_a_restart_from_a_cohort_run_links_to_the_cohort_registration(client, auth):
+    cohort_registration = CohortCourseRegistrationFactory()
+    learner = LearnerFactory(organisation=cohort_registration.cohort.organisation)
+    CohortMembershipFactory(cohort=cohort_registration.cohort, learner=learner)
+    restart = restart_course(
+        learner, cohort_registration.course, actor=UserFactory(), reason="Fresh start"
+    )
+
+    row = _row(client, auth, restart)
+
+    assert (
+        row["start_reason"],
+        row["previous_learner_registration_id"],
+        row["previous_cohort_registration_id"],
+    ) == ("restarted", None, str(cohort_registration.pk))
+
+
+def test_a_superseded_registration_is_listed_and_re_emitted_after_the_restart(
+    client, auth
+):
+    earlier = LearnerCourseRegistrationFactory()
+    LearnerCourseRegistration._base_manager.filter(pk=earlier.pk).update(
+        updated_at=datetime(2020, 1, 1, tzinfo=UTC)
+    )
+    pulled_at = datetime.now(UTC).isoformat().replace("+00:00", "Z")
+
+    restart_course(
+        earlier.learner, earlier.course, actor=UserFactory(), reason="Fresh start"
+    )
+    body = client.get(
+        reverse(LEARNER_LIST_URL_NAME), {"updated_since": pulled_at}, headers=auth
+    ).json()
+
+    assert str(earlier.pk) in [row["id"] for row in body["results"]]
+
+
+def test_the_schema_declares_the_registration_run_fields(client, auth):
+    document = client.get(reverse("api:schema"), headers=auth).json()
+    properties = document["components"]["schemas"]["LearnerCourseRegistrationApi"][
+        "properties"
+    ]
+
+    assert {
+        "start_reason",
+        "superseded_at",
+        "previous_learner_registration_id",
+        "previous_cohort_registration_id",
+    } <= set(properties)
