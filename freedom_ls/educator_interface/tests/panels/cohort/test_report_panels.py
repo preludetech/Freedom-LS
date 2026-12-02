@@ -1041,6 +1041,61 @@ class TestCohortReportBody:
             captions.append(caption.text_content().strip())
         assert captions == ["Astronomy", "Astronomy (continued)", "Orbit Quiz"]
 
+    def test_a_learner_whose_run_staff_restarted_is_labelled_in_the_summary_table(
+        self, logged_in_client: Callable[[AbstractBaseUser], Client]
+    ) -> None:
+        """The on-screen summary table left the restarted learner unlabelled.
+
+        The downloadable report shows "Staff restart" beside their name.
+        """
+        cohort = CohortFactory()
+        client = logged_in_client(_question_holder(cohort.organisation))
+        rows = [
+            LearnerRow(
+                learner_id=uuid4(),
+                full_name=name,
+                completion_percentage=50,
+                completed_item_count=1,
+                total_item_count=2,
+                last_completed_title=None,
+                last_completed_at=None,
+                quiz_cells={},
+                restarted=restarted,
+            )
+            for name, restarted in (("Ada Able", True), ("Ben Best", False))
+        ]
+        section = course_section(
+            title="Astronomy",
+            learner_rows=rows,
+            summary_tables=[
+                SummaryTable(
+                    quizzes=[],
+                    rows=[
+                        dataclasses.replace(
+                            summary_row(row, []), restarted=row.restarted
+                        )
+                        for row in rows
+                    ],
+                    continued=False,
+                )
+            ],
+        )
+        cache.set(
+            _cache_key(cohort.site_id, cohort.pk, "report"),
+            cohort_report_data(courses=[section]),
+        )
+
+        region = _body_region(client, _body_url(cohort.organisation.slug, cohort.pk))
+
+        labelled = {
+            name: any(
+                name in tr.text_content() and "Staff restart" in tr.text_content()
+                for tr in region.cssselect("tbody tr")
+            )
+            for name in ("Ada Able", "Ben Best")
+        }
+        assert labelled == {"Ada Able": True, "Ben Best": False}
+
     def test_the_first_render_is_a_busy_skeleton_with_a_load_trigger(
         self, logged_in_client: Callable[[AbstractBaseUser], Client]
     ) -> None:
