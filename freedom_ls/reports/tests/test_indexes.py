@@ -57,6 +57,7 @@ from freedom_ls.learner_management.factories import (
     LearnerCourseRegistrationFactory,
     LearnerFactory,
 )
+from freedom_ls.learner_management.learner_actions import restart_course
 from freedom_ls.learner_management.models import (
     CohortCourseRegistration,
     LearnerCourseRegistration,
@@ -90,6 +91,7 @@ from freedom_ls.reports.indexes import (
     load_progress_index,
     load_quiz_questions,
     load_registrations,
+    load_restarted_runs,
     load_roster,
     load_selected_options_by_pair,
     load_topic_progress_rows,
@@ -531,6 +533,68 @@ class TestRegistrationIds:
         records = CourseProgress.objects.filter(_registration_filter("", ids))
 
         assert list(records) == [own_record]
+
+
+class TestRestartedMembers:
+    def _restarted(self, mock_site_context):
+        course = CourseFactory()
+        topic = TopicFactory()
+        _attach(course, topic)
+        registration, (record,) = _cohort_registered_for(course)
+        topic_progress(record, topic, complete_time=timezone.now())
+        learner = record.learner
+        restart = restart_course(
+            learner, course, actor=UserFactory(), reason="Fresh start"
+        )
+        return registration, record, restart, topic
+
+    def test_a_closed_cohort_record_is_not_read(self, mock_site_context):
+        registration, record, _, topic = self._restarted(mock_site_context)
+
+        rows = load_topic_progress_rows(
+            mock_site_context.pk, [registration], [record.learner_id], {topic.id}
+        )
+
+        assert rows == []
+
+    def test_the_restart_registrations_record_is_read_in_its_place(
+        self, mock_site_context
+    ):
+        registration, record, restart, topic = self._restarted(mock_site_context)
+        new_record = ensure_course_progress_record(
+            record.learner, record.course, restart
+        )
+        topic_progress(new_record, topic, complete_time=timezone.now())
+
+        rows = load_topic_progress_rows(
+            mock_site_context.pk,
+            [registration, restart],
+            [record.learner_id],
+            {topic.id},
+        )
+
+        assert [row[0] for row in rows] == [record.learner_id]
+
+    def test_the_restart_registration_is_found_by_learner_and_course(
+        self, mock_site_context
+    ):
+        registration, record, restart, _ = self._restarted(mock_site_context)
+        roster = load_roster(registration.cohort, mock_site_context.pk)
+
+        runs = load_restarted_runs(mock_site_context.pk, [registration], roster)
+
+        assert runs.registrations == [restart]
+        assert runs.course_ids_by_learner == {
+            record.learner_id: frozenset({record.course_id})
+        }
+
+    def test_a_cohort_without_restarts_finds_none(self, mock_site_context):
+        registration, _ = _cohort_registered_for(CourseFactory())
+        roster = load_roster(registration.cohort, mock_site_context.pk)
+
+        runs = load_restarted_runs(mock_site_context.pk, [registration], roster)
+
+        assert (runs.registrations, runs.course_ids_by_learner) == ([], {})
 
 
 class TestLoadTopicProgressRows:

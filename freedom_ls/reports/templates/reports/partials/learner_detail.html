@@ -14,7 +14,7 @@ of its warning rule, so the first flag is the most serious one a learner has.
   reason the at-a-glance count does: a float needs an open line box.{% endcomment %}
   <div class="learner-head">
     {% if learner.last_completed_at %}<span class="learner-last-active">Last activity <c-date :value="learner.last_completed_at" /></span>{% endif %}
-    <h3 class="learner-heading">{{ learner.full_name }}</h3>
+    <h3 class="learner-heading">{{ learner.full_name }}{% if learner.restarted %} <span class="chip chip-neutral">Staff restart</span>{% endif %}</h3>
   </div>
 
   {% if learner.flags %}

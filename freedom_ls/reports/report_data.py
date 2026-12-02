@@ -143,6 +143,8 @@ class LearnerRow:
     quiz_cells: dict[UUID, QuizResult | None]
     # The last item completed is one a content save retired.
     last_completed_retired: bool = False
+    # The figures are those of a run staff restarted off the cohort's own run.
+    restarted: bool = False
 
 
 @dataclasses.dataclass(frozen=True)
@@ -158,6 +160,8 @@ class SummaryRow:
     cells: list[QuizResult | None]
     # The last item completed is one a content save retired.
     last_completed_retired: bool = False
+    # The figures are those of a run staff restarted off the cohort's own run.
+    restarted: bool = False
 
 
 @dataclasses.dataclass(frozen=True)
@@ -249,6 +253,9 @@ class LearnerDetail:
     # call timezone.now() themselves — see AtRiskRule.evaluate().
     report_generated_at: datetime
     flags: list[AtRiskFlag]
+    # At least one course's figures are those of a run staff restarted off the
+    # cohort's own run.
+    restarted: bool = False
 
     @property
     def has_reportable_activity(self) -> bool:
