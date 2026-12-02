@@ -1078,14 +1078,15 @@ def _load_course_inputs(
 def _run_labels(
     current: Sequence[LearnerCourseRegistration | CohortCourseRegistration],
     earlier: Sequence[LearnerCourseRegistration | CohortCourseRegistration] = (),
+    restart_registrations: Sequence[LearnerCourseRegistration] = (),
 ) -> dict[UUID, RunLabel]:
     """Each registration's place among the learner's runs of its course.
 
     A run is closed by its own `superseded_at`, or, for a cohort run, by the
-    moment the restart registration that follows it was made, read from the
-    same list so no query is needed. Whether a run is current is the caller's
-    word, since a cohort run's closing restart registration may be inactive
-    and so missing from the list.
+    moment the restart registration that follows it was made. Those come from
+    `restart_registrations` as well as from the runs listed, since a cohort
+    run's closing restart registration may be inactive and so not listed.
+    Whether a run is current is the caller's word for the same reason.
     """
     registrations = [*current, *earlier]
     current_ids = {registration.pk for registration in current}
@@ -1100,7 +1101,7 @@ def _run_labels(
         or run_count_by_course[registration.course_id] > 1
     } | {registration.course_id for registration in earlier}
     followed_at: dict[UUID, datetime] = {}
-    for registration in registrations:
+    for registration in [*registrations, *restart_registrations]:
         if isinstance(registration, LearnerCourseRegistration):
             previous_id = (
                 registration.previous_learner_registration_id
@@ -1158,6 +1159,26 @@ def _current_runs_with_earlier_after(
     return ordered
 
 
+def _restart_registrations_of_cohort_runs(
+    learner: Learner,
+    earlier: Sequence[LearnerCourseRegistration | CohortCourseRegistration],
+) -> list[LearnerCourseRegistration]:
+    """The learner's restart registrations that closed the earlier cohort runs,
+    active or not, in one query."""
+    cohort_run_ids = [
+        registration.pk
+        for registration in earlier
+        if isinstance(registration, CohortCourseRegistration)
+    ]
+    if not cohort_run_ids:
+        return []
+    return list(
+        LearnerCourseRegistration.objects.filter(
+            learner=learner, previous_cohort_registration_id__in=cohort_run_ids
+        )
+    )
+
+
 def gather_learner_course_details(
     learner: Learner,
     registrations: Sequence[LearnerCourseRegistration | CohortCourseRegistration],
@@ -1174,7 +1195,11 @@ def gather_learner_course_details(
     registration reads only its own.
     """
     now = timezone.now()
-    labels = _run_labels(registrations, earlier_registrations)
+    labels = _run_labels(
+        registrations,
+        earlier_registrations,
+        _restart_registrations_of_cohort_runs(learner, earlier_registrations),
+    )
     shown = _current_runs_with_earlier_after(
         registrations, earlier_registrations, labels
     )
