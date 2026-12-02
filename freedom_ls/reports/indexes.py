@@ -367,7 +367,9 @@ def _registration_ids(
     )
 
 
-def _registration_filter(record_path: str, ids: RegistrationIds) -> Q:
+def _registration_filter(
+    record_path: str, ids: RegistrationIds, keep_closed: bool = False
+) -> Q:
     """Rows whose course progress record was minted by one of the registrations.
 
     A cohort registration's record does not count for a learner whose run a
@@ -376,16 +378,21 @@ def _registration_filter(record_path: str, ids: RegistrationIds) -> Q:
     closed record here, before any fold, is the only place the choice can be
     made without mixing runs, since the folds key on the learner.
 
+    `keep_closed` keeps the closed record. It is for loads keyed on the record
+    itself, where a closed run cannot mix with the current one.
+
     record_path is the lookup path to the record, e.g. "course_progress"; empty
     when the queryset is CourseProgress itself.
     """
     path = f"{record_path}__" if record_path else ""
-    return (
-        Q(**{f"{path}cohort_registration__in": ids.cohort})
-        & ~closed_for_learner_expression(
-            OuterRef(f"{path}learner"), OuterRef(f"{path}cohort_registration")
+    cohort_records = Q(**{f"{path}cohort_registration__in": ids.cohort})
+    if not keep_closed:
+        cohort_records = cohort_records & Q(
+            ~closed_for_learner_expression(
+                OuterRef(f"{path}learner"), OuterRef(f"{path}cohort_registration")
+            )
         )
-    ) | Q(**{f"{path}learner_registration__in": ids.individual})
+    return cohort_records | Q(**{f"{path}learner_registration__in": ids.individual})
 
 
 @dataclasses.dataclass(frozen=True)
@@ -458,7 +465,11 @@ def load_topic_progress_rows(
     )
     return list(
         TopicProgress.objects.filter(
-            _registration_filter("course_progress", _registration_ids(registrations)),
+            _registration_filter(
+                "course_progress",
+                _registration_ids(registrations),
+                keep_closed=keyed_by == "course_progress",
+            ),
             site_id=site_id,
             course_progress__learner_id__in=learner_ids,
             topic_id__in=topic_ids,
@@ -491,6 +502,7 @@ def load_form_progress_rows(
     registrations: Sequence[CohortCourseRegistration | LearnerCourseRegistration],
     learner_ids: list[UUID],
     form_ids: set[UUID],
+    keyed_by: ProgressKey = "learner",
 ) -> list[FormProgress]:
     """Every sitting of the cohort's forms, newest-completed first, in one query.
 
@@ -504,7 +516,9 @@ def load_form_progress_rows(
     return list(
         FormProgress.objects.filter(
             _registration_filter(
-                "course_attempt__course_progress", _registration_ids(registrations)
+                "course_attempt__course_progress",
+                _registration_ids(registrations),
+                keep_closed=keyed_by == "course_progress",
             ),
             site_id=site_id,
             course_attempt__course_progress__learner_id__in=learner_ids,
@@ -634,7 +648,7 @@ def load_progress_index(
         ),
         fold_form_progress_rows(
             load_form_progress_rows(
-                site_id, registrations, learner_ids, catalogue.form_ids
+                site_id, registrations, learner_ids, catalogue.form_ids, keyed_by
             ),
             keyed_by,
         ),

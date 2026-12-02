@@ -936,6 +936,38 @@ class TestEarlierRunsOnTheCoursesTab:
         assert "Registered" not in text
         assert "Earlier run" not in text
 
+    def test_an_earlier_cohort_run_shows_its_closed_records_progress_and_quiz_attempt(
+        self, logged_in_client: Callable[[User], Client]
+    ) -> None:
+        """A cohort run closed by a restart used to read as 0% with no run
+        section, because its record was dropped as closed before the details
+        were built."""
+        course = CourseFactory(title="Algebra")
+        quiz = quiz_form("Unit quiz", 50)
+        ContentCollectionItemFactory(
+            collection_object=course, child_object=quiz, order=0
+        )
+        earlier = earlier_run_record(cohort=True, course=course)
+        learner = earlier.learner
+        sitting = form_progress(
+            earlier,
+            quiz,
+            user=learner.user,
+            completed_time=timezone.now(),
+            scores={"score": 1, "max_score": 2},
+        )
+        client = logged_in_client(_org_admin(learner.organisation))
+
+        document = lxml.html.fromstring(
+            _courses_panel_html(client, learner.organisation.slug, learner)
+        )
+
+        earlier_row = document.cssselect("table")[0].cssselect("tbody tr")[1]
+        assert "Nothing completed yet" not in earlier_row.text_content()
+        (section,) = document.cssselect("section[aria-labelledby^='course-']")
+        (trigger,) = section.cssselect("tbody a[aria-controls='quick-view']")
+        assert trigger.get("href").endswith(f"quiz-attempts/{sitting.pk}")
+
     def test_an_earlier_runs_completed_quiz_attempt_opens_from_its_own_section(
         self, logged_in_client: Callable[[User], Client]
     ) -> None:
