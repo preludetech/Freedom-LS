@@ -80,10 +80,12 @@ Manifestations: 4.9 (desktop), 12.3 (desktop).
 
 The QA run also changed data through the UI: restarts of learners A, B (twice), C and D, G's quiz sitting, D's cohort memberships, E's cohort move, and a deactivate and reactivate of B's registration. These were not recorded as `data_change` records.
 
+The fix check deactivated learner F's restart registration for C1 (the one following F's K1 run), so the Courses tab's Closed date could be seen for an earlier cohort run whose restart registration is inactive.
+
 ## Bug status
 
 - **FIXED** (commit: f8a5a9dc2) — B1: Restart dialog says "is 0% through this course" for an untouched run. Re-verified: an untouched restart run reads "has not started this course."
-- **UNRESOLVED** — B2: An earlier run's quiz attempt cannot be opened (quick view and review page 404) (reason: the fix widens which sittings the educator attempt views return, which is access scoping; a human should decide how earlier-run sittings are scoped (organisation and cohort visibility) before the views open them)
+- **FIXED** (commit: 31a454a3f) — B2: An earlier run's quiz attempt cannot be opened (quick view and review page 404). Earlier-run sittings now open under the Courses tab's own rule (current runs plus earlier runs visible through a cohort the educator can see); a hidden cohort's earlier run still answers 404. — after the fix: ![](screenshots/fixed/page-2026-12-02T18-14-17-097Z.png) ![](screenshots/fixed/page-2026-12-02T18-14-26-890Z.png)
 - **FIXED** (commit: e70401a14) — B3: Courses tab shows an earlier cohort run with 0% and no completed items. Re-verified: D's earlier K1 run shows Complete, 100%, 4 of 4, and its Run 1 section.
 - **FIXED** (commit: 07d7d18b9) — B4: On-screen cohort report does not label a restarted learner "Staff restart". Re-verified on K1 with a restarted learner (Finn).
 - **FIXED** (commit: 12fd023d5) — B5: A cohort joined after a restart shows as a second current run. Re-verified: D's Courses tab has one current C1 row and one Restart button, the quick view lists C1 once, and K2's report labels D "Staff restart".
@@ -99,4 +101,4 @@ The QA run also changed data through the UI: restarts of learners A, B (twice), 
 - 3.14: the admin console shows the Django admin RelatedObjectLookups unload permissions-policy warning. It is unrelated.
 - Tests 1.1 to 1.6 and 12.1 at 1920 were recorded as `desktop`. Screenshots exist for only some tests. The rest are recorded as observations in the scratch notes.
 
-status: ok · reason: 5 bugs — 4 fixed, 1 unresolved; report rendered, screenshots verified
+status: ok · reason: 5 bugs — 5 fixed, 0 unresolved; report rendered, screenshots verified
