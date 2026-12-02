@@ -3,17 +3,31 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from datetime import datetime, timedelta
 from typing import TYPE_CHECKING
+
+from django.http import HttpRequest
+from django.urls import reverse
 
 from freedom_ls.content_base.enums import PresenceExit
 from freedom_ls.content_engine.models import CoursePart, Topic
 from freedom_ls.content_engine.models.courses import live_collection_items
 from freedom_ls.form_engine.models import Form
+from freedom_ls.learner_progress.models import LastInteraction
 
 if TYPE_CHECKING:
+    from freedom_ls.accounts.models import User
     from freedom_ls.content_engine.models import ContentCollectionItem, Course
+    from freedom_ls.learner_progress.models import CourseProgress
 
 DEFAULT_WARNING_SECONDS = 60
+
+# Pings inside this window of the stored time write nothing: a burst of them is
+# one interaction. It is also the most the server's stamp can run ahead of the
+# learner's own last interaction.
+PING_WRITE_GAP = timedelta(seconds=5)
+
+_ENFORCED_ATTRIBUTE = "presence_enforced"
 
 
 @dataclass(frozen=True)
@@ -92,3 +106,95 @@ def presence_duration_text(seconds: int) -> str:
     if remainder or not minutes:
         parts.append(f"{remainder} second{'' if remainder == 1 else 's'}")
     return " ".join(parts)
+
+
+def last_interaction_for(
+    user: User, *, with_placement: bool = False
+) -> LastInteraction | None:
+    """The learner's one LastInteraction row, or None.
+
+    Read through the base manager: the row is found by its one-to-one user,
+    who belongs to one site, and the middleware reads it before a site-filtered
+    manager can be relied on.
+    """
+    queryset = LastInteraction._base_manager.filter(user=user)
+    if with_placement:
+        queryset = queryset.select_related("course_progress__course", "collection_item")
+    return queryset.first()
+
+
+def is_navigation(request: HttpRequest) -> bool:
+    """Whether the learner asked for a page, as opposed to a prefetch, an embed, a
+    poll or a partial fetch."""
+    if request.headers.get("HX-Boosted") == "true":
+        return True
+    mode = request.headers.get("Sec-Fetch-Mode")
+    if mode is not None:
+        return mode == "navigate" and request.headers.get("Sec-Fetch-Dest") in (
+            None,
+            "document",
+        )
+    return "HX-Request" not in request.headers
+
+
+def record_interaction(
+    user: User,
+    now: datetime,
+    snapshot: tuple[CourseProgress, ContentCollectionItem, PresenceRule] | None,
+    *,
+    skip_within: timedelta | None = None,
+) -> tuple[ContentCollectionItem | None, datetime] | None:
+    """Stamp the learner's last interaction and the rule of the page it was on.
+
+    Returns the placement and time the record held before, or None when
+    there was no record.
+    """
+    previous = last_interaction_for(user)
+    if (
+        skip_within is not None
+        and previous is not None
+        and now - previous.last_interaction_at < skip_within
+    ):
+        # A burst of pings is one interaction; the row is fresh enough.
+        return previous.collection_item, previous.last_interaction_at
+    course_progress, collection_item, rule = snapshot or (None, None, None)
+    # The base manager, as in last_interaction_for. Only this row is saved, so
+    # the progress rows' auto_now and sync-cursor columns stay still.
+    LastInteraction._base_manager.update_or_create(
+        user=user,
+        defaults={
+            "last_interaction_at": now,
+            "course_progress": course_progress,
+            "collection_item": collection_item,
+            "interval_seconds": rule.interval_seconds if rule else None,
+            "warning_seconds": rule.warning_seconds if rule else None,
+            "exit": rule.exit if rule else None,
+        },
+    )
+    return (
+        None
+        if previous is None
+        else (previous.collection_item, previous.last_interaction_at)
+    )
+
+
+def mark_presence_enforced(request: HttpRequest) -> None:
+    setattr(request, _ENFORCED_ATTRIBUTE, True)
+
+
+def presence_enforced(request: HttpRequest) -> bool:
+    return bool(getattr(request, _ENFORCED_ATTRIBUTE, False))
+
+
+def presence_clock_context(
+    course: Course, index: int, rule: PresenceRule | None, *, form_page: bool
+) -> dict[str, object]:
+    """What the page template needs to render the presence clock."""
+    return {
+        "presence_rule": rule,
+        "presence_ping_url": reverse(
+            "learner_interface:record_presence_interaction",
+            kwargs={"course_slug": course.slug, "index": index},
+        ),
+        "presence_form_page": form_page,
+    }

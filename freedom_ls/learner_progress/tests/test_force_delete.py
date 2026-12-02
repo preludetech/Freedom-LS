@@ -45,6 +45,7 @@ from freedom_ls.learner_management.models import (
 from freedom_ls.learner_progress.factories import (
     CourseFormAttemptFactory,
     CourseProgressFactory,
+    LastInteractionFactory,
     TopicProgressFactory,
 )
 from freedom_ls.learner_progress.force_delete import (
@@ -59,6 +60,7 @@ from freedom_ls.learner_progress.force_delete import (
 from freedom_ls.learner_progress.models import (
     CourseFormAttempt,
     CourseProgress,
+    LastInteraction,
     TopicProgress,
 )
 from freedom_ls.learner_progress.tests.helpers import stub_unlinked
@@ -140,6 +142,24 @@ def test_force_delete_removes_the_user_and_their_rows(
     assert count == 1
     assert not User._base_manager.filter(pk=user.pk).exists()
     assert not LegalConsent._base_manager.filter(user_id=user.pk).exists()
+
+
+def test_force_delete_removes_the_users_last_interaction(
+    mock_site_context: Site, request_for: HttpRequest, actor: User
+) -> None:
+    user: User = UserFactory()
+    LastInteractionFactory(user=user)
+
+    count = force_delete_users(
+        [user],
+        actor=actor,
+        reason="Erasure requested",
+        request=request_for,
+        admin_site=admin.site,
+    )
+
+    assert count == 1
+    assert not LastInteraction._base_manager.filter(user_id=user.pk).exists()
 
 
 def test_force_delete_writes_one_entry_that_outlives_the_user(

@@ -32,9 +32,14 @@ from freedom_ls.learner_management.models import CohortMembership
 from freedom_ls.learner_progress.factories import (
     CourseFormAttemptFactory,
     CourseProgressFactory,
+    LastInteractionFactory,
     TopicProgressFactory,
 )
-from freedom_ls.learner_progress.models import CourseProgress, TopicProgress
+from freedom_ls.learner_progress.models import (
+    CourseProgress,
+    LastInteraction,
+    TopicProgress,
+)
 from freedom_ls.learner_progress.utils import calculate_course_progress_percentage
 
 
@@ -734,3 +739,41 @@ class TestUpdatedAt:
         record.refresh_from_db()
 
         assert record.updated_at == PAST
+
+
+@pytest.mark.django_db
+def test_last_interaction_without_a_rule_never_lapses(mock_site_context) -> None:
+    record: LastInteraction = LastInteractionFactory()
+
+    assert record.lapses_at() is None
+    assert record.is_stale(record.last_interaction_at + timedelta(days=30)) is False
+
+
+@pytest.mark.django_db
+def test_last_interaction_lapses_one_interval_after_the_interaction(
+    mock_site_context,
+) -> None:
+    record: LastInteraction = LastInteractionFactory(interval_seconds=300)
+
+    assert record.lapses_at() == record.last_interaction_at + timedelta(seconds=300)
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize(
+    ("interval", "seconds_after_interaction", "stale"),
+    [
+        (300, 300, False),
+        (300, 315, False),
+        (300, 316, True),
+        (8, 20, False),
+        (8, 21, True),
+    ],
+)
+def test_last_interaction_is_stale_only_past_the_lapse_and_the_tolerance(
+    mock_site_context, interval: int, seconds_after_interaction: int, stale: bool
+) -> None:
+    record: LastInteraction = LastInteractionFactory(interval_seconds=interval)
+
+    now = record.last_interaction_at + timedelta(seconds=seconds_after_interaction)
+
+    assert record.is_stale(now) is stale

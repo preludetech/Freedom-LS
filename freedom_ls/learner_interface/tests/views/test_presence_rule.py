@@ -16,6 +16,7 @@ from freedom_ls.content_engine.factories import (
 from freedom_ls.deadlines.factories import CoursePauseFactory
 from freedom_ls.form_engine.factories import FormFactory
 from freedom_ls.learner_interface.tests.helpers import topic_completion
+from freedom_ls.learner_progress.models import LastInteraction
 from freedom_ls.learner_progress.tests.helpers import course_progress_record
 
 
@@ -109,3 +110,130 @@ def test_a_form_start_page_under_a_plain_part_shows_no_notice(
 
     assert response.status_code == 200
     assert b'data-testid="presence-notice"' not in response.content
+
+
+def _stamp(user: object) -> LastInteraction | None:
+    return LastInteraction._base_manager.filter(user=user).first()
+
+
+@pytest.mark.django_db
+def test_an_enforced_topic_visit_stamps_the_rule_snapshot(mock_site_context) -> None:
+    course, user, record, client, url = _learner_on_topic(
+        presence_interval_seconds=150, presence_warning_seconds=20
+    )
+
+    client.get(url)
+
+    stamp = _stamp(user)
+    assert stamp is not None
+    assert (stamp.interval_seconds, stamp.warning_seconds, stamp.exit) == (
+        150,
+        20,
+        "dashboard",
+    )
+    assert stamp.course_progress_id == record.pk
+    assert stamp.collection_item_id == course.viewable_collection_items()[0].pk
+
+
+@pytest.mark.django_db
+def test_an_enforced_form_start_page_stamps_the_snapshot(mock_site_context) -> None:
+    course = CourseFactory()
+    part = CoursePartFactory(presence_interval_seconds=150)
+    course.items.create(child=part, order=0)
+    part.items.create(child=FormFactory(), order=0)
+    user = UserFactory()
+    course_progress_record(course, user)
+    client = Client()
+    client.force_login(user)
+
+    client.get(
+        reverse(
+            "learner_interface:view_course_item",
+            kwargs={"course_slug": course.slug, "index": 1},
+        )
+    )
+
+    stamp = _stamp(user)
+    assert stamp is not None
+    assert stamp.interval_seconds == 150
+
+
+@pytest.mark.django_db
+def test_a_topic_without_a_rule_stamps_nothing(mock_site_context) -> None:
+    _, user, _, client, url = _learner_on_topic()
+
+    client.get(url)
+
+    assert _stamp(user) is None
+
+
+@pytest.mark.django_db
+def test_a_paused_course_stamps_nothing(mock_site_context) -> None:
+    _, user, record, client, url = _learner_on_topic(presence_interval_seconds=150)
+    CoursePauseFactory(course_progress=record)
+
+    client.get(url)
+
+    assert _stamp(user) is None
+
+
+@pytest.mark.django_db
+def test_a_refused_request_stamps_nothing(mock_site_context) -> None:
+    course = CourseFactory()
+    course.items.create(child=TopicFactory(presence_interval_seconds=150), order=0)
+    user = UserFactory()
+    client = Client()
+    client.force_login(user)
+
+    response = client.get(
+        reverse(
+            "learner_interface:view_course_item",
+            kwargs={"course_slug": course.slug, "index": 1},
+        )
+    )
+
+    assert response.status_code == 302
+    assert _stamp(user) is None
+
+
+@pytest.mark.django_db
+def test_an_iframe_get_is_enforced_but_moves_no_stamp(mock_site_context) -> None:
+    _, user, _, client, url = _learner_on_topic(presence_interval_seconds=150)
+
+    response = client.get(
+        url, HTTP_SEC_FETCH_MODE="navigate", HTTP_SEC_FETCH_DEST="iframe"
+    )
+
+    assert response.status_code == 200
+    assert b'data-testid="presence-clock"' in response.content
+    assert _stamp(user) is None
+
+
+@pytest.mark.django_db
+def test_the_clock_element_carries_its_configuration(mock_site_context) -> None:
+    *_, client, url = _learner_on_topic(
+        presence_interval_seconds=150, presence_warning_seconds=20
+    )
+
+    content = client.get(url).content
+
+    assert b'data-interval-seconds="150"' in content
+    assert b'data-warning-seconds="20"' in content
+    assert b'data-exit="dashboard"' in content
+    assert b'data-ping-url="' in content
+
+
+@pytest.mark.django_db
+def test_a_topic_without_a_rule_renders_no_clock(mock_site_context) -> None:
+    *_, client, url = _learner_on_topic()
+
+    assert b'data-testid="presence-clock"' not in client.get(url).content
+
+
+@pytest.mark.django_db
+def test_marking_complete_on_an_enforced_topic_stamps(mock_site_context) -> None:
+    _, user, _, client, url = _learner_on_topic(presence_interval_seconds=150)
+
+    client.post(url, {"mark_complete": ""})
+
+    assert _stamp(user) is not None

@@ -192,6 +192,7 @@ flowchart TB
     learner_progress --> api
     learner_progress --> audit_log
     learner_progress --> comms
+    learner_progress --> content_base
     learner_progress --> content_engine
     learner_progress --> form_engine
     learner_progress --> learner_management
@@ -347,7 +348,7 @@ flowchart TB
 | icons | — | — |
 | learner_interface | accounts, base, content_base, content_engine, course_access, course_interest, course_recommendations, deadlines, form_engine, learner_management, learner_progress, organisations, referral_tracking, revision, site_aware_models, webhooks | course_applications, markdown_rendering |
 | learner_management | accounts, api, audit_log, base, content_engine, organisations, panel_framework, role_based_permissions, site_aware_models, webhooks | — |
-| learner_progress | accounts, api, audit_log, comms, content_engine, form_engine, learner_management, site_aware_models, webhooks | — |
+| learner_progress | accounts, api, audit_log, comms, content_base, content_engine, form_engine, learner_management, site_aware_models, webhooks | — |
 | mail | base | accounts, deployment |
 | markdown_rendering | base | content_engine |
 | messaging_policy | accounts, base, comms, learner_management, organisations, role_based_permissions, site_aware_models | — |

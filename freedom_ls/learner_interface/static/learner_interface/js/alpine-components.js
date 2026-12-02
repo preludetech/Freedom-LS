@@ -13,6 +13,26 @@ document.addEventListener("alpine:init", () => {
     // leaves (closing the tab, typing a new URL).
     let runnerNavigating = false;
 
+    const PRESENCE_EVENTS = [
+        "pointermove",
+        "pointerdown",
+        "keydown",
+        "wheel",
+        "scroll",
+        "touchstart",
+    ];
+
+    // POSTs to a same-origin URL with the CSRF token the page's <body hx-headers>
+    // carries. These are not HTMX requests, so nothing adds the header for them.
+    function postJson(url) {
+        const headers = JSON.parse(document.body.getAttribute("hx-headers"));
+        return fetch(url, {
+            method: "POST",
+            credentials: "same-origin",
+            headers: { "X-CSRFToken": headers["X-CSRFToken"] },
+        });
+    }
+
     // Set by examRunnerForm the first time the learner edits an answer on this
     // page. Without it the guard fires on a page nobody has touched, warning
     // about unsaved changes that do not exist. Only real interaction raises an
@@ -612,6 +632,81 @@ document.addEventListener("alpine:init", () => {
             clearInterval(this._interval);
             document.removeEventListener("visibilitychange", this._onVisibility);
             window.removeEventListener("pageshow", this._onPageShow);
+        },
+    }));
+
+    // presenceClock — tells the server the learner is still interacting with a page
+    // that has a presence rule.
+    //
+    // Usage:
+    //   x-data="presenceClock"  data-interval-seconds="{N}"  data-ping-url="{url}"
+    //   rendered only on an enforced page, so a boosted swap to any other page
+    //   removes it and destroy() runs.
+    //
+    // Trusted pointer, key, wheel, scroll and touch events each stamp the time
+    // and ask for a ping. Pings are throttled leading and trailing over a window
+    // of min(interval / 4, 5 s): the server stamps its own time when a ping
+    // arrives, so a wider window would let its clock run further ahead of the
+    // learner's last interaction.
+    Alpine.data("presenceClock", () => ({
+        _lastInteraction: null,
+        _pingUrl: "",
+        _windowMs: 0,
+        _windowTimer: null,
+        _pending: false,
+        _onInteraction: null,
+        init() {
+            const interval = Number(this.$el.dataset.intervalSeconds);
+            this._pingUrl = this.$el.dataset.pingUrl;
+            this._windowMs = Math.min(interval / 4, 5) * 1000;
+            this._lastInteraction = { perf: performance.now(), date: Date.now() };
+            this._onInteraction = (event) => this._interact(event);
+            for (const name of PRESENCE_EVENTS) {
+                document.addEventListener(name, this._onInteraction, {
+                    capture: true,
+                    passive: true,
+                });
+            }
+        },
+        _interact(event) {
+            if (!event.isTrusted) return;
+            this._lastInteraction = { perf: performance.now(), date: Date.now() };
+            this._requestPing();
+        },
+        // The first interaction after a quiet window pings at once and opens the
+        // window; interactions inside it set a flag, and a window that closes
+        // with the flag set sends one more ping and opens a new window.
+        _requestPing() {
+            if (this._windowTimer !== null) {
+                this._pending = true;
+                return;
+            }
+            this._ping();
+            this._windowTimer = setTimeout(() => {
+                this._windowTimer = null;
+                if (this._pending) {
+                    this._pending = false;
+                    this._requestPing();
+                }
+            }, this._windowMs);
+        },
+        _ping() {
+            postJson(this._pingUrl)
+                .then((response) => response.json())
+                .then((body) => {
+                    if (body.seconds_left === null) this.destroy();
+                })
+                .catch(() => {});
+        },
+        destroy() {
+            for (const name of PRESENCE_EVENTS) {
+                document.removeEventListener(name, this._onInteraction, {
+                    capture: true,
+                });
+            }
+            clearTimeout(this._windowTimer);
+            this._windowTimer = null;
+            this._pending = false;
         },
     }));
 

@@ -8,6 +8,7 @@
 {% block item_page_title %}{% include "partials/page_title.html" with page_title=topic.title page_subtitle=topic.subtitle %}{% include "learner_interface/partials/presence_notice.html" %}{% endblock item_page_title %}
 
 {% block content %}
+    {% include "learner_interface/partials/presence_clock.html" %}
     <c-page flush="true" class="pt-0 lg:pt-0">
         <div class="space-y-8" x-data="coursePlayer">
 

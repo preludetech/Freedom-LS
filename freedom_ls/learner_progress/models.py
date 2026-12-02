@@ -1,10 +1,12 @@
 from __future__ import annotations
 
-from datetime import datetime
+from datetime import datetime, timedelta
 
+from django.conf import settings
 from django.core.exceptions import ObjectDoesNotExist, ValidationError
 from django.db import models
 
+from freedom_ls.content_base.enums import PresenceExit
 from freedom_ls.content_engine.models import ContentCollectionItem, Course, Topic
 from freedom_ls.form_engine.models import Form, FormProgress
 from freedom_ls.learner_management.models import (
@@ -288,3 +290,44 @@ class CourseFormAttempt(SiteAwareModel, TimestampedModel):
 
     def __str__(self):
         return f"{self.course_progress.learner} - {self.form_progress.form.title}"
+
+
+class LastInteraction(SiteAwareModel):
+    """The learner's last interaction with an enforced page, and the presence rule
+    that page carried. One row per learner; it moves with every interaction."""
+
+    user = models.OneToOneField(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="last_interaction",
+    )
+    last_interaction_at = models.DateTimeField()
+    course_progress = models.ForeignKey(
+        CourseProgress, null=True, on_delete=models.CASCADE, related_name="+"
+    )
+    collection_item = models.ForeignKey(
+        ContentCollectionItem, null=True, on_delete=models.CASCADE, related_name="+"
+    )
+    interval_seconds = models.PositiveIntegerField(null=True)
+    warning_seconds = models.PositiveIntegerField(null=True)
+    exit = models.CharField(  # noqa: DJ001
+        max_length=20, choices=PresenceExit.choices, null=True
+    )
+
+    def lapses_at(self) -> datetime | None:
+        if self.interval_seconds is None:
+            return None
+        return self.last_interaction_at + timedelta(seconds=self.interval_seconds)
+
+    def server_tolerance(self) -> timedelta:
+        """How long past the lapse the server waits before it calls the record stale.
+
+        The page exits on time by its own clock. This margin keeps the server
+        from exiting a learner whose page is about to: it covers the ping
+        throttle window and a slow round trip.
+        """
+        return timedelta(seconds=min((self.interval_seconds or 0) // 4, 5) + 10)
+
+    def is_stale(self, now: datetime) -> bool:
+        lapse = self.lapses_at()
+        return lapse is not None and now > lapse + self.server_tolerance()

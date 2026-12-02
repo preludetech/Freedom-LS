@@ -2,8 +2,13 @@
 
 from __future__ import annotations
 
+from datetime import UTC, datetime, timedelta
+
 import pytest
 
+from django.test import RequestFactory
+
+from freedom_ls.accounts.factories import UserFactory
 from freedom_ls.content_base.enums import PresenceExit
 from freedom_ls.content_engine.factories import (
     CourseFactory,
@@ -15,9 +20,17 @@ from freedom_ls.form_engine.factories import FormFactory
 from freedom_ls.learner_interface.presence import (
     PresenceRule,
     enforced_presence_rule,
+    is_navigation,
     presence_duration_text,
+    record_interaction,
     resolve_presence_rule,
 )
+from freedom_ls.learner_progress.factories import (
+    LastInteractionFactory,
+    TopicProgressFactory,
+)
+from freedom_ls.learner_progress.models import LastInteraction
+from freedom_ls.learner_progress.tests.helpers import course_progress_record
 
 
 def _placement(**topic_fields: object):
@@ -193,3 +206,111 @@ def test_a_second_resolution_reads_the_memoized_collection_walk(
 )
 def test_presence_duration_text(seconds: int, text: str) -> None:
     assert presence_duration_text(seconds) == text
+
+
+NOW = datetime(2026, 5, 4, 10, 0, tzinfo=UTC)
+
+
+def _snapshot(**topic_fields: object):
+    course, placement = _placement(**topic_fields)
+    user = UserFactory()
+    record = course_progress_record(course, user)
+    rule = PresenceRule(300, 60, PresenceExit.DASHBOARD)
+    return user, placement, (record, placement, rule)
+
+
+@pytest.mark.django_db
+def test_record_interaction_creates_a_row_on_the_context_site(
+    mock_site_context,
+) -> None:
+    user, placement, snapshot = _snapshot()
+
+    previous = record_interaction(user, NOW, snapshot)
+
+    row = LastInteraction._base_manager.get(user=user)
+    assert previous is None
+    assert row.site_id == mock_site_context.pk
+    assert (row.last_interaction_at, row.collection_item, row.interval_seconds) == (
+        NOW,
+        placement,
+        300,
+    )
+    assert (row.warning_seconds, row.exit) == (60, PresenceExit.DASHBOARD)
+
+
+@pytest.mark.django_db
+def test_record_interaction_updates_in_place_and_returns_the_previous_stamp(
+    mock_site_context,
+) -> None:
+    user, _, snapshot = _snapshot()
+    earlier = NOW - timedelta(minutes=2)
+    before = LastInteractionFactory(user=user, last_interaction_at=earlier)
+
+    previous = record_interaction(user, NOW, snapshot)
+
+    assert previous == (None, earlier)
+    assert LastInteraction._base_manager.filter(user=user).count() == 1
+    before.refresh_from_db()
+    assert before.last_interaction_at == NOW
+
+
+@pytest.mark.django_db
+def test_record_interaction_without_a_snapshot_clears_the_rule(
+    mock_site_context,
+) -> None:
+    user, _, snapshot = _snapshot()
+    record_interaction(user, NOW, snapshot)
+
+    record_interaction(user, NOW + timedelta(minutes=1), None)
+
+    row = LastInteraction._base_manager.get(user=user)
+    assert (row.interval_seconds, row.collection_item, row.exit) == (None, None, None)
+
+
+@pytest.mark.django_db
+def test_record_interaction_inside_the_skip_window_writes_nothing(
+    mock_site_context,
+) -> None:
+    user, _, snapshot = _snapshot()
+    record_interaction(user, NOW, snapshot)
+
+    record_interaction(
+        user, NOW + timedelta(seconds=4), snapshot, skip_within=timedelta(seconds=5)
+    )
+
+    assert LastInteraction._base_manager.get(user=user).last_interaction_at == NOW
+
+
+@pytest.mark.django_db
+def test_record_interaction_moves_no_progress_timestamp(mock_site_context) -> None:
+    user, placement, (record, _, rule) = _snapshot()
+    topic_progress = TopicProgressFactory(
+        course_progress=record, collection_item=placement, topic=placement.child
+    )
+    record.refresh_from_db()
+    updated_at, accessed = record.updated_at, topic_progress.last_accessed_time
+
+    record_interaction(user, NOW, (record, placement, rule))
+
+    record.refresh_from_db()
+    topic_progress.refresh_from_db()
+    assert record.updated_at == updated_at
+    assert topic_progress.last_accessed_time == accessed
+
+
+@pytest.mark.parametrize(
+    ("headers", "expected"),
+    [
+        ({"HTTP_HX_BOOSTED": "true", "HTTP_HX_REQUEST": "true"}, True),
+        ({"HTTP_SEC_FETCH_MODE": "navigate", "HTTP_SEC_FETCH_DEST": "document"}, True),
+        ({"HTTP_SEC_FETCH_MODE": "navigate"}, True),
+        ({}, True),
+        ({"HTTP_SEC_FETCH_MODE": "navigate", "HTTP_SEC_FETCH_DEST": "iframe"}, False),
+        ({"HTTP_SEC_FETCH_MODE": "cors"}, False),
+        ({"HTTP_HX_REQUEST": "true"}, False),
+    ],
+)
+def test_is_navigation(headers: dict[str, str], expected: bool) -> None:
+    request = RequestFactory().get("/", **headers)
+
+    assert is_navigation(request) is expected

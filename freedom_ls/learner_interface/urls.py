@@ -54,6 +54,11 @@ urlpatterns = [
         name="course_revision_guessed",
     ),
     path(
+        "courses/<slug:course_slug>/<int:index>/interaction",
+        views.record_presence_interaction,
+        name="record_presence_interaction",
+    ),
+    path(
         "courses/<slug:course_slug>/<int:index>/",
         views.view_course_item,
         name="view_course_item",

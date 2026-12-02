@@ -2,6 +2,9 @@
 
 import factory
 
+from django.utils import timezone
+
+from freedom_ls.accounts.factories import UserFactory
 from freedom_ls.content_engine.factories import (
     ContentCollectionItemFactory,
     CourseFactory,
@@ -15,6 +18,7 @@ from freedom_ls.learner_management.factories import (
 from freedom_ls.learner_progress.models import (
     CourseFormAttempt,
     CourseProgress,
+    LastInteraction,
     TopicProgress,
 )
 from freedom_ls.site_aware_models.factories import SiteAwareFactory
@@ -102,3 +106,13 @@ class CourseFormAttemptFactory(SiteAwareFactory):
         child_object=factory.SelfAttribute("..form"),
         site=factory.SelfAttribute("..site"),
     )
+
+
+class LastInteractionFactory(SiteAwareFactory):
+    """A learner's last interaction, by default on no enforced page (no rule)."""
+
+    class Meta:
+        model = LastInteraction
+
+    user = factory.SubFactory(UserFactory)
+    last_interaction_at = factory.LazyFunction(timezone.now)

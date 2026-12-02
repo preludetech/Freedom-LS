@@ -1,0 +1,13 @@
+{% comment %}
+The page's presence clock: sends a ping when the learner interacts. Rendered only
+when presence_rule is set, inside the content block so a boosted swap replaces it.
+{% endcomment %}
+{% if presence_rule %}
+    <div x-data="presenceClock"
+         data-testid="presence-clock"
+         data-interval-seconds="{{ presence_rule.interval_seconds }}"
+         data-warning-seconds="{{ presence_rule.warning_seconds }}"
+         data-exit="{{ presence_rule.exit }}"
+         data-ping-url="{{ presence_ping_url }}"
+         {% if presence_form_page %}data-form-page{% endif %}></div>
+{% endif %}

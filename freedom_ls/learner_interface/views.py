@@ -19,6 +19,7 @@ from django.http import (
     HttpRequest,
     HttpResponse,
     HttpResponseRedirect,
+    JsonResponse,
     QueryDict,
 )
 from django.shortcuts import get_object_or_404, redirect, render
@@ -163,7 +164,15 @@ from .dashboard_sections import (
     requested_section_slug,
 )
 from .forms import FormDeclarationForm
-from .presence import PresenceRule, enforced_presence_rule
+from .presence import (
+    PING_WRITE_GAP,
+    PresenceRule,
+    enforced_presence_rule,
+    is_navigation,
+    mark_presence_enforced,
+    presence_clock_context,
+    record_interaction,
+)
 from .utils import (
     BLOCKED,
     CLOSED,
@@ -180,6 +189,7 @@ from .utils import (
     derive_listing_status,
     form_start_page_buttons,
     get_all_courses,
+    get_collection_item_for_index,
     get_completed_courses,
     get_course_index,
     get_course_listing,
@@ -1616,6 +1626,68 @@ def _render_closed_notice(
     )
 
 
+def _stamp_presence(
+    request: HttpRequest,
+    course: Course,
+    collection_item: ContentCollectionItem,
+    course_progress: CourseProgress | None,
+    *,
+    paused: bool,
+    closed: bool = False,
+) -> PresenceRule | None:
+    """Stamp the learner's interaction on an enforced page and return the rule the page shows.
+
+    Called only once the route's gates have let the request through, so a
+    refused request stamps nothing.
+    """
+    if course_progress is None:
+        return None
+    rule = enforced_presence_rule(course, collection_item, paused=paused, closed=closed)
+    if rule is None:
+        return None
+    mark_presence_enforced(request)
+    # A GET nobody navigated to (a prefetch, an embed) is not the learner
+    # arriving, so it must not keep the clock alive.
+    if request.method != "GET" or is_navigation(request):
+        record_interaction(
+            cast("User", request.user),
+            timezone.now(),
+            (course_progress, collection_item, rule),
+        )
+    return rule
+
+
+@login_required
+@require_POST
+def record_presence_interaction(
+    request: HttpRequest, course_slug: str, index: int
+) -> JsonResponse:
+    """The page's ping: the learner is still interacting. The page's own gates
+    are not run: this writes only the learner's own row, and building the course
+    index on every ping is the cost this endpoint exists to avoid."""
+    user = cast("User", request.user)
+    course = get_object_or_404(Course, slug=course_slug)
+    decision = _course_access_decision(user, course)
+    collection_item = get_collection_item_for_index(course, index)
+    course_progress = course_progress_for(user, course)
+    rule = (
+        None
+        if course_progress is None
+        else enforced_presence_rule(
+            course, collection_item, paused=decision.paused_at is not None, closed=False
+        )
+    )
+    if course_progress is None or rule is None:
+        return JsonResponse({"seconds_left": None})
+    record_interaction(
+        user,
+        timezone.now(),
+        (course_progress, collection_item, rule),
+        skip_within=PING_WRITE_GAP,
+    )
+    return JsonResponse({"seconds_left": rule.interval_seconds})
+
+
 @login_required
 def view_course_item(request, course_slug, index):
     course = get_object_or_404(Course, slug=course_slug)
@@ -1782,8 +1854,13 @@ def view_course_item(request, course_slug, index):
             update_fields=["last_accessed_item", "last_accessed_time", "started_at"]
         )
 
-    presence_rule = enforced_presence_rule(
-        course, current_collection_item, paused=paused, closed=closed
+    presence_rule = _stamp_presence(
+        request,
+        course,
+        current_collection_item,
+        course_progress,
+        paused=paused,
+        closed=closed,
     )
 
     if isinstance(current_item, Topic):
@@ -1797,6 +1874,7 @@ def view_course_item(request, course_slug, index):
             player_context=player_context,
             collection_item=current_collection_item,
             course_progress=course_progress,
+            index=index,
             paused=paused,
             presence_rule=presence_rule,
         )
@@ -1979,6 +2057,7 @@ def view_topic(
     *,
     collection_item: ContentCollectionItem,
     course_progress: CourseProgress | None,
+    index: int,
     paused: bool = False,
     presence_rule: PresenceRule | None = None,
 ):
@@ -2025,7 +2104,7 @@ def view_topic(
         "previous_url": previous_url,
         "is_last_item": is_last_item,
         "is_course_complete": is_course_complete,
-        "presence_rule": presence_rule,
+        **presence_clock_context(course, index, presence_rule, form_page=False),
         **player_context,
     }
     return render(request, "learner_interface/course_topic.html", context)
@@ -2103,7 +2182,7 @@ def view_form(
         "course": course,
         "form": form,
         "attempt_decision": decision,
-        "presence_rule": presence_rule,
+        **presence_clock_context(course, index, presence_rule, form_page=True),
         "incomplete_form_progress": incomplete_form_progress,
         "completed_form_progress": completed_form_progress,
         "index": index,

@@ -1122,6 +1122,19 @@ def get_form_for_index(
     return item
 
 
+def get_collection_item_for_index(
+    course: Course,
+    index: int,
+    viewable_collection_items: list[ContentCollectionItem] | None = None,
+) -> ContentCollectionItem:
+    """Return the collection item at the given 1-based index, or raise Http404."""
+    if viewable_collection_items is None:
+        viewable_collection_items = course.viewable_collection_items()
+    if index < 1 or index > len(viewable_collection_items):
+        raise Http404("No course item at this index.")
+    return viewable_collection_items[index - 1]
+
+
 def get_form_collection_item_for_index(
     course: Course,
     index: int,
@@ -1137,11 +1150,9 @@ def get_form_collection_item_for_index(
     Positionally identical to ``get_form_for_index``: both index into the same
     ordered sequence, and both raise the same Http404s.
     """
-    if viewable_collection_items is None:
-        viewable_collection_items = course.viewable_collection_items()
-    if index < 1 or index > len(viewable_collection_items):
-        raise Http404("No course item at this index.")
-    collection_item = viewable_collection_items[index - 1]
+    collection_item = get_collection_item_for_index(
+        course, index, viewable_collection_items
+    )
     if not isinstance(collection_item.child, Form):
         raise Http404("Course item at this index is not a form.")
     return collection_item
