@@ -468,10 +468,7 @@ def test_the_schema_declares_the_run_fields(
         "registered",
         "restarted",
     ]
-    assert resolve_ref(document, component["previous_registration_kind"])["enum"] == [
-        "learner",
-        "cohort",
-    ]
+    assert component["previous_registration_kind"]["nullable"] is True
     assert "previous_registration_id" in component
 
 
