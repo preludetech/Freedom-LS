@@ -54,6 +54,12 @@ examRunnerForm scope (no intermediate x-data between them).
 {% block body %}
 
     {% comment %}
+    The presence clock sits outside the examRunnerForm scope and outside the form,
+    so neither scope sees its bindings.
+    {% endcomment %}
+    {% include "learner_interface/partials/presence_clock.html" %}
+
+    {% comment %}
     Outermost wrapper — x-data="examRunnerForm" on every page.
     It keeps the top-bar / modal answered tally live (counting answers filled in
     on this page, added to data-answered-base = answers persisted on other pages)

@@ -6,7 +6,7 @@ import re
 from datetime import timedelta
 
 import pytest
-from playwright.sync_api import Page, expect
+from playwright.sync_api import Dialog, Page, expect
 from pytest_django.live_server_helper import LiveServer
 
 from django.utils import timezone
@@ -19,7 +19,16 @@ from freedom_ls.content_engine.factories import (
     TopicFactory,
 )
 from freedom_ls.content_engine.models import Course
+from freedom_ls.form_engine.factories import (
+    FormFactory,
+    FormPageFactory,
+    FormQuestionFactory,
+    QuestionOptionFactory,
+)
+from freedom_ls.form_engine.models import FormProgress, FormStrategy
+from freedom_ls.learner_interface.tests.helpers import course_with_form
 from freedom_ls.learner_management.factories import LearnerCourseRegistrationFactory
+from freedom_ls.learner_management.tests.helpers import register_user_for_course
 from freedom_ls.learner_progress.models import AutoExit, LastInteraction
 
 # transaction=True so the live server's own DB connection sees the fixture
@@ -226,3 +235,122 @@ def test_an_idle_learner_on_a_logout_topic_is_signed_out_and_signing_in_returns_
     # The course home forwards a one-item course to its first page.
     expect(page).to_have_url(re.compile(rf"/courses/{course.slug}/"))
     expect(page.get_by_test_id("presence-clock")).to_be_attached()
+
+
+def _enforced_quiz_course(logged_in_user: User, **form_fields: object) -> Course:
+    """A one-question quiz under a two-minute presence rule, with the learner registered."""
+    form = FormFactory(
+        title="Enforced Quiz",
+        strategy=FormStrategy.QUIZ,
+        quiz_pass_percentage=50,
+        presence_interval_seconds=120,
+        presence_warning_seconds=60,
+        **form_fields,
+    )
+    page = FormPageFactory(form=form, title="Page 1", order=0)
+    question = FormQuestionFactory(
+        form_page=page,
+        question="What is 2+2?",
+        type="multiple_choice",
+        order=0,
+        required=True,
+    )
+    QuestionOptionFactory(question=question, text="4", correct=True, order=0)
+    QuestionOptionFactory(question=question, text="5", correct=False, order=1)
+    course = course_with_form(form, title="Enforced Course", slug="enforced-course")
+    register_user_for_course(course, logged_in_user)
+    return course
+
+
+def _start_quiz(page: Page, live_server: LiveServer, course: Course) -> None:
+    page.goto(
+        str(
+            reverse_url(
+                live_server,
+                "learner_interface:view_course_item",
+                kwargs={"course_slug": course.slug, "index": 1},
+            )
+        )
+    )
+    page.get_by_role("link", name=re.compile(r"^(Start|Continue) Form$")).click()
+    expect(page).to_have_url(re.compile(r"/fill_form/1$"))
+
+
+def test_an_idle_learner_with_an_unsaved_answer_is_warned_and_leaves_without_a_prompt(
+    live_server: LiveServer, logged_in_page: Page, logged_in_user: User
+) -> None:
+    """A learner idles on a quiz page after changing an answer.
+
+    - The dialog says unsaved answers on the page will be lost.
+    - The exit lands on the dashboard with no "Leave site?" prompt.
+    - The sitting stays open.
+    """
+    page = logged_in_page
+    course = _enforced_quiz_course(logged_in_user)
+    prompts: list[Dialog] = []
+    page.on("dialog", lambda dialog: prompts.append(dialog))
+    page.clock.install()
+    _start_quiz(page, live_server, course)
+    expect(page.get_by_test_id("presence-clock")).to_have_attribute(
+        "data-form-page", ""
+    )
+    with page.expect_response(lambda response: response.url.endswith("/interaction")):
+        page.get_by_text("4", exact=True).click()
+    # The click's trailing ping goes when the throttle window ends; the stored
+    # interaction is aged only after it, so the server sees an idle learner.
+    with page.expect_response(lambda response: response.url.endswith("/interaction")):
+        page.clock.fast_forward(5000)
+    LastInteraction._base_manager.filter(user=logged_in_user).update(
+        last_interaction_at=timezone.now() - timedelta(minutes=5)
+    )
+
+    page.clock.fast_forward(60_000)
+    dialog = page.get_by_test_id("presence-dialog")
+    expect(dialog).to_be_visible()
+    expect(dialog).to_contain_text("haven't saved")
+    page.clock.fast_forward(60_000)
+
+    expect(page).to_have_url(
+        str(reverse_url(live_server, "learner_interface:dashboard"))
+    )
+    assert prompts == []
+    assert AutoExit.objects.count() == 1
+    assert FormProgress.objects.get(user=logged_in_user).completed_time is None
+
+
+def test_a_timed_quiz_exits_when_the_presence_clock_is_due_first(
+    live_server: LiveServer, logged_in_page: Page, logged_in_user: User
+) -> None:
+    """A learner idles on a timed quiz whose presence rule lapses before the time limit."""
+    page = logged_in_page
+    course = _enforced_quiz_course(logged_in_user, time_limit_minutes=30)
+    page.clock.install()
+    _start_quiz(page, live_server, course)
+    expect(page.get_by_test_id("presence-clock")).to_be_attached()
+    LastInteraction._base_manager.filter(user=logged_in_user).update(
+        last_interaction_at=timezone.now() - timedelta(minutes=5)
+    )
+
+    page.clock.fast_forward(125_000)
+
+    expect(page).to_have_url(
+        str(reverse_url(live_server, "learner_interface:dashboard"))
+    )
+    assert FormProgress.objects.get(user=logged_in_user).completed_time is None
+
+
+def test_a_timed_quiz_submits_itself_when_the_time_limit_is_due_first(
+    live_server: LiveServer, logged_in_page: Page, logged_in_user: User
+) -> None:
+    """A learner on a timed quiz reaches the time limit with a presence rule still running."""
+    page = logged_in_page
+    course = _enforced_quiz_course(logged_in_user, time_limit_minutes=1)
+    _start_quiz(page, live_server, course)
+    FormProgress.objects.filter(user=logged_in_user).update(
+        start_time=timezone.now() - timedelta(seconds=57)
+    )
+    page.reload()
+    expect(page.get_by_test_id("presence-clock")).to_be_attached()
+
+    expect(page).to_have_url(re.compile(r"/1/complete$"), timeout=15000)
+    assert FormProgress.objects.get(user=logged_in_user).completed_time is not None

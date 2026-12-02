@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from datetime import date
+
 import pytest
 
 from django.test import Client
@@ -13,9 +15,25 @@ from freedom_ls.content_engine.factories import (
     CoursePartFactory,
     TopicFactory,
 )
-from freedom_ls.deadlines.factories import CoursePauseFactory
-from freedom_ls.form_engine.factories import FormFactory
-from freedom_ls.learner_interface.tests.helpers import topic_completion
+from freedom_ls.deadlines.factories import (
+    CourseDeadlineConfigFactory,
+    CoursePauseFactory,
+)
+from freedom_ls.form_engine.declarations import declaration_text_hash
+from freedom_ls.form_engine.factories import (
+    FormFactory,
+    FormPageFactory,
+    FormQuestionFactory,
+    QuestionOptionFactory,
+)
+from freedom_ls.form_engine.models import Form, FormStrategy
+from freedom_ls.learner_interface.presence import presence_enforced
+from freedom_ls.learner_interface.tests.helpers import (
+    form_attempt,
+    set_due_date,
+    topic_completion,
+)
+from freedom_ls.learner_management.tests.helpers import register_user_for_course
 from freedom_ls.learner_progress.models import LastInteraction
 from freedom_ls.learner_progress.tests.helpers import course_progress_record
 
@@ -237,3 +255,166 @@ def test_marking_complete_on_an_enforced_topic_stamps(mock_site_context) -> None
     client.post(url, {"mark_complete": ""})
 
     assert _stamp(user) is not None
+
+
+def _enforced_quiz(**fields: object) -> Form:
+    """A two-page quiz under a presence rule."""
+    form: Form = FormFactory(
+        strategy=FormStrategy.QUIZ,
+        quiz_pass_percentage=50,
+        presence_interval_seconds=150,
+        **fields,
+    )
+    for order in range(2):
+        page = FormPageFactory(form=form, order=order)
+        question = FormQuestionFactory(form_page=page, type="multiple_choice", order=0)
+        QuestionOptionFactory(question=question, correct=True, order=0)
+        QuestionOptionFactory(question=question, correct=False, order=1)
+    return form
+
+
+def _learner_on_quiz(*, with_sitting: bool = True, **fields: object):
+    form = _enforced_quiz(**fields)
+    course = CourseFactory()
+    course.items.create(child=form, order=0)
+    user = UserFactory()
+    register_user_for_course(course, user)
+    if with_sitting:
+        form_attempt(course, user, form)
+    client = Client()
+    client.force_login(user)
+    return course, form, user, client
+
+
+def _form_url(route: str, course: object, **extra: int) -> str:
+    return reverse(
+        f"learner_interface:{route}",
+        kwargs={"course_slug": course.slug, "index": 1, **extra},
+    )
+
+
+@pytest.mark.django_db
+def test_form_start_stamps_the_snapshot_and_marks_the_request_enforced(
+    mock_site_context,
+) -> None:
+    course, _, user, client = _learner_on_quiz(with_sitting=False)
+
+    response = client.get(_form_url("form_start", course))
+
+    assert response.status_code == 302
+    assert response.wsgi_request is not None
+    assert presence_enforced(response.wsgi_request)
+    stamp = _stamp(user)
+    assert stamp is not None
+    assert stamp.interval_seconds == 150
+
+
+@pytest.mark.django_db
+def test_a_form_fill_page_get_stamps_and_carries_the_clock_for_a_form_page(
+    mock_site_context,
+) -> None:
+    course, _, user, client = _learner_on_quiz()
+
+    response = client.get(_form_url("form_fill_page", course, page_number=1))
+
+    assert response.status_code == 200
+    assert presence_enforced(response.wsgi_request)
+    assert b'data-testid="presence-clock"' in response.content
+    assert b"data-form-page" in response.content
+    stamp = _stamp(user)
+    assert stamp is not None
+    assert stamp.interval_seconds == 150
+
+
+@pytest.mark.django_db
+def test_a_next_post_that_redirects_is_marked_enforced_and_stamps(
+    mock_site_context,
+) -> None:
+    course, form, user, client = _learner_on_quiz()
+    question = form.pages.first().questions.first()
+
+    response = client.post(
+        _form_url("form_fill_page", course, page_number=1),
+        {f"question_{question.pk}": str(question.options.first().pk)},
+    )
+
+    assert response.status_code == 302
+    assert presence_enforced(response.wsgi_request)
+    assert _stamp(user) is not None
+
+
+@pytest.mark.django_db
+def test_a_form_start_page_clock_is_not_a_form_page_clock(mock_site_context) -> None:
+    course, _, _, client = _learner_on_quiz()
+
+    content = client.get(_form_url("view_course_item", course)).content
+
+    assert b'data-testid="presence-clock"' in content
+    assert b"data-form-page" not in content
+
+
+@pytest.mark.django_db
+def test_the_declaration_page_stamps_and_its_clock_is_not_a_form_page_clock(
+    mock_site_context,
+) -> None:
+    course, _, user, client = _learner_on_quiz(
+        with_sitting=False, requires_declaration=True
+    )
+
+    response = client.get(_form_url("form_declaration", course))
+
+    assert response.status_code == 200
+    assert b'data-testid="presence-clock"' in response.content
+    assert b"data-form-page" not in response.content
+    assert _stamp(user) is not None
+
+
+@pytest.mark.django_db
+def test_a_signing_post_stamps_and_is_marked_enforced(mock_site_context) -> None:
+    course, form, user, client = _learner_on_quiz(
+        with_sitting=False, requires_declaration=True
+    )
+
+    response = client.post(
+        _form_url("form_declaration", course),
+        {
+            "agreed": "on",
+            "typed_name": "Thandi Nkosi",
+            "text_hash": declaration_text_hash(form.effective_declaration_text()),
+        },
+    )
+
+    assert response.status_code == 302
+    assert presence_enforced(response.wsgi_request)
+    assert _stamp(user) is not None
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("route", ["form_start", "form_declaration", "form_fill_page"])
+def test_a_form_route_the_learner_has_no_access_to_stamps_nothing(
+    mock_site_context, route: str
+) -> None:
+    form = _enforced_quiz(requires_declaration=True)
+    course = CourseFactory()
+    course.items.create(child=form, order=0)
+    user = UserFactory()
+    client = Client()
+    client.force_login(user)
+    extra = {"page_number": 1} if route == "form_fill_page" else {}
+
+    response = client.get(_form_url(route, course, **extra))
+
+    assert response.status_code == 302
+    assert _stamp(user) is None
+
+
+@pytest.mark.django_db
+def test_a_closed_form_stamps_nothing(mock_site_context) -> None:
+    course, form, user, client = _learner_on_quiz()
+    set_due_date(course, form, due_date=date(2020, 1, 10))
+    CourseDeadlineConfigFactory(course=course, close_items="on")
+
+    response = client.get(_form_url("form_fill_page", course, page_number=1))
+
+    assert response.status_code == 302
+    assert _stamp(user) is None

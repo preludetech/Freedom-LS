@@ -693,8 +693,10 @@ document.addEventListener("alpine:init", () => {
             this._onVisibility = () => this.tick();
             // A page restored from the back/forward cache asks the server again.
             this._onPageShow = (event) => {
-                if (event.persisted) window.location.reload();
-                else this.tick();
+                if (event.persisted) {
+                    runnerNavigating = true;
+                    window.location.reload();
+                } else this.tick();
             };
             document.addEventListener("visibilitychange", this._onVisibility);
             window.addEventListener("pageshow", this._onPageShow);
@@ -775,7 +777,10 @@ document.addEventListener("alpine:init", () => {
                     }
                 })
                 // The server decides, so a page that cannot reach it asks by reloading.
-                .catch(() => window.location.reload());
+                .catch(() => {
+                    runnerNavigating = true;
+                    window.location.reload();
+                });
         },
         // Sets the clock so remaining() is the server's number.
         _rearm(secondsLeft) {

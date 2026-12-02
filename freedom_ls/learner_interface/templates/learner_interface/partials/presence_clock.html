@@ -25,6 +25,9 @@ Escape reaches it as a cancel event.
                 <p x-show="counting" x-transition>
                     {% if presence_rule.exit == "logout" %}We'll sign you out in{% else %}We'll take you back to your dashboard in{% endif %} <span role="timer" x-text="text"></span> unless you carry on.
                 </p>
+                {% if presence_form_page %}
+                    <p class="mt-2" x-show="counting" x-transition>Answers on this page that you haven't saved will be lost.</p>
+                {% endif %}
                 <p x-show="leaving" x-transition x-cloak>{% if presence_rule.exit == "logout" %}Signing you out.{% else %}Taking you to your dashboard.{% endif %}</p>
             </div>
             <div class="mt-6 flex justify-end">

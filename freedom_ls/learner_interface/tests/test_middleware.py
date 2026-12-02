@@ -8,6 +8,8 @@ from urllib.parse import quote
 import pytest
 import time_machine
 
+from django.core.files.uploadedfile import SimpleUploadedFile
+from django.http import QueryDict
 from django.test import Client
 from django.urls import reverse
 
@@ -16,7 +18,17 @@ from freedom_ls.accounts.models import User
 from freedom_ls.content_base.enums import PresenceExit
 from freedom_ls.content_engine.factories import CourseFactory, TopicFactory
 from freedom_ls.content_engine.models import Course
+from freedom_ls.form_engine.conditions import current_path
+from freedom_ls.form_engine.factories import (
+    FormFactory,
+    FormPageFactory,
+    FormQuestionFactory,
+    QuestionOptionFactory,
+)
+from freedom_ls.form_engine.models import Form, FormProgress, FormQuestion, FormStrategy
+from freedom_ls.form_engine.paging import resume_page_number
 from freedom_ls.learner_interface.presence import last_interaction_for
+from freedom_ls.learner_interface.tests.helpers import form_attempt
 from freedom_ls.learner_progress.factories import LastInteractionFactory
 from freedom_ls.learner_progress.models import (
     AutoExit,
@@ -25,6 +37,7 @@ from freedom_ls.learner_progress.models import (
     TopicProgress,
 )
 from freedom_ls.learner_progress.tests.helpers import course_progress_record
+from freedom_ls.tests.images import png_bytes
 
 STAMPED_AT = datetime(2026, 5, 4, 10, 0, tzinfo=UTC)
 # 150s interval, 15s server tolerance.
@@ -267,3 +280,192 @@ def test_a_logout_rule_at_the_server_check_signs_out_to_the_login_page(
         f"{reverse('account_login')}?next={quote(course_home, safe='/')}"
     )
     assert "_auth_user_id" not in client.session
+
+
+def _quiz_learner(
+    *, question_type: str = "multiple_choice", **form_fields: object
+) -> tuple[Course, Form, FormProgress, FormQuestion, Client]:
+    """A learner with an open sitting on a two-page quiz under a presence rule.
+
+    The snapshot is stamped as the quiz's own placement, so the page is stale
+    from PAST_TOLERANCE on.
+    """
+    form: Form = FormFactory(
+        strategy=FormStrategy.QUIZ,
+        quiz_pass_percentage=50,
+        presence_interval_seconds=150,
+        **form_fields,
+    )
+    first = FormPageFactory(form=form, order=0)
+    question: FormQuestion = FormQuestionFactory(
+        form_page=first, type=question_type, order=0
+    )
+    if question_type == "multiple_choice":
+        QuestionOptionFactory(question=question, correct=True, order=0)
+        QuestionOptionFactory(question=question, correct=False, order=1)
+    FormQuestionFactory(
+        form_page=FormPageFactory(form=form, order=1), type="short_text", order=0
+    )
+    course: Course = CourseFactory()
+    placement = course.items.create(child=form, order=0)
+    user: User = UserFactory()
+    record = course_progress_record(course, user)
+    sitting = form_attempt(course, user, form)
+    LastInteractionFactory(
+        user=user,
+        last_interaction_at=STAMPED_AT,
+        course_progress=record,
+        collection_item=placement,
+        interval_seconds=150,
+        warning_seconds=60,
+        exit=PresenceExit.DASHBOARD,
+    )
+    client = Client()
+    client.force_login(user)
+    return course, form, sitting, question, client
+
+
+def _fill_url(course: Course) -> str:
+    return reverse(
+        "learner_interface:form_fill_page",
+        kwargs={"course_slug": course.slug, "index": 1, "page_number": 1},
+    )
+
+
+@pytest.mark.django_db
+def test_a_next_post_inside_the_rule_redirects_and_keeps_the_snapshot(
+    mock_site_context,
+) -> None:
+    course, _, sitting, question, client = _quiz_learner()
+    option = question.options.get(order=0)
+
+    with time_machine.travel(INSIDE_TOLERANCE, tick=False):
+        response = client.post(
+            _fill_url(course), {f"question_{question.pk}": str(option.pk)}
+        )
+
+    assert response.status_code == 302
+    assert sitting.answers.count() == 1
+    kept = LastInteraction._base_manager.get(user=sitting.user)
+    assert kept.interval_seconds == 150
+
+
+@pytest.mark.django_db
+def test_a_stale_fill_page_post_saves_no_answer(mock_site_context) -> None:
+    course, _, sitting, question, client = _quiz_learner()
+    option = question.options.get(order=0)
+
+    with time_machine.travel(PAST_TOLERANCE, tick=False):
+        response = client.post(
+            _fill_url(course), {f"question_{question.pk}": str(option.pk)}
+        )
+
+    assert response.status_code == 302
+    assert response["Location"] == reverse("learner_interface:dashboard")
+    assert sitting.answers.count() == 0
+    assert AutoExit.objects.count() == 1
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("action", ["upload", "remove"])
+def test_a_stale_answer_file_save_writes_nothing_and_redirects(
+    mock_site_context, action: str
+) -> None:
+    _, _, sitting, question, client = _quiz_learner(question_type="file_upload")
+    url = reverse(
+        f"form_engine:question_file_{action}",
+        kwargs={"progress_pk": sitting.pk, "question_pk": question.pk},
+    )
+
+    with time_machine.travel(PAST_TOLERANCE, tick=False):
+        response = client.post(
+            url,
+            {"file": SimpleUploadedFile("id-scan.png", png_bytes())},
+            HTTP_HX_REQUEST="true",
+        )
+
+    assert response.status_code == 204
+    assert response["HX-Redirect"] == reverse("learner_interface:dashboard")
+    assert sitting.answers.count() == 0
+    assert AutoExit.objects.count() == 1
+
+
+@pytest.mark.django_db
+def test_an_answer_file_upload_inside_the_rule_is_saved(mock_site_context) -> None:
+    _, _, sitting, question, client = _quiz_learner(question_type="file_upload")
+    url = reverse(
+        "form_engine:question_file_upload",
+        kwargs={"progress_pk": sitting.pk, "question_pk": question.pk},
+    )
+
+    with time_machine.travel(INSIDE_TOLERANCE, tick=False):
+        response = client.post(
+            url,
+            {"file": SimpleUploadedFile("id-scan.png", png_bytes())},
+            HTTP_HX_REQUEST="true",
+        )
+
+    assert response.status_code == 200
+    assert sitting.answers.count() == 1
+    assert not AutoExit.objects.exists()
+
+
+@pytest.mark.django_db
+def test_a_stale_time_up_post_completes_the_sitting_as_expired_and_the_next_navigation_exits(
+    mock_site_context,
+) -> None:
+    course, _, sitting, _, client = _quiz_learner(time_limit_minutes=1)
+    FormProgress.objects.filter(pk=sitting.pk).update(start_time=STAMPED_AT)
+    submit_url = reverse(
+        "learner_interface:form_submit_and_exit",
+        kwargs={"course_slug": course.slug, "index": 1},
+    )
+
+    with time_machine.travel(PAST_TOLERANCE, tick=False):
+        response = client.post(submit_url, {"time_up": ""})
+        completed = FormProgress.objects.get(pk=sitting.pk).completed_time
+        next_page = client.get(_fill_url(course))
+
+    assert response.status_code == 302
+    assert completed is not None
+    assert next_page["Location"] == reverse("learner_interface:dashboard")
+    assert AutoExit.objects.get().trigger == AutoExitTrigger.SERVER_CHECK
+
+
+@pytest.mark.django_db
+def test_an_exit_from_a_quiz_page_leaves_the_sitting_open_and_form_start_resumes_it(
+    mock_site_context,
+) -> None:
+    course, _, sitting, question, client = _quiz_learner()
+    option = question.options.get(order=0)
+    sitting.save_answers([question], _post({f"question_{question.pk}": str(option.pk)}))
+    resume_url = reverse(
+        "learner_interface:form_fill_page",
+        kwargs={
+            "course_slug": course.slug,
+            "index": 1,
+            "page_number": resume_page_number(sitting, current_path(sitting)),
+        },
+    )
+
+    with time_machine.travel(PAST_TOLERANCE, tick=False):
+        client.get(_fill_url(course))
+        resumed = client.get(
+            reverse(
+                "learner_interface:form_start",
+                kwargs={"course_slug": course.slug, "index": 1},
+            )
+        )
+
+    sitting.refresh_from_db()
+    assert sitting.completed_time is None
+    assert sitting.answers.count() == 1
+    assert resumed.status_code == 302
+    assert resumed["Location"] == resume_url
+    assert FormProgress.objects.filter(user=sitting.user).count() == 1
+
+
+def _post(data: dict[str, str]) -> QueryDict:
+    query = QueryDict(mutable=True)
+    query.update(data)
+    return query

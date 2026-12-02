@@ -2223,7 +2223,7 @@ def view_form(
         "course": course,
         "form": form,
         "attempt_decision": decision,
-        **presence_clock_context(course, index, presence_rule, form_page=True),
+        **presence_clock_context(course, index, presence_rule, form_page=False),
         "incomplete_form_progress": incomplete_form_progress,
         "completed_form_progress": completed_form_progress,
         "index": index,
@@ -2345,6 +2345,15 @@ def form_start(request: HttpRequest, course_slug: str, index: int) -> HttpRespon
     # The gate redirects when there is no record, so none is left here.
     course_progress = cast("CourseProgress", gate.course_progress)
     form = cast("Form", collection_item.child)
+    # The route only redirects, but the stamp marks the request enforced so the
+    # middleware keeps the snapshot the learner arrived with.
+    _stamp_presence(
+        request,
+        course,
+        collection_item,
+        course_progress,
+        paused=gate.decision.paused_at is not None,
+    )
 
     if form_requires_declaration(form, request.user):
         # A signed sitting the learner left is finalised (submit-on-exit forms
@@ -2389,6 +2398,13 @@ def form_declaration(
     # The gate redirects when there is no record, so none is left here.
     course_progress = cast("CourseProgress", gate.course_progress)
     form = cast("Form", collection_item.child)
+    presence_rule = _stamp_presence(
+        request,
+        course,
+        collection_item,
+        course_progress,
+        paused=gate.decision.paused_at is not None,
+    )
     open_sitting = get_latest_incomplete(course_progress, collection_item)
     if not form_requires_declaration(form, request.user) or (
         # Signed already: form_start decides whether it resumes or is finalised,
@@ -2452,6 +2468,7 @@ def form_declaration(
         "declaration_form": declaration_form,
         "text_changed": text_changed,
         "previous_url": start_url,
+        **presence_clock_context(course, index, presence_rule, form_page=False),
     }
     return render(
         request, "learner_interface/form_declaration.html", context, status=status
@@ -2492,6 +2509,7 @@ def _render_form_fill_page(
     decision: CourseAccessDecision,
     now: datetime,
     course_index: PlayerCourseIndex | None = None,
+    presence_rule: PresenceRule | None = None,
 ) -> HttpResponse:
     """Render one runner page, carrying whatever a submission was rejected for.
 
@@ -2504,6 +2522,8 @@ def _render_form_fill_page(
     chrome does not build it again; a caller with no gate leaves it out.
     ``now`` is the instant the caller's expiry check used, so the countdown
     starts from the same clock that decided the sitting was still open.
+    ``presence_rule`` is the rule the caller's stamp returned; a caller with no
+    stamp leaves it out and the page carries no clock.
     """
 
     def url_for_page(number: int) -> str:
@@ -2541,6 +2561,7 @@ def _render_form_fill_page(
             decision=decision,
         ),
         **answered_counts(form_progress, current.questions, current.path),
+        **presence_clock_context(course, index, presence_rule, form_page=True),
         "remaining_seconds": remaining_seconds,
         "remaining_text": (
             None if remaining_seconds is None else _format_countdown(remaining_seconds)
@@ -2618,6 +2639,16 @@ def form_fill_page(
     if blocked is not None:
         return blocked
 
+    # Ahead of the POST branch so a Next post that redirects is marked enforced
+    # too and the middleware keeps the snapshot.
+    presence_rule = _stamp_presence(
+        request,
+        course,
+        collection_item,
+        course_progress,
+        paused=decision.paused_at is not None,
+    )
+
     # Get the latest incomplete form progress instance
     form_progress = (
         get_latest_incomplete(course_progress, collection_item)
@@ -2693,6 +2724,7 @@ def form_fill_page(
         decision=decision,
         now=now,
         course_index=player_index,
+        presence_rule=presence_rule,
     )
 
 
