@@ -22,11 +22,11 @@
 <path d="M32.0,227.0 H30.0 A6,6 0 0 0 24.0,233.0 V271.0 A6,6 0 0 0 30.0,277.0 H32.0 Z" fill="#991b1b"/>
 <text x="40.0" y="249.0" fill="#111827">sacaa-compliance-assessment-</text>
 <text x="40.0" y="264.0" fill="#111827">controls-7-course-restart</text>
-<rect x="354.0" y="227.0" width="250" height="50" rx="6" fill="#dcfce7" stroke="#16a34a" stroke-width="1.5"/>
+<rect x="354.0" y="227.0" width="250" height="50" rx="6" fill="#dbeafe" stroke="#2563eb" stroke-width="1.5"/>
 <path d="M362.0,227.0 H360.0 A6,6 0 0 0 354.0,233.0 V271.0 A6,6 0 0 0 360.0,277.0 H362.0 Z" fill="#991b1b"/>
 <text x="370.0" y="249.0" fill="#111827">sacaa-compliance-assessment-</text>
 <text x="370.0" y="264.0" fill="#111827">controls-1-score-moderation</text>
-<rect x="684.0" y="227.0" width="250" height="65" rx="6" fill="#dcfce7" stroke="#16a34a" stroke-width="1.5"/>
+<rect x="684.0" y="227.0" width="250" height="65" rx="6" fill="#fce7f3" stroke="#db2777" stroke-width="1.5"/>
 <path d="M692.0,227.0 H690.0 A6,6 0 0 0 684.0,233.0 V286.0 A6,6 0 0 0 690.0,292.0 H692.0 Z" fill="#991b1b"/>
 <text x="700.0" y="249.0" fill="#111827">sacaa-compliance-content-</text>
 <text x="700.0" y="264.0" fill="#111827">versions-and-access-5-</text>
