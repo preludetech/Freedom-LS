@@ -1,6 +1,6 @@
 # Learner Experience
 
-_Last updated: 2026-12-01_
+_Last updated: 2026-12-02_
 
 ## Summary
 
@@ -15,6 +15,7 @@ _Last updated: 2026-12-01_
 - A course can offer **reference material**, such as a glossary or regulations, outside its learning path. A learner who can open the course reads it from the course player at any time, without unlocking anything first, and reading it records no progress. Visitors see it listed on the course detail page. See [Reference Material](#reference-material).
 - A registered learner can **revise a course's questions** in the course player. Once they finish a section, its scored choice questions join their revision bank, and a spaced-repetition scheduler decides which come back and when. See [Revision](#revision).
 - Multi-page forms, quiz feedback (pass/fail, score, optional reveal of incorrect answers), and a course finish page are all built in. A quiz can be set to shuffle its pages, questions and answer options, with a different order for each learner and each re-sit. A quiz page can also serve a set number of questions drawn at random from a larger pool, with its own selection for each learner and each re-sit. A quiz can also require the learner to sign a declaration before every attempt. A quiz can carry a time limit, with a countdown while the learner sits it and an automatic submit when time runs out; see [quiz time limit](#quiz-time-limit). A quiz can also cap how many attempts a learner gets and make them wait after a failed one; see [quiz attempt limits](#quiz-attempt-limits).
+- A topic, quiz or course part can require the learner to keep interacting with it. A learner who stops is warned, then sent to their dashboard or signed out, and the server enforces this even if the tab was closed. See [presence rule](#presence-rule).
 - A form, whether an application form or one in a course, can show a page, a question or a block of text only to learners whose earlier answers call for it. A learner sees and is counted against only what applies to them. See [Multi-Page Forms](#multi-page-forms).
 - A form question can ask for text, a number, a date, a time, an email address, a URL, a phone number, a file upload, or a choice made from radio buttons, checkboxes or a dropdown. An answer that does not fit its question's type is refused at submission, with the reason shown on the question itself, rather than stored as typed.
 - A registered learner sees each deadline as upcoming, due today, missed or closed, in the course player and on the dashboard card; the course detail page shows only the course's time limit as a length, the same for everyone. By default nothing is enforced, but staff can switch the mark off, close incomplete items after their deadline, and end course access after the time limit, each after an optional grace window, while the learner's progress is kept. A learner's course can carry a pause or extensions, which the learner sees, but nothing in the product creates one today. See [Deadlines](#deadlines).
@@ -296,6 +297,10 @@ An author can make a quiz require a signed declaration; see [content editing wor
 An author can give a quiz a time limit; see [content editing workflow](./content-editing-workflow.md#course-frontmatter-options). The learner is told the limit on the quiz's start page before they begin, and sees a countdown while they sit. On a quiz longer than five minutes they are warned when 5 minutes and when 1 minute remain. When time runs out the quiz is submitted with the answers the learner had saved, even if a required question is unanswered, and their results say that time ran out. The clock keeps running if the learner leaves, closes the tab or logs out: a quiz whose time has run out is submitted, not resumed. Nobody can pause or extend a quiz's time limit. A quiz with no time limit behaves as before.
 
 Staff see whether an attempt was submitted by the learner or ran out of time on the attempt review, along with the limit that applied, and in the [cohort report](./reports.md).
+
+## Presence Rule
+
+An author can require a learner to keep interacting with a topic, a quiz or a whole course part; see [content editing workflow](./content-editing-workflow.md#course-frontmatter-options). The page tells the learner how often it needs activity. When they have not clicked, typed, scrolled or touched the page for a while, an "Are you still there?" dialog counts down to the exit, and any interaction closes it and restarts the clock. When the countdown ends the learner is taken to their dashboard or signed out, as the rule says, and a message there tells them why. Unsaved answers on a quiz page are lost; the quiz attempt itself stays open, as it does when a learner leaves any other way. The server enforces the rule too, so closing the tab or turning off JavaScript does not get round it: a learner who comes back after the interval is exited then. Moving on to a page without a rule stops the clock. Each automatic exit is recorded, and staff can see the records in the Django admin; the educator interface does not show them yet.
 
 ## Quiz Attempt Limits
 
