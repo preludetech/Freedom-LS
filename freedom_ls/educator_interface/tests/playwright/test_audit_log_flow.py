@@ -1,6 +1,6 @@
 """The audit log page, in one flow.
 
-Proves: at 768px the When cell keeps date and time on one line and the Who
+Proves: at 1280px the When cell keeps date and time on one line and the Who
 cell stays at least 160px wide beside a long What cell; at 375px the Filter
 sheet lists the actions under collapsed groups and filters to the ticked
 action; on desktop the toolbar "What" checklist narrows the log and sets the
@@ -48,24 +48,26 @@ def test_audit_log_flow(
     educator_logged_in_page: Page,
     educator_user: AbstractBaseUser,
 ) -> None:
-    """Covers the 768px When and Who cell layout, the 375px Filter sheet and
+    """Covers the 1280px When and Who cell layout, the 375px Filter sheet and
     the desktop "What" checklist."""
     page = educator_logged_in_page
     organisation = _seed(educator_user)
     audit_log_url = interface_url(live_server, organisation.slug, "audit-log")
     main = page.locator("#main-content")
 
-    # At 768px the When cell wrapped the time under the date, making every
+    # Below about 1250px the table's container is narrower than the cards
+    # breakpoint, so the log shows as cards; 1280px is the narrowest width
+    # that still shows the table. At 1280px the When cell wrapped the time under the date, making every
     # audit log row two lines tall.
-    page.set_viewport_size({"width": 768, "height": 1024})
+    page.set_viewport_size({"width": 1280, "height": 1024})
     page.goto(audit_log_url)
     spans = main.locator("table tbody tr time").first.locator("span")
     date_box = spans.nth(0).bounding_box()
     time_box = spans.nth(1).bounding_box()
-    assert date_box is not None, "When cell date span has no box at 768px"
-    assert time_box is not None, "When cell time span has no box at 768px"
+    assert date_box is not None, "When cell date span has no box at 1280px"
+    assert time_box is not None, "When cell time span has no box at 1280px"
     assert time_box["y"] == date_box["y"], (
-        "When cell wraps the time under the date at 768px"
+        "When cell wraps the time under the date at 1280px"
     )
 
     # A long What cell squeezed the Who column to a single character.
@@ -77,7 +79,7 @@ def test_audit_log_flow(
         .nth(2)
         .evaluate("el => el.getBoundingClientRect().width")
     )
-    assert who_width >= 160, "Who cell narrower than 160px at 768px"
+    assert who_width >= 160, "Who cell narrower than 160px at 1280px"
 
     # The phone sheet lists the actions under collapsed groups. Filtering
     # navigates, so this runs before the desktop checklist reloads the page.
