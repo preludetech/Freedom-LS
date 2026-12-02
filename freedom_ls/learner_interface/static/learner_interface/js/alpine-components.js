@@ -760,8 +760,9 @@ document.addEventListener("alpine:init", () => {
             if (dialog.open) return;
             this._returnFocus = document.activeElement;
             if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
-            // The warning must not stack under an open sidebar.
-            for (const panel of document.querySelectorAll("dialog.side-panel-dialog[open]")) {
+            // The warning must not stack under an open sidebar sheet. The
+            // non-modal desktop column is not a sheet and stays open.
+            for (const panel of document.querySelectorAll("dialog.side-panel-dialog:modal")) {
                 panel.close();
             }
             dialog.showModal();

@@ -442,6 +442,34 @@ def test_the_warning_opens_over_an_open_sidebar_and_closes_it(
     expect(outline).to_have_count(0)
 
 
+def test_the_warning_leaves_the_desktop_outline_column_open(
+    live_server: LiveServer, logged_in_page: Page, logged_in_user: User
+) -> None:
+    """At desktop width the outline column stays open around the warning.
+
+    The warning used to close every open outline dialog, including the
+    non-modal column beside the content, and the column stayed gone.
+    """
+    page = logged_in_page
+    course, _ = _enforced_topic(
+        logged_in_user, presence_interval_seconds=120, presence_warning_seconds=60
+    )
+    page.set_viewport_size({"width": 1920, "height": 1080})
+    page.clock.install()
+    page.goto(_topic_url(live_server, course))
+    expect(page.get_by_test_id("presence-clock")).to_be_attached()
+    column = page.locator("dialog.side-panel-dialog[open]")
+    expect(column).to_have_count(1)
+
+    page.clock.fast_forward(65_000)
+    expect(page.get_by_test_id("presence-dialog")).to_be_visible()
+    expect(column).to_have_count(1)
+
+    page.keyboard.press("Escape")
+    expect(page.get_by_test_id("presence-dialog")).to_be_hidden()
+    expect(column).to_have_count(1)
+
+
 def test_the_warning_is_announced_once_at_twenty_seconds(
     live_server: LiveServer, logged_in_page: Page, logged_in_user: User
 ) -> None:
