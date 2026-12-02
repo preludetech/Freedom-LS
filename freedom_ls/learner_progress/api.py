@@ -16,8 +16,7 @@ from freedom_ls.learner_management.models import RunStartReason
 from .models import CourseProgress
 from .queries import earlier_run_expression
 
-# Which kind of registration a progress record or its earlier run sits under.
-# Named once so the schema gives both fields the same enum.
+# Which kind of registration a progress record sits under.
 REGISTRATION_KINDS = ["learner", "cohort"]
 
 
@@ -96,9 +95,9 @@ class CourseProgressApiSerializer(serializers.ModelSerializer):
             return registration.previous_learner_registration_id
         return registration.previous_cohort_registration_id
 
-    @extend_schema_field(
-        {"type": "string", "enum": REGISTRATION_KINDS, "nullable": True}
-    )
+    # A plain nullable string: a second inline enum over the same choices makes
+    # the schema generator warn about two names for one choice set.
+    @extend_schema_field({"type": "string", "nullable": True})
     def get_previous_registration_kind(self, record: CourseProgress) -> str | None:
         registration = record.learner_registration
         if registration is None:
