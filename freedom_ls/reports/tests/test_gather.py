@@ -3576,6 +3576,28 @@ class TestEarlierRunsInLearnerCourseDetails:
             seconds=5
         )
 
+    def test_a_cohort_run_keeps_its_closed_date_after_the_restart_registration_is_deactivated(
+        self, mock_site_context
+    ) -> None:
+        """A cohort run showed no closed date once the restart registration
+        that closed it was deactivated, though the run still counted as closed."""
+        earlier = earlier_run_record(cohort=True)
+        learner = earlier.learner
+        restart = LearnerCourseRegistration.objects.get(
+            learner=learner, previous_cohort_registration__isnull=False
+        )
+        LearnerCourseRegistration.objects.filter(pk=restart.pk).update(is_active=False)
+        current = [
+            entry.registration
+            for entry in registrations_with_progress_for_learner(learner)
+        ]
+        past = [entry.registration for entry in earlier_runs_for_learner(learner)]
+
+        details = gather_learner_course_details(learner, current, learner.site_id, past)
+
+        (earlier_detail,) = [d for d in details if not d.run.is_current]
+        assert earlier_detail.run.closed_at == restart.registered_at
+
     def test_the_run_labels_say_how_each_run_started(self, mock_site_context) -> None:
         current, earlier = self._details(False)
 
