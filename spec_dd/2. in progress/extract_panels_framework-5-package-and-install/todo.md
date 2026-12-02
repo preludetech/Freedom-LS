@@ -29,8 +29,10 @@ Checklist for taking this spec from idea to merged PR. Commands tick their own i
 - [x] (user) Decide whether to fast-forward the package's `main` to `v0.2.0`. The tag is on the branch `extract_panels_framework-5-package-and-install`; `main` is still at the `v0.1.0` commit
 - [ ] (user) Decide whether FLS's educator and account shells should later be rebuilt on the package's `panel_framework/shell/base.html`. They still carry their own copy of the shell
 - [ ] (user) Decide how the bulk selection bar fits at 375 and 768 (QA bug B4): with four promoted actions plus More it wraps taller than the toolbar it replaces (245px vs 185px at 375, 97px vs 67px at 768). Either move actions into More below some width, or drop the "at the toolbar's height" rule for narrow widths
-- [ ] (user) Tag a new django-panel-framework release (e.g. v0.2.1) from the paired package worktree and bump the FLS pin: package commits dffa49e, a926524 and 94cc6a9 fix QA bugs B1–B3, but installs of the pinned v0.2.0 do not get them
+- [x] (user) Tag a new django-panel-framework release (e.g. v0.2.1) from the paired package worktree and bump the FLS pin: package commits dffa49e, a926524 and 94cc6a9 fix QA bugs B1–B3, but installs of the pinned v0.2.0 do not get them
 - [ ] (user) Decide whether a failed setup-email send should start the 15-minute resend cooldown and log "Setup email resent" (QA escalation on test 6.10; record_and_resend_setup_email, same on main)
+- [ ] (user) Check the cohort Report tab load time: the report body for QA Report XL Cohort (40 learners) took about 50 seconds on the dev server with the debug toolbar on, and once left the dev server unresponsive. Not measured before the QA fixes, so decide whether it needs a look.
+- [ ] (user) Keep or delete the untracked `dash_0.png` and `dash_1.png` in the repo root.
 
 ## 4. Documentation and pull request
 
