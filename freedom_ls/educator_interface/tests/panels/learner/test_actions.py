@@ -2434,9 +2434,6 @@ def test_a_move_shows_on_both_cohorts_and_the_learner_history_tabs(
     ] * 3
 
 
-# restart a course from the Courses tab
-
-
 def _learner_restart_url(organisation: Organisation, learner: Learner) -> str:
     return _interface_url(
         organisation.slug,
