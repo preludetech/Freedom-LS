@@ -19,7 +19,8 @@ instance pages that puts each action here:
 |---|---|
 | A learner's Cohorts panel (Overview tab) | Add to cohort, Remove, Move |
 | A learner's Courses tab | Register for a course (footer) |
-| A learner's Courses tab quiz attempts table | The attempt number opens the attempt (quick view; full attempt review page) |
+| A learner's Courses tab registrations table | The course name opens the learner course page (quick view; full page) |
+| A learner course page's Quiz results table | The attempt number on an attempt row opens the attempt (quick view; full attempt review page) |
 | A learner's Course registrations list (Overview tab) | Deactivate / Reactivate a registration |
 | A course's Cohort registrations panel (Overview tab) | Register (footer), Deactivate (row) |
 | A course's Direct registrations panel (Overview tab) | Register (footer), Deactivate and Reactivate (row) |
@@ -29,11 +30,32 @@ instance pages that puts each action here:
 
 ## Learner Courses tab
 
-The Courses panel is a table with one row per registration (Course, Status, Progress, Items, Last
-completed), followed by one section per course that has completed items or quiz results. Each
-section is headed by its course title and holds the "Completed items (N)" disclosure and the quiz
-attempts tables. Sections are separated by space, not a bordered box, and a course with neither
-gets no section. The table shows as cards at 768, on a phone and beside an open quick view.
+The Courses panel is one table with one row per registration (Course, Status, Progress, Items,
+Last completed) and nothing after it. Quiz results and completed items are on the learner course
+page.
+
+- A course name is a link to the learner course page, with a quick view button beside it, when
+  the registration has a course progress record. A registration the learner has not started has
+  no record, so its name is plain text.
+- The table shows as cards at 768, on a phone and beside an open quick view.
+
+## Learner course page
+
+The learner course page is the record page for one learner on one course, keyed by the course
+progress record at the `learner-courses` URL segment. It is reached from the course name on the
+learner's Courses tab and is not in the menu.
+
+- The back link reads "Back to <learner>" and returns to the learner's Courses tab.
+- The header holds the course title and the subtitle "<learner> · Individual registration" or
+  "<learner> · via <cohort>". It has no badge and no stats.
+- Three panels, each doing one job:
+  - **Figures**: the status and at-risk badges the Courses tab row shows, above four figures:
+    Progress, Items completed, Quizzes passed, Last completed.
+  - **Quiz results**: one row per quiz (Quiz, Attempts, Best, Latest, Pass mark, Result), a quiz
+    whose latest attempt failed first. A quiz's attempts are child rows, collapsed when the page
+    opens. The footer counts quizzes.
+  - **Completed items**: Item and Completed, newest first, with its footer count.
+- An attempt review page opened from here has a back link that returns here.
 
 ## Dashboard
 
@@ -164,5 +186,9 @@ What QA checks in a screenshot of an educator page, on top of the panel framewor
 - Every name on the dashboard is a link: tiles, learner, cohort and (when visible) course names. A
   learner or cohort name has a quick view button beside it, in the attention rows and in Cohort
   progress.
-- A learner's Courses tab reads as a table of registrations, then a section per course below it,
-  not a bordered box per course. Settings > Name opens with an Email row above the name fields.
+- A learner's Courses tab is the table of registrations and nothing else: a started course's name
+  is a link with a quick view button beside it, a course not started is plain text.
+- A learner course page has a "Back to <learner>" link, no header badge, and three panels:
+  badges above four figures, Quiz results with every quiz row collapsed and a "N quizzes" footer,
+  Completed items with its footer count.
+- A learner's Settings > Name opens with an Email row above the name fields.
