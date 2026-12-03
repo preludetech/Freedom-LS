@@ -26,6 +26,15 @@ Checklist for taking this spec from idea to merged PR. Commands tick their own i
 - [x] (cmd) Add rows for presence rule, interaction, `LastInteraction`, auto exit and enforced page, and "interaction" under the taken words beside **last active**, in `claude_plugins/fls-dev/skills/domain-glossary/SKILL.md` (spec, "Documentation and downstream")
 - [x] (cmd) Add `presenceClock` to the component inventory in `claude_plugins/fls-dev/skills/alpine-js/SKILL.md` (spec, "Documentation and downstream")
 - [x] (cmd) Run `/sdd:make_pr_quickly` to open the pull request
+- [x] (cmd) PR 302 review fix: clear the presence snapshot on sign-out
+- [x] (cmd) PR 302 review fix: an idle enforced page claims an unowned clock at zero
+- [x] (cmd) PR 302 review fix: a ping on a stale record exits instead of re-stamping
+- [x] (cmd) PR 302 review fix: a rejected submit-and-exit re-renders with its presence clock
+- [x] (cmd) PR 302 review fix: HTMX responses keep the auto-exit message queued
+- [x] (cmd) PR 302 review fix: `PresenceMiddleware` resolves with `request.urlconf`
+- [x] (cmd) PR 302 review fix: remove the duplicated warning default and index lookup
+- [x] (cmd) PR 302 review fix: the part rule lookup costs no query per part
+- [ ] (user) Decide what to do about `test_player_page_query_count_is_bounded`, which fails on the branch when run alone (62 queries, budget 61) and passes in the full run
 
 ## 5. Cleanup
 

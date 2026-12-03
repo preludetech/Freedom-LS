@@ -16,6 +16,7 @@ from django.test import RequestFactory
 from django.urls import reverse
 
 from freedom_ls.accounts.factories import UserFactory
+from freedom_ls.base.middleware import AUTO_EXIT_TAG
 from freedom_ls.content_base.enums import PresenceExit
 from freedom_ls.content_engine.factories import (
     CourseFactory,
@@ -25,7 +26,6 @@ from freedom_ls.content_engine.factories import (
 from freedom_ls.content_engine.models import Course
 from freedom_ls.form_engine.factories import FormFactory
 from freedom_ls.learner_interface.presence import (
-    AUTO_EXIT_TAG,
     PresenceRule,
     enforced_presence_rule,
     is_navigation,
@@ -205,6 +205,24 @@ def test_a_second_resolution_reads_the_memoized_collection_walk(
 
     with django_assert_max_num_queries(0):
         resolve_presence_rule(course, placement)
+
+
+@pytest.mark.django_db
+def test_resolving_a_part_rule_costs_the_same_however_many_parts_the_course_has(
+    mock_site_context, django_assert_max_num_queries
+) -> None:
+    course, _, placement = _part_with_topic({"presence_interval_seconds": 300})
+    for order in range(1, 6):
+        other = CoursePartFactory()
+        course.items.create(child=other, order=order)
+        other.items.create(child=TopicFactory(), order=0)
+    course = Course.objects.get(pk=course.pk)
+
+    # The course's placements and their parts; nothing per part.
+    with django_assert_max_num_queries(2):
+        rule = resolve_presence_rule(course, placement)
+
+    assert rule is not None
 
 
 @pytest.mark.parametrize(
@@ -442,13 +460,13 @@ def test_an_auto_exit_another_request_already_recorded_writes_nothing(
 
 
 @pytest.mark.django_db
-def test_a_countdown_auto_exit_answers_with_the_redirect_as_json(
+def test_an_auto_exit_asked_for_json_answers_with_the_redirect_as_json(
     mock_site_context,
 ) -> None:
     record, _ = _lapsed_record()
 
     response = perform_auto_exit(
-        _exit_request(), record, AutoExitTrigger.CLIENT_COUNTDOWN
+        _exit_request(), record, AutoExitTrigger.CLIENT_COUNTDOWN, as_json=True
     )
 
     assert response.status_code == 200

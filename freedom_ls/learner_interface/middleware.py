@@ -78,7 +78,9 @@ class PresenceMiddleware:
             return None
         try:
             # request.resolver_match is not set this early.
-            match = resolve(request.path_info)
+            match = resolve(
+                request.path_info, urlconf=getattr(request, "urlconf", None)
+            )
         except Resolver404:
             return None
         # Namespaces, not a path prefix, so a project that mounts the apps

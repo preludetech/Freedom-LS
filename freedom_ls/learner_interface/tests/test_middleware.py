@@ -8,10 +8,11 @@ from urllib.parse import quote
 import pytest
 import time_machine
 
+from django.contrib.messages.storage.session import SessionStorage
 from django.core.files.uploadedfile import SimpleUploadedFile
-from django.http import QueryDict
-from django.test import Client
-from django.urls import reverse
+from django.http import HttpResponse, QueryDict
+from django.test import Client, RequestFactory
+from django.urls import include, path, reverse
 
 from freedom_ls.accounts.factories import UserFactory
 from freedom_ls.accounts.models import User
@@ -27,6 +28,7 @@ from freedom_ls.form_engine.factories import (
 )
 from freedom_ls.form_engine.models import Form, FormProgress, FormQuestion, FormStrategy
 from freedom_ls.form_engine.paging import resume_page_number
+from freedom_ls.learner_interface.middleware import PresenceMiddleware
 from freedom_ls.learner_interface.presence import last_interaction_for
 from freedom_ls.learner_interface.tests.helpers import form_attempt
 from freedom_ls.learner_progress.factories import LastInteractionFactory
@@ -251,9 +253,12 @@ def test_the_ping_and_auto_exit_endpoints_are_not_server_checked(
     )
 
     with time_machine.travel(PAST_TOLERANCE, tick=False):
-        client.post(url)
+        response = client.post(url)
 
-    assert not AutoExit.objects.filter(trigger=AutoExitTrigger.SERVER_CHECK).exists()
+    # The view answers for itself, in the JSON the page's script reads, rather
+    # than the middleware's redirect.
+    assert response.status_code == 200
+    assert response["Content-Type"] == "application/json"
 
 
 @pytest.mark.django_db
@@ -485,3 +490,24 @@ def _post(data: dict[str, str]) -> QueryDict:
     query = QueryDict(mutable=True)
     query.update(data)
     return query
+
+
+# Every learner URL, mounted under a prefix the root URLconf does not have.
+urlpatterns = [path("site/", include("freedom_ls.learner_interface.urls"))]
+
+
+@pytest.mark.django_db
+def test_a_request_routed_by_its_own_urlconf_is_checked_against_it(
+    mock_site_context,
+) -> None:
+    course, user, _ = _learner()
+    request = RequestFactory().get(f"/site/courses/{course.slug}/2/")
+    request.user = user
+    request.urlconf = __name__
+    request.session = {}
+    request._messages = SessionStorage(request)
+
+    with time_machine.travel(PAST_TOLERANCE, tick=False):
+        PresenceMiddleware(lambda request: HttpResponse())(request)
+
+    assert AutoExit.objects.get().trigger == AutoExitTrigger.SERVER_CHECK

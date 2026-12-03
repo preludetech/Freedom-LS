@@ -8,4 +8,4 @@ class LearnerInterfaceConfig(AppConfig):
     verbose_name = "Learner interface"
 
     def ready(self) -> None:
-        from freedom_ls.learner_interface import checks  # noqa: F401
+        from freedom_ls.learner_interface import checks, receivers  # noqa: F401

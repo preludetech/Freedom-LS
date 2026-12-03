@@ -27,6 +27,10 @@ from django.template.loader import render_to_string
 from django.urls import is_valid_path
 from django.utils.http import escape_leading_slashes
 
+# Tags a message that a landing page shows as a callout, never as a toast. Such
+# a message waits in the queue for the page that shows it.
+AUTO_EXIT_TAG = "auto_exit"
+
 
 class HtmxMessagesMiddleware:
     """Append an OOB messages fragment to HTMX HTML responses.
@@ -78,12 +82,22 @@ class HtmxMessagesMiddleware:
         if isinstance(storage, BaseStorage) and storage.used:
             return response
         queued = list(storage)
-        if not queued:
+        toasts = []
+        for message in queued:
+            if AUTO_EXIT_TAG in message.tags:
+                # Reading the queue used it up; this one goes back for the
+                # page that shows it as a callout.
+                messages.add_message(
+                    request, message.level, message.message, message.extra_tags
+                )
+            else:
+                toasts.append(message)
+        if not toasts:
             return response
 
         fragment = render_to_string(
             "partials/messages.html",
-            {"messages": queued, "oob": True},
+            {"messages": toasts, "oob": True},
             request=request,
         )
 

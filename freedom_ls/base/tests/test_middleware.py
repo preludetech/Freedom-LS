@@ -16,7 +16,7 @@ from django.template.loader import render_to_string
 from django.test import Client, RequestFactory
 from django.urls import reverse
 
-from freedom_ls.base.middleware import HtmxMessagesMiddleware
+from freedom_ls.base.middleware import AUTO_EXIT_TAG, HtmxMessagesMiddleware
 
 
 def _request_with_messages(
@@ -111,6 +111,32 @@ class TestHtmxMessagesMiddleware:
         body = result.content.decode("utf-8")
         assert 'hx-swap-oob="beforeend:#toast-region-polite"' in body
         assert "Saved successfully" in body
+
+    def test_an_auto_exit_message_is_kept_for_the_next_page_not_toasted(
+        self,
+    ) -> None:
+        factory = RequestFactory()
+        request = _request_with_messages(
+            factory,
+            htmx=True,
+            messages_to_queue=[(message_constants.SUCCESS, "Saved")],
+        )
+        request._messages.add(
+            message_constants.WARNING, "No activity", extra_tags=AUTO_EXIT_TAG
+        )
+        response = HttpResponse(b"<p>page</p>", content_type="text/html")
+        middleware = HtmxMessagesMiddleware(_make_get_response(response))
+
+        result = middleware(request)
+        request._messages.update(result)
+
+        body = result.content.decode("utf-8")
+        kept = list(SessionStorage(request))
+        assert "Saved" in body
+        assert "No activity" not in body
+        assert [(m.message, m.extra_tags) for m in kept] == [
+            ("No activity", AUTO_EXIT_TAG)
+        ]
 
     def test_htmx_request_with_error_message_appends_assertive_oob(
         self,

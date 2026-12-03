@@ -10,6 +10,7 @@ from allauth.account.adapter import get_adapter
 
 from django.contrib import messages
 from django.contrib.auth.views import redirect_to_login
+from django.contrib.contenttypes.models import ContentType
 from django.db import transaction
 from django.http import HttpRequest, HttpResponse, JsonResponse
 from django.urls import reverse
@@ -17,7 +18,9 @@ from django.utils import timezone
 from django.utils.html import format_html
 
 from freedom_ls.accounts.utils import redirect_to_auth
+from freedom_ls.base.middleware import AUTO_EXIT_TAG
 from freedom_ls.content_base.enums import PresenceExit
+from freedom_ls.content_base.schema import DEFAULT_PRESENCE_WARNING_SECONDS
 from freedom_ls.content_engine.models import CoursePart, Topic
 from freedom_ls.content_engine.models.courses import live_collection_items
 from freedom_ls.form_engine.models import Form
@@ -32,15 +35,10 @@ if TYPE_CHECKING:
     from freedom_ls.content_engine.models import ContentCollectionItem, Course
     from freedom_ls.learner_progress.models import CourseProgress
 
-DEFAULT_WARNING_SECONDS = 60
-
 # Pings inside this window of the stored time write nothing: a burst of them is
 # one interaction. It is also the most the server's stamp can run ahead of the
 # learner's own last interaction.
 PING_WRITE_GAP = timedelta(seconds=5)
-
-# Tags the dashboard's message so it renders as a callout, never a toast.
-AUTO_EXIT_TAG = "auto_exit"
 
 _ENFORCED_ATTRIBUTE = "presence_enforced"
 
@@ -69,7 +67,8 @@ def _own_rule(holder: Topic | Form | CoursePart) -> PresenceRule | None:
         return None
     return PresenceRule(
         interval_seconds=interval,
-        warning_seconds=holder.presence_warning_seconds or DEFAULT_WARNING_SECONDS,
+        warning_seconds=holder.presence_warning_seconds
+        or DEFAULT_PRESENCE_WARNING_SECONDS,
         exit=PresenceExit(holder.presence_exit or PresenceExit.DASHBOARD),
     )
 
@@ -95,15 +94,17 @@ def _part_holding(
 ) -> CoursePart | None:
     """The part whose placement list holds this placement.
 
-    Matched by placement pk, not by content: a topic placed in two parts has two
-    placements, and each answers to its own part.
+    Matched by the placement's own collection, not by content: a topic placed in
+    two parts has two placements, and each answers to its own part. The course's
+    placements are memoized, so a page that already walked them pays nothing.
     """
+    if collection_item.collection_type_id != (
+        ContentType.objects.get_for_model(CoursePart).pk
+    ):
+        return None
     for part_placement in live_collection_items(course):
         part = part_placement.child
-        if isinstance(part, CoursePart) and any(
-            placement.pk == collection_item.pk
-            for placement in live_collection_items(part)
-        ):
+        if isinstance(part, CoursePart) and part.pk == collection_item.collection_id:
             return part
     return None
 
@@ -266,12 +267,10 @@ def _exit_target(course: Course, exit: str) -> str:
     return reverse("learner_interface:dashboard")
 
 
-def _exit_response(
-    request: HttpRequest, target: str, trigger: AutoExitTrigger
-) -> HttpResponse:
-    # Only the page's own countdown call is answered in JSON: its script does the
+def _exit_response(request: HttpRequest, target: str, *, as_json: bool) -> HttpResponse:
+    # The page's own clock calls are answered in JSON: its script does the
     # navigation. Everything else gets the redirect shape the request can follow.
-    if trigger == AutoExitTrigger.CLIENT_COUNTDOWN:
+    if as_json:
         return JsonResponse({"redirect": target})
     # HX-Redirect rather than HX-Location: the exit must be a full page load, so
     # the page's clock is torn down.
@@ -279,7 +278,11 @@ def _exit_response(
 
 
 def perform_auto_exit(
-    request: HttpRequest, record: LastInteraction, trigger: AutoExitTrigger
+    request: HttpRequest,
+    record: LastInteraction,
+    trigger: AutoExitTrigger,
+    *,
+    as_json: bool = False,
 ) -> HttpResponse:
     """Record one auto exit from the record's snapshot and send the learner to its exit.
 
@@ -297,7 +300,9 @@ def perform_auto_exit(
         or record.warning_seconds is None
         or record.exit is None
     ):
-        return _exit_response(request, reverse("learner_interface:dashboard"), trigger)
+        return _exit_response(
+            request, reverse("learner_interface:dashboard"), as_json=as_json
+        )
     target = _exit_target(record.course_progress.course, record.exit)
     with transaction.atomic():
         # Only the request that still sees the lapsed stamp records the exit;
@@ -332,4 +337,4 @@ def perform_auto_exit(
                 ),
                 extra_tags=AUTO_EXIT_TAG,
             )
-    return _exit_response(request, target, trigger)
+    return _exit_response(request, target, as_json=as_json)

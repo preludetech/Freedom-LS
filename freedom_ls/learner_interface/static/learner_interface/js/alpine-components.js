@@ -844,7 +844,11 @@ document.addEventListener("alpine:init", () => {
             postJson(this._pingUrl)
                 .then((response) => response.json())
                 .then((body) => {
-                    if (body.seconds_left === null) {
+                    if (body.redirect) {
+                        // The server found the record already lapsed and exited.
+                        runnerNavigating = true;
+                        window.location.assign(body.redirect);
+                    } else if (body.seconds_left === null) {
                         this._closeDialog();
                         this.destroy();
                     }

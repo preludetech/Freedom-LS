@@ -11,11 +11,17 @@ from django.test import Client
 from django.urls import reverse
 
 from freedom_ls.accounts.factories import UserFactory
+from freedom_ls.content_base.enums import PresenceExit
 from freedom_ls.content_engine.factories import CourseFactory, TopicFactory
 from freedom_ls.content_engine.models import Course
 from freedom_ls.content_engine.models.courses import CourseVisibility
 from freedom_ls.deadlines.factories import CoursePauseFactory
-from freedom_ls.learner_progress.models import LastInteraction
+from freedom_ls.learner_progress.factories import LastInteractionFactory
+from freedom_ls.learner_progress.models import (
+    AutoExit,
+    AutoExitTrigger,
+    LastInteraction,
+)
 from freedom_ls.learner_progress.tests.helpers import course_progress_record
 
 NOW = datetime(2026, 5, 4, 10, 0, tzinfo=UTC)
@@ -151,3 +157,28 @@ def test_a_ping_moves_no_progress_timestamp(mock_site_context) -> None:
 
     record.refresh_from_db()
     assert record.updated_at == updated_at
+
+
+@pytest.mark.django_db
+def test_a_ping_after_the_record_lapsed_exits_instead_of_stamping(
+    mock_site_context,
+) -> None:
+    course, placement, user, record, client = _setup(presence_interval_seconds=150)
+    LastInteractionFactory(
+        user=user,
+        last_interaction_at=NOW,
+        course_progress=record,
+        collection_item=placement,
+        interval_seconds=150,
+        warning_seconds=60,
+        exit=PresenceExit.DASHBOARD,
+    )
+
+    with time_machine.travel(NOW + timedelta(seconds=180), tick=False):
+        response = client.post(_url(course))
+
+    stamp = _stamp(user)
+    assert response.json() == {"redirect": reverse("learner_interface:dashboard")}
+    assert AutoExit.objects.get().trigger == AutoExitTrigger.SERVER_CHECK
+    assert stamp is not None
+    assert stamp.interval_seconds is None

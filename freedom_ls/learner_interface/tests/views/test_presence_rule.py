@@ -418,3 +418,32 @@ def test_a_closed_form_stamps_nothing(mock_site_context) -> None:
 
     assert response.status_code == 302
     assert _stamp(user) is None
+
+
+@pytest.mark.django_db
+def test_a_rejected_leave_and_submit_re_renders_the_page_with_its_clock(
+    mock_site_context,
+) -> None:
+    form: Form = FormFactory(
+        strategy=FormStrategy.QUIZ,
+        submit_on_exit=True,
+        presence_interval_seconds=150,
+    )
+    page = FormPageFactory(form=form, order=0)
+    question = FormQuestionFactory(form_page=page, type="date", order=0)
+    course = CourseFactory()
+    course.items.create(child=form, order=0)
+    user = UserFactory()
+    register_user_for_course(course, user)
+    form_attempt(course, user, form)
+    client = Client()
+    client.force_login(user)
+
+    response = client.post(
+        _form_url("form_submit_and_exit", course),
+        {"page_number": "1", f"question_{question.pk}": "banana"},
+    )
+
+    assert response.status_code == 422
+    assert b'data-testid="presence-clock"' in response.content
+    assert b"data-form-page" in response.content

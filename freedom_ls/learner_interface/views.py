@@ -1668,7 +1668,7 @@ def _stamp_presence(
 @require_POST
 def record_presence_interaction(
     request: HttpRequest, course_slug: str, index: int
-) -> JsonResponse:
+) -> HttpResponse:
     """The page's ping: the learner is still interacting. The page's own gates
     are not run: this writes only the learner's own row, and building the course
     index on every ping is the cost this endpoint exists to avoid."""
@@ -1676,6 +1676,14 @@ def record_presence_interaction(
     course = get_object_or_404(Course, slug=course_slug)
     decision = _course_access_decision(user, course)
     collection_item = get_collection_item_for_index(course, index)
+    now = timezone.now()
+    record = last_interaction_for(user, with_placement=True)
+    if record is not None and record.is_stale(now):
+        # The middleware does not check this endpoint, so a late ping must not
+        # bring a lapsed record back.
+        return perform_auto_exit(
+            request, record, AutoExitTrigger.SERVER_CHECK, as_json=True
+        )
     course_progress = course_progress_for(user, course)
     rule = (
         None
@@ -1688,7 +1696,7 @@ def record_presence_interaction(
         return JsonResponse({"seconds_left": None})
     record_interaction(
         user,
-        timezone.now(),
+        now,
         (course_progress, collection_item, rule),
         skip_within=PING_WRITE_GAP,
     )
@@ -1720,11 +1728,24 @@ def presence_auto_exit(
         rule = enforced_presence_rule(
             course, collection_item, paused=decision.paused_at is not None, closed=False
         )
+        course_progress = (
+            course_progress_for(user, course)
+            if rule is not None and (record is None or record.interval_seconds is None)
+            else None
+        )
+        if rule is not None and course_progress is not None:
+            # Nothing owns the clock, so this page takes it: left idle, it exits
+            # at its next zero.
+            record_interaction(
+                user, timezone.now(), (course_progress, collection_item, rule)
+            )
         return JsonResponse({"seconds_left": rule.interval_seconds if rule else None})
     now = timezone.now()
     lapse = cast("datetime", record.lapses_at())
     if now >= lapse - CLIENT_EXIT_LEAD:
-        return perform_auto_exit(request, record, AutoExitTrigger.CLIENT_COUNTDOWN)
+        return perform_auto_exit(
+            request, record, AutoExitTrigger.CLIENT_COUNTDOWN, as_json=True
+        )
     # Another tab or a late ping moved the record.
     return JsonResponse({"seconds_left": ceil((lapse - now).total_seconds())})
 
@@ -1738,9 +1759,9 @@ def view_course_item(request, course_slug, index):
     decision = _course_access_decision(request.user, course)
 
     viewable_collection_items = course.viewable_collection_items()
-    if index < 1 or index > len(viewable_collection_items):
-        raise Http404("No course item at this index.")
-    current_collection_item = viewable_collection_items[index - 1]
+    current_collection_item = get_collection_item_for_index(
+        course, index, viewable_collection_items
+    )
     if isinstance(current_collection_item.child, Form):
         expired = _expired_sitting_redirect(
             cast("User", request.user), course, current_collection_item, index
@@ -1764,7 +1785,8 @@ def view_course_item(request, course_slug, index):
     )
     if no_access is not None:
         return no_access
-    current_item = current_collection_item.child
+    # A viewable placement holds a topic or a form, never a part.
+    current_item = cast("Topic | Form", current_collection_item.child)
     viewable_items = [item.child for item in viewable_collection_items]
 
     # The record every write below lands in, minted from the registration if it
@@ -3661,6 +3683,16 @@ def form_submit_and_exit(
                 posted, request.POST, form_progress, require_answers=False
             )
             if not submission.accepted:
+                # The learner stays on the page, so it keeps its clock. This
+                # endpoint is not checked by the middleware, so the stamp also
+                # counts the post as the learner's interaction.
+                presence_rule = _stamp_presence(
+                    request,
+                    course,
+                    collection_item,
+                    course_progress,
+                    paused=decision.paused_at is not None,
+                )
                 # The answers that were saved can change which pages come next.
                 return _render_form_fill_page(
                     request,
@@ -3674,6 +3706,7 @@ def form_submit_and_exit(
                     reference_linked=decision.can_access_content,
                     decision=decision,
                     now=now,
+                    presence_rule=presence_rule,
                 )
         if time_up and not closed:
             # Time is not up by the server's clock: the device's ran ahead, or

@@ -102,15 +102,34 @@ def test_a_record_another_tab_moved_answers_the_seconds_left(mock_site_context) 
 
 
 @pytest.mark.django_db
-def test_no_record_answers_this_placements_interval_and_writes_nothing(
+def test_no_record_answers_this_placements_interval_and_claims_the_clock(
     mock_site_context,
 ) -> None:
-    course, *_, client = _setup()
+    course, placement, user, _, client = _setup()
 
-    response = client.post(_url(course))
+    with time_machine.travel(NOW, tick=False):
+        response = client.post(_url(course))
 
+    stamp = LastInteraction._base_manager.get(user=user)
     assert response.json() == {"seconds_left": 150}
+    assert (stamp.collection_item_id, stamp.last_interaction_at) == (placement.pk, NOW)
     assert not AutoExit.objects.exists()
+
+
+@pytest.mark.django_db
+def test_a_page_left_idle_after_another_tab_stopped_the_clock_exits_at_its_next_zero(
+    mock_site_context,
+) -> None:
+    course, placement, user, _, client = _setup()
+    LastInteractionFactory(user=user, last_interaction_at=NOW)
+    with time_machine.travel(NOW, tick=False):
+        client.post(_url(course))
+
+    with time_machine.travel(NOW + timedelta(seconds=150), tick=False):
+        response = client.post(_url(course))
+
+    assert "redirect" in response.json()
+    assert AutoExit.objects.get().collection_item_id == placement.pk
 
 
 @pytest.mark.django_db
