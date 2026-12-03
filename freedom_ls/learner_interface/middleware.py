@@ -62,7 +62,7 @@ class PresenceMiddleware:
         if (
             kind is RequestKind.NAVIGATION
             and record is not None
-            and record.interval_seconds is not None
+            and record.timeout_seconds is not None
             and not presence_enforced(request)
             and response.status_code < 400
         ):

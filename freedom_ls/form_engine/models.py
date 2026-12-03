@@ -162,7 +162,7 @@ class Form(TitledContent, MarkdownContent):
         ),
     )
 
-    presence_interval_seconds = models.PositiveIntegerField(null=True, blank=True)
+    presence_timeout_seconds = models.PositiveIntegerField(null=True, blank=True)
     presence_warning_seconds = models.PositiveIntegerField(null=True, blank=True)
     presence_exit = models.CharField(  # noqa: DJ001
         max_length=20, choices=PresenceExit.choices, null=True, blank=True

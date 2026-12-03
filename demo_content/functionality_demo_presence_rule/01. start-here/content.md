@@ -2,7 +2,7 @@
 content_type: TOPIC
 description: A topic with its own rule that signs the learner out
 presence_exit: logout
-presence_interval_seconds: 45
+presence_timeout_seconds: 45
 presence_warning_seconds: 20
 title: Start here
 uuid: 22e0bb4c-f9e2-44a1-81f4-d241b40d2043

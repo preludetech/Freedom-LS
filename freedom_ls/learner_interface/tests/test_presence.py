@@ -66,13 +66,13 @@ def _part_with_topic(part_fields: dict[str, object], **topic_fields: object):
 @pytest.mark.django_db
 def test_a_topic_with_its_own_rule_resolves_to_it(mock_site_context) -> None:
     course, placement = _placement(
-        presence_interval_seconds=150,
+        presence_timeout_seconds=150,
         presence_warning_seconds=30,
         presence_exit=PresenceExit.LOGOUT,
     )
 
     assert resolve_presence_rule(course, placement) == PresenceRule(
-        interval_seconds=150, warning_seconds=30, exit=PresenceExit.LOGOUT
+        timeout_seconds=150, warning_seconds=30, exit=PresenceExit.LOGOUT
     )
 
 
@@ -80,17 +80,17 @@ def test_a_topic_with_its_own_rule_resolves_to_it(mock_site_context) -> None:
 def test_the_warning_and_exit_default_when_the_topic_gives_none(
     mock_site_context,
 ) -> None:
-    course, placement = _placement(presence_interval_seconds=150)
+    course, placement = _placement(presence_timeout_seconds=150)
 
     assert resolve_presence_rule(course, placement) == PresenceRule(
-        interval_seconds=150, warning_seconds=60, exit=PresenceExit.DASHBOARD
+        timeout_seconds=150, warning_seconds=60, exit=PresenceExit.DASHBOARD
     )
 
 
 @pytest.mark.django_db
-@pytest.mark.parametrize("interval", [None, 0])
-def test_a_topic_with_no_interval_has_no_rule(mock_site_context, interval) -> None:
-    course, placement = _placement(presence_interval_seconds=interval)
+@pytest.mark.parametrize("timeout", [None, 0])
+def test_a_topic_with_no_timeout_has_no_rule(mock_site_context, timeout) -> None:
+    course, placement = _placement(presence_timeout_seconds=timeout)
 
     assert resolve_presence_rule(course, placement) is None
 
@@ -102,7 +102,7 @@ def test_a_topic_with_no_interval_has_no_rule(mock_site_context, interval) -> No
 def test_a_paused_or_closed_page_enforces_no_rule(
     mock_site_context, paused, closed
 ) -> None:
-    course, placement = _placement(presence_interval_seconds=150)
+    course, placement = _placement(presence_timeout_seconds=150)
 
     assert (
         enforced_presence_rule(course, placement, paused=paused, closed=closed) is None
@@ -111,46 +111,46 @@ def test_a_paused_or_closed_page_enforces_no_rule(
 
 @pytest.mark.django_db
 def test_an_open_page_enforces_its_rule(mock_site_context) -> None:
-    course, placement = _placement(presence_interval_seconds=150)
+    course, placement = _placement(presence_timeout_seconds=150)
 
     rule = enforced_presence_rule(course, placement, paused=False, closed=False)
 
     assert rule is not None
-    assert rule.interval_seconds == 150
+    assert rule.timeout_seconds == 150
 
 
 @pytest.mark.django_db
 def test_a_part_rule_reaches_a_child_with_none(mock_site_context) -> None:
     course, _, placement = _part_with_topic(
         {
-            "presence_interval_seconds": 300,
+            "presence_timeout_seconds": 300,
             "presence_warning_seconds": 40,
             "presence_exit": PresenceExit.LOGOUT,
         }
     )
 
     assert resolve_presence_rule(course, placement) == PresenceRule(
-        interval_seconds=300, warning_seconds=40, exit=PresenceExit.LOGOUT
+        timeout_seconds=300, warning_seconds=40, exit=PresenceExit.LOGOUT
     )
 
 
 @pytest.mark.django_db
 def test_a_part_rule_reaches_a_form(mock_site_context) -> None:
     course = CourseFactory()
-    part = CoursePartFactory(presence_interval_seconds=300)
+    part = CoursePartFactory(presence_timeout_seconds=300)
     course.items.create(child=part, order=0)
     placement = part.items.create(child=FormFactory(), order=0)
 
     rule = resolve_presence_rule(course, placement)
 
     assert rule is not None
-    assert rule.interval_seconds == 300
+    assert rule.timeout_seconds == 300
 
 
 @pytest.mark.django_db
 def test_a_child_with_zero_turns_off_an_enforced_part(mock_site_context) -> None:
     course, _, placement = _part_with_topic(
-        {"presence_interval_seconds": 300}, presence_interval_seconds=0
+        {"presence_timeout_seconds": 300}, presence_timeout_seconds=0
     )
 
     assert resolve_presence_rule(course, placement) is None
@@ -160,15 +160,15 @@ def test_a_child_with_zero_turns_off_an_enforced_part(mock_site_context) -> None
 def test_a_child_rule_replaces_the_part_rule_whole(mock_site_context) -> None:
     course, _, placement = _part_with_topic(
         {
-            "presence_interval_seconds": 300,
+            "presence_timeout_seconds": 300,
             "presence_warning_seconds": 40,
             "presence_exit": PresenceExit.LOGOUT,
         },
-        presence_interval_seconds=120,
+        presence_timeout_seconds=120,
     )
 
     assert resolve_presence_rule(course, placement) == PresenceRule(
-        interval_seconds=120, warning_seconds=60, exit=PresenceExit.DASHBOARD
+        timeout_seconds=120, warning_seconds=60, exit=PresenceExit.DASHBOARD
     )
 
 
@@ -176,7 +176,7 @@ def test_a_child_rule_replaces_the_part_rule_whole(mock_site_context) -> None:
 def test_a_topic_placed_in_two_parts_resolves_per_placement(mock_site_context) -> None:
     course = CourseFactory()
     topic = TopicFactory()
-    enforced_part = CoursePartFactory(presence_interval_seconds=300)
+    enforced_part = CoursePartFactory(presence_timeout_seconds=300)
     plain_part = CoursePartFactory()
     course.items.create(child=enforced_part, order=0)
     course.items.create(child=plain_part, order=1)
@@ -190,7 +190,7 @@ def test_a_topic_placed_in_two_parts_resolves_per_placement(mock_site_context) -
 @pytest.mark.django_db
 def test_a_top_level_child_has_no_part_to_inherit_from(mock_site_context) -> None:
     course, placement = _placement()
-    course.items.create(child=CoursePartFactory(presence_interval_seconds=300), order=1)
+    course.items.create(child=CoursePartFactory(presence_timeout_seconds=300), order=1)
 
     assert resolve_presence_rule(course, placement) is None
 
@@ -199,7 +199,7 @@ def test_a_top_level_child_has_no_part_to_inherit_from(mock_site_context) -> Non
 def test_a_second_resolution_reads_the_memoized_collection_walk(
     mock_site_context, django_assert_max_num_queries
 ) -> None:
-    course, _, placement = _part_with_topic({"presence_interval_seconds": 300})
+    course, _, placement = _part_with_topic({"presence_timeout_seconds": 300})
     course = Course.objects.get(pk=course.pk)
     resolve_presence_rule(course, placement)
 
@@ -211,7 +211,7 @@ def test_a_second_resolution_reads_the_memoized_collection_walk(
 def test_resolving_a_part_rule_costs_the_same_however_many_parts_the_course_has(
     mock_site_context, django_assert_max_num_queries
 ) -> None:
-    course, _, placement = _part_with_topic({"presence_interval_seconds": 300})
+    course, _, placement = _part_with_topic({"presence_timeout_seconds": 300})
     for order in range(1, 6):
         other = CoursePartFactory()
         course.items.create(child=other, order=order)
@@ -262,7 +262,7 @@ def test_record_interaction_creates_a_row_on_the_context_site(
     row = LastInteraction._base_manager.get(user=user)
     assert previous is None
     assert row.site_id == mock_site_context.pk
-    assert (row.last_interaction_at, row.collection_item, row.interval_seconds) == (
+    assert (row.last_interaction_at, row.collection_item, row.timeout_seconds) == (
         NOW,
         placement,
         300,
@@ -296,7 +296,7 @@ def test_record_interaction_without_a_snapshot_clears_the_rule(
     record_interaction(user, NOW + timedelta(minutes=1), None)
 
     row = LastInteraction._base_manager.get(user=user)
-    assert (row.interval_seconds, row.collection_item, row.exit) == (None, None, None)
+    assert (row.timeout_seconds, row.collection_item, row.exit) == (None, None, None)
 
 
 @pytest.mark.django_db
@@ -353,14 +353,14 @@ LAPSED_AT = datetime(2026, 5, 4, 10, 0, tzinfo=UTC)
 
 def _lapsed_record(**topic_fields: object) -> tuple[LastInteraction, object]:
     """A record on a 150 second topic whose last interaction was at LAPSED_AT."""
-    course, placement = _placement(presence_interval_seconds=150, **topic_fields)
+    course, placement = _placement(presence_timeout_seconds=150, **topic_fields)
     user = UserFactory()
     record = LastInteractionFactory(
         user=user,
         last_interaction_at=LAPSED_AT,
         course_progress=course_progress_record(course, user),
         collection_item=placement,
-        interval_seconds=150,
+        timeout_seconds=150,
         warning_seconds=60,
         exit=PresenceExit.DASHBOARD,
     )
@@ -389,7 +389,7 @@ def test_an_auto_exit_is_written_from_the_records_snapshot(mock_site_context) ->
         auto_exit.collection_item_id,
         auto_exit.last_interaction_at,
         auto_exit.exited_at,
-        auto_exit.interval_seconds,
+        auto_exit.timeout_seconds,
         auto_exit.warning_seconds,
         auto_exit.exit,
         auto_exit.trigger,
@@ -417,7 +417,7 @@ def test_an_auto_exit_clears_the_record(mock_site_context) -> None:
     assert (
         cleared.course_progress_id,
         cleared.collection_item_id,
-        cleared.interval_seconds,
+        cleared.timeout_seconds,
         cleared.warning_seconds,
         cleared.exit,
     ) == (None, None, None, None, None)
@@ -448,7 +448,7 @@ def test_an_auto_exit_another_request_already_recorded_writes_nothing(
         last_interaction_at=LAPSED_AT + timedelta(minutes=10),
         course_progress=None,
         collection_item=None,
-        interval_seconds=None,
+        timeout_seconds=None,
     )
     request = _exit_request()
 
@@ -537,7 +537,7 @@ def test_the_loser_of_a_logout_auto_exit_race_stays_signed_in(
         last_interaction_at=LAPSED_AT + timedelta(minutes=10),
         course_progress=None,
         collection_item=None,
-        interval_seconds=None,
+        timeout_seconds=None,
     )
 
     perform_auto_exit(request, record, AutoExitTrigger.SERVER_CHECK)

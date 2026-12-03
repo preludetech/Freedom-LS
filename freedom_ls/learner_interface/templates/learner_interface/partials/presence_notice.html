@@ -4,5 +4,5 @@ The line that tells a learner how often the page needs them. Reads presence_rule
 {% endcomment %}
 {% load presence_tags %}
 {% if presence_rule %}
-    <p class="text-sm text-muted" data-testid="presence-notice">This page needs some activity at least every {{ presence_rule.interval_seconds|presence_duration_text }}.</p>
+    <p class="text-sm text-muted" data-testid="presence-notice">This page needs some activity at least every {{ presence_rule.timeout_seconds|presence_duration_text }}.</p>
 {% endif %}

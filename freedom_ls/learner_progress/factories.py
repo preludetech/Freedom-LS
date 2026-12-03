@@ -140,10 +140,10 @@ class AutoExitFactory(SiteAwareFactory):
         lambda: timezone.now() - timedelta(minutes=5)
     )
     exited_at = factory.LazyAttribute(
-        lambda o: o.last_interaction_at + timedelta(seconds=o.interval_seconds)
+        lambda o: o.last_interaction_at + timedelta(seconds=o.timeout_seconds)
     )
     observed_at = factory.LazyAttribute(lambda o: o.exited_at)
-    interval_seconds = 150
+    timeout_seconds = 150
     warning_seconds = 60
     exit = PresenceExit.DASHBOARD
     trigger = AutoExitTrigger.CLIENT_COUNTDOWN

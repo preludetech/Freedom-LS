@@ -50,7 +50,7 @@ def _stamp(user: object) -> LastInteraction | None:
 
 @pytest.mark.django_db
 def test_a_ping_stamps_the_time_and_the_snapshot(mock_site_context) -> None:
-    course, placement, user, record, client = _setup(presence_interval_seconds=150)
+    course, placement, user, record, client = _setup(presence_timeout_seconds=150)
 
     with time_machine.travel(NOW, tick=False):
         response = client.post(_url(course))
@@ -59,12 +59,12 @@ def test_a_ping_stamps_the_time_and_the_snapshot(mock_site_context) -> None:
     assert response.json() == {"seconds_left": 150}
     assert stamp is not None
     assert (stamp.last_interaction_at, stamp.collection_item_id) == (NOW, placement.pk)
-    assert (stamp.course_progress_id, stamp.interval_seconds) == (record.pk, 150)
+    assert (stamp.course_progress_id, stamp.timeout_seconds) == (record.pk, 150)
 
 
 @pytest.mark.django_db
 def test_a_ping_inside_the_write_gap_writes_nothing(mock_site_context) -> None:
-    course, _, user, _, client = _setup(presence_interval_seconds=150)
+    course, _, user, _, client = _setup(presence_timeout_seconds=150)
     with time_machine.travel(NOW, tick=False):
         client.post(_url(course))
 
@@ -78,7 +78,7 @@ def test_a_ping_inside_the_write_gap_writes_nothing(mock_site_context) -> None:
 
 @pytest.mark.django_db
 def test_a_ping_after_the_write_gap_moves_the_stamp(mock_site_context) -> None:
-    course, _, user, _, client = _setup(presence_interval_seconds=150)
+    course, _, user, _, client = _setup(presence_timeout_seconds=150)
     with time_machine.travel(NOW, tick=False):
         client.post(_url(course))
 
@@ -102,7 +102,7 @@ def test_a_ping_for_a_placement_without_a_rule_answers_null(mock_site_context) -
 
 @pytest.mark.django_db
 def test_a_ping_while_paused_answers_null(mock_site_context) -> None:
-    course, _, user, record, client = _setup(presence_interval_seconds=150)
+    course, _, user, record, client = _setup(presence_timeout_seconds=150)
     CoursePauseFactory(course_progress=record)
 
     response = client.post(_url(course))
@@ -113,7 +113,7 @@ def test_a_ping_while_paused_answers_null(mock_site_context) -> None:
 
 @pytest.mark.django_db
 def test_a_ping_for_an_index_out_of_range_is_not_found(mock_site_context) -> None:
-    course, *_, client = _setup(presence_interval_seconds=150)
+    course, *_, client = _setup(presence_timeout_seconds=150)
 
     assert client.post(_url(course, 9)).status_code == 404
 
@@ -123,7 +123,7 @@ def test_a_ping_for_a_course_hidden_from_the_learner_is_not_found(
     mock_site_context,
 ) -> None:
     course = CourseFactory(visibility=CourseVisibility.HIDDEN)
-    course.items.create(child=TopicFactory(presence_interval_seconds=150), order=0)
+    course.items.create(child=TopicFactory(presence_timeout_seconds=150), order=0)
     client = Client()
     client.force_login(UserFactory())
 
@@ -132,7 +132,7 @@ def test_a_ping_for_a_course_hidden_from_the_learner_is_not_found(
 
 @pytest.mark.django_db
 def test_a_get_ping_is_not_allowed(mock_site_context) -> None:
-    course, *_, client = _setup(presence_interval_seconds=150)
+    course, *_, client = _setup(presence_timeout_seconds=150)
 
     assert client.get(_url(course)).status_code == 405
 
@@ -140,7 +140,7 @@ def test_a_get_ping_is_not_allowed(mock_site_context) -> None:
 @pytest.mark.django_db
 def test_an_anonymous_ping_redirects_to_login(mock_site_context) -> None:
     course = CourseFactory()
-    course.items.create(child=TopicFactory(presence_interval_seconds=150), order=0)
+    course.items.create(child=TopicFactory(presence_timeout_seconds=150), order=0)
 
     response = Client().post(_url(course))
 
@@ -150,7 +150,7 @@ def test_an_anonymous_ping_redirects_to_login(mock_site_context) -> None:
 
 @pytest.mark.django_db
 def test_a_ping_moves_no_progress_timestamp(mock_site_context) -> None:
-    course, _, _, record, client = _setup(presence_interval_seconds=150)
+    course, _, _, record, client = _setup(presence_timeout_seconds=150)
     updated_at = record.updated_at
 
     client.post(_url(course))
@@ -163,13 +163,13 @@ def test_a_ping_moves_no_progress_timestamp(mock_site_context) -> None:
 def test_a_ping_after_the_record_lapsed_exits_instead_of_stamping(
     mock_site_context,
 ) -> None:
-    course, placement, user, record, client = _setup(presence_interval_seconds=150)
+    course, placement, user, record, client = _setup(presence_timeout_seconds=150)
     LastInteractionFactory(
         user=user,
         last_interaction_at=NOW,
         course_progress=record,
         collection_item=placement,
-        interval_seconds=150,
+        timeout_seconds=150,
         warning_seconds=60,
         exit=PresenceExit.DASHBOARD,
     )
@@ -181,4 +181,4 @@ def test_a_ping_after_the_record_lapsed_exits_instead_of_stamping(
     assert response.json() == {"redirect": reverse("learner_interface:dashboard")}
     assert AutoExit.objects.get().trigger == AutoExitTrigger.SERVER_CHECK
     assert stamp is not None
-    assert stamp.interval_seconds is None
+    assert stamp.timeout_seconds is None

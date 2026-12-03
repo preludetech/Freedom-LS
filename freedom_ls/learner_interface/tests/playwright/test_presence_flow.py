@@ -50,7 +50,7 @@ def test_interactions_on_an_enforced_topic_ping_the_server(
     LearnerCourseRegistrationFactory(
         learner__user=logged_in_user, course=course, is_active=True
     )
-    topic = TopicFactory(presence_interval_seconds=300)
+    topic = TopicFactory(presence_timeout_seconds=300)
     ContentCollectionItemFactory(collection_object=course, child_object=topic, order=0)
     pings: list[str] = []
     page.on(
@@ -126,7 +126,7 @@ def test_the_warning_dialog_opens_and_an_interaction_or_escape_resets_the_clock(
     """
     page = logged_in_page
     course, _ = _enforced_topic(
-        logged_in_user, presence_interval_seconds=120, presence_warning_seconds=60
+        logged_in_user, presence_timeout_seconds=120, presence_warning_seconds=60
     )
     page.clock.install()
     page.goto(_topic_url(live_server, course))
@@ -164,7 +164,7 @@ def test_an_idle_learner_lands_on_the_dashboard_and_back_reloads_the_topic(
     course, placement = _enforced_topic(
         logged_in_user,
         title="Safety rules",
-        presence_interval_seconds=120,
+        presence_timeout_seconds=120,
         presence_warning_seconds=60,
     )
     page.clock.install()
@@ -210,7 +210,7 @@ def test_an_idle_learner_on_a_logout_topic_is_signed_out_and_signing_in_returns_
     course, _ = _enforced_topic(
         logged_in_user,
         title="Safety rules",
-        presence_interval_seconds=120,
+        presence_timeout_seconds=120,
         presence_warning_seconds=60,
         presence_exit="logout",
     )
@@ -243,7 +243,7 @@ def _enforced_quiz_course(logged_in_user: User, **form_fields: object) -> Course
         title="Enforced Quiz",
         strategy=FormStrategy.QUIZ,
         quiz_pass_percentage=50,
-        presence_interval_seconds=120,
+        presence_timeout_seconds=120,
         presence_warning_seconds=60,
         **form_fields,
     )
@@ -382,8 +382,8 @@ def test_the_clock_follows_boosted_next_to_another_rule_and_stops_on_an_unenforc
     page = logged_in_page
     course = _two_topic_course(
         logged_in_user,
-        {"presence_interval_seconds": 300, "presence_warning_seconds": 60},
-        {"presence_interval_seconds": 120, "presence_warning_seconds": 60},
+        {"presence_timeout_seconds": 300, "presence_warning_seconds": 60},
+        {"presence_timeout_seconds": 120, "presence_warning_seconds": 60},
     )
     ContentCollectionItemFactory(
         collection_object=course, child_object=TopicFactory(), order=2
@@ -400,11 +400,11 @@ def test_the_clock_follows_boosted_next_to_another_rule_and_stops_on_an_unenforc
     page.clock.install()
     page.goto(_topic_url(live_server, course))
     clock = page.get_by_test_id("presence-clock")
-    expect(clock).to_have_attribute("data-interval-seconds", "300")
+    expect(clock).to_have_attribute("data-timeout-seconds", "300")
 
     page.get_by_role("button", name="Next").click()
     expect(page).to_have_url(re.compile(r"/2/?$"))
-    expect(clock).to_have_attribute("data-interval-seconds", "120")
+    expect(clock).to_have_attribute("data-timeout-seconds", "120")
     dialog = page.get_by_test_id("presence-dialog")
     expect(dialog).to_be_hidden()
     page.clock.fast_forward(65_000)
@@ -426,7 +426,7 @@ def test_the_warning_opens_over_an_open_sidebar_and_closes_it(
     """A learner idles on a topic with the course outline open on a narrow screen."""
     page = logged_in_page
     course, _ = _enforced_topic(
-        logged_in_user, presence_interval_seconds=120, presence_warning_seconds=60
+        logged_in_user, presence_timeout_seconds=120, presence_warning_seconds=60
     )
     page.set_viewport_size({"width": 375, "height": 812})
     page.clock.install()
@@ -452,7 +452,7 @@ def test_the_warning_leaves_the_desktop_outline_column_open(
     """
     page = logged_in_page
     course, _ = _enforced_topic(
-        logged_in_user, presence_interval_seconds=120, presence_warning_seconds=60
+        logged_in_user, presence_timeout_seconds=120, presence_warning_seconds=60
     )
     page.set_viewport_size({"width": 1920, "height": 1080})
     page.clock.install()
@@ -481,7 +481,7 @@ def test_the_warning_is_announced_once_at_twenty_seconds(
     """
     page = logged_in_page
     course, _ = _enforced_topic(
-        logged_in_user, presence_interval_seconds=120, presence_warning_seconds=60
+        logged_in_user, presence_timeout_seconds=120, presence_warning_seconds=60
     )
     page.clock.install()
     page.goto(_topic_url(live_server, course))
@@ -508,7 +508,7 @@ def test_a_click_into_an_iframe_counts_as_one_interaction(
     """A learner clicks inside an embedded frame, which document listeners never see."""
     page = logged_in_page
     course, _ = _enforced_topic(
-        logged_in_user, presence_interval_seconds=300, presence_warning_seconds=60
+        logged_in_user, presence_timeout_seconds=300, presence_warning_seconds=60
     )
     pings: list[str] = []
     page.on(

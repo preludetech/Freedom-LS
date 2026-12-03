@@ -144,47 +144,47 @@ class _PresenceFile(PresenceRuleFields):
     "fields",
     [
         {},
-        {"presence_interval_seconds": 0},
-        {"presence_interval_seconds": 21, "presence_warning_seconds": 20},
-        {"presence_interval_seconds": 150},
-        {"presence_interval_seconds": 150, "presence_exit": "logout"},
+        {"presence_timeout_seconds": 0},
+        {"presence_timeout_seconds": 21, "presence_warning_seconds": 20},
+        {"presence_timeout_seconds": 150},
+        {"presence_timeout_seconds": 150, "presence_exit": "logout"},
     ],
 )
 def test_valid_presence_rules_are_accepted(fields: dict[str, object]) -> None:
     parsed = _PresenceFile.model_validate(fields)
 
-    assert parsed.presence_interval_seconds == fields.get("presence_interval_seconds")
+    assert parsed.presence_timeout_seconds == fields.get("presence_timeout_seconds")
 
 
 @pytest.mark.parametrize(
     ("fields", "message"),
     [
-        ({"presence_warning_seconds": 30}, "need presence_interval_seconds"),
-        ({"presence_exit": "logout"}, "need presence_interval_seconds"),
+        ({"presence_warning_seconds": 30}, "need presence_timeout_seconds"),
+        ({"presence_exit": "logout"}, "need presence_timeout_seconds"),
         (
-            {"presence_interval_seconds": 0, "presence_warning_seconds": 30},
-            "presence_interval_seconds is 0",
+            {"presence_timeout_seconds": 0, "presence_warning_seconds": 30},
+            "presence_timeout_seconds is 0",
         ),
         (
-            {"presence_interval_seconds": 0, "presence_exit": "dashboard"},
-            "presence_interval_seconds is 0",
+            {"presence_timeout_seconds": 0, "presence_exit": "dashboard"},
+            "presence_timeout_seconds is 0",
         ),
         (
-            {"presence_interval_seconds": 120, "presence_warning_seconds": 19},
+            {"presence_timeout_seconds": 120, "presence_warning_seconds": 19},
             "at least 20",
         ),
         (
-            {"presence_interval_seconds": 120, "presence_warning_seconds": 120},
+            {"presence_timeout_seconds": 120, "presence_warning_seconds": 120},
             "below 120",
         ),
         (
-            {"presence_interval_seconds": 120, "presence_warning_seconds": 200},
+            {"presence_timeout_seconds": 120, "presence_warning_seconds": 200},
             "below 120",
         ),
-        ({"presence_interval_seconds": 60}, "below 60"),
-        ({"presence_interval_seconds": 20}, "below 20"),
+        ({"presence_timeout_seconds": 60}, "below 60"),
+        ({"presence_timeout_seconds": 20}, "below 20"),
         (
-            {"presence_interval_seconds": 120, "presence_exit": "elsewhere"},
+            {"presence_timeout_seconds": 120, "presence_exit": "elsewhere"},
             "presence_exit",
         ),
     ],

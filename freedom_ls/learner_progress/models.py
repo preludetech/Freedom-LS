@@ -315,16 +315,16 @@ class LastInteraction(SiteAwareModel):
     collection_item = models.ForeignKey(
         ContentCollectionItem, null=True, on_delete=models.CASCADE, related_name="+"
     )
-    interval_seconds = models.PositiveIntegerField(null=True)
+    timeout_seconds = models.PositiveIntegerField(null=True)
     warning_seconds = models.PositiveIntegerField(null=True)
     exit = models.CharField(  # noqa: DJ001
         max_length=20, choices=PresenceExit.choices, null=True
     )
 
     def lapses_at(self) -> datetime | None:
-        if self.interval_seconds is None:
+        if self.timeout_seconds is None:
             return None
-        return self.last_interaction_at + timedelta(seconds=self.interval_seconds)
+        return self.last_interaction_at + timedelta(seconds=self.timeout_seconds)
 
     def server_tolerance(self) -> timedelta:
         """How long past the lapse the server waits before it calls the record stale.
@@ -333,7 +333,7 @@ class LastInteraction(SiteAwareModel):
         from exiting a learner whose page is about to: it covers the ping
         throttle window and a slow round trip.
         """
-        return timedelta(seconds=min((self.interval_seconds or 0) // 4, 5) + 10)
+        return timedelta(seconds=min((self.timeout_seconds or 0) // 4, 5) + 10)
 
     def is_stale(self, now: datetime) -> bool:
         lapse = self.lapses_at()
@@ -384,7 +384,7 @@ class AutoExit(SiteAwareModel):
     # The instant the rule lapsed; observed_at is when something noticed.
     exited_at = models.DateTimeField()
     observed_at = models.DateTimeField()
-    interval_seconds = models.PositiveIntegerField()
+    timeout_seconds = models.PositiveIntegerField()
     warning_seconds = models.PositiveIntegerField()
     exit = models.CharField(max_length=20, choices=PresenceExit.choices)
     trigger = models.CharField(max_length=20, choices=AutoExitTrigger.choices)

@@ -598,7 +598,7 @@ class CoursePart(TitledContent):
     CONTENT_TYPE = SchemaContentTypes.COURSE_PART
 
     category = models.CharField(max_length=200, blank=True, default="")
-    presence_interval_seconds = models.PositiveIntegerField(null=True, blank=True)
+    presence_timeout_seconds = models.PositiveIntegerField(null=True, blank=True)
     presence_warning_seconds = models.PositiveIntegerField(null=True, blank=True)
     presence_exit = models.CharField(  # noqa: DJ001
         max_length=20, choices=PresenceExit.choices, null=True, blank=True

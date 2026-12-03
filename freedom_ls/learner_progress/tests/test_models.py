@@ -758,17 +758,17 @@ def test_last_interaction_without_a_rule_never_lapses(mock_site_context) -> None
 
 
 @pytest.mark.django_db
-def test_last_interaction_lapses_one_interval_after_the_interaction(
+def test_last_interaction_lapses_one_timeout_after_the_interaction(
     mock_site_context,
 ) -> None:
-    record: LastInteraction = LastInteractionFactory(interval_seconds=300)
+    record: LastInteraction = LastInteractionFactory(timeout_seconds=300)
 
     assert record.lapses_at() == record.last_interaction_at + timedelta(seconds=300)
 
 
 @pytest.mark.django_db
 @pytest.mark.parametrize(
-    ("interval", "seconds_after_interaction", "stale"),
+    ("timeout", "seconds_after_interaction", "stale"),
     [
         (300, 300, False),
         (300, 315, False),
@@ -778,9 +778,9 @@ def test_last_interaction_lapses_one_interval_after_the_interaction(
     ],
 )
 def test_last_interaction_is_stale_only_past_the_lapse_and_the_tolerance(
-    mock_site_context, interval: int, seconds_after_interaction: int, stale: bool
+    mock_site_context, timeout: int, seconds_after_interaction: int, stale: bool
 ) -> None:
-    record: LastInteraction = LastInteractionFactory(interval_seconds=interval)
+    record: LastInteraction = LastInteractionFactory(timeout_seconds=timeout)
 
     now = record.last_interaction_at + timedelta(seconds=seconds_after_interaction)
 
@@ -791,9 +791,9 @@ def test_last_interaction_is_stale_only_past_the_lapse_and_the_tolerance(
 @pytest.mark.parametrize(
     "refused_call",
     [
-        lambda: AutoExit.objects.update(interval_seconds=1),
+        lambda: AutoExit.objects.update(timeout_seconds=1),
         lambda: AutoExit.objects.all().delete(),
-        lambda: AutoExit.objects.bulk_update([], ["interval_seconds"]),
+        lambda: AutoExit.objects.bulk_update([], ["timeout_seconds"]),
     ],
     ids=["update", "delete", "bulk_update"],
 )

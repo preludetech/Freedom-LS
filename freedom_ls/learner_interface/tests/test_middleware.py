@@ -42,7 +42,7 @@ from freedom_ls.learner_progress.tests.helpers import course_progress_record
 from freedom_ls.tests.images import png_bytes
 
 STAMPED_AT = datetime(2026, 5, 4, 10, 0, tzinfo=UTC)
-# 150s interval, 15s server tolerance.
+# 150s timeout, 15s server tolerance.
 PAST_TOLERANCE = STAMPED_AT + timedelta(seconds=151 + 15)
 INSIDE_TOLERANCE = STAMPED_AT + timedelta(seconds=150 + 14)
 
@@ -53,7 +53,7 @@ def _learner(
     """A learner on the first of two placements: an enforced topic then a plain one."""
     course: Course = CourseFactory()
     enforced = course.items.create(
-        child=TopicFactory(presence_interval_seconds=150), order=0
+        child=TopicFactory(presence_timeout_seconds=150), order=0
     )
     course.items.create(child=TopicFactory(), order=1)
     user: User = UserFactory()
@@ -64,7 +64,7 @@ def _learner(
             last_interaction_at=STAMPED_AT,
             course_progress=record,
             collection_item=enforced,
-            interval_seconds=150,
+            timeout_seconds=150,
             warning_seconds=60,
             exit=exit,
         )
@@ -170,7 +170,7 @@ def test_a_navigation_to_an_unenforced_page_clears_the_snapshot(
 
     cleared = last_interaction_for(user)
     assert cleared is not None
-    assert (cleared.interval_seconds, cleared.collection_item_id) == (None, None)
+    assert (cleared.timeout_seconds, cleared.collection_item_id) == (None, None)
 
 
 @pytest.mark.django_db
@@ -195,7 +195,7 @@ def test_a_ruleless_record_is_no_exit_on_an_enforced_page(mock_site_context) -> 
     LastInteraction._base_manager.filter(user=user).update(
         course_progress=None,
         collection_item=None,
-        interval_seconds=None,
+        timeout_seconds=None,
         warning_seconds=None,
         exit=None,
     )
@@ -314,7 +314,7 @@ def _quiz_learner(
     form: Form = FormFactory(
         strategy=FormStrategy.QUIZ,
         quiz_pass_percentage=50,
-        presence_interval_seconds=150,
+        presence_timeout_seconds=150,
         **form_fields,
     )
     first = FormPageFactory(form=form, order=0)
@@ -337,7 +337,7 @@ def _quiz_learner(
         last_interaction_at=STAMPED_AT,
         course_progress=record,
         collection_item=placement,
-        interval_seconds=150,
+        timeout_seconds=150,
         warning_seconds=60,
         exit=PresenceExit.DASHBOARD,
     )
@@ -368,7 +368,7 @@ def test_a_next_post_inside_the_rule_redirects_and_keeps_the_snapshot(
     assert response.status_code == 302
     assert sitting.answers.count() == 1
     kept = LastInteraction._base_manager.get(user=sitting.user)
-    assert kept.interval_seconds == 150
+    assert kept.timeout_seconds == 150
 
 
 @pytest.mark.django_db

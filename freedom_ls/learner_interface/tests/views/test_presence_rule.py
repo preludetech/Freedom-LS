@@ -54,7 +54,7 @@ def _learner_on_topic(**topic_fields: object):
 
 @pytest.mark.django_db
 def test_a_topic_with_a_rule_shows_the_notice(mock_site_context) -> None:
-    *_, client, url = _learner_on_topic(presence_interval_seconds=150)
+    *_, client, url = _learner_on_topic(presence_timeout_seconds=150)
 
     response = client.get(url)
 
@@ -77,7 +77,7 @@ def test_a_topic_without_a_rule_shows_no_notice(mock_site_context) -> None:
 def test_a_paused_learner_reading_a_finished_topic_sees_no_notice(
     mock_site_context,
 ) -> None:
-    course, user, record, client, url = _learner_on_topic(presence_interval_seconds=150)
+    course, user, record, client, url = _learner_on_topic(presence_timeout_seconds=150)
     topic_completion(
         course, user, course.viewable_items()[0], complete_time=record.created_at
     )
@@ -109,7 +109,7 @@ def _learner_on_form_in_part(**part_fields: object):
 def test_a_form_start_page_under_an_enforced_part_shows_the_notice(
     mock_site_context,
 ) -> None:
-    client, url = _learner_on_form_in_part(presence_interval_seconds=150)
+    client, url = _learner_on_form_in_part(presence_timeout_seconds=150)
 
     response = client.get(url)
 
@@ -137,14 +137,14 @@ def _stamp(user: object) -> LastInteraction | None:
 @pytest.mark.django_db
 def test_an_enforced_topic_visit_stamps_the_rule_snapshot(mock_site_context) -> None:
     course, user, record, client, url = _learner_on_topic(
-        presence_interval_seconds=150, presence_warning_seconds=20
+        presence_timeout_seconds=150, presence_warning_seconds=20
     )
 
     client.get(url)
 
     stamp = _stamp(user)
     assert stamp is not None
-    assert (stamp.interval_seconds, stamp.warning_seconds, stamp.exit) == (
+    assert (stamp.timeout_seconds, stamp.warning_seconds, stamp.exit) == (
         150,
         20,
         "dashboard",
@@ -156,7 +156,7 @@ def test_an_enforced_topic_visit_stamps_the_rule_snapshot(mock_site_context) -> 
 @pytest.mark.django_db
 def test_an_enforced_form_start_page_stamps_the_snapshot(mock_site_context) -> None:
     course = CourseFactory()
-    part = CoursePartFactory(presence_interval_seconds=150)
+    part = CoursePartFactory(presence_timeout_seconds=150)
     course.items.create(child=part, order=0)
     part.items.create(child=FormFactory(), order=0)
     user = UserFactory()
@@ -173,7 +173,7 @@ def test_an_enforced_form_start_page_stamps_the_snapshot(mock_site_context) -> N
 
     stamp = _stamp(user)
     assert stamp is not None
-    assert stamp.interval_seconds == 150
+    assert stamp.timeout_seconds == 150
 
 
 @pytest.mark.django_db
@@ -187,7 +187,7 @@ def test_a_topic_without_a_rule_stamps_nothing(mock_site_context) -> None:
 
 @pytest.mark.django_db
 def test_a_paused_course_stamps_nothing(mock_site_context) -> None:
-    _, user, record, client, url = _learner_on_topic(presence_interval_seconds=150)
+    _, user, record, client, url = _learner_on_topic(presence_timeout_seconds=150)
     CoursePauseFactory(course_progress=record)
 
     client.get(url)
@@ -198,7 +198,7 @@ def test_a_paused_course_stamps_nothing(mock_site_context) -> None:
 @pytest.mark.django_db
 def test_a_refused_request_stamps_nothing(mock_site_context) -> None:
     course = CourseFactory()
-    course.items.create(child=TopicFactory(presence_interval_seconds=150), order=0)
+    course.items.create(child=TopicFactory(presence_timeout_seconds=150), order=0)
     user = UserFactory()
     client = Client()
     client.force_login(user)
@@ -216,7 +216,7 @@ def test_a_refused_request_stamps_nothing(mock_site_context) -> None:
 
 @pytest.mark.django_db
 def test_an_iframe_get_is_enforced_but_moves_no_stamp(mock_site_context) -> None:
-    _, user, _, client, url = _learner_on_topic(presence_interval_seconds=150)
+    _, user, _, client, url = _learner_on_topic(presence_timeout_seconds=150)
 
     response = client.get(
         url, HTTP_SEC_FETCH_MODE="navigate", HTTP_SEC_FETCH_DEST="iframe"
@@ -230,12 +230,12 @@ def test_an_iframe_get_is_enforced_but_moves_no_stamp(mock_site_context) -> None
 @pytest.mark.django_db
 def test_the_clock_element_carries_its_configuration(mock_site_context) -> None:
     *_, client, url = _learner_on_topic(
-        presence_interval_seconds=150, presence_warning_seconds=20
+        presence_timeout_seconds=150, presence_warning_seconds=20
     )
 
     content = client.get(url).content
 
-    assert b'data-interval-seconds="150"' in content
+    assert b'data-timeout-seconds="150"' in content
     assert b'data-warning-seconds="20"' in content
     assert b'data-exit="dashboard"' in content
     assert b'data-ping-url="' in content
@@ -250,7 +250,7 @@ def test_a_topic_without_a_rule_renders_no_clock(mock_site_context) -> None:
 
 @pytest.mark.django_db
 def test_marking_complete_on_an_enforced_topic_stamps(mock_site_context) -> None:
-    _, user, _, client, url = _learner_on_topic(presence_interval_seconds=150)
+    _, user, _, client, url = _learner_on_topic(presence_timeout_seconds=150)
 
     client.post(url, {"mark_complete": ""})
 
@@ -262,7 +262,7 @@ def _enforced_quiz(**fields: object) -> Form:
     form: Form = FormFactory(
         strategy=FormStrategy.QUIZ,
         quiz_pass_percentage=50,
-        presence_interval_seconds=150,
+        presence_timeout_seconds=150,
         **fields,
     )
     for order in range(2):
@@ -306,7 +306,7 @@ def test_form_start_stamps_the_snapshot_and_marks_the_request_enforced(
     assert presence_enforced(response.wsgi_request)
     stamp = _stamp(user)
     assert stamp is not None
-    assert stamp.interval_seconds == 150
+    assert stamp.timeout_seconds == 150
 
 
 @pytest.mark.django_db
@@ -323,7 +323,7 @@ def test_a_form_fill_page_get_stamps_and_carries_the_clock_for_a_form_page(
     assert b"data-form-page" in response.content
     stamp = _stamp(user)
     assert stamp is not None
-    assert stamp.interval_seconds == 150
+    assert stamp.timeout_seconds == 150
 
 
 @pytest.mark.django_db
@@ -427,7 +427,7 @@ def test_a_rejected_leave_and_submit_re_renders_the_page_with_its_clock(
     form: Form = FormFactory(
         strategy=FormStrategy.QUIZ,
         submit_on_exit=True,
-        presence_interval_seconds=150,
+        presence_timeout_seconds=150,
     )
     page = FormPageFactory(form=form, order=0)
     question = FormQuestionFactory(form_page=page, type="date", order=0)

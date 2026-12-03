@@ -7172,7 +7172,7 @@ def _save_topic(
 
 
 _PRESENCE_KEYS = (
-    "presence_interval_seconds: 150\npresence_warning_seconds: 30\n"
+    "presence_timeout_seconds: 150\npresence_warning_seconds: 30\n"
     "presence_exit: logout\n"
 )
 
@@ -7184,7 +7184,7 @@ def test_topic_presence_columns_save(
     topic = _save_topic(make_temp_file, mock_site_context, _PRESENCE_KEYS)
 
     assert (
-        topic.presence_interval_seconds,
+        topic.presence_timeout_seconds,
         topic.presence_warning_seconds,
         topic.presence_exit,
     ) == (150, 30, "logout")
@@ -7195,11 +7195,11 @@ def test_topic_presence_columns_save(
     ("kept_keys", "expected"),
     [
         (
-            "presence_interval_seconds: 150\npresence_exit: logout\n",
+            "presence_timeout_seconds: 150\npresence_exit: logout\n",
             (150, None, "logout"),
         ),
         (
-            "presence_interval_seconds: 150\npresence_warning_seconds: 30\n",
+            "presence_timeout_seconds: 150\npresence_warning_seconds: 30\n",
             (150, 30, None),
         ),
         ("", (None, None, None)),
@@ -7219,7 +7219,7 @@ def test_removing_a_presence_key_clears_its_column_on_the_next_load(
 
     assert reloaded.pk == topic.pk
     assert (
-        reloaded.presence_interval_seconds,
+        reloaded.presence_timeout_seconds,
         reloaded.presence_warning_seconds,
         reloaded.presence_exit,
     ) == expected
@@ -7239,11 +7239,11 @@ def _save_part(
 
 _PRESENCE_REMOVAL_CASES = [
     (
-        "presence_interval_seconds: 150\npresence_exit: logout\n",
+        "presence_timeout_seconds: 150\npresence_exit: logout\n",
         (150, None, "logout"),
     ),
     (
-        "presence_interval_seconds: 150\npresence_warning_seconds: 30\n",
+        "presence_timeout_seconds: 150\npresence_warning_seconds: 30\n",
         (150, 30, None),
     ),
     ("", (None, None, None)),
@@ -7257,7 +7257,7 @@ def test_part_presence_columns_save(
     part = _save_part(make_temp_file, mock_site_context, _PRESENCE_KEYS)
 
     assert (
-        part.presence_interval_seconds,
+        part.presence_timeout_seconds,
         part.presence_warning_seconds,
         part.presence_exit,
     ) == (150, 30, "logout")
@@ -7279,7 +7279,7 @@ def test_removing_a_presence_key_from_a_part_clears_its_column(
 
     assert reloaded.pk == part.pk
     assert (
-        reloaded.presence_interval_seconds,
+        reloaded.presence_timeout_seconds,
         reloaded.presence_warning_seconds,
         reloaded.presence_exit,
     ) == expected
@@ -7294,7 +7294,7 @@ def test_form_presence_columns_save(
     )
 
     assert (
-        form.presence_interval_seconds,
+        form.presence_timeout_seconds,
         form.presence_warning_seconds,
         form.presence_exit,
     ) == (150, 30, "logout")
@@ -7320,7 +7320,7 @@ def test_removing_a_presence_key_from_a_form_clears_its_column(
 
     assert reloaded.pk == form.pk
     assert (
-        reloaded.presence_interval_seconds,
+        reloaded.presence_timeout_seconds,
         reloaded.presence_warning_seconds,
         reloaded.presence_exit,
     ) == expected

@@ -965,14 +965,14 @@ def test_a_non_quiz_form_accepts_a_presence_rule(strategy: str) -> None:
     form = Form.model_validate(
         _presence_form(
             strategy,
-            presence_interval_seconds=150,
+            presence_timeout_seconds=150,
             presence_warning_seconds=30,
             presence_exit="logout",
         )
     )
 
     assert (
-        form.presence_interval_seconds,
+        form.presence_timeout_seconds,
         form.presence_warning_seconds,
         form.presence_exit,
     ) == (150, 30, "logout")
@@ -981,21 +981,21 @@ def test_a_non_quiz_form_accepts_a_presence_rule(strategy: str) -> None:
 @pytest.mark.parametrize(
     ("fields", "message"),
     [
-        ({"presence_warning_seconds": 30}, "need presence_interval_seconds"),
-        ({"presence_exit": "dashboard"}, "need presence_interval_seconds"),
+        ({"presence_warning_seconds": 30}, "need presence_timeout_seconds"),
+        ({"presence_exit": "dashboard"}, "need presence_timeout_seconds"),
         (
-            {"presence_interval_seconds": 0, "presence_exit": "logout"},
-            "presence_interval_seconds is 0",
+            {"presence_timeout_seconds": 0, "presence_exit": "logout"},
+            "presence_timeout_seconds is 0",
         ),
         (
-            {"presence_interval_seconds": 120, "presence_warning_seconds": 19},
+            {"presence_timeout_seconds": 120, "presence_warning_seconds": 19},
             "at least 20",
         ),
         (
-            {"presence_interval_seconds": 120, "presence_warning_seconds": 200},
+            {"presence_timeout_seconds": 120, "presence_warning_seconds": 200},
             "below 120",
         ),
-        ({"presence_interval_seconds": 20}, "below 20"),
+        ({"presence_timeout_seconds": 20}, "below 20"),
     ],
 )
 def test_a_form_refuses_an_inconsistent_presence_rule(
@@ -1006,6 +1006,6 @@ def test_a_form_refuses_an_inconsistent_presence_rule(
 
 
 def test_a_form_with_the_rule_off_is_accepted() -> None:
-    form = Form.model_validate(_presence_form(presence_interval_seconds=0))
+    form = Form.model_validate(_presence_form(presence_timeout_seconds=0))
 
-    assert form.presence_interval_seconds == 0
+    assert form.presence_timeout_seconds == 0

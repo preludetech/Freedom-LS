@@ -171,7 +171,7 @@ class PresenceRuleFields(BaseModel):
     key stays None so its column stays NULL; the defaults apply when the rule is resolved. Pure
     pydantic so the offline validator shares it."""
 
-    presence_interval_seconds: int | None = Field(
+    presence_timeout_seconds: int | None = Field(
         None,
         ge=0,
         description=(
@@ -183,9 +183,9 @@ class PresenceRuleFields(BaseModel):
         None,
         gt=0,
         description=(
-            "Seconds before the end of the interval at which the learner is warned "
+            "Seconds before the end of the timeout at which the learner is warned "
             f"(default {DEFAULT_PRESENCE_WARNING_SECONDS}, at least "
-            f"{MIN_PRESENCE_WARNING_SECONDS}, below the interval)"
+            f"{MIN_PRESENCE_WARNING_SECONDS}, below the timeout)"
         ),
     )
     presence_exit: PresenceExit | None = Field(
@@ -199,31 +199,31 @@ class PresenceRuleFields(BaseModel):
     @model_validator(mode="after")
     def _presence_rule_is_consistent(self) -> Self:
         file_path = self._presence_rule_subject()
-        interval = self.presence_interval_seconds
+        timeout = self.presence_timeout_seconds
         extras = (
             self.presence_warning_seconds is not None or self.presence_exit is not None
         )
-        if interval is None and extras:
+        if timeout is None and extras:
             raise ValueError(
                 f"{file_path}: presence_warning_seconds and presence_exit need "
-                "presence_interval_seconds; set it, or remove them"
+                "presence_timeout_seconds; set it, or remove them"
             )
-        if interval == 0 and extras:
+        if timeout == 0 and extras:
             raise ValueError(
-                f"{file_path}: presence_interval_seconds is 0 (off), so remove "
+                f"{file_path}: presence_timeout_seconds is 0 (off), so remove "
                 "presence_warning_seconds and presence_exit"
             )
-        if interval:
+        if timeout:
             warning = self.presence_warning_seconds or DEFAULT_PRESENCE_WARNING_SECONDS
             if warning < MIN_PRESENCE_WARNING_SECONDS:
                 raise ValueError(
                     f"{file_path}: presence_warning_seconds is {warning}, so set it to "
                     f"at least {MIN_PRESENCE_WARNING_SECONDS}"
                 )
-            if warning >= interval:
+            if warning >= timeout:
                 raise ValueError(
-                    f"{file_path}: presence_interval_seconds is {interval}, so set "
-                    f"presence_warning_seconds below {interval} (and at least "
+                    f"{file_path}: presence_timeout_seconds is {timeout}, so set "
+                    f"presence_warning_seconds below {timeout} (and at least "
                     f"{MIN_PRESENCE_WARNING_SECONDS})"
                 )
         return self

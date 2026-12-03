@@ -2679,7 +2679,7 @@ def test_choice_question_with_sections_and_no_explanation_warns_but_passes(
     assert "no explanation" in result.stderr
 
 
-PRESENCE_KEYS = "presence_interval_seconds: 300\npresence_warning_seconds: 30\npresence_exit: logout\n"
+PRESENCE_KEYS = "presence_timeout_seconds: 300\npresence_warning_seconds: 30\npresence_exit: logout\n"
 
 
 def write_presence_file(directory: Path, content_type: str, keys: str) -> Path:
@@ -2705,11 +2705,11 @@ def test_presence_keys_are_accepted(tmp_path: Path, content_type: str) -> None:
 
 
 @pytest.mark.parametrize("content_type", ["TOPIC", "COURSE_PART", "FORM"])
-def test_a_presence_warning_without_an_interval_fails(
+def test_a_presence_warning_without_a_timeout_fails(
     tmp_path: Path, content_type: str
 ) -> None:
     path = write_presence_file(tmp_path, content_type, "presence_warning_seconds: 30\n")
 
     result = run_validator(path)
 
-    assert_validator_fails(result, "need presence_interval_seconds")
+    assert_validator_fails(result, "need presence_timeout_seconds")

@@ -46,7 +46,7 @@ _ENFORCED_ATTRIBUTE = "presence_enforced"
 CLEARED_SNAPSHOT: dict[str, None] = {
     "course_progress": None,
     "collection_item": None,
-    "interval_seconds": None,
+    "timeout_seconds": None,
     "warning_seconds": None,
     "exit": None,
 }
@@ -54,19 +54,19 @@ CLEARED_SNAPSHOT: dict[str, None] = {
 
 @dataclass(frozen=True)
 class PresenceRule:
-    interval_seconds: int
+    timeout_seconds: int
     warning_seconds: int
     exit: PresenceExit
 
 
 def _own_rule(holder: Topic | Form | CoursePart) -> PresenceRule | None:
-    """The rule the holder's own columns state, with the defaults applied. An interval
+    """The rule the holder's own columns state, with the defaults applied. A timeout
     of None or 0 is no rule."""
-    interval = holder.presence_interval_seconds
-    if not interval:
+    timeout = holder.presence_timeout_seconds
+    if not timeout:
         return None
     return PresenceRule(
-        interval_seconds=interval,
+        timeout_seconds=timeout,
         warning_seconds=holder.presence_warning_seconds
         or DEFAULT_PRESENCE_WARNING_SECONDS,
         exit=PresenceExit(holder.presence_exit or PresenceExit.DASHBOARD),
@@ -76,14 +76,14 @@ def _own_rule(holder: Topic | Form | CoursePart) -> PresenceRule | None:
 def resolve_presence_rule(
     course: Course, collection_item: ContentCollectionItem
 ) -> PresenceRule | None:
-    """The rule a placement answers to. A child that states an interval speaks for
+    """The rule a placement answers to. A child that states a timeout speaks for
     itself, whole: its warning and exit are not borrowed from its part, and an
-    interval of 0 turns the part's rule off for it. Otherwise the part holding the
+    timeout of 0 turns the part's rule off for it. Otherwise the part holding the
     placement supplies its own rule."""
     child = collection_item.child
     if child is None:
         return None
-    if child.presence_interval_seconds is not None:
+    if child.presence_timeout_seconds is not None:
         return _own_rule(child)
     part = _part_holding(course, collection_item)
     return None if part is None else _own_rule(part)
@@ -191,7 +191,7 @@ def record_interaction(
             "last_interaction_at": now,
             "course_progress": course_progress,
             "collection_item": collection_item,
-            "interval_seconds": rule.interval_seconds if rule else None,
+            "timeout_seconds": rule.timeout_seconds if rule else None,
             "warning_seconds": rule.warning_seconds if rule else None,
             "exit": rule.exit if rule else None,
         },
@@ -232,13 +232,13 @@ def presence_clock_context(
 def _exit_message(
     course: Course,
     collection_item: ContentCollectionItem,
-    interval_seconds: int,
+    timeout_seconds: int,
     exit: str,
 ) -> str:
     """The callout the exit's landing page shows. The titles are escaped."""
     child = collection_item.child
     title = child.title if child else ""
-    duration = presence_duration_text(interval_seconds)
+    duration = presence_duration_text(timeout_seconds)
     if exit == PresenceExit.LOGOUT:
         return format_html(
             "You were signed out because there was no activity on {} for {}. "
@@ -296,7 +296,7 @@ def perform_auto_exit(
         lapse is None
         or record.course_progress is None
         or record.collection_item is None
-        or record.interval_seconds is None
+        or record.timeout_seconds is None
         or record.warning_seconds is None
         or record.exit is None
     ):
@@ -318,7 +318,7 @@ def perform_auto_exit(
                 last_interaction_at=record.last_interaction_at,
                 exited_at=lapse,
                 observed_at=now,
-                interval_seconds=record.interval_seconds,
+                timeout_seconds=record.timeout_seconds,
                 warning_seconds=record.warning_seconds,
                 exit=record.exit,
                 trigger=trigger,
@@ -332,7 +332,7 @@ def perform_auto_exit(
                 _exit_message(
                     record.course_progress.course,
                     record.collection_item,
-                    record.interval_seconds,
+                    record.timeout_seconds,
                     record.exit,
                 ),
                 extra_tags=AUTO_EXIT_TAG,

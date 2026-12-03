@@ -422,7 +422,7 @@ class AutoExitAdmin(ReadOnlyAdminMixin, SiteAwareModelAdmin):
         "last_interaction_at",
         "exited_at",
         "observed_at",
-        "interval_seconds",
+        "timeout_seconds",
         "warning_seconds",
         "exit",
         "trigger",

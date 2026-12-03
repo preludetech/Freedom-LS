@@ -1,5 +1,5 @@
 ---
 content_type: COURSE_PART
-presence_interval_seconds: 150
+presence_timeout_seconds: 150
 title: Enforced part
 uuid: 99c86a2b-18bf-4aa9-ab4a-6def0230a044

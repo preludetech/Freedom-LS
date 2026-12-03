@@ -29,7 +29,7 @@ NOW = datetime(2026, 5, 4, 10, 0, tzinfo=UTC)
 def _setup(**topic_fields: object):
     course = CourseFactory()
     placement = course.items.create(
-        child=TopicFactory(presence_interval_seconds=150, **topic_fields), order=0
+        child=TopicFactory(presence_timeout_seconds=150, **topic_fields), order=0
     )
     user = UserFactory()
     record = course_progress_record(course, user)
@@ -51,7 +51,7 @@ def _stamp(user, record, placement, *, at: datetime) -> LastInteraction:
         last_interaction_at=at,
         course_progress=record,
         collection_item=placement,
-        interval_seconds=150,
+        timeout_seconds=150,
         warning_seconds=60,
         exit=PresenceExit.DASHBOARD,
     )
@@ -102,7 +102,7 @@ def test_a_record_another_tab_moved_answers_the_seconds_left(mock_site_context) 
 
 
 @pytest.mark.django_db
-def test_no_record_answers_this_placements_interval_and_claims_the_clock(
+def test_no_record_answers_this_placements_timeout_and_claims_the_clock(
     mock_site_context,
 ) -> None:
     course, placement, user, _, client = _setup()
@@ -133,12 +133,12 @@ def test_a_page_left_idle_after_another_tab_stopped_the_clock_exits_at_its_next_
 
 
 @pytest.mark.django_db
-def test_a_record_for_another_placement_answers_this_placements_interval(
+def test_a_record_for_another_placement_answers_this_placements_timeout(
     mock_site_context,
 ) -> None:
     course, _, user, record, client = _setup()
     other = course.items.create(
-        child=TopicFactory(presence_interval_seconds=90), order=1
+        child=TopicFactory(presence_timeout_seconds=90), order=1
     )
     _stamp(user, record, other, at=NOW - timedelta(minutes=10))
 
@@ -174,7 +174,7 @@ def test_an_exit_call_for_a_course_hidden_from_the_learner_is_not_found(
     mock_site_context,
 ) -> None:
     course = CourseFactory(visibility=CourseVisibility.HIDDEN)
-    course.items.create(child=TopicFactory(presence_interval_seconds=150), order=0)
+    course.items.create(child=TopicFactory(presence_timeout_seconds=150), order=0)
     client = Client()
     client.force_login(UserFactory())
 
@@ -215,7 +215,7 @@ def _logout_stamp(user, record, placement) -> None:
         last_interaction_at=NOW,
         course_progress=record,
         collection_item=placement,
-        interval_seconds=150,
+        timeout_seconds=150,
         warning_seconds=60,
         exit=PresenceExit.LOGOUT,
     )

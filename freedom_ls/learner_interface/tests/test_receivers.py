@@ -27,7 +27,7 @@ def test_signing_back_in_after_signing_out_on_an_enforced_page_is_no_exit(
 ) -> None:
     course = CourseFactory()
     placement = course.items.create(
-        child=TopicFactory(presence_interval_seconds=150), order=0
+        child=TopicFactory(presence_timeout_seconds=150), order=0
     )
     user = UserFactory()
     LastInteractionFactory(
@@ -35,7 +35,7 @@ def test_signing_back_in_after_signing_out_on_an_enforced_page_is_no_exit(
         last_interaction_at=NOW,
         course_progress=course_progress_record(course, user),
         collection_item=placement,
-        interval_seconds=150,
+        timeout_seconds=150,
         warning_seconds=60,
         exit=PresenceExit.LOGOUT,
     )
@@ -52,4 +52,4 @@ def test_signing_back_in_after_signing_out_on_an_enforced_page_is_no_exit(
     assert response.status_code == 200
     assert not AutoExit.objects.exists()
     assert record is not None
-    assert record.interval_seconds is None
+    assert record.timeout_seconds is None

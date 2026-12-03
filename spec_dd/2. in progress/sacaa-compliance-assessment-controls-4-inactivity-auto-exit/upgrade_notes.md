@@ -23,7 +23,7 @@ requires_tailwind_rebuild: true
 
 ## Breaking changes
 
-None. Content without the new `presence_interval_seconds`, `presence_warning_seconds` and
+None. Content without the new `presence_timeout_seconds`, `presence_warning_seconds` and
 `presence_exit` front matter keys behaves as before.
 
 ## Manual steps
@@ -36,13 +36,16 @@ None. Content without the new `presence_interval_seconds`, `presence_warning_sec
    `allauth.account.middleware.AccountMiddleware`. FLS's own `config/settings_base.py` places it
    directly after `freedom_ls.accounts.middleware.RegistrationCompletionMiddleware`. No system
    check enforces this: without it, the in-page countdown still exits an idle learner, but a
-   learner who closes the tab and comes back after the interval is not exited on the server, and
+   learner who closes the tab and comes back after the timeout is not exited on the server, and
    enforced pages stay cacheable by the browser's Back button.
 2. **Run migrations:** `uv run manage.py migrate`. New migrations:
    - `content_engine` `0019_topic_presence_exit_topic_presence_interval_seconds_and_more`,
-     `0020_coursepart_presence_exit_and_more`
-   - `form_engine` `0025_form_presence_exit_form_presence_interval_seconds_and_more`
-   - `learner_progress` `0005_lastinteraction`, `0006_autoexit`
+     `0020_coursepart_presence_exit_and_more`,
+     `0021_rename_presence_interval_seconds_coursepart_presence_timeout_seconds_and_more`
+   - `form_engine` `0025_form_presence_exit_form_presence_interval_seconds_and_more`,
+     `0026_rename_presence_interval_seconds_form_presence_timeout_seconds`
+   - `learner_progress` `0005_lastinteraction`, `0006_autoexit`,
+     `0007_rename_interval_seconds_autoexit_timeout_seconds_and_more`
 3. **Review overridden templates.** If you shadow any template listed in
    `changed_template_paths`, re-apply the changes: the topic, form, form page and declaration
    templates include `learner_interface/partials/presence_clock.html` (and the topic and form

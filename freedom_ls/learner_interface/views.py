@@ -1700,7 +1700,7 @@ def record_presence_interaction(
         (course_progress, collection_item, rule),
         skip_within=PING_WRITE_GAP,
     )
-    return JsonResponse({"seconds_left": rule.interval_seconds})
+    return JsonResponse({"seconds_left": rule.timeout_seconds})
 
 
 # A page clock a little ahead of the server's still exits.
@@ -1721,7 +1721,7 @@ def presence_auto_exit(
     record = last_interaction_for(user, with_placement=True)
     if (
         record is None
-        or record.interval_seconds is None
+        or record.timeout_seconds is None
         or record.collection_item_id != collection_item.pk
     ):
         # Another page owns the clock, or nothing does: this page starts over.
@@ -1730,7 +1730,7 @@ def presence_auto_exit(
         )
         course_progress = (
             course_progress_for(user, course)
-            if rule is not None and (record is None or record.interval_seconds is None)
+            if rule is not None and (record is None or record.timeout_seconds is None)
             else None
         )
         if rule is not None and course_progress is not None:
@@ -1739,7 +1739,7 @@ def presence_auto_exit(
             record_interaction(
                 user, timezone.now(), (course_progress, collection_item, rule)
             )
-        return JsonResponse({"seconds_left": rule.interval_seconds if rule else None})
+        return JsonResponse({"seconds_left": rule.timeout_seconds if rule else None})
     now = timezone.now()
     lapse = cast("datetime", record.lapses_at())
     if now >= lapse - CLIENT_EXIT_LEAD:

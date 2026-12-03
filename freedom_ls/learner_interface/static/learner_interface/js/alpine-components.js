@@ -641,7 +641,7 @@ document.addEventListener("alpine:init", () => {
     // interacting, warns when the rule is about to lapse, and exits the learner when it does.
     //
     // Usage:
-    //   x-data="presenceClock"  data-interval-seconds="{N}"  data-warning-seconds="{N}"
+    //   x-data="presenceClock"  data-timeout-seconds="{N}"  data-warning-seconds="{N}"
     //   data-ping-url="{url}"  data-exit-url="{url}"
     //   rendered only on an enforced page, so a boosted swap to any other page
     //   removes it and destroy() runs. The template holds the dialog (x-ref="dialog")
@@ -649,7 +649,7 @@ document.addEventListener("alpine:init", () => {
     //
     // Trusted pointer, key, wheel, scroll and touch events each reset the clock and
     // ask for a ping. Pings are throttled leading and trailing over a window
-    // of min(interval / 4, 5 s): the server stamps its own time when a ping
+    // of min(timeout / 4, 5 s): the server stamps its own time when a ping
     // arrives, so a wider window would let its clock run further ahead of the
     // learner's last interaction.
     //
@@ -663,7 +663,7 @@ document.addEventListener("alpine:init", () => {
         leaving: false,
         _announced: false,
         _onBlur: null,
-        _intervalSeconds: 0,
+        _timeoutSeconds: 0,
         _warningSeconds: 0,
         _lastInteraction: null,
         _pingUrl: "",
@@ -680,11 +680,11 @@ document.addEventListener("alpine:init", () => {
             return !this.leaving;
         },
         init() {
-            this._intervalSeconds = Number(this.$el.dataset.intervalSeconds);
+            this._timeoutSeconds = Number(this.$el.dataset.timeoutSeconds);
             this._warningSeconds = Number(this.$el.dataset.warningSeconds);
             this._pingUrl = this.$el.dataset.pingUrl;
             this._exitUrl = this.$el.dataset.exitUrl;
-            this._windowMs = Math.min(this._intervalSeconds / 4, 5) * 1000;
+            this._windowMs = Math.min(this._timeoutSeconds / 4, 5) * 1000;
             this._lastInteraction = { perf: performance.now(), date: Date.now() };
             this._onInteraction = (event) => this._interact(event);
             for (const name of PRESENCE_EVENTS) {
@@ -720,7 +720,7 @@ document.addEventListener("alpine:init", () => {
                     performance.now() - this._lastInteraction.perf,
                     Date.now() - this._lastInteraction.date,
                 ) / 1000;
-            return this._intervalSeconds - elapsed;
+            return this._timeoutSeconds - elapsed;
         },
         // One clock read decides the text, the dialog and the exit.
         tick() {
@@ -814,7 +814,7 @@ document.addEventListener("alpine:init", () => {
         },
         // Sets the clock so remaining() is the server's number.
         _rearm(secondsLeft) {
-            const elapsedMs = (this._intervalSeconds - secondsLeft) * 1000;
+            const elapsedMs = (this._timeoutSeconds - secondsLeft) * 1000;
             this._lastInteraction = {
                 perf: performance.now() - elapsedMs,
                 date: Date.now() - elapsedMs,

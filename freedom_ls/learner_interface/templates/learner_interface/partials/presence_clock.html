@@ -8,7 +8,7 @@ Escape reaches it as a cancel event.
 {% if presence_rule %}
     <div x-data="presenceClock"
          data-testid="presence-clock"
-         data-interval-seconds="{{ presence_rule.interval_seconds }}"
+         data-timeout-seconds="{{ presence_rule.timeout_seconds }}"
          data-warning-seconds="{{ presence_rule.warning_seconds }}"
          data-exit="{{ presence_rule.exit }}"
          data-ping-url="{{ presence_ping_url }}"

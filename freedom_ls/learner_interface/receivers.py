@@ -21,5 +21,5 @@ def stop_presence_clock_on_logout(
         return
     # The base manager, as in last_interaction_for.
     LastInteraction._base_manager.filter(
-        user=user, interval_seconds__isnull=False
+        user=user, timeout_seconds__isnull=False
     ).update(**CLEARED_SNAPSHOT)
