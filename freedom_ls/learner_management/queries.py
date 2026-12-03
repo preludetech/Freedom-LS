@@ -782,10 +782,11 @@ def registerable_courses_for(cohort: Cohort) -> QuerySet[Course]:
 def registerable_courses_for_learner(learner: Learner) -> QuerySet[Course]:
     """Registerable courses available to the learner's organisation that the learner
     holds no active individual registration for. A course with an inactive
-    registration is offered."""
+    registration is offered. A superseded registration is an earlier run, so
+    it does not count, active or not."""
     return registerable_courses(learner.organisation).exclude(
         learner_registrations__in=learner.learnercourseregistration_set.filter(
-            is_active=True
+            NOT_SUPERSEDED, is_active=True
         )
     )
 

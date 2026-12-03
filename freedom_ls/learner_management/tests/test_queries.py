@@ -32,6 +32,7 @@ from freedom_ls.learner_management.factories import (
     LearnerCourseRegistrationFactory,
     LearnerFactory,
 )
+from freedom_ls.learner_management.learner_actions import restart_course
 from freedom_ls.learner_management.models import (
     Cohort,
     CohortCourseRegistration,
@@ -1676,6 +1677,19 @@ class TestRegisterableCoursesForLearner:
         registration = LearnerCourseRegistrationFactory(
             learner=learner, is_active=False
         )
+
+        assert list(registerable_courses_for_learner(learner)) == [registration.course]
+
+    def test_includes_a_course_whose_restart_registration_is_inactive(
+        self, mock_site_context
+    ) -> None:
+        learner = LearnerFactory()
+        registration = LearnerCourseRegistrationFactory(learner=learner)
+        restart = restart_course(
+            learner, registration.course, actor=UserFactory(), reason="Again"
+        )
+        restart.is_active = False
+        restart.save(update_fields=["is_active"])
 
         assert list(registerable_courses_for_learner(learner)) == [registration.course]
 
