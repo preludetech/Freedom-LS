@@ -1534,6 +1534,29 @@ def test_a_restart_by_the_learner_raises_no_notification_and_still_fires_the_web
 
 # transaction=True so that on_commit hooks fire and mint the records
 @pytest.mark.django_db(transaction=True)
+def test_reactivating_a_restart_registration_fires_registration_reactivated(
+    mock_site_context: object,
+) -> None:
+    previous_record = _individual_run()
+    new = restart_course(
+        previous_record.learner,
+        previous_record.course,
+        actor=UserFactory(),
+        reason="Again",
+    )
+    new.is_active = False
+    new.save(update_fields=["is_active"])
+    new = LearnerCourseRegistration.objects.get(pk=new.pk)
+    new.is_active = True
+
+    with patch("freedom_ls.webhooks.events.fire_webhook_event_for_site") as mock_fire:
+        new.save(update_fields=["is_active"])
+
+    assert [c.args[0] for c in mock_fire.call_args_list] == ["registration.reactivated"]
+
+
+# transaction=True so that on_commit hooks fire and mint the records
+@pytest.mark.django_db(transaction=True)
 def test_completing_the_new_run_fires_course_completed_with_the_new_records_id(
     mock_site_context: object, client: object
 ) -> None:
