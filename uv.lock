@@ -797,8 +797,8 @@ wheels = [
 
 [[package]]
 name = "django-panel-framework"
-version = "0.3.0"
-source = { git = "https://github.com/preludetech/django-panel-framework.git?rev=v0.3.0#a751065181b0b54fe45bd2ba98eb45027a6256b5" }
+version = "0.4.0"
+source = { git = "https://github.com/preludetech/django-panel-framework.git?rev=v0.4.0#db123b1a17e4dbd0507d40e7b9e646fe89d15fa7" }
 dependencies = [
     { name = "django" },
     { name = "django-cotton" },
@@ -1260,7 +1260,7 @@ requires-dist = [
     { name = "django-guardian", specifier = ">=3.3.0" },
     { name = "django-health-check", specifier = ">=4.4.3" },
     { name = "django-import-export", specifier = ">=4.4.1" },
-    { name = "django-panel-framework", git = "https://github.com/preludetech/django-panel-framework.git?rev=v0.3.0" },
+    { name = "django-panel-framework", git = "https://github.com/preludetech/django-panel-framework.git?rev=v0.4.0" },
     { name = "django-storages", extras = ["s3"], specifier = ">=1.14.6" },
     { name = "django-stubs", extras = ["compatible-mypy"], marker = "extra == 'dev'", specifier = ">=5.2.9" },
     { name = "django-tasks-db", specifier = "==0.12.0" },
