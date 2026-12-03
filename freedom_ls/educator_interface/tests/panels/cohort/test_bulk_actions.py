@@ -435,4 +435,12 @@ def test_the_cohorts_bar_promotes_all_four_actions_and_has_no_more_menu(
         "Deactivate",
         "Reactivate",
     ]
-    assert labels("[role='menu'] button[formaction]") == []
+    # From lg up the menu holds nothing; between md and lg it holds the four
+    # promoted actions, which the bar's own buttons give up at that width.
+    assert labels("[role='menu'] button[formaction]:not(.lg\\:hidden)") == []
+    assert labels("fieldset > span [role='menu'] button[formaction]") == [
+        "Register for a course",
+        "Deactivate a course registration",
+        "Deactivate",
+        "Reactivate",
+    ]
