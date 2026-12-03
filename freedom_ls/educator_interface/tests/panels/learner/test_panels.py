@@ -48,6 +48,7 @@ from freedom_ls.learner_management.factories import (
     LearnerCourseRegistrationFactory,
     LearnerFactory,
 )
+from freedom_ls.learner_progress.models import CourseProgress
 from freedom_ls.learner_progress.tests.helpers import course_progress_record
 from freedom_ls.organisations.factories import OrganisationFactory
 from freedom_ls.reports.tests.helpers import (
@@ -83,6 +84,19 @@ def _courses_panel(client: Client, organisation_slug: str, learner: object) -> s
         .text_content()
         .split()
     )
+
+
+def _started_record(title: str) -> CourseProgress:
+    """A course progress record with one of the course's two topics completed."""
+    course = CourseFactory(title=title)
+    done = TopicFactory()
+    ContentCollectionItemFactory(collection_object=course, child_object=done, order=0)
+    ContentCollectionItemFactory(
+        collection_object=course, child_object=TopicFactory(), order=1
+    )
+    record = course_progress_record(course, UserFactory())
+    topic_progress(record, done, complete_time=timezone.now())
+    return record
 
 
 @pytest.mark.django_db
@@ -292,7 +306,7 @@ class TestLearnerCoursesPanel:
     def test_a_started_course_links_its_name_to_the_learner_course_page(
         self, logged_in_client
     ):
-        record = course_progress_record(CourseFactory(title="Algebra"), UserFactory())
+        record = _started_record("Algebra")
         learner = record.learner
         client = logged_in_client(_org_admin(learner.organisation))
 
@@ -309,7 +323,7 @@ class TestLearnerCoursesPanel:
     def test_a_started_course_has_a_quick_view_trigger_beside_its_name(
         self, logged_in_client
     ):
-        record = course_progress_record(CourseFactory(title="Algebra"), UserFactory())
+        record = _started_record("Algebra")
         learner = record.learner
         client = logged_in_client(_org_admin(learner.organisation))
 
@@ -321,6 +335,26 @@ class TestLearnerCoursesPanel:
         assert trigger.get("hx-get") == _interface_url(
             learner.organisation.slug, f"learner-courses/{record.pk}/__quick-view"
         )
+
+    def test_a_course_with_a_progress_record_but_nothing_completed_is_plain_text(
+        self, logged_in_client
+    ):
+        """Registering mints a course progress record, so having one does not
+        make a course started. The name was a link with a quick view button
+        while the Status column said "Not started"."""
+        course = CourseFactory(title="Algebra")
+        ContentCollectionItemFactory(
+            collection_object=course, child_object=TopicFactory(), order=0
+        )
+        learner = course_progress_record(course, UserFactory()).learner
+        client = logged_in_client(_org_admin(learner.organisation))
+
+        document = lxml.html.fromstring(
+            _courses_panel_html(client, learner.organisation.slug, learner)
+        )
+
+        assert document.cssselect("table a[data-testid='learner-course-link']") == []
+        assert document.cssselect("table [aria-label='Quick view: Algebra']") == []
 
     def test_a_course_not_started_is_plain_text_with_no_link(self, logged_in_client):
         learner = LearnerFactory()
