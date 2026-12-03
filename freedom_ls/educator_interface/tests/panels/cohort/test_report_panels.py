@@ -438,7 +438,7 @@ class TestReportTab:
         assert rows[1].cssselect("a[href]")
 
     @override_settings(REPORTS_MAX_LEARNERS=1)
-    def test_an_over_limit_cohort_is_told_why_and_offered_no_generate(
+    def test_an_over_limit_cohorts_downloads_region_does_not_repeat_the_warning_and_offers_no_generate(
         self, logged_in_client: Callable[[AbstractBaseUser], Client]
     ) -> None:
         cohort = CohortFactory(name="Big")
@@ -451,16 +451,15 @@ class TestReportTab:
         )
 
         text = " ".join(region.text_content().split())
-        assert (
-            "Big has 2 learners, over the report's learner limit of 1, "
-            "so it is not included." in text
-        )
+        # The report body carries the warning as a callout; the downloads
+        # region used to repeat it as a bare muted line.
+        assert "over the report's learner limit" not in text
         assert not region.cssselect("form")
         assert not region.cssselect("[data-report-error]")
         assert "Try again" not in text
 
     @override_settings(REPORTS_MAX_LEARNERS=1)
-    def test_an_over_limit_cohorts_generate_button_is_disabled_and_described_by_the_reason(
+    def test_an_over_limit_cohorts_generate_button_is_disabled(
         self, logged_in_client: Callable[[AbstractBaseUser], Client]
     ) -> None:
         cohort = CohortFactory(name="Big")
@@ -475,8 +474,8 @@ class TestReportTab:
 
         (button,) = panel.cssselect("header button[type='submit']")
         assert button.get("disabled") is not None
-        (reason,) = panel.cssselect(f"#{button.get('aria-describedby')}")
-        assert "over the report's learner limit of 1" in reason.text_content()
+        assert button.get("aria-describedby") is None
+        assert "over the report's learner limit" not in panel.text_content()
 
     @override_settings(REPORTS_MAX_LEARNERS=1)
     def test_an_over_limit_cohorts_failed_report_is_not_shown_as_an_error(
@@ -497,7 +496,7 @@ class TestReportTab:
         )
 
         text = " ".join(region.text_content().split())
-        assert text.count("over the report's learner limit") == 1
+        assert "over the report's learner limit" not in text
         assert not region.cssselect("[data-report-error]")
         assert "Try again" not in text
 
@@ -517,7 +516,6 @@ class TestReportTab:
         region = lxml.html.fromstring(response.content.decode())
         assert response.status_code == 422
         assert not GeneratedReport.objects.filter(cohort=cohort).exists()
-        assert "over the report's learner limit" in region.text_content()
         assert not region.cssselect("form")
 
 

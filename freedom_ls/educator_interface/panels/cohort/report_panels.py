@@ -101,7 +101,7 @@ class GenerateReportAction(PanelAction):
     def handle_submit(self, ctx: PanelContext) -> HttpResponse:
         cohort = cast(Cohort, ctx.instance)
         if report_over_limit_message(cohort):
-            # The region explains why; no job is written for a report that
+            # The report body explains why; no job is written for a report that
             # cannot be built.
             return render_region(CohortReportDownloadsPanel(ctx), status=422)
         request_cohort_report(cohort, cast(User, ctx.request.user))
