@@ -57,6 +57,7 @@ within clear limits avoids that. FLS takes no payment, so there is nothing to ch
 - **A learner with access ended cannot pause** to avoid it. Only staff restore access.
 - **One registration governs**: the one `learner_for_course` resolves. A learner in two
   organisations pauses each course under its own organisation's policy.
+- **Earlier runs are skipped**: since `sacaa-compliance-assessment-controls-7-course-restart` a learner can have several runs of a course, so pause reads and writes touch the current run only, through the `learner_progress` helper (`earlier_run_expression()`, `is_earlier_run`).
 
 ## Open until the spec
 

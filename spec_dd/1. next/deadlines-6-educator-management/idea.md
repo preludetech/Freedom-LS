@@ -65,6 +65,7 @@ deadlines out on purpose, so the panels, capabilities and audit entries are all 
   The registration that governs a learner is the one `learner_for_course` resolves.
 - **Refresh** uses the existing educator events (`LEARNER_CHANGED`, `COHORT_CHANGED`,
   `REGISTRATION_CHANGED`), with HTMX 422 for validation errors.
+- **Earlier runs are skipped**: since `sacaa-compliance-assessment-controls-7-course-restart` a learner can have several runs of a course, so its readers skip earlier runs, and deadline changes land on the current run only, through the `learner_progress` helper (`earlier_run_expression()`, `is_earlier_run`).
 
 ## Open until the spec
 
