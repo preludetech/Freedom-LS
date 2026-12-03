@@ -447,8 +447,8 @@ finishes the step before anything else is offered.
   content only; neither goes in a panel-framework template. Never a hand-built `bg-error/10` box.
   A host renders `<c-panel-callout>` as its own callout. The close control is
   `<c-panel-close-button>`.
-- Tone follows the effect. A confirm that deletes a row (Delete, Remove) is `error`; one that
-  flips `is_active` (Deactivate, Reactivate) is `primary`, as the bulk actions are.
+- Tone follows the effect. A confirm that deletes a row (Delete, Remove) is `error`; so is one
+  that is irreversible without deleting (Restart course); one that flips `is_active` (Deactivate, Reactivate) is `primary`, as the bulk actions are.
 - A confirmation is a modal in `#app-modal`, never a page of its own. Without JavaScript the
   confirmation URL renders the page it came from with the same modal chrome open over it, its
   Cancel a link back to that page.
