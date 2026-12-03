@@ -289,21 +289,10 @@ class TestLearnerCoursesPanel:
         last_cell = document.cssselect("tbody tr td")[4]
         assert last_cell.text_content().strip().startswith("Fractions, ")
 
-    def test_a_course_with_a_quiz_result_gets_a_section_after_the_table(
+    def test_a_started_course_links_its_name_to_the_learner_course_page(
         self, logged_in_client
     ):
-        course = CourseFactory(title="Algebra")
-        quiz = quiz_form("Unit quiz", 50)
-        ContentCollectionItemFactory(
-            collection_object=course, child_object=quiz, order=0
-        )
-        record = course_progress_record(course, UserFactory())
-        form_progress(
-            record,
-            quiz,
-            completed_time=timezone.now(),
-            scores={"score": 2, "max_score": 2},
-        )
+        record = course_progress_record(CourseFactory(title="Algebra"), UserFactory())
         learner = record.learner
         client = logged_in_client(_org_admin(learner.organisation))
 
@@ -311,29 +300,16 @@ class TestLearnerCoursesPanel:
             _courses_panel_html(client, learner.organisation.slug, learner)
         )
 
-        (section,) = document.cssselect("section[aria-labelledby]")
-        assert section.cssselect("h3")[0].text_content().strip() == "Algebra"
-        assert section.cssselect("table caption")[0].text_content().strip() == (
-            "Unit quiz attempts"
+        (link,) = document.cssselect("table a[data-testid='learner-course-link']")
+        assert link.text_content().strip() == "Algebra"
+        assert link.get("href") == _interface_url(
+            learner.organisation.slug, f"learner-courses/{record.pk}"
         )
 
-    def test_a_quiz_heading_is_set_smaller_than_its_course_heading(
+    def test_a_started_course_has_a_quick_view_trigger_beside_its_name(
         self, logged_in_client
     ):
-        """The quiz h4 used to carry the course h3's size, so each quiz read as a
-        sibling section of its course instead of part of it."""
-        course = CourseFactory(title="Algebra")
-        quiz = quiz_form("Unit quiz", 50)
-        ContentCollectionItemFactory(
-            collection_object=course, child_object=quiz, order=0
-        )
-        record = course_progress_record(course, UserFactory())
-        form_progress(
-            record,
-            quiz,
-            completed_time=timezone.now(),
-            scores={"score": 2, "max_score": 2},
-        )
+        record = course_progress_record(CourseFactory(title="Algebra"), UserFactory())
         learner = record.learner
         client = logged_in_client(_org_admin(learner.organisation))
 
@@ -341,43 +317,47 @@ class TestLearnerCoursesPanel:
             _courses_panel_html(client, learner.organisation.slug, learner)
         )
 
-        (section,) = document.cssselect("section[aria-labelledby]")
-        quiz_classes = section.cssselect("h4")[0].get("class").split()
-        assert "text-base" in quiz_classes
-        assert "text-base" not in section.cssselect("h3")[0].get("class").split()
-
-    def test_a_course_with_completed_items_gets_a_section_listing_them(
-        self, logged_in_client
-    ):
-        course = CourseFactory(title="Algebra")
-        topic = TopicFactory(title="Fractions")
-        ContentCollectionItemFactory(
-            collection_object=course, child_object=topic, order=0
-        )
-        record = course_progress_record(course, UserFactory())
-        topic_progress(record, topic, complete_time=timezone.now())
-        learner = record.learner
-        client = logged_in_client(_org_admin(learner.organisation))
-
-        document = lxml.html.fromstring(
-            _courses_panel_html(client, learner.organisation.slug, learner)
+        (trigger,) = document.cssselect("table [aria-label='Quick view: Algebra']")
+        assert trigger.get("hx-get") == _interface_url(
+            learner.organisation.slug, f"learner-courses/{record.pk}/__quick-view"
         )
 
-        (section,) = document.cssselect("section[aria-labelledby]")
-        assert "Completed items (1)" in section.text_content()
-
-    def test_a_course_with_neither_completed_items_nor_quiz_results_gets_no_section(
-        self, logged_in_client
-    ):
+    def test_a_course_not_started_is_plain_text_with_no_link(self, logged_in_client):
         learner = LearnerFactory()
-        LearnerCourseRegistrationFactory(learner=learner, course=CourseFactory())
+        LearnerCourseRegistrationFactory(
+            learner=learner, course=CourseFactory(title="Algebra")
+        )
+        client = logged_in_client(_org_admin(learner.organisation))
+
+        html = _courses_panel_html(client, learner.organisation.slug, learner)
+
+        assert "Algebra" in html
+        assert not lxml.html.fromstring(html).cssselect("a[href*='learner-courses']")
+
+    def test_the_tab_holds_one_table_and_no_quiz_or_completed_item_detail(
+        self, logged_in_client
+    ):
+        course = CourseFactory(title="Algebra")
+        quiz = quiz_form("Unit quiz", 50)
+        ContentCollectionItemFactory(
+            collection_object=course, child_object=quiz, order=0
+        )
+        record = course_progress_record(course, UserFactory())
+        form_progress(
+            record,
+            quiz,
+            completed_time=timezone.now(),
+            scores={"score": 2, "max_score": 2},
+        )
+        learner = record.learner
         client = logged_in_client(_org_admin(learner.organisation))
 
         document = lxml.html.fromstring(
             _courses_panel_html(client, learner.organisation.slug, learner)
         )
 
-        assert not document.cssselect("section[aria-labelledby]")
+        assert len(document.cssselect("table")) == 1
+        assert not document.cssselect("section[aria-labelledby], details")
 
     def test_a_learner_with_no_registrations_gets_the_empty_message(
         self, logged_in_client
@@ -388,175 +368,6 @@ class TestLearnerCoursesPanel:
         text = _courses_panel(client, learner.organisation.slug, learner)
 
         assert "Not registered on any courses yet" in text
-
-    def test_a_card_shows_items_completed_attempts_pass_mark_and_verdicts(
-        self, logged_in_client
-    ):
-        course = CourseFactory(title="Algebra")
-        topic = TopicFactory(title="Fractions")
-        quiz = quiz_form("Unit quiz", 50)
-        ContentCollectionItemFactory(
-            collection_object=course, child_object=topic, order=0
-        )
-        ContentCollectionItemFactory(
-            collection_object=course, child_object=quiz, order=1
-        )
-        user = UserFactory()
-        record = course_progress_record(course, user)
-        topic_progress(record, topic, complete_time=timezone.now())
-        form_progress(
-            record,
-            quiz,
-            completed_time=timezone.now() - timedelta(days=1),
-            scores={"score": 0, "max_score": 2},
-        )
-        form_progress(
-            record,
-            quiz,
-            completed_time=timezone.now(),
-            scores={"score": 2, "max_score": 2},
-        )
-        learner = record.learner
-        client = logged_in_client(_org_admin(learner.organisation))
-
-        text = _courses_panel(client, learner.organisation.slug, learner)
-
-        assert "Individual" in text
-        assert "Complete" in text
-        assert "2 of 2" in text
-        assert "Completed items (2)" in text
-        assert "0/2 0% 50% Failed" in text
-        assert "2/2 100% 50% Passed Latest" in text
-
-    def test_a_quiz_without_a_pass_mark_says_so_and_shows_no_verdict(
-        self, logged_in_client
-    ):
-        course = CourseFactory()
-        quiz = quiz_form("Open quiz", None)
-        ContentCollectionItemFactory(
-            collection_object=course, child_object=quiz, order=0
-        )
-        record = course_progress_record(course, UserFactory())
-        form_progress(
-            record,
-            quiz,
-            completed_time=timezone.now(),
-            scores={"score": 1, "max_score": 2},
-        )
-        client = logged_in_client(_org_admin(record.learner.organisation))
-
-        text = _courses_panel(client, record.learner.organisation.slug, record.learner)
-
-        assert "1/2 50% No pass mark Latest" in text
-        assert "Passed" not in text
-        assert "Failed" not in text
-
-    def test_only_an_openable_sitting_has_its_attempt_number_as_a_quick_view_trigger(
-        self,
-        logged_in_client: Callable[[User], Client],
-        monkeypatch: pytest.MonkeyPatch,
-    ) -> None:
-        course = CourseFactory(title="Algebra")
-        quiz = quiz_form("Unit quiz", 50)
-        ContentCollectionItemFactory(
-            collection_object=course, child_object=quiz, order=0
-        )
-        record = course_progress_record(course, UserFactory())
-        first = form_progress(
-            record,
-            quiz,
-            completed_time=timezone.now() - timedelta(days=1),
-            scores={"score": 0, "max_score": 2},
-        )
-        form_progress(
-            record,
-            quiz,
-            completed_time=timezone.now(),
-            scores={"score": 2, "max_score": 2},
-        )
-        monkeypatch.setattr(
-            "freedom_ls.educator_interface.panels.learner.panels.openable_sitting_ids",
-            lambda request, ids, shown_registrations=None: {first.pk},
-        )
-        learner = record.learner
-        client = logged_in_client(_org_admin(learner.organisation))
-
-        document = lxml.html.fromstring(
-            _courses_panel_html(client, learner.organisation.slug, learner)
-        )
-
-        triggers = document.cssselect("tbody a[aria-controls='quick-view']")
-        review_url = _interface_url(
-            learner.organisation.slug, f"quiz-attempts/{first.pk}"
-        )
-        assert len(triggers) == 1
-        assert triggers[0].get("href") == review_url
-        assert triggers[0].get("hx-get") == f"{review_url}/__quick-view"
-        assert triggers[0].text_content().strip() == "1"
-        assert triggers[0].get("aria-label") == "Attempt 1 of Unit quiz"
-
-    @pytest.mark.parametrize("number", [1, 2, 3])
-    def test_each_attempt_number_opens_the_page_for_that_sitting(
-        self, logged_in_client: Callable[[User], Client], number: int
-    ) -> None:
-        course = CourseFactory(title="Algebra")
-        quiz = quiz_form("Unit quiz", 50)
-        ContentCollectionItemFactory(
-            collection_object=course, child_object=quiz, order=0
-        )
-        record = course_progress_record(course, UserFactory())
-        now = timezone.now()
-        for days in (3, 2, 1):
-            form_progress(
-                record,
-                quiz,
-                completed_time=now - timedelta(days=days),
-                scores={"score": 1, "max_score": 2},
-            )
-        form_progress(record, quiz, scores={"score": 0, "max_score": 2})
-        learner = record.learner
-        client = logged_in_client(_org_admin(learner.organisation))
-        document = lxml.html.fromstring(
-            _courses_panel_html(client, learner.organisation.slug, learner)
-        )
-        attempts_table = document.cssselect("section[aria-labelledby] table")[0]
-        row_link = attempts_table.cssselect("tbody tr")[number - 1].cssselect("a")[0]
-
-        response = client.get(row_link.get("href"))
-
-        assert response.status_code == 200
-        heading = lxml.html.fromstring(response.content.decode()).cssselect(
-            "#instance-title"
-        )[0]
-        assert heading.text_content().strip().endswith(f"attempt {number}")
-
-    def test_the_attempts_table_also_renders_as_cards_with_the_same_trigger(
-        self, logged_in_client: Callable[[User], Client]
-    ) -> None:
-        course = CourseFactory(title="Algebra")
-        quiz = quiz_form("Unit quiz", 50)
-        ContentCollectionItemFactory(
-            collection_object=course, child_object=quiz, order=0
-        )
-        record = course_progress_record(course, UserFactory())
-        form_progress(
-            record,
-            quiz,
-            completed_time=timezone.now(),
-            scores={"score": 2, "max_score": 2},
-        )
-        learner = record.learner
-        client = logged_in_client(_org_admin(learner.organisation))
-
-        document = lxml.html.fromstring(
-            _courses_panel_html(client, learner.organisation.slug, learner)
-        )
-
-        (card,) = document.cssselect("section[aria-labelledby] ul[data-row-cards] > li")
-        assert card.cssselect("a[aria-controls='quick-view']")
-        card_text = " ".join(card.text_content().split())
-        for label in ("Completed", "Score", "Percentage", "Pass mark", "Result"):
-            assert label in card_text
 
     def test_the_tab_costs_no_more_queries_for_twenty_attempts_than_for_two(
         self, logged_in_client: Callable[[User], Client]
@@ -788,30 +599,6 @@ def test_the_courses_tab_says_nothing_completed_for_a_registration_without_activ
     document = _learner_page(staff_client, learner, "courses")
 
     assert "Nothing completed yet" in _region_text(document)
-
-
-@pytest.mark.django_db
-def test_the_courses_tab_sets_each_course_out_as_a_plain_section_not_a_nested_card(
-    staff_client: Client,
-):
-    """Each course sat in its own bordered card inside the panel's card."""
-    learner = LearnerFactory(organisation=OrganisationFactory())
-    for title in ("Algebra", "Geometry"):
-        course = CourseFactory(title=title)
-        topic = TopicFactory()
-        ContentCollectionItemFactory(
-            collection_object=course, child_object=topic, order=0
-        )
-        LearnerCourseRegistrationFactory(learner=learner, course=course)
-        record = course_progress_record(course, learner.user)
-        topic_progress(record, topic, complete_time=timezone.now())
-
-    document = _learner_page(staff_client, learner, "courses")
-
-    (panel,) = document.cssselect("section[data-panel='courses']")
-    assert len(panel.cssselect(".panel-surface")) == 1
-    headings = [h.text_content().strip() for h in panel.cssselect("h3.panel-heading")]
-    assert sorted(headings) == ["Algebra", "Geometry"]
 
 
 @pytest.mark.django_db

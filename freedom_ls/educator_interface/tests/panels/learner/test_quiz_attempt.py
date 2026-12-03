@@ -266,7 +266,7 @@ def test_the_quick_view_of_an_unreadable_score_reads_not_scored(
     assert "No pass mark" not in text
 
 
-def test_the_back_link_returns_to_the_learners_courses_tab(
+def test_the_back_link_returns_to_the_learner_course_page(
     logged_in_client: Callable[[User], Client],
 ) -> None:
     organisation = OrganisationFactory()
@@ -280,9 +280,10 @@ def test_the_back_link_returns_to_the_learners_courses_tab(
     )
 
     (link,) = document.cssselect("#breadcrumbs a")
-    assert _text(link) == "Back to Ada Lovelace"
+    assert _text(link) == "Back to Aviation basics"
     assert link.get("href") == _interface_url(
-        organisation.slug, f"learners/{learner.pk}/__tabs/courses"
+        organisation.slug,
+        f"learner-courses/{sitting.course_attempt.course_progress_id}",
     )
 
 

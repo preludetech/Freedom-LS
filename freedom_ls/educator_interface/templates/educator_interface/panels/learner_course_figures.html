@@ -1,0 +1,20 @@
+{% extends "panel_framework/panels/panel.html" %}
+
+{% comment %}
+One learner's standing on one course: the status and at-risk badges the
+learner's Courses tab row shows, above the course's four figures.
+Required context: detail (LearnerCourseDetail).
+{% endcomment %}
+{% block panel_body %}
+    <div class="space-y-4">
+        {% include "educator_interface/partials/learner_badges.html" with completion_percentage=detail.completion_percentage flags=detail.flags %}
+        <c-panel-stat-row variant="inline">
+            <c-panel-stat-tile variant="inline" label="Progress" value="{{ detail.completion_percentage }}%" />
+            <c-panel-stat-tile variant="inline" label="Items completed" value="{{ detail.completed_item_count }} of {{ detail.total_item_count }}" />
+            <c-panel-stat-tile variant="inline" label="Quizzes passed" value="{{ detail.passed_quiz_count }} of {{ detail.passable_quiz_count }}" />
+            <c-panel-stat-tile variant="inline" label="Last completed" :sub="detail.last_completed_title">
+                <c-slot name="value_content">{% if detail.last_completed_at %}<c-date :value="detail.last_completed_at" />{% else %}Nothing yet{% endif %}</c-slot>
+            </c-panel-stat-tile>
+        </c-panel-stat-row>
+    </div>
+{% endblock panel_body %}

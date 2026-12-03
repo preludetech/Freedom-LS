@@ -1,7 +1,7 @@
 """The attempt review page: one completed quiz sitting of one learner.
 
-A sitting is reached from the learner's Courses tab, so the section has no
-list and stays out of the menu.
+A sitting is reached from an attempt row on the learner course page, so the
+section has no list and stays out of the menu.
 """
 
 from __future__ import annotations
@@ -133,6 +133,9 @@ class QuizAttemptFacts:
     learner: Learner
     course: Course
     attempt_number: int
+    # The course progress record the sitting counts toward: the learner
+    # course page the attempt is opened from.
+    course_progress_id: UUID
 
 
 _FACTS_CACHE_ATTR = "_quiz_attempt_facts_cache"
@@ -161,6 +164,7 @@ def quiz_attempt_facts(sitting: FormProgress) -> QuizAttemptFacts:
         learner=attempt.course_progress.learner,
         course=attempt.course_progress.course,
         attempt_number=number,
+        course_progress_id=attempt.course_progress_id,
     )
     sitting.__dict__[_FACTS_CACHE_ATTR] = facts
     return facts
@@ -412,6 +416,6 @@ class QuizAttemptConfig(OrganisationSectionConfig, ListViewConfig):
         facts = quiz_attempt_facts(cast(FormProgress, instance))
         organisation = cast(OrganisationScopedRequest, request).organisation
         return (
-            f"Back to {facts.learner.user.display_name}",
-            interface_path(organisation, f"learners/{facts.learner.pk}/__tabs/courses"),
+            f"Back to {facts.course.title}",
+            interface_path(organisation, f"learner-courses/{facts.course_progress_id}"),
         )
