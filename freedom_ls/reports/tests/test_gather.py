@@ -8,6 +8,7 @@ from uuid import UUID
 
 import pytest
 import time_machine
+from pytest_django.fixtures import DjangoAssertNumQueries
 
 from django.contrib.sites.models import Site
 from django.db.models import Prefetch
@@ -1436,7 +1437,7 @@ class _RestartedMemberWorld:
 
 
 @pytest.fixture
-def restarted_member_world(mock_site_context) -> _RestartedMemberWorld:
+def restarted_member_world(mock_site_context: Site) -> _RestartedMemberWorld:
     world = _RestartedMemberWorld()
     closed = world.closed_record()
     topic_progress(closed, world.topic, complete_time=timezone.now())
@@ -1447,7 +1448,7 @@ def restarted_member_world(mock_site_context) -> _RestartedMemberWorld:
 @pytest.mark.django_db
 class TestCohortReportFollowsTheCurrentRun:
     def _restarted_row(
-        self, world: _RestartedMemberWorld, mock_site_context
+        self, world: _RestartedMemberWorld, mock_site_context: Site
     ) -> LearnerRow:
         data = gather_cohort_report_data(str(world.cohort.id), mock_site_context.pk)
         (row,) = [
@@ -1458,8 +1459,8 @@ class TestCohortReportFollowsTheCurrentRun:
         return row
 
     def test_a_restarted_member_reads_at_the_new_runs_figures(
-        self, mock_site_context, restarted_member_world
-    ):
+        self, mock_site_context: Site, restarted_member_world: _RestartedMemberWorld
+    ) -> None:
         restarted_member_world.restart()
 
         row = self._restarted_row(restarted_member_world, mock_site_context)
@@ -1468,8 +1469,8 @@ class TestCohortReportFollowsTheCurrentRun:
         assert row.quiz_cells[restarted_member_world.quiz.id] is None
 
     def test_a_restarted_member_is_labelled_and_the_others_are_not(
-        self, mock_site_context, restarted_member_world
-    ):
+        self, mock_site_context: Site, restarted_member_world: _RestartedMemberWorld
+    ) -> None:
         restarted_member_world.restart()
 
         data = gather_cohort_report_data(
@@ -1481,8 +1482,8 @@ class TestCohortReportFollowsTheCurrentRun:
         assert self._restarted_row(restarted_member_world, mock_site_context).restarted
 
     def test_a_quiz_sat_in_both_runs_is_never_folded_into_one_figure(
-        self, mock_site_context, restarted_member_world
-    ):
+        self, mock_site_context: Site, restarted_member_world: _RestartedMemberWorld
+    ) -> None:
         record = restarted_member_world.restart()
         restarted_member_world.sit(
             record, restarted_member_world.new_option, "2026-02-01T00:00:00Z"
@@ -1495,8 +1496,8 @@ class TestCohortReportFollowsTheCurrentRun:
         assert result.attempt_count == 1
 
     def test_the_confusion_tally_leaves_out_the_closed_runs_sittings(
-        self, mock_site_context, restarted_member_world
-    ):
+        self, mock_site_context: Site, restarted_member_world: _RestartedMemberWorld
+    ) -> None:
         record = restarted_member_world.restart()
         restarted_member_world.sit(
             record, restarted_member_world.new_option, "2026-02-01T00:00:00Z"
@@ -1514,8 +1515,8 @@ class TestCohortReportFollowsTheCurrentRun:
         assert confusion.distractors == [("New mistake", 1, False)]
 
     def test_a_member_restarted_twice_reads_at_the_latest_run(
-        self, mock_site_context, restarted_member_world
-    ):
+        self, mock_site_context: Site, restarted_member_world: _RestartedMemberWorld
+    ) -> None:
         restarted_member_world.restart()
         record = restarted_member_world.restart()
         topic_progress(
@@ -1528,8 +1529,8 @@ class TestCohortReportFollowsTheCurrentRun:
         assert row.restarted is True
 
     def test_the_progress_gather_counts_the_current_run(
-        self, mock_site_context, restarted_member_world
-    ):
+        self, mock_site_context: Site, restarted_member_world: _RestartedMemberWorld
+    ) -> None:
         restarted_member_world.restart()
 
         data = gather_cohort_progress(
@@ -1539,8 +1540,11 @@ class TestCohortReportFollowsTheCurrentRun:
         assert data.not_started_count == 3
 
     def test_the_query_count_does_not_grow_with_the_restarts(
-        self, mock_site_context, restarted_member_world, django_assert_max_num_queries
-    ):
+        self,
+        mock_site_context: Site,
+        restarted_member_world: _RestartedMemberWorld,
+        django_assert_max_num_queries: DjangoAssertNumQueries,
+    ) -> None:
         restarted_member_world.restart()
         restarted_member_world.restart(restarted_member_world.add_member())
 
@@ -3437,7 +3441,7 @@ class TestEarlierRunsInLearnerCourseDetails:
 
     @pytest.mark.parametrize("cohort", [False, True])
     def test_the_current_run_comes_first_and_the_earlier_run_after_it(
-        self, mock_site_context, cohort: bool
+        self, mock_site_context: Site, cohort: bool
     ) -> None:
         current, earlier = self._details(cohort)
 
@@ -3446,7 +3450,7 @@ class TestEarlierRunsInLearnerCourseDetails:
 
     @pytest.mark.parametrize("cohort", [False, True])
     def test_an_earlier_run_closes_when_the_restart_registration_was_made(
-        self, mock_site_context, cohort: bool
+        self, mock_site_context: Site, cohort: bool
     ) -> None:
         current, earlier = self._details(cohort)
 
@@ -3458,7 +3462,7 @@ class TestEarlierRunsInLearnerCourseDetails:
         )
 
     def test_a_cohort_run_keeps_its_closed_date_after_the_restart_registration_is_deactivated(
-        self, mock_site_context
+        self, mock_site_context: Site
     ) -> None:
         """A cohort run showed no closed date once the restart registration
         that closed it was deactivated, though the run still counted as closed."""
@@ -3479,7 +3483,9 @@ class TestEarlierRunsInLearnerCourseDetails:
         (earlier_detail,) = [d for d in details if not d.run.is_current]
         assert earlier_detail.run.closed_at == restart.registered_at
 
-    def test_the_run_labels_say_how_each_run_started(self, mock_site_context) -> None:
+    def test_the_run_labels_say_how_each_run_started(
+        self, mock_site_context: Site
+    ) -> None:
         current, earlier = self._details(False)
 
         assert (current.run.start_reason, current.run.restart_reason) == (
@@ -3493,7 +3499,7 @@ class TestEarlierRunsInLearnerCourseDetails:
         assert current.run.course_has_several_runs is True
 
     def test_a_course_with_one_run_is_not_marked_as_having_several(
-        self, mock_site_context
+        self, mock_site_context: Site
     ) -> None:
         registration: LearnerCourseRegistration = LearnerCourseRegistrationFactory()
 
@@ -3505,7 +3511,7 @@ class TestEarlierRunsInLearnerCourseDetails:
         assert detail.run.number == 1
 
     def test_a_course_held_individually_and_through_a_cohort_has_one_run_each(
-        self, mock_site_context
+        self, mock_site_context: Site
     ) -> None:
         individual: LearnerCourseRegistration = LearnerCourseRegistrationFactory()
         learner = individual.learner
@@ -3526,7 +3532,7 @@ class TestEarlierRunsInLearnerCourseDetails:
 class TestActiveRegistrationsAreCurrentRuns:
     @pytest.mark.parametrize("cohort", [False, True])
     def test_a_restarted_course_yields_only_the_restart_registration(
-        self, mock_site_context, cohort: bool
+        self, mock_site_context: Site, cohort: bool
     ) -> None:
         earlier = earlier_run_record(cohort=cohort)
         learner = Learner.objects.prefetch_related(

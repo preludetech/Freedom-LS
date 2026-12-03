@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import re
+from collections.abc import Callable
 from typing import TYPE_CHECKING, cast
 
 import lxml.html
@@ -2455,7 +2456,7 @@ _RUN_KINDS = [_individual_run, _cohort_run]
 @pytest.mark.django_db
 @pytest.mark.parametrize("make_run", _RUN_KINDS)
 def test_restart_dialog_carries_the_current_registration_and_a_reason_field(
-    staff_client: Client, make_run
+    staff_client: Client, make_run: Callable[[Organisation], tuple[Learner, Course]]
 ) -> None:
     organisation = OrganisationFactory()
     learner, course = make_run(organisation)
@@ -2537,7 +2538,7 @@ def test_restart_dialog_says_not_started_for_a_zero_percent_run_with_no_activity
 @pytest.mark.django_db
 def test_restart_dialog_addresses_the_learners_own_user_as_you_and_sends_no_notification_line(
     mock_site_context: Site,
-    logged_in_client,
+    logged_in_client: Callable[[User], Client],
 ) -> None:
     organisation = OrganisationFactory()
     learner, course = _individual_run(organisation)
@@ -2557,7 +2558,7 @@ def test_restart_dialog_addresses_the_learners_own_user_as_you_and_sends_no_noti
 @pytest.mark.django_db
 @pytest.mark.parametrize("make_run", _RUN_KINDS)
 def test_restart_post_restarts_the_run_and_answers_204_with_both_events(
-    staff_client: Client, make_run
+    staff_client: Client, make_run: Callable[[Organisation], tuple[Learner, Course]]
 ) -> None:
     organisation = OrganisationFactory()
     learner, course = make_run(organisation)
@@ -2605,7 +2606,7 @@ def test_restart_post_from_a_stale_dialog_is_refused_and_restarts_nothing(
 
 @pytest.mark.django_db
 def test_a_cohort_viewers_forged_restart_answers_403_and_restarts_nothing(
-    mock_site_context: Site, logged_in_client
+    mock_site_context: Site, logged_in_client: Callable[[User], Client]
 ) -> None:
     organisation = OrganisationFactory()
     learner, cohort = _membership(organisation)
@@ -2625,7 +2626,7 @@ def test_a_cohort_viewers_forged_restart_answers_403_and_restarts_nothing(
 
 @pytest.mark.django_db
 def test_restart_of_a_run_through_a_cohort_the_educator_cannot_see_is_404(
-    mock_site_context: Site, logged_in_client
+    mock_site_context: Site, logged_in_client: Callable[[User], Client]
 ) -> None:
     organisation = OrganisationFactory()
     learner, own_cohort = _membership(organisation)
@@ -2649,7 +2650,7 @@ def test_restart_of_a_run_through_a_cohort_the_educator_cannot_see_is_404(
 @pytest.mark.django_db
 def test_restart_by_a_viewer_who_holds_the_capability_in_another_organisation_is_404(
     mock_site_context: Site,
-    logged_in_client,
+    logged_in_client: Callable[[User], Client],
 ) -> None:
     organisation = OrganisationFactory()
     learner, course = _individual_run(organisation)

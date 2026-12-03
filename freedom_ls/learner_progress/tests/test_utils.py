@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import pytest
 
+from django.contrib.sites.models import Site
 from django.utils import timezone
 
 from freedom_ls.content_engine.factories import CourseFactory, TopicFactory
@@ -287,8 +288,8 @@ class TestPlanProgressCarry:
         assert plan_progress_carry(world.learner, world.source, world.destination) == []
 
     def test_skips_a_record_whose_cohort_registration_a_restart_closed(
-        self, mock_site_context
-    ):
+        self, mock_site_context: Site
+    ) -> None:
         world = make_move_world()
         course = CourseFactory()
         source_registration, _ = cohort_record(world, world.source, course, 80)

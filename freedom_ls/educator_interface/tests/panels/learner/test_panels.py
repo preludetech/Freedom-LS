@@ -153,8 +153,8 @@ class TestLearnerCoursesPanel:
         assert "list-none" in card_list.get("class").split()
 
     def test_two_registrations_render_two_rows_under_the_six_column_headings(
-        self, logged_in_client
-    ):
+        self, logged_in_client: Callable[[User], Client]
+    ) -> None:
         learner = LearnerFactory()
         for title in ("Algebra", "Geometry"):
             LearnerCourseRegistrationFactory(
