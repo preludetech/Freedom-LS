@@ -322,7 +322,12 @@ class LearnerRestart(ReasonMixin, ConfirmAction):
         self, ctx: PanelContext
     ) -> tuple[LearnerCourseRegistration | CohortCourseRegistration, int | None]:
         """The registration that is the learner's current run of the course, and
-        how far through it they are (None while nothing has been done on it)."""
+        how far through it they are (None while nothing has been done on it).
+
+        404 when that run is one this viewer may not see, such as a run through
+        a cohort hidden from them while the course row they clicked is the
+        learner's individual registration.
+        """
         learner = self.learner(ctx)
         course = cast(Course, self.get_row_object(ctx))
         resolved = learner_for_course(learner.user, course)
@@ -336,10 +341,10 @@ class LearnerRestart(ReasonMixin, ConfirmAction):
             ),
             None,
         )
-        if (
-            entry is None
-            or entry.progress_percentage is None
-            or (entry.progress_percentage == 0 and entry.last_accessed_time is None)
+        if entry is None:
+            raise Http404
+        if entry.progress_percentage is None or (
+            entry.progress_percentage == 0 and entry.last_accessed_time is None
         ):
             return resolved.registration, None
         return resolved.registration, entry.progress_percentage
@@ -382,6 +387,8 @@ class LearnerRestart(ReasonMixin, ConfirmAction):
     def handle_confirmed_submit(self, ctx: PanelContext) -> HttpResponse:
         learner = self.learner(ctx)
         course = cast(Course, self.get_row_object(ctx))
+        # Refuses a run this viewer may not see before anything is changed.
+        self._current_run(ctx)
         try:
             expected = UUID(ctx.request.POST.get("current_registration", ""))
         except ValueError:

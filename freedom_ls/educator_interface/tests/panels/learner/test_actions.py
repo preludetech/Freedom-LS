@@ -2644,6 +2644,29 @@ def test_a_cohort_viewers_forged_restart_answers_403_and_restarts_nothing(
 
 
 @pytest.mark.django_db
+def test_restart_of_a_run_through_a_cohort_the_educator_cannot_see_is_404(
+    mock_site_context: Site, logged_in_client
+) -> None:
+    organisation = OrganisationFactory()
+    learner, own_cohort = _membership(organisation)
+    hidden_cohort = CohortFactory(organisation=organisation)
+    CohortMembershipFactory(cohort=hidden_cohort, learner=learner)
+    course = LearnerCourseRegistrationFactory(learner=learner).course
+    CohortCourseRegistrationFactory(cohort=hidden_cohort, course=course)
+    data = _restart_data(learner, course)
+    educator = LearnerFactory(user__staff=True, organisation=organisation).user
+    assign_role(UserFactory(superuser=True), educator, "cohort_admin", own_cohort)
+    client = logged_in_client(educator)
+    url = _learner_restart_url(organisation, learner)
+
+    dialog = client.get(f"{url}?course={course.pk}", HTTP_HX_REQUEST="true")
+    response = _post(client, url, data)
+
+    assert (dialog.status_code, response.status_code) == (404, 404)
+    assert _current_registration_pk(learner, course) == data["current_registration"]
+
+
+@pytest.mark.django_db
 def test_restart_by_a_viewer_who_holds_the_capability_in_another_organisation_is_404(
     mock_site_context: Site,
     logged_in_client,
