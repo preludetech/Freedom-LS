@@ -34,7 +34,7 @@ Checklist for taking this spec from idea to merged PR. Commands tick their own i
 - [x] (cmd) PR 302 review fix: `PresenceMiddleware` resolves with `request.urlconf`
 - [x] (cmd) PR 302 review fix: remove the duplicated warning default and index lookup
 - [x] (cmd) PR 302 review fix: the part rule lookup costs no query per part
-- [ ] (user) Decide what to do about `test_player_page_query_count_is_bounded`, which fails on the branch when run alone (62 queries, budget 61) and passes in the full run
+- [x] (user) Decide what to do about `test_player_page_query_count_is_bounded`, which fails on the branch when run alone (62 queries, budget 61) and passes in the full run
 
 ## 5. Cleanup
 

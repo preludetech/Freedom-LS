@@ -1514,13 +1514,14 @@ def test_player_page_query_count_is_bounded(
     ``CoursePart.children`` memoize per instance, so the repeated chrome
     traversals share one resolution -- and (b) bulk-fetches all topic/form
     progress into maps via ``_fetch_player_progress_maps`` instead of one query
-    per item. The ceiling is 61, well below what a reintroduced full traversal
+    per item. The ceiling is 62, well below what a reintroduced full traversal
     or a per-item progress N+1 would cost. See
     ``test_player_page_query_count_does_not_grow_with_items``, which runs the
     same budget over a course three times the size.
 
-    61 is the cold number, which includes one retired-child check per content type the
-    deadline resolver meets. Some of these queries are served from caches that
+    62 is the cold number, which includes one retired-child check per content type the
+    deadline resolver meets, and the presence middleware's lookup of the learner's
+    last interaction, which every learner page navigation makes. Some of these queries are served from caches that
     outlive a single test -- the header asks whether this user may enter the
     educator interface, and Django caches content types for the process -- so
     the same page costs fewer once an earlier test has warmed them. The ceiling is
@@ -1534,7 +1535,7 @@ def test_player_page_query_count_is_bounded(
         "learner_interface:view_course_item",
         kwargs={"course_slug": "resume-course", "index": 1},
     )
-    with django_assert_max_num_queries(61):
+    with django_assert_max_num_queries(62):
         response = client.get(url)
     assert response.status_code == 200
 
@@ -1563,17 +1564,18 @@ def big_course(mock_site_context):
 def test_player_page_query_count_does_not_grow_with_items(
     big_course, django_assert_max_num_queries
 ):
-    """Nine extra items cost no extra queries, not nine.
+    """Nine extra items cost one extra query (the new content type), not nine.
 
-    This 13-item fixture and the 4-item one above cost exactly the same: the
-    bulk per-item fetches (topic/form progress, deadlines) already scale with
-    the course's structure, not with item count read at request time. Adding
-    forms and seven more topics to the part moves the count by nothing at all.
-    A per-item progress N+1 (or a per-caller re-traversal) would put it well
-    above this ceiling instead.
+    The bulk per-item fetches (topic/form progress, deadlines) scale with the
+    course's structure, not with item count read at request time. Seven more
+    topics in the part cost nothing. The forms cost one query, not three: the
+    retired-child checks run once per content type, and this fixture has forms
+    where the 4-item one above has only topics. So the ceiling is one above the
+    test above's 62. A per-item progress N+1 (or a per-caller re-traversal)
+    would put it well above this ceiling instead.
 
-    Shares the ceiling with the test above, cold number and all -- see its
-    docstring for why the budget is the cold 61 rather than the warm figure.
+    63 is the cold number -- see the test above's docstring for why the budget
+    is the cold figure rather than the warm one.
     """
     user = UserFactory()
     LearnerCourseRegistrationFactory(learner__user=user, course=big_course)
@@ -1583,7 +1585,7 @@ def test_player_page_query_count_does_not_grow_with_items(
         "learner_interface:view_course_item",
         kwargs={"course_slug": "big-course", "index": 1},
     )
-    with django_assert_max_num_queries(61):
+    with django_assert_max_num_queries(63):
         response = client.get(url)
     assert response.status_code == 200
 
