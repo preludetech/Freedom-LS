@@ -384,9 +384,9 @@ def ensure_course_progress_on_learner_registration(
         # otherwise announce one that was never active.
         return
     # A restart is announced by its own signal, so the registration it creates
-    # is not announced as a new one.
-    announce = (created or reactivated) and (
-        instance.start_reason != RunStartReason.RESTARTED
+    # is not announced as a new one. A later reactivation of it is announced.
+    announce = reactivated or (
+        created and instance.start_reason != RunStartReason.RESTARTED
     )
     transaction.on_commit(
         lambda: _ensure_and_announce(
