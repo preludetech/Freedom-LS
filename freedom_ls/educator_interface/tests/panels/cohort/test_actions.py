@@ -726,7 +726,7 @@ def test_an_inline_form_field_without_an_error_is_neither_invalid_nor_described(
 
 
 @pytest.mark.django_db
-def test_a_rename_answers_204_with_the_new_title_for_the_page(
+def test_a_rename_answers_200_with_the_new_title_for_the_page(
     staff_client: Client,
 ) -> None:
     organisation = OrganisationFactory()
@@ -738,10 +738,29 @@ def test_a_rename_answers_204_with_the_new_title_for_the_page(
         {"name": "Year 12 Science"},
     )
 
-    assert response.status_code == 204
+    assert response.status_code == 200
     trigger = json.loads(response["HX-Trigger"])
     assert COHORT_CHANGED in trigger
     assert trigger["instanceTitleChanged"]["title"] == "Year 12 Science"
+
+
+@pytest.mark.django_db
+def test_a_rename_carries_a_toast_and_leaves_the_form_in_place(
+    staff_client: Client,
+) -> None:
+    """A rename used to answer 204, which htmx drops with its body, so the
+    success toast never appeared."""
+    organisation = OrganisationFactory()
+    cohort = CohortFactory(organisation=organisation, name="Year 11 Science")
+
+    response = _post(
+        staff_client,
+        _cohort_url(organisation, cohort, "/__actions/edit"),
+        {"name": "Year 12 Science"},
+    )
+
+    assert response["HX-Reswap"] == "none"
+    assert "toast-region-polite" in response.content.decode()
 
 
 @pytest.mark.django_db
@@ -1813,7 +1832,7 @@ def test_saving_a_cohort_under_its_own_name_writes_nothing(
         {"name": "Same"},
     )
 
-    assert response.status_code == 204
+    assert response.status_code == 200
     assert not AuditLogEntry.unscoped.exists()
 
 

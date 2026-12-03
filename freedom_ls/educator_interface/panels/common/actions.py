@@ -10,6 +10,7 @@ from panel_framework.actions import ReasonMixin, refusal_response
 from panel_framework.context import PanelContext
 
 from django import forms
+from django.contrib import messages
 from django.db.models import Model
 from django.http import Http404, HttpRequest, HttpResponse
 
@@ -26,7 +27,23 @@ __all__ = [
     "_register_title",
     "_uuid_from",
     "inactive_cohort_response",
+    "inline_save_response",
 ]
+
+
+def inline_save_response(
+    ctx: PanelContext, saved: HttpResponse, message: str
+) -> HttpResponse:
+    """`saved`, EditAction's 204, as a 200 that carries the success toast.
+
+    htmx drops a 204's body, and the toast rides in the body, so the 200 swaps
+    nothing: the panel's own refresh event shows the saved values and the form
+    stays where it is."""
+    messages.success(ctx.request, message)
+    response = HttpResponse()
+    response["HX-Trigger"] = saved["HX-Trigger"]
+    response["HX-Reswap"] = "none"
+    return response
 
 
 def _uuid_from(params: Mapping[str, str], name: str) -> UUID:
