@@ -673,6 +673,8 @@ document.addEventListener("alpine:init", () => {
         _pending: false,
         _tickTimer: null,
         _returnFocus: null,
+        _keyInProgress: false,
+        _closeOnKeyup: null,
         _onInteraction: null,
         _onVisibility: null,
         _onPageShow: null,
@@ -737,7 +739,9 @@ document.addEventListener("alpine:init", () => {
         },
         _interact(event) {
             if (!event.isTrusted || this.leaving) return;
+            this._keyInProgress = event.type === "keydown";
             this._reset();
+            this._keyInProgress = false;
         },
         // Restarts the clock. When the dialog was open the server may already be
         // close to its own lapse, so the ping goes at once, not on the throttle.
@@ -780,6 +784,22 @@ document.addEventListener("alpine:init", () => {
         _closeDialog() {
             const dialog = this.$refs.dialog;
             if (!dialog.open) return false;
+            if (this._keyInProgress) {
+                // Closing moves focus back to the earlier element, and an Enter
+                // key press still in flight would then click it. The dialog
+                // closes when the key is released instead.
+                if (!this._closeOnKeyup) {
+                    this._closeOnKeyup = () => {
+                        this._closeOnKeyup = null;
+                        this._closeDialog();
+                    };
+                    document.addEventListener("keyup", this._closeOnKeyup, {
+                        once: true,
+                        capture: true,
+                    });
+                }
+                return true;
+            }
             dialog.close();
             if (this._returnFocus && this._returnFocus.isConnected) {
                 this._returnFocus.focus();

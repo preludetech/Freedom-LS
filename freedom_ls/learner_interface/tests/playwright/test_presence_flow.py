@@ -538,3 +538,34 @@ def test_a_click_into_an_iframe_counts_as_one_interaction(
         page.frame_locator("#embedded").locator("p").click()
 
     assert len(pings) == before + 1
+
+
+def test_enter_on_the_warning_button_does_not_activate_the_element_focused_before_it(
+    live_server: LiveServer, logged_in_page: Page, logged_in_user: User
+) -> None:
+    """A learner presses Enter on "I'm still here" after the warning closed the outline.
+
+    Focus returned to the outline toggle during that key press, so the same
+    Enter used to activate it and reopen the outline.
+    """
+    page = logged_in_page
+    course, _ = _enforced_topic(
+        logged_in_user, presence_timeout_seconds=120, presence_warning_seconds=60
+    )
+    page.set_viewport_size({"width": 375, "height": 812})
+    page.clock.install()
+    page.goto(_topic_url(live_server, course))
+    expect(page.get_by_test_id("presence-clock")).to_be_attached()
+    toggle = page.get_by_role("button", name="Open course outline")
+    toggle.click()
+    expect(page.locator("dialog.side-panel-dialog[open]")).to_have_count(1)
+
+    page.clock.fast_forward(65_000)
+    expect(page.get_by_test_id("presence-still-here")).to_be_focused()
+    page.keyboard.press("Enter")
+
+    expect(page.get_by_test_id("presence-dialog")).to_be_hidden()
+    expect(toggle).to_be_focused()
+    page.wait_for_timeout(300)
+    expect(toggle).to_have_attribute("aria-expanded", "false")
+    expect(page.locator("dialog.side-panel-dialog[open]")).to_have_count(0)
