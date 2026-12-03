@@ -21,7 +21,7 @@ REPO_ROOT = Path(__file__).resolve().parents[1]
 LINK_SCRIPT = (
     REPO_ROOT / "claude_plugins" / "fls-dev" / "scripts" / "link_panel_framework.sh"
 )
-BRANCH = "some_branch"
+PACKAGE_BRANCH = "main"
 
 
 @pytest.fixture
@@ -86,10 +86,10 @@ def test_missing_worktree_or_pyproject_is_skipped_with_a_message(
     prepare_path: Callable[[Path], None],
 ) -> None:
     # Arrange
-    package_dir = package_repo / BRANCH
+    package_dir = package_repo / PACKAGE_BRANCH
     prepare_path(package_dir)
     child_env = stub_tools.env(
-        PANEL_FRAMEWORK_REPO=package_repo, STUB_GIT_OUTPUT=BRANCH
+        PANEL_FRAMEWORK_REPO=package_repo, STUB_GIT_OUTPUT="some_fls_branch"
     )
 
     # Act
@@ -102,13 +102,13 @@ def test_missing_worktree_or_pyproject_is_skipped_with_a_message(
     assert not any(line.startswith("uv pip") for line in stub_tools.log_lines())
 
 
-def test_package_worktree_named_after_the_branch_is_installed_editable(
+def test_package_main_worktree_is_installed_editable_whatever_the_fls_branch(
     stub_tools: StubTools, package_repo: Path, tmp_path: Path
 ) -> None:
     # Arrange
-    package_dir = make_package_dir(package_repo / BRANCH)
+    package_dir = make_package_dir(package_repo / PACKAGE_BRANCH)
     child_env = stub_tools.env(
-        PANEL_FRAMEWORK_REPO=package_repo, STUB_GIT_OUTPUT=BRANCH
+        PANEL_FRAMEWORK_REPO=package_repo, STUB_GIT_OUTPUT="some_fls_branch"
     )
 
     # Act
@@ -117,10 +117,11 @@ def test_package_worktree_named_after_the_branch_is_installed_editable(
     # Assert
     assert result.returncode == 0
     assert f"uv pip install --no-deps -e {package_dir}" in stub_tools.log_lines()
+    assert not any(line.startswith("git") for line in stub_tools.log_lines())
     assert "after:1" in result.stdout
 
 
-def test_panel_framework_dir_overrides_the_branch_path(
+def test_panel_framework_dir_overrides_the_main_path(
     stub_tools: StubTools, package_repo: Path, tmp_path: Path
 ) -> None:
     # Arrange
@@ -128,7 +129,7 @@ def test_panel_framework_dir_overrides_the_branch_path(
     child_env = stub_tools.env(
         PANEL_FRAMEWORK_REPO=package_repo,
         PANEL_FRAMEWORK_DIR=other_dir,
-        STUB_GIT_OUTPUT=BRANCH,
+        STUB_GIT_OUTPUT="some_fls_branch",
     )
 
     # Act

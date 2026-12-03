@@ -28,7 +28,6 @@ WRAPPER_SCRIPT = (
 
 SKIPPED_LINK_LOG = [
     "uv sync",
-    "git branch --show-current",
     "npm i",
     "npm run tailwind_build",
 ]
@@ -74,8 +73,8 @@ def test_plugin_script_runs_sync_install_and_tailwind_build_in_order(
     # Assert
     log_lines = stub_tools.log_lines()
     assert result.returncode == 0
-    assert log_lines[:4] == SKIPPED_LINK_LOG
-    assert log_lines[4].startswith("psql ")
+    assert log_lines[:3] == SKIPPED_LINK_LOG
+    assert log_lines[3].startswith("psql ")
 
 
 def test_failing_npm_i_stops_the_script_before_tailwind_build(
@@ -93,7 +92,7 @@ def test_failing_npm_i_stops_the_script_before_tailwind_build(
 
     # Assert
     assert result.returncode == 7
-    assert stub_tools.log_lines() == ["uv sync", "git branch --show-current", "npm i"]
+    assert stub_tools.log_lines() == ["uv sync", "npm i"]
     assert not any(line.startswith("psql") for line in stub_tools.log_lines())
 
 
@@ -112,7 +111,7 @@ def test_failing_psql_stops_the_script_with_that_exit_code(
 
     # Assert
     assert result.returncode == 3
-    assert stub_tools.log_lines()[:4] == SKIPPED_LINK_LOG
+    assert stub_tools.log_lines()[:3] == SKIPPED_LINK_LOG
 
 
 def test_wrapper_script_produces_the_same_log(
@@ -129,8 +128,8 @@ def test_wrapper_script_produces_the_same_log(
     # Assert
     log_lines = stub_tools.log_lines()
     assert result.returncode == 0
-    assert log_lines[:4] == SKIPPED_LINK_LOG
-    assert log_lines[4].startswith("psql ")
+    assert log_lines[:3] == SKIPPED_LINK_LOG
+    assert log_lines[3].startswith("psql ")
 
 
 def test_linked_package_worktree_is_installed_between_sync_and_npm(
