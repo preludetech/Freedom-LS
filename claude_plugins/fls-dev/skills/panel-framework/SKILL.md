@@ -57,8 +57,10 @@ components; `Skill(fls-dev:frontend-styling)` owns the theme tokens.
   `"date"` or `"datetime"`. Use `"datetime"` for a moment in time: it shows the time of day as
   well as the date, where `"date"` shows the date alone. It takes a datetime, never a string.
 - `actions.py`: `PanelAction` is a button and what submitting it does; `FormPanelAction`,
-  `CreateInstanceAction`, `EditAction` and `DeleteAction` build on it. `renders_in_footer` places
-  an action in the panel footer or inline; `submit_buttons` names a form's buttons.
+  `CreateInstanceAction`, `EditAction` and `DeleteAction` build on it. `renders_in_header` places
+  an action in the panel header, beside the heading (`header_actions` in the panel's context);
+  `renders_in_footer` places it in the panel footer, or inline (per row) when `False`;
+  `submit_buttons` names a form's buttons.
   `ConfirmAction` is the confirm dialog (`confirm_label`, `confirm_variant`, `loading_text`, the
   hooks `get_title`, `get_confirm_context`); `DeleteAction` extends it, and
   its `get_known_blocked_reason(ctx, instance)` returns a refusal known without collecting the
@@ -181,7 +183,7 @@ which site a request belongs to. The host says so through a setting.
   | Place | Size | Variant |
   | --- | --- | --- |
   | Dialog footer (`<c-modal-footer>`) | default from `md` up, small below | Cancel `secondary`; the one confirm `primary`, or `error` when it deletes |
-  | Panel footer, page header, empty state | small | `primary` for the panel's one main create action; `secondary` for the rest |
+  | Panel header, panel footer, page header | small | `primary` for the panel's one main create action; `secondary` for the rest |
   | Table row, card | small | `secondary`, a destructive action's trigger included; never `primary` or `error`: the red goes on its dialog's confirm |
   | Toolbar (Filter, Sort, Export), pager | small | `secondary` |
   | Selection bar | small | `ghost`, text only |
@@ -283,8 +285,15 @@ panel with framework actions that call the other app's forms and flows.
   a table panel. The canvas holds boxes and nothing else. A callout, a date line ("Figures as
   of…"), a paragraph, a button, an empty state or a stepper is never a sibling of the cards. It
   goes inside the card it is about: a notice at the top of that card's body, the date its data is
-  from as the card's `description`, a button in the card's `actions` slot. Page navigation (a
+  from as the card's `description`, an add/create button in the card's header beside the title, a submit in the card's `actions`
+  slot. Page navigation (a
   stepper, tabs) goes in the header band. A box carries `data-panel-box`, which the component sets.
+- A panel's add/create actions (Add, Create, Register, Import, New) sit in the panel header,
+  right of the heading, wrapping under it on a narrow card. The action sets
+  `renders_in_header = True` and `_panel_base.html` renders it there; no template overrides
+  `panel_header_action` to place one by hand. The footer holds a form's submit and status lines
+  such as an editable list's cap line, never an add button. An empty state states that the list is
+  empty and repeats no add button: the header already holds it.
 - Each panel does one job. A tab that does several jobs is a `PanelStack` of panels, one per job
   (a cohort's Settings tab: Name, Staff, Status), never one card with sub-headings.
 - A panel's title is the only heading for its job; nothing inside the panel repeats or nests a
@@ -747,6 +756,8 @@ What QA checks in a screenshot of a panel-framework page, at every viewport.
   phone; a dialog footer's buttons are full size from `md` up and small below it. Each button's
   variant matches its place (outline in rows, cards, toolbar and pager, a Remove or Delete trigger
   included, never red; text-only in the selection bar). Buttons that sit together have a gap between them.
+- A panel's Add, Create, Register and Import buttons sit in the panel header, to the right of the
+  heading (below it on a narrow card), never in the footer under the list.
 - A list row's or card's Edit, Remove and other entry buttons sit in a footer under the entry's
   title and detail: every entry's buttons start at the title's left edge, the same distance under
   its text, side by side, each as wide as its label.

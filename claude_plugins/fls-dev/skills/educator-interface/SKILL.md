@@ -17,15 +17,15 @@ instance pages that puts each action here:
 
 | Thing shown | Control beside it |
 |---|---|
-| A learner's Cohorts panel (Overview tab) | Add to cohort, Remove, Move |
-| A learner's Courses tab | Register for a course (footer) |
+| A learner's Cohorts panel (Overview tab) | Add to cohort (header), Remove, Move |
+| A learner's Courses tab | Register for a course (header) |
 | A learner's Courses tab registrations table | The course name opens the learner course page (quick view; full page) |
 | A learner course page's Quiz results table | The attempt number on an attempt row opens the attempt (quick view; full attempt review page) |
 | A learner's Course registrations list (Overview tab) | Deactivate / Reactivate a registration |
-| A course's Cohort registrations panel (Overview tab) | Register (footer), Deactivate (row) |
-| A course's Direct registrations panel (Overview tab) | Register (footer), Deactivate and Reactivate (row) |
-| A cohort's Settings tab | Three panels: Name (the name field, Save in the card footer), Staff (Add staff member; Change role and Remove from cohort on each person's row), Status (Deactivate / Reactivate, Delete) |
-| A cohort's Learners tab | Add learners, Remove, Move |
+| A course's Cohort registrations panel (Overview tab) | Register (header), Deactivate (row) |
+| A course's Direct registrations panel (Overview tab) | Register (header), Deactivate and Reactivate (row) |
+| A cohort's Settings tab | Three panels: Name (the name field, Save in the card footer), Staff (Add staff member in the header; Change role and Remove from cohort on each person's row), Status (Deactivate / Reactivate, Delete) |
+| A cohort's Learners tab | Add learners and Import learners (header), Remove, Move |
 | A learner's Settings tab | Two panels: Name (opens with a read-only Email row above the first and last name fields, Save in the card footer), Account (Resend setup email, Deactivate / Reactivate): the actions with no home of their own |
 
 ## Learner Courses tab
