@@ -75,6 +75,14 @@ def _row(
     return model._base_manager.filter(pk=pk).values().get()
 
 
+def _earlier_run_row(pk: object) -> object:
+    """A record's row without `updated_at`, which a restart moves on the run it
+    closes so integrators syncing on it see the run is no longer current."""
+    row = CourseProgress._base_manager.filter(pk=pk).values().get()
+    del row["updated_at"]
+    return row
+
+
 def _row_of(model: type[CohortCourseRegistration], pk: object) -> object:
     return model._base_manager.filter(pk=pk).values().get()
 
@@ -111,12 +119,12 @@ def _restart(world: _World, reason: str = "Fresh start") -> LearnerCourseRegistr
 
 
 def test_restart_leaves_the_earlier_runs_rows_unchanged(world: _World) -> None:
-    before_record = _row(CourseProgress, world.record.pk)
+    before_record = _earlier_run_row(world.record.pk)
     before_topic = _row(TopicProgress, world.topic_progress.pk)
 
     _restart(world)
 
-    assert _row(CourseProgress, world.record.pk) == before_record
+    assert _earlier_run_row(world.record.pk) == before_record
     assert _row(TopicProgress, world.topic_progress.pk) == before_topic
 
 
@@ -398,7 +406,7 @@ def test_cohort_restart_leaves_the_cohort_registration_and_other_members_unchang
         CohortCourseRegistration, cohort_world.registration.pk
     )
     other_before = _row(CourseProgress, cohort_world.other_record.pk)
-    record_before = _row(CourseProgress, cohort_world.record.pk)
+    record_before = _earlier_run_row(cohort_world.record.pk)
 
     cohort_world.restart()
 
@@ -407,7 +415,7 @@ def test_cohort_restart_leaves_the_cohort_registration_and_other_members_unchang
         == registration_before
     )
     assert _row(CourseProgress, cohort_world.other_record.pk) == other_before
-    assert _row(CourseProgress, cohort_world.record.pk) == record_before
+    assert _earlier_run_row(cohort_world.record.pk) == record_before
 
 
 def test_cohort_restart_links_the_restart_registration_to_the_cohort_registration(
@@ -646,11 +654,11 @@ def test_a_restart_completes_the_open_sitting_of_the_earlier_run_with_a_score(
 def test_closing_the_open_sitting_leaves_the_earlier_run_row_as_it_was(
     timed_quiz_world: _TimedQuizWorld,
 ) -> None:
-    before = _row(CourseProgress, timed_quiz_world.record.pk)
+    before = _earlier_run_row(timed_quiz_world.record.pk)
 
     timed_quiz_world.restart()
 
-    assert _row(CourseProgress, timed_quiz_world.record.pk) == before
+    assert _earlier_run_row(timed_quiz_world.record.pk) == before
 
 
 def test_the_sweep_changes_nothing_on_an_earlier_run_after_a_restart(
