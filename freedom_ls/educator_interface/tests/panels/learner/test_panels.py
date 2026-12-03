@@ -559,9 +559,10 @@ def test_register_for_a_course_sits_on_the_learners_courses_tab(staff_client: Cl
 
     (panel,) = document.cssselect("section[data-panel='courses']")
     labels = [
-        button.text_content().strip() for button in panel.cssselect("footer .btn")
+        button.text_content().strip() for button in panel.cssselect("header .btn")
     ]
     assert labels == ["Register for a course"]
+    assert panel.cssselect("footer") == []
 
 
 @pytest.mark.django_db

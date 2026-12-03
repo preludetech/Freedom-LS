@@ -75,7 +75,7 @@ class ProfilePicturePanel(OwnAccountPanel, FormPanel):
 
 class EmailAddressesPanel(OwnAccountPanel):
     """The user's email addresses, one row each with its badges and its own
-    actions, and Add email in the footer."""
+    actions, and Add email in the panel header."""
 
     title = "Email addresses"
     template_name = "accounts/panels/email_addresses.html"

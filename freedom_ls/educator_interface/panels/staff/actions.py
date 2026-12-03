@@ -357,6 +357,7 @@ class AddStaffMemberAction(ModalPanelAction):
     confirmation is submitted."""
 
     label = "Add staff member"
+    renders_in_header = True
     action_name = "add_staff_member"
     capability = ADD_STAFF_MEMBER
     template_name = "educator_interface/modal/add_staff_member.html"
@@ -905,11 +906,10 @@ class AddRoleAction(StaffRowMixin, AddStaffMemberAction):
 
 
 class AddStaffMemberToCohortAction(AddStaffMemberAction):
-    """Add a staff member on a cohort's page, with the cohort fixed. Rendered by
-    the Settings panel beside its Staff heading, not in the footer."""
+    """Add a staff member on a cohort's page, with the cohort fixed. It renders
+    in the Settings tab's Staff panel header, beside the heading."""
 
     capability = ASSIGN_COHORT_VIEWER
-    renders_in_footer = False
     offerable_roles = ("cohort_admin", "cohort_viewer")
     offers_no_role = False
 

@@ -318,6 +318,7 @@ class AddEmailAction(FormPanelAction):
     flow, which sends the verification email and queues the toast."""
 
     label = "Add email"
+    renders_in_header = True
     action_name = "add_email"
     variant = "primary"
     capability = CHANGE_OWN_EMAIL_ADDRESSES

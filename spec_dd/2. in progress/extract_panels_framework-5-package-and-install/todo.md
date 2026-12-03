@@ -34,6 +34,8 @@ Checklist for taking this spec from idea to merged PR. Commands tick their own i
 - [ ] (user) Check the cohort Report tab load time: the report body for QA Report XL Cohort (40 learners) took about 50 seconds on the dev server with the debug toolbar on, and once left the dev server unresponsive. Not measured before the QA fixes, so decide whether it needs a look.
 - [x] (user) Choose a layout for the learner Courses tab (options A, B, C in `learner_courses_layout_option_*.drawio.svg`), then capture the feedback as a rule and implement it. DECISION: option c
 - [ ] (user) Keep or delete the three untracked `learner_courses_layout_option_*.drawio.svg` files in this spec directory. Each is over the 1 MB limit of the commit hook (they embed screenshots), so they are not committed. To keep them, shrink or remove the embedded images first
+- [x] (cmd) Panel add/create actions render in the panel header (renders_in_header in the panel framework; FLS add actions moved; invariant test_panel_action_placement; skills updated)
+- [ ] (user) Review and commit-check the paired django-panel-framework change for `renders_in_header` (CHANGELOG `[Unreleased]` entry), then release a tag with it and bump the FLS pin
 
 ## 4. Documentation and pull request
 

@@ -7,10 +7,9 @@ the viewer may give it, the viewer's own row included. An organisation role is n
 so its buttons column is empty. Rows are separated by space. Context:
 educators (CohortEducator rows), grantable (role keys the viewer may give
 on this cohort), change_role_url and remove_from_cohort_url (empty when
-unavailable), add_staff (the action, or None).
+unavailable). Add staff member renders in the panel header from the base
+template (renders_in_header).
 {% endcomment %}
-
-{% block panel_header_action %}{% if add_staff %}{% render_action add_staff panel.ctx %}{% endif %}{% endblock panel_header_action %}
 
 {% block panel_body %}
     {% if educators %}

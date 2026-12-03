@@ -302,6 +302,7 @@ class RegisterCohortForCourseAction(RequiresActiveCohortMixin, FormPanelAction):
     """Registers the cohort for a course it holds no active registration for."""
 
     label = "Register for a course"
+    renders_in_header = True
     action_name = "register"
     blocked_phrase = "register it for a course"
     capability = ADD_COHORT_REGISTRATION
@@ -356,6 +357,7 @@ class AddExistingLearnersAction(RequiresActiveCohortMixin, FormPanelAction):
     add cohort members but not create learners."""
 
     label = "Add learners"
+    renders_in_header = True
     action_name = "add_existing_learners"
     blocked_phrase = "add learners to it"
     variant = "secondary"
