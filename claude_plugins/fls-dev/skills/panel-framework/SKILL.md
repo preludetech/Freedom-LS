@@ -694,7 +694,13 @@ template outside the callout, the field-error partial and the components listed 
 `test_no_button_hand_writes_a_touch_height`, `test_no_panel_button_rule_sets_a_touch_height`,
 `test_every_expand_chevron_turns_when_its_control_opens` and
 `test_every_entry_trigger_names_its_entry` (every `<c-modal-trigger>` in
-`editable_list_entry_triggers.html` passes an `aria_label` naming its entry). In the browser,
+`editable_list_entry_triggers.html` passes an `aria_label` naming its entry). Action placement:
+the package's `test_an_add_action_renders_in_the_panel_header_and_the_rest_in_the_footer` and
+`test_every_framework_add_action_renders_in_the_panel_header`, and FLS's
+`freedom_ls/base/tests/invariants/test_panel_action_placement.py`, which runs
+`panel_framework.testing.action_rules.add_actions_not_in_header` over every FLS `PanelAction`:
+an action whose label starts with Add, Create, Register, Import or New and that renders in the
+footer fails it. In the browser,
 `assert_canvas_holds_only_boxes` (`freedom_ls/tests/playwright_helpers.py`) fails on any
 visible text or control on `.panel-canvas` with no `[data-panel-box]` ancestor; the section smoke
 test, the dashboard, import and account-page flows call it. Call it from the browser test of any

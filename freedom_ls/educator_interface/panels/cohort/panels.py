@@ -198,7 +198,6 @@ class CohortStaffPanel(Panel):
         by_name = {action.action_name: action for action in self.available_actions}
         remove = by_name.get("remove_staff_from_cohort")
         change = by_name.get("change_role")
-        context["add_staff"] = by_name.get("add_staff_member")
         context["remove_from_cohort_url"] = (
             remove.get_action_url(self.ctx) if remove else ""
         )

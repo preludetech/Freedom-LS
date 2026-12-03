@@ -463,12 +463,13 @@ def test_each_address_is_a_row_with_its_own_actions_and_no_radio(with_addresses)
     assert "Remove" in secondary_text
 
 
-def test_add_email_sits_in_the_email_panel_footer(with_addresses):
+def test_add_email_sits_in_the_email_panel_header(with_addresses):
     client, *_ = with_addresses
 
     panel = _document(client).cssselect('section[data-panel="email-addresses"]')[0]
 
-    (trigger,) = panel.cssselect("footer button[hx-get]")
+    assert panel.cssselect("footer") == []
+    (trigger,) = panel.cssselect("header button[hx-get]")
     assert trigger.get("hx-get").endswith("/__actions/add_email")
 
 

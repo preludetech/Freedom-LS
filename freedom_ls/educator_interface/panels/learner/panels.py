@@ -116,7 +116,8 @@ class LearnerCoursesPanel(Panel):
     refresh_events = (LEARNER_CHANGED, REGISTRATION_CHANGED)
 
     def get_actions(self) -> list[PanelAction]:
-        # Register for a course sits with the registrations it adds to.
+        # Register for a course sits in the panel header, above the
+        # registrations it adds to.
         return [RegisterLearnerForCourseAction()]
 
     def get_context_data(self) -> dict[str, object]:

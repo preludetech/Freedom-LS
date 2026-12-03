@@ -79,7 +79,8 @@ class LearnerCohortsPanel(DataTablePanel):
         return annotated
 
     def get_actions(self) -> list[PanelAction]:
-        # Add to cohort sits with the cohorts it changes; the row actions
+        # Add to cohort sits in the panel header, above the cohorts it
+        # changes; the row actions
         # render per row through row_action_urls.
         return [AddToCohortAction(), RemoveFromCohortAction(), MoveToCohortAction()]
 

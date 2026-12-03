@@ -296,6 +296,7 @@ class RegisterLearnerForCourseAction(FormPanelAction):
     individual registration for."""
 
     label = "Register for a course"
+    renders_in_header = True
     action_name = "register_for_course"
     capability = "freedom_ls_learner_management.add_learnercourseregistration"
     form_class = LearnerCourseRegistrationForm
@@ -636,6 +637,7 @@ class AddToCohortAction(FormPanelAction):
     """Adds the learner on the page to an active cohort the user may add to."""
 
     label = "Add to cohort"
+    renders_in_header = True
     action_name = "add_to_cohort"
     variant = "secondary"
     capability = ADD_COHORTMEMBERSHIP
@@ -697,6 +699,7 @@ class AddLearnerAction(FormPanelAction):
     people is the file import."""
 
     label = "Add learner"
+    renders_in_header = True
     action_name = "add_learner"
     capability = ADD_LEARNER
     form_class = AddLearnerForm
@@ -819,6 +822,7 @@ class ImportLearnersAction(PanelAction):
     import's cohort."""
 
     label = "Import learners"
+    renders_in_header = True
     action_name = "import_learners"
     variant = "secondary"
     trigger_template_name = "educator_interface/partials/import_learners_link.html"

@@ -181,6 +181,7 @@ class RegisterCohortOnCourseAction(CourseRegisterAction):
     whose registration is inactive reactivates it."""
 
     label = "Register"
+    renders_in_header = True
     action_name = "register_cohort"
     capability = ADD_COHORT_REGISTRATION
     form_class = CohortPickerForm
@@ -252,6 +253,7 @@ class RegisterLearnerOnCourseAction(CourseRegisterAction):
     a learner whose registration is inactive reactivates it."""
 
     label = "Register"
+    renders_in_header = True
     action_name = "register_learner"
     capability = ADD_LEARNER_REGISTRATION
     form_class = SingleLearnerPickerForm
