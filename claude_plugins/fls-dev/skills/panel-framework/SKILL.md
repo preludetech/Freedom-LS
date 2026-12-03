@@ -505,16 +505,19 @@ panel with framework actions that call the other app's forms and flows.
 ### Selection bar
 
 The selection bar shows only while rows are selected or a bulk run is going. It has one position
-at every width: it replaces the whole toolbar above the table, at the toolbar's height, and sticks
-under the site header while the page scrolls. Search, filters and export are out of reach until
-the selection clears. Every control stays inside the bar at 375px.
+at every width: it replaces the whole toolbar above the table and sticks under the site header
+while the page scrolls. From `md` up it is one row at the toolbar's height. On a phone it may be
+taller than the toolbar. Search, filters and export are out of reach until the selection clears.
+Every control stays inside the bar at 375px.
 
 - Actions are ghost, text-only, `size="small"` buttons. `promote_bulk_actions` gives the first
-  `PROMOTED_BULK_ACTION_COUNT` (4) permitted non-destructive actions a button each.
+  `PROMOTED_BULK_ACTION_COUNT` (4) permitted non-destructive actions a button each, from `lg` up.
 - On a phone the bar lists every action, one per line, each starting at the same left edge under
   the count, destructive ones last in error text. There is no "More" menu on a phone; the bar
   scrolls when the actions run past its height.
-- From `md` up, every other action sits under a "More" menu. A destructive action (`BulkAction.destructive`, a
+- From `md` to `lg` every action, promoted ones included, sits under "More", so the bar holds the
+  count, "Select all N", More and Clear on one row.
+- From `lg` up, every action without a button sits under a "More" menu. A destructive action (`BulkAction.destructive`, a
   `variant` of `"error"`) never takes a button: it is last in the menu, in error text, under a rule
   when a non-destructive entry sits above it.
 - The count reads "N selected". "Select all N" (a `variant="link"` button) selects every row the
@@ -762,6 +765,8 @@ What QA checks in a screenshot of a panel-framework page, at every viewport.
   phone; a dialog footer's buttons are full size from `md` up and small below it. Each button's
   variant matches its place (outline in rows, cards, toolbar and pager, a Remove or Delete trigger
   included, never red; text-only in the selection bar). Buttons that sit together have a gap between them.
+- The selection bar is one row, as tall as the toolbar it replaced, from `md` up; at 768 it shows
+  the count, "Select all N", More and Clear, with no promoted action buttons.
 - A panel's Add, Create, Register and Import buttons sit in the panel header, to the right of the
   heading (below it on a narrow card), never in the footer under the list.
 - A list row's or card's Edit, Remove and other entry buttons sit in a footer under the entry's

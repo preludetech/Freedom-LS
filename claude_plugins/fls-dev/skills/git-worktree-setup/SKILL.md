@@ -22,15 +22,16 @@ A batch worktree under `.claude/worktrees/` gets `db_<sanitized_branch>` and `te
 
 ## Panel framework package worktree
 
-`rebuild_after_rebase.sh` sources `link_panel_framework.sh`, which links the package worktree paired with the FLS worktree. The package's `DEVELOPING_WITH_A_HOST.md` explains the setup for any host project. The rules below are FLS's version of it.
+`rebuild_after_rebase.sh` sources `link_panel_framework.sh`, which links the package's `main` worktree into the FLS worktree. The package's `DEVELOPING_WITH_A_HOST.md` explains the setup for any host project. The rules below are FLS's version of it.
 
-- An FLS worktree on `<branch>` links `$PANEL_FRAMEWORK_REPO/<branch>` when that worktree exists. `PANEL_FRAMEWORK_REPO` defaults to the `django-panel-framework.git` bare repo. `PANEL_FRAMEWORK_DIR` overrides the whole path. With neither, the locked tag stays in use. FLS `main` pairs with the package's `main`.
-- Create the package worktree by hand: `git -C "$PANEL_FRAMEWORK_REPO" worktree add "<branch>" -b "<branch>"`. The next `rebuild_after_rebase.sh` links it.
+- Package work happens on the package's `main` branch. Commit in the `main` worktree, cut tags from `main`, and never create a package branch named after an FLS spec.
+- Every FLS worktree links `$PANEL_FRAMEWORK_REPO/main` when that worktree exists. `PANEL_FRAMEWORK_REPO` defaults to the `django-panel-framework.git` bare repo. `PANEL_FRAMEWORK_DIR` overrides the whole path. With neither, the locked tag stays in use.
+- Create the package's `main` worktree once, by hand: `git -C "$PANEL_FRAMEWORK_REPO" worktree add main main`. The next `rebuild_after_rebase.sh` links it.
 - `UV_NO_SYNC=1` must be set for every FLS worktree. Without it a plain `uv run`, the pre-commit hook's included, uninstalls the editable copy and restores the locked one.
   - Scope it to FLS with direnv, never a global shell profile, which would stop `uv run` syncing in every other uv project. Put `export UV_NO_SYNC=1` in an `.envrc` in the directory that holds the FLS bare repo and its worktrees, then run `direnv allow` there. That one file covers every worktree, sits outside them all, so git never tracks it, and needs direnv's zsh hook (`eval "$(direnv hook zsh)"`).
   - Claude Code inherits it when launched from inside a worktree. For sessions launched another way (an IDE), also add `"env": {"UV_NO_SYNC": "1"}` to that worktree's untracked `.claude/settings.local.json`.
   - Check the link: `uv run --no-sync python -c "import panel_framework; print(panel_framework.__file__)"` prints a path inside the package worktree, not `.venv/…/site-packages`. If a session without the variable has reverted it, run `rebuild_after_rebase.sh` to re-link.
 - A new package dependency arrives only through `uv sync`. Run `rebuild_after_rebase.sh` afterwards to re-link.
-- A framework change FLS needs goes one way: edit and test in the paired package worktree, tag it, then bump the pin and run `uv lock` in the same FLS change, and run the FLS suite.
+- A framework change FLS needs goes one way: edit, test and commit in the package's `main` worktree, tag it on `main`, then bump the pin and run `uv lock` in the same FLS change, and run the FLS suite.
 - `prepare_landing.sh`, the pre-test rebuild, runs `rebuild_after_rebase.sh` and then fails a landing while the linked package worktree is not at the commit `uv.lock` records or has uncommitted changes; it prints both commits and the next step.
 - For a one-off run against a package directory, use `uv run --with-editable "<dir>" <cmd>`.
