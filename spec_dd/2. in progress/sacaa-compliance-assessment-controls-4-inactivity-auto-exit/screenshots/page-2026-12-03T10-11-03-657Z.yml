@@ -1,0 +1,90 @@
+- generic [ref=f67e1]:
+  - banner [ref=f67e2]:
+    - link [ref=f67e3] [cursor=pointer]:
+      - /url: /
+      - img "FirstClass" [ref=f67e4]
+      - heading "FirstClass" [level=1] [ref=f67e5]
+    - navigation [ref=f67e6]:
+      - generic [ref=f67e7]:
+        - generic [ref=f67e8]:
+          - button "Notifications, none new" [ref=f67e9]
+          - status:
+            - generic [ref=f67e13]: Notifications, none new
+        - button "Open user menu for demodev@email.com" [ref=f67e15] [cursor=pointer]:
+          - generic [ref=f67e130]:
+            - generic [ref=f67e131]: Open user menu for demodev@email.com
+            - generic [aria-hidden] [ref=f67e132]: DE
+  - generic:
+    - status:
+      - generic [ref=f67e133]:
+        - paragraph [ref=f67e138]: Name saved
+        - button "Dismiss notification" [ref=f67e139]
+    - alert
+  - main [ref=f67e19]:
+    - generic [ref=f67e21]:
+      - dialog "Navigation" [ref=f67e22]:
+        - navigation "Account" [ref=f67e25]:
+          - list [ref=f67e26]:
+            - listitem [ref=f67e27]:
+              - link "Personal details" [ref=f67e28] [cursor=pointer]:
+                - /url: /accounts/profile/
+      - generic [ref=f67e31]:
+        - heading "Personal details" [level=1] [ref=f67e38]
+        - generic [ref=f67e40]:
+          - generic [ref=f67e42]:
+            - heading "Name" [level=2] [ref=f67e45]
+            - generic [ref=f67e143]:
+              - generic [ref=f67e144]:
+                - generic [ref=f67e145]: "First name:"
+                - textbox "First name:" [active] [ref=f67e146]
+              - generic [ref=f67e147]:
+                - generic [ref=f67e148]: "Last name:"
+                - textbox "Last name:" [ref=f67e149]
+            - button "Save" [ref=f67e57] [cursor=pointer]
+          - generic [ref=f67e60]:
+            - heading "Profile picture" [level=2] [ref=f67e63]
+            - generic [ref=f67e65]:
+              - generic [aria-hidden] [ref=f67e152]: DE
+              - generic [ref=f67e71]:
+                - generic [ref=f67e72]: "Profile picture:"
+                - button "Profile picture:" [ref=f67e74] [cursor=pointer]
+                - paragraph [ref=f67e75]: JPEG, PNG or WebP, up to 10 MB. Square pictures work best; others are cropped to the centre.
+            - button "Save picture" [ref=f67e78] [cursor=pointer]
+          - generic [ref=f67e81]:
+            - heading "Email addresses" [level=2] [ref=f67e84]
+            - list [ref=f67e86]:
+              - listitem [ref=f67e87]:
+                - generic [ref=f67e88]: demodev@email.com
+                - generic [ref=f67e89]:
+                  - generic [ref=f67e90]: Primary
+                  - generic [ref=f67e91]: Verified
+            - button "Add email" [ref=f67e94] [cursor=pointer]
+          - generic [ref=f67e96]:
+            - heading "Password" [level=2] [ref=f67e99]
+            - generic [ref=f67e101]:
+              - generic [ref=f67e103]:
+                - generic [ref=f67e104]:
+                  - generic [ref=f67e105]: "Current password:"
+                  - textbox "Current password:" [ref=f67e106]:
+                    - /placeholder: Current password
+                - generic [ref=f67e107]:
+                  - generic [ref=f67e108]: "New password:"
+                  - textbox "New password:" [ref=f67e109]:
+                    - /placeholder: New password
+                - generic [ref=f67e110]:
+                  - generic [ref=f67e111]: "New password (again):"
+                  - textbox "New password (again):" [ref=f67e112]:
+                    - /placeholder: New password (again)
+              - link "Forgot password?" [ref=f67e114] [cursor=pointer]:
+                - /url: /accounts/password/reset/
+            - button "Change password" [ref=f67e117] [cursor=pointer]
+  - contentinfo [ref=f67e121]:
+    - generic [ref=f67e122]:
+      - paragraph [ref=f67e123]: © 2026 FirstClass
+      - navigation "Legal" [ref=f67e124]:
+        - link "Terms and Conditions" [ref=f67e125] [cursor=pointer]:
+          - /url: /accounts/legal/terms/
+        - link "Privacy Policy" [ref=f67e126] [cursor=pointer]:
+          - /url: /accounts/legal/privacy/
+  - generic [ref=f67e127] [cursor=pointer]: sacaa-compliance-assessment-controls-4-inactivity-auto-exit
+  - generic "Show toolbar" [ref=f67e129]: DJDT

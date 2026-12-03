@@ -1,124 +1,98 @@
-# Frontend QA report: Inactivity auto exit
+# Frontend QA report
 
 ## Methodology
 
-Screenshots were collected into `screenshots/` beside this report, and every image referenced below is expected to exist there. The plan in `3. frontend_qa.md` was run in a browser against the dev server, at desktop (1920px) for most tests, and at mobile (375px) and tablet (768px) for the responsive checks. The smoke gate passed, so no steps were skipped because of it.
+Screenshots were collected into `screenshots/` beside this report. Every image referenced below exists there. Tests ran against the plan in `3. frontend_qa.md`. The browser was driven at desktop (1920), mobile (375) and tablet (768x1024) viewports. The debug toolbar was hidden for every shot after the first (see General notes).
 
 ## Diff scoping
 
-Class: FULL. Changed files: templates, static JS and python under `freedom_ls/` (67 files). Nothing was skipped: the desktop, mobile and tablet passes all ran.
+Class: FULL. Changed files that triggered it:
+
+- `freedom_ls/learner_interface/templates/...`
+- `freedom_ls/learner_interface/static/learner_interface/js/alpine-components.js`
+- `freedom_ls/base/templates/...`
+- `freedom_ls/learner_interface/*.py`
+- `freedom_ls/learner_progress/*`
+- `freedom_ls/content_engine/*`
+- `freedom_ls/form_engine/*`
+- `demo_content/functionality_demo_presence_rule/*`
+
+Nothing was skipped by scoping. Everything in the plan was in scope. Mobile and tablet passes followed the viewport focus guide (1.6, 2.7 and 11 at mobile; 2.7 at tablet) rather than re-running every test. See General notes.
 
 ## Smoke gate
 
-Outcome: pass. Pages loaded: `/` and `/courses/functionality-demo-presence-rule/1/`.
+Outcome: pass. Pages loaded: `/` and `/courses/functionality-demo-presence-rule/2/`.
 
 ## Design check
 
-no design states tested
+No design states tested.
 
-## Bug B1: Warning dialog closes the desktop course outline column
-
-Manifestations:
-- 2.1-outline (desktop)
-- 2.1 (desktop, layout probe)
-- 5.1-5.4 (desktop)
-
-Screenshots:
-
-![](screenshots/page-2026-12-02T08-27-28-438Z.png)
-![](screenshots/page-2026-12-02T08-28-08-020Z.png)
-![](screenshots/page-2026-12-02T08-32-16-871Z.png)
-
-Expected: at 1920px the course outline stays as a column beside the content while the presence warning shows and after it is dismissed. Only the mobile/tablet outline sheet (a modal side-panel dialog) is closed before the warning opens.
-
-Actual: `presenceClock` closes every `dialog.side-panel-dialog[open]` before `showModal`. At desktop the always-open outline column is closed too and stays gone after the warning is dismissed. It was seen on "Start here" and on "Inherits the part rule".
-
-## Bug B2: Back to an enforced page shows a cached copy the server never saw, so the clock is not enforced
+## Bug B1: Enter on the warning dialog button also activates the element that had focus before
 
 Manifestations:
-- 5.7 (desktop)
 
-Screenshots: none.
+- 2.3-keyboard, mobile
+- 2.3-keyboard, desktop
 
-Expected: pressing Back to an enforced topic loads it fresh from the server. The GET re-stamps `LastInteraction` with the page's rule, so the server can exit an idle learner.
+No screenshots were captured for this bug.
 
-Actual: Chromium serves the enforced topic from its HTTP cache on history navigation. No GET reaches the server (server log). The page shows a full clock, but `LastInteraction` holds no rule because the dashboard visit cleared it. When the countdown reaches zero, the auto-exit POST finds no snapshot for the placement and re-arms, so an idle learner is never exited. Enforced pages send no `Cache-Control: no-store` (curl shows only `Vary: Cookie`).
+Expected: Pressing Enter (or Space) on the focused "I'm still here" button closes the warning, resets the clock and returns focus to the earlier element without activating it.
 
-## Test results
+Actual: The warning closes and focus returns to the earlier element. That same Enter press then activates it.
 
-All other tests passed (desktop unless noted).
+- At 375px the course outline sheet reopens via its toggle (`aria-expanded=true`).
+- At 1920px the user menu opens.
+- On a quiz page with focus on Next it could submit the page.
 
-| Test | Viewport | Result | Screenshot | Notes |
-|---|---|---|---|---|
-| 1.1 | desktop | pass | ![](screenshots/page-2026-12-02T08-32-16-871Z.png) | Notice reads "every 2 minutes 30 seconds" |
-| 1.2 | desktop | pass | ![](screenshots/page-2026-12-02T08-25-47-609Z.png) | "every 45 seconds" |
-| 1.3 | desktop | pass | ![](screenshots/page-2026-12-02T08-40-20-991Z.png) | Quiz start page notice "2 minutes 30 seconds" |
-| 1.4, 1.4a | desktop | pass | | Rule-off and last topics: no notice, no clock element. Quiz complete page has neither |
-| 1.5 | desktop | pass | | Fill page: no notice, clock carries data-form-page |
-| 1.6 | mobile | pass | ![](screenshots/page-2026-12-02T08-52-11-836Z.png) | Notice wraps under the title, no horizontal scroll |
-| 2.1 | desktop | pass | ![](screenshots/page-2026-12-02T08-27-28-438Z.png) | Dialog at about 25s: heading, "We'll sign you out in 0:20 unless you carry on.", counting down, button focused (outline column loss is B1) |
-| 2.2 | desktop | pass | | aria-labelledby, aria-describedby and role=timer present |
-| 2.3 | desktop | pass | | Pointer move already closes and resets. Focus returned to BODY, which held it before |
-| 2.4 | desktop | pass | | Escape closed it, reopened 26s later |
-| 2.5 | desktop | pass | | Pointer movement closed the dialog and reset the clock |
-| 2.6 | desktop | pass | | Letter key closed it |
-| 2.7 | mobile | pass | ![](screenshots/page-2026-12-02T08-52-44-650Z.png) | Dialog 19..356 of 375, button visible, no horizontal scroll |
-| 2.7 | tablet | pass | ![](screenshots/page-2026-12-02T08-54-31-499Z.png) | Dialog 160..608 of 768, centred. Outline is a sheet at this width and stays closed |
-| 2.8 | desktop | pass | | Console: only the pre-existing favicon.ico 404 and the known vendored admin unload violation |
-| 3.1-3.4 | desktop | pass | | 90s of key presses: no dialog. 17 POSTs to /interaction, all 200, minimum gap 4.98s. Interval 45, then 150 after moving on |
-| 4.1-4.5 | desktop | pass | ![](screenshots/page-2026-12-02T08-28-50-203Z.png) | "Signing you out." then login with `next`. Callout text exact, no toast |
-| 4.6-4.8 | desktop | pass | | Anonymous at `/`. Sign-in lands in the course with no callout. One row client_countdown/logout/45 |
-| 5.1-5.4 | desktop | pass | ![](screenshots/page-2026-12-02T08-33-18-403Z.png) | Dialog at 90s with "1:00" copy. One assertive announcement at 20s. Dashboard at 151s with callout, no toast |
-| 5.5-5.6 | desktop | pass | | Link lands in the course. Callout gone on the next dashboard visit |
-| 5.7 | desktop | FAIL | | See B2 |
-| 5.8 | desktop | pass | | One row client_countdown/dashboard/150 |
-| 6.1-6.7 | desktop | pass | | Server exits late returns to dashboard or login with callout. server_check row. Next visit shows the topic. `/courses/` exits likewise |
-| 7.1-7.5 | desktop | pass | | Left via the header link, aged 900s: topic opens, no exit, no new row |
-| 7.6 | desktop | pass | | Left for the rule-off topic, aged 900s, Previous: no exit, no callout |
-| 8.1-8.3 | desktop | pass | | Next after aging: full-page dashboard with callout. Outline shows the topic In progress |
-| 8.4-8.5 | desktop | pass | | Exit to dashboard. Resume shows page 1 with nothing saved |
-| 9.1-9.3 | desktop | pass | ![](screenshots/page-2026-12-02T08-43-15-874Z.png) | Dialog at 91s with the unsaved-answers sentence. Exit with no beforeunload prompt |
-| 9.4 | desktop | pass | | Start page offers Continue Form. Unsaved answer gone |
-| 9.5 | desktop | pass | | Answer and Next reach page 2 with no exit. No dialog after 30s idle |
-| 10.1-10.2 | desktop | pass | | Boosted Next to the inheriting topic, clock 150. No dialog at 62s |
-| 10.3 | desktop | pass | | Rule-off topic idle 180s: no dialog and no requests |
-| 10.4 | desktop | pass | | Notice shown, dialog 91s after arriving |
-| 11.1-11.3 | mobile | pass | ![](screenshots/page-2026-12-02T08-52-44-650Z.png) | Warning opened as :modal with the sheet closed. After Escape no stuck backdrop, page usable |
-| 12.1-12.4 | desktop | pass | | Tab 2 showed the dialog, its exit POST returned 200 with time left and it stayed on the topic. No new row |
-| 13.1 | desktop | pass | | Timed quiz course: no notice, no clock element, no presence requests. Quiz countdown runs |
-| 13.2 | desktop | pass | | `/educator/` and `/admin/` load with a lapsed record, no exit, no new row |
-| 13.3-13.4 | desktop | pass | | Normal Sign Out shows the "You have signed out." toast, no presence callout |
-| 13.5 | desktop | pass | ![](screenshots/page-2026-12-02T08-50-28-416Z.png) | Admin list: 8 rows, no add link. Detail read-only |
-| 14.1-14.4 | desktop | pass | | Keys removed: no notice, clock or dialog. Restored with git checkout and content_save. demo_content git status clean |
+Likely cause: the keydown counts as an interaction. The reset closes the dialog and returns focus to the earlier element during keydown. Enter's default action then clicks that element.
 
 ## Layout probe
 
 | Test | Viewport | URL | Screenshot | Result |
 |---|---|---|---|---|
-| 1.2 | desktop | /courses/functionality-demo-presence-rule/1/ | ![](screenshots/page-2026-12-02T08-25-47-609Z.png) | clean |
-| 2.1 | desktop | /courses/functionality-demo-presence-rule/1/ | ![](screenshots/page-2026-12-02T08-28-08-020Z.png) | course outline sidebar region missing after the warning dialog opened (was present at load) (see B1) |
-| 1.3 | desktop | /courses/functionality-demo-presence-rule/4/ | ![](screenshots/page-2026-12-02T08-40-20-991Z.png) | clean |
-| 2.7 | mobile | /courses/functionality-demo-presence-rule/1/ | ![](screenshots/page-2026-12-02T08-52-44-650Z.png) | clean |
-| 2.7 | tablet | /courses/functionality-demo-presence-rule/2/ | ![](screenshots/page-2026-12-02T08-54-31-499Z.png) | clean |
+| 1.1 | desktop | /courses/functionality-demo-presence-rule/2/ | [shot](screenshots/page-2026-12-03T09-42-26-135Z.png) | clean |
+| 1.3 | desktop | /courses/functionality-demo-presence-rule/4/ | [shot](screenshots/page-2026-12-03T09-42-55-711Z.png) | clean |
+| 2.1 | desktop | /courses/functionality-demo-presence-rule/1/ | [shot](screenshots/page-2026-12-03T09-43-56-289Z.png) | clean |
+| 4.3 | desktop | /accounts/login/ | [shot](screenshots/page-2026-12-03T09-48-43-763Z.png) | clean |
+| 5.3 | desktop | / | [shot](screenshots/page-2026-12-03T09-53-06-008Z.png) | clean |
+| 9.2 | desktop | /courses/functionality-demo-presence-rule/4/fill_form/1 | [shot](screenshots/page-2026-12-03T10-04-01-901Z.png) | clean |
+| 13.5 | desktop | /admin/freedom_ls_learner_progress/autoexit/ | [shot](screenshots/page-2026-12-03T10-11-26-234Z.png) | clean |
+| 1.6 | mobile | /courses/functionality-demo-presence-rule/1/ | [shot](screenshots/page-2026-12-03T10-13-17-464Z.png) | clean |
+| 2.7 | mobile | /courses/functionality-demo-presence-rule/1/ | [shot](screenshots/page-2026-12-03T10-13-52-431Z.png) | clean |
+| 2.7 | tablet | /courses/functionality-demo-presence-rule/1/ | [shot](screenshots/page-2026-12-03T10-18-22-684Z.png) | clean |
 
 ## Data changes
 
-| What changed | Agent call or command | Files written |
+| What changed | Made by | Files written |
 |---|---|---|
-| Registered demodev@email.com on "Functionality Demo - presence rule" via self_register (Learner 620a1d45, LearnerCourseRegistration 10d41c93, CourseProgress 626ff47c). Without a progress record no page is enforced | QA data helper agent, self_register | Database rows only, no files |
-| Registered demodev@email.com on "Functionality Demo - timed quiz" via self_register. Test 13.1 needs the timed quiz open | QA data helper agent, self_register | Database rows only, no files |
+| Cleared demodev@email.com's progress on "Functionality Demo - presence rule" left by an earlier run: 4 TopicProgress rows, 1 FormProgress (Presence quiz) with its attempt and 2 answers. CourseProgress percentage went from 80 to 0. Registration, CourseProgress row, AutoExit and LastInteraction rows were kept. | `sdd:qa-data-helper` | none |
 
 ## Bug status
 
-- **FIXED** (commit: bcb6f8ca7) — B1: Warning dialog closes the desktop course outline column. Re-verified at 1920px: the outline column stays open while the warning shows and after it closes; at 375px the outline sheet still closes under the warning.
-- **FIXED** (commit: c1343bd8e) — B2: Back to an enforced page shows a cached copy the server never saw. Re-verified: Back from the dashboard now requests the topic from the server and LastInteraction is re-stamped with the 150-second rule.
+- **FIXED** (commit: 279005764) — B1: Enter on the warning dialog button also activates the element that had focus before. The dialog now closes on key release when a key press triggered it. Re-verified in the browser at 1920px (user menu stays closed) and 375px (outline sheet stays closed, focus back on its toggle); a letter key and Escape still close the dialog.
+- **FIXED** (commit: 279005764) — test run after the fixes: targeted run over c0e8faf01..HEAD (learner_interface and qa_helpers tests), 1852 passed, 0 failed.
 
 ## General notes
 
-- Tests 8.2 and 8.4 pressed Next with a script click, so no ping preceded it. This is intended to exercise the server check on a late post.
-- Test 2.3: moving the pointer to the button already closes and resets the dialog, since a pointer move counts as an interaction. The button press itself was therefore not isolated.
-- The vendored admin RelatedObjectLookups unload violation and the favicon.ico 404 appear in the console. Both are pre-existing and unrelated to this change.
-- Aging the learner's clock (Tests 6, 7, 8, 13.2) and the content edit in Test 14 were done through shell commands, as the plan describes. Test 14 left `demo_content` clean.
-- Untracked files `.claude/agent-memory/sdd-qa-data-helper/` changed during the run (data helper memory). They are unrelated to the product code.
+Test results: every test passed except 2.3-keyboard (B1). Screenshots linked inline:
 
-status: ok · reason: 2 bugs — 2 fixed, 0 unresolved; report rendered, screenshots verified
+- 1.1: ![](screenshots/page-2026-12-03T09-42-26-135Z.png)
+- 2.1: ![](screenshots/page-2026-12-03T09-43-56-289Z.png)
+- 9.1-9.3: ![](screenshots/page-2026-12-03T10-04-01-901Z.png)
+
+Not run:
+
+- Test 2.7 at desktop is not applicable.
+- No design-screenshot tests exist in this plan, so there are no design records.
+- Mobile and tablet followed the viewport focus guide, not a full re-run.
+
+Compression ran. Nothing was over 1024KB and there was no failure.
+
+Observations:
+
+- The 1.1 screenshot shows the debug toolbar open. The prep step had not yet run. The toolbar was hidden for every later shot via the djdt cookie.
+- The admin console shows a `/favicon.ico` 404 and Django admin's `RelatedObjectLookups.js` "unload" permissions-policy violation. Neither comes from this branch.
+- Test 13.1 started a retry attempt of the timed quiz to see its countdown. That left an extra attempt on the demo data.
+- Test 14 edited the demo content and restored it. `git status --short demo_content/` was empty afterwards.
+
+status: ok · reason: 1 bug — 1 fixed, 0 unresolved; report rendered, screenshots verified
