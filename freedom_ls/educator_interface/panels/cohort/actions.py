@@ -37,6 +37,7 @@ from freedom_ls.educator_interface.panels.common.actions import (
     _empty_message,
     _register_title,
     inactive_cohort_response,
+    inline_save_response,
 )
 from freedom_ls.educator_interface.panels.common.registration_actions import (
     ADD_COHORT_REGISTRATION,
@@ -154,7 +155,8 @@ class EditCohortAction(RequiresActiveCohortMixin, EditAction):
     """The cohort's name, a field on the Settings tab's Name panel rather than a
     dialog, offered only while the cohort is active. The panel includes the
     form on first render; a 422 re-renders the form in place, and a save
-    answers 204 so the panel's own cohortChanged refresh shows the new name.
+    answers 200 with a toast so the panel's own cohortChanged refresh shows
+    the new name.
     """
 
     blocked_phrase = "change its name"
@@ -183,7 +185,7 @@ class EditCohortAction(RequiresActiveCohortMixin, EditAction):
                     cast("User", ctx.request.user),
                     details={"old": old_name, "new": cohort.name},
                 )
-        return response
+        return inline_save_response(ctx, response, "Name saved")
 
 
 class CohortStateAction(ConfirmAction):
