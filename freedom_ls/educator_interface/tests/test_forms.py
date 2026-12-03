@@ -15,8 +15,10 @@ from freedom_ls.educator_interface.forms import (
     AddStaffMemberForm,
     ChangeRoleForm,
     CohortCourseRegistrationForm,
+    CohortForm,
     CohortSetForm,
     EducatorReasonForm,
+    LearnerNameForm,
     LearnerPickerForm,
     SingleLearnerPickerForm,
     choice_error,
@@ -318,3 +320,13 @@ def test_registration_form_option_names_the_owner_of_a_shared_course(
     assert [label for value, label in form.fields["course"].choices if value] == [
         "Workplace Safety Essentials (Northwind Logistics)"
     ]
+
+
+@pytest.mark.parametrize("form_class", [CohortForm, LearnerNameForm])
+def test_name_forms_render_no_native_required_attribute(form_class):
+    """An empty submit must reach the server's 422 path. The forms used to
+    render `required`, so the browser's own bubble blocked the request and
+    the framework's error summary and field error never appeared."""
+    html = str(form_class())
+
+    assert "required" not in html
