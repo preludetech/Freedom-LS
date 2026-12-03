@@ -55,6 +55,7 @@ out of it on purpose.
   cohorts only, through `cohorts_visible_to` and `learners_visible_to`, scoped to the organisation.
 - **The lists do not depend on the policy's "notify educators" consequence.** That consequence
   raises a notification (spec 5). Whether a deadline counts as overdue is a matter of dates.
+- **Earlier runs are skipped**: since `sacaa-compliance-assessment-controls-7-course-restart` a learner can have several runs of a course, so the lists skip earlier runs through the `learner_progress` helper (`earlier_run_expression()`, `is_earlier_run`).
 
 ## Open until the spec
 
