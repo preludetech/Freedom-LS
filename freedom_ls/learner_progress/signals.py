@@ -33,6 +33,7 @@ from freedom_ls.content_engine.signals import (
 from freedom_ls.form_engine.enums import CompletionReason
 from freedom_ls.form_engine.models import FormProgress
 from freedom_ls.form_engine.signals import form_attempt_completed
+from freedom_ls.learner_management.learner_actions import restart_payload
 from freedom_ls.learner_management.models import (
     Cohort,
     CohortCourseRegistration,
@@ -445,28 +446,11 @@ def handle_registration_restarted(
     CourseProgress._base_manager.filter(
         earlier_run_expression(), learner=learner, course=course
     ).update(updated_at=timezone.now())
-    # Read through the reverse relation, which both registration kinds share.
-    previous_record_id = (
-        previous_registration.course_progress_records.filter(learner=learner)
-        .values_list("pk", flat=True)
-        .first()
-    )
     fire_webhook_event_on_commit(
         "registration.restarted",
         {
             **learner_webhook_payload(learner),
-            "course_id": str(course.pk),
-            "course_title": course.title,
-            "previous_registration_id": str(previous_registration.pk),
-            "previous_registration_kind": (
-                "learner"
-                if isinstance(previous_registration, LearnerCourseRegistration)
-                else "cohort"
-            ),
-            "previous_course_progress_id": (
-                str(previous_record_id) if previous_record_id is not None else None
-            ),
-            "registration_id": str(registration.pk),
+            **restart_payload(course, previous_registration, registration, learner),
             "course_progress_id": str(record.pk),
             "registered_at": registration.registered_at.isoformat(),
             "reason": reason,
