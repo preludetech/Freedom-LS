@@ -440,6 +440,11 @@ def handle_registration_restarted(
 
     record = ensure_course_progress_record(learner, course, registration)
     close_open_sittings_of_earlier_runs(learner, course)
+    # is_current_run is computed on read, so the earlier run's row would not
+    # otherwise come back to an integrator polling with updated_since.
+    CourseProgress._base_manager.filter(
+        earlier_run_expression(), learner=learner, course=course
+    ).update(updated_at=timezone.now())
     # Read through the reverse relation, which both registration kinds share.
     previous_record_id = (
         previous_registration.course_progress_records.filter(learner=learner)
