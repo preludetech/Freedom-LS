@@ -1,10 +1,10 @@
 # Webhooks
 
-_Last updated: 2026-11-24_
+_Last updated: 2026-12-03_
 
 ## Summary
 
-- FLS fires outbound webhooks on user registration, course registration and completion, and learner administration: learners added, deactivated or reactivated, cohort membership, and course registrations changed; and course pauses, resumes and deadline extensions. Each delivery carries a signed, tamper-detectable envelope.
+- FLS fires outbound webhooks on user registration, course registration and completion, and learner administration: learners added, deactivated or reactivated, cohort membership, and course registrations changed; course restarts; and course pauses, resumes and deadline extensions. Each delivery carries a signed, tamper-detectable envelope.
 - Endpoints authenticate either by HMAC signature in the [Standard Webhooks](https://www.standardwebhooks.com/) format, or through headers the integrator templates themselves.
 - Per-site secrets are encrypted at rest. `WEBHOOK_ENCRYPTION_SALT` is required in production and the application refuses to start without it.
 - Outbound URLs are SSRF-checked in production: HTTPS only, and no private, loopback, or link-local addresses.
@@ -20,13 +20,14 @@ Webhooks are an outbound data flow to third-party systems. These events ship by 
 - **Course completion** (`course.completed`). A learner completes every item in a course.
 - **Learner administration** (`learner.added`, `learner.deactivated`, `learner.reactivated`, `cohort_membership.added`, `cohort_membership.removed`). A learner is added to an organisation (the event says whether a new account was created), deactivated, reactivated, or added to or removed from a cohort. Moving a learner between cohorts sends a removal followed by an addition that share a move identifier, so a receiver can tell a move from two unrelated changes.
 - **Cohort course registration** (`cohort_registration.added`, `cohort_registration.reactivated`, `cohort_registration.deactivated`). A cohort is registered for a course, or its registration is reactivated or deactivated. These events name the cohort and course but no individual learner.
+- **Course restart** (`registration.restarted`). Staff restart a learner's course, starting a new [run](./learner-tracking.md#course-runs). The event names the learner and course, the previous and new registration, the reason staff gave and who did it. A restart sends only this event, not a deactivation or a registration-added event.
 - **Course pause and deadline extension** (`course.paused`, `course.resumed`, `deadline.extended`). Sent when a learner's course is paused or resumed or a deadline is extended. Nothing in the product can pause, resume or extend today, so these events are not sent (see [roadmap](./roadmap.md#deadlines)).
 
 The learner administration events come from the actions in [the educator interface](./educator-interface.md#learners), and fire whether the action ran from a web request or not. Every event type that the [audit log](./educator-interface.md#history) also records carries the same code and label there, so an integrator and an admin reading the history see one name for one change.
 
 Each delivery is an envelope carrying a unique event id, the event type, a UTC timestamp, and the details of what happened: who the learner is, and for the course events, which course.
 
-The course events also name the [organisation](./multi-tenancy-and-isolation.md#organisations) the learner is studying through, and identify which pass through the course the event concerns, so a receiver can pair a registration with the completion that follows it. A learner registered for the same course through two organisations produces two independent pairs.
+The course events also name the [organisation](./multi-tenancy-and-isolation.md#organisations) the learner is studying through, and identify which pass through the course the event concerns, so a receiver can pair a registration with the completion that follows it. A learner registered for the same course through two organisations produces two independent pairs. A registration id identifies one run of a course, not a learner and course pair: after a restart the learner has a new registration id for the same course.
 
 Receivers should key on the envelope id for their own idempotency.
 

@@ -1,6 +1,6 @@
 # Cohort Reports
 
-_Last updated: 2026-11-28_
+_Last updated: 2026-12-03_
 
 ## Summary
 
@@ -75,7 +75,7 @@ See [admin interface](./admin-interface.md#cohort-progress-reports) for the admi
 
 **Reports follow the current question, not the version a learner saw.** A report counts answers against the question as it reads now, so after a question is revised partway through a cohort's run, one row can mix answers given to the earlier and the revised wording. See [learner tracking](./learner-tracking.md) for how question versions are recorded.
 
-**Individually registered courses are not covered.** Only the cohort's own course registrations appear; a course a learner joined on their own is absent from the report. Within a covered course, the completion figures, quiz attempts and at-risk flags reflect only the work done under the cohort's own registration — the same learner's activity through a registration of their own, or through another organisation, is not folded in.
+**Individually registered courses are not covered.** Only the cohort's own course registrations appear; a course a learner joined on their own is absent from the report. Within a covered course, the completion figures, quiz attempts and at-risk flags reflect only the work done under the cohort's own registration — the same learner's activity through a registration of their own, or through another organisation, is not folded in. A learner restarted out of the cohort's run stays in the report, marked as a staff restart, and is reported on their new run only; their earlier run's progress, quiz scores and first attempts are left out. See [course runs](./learner-tracking.md#course-runs).
 
 **Deadlines are not shown.** Deadlines are a live-tracking concept and a point-in-time PDF is deliberately not where they belong.
 
