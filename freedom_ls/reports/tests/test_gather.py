@@ -3623,6 +3623,23 @@ class TestEarlierRunsInLearnerCourseDetails:
         assert detail.run.course_has_several_runs is False
         assert detail.run.number == 1
 
+    def test_a_course_held_individually_and_through_a_cohort_has_one_run_each(
+        self, mock_site_context
+    ) -> None:
+        individual: LearnerCourseRegistration = LearnerCourseRegistrationFactory()
+        learner = individual.learner
+        cohort = CohortFactory(organisation=learner.organisation)
+        CohortMembershipFactory(cohort=cohort, learner=learner)
+        through_cohort: CohortCourseRegistration = CohortCourseRegistrationFactory(
+            cohort=cohort, course=individual.course
+        )
+
+        details = gather_learner_course_details(
+            learner, [individual, through_cohort], learner.site_id
+        )
+
+        assert [d.run.course_has_several_runs for d in details] == [False, False]
+
 
 @pytest.mark.django_db
 class TestActiveRegistrationsAreCurrentRuns:

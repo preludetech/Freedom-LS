@@ -1091,15 +1091,6 @@ def _run_labels(
     registrations = [*current, *earlier]
     current_ids = {registration.pk for registration in current}
     numbers = run_numbers(registrations)
-    run_count_by_course: dict[UUID, int] = defaultdict(int)
-    for registration in registrations:
-        run_count_by_course[registration.course_id] += 1
-    several_courses = {
-        registration.course_id
-        for registration in registrations
-        if numbers[registration.pk] > 1
-        or run_count_by_course[registration.course_id] > 1
-    } | {registration.course_id for registration in earlier}
     followed_at: dict[UUID, datetime] = {}
     for registration in [*registrations, *restart_registrations]:
         if isinstance(registration, LearnerCourseRegistration):
@@ -1109,6 +1100,18 @@ def _run_labels(
             )
             if previous_id is not None:
                 followed_at[previous_id] = registration.registered_at
+    # Only a restart makes a second run. A course held both individually and
+    # through a cohort, with no restart, is one run listed twice.
+    several_courses = {
+        registration.course_id
+        for registration in registrations
+        if numbers[registration.pk] > 1
+        or registration.pk in followed_at
+        or (
+            isinstance(registration, LearnerCourseRegistration)
+            and registration.superseded_at is not None
+        )
+    } | {registration.course_id for registration in earlier}
     labels: dict[UUID, RunLabel] = {}
     for registration in registrations:
         if isinstance(registration, LearnerCourseRegistration):
