@@ -1406,7 +1406,19 @@ def test_the_learners_bar_promotes_four_actions_and_lists_the_rest_with_the_dest
         "Reactivate",
         "Register for a course",
     ]
-    assert labels("fieldset > span [role='menu'] button[formaction]") == [
+    menu = "fieldset > span [role='menu'] button[formaction]"
+    # From lg up the menu holds the rest; between md and lg the four promoted
+    # actions join it first, since the bar's own buttons give them up there.
+    assert labels(f"{menu}:not(.lg\\:hidden)") == [
+        "Deactivate a course registration",
+        "Resend setup email",
+        "Remove from cohort",
+    ]
+    assert labels(menu) == [
+        "Add to cohort",
+        "Deactivate",
+        "Reactivate",
+        "Register for a course",
         "Deactivate a course registration",
         "Resend setup email",
         "Remove from cohort",
