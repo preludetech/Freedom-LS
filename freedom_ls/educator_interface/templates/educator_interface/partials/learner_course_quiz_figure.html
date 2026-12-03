@@ -1,0 +1,7 @@
+{% load data_table_tags %}
+{% comment %}
+A figure cell of the Quiz results table (Attempts, Best, Pass mark). An
+attempt row has none of these, so its cell is left empty, with no dash.
+Required context: object (QuizResultRow), column.
+{% endcomment %}
+{{ object|getattr_str:column.attr }}

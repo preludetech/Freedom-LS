@@ -1,0 +1,31 @@
+{% load educator_tags %}
+
+{% comment %}
+The course title and the learner are the drawer's heading and subtitle, so
+the rows start at the learner's status on the course.
+Required context: detail (LearnerCourseDetail).
+{% endcomment %}
+<c-panel-definition-list columns="2">
+    <c-panel-definition-row label="Status" class="col-span-2">
+        {% include "educator_interface/partials/learner_badges.html" with completion_percentage=detail.completion_percentage flags=detail.flags %}
+    </c-panel-definition-row>
+    <c-panel-definition-row label="Progress">{{ detail.completion_percentage }}%</c-panel-definition-row>
+    <c-panel-definition-row label="Items completed">{{ detail.completed_item_count }} of {{ detail.total_item_count }}</c-panel-definition-row>
+    <c-panel-definition-row label="Quizzes passed">{{ detail.passed_quiz_count }} of {{ detail.passable_quiz_count }}</c-panel-definition-row>
+    <c-panel-definition-row label="Last completed">
+        {% if detail.last_completed_at %}{{ detail.last_completed_title }}, <c-date :value="detail.last_completed_at" />{% else %}Nothing completed yet{% endif %}
+    </c-panel-definition-row>
+    <c-panel-definition-row label="Quiz results" class="col-span-2">
+        {% if detail.quiz_results %}
+            <c-panel-list>
+                {% for quiz in detail.quiz_results %}
+                    <c-panel-list-row :title="quiz.title" detail="{% if quiz.latest_percentage is not None %}Latest {{ quiz.latest_percentage }}%{% endif %}" data-testid="quick-view-quiz">
+                        {% if quiz.passed is not None %}{% passed_badge quiz.passed as verdict %}<c-panel-status-badge :badge="verdict" />{% endif %}
+                    </c-panel-list-row>
+                {% endfor %}
+            </c-panel-list>
+        {% else %}
+            No quiz attempts yet
+        {% endif %}
+    </c-panel-definition-row>
+</c-panel-definition-list>

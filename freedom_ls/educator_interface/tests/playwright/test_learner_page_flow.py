@@ -45,6 +45,7 @@ from freedom_ls.reports.tests.helpers import (
 )
 from freedom_ls.tests.playwright_helpers import (
     QA_VIEWPORTS,
+    assert_canvas_holds_only_boxes,
     assert_no_horizontal_overflow,
     assert_no_space_below_field_row,
 )
@@ -135,7 +136,7 @@ def test_opening_a_learner_and_their_courses_tab(
         )
 
 
-def test_the_courses_tab_card_with_an_attempts_table_fits_every_viewport(
+def test_the_learner_course_page_fits_every_viewport_with_a_quiz_open(
     live_server: LiveServer,
     educator_logged_in_page: Page,
     educator_user: AbstractBaseUser,
@@ -162,27 +163,29 @@ def test_the_courses_tab_card_with_an_attempts_table_fits_every_viewport(
         page.set_viewport_size(viewport)
         page.goto(
             interface_url(
-                live_server, organisation.slug, f"learners/{learner.pk}/__tabs/courses"
+                live_server, organisation.slug, f"learner-courses/{record.pk}"
             )
         )
-        expect(
-            page.get_by_text("1 of 1", exact=True).locator("visible=true")
-        ).to_be_visible()
-        # The table and the card list both hold the verdict; one is hidden.
-        expect(
-            page.get_by_text("Passed", exact=True).locator("visible=true")
-        ).to_be_visible()
+        expect(page.locator("#instance-title")).to_have_text("Algebra")
+        # The table and the card list both hold the quiz; one is hidden.
+        attempt = page.get_by_text("Attempt 1", exact=True).locator("visible=true")
+        expect(attempt).to_have_count(0)
+        page.get_by_role("button", name="Unit quiz").locator("visible=true").click()
+        expect(attempt).to_be_visible()
+        assert_canvas_holds_only_boxes(page)
         assert_no_horizontal_overflow(page)
 
 
-def test_an_attempt_opens_from_the_courses_tab_to_its_paper_and_back(
+def test_an_attempt_opens_from_the_learner_course_page_to_its_paper_and_back(
     live_server: LiveServer,
     educator_logged_in_page: Page,
     educator_user: AbstractBaseUser,
 ) -> None:
-    """The attempt number opens the quick view with the score; its link opens
-    the full review with the paper; the back link returns to the Courses tab;
-    and a phone does not overflow with the quick view open."""
+    """The course name on the Courses tab opens the learner course page; an
+    attempt under its quiz opens the quick view with the score; its link opens
+    the full review with the paper; the back link returns to the learner
+    course page, and that page's to the Courses tab; and a phone does not
+    overflow with the quick view open."""
     page = educator_logged_in_page
     organisation = OrganisationFactory(name="Org A")
     learner = LearnerFactory(
@@ -233,6 +236,9 @@ def test_an_attempt_opens_from_the_courses_tab_to_its_paper_and_back(
         live_server, organisation.slug, f"learners/{learner.pk}/__tabs/courses"
     )
     page.goto(courses_url)
+    page.get_by_role("link", name="Algebra", exact=True).locator("visible=true").click()
+    expect(page.locator("#instance-title")).to_have_text("Algebra")
+    page.get_by_role("button", name="Unit quiz").locator("visible=true").click()
     quick_view = page.locator("#quick-view")
     attempt_link = (
         page.get_by_role("link", name="Attempt 1 of Unit quiz")
@@ -244,12 +250,21 @@ def test_an_attempt_opens_from_the_courses_tab_to_its_paper_and_back(
 
     page.set_viewport_size(QA_VIEWPORTS[0])
     assert_no_horizontal_overflow(page)
-    # The attempt number was an inline digit about 9x22px: too small to tap.
-    box = attempt_link.bounding_box()
+    # A phone shows the quizzes as cards, which open on their own chevron.
+    # The quick view's sheet may cover it, so the click is sent to the button.
+    page.get_by_role("button", name="Unit quiz").locator("visible=true").evaluate(
+        "button => button.click()"
+    )
+    # An attempt trigger at its text height is too small to tap on a phone.
+    box = (
+        page.get_by_role("link", name="Attempt 1 of Unit quiz")
+        .locator("visible=true")
+        .first.bounding_box()
+    )
     assert box is not None
     size = f"{box['width']}x{box['height']}"
-    assert box["width"] >= 44, f"attempt number trigger is {size} on a phone"
-    assert box["height"] >= 44, f"attempt number trigger is {size} on a phone"
+    assert box["width"] >= 44, f"attempt trigger is {size} on a phone"
+    assert box["height"] >= 44, f"attempt trigger is {size} on a phone"
     page.set_viewport_size({"width": 1280, "height": 800})
 
     expect(quick_view.get_by_role("link", name="Open full review")).to_have_count(0)
@@ -257,7 +272,7 @@ def test_an_attempt_opens_from_the_courses_tab_to_its_paper_and_back(
     expect(page.get_by_role("heading", name="Unit quiz, attempt 1")).to_be_visible()
     # Closing the drawer used to focus the attempt number, which scrolled the
     # page so the back link sat under the sticky header.
-    back_link = page.get_by_role("link", name="Back to Ada Lovelace")
+    back_link = page.get_by_role("link", name="Back to Algebra")
     expect(back_link).to_be_in_viewport()
     assert page.evaluate("window.scrollY") == 0
     expect(page.get_by_text("What is two plus two?")).to_be_visible()
@@ -287,7 +302,10 @@ def test_an_attempt_opens_from_the_courses_tab_to_its_paper_and_back(
     )
 
     back_link.click()
-    expect(page.get_by_text("Algebra")).to_be_visible()
+    expect(page.locator("#instance-title")).to_have_text("Algebra")
+    expect(page.get_by_text("Quiz results")).to_be_visible()
+    page.get_by_role("link", name="Back to Ada Lovelace").click()
+    expect(page.locator("#instance-title")).to_have_text("Ada Lovelace")
     expect(
         page.get_by_text("1 of 1", exact=True).locator("visible=true")
     ).to_be_visible()

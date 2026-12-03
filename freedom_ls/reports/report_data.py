@@ -89,6 +89,15 @@ class QuizResult:
     # latest_* fields above are read from, so the two cannot disagree.
     attempts: list[QuizAttempt]
 
+    @property
+    def best_percentage(self) -> int | None:
+        """The highest percentage among the attempts, or None when none of
+        them has a score to read."""
+        return max(
+            (a.percentage for a in self.attempts if a.percentage is not None),
+            default=None,
+        )
+
 
 @dataclasses.dataclass(frozen=True)
 class CorrectOption:
@@ -188,6 +197,13 @@ class LearnerCourseDetail:
     last_completed_at: datetime | None
     flags: list[AtRiskFlag]
     progress_status: ProgressStatus
+    # The registration's course progress record, or None when the learner
+    # has not started the course and so has none.
+    course_progress_id: UUID | None = None
+    # Of the course's live quizzes that have a pass mark: how many there are,
+    # and how many the learner's latest attempt passed.
+    passable_quiz_count: int = 0
+    passed_quiz_count: int = 0
 
 
 @dataclasses.dataclass(frozen=True)

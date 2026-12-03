@@ -1,0 +1,436 @@
+"""The learner course page: one learner on one course.
+
+The page is keyed by the course progress record. It is reached from the
+course name on the learner's Courses tab, so the section has no list and
+stays out of the menu.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Sequence
+from dataclasses import dataclass
+from datetime import datetime
+from typing import Literal, cast
+
+from panel_framework.panels import DataTablePanel, Panel, PanelStack
+from panel_framework.quick_view import QuickView
+from panel_framework.tables import BadgeColumn, Column, DataTable
+from panel_framework.views import InstanceView, ListViewConfig, StatusBadge
+
+from django.db.models import Model
+from django.http import HttpRequest
+
+from freedom_ls.content_engine.models import Course
+from freedom_ls.educator_interface.exceptions import OrganisationScopeDenied
+from freedom_ls.educator_interface.panels.common.request import (
+    OrganisationScopedRequest,
+    OrganisationSectionConfig,
+)
+from freedom_ls.educator_interface.panels.learner.quick_view import (
+    visible_registrations_with_progress,
+)
+from freedom_ls.educator_interface.panels.learner.quiz_attempt import (
+    openable_sitting_ids,
+)
+from freedom_ls.educator_interface.paths import interface_path
+from freedom_ls.learner_management.models import Learner
+from freedom_ls.learner_management.queries import learners_visible_to
+from freedom_ls.learner_progress.models import CourseProgress
+from freedom_ls.learner_progress.queries import LearnerRegistrationProgress
+from freedom_ls.reports.gather import gather_learner_course_details
+from freedom_ls.reports.report_data import (
+    CompletedItem,
+    LearnerCourseDetail,
+    QuizResult,
+)
+
+__all__ = [
+    "LearnerCourseCompletedItemsPanel",
+    "LearnerCourseConfig",
+    "LearnerCourseFacts",
+    "LearnerCourseFiguresPanel",
+    "LearnerCourseInstanceView",
+    "LearnerCourseQuickView",
+    "LearnerCourseQuizResultsPanel",
+    "LearnerCourseQuizTable",
+    "LearnerCourseStack",
+    "QuizResultRow",
+    "learner_course_facts",
+    "quiz_result_rows",
+]
+
+
+@dataclass(frozen=True)
+class LearnerCourseFacts:
+    """What every part of the page reads: who, on which course, through
+    which registration, and the figures gathered for that registration."""
+
+    learner: Learner
+    course: Course
+    cohort_name: str | None
+    detail: LearnerCourseDetail
+    # The registrations the learner's Courses tab shows this educator, kept
+    # so the attempts check does not load them again.
+    shown: Sequence[LearnerRegistrationProgress]
+
+
+_FACTS_CACHE_ATTR = "_learner_course_facts_cache"
+
+
+def learner_course_facts(
+    record: CourseProgress, request: OrganisationScopedRequest
+) -> LearnerCourseFacts | None:
+    """The page's facts, or None when this educator may not open the record:
+    its learner is not one they see in this organisation, or its registration
+    is not among those the learner's Courses tab shows them.
+
+    Cached on the record, so the authorisation, header, panels and quick view
+    of one request share a single lookup.
+    """
+    if _FACTS_CACHE_ATTR in record.__dict__:
+        return cast("LearnerCourseFacts | None", record.__dict__[_FACTS_CACHE_ATTR])
+    record.__dict__[_FACTS_CACHE_ATTR] = facts = _load_facts(record, request)
+    return facts
+
+
+def _load_facts(
+    record: CourseProgress, request: OrganisationScopedRequest
+) -> LearnerCourseFacts | None:
+    learner = (
+        learners_visible_to(request.user, request.organisation, include_inactive=True)
+        .select_related("user", "organisation")
+        .filter(pk=record.learner_id)
+        .first()
+    )
+    if learner is None:
+        return None
+    registration_id = record.cohort_registration_id or record.learner_registration_id
+    shown = visible_registrations_with_progress(learner, request)
+    entry = next(
+        (entry for entry in shown if entry.registration.pk == registration_id), None
+    )
+    if entry is None:
+        return None
+    (detail,) = gather_learner_course_details(
+        learner, [entry.registration], learner.site_id
+    )
+    return LearnerCourseFacts(
+        learner=learner,
+        course=entry.course,
+        cohort_name=detail.cohort_name,
+        detail=detail,
+        shown=shown,
+    )
+
+
+def _facts(instance: Model | None, request: HttpRequest) -> LearnerCourseFacts:
+    """The facts of a record that passed `authorise_instance`."""
+    facts = learner_course_facts(
+        cast(CourseProgress, instance), cast(OrganisationScopedRequest, request)
+    )
+    if facts is None:
+        raise OrganisationScopeDenied
+    return facts
+
+
+def _authorised_facts(instance: Model) -> LearnerCourseFacts:
+    """The facts `authorise_instance` cached on the record, for the page
+    header, which has no request to load them with. Raises ValueError for a
+    record that never passed `authorise_instance`."""
+    facts = instance.__dict__.get(_FACTS_CACHE_ATTR)
+    if not isinstance(facts, LearnerCourseFacts):
+        raise ValueError(f"Course progress record {instance.pk} was not authorised")
+    return facts
+
+
+def _percentage_text(percentage: int | None) -> str:
+    return "" if percentage is None else f"{percentage}%"
+
+
+@dataclass(frozen=True)
+class QuizResultRow:
+    """One row of the Quiz results table: a quiz, or one attempt at it. A
+    quiz row holds its attempts in `children`, oldest first."""
+
+    kind: Literal["quiz", "attempt"]
+    title: str
+    # The percentage the Latest column shows: the latest attempt's for a
+    # quiz, its own for an attempt.
+    percentage: int | None
+    completed_at: datetime | None
+    passed: bool | None
+    attempt_count: str = ""
+    best: str = ""
+    pass_mark: str = ""
+    # An attempt's marks, shown beside its percentage.
+    score: int | None = None
+    max_score: int | None = None
+    # The attempt review page, empty when the educator may not open it.
+    attempt_url: str = ""
+    quiz_title: str = ""
+    children: tuple[QuizResultRow, ...] = ()
+
+    @property
+    def percentage_text(self) -> str:
+        text = _percentage_text(self.percentage)
+        if text and self.score is not None and self.max_score is not None:
+            return f"{text} ({self.score}/{self.max_score})"
+        return text
+
+
+def _quiz_row(quiz: QuizResult, attempt_urls: dict[object, str]) -> QuizResultRow:
+    return QuizResultRow(
+        kind="quiz",
+        title=quiz.title,
+        percentage=quiz.latest_percentage,
+        completed_at=quiz.completed_at,
+        passed=quiz.passed,
+        attempt_count=str(quiz.attempt_count),
+        best=_percentage_text(quiz.best_percentage),
+        pass_mark=(
+            "None" if quiz.pass_percentage is None else f"{quiz.pass_percentage}%"
+        ),
+        children=tuple(
+            QuizResultRow(
+                kind="attempt",
+                title=f"Attempt {attempt.attempt_number}",
+                percentage=attempt.percentage,
+                completed_at=attempt.completed_at,
+                passed=attempt.passed,
+                score=attempt.score,
+                max_score=attempt.max_score,
+                attempt_url=attempt_urls.get(attempt.form_progress_id, ""),
+                quiz_title=quiz.title,
+            )
+            for attempt in quiz.attempts
+        ),
+    )
+
+
+def quiz_result_rows(
+    facts: LearnerCourseFacts, request: OrganisationScopedRequest
+) -> list[QuizResultRow]:
+    """One row per quiz the learner has attempted, a quiz whose latest
+    attempt failed first, each holding its attempts."""
+    quizzes = facts.detail.quiz_results
+    openable = openable_sitting_ids(
+        request,
+        [attempt.form_progress_id for quiz in quizzes for attempt in quiz.attempts],
+        shown_registrations={facts.learner.pk: facts.shown},
+    )
+    attempt_urls: dict[object, str] = {
+        pk: interface_path(request.organisation, f"quiz-attempts/{pk}")
+        for pk in openable
+    }
+    # A stable sort: quizzes keep the course's order within each group.
+    ordered = sorted(quizzes, key=lambda quiz: quiz.passed is not False)
+    return [_quiz_row(quiz, attempt_urls) for quiz in ordered]
+
+
+def _result_badge(row: object) -> StatusBadge | None:
+    passed = cast(QuizResultRow, row).passed
+    if passed is None:
+        return None
+    return (
+        StatusBadge("success", "Passed") if passed else StatusBadge("error", "Failed")
+    )
+
+
+class LearnerCourseFiguresPanel(Panel):
+    """The status and at-risk badges the Courses tab row shows, above the
+    course's four figures."""
+
+    model = CourseProgress
+    title = "Progress"
+    template_name = "educator_interface/panels/learner_course_figures.html"
+
+    def get_context_data(self) -> dict[str, object]:
+        return {
+            **super().get_context_data(),
+            "detail": _facts(self.instance, self.request).detail,
+        }
+
+
+class LearnerCourseQuizTable(DataTable):
+    has_child_rows = True
+    child_rows_collapsed = True
+    cards_when_narrow = True
+    card_template_name = "educator_interface/partials/learner_course_quiz_card.html"
+    noun = "quizzes"
+    noun_singular = "quiz"
+    empty_message = "No quiz attempts yet."
+
+    @staticmethod
+    def get_columns() -> list[Column]:
+        text = "educator_interface/partials/learner_course_quiz_figure.html"
+        return [
+            Column(
+                header="Quiz",
+                template_name="educator_interface/partials/learner_course_quiz_title.html",
+                card="primary",
+            ),
+            Column(
+                header="Attempts",
+                template_name=text,
+                attr="attempt_count",
+                cell_class="tabular-nums",
+            ),
+            Column(
+                header="Best",
+                template_name=text,
+                attr="best",
+                cell_class="tabular-nums",
+            ),
+            Column(
+                header="Latest",
+                template_name="educator_interface/partials/learner_course_quiz_latest.html",
+                cell_class="whitespace-nowrap tabular-nums",
+            ),
+            Column(
+                header="Pass mark",
+                template_name=text,
+                attr="pass_mark",
+                cell_class="whitespace-nowrap tabular-nums",
+            ),
+            BadgeColumn(
+                header="Result",
+                template_name="cotton/data-table-cells/badge.html",
+                badge=_result_badge,
+            ),
+        ]
+
+    @staticmethod
+    def get_child_rows(row: object) -> Sequence[object]:
+        return cast(QuizResultRow, row).children
+
+    @staticmethod
+    def get_row_label(row: object) -> str:
+        return cast(QuizResultRow, row).title
+
+
+class LearnerCourseQuizResultsPanel(DataTablePanel):
+    """One row per quiz, its attempts collapsed under it."""
+
+    model = CourseProgress
+    title = "Quiz results"
+    data_table = LearnerCourseQuizTable
+    table_key = "learner_course_quizzes"
+
+    def get_row_sequence(self, request: HttpRequest) -> Sequence[object]:
+        return quiz_result_rows(
+            _facts(self.instance, request), cast(OrganisationScopedRequest, request)
+        )
+
+
+def _completed_at(item: CompletedItem) -> datetime:
+    return item.completed_at
+
+
+class LearnerCourseCompletedItemsTable(DataTable):
+    noun = "completed items"
+    noun_singular = "completed item"
+    empty_message = "Nothing completed yet."
+
+    @staticmethod
+    def get_columns() -> list[Column]:
+        return [
+            Column(
+                header="Item",
+                template_name="cotton/data-table-cells/text.html",
+                attr="title",
+                card="primary",
+            ),
+            Column(
+                header="Completed",
+                template_name="cotton/data-table-cells/date.html",
+                attr="completed_at",
+                cell_class="whitespace-nowrap",
+            ),
+        ]
+
+    @staticmethod
+    def get_row_label(row: object) -> str:
+        return str(getattr(row, "title", ""))
+
+
+class LearnerCourseCompletedItemsPanel(DataTablePanel):
+    """What the learner has completed on the course, newest first."""
+
+    model = CourseProgress
+    title = "Completed items"
+    data_table = LearnerCourseCompletedItemsTable
+    table_key = "learner_course_completed"
+
+    def get_row_sequence(self, request: HttpRequest) -> Sequence[object]:
+        items = _facts(self.instance, request).detail.completed_items
+        return sorted(items, key=_completed_at, reverse=True)
+
+
+class LearnerCourseStack(PanelStack):
+    title = "Learner course"
+    children = {
+        "figures": LearnerCourseFiguresPanel,
+        "quizzes": LearnerCourseQuizResultsPanel,
+        "completed": LearnerCourseCompletedItemsPanel,
+    }
+
+
+def _registration_text(facts: LearnerCourseFacts) -> str:
+    """Who the page is about and how they hold the course."""
+    name = facts.learner.user.display_name
+    if facts.cohort_name:
+        return f"{name} · via {facts.cohort_name}"
+    return f"{name} · Individual registration"
+
+
+class LearnerCourseInstanceView(InstanceView):
+    panel = LearnerCourseStack
+
+    def get_subtitle(self) -> str:
+        facts = _authorised_facts(self.instance)
+        subtitle = _registration_text(facts)
+        shared_by = facts.course.shared_by(facts.learner.organisation)
+        return f"{subtitle} · Shared by {shared_by}" if shared_by else subtitle
+
+
+class LearnerCourseQuickView(QuickView):
+    """The course's figures and each quiz's latest result at a glance. The
+    header's "Open full page" icon is its one link to the page."""
+
+    template_name = "educator_interface/quick_views/learner_course.html"
+
+    def get_title(self) -> str:
+        return _facts(self.instance, self.request).course.title
+
+    def get_subtitle(self) -> str:
+        return _registration_text(_facts(self.instance, self.request))
+
+    def get_context_data(self) -> dict[str, object]:
+        return {"detail": _facts(self.instance, self.request).detail}
+
+
+class LearnerCourseConfig(OrganisationSectionConfig, ListViewConfig):
+    url_name = "learner-courses"
+    menu_label = "Learner courses"
+    model = CourseProgress
+    list_view = None
+    in_menu = False
+    instance_view = LearnerCourseInstanceView
+    quick_view = LearnerCourseQuickView
+
+    @classmethod
+    def authorise_instance(cls, request: HttpRequest, instance: Model) -> None:
+        _facts(instance, request)
+
+    @classmethod
+    def get_instance_label(cls, instance: Model) -> str:
+        return cast(CourseProgress, instance).course.title
+
+    @classmethod
+    def get_back_link(cls, request: HttpRequest, instance: Model) -> tuple[str, str]:
+        learner = _facts(instance, request).learner
+        organisation = cast(OrganisationScopedRequest, request).organisation
+        return (
+            f"Back to {learner.user.display_name}",
+            interface_path(organisation, f"learners/{learner.pk}/__tabs/courses"),
+        )

@@ -40,6 +40,7 @@ from freedom_ls.learner_progress.factories import (
     CourseFormAttemptFactory,
     CourseProgressFactory,
 )
+from freedom_ls.learner_progress.models import CourseProgress
 from freedom_ls.organisations.models import Organisation
 
 SECTIONS = list(sections_by_url_name(interface_config).values())
@@ -103,6 +104,11 @@ def _seed_instance(
             form_progress__completed_time=timezone.now(),
         )
         return cast(Model, attempt.form_progress)
+    if model is CourseProgress:
+        return cast(
+            Model,
+            CourseProgressFactory(learner=LearnerFactory(organisation=organisation)),
+        )
     raise NotImplementedError(
         f"interface_walk has no instance seeder for {model}; "
         "add one alongside the new config."
