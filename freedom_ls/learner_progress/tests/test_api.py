@@ -23,8 +23,10 @@ from freedom_ls.tests.app_guards import app_not_installed
 if app_not_installed("freedom_ls.api"):
     pytest.skip("freedom_ls.api not installed", allow_module_level=True)
 
+from freedom_ls.accounts.factories import UserFactory
 from freedom_ls.api.scopes import ApiScope
 from freedom_ls.api.tests.helpers import bearer_auth_for, collect_pages, query_count
+from freedom_ls.learner_management.learner_actions import restart_course
 from freedom_ls.learner_progress.factories import (
     CourseProgressFactory,
     TopicProgressFactory,
@@ -419,6 +421,25 @@ def test_a_closed_cohort_run_is_listed_as_an_earlier_run(
     row = _row_for(client, auth, record)
 
     assert _run_fields(row) == (False, "registered", None, None)
+
+
+@pytest.mark.parametrize(
+    "make_record", [learner_registration_record, cohort_registration_record]
+)
+def test_a_restart_re_emits_the_earlier_run_under_updated_since(
+    client: APIClient,
+    auth: dict[str, str],
+    make_record: Callable[[], CourseProgress],
+) -> None:
+    record = make_record()
+    set_updated_at(record, datetime(2020, 1, 1, tzinfo=UTC))
+
+    restart_course(record.learner, record.course, actor=UserFactory(), reason="Again")
+
+    rows = client.get(reverse(LIST_URL_NAME), SINCE, headers=auth).json()["results"]
+    assert {row["id"]: row["is_current_run"] for row in rows}.get(
+        str(record.pk)
+    ) is False
 
 
 def test_the_restart_run_names_the_individual_registration_it_replaced(
