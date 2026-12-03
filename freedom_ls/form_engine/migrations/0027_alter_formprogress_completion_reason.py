@@ -6,7 +6,7 @@ from django.db import migrations, models
 class Migration(migrations.Migration):
 
     dependencies = [
-        ('freedom_ls_form_engine', '0024_form_retry_wait_minutes'),
+        ('freedom_ls_form_engine', '0026_rename_presence_interval_seconds_form_presence_timeout_seconds'),
     ]
 
     operations = [
