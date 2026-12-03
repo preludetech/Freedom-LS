@@ -423,7 +423,7 @@ Manifestations: 3.12 tablet.
 | B1 | Bulk confirm puts "Choose a cohort first." after the selection count, not under the picker | **FIXED** (commit: package dffa49e) |
 | B2 | Staff quick view shows "Open full page", which leads back to the Staff list | **FIXED** (commit: package a926524, FLS 4eaa3ab69) |
 | B3 | Dashboard attention row puts the learner's quick-view trigger at the far right, not beside the name | **FIXED** (commit: package 94cc6a9, FLS ebda51b2f) |
-| B4 | Selection bar is taller than the toolbar it replaces at 375 and 768 | **UNRESOLVED** (reason: needs a UX decision. With four promoted actions plus More, the bar cannot fit at the toolbar's height on narrow widths. Either move actions into More below some width, or drop the "at the toolbar's height" rule there.) |
+| B4 | Selection bar is taller than the toolbar it replaces at 375 and 768 | **FIXED** (commit: package a907eb5) — Selection bar is taller than the toolbar it replaces at 375 and 768 — after the fix: ![](screenshots/fixed/b4_selection_bar_tablet_768.png) ![](screenshots/fixed/b4_selection_bar_mobile_375.png) ![](screenshots/fixed/b4_selection_bar_desktop_1920.png) |
 | B5 | Audit log and History tables scroll sideways at 768 instead of switching to cards | **FIXED** (commit: 1053f3108) |
 | B6 | Staff card truncates the member's name and email at 768 | **FIXED** (commit: 09f9d1744) |
 | — | Test run after the fixes (cf9d5335b..HEAD: 2377 passed, 1 failed) | **FIXED** (commit: c08feda81) — test run after the fixes: test_audit_log_flow[chromium]. Its When/Who table checks moved from 768px, where the log now correctly shows cards, to 1280px, with the assertions unchanged. |
@@ -458,4 +458,4 @@ Also not run at tablet and mobile: 9.15 and 9.16, which are not layout tests and
 - The mobile 4.7 screenshot shows the result, not the lock; the lock was confirmed in the DOM. At desktop the screenshot that landed after the run ended (05-01-36) is not referenced.
 - With the dev ImmediateBackend, a "runs in the background" bulk action over 500 rows runs during the request (about 6s at desktop).
 
-status: ok · reason: 6 bugs — 5 fixed, 1 unresolved; report rendered, screenshots verified
+status: ok · reason: 6 bugs — 6 fixed, 0 unresolved; report rendered, screenshots verified
