@@ -45,6 +45,8 @@ def package_repo(tmp_path: Path) -> Path:
 def source_link_script(
     child_env: dict[str, str], cwd: Path
 ) -> subprocess.CompletedProcess[str]:
+    # Developers often export UV_NO_SYNC in their shell; the echo must show only the script's export.
+    child_env = {k: v for k, v in child_env.items() if k != "UV_NO_SYNC"}
     return subprocess.run(  # noqa: S603
         [
             "/bin/sh",
