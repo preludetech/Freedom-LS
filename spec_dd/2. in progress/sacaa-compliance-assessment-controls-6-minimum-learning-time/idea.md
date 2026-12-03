@@ -32,6 +32,7 @@ The regulation says: "with the exception of timed modules trainees must be given
 - Reference topics (`course_reference_topic`) write no progress and stay outside both rules.
 - Educators see learning time per item and per course in the existing learner progress views.
 - `sacaa-compliance-assessment-controls-4-inactivity-auto-exit` owns the activity signal and the auto exit. This spec only reads it.
+- Since `sacaa-compliance-assessment-controls-7-course-restart` a learner can have several runs of a course, so its readers skip earlier runs through the `learner_progress` helper (`earlier_run_expression()`, `is_earlier_run`).
 
 ## Open until the spec
 
