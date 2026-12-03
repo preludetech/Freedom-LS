@@ -419,20 +419,22 @@ class CourseAlreadyRestartedError(CourseRestartError):
     """The run the caller meant to restart is no longer the current one."""
 
 
-def _restart_details(
+def restart_payload(
     course: Course,
     previous: LearnerCourseRegistration | CohortCourseRegistration,
     registration: LearnerCourseRegistration,
     learner: Learner,
 ) -> dict[str, JSONValue]:
-    # Ids and labels only. The earlier record is read through the reverse
-    # relation so this app never imports learner_progress.
+    """The fields a restart's audit entry and its webhook share: the course,
+    the run closed and the run started, as ids and labels."""
+    # The earlier record is read through the reverse relation so this app
+    # never imports learner_progress.
     previous_record_id = (
         previous.course_progress_records.filter(learner=learner)
         .values_list("pk", flat=True)
         .first()
     )
-    details: dict[str, JSONValue] = {
+    return {
         "course_id": str(course.pk),
         "course_title": course.title,
         "previous_registration_id": str(previous.pk),
@@ -444,6 +446,15 @@ def _restart_details(
         ),
         "registration_id": str(registration.pk),
     }
+
+
+def _restart_details(
+    course: Course,
+    previous: LearnerCourseRegistration | CohortCourseRegistration,
+    registration: LearnerCourseRegistration,
+    learner: Learner,
+) -> dict[str, JSONValue]:
+    details = restart_payload(course, previous, registration, learner)
     if isinstance(previous, CohortCourseRegistration):
         details["cohort_id"] = str(previous.cohort_id)
         details["cohort_name"] = previous.cohort.name
