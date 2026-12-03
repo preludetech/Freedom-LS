@@ -1,12 +1,13 @@
 # Educator Interface
 
-_Last updated: 2026-12-01_
+_Last updated: 2026-12-03_
 
 ## Summary
 
 - Educators work in one panel scoped to one organisation at a time, with Dashboard, Cohorts, Learners and Courses under Teaching, and Staff and Audit log under Administration. Staff is also open to the two staff viewer roles; Audit log is for admins. See [Organisation scope](#organisation-scope).
 - The dashboard shows totals, the learners who need attention and each cohort's progress. See [Dashboard](#dashboard).
 - Educators add learners by email or CSV file, see whether each is active, pending or inactive, manage their cohorts and course registrations, and deactivate or reactivate them. A quick view previews a learner or cohort without leaving the list. See [Learners](#learners).
+- Educators can restart a learner's course, giving a reason. The learner starts again from the beginning, and the earlier run stays readable on the learner's page. See [The learner page](#the-learner-page).
 - Educators can act on many learners or cohorts at once, including everything matching the current filter. See [Bulk actions](#bulk-actions).
 - Educators create, rename, deactivate and delete cohorts, and register a cohort for courses. See [Cohorts](#cohorts).
 - The Courses list shows each course's visibility and interest count. A course's page shows its details and registrations, where cohorts and learners can be registered, deactivated and reactivated, and an outline of its content and reference material, where any topic or form can be previewed as a learner would see it, stepping from one item to the next, without recording progress. Visibility is read-only here. See [Courses](#courses).
@@ -15,7 +16,7 @@ _Last updated: 2026-12-01_
 - A cohort's progress report shows on screen, with a PDF to download. See [Reports](#reports).
 - Access is granted by role: site admin, organisation admin, organisation staff viewer, organisation staff and roles viewer, question bank viewer, cohort admin or cohort viewer. See [Access control](#access-control).
 - Quiz questions, options and correct answers are shown only to a question bank viewer, and every view is recorded in the Audit log. See [Courses](#courses) and [Staff and roles](#staff-and-roles).
-- **Limits:** educators cannot see or set deadlines, or pause or extend a learner's course, and moving or deleting in bulk and updating existing learners from a file are not built. See [Limits](#limits).
+- **Limits:** educators cannot see or set deadlines, or pause or extend a learner's course, and moving or deleting in bulk, restarting courses in bulk, and updating existing learners from a file are not built. See [Limits](#limits).
 
 ## Dashboard
 
@@ -42,7 +43,7 @@ Each learner is **Active**, **Pending** (staff created their account and they ha
 The header shows the name and email, and a badge only while the learner is Pending or Inactive. The tabs are:
 
 - **Overview**: details, cohorts and course registrations. The Cohorts panel is where the learner's cohorts are changed.
-- **Courses**: every registration with its progress, status and any at-risk flags, then a section for each course with the items completed and every quiz attempt with its score and the quiz's pass mark. A completed attempt opens, in a quick view or on its own page, to show the paper the learner was served, in their order, with their answers and how each question was marked, and whether the learner submitted it or [time ran out](./learner-experience.md#quiz-time-limit), with the time limit that applied. The paper is shown only to a question bank viewer; anyone else sees a note in its place. Questions and options read as the learner saw them, even if the quiz has been edited since, and an attempt sat before FLS recorded the served order says so. This tab is where the learner is registered for a course.
+- **Courses**: every registration with its progress, status and any at-risk flags, then a section for each course with the items completed and every quiz attempt with its score and the quiz's pass mark. A completed attempt opens, in a quick view or on its own page, to show the paper the learner was served, in their order, with their answers and how each question was marked, and whether the learner submitted it or [time ran out](./learner-experience.md#quiz-time-limit), with the time limit that applied. The paper is shown only to a question bank viewer; anyone else sees a note in its place. Questions and options read as the learner saw them, even if the quiz has been edited since, and an attempt sat before FLS recorded the served order says so. This tab is where the learner is registered for a course. After a restart it also lists the learner's earlier runs of the course, marked as earlier runs, whose progress, completed items and quiz attempts can be read but not changed.
 - **Messages**: when direct messaging is turned on. See [Messaging from a learner](#messaging-from-a-learner).
 - **Settings**: the actions with no home elsewhere: the name (shown with the learner's email, which is read-only here), the setup email, and deactivating or reactivating. Shown to anyone who may take at least one of them.
 - **History**: see [History](#history).
@@ -51,6 +52,7 @@ Each control sits beside what it changes:
 
 - **Add to a cohort, remove, or move** a learner to another active cohort in the organisation, from the Overview tab's Cohorts panel: Add to cohort under the list, Remove and Move on each row. Each confirmation names the courses the learner loses access to. A move carries course progress across, keeping whichever record is further along for a course both cohorts give access to. Nothing is deleted.
 - **Register for a course** from the Courses tab, and deactivate or reactivate a registration from its row on the Overview tab's Course registrations list. Any course that is not coming soon can be registered, but not one that is closed to the learner's organisation, which is refused with a message. Deactivating a registration keeps progress and says whether a cohort still gives access to the course.
+- **Restart a course**, from its row on the Courses tab, with a required **Reason**. The learner starts again from the beginning on a new run, and the earlier run is kept as it was (see [course runs](./learner-tracking.md#course-runs)). Only that learner's course is affected: their cohort and its other learners carry on unchanged. A restart cannot be undone, and an earlier run cannot be restarted, deactivated or resumed. Restarting needs the same access as deactivating a course registration.
 - **Deactivate or reactivate** the learner, from the Settings tab. Deactivating removes access to this organisation's courses while keeping cohorts, registrations and progress, which return on reactivation. On the site's default organisation, a learner can undo a deactivation, of themselves or of a registration, by registering for an open course themselves.
 - **Edit the name**, from the Settings tab. Only a site admin can. Email is the learner's login for every organisation, so it is changed in the [Django admin](./admin-interface.md).
 
@@ -162,7 +164,7 @@ The educator interface records who changed what, and when, for the actions educa
 
 ![Deactivate dialog for a learner, saying what is kept and offering an optional Reason shown only to staff](screenshots/educator_confirm_with_reason.png)
 
-Confirming a removal or deactivation (removing a learner from a cohort, deactivating a course registration, deactivating a learner or cohort, deleting a cohort, deactivating a role, deactivating a staff member) offers an optional **Reason**, shown in the history to staff only. Every confirmation says what stops, what is kept and how to undo it.
+Confirming a removal or deactivation (removing a learner from a cohort, deactivating a course registration, deactivating a learner or cohort, deleting a cohort, deactivating a role, deactivating a staff member) offers an optional **Reason**, shown in the history to staff only. Every confirmation says what stops, what is kept and how to undo it. A restart is the exception: its Reason is required, and its confirmation says it cannot be undone.
 
 ### Audit log
 
@@ -222,6 +224,7 @@ These are not available in the educator interface:
 - **Site admin**: the role is not assigned or deactivated from the educator interface, nor from the Django admin.
 - **Deadlines**: due dates, time limits, deadline overrides and overdue status are not shown or set here, and overdue learners do not appear in needs-attention lists. Overrides, pauses and extensions cannot be set anywhere yet; see [roadmap](./roadmap.md#deadlines).
 - **Quiz attempts**: a learner's attempts used and left, and when their next attempt opens, are not shown here, and extra attempts cannot be granted; see [quiz attempt limits](./learner-experience.md#quiz-attempt-limits).
+- **Restarting a course**: a restart cannot be undone or done to many learners at once, and learners have no way to restart a course themselves.
 - **Dark mode**: neither theme has one.
 
 Educators cannot send email to learners from FLS, and there is no group or broadcast messaging; see [messaging](./messaging.md#not-built). Remaining gaps are in the [roadmap](./roadmap.md).
