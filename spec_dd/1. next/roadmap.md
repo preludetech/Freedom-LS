@@ -248,6 +248,7 @@ Gaps in the panel framework's dialogs and responses.
 
 - `panel-framework-close-and-toast-response` — **ready** — Panel actions get a built-in response that closes the dialog and shows a toast without swapping content.
 - `panel-framework-dialogs-without-javascript` — **ready** — Single-record dialog triggers work with JavaScript off, opening the dialog server-side over its page.
+- `panel-framework-shell-adoption` — **ready** — FLS's educator, account and learner course layouts extend the package's page shell instead of keeping their own copy, once the package shell has class hooks and header and footer slots.
 
 ![Panel framework](roadmap_diagrams/panel-framework.svg)
 
