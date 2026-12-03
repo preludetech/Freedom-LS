@@ -8,6 +8,7 @@ from unittest.mock import MagicMock, patch
 import pytest
 import time_machine
 
+from django.contrib.sites.models import Site
 from django.db import transaction
 from django.utils import timezone
 
@@ -1094,8 +1095,8 @@ class TestEarlierRun:
     @pytest.mark.parametrize("cohort", [False, True])
     @pytest.mark.parametrize("action", ["pause", "resume", "extend"])
     def test_an_action_on_an_earlier_run_is_refused(
-        self, mock_site_context, cohort, action
-    ):
+        self, mock_site_context: Site, cohort: bool, action: str
+    ) -> None:
         earlier = earlier_run_record(cohort=cohort)
         CoursePauseFactory(course_progress=earlier)
         attempts = {
@@ -1117,8 +1118,8 @@ class TestEarlierRun:
 
     @pytest.mark.parametrize("cohort", [False, True])
     def test_resuming_an_earlier_run_with_no_open_pause_writes_nothing(
-        self, mock_site_context, cohort
-    ):
+        self, mock_site_context: Site, cohort: bool
+    ) -> None:
         """Resume returns before the earlier-run check when nothing is paused. That is
         safe: no pause changes and no audit entry, webhook or notification is written."""
         earlier = earlier_run_record(cohort=cohort)

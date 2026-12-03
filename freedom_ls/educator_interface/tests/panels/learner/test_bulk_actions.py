@@ -1207,7 +1207,7 @@ def test_bulk_unregister_deactivates_individual_registrations(staff_client: Clie
 @pytest.mark.django_db
 def test_bulk_unregister_skips_a_superseded_registration_and_deactivates_the_restart(
     staff_client: Client,
-):
+) -> None:
     organisation = OrganisationFactory()
     course = CourseFactory()
     restarted = _bulk_learner(organisation=organisation)

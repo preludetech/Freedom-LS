@@ -536,9 +536,13 @@ class TestRegistrationIds:
 
 
 class TestRestartedMembers:
-    def _restarted(self, mock_site_context):
+    def _restarted(
+        self, mock_site_context: Site
+    ) -> tuple[
+        CohortCourseRegistration, CourseProgress, LearnerCourseRegistration, Topic
+    ]:
         course = CourseFactory()
-        topic = TopicFactory()
+        topic: Topic = TopicFactory()
         _attach(course, topic)
         registration, (record,) = _cohort_registered_for(course)
         topic_progress(record, topic, complete_time=timezone.now())
@@ -548,7 +552,7 @@ class TestRestartedMembers:
         )
         return registration, record, restart, topic
 
-    def test_a_closed_cohort_record_is_not_read(self, mock_site_context):
+    def test_a_closed_cohort_record_is_not_read(self, mock_site_context: Site) -> None:
         registration, record, _, topic = self._restarted(mock_site_context)
 
         rows = load_topic_progress_rows(
@@ -558,8 +562,8 @@ class TestRestartedMembers:
         assert rows == []
 
     def test_the_restart_registrations_record_is_read_in_its_place(
-        self, mock_site_context
-    ):
+        self, mock_site_context: Site
+    ) -> None:
         registration, record, restart, topic = self._restarted(mock_site_context)
         new_record = ensure_course_progress_record(
             record.learner, record.course, restart
@@ -576,8 +580,8 @@ class TestRestartedMembers:
         assert [row[0] for row in rows] == [record.learner_id]
 
     def test_the_restart_registration_is_found_by_learner_and_course(
-        self, mock_site_context
-    ):
+        self, mock_site_context: Site
+    ) -> None:
         registration, record, restart, _ = self._restarted(mock_site_context)
         roster = load_roster(registration.cohort, mock_site_context.pk)
 
@@ -588,7 +592,9 @@ class TestRestartedMembers:
             record.learner_id: frozenset({record.course_id})
         }
 
-    def test_a_cohort_without_restarts_finds_none(self, mock_site_context):
+    def test_a_cohort_without_restarts_finds_none(
+        self, mock_site_context: Site
+    ) -> None:
         registration, _ = _cohort_registered_for(CourseFactory())
         roster = load_roster(registration.cohort, mock_site_context.pk)
 

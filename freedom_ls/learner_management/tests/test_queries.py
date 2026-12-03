@@ -1681,7 +1681,7 @@ class TestRegisterableCoursesForLearner:
         assert list(registerable_courses_for_learner(learner)) == [registration.course]
 
     def test_includes_a_course_whose_restart_registration_is_inactive(
-        self, mock_site_context
+        self, mock_site_context: Site
     ) -> None:
         learner = LearnerFactory()
         registration = LearnerCourseRegistrationFactory(learner=learner)
@@ -2853,7 +2853,7 @@ class TestVisibleAndPickableStaff:
 
 
 @pytest.mark.django_db
-def test_latest_registration_skips_a_superseded_one(mock_site_context):
+def test_latest_registration_skips_a_superseded_one(mock_site_context: Site) -> None:
     previous = LearnerCourseRegistrationFactory(superseded_at=timezone.now())
     current = LearnerCourseRegistrationFactory(
         learner=previous.learner,
@@ -2888,7 +2888,7 @@ def _restarted_cohort_member(
 
 @pytest.mark.django_db
 def test_closed_for_learner_expression_is_true_only_for_the_restarted_member(
-    mock_site_context,
+    mock_site_context: Site,
 ) -> None:
     learner, cohort_registration, _ = _restarted_cohort_member()
     other = LearnerFactory(organisation=learner.organisation)
@@ -2906,7 +2906,7 @@ def test_closed_for_learner_expression_is_true_only_for_the_restarted_member(
 
 @pytest.mark.django_db
 def test_closed_cohort_registration_pairs_name_each_restarted_member(
-    mock_site_context,
+    mock_site_context: Site,
 ) -> None:
     learner, cohort_registration, _ = _restarted_cohort_member()
     other = LearnerFactory(organisation=learner.organisation)
@@ -2918,7 +2918,7 @@ def test_closed_cohort_registration_pairs_name_each_restarted_member(
 
 @pytest.mark.django_db
 def test_a_closed_cohort_run_stays_closed_after_its_restart_registration_is_superseded(
-    mock_site_context,
+    mock_site_context: Site,
 ) -> None:
     learner, cohort_registration, restart = _restarted_cohort_member()
     restart.superseded_at = timezone.now()
@@ -2931,7 +2931,7 @@ def test_a_closed_cohort_run_stays_closed_after_its_restart_registration_is_supe
 
 @pytest.mark.django_db
 def test_learner_for_course_resolves_an_inactive_restart_registration_over_the_cohort(
-    mock_site_context,
+    mock_site_context: Site,
 ) -> None:
     learner, _, restart = _restarted_cohort_member(restart_is_active=False)
 
@@ -2942,7 +2942,7 @@ def test_learner_for_course_resolves_an_inactive_restart_registration_over_the_c
 
 @pytest.mark.django_db
 def test_learner_for_course_ignores_a_superseded_restart_registration(
-    mock_site_context,
+    mock_site_context: Site,
 ) -> None:
     learner, _, restart = _restarted_cohort_member()
     restart.superseded_at = timezone.now()
@@ -2962,7 +2962,7 @@ def test_learner_for_course_ignores_a_superseded_restart_registration(
 
 @pytest.mark.django_db
 def test_registered_course_pairs_skip_a_cohort_run_a_restart_closed(
-    mock_site_context,
+    mock_site_context: Site,
 ) -> None:
     learner, _, _ = _restarted_cohort_member(restart_is_active=False)
 
@@ -2973,7 +2973,7 @@ def test_registered_course_pairs_skip_a_cohort_run_a_restart_closed(
 
 @pytest.mark.django_db
 def test_registered_course_pairs_reach_a_restarted_cohort_learner_through_the_restart(
-    mock_site_context,
+    mock_site_context: Site,
 ) -> None:
     learner, _, restart = _restarted_cohort_member()
 
@@ -2983,7 +2983,9 @@ def test_registered_course_pairs_reach_a_restarted_cohort_learner_through_the_re
 
 
 @pytest.mark.django_db
-def test_the_registered_expression_skips_a_closed_cohort_run(mock_site_context) -> None:
+def test_the_registered_expression_skips_a_closed_cohort_run(
+    mock_site_context: Site,
+) -> None:
     learner, _, _ = _restarted_cohort_member(restart_is_active=False)
 
     registered = Course.objects.filter(
@@ -3015,7 +3017,9 @@ def _restart_of(
 
 
 @pytest.mark.django_db
-def test_run_numbers_count_an_individual_chain_from_one(mock_site_context) -> None:
+def test_run_numbers_count_an_individual_chain_from_one(
+    mock_site_context: Site,
+) -> None:
     first: LearnerCourseRegistration = LearnerCourseRegistrationFactory()
     LearnerCourseRegistration.objects.filter(pk=first.pk).update(
         superseded_at=timezone.now()
@@ -3038,7 +3042,7 @@ def test_run_numbers_count_an_individual_chain_from_one(mock_site_context) -> No
 
 @pytest.mark.django_db
 def test_run_numbers_start_a_cohort_chain_at_the_cohort_registration(
-    mock_site_context,
+    mock_site_context: Site,
 ) -> None:
     learner, cohort_registration, restart = _restarted_cohort_member()
     LearnerCourseRegistration.objects.filter(pk=restart.pk).update(
@@ -3063,7 +3067,7 @@ def test_run_numbers_start_a_cohort_chain_at_the_cohort_registration(
 
 @pytest.mark.django_db
 def test_run_numbers_count_a_link_to_a_registration_left_out_as_one_earlier_run(
-    mock_site_context,
+    mock_site_context: Site,
 ) -> None:
     _, _, restart = _restarted_cohort_member()
 
@@ -3072,7 +3076,7 @@ def test_run_numbers_count_a_link_to_a_registration_left_out_as_one_earlier_run(
 
 @pytest.mark.django_db
 def test_run_numbers_give_a_registration_nobody_restarted_run_one(
-    mock_site_context,
+    mock_site_context: Site,
 ) -> None:
     registration: LearnerCourseRegistration = LearnerCourseRegistrationFactory()
 

@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import pytest
 
+from django.contrib.sites.models import Site
 from django.core.exceptions import ValidationError
 from django.db import IntegrityError, transaction
 from django.db.models import ProtectedError
@@ -223,8 +224,10 @@ class TestCohortNameUniqueness:
         assert Cohort.objects.filter(name="Year 10 Science").count() == 2
 
 
-def _restart_registration(previous: LearnerCourseRegistration, **fields: object):
-    return LearnerCourseRegistrationFactory(
+def _restart_registration(
+    previous: LearnerCourseRegistration, **fields: object
+) -> LearnerCourseRegistration:
+    registration: LearnerCourseRegistration = LearnerCourseRegistrationFactory(
         **{
             "learner": previous.learner,
             "course": previous.course,
@@ -234,13 +237,14 @@ def _restart_registration(previous: LearnerCourseRegistration, **fields: object)
             **fields,
         }
     )
+    return registration
 
 
 @pytest.mark.django_db
 class TestRegistrationRunConstraints:
     def test_a_superseded_and_a_current_registration_may_share_a_learner_and_course(
-        self, mock_site_context
-    ):
+        self, mock_site_context: Site
+    ) -> None:
         previous = LearnerCourseRegistrationFactory(superseded_at=timezone.now())
 
         current = _restart_registration(previous)
@@ -248,8 +252,8 @@ class TestRegistrationRunConstraints:
         assert current.superseded_at is None
 
     def test_two_current_registrations_for_one_learner_and_course_are_rejected(
-        self, mock_site_context
-    ):
+        self, mock_site_context: Site
+    ) -> None:
         previous = LearnerCourseRegistrationFactory(superseded_at=timezone.now())
         _restart_registration(previous)
 
@@ -259,8 +263,8 @@ class TestRegistrationRunConstraints:
             )
 
     def test_a_new_registration_defaults_to_registered_with_no_links(
-        self, mock_site_context
-    ):
+        self, mock_site_context: Site
+    ) -> None:
         registration = LearnerCourseRegistrationFactory()
         registration.refresh_from_db()
 
@@ -271,19 +275,25 @@ class TestRegistrationRunConstraints:
         assert registration.previous_learner_registration is None
         assert registration.previous_cohort_registration is None
 
-    def test_a_restart_without_a_link_is_rejected(self, mock_site_context):
+    def test_a_restart_without_a_link_is_rejected(
+        self, mock_site_context: Site
+    ) -> None:
         with pytest.raises(IntegrityError):
             LearnerCourseRegistrationFactory(
                 start_reason=RunStartReason.RESTARTED, restart_reason="Why"
             )
 
-    def test_a_restart_with_a_blank_reason_is_rejected(self, mock_site_context):
+    def test_a_restart_with_a_blank_reason_is_rejected(
+        self, mock_site_context: Site
+    ) -> None:
         previous = LearnerCourseRegistrationFactory(superseded_at=timezone.now())
 
         with pytest.raises(IntegrityError):
             _restart_registration(previous, restart_reason="")
 
-    def test_a_registered_run_with_a_link_is_rejected(self, mock_site_context):
+    def test_a_registered_run_with_a_link_is_rejected(
+        self, mock_site_context: Site
+    ) -> None:
         previous = LearnerCourseRegistrationFactory(superseded_at=timezone.now())
 
         with pytest.raises(IntegrityError):
@@ -293,7 +303,9 @@ class TestRegistrationRunConstraints:
                 previous_learner_registration=previous,
             )
 
-    def test_a_restart_with_both_links_is_rejected(self, mock_site_context):
+    def test_a_restart_with_both_links_is_rejected(
+        self, mock_site_context: Site
+    ) -> None:
         previous = LearnerCourseRegistrationFactory(superseded_at=timezone.now())
         cohort_registration = CohortCourseRegistrationFactory(course=previous.course)
 
@@ -303,8 +315,8 @@ class TestRegistrationRunConstraints:
             )
 
     def test_a_restart_following_a_cohort_registration_is_accepted(
-        self, mock_site_context
-    ):
+        self, mock_site_context: Site
+    ) -> None:
         cohort_registration = CohortCourseRegistrationFactory()
         learner = LearnerFactory(organisation=cohort_registration.cohort.organisation)
 
@@ -319,8 +331,8 @@ class TestRegistrationRunConstraints:
         assert restart.previous_cohort_registration == cohort_registration
 
     def test_two_restarts_of_one_cohort_registration_for_one_learner_are_rejected(
-        self, mock_site_context
-    ):
+        self, mock_site_context: Site
+    ) -> None:
         cohort_registration = CohortCourseRegistrationFactory()
         learner = LearnerFactory(organisation=cohort_registration.cohort.organisation)
         first = LearnerCourseRegistrationFactory(
