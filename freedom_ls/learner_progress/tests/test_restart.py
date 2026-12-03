@@ -29,6 +29,7 @@ from freedom_ls.learner_management.factories import (
     LearnerFactory,
 )
 from freedom_ls.learner_management.learner_actions import (
+    CourseAlreadyRestartedError,
     CourseRestartError,
     add_to_cohort,
     deactivate_registration,
@@ -159,6 +160,25 @@ def test_a_second_restart_supersedes_the_first_restart_registration(
     first.refresh_from_db()
     assert first.superseded_at is not None
     assert second.previous_learner_registration_id == first.pk
+
+
+def test_a_restart_naming_a_run_already_restarted_refuses_and_changes_nothing(
+    world: _World,
+) -> None:
+    first = _restart(world)
+
+    with pytest.raises(CourseAlreadyRestartedError):
+        restart_course(
+            world.learner,
+            world.course,
+            actor=world.actor,
+            reason="Again",
+            expected_registration_id=world.registration.pk,
+        )
+
+    first.refresh_from_db()
+    assert first.superseded_at is None
+    assert LearnerCourseRegistration._base_manager.count() == 2
 
 
 def _no_run(world: _World) -> None:

@@ -415,6 +415,10 @@ class CourseRestartError(ValueError):
     """A restart that cannot go ahead; its message says why."""
 
 
+class CourseAlreadyRestartedError(CourseRestartError):
+    """The run the caller meant to restart is no longer the current one."""
+
+
 def _restart_details(
     course: Course,
     previous: LearnerCourseRegistration | CohortCourseRegistration,
@@ -447,13 +451,21 @@ def _restart_details(
 
 
 def restart_course(
-    learner: Learner, course: Course, *, actor: User, reason: str
+    learner: Learner,
+    course: Course,
+    *,
+    actor: User,
+    reason: str,
+    expected_registration_id: UUID | None = None,
 ) -> LearnerCourseRegistration:
     """Close the learner's current run of the course and start a new one.
 
     Runs under the learner's own site, as the resolver it calls reads through
     the site-aware managers. Raises CourseRestartError, or CourseNotOpenError
-    for a course the organisation cannot hold, changing nothing.
+    for a course the organisation cannot hold, changing nothing. Given
+    `expected_registration_id`, raises CourseAlreadyRestartedError when the
+    current run is another registration by the time the learner is locked,
+    so two submits of one form restart once.
     """
     reason = reason.strip()
     if not reason:
@@ -468,6 +480,11 @@ def restart_course(
         if resolved is None or resolved.learner.pk != learner.pk:
             raise CourseRestartError("This learner is not registered for this course.")
         previous = resolved.registration
+        if (
+            expected_registration_id is not None
+            and previous.pk != expected_registration_id
+        ):
+            raise CourseAlreadyRestartedError("This course was already restarted.")
         if not previous.is_active:
             raise CourseRestartError("This registration is deactivated.")
         now = timezone.now()

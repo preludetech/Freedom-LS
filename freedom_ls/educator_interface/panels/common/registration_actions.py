@@ -6,6 +6,7 @@ reach and how it refreshes."""
 from __future__ import annotations
 
 from typing import cast
+from uuid import UUID
 
 from django.db.models import QuerySet
 from django.http import Http404, HttpResponse
@@ -24,6 +25,7 @@ from freedom_ls.educator_interface.panels.learner.quick_view import (
     visible_registrations_with_progress,
 )
 from freedom_ls.learner_management.learner_actions import (
+    CourseAlreadyRestartedError,
     CourseRestartError,
     deactivate_registration,
     register_for_course,
@@ -371,21 +373,28 @@ class LearnerRestart(ReasonMixin, ConfirmAction):
             "current_registration": str(registration.pk),
         }
 
+    def _refuse_already_restarted(self, ctx: PanelContext) -> HttpResponse:
+        return self.refuse(
+            ctx, "This course was already restarted.", title="Course already restarted"
+        )
+
     def handle_confirmed_submit(self, ctx: PanelContext) -> HttpResponse:
         learner = self.learner(ctx)
         course = cast(Course, self.get_row_object(ctx))
-        posted = ctx.request.POST.get("current_registration", "")
-        resolved = learner_for_course(learner.user, course)
-        if resolved is None or str(resolved.registration.pk) != posted:
-            return self.refuse(
-                ctx,
-                "This course was already restarted.",
-                title="Course already restarted",
-            )
+        try:
+            expected = UUID(ctx.request.POST.get("current_registration", ""))
+        except ValueError:
+            return self._refuse_already_restarted(ctx)
         try:
             restart_course(
-                learner, course, actor=cast("User", ctx.request.user), reason=ctx.reason
+                learner,
+                course,
+                actor=cast("User", ctx.request.user),
+                reason=ctx.reason,
+                expected_registration_id=expected,
             )
+        except CourseAlreadyRestartedError:
+            return self._refuse_already_restarted(ctx)
         except (CourseRestartError, CourseNotOpenError) as error:
             return self.refuse(ctx, str(error), title="Cannot restart this course")
         return registration_changed_response(learner)
