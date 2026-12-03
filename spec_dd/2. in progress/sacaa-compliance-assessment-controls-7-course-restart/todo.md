@@ -29,13 +29,13 @@ Checklist for taking this spec from idea to merged PR. Commands tick their own i
 
 ## 4. Documentation and pull request
 
-- [ ] (cmd) Run `/sdd:document` to run the project's documentation hooks
-- [ ] (cmd) In `claude_plugins/fls-dev/skills/domain-glossary/SKILL.md`: add `restarted` to the verb table, add the spec's Terminology terms (run, restart registration, superseded, closed for the learner, earlier run / current run, run number), and say `LearnerCourseRegistration` is keyed `(site, learner, course)` among non-superseded rows (spec, "Documentation and downstream")
-- [ ] (cmd) In `claude_plugins/fls-dev/skills/educator-interface/SKILL.md`: the Courses tab's table has a Restart course action on each current run's row, a row per earlier run and a section per run; add the Restart course row to the Placement table (spec, "Documentation and downstream")
-- [ ] (cmd) In `claude_plugins/fls-dev/skills/panel-framework/SKILL.md`: the tone rule gains the irreversible, non-deleting confirm (`error`, as Restart uses) (spec, "Documentation and downstream")
-- [ ] (cmd) In `freedom_ls/audit_log/README.md`: add the `registration.restarted` action row (spec, "Audit log, webhook and notification registries" and "Documentation and downstream")
-- [ ] (cmd) In `spec_dd/1. next/learner-interface-features-2-test-out/idea.md`, open question 7: record spec Decisions 1 and 2, and that line 40 ("A learner has one individual registration per course") no longer holds (spec, "Documentation and downstream")
-- [ ] (cmd) In the ideas `spec_dd/1. next/deadlines-4-learner-self-pause`, `-5-reminders`, `-6-educator-management`, `-7-educator-at-risk` and `sacaa-compliance-assessment-controls-6-minimum-learning-time`: add one line each saying its readers skip earlier runs through the `learner_progress` helper (spec, "Documentation and downstream")
+- [x] (cmd) Run `/sdd:document` to run the project's documentation hooks
+- [x] (cmd) In `claude_plugins/fls-dev/skills/domain-glossary/SKILL.md`: add `restarted` to the verb table, add the spec's Terminology terms (run, restart registration, superseded, closed for the learner, earlier run / current run, run number), and say `LearnerCourseRegistration` is keyed `(site, learner, course)` among non-superseded rows (spec, "Documentation and downstream")
+- [x] (cmd) In `claude_plugins/fls-dev/skills/educator-interface/SKILL.md`: the Courses tab's table has a Restart course action on each current run's row, a row per earlier run and a section per run; add the Restart course row to the Placement table (spec, "Documentation and downstream")
+- [x] (cmd) In `claude_plugins/fls-dev/skills/panel-framework/SKILL.md`: the tone rule gains the irreversible, non-deleting confirm (`error`, as Restart uses) (spec, "Documentation and downstream")
+- [x] (cmd) In `freedom_ls/audit_log/README.md`: add the `registration.restarted` action row (spec, "Audit log, webhook and notification registries" and "Documentation and downstream")
+- [x] (cmd) In `spec_dd/1. next/learner-interface-features-2-test-out/idea.md`, open question 7: record spec Decisions 1 and 2, and that line 40 ("A learner has one individual registration per course") no longer holds (spec, "Documentation and downstream")
+- [x] (cmd) In the ideas `spec_dd/1. next/deadlines-4-learner-self-pause`, `-5-reminders`, `-6-educator-management`, `-7-educator-at-risk` and `sacaa-compliance-assessment-controls-6-minimum-learning-time`: add one line each saying its readers skip earlier runs through the `learner_progress` helper (spec, "Documentation and downstream")
 - [ ] (cmd) Run `/sdd:make_pr_quickly` to open the pull request
 
 ## 5. Cleanup
