@@ -52,18 +52,35 @@ def signed_in(db: None, mock_site_context: Site) -> tuple[Client, User]:
     return client, user
 
 
-@pytest.mark.parametrize("url_name", ["account_email", "account_change_password"])
-def test_the_email_and_password_pages_redirect_to_personal_details(
-    signed_in: tuple[Client, User], url_name: str
+@pytest.mark.parametrize(
+    ("url_name", "panel_id"),
+    [
+        (
+            "account_email",
+            "panel-accounts-profile-personal-details-__panels-email-addresses",
+        ),
+        (
+            "account_change_password",
+            "panel-accounts-profile-personal-details-__panels-password",
+        ),
+    ],
+)
+def test_the_email_and_password_pages_redirect_to_their_own_panel(
+    signed_in: tuple[Client, User], url_name: str, panel_id: str
 ) -> None:
+    """The redirect used to land at the top of Personal details, so the
+    Password panel was several screens down on a phone. It now carries the
+    fragment of the panel that replaced the page, and that id is on the page."""
     client, _ = signed_in
+    profile_url = reverse(
+        "accounts:account_profile", kwargs={"path_string": "personal-details"}
+    )
 
     response = client.get(reverse(url_name))
 
     assert response.status_code == 302
-    assert response["Location"] == reverse(
-        "accounts:account_profile", kwargs={"path_string": "personal-details"}
-    )
+    assert response["Location"] == f"{profile_url}#{panel_id}"
+    assert f'id="{panel_id}"' in client.get(profile_url).content.decode()
 
 
 def test_the_set_password_page_answers_in_the_entrance_layout(
