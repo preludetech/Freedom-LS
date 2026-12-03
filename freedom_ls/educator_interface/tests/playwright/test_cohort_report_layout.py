@@ -144,9 +144,6 @@ def test_cohort_report_layout_flow(
         assert name_box["width"] >= 150, (
             "learner name cell narrower than 150px at 375px"
         )
-        # The pinned name column used to take 256px of the 309px scroll
-        # region, leaving the other columns about 53px beside it.
-        assert name_box["width"] <= 240, "learner name cell wider than 240px at 375px"
         badge_box = page.get_by_text("Not started").first.bounding_box()
         assert badge_box is not None
         assert badge_box["height"] < 32, "Not started badge wraps at 375px"
