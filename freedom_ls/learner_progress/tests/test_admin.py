@@ -94,7 +94,9 @@ def test_course_progress_status_filter_separates_the_three_states(superuser_clie
     assert set(visible("incomplete")) == {in_progress.pk, never_opened.pk}
 
 
-def test_course_progress_run_state_filter_returns_each_side(superuser_client):
+def test_course_progress_run_state_filter_returns_each_side(
+    superuser_client: Client,
+) -> None:
     earlier = CourseProgressFactory(learner_registration__superseded_at=timezone.now())
     current = CourseProgressFactory()
     url = reverse("admin:freedom_ls_learner_progress_courseprogress_changelist")

@@ -514,8 +514,8 @@ def _record_of(registration: LearnerCourseRegistration) -> CourseProgress:
 
 @pytest.mark.django_db
 def test_an_individual_restart_copies_the_earlier_registrations_config(
-    mock_site_context,
-):
+    mock_site_context: Site,
+) -> None:
     course = CourseFactory()
 
     _, restart = _restart_individual_run(course)
@@ -537,7 +537,9 @@ def test_an_individual_restart_copies_the_earlier_registrations_config(
 
 
 @pytest.mark.django_db
-def test_an_individual_restart_without_a_config_creates_none(mock_site_context):
+def test_an_individual_restart_without_a_config_creates_none(
+    mock_site_context: Site,
+) -> None:
     learner = LearnerFactory()
     registration = LearnerCourseRegistrationFactory(learner=learner)
 
@@ -552,8 +554,8 @@ def test_an_individual_restart_without_a_config_creates_none(mock_site_context):
 
 @pytest.mark.django_db
 def test_a_cohort_restart_writes_the_cohort_config_under_the_registrations(
-    mock_site_context,
-):
+    mock_site_context: Site,
+) -> None:
     course = CourseFactory()
     learner = LearnerFactory()
     cohort = CohortFactory(organisation=learner.organisation)
@@ -583,8 +585,8 @@ def test_a_cohort_restart_writes_the_cohort_config_under_the_registrations(
 
 @pytest.mark.django_db
 def test_a_later_edit_to_the_cohort_config_does_not_reach_the_restarted_learner(
-    mock_site_context,
-):
+    mock_site_context: Site,
+) -> None:
     course = CourseFactory()
     learner = LearnerFactory()
     cohort = CohortFactory(organisation=learner.organisation)
@@ -604,8 +606,8 @@ def test_a_later_edit_to_the_cohort_config_does_not_reach_the_restarted_learner(
 
 @pytest.mark.django_db
 def test_a_relative_deadline_of_an_individual_run_counts_from_the_restart(
-    mock_site_context,
-):
+    mock_site_context: Site,
+) -> None:
     course, item = _course_with_a_topic()
     item.due_days_after_registration = 7
     item.save()
@@ -618,7 +620,9 @@ def test_a_relative_deadline_of_an_individual_run_counts_from_the_restart(
 
 
 @pytest.mark.django_db
-def test_a_cohort_relative_override_counts_from_the_restart(mock_site_context):
+def test_a_cohort_relative_override_counts_from_the_restart(
+    mock_site_context: Site,
+) -> None:
     course, item = _course_with_a_topic()
     learner = LearnerFactory()
     cohort = CohortFactory(organisation=learner.organisation)
@@ -649,8 +653,8 @@ def test_a_cohort_relative_override_counts_from_the_restart(mock_site_context):
 
 @pytest.mark.django_db
 def test_a_cohort_absolute_override_carries_unchanged_with_the_actor_as_setter(
-    mock_site_context,
-):
+    mock_site_context: Site,
+) -> None:
     course, item = _course_with_a_topic()
     learner = LearnerFactory()
     cohort = CohortFactory(organisation=learner.organisation)
@@ -681,7 +685,9 @@ def test_a_cohort_absolute_override_carries_unchanged_with_the_actor_as_setter(
 
 
 @pytest.mark.django_db
-def test_the_earlier_runs_pauses_and_extensions_stay_on_it(mock_site_context):
+def test_the_earlier_runs_pauses_and_extensions_stay_on_it(
+    mock_site_context: Site,
+) -> None:
     course = CourseFactory()
     learner = LearnerFactory()
     registration = LearnerCourseRegistrationFactory(learner=learner, course=course)

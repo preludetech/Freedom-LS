@@ -668,7 +668,9 @@ def test_a_learner_quick_view_query_count_does_not_grow_with_shared_registration
 
 
 @pytest.mark.django_db
-def test_the_quick_view_lists_a_restarted_course_once(role_holder_client):
+def test_the_quick_view_lists_a_restarted_course_once(
+    role_holder_client: RoleHolderClient,
+) -> None:
     earlier = earlier_run_record(cohort=False, course=CourseFactory(title="Algebra"))
     organisation = earlier.learner.organisation
 

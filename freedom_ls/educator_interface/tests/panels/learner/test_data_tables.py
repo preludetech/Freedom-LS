@@ -1309,8 +1309,8 @@ def test_learners_list_names_the_owner_under_the_shared_course_entry_only(
 
 @pytest.mark.django_db
 def test_learners_list_courses_cell_shows_a_restarted_course_once_at_the_new_runs_progress(
-    role_holder_client,
-):
+    role_holder_client: RoleHolderClient,
+) -> None:
     organisation = OrganisationFactory()
     learner = _make_learner(organisation=organisation)
     record = _registered_with_progress(
@@ -1328,8 +1328,8 @@ def test_learners_list_courses_cell_shows_a_restarted_course_once_at_the_new_run
 
 @pytest.mark.django_db
 def test_learners_list_courses_cell_shows_a_cohort_course_restarted_twice_once(
-    role_holder_client,
-):
+    role_holder_client: RoleHolderClient,
+) -> None:
     organisation = OrganisationFactory()
     learner = _make_learner(organisation=organisation)
     cohort = _make_cohort(organisation=organisation)
@@ -1350,8 +1350,8 @@ def test_learners_list_courses_cell_shows_a_cohort_course_restarted_twice_once(
 
 @pytest.mark.django_db
 def test_learners_list_courses_cell_leaves_out_a_course_whose_restart_registration_is_deactivated(
-    role_holder_client,
-):
+    role_holder_client: RoleHolderClient,
+) -> None:
     organisation = OrganisationFactory()
     learner = _make_learner(organisation=organisation)
     cohort = _make_cohort(organisation=organisation)

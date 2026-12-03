@@ -3,12 +3,15 @@ the readers that must resolve to the new one."""
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from datetime import timedelta
 
 import pytest
 import time_machine
+from pytest_django.fixtures import DjangoCaptureOnCommitCallbacks, SettingsWrapper
 
 from django.apps import apps
+from django.contrib.sites.models import Site
 from django.db.models import RestrictedError
 from django.utils import timezone
 
@@ -110,7 +113,7 @@ class _World:
 
 
 @pytest.fixture
-def world(mock_site_context) -> _World:
+def world(mock_site_context: Site) -> _World:
     return _World()
 
 
@@ -233,7 +236,12 @@ def _retired_course(world: _World) -> None:
         "retired_course",
     ],
 )
-def test_restart_refusals_change_nothing(world: _World, arrange, reason, error) -> None:
+def test_restart_refusals_change_nothing(
+    world: _World,
+    arrange: Callable[[_World], None],
+    reason: str,
+    error: type[Exception],
+) -> None:
     arrange(world)
     before = LearnerCourseRegistration._base_manager.count()
 
@@ -247,7 +255,7 @@ def test_restart_refusals_change_nothing(world: _World, arrange, reason, error) 
 
 
 def test_a_restart_under_another_sites_context_refuses_and_changes_nothing(
-    world: _World, settings
+    world: _World, settings: SettingsWrapper
 ) -> None:
     from freedom_ls.tests.factories import SiteFactory
     from freedom_ls.tests.site_context import site_context
@@ -269,7 +277,7 @@ def test_restart_writes_one_audit_entry_with_actor_and_reason(world: _World) -> 
 
 
 def test_restart_fires_no_registration_added_webhook_or_notification(
-    world: _World, django_capture_on_commit_callbacks
+    world: _World, django_capture_on_commit_callbacks: DjangoCaptureOnCommitCallbacks
 ) -> None:
     notification = apps.get_model("freedom_ls_comms", "Notification")
     event = apps.get_model("freedom_ls_webhooks", "WebhookEvent")
@@ -389,7 +397,7 @@ class _CohortWorld:
 
 
 @pytest.fixture
-def cohort_world(mock_site_context) -> _CohortWorld:
+def cohort_world(mock_site_context: Site) -> _CohortWorld:
     return _CohortWorld()
 
 
@@ -447,7 +455,8 @@ def test_every_resolver_returns_the_restart_record_for_a_cohort_learner(
 
 
 def test_the_restart_run_stays_current_after_joining_a_second_cohort(
-    cohort_world: _CohortWorld, django_capture_on_commit_callbacks
+    cohort_world: _CohortWorld,
+    django_capture_on_commit_callbacks: DjangoCaptureOnCommitCallbacks,
 ) -> None:
     registration = cohort_world.restart()
     second = CohortFactory(organisation=cohort_world.learner.organisation)
@@ -506,7 +515,8 @@ def test_a_cohort_restart_supersedes_an_individual_registration_the_learner_also
 
 
 def test_a_cohort_move_carries_nothing_from_the_closed_record(
-    cohort_world: _CohortWorld, django_capture_on_commit_callbacks
+    cohort_world: _CohortWorld,
+    django_capture_on_commit_callbacks: DjangoCaptureOnCommitCallbacks,
 ) -> None:
     destination = CohortFactory(organisation=cohort_world.learner.organisation)
     destination_registration = CohortCourseRegistrationFactory(
@@ -587,7 +597,7 @@ def _remove_from_the_cohort(world: _CohortWorld) -> None:
     ids=["cohort", "cohort_registration", "membership"],
 )
 def test_ending_the_cohort_grant_leaves_the_restarted_learner_as_they_were(
-    cohort_world: _CohortWorld, change
+    cohort_world: _CohortWorld, change: Callable[[_CohortWorld], None]
 ) -> None:
     registration = cohort_world.restart()
 
@@ -635,7 +645,9 @@ class _TimedQuizWorld:
 
 
 @pytest.fixture
-def timed_quiz_world(course_with_scored_quiz) -> _TimedQuizWorld:
+def timed_quiz_world(
+    course_with_scored_quiz: Callable[..., ScoredQuiz],
+) -> _TimedQuizWorld:
     return _TimedQuizWorld(course_with_scored_quiz())
 
 

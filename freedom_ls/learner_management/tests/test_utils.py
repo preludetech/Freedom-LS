@@ -18,6 +18,7 @@ import pytest
 import time_machine
 
 from django.contrib.auth.models import AnonymousUser
+from django.contrib.sites.models import Site
 from django.db import connection, transaction
 from django.test.utils import CaptureQueriesContext
 from django.utils import timezone
@@ -735,7 +736,9 @@ class TestCohortRegistrationAudit:
 
 
 @pytest.mark.django_db
-def test_a_superseded_registration_alone_grants_no_access(mock_site_context):
+def test_a_superseded_registration_alone_grants_no_access(
+    mock_site_context: Site,
+) -> None:
     registration = LearnerCourseRegistrationFactory(superseded_at=timezone.now())
 
     assert not is_registered_for_course(registration.learner.user, registration.course)
@@ -743,8 +746,8 @@ def test_a_superseded_registration_alone_grants_no_access(mock_site_context):
 
 @pytest.mark.django_db
 def test_a_restart_registration_grants_access_after_its_predecessor_is_superseded(
-    mock_site_context,
-):
+    mock_site_context: Site,
+) -> None:
     previous = LearnerCourseRegistrationFactory(superseded_at=timezone.now())
     LearnerCourseRegistrationFactory(
         learner=previous.learner,
@@ -759,8 +762,8 @@ def test_a_restart_registration_grants_access_after_its_predecessor_is_supersede
 
 @pytest.mark.django_db
 def test_a_cohort_run_a_restart_closed_grants_no_access_to_that_learner(
-    mock_site_context,
-):
+    mock_site_context: Site,
+) -> None:
     cohort_registration = CohortCourseRegistrationFactory()
     learner = LearnerFactory(organisation=cohort_registration.cohort.organisation)
     other = LearnerFactory(organisation=cohort_registration.cohort.organisation)

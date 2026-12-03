@@ -24,7 +24,7 @@ from freedom_ls.hr_attributes.factories import (
     LearnerHRAttributesFactory,
     OrganisationHRSettingsFactory,
 )
-from freedom_ls.hr_attributes.models import OrganisationHRSettings
+from freedom_ls.hr_attributes.models import JobTitle, OrganisationHRSettings
 from freedom_ls.learner_management.factories import (
     CohortCourseRegistrationFactory,
     CohortFactory,
@@ -1882,7 +1882,9 @@ def test_a_rule_registers_nobody_once_its_course_is_closed_to_the_organisation(
 
 
 @pytest.fixture
-def restarted_rule_run(title_rule, unmatched_learner):
+def restarted_rule_run(
+    title_rule: RegistrationRule, unmatched_learner: Learner
+) -> tuple[LearnerCourseRegistration, RuleRegistration, LearnerCourseRegistration]:
     """A rule-owned run that staff restarted: the superseded row, its link and the restart row."""
     superseded, link = _rule_made_registration(title_rule, unmatched_learner)
     restart = restart_course(
@@ -1896,8 +1898,11 @@ def restarted_rule_run(title_rule, unmatched_learner):
 
 @pytest.mark.django_db
 def test_a_restarted_run_is_not_retracted_when_the_learner_stops_matching(
-    title_rule, restarted_rule_run
-):
+    title_rule: RegistrationRule,
+    restarted_rule_run: tuple[
+        LearnerCourseRegistration, RuleRegistration, LearnerCourseRegistration
+    ],
+) -> None:
     # Arrange
     superseded, link, restart = restarted_rule_run
     drop_ambient_request()
@@ -1919,8 +1924,13 @@ def test_a_restarted_run_is_not_retracted_when_the_learner_stops_matching(
 
 @pytest.mark.django_db
 def test_a_restarted_run_is_not_reactivated_or_registered_over_when_the_learner_matches(
-    title_rule, job_title, unmatched_learner, restarted_rule_run
-):
+    title_rule: RegistrationRule,
+    job_title: JobTitle,
+    unmatched_learner: Learner,
+    restarted_rule_run: tuple[
+        LearnerCourseRegistration, RuleRegistration, LearnerCourseRegistration
+    ],
+) -> None:
     # Arrange
     superseded, link, _ = restarted_rule_run
     RuleRegistration._base_manager.filter(pk=link.pk).update(is_retracted=True)
@@ -1949,8 +1959,12 @@ def test_a_restarted_run_is_not_reactivated_or_registered_over_when_the_learner_
 
 @pytest.mark.django_db
 def test_applying_stale_changes_leaves_a_superseded_row_alone(
-    title_rule, unmatched_learner, restarted_rule_run
-):
+    title_rule: RegistrationRule,
+    unmatched_learner: Learner,
+    restarted_rule_run: tuple[
+        LearnerCourseRegistration, RuleRegistration, LearnerCourseRegistration
+    ],
+) -> None:
     # Arrange
     superseded, link, _ = restarted_rule_run
     changes = RuleChanges(
