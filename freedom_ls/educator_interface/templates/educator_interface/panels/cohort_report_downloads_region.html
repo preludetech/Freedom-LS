@@ -6,10 +6,10 @@ report carries no hx-trigger and polling stops. Rows: an in-flight report
 ("Generating…", or "Check again" once stalled), a failure newer than the
 newest ready report (its reason), then the ready reports, each with a
 Download button. Below sm the By column is hidden and the requester sits
-under the date, so the table fits a phone without a sideways scroll. A cohort over the learner limit gets the reason as the
-first line, which the header's disabled Generate button is described by, and
-a failed row for the same reason is not repeated as an error. A report
-generated before the cohort grew is still offered.
+under the date, so the table fits a phone without a sideways scroll. A cohort
+over the learner limit shows no reason here, since the report body carries the
+warning as a callout, and a failed row for the same reason is not repeated as
+an error. A report generated before the cohort grew is still offered.
 {% endcomment %}
 {% load fls_base_filters %}
 <div id="{{ region_id }}" class="space-y-3"
@@ -18,9 +18,6 @@ generated before the cohort grew is still offered.
      hx-target="#{{ region_id }}" hx-swap="outerHTML"
      role="status" aria-live="polite"
      {% endif %}>
-    {% if over_limit_message %}
-        <p id="{{ region_id }}-limit" class="text-sm text-muted">{{ over_limit_message }}</p>
-    {% endif %}
     {% if rows %}
         <c-panel-table caption="Generated reports">
             <c-slot name="head">
