@@ -3268,6 +3268,27 @@ def _remove_staff_from_cohort(
 
 
 @pytest.mark.django_db
+def test_the_remove_from_cohort_dialog_puts_the_reason_field_inside_the_modal_body(
+    admin_client, organisation
+):
+    """The optional Reason field used to sit between the modal body and the
+    footer, outside the body's padding, so it touched the dialog's edges."""
+    cohort = _cohort(organisation)
+    user = _staff_member_holding("cohort_viewer", cohort)
+
+    response = admin_client.get(
+        _remove_staff_from_cohort_url(organisation, cohort),
+        {"user": str(user.pk), "role": "cohort_viewer"},
+        HTTP_HX_REQUEST="true",
+    )
+
+    assert response.status_code == 200
+    document = lxml.html.fromstring(response.content.decode())
+    (reason,) = document.cssselect("textarea[name='reason'], input[name='reason']")
+    assert reason.xpath("ancestor::div[@data-modal-scroll]")
+
+
+@pytest.mark.django_db
 def test_removing_from_a_cohort_deactivates_that_cohorts_role_only(
     admin_client, organisation
 ):
