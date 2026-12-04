@@ -52,3 +52,4 @@ adds anything missing under "Priority not set"; move it from there to the level 
 - `admin-leads-list-and-export`
 - `demo-cohorts-seed-command`
 - `qa-delete-all-courses-command`
+- `panel-framework-shell-adoption`
