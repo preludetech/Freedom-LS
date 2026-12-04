@@ -18,7 +18,8 @@ Checklist for taking this spec from idea to merged PR. Commands tick their own i
 
 - [x] (cmd) Run `/sdd:implement_plan` to execute the implementation plan
 - [x] (cmd) Run `/sdd:do_qa` to execute the QA plan
-- [ ] (cmd) Run `/sdd:qa_fix` to decide and fix what QA left open
+- [x] (cmd) Run `/sdd:qa_fix` to decide and fix what QA left open
+- [ ] (user) Push the django-panel-framework `main` branch and tag a release (e.g. `v0.4.1`) from commit 13887b5 in the package's main worktree (QA bug B1: the attention row's quick-view icon sits level with the name on a phone; CHANGELOG `[Unreleased]` entry). Then ask Claude to bump the FLS pin to that tag, run `uv lock` and the pin check; landing stays blocked by the pin check until then
 - [ ] (user) Review the code and the QA report
 - [x] (user) Put `UV_NO_SYNC=1` in your shell profile and in the `env` block of `.claude/settings.local.json`, so `uv run` and the pre-commit hook keep a linked package worktree (spec Requirements §4)
 - [x] (user) Decide whether migration educator_interface 0004 may stop with ProtectedError on a database where an audit_log AuditLogEntry points at the old freedom_ls_panel_framework content type (AuditLogEntry.target_content_type is PROTECT). Check production for such rows before deploying, then either keep the migration or have it handle those rows
@@ -38,14 +39,14 @@ Checklist for taking this spec from idea to merged PR. Commands tick their own i
 - [x] (user) Review and commit-check the paired django-panel-framework change for `renders_in_header` (CHANGELOG `[Unreleased]` entry), then release a tag with it and bump the FLS pin
 - [x] (user) Push the django-panel-framework `main` branch and the local tag `v0.4.0` (commit 7b1e97f, in the package's `main` worktree: renders_in_header, INLINE_FORM_TEMPLATE in __all__, the md–lg selection bar fold). Then ask Claude to bump the FLS pin to `@v0.4.0`, run `uv lock` and the pin check; landing stays blocked by the pin check until then
 - [x] (user) Decide whether to delete the remote branch `extract_panels_framework-5-package-and-install` on github.com/preludetech/django-panel-framework (at v0.3.0's commit a751065). Package work now happens on `main`, which contains it, and the local branch and worktree are already gone
-- [ ] (user) Decide what to do about QA bug: B1 attention-row quick-view icon sits 12px below the learner name at 375 (fix is in the django-panel-framework package's quick_view_button.html; needs a package release and re-pin) (TDD: failing test first, then fix)
-- [ ] (user) Decide what to do about QA bug: B2 'Deselect all' after Select all clears the whole selection instead of returning to the page selection (package alpine-components.js; needs a package release and re-pin) (TDD: failing test first, then fix)
-- [ ] (user) Decide what to do about QA bug: B3 cohort report summary table's sticky Learner column takes most of a 375 phone's width, clipping the other columns and the quiz-confusion tables (an attempt was reverted; needs the package avatar chip to truncate and a decision on the pinned column's phone width) (TDD: failing test first, then fix)
-- [ ] (user) Decide whether a panel header action stacks under the heading on a phone (the plan says 'Register for a course' sits under 'Courses' at 375; the panel-framework rule only says it wraps on a narrow card), then change the package's cotton/panel-card.html or the plan row 5.8 (QA bug B6)
-- [ ] (user) Decide what to do about QA bug: B9 confirm dialog's optional Reason field sits flush with the dialog edges, outside the body padding (package reason_field.html; needs a package release and re-pin) (TDD: failing test first, then fix)
-- [ ] (user) Decide whether /accounts/password/set/ keeps its deliberate entrance layout or takes the panel shape QA plan row 8.5 describes, then change the template or the plan (QA bug B11)
-- [ ] (user) Decide whether the panel-framework reference page's Reason dialog examples should refuse an empty reason or are static renders like the Editable list, then fix the package's reference/_examples.html or the plan row 9.10 (QA bug B12)
-- [ ] (user) Correct the educator-interface skill's Learner Courses tab rule: a not-started registration does have a course progress record (it is created at registration); 'not started' is the record's own not-started status, which the fix in f91ac2419 now uses
+- [x] (user) Decide what to do about QA bug: B1 attention-row quick-view icon sits 12px below the learner name at 375 (fix is in the django-panel-framework package's quick_view_button.html; needs a package release and re-pin) (TDD: failing test first, then fix)
+- [x] (user) Decide what to do about QA bug: B2 'Deselect all' after Select all clears the whole selection instead of returning to the page selection (package alpine-components.js; needs a package release and re-pin) (TDD: failing test first, then fix)
+- [x] (user) Decide what to do about QA bug: B3 cohort report summary table's sticky Learner column takes most of a 375 phone's width, clipping the other columns and the quiz-confusion tables (an attempt was reverted; needs the package avatar chip to truncate and a decision on the pinned column's phone width) (TDD: failing test first, then fix)
+- [x] (user) Decide whether a panel header action stacks under the heading on a phone (the plan says 'Register for a course' sits under 'Courses' at 375; the panel-framework rule only says it wraps on a narrow card), then change the package's cotton/panel-card.html or the plan row 5.8 (QA bug B6)
+- [x] (user) Decide what to do about QA bug: B9 confirm dialog's optional Reason field sits flush with the dialog edges, outside the body padding (package reason_field.html; needs a package release and re-pin) (TDD: failing test first, then fix)
+- [x] (user) Decide whether /accounts/password/set/ keeps its deliberate entrance layout or takes the panel shape QA plan row 8.5 describes, then change the template or the plan (QA bug B11)
+- [x] (user) Decide whether the panel-framework reference page's Reason dialog examples should refuse an empty reason or are static renders like the Editable list, then fix the package's reference/_examples.html or the plan row 9.10 (QA bug B12)
+- [x] (user) Correct the educator-interface skill's Learner Courses tab rule: a not-started registration does have a course progress record (it is created at registration); 'not started' is the record's own not-started status, which the fix in f91ac2419 now uses
 
 ## 4. Documentation and pull request
 
