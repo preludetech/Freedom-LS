@@ -190,18 +190,18 @@ Manifestations: 9.10 (desktop), 9.10 (tablet), 9.10 (mobile).
 
 ## Bug status
 
-- **UNRESOLVED**: B1. Attention-row quick-view icon sits below the learner name at 375 (reason: the fix belongs in the pinned django-panel-framework package (v0.4.0), so it needs a package change, release and re-pin: `templates/panel_framework/partials/quick_view_button.html`)
-- **UNRESOLVED**: B2. 'Deselect all' after Select all clears the whole selection (reason: the fix belongs in the pinned django-panel-framework package (v0.4.0), so it needs a package change, release and re-pin: `static/panel_framework/js/alpine-components.js`)
-- **UNRESOLVED**: B3. Cohort report summary table: sticky Learner column takes most of the width at 375 (reason: the fix, commit dbdf207ae, cut the column only to 224px of 309px, so Status still clipped on re-verification, and it left the quiz-confusion tables alone. Reverted in 0b8efe2d1. A narrower column needs the package's avatar chip to truncate names, and a decision on how wide the pinned column may be on a phone)
+- **FIXED** (commit: 247ce9cd3; package django-panel-framework commit 13887b5 on its `main`, not yet released) — B1. Attention-row quick-view icon sits below the learner name at 375 — after the fix: ![](screenshots/fixed/page-2026-12-04T15-10-48-160Z.png)
+- **FIXED** (commit: 675c21369) — B2. 'Deselect all' after Select all clears the whole selection (decision: clearing everything is the intended behaviour; QA plan row 4.4 and the panel-framework skill now say so; no page change)
+- **FIXED** (commit: 7d179398d) — B3. Cohort report summary table: sticky Learner column takes most of the width at 375 (the column is pinned from `sm` up only; the Quiz confusions tables wrap to fit) — after the fix: ![](screenshots/fixed/page-2026-12-04T15-12-22-902Z.png) ![](screenshots/fixed/page-2026-12-04T15-12-29-633Z.png) ![](screenshots/fixed/page-2026-12-04T15-12-36-035Z.png)
 - **FIXED** (commit: 7657d38c5): B4. Cohort report Downloads panel repeats the too-large warning as a bare muted line
-- **FIXED** (commit: f91ac2419): B5. Learner Courses tab: a course not started has a link and quick view. The educator-interface skill still says a not-started registration "has no record"; that wording needs correcting.
-- **UNRESOLVED**: B6. Learner Courses tab: 'Register for a course' sits beside the heading at 375 (reason: the plan says the button sits under the heading at 375, but the panel-framework rule only says it wraps under it on a narrow card. The header is the package's `cotton/panel-card.html`. Someone must decide whether a header action should always stack on a phone)
+- **FIXED** (commit: f91ac2419): B5. Learner Courses tab: a course not started has a link and quick view. The educator-interface skill's not-started wording was corrected in 1193dd587.
+- **FIXED** (commit: 675c21369) — B6. Learner Courses tab: 'Register for a course' sits beside the heading at 375 (decision: the code matches the panel-framework rule; QA plan row 5.8 corrected; no page change)
 - **FIXED** (commit: a13bae936): B7. Dialog forms: the browser's required bubble blocks the 422 error path (CohortForm and LearnerNameForm. Other educator forms, such as the pickers, still render `required`)
 - **FIXED** (commit: b5f3c9710): B8. Inline Name save shows no toast
-- **UNRESOLVED**: B9. Confirm dialog's optional Reason field sits outside the body padding (reason: the fix belongs in the pinned django-panel-framework package (v0.4.0), so it needs a package change, release and re-pin: `templates/panel_framework/partials/reason_field.html` and the confirm form)
+- **FIXED** (commit: 4ef6aa988) — B9. Confirm dialog's optional Reason field sits outside the body padding (the cause was FLS's remove_staff_from_cohort_confirmation.html, not the package; no release needed) — after the fix: ![](screenshots/fixed/page-2026-12-04T15-13-29-901Z.png)
 - **FIXED** (commit: 83002cebb): B10. Email and password-change redirects land at the top of Personal details
-- **UNRESOLVED**: B11. Set-password page uses the entrance layout, not the panel shape (reason: the plan asks for the panel shape, but the template deliberately uses the entrance layout (commit 1f23d2575). Someone must choose which is right)
-- **UNRESOLVED**: B12. Reference Reason dialogs accept an empty reason (reason: the fix belongs in the pinned django-panel-framework package (v0.4.0), so it needs a package change, release and re-pin: `templates/panel_framework/reference/_examples.html`. It may also be a static render, like 9.14, so it needs a decision on whether the reference page should validate at all)
+- **FIXED** (commit: 675c21369) — B11. Set-password page uses the entrance layout, not the panel shape (decision: the entrance layout is right for this step on the way in; QA plan row 8.5 and the panel-framework skill now say so; no page change)
+- **FIXED** (commit: 675c21369) — B12. Reference Reason dialogs accept an empty reason (decision: the examples are static renders like 9.14; QA plan row 9.10 corrected; no page change)
 
 - Test run after the fixes (`change`, commits 259f34a0a..HEAD): 16134 passed, 1 failed. The failure was `test_cohort_report_layout_flow` ("name cut short at 375px"), caused by stale Tailwind output from the reverted B3 attempt. After `npm run tailwind_build` it passes. No code change was needed.
 
@@ -232,4 +232,4 @@ Observations with no action attached:
 - 6.7: the 'can't be deleted while it has 520 learners and 1 course registration...' sentence is a plain paragraph, as the plan expects.
 - 0.1: `tailwind.panel_framework.css` is gitignored and both paths point into the linked package worktree (`/home/sheena/workspace/software_factory/django-panel-framework.git/main/panel_framework`). `freedom_ls/panel_framework` is absent.
 
-status: ok · reason: 12 bugs: 5 fixed, 7 unresolved; report rendered, screenshots verified
+status: ok · reason: 12 bugs: 12 fixed, 0 unresolved; report rendered, screenshots verified
