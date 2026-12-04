@@ -173,3 +173,38 @@ def test_attention_cohort_name_has_a_44px_hit_area_clear_of_its_quick_view_icon(
     assert area["right"] <= icon["x"], (
         "the name's hit area overlaps its quick view icon"
     )
+
+
+def test_attention_row_quick_view_icon_is_level_with_the_learner_name(
+    live_server,
+    educator_logged_in_page: Page,
+    educator_user: AbstractBaseUser,
+) -> None:
+    """On a phone the 44px quick view trigger hung from the top of the name's
+    line, so its icon sat about 12px below the name instead of beside it."""
+    page = educator_logged_in_page
+    organisation = OrganisationFactory(name="Dashboard Org")
+    cohort = CohortFactory(organisation=organisation, name="Flagged Cohort")
+    course = CourseFactory()
+    course.items.create(child=TopicFactory(), order=0)
+    CohortCourseRegistrationFactory(cohort=cohort, course=course)
+    CohortMembershipFactory(
+        cohort=cohort,
+        learner__user=UserFactory(first_name="Thandi", last_name="Mokoena"),
+    )
+    assign_object_role(educator_user, organisation, "organisation_admin")
+    dashboard_url = interface_url(live_server, organisation.slug, "dashboard")
+
+    for viewport in QA_VIEWPORTS:
+        page.set_viewport_size(viewport)
+        page.goto(dashboard_url)
+        attention = page.get_by_role("region", name="Needs attention")
+        link = attention.get_by_role("link", name="Thandi Mokoena", exact=True)
+        expect(link).to_be_visible()
+        name_box = link.get_by_text("Thandi Mokoena", exact=True).bounding_box()
+        icon_box = attention.get_by_label("Quick view: Thandi Mokoena").bounding_box()
+        assert name_box is not None
+        assert icon_box is not None
+        name_mid = name_box["y"] + name_box["height"] / 2
+        icon_mid = icon_box["y"] + icon_box["height"] / 2
+        assert abs(icon_mid - name_mid) <= 6, (viewport, name_mid, icon_mid)
