@@ -34,9 +34,10 @@ The Courses panel is one table with one row per registration (Course, Status, Pr
 Last completed) and nothing after it. Quiz results and completed items are on the learner course
 page.
 
-- A course name is a link to the learner course page, with a quick view button beside it, when
-  the registration has a course progress record. A registration the learner has not started has
-  no record, so its name is plain text.
+- A course name is a link to the learner course page, with a quick view button beside it, once
+  the registration's course progress record has left its not-started status. Every registration
+  has a record from the moment it is made; while that record is still not started, the name is
+  plain text with no button.
 - The table shows as cards at 768, on a phone and beside an open quick view.
 
 ## Learner course page
