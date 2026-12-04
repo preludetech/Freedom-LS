@@ -214,7 +214,8 @@ which site a request belongs to. The host says so through a setting.
   badge, figure or progress bar, never the entry's buttons. A quick view trigger
   (`partials/quick_view_button.html`) sits directly after the name of the record it opens, at the
   left: the `trigger` slot of `<c-panel-list-row>` and `<c-panel-attention-row>`. It never sits at
-  the row's far end. A desktop table row keeps its buttons in its actions cell.
+  the row's far end. Its icon is centred on the name's first line at every width; on a phone the
+  44px hit area is centred on that line too, not hung below it. A desktop table row keeps its buttons in its actions cell.
 - On a card, a button for one item sits under that item, inside the item's block; the card never
   gathers every item's buttons under one shared label. Where the same label repeats for several
   items, each button's accessible name names its item ("Deactivate Organisation admin").
@@ -277,7 +278,10 @@ Every page in an area built on panels has the same three layers: the header band
 (`.panel-surface`, the heading and its toggle), the canvas (`.panel-canvas`) and the cards on it.
 A page whose body another app renders (an allauth page) is wrapped in that structure, its content
 inside a `<c-panel-card>`; it never fills the content column bare. Better still, its job becomes a
-panel with framework actions that call the other app's forms and flows.
+panel with framework actions that call the other app's forms and flows. The exception is a step on
+the way in: set-password (`account/password_set.html`) and reauthenticate keep the entrance layout
+(`account/base_entrance.html`, a centred heading and a full-width button, no shell), so the person
+finishes the step before anything else is offered.
 
 ### Panels
 
@@ -340,6 +344,10 @@ panel with framework actions that call the other app's forms and flows.
 - An avatar is drawn once per person per row group. A nested row naming the same person as the row
   it expands keeps the name and drops the avatar: `<c-panel-avatar-chip avatar_hidden=True>`. The
   avatar shows by default.
+- A table that scrolls sideways in its own region pins its row-header column (`sticky left-0`)
+  from `sm` up only. Below `sm` the whole table scrolls, the row header with it, so a pinned
+  column never takes the width the other columns need. Every table in that region scrolls or
+  wraps; none clips its last column.
 - A row of figures is `<c-panel-stat-row>`, a grid at every width (two columns on a phone), so the
   labels line up.
 - A record a list cannot show a figure for (a cohort over the report's learner limit) is a row
@@ -521,7 +529,8 @@ Every control stays inside the bar at 375px.
   `variant` of `"error"`) never takes a button: it is last in the menu, in error text, under a rule
   when a non-destructive entry sits above it.
 - The count reads "N selected". "Select all N" (a `variant="link"` button) selects every row the
-  filters match, and reads "Deselect all" once it has. "Clear" empties the selection and sits alone at the right edge.
+  filters match, and reads "Deselect all" once it has. "Deselect all" empties the whole
+  selection, as Clear does; it does not go back to the rows ticked before. "Clear" empties the selection and sits alone at the right edge.
 - Changing page, sort or filters clears the selection.
 - More is a `<c-dropdown-menu>`. Without JavaScript it is a `<details>` with the same panel, rule
   and error tone, never a row of loose buttons.
@@ -806,7 +815,8 @@ What QA checks in a screenshot of a panel-framework page, at every viewport.
 - No dialog body repeats its title, and a Deactivate dialog does not mention deleting.
 - Fields in a panel form sit one under another in a narrow column; none shares a row or runs the
   panel's width.
-- A quick view eye sits right after its record's name, never at the row's far end.
+- A quick view eye sits right after its record's name, level with the name's first line at every
+  width, never at the row's far end.
 - A list that has more records than fit shows a pager, never a bare "Showing N of M".
 - No badge is followed by a sentence saying the same thing, and no two badges on one row say the
   same thing.
@@ -836,7 +846,8 @@ What QA checks in a screenshot of a panel-framework page, at every viewport.
 - A dialog, sheet, table or selection bar (More menu included) stays inside the viewport at every
   width, title and every button included. A table with action columns is cards at 768 and beside
   an open quick view, with no button cut off or behind a sideways scroll. In a table that scrolls
-  sideways in its own region, every person's name is readable and no badge wraps.
+  sideways in its own region, every person's name is readable and no badge wraps; at the phone
+  viewport no column is cut off, and no row-header column is pinned.
 - A page header states each fact once and shows a state badge only for a state that differs from
   the default; a list page starts at its heading and toolbar, with help in a dialog or the docs
   rather than a paragraph above the list.
@@ -861,7 +872,8 @@ What QA checks in a screenshot of a panel-framework page, at every viewport.
   stepper or empty state between or beside the cards. A notice is inside the card it is about, and
   the date a card's figures are from is the muted line under the card's title.
 - Every page of a panel-built area shows the header band, the grey canvas and bordered cards; no
-  page shows its content bare on white in the content column.
+  page shows its content bare on white in the content column. Set-password and reauthenticate are
+  the exception: they show the entrance layout, with no sidebar.
 - A list of records the person acts on has each row's actions on that row's line, with no radio
   column.
 - Options in a dialog (radio choices, search results) are separated by space, with no box around
