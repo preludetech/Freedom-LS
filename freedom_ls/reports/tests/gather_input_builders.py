@@ -29,6 +29,7 @@ from freedom_ls.accounts.models import User
 from freedom_ls.content_engine.models import Topic
 from freedom_ls.form_engine.models import (
     CompletionReason,
+    DisturbanceKind,
     Form,
     FormPage,
     FormProgress,
@@ -79,6 +80,8 @@ def an_attempt(
     completed_time: datetime | None = None,
     scores: dict[str, int] | None = None,
     completion_reason: CompletionReason = CompletionReason.LEARNER_SUBMITTED,
+    disturbance_kind: DisturbanceKind | None = None,
+    disturbed_at: datetime | None = None,
 ) -> FormProgress:
     """One sitting of `form`, with the form cached so scoring issues no query.
 
@@ -94,6 +97,8 @@ def an_attempt(
         completed_time=completed_time,
         scores=scores,
         completion_reason=completion_reason,
+        disturbance_kind=disturbance_kind,
+        disturbed_at=disturbed_at,
     )
     attempt.course_attempt = CourseFormAttempt(
         course_progress=CourseProgress(learner_id=learner_id), form_progress=attempt
