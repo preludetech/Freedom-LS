@@ -1956,6 +1956,9 @@ def view_course_item(request, course_slug, index):
         paused=paused,
         closed=closed,
     )
+    recording = records_learning_time(
+        course, current_collection_item, course_progress, paused=paused, closed=closed
+    )
 
     if isinstance(current_item, Topic):
         return view_topic(
@@ -1971,6 +1974,7 @@ def view_course_item(request, course_slug, index):
             index=index,
             paused=paused,
             presence_rule=presence_rule,
+            recording=recording,
         )
 
     if isinstance(current_item, Form):
@@ -2154,6 +2158,7 @@ def view_topic(
     index: int,
     paused: bool = False,
     presence_rule: PresenceRule | None = None,
+    recording: bool = False,
 ):
     topic_progress = None
     if course_progress is not None and paused:
@@ -2215,8 +2220,14 @@ def view_topic(
         "previous_url": previous_url,
         "is_last_item": is_last_item,
         "is_course_complete": is_course_complete,
-        "learning_time_shortfall": shortfall,
-        **presence_clock_context(course, index, presence_rule, form_page=False),
+        **presence_clock_context(
+            course,
+            index,
+            presence_rule,
+            form_page=False,
+            recording=recording,
+            learning_time_shortfall=shortfall,
+        ),
         **player_context,
     }
     return render(request, "learner_interface/course_topic.html", context)

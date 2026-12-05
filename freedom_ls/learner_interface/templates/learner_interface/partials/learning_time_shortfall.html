@@ -2,12 +2,23 @@
 Why the button below stays disabled: how much learning time is still needed. Reads
 learning_time_shortfall (None renders nothing) and subject, the words the sentence
 opens with. A muted sentence, not a callout: the learner has nothing to fix, only
-time to spend.
+time to spend. With counting set it sits inside the presence clock and binds to it:
+the two durations count down while the learner is active, the idle line shows when
+they are not, and the status region announces once that the button is available.
+Without counting it is the static sentence.
 {% endcomment %}
 {% load learning_time_tags %}
 {% if learning_time_shortfall %}
-    <p id="learning-time-reason" class="text-sm text-muted" data-testid="learning-time-reason">
-        {{ subject }} opens after {{ learning_time_shortfall.seconds_left|learning_duration_text }} more learning time on this page.
-        You have {{ learning_time_shortfall.spent_seconds|learning_duration_text }} of {{ learning_time_shortfall.required_seconds|learning_duration_text }}.
-    </p>
+    <div {% if counting %}x-show="learningWaiting" x-transition{% endif %} class="mt-8">
+        <p id="learning-time-reason" class="text-sm text-muted" data-testid="learning-time-reason">
+            {{ subject }} opens after {% if counting %}<span x-text="learningLeftText" x-bind:aria-hidden="learningWaiting">{{ learning_time_shortfall.seconds_left|learning_duration_text }}</span>{% else %}{{ learning_time_shortfall.seconds_left|learning_duration_text }}{% endif %} more learning time on this page.
+            You have {% if counting %}<span x-text="learningSpentText" x-bind:aria-hidden="learningWaiting">{{ learning_time_shortfall.spent_seconds|learning_duration_text }}</span>{% else %}{{ learning_time_shortfall.spent_seconds|learning_duration_text }}{% endif %} of {{ learning_time_shortfall.required_seconds|learning_duration_text }}.
+        </p>
+        {% if counting %}
+            <p class="mt-2 text-sm text-muted" x-show="learningIdle" x-cloak x-transition>Learning time only counts while you're active on the page.</p>
+        {% endif %}
+    </div>
+    {% if counting %}
+        <p class="sr-only" role="status" x-text="learningAnnouncement" data-testid="learning-time-status"></p>
+    {% endif %}
 {% endif %}

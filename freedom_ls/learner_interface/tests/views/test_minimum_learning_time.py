@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import re
+
 import pytest
 
 from django.test import Client
@@ -127,8 +129,8 @@ def test_a_page_with_a_shortfall_has_the_disabled_button_and_its_reason(
 
     assert 'aria-describedby="learning-time-reason"' in content
     assert 'data-testid="learning-time-reason"' in content
-    assert "40 seconds more learning time" in content
-    assert "20 seconds of 1 minute" in content
+    assert ">40 seconds</span> more learning time" in content
+    assert ">20 seconds</span> of 1 minute" in content
 
 
 @pytest.mark.django_db
@@ -138,7 +140,7 @@ def test_the_disabled_button_is_the_submit_button_of_the_form(
     course, _, _, client = _learner_on_timed_topic(spent=20)
 
     content = client.get(_item_url(course, 1)).content.decode()
-    button = content[content.index('id="learning-time-next"') :].split(">", 1)[0]
+    button = content[content.index(' id="learning-time-next"') :].split(">", 1)[0]
 
     assert "disabled" in button
 
@@ -165,3 +167,75 @@ def test_a_re_view_keeps_learning_seconds_updated_behind_the_view(
 
     row.refresh_from_db()
     assert row.learning_seconds == 50
+
+
+@pytest.mark.django_db
+def test_a_recording_topic_without_a_presence_rule_renders_the_clock_for_recording_only(
+    mock_site_context,
+) -> None:
+    course, _, _, client = _learner_on_timed_topic(spent=20)
+
+    content = client.get(_item_url(course, 1)).content.decode()
+
+    assert 'data-testid="presence-clock"' in content
+    assert " data-recording" in content
+    assert "data-timeout-seconds" not in content
+    assert 'data-testid="presence-dialog"' not in content
+
+
+@pytest.mark.django_db
+def test_a_ruled_topic_with_a_shortfall_renders_both_sets_of_clock_attributes(
+    mock_site_context,
+) -> None:
+    course, _, _, client = _learner_on_timed_topic(
+        spent=20, presence_timeout_seconds=300
+    )
+
+    content = client.get(_item_url(course, 1)).content.decode()
+
+    assert 'data-timeout-seconds="300"' in content
+    assert 'data-testid="presence-dialog"' in content
+    assert 'data-learning-seconds-left="40"' in content
+    assert 'data-learning-required-seconds="60"' in content
+    assert 'data-learning-cap-seconds="300"' in content
+    assert 'data-button-id="learning-time-next"' in content
+
+
+@pytest.mark.django_db
+def test_a_shortfall_without_a_rule_caps_the_gap_at_the_credit_cap(
+    mock_site_context,
+) -> None:
+    course, _, _, client = _learner_on_timed_topic(spent=20)
+
+    content = client.get(_item_url(course, 1)).content.decode()
+
+    assert 'data-learning-cap-seconds="150"' in content
+
+
+@pytest.mark.django_db
+def test_a_non_recording_topic_without_a_rule_renders_no_clock(
+    mock_site_context,
+) -> None:
+    course = CourseFactory()
+    course.items.create(child=TopicFactory(), order=0)
+    user = UserFactory()
+    course_progress_record(course, user)
+    client = Client()
+    client.force_login(user)
+
+    content = client.get(_item_url(course, 1)).content.decode()
+
+    assert 'data-testid="presence-clock"' not in content
+
+
+@pytest.mark.django_db
+def test_the_status_region_is_present_and_empty_at_load(mock_site_context) -> None:
+    course, _, _, client = _learner_on_timed_topic(spent=20)
+
+    content = client.get(_item_url(course, 1)).content.decode()
+
+    assert re.search(
+        r'<p[^>]*role="status"[^>]*data-testid="learning-time-status"[^>]*></p>',
+        content,
+    )
+    assert 'data-button-label="Next"' in content
