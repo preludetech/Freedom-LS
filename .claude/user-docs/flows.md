@@ -19,3 +19,16 @@
 - Actors:
   1. eve -> educator/send-a-message.md
   2. lena -> learner/reply-to-a-message.md
+
+## configure-messaging
+
+- Seed: uv run python manage.py qa_create_direct_messaging_scenario
+- Start: /admin/freedom_ls_messaging_policy/sitemessagingconfig/
+- Personas:
+  - ada | admin | demodev@email.com | demodev@email.com | DemoDev Admin  # pragma: allowlist secret
+  - lena | learner | l1@qa.test | l1@qa.test | Lena Learner  # pragma: allowlist secret
+  - eve | educator | edu@qa.test | edu@qa.test | Eve Educator  # pragma: allowlist secret
+- Actors:
+  1. ada -> admin/choose-who-learners-can-message.md
+  2. lena -> learner/start-a-conversation.md
+  3. eve -> educator/reply-to-a-learner.md
