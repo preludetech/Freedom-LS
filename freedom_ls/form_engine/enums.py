@@ -53,6 +53,23 @@ class CompletionReason(models.TextChoices):
 
     LEARNER_SUBMITTED = "learner_submitted", _("Learner submitted")
     TIME_EXPIRED = "time_expired", _("Time ran out")
+    DISTURBED_FAIL = "disturbed_fail", _("Disturbance: failed")
+    DISTURBED_MARK = "disturbed_mark", _("Disturbance: marked")
+
+
+# The reasons that record the learner leaving a sitting that a disturbance rule
+# then ended.
+DISTURBANCE_REASONS = frozenset(
+    {CompletionReason.DISTURBED_FAIL, CompletionReason.DISTURBED_MARK}
+)
+
+
+class DisturbanceKind(models.TextChoices):
+    """How a disturbed sitting was left."""
+
+    LOGOUT = "logout", _("Signed out")
+    AUTO_EXIT = "auto_exit", _("No activity (auto exit)")
+    AWAY = "away", _("Away from the quiz")
 
 
 class FormStrategy(models.TextChoices):

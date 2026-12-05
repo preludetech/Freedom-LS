@@ -13,6 +13,7 @@ from .conditions import (
     load_form_tree,
     sitting_path,
 )
+from .enums import CompletionReason
 from .live_tree import live_children, live_pages, served_pages
 from .models import (
     Form,
@@ -329,6 +330,9 @@ def stored_score_outdated(
     so such a sitting is never reported as outdated.
     """
     if form_progress.form.strategy != FormStrategy.QUIZ or not form_progress.scores:
+        return False
+    if form_progress.completion_reason == CompletionReason.DISTURBED_FAIL:
+        # Its 0 was set, not earned, so the answers' marking says nothing about it.
         return False
     if path is not None and path.has_missing_served_items:
         return False
