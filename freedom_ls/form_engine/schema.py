@@ -164,6 +164,15 @@ class Form(
         description="QUIZ only. Minutes a learner has to finish a sitting, counted from when it starts. Default none.",
     )
 
+    minimum_course_learning_minutes: int | None = Field(
+        default=None,
+        gt=0,
+        description=(
+            "QUIZ only. Minutes of learning time the learner must have spent on the course "
+            "before a new sitting may start. Default none."
+        ),
+    )
+
     max_attempts: StrictInt = Field(
         default=0,
         ge=0,
@@ -217,6 +226,7 @@ class Form(
                 "shuffle_questions": self.shuffle_questions,
                 "shuffle_options": self.shuffle_options,
                 "time_limit_minutes": self.time_limit_minutes,
+                "minimum_course_learning_minutes": self.minimum_course_learning_minutes,
                 "requires_declaration": self.requires_declaration,
                 "max_attempts": self.max_attempts,
                 "retry_wait_minutes": self.retry_wait_minutes,

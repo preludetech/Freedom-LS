@@ -7470,6 +7470,37 @@ def test_removing_time_limit_minutes_clears_it_on_the_next_load(
 
 
 @pytest.mark.django_db
+def test_form_minimum_course_learning_minutes_saves(
+    make_temp_file: Callable[[str, str], Path], mock_site_context: Site
+) -> None:
+    form = _save_quiz(
+        make_temp_file,
+        mock_site_context,
+        _QUIZ_FRONT_MATTER + "minimum_course_learning_minutes: 90\n",
+    )
+
+    assert form.minimum_course_learning_minutes == 90
+
+
+@pytest.mark.django_db
+def test_removing_minimum_course_learning_minutes_clears_it_on_the_next_load(
+    make_temp_file: Callable[[str, str], Path], mock_site_context: Site
+) -> None:
+    gated = _save_quiz(
+        make_temp_file,
+        mock_site_context,
+        _QUIZ_FRONT_MATTER + "minimum_course_learning_minutes: 90\n",
+    )
+
+    reloaded = _save_quiz(
+        make_temp_file, mock_site_context, _QUIZ_FRONT_MATTER + f"uuid: {gated.id}\n"
+    )
+
+    assert reloaded.pk == gated.pk
+    assert reloaded.minimum_course_learning_minutes is None
+
+
+@pytest.mark.django_db
 def test_removing_max_attempts_resets_it_on_the_next_load(
     make_temp_file: Callable[[str, str], Path], mock_site_context: Site
 ) -> None:

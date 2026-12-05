@@ -20,6 +20,8 @@ from freedom_ls.content_engine.models.courses import (
     part_holding,
 )
 from freedom_ls.content_engine.templatetags.content_tags import spoken_duration
+from freedom_ls.form_engine.models import Form
+from freedom_ls.learner_progress.attempts import get_latest_incomplete
 from freedom_ls.learner_progress.models import CourseProgress, TopicProgress
 
 # The regulation's interaction interval: the longest gap between two stamps that
@@ -94,6 +96,22 @@ def part_learning_seconds(course_progress: CourseProgress, part: CoursePart) -> 
     return total or 0
 
 
+def quiz_minimum_seconds(form: Form) -> int | None:
+    if form.minimum_course_learning_minutes is not None:
+        return form.minimum_course_learning_minutes * 60
+    return None
+
+
+def course_learning_seconds(course_progress: CourseProgress) -> int:
+    """The learning time recorded across every topic row of the record. Rows that
+    lost their placement are included, because that time was spent. A null counter
+    reads as 0."""
+    total = TopicProgress.objects.filter(course_progress=course_progress).aggregate(
+        total=Sum("learning_seconds")
+    )["total"]
+    return total or 0
+
+
 def learning_duration_text(seconds: int) -> str:
     """A span in words: hours and minutes from an hour up, whole minutes from a
     minute up, seconds below a minute."""
@@ -121,22 +139,31 @@ def _completion_checks(
                 spent_seconds=topic_learning_seconds(course_progress, collection_item),
             )
         )
-    part = part_holding(course, collection_item)
-    if part is not None:
-        part_required = part_minimum_seconds(course, part)
-        if (
-            part_required is not None
-            and live_collection_items(part)[-1].pk == collection_item.pk
-        ):
-            checks.append(
-                LearningTimeShortfall(
-                    scope=LearningTimeScope.PART,
-                    required_seconds=part_required,
-                    spent_seconds=part_learning_seconds(course_progress, part),
-                    part_title=part.title,
-                )
-            )
+    checks.extend(_part_check(course, course_progress, collection_item))
     return checks
+
+
+def _part_check(
+    course: Course,
+    course_progress: CourseProgress,
+    collection_item: ContentCollectionItem,
+) -> list[LearningTimeShortfall]:
+    """The part minimum, as a one-entry list, when this placement is the last live
+    placement of a part that sets one; otherwise empty."""
+    part = part_holding(course, collection_item)
+    if part is None:
+        return []
+    required = part_minimum_seconds(course, part)
+    if required is None or live_collection_items(part)[-1].pk != collection_item.pk:
+        return []
+    return [
+        LearningTimeShortfall(
+            scope=LearningTimeScope.PART,
+            required_seconds=required,
+            spent_seconds=part_learning_seconds(course_progress, part),
+            part_title=part.title,
+        )
+    ]
 
 
 def completion_shortfall(
@@ -145,17 +172,51 @@ def completion_shortfall(
     collection_item: ContentCollectionItem,
 ) -> LearningTimeShortfall | None:
     """The unmet minimum with the most seconds left, or None when every one is met."""
-    unmet = [
-        check
-        for check in _completion_checks(course, course_progress, collection_item)
-        if check.seconds_left > 0
-    ]
+    return _unmet_with_most_left(
+        _completion_checks(course, course_progress, collection_item)
+    )
+
+
+def _unmet_with_most_left(
+    checks: list[LearningTimeShortfall],
+) -> LearningTimeShortfall | None:
+    unmet = [check for check in checks if check.seconds_left > 0]
     return max(unmet, key=lambda check: check.seconds_left, default=None)
 
 
+def start_shortfall(
+    course: Course,
+    course_progress: CourseProgress,
+    collection_item: ContentCollectionItem,
+) -> LearningTimeShortfall | None:
+    """The unmet minimum with the most seconds left that stops a new sitting at this
+    form placement, or None.
+
+    A learner holding an open sitting has already started, so only a new sitting
+    waits. The checks are the quiz's course minimum and, when the form is the last
+    live placement of a part that sets one, the part minimum.
+    """
+    form = collection_item.child
+    if not isinstance(form, Form):
+        return None
+    if get_latest_incomplete(course_progress, collection_item) is not None:
+        return None
+    checks = _part_check(course, course_progress, collection_item)
+    quiz_required = quiz_minimum_seconds(form)
+    if quiz_required is not None:
+        checks.append(
+            LearningTimeShortfall(
+                scope=LearningTimeScope.COURSE,
+                required_seconds=quiz_required,
+                spent_seconds=course_learning_seconds(course_progress),
+            )
+        )
+    return _unmet_with_most_left(checks)
+
+
 def is_recording_course(course: Course) -> bool:
-    """Whether any live placement in the course holds a topic or part that sets a
-    minimum.
+    """Whether any live placement in the course holds a topic, part or quiz that
+    sets a minimum.
 
     Reads the course's memoized placements, so it costs no query once the page has
     walked them.
@@ -168,6 +229,10 @@ def is_recording_course(course: Course) -> bool:
         or (
             isinstance(item.child, CoursePart)
             and part_minimum_seconds(course, item.child) is not None
+        )
+        or (
+            isinstance(item.child, Form)
+            and quiz_minimum_seconds(item.child) is not None
         )
         for item in course.collection_items_flat()
     )

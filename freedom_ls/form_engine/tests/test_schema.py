@@ -853,6 +853,36 @@ def test_a_time_limit_of_zero_or_less_is_rejected(minutes: int) -> None:
         Form.model_validate(_quiz_with_limit(time_limit_minutes=minutes))
 
 
+def test_a_quiz_form_accepts_a_course_learning_minimum() -> None:
+    form = Form.model_validate(_quiz_with_limit(minimum_course_learning_minutes=90))
+
+    assert form.minimum_course_learning_minutes == 90
+
+
+@pytest.mark.parametrize("strategy", ["UNSCORED", "CATEGORY_VALUE_SUM"])
+def test_a_course_learning_minimum_on_a_non_quiz_form_is_rejected(
+    strategy: str,
+) -> None:
+    with pytest.raises(
+        ValidationError,
+        match="minimum_course_learning_minutes should only be set when strategy is QUIZ",
+    ):
+        Form.model_validate(
+            {
+                "content_type": "FORM",
+                "file_path": "forms/survey/form.md",
+                "title": "Survey",
+                "strategy": strategy,
+                "minimum_course_learning_minutes": 30,
+            }
+        )
+
+
+def test_a_course_learning_minimum_of_zero_is_rejected() -> None:
+    with pytest.raises(ValidationError):
+        Form.model_validate(_quiz_with_limit(minimum_course_learning_minutes=0))
+
+
 def test_max_attempts_defaults_to_no_limit() -> None:
     form = Form.model_validate(_quiz_with_limit())
 
