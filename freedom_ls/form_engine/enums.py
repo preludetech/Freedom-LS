@@ -61,3 +61,11 @@ class FormStrategy(models.TextChoices):
     CATEGORY_VALUE_SUM = "CATEGORY_VALUE_SUM", _("Category Value Sum")
     QUIZ = "QUIZ", _("Quiz")
     UNSCORED = "UNSCORED", _("Unscored")
+
+
+class Disturbance(models.TextChoices):
+    """What happens to a quiz sitting the learner left without submitting."""
+
+    NONE = "none", _("None")
+    AUTO_FAIL = "auto_fail", _("Auto-fail")
+    AUTO_MARK = "auto_mark", _("Auto-mark")
