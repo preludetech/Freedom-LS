@@ -23,7 +23,9 @@ from freedom_ls.content_base.enums import PresenceExit
 from freedom_ls.content_base.schema import DEFAULT_PRESENCE_WARNING_SECONDS
 from freedom_ls.content_engine.models import CoursePart, Topic
 from freedom_ls.content_engine.models.courses import live_collection_items
+from freedom_ls.form_engine.enums import Disturbance, FormStrategy
 from freedom_ls.form_engine.models import Form
+from freedom_ls.learner_progress.disturbance import DisturbanceRule
 from freedom_ls.learner_progress.models import (
     AutoExit,
     AutoExitTrigger,
@@ -87,6 +89,26 @@ def resolve_presence_rule(
         return _own_rule(child)
     part = _part_holding(course, collection_item)
     return None if part is None else _own_rule(part)
+
+
+def disturbance_rule_for(
+    course: Course, collection_item: ContentCollectionItem, form: Form
+) -> DisturbanceRule | None:
+    """What a disturbance does to a sitting at this placement, or None when
+    nothing ends it. Reads the configured presence rule, not the enforced one:
+    a pause or a closed item does not switch the rule off."""
+    if form.strategy != FormStrategy.QUIZ:
+        return None
+    presence = resolve_presence_rule(course, collection_item)
+    if presence is None:
+        return None
+    if form.disturbance != Disturbance.NONE:
+        outcome = Disturbance(form.disturbance)
+    elif form.submit_on_exit:
+        outcome = Disturbance.AUTO_MARK
+    else:
+        return None
+    return DisturbanceRule(outcome=outcome, timeout_seconds=presence.timeout_seconds)
 
 
 def _part_holding(

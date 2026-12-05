@@ -24,9 +24,11 @@ from freedom_ls.content_engine.factories import (
     TopicFactory,
 )
 from freedom_ls.content_engine.models import Course
+from freedom_ls.form_engine.enums import Disturbance, FormStrategy
 from freedom_ls.form_engine.factories import FormFactory
 from freedom_ls.learner_interface.presence import (
     PresenceRule,
+    disturbance_rule_for,
     enforced_presence_rule,
     is_navigation,
     last_interaction_for,
@@ -35,6 +37,7 @@ from freedom_ls.learner_interface.presence import (
     record_interaction,
     resolve_presence_rule,
 )
+from freedom_ls.learner_progress.disturbance import DisturbanceRule
 from freedom_ls.learner_progress.factories import (
     LastInteractionFactory,
     TopicProgressFactory,
@@ -544,3 +547,80 @@ def test_the_loser_of_a_logout_auto_exit_race_stays_signed_in(
 
     assert request.user.is_authenticated
     assert not AutoExit.objects.exists()
+
+
+def _form_placement(**form_fields: object):
+    course = CourseFactory()
+    form = FormFactory(strategy=FormStrategy.QUIZ, **form_fields)
+    placement = course.items.create(child=form, order=0)
+    return course, placement, form
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize(
+    ("disturbance", "outcome"),
+    [
+        (Disturbance.AUTO_FAIL, Disturbance.AUTO_FAIL),
+        (Disturbance.AUTO_MARK, Disturbance.AUTO_MARK),
+    ],
+)
+def test_disturbance_rule_for_gives_the_forms_outcome_and_the_presence_timeout(
+    mock_site_context, disturbance, outcome
+):
+    course, placement, form = _form_placement(
+        presence_timeout_seconds=150, disturbance=disturbance
+    )
+
+    rule = disturbance_rule_for(course, placement, form)
+
+    assert rule == DisturbanceRule(outcome=outcome, timeout_seconds=150)
+
+
+@pytest.mark.django_db
+def test_disturbance_rule_for_reads_submit_on_exit_as_auto_mark_when_timed(
+    mock_site_context,
+):
+    course, placement, form = _form_placement(
+        presence_timeout_seconds=150, submit_on_exit=True
+    )
+
+    rule = disturbance_rule_for(course, placement, form)
+
+    assert rule == DisturbanceRule(outcome=Disturbance.AUTO_MARK, timeout_seconds=150)
+
+
+@pytest.mark.django_db
+def test_disturbance_rule_for_is_none_for_submit_on_exit_without_a_timeout(
+    mock_site_context,
+):
+    course, placement, form = _form_placement(submit_on_exit=True)
+
+    assert disturbance_rule_for(course, placement, form) is None
+
+
+@pytest.mark.django_db
+def test_an_explicit_disturbance_beats_submit_on_exit(mock_site_context):
+    course, placement, form = _form_placement(
+        presence_timeout_seconds=150,
+        submit_on_exit=True,
+        disturbance=Disturbance.AUTO_FAIL,
+    )
+
+    rule = disturbance_rule_for(course, placement, form)
+
+    assert rule == DisturbanceRule(outcome=Disturbance.AUTO_FAIL, timeout_seconds=150)
+
+
+@pytest.mark.django_db
+def test_disturbance_rule_for_is_none_for_a_survey_with_submit_on_exit(
+    mock_site_context,
+):
+    course = CourseFactory()
+    form = FormFactory(
+        strategy=FormStrategy.UNSCORED,
+        presence_timeout_seconds=150,
+        submit_on_exit=True,
+    )
+    placement = course.items.create(child=form, order=0)
+
+    assert disturbance_rule_for(course, placement, form) is None
