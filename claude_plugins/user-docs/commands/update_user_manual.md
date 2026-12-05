@@ -1,0 +1,78 @@
+---
+description: Refresh the manual flows a branch's diff affected, for a documentation hook or by hand
+argument-hint: [spec-dir=<path>] [todo-path=<path>] [mode: hook]
+allowed-tools: Read, Write, Edit, Glob, Grep, Bash, Agent, AskUserQuestion
+---
+
+Refresh the manual pages the current branch's diff affected. It documents only manual flows the
+diff affected and never any other flow. It follows
+`${CLAUDE_PLUGIN_ROOT}/commands/document_flow.md` inline for each flow, so it needs the same tools.
+
+## Inputs
+
+What a documentation-hook caller passes. All are optional, and run by hand it takes none.
+
+- `spec-dir=<path>`: the caller's spec directory. Its last path segment is `<spec name>`.
+- `todo-path=<path>`: the todo list to record the run in.
+- `mode: hook`: marks a hook call.
+
+Without `spec-dir=`, `<spec name>` is the current branch name.
+
+## Config
+
+Read `.claude/user-docs/config.md`. `.claude/user-docs/config.local.md` wins key by key. When the
+file is missing, change nothing and end `status: failed` with the reason "run `/user-docs:init`".
+A step that needs a blank key ends `status: blocked · needs: <key>`.
+
+## Step 1: Select the flows
+
+1. Run `git diff <Base branch>...HEAD --name-only`.
+2. Read each manual page under `Manual directory`. A page is affected when its `source_files`
+   shares a path with that list. Group affected pages by flow, using the flow map named by `Flow map`.
+3. No affected page ends `no change`.
+
+## Step 2: Confirm the unsure flows
+
+A flow is sure when every shared file renders only that flow's screens. It is unsure when a shared
+file is used by many screens (a base layout, a shared partial or component), or when the change in
+it cannot be seen on the flow's screens.
+
+Ask the owner in one `AskUserQuestion` (multi-select) which unsure flows to re-run. List the sure
+flows in the question as already selected. An unanswered unsure flow is not re-run.
+
+## Step 3: Record the selection
+
+Before any flow runs, write these lines to `<todo-path>`. With no `todo-path`, print them.
+
+- One line per flow it re-runs: `- [x] Refresh the manual flow <flow id> (affected by <file>)`
+- One line per unsure flow the owner did not pick:
+  `- [ ] Decide whether <flow id> needs /user-docs:document_flow (shares <file>)`
+
+## Step 4: Run the flows
+
+1. Get a port with `Port finder` and start one server with `Dev server start`, as
+   `document_flow.md` does in its Step 2.
+2. For each selected flow in flow-map order, run its seed command, then follow
+   `${CLAUDE_PLUGIN_ROOT}/commands/document_flow.md` in hook mode with
+   `base-url=<the Base URL for the port>`.
+3. Stop the server with `Dev server stop`.
+
+## Step 5: File the bugs
+
+Write one idea per side for the whole run, named `user-manual-bugs-<spec name>`, under the bug
+rules in `document_flow.md`. Pool the bug lists each flow returned.
+
+## Step 6: Find new screens
+
+For each user-visible screen the diff adds that no manual page lists, append
+`- [ ] Document <flow> with /user-docs:document_flow` to `<todo-path>`, or print it with no
+`todo-path`. This command never documents a new flow itself.
+
+## Step 7: End
+
+Commit the manual changes, the flow map and the ideas through `Commit command`, staging each by
+exact path. A blank `Commit command` prints `changed: <paths>` instead.
+
+- `status: needs-approval` with a reason when an owner decision is still open.
+- `status: failed` with a reason when a step failed.
+- `no change` when Step 1 found nothing.

@@ -132,3 +132,66 @@ def test_page_standard_holds_the_shared_rules() -> None:
         "<reader-facing name>",
     ]:
         assert phrase in text, phrase
+
+
+UPDATE_USER_MANUAL = PLUGIN / "commands/update_user_manual.md"
+README = PLUGIN / "README.md"
+
+
+def hook_text() -> str:
+    """The hook command with line wraps collapsed, so a phrase matches across them."""
+    return " ".join(UPDATE_USER_MANUAL.read_text(encoding="utf-8").split())
+
+
+def test_update_user_manual_has_the_same_tools_as_document_flow() -> None:
+    assert frontmatter(UPDATE_USER_MANUAL).split("allowed-tools:")[1].strip() == (
+        frontmatter(DOCUMENT_FLOW).split("allowed-tools:")[1].strip()
+    )
+
+
+def test_update_user_manual_names_its_inputs_and_endings() -> None:
+    text = hook_text()
+    for phrase in ["spec-dir=", "todo-path=", "mode: hook", "no change"]:
+        assert phrase in text, phrase
+    for ending in ["status: failed", "status: needs-approval", "changed:"]:
+        assert ending in text, ending
+    assert "/user-docs:init" in text
+
+
+def test_update_user_manual_selects_by_diff_and_asks_when_unsure() -> None:
+    text = hook_text()
+    assert "Base branch" in text
+    assert "...HEAD --name-only" in text
+    assert "source_files" in text
+    assert "AskUserQuestion" in text
+    assert re.search(r"unanswered.*not re-run", text, re.I)
+
+
+def test_update_user_manual_writes_the_three_todo_lines() -> None:
+    text = hook_text()
+    assert "- [x] Refresh the manual flow <flow id> (affected by <file>)" in text
+    assert (
+        "- [ ] Decide whether <flow id> needs /user-docs:document_flow "
+        "(shares <file>)" in text
+    )
+    assert "- [ ] Document <flow> with /user-docs:document_flow" in text
+
+
+def test_update_user_manual_defers_to_document_flow() -> None:
+    text = hook_text()
+    assert "${CLAUDE_PLUGIN_ROOT}/commands/document_flow.md" in text
+    assert "user-manual-bugs-<spec name>" in text
+    assert "Commit command" in text
+    assert "Fix in: upstream" not in text
+
+
+def test_readme_counts_equal_the_files_on_disk() -> None:
+    text = README.read_text(encoding="utf-8")
+    for heading, folder in [
+        ("Commands", "commands"),
+        ("Resources", "resources"),
+        ("Scripts", "scripts"),
+        ("Templates", "templates"),
+    ]:
+        count = len([p for p in (PLUGIN / folder).iterdir() if p.is_file()])
+        assert f"### {heading} ({count})" in text, heading
