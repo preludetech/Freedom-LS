@@ -46,6 +46,14 @@ class FormStrategy(StrEnum):
     UNSCORED = "UNSCORED"
 
 
+class Disturbance(StrEnum):
+    """What happens to a quiz sitting the learner left without submitting."""
+
+    NONE = "none"
+    AUTO_FAIL = "auto_fail"
+    AUTO_MARK = "auto_mark"
+
+
 SECTIONS_DESCRIPTION = (
     "Paths to the part.yaml or topic markdown files this tests, "
     "relative to this file's directory"
@@ -118,6 +126,14 @@ class Form(
         False,
         description="If True, leaving the test mid-attempt finalises and scores it. Default False.",
     )
+    disturbance: Disturbance = Field(
+        Disturbance.NONE,
+        description=(
+            "QUIZ only. What happens to a sitting the learner leaves without submitting: "
+            "`auto_fail` completes it as a fail, `auto_mark` scores the answers given, "
+            "`none` leaves it open. Default none."
+        ),
+    )
     requires_declaration: bool = Field(
         False,
         description="QUIZ only. If True, the learner signs a declaration before every attempt. Default False.",
@@ -180,6 +196,12 @@ class Form(
                 raise ValueError(
                     f"quiz_pass_percentage is required when strategy is QUIZ (in {self.file_path})"
                 )
+            if self.disturbance == Disturbance.AUTO_FAIL and not (
+                self.quiz_pass_percentage
+            ):
+                raise ValueError(
+                    f"disturbance is auto_fail, so set quiz_pass_percentage above 0 (in {self.file_path})"
+                )
         else:
             # If not QUIZ strategy, these fields should not be set
             if self.quiz_show_incorrect is not None:
@@ -199,6 +221,7 @@ class Form(
                 "max_attempts": self.max_attempts,
                 "retry_wait_minutes": self.retry_wait_minutes,
                 "declaration_text": self.declaration_text,
+                "disturbance": self.disturbance != Disturbance.NONE,
             }
             for name, is_on in knobs.items():
                 if is_on:

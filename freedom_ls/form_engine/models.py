@@ -42,6 +42,7 @@ from freedom_ls.site_aware_models.models import (
 from .enums import (
     FREE_TEXT_QUESTION_TYPES,
     CompletionReason,
+    Disturbance,
     FormStrategy,
     QuestionType,
 )
@@ -115,6 +116,16 @@ class Form(TitledContent, MarkdownContent):
         help_text=_(
             "If True, leaving the test mid-attempt finalises and scores it. "
             "If False (default), the attempt is saved and can be resumed."
+        ),
+    )
+    disturbance = models.CharField(
+        max_length=10,
+        choices=Disturbance.choices,
+        default=Disturbance.NONE,
+        help_text=_(
+            "What happens to a quiz sitting the learner leaves without submitting. "
+            "Auto-fail completes it as a fail, auto-mark scores the answers given, "
+            "none (default) leaves it open."
         ),
     )
     shuffle_pages = models.BooleanField(

@@ -587,6 +587,7 @@ def _quiz_facts(
         ("Waits after a failed attempt", waits_text),
         ("Shows incorrect answers", yes_no(form.quiz_show_incorrect)),
         ("Submits on exit", yes_no(form.submit_on_exit)),
+        ("Disturbance", form.get_disturbance_display()),
         ("Shuffle pages", yes_no(form.shuffle_pages)),
         ("Shuffle questions", yes_no(form.shuffle_questions)),
         ("Shuffle options", yes_no(form.shuffle_options)),
