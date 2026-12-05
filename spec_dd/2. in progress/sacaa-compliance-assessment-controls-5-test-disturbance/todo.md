@@ -16,10 +16,14 @@ Checklist for taking this spec from idea to merged PR. Commands tick their own i
 ## 3. Implementation and QA
 
 - [x] (cmd) Run `/sdd:implement_plan` to execute the implementation plan
-- [ ] (cmd) Run `/sdd:do_qa` to execute the QA plan
+- [x] (cmd) Run `/sdd:do_qa` to execute the QA plan
 - [ ] (cmd) Run `/sdd:qa_fix` to decide and fix what QA left open
 - [ ] (user) Review the code and the QA report
 - [ ] (user) Decide whether to fix freedom_ls/educator_interface/tests/panels/learner/test_quiz_attempt.py::test_the_quick_view_stays_under_its_query_bound, which fails on main and on this branch when run on its own (30 queries against a bound of 29) but passes in the full suite; if so, fix it on main with /sdd:hotfix
+- [ ] (user) Decide what to do about QA bug: opening the quiz after a sign-out or the sweep ends a sitting shows the start page, not the results page (TDD: failing test first, then fix)
+- [ ] (user) Decide whether the quiz item page sends the learner to results once after a disturbance (needs a 'results seen' marker and a migration) or on every visit until a new sitting starts, then fix the quiz item view to match
+- [ ] (user) Decide what to do about QA bug: the cohort report's Quiz confusions counts answers from disturbed_fail sittings whose marks are not counted (TDD: failing test first, then fix)
+- [ ] (user) Decide whether disturbed_fail sittings feed the cohort report's Quiz confusions statistics, then exclude them in reports/gather.py if not
 
 ## 4. Documentation and pull request
 
