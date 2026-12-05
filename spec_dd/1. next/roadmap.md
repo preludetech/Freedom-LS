@@ -11,6 +11,7 @@ Priority: 🔴 High · 🟠 Medium · 🟡 Low · ⚪ Priority not set
 
 ### In progress
 
+- 🔴 High · `new-plugin-user-docs` (Tooling and operations)
 - 🔴 High · `sacaa-compliance-assessment-controls-1-score-moderation` (SACAA compliance)
 - 🔴 High · `sacaa-compliance-assessment-controls-5-test-disturbance` (SACAA compliance)
 - 🔴 High · `sacaa-compliance-assessment-controls-6-minimum-learning-time` (SACAA compliance)
@@ -19,7 +20,6 @@ Priority: 🔴 High · 🟠 Medium · 🟡 Low · ⚪ Priority not set
 
 ### Ready to start
 
-- 🔴 High · `new-plugin-user-docs` (Tooling and operations)
 - 🔴 High · `sacaa-compliance-assessment-controls-8-educator-attempt-status` (SACAA compliance)
 - 🔴 High · `learner-public-profile-2-profile-and-page` (Learner public profiles)
 - 🔴 High · `multi-step-course-applications-2-reviewers-and-inbox` (Multi-step course applications)
@@ -83,6 +83,10 @@ Priority: 🔴 High
 
 Developer tooling, deployment and downstream fixes.
 
+### In progress
+
+- `new-plugin-user-docs` — **in progress** — A generic plugin runs each user flow in Playwright and writes plain-language user-manual pages with screenshots, filing bug-fix ideas.
+
 ### Ready to start
 
 - `from-address-system-check` — **ready** — A `mail` system check warns when the email backend really delivers but `DEFAULT_FROM_EMAIL` is blank.
@@ -91,7 +95,6 @@ Developer tooling, deployment and downstream fixes.
 - `audit-log-describe-test-flake` — **ready** — Find and fix why the audit-log describe test fails in loaded full runs but passes alone.
 - `dev-site-bootstrap-command` — **ready** — A development command that creates the forced-name dev Site and a verified dev superuser.
 - `demo-cohorts-seed-command` — **ready** — A development command that fills a site with deterministic demo cohorts and learners for demos.
-- `new-plugin-user-docs` — **ready** — A generic plugin runs each user flow in Playwright and writes plain-language user-manual pages with screenshots, filing bug-fix ideas.
 
 ![Tooling and operations](roadmap_diagrams/tooling-and-operations.svg)
 
