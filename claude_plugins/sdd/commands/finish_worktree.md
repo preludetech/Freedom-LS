@@ -85,6 +85,9 @@ mention until Step 8.
 The landing run is the last proof before the branch lands. The project's test runner decides how
 much it takes.
 
+Run "Finish hooks" below first, here only and never in Step 7's loop, so the landing run tests
+what the hooks leave on the branch.
+
 1. Delegate to `sdd:sdd-mechanic`: read `claude_plugins/sdd/commands/protected/run_tests.md` and
    follow it with the request `before landing` and `<prepare>`: the "Pre-test rebuild" value
    below, returning the helper's line with its `failed:` set.
@@ -104,6 +107,23 @@ A non-blank path is the `<prepare>` script: the runner runs it before the tests 
 failure as `tests: failed · summary: prepare failed: <its output>`, which is
 `status: failed · reason: pre-test rebuild failed: <its output>` here. Blank, or the key absent:
 pass no `<prepare>`.
+
+## Finish hooks
+
+Read `## Finish Hooks` in `.claude/sdd/config.md` (`config.local.md` wins; a non-empty list there
+replaces the whole list). An empty list, or an absent section, means no hooks. Each bullet is
+`<label>: <skill>`. For each, in order:
+
+1. Invoke `<skill>` with the `Skill` tool, with
+   `args: "spec-dir=<spec-dir> todo-path=<todo-path> mode: hook"`, and follow it to the end.
+2. The hook committed its own work, or changed nothing → the next hook. A report that ends
+   `changed: <path> …` → delegate to `sdd:sdd-mechanic` to read
+   `claude_plugins/sdd/resources/commit_and_push.md` and follow it with `<summary>`: `<label>`,
+   staging exactly those paths.
+3. `status: failed` or `status: blocked` is this command's own status, with
+   `reason: finish hook <label>: <its reason>`. Stop: nothing is tested, moved or landed.
+
+Keep one line per hook for Step 8: `<label>: <what it reported>`.
 
 ## Flaky tests
 
@@ -312,6 +332,7 @@ Report:
 - the number of passes of the main-moved loop, and each auto-resolved conflict path with its side
 - the main-worktree commit, when one was made: "main-worktree commit <sha>: <paths>"
 - the script's `synced: pushed` and `pushed:` lines, as "main pushed"
+- each finish hook's line
 - every test report line, from Step 1's landing run and from each landing run of the
   main-moved loop
 - each flaky test fix, with its commit

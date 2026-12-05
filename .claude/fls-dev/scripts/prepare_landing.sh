@@ -15,8 +15,9 @@ PLUGIN_DIR="$PROJECT_ROOT/$PLUGINS_ROOT/claude_plugins/fls-dev"
 "$PLUGIN_DIR/scripts/rebuild_after_rebase.sh" "$@"
 # The venv's own interpreter: `uv run` would re-sync first and replace a
 # linked package worktree with the locked copy before the check saw it.
-"$PROJECT_ROOT/.venv/bin/python" "$PLUGIN_DIR/scripts/check_panel_framework_pin.py" \
-    --lock "$PROJECT_ROOT/uv.lock"
+"$PROJECT_ROOT/.venv/bin/python" \
+    "$PLUGIN_DIR/../extracted-packages/scripts/check_package_pins.py" \
+    --project "$PROJECT_ROOT" --lock "$PROJECT_ROOT/uv.lock" --landing
 
 # === Project-specific setup ===
 # Add your implementation-specific steps below:

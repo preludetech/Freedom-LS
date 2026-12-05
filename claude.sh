@@ -14,4 +14,5 @@ CLAUDE_PLUGINS_LOADED=1 claude \
   --plugin-dir "$SCRIPT_DIR/$PLUGINS_ROOT/claude_plugins/sdd" \
   --plugin-dir "$SCRIPT_DIR/$PLUGINS_ROOT/claude_plugins/turn-progress" \
   --plugin-dir "$SCRIPT_DIR/$PLUGINS_ROOT/claude_plugins/productivity" \
+  --plugin-dir "$SCRIPT_DIR/$PLUGINS_ROOT/claude_plugins/extracted-packages" \
   "$@"

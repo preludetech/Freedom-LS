@@ -39,6 +39,7 @@ claude_plugins/*/.claude-plugin/types/
 .claude/ds/config.local.md
 .claude/fls-dev/config.local.md
 .claude/sdd/config.local.md
+.claude/xpkg/config.local.md
 
 
 *.log

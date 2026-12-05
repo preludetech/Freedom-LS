@@ -54,11 +54,14 @@ FLS:
 - `docs/app_structure.md`, the `icon-usage` and `testing` skills in `claude_plugins/fls-dev/` and the
   import-linter contract files under `test_organisation/` are updated or regenerated where they name
   `freedom_ls.icons`.
-- Live editing uses the same mechanism as the panel package: `rebuild_after_rebase.sh` installs the
-  local checkout editable after `uv sync`, with an absolute `SEMANTIC_ICONS_DIR` defaulting to the
-  repo path above, skipped with a message when missing. The `UV_NO_SYNC=1` requirement and the
-  fallbacks are whatever `extract_panels_framework-5-package-and-install` settled. This lives in
-  `fls-dev`, never in `sdd` or `ds`.
+- Live editing uses the `xpkg` plugin (`claude_plugins/extracted-packages`), as the panel package
+  does. This spec registers the package as a `### django-semantic-icons` section in
+  `.claude/xpkg/config.md` (`Setup`, `Tests`, `Release guide`), with the machine's `Repo` path in
+  `config.local.md`, and adds a release guide to the package repo. It adds no link script, no
+  environment variable and no path default: `link_packages.sh` already links the worktree paired
+  with the FLS branch, and `Skill(xpkg:extracted-packages)` covers the rest. The plugin expects
+  `Repo` to be a bare repo whose worktrees sit inside it, so the checkout path above becomes that
+  layout.
 - CI and Docker already fetch git dependencies once the panel package has landed
   (`uv sync --locked`, `git` in the images), so this spec adds no new fetch mechanism.
 - The spec's `upgrade_notes.md` sets `requires_package_upgrade` (changed package
@@ -102,9 +105,10 @@ gives live edits across every worktree without changing the committed `pyproject
 - `invariants/test_no_font_awesome.py` stays in FLS.
 - The panel framework package does not depend on this package, and this package does not depend on
   it. Both are installed by FLS side by side.
-- Dependency form, dev loop and the pin-bump rule are the panel package's: the pin bump ships in the
-  same FLS change as any package change FLS needs, and a pre-merge check fails when the installed
-  `semantic_icons` is not the locked rev.
+- Dependency form, dev loop and the pin rule are the `xpkg` plugin's: a package change is made in
+  the worktree paired with the FLS branch, `/xpkg:sync_pin` pins FLS to the pushed commit while the
+  work is in progress, and `/xpkg:finish_packages` releases a tag and pins it before the branch
+  lands. `check_package_pins.py` covers every registered package, this one included.
 - The repo layout leaves room for `claude_plugins/semantic-icons/`, which
   `extract-semantic-icons-app-4-claude-plugin` fills. This spec creates no plugin, no `update`
   command and no host doc beyond the README.
@@ -117,7 +121,6 @@ gives live edits across every worktree without changing the committed `pyproject
   (`course_icon_tags` is distinct) and the panel package, and decides.
 - **How the package declares `django-cotton`.** As a `[project].dependencies` entry or as a documented
   host requirement, given `<c-icon>` needs cotton installed and its loaders configured.
-- Whether the locked-rev check is shared with the panel package's or a second copy.
 
 ## Out of scope
 

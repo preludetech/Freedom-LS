@@ -27,8 +27,10 @@ shrinks its own panel guidance to a pointer.
     `CHANGELOG.md` entries between the old and new tags, runs the steps the flags ask for, runs the
     host's tests and commits. When the host loads the plugin through a marketplace it also moves the
     `ref` in `extraKnownMarketplaces` to the new tag.
-- **Per-project config**, `.claude/panel-framework/config.md` (committed) and `config.local.md`
-  (gitignored: the local path to the package repo for the editable install).
+- **Per-project config**, `.claude/panel-framework/config.md` (committed). The local path to the
+  package repo is not repeated here: it is the package's `Repo` key in `.claude/xpkg/config.local.md`,
+  which the `xpkg` plugin (`claude_plugins/extracted-packages`) owns along with the editable
+  install, the pin and the release.
 - **The developer doc**, written once, in the package repo.
 - **A consumer-suite script** in the package repo. It reads a gitignored list of consumer paths and
   runs each consumer's panel-related tests against the package's working copy before a tag is cut.
@@ -83,7 +85,7 @@ whole FLS tree is a submodule; the plugin leaves that tree, so that project need
 - **Config keys, kept minimal:** section modules, test command and how to select panel-related tests,
   page-shell component and base template, the host's icon-set doc, related host skills by name (how a
   generic plugin points at FLS without naming it), and package source (`path` or `tag`) so `update`
-  knows its mode. `config.local.md` holds the local package path.
+  knows its mode. The local package path stays in `.claude/xpkg/config.local.md`.
 - **`update` reads the changelog flags** `requires_migrations`, `requires_template_review` with
   `changed_template_paths`, `requires_settings_change` and `requires_tailwind_rebuild`, and relies on
   the deprecation rule (a breaking change keeps the old surface, with a warning, for one tag).

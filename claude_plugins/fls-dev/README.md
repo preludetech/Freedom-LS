@@ -11,6 +11,8 @@ Manifest name: `fls-dev`. Namespace: `/fls-dev:*`, `Skill(fls-dev:*)`. Config di
 
 `fls-dev` depends on `sdd` at runtime: its FLS-specific SDD steps spawn the `sdd` plugin's
 `sdd:sdd-worker` / `sdd:sdd-mechanic` agents, and read `sdd`'s `commands/protected/*` helpers by path.
+Its `rebuild_after_rebase.sh` and `prepare_landing.sh` call the `xpkg` plugin's scripts
+(`claude_plugins/extracted-packages/scripts/`) to link and check extracted packages.
 
 ## What's inside (counted from disk)
 

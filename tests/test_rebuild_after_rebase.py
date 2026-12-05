@@ -15,6 +15,7 @@ from pathlib import Path
 import pytest
 
 from tests.stub_tools import StubTools, run_script, write_stub
+from tests.xpkg_helpers import make_package_dir, package_section, write_config
 
 pytestmark = pytest.mark.dev_tooling
 
@@ -51,39 +52,49 @@ def stub_tools(tmp_path: Path) -> StubTools:
     return StubTools(bin_dir=bin_dir, log_file=tmp_path / "log.txt")
 
 
+def build_log(stub_tools: StubTools) -> list[str]:
+    """The logged commands without the link step's branch lookup."""
+    return [line for line in stub_tools.log_lines() if not line.startswith("git ")]
+
+
 @pytest.fixture
-def empty_package_repo(tmp_path: Path) -> Path:
-    """A package repo directory with no worktrees, so the link step is skipped."""
-    repo = tmp_path / "package_repo"
-    repo.mkdir()
-    return repo
+def project(tmp_path: Path) -> Path:
+    """A project whose one extracted package has no paired worktree, so the link step is skipped."""
+    root = tmp_path / "project"
+    root.mkdir()
+    write_config(
+        root,
+        "config.md",
+        package_section("example-package", Repo=tmp_path / "package_repo"),
+    )
+    return root
 
 
 def test_plugin_script_runs_sync_install_and_tailwind_build_in_order(
-    stub_tools: StubTools, tmp_path: Path, empty_package_repo: Path
+    stub_tools: StubTools, tmp_path: Path, project: Path
 ) -> None:
     # Arrange
     child_env = stub_tools.env(
-        PANEL_FRAMEWORK_REPO=empty_package_repo, STUB_GIT_OUTPUT="some_branch"
+        CLAUDE_PROJECT_DIR=project, STUB_GIT_OUTPUT="some_branch"
     )
 
     # Act
     result = run_script(PLUGIN_SCRIPT, tmp_path, child_env)
 
     # Assert
-    log_lines = stub_tools.log_lines()
+    log_lines = build_log(stub_tools)
     assert result.returncode == 0
     assert log_lines[:3] == SKIPPED_LINK_LOG
     assert log_lines[3].startswith("psql ")
 
 
 def test_failing_npm_i_stops_the_script_before_tailwind_build(
-    stub_tools: StubTools, tmp_path: Path, empty_package_repo: Path
+    stub_tools: StubTools, tmp_path: Path, project: Path
 ) -> None:
     # Arrange
     child_env = stub_tools.env(
         STUB_NPM_EXIT_CODE=7,
-        PANEL_FRAMEWORK_REPO=empty_package_repo,
+        CLAUDE_PROJECT_DIR=project,
         STUB_GIT_OUTPUT="some_branch",
     )
 
@@ -92,17 +103,17 @@ def test_failing_npm_i_stops_the_script_before_tailwind_build(
 
     # Assert
     assert result.returncode == 7
-    assert stub_tools.log_lines() == ["uv sync", "npm i"]
-    assert not any(line.startswith("psql") for line in stub_tools.log_lines())
+    assert build_log(stub_tools) == ["uv sync", "npm i"]
+    assert not any(line.startswith("psql") for line in build_log(stub_tools))
 
 
 def test_failing_psql_stops_the_script_with_that_exit_code(
-    stub_tools: StubTools, tmp_path: Path, empty_package_repo: Path
+    stub_tools: StubTools, tmp_path: Path, project: Path
 ) -> None:
     # Arrange
     child_env = stub_tools.env(
         STUB_PSQL_EXIT_CODE=3,
-        PANEL_FRAMEWORK_REPO=empty_package_repo,
+        CLAUDE_PROJECT_DIR=project,
         STUB_GIT_OUTPUT="some_branch",
     )
 
@@ -111,38 +122,34 @@ def test_failing_psql_stops_the_script_with_that_exit_code(
 
     # Assert
     assert result.returncode == 3
-    assert stub_tools.log_lines()[:3] == SKIPPED_LINK_LOG
+    assert build_log(stub_tools)[:3] == SKIPPED_LINK_LOG
 
 
 def test_wrapper_script_produces_the_same_log(
-    stub_tools: StubTools, tmp_path: Path, empty_package_repo: Path
+    stub_tools: StubTools, tmp_path: Path, project: Path
 ) -> None:
     # Arrange
     child_env = stub_tools.env(
-        PANEL_FRAMEWORK_REPO=empty_package_repo, STUB_GIT_OUTPUT="some_branch"
+        CLAUDE_PROJECT_DIR=project, STUB_GIT_OUTPUT="some_branch"
     )
 
     # Act
     result = run_script(WRAPPER_SCRIPT, tmp_path, child_env)
 
     # Assert
-    log_lines = stub_tools.log_lines()
+    log_lines = build_log(stub_tools)
     assert result.returncode == 0
     assert log_lines[:3] == SKIPPED_LINK_LOG
     assert log_lines[3].startswith("psql ")
 
 
 def test_linked_package_worktree_is_installed_between_sync_and_npm(
-    stub_tools: StubTools, tmp_path: Path, empty_package_repo: Path
+    stub_tools: StubTools, tmp_path: Path, project: Path
 ) -> None:
     # Arrange
-    package_dir = tmp_path / "package_worktree"
-    package_dir.mkdir()
-    (package_dir / "pyproject.toml").write_text("[project]\nname = 'x'\n")
+    package_dir = make_package_dir(tmp_path / "package_repo" / "some_branch")
     child_env = stub_tools.env(
-        PANEL_FRAMEWORK_REPO=empty_package_repo,
-        PANEL_FRAMEWORK_DIR=package_dir,
-        STUB_GIT_OUTPUT="some_branch",
+        CLAUDE_PROJECT_DIR=project, STUB_GIT_OUTPUT="some_branch"
     )
 
     # Act
@@ -150,7 +157,7 @@ def test_linked_package_worktree_is_installed_between_sync_and_npm(
 
     # Assert
     assert result.returncode == 0
-    assert stub_tools.log_lines()[:4] == [
+    assert build_log(stub_tools)[:4] == [
         "uv sync",
         f"uv pip install --no-deps -e {package_dir}",
         "npm i",

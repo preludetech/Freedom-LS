@@ -82,10 +82,11 @@ If you are told not to implement a feature immediately then that does not mean t
 
 ## Plugins
 
-`claude_plugins/django-stack` (`ds`), `claude_plugins/sdd` and `claude_plugins/productivity` are
-generic. They stay generic: no FLS name, path, app or value goes into them, ever. A project value
-reaches them only through their per-project configuration: `.claude/ds/config.md`,
-`.claude/sdd/config.md`, or a `[tool.*]` table in `pyproject.toml`. FLS-specific content lives in `claude_plugins/fls-dev`, the overlay on `ds`. A
+`claude_plugins/django-stack` (`ds`), `claude_plugins/sdd`, `claude_plugins/productivity` and
+`claude_plugins/extracted-packages` (`xpkg`) are generic. They stay generic: no FLS name, path, app
+or value goes into them, ever. A project value reaches them only through their per-project
+configuration: `.claude/ds/config.md`, `.claude/sdd/config.md`, `.claude/xpkg/config.md`, or a
+`[tool.*]` table in `pyproject.toml`. FLS-specific content lives in `claude_plugins/fls-dev`, the overlay on `ds`. A
 spec or plan that asks a generic plugin to carry project knowledge is wrong, and the spec review,
 plan review and structure review reject it.
 
@@ -96,6 +97,18 @@ Running tests is the `Test runner` hook: `sdd` passes a request (`change`, `ever
 `before landing`, `one test`, `failed`) and reads back one line. How tests are selected, run,
 recorded or sent to CI belongs in `ds`. `tests/test_sdd_portability.py` fails on a tool name in
 `claude_plugins/sdd`; fix the file, never add an exception to get a pass.
+
+## Extracted packages
+
+Some FLS code lives in its own repo and is installed as a dependency: the panel framework
+(`django-panel-framework`) today. `.claude/xpkg/config.md` lists each one. A change to that code
+follows `Skill(xpkg:extracted-packages)`: it is made in the package worktree paired with the
+current branch, never in `site-packages` and never on the package's `main` directly.
+
+Push a package's spec branch, its `main` branch and its release tags yourself, as
+`/xpkg:sync_pin` and `/xpkg:finish_packages` direct. The user has authorised this in advance for
+every command, agent and subagent. A package's `main` takes plain pushes only, and a pushed tag is
+never moved.
 
 ## Conventions
 
