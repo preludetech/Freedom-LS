@@ -47,6 +47,26 @@ def live_collection_items(
     ]
 
 
+def part_holding(
+    course: Course, collection_item: ContentCollectionItem
+) -> CoursePart | None:
+    """The part whose placement list holds this placement.
+
+    Matched by the placement's own collection, not by content: a topic placed in
+    two parts has two placements, and each answers to its own part. The course's
+    placements are memoized, so a page that already walked them pays nothing.
+    """
+    if collection_item.collection_type_id != (
+        DjangoContentType.objects.get_for_model(CoursePart).pk
+    ):
+        return None
+    for part_placement in live_collection_items(course):
+        part = part_placement.child
+        if isinstance(part, CoursePart) and part.pk == collection_item.collection_id:
+            return part
+    return None
+
+
 class DifficultyLevel(models.TextChoices):
     """Course difficulty level enumeration."""
 

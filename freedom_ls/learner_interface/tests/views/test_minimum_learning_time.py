@@ -11,7 +11,11 @@ from django.urls import reverse
 from django.utils import timezone
 
 from freedom_ls.accounts.factories import UserFactory
-from freedom_ls.content_engine.factories import CourseFactory, TopicFactory
+from freedom_ls.content_engine.factories import (
+    CourseFactory,
+    CoursePartFactory,
+    TopicFactory,
+)
 from freedom_ls.content_engine.tests.helpers import collection_item_for
 from freedom_ls.deadlines.factories import CoursePauseFactory
 from freedom_ls.learner_progress.factories import TopicProgressFactory
@@ -239,3 +243,55 @@ def test_the_status_region_is_present_and_empty_at_load(mock_site_context) -> No
         content,
     )
     assert 'data-button-label="Next"' in content
+
+
+def _learner_on_timed_part(*, spent_on_first: int):
+    """A course of one part with a ten-minute minimum and two plain topics. The learner
+    has `spent_on_first` seconds on the first and has completed it."""
+    course = CourseFactory()
+    part = CoursePartFactory(title="Safety basics", minimum_learning_minutes=10)
+    course.items.create(child=part, order=0)
+    first = part.items.create(child=TopicFactory(), order=0)
+    last = part.items.create(child=TopicFactory(), order=1)
+    user = UserFactory()
+    record = course_progress_record(course, user)
+    TopicProgressFactory(
+        course_progress=record,
+        collection_item=first,
+        topic=first.child,
+        learning_seconds=spent_on_first,
+        complete_time=timezone.now(),
+    )
+    last_row = TopicProgressFactory(
+        course_progress=record,
+        collection_item=last,
+        topic=last.child,
+        learning_seconds=0,
+    )
+    client = Client()
+    client.force_login(user)
+    return course, last_row, client
+
+
+@pytest.mark.django_db
+def test_next_on_the_parts_last_topic_with_a_part_shortfall_is_refused(
+    mock_site_context,
+) -> None:
+    course, last_row, client = _learner_on_timed_part(spent_on_first=100)
+
+    client.post(_item_url(course, 2), {"mark_complete": ""})
+
+    last_row.refresh_from_db()
+    assert last_row.complete_time is None
+
+
+@pytest.mark.django_db
+def test_the_page_names_the_part_and_counts_time_on_its_earlier_topics(
+    mock_site_context,
+) -> None:
+    course, _, client = _learner_on_timed_part(spent_on_first=100)
+
+    content = client.get(_item_url(course, 2)).content.decode()
+
+    assert "more learning time in Safety basics" in content
+    assert ">1 minute</span> of 10 minutes" in content

@@ -6,7 +6,19 @@ from dataclasses import dataclass
 from datetime import timedelta
 from enum import StrEnum
 
-from freedom_ls.content_engine.models import ContentCollectionItem, Course, Topic
+from django.contrib.contenttypes.models import ContentType
+from django.db.models import Sum
+
+from freedom_ls.content_engine.models import (
+    ContentCollectionItem,
+    Course,
+    CoursePart,
+    Topic,
+)
+from freedom_ls.content_engine.models.courses import (
+    live_collection_items,
+    part_holding,
+)
 from freedom_ls.content_engine.templatetags.content_tags import spoken_duration
 from freedom_ls.learner_progress.models import CourseProgress, TopicProgress
 
@@ -56,6 +68,32 @@ def topic_learning_seconds(
     return recorded or 0
 
 
+def part_minimum_seconds(course: Course, part: CoursePart) -> int | None:
+    """The part's minimum in seconds. The estimate is summed over the part's live
+    topics at read time: a part's placements are written after the part is saved,
+    so no stored total could be current."""
+    if part.minimum_learning_minutes is not None:
+        return part.minimum_learning_minutes * 60
+    if part.minimum_learning_estimated:
+        return sum(
+            item.child.estimated_learning_seconds
+            for item in live_collection_items(part)
+            if isinstance(item.child, Topic)
+        )
+    return None
+
+
+def part_learning_seconds(course_progress: CourseProgress, part: CoursePart) -> int:
+    """The learning time recorded across the part's topic placements. A null counter
+    reads as 0, and a row that lost its placement belongs to no part."""
+    total = TopicProgress.objects.filter(
+        course_progress=course_progress,
+        collection_item__collection_type=ContentType.objects.get_for_model(CoursePart),
+        collection_item__collection_id=part.pk,
+    ).aggregate(total=Sum("learning_seconds"))["total"]
+    return total or 0
+
+
 def learning_duration_text(seconds: int) -> str:
     """A span in words: hours and minutes from an hour up, whole minutes from a
     minute up, seconds below a minute."""
@@ -68,20 +106,37 @@ def _completion_checks(
     collection_item: ContentCollectionItem,
 ) -> list[LearningTimeShortfall]:
     # One entry per minimum that applies to completing this placement, met or not:
-    # the topic's own minimum, when the child is a Topic that sets one.
+    # the topic's own minimum, when the child is a Topic that sets one, and the part
+    # minimum, when this placement is the last live placement of a part that sets one.
     topic = collection_item.child
     if not isinstance(topic, Topic):
         return []
-    required = topic_minimum_seconds(topic)
-    if required is None:
-        return []
-    return [
-        LearningTimeShortfall(
-            scope=LearningTimeScope.TOPIC,
-            required_seconds=required,
-            spent_seconds=topic_learning_seconds(course_progress, collection_item),
+    checks = []
+    topic_required = topic_minimum_seconds(topic)
+    if topic_required is not None:
+        checks.append(
+            LearningTimeShortfall(
+                scope=LearningTimeScope.TOPIC,
+                required_seconds=topic_required,
+                spent_seconds=topic_learning_seconds(course_progress, collection_item),
+            )
         )
-    ]
+    part = part_holding(course, collection_item)
+    if part is not None:
+        part_required = part_minimum_seconds(course, part)
+        if (
+            part_required is not None
+            and live_collection_items(part)[-1].pk == collection_item.pk
+        ):
+            checks.append(
+                LearningTimeShortfall(
+                    scope=LearningTimeScope.PART,
+                    required_seconds=part_required,
+                    spent_seconds=part_learning_seconds(course_progress, part),
+                    part_title=part.title,
+                )
+            )
+    return checks
 
 
 def completion_shortfall(
@@ -99,13 +154,21 @@ def completion_shortfall(
 
 
 def is_recording_course(course: Course) -> bool:
-    """Whether any live placement in the course holds a topic that sets a minimum.
+    """Whether any live placement in the course holds a topic or part that sets a
+    minimum.
 
     Reads the course's memoized placements, so it costs no query once the page has
     walked them.
     """
     return any(
-        isinstance(item.child, Topic) and topic_minimum_seconds(item.child) is not None
+        (
+            isinstance(item.child, Topic)
+            and topic_minimum_seconds(item.child) is not None
+        )
+        or (
+            isinstance(item.child, CoursePart)
+            and part_minimum_seconds(course, item.child) is not None
+        )
         for item in course.collection_items_flat()
     )
 
