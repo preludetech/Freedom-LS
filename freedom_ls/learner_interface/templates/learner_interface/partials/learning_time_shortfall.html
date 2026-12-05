@@ -5,11 +5,12 @@ opens with. A muted sentence, not a callout: the learner has nothing to fix, onl
 time to spend. With counting set it sits inside the presence clock and binds to it:
 the two durations count down while the learner is active, the idle line shows when
 they are not, and the status region announces once that the button is available.
-Without counting it is the static sentence.
+Without counting it is the static sentence. shortfall_class, when set, adds classes to
+the wrapper so a page can narrow it to its own column.
 {% endcomment %}
 {% load learning_time_tags %}
 {% if learning_time_shortfall %}
-    <div {% if counting %}x-show="learningWaiting" x-transition{% endif %} class="mt-8">
+    <div {% if counting %}x-show="learningWaiting" x-transition{% endif %} class="mt-8 {{ shortfall_class }}">
         <p id="learning-time-reason" class="text-sm text-muted" data-testid="learning-time-reason">
             {{ subject }} opens after {% if counting %}<span x-text="learningLeftText" x-bind:aria-hidden="learningWaiting">{{ learning_time_shortfall.seconds_left|learning_duration_text }}</span>{% else %}{{ learning_time_shortfall.seconds_left|learning_duration_text }}{% endif %} more learning time {% if learning_time_shortfall.part_title %}in {{ learning_time_shortfall.part_title }}{% elif learning_time_shortfall.scope == "course" %}on the course{% else %}on this page{% endif %}.
             You have {% if counting %}<span x-text="learningSpentText" x-bind:aria-hidden="learningWaiting">{{ learning_time_shortfall.spent_seconds|learning_duration_text }}</span>{% else %}{{ learning_time_shortfall.spent_seconds|learning_duration_text }}{% endif %} of {{ learning_time_shortfall.required_seconds|learning_duration_text }}.
