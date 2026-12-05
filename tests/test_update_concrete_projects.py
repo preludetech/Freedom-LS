@@ -309,7 +309,7 @@ def test_stale_project_code_is_fixed_not_reported() -> None:
     text = COMMAND.read_text()
     classify = section(text, "**Classify.**")
 
-    assert "| project fix |" in classify
+    assert "| project fix |" in BUG_CLASSIFICATION.read_text()
     assert "report it" not in classify
     assert "upgrade_notes.md" in section(text, "**Project fix.**")
 
@@ -350,3 +350,49 @@ def test_pull_in_scan_skips_code_an_fls_idea_already_covers() -> None:
     assert "spec_dd/2. in progress/" in section
     assert "## Already in FLS" in section
     assert "Step 3 asks nothing about the `## Already in FLS` lines" in section
+
+
+BUG_CLASSIFICATION = FLS_DEV / "resources/user_manual_bug_classification.md"
+BUG_CLASSIFICATION_LINK = "resources/user_manual_bug_classification.md"
+
+
+def test_command_links_the_bug_classification_file() -> None:
+    classify = section(COMMAND.read_text(), "**Classify.**")
+
+    assert BUG_CLASSIFICATION_LINK in classify
+
+
+def test_classification_file_holds_the_fls_fix_and_project_fix_rows() -> None:
+    text = BUG_CLASSIFICATION.read_text()
+    rows = [line for line in text.splitlines() if line.startswith("| ")]
+
+    assert [row.count("FLS fix") for row in rows[2:4]] == [1, 1]
+    assert "project fix" in rows[4]
+    assert len(rows) == 5
+    assert "baseline" not in text.lower()
+    assert "environment" not in text.lower()
+
+
+def test_command_keeps_only_the_baseline_and_environment_rows_in_its_table() -> None:
+    classify = section(COMMAND.read_text(), "**Classify.**")
+    rows = [line for line in classify.splitlines() if line.startswith("| ")][2:]
+
+    assert len(rows) == 2
+    assert "baseline" in rows[0]
+    assert "environment" in rows[1]
+
+
+def test_init_bug_classification_path_exists() -> None:
+    init = (FLS_DEV / "commands/init.md").read_text()
+    written = "<PLUGINS_ROOT>/claude_plugins/fls-dev/resources/user_manual_bug_classification.md"
+
+    assert written in init
+    assert (REPO_ROOT / written.replace("<PLUGINS_ROOT>/", "")).is_file()
+
+
+def test_readme_resource_count_matches_the_files_on_disk() -> None:
+    readme = (FLS_DEV / "README.md").read_text()
+    on_disk = len(list((FLS_DEV / "resources").glob("*.md")))
+
+    assert f"### Resources ({on_disk})" in readme
+    assert "user_manual_bug_classification" in readme

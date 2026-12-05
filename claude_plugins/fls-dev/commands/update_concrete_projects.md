@@ -260,13 +260,10 @@ claude_plugins/fls-dev/scripts/concrete_rollback.sh <p> <last-good-sha>
 
 Print a stop card: project, spec, step, failing ids, diff stat, class and proposed action.
 
-**Classify.** Read the table top to bottom; the first matching row wins.
+**Classify.** Read the rows of `claude_plugins/fls-dev/resources/user_manual_bug_classification.md` first, top to bottom; the first matching row wins. When none matches, read the table below the same way.
 
 | class | action |
 | --- | --- |
-| FLS code bug, or an FLS test that assumes FLS's own settings, theme, icon set or demo content | FLS fix |
-| `upgrade_notes.md` of the spec missed a step the project needed | FLS fix: correct `spec_dd/3. done/<spec>/upgrade_notes.md`, plus code if any |
-| the project's own code is stale against the spec: a link, query, setting, test, override, subclass or template shadow | project fix |
 | pre-existing baseline failure | not a failure |
 | environment (missing `node_modules`, DB not reachable) | fix the environment once and retry |
 
