@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import re
 from typing import cast
 
 from panel_framework.views import (
@@ -22,6 +23,7 @@ from freedom_ls.site_aware_models.models import get_cached_site
 from .legal_docs import get_legal_doc, render_legal_doc
 from .middleware import CACHE_SESSION_KEY
 from .panels.personal_details.config import PersonalDetailsConfig
+from .panels.personal_details.instance_view import PersonalDetailsStack
 from .registration_forms import (
     RegistrationFormProtocol,
     get_incomplete_forms,
@@ -68,15 +70,26 @@ def account_area(
     )
 
 
-def personal_details_redirect(request: HttpRequest, panel_id: str) -> HttpResponse:
+def _panel_region_id(panel_url: str) -> str:
+    """The DOM id the panel framework gives the panel at `panel_url`.
+
+    The framework derives it from the URL the same way (`Panel.region_id`)
+    and offers no function for it, so the rule is repeated here.
+    """
+    return "panel-" + re.sub(r"[^\w-]+", "-", panel_url).strip("-")
+
+
+def personal_details_redirect(request: HttpRequest, panel: str) -> HttpResponse:
     """allauth's email and change-password pages, which the Personal details
     page's panels replace. Links in allauth's emails and templates land
-    there, at the panel that took the page's place."""
+    there, at the panel that took the page's place: `panel` is its name in
+    the Personal details stack."""
     url = reverse(
         "accounts:account_profile",
         kwargs={"path_string": PersonalDetailsConfig.url_name},
     )
-    return redirect(f"{url}#{panel_id}")
+    panel_url = f"{url}/{PersonalDetailsStack.child_segment}/{panel}"
+    return redirect(f"{url}#{_panel_region_id(panel_url)}")
 
 
 def legal_doc_view(request: HttpRequest, doc_type: str) -> HttpResponse:

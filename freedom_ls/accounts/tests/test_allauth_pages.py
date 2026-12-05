@@ -4,17 +4,19 @@ shell shaped like the panel pages."""
 
 from __future__ import annotations
 
+from importlib import import_module
 from typing import cast
 
 import lxml.html
 import pytest
 from allauth.account.models import EmailAddress
+from pytest_django.fixtures import SettingsWrapper
 
 from django.contrib.sites.models import Site
 from django.template import Engine, RequestContext, Template
 from django.template.base import Origin
 from django.test import Client, RequestFactory
-from django.urls import reverse
+from django.urls import include, path, reverse
 
 from freedom_ls.accounts.factories import UserFactory
 from freedom_ls.accounts.models import User
@@ -52,35 +54,54 @@ def signed_in(db: None, mock_site_context: Site) -> tuple[Client, User]:
     return client, user
 
 
+def _fragment_and_page(client: Client, url: str) -> tuple[str, str, str]:
+    """Follow the redirect at `url`: the path and fragment it names, and the
+    page at that path."""
+    response = client.get(url)
+    assert response.status_code == 302
+    path, _, fragment = response["Location"].partition("#")
+    return path, fragment, client.get(path).content.decode()
+
+
 @pytest.mark.parametrize(
-    ("url_name", "panel_id"),
-    [
-        (
-            "account_email",
-            "panel-accounts-profile-personal-details-__panels-email-addresses",
-        ),
-        (
-            "account_change_password",
-            "panel-accounts-profile-personal-details-__panels-password",
-        ),
-    ],
+    ("url_name", "panel_heading"),
+    [("account_email", "Email addresses"), ("account_change_password", "Password")],
 )
 def test_the_email_and_password_pages_redirect_to_their_own_panel(
-    signed_in: tuple[Client, User], url_name: str, panel_id: str
+    signed_in: tuple[Client, User], url_name: str, panel_heading: str
 ) -> None:
     """The redirect used to land at the top of Personal details, so the
     Password panel was several screens down on a phone. It now carries the
     fragment of the panel that replaced the page, and that id is on the page."""
     client, _ = signed_in
-    profile_url = reverse(
+
+    target, fragment, page = _fragment_and_page(client, reverse(url_name))
+
+    assert target == reverse(
         "accounts:account_profile", kwargs={"path_string": "personal-details"}
     )
+    (panel,) = lxml.html.fromstring(page).xpath("//*[@id=$id]", id=fragment)
+    assert panel_heading in panel.text_content()
 
-    response = client.get(reverse(url_name))
 
-    assert response.status_code == 302
-    assert response["Location"] == f"{profile_url}#{panel_id}"
-    assert f'id="{panel_id}"' in client.get(profile_url).content.decode()
+@pytest.mark.parametrize("page_path", ["email/", "password/change/"])
+def test_the_redirect_names_a_panel_wherever_the_account_urls_are_mounted(
+    signed_in: tuple[Client, User], settings: SettingsWrapper, page_path: str
+) -> None:
+    """The panel's id comes from its URL, so a project that mounts these URLs
+    somewhere other than /accounts/ has different ids."""
+    # The project's own URLs, with the account URLs mounted a second time
+    # under another prefix. Listed first, so a reverse answers with that mount.
+    settings.ROOT_URLCONF = (
+        path("my/account/", include("freedom_ls.accounts.urls")),
+        *import_module(settings.ROOT_URLCONF).urlpatterns,
+    )
+    client, _ = signed_in
+
+    target, fragment, page = _fragment_and_page(client, f"/my/account/{page_path}")
+
+    assert target == "/my/account/profile/personal-details"
+    assert len(lxml.html.fromstring(page).xpath("//*[@id=$id]", id=fragment)) == 1
 
 
 def test_the_set_password_page_answers_in_the_entrance_layout(
