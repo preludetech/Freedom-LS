@@ -156,11 +156,29 @@ def test_landing_passes_for_a_release_on_the_package_main_branch(
     project: Path, tmp_path: Path
 ) -> None:
     repo = make_package_repo(tmp_path)
+    git(repo, "tag", "v0.1.0")
     write_config(project, "config.local.md", package_section(PACKAGE, Repo=repo))
 
     result = run_check(project, write_direct_urls(tmp_path, None), "--landing")
 
     assert result.returncode == 0, result.stdout + result.stderr
+
+
+def test_landing_fails_while_the_pin_is_a_branch(project: Path, tmp_path: Path) -> None:
+    repo = make_package_repo(tmp_path)
+    write_config(project, "config.local.md", package_section(PACKAGE, Repo=repo))
+    lock = tmp_path / "uv.lock"
+    lock.write_text(
+        (FIXTURES / "uv.lock").read_text().replace("rev=v0.1.0", "rev=main")
+    )
+
+    result = run_check(
+        project, write_direct_urls(tmp_path, None), "--landing", lock=lock
+    )
+
+    assert result.returncode != 0
+    assert f"{PACKAGE}: pinned to main, which is not a release tag" in result.stdout
+    assert "/xpkg:finish_packages" in result.stdout
 
 
 def test_landing_fails_while_the_pin_is_a_commit(project: Path, tmp_path: Path) -> None:
@@ -219,3 +237,37 @@ def test_landing_fails_while_the_paired_worktree_remains(tmp_path: Path) -> None
     # Assert
     assert result.returncode != 0
     assert f"paired worktree {repo / 'my_spec'} remains" in result.stdout
+
+
+def test_branch_and_lock_come_from_the_project_not_the_working_directory(
+    tmp_path: Path,
+) -> None:
+    # Arrange: as above, but the check runs from a directory outside the project and
+    # is given only `--project`.
+    project = tmp_path / "project"
+    project.mkdir()
+    git(project, "init", "--quiet", "--initial-branch", "my_spec")
+    shutil.copy(FIXTURES / "uv.lock", project)
+    repo = make_package_repo(tmp_path)
+    git(repo, "tag", "v0.1.0")
+    (repo / "my_spec").mkdir()
+    write_config(project, "config.md", package_section(PACKAGE, Repo=repo))
+    elsewhere = tmp_path / "elsewhere"
+    elsewhere.mkdir()
+
+    # Act
+    result = run_script(
+        SCRIPT,
+        elsewhere,
+        "--project",
+        str(project),
+        "--direct-url-dir",
+        str(write_direct_urls(tmp_path, None)),
+        "--landing",
+    )
+
+    # Assert
+    assert result.stdout.splitlines() == [
+        f"{PACKAGE}: paired worktree {repo / 'my_spec'} remains. "
+        "Run /xpkg:finish_packages."
+    ]

@@ -40,7 +40,7 @@ conflicts on a pin, and how to register a package.
 | `link_packages.sh` | Sourced by the project's own rebuild script after `uv sync`. Links every paired worktree and exports `UV_NO_SYNC=1`. The caller sets `XPKG_SCRIPTS` to the scripts directory first |
 | `start_package_worktree.sh` | Creates, sets up and links one paired worktree |
 | `pin_package.sh` | Rewrites one package's git ref in `pyproject.toml` and re-locks |
-| `check_package_pins.py` | Fails when an installed package is not the locked commit; `--landing` also fails on a commit pin or a remaining paired worktree. Run with the project environment's own interpreter |
+| `check_package_pins.py` | Fails when an installed package is not the locked commit; `--landing` also fails on a pin that is not a release tag or a remaining paired worktree. Run with the project environment's own interpreter |
 
 ### Resources (1)
 
