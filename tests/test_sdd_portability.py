@@ -35,7 +35,7 @@ BANNED = {
     ),
     "full-run record": re.compile(r"full_run_record|full-run record", re.IGNORECASE),
     "another plugin's path": re.compile(r"claude_plugins/(?!sdd\b)[\w-]+"),
-    "another plugin's skill": re.compile(r"\b(?:ds|fls-dev):[a-z]"),
+    "another plugin's skill": re.compile(r"\b(?:ds|fls-dev|xpkg):[a-z]"),
     "another plugin's tool": re.compile(r"mcp__plugin_(?!sdd_)\w+"),
 }
 

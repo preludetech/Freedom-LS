@@ -46,6 +46,10 @@
 - Product docs: fls-dev:update_product_docs
 - Course-author plugin: fls-dev:update_claude_plugin_fls_content
 
+## Finish Hooks
+
+- Package release: xpkg:finish_packages
+
 ## QA Hooks
 
 - QA command: sdd:do_qa

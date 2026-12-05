@@ -155,6 +155,10 @@ anything in this step or before it completes.
 
    -
 
+   ## Finish Hooks
+
+   -
+
    ## QA Hooks
 
    - QA command:
@@ -248,6 +252,12 @@ anything in this step or before it completes.
    contract. An empty list means "this project has no such hooks", and a non-empty list in
    `config.local.md` replaces the whole list. If another plugin owns those hooks, the user lists them.
 
+   **Finish Hooks** is an ordered list of `<label>: <skill>` bullets in the same form.
+   `/sdd:finish_worktree` invokes each after its rebase and before its landing run, so the landing
+   run tests what the hooks leave on the branch. A hook that fails stops the command before
+   anything lands. It is the place for work that must be done once, on the finished branch: a
+   release of something the branch depends on, a generated file brought up to date.
+
    **Review Hooks** is keyed. A **Comment standard** value points at a file that states the
    project's comment rules, and a **Test standard** value points at a file that states its test
    rules. A blank key skips that half of the batch review.
@@ -334,7 +344,8 @@ in-place edits.
 7. `.claude/sdd/config.md` has a `## Plan Review Hooks` section (an empty list is valid).
 8. `.claude/sdd/config.md` has a `## Review Hooks` section with both `Comment standard` and
    `Test standard` keys (blank values are valid).
-9. `.claude/sdd/config.md` has a `## Documentation Hooks` section (an empty list is valid).
+9. `.claude/sdd/config.md` has a `## Documentation Hooks` section and a `## Finish Hooks` section
+   (an empty list is valid).
 10. `.claude/sdd/config.md` has a `## QA Hooks` section with the keys `QA command`, `Playwright MCP`,
    `Screenshot directory`, `Port finder`, `Dev server start`, `Dev server stop`, `Branch badge`,
    `Diff scoping`, `Data helper guide`, `Screenshot prep` and `Layout regions`, a `## QA Login` section with `Admin email`, `Admin

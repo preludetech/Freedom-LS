@@ -1,0 +1,5 @@
+{
+  "name": "xpkg",
+  "version": "1.0.0",
+  "description": "Develop extracted packages beside the project that uses them: a paired package worktree per host branch, linked editable, pinned by commit while the work is in progress and released when it finishes"
+}

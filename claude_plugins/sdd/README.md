@@ -21,7 +21,8 @@ Flat under `commands/`: `README` (the workflow guide), `init`, `roadmap`, `regis
 `.claude/sdd/config.md`, in order, in hook mode, then executes the documentation items in `todo.md` and opens the pull request. Each hook is a skill that commits
 its own work, or names the files it changed for `/sdd:document` to commit. The plan review in
 `/sdd:plan_from_spec` runs its built-in dimensions plus the project's own briefs, which
-`## Plan Review Hooks` lists; `sdd` names none.
+`## Plan Review Hooks` lists; `sdd` names none. `/sdd:finish_worktree` invokes the skills under
+`## Finish Hooks` the same way, after its rebase and before its landing run.
 `/sdd:start` creates the checklist and the worktree, enters it, registers a design when one is present and writes the spec, and writes the `QA command`
 under `## QA Hooks` into the checklist as the QA step, or a by-hand item when there is none.
 

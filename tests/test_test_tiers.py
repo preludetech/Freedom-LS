@@ -17,6 +17,7 @@ PLUGIN_DIRS = (
     "claude_plugins/sdd",
     "claude_plugins/django-stack",
     "claude_plugins/fls-dev",
+    "claude_plugins/extracted-packages",
 )
 
 # Files allowed to spell out a pytest invocation: the tier definition, the testing
