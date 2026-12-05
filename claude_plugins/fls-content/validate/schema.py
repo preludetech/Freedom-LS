@@ -341,11 +341,50 @@ class PresenceRuleFields(BaseModel):
 PRESENCE_FIELD_NAMES = frozenset(PresenceRuleFields.model_fields)
 
 
+class MinimumLearningTimeFields(BaseModel):
+    """The minimum learning time a topic or course part asks for: explicit minutes, or the
+    learning-time estimate. Absent keys leave the rule off. Pure pydantic so the offline
+    validator shares it."""
+
+    minimum_learning_minutes: int | None = Field(
+        None,
+        gt=0,
+        description=(
+            "Minutes of learning time the learner must spend before this can be "
+            "completed. Set this or minimum_learning_estimated, not both"
+        ),
+    )
+    minimum_learning_estimated: bool = Field(
+        False,
+        description=(
+            "Take the minimum from the learning-time estimate of the text and audio. "
+            "Set this or minimum_learning_minutes, not both"
+        ),
+    )
+
+    @model_validator(mode="after")
+    def _minimum_learning_time_is_one_rule(self) -> Self:
+        if (
+            self.minimum_learning_minutes is not None
+            and self.minimum_learning_estimated
+        ):
+            raise ValueError(
+                f"{getattr(self, 'file_path', None)}: minimum_learning_minutes and "
+                "minimum_learning_estimated are both set; set minimum_learning_minutes "
+                "or minimum_learning_estimated, not both"
+            )
+        return self
+
+
+MINIMUM_LEARNING_TIME_FIELD_NAMES = frozenset(MinimumLearningTimeFields.model_fields)
+
+
 class Topic(
     BaseContentModel,
     MarkdownContentModel,
     DueDateFields,
     PresenceRuleFields,
+    MinimumLearningTimeFields,
     content_type=ContentType.TOPIC,
 ):
     pass
@@ -1033,7 +1072,10 @@ class Course(BaseContentModel, content_type=ContentType.COURSE):
 
 
 class CoursePart(
-    BaseContentModel, PresenceRuleFields, content_type=ContentType.COURSE_PART
+    BaseContentModel,
+    PresenceRuleFields,
+    MinimumLearningTimeFields,
+    content_type=ContentType.COURSE_PART,
 ):
     """
     A part of a course, this could represent a chapter or a similar. It may contain multiple topics and forms.
@@ -1138,6 +1180,14 @@ class Form(
         gt=0,
         description="QUIZ only. Minutes a learner has to finish a sitting, counted from when it starts. Default none.",
     )
+    minimum_course_learning_minutes: int | None = Field(
+        default=None,
+        gt=0,
+        description=(
+            "QUIZ only. Minutes of learning time the learner must have spent on the course "
+            "before a new sitting may start. Default none."
+        ),
+    )
     requires_declaration: bool = Field(
         False,
         description="QUIZ only. If True, the learner signs a declaration before every attempt. Default False.",
@@ -1195,6 +1245,7 @@ class Form(
                 "shuffle_questions": self.shuffle_questions,
                 "shuffle_options": self.shuffle_options,
                 "time_limit_minutes": self.time_limit_minutes,
+                "minimum_course_learning_minutes": self.minimum_course_learning_minutes,
                 "requires_declaration": self.requires_declaration,
                 "max_attempts": self.max_attempts,
                 "retry_wait_minutes": self.retry_wait_minutes,
