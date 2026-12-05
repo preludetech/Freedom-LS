@@ -15,6 +15,7 @@ from freedom_ls.content_base.schema import (
     SCHEMAS,
     ContentType,
     DueDateFields,
+    MinimumLearningTimeFields,
     PlacementDueDate,
     PresenceRuleFields,
 )
@@ -199,3 +200,46 @@ def test_invalid_presence_rules_are_refused(
 def test_a_presence_error_names_the_file() -> None:
     with pytest.raises(ValidationError, match=r"topics/intro\.md: "):
         _PresenceFile.model_validate({"presence_exit": "logout"})
+
+
+class _MinimumLearningFile(MinimumLearningTimeFields):
+    """MinimumLearningTimeFields plus the file_path its error messages name."""
+
+    file_path: str = "topics/intro.md"
+
+
+@pytest.mark.parametrize(
+    ("fields", "minutes", "estimated"),
+    [
+        ({}, None, False),
+        ({"minimum_learning_minutes": 5}, 5, False),
+        ({"minimum_learning_estimated": True}, None, True),
+    ],
+)
+def test_valid_minimum_learning_time_rules_are_accepted(
+    fields: dict[str, object], minutes: int | None, estimated: bool
+) -> None:
+    parsed = _MinimumLearningFile.model_validate(fields)
+
+    assert (parsed.minimum_learning_minutes, parsed.minimum_learning_estimated) == (
+        minutes,
+        estimated,
+    )
+
+
+def test_minutes_with_the_estimate_switch_are_refused_naming_both_keys_and_the_file() -> (
+    None
+):
+    with pytest.raises(
+        ValidationError,
+        match=r"topics/intro\.md: minimum_learning_minutes and minimum_learning_estimated",
+    ):
+        _MinimumLearningFile.model_validate(
+            {"minimum_learning_minutes": 5, "minimum_learning_estimated": True}
+        )
+
+
+@pytest.mark.parametrize("minutes", [0, -3])
+def test_non_positive_minimum_learning_minutes_are_refused(minutes: int) -> None:
+    with pytest.raises(ValidationError, match="minimum_learning_minutes"):
+        _MinimumLearningFile.model_validate({"minimum_learning_minutes": minutes})

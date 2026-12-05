@@ -1,0 +1,167 @@
+"""A topic's minimum learning time: the page says what is left and Next refuses until it is met."""
+
+from __future__ import annotations
+
+import pytest
+
+from django.test import Client
+from django.urls import reverse
+from django.utils import timezone
+
+from freedom_ls.accounts.factories import UserFactory
+from freedom_ls.content_engine.factories import CourseFactory, TopicFactory
+from freedom_ls.content_engine.tests.helpers import collection_item_for
+from freedom_ls.deadlines.factories import CoursePauseFactory
+from freedom_ls.learner_progress.factories import TopicProgressFactory
+from freedom_ls.learner_progress.models import TopicProgress
+from freedom_ls.learner_progress.tests.helpers import course_progress_record
+
+
+def _item_url(course, index: int) -> str:
+    return reverse(
+        "learner_interface:view_course_item",
+        kwargs={"course_slug": course.slug, "index": index},
+    )
+
+
+def _learner_on_timed_topic(*, spent: int | None, **topic_fields: object):
+    """A course of a topic with a one-minute minimum then a plain topic, and a learner
+    whose row on the first holds `spent` seconds (no row when `spent` is -1)."""
+    course = CourseFactory()
+    first = TopicFactory(minimum_learning_minutes=1, **topic_fields)
+    course.items.create(child=first, order=0)
+    course.items.create(child=TopicFactory(), order=1)
+    user = UserFactory()
+    record = course_progress_record(course, user)
+    row = TopicProgressFactory(
+        course_progress=record,
+        collection_item=collection_item_for(course, first),
+        topic=first,
+        learning_seconds=spent,
+    )
+    client = Client()
+    client.force_login(user)
+    return course, record, row, client
+
+
+@pytest.mark.django_db
+def test_next_with_a_shortfall_leaves_the_topic_incomplete(mock_site_context) -> None:
+    course, _, row, client = _learner_on_timed_topic(spent=20)
+
+    client.post(_item_url(course, 1), {"mark_complete": ""})
+
+    row.refresh_from_db()
+    assert row.complete_time is None
+
+
+@pytest.mark.django_db
+def test_next_with_a_shortfall_redirects_to_the_same_placement(
+    mock_site_context,
+) -> None:
+    course, _, _, client = _learner_on_timed_topic(spent=20)
+
+    response = client.post(_item_url(course, 1), {"mark_complete": ""})
+
+    assert response.status_code == 302
+    assert response.url == _item_url(course, 1)
+
+
+@pytest.mark.django_db
+def test_next_with_a_shortfall_leaves_the_next_placement_blocked(
+    mock_site_context,
+) -> None:
+    course, _, _, client = _learner_on_timed_topic(spent=20)
+    client.post(_item_url(course, 1), {"mark_complete": ""})
+
+    response = client.get(_item_url(course, 2))
+
+    assert response.status_code == 302
+    assert response.url != _item_url(course, 2)
+
+
+@pytest.mark.django_db
+def test_a_forged_completion_post_with_the_button_disabled_is_refused(
+    mock_site_context,
+) -> None:
+    course, _, row, client = _learner_on_timed_topic(spent=None)
+    page = client.get(_item_url(course, 1))
+    assert b'id="learning-time-next"' in page.content
+
+    response = client.post(_item_url(course, 1), {"mark_complete": "forged"})
+
+    row.refresh_from_db()
+    assert (response.status_code, row.complete_time) == (302, None)
+
+
+@pytest.mark.django_db
+def test_next_with_the_minimum_met_completes_the_topic(mock_site_context) -> None:
+    course, _, row, client = _learner_on_timed_topic(spent=60)
+
+    response = client.post(_item_url(course, 1), {"mark_complete": ""})
+
+    row.refresh_from_db()
+    assert row.complete_time is not None
+    assert response.url == _item_url(course, 2)
+
+
+@pytest.mark.django_db
+def test_a_completed_topic_with_a_null_counter_shows_no_reason_and_next_works(
+    mock_site_context,
+) -> None:
+    course, _, row, client = _learner_on_timed_topic(spent=None)
+    TopicProgress.objects.filter(pk=row.pk).update(complete_time=timezone.now())
+
+    response = client.get(_item_url(course, 1))
+
+    assert b'data-testid="learning-time-reason"' not in response.content
+    assert f'href="{_item_url(course, 2)}"'.encode() in response.content
+
+
+@pytest.mark.django_db
+def test_a_page_with_a_shortfall_has_the_disabled_button_and_its_reason(
+    mock_site_context,
+) -> None:
+    course, _, _, client = _learner_on_timed_topic(spent=20)
+
+    content = client.get(_item_url(course, 1)).content.decode()
+
+    assert 'aria-describedby="learning-time-reason"' in content
+    assert 'data-testid="learning-time-reason"' in content
+    assert "40 seconds more learning time" in content
+    assert "20 seconds of 1 minute" in content
+
+
+@pytest.mark.django_db
+def test_the_disabled_button_is_the_submit_button_of_the_form(
+    mock_site_context,
+) -> None:
+    course, _, _, client = _learner_on_timed_topic(spent=20)
+
+    content = client.get(_item_url(course, 1)).content.decode()
+    button = content[content.index('id="learning-time-next"') :].split(">", 1)[0]
+
+    assert "disabled" in button
+
+
+@pytest.mark.django_db
+def test_a_paused_learner_sees_no_reason(mock_site_context) -> None:
+    course, record, row, client = _learner_on_timed_topic(spent=20)
+    TopicProgress.objects.filter(pk=row.pk).update(complete_time=timezone.now())
+    CoursePauseFactory(course_progress=record)
+
+    response = client.get(_item_url(course, 1))
+
+    assert b'data-testid="learning-time-reason"' not in response.content
+
+
+@pytest.mark.django_db
+def test_a_re_view_keeps_learning_seconds_updated_behind_the_view(
+    mock_site_context,
+) -> None:
+    course, _, row, client = _learner_on_timed_topic(spent=20)
+    TopicProgress.objects.filter(pk=row.pk).update(learning_seconds=50)
+
+    client.get(_item_url(course, 1))
+
+    row.refresh_from_db()
+    assert row.learning_seconds == 50

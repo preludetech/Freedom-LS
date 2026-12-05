@@ -127,6 +127,7 @@ from freedom_ls.learner_progress.attempts import (
     start_attempt,
     start_refusal,
 )
+from freedom_ls.learner_progress.learning_time import completion_shortfall
 from freedom_ls.learner_progress.models import (
     AutoExitTrigger,
     CourseProgress,
@@ -2137,17 +2138,34 @@ def view_topic(
             defaults={"site_id": course_progress.site_id, "topic": topic},
         )
         if not created:
-            topic_progress.save()
+            # Only the touch time: a full save would write this row's stale
+            # learning_seconds over a fresher one.
+            topic_progress.save(update_fields=["last_accessed_time"])
+
+    shortfall = (
+        completion_shortfall(course, course_progress, collection_item)
+        if course_progress is not None
+        and topic_progress is not None
+        and topic_progress.complete_time is None
+        and not paused
+        else None
+    )
 
     if request.method == "POST" and "mark_complete" in request.POST:
         if paused:
             return redirect("learner_interface:course_detail", course_slug=course.slug)
         if topic_progress is None:
             raise Http404("No course progress record to record this completion in.")
+        if shortfall is not None:
+            return redirect(
+                "learner_interface:view_course_item",
+                course_slug=course.slug,
+                index=index,
+            )
         # The first completion is the one that counts; a re-post keeps its time.
         if topic_progress.complete_time is None:
             topic_progress.complete_time = timezone.now()
-            topic_progress.save()
+            topic_progress.save(update_fields=["complete_time", "last_accessed_time"])
 
         if next_url:
             return redirect(next_url)
@@ -2167,6 +2185,7 @@ def view_topic(
         "previous_url": previous_url,
         "is_last_item": is_last_item,
         "is_course_complete": is_course_complete,
+        "learning_time_shortfall": shortfall,
         **presence_clock_context(course, index, presence_rule, form_page=False),
         **player_context,
     }

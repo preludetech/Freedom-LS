@@ -1,0 +1,98 @@
+"""Minimum learning time: what a topic asks for and how much of it a learner has spent."""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+from datetime import timedelta
+from enum import StrEnum
+
+from freedom_ls.content_engine.models import ContentCollectionItem, Course, Topic
+from freedom_ls.content_engine.templatetags.content_tags import spoken_duration
+from freedom_ls.learner_progress.models import CourseProgress, TopicProgress
+
+# The regulation's interaction interval: the longest gap between two stamps that
+# still counts as learning when the page carries no presence rule of its own.
+LEARNING_TIME_CREDIT_CAP = timedelta(seconds=150)
+
+
+class LearningTimeScope(StrEnum):
+    TOPIC = "topic"
+    PART = "part"
+    COURSE = "course"
+
+
+@dataclass(frozen=True)
+class LearningTimeShortfall:
+    scope: LearningTimeScope
+    required_seconds: int
+    spent_seconds: int
+    part_title: str | None = None
+
+    @property
+    def seconds_left(self) -> int:
+        return self.required_seconds - self.spent_seconds
+
+
+def topic_minimum_seconds(topic: Topic) -> int | None:
+    if topic.minimum_learning_minutes is not None:
+        return topic.minimum_learning_minutes * 60
+    if topic.minimum_learning_estimated:
+        return topic.estimated_learning_seconds
+    return None
+
+
+def topic_learning_seconds(
+    course_progress: CourseProgress, collection_item: ContentCollectionItem
+) -> int:
+    """The placement's recorded learning time. A null counter and a missing row both
+    read as no time spent."""
+    recorded = (
+        TopicProgress.objects.filter(
+            course_progress=course_progress, collection_item=collection_item
+        )
+        .values_list("learning_seconds", flat=True)
+        .first()
+    )
+    return recorded or 0
+
+
+def learning_duration_text(seconds: int) -> str:
+    """A span in words: hours and minutes from an hour up, whole minutes from a
+    minute up, seconds below a minute."""
+    return spoken_duration(seconds if seconds < 60 else seconds - seconds % 60)
+
+
+def _completion_checks(
+    course: Course,
+    course_progress: CourseProgress,
+    collection_item: ContentCollectionItem,
+) -> list[LearningTimeShortfall]:
+    # One entry per minimum that applies to completing this placement, met or not:
+    # the topic's own minimum, when the child is a Topic that sets one.
+    topic = collection_item.child
+    if not isinstance(topic, Topic):
+        return []
+    required = topic_minimum_seconds(topic)
+    if required is None:
+        return []
+    return [
+        LearningTimeShortfall(
+            scope=LearningTimeScope.TOPIC,
+            required_seconds=required,
+            spent_seconds=topic_learning_seconds(course_progress, collection_item),
+        )
+    ]
+
+
+def completion_shortfall(
+    course: Course,
+    course_progress: CourseProgress,
+    collection_item: ContentCollectionItem,
+) -> LearningTimeShortfall | None:
+    """The unmet minimum with the most seconds left, or None when every one is met."""
+    unmet = [
+        check
+        for check in _completion_checks(course, course_progress, collection_item)
+        if check.seconds_left > 0
+    ]
+    return max(unmet, key=lambda check: check.seconds_left, default=None)

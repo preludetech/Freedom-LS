@@ -603,6 +603,8 @@ class CoursePart(TitledContent):
     presence_exit = models.CharField(  # noqa: DJ001
         max_length=20, choices=PresenceExit.choices, null=True, blank=True
     )
+    minimum_learning_minutes = models.PositiveIntegerField(null=True, blank=True)
+    minimum_learning_estimated = models.BooleanField(default=False)
     items = GenericRelation(
         "ContentCollectionItem",
         content_type_field="collection_type",

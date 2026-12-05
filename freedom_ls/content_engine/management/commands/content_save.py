@@ -45,6 +45,7 @@ from freedom_ls.base.git_utils import (
 )
 from freedom_ls.content_base.schema import (
     DUE_DATE_FIELD_NAMES,
+    MINIMUM_LEARNING_TIME_FIELD_NAMES,
     PRESENCE_FIELD_NAMES,
     BaseBaseContentModel,
     BaseContentModel,
@@ -574,6 +575,12 @@ def presence_columns(item: BaseBaseContentModel) -> dict[str, object]:
     return {name: getattr(item, name) for name in PRESENCE_FIELD_NAMES}
 
 
+def minimum_learning_time_columns(item: BaseBaseContentModel) -> dict[str, object]:
+    """The minimum-learning-time columns, written on every load so a removed key clears
+    its column."""
+    return {name: getattr(item, name) for name in MINIMUM_LEARNING_TIME_FIELD_NAMES}
+
+
 def save_topic(item, site, base_path):
     """Save a Topic to the database."""
     return save_with_uuid(
@@ -581,8 +588,11 @@ def save_topic(item, site, base_path):
         item,
         site,
         base_path,
-        exclude_fields=DUE_DATE_FIELD_NAMES | PRESENCE_FIELD_NAMES,
+        exclude_fields=DUE_DATE_FIELD_NAMES
+        | PRESENCE_FIELD_NAMES
+        | MINIMUM_LEARNING_TIME_FIELD_NAMES,
         **presence_columns(item),
+        **minimum_learning_time_columns(item),
     )
 
 
