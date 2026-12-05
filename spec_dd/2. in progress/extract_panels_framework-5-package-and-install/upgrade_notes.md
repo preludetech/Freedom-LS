@@ -31,7 +31,7 @@ changed_settings:
   - SILENCED_SYSTEM_CHECKS  # optional: only if the project silenced a freedom_ls_panel_framework.* check
 requires_package_upgrade: true
 changed_packages:
-  - django-panel-framework @ git+https://github.com/preludetech/django-panel-framework.git@v0.4.0
+  - django-panel-framework @ git+https://github.com/preludetech/django-panel-framework.git@v0.5.0
 requires_npm_install: false
 changed_npm_packages: []
 requires_tailwind_rebuild: true
@@ -40,7 +40,7 @@ requires_tailwind_rebuild: true
 # Upgrade notes: extract_panels_framework-5-package-and-install
 
 The panel framework has left FLS. It is now the `django-panel-framework` package
-(github.com/preludetech/django-panel-framework, MIT), which FLS depends on by git tag `v0.4.0`.
+(github.com/preludetech/django-panel-framework, MIT), which FLS depends on by git tag `v0.5.0`.
 
 ## Breaking changes
 
@@ -59,7 +59,7 @@ The panel framework has left FLS. It is now the `django-panel-framework` package
   - The framework templates in `changed_template_paths` (`cotton/panel-*.html`,
     `panel_framework/reference/base.html`) now come from the installed package. Overrides still
     work by path, as long as the overriding app sits before `"panel_framework"` in
-    `INSTALLED_APPS`. Compare each override with the package's copy at `v0.4.0`.
+    `INSTALLED_APPS`. Compare each override with the package's copy at `v0.5.0`.
   - Deleted from FLS, so an override of them no longer renders anywhere:
     `accounts/panels/name.html`, `accounts/partials/name_form.html`,
     `accounts/partials/password_form.html`, `accounts/partials/profile_picture_form.html`,
