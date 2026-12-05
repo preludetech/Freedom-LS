@@ -69,6 +69,10 @@ class QuizAttempt:
     completion_reason: str = dataclasses.field(
         default_factory=lambda: str(CompletionReason.LEARNER_SUBMITTED.label)
     )
+    # The label of what ended a disturbed sitting, and when; empty and None for
+    # every sitting that was not disturbed.
+    disturbance_kind: str = ""
+    disturbed_at: datetime | None = None
 
 
 @dataclasses.dataclass(frozen=True)

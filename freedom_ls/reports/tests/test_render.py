@@ -14,6 +14,7 @@ import base64
 import dataclasses
 import io
 import re
+from datetime import datetime
 from html import unescape
 from uuid import UUID, uuid4
 
@@ -1318,7 +1319,13 @@ class TestFlagSeverity:
         assert "flags-error" in html
 
 
-def _an_attempt(number: int, reason: str) -> QuizAttempt:
+def _an_attempt(
+    number: int,
+    reason: str,
+    *,
+    disturbance_kind: str = "",
+    disturbed_at: datetime | None = None,
+) -> QuizAttempt:
     return QuizAttempt(
         form_progress_id=UUID(int=number),
         attempt_number=number,
@@ -1328,6 +1335,8 @@ def _an_attempt(number: int, reason: str) -> QuizAttempt:
         percentage=30,
         passed=False,
         completion_reason=reason,
+        disturbance_kind=disturbance_kind,
+        disturbed_at=disturbed_at,
     )
 
 
@@ -2053,6 +2062,29 @@ class TestChipStaysOnOneLine:
 
         assert rule is not None
         assert "whitespace-nowrap" in rule.group(1)
+
+
+class TestDisturbanceInThePdfHtml:
+    def test_the_attempts_table_prints_the_kind_after_the_reason(self) -> None:
+        data = full_report_data()
+        attempt = _an_attempt(
+            1,
+            "Failed after a disturbance",
+            disturbance_kind="Signed out",
+            disturbed_at=GENERATED_AT,
+        )
+        learner = dataclasses.replace(
+            data.learners[0],
+            has_any_progress=True,
+            quiz_results=[_a_quiz_result([attempt])],
+        )
+        with_attempt = dataclasses.replace(data, learners=[learner, *data.learners[1:]])
+
+        html = build_report_html(with_attempt)
+
+        cell = html.split('class="attempt-reason">')[1].split("</td>")[0]
+        assert "Signed out" in cell
+        assert "<time" in cell
 
 
 @requires_tailwind_bundle

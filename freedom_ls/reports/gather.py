@@ -450,6 +450,12 @@ def _quiz_result_for(
                 percentage=percentage,
                 passed=passed,
                 completion_reason=attempt_row.get_completion_reason_display(),
+                disturbance_kind=(
+                    attempt_row.get_disturbance_kind_display()
+                    if attempt_row.disturbance_kind
+                    else ""
+                ),
+                disturbed_at=attempt_row.disturbed_at,
             )
         )
 

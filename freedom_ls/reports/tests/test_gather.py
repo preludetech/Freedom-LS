@@ -34,6 +34,7 @@ from freedom_ls.form_engine.factories import (
 )
 from freedom_ls.form_engine.models import (
     CompletionReason,
+    DisturbanceKind,
     Form,
     FormStrategy,
     QuestionType,
@@ -2088,6 +2089,42 @@ class TestQuizAttemptCompletionReason:
 
         assert result is not None
         assert result.attempts[0].completion_reason == "Learner submitted"
+
+
+class TestQuizAttemptDisturbance:
+    @pytest.mark.django_db
+    def test_a_disturbed_sitting_carries_its_kind_label_and_instant(
+        self, django_assert_max_num_queries
+    ) -> None:
+        quiz = a_quiz()
+        disturbed = an_attempt(
+            quiz,
+            completed_time=JAN_1,
+            scores={"score": 1, "max_score": 1},
+            completion_reason=CompletionReason.DISTURBED_FAIL,
+            disturbance_kind=DisturbanceKind.LOGOUT,
+            disturbed_at=JAN_1,
+        )
+        progress = attempted(quiz, [disturbed])
+
+        with django_assert_max_num_queries(0):
+            result = _quiz_result_for(LEARNER_ID, quiz, progress.forms)
+
+        assert result is not None
+        assert result.attempts[0].disturbance_kind == "Signed out"
+        assert result.attempts[0].disturbed_at == JAN_1
+
+    def test_an_undisturbed_sitting_keeps_the_defaults(self) -> None:
+        quiz = a_quiz()
+        submitted = an_attempt(
+            quiz, completed_time=JAN_1, scores={"score": 1, "max_score": 1}
+        )
+
+        result = _quiz_result_for(LEARNER_ID, quiz, attempted(quiz, [submitted]).forms)
+
+        assert result is not None
+        assert result.attempts[0].disturbance_kind == ""
+        assert result.attempts[0].disturbed_at is None
 
 
 class TestFoldTopicProgressRows:
