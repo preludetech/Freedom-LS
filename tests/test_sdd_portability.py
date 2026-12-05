@@ -12,11 +12,16 @@ from pathlib import Path
 
 import pytest
 
+from tests.portability_helpers import (
+    assert_every_exception_still_names_one,
+    assert_no_file_names_a_banned_name,
+    banned_names,
+)
+
 pytestmark = pytest.mark.dev_tooling
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 SDD = REPO_ROOT / "claude_plugins/sdd"
-TEXT_SUFFIXES = frozenset({".md", ".py", ".sh", ".js", ".jsx", ".json", ".svg"})
 
 BANNED = {
     "pytest": re.compile(r"pytest", re.IGNORECASE),
@@ -43,40 +48,12 @@ BANNED = {
 EXCEPTIONS: dict[str, str] = {}
 
 
-def banned_names(text: str) -> list[str]:
-    return [name for name, pattern in BANNED.items() if pattern.search(text)]
-
-
-def sdd_text_files() -> list[Path]:
-    return sorted(
-        path
-        for path in SDD.rglob("*")
-        if path.is_file()
-        and path.suffix in TEXT_SUFFIXES
-        and "__pycache__" not in path.parts
-    )
-
-
-def files_naming_a_tool() -> dict[str, list[str]]:
-    found = {
-        path.relative_to(SDD).as_posix(): banned_names(path.read_text(encoding="utf-8"))
-        for path in sdd_text_files()
-    }
-    return {name: names for name, names in found.items() if names}
-
-
 def test_no_sdd_file_names_a_project_tool() -> None:
-    found = files_naming_a_tool()
-
-    assert {
-        name: names for name, names in found.items() if name not in EXCEPTIONS
-    } == {}
+    assert_no_file_names_a_banned_name(SDD, BANNED, EXCEPTIONS)
 
 
 def test_every_exception_still_names_a_tool() -> None:
-    assert sorted(EXCEPTIONS) == sorted(
-        name for name in files_naming_a_tool() if name in EXCEPTIONS
-    )
+    assert_every_exception_still_names_one(SDD, BANNED, EXCEPTIONS)
 
 
 @pytest.mark.parametrize(
@@ -93,7 +70,7 @@ def test_every_exception_still_names_a_tool() -> None:
     ],
 )
 def test_banned_names_catches_a_tool_name(text: str) -> None:
-    assert banned_names(text) != []
+    assert banned_names(text, BANNED) != []
 
 
 @pytest.mark.parametrize(
@@ -106,4 +83,4 @@ def test_banned_names_catches_a_tool_name(text: str) -> None:
     ],
 )
 def test_banned_names_passes_neutral_wording(text: str) -> None:
-    assert banned_names(text) == []
+    assert banned_names(text, BANNED) == []
