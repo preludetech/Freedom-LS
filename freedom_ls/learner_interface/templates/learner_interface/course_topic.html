@@ -18,9 +18,9 @@
             {% comment %}The clock holds the reason for a disabled button, so it sits above the footer.
             A paused page has no shortfall, but its presence rule still renders the dialog.{% endcomment %}
             {% if is_last_item %}
-                {% include "learner_interface/partials/presence_clock.html" with subject="Finish Course" %}
+                {% include "learner_interface/partials/presence_clock.html" with subject="Finish Course" shortfall_class="mx-auto max-w-reading" %}
             {% else %}
-                {% include "learner_interface/partials/presence_clock.html" with subject="Next" %}
+                {% include "learner_interface/partials/presence_clock.html" with subject="Next" shortfall_class="mx-auto max-w-reading" %}
             {% endif %}
 
             {% comment %}A paused learner reads a finished topic and goes no further from here.{% endcomment %}

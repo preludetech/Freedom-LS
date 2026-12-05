@@ -21,6 +21,7 @@ from freedom_ls.form_engine.factories import FormFactory
 from freedom_ls.form_engine.models import FormStrategy
 from freedom_ls.learner_management.factories import LearnerCourseRegistrationFactory
 from freedom_ls.learner_progress.models import LastInteraction, TopicProgress
+from freedom_ls.tests.playwright_helpers import QA_VIEWPORTS
 
 # transaction=True so the live server's own DB connection sees the fixture
 # data this test's connection committed.
@@ -49,6 +50,8 @@ def test_the_page_counts_down_idles_and_opens_next_when_the_server_confirms(
     - With no interaction past the cap the count stops and the idle line shows.
     - When the server has the minimum, the count reaching zero enables Next and
       fills the status region.
+    - The reason and the idle line start at the same left edge as the topic title
+      at every viewport. They used to sit in the wide column, left of the title.
     - Next reaches a topic with no minimum, where the clock keeps pinging.
     """
     page = logged_in_page
@@ -82,6 +85,21 @@ def test_the_page_counts_down_idles_and_opens_next_when_the_server_confirms(
     expect(left).to_have_text("10 minutes")
     expect(status).to_be_empty()
     expect(idle_line).to_be_hidden()
+
+    title = page.get_by_role("heading", name="Topic")
+    reason = page.get_by_test_id("learning-time-reason")
+    for viewport in QA_VIEWPORTS:
+        page.set_viewport_size(viewport)
+        title_box = title.bounding_box()
+        reason_box = reason.bounding_box()
+        assert title_box is not None
+        assert reason_box is not None
+        title_left = title_box["x"]
+        reason_left = reason_box["x"]
+        assert abs(reason_left - title_left) <= 1, (
+            f"{viewport['width']}px: reason starts at {reason_left}, title at {title_left}"
+        )
+    page.set_viewport_size(QA_VIEWPORTS[-1])
 
     with page.expect_response(lambda response: response.url.endswith("/interaction")):
         page.keyboard.press("a")
