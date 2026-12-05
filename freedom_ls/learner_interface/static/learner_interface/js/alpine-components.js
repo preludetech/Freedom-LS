@@ -641,11 +641,22 @@ document.addEventListener("alpine:init", () => {
     // interacting, warns when the rule is about to lapse, and exits the learner when it does.
     //
     // Usage:
-    //   x-data="presenceClock"  data-timeout-seconds="{N}"  data-warning-seconds="{N}"
-    //   data-ping-url="{url}"  data-exit-url="{url}"
-    //   rendered only on an enforced page, so a boosted swap to any other page
-    //   removes it and destroy() runs. The template holds the dialog (x-ref="dialog")
-    //   and binds text, leaving, counting, stillHere and onCancel.
+    //   x-data="presenceClock"  data-ping-url="{url}"
+    //   rendered only on an enforced or recording page, so a boosted swap to any
+    //   other page removes it and destroy() runs.
+    //
+    //   With data-timeout-seconds="{N}"  data-warning-seconds="{N}"  data-exit-url="{url}"
+    //   the page has a presence rule: the template holds the dialog (x-ref="dialog")
+    //   and binds text, leaving, counting, stillHere and onCancel. Without them the
+    //   clock only pings: the page records learning time (data-recording).
+    //
+    //   With data-learning-seconds-left="{N}"  data-learning-required-seconds="{N}"
+    //   data-learning-cap-seconds="{N}"  data-button-id="{id}"  data-button-label="{text}"
+    //   the page also counts down the learning time a topic still needs. The template
+    //   binds learningWaiting, learningIdle, learningLeftText, learningSpentText and
+    //   learningAnnouncement. The count runs only while the last interaction is
+    //   within the cap, and the server's number from a ping is the truth: the button,
+    //   found by id in the page footer, is enabled only when the server says 0.
     //
     // Trusted pointer, key, wheel, scroll and touch events each reset the clock and
     // ask for a ping. Pings are throttled leading and trailing over a window
@@ -661,6 +672,19 @@ document.addEventListener("alpine:init", () => {
         text: "",
         announcement: "",
         leaving: false,
+        learningWaiting: false,
+        learningIdle: false,
+        learningLeftText: "",
+        learningSpentText: "",
+        learningAnnouncement: "",
+        _hasTimeout: false,
+        _recording: false,
+        _learningLeft: 0,
+        _learningRequired: 0,
+        _learningCap: 0,
+        _learningTimer: null,
+        _learningTickedAt: null,
+        _learningConfirming: false,
         _announced: false,
         _onBlur: null,
         _timeoutSeconds: 0,
@@ -682,11 +706,16 @@ document.addEventListener("alpine:init", () => {
             return !this.leaving;
         },
         init() {
-            this._timeoutSeconds = Number(this.$el.dataset.timeoutSeconds);
-            this._warningSeconds = Number(this.$el.dataset.warningSeconds);
-            this._pingUrl = this.$el.dataset.pingUrl;
-            this._exitUrl = this.$el.dataset.exitUrl;
-            this._windowMs = Math.min(this._timeoutSeconds / 4, 5) * 1000;
+            const data = this.$el.dataset;
+            this._hasTimeout = "timeoutSeconds" in data;
+            this._recording = "recording" in data;
+            this._timeoutSeconds = Number(data.timeoutSeconds);
+            this._warningSeconds = Number(data.warningSeconds);
+            this._pingUrl = data.pingUrl;
+            this._exitUrl = data.exitUrl;
+            this._windowMs = this._hasTimeout
+                ? Math.min(this._timeoutSeconds / 4, 5) * 1000
+                : 5000;
             this._lastInteraction = { perf: performance.now(), date: Date.now() };
             this._onInteraction = (event) => this._interact(event);
             for (const name of PRESENCE_EVENTS) {
@@ -714,7 +743,86 @@ document.addEventListener("alpine:init", () => {
             window.addEventListener("pageshow", this._onPageShow);
             window.addEventListener("blur", this._onBlur);
             this.tick();
-            this._tickTimer = setInterval(() => this.tick(), 1000);
+            if (this._hasTimeout) {
+                this._tickTimer = setInterval(() => this.tick(), 1000);
+            }
+            if ("learningSecondsLeft" in data) {
+                this._learningLeft = Number(data.learningSecondsLeft);
+                this._learningRequired = Number(data.learningRequiredSeconds);
+                this._learningCap = Number(data.learningCapSeconds);
+                this._learningTickedAt = { perf: performance.now(), date: Date.now() };
+                this.learningWaiting = true;
+                this._refreshLearningTexts();
+                this._learningTimer = setInterval(() => this._learningTick(), 1000);
+            }
+        },
+        // One second of the learning-time count. Time counts only while the last
+        // interaction is within the cap, and the same larger-of-two-clocks delta as
+        // remaining() keeps a suspended tab from hiding lost time.
+        _learningTick() {
+            if (!this.learningWaiting) return;
+            const elapsed =
+                Math.max(
+                    performance.now() - this._learningTickedAt.perf,
+                    Date.now() - this._learningTickedAt.date,
+                ) / 1000;
+            this._learningTickedAt = { perf: performance.now(), date: Date.now() };
+            const sinceInteraction =
+                Math.max(
+                    performance.now() - this._lastInteraction.perf,
+                    Date.now() - this._lastInteraction.date,
+                ) / 1000;
+            if (sinceInteraction <= this._learningCap) {
+                this._learningLeft -= elapsed;
+                this.learningIdle = false;
+            } else {
+                this.learningIdle = true;
+            }
+            this._refreshLearningTexts();
+            // The server decides, so a count that reaches zero asks it once.
+            if (this._learningLeft <= 0 && !this._learningConfirming) {
+                this._learningConfirming = true;
+                this._ping();
+            }
+        },
+        _refreshLearningTexts() {
+            const left = Math.max(0, Math.ceil(this._learningLeft));
+            this.learningLeftText = this._formatLearningDuration(left);
+            this.learningSpentText = this._formatLearningDuration(
+                this._learningRequired - left,
+            );
+        },
+        // The server's number replaces the count; 0 or null (the minimum is gone)
+        // opens the button. Once open, the count never runs again, so the
+        // announcement is made once.
+        _syncLearning(left) {
+            this._learningConfirming = false;
+            if (left !== null && left > 0) {
+                this._learningLeft = left;
+                this._refreshLearningTexts();
+                return;
+            }
+            this.learningWaiting = false;
+            this.learningIdle = false;
+            clearInterval(this._learningTimer);
+            this._learningTimer = null;
+            const button = document.getElementById(this.$el.dataset.buttonId);
+            if (button) button.removeAttribute("disabled");
+            this.learningAnnouncement = `${this.$el.dataset.buttonLabel} is now available.`;
+        },
+        // Matches the server's learning_duration_text filter: seconds below a
+        // minute, whole minutes from a minute up, hours and minutes from an hour up.
+        _formatLearningDuration(seconds) {
+            const whole = seconds < 60 ? seconds : seconds - (seconds % 60);
+            const parts = [];
+            for (const [value, unit] of [
+                [Math.floor(whole / 3600), "hour"],
+                [Math.floor((whole % 3600) / 60), "minute"],
+                [whole % 60, "second"],
+            ]) {
+                if (value) parts.push(`${value} ${unit}${value === 1 ? "" : "s"}`);
+            }
+            return parts.join(" ") || "0 seconds";
         },
         remaining() {
             const elapsed =
@@ -726,7 +834,7 @@ document.addEventListener("alpine:init", () => {
         },
         // One clock read decides the text, the dialog and the exit.
         tick() {
-            if (this.leaving) return;
+            if (!this._hasTimeout || this.leaving) return;
             const left = this.remaining();
             this.text = formatClock(Math.max(0, Math.ceil(left)));
             if (left <= 0) {
@@ -749,6 +857,7 @@ document.addEventListener("alpine:init", () => {
             this._lastInteraction = { perf: performance.now(), date: Date.now() };
             this._announced = false;
             this.announcement = "";
+            if (this.learningWaiting) this.learningIdle = false;
             if (this._closeDialog()) this._ping();
             else this._requestPing();
         },
@@ -783,7 +892,7 @@ document.addEventListener("alpine:init", () => {
         },
         _closeDialog() {
             const dialog = this.$refs.dialog;
-            if (!dialog.open) return false;
+            if (!dialog || !dialog.open) return false;
             if (this._keyInProgress) {
                 // Closing moves focus back to the earlier element, and an Enter
                 // key press still in flight would then click it. The dialog
@@ -868,12 +977,20 @@ document.addEventListener("alpine:init", () => {
                         // The server found the record already lapsed and exited.
                         runnerNavigating = true;
                         window.location.assign(body.redirect);
-                    } else if (body.seconds_left === null) {
+                    } else if (
+                        body.seconds_left === null &&
+                        body.learning_seconds_left === null &&
+                        !this._recording
+                    ) {
                         this._closeDialog();
                         this.destroy();
+                    } else if (this.learningWaiting) {
+                        this._syncLearning(body.learning_seconds_left);
                     }
                 })
-                .catch(() => {});
+                .catch(() => {
+                    this._learningConfirming = false;
+                });
         },
         destroy() {
             for (const name of PRESENCE_EVENTS) {
@@ -885,8 +1002,10 @@ document.addEventListener("alpine:init", () => {
             window.removeEventListener("pageshow", this._onPageShow);
             window.removeEventListener("blur", this._onBlur);
             clearInterval(this._tickTimer);
+            clearInterval(this._learningTimer);
             clearTimeout(this._windowTimer);
             this._tickTimer = null;
+            this._learningTimer = null;
             this._windowTimer = null;
             this._pending = false;
             const dialog = this.$refs && this.$refs.dialog;

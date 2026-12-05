@@ -8,7 +8,6 @@
 {% block item_page_title %}{% include "partials/page_title.html" with page_title=topic.title page_subtitle=topic.subtitle %}{% include "learner_interface/partials/presence_notice.html" %}{% endblock item_page_title %}
 
 {% block content %}
-    {% include "learner_interface/partials/presence_clock.html" %}
     <c-page flush="true" class="pt-0 lg:pt-0">
         <div class="space-y-8" x-data="coursePlayer">
 
@@ -16,13 +15,16 @@
                 {{ topic.rendered_content }}
             </c-markdown-container>
 
+            {% comment %}The clock holds the reason for a disabled button, so it sits above the footer.
+            A paused page has no shortfall, but its presence rule still renders the dialog.{% endcomment %}
+            {% if is_last_item %}
+                {% include "learner_interface/partials/presence_clock.html" with subject="Finish Course" %}
+            {% else %}
+                {% include "learner_interface/partials/presence_clock.html" with subject="Next" %}
+            {% endif %}
+
             {% comment %}A paused learner reads a finished topic and goes no further from here.{% endcomment %}
             {% if not paused %}
-            {% if is_last_item %}
-                {% include "learner_interface/partials/learning_time_shortfall.html" with subject="Finish Course" %}
-            {% else %}
-                {% include "learner_interface/partials/learning_time_shortfall.html" with subject="Next" %}
-            {% endif %}
             <c-player-footer :previous_url="previous_url" class="mx-auto max-w-reading">
                 {% comment %}Nothing grants this learner the course, so there is no record to
                 mark against — the plain Next below carries them on instead.{% endcomment %}
