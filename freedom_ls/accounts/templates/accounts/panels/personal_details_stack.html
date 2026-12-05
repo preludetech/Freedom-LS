@@ -1,0 +1,11 @@
+{% extends "panel_framework/panels/_panel_stack_base.html" %}
+{% load panel_tags %}
+{% block children %}
+    {% for child in leading %}{% render_panel child %}{% endfor %}
+    {% if paired %}
+        <div data-panel-pair class="grid gap-6 lg:grid-cols-2 [&>section>[data-panel-box]]:flex [&>section>[data-panel-box]]:h-full [&>section>[data-panel-box]]:flex-col [&>section>[data-panel-box]>footer]:mt-auto">
+            {% for child in paired %}{% render_panel child %}{% endfor %}
+        </div>
+    {% endif %}
+    {% for child in trailing %}{% render_panel child %}{% endfor %}
+{% endblock children %}

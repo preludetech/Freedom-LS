@@ -64,3 +64,22 @@ def test_the_preview_reads_the_stored_picture_after_a_refused_file_is_bound(
     context = ProfilePicturePanel(ctx).get_context_data()
 
     assert context["stored_user"].profile_picture_url == stored_url
+
+
+def test_the_page_shows_the_picture_first_then_name_and_password_side_by_side(
+    mock_site_context: Site,
+):
+    client = Client()
+    client.force_login(UserFactory())
+    html = client.get("/accounts/profile/personal-details/").content.decode()
+
+    picture = html.index('data-panel="profile-picture"')
+    pair_start = html.index("data-panel-pair")
+    name = html.index('data-panel="name"')
+    password = html.index('data-panel="password"')
+    emails = html.index('data-panel="email-addresses"')
+
+    assert picture < pair_start < name < password < emails
+    pair = re.search(r'<div data-panel-pair class="([^"]*)"', html)
+    assert pair is not None
+    assert "lg:grid-cols-2" in pair.group(1)
