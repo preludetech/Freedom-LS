@@ -15,7 +15,7 @@ Checklist for taking this spec from idea to merged PR. Commands tick their own i
 
 ## 3. Implementation and QA
 
-- [ ] (cmd) Run `/sdd:implement_plan` to execute the implementation plan
+- [x] (cmd) Run `/sdd:implement_plan` to execute the implementation plan
 - [ ] (user + cmd) Pilot, in a new `./claude.sh` session so the `user-docs` plugin is loaded: run `/user-docs:document_flow continue-a-course` (spec "Scope", the pilot)
 - [ ] (user + cmd) Pilot, same session: run `/user-docs:document_flow message-a-learner`, then confirm `claude_plugins/user-docs/scripts/check_manual.sh docs/user_manual` prints nothing and both messaging pages say "Part N of 2" (spec "Success criteria")
 - [ ] (cmd) Run `/sdd:do_qa` to execute the QA plan
