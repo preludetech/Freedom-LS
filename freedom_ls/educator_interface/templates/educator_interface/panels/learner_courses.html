@@ -67,7 +67,7 @@
                         {% endif %}
                         {% if detail.topic_learning_times %}
                             <details class="text-sm">
-                                <summary class="cursor-pointer font-medium">Learning time ({{ detail.topic_learning_times|length }} topics)</summary>
+                                <summary class="cursor-pointer font-medium">Learning time ({{ detail.topic_learning_times|length }} topic{{ detail.topic_learning_times|length|pluralize }})</summary>
                                 <c-panel-list class="mt-2">
                                     {% for row in detail.topic_learning_times %}
                                         {% if row.minimum_seconds is not None %}

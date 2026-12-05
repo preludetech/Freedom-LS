@@ -661,7 +661,7 @@ class TestLearnerCoursesPanel:
 
         text = _courses_panel(client, learner.organisation.slug, learner)
 
-        assert "Learning time (1 topics)" in text
+        assert "Learning time (1 topic)" in text
         assert "Timed topic Minimum 10 minutes 5 minutes" in text
         assert (
             "Learning time counts active time on topics only. Idle time, paused time "
@@ -692,7 +692,7 @@ class TestLearnerCoursesPanel:
 
         (section,) = document.cssselect("section[aria-labelledby]")
         assert "Completed items" not in section.text_content()
-        assert "Learning time (1 topics)" in section.text_content()
+        assert "Learning time (1 topic)" in section.text_content()
 
     def test_a_learner_with_no_recording_course_sees_no_learning_time(
         self, logged_in_client
