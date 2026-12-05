@@ -19,6 +19,8 @@ Priority: 🔴 High · 🟠 Medium · 🟡 Low · ⚪ Priority not set
 
 ### Ready to start
 
+- 🔴 High · `new-plugin-user-docs` (Tooling and operations)
+- 🔴 High · `sacaa-compliance-assessment-controls-8-educator-attempt-status` (SACAA compliance)
 - 🔴 High · `learner-public-profile-2-profile-and-page` (Learner public profiles)
 - 🔴 High · `multi-step-course-applications-2-reviewers-and-inbox` (Multi-step course applications)
 - 🔴 High · `multi-step-course-applications-4-reopen-form` (Multi-step course applications)
@@ -75,6 +77,27 @@ None.
 
 ![Up next](roadmap_diagrams/up-next.svg)
 
+## Tooling and operations
+
+Priority: 🔴 High
+
+Developer tooling, deployment and downstream fixes.
+
+### Ready to start
+
+- `from-address-system-check` — **ready** — A `mail` system check warns when the email backend really delivers but `DEFAULT_FROM_EMAIL` is blank.
+- `housekeeping-sentry-cron-checkin` — **ready** — When a monitor slug is configured, `fls_run_housekeeping` checks in with Sentry Crons.
+- `forced-site-name-for-host-based-site-lookup` — **ready** — `FORCE_SITE_NAME` reaches host-based site lookup in development, so every dev port works.
+- `audit-log-describe-test-flake` — **ready** — Find and fix why the audit-log describe test fails in loaded full runs but passes alone.
+- `dev-site-bootstrap-command` — **ready** — A development command that creates the forced-name dev Site and a verified dev superuser.
+- `demo-cohorts-seed-command` — **ready** — A development command that fills a site with deterministic demo cohorts and learners for demos.
+- `new-plugin-user-docs` — **ready** — A generic plugin runs each user flow in Playwright and writes plain-language user-manual pages with screenshots, filing bug-fix ideas.
+
+![Tooling and operations](roadmap_diagrams/tooling-and-operations.svg)
+
+**Notes**
+- `housekeeping-sentry-cron-checkin`, `forced-site-name-for-host-based-site-lookup`, `dev-site-bootstrap-command` and `demo-cohorts-seed-command` are pull-ins from First-Class-LMS.
+
 ## SACAA compliance
 
 Priority: 🔴 High
@@ -87,6 +110,10 @@ Learner record retention, question versions and access, and assessment controls,
 - `sacaa-compliance-assessment-controls-1-score-moderation` — **in progress** — A moderator overrides a learner's mark on one quiz question with a reason; the system mark is kept. Collides with `sacaa-compliance-content-versions-and-access-5-answered-version-review`.
 - `sacaa-compliance-assessment-controls-5-test-disturbance` — **in progress** — Leaving a quiz (logout, session end, auto exit, leave and return) auto-fails or auto-marks the attempt.
 - `sacaa-compliance-assessment-controls-6-minimum-learning-time` — **in progress** — Active learning time is recorded; topics, course parts and quizzes require a minimum before learners move on.
+
+### Ready to start
+
+- `sacaa-compliance-assessment-controls-8-educator-attempt-status` — **ready** — Educators see a learner's used and remaining quiz attempts and when the next one opens.
 
 ### Waiting on a collision
 
@@ -371,26 +398,6 @@ Where signups come from, and what visitors are told about tracking.
 **Notes**
 - `referral-tracking-external-referer-first-touch` must agree with the existing attribution touch list.
 - The `referral-tracking-*` specs, `landing-page-component-kit` and `admin-leads-list-and-export` are pull-ins from First-Class-LMS. `landing-page-component-kit` first needs a decision on whether FLS owns marketing pages.
-
-## Tooling and operations
-
-Priority: 🟠 Medium
-
-Developer tooling, deployment and downstream fixes.
-
-### Ready to start
-
-- `from-address-system-check` — **ready** — A `mail` system check warns when the email backend really delivers but `DEFAULT_FROM_EMAIL` is blank.
-- `housekeeping-sentry-cron-checkin` — **ready** — When a monitor slug is configured, `fls_run_housekeeping` checks in with Sentry Crons.
-- `forced-site-name-for-host-based-site-lookup` — **ready** — `FORCE_SITE_NAME` reaches host-based site lookup in development, so every dev port works.
-- `audit-log-describe-test-flake` — **ready** — Find and fix why the audit-log describe test fails in loaded full runs but passes alone.
-- `dev-site-bootstrap-command` — **ready** — A development command that creates the forced-name dev Site and a verified dev superuser.
-- `demo-cohorts-seed-command` — **ready** — A development command that fills a site with deterministic demo cohorts and learners for demos.
-
-![Tooling and operations](roadmap_diagrams/tooling-and-operations.svg)
-
-**Notes**
-- `housekeeping-sentry-cron-checkin`, `forced-site-name-for-host-based-site-lookup`, `dev-site-bootstrap-command` and `demo-cohorts-seed-command` are pull-ins from First-Class-LMS.
 
 ## Semantic icons extraction
 

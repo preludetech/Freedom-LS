@@ -7,6 +7,7 @@ adds anything missing under "Priority not set"; move it from there to the level 
 
 ## High
 
+- `new-plugin-user-docs`
 - `reference-material-content`
 - `sacaa-compliance-assessment-controls`
 - `sacaa-complianc-deletion-and-declaration`
