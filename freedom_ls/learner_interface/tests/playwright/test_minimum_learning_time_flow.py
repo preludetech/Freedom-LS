@@ -86,18 +86,19 @@ def test_the_page_counts_down_idles_and_opens_next_when_the_server_confirms(
     expect(status).to_be_empty()
     expect(idle_line).to_be_hidden()
 
-    title = page.get_by_role("heading", name="Topic")
-    reason = page.get_by_test_id("learning-time-reason")
     for viewport in QA_VIEWPORTS:
         page.set_viewport_size(viewport)
-        title_box = title.bounding_box()
-        reason_box = reason.bounding_box()
-        assert title_box is not None
-        assert reason_box is not None
-        title_left = title_box["x"]
-        reason_left = reason_box["x"]
-        assert abs(reason_left - title_left) <= 1, (
-            f"{viewport['width']}px: reason starts at {reason_left}, title at {title_left}"
+        # The outline re-docks or collapses after a resize, so the two edges
+        # are compared until the layout has settled.
+        page.wait_for_function(
+            """() => {
+                const title = document.querySelector("main h1");
+                const reason = document.getElementById("learning-time-reason");
+                return Math.abs(
+                    reason.getBoundingClientRect().left - title.getBoundingClientRect().left
+                ) <= 1;
+            }""",
+            timeout=5_000,
         )
     page.set_viewport_size(QA_VIEWPORTS[-1])
 
