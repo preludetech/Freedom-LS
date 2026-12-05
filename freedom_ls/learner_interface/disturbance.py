@@ -3,17 +3,29 @@
 from __future__ import annotations
 
 from collections.abc import Callable
-from datetime import datetime
-from typing import TYPE_CHECKING
+from datetime import datetime, timedelta
+from typing import TYPE_CHECKING, NamedTuple
 
 import sentry_sdk
 
-from django.db.models import QuerySet
+from django.db.models import (
+    DateTimeField,
+    ExpressionWrapper,
+    F,
+    QuerySet,
+    Value,
+)
+from django.db.models.functions import Coalesce
+from django.utils import timezone
 
 from freedom_ls.deadlines.queries import latest_pause_start
 from freedom_ls.form_engine.enums import DisturbanceKind
 from freedom_ls.learner_interface.presence import disturbance_rule_for
-from freedom_ls.learner_progress.disturbance import DisturbanceRule, pause_spared
+from freedom_ls.learner_progress.disturbance import (
+    DisturbanceRule,
+    away_at,
+    pause_spared,
+)
 from freedom_ls.learner_progress.models import CourseFormAttempt
 
 if TYPE_CHECKING:
@@ -70,4 +82,47 @@ def disturb_open_sittings_on_logout(user: User, now: datetime) -> None:
                 DisturbanceKind.LOGOUT, now, rule.outcome
             )
         ),
+    )
+
+
+class DisturbedSittingSweep(NamedTuple):
+    completed: int
+    failed: int
+
+
+def _possibly_away(now: datetime) -> QuerySet[CourseFormAttempt]:
+    # Coarse on purpose: the tolerance and the pause rule are applied per row by
+    # away_at, so they have one definition.
+    return (
+        CourseFormAttempt._base_manager.filter(presence_timeout_seconds__isnull=False)
+        .annotate(
+            lapse=ExpressionWrapper(
+                Coalesce("last_interaction_at", "form_progress__start_time")
+                + F("presence_timeout_seconds") * Value(timedelta(seconds=1)),
+                output_field=DateTimeField(),
+            )
+        )
+        .filter(lapse__lt=now)
+    )
+
+
+def _complete_if_away(attempt: CourseFormAttempt, rule: DisturbanceRule) -> bool:
+    instant = away_at(
+        attempt,
+        timezone.now(),
+        spared_before=latest_pause_start(attempt.course_progress),
+    )
+    # No lock of the sweep's own: complete() locks the sitting and releases it
+    # before its receivers write the course progress record, which a request
+    # locks first.
+    return instant is not None and attempt.form_progress.complete_disturbed(
+        DisturbanceKind.AWAY, instant, rule.outcome
+    )
+
+
+def complete_disturbed_sittings() -> DisturbedSittingSweep:
+    """Complete every open sitting, on every site, whose learner has been away
+    past its presence timeout, with disturbance kind `away`. Writes no AutoExit."""
+    return DisturbedSittingSweep(
+        *_complete_each(_possibly_away(timezone.now()), _complete_if_away)
     )
