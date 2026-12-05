@@ -35,9 +35,10 @@ Last completed) and nothing after it. Quiz results and completed items are on th
 page.
 
 - A course name is a link to the learner course page, with a quick view button beside it, once
-  the registration's course progress record has left its not-started status. Every registration
-  has a record from the moment it is made; while that record is still not started, the name is
-  plain text with no button.
+  the learner has completed an item or sat a quiz on the course. A failed quiz counts: the course
+  still reads "Not started", and the page is the only place its attempt shows. Every registration
+  has a course progress record from the moment it is made; with nothing completed and no quiz sat,
+  the name is plain text with no button.
 - The table shows as cards at 768, on a phone and beside an open quick view.
 
 ## Learner course page
@@ -187,8 +188,9 @@ What QA checks in a screenshot of an educator page, on top of the panel framewor
 - Every name on the dashboard is a link: tiles, learner, cohort and (when visible) course names. A
   learner or cohort name has a quick view button beside it, in the attention rows and in Cohort
   progress.
-- A learner's Courses tab is the table of registrations and nothing else: a started course's name
-  is a link with a quick view button beside it, a course not started is plain text.
+- A learner's Courses tab is the table of registrations and nothing else: a course's name is a link
+  with a quick view button beside it once the learner has completed an item or sat a quiz, and
+  plain text before that.
 - A learner course page has a "Back to <learner>" link, no header badge, and three panels:
   badges above four figures, Quiz results with every quiz row collapsed and a "N quizzes" footer,
   Completed items with its footer count.

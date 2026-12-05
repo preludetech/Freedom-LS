@@ -205,6 +205,15 @@ class LearnerCourseDetail:
     passable_quiz_count: int = 0
     passed_quiz_count: int = 0
 
+    @property
+    def has_reportable_activity(self) -> bool:
+        """Whether the learner has finished an item or sat a quiz on the course.
+
+        Wider than a progress status past not started: a failed quiz sitting
+        completes nothing, yet it is an attempt someone has to be able to open.
+        """
+        return bool(self.completed_items or self.quiz_results)
+
 
 @dataclasses.dataclass(frozen=True)
 class LearnerDetail:

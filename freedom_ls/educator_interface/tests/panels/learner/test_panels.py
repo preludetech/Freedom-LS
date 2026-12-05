@@ -356,6 +356,40 @@ class TestLearnerCoursesPanel:
         assert document.cssselect("table a[data-testid='learner-course-link']") == []
         assert document.cssselect("table [aria-label='Quick view: Algebra']") == []
 
+    def test_a_course_whose_only_activity_is_a_failed_quiz_links_its_name(
+        self, logged_in_client
+    ):
+        """A failed quiz leaves the course at "Not started", and the learner
+        course page is the only place its attempt shows."""
+        course = CourseFactory(title="Algebra")
+        quiz = quiz_form("Unit quiz", 50)
+        ContentCollectionItemFactory(
+            collection_object=course, child_object=quiz, order=0
+        )
+        record = course_progress_record(course, UserFactory())
+        form_progress(
+            record,
+            quiz,
+            completed_time=timezone.now(),
+            scores={"score": 0, "max_score": 2},
+        )
+        learner = record.learner
+        client = logged_in_client(_org_admin(learner.organisation))
+
+        document = lxml.html.fromstring(
+            _courses_panel_html(client, learner.organisation.slug, learner)
+        )
+
+        (link,) = document.cssselect("table a[data-testid='learner-course-link']")
+        (trigger,) = document.cssselect("table [aria-label='Quick view: Algebra']")
+        course_url = _interface_url(
+            learner.organisation.slug, f"learner-courses/{record.pk}"
+        )
+        assert (link.get("href"), trigger.get("hx-get")) == (
+            course_url,
+            f"{course_url}/__quick-view",
+        )
+
     def test_a_course_not_started_is_plain_text_with_no_link(self, logged_in_client):
         learner = LearnerFactory()
         LearnerCourseRegistrationFactory(
