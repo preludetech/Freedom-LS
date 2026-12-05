@@ -20,6 +20,7 @@ from freedom_ls.form_engine.conditions import (
     current_path,
     sitting_path,
 )
+from freedom_ls.form_engine.enums import CompletionReason
 from freedom_ls.form_engine.factories import (
     FormContentFactory,
     FormFactory,
@@ -937,3 +938,15 @@ def test_answer_groups_show_version_two_after_the_survey_answer_is_saved_again(
     ((group),) = answer_groups(FormProgress.objects.get(pk=sitting.pk))
 
     assert group.rows[0].question.question == "Version two wording"
+
+
+@pytest.mark.django_db
+def test_stored_score_outdated_is_false_for_a_disturbed_fail_holding_correct_answers(
+    mock_site_context: Site,
+) -> None:
+    progress, _right = _sat_quiz({"score": 0, "max_score": 1})
+    progress.completion_reason = CompletionReason.DISTURBED_FAIL
+
+    outdated = stored_score_outdated(progress, sitting_path(progress))
+
+    assert outdated is False

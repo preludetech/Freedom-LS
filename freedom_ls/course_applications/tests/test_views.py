@@ -74,6 +74,7 @@ from freedom_ls.course_applications.views import (
     _details_in_flight_key,
     _start_application,
 )
+from freedom_ls.form_engine.enums import CompletionReason, Disturbance
 from freedom_ls.form_engine.factories import (
     FormFactory,
     FormPageFactory,
@@ -97,7 +98,10 @@ from freedom_ls.form_engine.tests.helpers import (
     revise_to_version_two,
     versioned_quiz,
 )
-from freedom_ls.learner_management.factories import LearnerCourseRegistrationFactory
+from freedom_ls.learner_management.factories import (
+    LearnerCourseRegistrationFactory,
+    LearnerFactory,
+)
 from freedom_ls.learner_management.models import LearnerCourseRegistration
 from freedom_ls.learner_progress.models import CourseFormAttempt, CourseProgress
 from freedom_ls.tests.retire import retire
@@ -3495,6 +3499,41 @@ def test_claim_post_while_signed_in_as_somebody_else_signs_the_claimant_in(
 
     claimant = User.objects.get(email=claimable.anonymous_applicant.email)
     assert client.session["_auth_user_id"] == str(claimant.pk)
+
+
+@pytest.mark.django_db
+def test_claim_post_while_signed_in_as_somebody_else_ends_their_open_ruled_sitting(
+    client, claimable
+):
+    bystander = UserFactory(email="bob@example.com")
+    course = CourseFactory()
+    form = FormFactory(
+        strategy=FormStrategy.QUIZ,
+        presence_timeout_seconds=150,
+        disturbance=Disturbance.AUTO_FAIL,
+    )
+    placement = course.items.create(child=form, order=0)
+    sitting = FormProgressFactory(user=bystander, form=form)
+    # Built through the model: this app's tests may import learner_progress models
+    # but not its factories.
+    learner = LearnerFactory(user=bystander)
+    CourseFormAttempt.objects.create(
+        course_progress=CourseProgress.objects.create(
+            learner=learner,
+            course=course,
+            learner_registration=LearnerCourseRegistrationFactory(
+                learner=learner, course=course
+            ),
+        ),
+        form_progress=sitting,
+        collection_item=placement,
+    )
+    client.force_login(bystander)
+
+    _claim(client, claimable)
+
+    sitting.refresh_from_db()
+    assert sitting.completion_reason == CompletionReason.DISTURBED_FAIL
 
 
 @pytest.mark.django_db
