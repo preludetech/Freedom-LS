@@ -128,3 +128,26 @@ def test_demo_course_intro_says_learning_time_counts_only_while_active(
 
     assert "never stops" not in content
     assert "only counts while you're active on the page" in content
+
+
+@pytest.mark.django_db
+def test_read_topic_sets_no_minimum_of_its_own(
+    site: Site,
+    loaded_demo_content: Site,
+    mock_site_context: object,
+) -> None:
+    """Read used to set its own estimated minimum, so it gated its own Next.
+
+    Only its part sets a minimum; Read's estimate feeds that part total, which
+    is checked when the quiz starts.
+    """
+    course = Course.objects.get(title=COURSE_TITLE, site=site)
+    read = _topic("Read", site)
+
+    assert read.minimum_learning_estimated is False
+    assert read.minimum_learning_minutes is None
+    assert topic_minimum_seconds(read) is None
+    assert (
+        part_minimum_seconds(course, _part("Part ending in a quiz", site))
+        == read.estimated_learning_seconds
+    )
