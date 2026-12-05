@@ -54,6 +54,7 @@ from freedom_ls.form_engine.factories import (
 )
 from freedom_ls.form_engine.models import (
     CompletionReason,
+    DisturbanceKind,
     Form,
     FormContent,
     FormPage,
@@ -195,6 +196,58 @@ def test_a_time_expired_sitting_shows_its_reason_and_the_limit_recorded_on_it(
 
     assert rows["Completion reason"] == "Time ran out"
     assert rows["Time limit"] == "45 minutes"
+
+
+@pytest.mark.parametrize(
+    ("reason", "label"),
+    [
+        (CompletionReason.DISTURBED_FAIL, "Disturbance: failed"),
+        (CompletionReason.DISTURBED_MARK, "Disturbance: marked"),
+    ],
+)
+def test_a_disturbed_sitting_shows_its_reason_label(
+    logged_in_client: Callable[[User], Client],
+    reason: CompletionReason,
+    label: str,
+) -> None:
+    organisation = OrganisationFactory()
+    sitting = _sitting(
+        LearnerFactory(organisation=organisation),
+        form_progress__completion_reason=reason,
+    )
+
+    rows = _summary_rows(organisation, logged_in_client, sitting)
+
+    assert rows["Completion reason"] == label
+
+
+def test_a_disturbed_sitting_shows_what_triggered_it_and_when(
+    logged_in_client: Callable[[User], Client],
+) -> None:
+    organisation = OrganisationFactory()
+    sitting = _sitting(
+        LearnerFactory(organisation=organisation),
+        form_progress__completion_reason=CompletionReason.DISTURBED_FAIL,
+        form_progress__disturbance_kind=DisturbanceKind.AUTO_EXIT,
+        form_progress__disturbed_at=timezone.now(),
+    )
+
+    rows = _summary_rows(organisation, logged_in_client, sitting)
+
+    assert rows["Triggered by"] == "No activity (auto exit)"
+    assert rows["Disturbed at"]
+
+
+def test_an_undisturbed_sitting_shows_neither_disturbance_row(
+    logged_in_client: Callable[[User], Client],
+) -> None:
+    organisation = OrganisationFactory()
+    sitting = _sitting(LearnerFactory(organisation=organisation))
+
+    rows = _summary_rows(organisation, logged_in_client, sitting)
+
+    assert "Triggered by" not in rows
+    assert "Disturbed at" not in rows
 
 
 def test_the_header_stats_read_the_stored_score_and_the_verdict(
@@ -860,6 +913,56 @@ def test_the_paper_has_no_form_fields(
     )
 
     assert paper.cssselect("input, select, textarea") == []
+
+
+def _disturbed_paper(
+    organisation: Organisation,
+    logged_in_client: Callable[[User], Client],
+    reason: CompletionReason,
+) -> lxml.html.HtmlElement:
+    form = _quiz()
+    page = _form_page(form=form, order=1)
+    question, (one, two) = _question(
+        page, "Question A", 1, [("A one", True), ("A two", False)]
+    )
+    sitting = _paper_sitting(
+        organisation,
+        form,
+        served_paper=served_paper_of([(page, [question])], {question: [one, two]}),
+        scores={"score": 1, "max_score": 1},
+        completion_reason=reason,
+        disturbance_kind=DisturbanceKind.LOGOUT,
+        disturbed_at=timezone.now(),
+    )
+    _answer(sitting, question, one)
+    return _paper_region(
+        _holder_client(organisation, logged_in_client), organisation, sitting
+    )
+
+
+def test_an_auto_failed_sitting_shows_the_marks_are_not_counted_note(
+    logged_in_client: Callable[[User], Client],
+) -> None:
+    organisation = OrganisationFactory()
+
+    region = _disturbed_paper(
+        organisation, logged_in_client, CompletionReason.DISTURBED_FAIL
+    )
+
+    assert len(region.cssselect("[data-testid='disturbed-fail-note']")) == 1
+    assert "This quiz has changed since the attempt was marked." not in _text(region)
+
+
+def test_a_disturbed_but_marked_sitting_shows_no_not_counted_note(
+    logged_in_client: Callable[[User], Client],
+) -> None:
+    organisation = OrganisationFactory()
+
+    region = _disturbed_paper(
+        organisation, logged_in_client, CompletionReason.DISTURBED_MARK
+    )
+
+    assert region.cssselect("[data-testid='disturbed-fail-note']") == []
 
 
 def test_a_correct_option_changed_after_submission_shows_the_stale_score_note(

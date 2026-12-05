@@ -41,6 +41,7 @@ from freedom_ls.form_engine.conditions import (
     sitting_path,
 )
 from freedom_ls.form_engine.models import (
+    CompletionReason,
     FormProgress,
     FormQuestion,
     FormStrategy,
@@ -213,6 +214,13 @@ class QuizAttemptSummaryPanel(InstanceDetailsPanel):
                 "Completion reason", sitting.get_completion_reason_display()
             ),
         ]
+        if sitting.disturbance_kind:
+            rows.append(
+                self.detail_row("Triggered by", sitting.get_disturbance_kind_display())
+            )
+            rows.append(
+                self.detail_row("Disturbed at", sitting.disturbed_at, "datetime")
+            )
         # The limit recorded on the sitting, not the quiz's current one.
         if sitting.time_limit_minutes is not None:
             rows.append(
@@ -304,6 +312,7 @@ def quiz_attempt_paper_context(sitting: FormProgress) -> dict[str, object]:
         "score_outdated": stored_score_outdated(sitting, path, answers),
         "has_missing_served_items": path.has_missing_served_items,
         "predates_served_order": sitting.served_paper is None,
+        "disturbed_fail": sitting.completion_reason == CompletionReason.DISTURBED_FAIL,
     }
 
 
