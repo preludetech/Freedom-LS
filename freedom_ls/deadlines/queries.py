@@ -117,6 +117,13 @@ def pauses_for(records: Iterable[CourseProgress]) -> dict[UUID, list[CoursePause
     return by_record
 
 
+def latest_pause_start(course_progress: CourseProgress) -> datetime | None:
+    """When the record's most recent pause began, or None if it was never paused. A
+    sitting untouched since then was interrupted by the pause, not left."""
+    pauses = pauses_for([course_progress]).get(course_progress.pk, [])
+    return max((pause.started_at for pause in pauses), default=None)
+
+
 def open_pauses_for(
     records: Iterable[CourseProgress],
     now: datetime,

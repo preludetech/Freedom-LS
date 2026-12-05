@@ -10,9 +10,10 @@ import sentry_sdk
 
 from django.db.models import QuerySet
 
+from freedom_ls.deadlines.queries import latest_pause_start
 from freedom_ls.form_engine.enums import DisturbanceKind
 from freedom_ls.learner_interface.presence import disturbance_rule_for
-from freedom_ls.learner_progress.disturbance import DisturbanceRule
+from freedom_ls.learner_progress.disturbance import DisturbanceRule, pause_spared
 from freedom_ls.learner_progress.models import CourseFormAttempt
 
 if TYPE_CHECKING:
@@ -63,7 +64,10 @@ def disturb_open_sittings_on_logout(user: User, now: datetime) -> None:
     # The base manager: the receiver also runs for logouts outside a learner page.
     _complete_each(
         CourseFormAttempt._base_manager.filter(form_progress__user=user),
-        lambda attempt, rule: attempt.form_progress.complete_disturbed(
-            DisturbanceKind.LOGOUT, now, rule.outcome
+        lambda attempt, rule: (
+            not pause_spared(attempt, latest_pause_start(attempt.course_progress))
+            and attempt.form_progress.complete_disturbed(
+                DisturbanceKind.LOGOUT, now, rule.outcome
+            )
         ),
     )

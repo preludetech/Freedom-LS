@@ -36,12 +36,12 @@ from freedom_ls.learner_progress.queries import require_current_run
 START_REUSE_WINDOW = timedelta(seconds=10)
 
 
-def get_latest_incomplete(
+def get_open_course_form_attempt(
     course_progress: CourseProgress,
     collection_item: ContentCollectionItem,
-) -> FormProgress | None:
-    """The learner's open attempt at this placement in this record, if any."""
-    course_attempt = (
+) -> CourseFormAttempt | None:
+    """The learner's open course form attempt at this placement in this record, if any."""
+    return (
         CourseFormAttempt.objects.filter(
             course_progress=course_progress,
             collection_item=collection_item,
@@ -51,6 +51,14 @@ def get_latest_incomplete(
         .order_by("-form_progress__start_time")
         .first()
     )
+
+
+def get_latest_incomplete(
+    course_progress: CourseProgress,
+    collection_item: ContentCollectionItem,
+) -> FormProgress | None:
+    """The learner's open attempt at this placement in this record, if any."""
+    course_attempt = get_open_course_form_attempt(course_progress, collection_item)
     return course_attempt.form_progress if course_attempt else None
 
 

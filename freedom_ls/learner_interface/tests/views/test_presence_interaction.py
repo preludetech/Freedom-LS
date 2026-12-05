@@ -16,10 +16,16 @@ from freedom_ls.content_engine.factories import CourseFactory, TopicFactory
 from freedom_ls.content_engine.models import Course
 from freedom_ls.content_engine.models.courses import CourseVisibility
 from freedom_ls.deadlines.factories import CoursePauseFactory
-from freedom_ls.learner_progress.factories import LastInteractionFactory
+from freedom_ls.form_engine.enums import FormStrategy
+from freedom_ls.form_engine.factories import FormFactory
+from freedom_ls.learner_progress.factories import (
+    CourseFormAttemptFactory,
+    LastInteractionFactory,
+)
 from freedom_ls.learner_progress.models import (
     AutoExit,
     AutoExitTrigger,
+    CourseFormAttempt,
     LastInteraction,
 )
 from freedom_ls.learner_progress.tests.helpers import course_progress_record
@@ -182,3 +188,62 @@ def test_a_ping_after_the_record_lapsed_exits_instead_of_stamping(
     assert AutoExit.objects.get().trigger == AutoExitTrigger.SERVER_CHECK
     assert stamp is not None
     assert stamp.timeout_seconds is None
+
+
+def _open_attempt(placement, record) -> CourseFormAttempt:
+    attempt: CourseFormAttempt = CourseFormAttemptFactory(
+        course_progress=record, collection_item=placement, form=placement.child
+    )
+    return attempt
+
+
+@pytest.mark.django_db
+def test_a_ping_stamps_the_open_course_form_attempt_without_moving_its_saved_times(
+    mock_site_context,
+) -> None:
+    course = CourseFactory()
+    placement = course.items.create(
+        child=FormFactory(strategy=FormStrategy.QUIZ, presence_timeout_seconds=150),
+        order=0,
+    )
+    user = UserFactory()
+    record = course_progress_record(course, user)
+    attempt = _open_attempt(placement, record)
+    client = Client()
+    client.force_login(user)
+    updated_at = attempt.updated_at
+    last_updated_time = attempt.form_progress.last_updated_time
+
+    with time_machine.travel(NOW, tick=False):
+        client.post(_url(course))
+
+    attempt.refresh_from_db()
+    assert (attempt.last_interaction_at, attempt.presence_timeout_seconds) == (
+        NOW,
+        150,
+    )
+    assert attempt.updated_at == updated_at
+    assert attempt.form_progress.last_updated_time == last_updated_time
+
+
+@pytest.mark.django_db
+def test_a_ping_inside_the_write_gap_leaves_the_course_form_attempt_stamp_alone(
+    mock_site_context,
+) -> None:
+    course = CourseFactory()
+    placement = course.items.create(
+        child=FormFactory(strategy=FormStrategy.QUIZ, presence_timeout_seconds=150),
+        order=0,
+    )
+    user = UserFactory()
+    attempt = _open_attempt(placement, course_progress_record(course, user))
+    client = Client()
+    client.force_login(user)
+    with time_machine.travel(NOW, tick=False):
+        client.post(_url(course))
+
+    with time_machine.travel(NOW + timedelta(seconds=4), tick=False):
+        client.post(_url(course))
+
+    attempt.refresh_from_db()
+    assert attempt.last_interaction_at == NOW
