@@ -67,6 +67,9 @@
                             Time ran out. Your quiz was submitted with the answers you had saved.
                         </p>
                     {% endif %}
+                    {% if form_progress.disturbance_kind %}
+                        {% include "learner_interface/partials/disturbance_note.html" %}
+                    {% endif %}
                 </div>
 
             </div>
