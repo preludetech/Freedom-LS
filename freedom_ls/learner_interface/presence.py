@@ -23,20 +23,21 @@ from freedom_ls.content_base.enums import PresenceExit
 from freedom_ls.content_base.schema import DEFAULT_PRESENCE_WARNING_SECONDS
 from freedom_ls.content_engine.models import CoursePart, Topic
 from freedom_ls.content_engine.models.courses import live_collection_items
-from freedom_ls.form_engine.enums import Disturbance, FormStrategy
+from freedom_ls.form_engine.enums import Disturbance, DisturbanceKind, FormStrategy
 from freedom_ls.form_engine.models import Form
+from freedom_ls.learner_progress.attempts import get_open_course_form_attempt
 from freedom_ls.learner_progress.disturbance import DisturbanceRule
 from freedom_ls.learner_progress.models import (
     AutoExit,
     AutoExitTrigger,
     CourseFormAttempt,
+    CourseProgress,
     LastInteraction,
 )
 
 if TYPE_CHECKING:
     from freedom_ls.accounts.models import User
     from freedom_ls.content_engine.models import ContentCollectionItem, Course
-    from freedom_ls.learner_progress.models import CourseProgress
 
 # Pings inside this window of the stored time write nothing: a burst of them is
 # one interaction. It is also the most the server's stamp can run ahead of the
@@ -280,26 +281,33 @@ def _exit_message(
     collection_item: ContentCollectionItem,
     timeout_seconds: int,
     exit: str,
+    attempt_ended: bool,
 ) -> str:
     """The callout the exit's landing page shows. The titles are escaped."""
     child = collection_item.child
     title = child.title if child else ""
     duration = presence_duration_text(timeout_seconds)
     if exit == PresenceExit.LOGOUT:
-        return format_html(
+        message = format_html(
             "You were signed out because there was no activity on {} for {}. "
             "Sign in to carry on.",
             title,
             duration,
         )
-    return format_html(
-        "There was no activity on {} for {}, so we brought you back here. "
-        '<a href="{}">Go back to {}</a>',
-        title,
-        duration,
-        reverse("learner_interface:course_home", kwargs={"course_slug": course.slug}),
-        course.title,
-    )
+    else:
+        message = format_html(
+            "There was no activity on {} for {}, so we brought you back here. "
+            '<a href="{}">Go back to {}</a>',
+            title,
+            duration,
+            reverse(
+                "learner_interface:course_home", kwargs={"course_slug": course.slug}
+            ),
+            course.title,
+        )
+    if attempt_ended:
+        message = format_html("{} Your attempt at {} has ended.", message, title)
+    return message
 
 
 def _exit_target(course: Course, exit: str) -> str:
@@ -321,6 +329,25 @@ def _exit_response(request: HttpRequest, target: str, *, as_json: bool) -> HttpR
     # HX-Redirect rather than HX-Location: the exit must be a full page load, so
     # the page's clock is torn down.
     return redirect_to_auth(request, auth_url=target)
+
+
+def _end_ruled_sitting(
+    course_progress: CourseProgress,
+    collection_item: ContentCollectionItem,
+    exited_at: datetime,
+) -> bool:
+    """Complete the open quiz sitting at the placement when a disturbance rule
+    covers it. True when the sitting is now completed by the exit."""
+    attempt = get_open_course_form_attempt(course_progress, collection_item)
+    if attempt is None:
+        return False
+    sitting = attempt.form_progress
+    rule = disturbance_rule_for(course_progress.course, collection_item, sitting.form)
+    if rule is None:
+        return False
+    return sitting.complete_disturbed(
+        DisturbanceKind.AUTO_EXIT, exited_at, rule.outcome
+    )
 
 
 def perform_auto_exit(
@@ -350,7 +377,13 @@ def perform_auto_exit(
             request, reverse("learner_interface:dashboard"), as_json=as_json
         )
     target = _exit_target(record.course_progress.course, record.exit)
+    course_progress = record.course_progress
+    collection_item = record.collection_item
     with transaction.atomic():
+        # The record's course progress row first: every path that completes a
+        # sitting locks it before the sitting, so the exit cannot deadlock
+        # with one. Site-filtered: this always runs inside a request.
+        CourseProgress.objects.select_for_update().get(pk=course_progress.pk)
         # Only the request that still sees the lapsed stamp records the exit;
         # a second tab or a late retry matches nothing and writes nothing.
         # The base manager, as in last_interaction_for.
@@ -369,6 +402,7 @@ def perform_auto_exit(
                 exit=record.exit,
                 trigger=trigger,
             )
+            attempt_ended = _end_ruled_sitting(course_progress, collection_item, lapse)
             if record.exit == PresenceExit.LOGOUT:
                 # Signed out first: the message is stored after the session is
                 # flushed, so the login page still has it.
@@ -380,6 +414,7 @@ def perform_auto_exit(
                     record.collection_item,
                     record.timeout_seconds,
                     record.exit,
+                    attempt_ended,
                 ),
                 extra_tags=AUTO_EXIT_TAG,
             )
