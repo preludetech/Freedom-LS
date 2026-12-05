@@ -20,6 +20,13 @@ from freedom_ls.role_based_permissions.utils import delete_role_rows_for
 # raises rolls the whole move back.
 cohort_membership_moved = Signal()
 
+# Sent synchronously inside the restart's transaction, after the restart
+# registration exists, with `learner`, `course`, `previous_registration` (the
+# individual or cohort registration of the earlier run), `registration` (the
+# restart registration), `actor` and `reason`. A receiver that raises rolls
+# the whole restart back.
+registration_restarted = Signal()
+
 
 @receiver(post_save, sender=ObjectRoleAssignment)
 def ensure_staff_member_for_active_grant(

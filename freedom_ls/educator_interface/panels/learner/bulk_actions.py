@@ -54,6 +54,7 @@ from freedom_ls.learner_management.queries import (
     CHANGE_LEARNER,
     CHANGE_LEARNERCOURSEREGISTRATION,
     DELETE_COHORTMEMBERSHIP,
+    NOT_SUPERSEDED,
     cohorts_visible_to,
     courses_lost_by_any,
     learners_keeping_access_count,
@@ -320,7 +321,10 @@ class CourseRegistrationBulkAction(CoursePickerMixin, LearnerBulkAction):
     ) -> dict[str, BulkOutcome] | None:
         self.registered_ids = frozenset(
             LearnerCourseRegistration.objects.filter(
-                course=cleaned_data["course"], learner__in=queryset, is_active=True
+                NOT_SUPERSEDED,
+                course=cleaned_data["course"],
+                learner__in=queryset,
+                is_active=True,
             ).values_list("learner_id", flat=True)
         )
         return super().classify_all(request, queryset, cleaned_data)

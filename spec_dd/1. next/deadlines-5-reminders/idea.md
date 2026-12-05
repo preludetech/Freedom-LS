@@ -71,6 +71,7 @@ instant a date passes.
   the webhook still fires, as spec 3 and 4 settle.
 - **The default policy sends no educator notification.** It is mark overdue only, so nothing reaches
   educators until an organisation turns the consequence on.
+- **Earlier runs are skipped**: since `sacaa-compliance-assessment-controls-7-course-restart` a learner can have several runs of a course, so the reminder scan skips earlier runs through the `learner_progress` helper (`earlier_run_expression()`, `is_earlier_run`).
 
 ## Open until the spec
 

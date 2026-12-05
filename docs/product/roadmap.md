@@ -1,6 +1,6 @@
 # Roadmap
 
-_Last updated: 2026-11-24_
+_Last updated: 2026-12-03_
 
 ## Summary
 
@@ -72,7 +72,7 @@ Not built:
 
 **Status: In-app notifications built; delivery and most events not built.**
 
-FLS has an in-app bell and notification centre, off by default, described in [notifications](./notifications.md). Notifications are raised when a learner is registered for a course by someone else and when a background bulk action finishes. Pause, resume and extension notifications exist but nothing can trigger them until [deadline overrides, pausing and extending](#deadlines) have educator-interface screens. [Direct messages](./messaging.md) do not; the Messages button's unread count is their signal. Still missing: email or any other delivery channel, notification preferences, digests, and notifications for course launch, removal from an organisation, approaching or missed deadlines, and cohort events. Beyond the bell, FLS sends only the transactional emails for verification and password reset.
+FLS has an in-app bell and notification centre, off by default, described in [notifications](./notifications.md). Notifications are raised when a learner is registered for a course by someone else, when staff restart a learner's course, and when a background bulk action finishes. Pause, resume and extension notifications exist but nothing can trigger them until [deadline overrides, pausing and extending](#deadlines) have educator-interface screens. [Direct messages](./messaging.md) do not; the Messages button's unread count is their signal. Still missing: email or any other delivery channel, notification preferences, digests, and notifications for course launch, removal from an organisation, approaching or missed deadlines, and cohort events. Beyond the bell, FLS sends only the transactional emails for verification and password reset.
 
 ## Direct Messaging
 

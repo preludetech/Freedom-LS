@@ -273,7 +273,7 @@ def _register_free_course(site: Site, user: User, course: Course) -> None:
     learner = ensure_learner(user, get_default_organisation(site))
     registration: LearnerCourseRegistration | None = (
         LearnerCourseRegistration._base_manager.filter(
-            learner=learner, course=course, site=site
+            superseded_at__isnull=True, learner=learner, course=course, site=site
         ).first()
     )
     if registration is None:

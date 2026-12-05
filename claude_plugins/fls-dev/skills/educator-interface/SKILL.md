@@ -18,7 +18,7 @@ instance pages that puts each action here:
 | Thing shown | Control beside it |
 |---|---|
 | A learner's Cohorts panel (Overview tab) | Add to cohort, Remove, Move |
-| A learner's Courses tab | Register for a course (footer) |
+| A learner's Courses tab | Register for a course (footer); Restart course on each current run's row (not on an earlier run's row) |
 | A learner's Courses tab quiz attempts table | The attempt number opens the attempt (quick view; full attempt review page) |
 | A learner's Course registrations list (Overview tab) | Deactivate / Reactivate a registration |
 | A course's Cohort registrations panel (Overview tab) | Register (footer), Deactivate (row) |
@@ -29,11 +29,12 @@ instance pages that puts each action here:
 
 ## Learner Courses tab
 
-The Courses panel is a table with one row per registration (Course, Status, Progress, Items, Last
-completed), followed by one section per course that has completed items or quiz results. Each
-section is headed by its course title and holds the "Completed items (N)" disclosure and the quiz
+The Courses panel is a table with one row per run (Course, Status, Progress, Items, Last
+completed, Actions): a course's current run first, then a row per earlier run marked "Earlier
+run". It is followed by one section per run that has completed items or quiz results. Each
+section is headed by its course title (and run number when the course has several runs) and holds the "Completed items (N)" disclosure and the quiz
 attempts tables. Sections are separated by space, not a bordered box, and a course with neither
-gets no section. The table shows as cards at 768, on a phone and beside an open quick view.
+gets no section. Restart course is on the current run's row (the card footer when shown as cards). The table shows as cards at 768, on a phone and beside an open quick view.
 
 ## Dashboard
 

@@ -22,6 +22,7 @@ from freedom_ls.learner_management.models import (
     Learner,
     LearnerCourseRegistration,
 )
+from freedom_ls.learner_management.queries import NOT_SUPERSEDED
 from freedom_ls.organisations.models import Organisation
 from freedom_ls.site_aware_models.admin import SiteAwareModelAdmin
 
@@ -173,7 +174,7 @@ class LearnerRegistrationPickerForm(LearnerPickerForm):
             return None
         registrations = LearnerCourseRegistration.objects.select_related(
             "learner__user", "learner__organisation", "course"
-        ).filter(learner__user__email__iexact=email, course=course)
+        ).filter(NOT_SUPERSEDED, learner__user__email__iexact=email, course=course)
         if organisation is not None:
             registrations = registrations.filter(learner__organisation=organisation)
         matches: list[models.Model] = list(registrations[:2])

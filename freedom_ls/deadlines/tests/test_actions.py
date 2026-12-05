@@ -8,6 +8,7 @@ from unittest.mock import MagicMock, patch
 import pytest
 import time_machine
 
+from django.contrib.sites.models import Site
 from django.db import transaction
 from django.utils import timezone
 
@@ -42,7 +43,10 @@ from freedom_ls.learner_progress.factories import (
     TopicProgressFactory,
 )
 from freedom_ls.learner_progress.models import CourseProgress
-from freedom_ls.learner_progress.tests.helpers import course_progress_record
+from freedom_ls.learner_progress.tests.helpers import (
+    course_progress_record,
+    earlier_run_record,
+)
 from freedom_ls.site_aware_models.factories import SiteTimeZoneConfigFactory
 from freedom_ls.tests.audit_assertions import assert_entry
 
@@ -1084,3 +1088,51 @@ class TestExtendDeadline:
         ).extension
 
         assert extension.pk is not None
+
+
+@pytest.mark.django_db
+class TestEarlierRun:
+    @pytest.mark.parametrize("cohort", [False, True])
+    @pytest.mark.parametrize("action", ["pause", "resume", "extend"])
+    def test_an_action_on_an_earlier_run_is_refused(
+        self, mock_site_context: Site, cohort: bool, action: str
+    ) -> None:
+        earlier = earlier_run_record(cohort=cohort)
+        CoursePauseFactory(course_progress=earlier)
+        attempts = {
+            "pause": lambda: pause_course(earlier, actor=UserFactory(), reason="Away"),
+            "resume": lambda: resume_course(
+                earlier, actor=UserFactory(), reason="Back"
+            ),
+            "extend": lambda: extend_deadline(
+                earlier,
+                actor=UserFactory(),
+                reason="Late",
+                target_kind=ExtensionTarget.COURSE,
+                days=3,
+            ),
+        }
+
+        with pytest.raises(DeadlineActionError, match="was restarted"):
+            attempts[action]()
+
+    @pytest.mark.parametrize("cohort", [False, True])
+    def test_resuming_an_earlier_run_with_no_open_pause_writes_nothing(
+        self, mock_site_context: Site, cohort: bool
+    ) -> None:
+        """Resume returns before the earlier-run check when nothing is paused. That is
+        safe: no pause changes and no audit entry, webhook or notification is written."""
+        earlier = earlier_run_record(cohort=cohort)
+        actor = UserFactory()
+        pauses_before = list(CoursePause.objects.values())
+        audit_before = AuditLogEntry.unscoped.count()
+        notifications_before = Notification.objects.count()
+        _fired[0].reset_mock()
+
+        result = resume_course(earlier, actor=actor, reason="Back")
+
+        assert result is None
+        assert list(CoursePause.objects.values()) == pauses_before
+        assert AuditLogEntry.unscoped.count() == audit_before
+        assert Notification.objects.count() == notifications_before
+        assert _fired[0].call_args_list == []

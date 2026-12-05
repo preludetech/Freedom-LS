@@ -18,10 +18,12 @@ from freedom_ls.educator_interface.panels.learner.actions import (
     EditLearnerNameAction,
     RegisterLearnerForCourseAction,
     ResendSetupEmailAction,
+    RestartCourseAction,
     learner_state_actions,
 )
 from freedom_ls.educator_interface.panels.learner.last_active import last_active_text
 from freedom_ls.educator_interface.panels.learner.quick_view import (
+    visible_earlier_runs,
     visible_registrations_with_progress,
 )
 from freedom_ls.educator_interface.panels.learner.quiz_attempt import (
@@ -104,7 +106,9 @@ class LearnerAccountPanel(Panel):
 
 
 class LearnerCoursesPanel(Panel):
-    """A table row per visible registration, then a section per course with completed items or quiz attempts.
+    """A table row per visible registration, each current run followed by its
+    course's earlier runs, then a section per run with completed items or quiz
+    attempts.
 
     The row holds the recomputed completion and flags; the section holds the
     completed items and the quiz attempts.
@@ -120,7 +124,7 @@ class LearnerCoursesPanel(Panel):
 
     def get_actions(self) -> list[PanelAction]:
         # Register for a course sits with the registrations it adds to.
-        return [RegisterLearnerForCourseAction()]
+        return [RegisterLearnerForCourseAction(), RestartCourseAction()]
 
     def get_context_data(self) -> dict[str, object]:
         learner = cast(Learner, self.instance)
@@ -130,11 +134,15 @@ class LearnerCoursesPanel(Panel):
             entry.registration
             for entry in sorted(visible, key=lambda entry: entry.course.title)
         ]
-        details = gather_learner_course_details(learner, registrations, learner.site_id)
+        earlier = visible_earlier_runs(learner, request)
+        earlier_registrations = [entry.registration for entry in earlier]
+        details = gather_learner_course_details(
+            learner, registrations, learner.site_id, earlier_registrations
+        )
         # The registrations' courses arrive with their organisations prefetched.
         courses = {
             registration.course_id: registration.course
-            for registration in registrations
+            for registration in [*registrations, *earlier_registrations]
         }
         context = super().get_context_data()
         context["learner_name"] = learner.user.display_name
@@ -154,6 +162,6 @@ class LearnerCoursesPanel(Panel):
                 for quiz in detail.quiz_results
                 for attempt in quiz.attempts
             ],
-            shown_registrations={learner.pk: visible},
+            shown_registrations={learner.pk: [*visible, *earlier]},
         )
         return context

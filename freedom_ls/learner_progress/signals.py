@@ -24,21 +24,28 @@ from django.db.models.signals import post_delete, post_save
 from django.dispatch import receiver
 from django.utils import timezone
 
+from freedom_ls.accounts.models import User
 from freedom_ls.content_engine.models import ContentCollectionItem, Course, CoursePart
 from freedom_ls.content_engine.signals import (
     course_retirement_changed,
     part_placement_removed,
 )
+from freedom_ls.form_engine.enums import CompletionReason
 from freedom_ls.form_engine.models import FormProgress
 from freedom_ls.form_engine.signals import form_attempt_completed
+from freedom_ls.learner_management.learner_actions import restart_payload
 from freedom_ls.learner_management.models import (
     Cohort,
     CohortCourseRegistration,
     CohortMembership,
     Learner,
     LearnerCourseRegistration,
+    RunStartReason,
 )
-from freedom_ls.learner_management.signals import cohort_membership_moved
+from freedom_ls.learner_management.signals import (
+    cohort_membership_moved,
+    registration_restarted,
+)
 from freedom_ls.learner_management.utils import (
     fire_webhook_event_on_commit,
     learner_webhook_payload,
@@ -51,6 +58,8 @@ from freedom_ls.learner_progress.models import (
 )
 from freedom_ls.learner_progress.queries import (
     completed_collection_item_ids,
+    earlier_run_expression,
+    is_earlier_run,
 )
 from freedom_ls.learner_progress.utils import (
     calculate_course_progress_percentage,
@@ -71,6 +80,10 @@ def recalculate_progress_percentage(record: CourseProgress) -> None:
     player, so a background recalculation must not look like a visit, and no
     receiver listens on CourseProgress saves.
     """
+    # A run a restart has closed keeps the percentage it ended on: it records
+    # what the learner achieved, and a content change must not move it.
+    if is_earlier_run(record):
+        return
     new_percentage = calculate_course_progress_percentage(
         record.course, completed_collection_item_ids(record)
     )
@@ -371,11 +384,88 @@ def ensure_course_progress_on_learner_registration(
         # and not on a creation either -- an import of a past enrolment would
         # otherwise announce one that was never active.
         return
+    # A restart is announced by its own signal, so the registration it creates
+    # is not announced as a new one. A later reactivation of it is announced.
+    announce = reactivated or (
+        created and instance.start_reason != RunStartReason.RESTARTED
+    )
     transaction.on_commit(
         lambda: _ensure_and_announce(
-            instance, announce=created or reactivated, created=created, notify=created
+            instance, announce=announce, created=created, notify=created
         )
     )
+
+
+def close_open_sittings_of_earlier_runs(learner: Learner, course: Course) -> None:
+    """Complete every sitting still open in a closed run of this learner's course.
+
+    A sitting left open there could never be finished by the learner, and the
+    housekeeping sweep would score it later against a run nobody is on. It ends
+    as the learner's own submission would: answers kept, scored, timed now.
+    """
+    earlier_records = CourseProgress._base_manager.select_for_update(
+        of=("self",)
+    ).filter(earlier_run_expression(), learner=learner, course=course)
+    for record in earlier_records:
+        # The record is locked first and the sitting second, the order a
+        # learner's request takes them in.
+        open_sittings = FormProgress._base_manager.filter(
+            course_attempt__course_progress=record, completed_time__isnull=True
+        )
+        for sitting in open_sittings:
+            sitting.complete(CompletionReason.COURSE_RESTARTED)
+
+
+@receiver(
+    registration_restarted, dispatch_uid="learner_progress.registration_restarted"
+)
+def handle_registration_restarted(
+    sender: type[Learner],
+    learner: Learner,
+    course: Course,
+    previous_registration: LearnerCourseRegistration | CohortCourseRegistration,
+    registration: LearnerCourseRegistration,
+    actor: object,
+    reason: str,
+    **kwargs: object,
+) -> None:
+    """Give the new run its record inside the restart's transaction, then
+    announce the restart: the post_save receiver mints the record only on
+    commit, and the webhook names it.
+
+    Integrators always hear about a restart. The learner is notified unless
+    they restarted the course themselves, because that person is looking at
+    the result.
+    """
+    from freedom_ls.comms.notify import raise_notification
+
+    record = ensure_course_progress_record(learner, course, registration)
+    close_open_sittings_of_earlier_runs(learner, course)
+    # is_current_run is computed on read, so the earlier run's row would not
+    # otherwise come back to an integrator polling with updated_since.
+    CourseProgress._base_manager.filter(
+        earlier_run_expression(), learner=learner, course=course
+    ).update(updated_at=timezone.now())
+    fire_webhook_event_on_commit(
+        "registration.restarted",
+        {
+            **learner_webhook_payload(learner),
+            **restart_payload(course, previous_registration, registration, learner),
+            "course_progress_id": str(record.pk),
+            "registered_at": registration.registered_at.isoformat(),
+            "reason": reason,
+            "actor_id": str(cast("User", actor).pk),
+        },
+        learner.site,
+    )
+    if cast("User", actor).pk != learner.user_id:
+        raise_notification(
+            user=learner.user,
+            category="course.restarted",
+            target=course,
+            site_id=registration.site_id,
+            data={"course_title": course.title},
+        )
 
 
 @receiver(post_save, sender=CohortCourseRegistration)

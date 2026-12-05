@@ -2251,3 +2251,22 @@ def test_is_attempt_limited_follows_strategy_cap_and_waits(
     )
 
     assert form.is_attempt_limited() is expected
+
+
+@pytest.mark.django_db
+def test_a_course_restarted_completion_keeps_the_answers_and_ignores_the_time_limit(
+    mock_site_context: Site,
+) -> None:
+    sitting = _timed_sitting()
+    page = FormPageFactory(form=sitting.form, order=0)
+    question = FormQuestionFactory(form_page=page, order=0)
+    answer = QuestionAnswerFactory(form_progress=sitting, question=question)
+
+    with time_machine.travel(START + timedelta(minutes=1), tick=False):
+        sitting.complete(CompletionReason.COURSE_RESTARTED)
+
+    sitting.refresh_from_db()
+    assert sitting.completion_reason == CompletionReason.COURSE_RESTARTED
+    assert sitting.completed_time == START + timedelta(minutes=1)
+    assert sitting.asked
+    assert sitting.answers.filter(pk=answer.pk).exists()

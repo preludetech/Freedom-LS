@@ -12,6 +12,7 @@ from django.core.validators import validate_email
 from django.db import transaction
 from django.db.models import Model, TextChoices
 from django.db.models.functions import Lower
+from django.utils import timezone
 
 from freedom_ls.accounts.account_setup import (
     EmailInUseOnAnotherSite,
@@ -25,12 +26,21 @@ from freedom_ls.audit_log.writer import record_entry
 from freedom_ls.content_engine.models import Course
 from freedom_ls.learner_management.models import (
     Cohort,
+    CohortCourseRegistration,
     CohortMembership,
     Learner,
     LearnerCourseRegistration,
+    RunStartReason,
 )
-from freedom_ls.learner_management.queries import require_course_open_to
-from freedom_ls.learner_management.signals import cohort_membership_moved
+from freedom_ls.learner_management.queries import (
+    NOT_SUPERSEDED,
+    learner_for_course,
+    require_course_open_to,
+)
+from freedom_ls.learner_management.signals import (
+    cohort_membership_moved,
+    registration_restarted,
+)
 from freedom_ls.learner_management.utils import (
     ensure_learner,
     fire_webhook_event_on_commit,
@@ -330,13 +340,16 @@ def _ensure_registration(
     # Locked so two overlapping calls cannot each see no active
     # registration and each write an entry for the one change.
     Learner._base_manager.select_for_update().get(pk=learner.pk)
-    registration, created = LearnerCourseRegistration._base_manager.get_or_create(
-        site=learner.site,
-        learner=learner,
-        course=course,
-        defaults={"self_registered": self_registered},
-    )
-    if created:
+    registration = LearnerCourseRegistration._base_manager.filter(
+        NOT_SUPERSEDED, learner=learner, course=course
+    ).first()
+    if registration is None:
+        registration = LearnerCourseRegistration._base_manager.create(
+            site=learner.site,
+            learner=learner,
+            course=course,
+            self_registered=self_registered,
+        )
         return "registration.added", registration
     if registration.is_active:
         return None, registration
@@ -382,7 +395,7 @@ def deactivate_registration(
     with transaction.atomic():
         Learner._base_manager.select_for_update().get(pk=learner.pk)
         registration = LearnerCourseRegistration._base_manager.filter(
-            learner=learner, course=course, is_active=True
+            NOT_SUPERSEDED, learner=learner, course=course, is_active=True
         ).first()
         if registration is None:
             return False
@@ -396,6 +409,140 @@ def deactivate_registration(
             details={"course": course.title},
         )
     return True
+
+
+class CourseRestartError(ValueError):
+    """A restart that cannot go ahead; its message says why."""
+
+
+class CourseAlreadyRestartedError(CourseRestartError):
+    """The run the caller meant to restart is no longer the current one."""
+
+
+def restart_payload(
+    course: Course,
+    previous: LearnerCourseRegistration | CohortCourseRegistration,
+    registration: LearnerCourseRegistration,
+    learner: Learner,
+) -> dict[str, JSONValue]:
+    """The fields a restart's audit entry and its webhook share: the course,
+    the run closed and the run started, as ids and labels."""
+    # The earlier record is read through the reverse relation so this app
+    # never imports learner_progress.
+    previous_record_id = (
+        previous.course_progress_records.filter(learner=learner)
+        .values_list("pk", flat=True)
+        .first()
+    )
+    return {
+        "course_id": str(course.pk),
+        "course_title": course.title,
+        "previous_registration_id": str(previous.pk),
+        "previous_registration_kind": (
+            "learner" if isinstance(previous, LearnerCourseRegistration) else "cohort"
+        ),
+        "previous_course_progress_id": (
+            str(previous_record_id) if previous_record_id is not None else None
+        ),
+        "registration_id": str(registration.pk),
+    }
+
+
+def _restart_details(
+    course: Course,
+    previous: LearnerCourseRegistration | CohortCourseRegistration,
+    registration: LearnerCourseRegistration,
+    learner: Learner,
+) -> dict[str, JSONValue]:
+    details = restart_payload(course, previous, registration, learner)
+    if isinstance(previous, CohortCourseRegistration):
+        details["cohort_id"] = str(previous.cohort_id)
+        details["cohort_name"] = previous.cohort.name
+    return details
+
+
+def restart_course(
+    learner: Learner,
+    course: Course,
+    *,
+    actor: User,
+    reason: str,
+    expected_registration_id: UUID | None = None,
+) -> LearnerCourseRegistration:
+    """Close the learner's current run of the course and start a new one.
+
+    Runs under the learner's own site, as the resolver it calls reads through
+    the site-aware managers. Raises CourseRestartError, or CourseNotOpenError
+    for a course the organisation cannot hold, changing nothing. Given
+    `expected_registration_id`, raises CourseAlreadyRestartedError when the
+    current run is another registration by the time the learner is locked,
+    so two submits of one form restart once.
+    """
+    reason = reason.strip()
+    if not reason:
+        raise CourseRestartError("Give a reason.")
+    require_course_open_to(course, learner.organisation)
+    with transaction.atomic():
+        locked = Learner._base_manager.select_for_update().get(pk=learner.pk)
+        if not locked.is_active:
+            raise CourseRestartError("This learner is deactivated.")
+        resolved = learner_for_course(learner.user, course)
+        # The same person's Learner row in another organisation can hold the run.
+        if resolved is None or resolved.learner.pk != learner.pk:
+            raise CourseRestartError("This learner is not registered for this course.")
+        previous = resolved.registration
+        if (
+            expected_registration_id is not None
+            and previous.pk != expected_registration_id
+        ):
+            raise CourseAlreadyRestartedError("This course was already restarted.")
+        if not previous.is_active:
+            raise CourseRestartError("This registration is deactivated.")
+        now = timezone.now()
+        if isinstance(previous, LearnerCourseRegistration):
+            previous.superseded_at = now
+            previous.save(update_fields=["superseded_at"])
+            previous_individual: LearnerCourseRegistration | None = previous
+            previous_cohort: CohortCourseRegistration | None = None
+        else:
+            # The cohort registration stays as it is for every other member. An
+            # individual registration the learner also holds is superseded
+            # too, or the one-per-course constraint would refuse the new row.
+            for held in LearnerCourseRegistration._base_manager.filter(
+                NOT_SUPERSEDED, learner=learner, course=course
+            ):
+                held.superseded_at = now
+                held.save(update_fields=["superseded_at"])
+            previous_individual = None
+            previous_cohort = previous
+        registration = LearnerCourseRegistration._base_manager.create(
+            site=learner.site,
+            learner=learner,
+            course=course,
+            start_reason=RunStartReason.RESTARTED,
+            started_by=actor,
+            restart_reason=reason,
+            self_registered=False,
+            previous_learner_registration=previous_individual,
+            previous_cohort_registration=previous_cohort,
+        )
+        registration_restarted.send(
+            sender=Learner,
+            learner=learner,
+            course=course,
+            previous_registration=previous,
+            registration=registration,
+            actor=actor,
+            reason=reason,
+        )
+        record_learner_entry(
+            learner,
+            "registration.restarted",
+            actor,
+            reason=reason,
+            details=_restart_details(course, previous, registration, learner),
+        )
+    return registration
 
 
 @dataclass(frozen=True)

@@ -28,15 +28,24 @@ from freedom_ls.learner_progress.factories import (
     CourseProgressFactory,
     TopicProgressFactory,
 )
+from freedom_ls.learner_progress.models import CourseProgress
 from freedom_ls.learner_progress.queries import (
+    EarlierRunError,
     LearnerRegistrationProgress,
     completion_instants,
     course_progress_by_course_for,
     course_progress_for,
+    earlier_run_expression,
+    earlier_runs_for_learner,
+    is_earlier_run,
     registrations_with_progress_for_learner,
+    require_current_run,
     started_course_exists,
 )
-from freedom_ls.learner_progress.tests.helpers import course_progress_record
+from freedom_ls.learner_progress.tests.helpers import (
+    course_progress_record,
+    earlier_run_record,
+)
 from freedom_ls.learner_progress.utils import ensure_course_progress_record
 
 # The bulk resolver must agree with the single-course one, course for course.
@@ -693,3 +702,111 @@ def test_completion_instants_leaves_out_a_quiz_that_was_only_failed(
     sit_quiz(record, form, question, wrong)
 
     assert completion_instants([record.pk]) == {}
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("cohort", [False, True])
+def test_a_restart_makes_the_run_it_replaced_an_earlier_run(
+    mock_site_context: object, cohort: bool
+) -> None:
+    earlier = earlier_run_record(cohort=cohort)
+    current = course_progress_for(earlier.learner.user, earlier.course)
+    assert current is not None
+
+    assert is_earlier_run(earlier) is True
+    assert is_earlier_run(current) is False
+    assert list(
+        CourseProgress.objects.filter(earlier_run_expression(), learner=earlier.learner)
+    ) == [earlier]
+
+
+@pytest.mark.django_db
+def test_a_record_nobody_restarted_is_not_an_earlier_run(
+    mock_site_context: object,
+) -> None:
+    record = CourseProgressFactory()
+
+    require_current_run(record)
+
+    assert is_earlier_run(record) is False
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("cohort", [False, True])
+def test_require_current_run_refuses_an_earlier_run(
+    mock_site_context: object, cohort: bool
+) -> None:
+    earlier = earlier_run_record(cohort=cohort)
+
+    with pytest.raises(EarlierRunError):
+        require_current_run(earlier)
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("cohort", [False, True])
+def test_earlier_runs_pair_the_closed_run_with_its_own_record(
+    mock_site_context: object, cohort: bool
+) -> None:
+    earlier = earlier_run_record(cohort=cohort)
+
+    (run,) = earlier_runs_for_learner(earlier.learner)
+
+    assert run.registration.course_id == earlier.course_id
+    assert run.progress_percentage == earlier.progress_percentage
+    assert (run.cohort is not None) is cohort
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("cohort", [False, True])
+def test_earlier_runs_leave_out_the_current_run(
+    mock_site_context: object, cohort: bool
+) -> None:
+    earlier = earlier_run_record(cohort=cohort)
+
+    current = registrations_with_progress_for_learner(earlier.learner)
+    runs = earlier_runs_for_learner(earlier.learner)
+
+    assert {entry.registration.pk for entry in current}.isdisjoint(
+        {entry.registration.pk for entry in runs}
+    )
+
+
+@pytest.mark.django_db
+def test_a_learner_nobody_restarted_has_no_earlier_runs(
+    mock_site_context: object,
+) -> None:
+    registration = LearnerCourseRegistrationFactory()
+
+    assert earlier_runs_for_learner(registration.learner) == []
+
+
+@pytest.mark.django_db
+def test_a_cohort_joined_after_a_restart_adds_no_second_current_run(
+    mock_site_context: object,
+) -> None:
+    """A learner restarted on a course who then joins a second cohort holding it
+    has one current run, the restart registration. The later cohort's
+    registration used to appear as a second current run."""
+    course = CourseFactory()
+    earlier = earlier_run_record(cohort=True, course=course)
+    learner = earlier.learner
+    later_cohort = CohortFactory(organisation=learner.organisation)
+    later_registration = CohortCourseRegistrationFactory(
+        cohort=later_cohort, course=course
+    )
+    CohortMembershipFactory(cohort=later_cohort, learner=learner)
+
+    current = registrations_with_progress_for_learner(learner)
+    earlier_runs = earlier_runs_for_learner(learner)
+
+    assert [type(entry.registration) for entry in current] == [
+        LearnerCourseRegistration
+    ]
+    assert later_registration.pk not in {e.registration.pk for e in earlier_runs}
+    assert is_earlier_run(earlier) is True
+    assert (
+        CourseProgress.objects.filter(
+            earlier_run_expression(), cohort_registration=later_registration
+        ).count()
+        == 0
+    )

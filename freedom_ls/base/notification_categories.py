@@ -46,6 +46,16 @@ FLS_NOTIFICATION_CATEGORIES: list[NotificationCategory] = [
         url_builder="freedom_ls.learner_interface.notification_urls.course_home_url",
     ),
     NotificationCategory(
+        key="course.restarted",
+        label=_("Course restarted"),
+        icon="retry",
+        message=_(
+            "Your course %(course_title)s has been restarted. "
+            "You start again from the beginning."
+        ),
+        url_builder="freedom_ls.learner_interface.notification_urls.course_home_url",
+    ),
+    NotificationCategory(
         key="course.paused",
         label=_("Course paused"),
         icon="paused",

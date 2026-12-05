@@ -48,6 +48,7 @@ from freedom_ls.learner_management.factories import (
 )
 from freedom_ls.learner_management.models import Learner
 from freedom_ls.learner_progress.factories import CourseProgressFactory
+from freedom_ls.learner_progress.tests.helpers import earlier_run_record
 from freedom_ls.learner_progress.utils import ensure_course_progress_record
 from freedom_ls.organisations.factories import OrganisationFactory
 from freedom_ls.organisations.models import Organisation
@@ -664,3 +665,21 @@ def test_a_learner_quick_view_query_count_does_not_grow_with_shared_registration
 
     assert response.status_code == 200
     assert len(five_courses) == len(one_course)
+
+
+@pytest.mark.django_db
+def test_the_quick_view_lists_a_restarted_course_once(
+    role_holder_client: RoleHolderClient,
+) -> None:
+    earlier = earlier_run_record(cohort=False, course=CourseFactory(title="Algebra"))
+    organisation = earlier.learner.organisation
+
+    response = _get_quick_view(
+        role_holder_client(organisation), organisation, f"learners/{earlier.learner.pk}"
+    )
+
+    document = html.fromstring(response.content.decode())
+    rows = document.cssselect("[data-testid='quick-view-registration']")
+    assert [" ".join(row.text_content().split()) for row in rows] == [
+        "Algebra Individual 0%"
+    ]

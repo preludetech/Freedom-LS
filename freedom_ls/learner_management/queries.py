@@ -39,6 +39,7 @@ from freedom_ls.learner_management.models import (
     Learner,
     LearnerCourseRegistration,
     LearnerImport,
+    RunStartReason,
     StaffMember,
 )
 from freedom_ls.organisations.models import Organisation
@@ -130,12 +131,138 @@ class ResolvedRegistration(NamedTuple):
     registration: LearnerCourseRegistration | CohortCourseRegistration
 
 
-#: An individual registration grants access while it and its Learner are both active.
-LEARNER_REGISTRATION_GRANTS_ACCESS = Q(is_active=True, learner__is_active=True)
+#: A registration no restart has followed. Every lookup of "the learner's
+#: registration for this course" carries it, so two runs never match one key.
+NOT_SUPERSEDED = Q(superseded_at__isnull=True)
+
+#: An individual registration grants access while it and its Learner are both
+#: active and no restart has followed it.
+LEARNER_REGISTRATION_GRANTS_ACCESS = (
+    Q(is_active=True, learner__is_active=True) & NOT_SUPERSEDED
+)
 
 #: A cohort registration grants access while it and its cohort are both active. The
 #: staff member's own activity is tested where the staff member is looked up: see held_by_active_staff_member.
 COHORT_REGISTRATION_GRANTS_ACCESS = Q(is_active=True, cohort__is_active=True)
+
+
+def closed_for_learner_expression(
+    learner: OuterRef | Learner | UUID,
+    cohort_registration: OuterRef | CohortCourseRegistration | UUID,
+) -> Q:
+    """True where a restart registration of this learner replaces this cohort registration.
+
+    That is a restart registration whose previous link is this cohort
+    registration, and equally the learner's current restart registration for
+    the same course, which wins over a cohort the learner joined after the
+    restart. The cohort registration stays active for every other member; for
+    this learner it no longer grants access or carries a run.
+    """
+    # _base_manager: a subquery has no request site. It is keyed on the learner
+    # and the cohort registration, so it cannot match across sites.
+    linked = Exists(
+        LearnerCourseRegistration._base_manager.filter(
+            Q(learner=learner, previous_cohort_registration=cohort_registration)
+        )
+    )
+    # One filter() call, so both conditions land on the same joined row.
+    same_course_restart = Exists(
+        CohortCourseRegistration._base_manager.filter(
+            Q(
+                pk=cohort_registration,
+                course__learner_registrations__learner=learner,
+                course__learner_registrations__superseded_at__isnull=True,
+                course__learner_registrations__start_reason=RunStartReason.RESTARTED,
+            )
+        )
+    )
+    return Q(linked) | Q(same_course_restart)
+
+
+def closed_cohort_registration_pairs(
+    learner_ids: Iterable[UUID],
+) -> set[tuple[UUID, UUID]]:
+    """(learner id, cohort registration id) pairs closed by a restart, for bulk readers.
+
+    Every restart registration counts, superseded or not: a cohort run stays
+    closed after the restart registration that closed it is itself restarted.
+    Callers pass learner ids they already scoped to their own site and
+    organisation; this adds no scoping of its own.
+    """
+    return set(
+        LearnerCourseRegistration._base_manager.filter(
+            learner_id__in=list(learner_ids), previous_cohort_registration__isnull=False
+        ).values_list("learner_id", "previous_cohort_registration_id")
+    )
+
+
+def replaced_cohort_registration_pairs(
+    learner_ids: Iterable[UUID],
+    registrations: Iterable[CohortCourseRegistration],
+) -> set[tuple[UUID, UUID]]:
+    """(learner id, cohort registration id) pairs where a restart registration
+    replaces the cohort registration, for bulk readers: the pairs a restart
+    closed, plus every given registration whose course the learner holds a
+    current restart registration for, including a cohort joined after the
+    restart.
+
+    The learners are members of the cohorts the registrations belong to. Same
+    scoping as `closed_cohort_registration_pairs`.
+    """
+    learner_ids = list(learner_ids)
+    registrations = list(registrations)
+    registration_ids = {registration.pk for registration in registrations}
+    pairs = {
+        pair
+        for pair in closed_cohort_registration_pairs(learner_ids)
+        if pair[1] in registration_ids
+    }
+    restarted = set(
+        LearnerCourseRegistration._base_manager.filter(
+            NOT_SUPERSEDED,
+            learner_id__in=learner_ids,
+            start_reason=RunStartReason.RESTARTED,
+        ).values_list("learner_id", "course_id")
+    )
+    pairs.update(
+        (learner_id, registration.pk)
+        for learner_id, course_id in restarted
+        for registration in registrations
+        if registration.course_id == course_id
+    )
+    return pairs
+
+
+def run_numbers(
+    registrations: Iterable[LearnerCourseRegistration | CohortCourseRegistration],
+) -> dict[UUID, int]:
+    """Each registration's run number: its position along the previous links
+    of its chain, oldest run 1. Give it one learner's registrations for one
+    or more courses, the whole of each chain.
+
+    Reads only the link ids, so it costs no query. A link to a registration
+    outside the given ones counts as one earlier run, which is right for a
+    cohort run the caller left out, as a cohort run always starts its chain.
+    """
+    registrations = list(registrations)
+    by_id = {registration.pk: registration for registration in registrations}
+    numbers: dict[UUID, int] = {}
+    for registration in registrations:
+        number = 1
+        current: LearnerCourseRegistration | CohortCourseRegistration | None = (
+            registration
+        )
+        while isinstance(current, LearnerCourseRegistration):
+            previous_id = (
+                current.previous_learner_registration_id
+                or current.previous_cohort_registration_id
+            )
+            if previous_id is None:
+                break
+            number += 1
+            current = by_id.get(previous_id)
+        numbers[registration.pk] = number
+    return numbers
 
 
 def held_by_active_staff_member(member_filter: Q) -> Q:
@@ -158,6 +285,15 @@ def access_granting_cohort_registrations() -> QuerySet[CohortCourseRegistration]
     reactivating needs no catch-up.
     """
     return CohortCourseRegistration.objects.filter(COHORT_REGISTRATION_GRANTS_ACCESS)
+
+
+def _closed_for_member() -> Q:
+    """closed_for_learner_expression for the member learner joined on a cohort
+    registration query, so a restarted learner's closed cohort run grants
+    nothing."""
+    return closed_for_learner_expression(
+        OuterRef("cohort__cohortmembership__learner"), OuterRef("pk")
+    )
 
 
 def is_registered_for_course_expression(user: RequestUser) -> Q:
@@ -192,6 +328,7 @@ def is_registered_for_course_expression(user: RequestUser) -> Q:
             held_by_active_staff_member(
                 Q(cohort__cohortmembership__learner__user=cast("User", user))
             ),
+            ~_closed_for_member(),
             course=OuterRef("pk"),
         )
     )
@@ -224,6 +361,7 @@ def registered_course_pairs(
         held_by_active_staff_member(
             Q(cohort__cohortmembership__learner__user_id__in=ids)
         ),
+        ~_closed_for_member(),
         site_id=site_id,
     )
     if course_ids is not None:
@@ -371,6 +509,20 @@ def validate_course_open_to(course: Course, organisation: Organisation) -> None:
         raise ValidationError({"course": COURSE_NOT_OPEN_MESSAGE})
 
 
+def _individual_registrations(
+    user: User, course: Course
+) -> QuerySet[LearnerCourseRegistration]:
+    """The user's non-superseded individual registrations for the course, in
+    the order latest_registration documents."""
+    return (
+        LearnerCourseRegistration.objects.filter(
+            NOT_SUPERSEDED, learner__user=user, course=course
+        )
+        .select_related("learner__organisation")
+        .order_by("-is_active", "-learner__is_active", "-registered_at")
+    )
+
+
 def latest_registration(user: User, course: Course) -> LearnerCourseRegistration | None:
     """Most recent active registration, else most recent of any status.
 
@@ -390,29 +542,35 @@ def latest_registration(user: User, course: Course) -> LearnerCourseRegistration
     Filtering instead would cut a deactivated learner off from their own
     registration, which the individual branch deliberately still reaches.
     """
-    from freedom_ls.learner_management.models import LearnerCourseRegistration
-
-    return (
-        LearnerCourseRegistration.objects.filter(learner__user=user, course=course)
-        .select_related("learner__organisation")
-        .order_by("-is_active", "-learner__is_active", "-registered_at")
-        .first()
-    )
+    return _individual_registrations(user, course).first()
 
 
 def learner_for_course(user: User, course: Course) -> ResolvedRegistration | None:
     """Which Learner a piece of work for this (user, course) lands under, and
     the registration that decided it.
 
-    Cohort registration wins over an individual one. Where a learner holds
+    A restart registration wins over everything, active or not, so a
+    deactivated one never hands the learner a fresh, unlinked run under a
+    cohort. Otherwise a cohort registration wins over an individual one,
+    except one a restart has closed for this learner. Where a learner holds
     two cohort registrations for one course, the tiebreak below picks one
     deterministically -- without it a learner in two cohorts that both hold
     an active registration for this course would land on whichever record
     the query planner happened to return.
     """
+    # One read serves the restart check and the fallback below, in the order
+    # latest_registration documents.
+    individual = list(_individual_registrations(user, course))
+    restart_registration = next(
+        (r for r in individual if r.start_reason == RunStartReason.RESTARTED), None
+    )
+    if restart_registration is not None:
+        return ResolvedRegistration(restart_registration.learner, restart_registration)
+
     cohort_registration = (
         access_granting_cohort_registrations()
         .filter(
+            ~_closed_for_member(),
             course=course,
             cohort__cohortmembership__learner__user=user,
             cohort__cohortmembership__learner__is_active=True,
@@ -439,10 +597,9 @@ def learner_for_course(user: User, course: Course) -> ResolvedRegistration | Non
         if learner is not None:
             return ResolvedRegistration(learner, cohort_registration)
 
-    registration = latest_registration(user, course)
-    if registration is None:
+    if not individual:
         return None
-    return ResolvedRegistration(registration.learner, registration)
+    return ResolvedRegistration(individual[0].learner, individual[0])
 
 
 def organisation_for_learner_course(user: User, course: Course) -> Organisation | None:
@@ -625,10 +782,11 @@ def registerable_courses_for(cohort: Cohort) -> QuerySet[Course]:
 def registerable_courses_for_learner(learner: Learner) -> QuerySet[Course]:
     """Registerable courses available to the learner's organisation that the learner
     holds no active individual registration for. A course with an inactive
-    registration is offered."""
+    registration is offered. A superseded registration is an earlier run, so
+    it does not count, active or not."""
     return registerable_courses(learner.organisation).exclude(
         learner_registrations__in=learner.learnercourseregistration_set.filter(
-            is_active=True
+            NOT_SUPERSEDED, is_active=True
         )
     )
 
@@ -656,6 +814,7 @@ def members_keeping_access(
             Q(
                 learnercourseregistration__course_id=registration.course_id,
                 learnercourseregistration__is_active=True,
+                learnercourseregistration__superseded_at__isnull=True,
             )
             | Q(cohortmembership__cohort_id__in=other_cohorts)
         )
@@ -691,7 +850,7 @@ def _courses_reached(learner: Learner, *, excluding: Cohort | None = None) -> se
     """Ids of the courses the learner reaches through an active individual
     registration or a cohort they belong to other than `excluding`."""
     held_individually = LearnerCourseRegistration.objects.filter(
-        learner=learner, is_active=True
+        NOT_SUPERSEDED, learner=learner, is_active=True
     ).values_list("course_id", flat=True)
     through_cohorts = access_granting_cohort_registrations().filter(
         cohort__cohortmembership__learner=learner
@@ -733,7 +892,10 @@ def courses_lost_by_any(learners: QuerySet[Learner], removing: Cohort) -> list[C
     granted_ids = [course.pk for course in granted]
     reached: set[tuple[UUID, UUID]] = set(
         LearnerCourseRegistration.objects.filter(
-            learner_id__in=ids, course_id__in=granted_ids, is_active=True
+            NOT_SUPERSEDED,
+            learner_id__in=ids,
+            course_id__in=granted_ids,
+            is_active=True,
         ).values_list("learner_id", "course_id")
     )
     memberships: list[tuple[UUID, UUID]] = list(
@@ -1061,7 +1223,11 @@ def holds_registration_for_any_expression(
     site_condition = {} if site is None else {"site": site}
     return Exists(
         LearnerCourseRegistration.objects.filter(
-            learner=OuterRef("pk"), course__in=courses, is_active=True, **site_condition
+            NOT_SUPERSEDED,
+            learner=OuterRef("pk"),
+            course__in=courses,
+            is_active=True,
+            **site_condition,
         )
     ) | Exists(
         access_granting_cohort_registrations().filter(
@@ -1081,7 +1247,7 @@ def registrations_of(
     site = learner.site
     return (
         LearnerCourseRegistration.objects.filter(
-            site=site, learner=learner, is_active=True
+            NOT_SUPERSEDED, site=site, learner=learner, is_active=True
         ),
         access_granting_cohort_registrations().filter(
             site=site, cohort__cohortmembership__learner=learner

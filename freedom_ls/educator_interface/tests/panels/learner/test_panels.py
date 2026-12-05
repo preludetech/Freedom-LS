@@ -11,6 +11,7 @@ from datetime import timedelta
 
 import lxml.html
 import pytest
+from pytest_django.fixtures import DjangoAssertNumQueries
 
 from django.contrib.contenttypes.models import ContentType
 from django.contrib.sites.models import Site
@@ -48,7 +49,12 @@ from freedom_ls.learner_management.factories import (
     LearnerCourseRegistrationFactory,
     LearnerFactory,
 )
-from freedom_ls.learner_progress.tests.helpers import course_progress_record
+from freedom_ls.learner_management.learner_actions import restart_course
+from freedom_ls.learner_management.models import Learner
+from freedom_ls.learner_progress.tests.helpers import (
+    course_progress_record,
+    earlier_run_record,
+)
 from freedom_ls.organisations.factories import OrganisationFactory
 from freedom_ls.reports.tests.helpers import (
     form_progress,
@@ -146,9 +152,9 @@ class TestLearnerCoursesPanel:
         (card_list,) = document.cssselect("ul[data-row-cards]")
         assert "list-none" in card_list.get("class").split()
 
-    def test_two_registrations_render_two_rows_under_the_five_column_headings(
-        self, logged_in_client
-    ):
+    def test_two_registrations_render_two_rows_under_the_six_column_headings(
+        self, logged_in_client: Callable[[User], Client]
+    ) -> None:
         learner = LearnerFactory()
         for title in ("Algebra", "Geometry"):
             LearnerCourseRegistrationFactory(
@@ -162,7 +168,14 @@ class TestLearnerCoursesPanel:
 
         (table,) = document.cssselect("table")
         headings = [th.text_content().strip() for th in table.cssselect("thead th")]
-        assert headings == ["Course", "Status", "Progress", "Items", "Last completed"]
+        assert headings == [
+            "Course",
+            "Status",
+            "Progress",
+            "Items",
+            "Last completed",
+            "Actions",
+        ]
         assert len(table.cssselect("tbody tr")) == 2
 
     def test_the_courses_table_has_a_caption_naming_the_learner(self, logged_in_client):
@@ -858,3 +871,217 @@ class TestFlagReasonsOnTheCoursesTab:
         text = _courses_panel(client, cohort.organisation.slug, failed)
 
         assert FAILED_QUIZ_REASON in text
+
+
+def _rows(client: Client, learner: Learner) -> list[lxml.html.HtmlElement]:
+    document = lxml.html.fromstring(
+        _courses_panel_html(client, learner.organisation.slug, learner)
+    )
+    (table,) = document.cssselect("table")
+    return list(table.cssselect("tbody tr"))
+
+
+@pytest.mark.django_db
+class TestEarlierRunsOnTheCoursesTab:
+    @pytest.mark.parametrize("cohort", [False, True])
+    def test_a_restart_lists_the_current_run_then_the_earlier_run(
+        self, logged_in_client: Callable[[User], Client], cohort: bool
+    ) -> None:
+        earlier = earlier_run_record(cohort=cohort)
+        learner = earlier.learner
+        client = logged_in_client(_org_admin(learner.organisation))
+
+        current_row, earlier_row = _rows(client, learner)
+
+        assert "Earlier run" not in current_row.text_content()
+        assert "Run 2" in current_row.text_content()
+        assert "Staff restart" in current_row.text_content()
+        assert "Earlier run" in earlier_row.text_content()
+        assert "Run 1" in earlier_row.text_content()
+        assert "Registered" in earlier_row.text_content()
+
+    def test_a_restart_row_shows_its_reason_under_a_reason_label(
+        self, logged_in_client: Callable[[User], Client]
+    ) -> None:
+        earlier = earlier_run_record(cohort=False)
+        client = logged_in_client(_org_admin(earlier.learner.organisation))
+
+        current_row, earlier_row = _rows(client, earlier.learner)
+
+        assert "Reason: Fresh start" in " ".join(current_row.text_content().split())
+        assert "Reason" not in earlier_row.text_content()
+
+    def test_an_earlier_run_shows_labelled_started_and_closed_dates(
+        self, logged_in_client: Callable[[User], Client]
+    ) -> None:
+        earlier = earlier_run_record(cohort=False)
+        client = logged_in_client(_org_admin(earlier.learner.organisation))
+
+        _current_row, earlier_row = _rows(client, earlier.learner)
+
+        assert len(earlier_row.cssselect("p:contains('Started:') time")) == 1
+        assert len(earlier_row.cssselect("p:contains('Closed:') time")) == 1
+
+    def test_a_course_with_one_run_shows_no_run_number_or_start_reason(
+        self, logged_in_client: Callable[[User], Client]
+    ) -> None:
+        learner = LearnerFactory()
+        LearnerCourseRegistrationFactory(learner=learner, course=CourseFactory())
+        client = logged_in_client(_org_admin(learner.organisation))
+
+        (row,) = _rows(client, learner)
+
+        text = row.text_content()
+        assert "Run " not in text
+        assert "Registered" not in text
+        assert "Earlier run" not in text
+
+    def test_an_earlier_cohort_run_shows_its_closed_records_progress_and_quiz_attempt(
+        self, logged_in_client: Callable[[User], Client]
+    ) -> None:
+        """A cohort run closed by a restart used to read as 0% with no run
+        section, because its record was dropped as closed before the details
+        were built."""
+        course = CourseFactory(title="Algebra")
+        quiz = quiz_form("Unit quiz", 50)
+        ContentCollectionItemFactory(
+            collection_object=course, child_object=quiz, order=0
+        )
+        earlier = earlier_run_record(cohort=True, course=course)
+        learner = earlier.learner
+        sitting = form_progress(
+            earlier,
+            quiz,
+            user=learner.user,
+            completed_time=timezone.now(),
+            scores={"score": 1, "max_score": 2},
+        )
+        client = logged_in_client(_org_admin(learner.organisation))
+
+        document = lxml.html.fromstring(
+            _courses_panel_html(client, learner.organisation.slug, learner)
+        )
+
+        earlier_row = document.cssselect("table")[0].cssselect("tbody tr")[1]
+        assert "Nothing completed yet" not in earlier_row.text_content()
+        (section,) = document.cssselect("section[aria-labelledby^='course-']")
+        (trigger,) = section.cssselect("tbody a[aria-controls='quick-view']")
+        assert trigger.get("href").endswith(f"quiz-attempts/{sitting.pk}")
+
+    def test_an_earlier_runs_completed_quiz_attempt_opens_from_its_own_section(
+        self, logged_in_client: Callable[[User], Client]
+    ) -> None:
+        course = CourseFactory(title="Algebra")
+        quiz = quiz_form("Unit quiz", 50)
+        ContentCollectionItemFactory(
+            collection_object=course, child_object=quiz, order=0
+        )
+        earlier = earlier_run_record(cohort=False, course=course)
+        learner = earlier.learner
+        sitting = form_progress(
+            earlier,
+            quiz,
+            user=learner.user,
+            completed_time=timezone.now(),
+            scores={"score": 1, "max_score": 2},
+        )
+        client = logged_in_client(_org_admin(learner.organisation))
+
+        document = lxml.html.fromstring(
+            _courses_panel_html(client, learner.organisation.slug, learner)
+        )
+
+        (section,) = document.cssselect("section[aria-labelledby^='course-']")
+        (trigger,) = section.cssselect("tbody a[aria-controls='quick-view']")
+        assert "Run 1" in section.text_content()
+        assert trigger.get("href").endswith(f"quiz-attempts/{sitting.pk}")
+
+    def test_an_earlier_cohort_run_through_a_cohort_the_viewer_cannot_see_is_not_listed(
+        self, logged_in_client: Callable[[User], Client]
+    ) -> None:
+        organisation = OrganisationFactory()
+        learner = LearnerFactory(organisation=organisation)
+        hidden = CohortFactory(organisation=organisation, name="Hidden group")
+        visible = CohortFactory(organisation=organisation, name="Visible group")
+        for cohort in (hidden, visible):
+            CohortMembershipFactory(cohort=cohort, learner=learner)
+        course = CourseFactory(title="Algebra")
+        CohortCourseRegistrationFactory(cohort=hidden, course=course)
+        restart_course(learner, course, actor=UserFactory(), reason="Fresh start")
+        educator = UserFactory(staff=True)
+        assign_object_role(educator, visible, "cohort_admin")
+
+        text = _courses_panel(logged_in_client(educator), organisation.slug, learner)
+
+        assert "Hidden group" not in text
+        assert "Earlier run" not in text
+
+    def test_the_tab_stays_inside_its_query_bound_for_a_learner_with_three_runs(
+        self,
+        logged_in_client: Callable[[User], Client],
+        django_assert_max_num_queries: DjangoAssertNumQueries,
+    ) -> None:
+        earlier = earlier_run_record(cohort=False)
+        learner = earlier.learner
+        restart_course(learner, earlier.course, actor=UserFactory(), reason="Again")
+        client = logged_in_client(_org_admin(learner.organisation))
+
+        with django_assert_max_num_queries(70):
+            rows = _rows(client, learner)
+
+        assert len(rows) == 3
+
+
+def _restart_triggers(document: lxml.html.HtmlElement) -> list[lxml.html.HtmlElement]:
+    return [
+        button
+        for button in document.cssselect("button[hx-get]")
+        if "restart_course" in (button.get("hx-get") or "")
+    ]
+
+
+@pytest.mark.django_db
+class TestRestartTriggerOnTheCoursesTab:
+    def test_each_current_run_has_one_trigger_naming_its_course(
+        self, logged_in_client: Callable[[User], Client]
+    ) -> None:
+        learner = LearnerFactory()
+        for title in ("Algebra", "Biology"):
+            LearnerCourseRegistrationFactory(
+                learner=learner, course=CourseFactory(title=title)
+            )
+        client = logged_in_client(_org_admin(learner.organisation))
+
+        document = lxml.html.fromstring(
+            _courses_panel_html(client, learner.organisation.slug, learner)
+        )
+
+        table_triggers = _restart_triggers(document.cssselect("table")[0])
+        assert sorted(t.get("aria-label") for t in table_triggers) == [
+            "Restart Algebra",
+            "Restart Biology",
+        ]
+
+    def test_a_restarted_learner_at_zero_percent_still_has_the_trigger(
+        self, logged_in_client: Callable[[User], Client]
+    ) -> None:
+        earlier = earlier_run_record(cohort=False)
+        learner = earlier.learner
+        client = logged_in_client(_org_admin(learner.organisation))
+
+        document = lxml.html.fromstring(
+            _courses_panel_html(client, learner.organisation.slug, learner)
+        )
+
+        (trigger,) = _restart_triggers(document.cssselect("table")[0])
+        assert trigger.get("aria-label") == f"Restart {earlier.course.title}"
+
+    def test_an_earlier_run_row_has_no_trigger(
+        self, logged_in_client: Callable[[User], Client]
+    ) -> None:
+        earlier = earlier_run_record(cohort=False)
+        client = logged_in_client(_org_admin(earlier.learner.organisation))
+
+        _current_row, earlier_row = _rows(client, earlier.learner)
+
+        assert _restart_triggers(earlier_row) == []

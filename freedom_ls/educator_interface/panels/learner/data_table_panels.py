@@ -39,10 +39,12 @@ from freedom_ls.learner_management.models import (
     CohortMembership,
     Learner,
     LearnerCourseRegistration,
+    RunStartReason,
 )
 from freedom_ls.learner_management.queries import (
     DELETE_COHORTMEMBERSHIP,
     available_to_organisation_expression,
+    closed_cohort_registration_pairs,
     cohorts_visible_to,
 )
 from freedom_ls.panel_framework.actions import PanelAction
@@ -103,7 +105,10 @@ class LearnerCohortsPanel(DataTablePanel):
 @dataclass(frozen=True)
 class RegistrationRow:
     """One course the learner is registered for on the Registrations card.
-    `via` is "Individual" or "via <cohort name>"."""
+    `via` is "Individual" or "via <cohort name>". `start_label` names how a
+    restart registration started and is empty for an ordinary one. An earlier
+    run is a superseded individual registration or a cohort registration a
+    restart closed for this learner; it keeps no actions."""
 
     course: Course
     via: str
@@ -111,18 +116,25 @@ class RegistrationRow:
     registration: LearnerCourseRegistration | CohortCourseRegistration
     shared_by: str | None = None
     can_reactivate: bool = False
+    is_earlier_run: bool = False
+    start_label: str = ""
 
     @property
     def detail(self) -> str:
         """The muted line under the course title: how the learner is
-        registered, then who shares the course when another organisation
-        owns it."""
-        return (
-            f"{self.via} · Shared by {self.shared_by}" if self.shared_by else self.via
-        )
+        registered, then how a restart registration started, then who shares
+        the course when another organisation owns it."""
+        parts = [self.via]
+        if self.start_label:
+            parts.append(f"Started: {self.start_label}")
+        if self.shared_by:
+            parts.append(f"Shared by {self.shared_by}")
+        return " · ".join(parts)
 
     @property
     def badge(self) -> StatusBadge:
+        if self.is_earlier_run:
+            return StatusBadge("muted", "Earlier run")
         return active_status_badge(self.is_active)
 
     @property
@@ -176,17 +188,32 @@ class LearnerRegistrationsPanel(Panel):
             .values_list("pk", flat=True)
         )
 
+        closed_cohort_registration_ids = {
+            registration_id
+            for _learner_id, registration_id in closed_cohort_registration_pairs(
+                [learner.pk]
+            )
+        }
+
         def row(
             registration: LearnerCourseRegistration | CohortCourseRegistration,
             via: str,
         ) -> RegistrationRow:
+            if isinstance(registration, LearnerCourseRegistration):
+                is_earlier_run = registration.superseded_at is not None
+                restarted = registration.start_reason == RunStartReason.RESTARTED
+            else:
+                is_earlier_run = registration.pk in closed_cohort_registration_ids
+                restarted = False
             return RegistrationRow(
                 registration.course,
                 via,
                 registration.is_active,
                 registration,
                 registration.course.shared_by(request.organisation),
-                registration.course_id in available_course_ids,
+                registration.course_id in available_course_ids and not is_earlier_run,
+                is_earlier_run,
+                str(RunStartReason.RESTARTED.label) if restarted else "",
             )
 
         rows = [row(r, "Individual") for r in individual] + [

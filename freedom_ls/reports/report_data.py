@@ -133,6 +133,8 @@ class LearnerRow:
     quiz_cells: dict[UUID, QuizResult | None]
     # The last item completed is one a content save retired.
     last_completed_retired: bool = False
+    # The figures are those of a run staff restarted off the cohort's own run.
+    restarted: bool = False
 
 
 @dataclasses.dataclass(frozen=True)
@@ -148,6 +150,8 @@ class SummaryRow:
     cells: list[QuizResult | None]
     # The last item completed is one a content save retired.
     last_completed_retired: bool = False
+    # The figures are those of a run staff restarted off the cohort's own run.
+    restarted: bool = False
 
 
 @dataclasses.dataclass(frozen=True)
@@ -172,6 +176,21 @@ class AtRiskFlag:
 
 
 @dataclasses.dataclass(frozen=True)
+class RunLabel:
+    """Where one registration sits among the learner's runs of its course."""
+
+    is_current: bool
+    number: int
+    course_has_several_runs: bool
+    start_reason: str  # a RunStartReason value
+    restart_reason: str  # "" unless the run is a restart registration
+    started_at: datetime
+    # `superseded_at`, or when the restart registration that follows a cohort
+    # run was made. None while the run is current.
+    closed_at: datetime | None
+
+
+@dataclasses.dataclass(frozen=True)
 class LearnerCourseDetail:
     """One course registration as the learner drill-down shows it."""
 
@@ -187,6 +206,7 @@ class LearnerCourseDetail:
     last_completed_at: datetime | None
     flags: list[AtRiskFlag]
     progress_status: ProgressStatus
+    run: RunLabel
 
 
 @dataclasses.dataclass(frozen=True)
@@ -207,6 +227,9 @@ class LearnerDetail:
     # call timezone.now() themselves — see AtRiskRule.evaluate().
     report_generated_at: datetime
     flags: list[AtRiskFlag]
+    # At least one course's figures are those of a run staff restarted off the
+    # cohort's own run.
+    restarted: bool = False
 
     @property
     def has_reportable_activity(self) -> bool:

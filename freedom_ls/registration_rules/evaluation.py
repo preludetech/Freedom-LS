@@ -30,6 +30,7 @@ from freedom_ls.course_recommendations.queries import lock_users
 from freedom_ls.hr_attributes.models import OrganisationHRSettings
 from freedom_ls.learner_management.models import Learner, LearnerCourseRegistration
 from freedom_ls.learner_management.queries import (
+    NOT_SUPERSEDED,
     is_course_open_to_organisation,
     registered_course_pairs,
 )
@@ -147,8 +148,11 @@ def classify_rule_changes(
     as a state while ownership still comes from the saved rows.
     """
     matching = get_rule_kind(rule.kind).matching_learners(state)
+    # Only the current run counts: a learner whose current run is a restart
+    # registration is registered by someone else, and a superseded row is
+    # never reactivated, retracted or handed over.
     registrations = LearnerCourseRegistration._base_manager.filter(
-        site_id=state.site_id, course_id=state.course_id
+        NOT_SUPERSEDED, site_id=state.site_id, course_id=state.course_id
     )
     if learner_ids is not None:
         matching = matching.filter(pk__in=learner_ids)
@@ -274,6 +278,7 @@ def apply_rule_changes(
     # nobody: a reactivation is news to integrators, not to the learner.
     _set_is_active(
         LearnerCourseRegistration._base_manager.filter(
+            NOT_SUPERSEDED,
             site_id=rule.site_id,
             course_id=rule.course_id,
             learner_id__in=changes.reactivate,
@@ -283,6 +288,7 @@ def apply_rule_changes(
     )
     RuleRegistration._base_manager.filter(
         site_id=rule.site_id,
+        registration__superseded_at__isnull=True,
         registration__course_id=rule.course_id,
         registration__learner_id__in=changes.reactivate,
         is_retracted=True,
@@ -291,6 +297,7 @@ def apply_rule_changes(
     for hand_over in changes.hand_over:
         RuleRegistration._base_manager.filter(
             site_id=rule.site_id,
+            registration__superseded_at__isnull=True,
             registration__course_id=rule.course_id,
             registration__learner_id=hand_over.learner_id,
             rule=rule,
@@ -301,6 +308,7 @@ def apply_rule_changes(
     # read keeps it.
     retracted = _set_is_active(
         LearnerCourseRegistration._base_manager.filter(
+            NOT_SUPERSEDED,
             site_id=rule.site_id,
             course_id=rule.course_id,
             learner_id__in=changes.retract,

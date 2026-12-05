@@ -23,7 +23,7 @@ from freedom_ls.educator_interface.panels.learner.data_tables import (
     LearnerCourseCell,
     learner_course_cell,
 )
-from freedom_ls.learner_management.models import Learner
+from freedom_ls.learner_management.models import Learner, RunStartReason
 from freedom_ls.panel_framework.views import StatusBadge
 from freedom_ls.reports.report_data import AtRiskFlag
 
@@ -46,6 +46,12 @@ def flag_badge_tag(flag: AtRiskFlag) -> StatusBadge:
 def learner_course_cell_tag(learner: Learner) -> LearnerCourseCell:
     """The courses a learner's Courses cell shows, for `{% learner_course_cell object as cell %}`."""
     return learner_course_cell(learner)
+
+
+@register.filter
+def run_start_label(start_reason: str) -> str:
+    """How a run started, as words: "Registered" or "Staff restart"."""
+    return str(RunStartReason(start_reason).label)
 
 
 @register.simple_tag(name="passed_badge")
