@@ -34,7 +34,7 @@ from freedom_ls.learner_interface.tests.helpers import (
     topic_completion,
 )
 from freedom_ls.learner_management.tests.helpers import register_user_for_course
-from freedom_ls.learner_progress.models import LastInteraction
+from freedom_ls.learner_progress.models import CourseFormAttempt, LastInteraction
 from freedom_ls.learner_progress.tests.helpers import course_progress_record
 
 
@@ -341,6 +341,22 @@ def test_a_next_post_that_redirects_is_marked_enforced_and_stamps(
     assert response.status_code == 302
     assert presence_enforced(response.wsgi_request)
     assert _stamp(user) is not None
+
+
+@pytest.mark.django_db
+def test_an_enforced_quiz_page_stamps_the_open_course_form_attempt(
+    mock_site_context,
+) -> None:
+    course, _, _, client = _learner_on_quiz()
+    attempt = CourseFormAttempt.objects.get()
+    updated_at = attempt.updated_at
+
+    client.get(_form_url("view_course_item", course))
+
+    attempt.refresh_from_db()
+    assert attempt.last_interaction_at is not None
+    assert attempt.presence_timeout_seconds == 150
+    assert attempt.updated_at == updated_at
 
 
 @pytest.mark.django_db

@@ -14,6 +14,7 @@ from django.urls import reverse
 from freedom_ls.accounts.factories import UserFactory
 from freedom_ls.content_base.enums import PresenceExit
 from freedom_ls.content_engine.factories import CourseFactory, TopicFactory
+from freedom_ls.deadlines.factories import CoursePauseFactory
 from freedom_ls.form_engine.enums import (
     CompletionReason,
     Disturbance,
@@ -27,7 +28,7 @@ from freedom_ls.learner_progress.factories import (
     CourseFormAttemptFactory,
     LastInteractionFactory,
 )
-from freedom_ls.learner_progress.models import AutoExit
+from freedom_ls.learner_progress.models import AutoExit, CourseFormAttempt
 from freedom_ls.learner_progress.tests.helpers import course_progress_record
 
 NOW = datetime(2026, 5, 4, 10, 0, tzinfo=UTC)
@@ -137,3 +138,39 @@ def test_a_failing_sitting_is_reported_and_does_not_stop_the_others_or_the_logou
         healthy.completion_reason,
         sentry.capture_exception.call_count,
     ) == (302, CompletionReason.DISTURBED_FAIL, 1)
+
+
+@pytest.mark.django_db
+def test_signing_out_leaves_a_sitting_open_that_a_pause_interrupted(
+    mock_site_context,
+) -> None:
+    user = UserFactory()
+    sitting = _open_sitting(user)
+    record = sitting.course_attempt.course_progress
+    FormProgress.objects.filter(pk=sitting.pk).update(
+        start_time=NOW - timedelta(hours=2)
+    )
+    CoursePauseFactory(course_progress=record, started_at=NOW - timedelta(hours=1))
+
+    _sign_out(user)
+
+    sitting.refresh_from_db()
+    assert sitting.completed_time is None
+
+
+@pytest.mark.django_db
+def test_signing_out_ends_a_sitting_touched_after_a_pause_began(
+    mock_site_context,
+) -> None:
+    user = UserFactory()
+    sitting = _open_sitting(user)
+    record = sitting.course_attempt.course_progress
+    CoursePauseFactory(course_progress=record, started_at=NOW - timedelta(hours=2))
+    CourseFormAttempt.objects.filter(form_progress=sitting).update(
+        last_interaction_at=NOW - timedelta(hours=1)
+    )
+
+    _sign_out(user)
+
+    sitting.refresh_from_db()
+    assert sitting.completion_reason == CompletionReason.DISTURBED_FAIL

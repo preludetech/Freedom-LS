@@ -61,7 +61,7 @@ from freedom_ls.deadlines.consequences import (
 from freedom_ls.deadlines.loader import get_deadline_policy
 from freedom_ls.deadlines.models import AfterAccessEnded
 from freedom_ls.deadlines.policy import ResolvedDeadlinePolicy
-from freedom_ls.deadlines.queries import pauses_for
+from freedom_ls.deadlines.queries import latest_pause_start
 from freedom_ls.deadlines.resolver import (
     CourseDeadlines,
     course_deadlines,
@@ -172,6 +172,7 @@ from .forms import FormDeclarationForm
 from .presence import (
     PING_WRITE_GAP,
     PresenceRule,
+    disturbance_rule_for,
     enforced_presence_rule,
     is_navigation,
     last_interaction_for,
@@ -179,6 +180,7 @@ from .presence import (
     perform_auto_exit,
     presence_clock_context,
     record_interaction,
+    stamp_course_form_attempt,
 )
 from .utils import (
     BLOCKED,
@@ -1435,13 +1437,6 @@ def _read_only_route_redirect(
     return redirect("learner_interface:course_detail", course_slug=course.slug)
 
 
-def _latest_pause_start(course_progress: CourseProgress) -> datetime | None:
-    """When the record's most recent pause began, or None if it was never paused. A
-    sitting untouched since then was interrupted by the pause, not left."""
-    pauses = pauses_for([course_progress]).get(course_progress.pk, [])
-    return max((pause.started_at for pause in pauses), default=None)
-
-
 def _outline_mode(decision: CourseAccessDecision) -> OutlineMode:
     """How much of the outline this learner sees beyond what content access decides."""
     if decision.paused_at is not None:
@@ -1664,6 +1659,24 @@ def _stamp_presence(
     return rule
 
 
+def _stamp_new_sitting(
+    course: Course,
+    collection_item: ContentCollectionItem,
+    course_progress: CourseProgress,
+    form: Form,
+) -> None:
+    """Stamp a sitting that has just been started under a disturbance rule.
+
+    The sitting did not exist when the request's presence stamp ran, so that
+    stamp missed it; without this its first interaction would be its start time.
+    """
+    rule = disturbance_rule_for(course, collection_item, form)
+    if rule is not None:
+        stamp_course_form_attempt(
+            course_progress, collection_item, timezone.now(), rule.timeout_seconds
+        )
+
+
 @login_required
 @require_POST
 def record_presence_interaction(
@@ -1848,7 +1861,7 @@ def view_course_item(request, course_slug, index):
         and finalise_stale_incomplete(
             course_progress,
             current_collection_item,
-            kept_if_untouched_since=_latest_pause_start(course_progress),
+            kept_if_untouched_since=latest_pause_start(course_progress),
         )
         is not None
     ):
@@ -2384,7 +2397,7 @@ def form_start(request: HttpRequest, course_slug: str, index: int) -> HttpRespon
         open_sitting = close_left_signed_sitting(
             course_progress,
             collection_item,
-            kept_if_untouched_since=_latest_pause_start(course_progress),
+            kept_if_untouched_since=latest_pause_start(course_progress),
         )
         if open_sitting is None or sitting_needs_declaration(open_sitting):
             return _declaration_redirect(course_slug, index)
@@ -2396,10 +2409,11 @@ def form_start(request: HttpRequest, course_slug: str, index: int) -> HttpRespon
             form_progress = start_attempt(
                 course_progress,
                 collection_item,
-                kept_if_untouched_since=_latest_pause_start(course_progress),
+                kept_if_untouched_since=latest_pause_start(course_progress),
             )
         except AttemptRefused:
             return _start_page_redirect(course_slug, index)
+        _stamp_new_sitting(course, collection_item, course_progress, form)
     ensure_served_paper(form_progress)
     return _form_page_redirect(course_slug, index, form_progress)
 
@@ -2457,7 +2471,7 @@ def form_declaration(
             form_progress = start_attempt(
                 course_progress,
                 collection_item,
-                kept_if_untouched_since=_latest_pause_start(course_progress),
+                kept_if_untouched_since=latest_pause_start(course_progress),
                 declaration=FormDeclaration(
                     declaration_text=text,
                     typed_name=declaration_form.cleaned_data["typed_name"],
@@ -2466,6 +2480,7 @@ def form_declaration(
             )
         except AttemptRefused:
             return _start_page_redirect(course_slug, index)
+        _stamp_new_sitting(course, collection_item, course_progress, form)
         ensure_served_paper(form_progress)
         return _form_page_redirect(course_slug, index, form_progress)
 
