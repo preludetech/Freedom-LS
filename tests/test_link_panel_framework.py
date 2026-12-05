@@ -139,3 +139,96 @@ def test_panel_framework_dir_overrides_the_main_path(
     assert result.returncode == 0
     assert f"uv pip install --no-deps -e {other_dir}" in stub_tools.log_lines()
     assert "after:1" in result.stdout
+
+
+def write_fls_dev_config(project_dir: Path, file_name: str, package_repo: Path) -> None:
+    config_dir = project_dir / ".claude" / "fls-dev"
+    config_dir.mkdir(parents=True, exist_ok=True)
+    (config_dir / file_name).write_text(
+        "# FLS Plugin Configuration\n\n## Panel Framework\n\n"
+        f"- Package repo: {package_repo}\n"
+    )
+
+
+def project_env(
+    stub_tools: StubTools, project_dir: Path, **variables: str | Path
+) -> dict[str, str]:
+    """An environment whose project is `project_dir`. The two overrides start
+    empty, so one exported in the developer's own shell does not reach the script."""
+    settings: dict[str, str] = {
+        "CLAUDE_PROJECT_DIR": str(project_dir),
+        "PANEL_FRAMEWORK_REPO": "",
+        "PANEL_FRAMEWORK_DIR": "",
+    }
+    settings.update({name: str(value) for name, value in variables.items()})
+    return stub_tools.env(**settings)
+
+
+def installed_directories(stub_tools: StubTools) -> list[str]:
+    prefix = "uv pip install --no-deps -e "
+    return [
+        line.removeprefix(prefix)
+        for line in stub_tools.log_lines()
+        if line.startswith(prefix)
+    ]
+
+
+def test_package_repo_is_read_from_the_project_config(
+    stub_tools: StubTools, package_repo: Path, tmp_path: Path
+) -> None:
+    # Arrange
+    package_dir = make_package_dir(package_repo / PACKAGE_BRANCH)
+    write_fls_dev_config(tmp_path, "config.md", package_repo)
+
+    # Act
+    result = source_link_script(project_env(stub_tools, tmp_path), tmp_path)
+
+    # Assert
+    assert result.returncode == 0
+    assert installed_directories(stub_tools) == [str(package_dir)]
+    assert "after:1" in result.stdout
+
+
+def test_local_config_takes_precedence_over_the_committed_one(
+    stub_tools: StubTools, package_repo: Path, tmp_path: Path
+) -> None:
+    # Arrange
+    local_dir = make_package_dir(tmp_path / "local_repo" / PACKAGE_BRANCH)
+    make_package_dir(package_repo / PACKAGE_BRANCH)
+    write_fls_dev_config(tmp_path, "config.md", package_repo)
+    write_fls_dev_config(tmp_path, "config.local.md", local_dir.parent)
+
+    # Act
+    source_link_script(project_env(stub_tools, tmp_path), tmp_path)
+
+    # Assert
+    assert installed_directories(stub_tools) == [str(local_dir)]
+
+
+def test_environment_variable_takes_precedence_over_the_config(
+    stub_tools: StubTools, package_repo: Path, tmp_path: Path
+) -> None:
+    # Arrange
+    env_dir = make_package_dir(tmp_path / "env_repo" / PACKAGE_BRANCH)
+    make_package_dir(package_repo / PACKAGE_BRANCH)
+    write_fls_dev_config(tmp_path, "config.md", package_repo)
+    child_env = project_env(stub_tools, tmp_path, PANEL_FRAMEWORK_REPO=env_dir.parent)
+
+    # Act
+    source_link_script(child_env, tmp_path)
+
+    # Assert
+    assert installed_directories(stub_tools) == [str(env_dir)]
+
+
+def test_no_configured_package_repo_is_skipped_with_a_message(
+    stub_tools: StubTools, tmp_path: Path
+) -> None:
+    # Act
+    result = source_link_script(project_env(stub_tools, tmp_path), tmp_path)
+
+    # Assert
+    assert result.returncode == 0
+    assert "the locked copy stays in use" in result.stdout
+    assert "after:unset" in result.stdout
+    assert installed_directories(stub_tools) == []
