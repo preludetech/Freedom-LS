@@ -1,1 +1,21 @@
 # Flow map (shape defined in claude_plugins/user-docs/resources/flow_map.md)
+
+## continue-a-course
+
+- Seed: uv run python manage.py qa_create_course_player_learner
+- Start: /courses/functionality-demo-course-parts/
+- Personas:
+  - learner | learner | demodev_s1@email.com | demodev_s1@email.com | DemoDev Learner One  # pragma: allowlist secret
+- Actors:
+  1. learner -> learner/continue-a-course.md
+
+## message-a-learner
+
+- Seed: uv run python manage.py qa_create_direct_messaging_scenario
+- Start: /messages/
+- Personas:
+  - eve | educator | edu@qa.test | edu@qa.test | Eve Educator  # pragma: allowlist secret
+  - lena | learner | l1@qa.test | l1@qa.test | Lena Learner  # pragma: allowlist secret
+- Actors:
+  1. eve -> educator/send-a-message.md
+  2. lena -> learner/reply-to-a-message.md
