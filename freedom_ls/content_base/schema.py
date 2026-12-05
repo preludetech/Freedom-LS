@@ -232,5 +232,43 @@ class PresenceRuleFields(BaseModel):
 PRESENCE_FIELD_NAMES = frozenset(PresenceRuleFields.model_fields)
 
 
+class MinimumLearningTimeFields(BaseModel):
+    """The minimum learning time a topic or course part asks for: explicit minutes, or the
+    learning-time estimate. Absent keys leave the rule off. Pure pydantic so the offline
+    validator shares it."""
+
+    minimum_learning_minutes: int | None = Field(
+        None,
+        gt=0,
+        description=(
+            "Minutes of learning time the learner must spend before this can be "
+            "completed. Set this or minimum_learning_estimated, not both"
+        ),
+    )
+    minimum_learning_estimated: bool = Field(
+        False,
+        description=(
+            "Take the minimum from the learning-time estimate of the text and audio. "
+            "Set this or minimum_learning_minutes, not both"
+        ),
+    )
+
+    @model_validator(mode="after")
+    def _minimum_learning_time_is_one_rule(self) -> Self:
+        if (
+            self.minimum_learning_minutes is not None
+            and self.minimum_learning_estimated
+        ):
+            raise ValueError(
+                f"{getattr(self, 'file_path', None)}: minimum_learning_minutes and "
+                "minimum_learning_estimated are both set; set minimum_learning_minutes "
+                "or minimum_learning_estimated, not both"
+            )
+        return self
+
+
+MINIMUM_LEARNING_TIME_FIELD_NAMES = frozenset(MinimumLearningTimeFields.model_fields)
+
+
 # SCHEMAS is automatically built via __init_subclass__
 SCHEMAS = BaseContentModel._registry

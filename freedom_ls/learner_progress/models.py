@@ -98,6 +98,8 @@ class TopicProgress(CourseItemProgress):
     start_time = models.DateTimeField(auto_now_add=True)
     last_accessed_time = models.DateTimeField(auto_now=True)
     complete_time = models.DateTimeField(blank=True, null=True)
+    #: Seconds of active time on this placement. Null until time is first recorded.
+    learning_seconds = models.PositiveIntegerField(null=True)
 
     class Meta:
         verbose_name = "topic progress record"

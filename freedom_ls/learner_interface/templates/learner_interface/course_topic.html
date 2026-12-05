@@ -18,6 +18,11 @@
 
             {% comment %}A paused learner reads a finished topic and goes no further from here.{% endcomment %}
             {% if not paused %}
+            {% if is_last_item %}
+                {% include "learner_interface/partials/learning_time_shortfall.html" with subject="Finish Course" %}
+            {% else %}
+                {% include "learner_interface/partials/learning_time_shortfall.html" with subject="Next" %}
+            {% endif %}
             <c-player-footer :previous_url="previous_url" class="mx-auto max-w-reading">
                 {% comment %}Nothing grants this learner the course, so there is no record to
                 mark against — the plain Next below carries them on instead.{% endcomment %}
@@ -25,8 +30,20 @@
                     <form method="post">
                         {% csrf_token %}
                         {% if is_last_item %}
-                            <c-button type="submit" name="mark_complete" icon_left="check" size="small">
-                                Finish Course
+                            {% if learning_time_shortfall %}
+                                <c-button type="submit" name="mark_complete" icon_left="check" size="small"
+                                          disabled="disabled" id="learning-time-next" aria_describedby="learning-time-reason">
+                                    Finish Course
+                                </c-button>
+                            {% else %}
+                                <c-button type="submit" name="mark_complete" icon_left="check" size="small">
+                                    Finish Course
+                                </c-button>
+                            {% endif %}
+                        {% elif learning_time_shortfall %}
+                            <c-button type="submit" name="mark_complete" icon_right="next" size="small"
+                                      disabled="disabled" id="learning-time-next" aria_describedby="learning-time-reason">
+                                Next
                             </c-button>
                         {% else %}
                             <c-button type="submit" name="mark_complete" icon_right="next" size="small">

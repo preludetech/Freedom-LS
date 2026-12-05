@@ -713,6 +713,32 @@ def test_a_topic_refuses_an_inconsistent_presence_rule() -> None:
         _presence_topic(presence_warning_seconds=30)
 
 
+def test_a_topic_file_carries_a_minimum_learning_time() -> None:
+    topic = _presence_topic(minimum_learning_minutes=5)
+
+    assert topic.minimum_learning_minutes == 5
+
+
+def test_a_topic_file_carries_the_estimated_minimum_switch() -> None:
+    topic = _presence_topic(minimum_learning_estimated=True)
+
+    assert topic.minimum_learning_estimated is True
+
+
+def test_a_topic_without_a_minimum_learning_time_leaves_the_rule_off() -> None:
+    topic = _presence_topic()
+
+    assert (topic.minimum_learning_minutes, topic.minimum_learning_estimated) == (
+        None,
+        False,
+    )
+
+
+def test_a_topic_refuses_minutes_together_with_the_estimate_switch() -> None:
+    with pytest.raises(ValidationError, match=r"timed/intro\.md: .*not both"):
+        _presence_topic(minimum_learning_minutes=5, minimum_learning_estimated=True)
+
+
 def test_course_audience_defaults_to_organisation_learners():
     course = Course.model_validate(_course())
 

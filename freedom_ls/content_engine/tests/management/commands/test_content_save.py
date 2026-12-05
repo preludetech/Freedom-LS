@@ -7225,6 +7225,54 @@ def test_removing_a_presence_key_clears_its_column_on_the_next_load(
     ) == expected
 
 
+@pytest.mark.django_db
+def test_topic_minimum_learning_minutes_column_saves(
+    make_temp_file: Callable[[str, str], Path], mock_site_context: Site
+) -> None:
+    topic = _save_topic(
+        make_temp_file, mock_site_context, "minimum_learning_minutes: 7\n"
+    )
+
+    assert topic.minimum_learning_minutes == 7
+
+
+@pytest.mark.django_db
+def test_topic_minimum_learning_estimated_column_saves(
+    make_temp_file: Callable[[str, str], Path], mock_site_context: Site
+) -> None:
+    topic = _save_topic(
+        make_temp_file, mock_site_context, "minimum_learning_estimated: true\n"
+    )
+
+    assert topic.minimum_learning_estimated is True
+
+
+@pytest.mark.django_db
+def test_removing_the_minimum_learning_minutes_key_clears_its_column(
+    make_temp_file: Callable[[str, str], Path], mock_site_context: Site
+) -> None:
+    topic = _save_topic(
+        make_temp_file, mock_site_context, "minimum_learning_minutes: 7\n"
+    )
+
+    reloaded = _save_topic(make_temp_file, mock_site_context, f"uuid: {topic.id}\n")
+
+    assert (reloaded.pk, reloaded.minimum_learning_minutes) == (topic.pk, None)
+
+
+@pytest.mark.django_db
+def test_removing_the_minimum_learning_estimated_key_clears_its_column(
+    make_temp_file: Callable[[str, str], Path], mock_site_context: Site
+) -> None:
+    topic = _save_topic(
+        make_temp_file, mock_site_context, "minimum_learning_estimated: true\n"
+    )
+
+    reloaded = _save_topic(make_temp_file, mock_site_context, f"uuid: {topic.id}\n")
+
+    assert (reloaded.pk, reloaded.minimum_learning_estimated) == (topic.pk, False)
+
+
 def _save_part(
     make_temp_file: Callable[[str, str], Path],
     mock_site_context: Site,
