@@ -1299,7 +1299,8 @@ def test_start_attempt_during_a_wait_raises_and_writes_nothing(
     ) == written
 
 
-# A sitting the learner has been away from, under a disturbance rule.
+# Shared by the away-sitting tests: one timeline and rule, so each test only
+# picks the instant it starts a new sitting at.
 
 LAST_INTERACTION = datetime(2030, 1, 1, 12, 0, 0, tzinfo=UTC)
 PRESENCE_TIMEOUT = 100
