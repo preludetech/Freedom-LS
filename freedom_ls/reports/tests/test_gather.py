@@ -3346,3 +3346,262 @@ class TestGatherCourseDetailsForLearners:
         assert sorted(
             (d.cohort_name is not None, d.completion_percentage) for d in entries
         ) == [(False, 0), (True, 50)]
+
+
+def _timed_course(title: str = "Timed") -> tuple[Course, Topic, Topic]:
+    """A course holding two topics, the first with a 10 minute minimum."""
+    course: Course = CourseFactory(title=title)
+    timed: Topic = TopicFactory(
+        title=f"{title} timed topic", minimum_learning_minutes=10
+    )
+    plain: Topic = TopicFactory(title=f"{title} plain topic")
+    _attach(course, timed, order=0)
+    _attach(course, plain, order=1)
+    return course, timed, plain
+
+
+def _add_quiz(course: Course, minutes: int | None, order: int) -> Form:
+    quiz: Form = FormFactory(
+        strategy=FormStrategy.QUIZ, minimum_course_learning_minutes=minutes
+    )
+    _attach(course, quiz, order=order)
+    return quiz
+
+
+@pytest.mark.django_db
+class TestLearnerCourseDetailLearningTime:
+    def test_a_recording_course_lists_every_topic_row_in_course_order_with_the_total(
+        self, mock_site_context: Site
+    ) -> None:
+        course, timed, plain = _timed_course()
+        registration, record = _cohort_member(course)
+        topic_progress(record, plain, learning_seconds=120)
+        topic_progress(
+            record, timed, learning_seconds=300, complete_time=timezone.now()
+        )
+
+        (detail,) = gather_learner_course_details(
+            record.learner, [registration], mock_site_context.pk
+        )
+
+        assert detail.learning_seconds == 420
+        assert [
+            (row.title, row.learning_seconds, row.minimum_seconds)
+            for row in detail.topic_learning_times
+        ] == [("Timed timed topic", 300, 600), ("Timed plain topic", 120, None)]
+        assert [
+            row.completed_at is not None for row in detail.topic_learning_times
+        ] == [True, False]
+
+    def test_a_topic_placed_twice_gives_two_rows(self, mock_site_context: Site) -> None:
+        course, timed, _plain = _timed_course()
+        second_placement = _attach(course, timed, order=2)
+        registration, record = _cohort_member(course)
+        TopicProgressFactory(
+            course_progress=record,
+            topic=timed,
+            collection_item=second_placement,
+            learning_seconds=30,
+        )
+        topic_progress(record, timed, learning_seconds=60)
+
+        (detail,) = gather_learner_course_details(
+            record.learner, [registration], mock_site_context.pk
+        )
+
+        assert [row.learning_seconds for row in detail.topic_learning_times] == [60, 30]
+
+    def test_a_null_counter_stays_none_on_its_row_and_counts_as_zero_in_the_total(
+        self, mock_site_context: Site
+    ) -> None:
+        course, timed, plain = _timed_course()
+        registration, record = _cohort_member(course)
+        topic_progress(record, timed, learning_seconds=None)
+        topic_progress(record, plain, learning_seconds=45)
+
+        (detail,) = gather_learner_course_details(
+            record.learner, [registration], mock_site_context.pk
+        )
+
+        assert detail.learning_seconds == 45
+        assert [row.learning_seconds for row in detail.topic_learning_times] == [
+            None,
+            45,
+        ]
+
+    def test_a_row_without_a_live_placement_goes_last(
+        self, mock_site_context: Site
+    ) -> None:
+        course, timed, plain = _timed_course()
+        registration, record = _cohort_member(course)
+        topic_progress(record, timed, learning_seconds=10)
+        TopicProgressFactory(
+            course_progress=record,
+            topic=plain,
+            collection_item=None,
+            learning_seconds=20,
+        )
+        TopicProgressFactory(
+            course_progress=record,
+            topic=TopicFactory(title="Alpha"),
+            collection_item=None,
+            learning_seconds=5,
+        )
+
+        (detail,) = gather_learner_course_details(
+            record.learner, [registration], mock_site_context.pk
+        )
+
+        assert [row.title for row in detail.topic_learning_times] == [
+            "Timed timed topic",
+            "Alpha",
+            "Timed plain topic",
+        ]
+        assert detail.learning_seconds == 35
+
+    def test_a_recording_course_with_no_rows_gives_zero_and_an_empty_list(
+        self, mock_site_context: Site
+    ) -> None:
+        course, _timed, _plain = _timed_course()
+        registration, record = _cohort_member(course)
+
+        (detail,) = gather_learner_course_details(
+            record.learner, [registration], mock_site_context.pk
+        )
+
+        assert (detail.learning_seconds, detail.topic_learning_times) == (0, [])
+
+    def test_a_course_that_is_not_recording_gives_none_and_an_empty_list(
+        self, mock_site_context: Site
+    ) -> None:
+        course, topic, _quiz = _quiz_course()
+        registration, record = _cohort_member(course)
+        topic_progress(record, topic, learning_seconds=90)
+
+        (detail,) = gather_learner_course_details(
+            record.learner, [registration], mock_site_context.pk
+        )
+
+        assert (
+            detail.learning_seconds,
+            detail.quiz_minimum_seconds,
+            detail.topic_learning_times,
+        ) == (None, None, [])
+
+    @pytest.mark.parametrize(
+        ("spent", "expected"),
+        [(0, 600), (600, 1800), (1800, 1800), (4000, 1800)],
+        ids=["lowest-unmet", "next-unmet", "all-met-at-the-highest", "beyond-all"],
+    )
+    def test_the_quiz_minimum_is_the_lowest_unmet_else_the_highest(
+        self, mock_site_context: Site, spent: int, expected: int
+    ) -> None:
+        course, timed, _plain = _timed_course()
+        _add_quiz(course, 10, order=2)
+        _add_quiz(course, 30, order=3)
+        registration, record = _cohort_member(course)
+        topic_progress(record, timed, learning_seconds=spent)
+
+        (detail,) = gather_learner_course_details(
+            record.learner, [registration], mock_site_context.pk
+        )
+
+        assert detail.quiz_minimum_seconds == expected
+
+    def test_a_recording_course_with_no_quiz_minimum_has_none(
+        self, mock_site_context: Site
+    ) -> None:
+        course, _timed, _plain = _timed_course()
+        _add_quiz(course, None, order=2)
+        registration, record = _cohort_member(course)
+
+        (detail,) = gather_learner_course_details(
+            record.learner, [registration], mock_site_context.pk
+        )
+
+        assert detail.quiz_minimum_seconds is None
+
+    def test_each_registration_reads_only_its_own_record(
+        self, mock_site_context: Site
+    ) -> None:
+        course, timed, _plain = _timed_course()
+        cohort_registration, cohort_record = _cohort_member(course)
+        own_registration, own_record = _own_registration(cohort_record)
+        topic_progress(cohort_record, timed, learning_seconds=100)
+        topic_progress(own_record, timed, learning_seconds=7)
+
+        details = gather_learner_course_details(
+            cohort_record.learner,
+            [cohort_registration, own_registration],
+            mock_site_context.pk,
+        )
+
+        assert [d.learning_seconds for d in details] == [100, 7]
+        assert [len(d.topic_learning_times) for d in details] == [1, 1]
+
+    def test_the_query_count_does_not_grow_with_the_number_of_recording_courses(
+        self, mock_site_context: Site, django_assert_max_num_queries
+    ) -> None:
+        first, first_timed, _plain = _timed_course()
+        first_registration, record = _cohort_member(first)
+        learner = record.learner
+        topic_progress(record, first_timed, learning_seconds=60)
+        with django_assert_max_num_queries(DETAIL_QUERY_BOUND):
+            gather_learner_course_details(
+                learner, [first_registration], mock_site_context.pk
+            )
+        registrations = [first_registration]
+        for number in range(3):
+            course, timed, _plain = _timed_course(f"Extra {number}")
+            registration = LearnerCourseRegistrationFactory(
+                learner=learner, course=course
+            )
+            own_record = ensure_course_progress_record(learner, course, registration)
+            topic_progress(own_record, timed, learning_seconds=60)
+            registrations.append(registration)
+
+        with django_assert_max_num_queries(DETAIL_QUERY_BOUND):
+            gather_learner_course_details(learner, registrations, mock_site_context.pk)
+
+
+@pytest.mark.django_db
+class TestGatherCourseDetailsForLearnersLearningTime:
+    def test_the_learners_table_leaves_the_learning_time_fields_at_their_defaults(
+        self, mock_site_context: Site
+    ) -> None:
+        course, timed, _plain = _timed_course()
+        _registration, record = _cohort_member(course)
+        topic_progress(record, timed, learning_seconds=60)
+
+        (detail,) = gather_course_details_for_learners(
+            _learners_as_the_table_loads_them([record.learner]), mock_site_context.pk
+        )[record.learner.pk]
+
+        assert (
+            detail.learning_seconds,
+            detail.quiz_minimum_seconds,
+            detail.topic_learning_times,
+        ) == (None, None, [])
+
+    def test_a_second_recording_course_adds_no_queries(
+        self, mock_site_context: Site, django_assert_max_num_queries
+    ) -> None:
+        first, first_timed, _plain = _timed_course()
+        _registration, record = _cohort_member(first)
+        topic_progress(record, first_timed, learning_seconds=60)
+        learners = _learners_as_the_table_loads_them([record.learner])
+        with django_assert_max_num_queries(DETAIL_QUERY_BOUND):
+            gather_course_details_for_learners(learners, mock_site_context.pk)
+
+        second, second_timed, _second_plain = _timed_course("Second")
+        second_registration = LearnerCourseRegistrationFactory(
+            learner=record.learner, course=second
+        )
+        second_record = ensure_course_progress_record(
+            record.learner, second, second_registration
+        )
+        topic_progress(second_record, second_timed, learning_seconds=60)
+        learners = _learners_as_the_table_loads_them([record.learner])
+
+        with django_assert_max_num_queries(DETAIL_QUERY_BOUND):
+            gather_course_details_for_learners(learners, mock_site_context.pk)

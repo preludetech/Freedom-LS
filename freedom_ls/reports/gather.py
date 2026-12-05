@@ -20,7 +20,7 @@ from uuid import UUID
 
 from django.utils import timezone
 
-from freedom_ls.content_engine.models import Topic
+from freedom_ls.content_engine.models import Course, Topic
 from freedom_ls.form_engine.models import (
     FREE_TEXT_QUESTION_TYPES,
     Form,
@@ -34,7 +34,12 @@ from freedom_ls.learner_management.models import (
     Learner,
     LearnerCourseRegistration,
 )
-from freedom_ls.learner_progress.models import CourseProgress
+from freedom_ls.learner_progress.learning_time import (
+    is_recording_course,
+    quiz_minimum_seconds,
+    topic_minimum_seconds,
+)
+from freedom_ls.learner_progress.models import CourseProgress, TopicProgress
 from freedom_ls.reports.at_risk import AT_RISK_RULES, LearnerDetailLike
 from freedom_ls.reports.config import config
 from freedom_ls.reports.indexes import (
@@ -87,6 +92,7 @@ from freedom_ls.reports.report_data import (
     ReportTooLargeError,
     SummaryRow,
     SummaryTable,
+    TopicLearningTime,
 )
 from freedom_ls.reports.statuses import ProgressStatus, progress_status
 
@@ -1022,6 +1028,7 @@ def gather_learner_course_details(
         ).values_list("id", "cohort_registration_id", "learner_registration_id")
     )
     catalogue, progress = _load_course_inputs(registrations, [learner.pk], site_id)
+    learning_times = _learning_time_by_record(registrations, record_id_by_registration)
     return [
         _build_course_detail(
             registration,
@@ -1029,9 +1036,87 @@ def gather_learner_course_details(
             catalogue,
             progress,
             now,
+            learning_times.get(record_id_by_registration.get(registration.pk)),
         )
         for registration in registrations
     ]
+
+
+@dataclasses.dataclass(frozen=True)
+class _LearningTime:
+    """What the Learner Courses tab shows about learning time for one record."""
+
+    learning_seconds: int
+    quiz_minimum_seconds: int | None
+    topic_learning_times: list[TopicLearningTime]
+
+
+def _quiz_minimum_to_show(course: Course, learning_seconds: int) -> int | None:
+    """The lowest quiz minimum the learner's total has not reached, else the
+    highest, else None. A course can hold several quizzes with different minimums,
+    and the next one still closed is the one an educator asks about."""
+    minimums = [
+        minimum
+        for item in course.collection_items_flat()
+        if isinstance(item.child, Form)
+        and (minimum := quiz_minimum_seconds(item.child)) is not None
+    ]
+    unmet = [minimum for minimum in minimums if minimum > learning_seconds]
+    if unmet:
+        return min(unmet)
+    return max(minimums, default=None)
+
+
+def _learning_time_by_record(
+    registrations: Sequence[LearnerCourseRegistration | CohortCourseRegistration],
+    record_id_by_registration: dict[UUID, UUID],
+) -> dict[UUID | None, _LearningTime]:
+    """The learning time of each record whose course records it, in one query.
+
+    A course that records nothing has no entry. Rows are listed in the course's
+    placement order; a row whose placement is null or no longer live goes last,
+    by title.
+    """
+    recording = {
+        registration.pk: registration.course
+        for registration in registrations
+        if registration.pk in record_id_by_registration
+        and is_recording_course(registration.course)
+    }
+    record_ids = [record_id_by_registration[pk] for pk in recording]
+    rows_by_record: dict[UUID, list[TopicProgress]] = defaultdict(list)
+    for row in TopicProgress.objects.filter(
+        course_progress_id__in=record_ids
+    ).select_related("topic"):
+        rows_by_record[row.course_progress_id].append(row)
+    result: dict[UUID | None, _LearningTime] = {}
+    for registration_pk, course in recording.items():
+        record_id = record_id_by_registration[registration_pk]
+        position: dict[UUID | None, int] = {
+            item.pk: index for index, item in enumerate(course.collection_items_flat())
+        }
+        rows = sorted(
+            rows_by_record[record_id],
+            key=lambda row: (
+                position.get(row.collection_item_id, len(position)),
+                row.topic.title if row.collection_item_id not in position else "",
+            ),
+        )
+        total = sum(row.learning_seconds or 0 for row in rows)
+        result[record_id] = _LearningTime(
+            learning_seconds=total,
+            quiz_minimum_seconds=_quiz_minimum_to_show(course, total),
+            topic_learning_times=[
+                TopicLearningTime(
+                    title=row.topic.title,
+                    learning_seconds=row.learning_seconds,
+                    minimum_seconds=topic_minimum_seconds(row.topic),
+                    completed_at=row.complete_time,
+                )
+                for row in rows
+            ],
+        )
+    return result
 
 
 def gather_course_details_for_learners(
@@ -1076,6 +1161,7 @@ def _build_course_detail(
     catalogue: CourseCatalogue,
     progress: ProgressIndex,
     now: datetime,
+    learning_time: _LearningTime | None = None,
 ) -> LearnerCourseDetail:
     items = catalogue.course_items[registration.course_id]
     retired_item_ids = catalogue.retired_item_ids_by_course[registration.course_id]
@@ -1141,4 +1227,11 @@ def _build_course_detail(
             for result in quiz_results
             if result.passed and result.form_id in passable_quiz_ids
         ),
+        learning_seconds=learning_time.learning_seconds if learning_time else None,
+        quiz_minimum_seconds=(
+            learning_time.quiz_minimum_seconds if learning_time else None
+        ),
+        topic_learning_times=learning_time.topic_learning_times
+        if learning_time
+        else [],
     )
