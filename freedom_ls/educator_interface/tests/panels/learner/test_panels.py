@@ -511,6 +511,56 @@ class TestLearnerCoursesPanel:
 
         assert tab_queries(4) <= tab_queries(1)
 
+    def _recording_course_record(self, *, minimum_minutes: int | None = 10):
+        course = CourseFactory(title="Timed course")
+        timed = TopicFactory(title="Timed topic", minimum_learning_minutes=10)
+        ContentCollectionItemFactory(
+            collection_object=course, child_object=timed, order=0
+        )
+        if minimum_minutes is not None:
+            quiz = quiz_form("Gated quiz", 50)
+            quiz.minimum_course_learning_minutes = minimum_minutes
+            quiz.save()
+            ContentCollectionItemFactory(
+                collection_object=course, child_object=quiz, order=1
+            )
+        return course_progress_record(course, UserFactory()), timed
+
+    def test_a_recording_course_shows_the_total_against_the_quiz_minimum(
+        self, logged_in_client
+    ):
+        record, timed = self._recording_course_record(minimum_minutes=30)
+        topic_progress(record, timed, learning_seconds=600)
+        learner = record.learner
+        client = logged_in_client(_org_admin(learner.organisation))
+
+        document = lxml.html.fromstring(
+            _courses_panel_html(client, learner.organisation.slug, learner)
+        )
+
+        headings = [th.text_content().strip() for th in document.cssselect("th")]
+        cells = [" ".join(td.text_content().split()) for td in document.cssselect("td")]
+        assert "Learning time" in headings
+        assert "10 minutes of 30 minutes" in cells
+
+    def test_a_learner_with_no_recording_course_sees_no_learning_time(
+        self, logged_in_client
+    ):
+        course = CourseFactory()
+        topic = TopicFactory()
+        ContentCollectionItemFactory(
+            collection_object=course, child_object=topic, order=0
+        )
+        record = course_progress_record(course, UserFactory())
+        topic_progress(record, topic, complete_time=timezone.now())
+        learner = record.learner
+        client = logged_in_client(_org_admin(learner.organisation))
+
+        text = _courses_panel(client, learner.organisation.slug, learner)
+
+        assert "Learning time" not in text
+        assert "Idle time" not in text
+
     def test_a_course_with_nothing_completed_says_so_once(self, logged_in_client):
         learner = LearnerFactory()
         course = CourseFactory(title="Algebra")
