@@ -60,9 +60,9 @@ tool or CI service: the project's runner file owns all of it. A blank key return
 The `Pre-test rebuild` key in the same section names a script the runner runs before the tests of
 `/sdd:finish_worktree`'s landing run.
 
-`/sdd:init` wires this plugin into a project (its own `enabledPlugins` key + `Skill(sdd:*)` permission +
-`.claude/sdd/` config). It expects the shared launcher artifacts (`claude.sh`, the `SessionStart` hook,
-the `.gitignore` `settings.local.json` line) to exist and does not create them.
+`/sdd:init` sets up this plugin's project configuration: its permission entries in
+`.claude/settings.json` and the `.claude/sdd/` config, which records where the plugin lives in its
+`Plugin directory` key.
 
 ### Agents (4)
 `sdd-worker` (Sonnet) — one non-interactive unit of fan-out work (research topic / review dimension /
@@ -93,8 +93,7 @@ spec directory, the screenshot source directory and an optional subfolder name (
 `Python with packages` command in `.claude/sdd/config.md` (`## Script Hooks`).
 
 ### Resources (9)
-`agent_memory_guidelines` — how agents treat memory; `launcher_editing` — how to edit `claude.sh`
-(with `<MAY_CREATE>` false: `sdd` adds its line to an existing launcher and never creates one); `domain_vocabulary` — use the project's existing words, and
+`agent_memory_guidelines` — how agents treat memory; `domain_vocabulary` — use the project's existing words, and
 declare any word that really is new. The project points at its own sources via
 `## Vocabulary Sources` in `.claude/sdd/config.md`; `writing_standard` — the rules every SDD artifact
 obeys; `commit_and_push` — the commit-and-push steps every artifact command ends with;

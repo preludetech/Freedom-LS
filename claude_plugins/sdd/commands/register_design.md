@@ -165,8 +165,8 @@ nobody mistakes it for an oversight.
 ## Step 4: Screenshot the design
 
 Delegate to `sdd:sdd-mechanic`: run `<script> "<spec-dir>"` and report its exit status and output.
-Resolve `PLUGINS_ROOT` by `claude_plugins/sdd/commands/init.md`'s "The `PLUGINS_ROOT` rule". The path is `<PLUGINS_ROOT>/claude_plugins/sdd/scripts/design_screenshots.sh`,
-written without a `./` prefix when `PLUGINS_ROOT` is `.`.
+The path is `<sdd>/scripts/design_screenshots.sh`, where `<sdd>` is
+the `Plugin directory` value under `## Plugin` in `.claude/sdd/config.md`.
 
 The script writes one PNG per artboard to `<spec-dir>/design_screenshots/`, named as `design.md`
 says. A blank artboard gets a `<path>: rendered blank` line and no PNG, and the run ends in a

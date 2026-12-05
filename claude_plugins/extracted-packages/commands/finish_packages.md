@@ -10,9 +10,8 @@ Runs on the host branch, before it lands. Pushing a package's main branch and it
 this command's job; it needs no further confirmation when the project's instructions authorise it,
 and asks first when they do not.
 
-`<scripts>` is `<PLUGINS_ROOT>/claude_plugins/extracted-packages/scripts`, where `PLUGINS_ROOT` is
-the value of the `PLUGINS_ROOT="…"` line in the project's `claude.sh`. When it is `.`, write the
-path with no `./` prefix so it matches the project's allow entries.
+`<scripts>` is `${CLAUDE_PLUGIN_ROOT}/scripts`. When it lies inside the project, write it relative to
+the project root with no `./` prefix, so it matches the project's allow entries.
 
 ## Step 1: Find the work to release
 
@@ -88,7 +87,7 @@ Delete the remote branch when `git -C <Repo> ls-remote origin refs/heads/<branch
 
 ## Step 7: Restore the environment and verify
 
-Run `uv sync`, so the environment holds the released copies in place of links to removed
+Once, after the last package is through its steps: run `uv sync`, so the environment holds the released copies in place of links to removed
 worktrees. Then, with the project environment's own interpreter:
 
 ```

@@ -42,11 +42,6 @@ conflicts on a pin, and how to register a package.
 | `pin_package.sh` | Rewrites one package's git ref in `pyproject.toml` and re-locks |
 | `check_package_pins.py` | Fails when an installed package is not the locked commit; `--landing` also fails on a pin that is not a release tag or a remaining paired worktree. Run with the project environment's own interpreter |
 
-### Resources (1)
-
-`launcher_editing` is the procedure for editing `claude.sh` (with `<MAY_CREATE>` false). It is a
-copy of the one each other plugin's init carries: diff them when you change one.
-
 ## Wiring a project
 
 1. Run `/xpkg:init`.

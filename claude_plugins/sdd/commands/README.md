@@ -28,10 +28,8 @@ Why it runs in this order: Step 3 waits for Step 2's commit because the new work
 
 ## Setting up a project
 
-Run `/sdd:init` once per project. It writes `.claude/sdd/config.md`, adds `.gitignore` lines, the launcher and the permission entries the commands need.
+Run `/sdd:init` once per project. It writes `.claude/sdd/config.md`, adds `.gitignore` lines and the permission entries the commands need. If `.claude/settings.json` is missing it creates it; the only stop is a settings file that is not valid JSON.
 
-- The first checks of the preflight (P1 to P3b) are stops, not warnings, so the command can never write `.claude/sdd/config.md` and a `.gitignore` line and then discover it cannot finish.
-- P3b checks the `--plugin-dir` arguments themselves because P1 and P2 are not enough. A project that predates the `claude_plugins/` layout already has a `claude.sh` and a `.claude/settings.json`, so file-existence checks pass, and the command would add its line to a launcher that still points at a plugin directory that no longer exists. With `<MAY_CREATE>` false the launcher edit skips L4 and cannot retire that argument, so the launcher would stay broken.
 - The script allow entries exist because the commands call the scripts by that path. Without them every call prompts, and a non-interactive agent returns `blocked`.
 - `worktree.baseRef: head` applies to every worktree Claude Code creates in the project. It branches a sub-agent's worktree from the current branch, so a batch worktree starts from the feature branch.
 - The `git worktree remove --force --force` entry is safe because the commands that use it build the name from the last path component of a `git worktree list` line, never from free text.

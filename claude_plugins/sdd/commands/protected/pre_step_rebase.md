@@ -65,18 +65,11 @@ Once it returns:
 - `ok` with commits made → push them: `git push`. The rebase already force-pushed the branch in
   Step 1, so this is a plain fast-forward on top of it.
 
-## The `PLUGINS_ROOT` rule
+## The plugin directory
 
-`PLUGINS_ROOT` is the relative path from the project root to the checkout holding
-`claude_plugins/`. Take the first that yields a value:
-
-1. The `PLUGINS_ROOT="…"` line in `claude.sh` at the project root.
-2. The `PLUGINS_ROOT="…"` line in any `.sh` under `.claude/*/scripts/` whose value is not
-   `__PLUGINS_ROOT__`. Two that disagree → `status: failed · reason: conflicting PLUGINS_ROOT
-   values`; stop.
-3. `.`.
-
-When it is `.`, write script paths with no `./` prefix, to match the project's allow entry.
+In every path in this helper, `claude_plugins/sdd` stands for
+the `Plugin directory` value under `## Plugin` in `.claude/sdd/config.md`. Write script paths as that value gives them, with no `./` prefix, to match the project's
+allow entry.
 
 ## After Step 2
 

@@ -94,6 +94,13 @@ configuration: `.claude/ds/config.md`, `.claude/sdd/config.md`, `.claude/xpkg/co
 spec or plan that asks a generic plugin to carry project knowledge is wrong, and the spec review,
 plan review and structure review reject it.
 
+A plugin never depends on how Claude Code was started. No plugin file reads, checks, creates or
+edits `claude.sh`, or checks how any plugin was loaded. An init command writes its own
+`.claude/<plugin>/` config, its own entries in `.claude/settings.json` and its own `.gitignore`
+lines, and creates or fixes what is missing instead of stopping. A plugin finds its own files
+through `${CLAUDE_PLUGIN_ROOT}` or a key in its own `config.md`.
+`tests/test_plugins_ignore_the_launcher.py` enforces the first rule.
+
 `sdd` is copied into projects that share none of our tools. It names no test runner, test command,
 language tool, framework, CI service or other plugin's path. It reaches each of those through a
 hook key in `.claude/sdd/config.md` that points at a file another plugin or the project owns.

@@ -6,13 +6,13 @@ carries **zero product-specific domain knowledge** and depends on no other plugi
 conventions (multi-tenant / site-aware models, registration, markdown content, brand, etc.) belong in a
 separate downstream plugin that layers thin overlay skills on top of the `ds` skills here.
 
-Manifest name: `ds`. Namespace: `/ds:*`, `Skill(ds:*)`. `enabledPlugins` key: `ds`.
+Manifest name: `ds`. Namespace: `/ds:*`, `Skill(ds:*)`.
 
 > This is the only plugin here whose directory (`django-stack/`) differs from its manifest name
 > (`ds`). Every identifier Claude Code derives — the skill/command namespace, the agent prefix, the
-> `mcp__plugin_ds_playwright__*` tool names, and the `enabledPlugins` key — comes from the **manifest
-> name**, never the directory. Use `django-stack` only in filesystem paths (`--plugin-dir`,
-> `claude_plugins/django-stack/`).
+> `mcp__plugin_ds_playwright__*` tool names — comes from the **manifest
+> name**, never the directory. Use `django-stack` only in filesystem paths
+> (`claude_plugins/django-stack/`).
 
 ## Per-project config
 
@@ -42,13 +42,9 @@ Top level: `init`, `commit`, `app_map`, `catchup`, `make_github_issue`, `rebase_
 `placeholder_page`.
 `periodic/`: `README`, `dependabot_prs`.
 
-`/ds:init` wires up `ds` and, when they are missing, creates the generic plugin-neutral artifacts any
-Claude Code project needs: a root `claude.sh` launcher (starting with the `django-stack` `--plugin-dir`
-flag + `$CLAUDE_PLUGINS_LOADED`), the `SessionStart` hook, and the `.gitignore` `settings.local.json`
-line. `claude.sh` is a shared file — `ds:init` only ensures its own `--plugin-dir` line and leaves any
-other plugin's line untouched, so if other plugins are installed their inits add their own lines the
-same way. It also migrates artifacts an older init baked in: the `$FLS_PLUGIN` sentinel, the
-`FLS_PATH` variable, and pre-split header comments in `.claude/ds/scripts/*.sh`.
+`/ds:init` sets up the project's `ds` configuration: its permissions in `.claude/settings.json`, the
+`.claude/ds/` config, the wrapper scripts and its `.gitignore` lines. It also migrates wrapper
+scripts an older init generated.
 
 ### Agents (1)
 `code-reviewer` — a generic Python/Django/HTMX reviewer. Its persistent memory lives at
@@ -65,10 +61,9 @@ whichever worktree commits), plus the hook scripts under `scripts/hooks/` (`ruff
 `admin_standard`, `admin_unfold`, `admin_guardian`, `alpine_csp_build`, `alpine_no_csp`, `factory_boy`,
 `frontend_styling`, `templates_and_cotton`, `testing`, `test_tiers`, `playwright-testing`, `qa_diff_scoping`, `agent_memory_guidelines`
 (a self-contained copy — duplicated here because `${CLAUDE_PLUGIN_ROOT}` is per-plugin and
-`code-reviewer` reads it), plus `launcher_editing` and `wrapper_script_migration` — the two procedures
-`/ds:init` follows, duplicated into each plugin that edits `claude.sh` or ships wrapper scripts, for
-the same per-plugin-root reason. Apart from a parameter table at the top, the copies are identical;
-diff them when you change one.
+`code-reviewer` reads it), plus `wrapper_script_migration`, the procedure `/ds:init` follows,
+duplicated into each plugin that ships wrapper scripts for the same reason. Apart from a parameter
+table at the top, the copies are identical; diff them when you change one.
 
 Config-driven resources come in mutually-exclusive sets, and the owning skill routes to exactly one:
 `admin_standard` **or** `admin_unfold` (plus `admin_guardian` only when enabled), and
@@ -82,7 +77,7 @@ server), `.lsp.json` (Pyright).
 
 ### Templates
 `ds:init` ships `templates/settings.json` (the generic permission baseline + the `SessionStart` hook)
-and `templates/wrapper_scripts/` (`claude.sh` launcher plus `find_available_port.sh`, `db_clear.sh`,
+and `templates/wrapper_scripts/` (`find_available_port.sh`, `db_clear.sh`,
 `kill_runserver.sh`).
 
 ## Why it works this way

@@ -1,5 +1,9 @@
 # SDD Plugin Configuration
 
+## Plugin
+
+- Plugin directory: claude_plugins/sdd
+
 ## Worktree Scripts
 
 - Setup script: .claude/fls-dev/scripts/install_dev.sh

@@ -22,8 +22,7 @@ Never run this on a directory this plugin does not own, and never on a file outs
 Read the whole file, then pick exactly one classification:
 
 - **Managed**: the basename is one of this plugin's template names in
-  `${CLAUDE_PLUGIN_ROOT}/templates/wrapper_scripts/` (excluding `claude.sh`, which the launcher
-  procedure owns), **and** the file contains a line matching `^PLUGIN_DIR=`. Migrate it: Steps B–D.
+  `${CLAUDE_PLUGIN_ROOT}/templates/wrapper_scripts/`, **and** the file contains a line matching `^PLUGIN_DIR=`. Migrate it: Steps B–D.
 - **User-authored**: anything else, including any file whose basename is not one of this plugin's
   template names and any template-named file with no `PLUGIN_DIR=` line. **Make no edit at all.**
   Report: "`<path>` — left alone (not a generated wrapper)."
@@ -95,11 +94,11 @@ and comment that no rule names, in its existing order.
    # === Base setup ===
    ```
 
-6. **Placeholder.** Replace every literal `__PLUGINS_ROOT__` with the `PLUGINS_ROOT` value resolved
-   in preflight.
+6. **Placeholder.** Replace every literal `__PLUGINS_ROOT__` with the `PLUGINS_ROOT` value the init
+   command derived from this plugin's own directory.
 
 7. **Value check: report, never overwrite.** After rules 1 and 6, if a `PLUGINS_ROOT="…"` assignment
-   exists in the managed region and its value differs from the preflight-resolved value, **leave it
+   exists in the managed region and its value differs from that value, **leave it
    as it is** and report the difference as an outstanding user decision. A deliberately-set value is
    not a defect. If no `PLUGINS_ROOT=` assignment exists at all, insert
    `PLUGINS_ROOT="<resolved value>"` on its own line immediately above the `SCRIPT_DIR=` line, or if
@@ -145,7 +144,7 @@ three hold:
 
 **Which template is "the matching shipped template".** The one whose basename matches, in the
 `templates/wrapper_scripts/` of **whichever plugin owns that basename**, found by looking across
-`<PLUGINS_ROOT>/claude_plugins/*/templates/wrapper_scripts/`. That is usually this plugin, but a
+`${CLAUDE_PLUGIN_ROOT}/../*/templates/wrapper_scripts/`. That is usually this plugin, but a
 legacy directory can hold another plugin's wrapper, and judging it against this plugin's parameters
 would compare it to a file that does not exist. **Apply rules 1-6 with that owner's parameter table
 too**, not this copy's. Otherwise rule 4 emits this plugin's `PLUGIN_DIR` target, the comparison can

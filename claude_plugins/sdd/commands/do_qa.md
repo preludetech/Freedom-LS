@@ -101,8 +101,8 @@ Playwright. A single denied sibling cancels the entire batch — losing all resu
 
 **3b. Never run a raw recursive force-delete directly.** Deletions go through the `sdd` scripts
 (`claude_plugins/sdd/scripts/qa_cleanup.sh`, `claude_plugins/sdd/scripts/delete_sdd_work_files.sh`).
-When `PLUGINS_ROOT`, resolved by the rule in `init.md`, is not `.`, every
-`claude_plugins/sdd/scripts/` path in this command takes the prefix `<PLUGINS_ROOT>/`.
+In every path in this command, `claude_plugins/sdd` stands for
+the `Plugin directory` value under `## Plugin` in `.claude/sdd/config.md`.
 The `security-guard` PreToolUse hook blocks a raw recursive removal (`rm` plus a recursive flag plus
 a force flag) and would stall the batch. Describe such a delete in prose; never write the literal
 flag string into a file.

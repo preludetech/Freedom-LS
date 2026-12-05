@@ -1,8 +1,7 @@
 ## Step 3: Upstream-change scan
 
-Resolve `PLUGINS_ROOT` by "The `PLUGINS_ROOT` rule" in
-`claude_plugins/sdd/commands/protected/pre_step_rebase.md`. The script is
-`<PLUGINS_ROOT>/claude_plugins/sdd/scripts/upstream_change_scan.sh`.
+The script is `<sdd>/scripts/upstream_change_scan.sh`, where `<sdd>` is
+the `Plugin directory` value under `## Plugin` in `.claude/sdd/config.md`.
 
 ```
 mkdir -p .sdd-work

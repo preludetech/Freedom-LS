@@ -10,6 +10,4 @@ During a rebase `theirs` is the branch's side and `ours` is main's.
 2. `<own-spec-dir>/` → theirs
 3. `spec_dd/` → ours
 
-When `PLUGINS_ROOT`, resolved by `claude_plugins/sdd/commands/protected/pre_step_rebase.md`'s
-"`PLUGINS_ROOT` rule", is not `.`, the `claude_plugins/sdd/scripts/` path in entry 1 takes the
-prefix `<PLUGINS_ROOT>/`.
+In entry 1, `claude_plugins/sdd` stands for the `Plugin directory` value under `## Plugin` in `.claude/sdd/config.md`.

@@ -7,101 +7,36 @@ allowed-tools: Read, Write, Edit, Bash, Glob
 
 Set up the `sdd` Claude Code plugin for this project.
 
-## Two rules that override every step below
+Every step adds what is missing and keeps what is there: an existing value, entry, comment or line
+stays as it is. A second run changes nothing.
 
-**Nothing is written before Step 0 finishes.** Step 0 performs every check that can abort this
-command. If Step 0 returns STOP, print the reason and the fix and end: the project is byte-for-byte
-untouched, so re-running after the fix is always safe. No step after Step 0 may abort: from Step 1
-onward, a problem is *reported as an outstanding action*, never raised as a bail-out.
+`<plugin>` is `${CLAUDE_PLUGIN_ROOT}`, written relative to the project root when it lies inside the
+project (no `./` prefix), otherwise absolute.
 
-**Nothing is force-deleted.** No step may pass `-f` to `git rm`, `-f`/`-r` to `rm`, or `--force` to
-any command.
+## Step 1: Merge the `sdd` permissions
 
-## Scope and hard requirements
+If `.claude/settings.json` is absent, create it holding `{}`. If it exists and does not parse as
+JSON, name the parse error and stop: the user fixes the JSON and re-runs. Change the file's own
+parsed object and write it back; every key and entry this step does not name stays as it is.
 
-`sdd:init` is **plugin-bootstrap only.** It changes only **its own** keys and lines. The
-plugin-neutral artifacts (the `claude.sh` skeleton, the `SessionStart` hook, the
-`.claude/settings.local.json` line in `.gitignore`) belong to whatever initialised the project's
-shared Claude Code setup: Step 0 requires them and otherwise reports on them.
-
-- **`.claude/settings.json`**: merge, don't replace. Mutate the file's own parsed object and write
-  it back, never rebuild it from a template. Add only `Skill(sdd:*)`, `"sdd": true` under
-  `enabledPlugins`, the `worktree` setting and the allow entries Step 1 names; never another
-  plugin's key. **"Missing" means no byte-identical string is already in the list**, never "no
-  entry semantically covers this". Never remove an allow entry. **Never touch `hooks`.**
-- **`.claude/sdd/config.md`**: create when absent, otherwise extend (add any key the default
-  defines but the file lacks; preserve every existing value, comment and ordering).
-- **`.gitignore`**: append only the `.claude/sdd/config.local.md` and `.claude/worktrees/` lines.
-  Never remove or reorder, and never touch the `.claude/settings.local.json` line.
-- **`claude.sh`**: add only the `sdd` `--plugin-dir` line, never another plugin's.
-
-## The `PLUGINS_ROOT` rule
-
-This section is shared with every other plugin's init, except the directory name in step 4 and any
-legacy variable name a plugin's own migration still accepts. Edit all copies together.
-
-`PLUGINS_ROOT` is the relative path **from the project root** to the checkout that holds
-`claude_plugins/`. It is baked into `claude.sh` and every wrapper script so they can find the plugin
-directory at runtime. Resolve it in this order, stopping at the first step that yields a value.
-**Never prompt the user. Never guess a project-specific path.**
-
-1. **The launcher wins.** If `claude.sh` exists at the project root and contains a line matching
-   `^PLUGINS_ROOT="(.*)"$`, the captured value is `PLUGINS_ROOT`.
-2. **A wrapper script is the second source.** Otherwise, if any `.sh` under `.claude/*/scripts/`
-   contains a line matching `^PLUGINS_ROOT="(.*)"$` whose value is not the literal
-   `__PLUGINS_ROOT__`, and every such line agrees, use that value. If two disagree, **STOP** and
-   print both, because a project cannot have two plugin roots.
-3. **Otherwise the value is `.`**, the project root itself holding `./claude_plugins/`. This is the
-   only default and the only candidate any init offers. **No init names a second candidate or an
-   example path**: a hint present in one init and absent from another is how two inits come to bake
-   different values into the same project.
-4. **Validate before use.** Confirm `<PLUGINS_ROOT>/claude_plugins/sdd/` exists, relative to
-   the project root. If it does not, **STOP** without writing anything:
-
-   > Cannot find `claude_plugins/sdd/` under `PLUGINS_ROOT="<value>"`. Set `PLUGINS_ROOT` in
-   > `claude.sh` to the relative path from the project root to the checkout that holds
-   > `claude_plugins/`, then re-run this command. Nothing has been changed.
-
-5. **Record it.** Every later step uses this one value. No step re-derives or substitutes it.
-
-## Step 0: Preflight — read everything, write nothing
-
-Use only `Read`, `Glob`, and read-only `Bash`. Do not create, modify, move, delete, or `chmod`
-anything in this step or before it completes.
-
-| # | Check | Verdict |
-|---|---|---|
-| P1 | `claude.sh` exists at the project root | **STOP** → "`/sdd:init` adds its `--plugin-dir` line to an existing launcher and never creates one. Create the launcher and `.claude/settings.json` with whatever initialises this project's shared Claude Code setup, then re-run `/sdd:init`. Nothing has been changed." |
-| P2 | `.claude/settings.json` exists | **STOP** → same message. The base settings file is shared; this command will not create a partial one. |
-| P3 | It parses as JSON | **STOP** → "hand-fix the JSON, then re-run. Nothing has been changed." |
-| P3b | Every `--plugin-dir` argument in `claude.sh` has a path containing the segment `/claude_plugins/` | **STOP** → "the launcher still points at a plugin directory outside `claude_plugins/`, and `/sdd:init` cannot repair it. Fix the launcher first, then re-run `/sdd:init`. Nothing has been changed." |
-| P4 | Resolve `PLUGINS_ROOT` by the rule above, including its step-4 validation | **STOP** if invalid |
-| P5 | Classify `claude.sh` per rule **L0** of `${CLAUDE_PLUGIN_ROOT}/resources/launcher_editing.md` | **STOP** if it has zero, or more than one, non-comment line invoking `claude` (P1 already stopped on an absent file) |
-| P6 | `SessionStart` hook present and checking `$CLAUDE_PLUGINS_LOADED` | **WARN** → "add or migrate it by hand, or with whatever owns the launcher" |
-| P7 | `.claude/settings.local.json` listed in `.gitignore` | **WARN** → "add it by hand, or with whatever owns the launcher" |
-| P8 | `git status --porcelain --` on `claude.sh` and `.claude/settings.json` | **WARN** if dirty |
-
-## Step 1: Merge the `sdd` permission and enabledPlugins key
+A relative `<plugin>` puts the script entries of item 2 in `.claude/settings.json`. An absolute one
+is machine-specific, so they go in `.claude/settings.local.json`, without the `./` form.
 
 1. Add `"Skill(sdd:*)"` to `permissions.allow` if absent (never duplicate).
 2. For every `.sh` under `${CLAUDE_PLUGIN_ROOT}/scripts/`, add these three `allow` entries if
-   absent, with `<path>` = `<PLUGINS_ROOT>/claude_plugins/sdd/scripts/<name>.sh` and no `./`
-   prefix on `<path>` when `PLUGINS_ROOT` is `.`:
+   absent, with `<path>` = `<plugin>/scripts/<name>.sh`:
    - `Bash(<path>:*)`
    - `Bash(bash <path>:*)`
    - `Bash(./<path>:*)`
 
    "Absent" means no byte-identical string is already in the list. Never remove or rewrite an
    entry here. For each Python script the commands call by name (`measure_prompt_size.py`, `check_diagrams.py`), add
-   `Bash(python3 <PLUGINS_ROOT>/claude_plugins/sdd/scripts/<name>.py:*)` if absent, with no `./`
-   prefix on the path when `PLUGINS_ROOT` is `.`. Same absent rule; same reason.
+   `Bash(python3 <plugin>/scripts/<name>.py:*)` if absent. Same absent rule.
 3. Merge `"worktree": {"baseRef": "head"}` at the top level of `.claude/settings.json` when the
    `worktree` key is absent; never overwrite an existing `worktree` object.
 4. Add these `allow` entries if absent: `Bash(git worktree list*)`,
    `Bash(git worktree remove --force --force .claude/worktrees/*)`, `Bash(git cherry-pick *)`.
-5. Add `"sdd": true` to `enabledPlugins`. Do not add or remove another plugin's key.
-6. Do not touch `hooks`.
-7. Write the mutated object back and report what changed.
+5. Write the mutated object back and report what changed.
 
 ## Step 2: Create or extend `.claude/sdd/config.md`
 
@@ -113,6 +48,10 @@ anything in this step or before it completes.
 
    ```markdown
    # SDD Plugin Configuration
+
+   ## Plugin
+
+   - Plugin directory:
 
    ## Worktree Scripts
 
@@ -198,6 +137,9 @@ anything in this step or before it completes.
 
    -
    ```
+
+   **Plugin directory** is where this plugin lives; the commands and resources read it to find
+   the plugin's scripts and files. Step 2a sets it.
 
    A **Setup script** (read by `protected/start_worktree.md`) runs when a worktree is created (dependency install, per-branch dev DB,
    migrations, seed data); a **Teardown script** (read by `finish_worktree.md`) runs when one is finished (e.g. dropping that DB).
@@ -311,28 +253,27 @@ anything in this step or before it completes.
    default. Preserve every existing value, comment, and ordering.
 4. Tell the user in the summary to fill in the paths and the vocabulary sources themselves.
 
+## Step 2a: Record the plugin directory
+
+Set `Plugin directory` under `## Plugin` to `<plugin>`. A relative `<plugin>` goes in
+`.claude/sdd/config.md`. An absolute one is machine-specific: leave the key in `config.md` as it
+is and write the `## Plugin` section with the absolute value to `.claude/sdd/config.local.md`,
+creating that file when absent.
+
+Done when the key holds `<plugin>` in one of the two files.
+
 ## Step 3: Update `.gitignore`
 
 1. If `.claude/sdd/config.local.md` is not listed, add it.
 2. If `.claude/worktrees/` is not listed, add it.
-3. Do **not** add the `.claude/settings.local.json` line; that one is shared and not `sdd`'s to add.
+## Step 4: Validate the setup
 
-## Step 4: Ensure the `sdd` `--plugin-dir` line
-
-Follow `${CLAUDE_PLUGIN_ROOT}/resources/launcher_editing.md`, using the P5 classification and the
-resolved `PLUGINS_ROOT`. With `<MAY_CREATE>` false this runs L2, L3, L5 and L7 only: it normalises
-the launcher shape, guarantees `PLUGINS_ROOT` exists before any line expands it, and ensures exactly
-one `sdd` `--plugin-dir` line. It never creates the launcher, retires another plugin's argument, or
-touches the sentinel. Write the launcher as **one atomic file replacement**, not a sequence of
-in-place edits.
-
-## Step 5: Validate the setup
-
-1. `sdd` is in `enabledPlugins`, and `.claude/settings.json` is valid JSON.
+1. `.claude/settings.json` is valid JSON.
 2. `Skill(sdd:*)` is in `permissions.allow`, and so are the three entries from Step 1 item 2 for
    every `.sh` under `${CLAUDE_PLUGIN_ROOT}/scripts/`, plus the `python3` entry from Step 1 item 2
    for each Python script the commands call by name.
-3. `.claude/sdd/config.md` has a `## Worktree Scripts` section with the `Setup script`,
+3. `Plugin directory` holds a directory that exists, and `.claude/sdd/config.md` has a
+   `## Worktree Scripts` section with the `Setup script`,
    `Teardown script`, `Parallel batches`, `Memory capacity`, `Batch memory (MB)` and `Worker memory (MB)` keys (blank values are valid).
 4. `.claude/sdd/config.md` has a `## Rebase Hooks` section with both `Rebase command` and
    `Front-end check` keys (blank values are valid).
@@ -354,20 +295,12 @@ in-place edits.
 11. `.claude/sdd/config.md` has a `## Rule Files` section (an empty list is valid).
 12. `.claude/sdd/config.md` has a `## Vocabulary Sources` section (an empty list is valid).
 13. `.claude/sdd/config.local.md` and `.claude/worktrees/` are listed in `.gitignore`.
-14. `<PLUGINS_ROOT>/claude_plugins/sdd/` exists.
-15. `claude.sh` contains exactly **one** `--plugin-dir` line whose final path segment is `sdd`, and
-   that line expands `$PLUGINS_ROOT` only if a `PLUGINS_ROOT=` assignment exists in the file.
-16. Every `--plugin-dir` path in `claude.sh` resolves to a directory that exists.
-17. `hooks` in `.claude/settings.json` is unchanged from before this command ran.
-18. `worktree.baseRef` is present in `.claude/settings.json`, and so are the three entries from
+14. `worktree.baseRef` is present in `.claude/settings.json`, and so are the three entries from
    Step 1 item 4.
-19. Report every issue found.
+15. Report every issue found.
 
-## Step 6: Summary and outstanding actions
+## Step 5: Summary and outstanding actions
 
-Print what was done, then the outstanding actions: every Step 0 WARN, anything Step 5 flagged,
+Print what was done, then the outstanding actions: anything Step 4 flagged,
 and each worktree setting, allow entry or ignore line that was not merged. Point the user at
 `.claude/sdd/config.md` to fill in every blank key above and to list the project's Vocabulary Sources.
-
-If `claude.sh` has no `--plugin-dir` line whose final segment is `productivity`, list
-`run /productivity:init` as an outstanding action. This command never adds that line.

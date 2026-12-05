@@ -7,9 +7,8 @@ allowed-tools: Bash, Read
 `<package>` is a `###` heading under `## Packages` in `.claude/xpkg/config.md`. With no argument,
 run `packages.py list`: one package is the argument; several, ask which.
 
-`<scripts>` is `<PLUGINS_ROOT>/claude_plugins/extracted-packages/scripts`, where `PLUGINS_ROOT` is
-the value of the `PLUGINS_ROOT="…"` line in the project's `claude.sh`. When it is `.`, write the
-path with no `./` prefix so it matches the project's allow entries.
+`<scripts>` is `${CLAUDE_PLUGIN_ROOT}/scripts`. When it lies inside the project, write it relative to
+the project root with no `./` prefix, so it matches the project's allow entries.
 
 ## Step 1: Create and link
 

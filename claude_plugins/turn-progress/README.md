@@ -57,7 +57,7 @@ A running shell command's output is not reachable from a mod (the engine runs th
 
 ## Loading it
 
-`claude.sh` passes `--plugin-dir claude_plugins/turn-progress`, so a session started with `./claude.sh` has it. A session started another way can add the flag by hand.
+It loads like any other plugin in `claude_plugins/`: point Claude Code at `claude_plugins/turn-progress` when starting a session.
 
 `.claude-plugin/types/` is written by the engine on each load and is gitignored.
 

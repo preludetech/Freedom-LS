@@ -28,8 +28,8 @@ Every fix that changes what a page shows is screenshotted and looked at before i
   With the rule files they hold the current design, as Rule 5 of
   `claude_plugins/sdd/commands/do_qa.md` says.
 
-When `PLUGINS_ROOT`, resolved by the rule in `init.md`, is not `.`, every `claude_plugins/sdd/`
-path in this command takes the prefix `<PLUGINS_ROOT>/`.
+In every path in this command, `claude_plugins/sdd` stands for
+the `Plugin directory` value under `## Plugin` in `.claude/sdd/config.md`.
 
 Every `Agent` spawn is a solo call, except the Step 2 research fan-out, which goes out in one
 message. Pass agents file paths and short fields, never report bodies or page content.

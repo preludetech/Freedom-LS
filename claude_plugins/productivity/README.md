@@ -19,15 +19,9 @@ Manifest name: `productivity`. Namespace: `/productivity:*`, `Skill(productivity
 
 `init` wires this plugin into a project.
 
-### Resources (1)
-
-`launcher_editing` is the procedure for editing `claude.sh` (with `<MAY_CREATE>` false:
-`productivity` adds its line to an existing launcher and never creates one).
-
 Depends on no other plugin.
 
 ## Loading
 
-Run `/productivity:init`. It merges the `Skill(productivity:*)` permission and the
-`"productivity": true` `enabledPlugins` key into `.claude/settings.json`, and adds this plugin's
-`--plugin-dir` line to the project's `claude.sh`.
+Run `/productivity:init`. It adds the `Skill(productivity:*)` permission to
+`.claude/settings.json`.

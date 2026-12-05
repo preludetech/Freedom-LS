@@ -1,0 +1,45 @@
+"""No plugin depends on how Claude Code was started.
+
+A plugin that is running is loaded. Its files never read, check, create or edit the project's
+launcher script, so the launcher can be renamed or deleted and the plugins loaded another way.
+"""
+
+from __future__ import annotations
+
+import re
+from pathlib import Path
+
+import pytest
+
+pytestmark = pytest.mark.dev_tooling
+
+REPO_ROOT = Path(__file__).resolve().parents[1]
+PLUGINS = REPO_ROOT / "claude_plugins"
+TEXT_SUFFIXES = frozenset({".md", ".py", ".sh", ".js", ".json"})
+
+BANNED = {
+    "the launcher script": re.compile(r"claude\.sh"),
+    "a plugin-loading flag": re.compile(r"--plugin-dir"),
+    "the launcher's sentinel variable": re.compile(r"CLAUDE_PLUGINS_LOADED"),
+}
+
+
+def _plugin_files() -> list[Path]:
+    return sorted(
+        path
+        for path in PLUGINS.rglob("*")
+        if path.is_file() and path.suffix in TEXT_SUFFIXES
+    )
+
+
+@pytest.mark.parametrize("label", sorted(BANNED))
+def test_no_plugin_file_names(label: str) -> None:
+    pattern = BANNED[label]
+    offenders = [
+        f"{path.relative_to(REPO_ROOT)}:{number}"
+        for path in _plugin_files()
+        for number, line in enumerate(path.read_text().splitlines(), start=1)
+        if pattern.search(line)
+    ]
+
+    assert offenders == [], f"{label} is named in: {offenders}"

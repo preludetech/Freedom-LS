@@ -6,9 +6,8 @@ allowed-tools: Bash, Read
 Makes the locked copy of each package match its paired worktree, so every copy of this branch that
 runs the locked copy, the remote test run included, gets the same package code.
 
-`<scripts>` is `<PLUGINS_ROOT>/claude_plugins/extracted-packages/scripts`, where `PLUGINS_ROOT` is
-the value of the `PLUGINS_ROOT="…"` line in the project's `claude.sh`. When it is `.`, write the
-path with no `./` prefix so it matches the project's allow entries.
+`<scripts>` is `${CLAUDE_PLUGIN_ROOT}/scripts`. When it lies inside the project, write it relative to
+the project root with no `./` prefix, so it matches the project's allow entries.
 
 ## Step 1: Find the paired worktrees
 

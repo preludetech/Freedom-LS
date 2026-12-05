@@ -27,8 +27,7 @@ screen-reader-only span or a table inside a horizontal scroll region is not over
 `async (page) => { await page.context().addInitScript({ path: '<PROJECT_ROOT>/claude_plugins/sdd/resources/qa_layout_probe.js' }); }`
 
 Every page the browser opens from then on defines `window.__qaLayoutProbe`, so navigate to the
-first page under test **after** this call. When `PLUGINS_ROOT` is not `.`, the path takes the
-`<PLUGINS_ROOT>/` prefix as in Rule 3b.
+first page under test **after** this call. The path follows Rule 3b's `Plugin directory` reading.
 
 **Per-run capture check (mandatory):** the Playwright MCP server is unpinned, so its
 behaviour can change between runs. Right after loading the probe, take one no-`filename` screenshot
