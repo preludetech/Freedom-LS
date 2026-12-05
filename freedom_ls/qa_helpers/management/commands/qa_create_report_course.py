@@ -26,6 +26,7 @@ Usage:
         --num-items 30 --num-quizzes 12 --questions-per-quiz 6
 """
 
+from collections.abc import Sequence
 from typing import cast
 
 import djclick as click
@@ -38,7 +39,12 @@ from freedom_ls.content_engine.factories import (
     CourseFactory,
     TopicFactory,
 )
-from freedom_ls.content_engine.models import ContentCollectionItem, Course, Topic
+from freedom_ls.content_engine.models import (
+    ContentCollectionItem,
+    Course,
+    CoursePart,
+    Topic,
+)
 from freedom_ls.form_engine.factories import (
     FormFactory,
     FormPageFactory,
@@ -325,9 +331,13 @@ def _get_or_create_quiz(
     return form
 
 
-def _lay_out_course(course: Course, plan: list[Topic | Form], site: Site) -> None:
-    """Attach every planned item to the course at its planned order (idempotent)."""
-    course_ctype = ContentType.objects.get_for_model(Course)
+def _lay_out_course(
+    course: Course | CoursePart,
+    plan: Sequence[Topic | Form | CoursePart],
+    site: Site,
+) -> None:
+    """Attach every planned item to the course or part at its planned order (idempotent)."""
+    course_ctype = ContentType.objects.get_for_model(course)
     existing = {
         (link.child_type_id, link.child_id): link
         for link in ContentCollectionItem.objects.filter(
