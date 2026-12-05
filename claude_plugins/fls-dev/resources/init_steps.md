@@ -46,6 +46,11 @@ non-blank key and a non-empty list stay exactly as they are.
 - `Upgrade notes: fls-dev:update_upgrade_notes`
 - `Product docs: fls-dev:update_product_docs`
 - `Course-author plugin: fls-dev:update_claude_plugin_fls_content`
+- `User manual: user-docs:update_user_manual`
+
+The `User manual` bullet is the one exception to the non-empty-list rule: append it when no bullet
+there names `user-docs:update_user_manual`, whatever else the list holds, and whether or not
+`/user-docs:init` has run. Step 3 tells the owner what to run.
 
 `## QA Hooks`
 
@@ -78,3 +83,39 @@ non-blank key and a non-empty list stay exactly as they are.
 - `fls-dev:playwright-tests`
 
 Done when each key and list above holds that value or the one it already had.
+
+## 3. Fill the user-docs config
+
+Without `.claude/user-docs/config.md`, list "run `/user-docs:init`, then `/fls-dev:init` again" as
+an outstanding action and skip this step. Never read or write `.claude/user-docs/config.local.md`.
+
+A blank key takes the value below. `Audiences` takes its bullets only when the list is empty. A
+non-blank key stays as it is.
+
+| Key | Value |
+| --- | --- |
+| `Manual directory` | `docs/user_manual` |
+| `Base branch` | `main` |
+| `Audiences` | `learner \| Learner \| People taking courses: finding their courses, working through content, tracking progress and messaging.`, `educator \| Educator \| Staff who run cohorts: following learners' progress, sending messages and managing registrations.`, `admin \| Administrator \| People who set up and look after the learning system: sites, users, content and settings.` (one bullet each, `-` then the three fields separated by ` | `) |
+| `Flow map` | `.claude/user-docs/flows.md` |
+| `Playwright MCP` | `mcp__plugin_ds_playwright__` |
+| `Screenshot directory` | `qa-screenshots` |
+| `Port finder` | `.claude/ds/scripts/find_available_port.sh` |
+| `Dev server start` | `uv run --directory <PROJECT_ROOT> python manage.py runserver <PORT>` |
+| `Dev server stop` | `.claude/ds/scripts/kill_runserver.sh <PORT>` |
+| `Base URL` | `http://127.0.0.1:<PORT>` |
+| `Screenshot prep` | the `Screenshot prep` sentence under `## QA Hooks` in `.claude/sdd/config.md`, then "; hide `#debug-branch-badge`" |
+| `Image compressor` | `<plugins>/sdd/scripts/compress_screenshots.sh --max-kb <KB> <DIR>` |
+| `Image size limit (KB)` | `1024` |
+| `Data helper` | `sdd:qa-data-helper \| <plugin>/resources/qa_data_helper.md` |
+| `Page sources guide` | `<plugin>/resources/user_manual_page_sources.md` |
+| `Vocabulary` | `<plugin>/skills/domain-glossary/SKILL.md` |
+| `Commit command` | `git commit` |
+| `Idea folder` | `spec_dd/1. next` |
+| `Idea standard` | `<plugins>/sdd/resources/idea_standard.md` |
+| `Upstream name`, `Upstream path`, `Bug classification` | A concrete project only, recognised by a `submodules/Freedom-LS` entry in `.gitmodules`: `FreedomLS`, `submodules/Freedom-LS`, `<plugin>/resources/user_manual_bug_classification.md`. Blank in FLS itself. |
+
+Report the `User manual` Documentation Hooks bullet and the keys this step filled.
+
+Done when every key above holds its value or the one it already had, or the outstanding action is
+listed.
