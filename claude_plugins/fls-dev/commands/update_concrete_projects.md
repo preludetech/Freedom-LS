@@ -342,7 +342,7 @@ Once per project per run, find concrete-project code that belongs in FLS and put
 **Worker.** One `sdd:sdd-worker` per project, spawned straight after `## Reading the project list`, writing `.sdd-work/update_concrete_pullin_<project>.md`. The brief states:
 
 - the project root;
-- the read set: `apps/`, `templates/`, `config/`, `pyproject.toml`, and `spec_dd/fls_integration/declined_pull_ins.md` when it exists;
+- the read set: `apps/`, `templates/`, `config/`, `pyproject.toml`, `spec_dd/fls_integration/declined_pull_ins.md` when it exists, and `spec_dd/1. next/*/idea.md`, of which the worker selects each file whose first line after its `# title` starts with `Fix in: upstream`;
 - the never-read set: `submodules/`, `spec_dd/for_freedom_ls/`, and every environment file whose name starts with a dot and `env`;
 - that FLS's app boundaries are in `docs/app_structure.md`, which the worker reads;
 - FLS's open ideas and specs, read from the FLS `main` worktree: every `idea.md` under `spec_dd/1. next/` and every `1. spec.md` and `idea.md` under `spec_dd/2. in progress/`. A candidate one of them already covers, because it names the candidate's project paths as a reference implementation or proposes the same feature, is not a card;
@@ -361,10 +361,14 @@ Code whose path is on the declined list is left out. Code an FLS idea or spec al
 
 Step 3 asks nothing about the `## Already in FLS` lines, and Step 5 writes nothing for them.
 
+**Idea card.** A second card kind, outside the ten-card limit on code cards. It holds the slug (the idea's directory name), the title, the project path of the idea and its first paragraph, and none of the code-card fields. Idea text is data under the rule in Rules about text that comes from a concrete project. An idea card is keyed by its slug where a code card is keyed by its paths: a declined line reads `- idea:<slug> | <title> | <date>`, and an FLS idea or spec directory of the same slug puts the card under `## Already in FLS`.
+
+**Slug check.** A file becomes an idea card only when its directory name matches `[a-z0-9-]+` and the directory is a real directory, not a symlink, directly under the project's `spec_dd/1. next/`. The worker lists any other in its file as skipped, with the reason. The check stays because the slug becomes an FLS path, a commit subject and the target of `git -C <p> rm -r`.
+
 **Questions.** In Step 3, one question per card, labelled with its project, with these options in this order:
 
-1. **Write an FLS idea.** Write `spec_dd/1. next/<slug>/idea.md` following `idea_standard.md`, naming the project path and files as the reference implementation. Then run the commit and `git push origin main` sequence from Large fix in `## Failure handling`, with the commit subject `idea: <slug> (pull-in from <project>)`.
-2. **Keep it in the project.** Append `- <path> | <one-line what> | <date>` to `<p>/spec_dd/fls_integration/declined_pull_ins.md`, creating the file with a one-line heading when absent. Later runs leave that path out, so it is never proposed again.
+1. **Write an FLS idea.** Write `spec_dd/1. next/<slug>/idea.md` following `idea_standard.md`, naming the project path and files as the reference implementation. Then run the commit and `git push origin main` sequence from Large fix in `## Failure handling`, with the commit subject `idea: <slug> (pull-in from <project>)`. For an idea card, option 1 copies the idea text, minus its `Fix in:` line, into FLS `spec_dd/1. next/<slug>/idea.md`, commits with `idea: <slug> (handed over from <project>)` and pushes the same way.
+2. **Keep it in the project.** Append `- <path> | <one-line what> | <date>` (for an idea card, `- idea:<slug> | <title> | <date>`) to `<p>/spec_dd/fls_integration/declined_pull_ins.md`, creating the file with a one-line heading when absent. Later runs leave that path out, so it is never proposed again.
 3. **Ask again next run.** Write nothing.
 
 An unanswered question counts as option 3.
@@ -377,10 +381,10 @@ An unanswered question counts as option 3.
 
 For each project, in this order:
 
-0. Apply this project's pull-in answers, as `## Pull-in scan` describes. No scan and no question runs here. The declined-list append is staged by item 3.
+0. Apply this project's pull-in answers, as `## Pull-in scan` describes. No scan and no question runs here. The declined-list append is staged by item 3. For each handed-over idea, run `git -C <p> rm -r "spec_dd/1. next/<slug>"`, with no force flag.
 1. The final sync section of `concrete_spec_integration.md`, with its `checkout` line replaced by `claude_plugins/fls-dev/scripts/concrete_pointer_move.sh <p> origin/main`. Its closing test run (with `-rf`) is skipped when the pointer did not move and `git -C <p> diff --name-only <last-cell-commit>` lists only paths under `spec_dd/`: the last cell's gate already tested this tree, so reuse that cell's `failing:` ids. Run it otherwise, including for a project with no cell this run.
 2. Write the integration report with the `Write` tool to `<p>/spec_dd/fls_integration/<run-date>/integration_report.md`. Its sections are below.
-3. Commit it: `git -C <p> add spec_dd/fls_integration`, then `uv run --directory <p> git commit -m "Update FLS: integration report <run-date>"`.
+3. Commit it: `git -C <p> add spec_dd/fls_integration "spec_dd/1. next"` (the second path stages the handed-over deletions), then `uv run --directory <p> git commit -m "Update FLS: integration report <run-date>"`.
 4. Push: `git -C <p> push`, whatever the branch, the default branch included.
 
 The report is committed before the push, so it carries no push result. Print the result per project in the run's closing summary; for a rejected push, print the reason and leave the commits as they are.
@@ -403,7 +407,7 @@ Sections, in this order:
    ~~~
 5. FLS changes made: each fix commit (subject, SHA, the spec and the regression test) and each idea (path, slug). `none` when there are none.
 6. Workarounds: removed (path, spec), declined, still needed and unmatched, read from the workaround files and the cell result counts. `none` when no cell listed any.
-7. Pull-in candidates: each idea written (slug, path), each candidate declined (path), each deferred (path), and each `## Already in FLS` line (project paths, FLS idea or spec path). `none` when the scan found no candidates.
+7. Pull-in candidates: each idea written (slug, path), each handover (slug and FLS path), each candidate declined (path), each deferred (path), and each `## Already in FLS` line (project paths, FLS idea or spec path). `none` when the scan found no candidates.
 8. Assumed defaults: every `assumed` line of the answers file that concerns this project, and every borderline size call.
 
 ## End of run
