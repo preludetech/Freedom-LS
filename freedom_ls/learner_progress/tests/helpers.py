@@ -227,6 +227,7 @@ def concurrent_starts(
             return start_attempt(
                 CourseProgress._base_manager.get(pk=record.pk),
                 ContentCollectionItem._base_manager.get(pk=collection_item.pk),
+                disturbance=None,
             ).pk
         except AttemptRefused as refused:
             return refused

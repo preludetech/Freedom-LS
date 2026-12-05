@@ -502,6 +502,49 @@ def test_form_start_finalises_stale_incomplete_for_submit_on_exit(
     assert all_incomplete.first().pk != stale.pk
 
 
+def _quiz_start_screen_after_leaving(
+    client: Client, *, presence_timeout_seconds: int | None
+) -> FormProgress:
+    """Open the start screen of a submit-on-exit quiz the learner left open, and
+    return that sitting."""
+    user = UserFactory()
+    form = FormFactory(
+        strategy=FormStrategy.QUIZ,
+        submit_on_exit=True,
+        presence_timeout_seconds=presence_timeout_seconds,
+    )
+    course = course_with_form(form)
+    register_user_for_course(course, user)
+    sitting: FormProgress = form_attempt(course, user, form)
+    client.force_login(user)
+    client.get(
+        reverse(
+            "learner_interface:view_course_item",
+            kwargs={"course_slug": course.slug, "index": 1},
+        )
+    )
+    sitting.refresh_from_db()
+    return sitting
+
+
+@pytest.mark.django_db
+def test_a_submit_on_exit_quiz_with_no_presence_timeout_keeps_the_lazy_finalise(
+    mock_site_context, client
+):
+    sitting = _quiz_start_screen_after_leaving(client, presence_timeout_seconds=None)
+
+    assert sitting.completed_time is not None
+
+
+@pytest.mark.django_db
+def test_a_submit_on_exit_quiz_under_a_timeout_is_resumed_inside_the_timeout(
+    mock_site_context, client
+):
+    sitting = _quiz_start_screen_after_leaving(client, presence_timeout_seconds=150)
+
+    assert sitting.completed_time is None
+
+
 @pytest.mark.django_db
 def test_view_form_save_on_exit_does_not_finalise_incomplete(mock_site_context, client):
     """
