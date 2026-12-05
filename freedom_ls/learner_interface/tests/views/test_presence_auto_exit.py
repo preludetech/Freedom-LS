@@ -19,6 +19,7 @@ from freedom_ls.content_engine.models.courses import CourseVisibility
 from freedom_ls.learner_progress.factories import (
     AutoExitFactory,
     LastInteractionFactory,
+    TopicProgressFactory,
 )
 from freedom_ls.learner_progress.models import AutoExit, LastInteraction
 from freedom_ls.learner_progress.tests.helpers import course_progress_record
@@ -248,3 +249,21 @@ def test_the_login_page_after_a_logout_exit_shows_a_callout_not_a_toast(
 
     assert len(page.cssselect('[data-testid="auto-exit-callout"]')) == 1
     assert page.cssselect("#toast-region-polite [data-severity]") == []
+
+
+@pytest.mark.django_db
+def test_the_gap_that_caused_the_exit_is_not_credited(mock_site_context) -> None:
+    course, placement, user, record, client = _setup(minimum_learning_minutes=10)
+    row = TopicProgressFactory(
+        course_progress=record,
+        collection_item=placement,
+        topic=placement.child,
+        learning_seconds=None,
+    )
+    _stamp(user, record, placement, at=NOW)
+
+    with time_machine.travel(NOW + timedelta(seconds=150), tick=False):
+        client.post(_url(course))
+
+    row.refresh_from_db()
+    assert row.learning_seconds is None

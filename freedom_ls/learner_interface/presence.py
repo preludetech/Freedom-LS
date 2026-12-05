@@ -12,6 +12,8 @@ from django.contrib import messages
 from django.contrib.auth.views import redirect_to_login
 from django.contrib.contenttypes.models import ContentType
 from django.db import transaction
+from django.db.models import F
+from django.db.models.functions import Coalesce
 from django.http import HttpRequest, HttpResponse, JsonResponse
 from django.urls import reverse
 from django.utils import timezone
@@ -24,10 +26,15 @@ from freedom_ls.content_base.schema import DEFAULT_PRESENCE_WARNING_SECONDS
 from freedom_ls.content_engine.models import CoursePart, Topic
 from freedom_ls.content_engine.models.courses import live_collection_items
 from freedom_ls.form_engine.models import Form
+from freedom_ls.learner_progress.learning_time import (
+    LEARNING_TIME_CREDIT_CAP,
+    is_recording_course,
+)
 from freedom_ls.learner_progress.models import (
     AutoExit,
     AutoExitTrigger,
     LastInteraction,
+    TopicProgress,
 )
 
 if TYPE_CHECKING:
@@ -162,14 +169,65 @@ def is_navigation(request: HttpRequest) -> bool:
     return "HX-Request" not in request.headers
 
 
+def records_learning_time(
+    course: Course,
+    collection_item: ContentCollectionItem,
+    course_progress: CourseProgress | None,
+    *,
+    paused: bool,
+    closed: bool = False,
+) -> bool:
+    """Whether stamps on this page credit learning time: a topic placement of a
+    recording course, for a learner with a record, neither paused nor closed."""
+    return (
+        course_progress is not None
+        and not paused
+        and not closed
+        and isinstance(collection_item.child, Topic)
+        and is_recording_course(course)
+    )
+
+
+def _creditable_seconds(
+    previous: LastInteraction | None,
+    now: datetime,
+    snapshot: tuple[CourseProgress, ContentCollectionItem, PresenceRule | None] | None,
+) -> int:
+    """The learning seconds the gap since the previous stamp earns: none unless the
+    previous stamp sits on the same placement of the same record as the new one.
+
+    The gap is capped at the page's presence timeout, else at the credit cap.
+    Rounded to the nearest second, because rounding down on every five-second
+    ping would lose a tenth of the time.
+    """
+    if previous is None or snapshot is None:
+        return 0
+    course_progress, collection_item, rule = snapshot
+    if (
+        previous.course_progress_id != course_progress.pk
+        or previous.collection_item_id != collection_item.pk
+    ):
+        return 0
+    cap = (
+        timedelta(seconds=rule.timeout_seconds)
+        if rule is not None
+        else LEARNING_TIME_CREDIT_CAP
+    )
+    return round(min(now - previous.last_interaction_at, cap).total_seconds())
+
+
 def record_interaction(
     user: User,
     now: datetime,
-    snapshot: tuple[CourseProgress, ContentCollectionItem, PresenceRule] | None,
+    snapshot: tuple[CourseProgress, ContentCollectionItem, PresenceRule | None] | None,
     *,
     skip_within: timedelta | None = None,
+    credit: bool = False,
 ) -> tuple[ContentCollectionItem | None, datetime] | None:
     """Stamp the learner's last interaction and the rule of the page it was on.
+
+    With `credit`, the gap since the previous stamp on the same placement is added
+    to that placement's learning time.
 
     Returns the placement and time the record held before, or None when
     there was no record.
@@ -180,22 +238,36 @@ def record_interaction(
         and previous is not None
         and now - previous.last_interaction_at < skip_within
     ):
-        # A burst of pings is one interaction; the row is fresh enough.
+        # A burst of pings is one interaction; the row is fresh enough. The stored
+        # stamp stays, so the next write credits the whole gap.
         return previous.collection_item, previous.last_interaction_at
     course_progress, collection_item, rule = snapshot or (None, None, None)
+    defaults = {
+        "last_interaction_at": now,
+        "course_progress": course_progress,
+        "collection_item": collection_item,
+        "timeout_seconds": rule.timeout_seconds if rule else None,
+        "warning_seconds": rule.warning_seconds if rule else None,
+        "exit": rule.exit if rule else None,
+    }
+    seconds = _creditable_seconds(previous, now, snapshot) if credit else 0
     # The base manager, as in last_interaction_for. Only this row is saved, so
     # the progress rows' auto_now and sync-cursor columns stay still.
-    LastInteraction._base_manager.update_or_create(
-        user=user,
-        defaults={
-            "last_interaction_at": now,
-            "course_progress": course_progress,
-            "collection_item": collection_item,
-            "timeout_seconds": rule.timeout_seconds if rule else None,
-            "warning_seconds": rule.warning_seconds if rule else None,
-            "exit": rule.exit if rule else None,
-        },
-    )
+    if previous is None or seconds == 0:
+        LastInteraction._base_manager.update_or_create(user=user, defaults=defaults)
+    else:
+        with transaction.atomic():
+            # Only the write that still sees the previous stamp credits its gap,
+            # so two pings that race credit once.
+            won = LastInteraction._base_manager.filter(
+                pk=previous.pk, last_interaction_at=previous.last_interaction_at
+            ).update(**defaults)
+            if won:
+                # update(), so last_accessed_time, CourseProgress.updated_at and the
+                # progress recalculation all stay still.
+                TopicProgress.objects.filter(
+                    course_progress=course_progress, collection_item=collection_item
+                ).update(learning_seconds=Coalesce(F("learning_seconds"), 0) + seconds)
     return (
         None
         if previous is None

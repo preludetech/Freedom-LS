@@ -96,3 +96,28 @@ def completion_shortfall(
         if check.seconds_left > 0
     ]
     return max(unmet, key=lambda check: check.seconds_left, default=None)
+
+
+def is_recording_course(course: Course) -> bool:
+    """Whether any live placement in the course holds a topic that sets a minimum.
+
+    Reads the course's memoized placements, so it costs no query once the page has
+    walked them.
+    """
+    return any(
+        isinstance(item.child, Topic) and topic_minimum_seconds(item.child) is not None
+        for item in course.collection_items_flat()
+    )
+
+
+def completion_seconds_left(
+    course: Course,
+    course_progress: CourseProgress,
+    collection_item: ContentCollectionItem,
+) -> int | None:
+    """The most learning seconds still owed before the placement can be completed,
+    floored at 0, or None when no minimum applies to it."""
+    checks = _completion_checks(course, course_progress, collection_item)
+    if not checks:
+        return None
+    return max(0, max(check.seconds_left for check in checks))

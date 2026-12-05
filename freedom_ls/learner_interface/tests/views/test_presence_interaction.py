@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
 
 import pytest
 import time_machine
@@ -15,12 +15,19 @@ from freedom_ls.content_base.enums import PresenceExit
 from freedom_ls.content_engine.factories import CourseFactory, TopicFactory
 from freedom_ls.content_engine.models import Course
 from freedom_ls.content_engine.models.courses import CourseVisibility
-from freedom_ls.deadlines.factories import CoursePauseFactory
-from freedom_ls.learner_progress.factories import LastInteractionFactory
+from freedom_ls.deadlines.factories import (
+    CourseDeadlineConfigFactory,
+    CoursePauseFactory,
+)
+from freedom_ls.learner_progress.factories import (
+    LastInteractionFactory,
+    TopicProgressFactory,
+)
 from freedom_ls.learner_progress.models import (
     AutoExit,
     AutoExitTrigger,
     LastInteraction,
+    TopicProgress,
 )
 from freedom_ls.learner_progress.tests.helpers import course_progress_record
 
@@ -56,7 +63,7 @@ def test_a_ping_stamps_the_time_and_the_snapshot(mock_site_context) -> None:
         response = client.post(_url(course))
 
     stamp = _stamp(user)
-    assert response.json() == {"seconds_left": 150}
+    assert response.json() == {"seconds_left": 150, "learning_seconds_left": None}
     assert stamp is not None
     assert (stamp.last_interaction_at, stamp.collection_item_id) == (NOW, placement.pk)
     assert (stamp.course_progress_id, stamp.timeout_seconds) == (record.pk, 150)
@@ -96,7 +103,7 @@ def test_a_ping_for_a_placement_without_a_rule_answers_null(mock_site_context) -
 
     response = client.post(_url(course))
 
-    assert response.json() == {"seconds_left": None}
+    assert response.json() == {"seconds_left": None, "learning_seconds_left": None}
     assert _stamp(user) is None
 
 
@@ -107,7 +114,7 @@ def test_a_ping_while_paused_answers_null(mock_site_context) -> None:
 
     response = client.post(_url(course))
 
-    assert response.json() == {"seconds_left": None}
+    assert response.json() == {"seconds_left": None, "learning_seconds_left": None}
     assert _stamp(user) is None
 
 
@@ -182,3 +189,157 @@ def test_a_ping_after_the_record_lapsed_exits_instead_of_stamping(
     assert AutoExit.objects.get().trigger == AutoExitTrigger.SERVER_CHECK
     assert stamp is not None
     assert stamp.timeout_seconds is None
+
+
+def _recording_setup(
+    minutes: int | None = 10,
+    *,
+    registered_at: datetime | None = None,
+    **course_fields: object,
+):
+    """A topic with a minimum (or none) in a course holding a recording topic, and
+    its progress row."""
+    course = CourseFactory(**course_fields)
+    placement = course.items.create(
+        child=TopicFactory(minimum_learning_minutes=minutes), order=0
+    )
+    if minutes is None:
+        course.items.create(child=TopicFactory(minimum_learning_minutes=1), order=1)
+    user = UserFactory()
+    record = (
+        course_progress_record(course, user)
+        if registered_at is None
+        else course_progress_record(course, user, created_at=registered_at)
+    )
+    row = TopicProgressFactory(
+        course_progress=record,
+        collection_item=placement,
+        topic=placement.child,
+        learning_seconds=None,
+    )
+    client = Client()
+    client.force_login(user)
+    return course, placement, user, record, row, client
+
+
+@pytest.mark.django_db
+def test_a_ping_on_a_recording_topic_reports_the_learning_time_left(
+    mock_site_context,
+) -> None:
+    course, _, _, _, _, client = _recording_setup()
+    with time_machine.travel(NOW, tick=False):
+        client.post(_url(course))
+
+    with time_machine.travel(NOW + timedelta(seconds=30), tick=False):
+        response = client.post(_url(course))
+
+    assert response.json() == {"seconds_left": None, "learning_seconds_left": 570}
+
+
+@pytest.mark.django_db
+def test_a_ping_reports_zero_when_the_minimum_is_met(mock_site_context) -> None:
+    course, _, _, _, row, client = _recording_setup(minutes=1)
+    TopicProgress.objects.filter(pk=row.pk).update(learning_seconds=60)
+
+    with time_machine.travel(NOW, tick=False):
+        response = client.post(_url(course))
+
+    assert response.json()["learning_seconds_left"] == 0
+
+
+@pytest.mark.django_db
+def test_a_ping_on_a_recording_topic_without_a_minimum_credits_and_reports_null(
+    mock_site_context,
+) -> None:
+    course, _, _, _, row, client = _recording_setup(minutes=None)
+    with time_machine.travel(NOW, tick=False):
+        client.post(_url(course))
+
+    with time_machine.travel(NOW + timedelta(seconds=30), tick=False):
+        response = client.post(_url(course))
+
+    row.refresh_from_db()
+    assert (response.json()["learning_seconds_left"], row.learning_seconds) == (
+        None,
+        30,
+    )
+
+
+@pytest.mark.django_db
+def test_a_skipped_ping_still_reports_the_learning_time_left(
+    mock_site_context,
+) -> None:
+    course, _, _, _, _, client = _recording_setup()
+    with time_machine.travel(NOW, tick=False):
+        client.post(_url(course))
+
+    with time_machine.travel(NOW + timedelta(seconds=4), tick=False):
+        response = client.post(_url(course))
+
+    assert response.json()["learning_seconds_left"] == 600
+
+
+@pytest.mark.django_db
+def test_a_ping_on_a_non_recording_page_reports_both_null(mock_site_context) -> None:
+    course, *_, client = _setup()
+
+    response = client.post(_url(course))
+
+    assert response.json() == {"seconds_left": None, "learning_seconds_left": None}
+
+
+@pytest.mark.django_db
+@time_machine.travel(datetime(2026, 9, 1, 10, 0, tzinfo=UTC), tick=False)
+def test_a_ping_after_course_access_ended_credits_nothing(mock_site_context) -> None:
+    registered = datetime(2026, 3, 1, 10, 0, tzinfo=UTC)
+    course, placement, user, record, row, client = _recording_setup(
+        registered_at=registered, time_limit_days=30
+    )
+    CourseDeadlineConfigFactory(course=course, end_course_access="on")
+    LastInteractionFactory(
+        user=user,
+        last_interaction_at=datetime(2026, 9, 1, 9, 59, 30, tzinfo=UTC),
+        course_progress=record,
+        collection_item=placement,
+        timeout_seconds=None,
+        warning_seconds=None,
+        exit=None,
+    )
+
+    response = client.post(_url(course))
+
+    row.refresh_from_db()
+    assert (response.json()["learning_seconds_left"], row.learning_seconds) == (
+        None,
+        None,
+    )
+
+
+@pytest.mark.django_db
+def test_a_ping_on_a_closed_placement_credits_nothing(mock_site_context) -> None:
+    course, placement, _, _, row, client = _recording_setup()
+    CourseDeadlineConfigFactory(course=course, close_items="on")
+    placement.due_date = date(2020, 1, 10)
+    placement.save()
+    with time_machine.travel(NOW, tick=False):
+        client.post(_url(course))
+
+    with time_machine.travel(NOW + timedelta(seconds=30), tick=False):
+        response = client.post(_url(course))
+
+    row.refresh_from_db()
+    assert (response.json()["learning_seconds_left"], row.learning_seconds) == (
+        None,
+        None,
+    )
+
+
+@pytest.mark.django_db
+def test_a_ping_costs_a_bounded_number_of_queries(
+    mock_site_context, django_assert_max_num_queries
+) -> None:
+    course, _, _, _, _, client = _recording_setup()
+    client.post(_url(course))
+
+    with django_assert_max_num_queries(45):
+        client.post(_url(course))
