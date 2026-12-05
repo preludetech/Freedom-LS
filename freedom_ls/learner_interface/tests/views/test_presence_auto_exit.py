@@ -347,6 +347,28 @@ def test_the_callout_after_an_exit_from_a_ruled_quiz_says_the_attempt_ended(
 
 
 @pytest.mark.django_db
+def test_the_callout_puts_the_ended_sentence_before_the_go_back_link(
+    mock_site_context,
+) -> None:
+    """The ended sentence used to run on after the link with no full stop; the link
+    now comes last as the call to action."""
+    course, client, _ = _quiz_setup(title="Safety quiz")
+    with time_machine.travel(NOW + timedelta(seconds=150), tick=False):
+        client.post(_url(course))
+
+    page = lxml.html.fromstring(
+        client.get(reverse("learner_interface:dashboard")).content
+    )
+
+    callout = page.cssselect('[data-testid="auto-exit-callout"]')[0]
+    text = " ".join(callout.text_content().split())
+    assert text.endswith(
+        "so we brought you back here. Your attempt at Safety quiz has ended. "
+        f"Go back to {course.title}"
+    )
+
+
+@pytest.mark.django_db
 def test_the_callout_after_an_exit_from_an_unruled_quiz_does_not_say_it_ended(
     mock_site_context,
 ) -> None:
