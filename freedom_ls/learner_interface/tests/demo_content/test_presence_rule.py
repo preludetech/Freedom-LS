@@ -12,6 +12,8 @@ from django.contrib.sites.models import Site
 from freedom_ls.content_base.enums import PresenceExit
 from freedom_ls.content_engine.models import ContentCollectionItem, Course, CoursePart
 from freedom_ls.content_engine.models.courses import live_collection_items
+from freedom_ls.form_engine.enums import Disturbance
+from freedom_ls.form_engine.models import Form
 from freedom_ls.learner_interface.presence import (
     PresenceRule,
     resolve_presence_rule,
@@ -52,5 +54,17 @@ def test_demo_course_gives_each_placement_its_intended_rule(
         "Inherits the part rule": part_rule,
         "Rule switched off": None,
         "Presence quiz": part_rule,
+        "Disturbance quiz": part_rule,
         "No rule here": None,
     }
+
+
+@pytest.mark.django_db
+def test_demo_course_has_a_quiz_that_fails_a_disturbed_sitting(
+    site: Site,
+    loaded_demo_content: Site,
+    mock_site_context: object,
+) -> None:
+    form = Form.objects.get(title="Disturbance quiz", site=site)
+
+    assert form.disturbance == Disturbance.AUTO_FAIL
