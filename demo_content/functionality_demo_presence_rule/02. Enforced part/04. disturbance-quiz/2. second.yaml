@@ -1,0 +1,17 @@
+---
+content_type: FORM_PAGE
+title: Second page
+uuid: e6dd0b02-8945-44be-a9cb-109ee1b35cdb
+---
+options:
+- correct: true
+  text: 'No'
+  uuid: e2d1efa2-31d1-4aac-8eaf-91e89d66d9c8
+  value: 'no'
+- text: 'Yes'
+  uuid: f8a31430-3c68-45ce-ae86-8e4dd3a2e0ce
+  value: 'yes'
+question: Is this the last page of the disturbance quiz?
+required: true
+type: multiple_choice
+uuid: c17810c9-ee46-4ddd-b92f-09a64897f69d

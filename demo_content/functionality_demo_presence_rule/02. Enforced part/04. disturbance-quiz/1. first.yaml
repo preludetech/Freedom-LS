@@ -1,0 +1,17 @@
+---
+content_type: FORM_PAGE
+title: First page
+uuid: f1a3cf8c-62df-48ea-947a-fe5ea2e6d128
+---
+options:
+- correct: true
+  text: 'Yes'
+  uuid: c21026e2-bc32-4980-9c33-2bf58a735ef3
+  value: 'yes'
+- text: 'No'
+  uuid: 68b3f252-8517-405e-9d14-f6a2fd010df5
+  value: 'no'
+question: Is this the first page of the disturbance quiz?
+required: true
+type: multiple_choice
+uuid: 66946e25-59cf-4e0f-a183-32b6024acfc5
