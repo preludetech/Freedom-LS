@@ -20,6 +20,8 @@ Checklist for taking this spec from idea to merged PR. Commands tick their own i
 - [x] (cmd) Run `/sdd:do_qa` to execute the QA plan
 - [x] (cmd) Run `/sdd:qa_fix` to decide and fix what QA left open
 - [ ] (user) Push the django-panel-framework `main` branch and tag a release (e.g. `v0.4.1`) from commit 13887b5 in the package's main worktree (QA bug B1: the attention row's quick-view icon sits level with the name on a phone; CHANGELOG `[Unreleased]` entry). Then ask Claude to bump the FLS pin to that tag, run `uv lock` and the pin check; landing stays blocked by the pin check until then
+- [ ] (user) Tag and push django-panel-framework v0.5.0: in the package's main worktree run `git tag v0.5.0 && git push origin main v0.5.0`. Release commit 61506ed is local only, because the permission check blocked the push. v0.5.0 holds the item above's fix (13887b5), the rebuilt stylesheet, `region_id_for` and `EditAction.success_message`, so it replaces the v0.4.1 tag
+- [ ] (user) After v0.5.0 is pushed, ask Claude to bump the django-panel-framework pin in pyproject.toml from @v0.4.0 to @v0.5.0, run `uv lock` and rebuild_after_rebase.sh, run the FLS suite and commit
 - [ ] (user) Review the code and the QA report
 - [x] (user) Put `UV_NO_SYNC=1` in your shell profile and in the `env` block of `.claude/settings.local.json`, so `uv run` and the pre-commit hook keep a linked package worktree (spec Requirements §4)
 - [x] (user) Decide whether migration educator_interface 0004 may stop with ProtectedError on a database where an audit_log AuditLogEntry points at the old freedom_ls_panel_framework content type (AuditLogEntry.target_content_type is PROTECT). Check production for such rows before deploying, then either keep the migration or have it handle those rows
