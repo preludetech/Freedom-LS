@@ -24,6 +24,7 @@ from django.utils import timezone
 
 from freedom_ls.deployment.config import config
 from freedom_ls.form_engine.sweeps import complete_expired_sittings
+from freedom_ls.learner_interface.disturbance import complete_disturbed_sittings
 from freedom_ls.learner_management.config import config as learner_management_config
 from freedom_ls.learner_management.models import ImportStatus, LearnerImport
 from freedom_ls.mail.sweeps import (
@@ -292,7 +293,8 @@ SWEEP_FAILURES = (CommandError, DatabaseError)
 
 def run_housekeeping_sweeps() -> HousekeepingOutcome:
     """Run both sweeps, the late-task check, the orphan reap, the mail sweeps and
-    the referral tracking prunes and the expired sitting sweep.
+    the referral tracking prunes, the expired sitting sweep and the away sitting
+    sweep.
 
     The mail sweeps enqueue outgoing email that is past due and re-drive email a
     dead worker left in sending. The prune deletes old
@@ -509,6 +511,23 @@ def run_housekeeping_sweeps() -> HousekeepingOutcome:
             sweep_failures.append(
                 f"expired sitting sweep could not complete "
                 f"{expired_sittings.failed} sitting(s)"
+            )
+
+    try:
+        disturbed_sittings = complete_disturbed_sittings()
+    except DatabaseError as exc:
+        sentry_sdk.capture_exception(exc)
+        sweep_failures.append(f"disturbed sitting sweep failed: {exc}")
+    else:
+        if disturbed_sittings.completed:
+            notes.append(
+                f"Completed {disturbed_sittings.completed} sitting(s) whose learner "
+                "was away past the presence timeout."
+            )
+        if disturbed_sittings.failed:
+            sweep_failures.append(
+                f"disturbed sitting sweep could not complete "
+                f"{disturbed_sittings.failed} sitting(s)"
             )
 
     return HousekeepingOutcome(
