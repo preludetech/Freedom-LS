@@ -1764,17 +1764,15 @@ def _stamp_presence(
 
 
 def _stamp_new_sitting(
-    course: Course,
     collection_item: ContentCollectionItem,
     course_progress: CourseProgress,
-    form: Form,
+    rule: DisturbanceRule | None,
 ) -> None:
     """Stamp a sitting that has just been started under a disturbance rule.
 
     The sitting did not exist when the request's presence stamp ran, so that
     stamp missed it; without this its first interaction would be its start time.
     """
-    rule = disturbance_rule_for(course, collection_item, form)
     if rule is not None:
         stamp_course_form_attempt(
             course_progress, collection_item, timezone.now(), rule.timeout_seconds
@@ -1967,6 +1965,9 @@ def view_course_item(request, course_slug, index):
             course_progress,
             current_collection_item,
             kept_if_untouched_since=latest_pause_start(course_progress),
+            disturbance=disturbance_rule_for(
+                course, current_collection_item, current_item
+            ),
         )
         is not None
     ):
@@ -2491,6 +2492,7 @@ def form_start(request: HttpRequest, course_slug: str, index: int) -> HttpRespon
     # The gate redirects when there is no record, so none is left here.
     course_progress = cast("CourseProgress", gate.course_progress)
     form = cast("Form", collection_item.child)
+    disturbance = disturbance_rule_for(course, collection_item, form)
     # The route only redirects, but the stamp marks the request enforced so the
     # middleware keeps the snapshot the learner arrived with.
     _stamp_presence(
@@ -2509,6 +2511,7 @@ def form_start(request: HttpRequest, course_slug: str, index: int) -> HttpRespon
             course_progress,
             collection_item,
             kept_if_untouched_since=latest_pause_start(course_progress),
+            disturbance=disturbance,
         )
         if open_sitting is None or sitting_needs_declaration(open_sitting):
             return _declaration_redirect(course_slug, index)
@@ -2521,10 +2524,11 @@ def form_start(request: HttpRequest, course_slug: str, index: int) -> HttpRespon
                 course_progress,
                 collection_item,
                 kept_if_untouched_since=latest_pause_start(course_progress),
+                disturbance=disturbance,
             )
         except AttemptRefused:
             return _start_page_redirect(course_slug, index)
-        _stamp_new_sitting(course, collection_item, course_progress, form)
+        _stamp_new_sitting(collection_item, course_progress, disturbance)
     ensure_served_paper(form_progress)
     return _form_page_redirect(course_slug, index, form_progress)
 
@@ -2546,6 +2550,7 @@ def form_declaration(
     # The gate redirects when there is no record, so none is left here.
     course_progress = cast("CourseProgress", gate.course_progress)
     form = cast("Form", collection_item.child)
+    disturbance = disturbance_rule_for(course, collection_item, form)
     presence_rule = _stamp_presence(
         request,
         course,
@@ -2584,6 +2589,7 @@ def form_declaration(
                 course_progress,
                 collection_item,
                 kept_if_untouched_since=latest_pause_start(course_progress),
+                disturbance=disturbance,
                 declaration=FormDeclaration(
                     declaration_text=text,
                     typed_name=declaration_form.cleaned_data["typed_name"],
@@ -2592,7 +2598,7 @@ def form_declaration(
             )
         except AttemptRefused:
             return _start_page_redirect(course_slug, index)
-        _stamp_new_sitting(course, collection_item, course_progress, form)
+        _stamp_new_sitting(collection_item, course_progress, disturbance)
         ensure_served_paper(form_progress)
         return _form_page_redirect(course_slug, index, form_progress)
 

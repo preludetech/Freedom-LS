@@ -27,6 +27,7 @@ from freedom_ls.content_engine.factories import (
 )
 from freedom_ls.content_engine.models import ContentCollectionItem, Course
 from freedom_ls.form_engine.conditions import current_path
+from freedom_ls.form_engine.enums import Disturbance
 from freedom_ls.form_engine.factories import (
     FormDeclarationFactory,
     FormFactory,
@@ -60,6 +61,7 @@ from freedom_ls.learner_progress.attempts import (
     sittings_at_placement,
     start_attempt,
 )
+from freedom_ls.learner_progress.disturbance import DisturbanceRule
 from freedom_ls.learner_progress.factories import (
     CourseFormAttemptFactory,
     CourseProgressFactory,
@@ -247,7 +249,7 @@ class TestFinaliseStaleIncomplete:
         )
         open_attempt = get_or_create_incomplete(record, collection_item)
 
-        result = finalise_stale_incomplete(record, collection_item)
+        result = finalise_stale_incomplete(record, collection_item, disturbance=None)
 
         assert result is not None
         assert result.pk == open_attempt.pk
@@ -266,7 +268,7 @@ class TestFinaliseStaleIncomplete:
         )
         open_attempt = get_or_create_incomplete(record, collection_item)
 
-        finalise_stale_incomplete(record, collection_item)
+        finalise_stale_incomplete(record, collection_item, disturbance=None)
 
         open_attempt.refresh_from_db()
         assert open_attempt.completed_time is not None
@@ -288,6 +290,7 @@ class TestFinaliseStaleIncomplete:
             record,
             collection_item,
             kept_if_untouched_since=open_attempt.last_updated_time,
+            disturbance=None,
         )
 
         assert result is None
@@ -299,7 +302,7 @@ class TestFinaliseStaleIncomplete:
         record, collection_item = form_placement
         open_attempt = get_or_create_incomplete(record, collection_item)
 
-        result = finalise_stale_incomplete(record, collection_item)
+        result = finalise_stale_incomplete(record, collection_item, disturbance=None)
 
         assert result is None
         open_attempt.refresh_from_db()
@@ -316,7 +319,9 @@ class TestFinaliseStaleIncomplete:
             order=0,
         )
 
-        assert finalise_stale_incomplete(record, collection_item) is None
+        assert (
+            finalise_stale_incomplete(record, collection_item, disturbance=None) is None
+        )
 
 
 @pytest.fixture
@@ -341,9 +346,9 @@ class TestStartAttempt:
         """Two starts together (a double click, two tabs) used to score the first
         sitting as abandoned and open a second."""
         record, collection_item = submit_on_exit_placement
-        first = start_attempt(record, collection_item)
+        first = start_attempt(record, collection_item, disturbance=None)
 
-        second = start_attempt(record, collection_item)
+        second = start_attempt(record, collection_item, disturbance=None)
 
         assert second.pk == first.pk
         first.refresh_from_db()
@@ -355,10 +360,10 @@ class TestStartAttempt:
     ) -> None:
         """A learner who answered, left and pressed Start again is not a double click."""
         record, collection_item = submit_on_exit_placement
-        first = start_attempt(record, collection_item)
+        first = start_attempt(record, collection_item, disturbance=None)
         QuestionAnswerFactory(form_progress=first)
 
-        second = start_attempt(record, collection_item)
+        second = start_attempt(record, collection_item, disturbance=None)
 
         first.refresh_from_db()
         assert first.completed_time is not None
@@ -368,12 +373,12 @@ class TestStartAttempt:
         self, submit_on_exit_placement: tuple[CourseProgress, ContentCollectionItem]
     ) -> None:
         record, collection_item = submit_on_exit_placement
-        first = start_attempt(record, collection_item)
+        first = start_attempt(record, collection_item, disturbance=None)
         FormProgress.objects.filter(pk=first.pk).update(
             start_time=timezone.now() - START_REUSE_WINDOW - timedelta(seconds=1)
         )
 
-        second = start_attempt(record, collection_item)
+        second = start_attempt(record, collection_item, disturbance=None)
 
         first.refresh_from_db()
         assert first.completed_time is not None
@@ -397,7 +402,10 @@ class TestStartAttemptDeclaration:
         record, collection_item = form_placement
 
         sitting = start_attempt(
-            record, collection_item, declaration=_unsaved_declaration()
+            record,
+            collection_item,
+            disturbance=None,
+            declaration=_unsaved_declaration(),
         )
 
         assert FormProgress.objects.count() == 1
@@ -411,7 +419,10 @@ class TestStartAttemptDeclaration:
         record, collection_item = form_placement
 
         sitting = start_attempt(
-            record, collection_item, declaration=_unsaved_declaration()
+            record,
+            collection_item,
+            disturbance=None,
+            declaration=_unsaved_declaration(),
         )
 
         assert FormDeclaration.objects.get().site_id == sitting.site_id
@@ -421,11 +432,17 @@ class TestStartAttemptDeclaration:
     ) -> None:
         record, collection_item = form_placement
         first = start_attempt(
-            record, collection_item, declaration=_unsaved_declaration("First")
+            record,
+            collection_item,
+            disturbance=None,
+            declaration=_unsaved_declaration("First"),
         )
 
         second = start_attempt(
-            record, collection_item, declaration=_unsaved_declaration("Second")
+            record,
+            collection_item,
+            disturbance=None,
+            declaration=_unsaved_declaration("Second"),
         )
 
         assert second.pk == first.pk
@@ -441,7 +458,12 @@ class TestStartAttemptDeclaration:
             start_time=timezone.now() - START_REUSE_WINDOW - timedelta(seconds=1)
         )
 
-        start_attempt(record, collection_item, declaration=_unsaved_declaration("New"))
+        start_attempt(
+            record,
+            collection_item,
+            disturbance=None,
+            declaration=_unsaved_declaration("New"),
+        )
 
         assert FormDeclaration.objects.get().typed_name == "Signed"
 
@@ -455,7 +477,10 @@ class TestStartAttemptDeclaration:
         )
 
         signed = start_attempt(
-            record, collection_item, declaration=_unsaved_declaration()
+            record,
+            collection_item,
+            disturbance=None,
+            declaration=_unsaved_declaration(),
         )
 
         assert signed.pk == sitting.pk
@@ -472,7 +497,12 @@ class TestStartAttemptDeclaration:
             start_time=timezone.now() - START_REUSE_WINDOW - timedelta(seconds=1)
         )
 
-        new = start_attempt(record, collection_item, declaration=_unsaved_declaration())
+        new = start_attempt(
+            record,
+            collection_item,
+            disturbance=None,
+            declaration=_unsaved_declaration(),
+        )
 
         old.refresh_from_db()
         assert old.completed_time is not None
@@ -484,7 +514,7 @@ class TestStartAttemptDeclaration:
     ) -> None:
         record, collection_item = form_placement
 
-        start_attempt(record, collection_item)
+        start_attempt(record, collection_item, disturbance=None)
 
         assert FormDeclaration.objects.exists() is False
 
@@ -681,7 +711,7 @@ class TestTimedSittings:
         first = get_or_create_incomplete(record, collection_item)
         _started_minutes_ago(first, 31)
 
-        second = start_attempt(record, collection_item)
+        second = start_attempt(record, collection_item, disturbance=None)
 
         first.refresh_from_db()
         assert first.completion_reason == CompletionReason.TIME_EXPIRED
@@ -702,7 +732,7 @@ class TestTimedSittings:
             start_time=timezone.now() - timedelta(seconds=61)
         )
 
-        second = start_attempt(record, collection_item)
+        second = start_attempt(record, collection_item, disturbance=None)
 
         first.refresh_from_db()
         assert first.completion_reason == CompletionReason.TIME_EXPIRED
@@ -720,6 +750,7 @@ class TestTimedSittings:
             record,
             collection_item,
             kept_if_untouched_since=timezone.now() + timedelta(hours=1),
+            disturbance=None,
         )
 
         first.refresh_from_db()
@@ -734,7 +765,7 @@ class TestTimedSittings:
         first = get_or_create_incomplete(record, collection_item)
         _started_minutes_ago(first, 5)
 
-        second = start_attempt(record, collection_item)
+        second = start_attempt(record, collection_item, disturbance=None)
 
         assert second.pk == first.pk
         assert second.completed_time is None
@@ -748,7 +779,7 @@ class TestTimedSittings:
         FormDeclarationFactory(form_progress=first)
         _started_minutes_ago(first, 31)
 
-        left_open = close_left_signed_sitting(record, collection_item)
+        left_open = close_left_signed_sitting(record, collection_item, disturbance=None)
 
         first.refresh_from_db()
         assert left_open is None
@@ -957,7 +988,12 @@ def test_start_attempt_at_the_cap_raises_and_writes_nothing(
     )
 
     with pytest.raises(AttemptRefused) as refused:
-        start_attempt(record, collection_item, declaration=_unsaved_declaration())
+        start_attempt(
+            record,
+            collection_item,
+            disturbance=None,
+            declaration=_unsaved_declaration(),
+        )
 
     assert refused.value.decision.refusal == AttemptRefusal.NO_ATTEMPTS_LEFT
     assert (
@@ -977,7 +1013,7 @@ def test_start_attempt_at_the_cap_returns_an_open_sitting(
     sit_quiz(record, form, question, wrong)
     open_sitting = get_or_create_incomplete(record, collection_item)
 
-    resumed = start_attempt(record, collection_item)
+    resumed = start_attempt(record, collection_item, disturbance=None)
 
     assert resumed.pk == open_sitting.pk
 
@@ -1007,7 +1043,7 @@ def test_start_attempt_counts_the_stale_sitting_it_completes(
     stale = _stale_last_sitting(capped_placement, sit_quiz)
 
     with pytest.raises(AttemptRefused):
-        start_attempt(record, collection_item)
+        start_attempt(record, collection_item, disturbance=None)
 
     stale.refresh_from_db()
     assert stale.completed_time is not None
@@ -1256,7 +1292,7 @@ def test_start_attempt_during_a_wait_raises_and_writes_nothing(
     written = (FormProgress.objects.count(), CourseFormAttempt.objects.count())
 
     with pytest.raises(AttemptRefused) as refused:
-        start_attempt(record, collection_item)
+        start_attempt(record, collection_item, disturbance=None)
 
     assert refused.value.decision.refusal == AttemptRefusal.WAITING
     assert (
@@ -1287,3 +1323,110 @@ def test_an_attempt_write_to_an_earlier_run_raises_and_writes_nothing(
 
     assert not CourseFormAttempt._base_manager.filter(course_progress=earlier).exists()
     assert not FormProgress._base_manager.exists()
+
+
+# A sitting the learner has been away from, under a disturbance rule.
+
+LAST_INTERACTION = datetime(2030, 1, 1, 12, 0, 0, tzinfo=UTC)
+PRESENCE_TIMEOUT = 100
+# A 100 second timeout is 10 + min(100 // 4, 5) = 15 seconds of tolerance.
+AWAY_INSTANT = LAST_INTERACTION + timedelta(seconds=PRESENCE_TIMEOUT)
+PAST_TOLERANCE = AWAY_INSTANT + timedelta(seconds=20)
+AUTO_FAIL_RULE = DisturbanceRule(
+    outcome=Disturbance.AUTO_FAIL, timeout_seconds=PRESENCE_TIMEOUT
+)
+
+
+def _open_ruled_sitting(placement: CappedPlacement) -> FormProgress:
+    """An open sitting whose last interaction was `LAST_INTERACTION`, stored with
+    the presence timeout it was begun under."""
+    record, collection_item, form, *_ = placement
+    attempt: CourseFormAttempt = CourseFormAttemptFactory(
+        course_progress=record,
+        collection_item=collection_item,
+        form=form,
+        last_interaction_at=LAST_INTERACTION,
+        presence_timeout_seconds=PRESENCE_TIMEOUT,
+    )
+    return attempt.form_progress
+
+
+@pytest.mark.django_db
+def test_start_attempt_completes_an_away_sitting_before_counting_it(
+    capped_placement: CappedPlacement,
+) -> None:
+    record, collection_item, form, *_ = capped_placement
+    Form.objects.filter(pk=form.pk).update(max_attempts=1)
+    away = _open_ruled_sitting(capped_placement)
+
+    with time_machine.travel(PAST_TOLERANCE), pytest.raises(AttemptRefused) as refused:
+        start_attempt(record, collection_item, disturbance=AUTO_FAIL_RULE)
+
+    away.refresh_from_db()
+    assert away.completion_reason == CompletionReason.DISTURBED_FAIL
+    assert refused.value.decision.refusal == AttemptRefusal.NO_ATTEMPTS_LEFT
+
+
+@pytest.mark.django_db
+def test_the_retry_wait_after_an_away_sitting_runs_from_the_away_instant(
+    waiting_placement: CappedPlacement,
+) -> None:
+    record, collection_item, *_ = waiting_placement
+    _open_ruled_sitting(waiting_placement)
+
+    with time_machine.travel(PAST_TOLERANCE), pytest.raises(AttemptRefused) as refused:
+        start_attempt(record, collection_item, disturbance=AUTO_FAIL_RULE)
+
+    assert refused.value.decision.opens_at == AWAY_INSTANT + timedelta(minutes=WAITS[0])
+
+
+@pytest.mark.django_db
+def test_close_left_signed_sitting_completes_an_away_sitting(
+    capped_placement: CappedPlacement,
+) -> None:
+    record, collection_item, *_ = capped_placement
+    away = _open_ruled_sitting(capped_placement)
+
+    with time_machine.travel(PAST_TOLERANCE):
+        left_open = close_left_signed_sitting(
+            record, collection_item, disturbance=AUTO_FAIL_RULE
+        )
+
+    away.refresh_from_db()
+    assert left_open is None
+    assert away.completion_reason == CompletionReason.DISTURBED_FAIL
+
+
+@pytest.mark.django_db
+def test_a_sitting_a_pause_interrupted_is_resumed_not_completed_as_away(
+    capped_placement: CappedPlacement,
+) -> None:
+    record, collection_item, *_ = capped_placement
+    sitting = _open_ruled_sitting(capped_placement)
+
+    with time_machine.travel(PAST_TOLERANCE):
+        resumed = start_attempt(
+            record,
+            collection_item,
+            kept_if_untouched_since=LAST_INTERACTION + timedelta(seconds=30),
+            disturbance=AUTO_FAIL_RULE,
+        )
+
+    assert resumed.pk == sitting.pk
+    assert resumed.completed_time is None
+
+
+@pytest.mark.django_db
+def test_finalise_stale_incomplete_leaves_a_ruled_sitting_open(
+    submit_on_exit_placement: tuple[CourseProgress, ContentCollectionItem],
+) -> None:
+    record, collection_item = submit_on_exit_placement
+    sitting = get_or_create_incomplete(record, collection_item)
+
+    result = finalise_stale_incomplete(
+        record, collection_item, disturbance=AUTO_FAIL_RULE
+    )
+
+    sitting.refresh_from_db()
+    assert result is None
+    assert sitting.completed_time is None
