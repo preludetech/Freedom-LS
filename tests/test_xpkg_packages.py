@@ -154,6 +154,37 @@ def test_worktree_pairs_the_current_branch(
     assert result.stdout.strip() == "/r/my_spec"
 
 
+def test_worktree_reads_the_branch_of_the_project_not_the_working_directory(
+    tmp_path: Path,
+) -> None:
+    project = tmp_path / "project"
+    project.mkdir()
+    subprocess.run(  # noqa: S603
+        ["git", "-C", str(project), "init", "--quiet", "--initial-branch", "my_spec"],  # noqa: S607
+        check=True,
+    )
+    write_config(project, "config.md", package_section("first-package", Repo="/r"))
+    elsewhere = tmp_path / "elsewhere"
+    elsewhere.mkdir()
+
+    result = subprocess.run(  # noqa: S603
+        [
+            sys.executable,
+            str(SCRIPT),
+            "--project",
+            str(project),
+            "worktree",
+            "first-package",
+        ],
+        cwd=elsewhere,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+
+    assert result.stdout.strip() == "/r/my_spec"
+
+
 def test_branch_named_like_the_package_main_branch_pairs_with_nothing(
     tmp_path: Path, stub_tools: StubTools
 ) -> None:
@@ -225,6 +256,22 @@ def test_pin_rewrites_only_the_named_package_ref(
     assert result.returncode == 0, result.stderr
     assert (tmp_path / "pyproject.toml").read_text() == PYPROJECT.replace(
         "first-package.git@v0.1.0", "first-package.git@abc1234"
+    )
+
+
+def test_pin_keeps_a_git_url_that_holds_an_at_sign(
+    tmp_path: Path, stub_tools: StubTools
+) -> None:
+    write_config(tmp_path, "config.md", package_section("first-package", Repo="/r"))
+    (tmp_path / "pyproject.toml").write_text(
+        'dependencies = ["first-package @ git+ssh://git@example.com/first.git@v0.1.0"]\n'
+    )
+
+    result = run_packages(tmp_path, stub_tools, "pin", "first-package", "v0.2.0")
+
+    assert result.returncode == 0, result.stderr
+    assert (tmp_path / "pyproject.toml").read_text() == (
+        'dependencies = ["first-package @ git+ssh://git@example.com/first.git@v0.2.0"]\n'
     )
 
 

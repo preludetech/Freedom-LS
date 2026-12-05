@@ -1,13 +1,17 @@
 """Check that each extracted package installed here is the commit uv.lock records.
 
-usage: check_package_pins.py [--lock uv.lock] [--project DIR] [--landing]
+usage: check_package_pins.py [--lock FILE] [--project DIR] [--landing]
                              [--direct-url-dir DIR]
 
 Run it with the project environment's own interpreter. A git install records its commit.
 An editable install records only a directory, so its commit and cleanliness are read from
 that worktree. `--landing` adds what must hold before the branch lands: the pin is a
-release, not a commit; the paired package worktree is gone; and the locked commit is on
-the package's main branch. Prints every failure with the next step and exits 1, or exits 0.
+release tag, not a commit or a branch; the paired package worktree is gone; and the locked
+commit is on the package's main branch. Prints every failure with the next step and exits
+1, or exits 0.
+
+`--lock` defaults to `uv.lock` in the project. A machine without the package's `Repo`
+cannot tell a tag from a branch, so there `--landing` refuses only a commit pin.
 
 `--direct-url-dir` reads `<package>.json` from a directory instead of the installed
 distributions.
@@ -123,6 +127,12 @@ def landing_failures(
     repo = keys.get("Repo", "")
     if not repo or not Path(repo).is_dir():
         return failures
+    is_tag = _git(Path(repo), "show-ref", "--verify", "--quiet", f"refs/tags/{ref}")
+    if not COMMIT.match(ref) and is_tag.returncode != 0:
+        failures.append(
+            f"{package}: pinned to {ref or 'no ref'}, which is not a release tag. "
+            f"{FINISH_STEP}"
+        )
     worktree = paired_worktree(keys, branch)
     if worktree is not None and not keys.get("Link worktree") and worktree.exists():
         failures.append(f"{package}: paired worktree {worktree} remains. {FINISH_STEP}")
@@ -139,7 +149,7 @@ def _parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
     )
-    parser.add_argument("--lock", type=Path, default=Path("uv.lock"))
+    parser.add_argument("--lock", type=Path, default=None)
     parser.add_argument("--project", type=Path, default=None)
     parser.add_argument("--landing", action="store_true")
     parser.add_argument("--direct-url-dir", type=Path, default=None)
@@ -148,11 +158,13 @@ def _parser() -> argparse.ArgumentParser:
 
 def main(argv: list[str]) -> int:
     args = _parser().parse_args(argv[1:])
-    packages = load_packages(project_root(args.project))
-    branch = current_branch()
+    root = project_root(args.project)
+    packages = load_packages(root)
+    branch = current_branch(root)
+    lock = args.lock or root / "uv.lock"
     failures: list[str] = []
     for package, keys in packages.items():
-        ref, locked = locked_source(args.lock, package)
+        ref, locked = locked_source(lock, package)
         failures += pin_failures(
             package, keys, locked, direct_url_text(package, args.direct_url_dir)
         )

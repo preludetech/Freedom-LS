@@ -112,14 +112,15 @@ def paired_worktree(keys: dict[str, str], branch: str) -> Path | None:
     return Path(repo) / branch
 
 
-def current_branch() -> str:
-    return _git_output("branch", "--show-current")
+def current_branch(root: Path) -> str:
+    """The branch checked out in the project, wherever the script was started."""
+    return _git_output("-C", str(root), "branch", "--show-current")
 
 
 def pin(pyproject: Path, package: str, ref: str) -> None:
     """Point the package's `<name> @ git+<url>@<ref>` requirement at `ref`."""
     requirement = re.compile(
-        rf'(?P<head>"{re.escape(package)}\s*@\s*git\+[^"@]+@)[^"#]+(?P<tail>["#])'
+        rf'(?P<head>"{re.escape(package)}\s*@\s*git\+[^"]+@)[^"#@]+(?P<tail>["#])'
     )
     text = pyproject.read_text(encoding="utf-8")
     pinned, count = requirement.subn(rf"\g<head>{ref}\g<tail>", text)
@@ -169,12 +170,14 @@ def main(argv: list[str]) -> int:
         default = DEFAULT_MAIN_BRANCH if args.key == "Main branch" else ""
         print(keys.get(args.key, default))  # noqa: T201
     elif args.command == "worktree":
-        directory = paired_worktree(_package(packages, args.package), current_branch())
+        directory = paired_worktree(
+            _package(packages, args.package), current_branch(root)
+        )
         if directory is None:
             return 1
         print(directory)  # noqa: T201
     elif args.command == "links":
-        branch = current_branch()
+        branch = current_branch(root)
         for keys in packages.values():
             directory = paired_worktree(keys, branch)
             if directory is not None and (directory / "pyproject.toml").is_file():

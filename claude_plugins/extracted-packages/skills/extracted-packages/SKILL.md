@@ -46,7 +46,7 @@ Package code changes only in the paired worktree, on its branch. The package's m
    every copy of the host branch that runs the locked copy gets the same package code.
 4. **Finish.** `/xpkg:finish_packages` releases the package and pins the host to the release. It
    runs before the host branch lands; a project that wires it as a finish hook runs it for you.
-   The host branch never lands while a pin is a commit or a paired worktree remains:
+   The host branch never lands while a pin is a commit or a branch, or a paired worktree remains:
    `check_package_pins.py --landing` fails on both.
 
 ## Keeping the link
