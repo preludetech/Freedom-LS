@@ -2805,7 +2805,13 @@ def course_form_complete(request, course_slug, index):
         if form.strategy == FormStrategy.QUIZ and form_progress.served_paper is not None
         else None
     )
-    incorrect_answers = form_progress.get_incorrect_quiz_answers(path)
+    # An auto-failed sitting is scored 0 whatever was answered, so listing
+    # incorrect answers would contradict the verdict.
+    incorrect_answers = (
+        []
+        if form_progress.completion_reason == CompletionReason.DISTURBED_FAIL
+        else form_progress.get_incorrect_quiz_answers(path)
+    )
 
     # Only set for QUIZ forms; non-quiz forms do not have a numeric percentage.
     percentage = None
