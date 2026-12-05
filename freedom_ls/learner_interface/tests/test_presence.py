@@ -3,6 +3,9 @@
 from __future__ import annotations
 
 import json
+import threading
+from collections.abc import Callable
+from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, datetime, timedelta
 from urllib.parse import quote
 
@@ -11,6 +14,7 @@ import pytest
 from django.contrib.messages import get_messages
 from django.contrib.messages.storage.session import SessionStorage
 from django.contrib.sessions.backends.db import SessionStore
+from django.db import connection, transaction
 from django.http import HttpRequest, HttpResponse
 from django.test import RequestFactory
 from django.urls import reverse
@@ -47,6 +51,7 @@ from freedom_ls.learner_progress.models import (
     AutoExit,
     AutoExitTrigger,
     CourseFormAttempt,
+    CourseProgress,
     LastInteraction,
 )
 from freedom_ls.learner_progress.tests.helpers import course_progress_record
@@ -685,3 +690,72 @@ def test_disturbance_rule_for_is_none_for_a_survey_with_submit_on_exit(
     placement = course.items.create(child=form, order=0)
 
     assert disturbance_rule_for(course, placement, form) is None
+
+
+def _hold_while_exiting(
+    hold: Callable[[], None], record: LastInteraction
+) -> tuple[list[str], HttpResponse]:
+    """Run `hold` on its own connection inside a transaction, and run an auto exit
+    from `record` on this one once `hold` has taken its lock. Returns the order
+    in which the holder committed and the exit finished, and the exit's response."""
+    order: list[str] = []
+    locked = threading.Event()
+
+    def _holder() -> None:
+        try:
+            with transaction.atomic():
+                hold()
+                locked.set()
+                # Long enough for the exit to reach the held row and block.
+                threading.Event().wait(0.5)
+                order.append("holder committed")
+        finally:
+            connection.close()
+
+    with ThreadPoolExecutor(max_workers=1) as pool:
+        future = pool.submit(_holder)
+        assert locked.wait(timeout=10)
+        response = perform_auto_exit(
+            _exit_request(), record, AutoExitTrigger.SERVER_CHECK
+        )
+        order.append("exit finished")
+        future.result()
+    return order, response
+
+
+@pytest.mark.django_db(transaction=True)
+def test_an_auto_exit_waits_for_a_connection_holding_the_course_progress_row(
+    mock_site_context,
+) -> None:
+    record, _ = _lapsed_record()
+    assert record.course_progress is not None
+    progress_pk = record.course_progress.pk
+
+    def hold() -> None:
+        CourseProgress._base_manager.select_for_update().get(pk=progress_pk)
+
+    order, _response = _hold_while_exiting(hold, record)
+
+    assert (order, AutoExit.objects.count()) == (
+        ["holder committed", "exit finished"],
+        1,
+    )
+
+
+@pytest.mark.django_db(transaction=True)
+def test_an_auto_exit_beside_a_connection_stamping_the_last_interaction_does_not_deadlock(
+    mock_site_context,
+) -> None:
+    record, _ = _lapsed_record()
+
+    def hold() -> None:
+        LastInteraction._base_manager.filter(pk=record.pk).update(
+            last_interaction_at=LAPSED_AT + timedelta(minutes=10)
+        )
+
+    order, _response = _hold_while_exiting(hold, record)
+
+    assert (order, AutoExit.objects.count()) == (
+        ["holder committed", "exit finished"],
+        0,
+    )
