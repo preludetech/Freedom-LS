@@ -8,10 +8,14 @@
 PLUGINS_ROOT="."
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
+CONTROL_PLANE_PLUGINS=/home/sheena/workspace/control_plane_plugins/plugins
+
 CLAUDE_PLUGINS_LOADED=1 claude \
+  --plugin-dir "$CONTROL_PLANE_PLUGINS/writing" \
   --plugin-dir "$SCRIPT_DIR/$PLUGINS_ROOT/claude_plugins/django-stack" \
   --plugin-dir "$SCRIPT_DIR/$PLUGINS_ROOT/claude_plugins/fls-dev" \
   --plugin-dir "$SCRIPT_DIR/$PLUGINS_ROOT/claude_plugins/sdd" \
   --plugin-dir "$SCRIPT_DIR/$PLUGINS_ROOT/claude_plugins/turn-progress" \
   --plugin-dir "$SCRIPT_DIR/$PLUGINS_ROOT/claude_plugins/productivity" \
+  --plugin-dir "$SCRIPT_DIR/$PLUGINS_ROOT/claude_plugins/extracted-packages" \
   "$@"
