@@ -511,3 +511,18 @@ def test_a_request_routed_by_its_own_urlconf_is_checked_against_it(
         PresenceMiddleware(lambda request: HttpResponse())(request)
 
     assert AutoExit.objects.get().trigger == AutoExitTrigger.SERVER_CHECK
+
+
+@pytest.mark.django_db
+def test_a_navigation_clears_a_record_that_holds_a_placement_and_no_timeout(
+    mock_site_context,
+) -> None:
+    course, user, client = _learner()
+    LastInteraction._base_manager.filter(user=user).update(timeout_seconds=None)
+
+    with time_machine.travel(STAMPED_AT + timedelta(seconds=30), tick=False):
+        client.get(_urls(course)["unenforced"])
+
+    cleared = last_interaction_for(user)
+    assert cleared is not None
+    assert cleared.collection_item_id is None

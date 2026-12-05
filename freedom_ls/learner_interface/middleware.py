@@ -62,11 +62,11 @@ class PresenceMiddleware:
         if (
             kind is RequestKind.NAVIGATION
             and record is not None
-            and record.timeout_seconds is not None
+            and record.collection_item_id is not None
             and not presence_enforced(request)
             and response.status_code < 400
         ):
-            # The learner moved to a page with no rule: the clock stops here.
+            # The learner moved to a page that keeps no clock: it stops here.
             # The base manager, as in last_interaction_for.
             LastInteraction._base_manager.filter(pk=record.pk).update(
                 last_interaction_at=timezone.now(), **CLEARED_SNAPSHOT

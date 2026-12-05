@@ -8,11 +8,14 @@ from freedom_ls.learner_progress.factories import (
 )
 from freedom_ls.learner_progress.learning_time import (
     LearningTimeScope,
+    completion_seconds_left,
     completion_shortfall,
+    is_recording_course,
     learning_duration_text,
     topic_learning_seconds,
     topic_minimum_seconds,
 )
+from freedom_ls.tests.retire import retired
 
 pytestmark = pytest.mark.django_db
 
@@ -120,3 +123,57 @@ def test_completion_shortfall_with_no_minimum_is_none(mock_site_context):
 )
 def test_learning_duration_text_ranges(seconds: int, expected: str) -> None:
     assert learning_duration_text(seconds) == expected
+
+
+def test_is_recording_course_true_when_a_topic_sets_a_minimum(placed_topic):
+    course, *_ = placed_topic
+
+    assert is_recording_course(course) is True
+
+
+def test_is_recording_course_false_when_no_topic_sets_a_minimum(mock_site_context):
+    course = CourseFactory()
+    course.items.create(child=TopicFactory(), order=0)
+
+    assert is_recording_course(course) is False
+
+
+def test_a_retired_topics_minimum_does_not_make_the_course_recording(
+    mock_site_context,
+):
+    course = CourseFactory()
+    course.items.create(
+        child=retired(TopicFactory(minimum_learning_minutes=1)), order=0
+    )
+
+    assert is_recording_course(course) is False
+
+
+def test_completion_seconds_left_reports_the_shortfall(placed_topic):
+    course, record, item, topic = placed_topic
+    TopicProgressFactory(
+        course_progress=record, collection_item=item, topic=topic, learning_seconds=20
+    )
+
+    assert completion_seconds_left(course, record, item) == 40
+
+
+def test_completion_seconds_left_is_zero_when_the_minimum_is_met(placed_topic):
+    course, record, item, topic = placed_topic
+    TopicProgressFactory(
+        course_progress=record, collection_item=item, topic=topic, learning_seconds=500
+    )
+
+    assert completion_seconds_left(course, record, item) == 0
+
+
+def test_completion_seconds_left_is_none_without_a_minimum(mock_site_context):
+    course = CourseFactory()
+    topic = TopicFactory()
+    course.items.create(child=topic, order=0)
+    record = CourseProgressFactory(course=course)
+
+    assert (
+        completion_seconds_left(course, record, collection_item_for(course, topic))
+        is None
+    )
