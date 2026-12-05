@@ -274,6 +274,32 @@ def test_posting_delete_selected_to_the_changelist_leaves_the_row(
     assert type(row)._base_manager.filter(pk=row.pk).exists()
 
 
+def test_posting_a_learning_seconds_value_to_the_topic_progress_change_form_leaves_it(
+    superuser_client: Client,
+) -> None:
+    row = TopicProgressFactory(learning_seconds=120)
+
+    superuser_client.post(
+        _progress_url("topicprogress", "change", row.pk), {"learning_seconds": "9999"}
+    )
+
+    row.refresh_from_db()
+    assert row.learning_seconds == 120
+
+
+def test_the_course_progress_topics_panel_shows_a_rows_learning_seconds(
+    superuser_client: Client,
+) -> None:
+    record = CourseProgressFactory()
+    TopicProgressFactory(course_progress=record, learning_seconds=4321)
+
+    response = superuser_client.get(
+        _progress_url("courseprogress", "change", record.pk)
+    )
+
+    assert "4321" in response.content.decode()
+
+
 @pytest.fixture
 def course_progress_admin() -> admin.ModelAdmin:
     return admin.site.get_model_admin(CourseProgress)

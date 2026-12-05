@@ -180,7 +180,13 @@ class CourseProgressTopicInline(CourseProgressItemInline):
     """The topics opened under this record, and which of them are finished."""
 
     model = TopicProgress
-    fields = ["topic", "start_time", "last_accessed_time", "complete_time"]
+    fields = [
+        "topic",
+        "start_time",
+        "last_accessed_time",
+        "complete_time",
+        "learning_seconds",
+    ]
     readonly_fields = fields
     ordering = ["-last_accessed_time"]
 
@@ -250,7 +256,7 @@ class TopicProgressAdmin(ReadOnlyAdminMixin, SiteAwareModelAdmin):
     date_hierarchy = "complete_time"
     search_fields = ("course_progress__learner__user__email", "topic__title")
     ordering = ("-last_accessed_time",)
-    readonly_fields = ("start_time", "last_accessed_time")
+    readonly_fields = ("start_time", "last_accessed_time", "learning_seconds")
     list_select_related = (
         "course_progress__learner__user",
         "course_progress__course",
@@ -262,7 +268,14 @@ class TopicProgressAdmin(ReadOnlyAdminMixin, SiteAwareModelAdmin):
         (None, {"fields": ("course_progress", "collection_item", "topic")}),
         (
             "Progress",
-            {"fields": ("start_time", "last_accessed_time", "complete_time")},
+            {
+                "fields": (
+                    "start_time",
+                    "last_accessed_time",
+                    "complete_time",
+                    "learning_seconds",
+                )
+            },
         ),
     )
 
