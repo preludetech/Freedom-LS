@@ -12,14 +12,19 @@ from .panels import (
     ProfilePicturePanel,
 )
 
+#: The names of the panels that replaced allauth's email and change-password
+#: pages, which redirect to them.
+EMAIL_ADDRESSES_PANEL = "email-addresses"
+PASSWORD_PANEL = "password"  # noqa: S105  # pragma: allowlist secret (a panel name)
+
 
 class PersonalDetailsStack(PanelStack):
     title = "Personal details"
     children = {
         "name": NamePanel,
         "profile-picture": ProfilePicturePanel,
-        "email-addresses": EmailAddressesPanel,
-        "password": PasswordPanel,
+        EMAIL_ADDRESSES_PANEL: EmailAddressesPanel,
+        PASSWORD_PANEL: PasswordPanel,
     }
 
 
