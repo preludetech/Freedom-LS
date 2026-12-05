@@ -61,6 +61,7 @@
                     This quiz has a time limit of {{ form.time_limit_minutes|quiz_time_limit_text }}. The clock starts when you press Start and does not stop if you leave. When time runs out, your quiz is submitted with the answers you have saved.
                 </c-callout>
             {% endif %}
+            {% include "learner_interface/partials/learning_time_shortfall.html" with subject="This quiz" %}
             <c-player-footer :previous_url="previous_url">
                 {% for button in buttons %}
                     {% if button.action == "continue" %}
@@ -70,6 +71,9 @@
                                   size="small">
                             {{ button.text }}
                         </c-button>
+                    {% elif button.action == "start" and learning_time_shortfall %}
+                        {% url 'learner_interface:form_start' course.slug index as start_url %}
+                        {% include "learner_interface/partials/attempt_decision.html#attempt-retry-button" with action_url=start_url label=button.text testid="start-form-button" button_id="learning-time-start" describedby="learning-time-reason" icon="next" %}
                     {% elif button.action == "start" %}
                         <c-button href="{% url 'learner_interface:form_start' course.slug index %}"
                                   data-testid="start-form-button"
@@ -77,6 +81,9 @@
                                   size="small">
                             {{ button.text }}
                         </c-button>
+                    {% elif button.action == "try_again" and learning_time_shortfall %}
+                        {% url 'learner_interface:form_start' course.slug index as retry_url %}
+                        {% include "learner_interface/partials/attempt_decision.html#attempt-retry-button" with action_url=retry_url label=button.text testid="try-again-button" button_id="learning-time-start" describedby="learning-time-reason" %}
                     {% elif button.action == "try_again" and button.wait %}
                         {% url 'learner_interface:form_start' course.slug index as retry_url %}
                         {% include "learner_interface/partials/attempt_decision.html#attempt-retry-button" with action_url=retry_url label=button.text testid="try-again-button" %}

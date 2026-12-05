@@ -7,7 +7,10 @@ from freedom_ls.content_engine.factories import (
 )
 from freedom_ls.content_engine.models import Course
 from freedom_ls.content_engine.tests.helpers import collection_item_for
+from freedom_ls.form_engine.factories import FormFactory
+from freedom_ls.form_engine.models import FormStrategy
 from freedom_ls.learner_progress.factories import (
+    CourseFormAttemptFactory,
     CourseProgressFactory,
     TopicProgressFactory,
 )
@@ -15,10 +18,13 @@ from freedom_ls.learner_progress.learning_time import (
     LearningTimeScope,
     completion_seconds_left,
     completion_shortfall,
+    course_learning_seconds,
     is_recording_course,
     learning_duration_text,
     part_learning_seconds,
     part_minimum_seconds,
+    quiz_minimum_seconds,
+    start_shortfall,
     topic_learning_seconds,
     topic_minimum_seconds,
 )
@@ -333,3 +339,155 @@ def test_with_topic_and_part_minimums_unmet_the_larger_shortfall_is_returned(
 
     assert shortfall is not None
     assert (shortfall.scope, shortfall.seconds_left) == (LearningTimeScope.PART, 570)
+
+
+@pytest.fixture
+def gated_quiz(mock_site_context):
+    """A course holding a quiz with a ten-minute course minimum, and a record.
+
+    Returns the course, record, form and the quiz's placement."""
+    course = CourseFactory()
+    form = FormFactory(
+        strategy=FormStrategy.QUIZ,
+        quiz_pass_percentage=70,
+        minimum_course_learning_minutes=10,
+    )
+    placement = course.items.create(child=form, order=0)
+    record = CourseProgressFactory(course=course)
+    return Course.objects.get(pk=course.pk), record, form, placement
+
+
+def test_quiz_minimum_seconds_converts_minutes(gated_quiz):
+    _course, _record, form, _placement = gated_quiz
+
+    assert quiz_minimum_seconds(form) == 600
+
+
+def test_quiz_minimum_seconds_without_a_minimum_is_none(mock_site_context):
+    assert quiz_minimum_seconds(FormFactory()) is None
+
+
+def test_course_learning_seconds_counts_null_as_zero_and_includes_a_lost_placement(
+    mock_site_context,
+):
+    course = CourseFactory()
+    kept = course.items.create(child=TopicFactory(), order=0)
+    record = CourseProgressFactory(course=course)
+    _spend(record, kept, 40)
+    _spend(record, course.items.create(child=TopicFactory(), order=1), None)
+    TopicProgressFactory(
+        course_progress=record,
+        collection_item=None,
+        topic=TopicFactory(),
+        learning_seconds=25,
+    )
+
+    assert course_learning_seconds(record) == 65
+
+
+def test_is_recording_course_true_when_a_quiz_sets_a_minimum(gated_quiz):
+    course, *_ = gated_quiz
+
+    assert is_recording_course(course) is True
+
+
+def test_start_shortfall_for_the_course_scope_reports_the_total(gated_quiz):
+    course, record, _form, placement = gated_quiz
+    _spend(record, course.items.create(child=TopicFactory(), order=1), 100)
+
+    shortfall = start_shortfall(course, record, placement)
+
+    assert shortfall is not None
+    assert (shortfall.scope, shortfall.required_seconds, shortfall.spent_seconds) == (
+        LearningTimeScope.COURSE,
+        600,
+        100,
+    )
+
+
+def test_start_shortfall_is_none_when_the_course_total_has_reached_the_minimum(
+    gated_quiz,
+):
+    course, record, _form, placement = gated_quiz
+    _spend(record, course.items.create(child=TopicFactory(), order=1), 600)
+
+    assert start_shortfall(course, record, placement) is None
+
+
+def _quiz_last_in_timed_part():
+    course = CourseFactory()
+    part = CoursePartFactory(minimum_learning_minutes=10)
+    course.items.create(child=part, order=0)
+    first = part.items.create(child=TopicFactory(), order=0)
+    quiz = part.items.create(
+        child=FormFactory(strategy=FormStrategy.QUIZ, quiz_pass_percentage=70),
+        order=1,
+    )
+    record = CourseProgressFactory(course=course)
+    return Course.objects.get(pk=course.pk), record, part, first, quiz
+
+
+def test_start_shortfall_applies_the_part_minimum_on_the_parts_last_placement(
+    mock_site_context,
+):
+    course, record, part, first, quiz = _quiz_last_in_timed_part()
+    _spend(record, first, 100)
+
+    shortfall = start_shortfall(course, record, quiz)
+
+    assert shortfall is not None
+    assert (shortfall.scope, shortfall.part_title, shortfall.spent_seconds) == (
+        LearningTimeScope.PART,
+        part.title,
+        100,
+    )
+
+
+def test_start_shortfall_leaves_the_part_minimum_off_a_form_that_is_not_last(
+    mock_site_context,
+):
+    course = CourseFactory()
+    part = CoursePartFactory(minimum_learning_minutes=10)
+    course.items.create(child=part, order=0)
+    early = part.items.create(
+        child=FormFactory(strategy=FormStrategy.QUIZ, quiz_pass_percentage=70),
+        order=0,
+    )
+    part.items.create(child=TopicFactory(), order=1)
+    record = CourseProgressFactory(course=course)
+
+    assert start_shortfall(Course.objects.get(pk=course.pk), record, early) is None
+
+
+def test_start_shortfall_returns_the_larger_of_the_quiz_and_part_shortfalls(
+    mock_site_context,
+):
+    course = CourseFactory()
+    part = CoursePartFactory(minimum_learning_minutes=10)
+    course.items.create(child=part, order=0)
+    quiz = part.items.create(
+        child=FormFactory(
+            strategy=FormStrategy.QUIZ,
+            quiz_pass_percentage=70,
+            minimum_course_learning_minutes=60,
+        ),
+        order=0,
+    )
+    record = CourseProgressFactory(course=course)
+
+    shortfall = start_shortfall(Course.objects.get(pk=course.pk), record, quiz)
+
+    assert shortfall is not None
+    assert (shortfall.scope, shortfall.seconds_left) == (
+        LearningTimeScope.COURSE,
+        3600,
+    )
+
+
+def test_start_shortfall_is_none_for_a_learner_holding_an_open_sitting(gated_quiz):
+    course, record, form, placement = gated_quiz
+    CourseFormAttemptFactory(
+        course_progress=record, collection_item=placement, form=form
+    )
+
+    assert start_shortfall(course, record, placement) is None
