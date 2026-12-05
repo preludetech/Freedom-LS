@@ -39,12 +39,14 @@ from freedom_ls.learner_interface.presence import (
 )
 from freedom_ls.learner_progress.disturbance import DisturbanceRule
 from freedom_ls.learner_progress.factories import (
+    CourseFormAttemptFactory,
     LastInteractionFactory,
     TopicProgressFactory,
 )
 from freedom_ls.learner_progress.models import (
     AutoExit,
     AutoExitTrigger,
+    CourseFormAttempt,
     LastInteraction,
 )
 from freedom_ls.learner_progress.tests.helpers import course_progress_record
@@ -314,6 +316,65 @@ def test_record_interaction_inside_the_skip_window_writes_nothing(
     )
 
     assert LastInteraction._base_manager.get(user=user).last_interaction_at == NOW
+
+
+@pytest.mark.django_db
+def test_record_interaction_stamps_the_open_course_form_attempt_at_the_placement(
+    mock_site_context,
+) -> None:
+    user, placement, snapshot = _snapshot()
+    attempt = CourseFormAttemptFactory(
+        course_progress=snapshot[0],
+        collection_item=placement,
+        form=FormFactory(strategy=FormStrategy.QUIZ),
+    )
+    updated_at = attempt.updated_at
+
+    record_interaction(user, NOW, snapshot)
+
+    attempt.refresh_from_db()
+    assert (attempt.last_interaction_at, attempt.presence_timeout_seconds) == (
+        NOW,
+        300,
+    )
+    assert attempt.updated_at == updated_at
+
+
+@pytest.mark.django_db
+def test_record_interaction_leaves_a_completed_course_form_attempt_unstamped(
+    mock_site_context,
+) -> None:
+    user, placement, snapshot = _snapshot()
+    CourseFormAttemptFactory(
+        course_progress=snapshot[0],
+        collection_item=placement,
+        form=FormFactory(strategy=FormStrategy.QUIZ),
+        form_progress__completed_time=NOW,
+    )
+
+    record_interaction(user, NOW, snapshot)
+
+    assert CourseFormAttempt.objects.get().last_interaction_at is None
+
+
+@pytest.mark.django_db
+def test_record_interaction_inside_the_skip_window_leaves_the_course_form_attempt_alone(
+    mock_site_context,
+) -> None:
+    user, placement, snapshot = _snapshot()
+    attempt = CourseFormAttemptFactory(
+        course_progress=snapshot[0],
+        collection_item=placement,
+        form=FormFactory(strategy=FormStrategy.QUIZ),
+    )
+    record_interaction(user, NOW, snapshot)
+
+    record_interaction(
+        user, NOW + timedelta(seconds=4), snapshot, skip_within=timedelta(seconds=5)
+    )
+
+    attempt.refresh_from_db()
+    assert attempt.last_interaction_at == NOW
 
 
 @pytest.mark.django_db

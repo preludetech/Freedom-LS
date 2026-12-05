@@ -31,6 +31,7 @@ from freedom_ls.deadlines.models import (
 from freedom_ls.deadlines.queries import (
     canonical_beneath,
     content_default_for,
+    latest_pause_start,
     layers_beneath,
     open_pause,
     open_pauses_for,
@@ -417,6 +418,36 @@ def test_pauses_for_reads_open_and_ended_pauses_of_every_record(mock_site_contex
 
     assert result[first.pk] == [open_one, ended]
     assert result[second.pk] == [other]
+
+
+@pytest.mark.django_db
+def test_latest_pause_start_is_none_for_a_record_never_paused(
+    mock_site_context,
+) -> None:
+    assert latest_pause_start(_record()) is None
+
+
+@pytest.mark.django_db
+def test_latest_pause_start_is_the_start_of_the_one_pause(mock_site_context) -> None:
+    record = _record()
+    CoursePauseFactory(course_progress=record, started_at=NOW)
+
+    assert latest_pause_start(record) == NOW
+
+
+@pytest.mark.django_db
+def test_latest_pause_start_is_the_start_of_the_most_recent_of_two_pauses(
+    mock_site_context,
+) -> None:
+    record = _record()
+    CoursePauseFactory(
+        course_progress=record,
+        started_at=NOW - timedelta(days=9),
+        ended_at=NOW - timedelta(days=8),
+    )
+    CoursePauseFactory(course_progress=record, started_at=NOW)
+
+    assert latest_pause_start(record) == NOW
 
 
 @pytest.mark.django_db

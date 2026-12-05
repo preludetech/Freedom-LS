@@ -29,6 +29,7 @@ from freedom_ls.learner_progress.disturbance import DisturbanceRule
 from freedom_ls.learner_progress.models import (
     AutoExit,
     AutoExitTrigger,
+    CourseFormAttempt,
     LastInteraction,
 )
 
@@ -184,6 +185,25 @@ def is_navigation(request: HttpRequest) -> bool:
     return "HX-Request" not in request.headers
 
 
+def stamp_course_form_attempt(
+    course_progress: CourseProgress,
+    collection_item: ContentCollectionItem,
+    now: datetime,
+    timeout_seconds: int,
+) -> None:
+    """Record the interaction on the open course form attempt at the placement.
+
+    A filtered update: no auto_now column moves, so the sitting still reads as
+    untouched to anything that asks when it was last saved. The base manager,
+    as for the LastInteraction write beside it: the filter names one course
+    progress record, which already pins the rows to its site."""
+    CourseFormAttempt._base_manager.filter(
+        course_progress=course_progress,
+        collection_item=collection_item,
+        form_progress__completed_time__isnull=True,
+    ).update(last_interaction_at=now, presence_timeout_seconds=timeout_seconds)
+
+
 def record_interaction(
     user: User,
     now: datetime,
@@ -218,6 +238,10 @@ def record_interaction(
             "exit": rule.exit if rule else None,
         },
     )
+    if snapshot is not None:
+        stamp_course_form_attempt(
+            snapshot[0], snapshot[1], now, snapshot[2].timeout_seconds
+        )
     return (
         None
         if previous is None

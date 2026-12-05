@@ -55,6 +55,7 @@ from freedom_ls.learner_progress.attempts import (
     attempt_decision,
     close_left_signed_sitting,
     finalise_stale_incomplete,
+    get_open_course_form_attempt,
     get_or_create_incomplete,
     sittings_at_placement,
     start_attempt,
@@ -86,6 +87,32 @@ def form_placement(mock_site_context):
         collection_object=course, child_object=FormFactory(), order=0
     )
     return record, collection_item
+
+
+@pytest.mark.django_db
+class TestGetOpenCourseFormAttempt:
+    def test_the_open_row_is_returned(self, form_placement) -> None:
+        record, collection_item = form_placement
+        open_attempt = CourseFormAttemptFactory(
+            course_progress=record,
+            collection_item=collection_item,
+            form=collection_item.child,
+        )
+
+        assert get_open_course_form_attempt(record, collection_item) == open_attempt
+
+    def test_none_is_returned_when_every_attempt_is_complete(
+        self, form_placement
+    ) -> None:
+        record, collection_item = form_placement
+        CourseFormAttemptFactory(
+            course_progress=record,
+            collection_item=collection_item,
+            form=collection_item.child,
+            form_progress__completed_time=timezone.now(),
+        )
+
+        assert get_open_course_form_attempt(record, collection_item) is None
 
 
 @pytest.mark.django_db
