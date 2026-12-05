@@ -287,27 +287,26 @@ def _exit_message(
     child = collection_item.child
     title = child.title if child else ""
     duration = presence_duration_text(timeout_seconds)
+    ended = (
+        format_html(" Your attempt at {} has ended.", title) if attempt_ended else ""
+    )
     if exit == PresenceExit.LOGOUT:
-        message = format_html(
+        return format_html(
             "You were signed out because there was no activity on {} for {}. "
-            "Sign in to carry on.",
+            "Sign in to carry on.{}",
             title,
             duration,
+            ended,
         )
-    else:
-        message = format_html(
-            "There was no activity on {} for {}, so we brought you back here. "
-            '<a href="{}">Go back to {}</a>',
-            title,
-            duration,
-            reverse(
-                "learner_interface:course_home", kwargs={"course_slug": course.slug}
-            ),
-            course.title,
-        )
-    if attempt_ended:
-        message = format_html("{} Your attempt at {} has ended.", message, title)
-    return message
+    return format_html(
+        "There was no activity on {} for {}, so we brought you back here.{} "
+        '<a href="{}">Go back to {}</a>',
+        title,
+        duration,
+        ended,
+        reverse("learner_interface:course_home", kwargs={"course_slug": course.slug}),
+        course.title,
+    )
 
 
 def _exit_target(course: Course, exit: str) -> str:
