@@ -37,7 +37,6 @@ from freedom_ls.educator_interface.panels.common.actions import (
     _empty_message,
     _register_title,
     inactive_cohort_response,
-    inline_save_response,
 )
 from freedom_ls.educator_interface.panels.common.registration_actions import (
     ADD_COHORT_REGISTRATION,
@@ -164,6 +163,7 @@ class EditCohortAction(RequiresActiveCohortMixin, EditAction):
     template_name = INLINE_FORM_TEMPLATE
     inline_form_id = "cohort-name-form"
     autofocus_first_field = False
+    success_message = "Name saved"
 
     def refuse_inactive(self, ctx: PanelContext) -> HttpResponse:
         # The form targets itself, so the inactive-cohort notice is
@@ -185,7 +185,7 @@ class EditCohortAction(RequiresActiveCohortMixin, EditAction):
                     cast("User", ctx.request.user),
                     details={"old": old_name, "new": cohort.name},
                 )
-        return inline_save_response(ctx, response, "Name saved")
+        return response
 
 
 class CohortStateAction(ConfirmAction):

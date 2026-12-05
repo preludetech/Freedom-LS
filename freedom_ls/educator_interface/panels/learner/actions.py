@@ -62,7 +62,6 @@ from freedom_ls.educator_interface.panels.common.actions import (
     _register_title,
     _uuid_from,
     inactive_cohort_response,
-    inline_save_response,
 )
 from freedom_ls.educator_interface.panels.common.registration_actions import (
     LearnerRegistrationDeactivation,
@@ -139,6 +138,7 @@ class EditLearnerNameAction(EditAction):
     template_name = INLINE_FORM_TEMPLATE
     inline_form_id = "learner-name-form"
     autofocus_first_field = False
+    success_message = "Name saved"
 
     def __init__(self, learner: Learner) -> None:
         super().__init__(
@@ -172,7 +172,7 @@ class EditLearnerNameAction(EditAction):
                     cast("User", ctx.request.user),
                     details={"old": old_name, "new": user.display_name},
                 )
-        return inline_save_response(ctx, response, "Name saved")
+        return response
 
 
 class LearnerStateAction(ConfirmAction):
