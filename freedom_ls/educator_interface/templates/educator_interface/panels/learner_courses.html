@@ -5,7 +5,7 @@
     {% if details %}
         <div>
             {% partialdef course-cell %}
-                {% if detail.course_progress_id and detail.progress_status != "not_started" %}
+                {% if detail.course_progress_id and detail.has_reportable_activity %}
                     {% resolve_url_path_template detail 'educator_interface:interface' 'learner-courses/{course_progress_id}' as course_url %}
                     <p class="inline-flex items-center gap-1">
                         <a href="{{ course_url }}" class="panel-text-link font-medium text-on-surface no-underline hover:text-primary" data-testid="learner-course-link">{{ detail.course_title }}</a>

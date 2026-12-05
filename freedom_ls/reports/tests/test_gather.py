@@ -2844,6 +2844,36 @@ class TestGatherLearnerCourseDetails:
 
         assert (detail.passed_quiz_count, detail.passable_quiz_count) == (0, 1)
 
+    def test_a_detail_whose_only_activity_is_a_failed_quiz_has_reportable_activity(
+        self, mock_site_context: Site
+    ) -> None:
+        course, _topic, quiz = _quiz_course()
+        registration, record = _cohort_member(course)
+        form_progress(
+            record,
+            quiz,
+            completed_time=timezone.now(),
+            scores={"score": 0, "max_score": 2},
+        )
+
+        (detail,) = gather_learner_course_details(
+            record.learner, [registration], mock_site_context.pk
+        )
+
+        assert detail.has_reportable_activity is True
+
+    def test_a_detail_with_nothing_completed_has_no_reportable_activity(
+        self, mock_site_context: Site
+    ) -> None:
+        course, _topic, _quiz = _quiz_course()
+        registration, record = _cohort_member(course)
+
+        (detail,) = gather_learner_course_details(
+            record.learner, [registration], mock_site_context.pk
+        )
+
+        assert detail.has_reportable_activity is False
+
     def test_a_detail_names_its_course_progress_record(
         self, mock_site_context: Site
     ) -> None:
