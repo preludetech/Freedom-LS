@@ -104,10 +104,11 @@ class LearnerAccountPanel(Panel):
 
 
 class LearnerCoursesPanel(Panel):
-    """A table row per visible registration, then a section per course with completed items or quiz attempts.
+    """A table row per visible registration, then a section per course with completed items, quiz attempts or recorded learning time.
 
-    The row holds the recomputed completion and flags; the section holds the
-    completed items and the quiz attempts.
+    The row holds the recomputed completion and flags, and the learning-time
+    total of a course that records it; the section holds the completed items,
+    the per-topic learning time and the quiz attempts.
 
     Runs live and uncached, so a refresh after an educator action reads the
     current progress.
@@ -138,6 +139,9 @@ class LearnerCoursesPanel(Panel):
         }
         context = super().get_context_data()
         context["learner_name"] = learner.user.display_name
+        context["show_learning_time"] = any(
+            detail.learning_seconds is not None for detail in details
+        )
         # Each course's detail beside who shares the course, when another
         # organisation owns it.
         context["details"] = [

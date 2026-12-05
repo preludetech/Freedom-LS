@@ -1,5 +1,5 @@
 {% extends "panel_framework/panels/panel.html" %}
-{% load panel_tags educator_tags %}
+{% load panel_tags educator_tags learning_time_tags %}
 
 {% block panel_body %}
     {% if details %}
@@ -8,6 +8,9 @@
                 <p class="font-medium">{{ detail.course_title }}</p>
                 <p class="text-sm text-muted">{% if detail.cohort_name %}via {{ detail.cohort_name }}{% else %}Individual{% endif %}</p>
                 {% include "educator_interface/partials/course_shared_by.html" %}
+            {% endpartialdef %}
+            {% partialdef learning-time %}
+                {% if detail.learning_seconds is not None %}{{ detail.learning_seconds|learning_duration_text }}{% if detail.quiz_minimum_seconds is not None %} of {{ detail.quiz_minimum_seconds|learning_duration_text }}{% endif %}{% endif %}
             {% endpartialdef %}
             {% partialdef last-completed %}
                 {% if detail.last_completed_at %}{{ detail.last_completed_title }}, <c-date :value="detail.last_completed_at" />{% else %}Nothing completed yet{% endif %}
@@ -19,6 +22,7 @@
                         <th scope="col">Status</th>
                         <th scope="col">Progress</th>
                         <th scope="col">Items</th>
+                        {% if show_learning_time %}<th scope="col">Learning time</th>{% endif %}
                         <th scope="col">Last completed</th>
                     </tr>
                 </c-slot>
@@ -28,6 +32,7 @@
                         <td>{% include "educator_interface/partials/learner_badges.html" with completion_percentage=detail.completion_percentage flags=detail.flags %}</td>
                         <td><div class="w-32"><c-panel-progress-bar percentage="{{ detail.completion_percentage }}" label="{{ detail.course_title }} progress" /></div></td>
                         <td class="whitespace-nowrap tabular-nums">{{ detail.completed_item_count }} of {{ detail.total_item_count }}</td>
+                        {% if show_learning_time %}<td class="whitespace-nowrap tabular-nums">{% partial learning-time %}</td>{% endif %}
                         <td>{% partial last-completed %}</td>
                     </tr>
                 {% endfor %}
@@ -38,13 +43,14 @@
                             <c-panel-definition-row label="Status">{% include "educator_interface/partials/learner_badges.html" with completion_percentage=detail.completion_percentage flags=detail.flags %}</c-panel-definition-row>
                             <c-panel-definition-row label="Progress"><c-panel-progress-bar percentage="{{ detail.completion_percentage }}" label="{{ detail.course_title }} progress" /></c-panel-definition-row>
                             <c-panel-definition-row label="Items">{{ detail.completed_item_count }} of {{ detail.total_item_count }}</c-panel-definition-row>
+                            {% if detail.learning_seconds is not None %}<c-panel-definition-row label="Learning time">{% partial learning-time %}</c-panel-definition-row>{% endif %}
                             <c-panel-definition-row label="Last completed">{% partial last-completed %}</c-panel-definition-row>
                         </c-panel-table-card>
                     {% endfor %}
                 </c-slot>
             </c-panel-table>
             {% for detail, sharers in details %}
-                {% if detail.completed_items or detail.quiz_results %}
+                {% if detail.completed_items or detail.quiz_results or detail.topic_learning_times %}
                     <section aria-labelledby="course-{{ forloop.counter }}-title" class="flex flex-col gap-3">
                         <c-panel-heading id="course-{{ forloop.counter }}-title">{{ detail.course_title }}</c-panel-heading>
                         {% if detail.completed_items %}
@@ -57,6 +63,21 @@
                                         </c-panel-list-row>
                                     {% endfor %}
                                 </c-panel-list>
+                            </details>
+                        {% endif %}
+                        {% if detail.topic_learning_times %}
+                            <details class="text-sm">
+                                <summary class="cursor-pointer font-medium">Learning time ({{ detail.topic_learning_times|length }} topics)</summary>
+                                <c-panel-list class="mt-2">
+                                    {% for row in detail.topic_learning_times %}
+                                        {% if row.minimum_seconds is not None %}
+                                            <c-panel-list-row :title="row.title" detail="Minimum {{ row.minimum_seconds|learning_duration_text }}" figure="{% if row.learning_seconds is None %}Not recorded{% else %}{{ row.learning_seconds|learning_duration_text }}{% endif %}" class="py-2" />
+                                        {% else %}
+                                            <c-panel-list-row :title="row.title" figure="{% if row.learning_seconds is None %}Not recorded{% else %}{{ row.learning_seconds|learning_duration_text }}{% endif %}" class="py-2" />
+                                        {% endif %}
+                                    {% endfor %}
+                                </c-panel-list>
+                                <p class="mt-2 text-sm text-muted">Learning time counts active time on topics only. Idle time, paused time and time on quizzes are not counted.</p>
                             </details>
                         {% endif %}
                         {% for quiz in detail.quiz_results %}

@@ -172,6 +172,16 @@ class AtRiskFlag:
 
 
 @dataclasses.dataclass(frozen=True)
+class TopicLearningTime:
+    """The learning time recorded on one topic placement of a learner's course."""
+
+    title: str
+    learning_seconds: int | None  # None: nothing was recorded for this placement
+    minimum_seconds: int | None
+    completed_at: datetime | None
+
+
+@dataclasses.dataclass(frozen=True)
 class LearnerCourseDetail:
     """One course registration as the learner drill-down shows it."""
 
@@ -187,6 +197,12 @@ class LearnerCourseDetail:
     last_completed_at: datetime | None
     flags: list[AtRiskFlag]
     progress_status: ProgressStatus
+    # None: the course sets no minimum, so no time is recorded for it.
+    learning_seconds: int | None = None
+    quiz_minimum_seconds: int | None = None
+    topic_learning_times: list[TopicLearningTime] = dataclasses.field(
+        default_factory=list
+    )
 
 
 @dataclasses.dataclass(frozen=True)
