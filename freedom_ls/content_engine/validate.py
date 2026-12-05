@@ -23,6 +23,7 @@ from freedom_ls.content_base.schema import SCHEMAS, BaseBaseContentModel, Conten
 from freedom_ls.content_engine.schema import Child, Course, CoursePart, Topic
 from freedom_ls.form_engine.schema import (
     Condition,
+    Disturbance,
     Form,
     FormContent,
     FormPage,
@@ -1248,6 +1249,94 @@ def validate_due_date_placements(
     return errors
 
 
+def _disturbance_backed(form: Form, part: CoursePart | None) -> bool:
+    """Whether a presence timeout applies to the form at one placement. The form speaks for
+    itself when it states a timeout, and 0 switches the part's rule off for it. Otherwise
+    the part holding the placement decides."""
+    if form.presence_timeout_seconds is not None:
+        return form.presence_timeout_seconds > 0
+    return bool(part and part.presence_timeout_seconds)
+
+
+def _disturbance_error(form: Form, path: Path | str) -> str:
+    return (
+        f"{form.file_path}: disturbance is {form.disturbance.value} but no presence "
+        f"timeout applies at {path}; set presence_timeout_seconds on the form or its part"
+    )
+
+
+def _is_ruled_quiz(item: BaseBaseContentModel | None) -> bool:
+    return (
+        isinstance(item, Form)
+        and item.strategy == FormStrategy.QUIZ
+        and item.disturbance != Disturbance.NONE
+    )
+
+
+def validate_disturbance_placements(
+    all_parsed: Sequence[BaseBaseContentModel],
+    *,
+    ignore: frozenset[Path] = frozenset(),
+) -> list[str]:
+    """One error per placement of a quiz with a disturbance rule that no presence timeout
+    backs: without a timeout nothing ever notices the learner has gone.
+
+    A form directly under a course has no part to supply a timeout. A nested children:
+    list on a course entry adds no placement of its own, because the part it belongs to
+    is walked in its own right. A ruled quiz placed nowhere is checked against its own
+    value alone.
+    """
+    errors: list[str] = []
+    by_path = _ParsedByPath(all_parsed, ignore=ignore)
+    placed: set[Path] = set()
+    reported: set[tuple[Path, Path]] = set()
+    for item in all_parsed:
+        if not isinstance(item, (Course, CoursePart)):
+            continue
+        part = item if isinstance(item, CoursePart) else None
+        holder = content_key(item.file_path)
+        try:
+            children = collection_children(item, ignore=ignore)
+        except ValueError:
+            # A file beside the collection does not parse; that file's own
+            # validation reports it.
+            continue
+        for key, _entry in children:
+            form = by_path.get(key)
+            if not isinstance(form, Form) or not _is_ruled_quiz(form):
+                continue
+            placed.add(key)
+            if (key, holder) in reported:
+                continue
+            reported.add((key, holder))
+            if not _disturbance_backed(form, part):
+                errors.append(_disturbance_error(form, item.file_path))
+    for item in all_parsed:
+        if (
+            isinstance(item, Form)
+            and _is_ruled_quiz(item)
+            and content_key(item.file_path) not in placed
+            and not _disturbance_backed(item, None)
+        ):
+            errors.append(_disturbance_error(item, item.file_path))
+    return errors
+
+
+def disturbance_warnings(all_parsed: Sequence[BaseBaseContentModel]) -> list[str]:
+    """One line per quiz that sets disturbance: none beside submit_on_exit. An omitted
+    disturbance is the default and draws nothing."""
+    return [
+        f"{item.file_path}: submit_on_exit is deprecated on quizzes and disturbance: "
+        "none overrides it; remove one"
+        for item in all_parsed
+        if isinstance(item, Form)
+        and item.strategy == FormStrategy.QUIZ
+        and "disturbance" in item.model_fields_set
+        and item.disturbance == Disturbance.NONE
+        and item.submit_on_exit
+    ]
+
+
 _CHOICE_QUESTION_TYPES = {
     QuestionType.MULTIPLE_CHOICE,
     QuestionType.DROPDOWN,
@@ -2040,6 +2129,8 @@ def validate(path: Path | str, *, ignore: frozenset[Path] = frozenset()) -> None
         failed_files.append((path, message))
     for message in validate_due_date_placements(all_parsed, ignore=ignore):
         failed_files.append((path, message))
+    for message in validate_disturbance_placements(all_parsed, ignore=ignore):
+        failed_files.append((path, message))
     for message in validate_form_conditions(all_parsed):
         failed_files.append((path, message))
     for message in validate_form_shuffle(all_parsed):
@@ -2060,6 +2151,8 @@ def validate(path: Path | str, *, ignore: frozenset[Path] = frozenset()) -> None
             failed_files.append((path, message))
 
     for message in explanation_warnings(all_parsed):
+        logger.warning(message)
+    for message in disturbance_warnings(all_parsed):
         logger.warning(message)
 
     # Report all failures at the end

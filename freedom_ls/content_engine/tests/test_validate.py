@@ -9,6 +9,7 @@ from freedom_ls.content_engine.validate import (
     IGNORED_PROBLEM,
     auto_discovered_children,
     content_key,
+    disturbance_warnings,
     explanation_warnings,
     get_all_files,
     is_ignored,
@@ -17,6 +18,7 @@ from freedom_ls.content_engine.validate import (
     validate,
     validate_application_form_declarations,
     validate_children_lists,
+    validate_disturbance_placements,
     validate_due_date_placements,
     validate_form_conditions,
     validate_form_draw,
@@ -3065,3 +3067,169 @@ def test_validate_does_not_raise_when_the_only_finding_is_a_warning(
     _quiz_with_pages(tmp_path, [_explained_question()])
 
     validate(tmp_path)
+
+
+def _ruled_form(
+    directory: Path,
+    name: str = "quiz",
+    *,
+    timeout: int | None = None,
+    extra: str = "",
+) -> None:
+    """A quiz form directory with `disturbance: auto_mark` and an optional timeout."""
+    timeout_line = (
+        f"presence_timeout_seconds: {timeout}\n" if timeout is not None else ""
+    )
+    _write_widget_file(
+        directory / name / "form.md",
+        "---\ncontent_type: FORM\ntitle: Quiz\nstrategy: QUIZ\n"
+        "quiz_show_incorrect: true\nquiz_pass_percentage: 70\n"
+        f"disturbance: auto_mark\n{timeout_line}{extra}---\n",
+    )
+
+
+def _timed_part(
+    directory: Path,
+    name: str = "part",
+    *,
+    timeout: int | None = 600,
+    children: list[str] | None = None,
+) -> None:
+    timeout_line = (
+        f"presence_timeout_seconds: {timeout}\n" if timeout is not None else ""
+    )
+    listing = (
+        "children:\n" + "".join(f"  - path: {c}\n" for c in children)
+        if children
+        else ""
+    )
+    _write_widget_file(
+        directory / name / "part.yaml",
+        f"---\ncontent_type: COURSE_PART\ntitle: A Part\n{timeout_line}{listing}---\n",
+    )
+
+
+def _parse_all(directory: Path) -> list:
+    return [
+        item
+        for file_path in get_all_files(directory)
+        if file_path.suffix in {".md", ".yaml", ".yml"}
+        for item in parse_single_file(file_path)
+    ]
+
+
+def _disturbance_errors(directory: Path) -> list[str]:
+    return validate_disturbance_placements(_parse_all(directory))
+
+
+def test_a_ruled_quiz_in_a_part_with_no_timeout_errors(tmp_path: Path) -> None:
+    _course(tmp_path / "course.md")
+    _timed_part(tmp_path, timeout=None)
+    _ruled_form(tmp_path / "part")
+
+    (error,) = _disturbance_errors(tmp_path)
+
+    assert "disturbance is auto_mark" in error
+    assert "part.yaml" in error
+
+
+def test_a_timeout_on_the_form_passes(tmp_path: Path) -> None:
+    _course(tmp_path / "course.md")
+    _timed_part(tmp_path, timeout=None)
+    _ruled_form(tmp_path / "part", timeout=300)
+
+    assert _disturbance_errors(tmp_path) == []
+
+
+def test_a_timeout_on_the_part_passes(tmp_path: Path) -> None:
+    _course(tmp_path / "course.md")
+    _timed_part(tmp_path, timeout=600)
+    _ruled_form(tmp_path / "part")
+
+    assert _disturbance_errors(tmp_path) == []
+
+
+def test_a_form_timeout_of_zero_under_a_timed_part_errors(tmp_path: Path) -> None:
+    _course(tmp_path / "course.md")
+    _timed_part(tmp_path, timeout=600)
+    _ruled_form(tmp_path / "part", timeout=0)
+
+    assert len(_disturbance_errors(tmp_path)) == 1
+
+
+def test_a_form_placed_in_two_parts_errors_for_the_untimed_part_only(
+    tmp_path: Path,
+) -> None:
+    _ruled_form(tmp_path, "shared")
+    _course(tmp_path / "course" / "course.md")
+    _timed_part(tmp_path, "timed", timeout=600, children=["../shared/form.md"])
+    _timed_part(tmp_path, "untimed", timeout=None, children=["../shared/form.md"])
+    _write_widget_file(
+        tmp_path / "course" / "course.md",
+        "---\ncontent_type: COURSE\ntitle: A Course\nchildren:\n"
+        "  - path: ../timed/part.yaml\n  - path: ../untimed/part.yaml\n---\n",
+    )
+
+    (error,) = _disturbance_errors(tmp_path)
+
+    assert "untimed" in error
+
+
+def test_a_form_directly_under_a_course_with_no_timeout_names_the_course(
+    tmp_path: Path,
+) -> None:
+    _course(tmp_path / "course.md")
+    _ruled_form(tmp_path)
+
+    (error,) = _disturbance_errors(tmp_path)
+
+    assert "course.md" in error
+
+
+def test_a_form_in_a_parts_nested_children_list_resolves_to_that_part(
+    tmp_path: Path,
+) -> None:
+    _ruled_form(tmp_path / "part")
+    _timed_part(tmp_path, timeout=None, children=["quiz/form.md"])
+    _course_placing_part(tmp_path / "course.md", "part/part.yaml", ["quiz/form.md"])
+
+    (error,) = _disturbance_errors(tmp_path)
+
+    assert "part.yaml" in error
+
+
+def test_a_ruled_form_with_no_placement_is_checked_on_its_own_value(
+    tmp_path: Path,
+) -> None:
+    _ruled_form(tmp_path, timeout=None)
+
+    (error,) = _disturbance_errors(tmp_path)
+
+    assert "quiz/form.md" in error
+
+
+def test_a_ruled_form_with_no_placement_and_a_timeout_passes(tmp_path: Path) -> None:
+    _ruled_form(tmp_path, timeout=300)
+
+    assert _disturbance_errors(tmp_path) == []
+
+
+@pytest.mark.parametrize(
+    ("fields", "warns"),
+    [
+        ("disturbance: none\nsubmit_on_exit: true\n", True),
+        ("submit_on_exit: true\n", False),
+        ("disturbance: none\n", False),
+    ],
+    ids=["explicit-none", "implicit-default", "no-submit-on-exit"],
+)
+def test_disturbance_none_warns_only_beside_submit_on_exit(
+    tmp_path: Path, fields: str, warns: bool
+) -> None:
+    _write_widget_file(
+        tmp_path / "quiz" / "form.md",
+        "---\ncontent_type: FORM\ntitle: Quiz\nstrategy: QUIZ\n"
+        f"quiz_show_incorrect: true\nquiz_pass_percentage: 70\n{fields}---\n",
+    )
+
+    assert bool(disturbance_warnings(_parse_all(tmp_path))) is warns
