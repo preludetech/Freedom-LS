@@ -51,6 +51,7 @@
       "Skill(fls-dev:*)",
       "Skill(sdd:*)",
       "Skill(productivity:*)",
+      "Skill(user-docs:*)",
       "WebFetch",
       "WebSearch",
       "Bash(grep *)",
@@ -140,6 +141,12 @@
       "Bash(./claude_plugins/fls-dev/scripts/concrete_pointer_move.sh:*)",
       "Bash(./claude_plugins/fls-dev/scripts/concrete_rollback.sh:*)",
       "Bash(./claude_plugins/sdd/scripts/design_screenshots.sh:*)",
+      "Bash(claude_plugins/user-docs/scripts/check_manual.sh:*)",
+      "Bash(claude_plugins/user-docs/scripts/collect_images.sh:*)",
+      "Bash(bash claude_plugins/user-docs/scripts/check_manual.sh:*)",
+      "Bash(bash claude_plugins/user-docs/scripts/collect_images.sh:*)",
+      "Bash(./claude_plugins/user-docs/scripts/check_manual.sh:*)",
+      "Bash(./claude_plugins/user-docs/scripts/collect_images.sh:*)",
       "Bash(git -C * status*)",
       "Bash(git -C * rev-parse *)",
       "Bash(git -C * log*)",
@@ -184,7 +191,8 @@
     "ds": true,
     "fls-dev": true,
     "sdd": true,
-    "productivity": true
+    "productivity": true,
+    "user-docs": true
   },
   "hooks": {
     "PreToolUse": [
