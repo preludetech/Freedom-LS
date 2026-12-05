@@ -1,0 +1,17 @@
+---
+content_type: FORM_PAGE
+title: Question
+uuid: baeb22c5-65e9-4ecb-ae2b-771e8971e5ba
+---
+options:
+- correct: true
+  text: 'Yes'
+  uuid: da57fd2c-2218-41f1-9818-26b10aa0c8ed
+  value: 'yes'
+- text: 'No'
+  uuid: 1db96880-b5b1-470a-bd22-28798082ca1f
+  value: 'no'
+question: Did the quiz wait for the course minimum?
+required: true
+type: multiple_choice
+uuid: be065739-c19a-42ad-a9c5-e564bbb0cef7
