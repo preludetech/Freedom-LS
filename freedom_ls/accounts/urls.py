@@ -10,18 +10,8 @@ urlpatterns = [
     # before allauth.urls; allauth's own URL names still reverse to the same
     # paths. allauth's set-password page stays: flows such as an application
     # claim send a user there with a `next` to return to.
-    path(
-        "email/",
-        views.personal_details_redirect,
-        {
-            "panel_id": "panel-accounts-profile-personal-details-__panels-email-addresses"
-        },
-    ),
-    path(
-        "password/change/",
-        views.personal_details_redirect,
-        {"panel_id": "panel-accounts-profile-personal-details-__panels-password"},
-    ),
+    path("email/", views.personal_details_redirect, {"panel": "email-addresses"}),
+    path("password/change/", views.personal_details_redirect, {"panel": "password"}),
     path(
         "profile/",
         views.account_area,
