@@ -7622,3 +7622,136 @@ def test_moving_correct_to_another_option_clears_it_on_the_first(
         question_id=_VERSIONED_QUESTION_UUID, number=2
     )
     assert [row.value for row in version.option_rows() if row.correct] == ["opt2"]
+
+
+def _estimate_for(
+    make_temp_file: Callable[[str, str], Path], site: Site, body: str
+) -> int:
+    temp_file = make_temp_file(
+        ".md", f"---\ncontent_type: TOPIC\ntitle: Estimated topic\n---\n{body}\n"
+    )
+    (item,) = parse_single_file(temp_file)
+    topic = cast(Topic, save_topic(item, site, temp_file.parent))
+    return topic.estimated_learning_seconds
+
+
+def _audio_tag_for(path: str) -> str:
+    return f'<c-audio-clip src="{path}"></c-audio-clip>'
+
+
+@pytest.mark.django_db
+def test_four_hundred_words_estimate_as_one_hundred_twenty_seconds(
+    make_temp_file: Callable[[str, str], Path], mock_site_context: Site
+) -> None:
+    assert _estimate_for(make_temp_file, mock_site_context, "word " * 400) == 120
+
+
+@pytest.mark.django_db
+def test_tags_and_their_attribute_text_are_not_counted_as_reading(
+    make_temp_file: Callable[[str, str], Path], mock_site_context: Site
+) -> None:
+    body = (
+        '<c-picture src="a.png" title="one two three four five six"></c-picture> '
+        + "word " * 200
+    )
+
+    assert _estimate_for(make_temp_file, mock_site_context, body) == 60
+
+
+@pytest.mark.django_db
+def test_an_audio_tag_adds_its_files_duration_rounded_up(
+    make_temp_file: Callable[[str, str], Path], mock_site_context: Site
+) -> None:
+    FileFactory(
+        file_path="clip.mp3", file_type=File.FileType.AUDIO, duration_seconds=10.2
+    )
+
+    assert (
+        _estimate_for(make_temp_file, mock_site_context, _audio_tag_for("clip.mp3"))
+        == 11
+    )
+
+
+@pytest.mark.django_db
+def test_an_unresolved_src_adds_nothing(
+    make_temp_file: Callable[[str, str], Path], mock_site_context: Site
+) -> None:
+    assert (
+        _estimate_for(make_temp_file, mock_site_context, _audio_tag_for("missing.mp3"))
+        == 0
+    )
+
+
+@pytest.mark.django_db
+def test_an_image_src_adds_nothing(
+    make_temp_file: Callable[[str, str], Path], mock_site_context: Site
+) -> None:
+    FileFactory(
+        file_path="pic.png", file_type=File.FileType.IMAGE, duration_seconds=30.0
+    )
+
+    assert (
+        _estimate_for(make_temp_file, mock_site_context, _audio_tag_for("pic.png")) == 0
+    )
+
+
+@pytest.mark.django_db
+def test_an_audio_file_with_no_duration_adds_nothing(
+    make_temp_file: Callable[[str, str], Path], mock_site_context: Site
+) -> None:
+    FileFactory(
+        file_path="clip.mp3", file_type=File.FileType.AUDIO, duration_seconds=None
+    )
+
+    assert (
+        _estimate_for(make_temp_file, mock_site_context, _audio_tag_for("clip.mp3"))
+        == 0
+    )
+
+
+@pytest.mark.django_db
+def test_an_audio_file_on_another_site_adds_nothing(
+    make_temp_file: Callable[[str, str], Path], mock_site_context: Site
+) -> None:
+    other_site = SiteFactory(name="other.example.com", domain="other.example.com")
+    File.objects.create(
+        site=other_site,
+        file_path="clip.mp3",
+        file_type=File.FileType.AUDIO,
+        duration_seconds=30.0,
+        original_filename="clip.mp3",
+        mime_type="audio/mpeg",
+        file=ContentFile(b"x", name="clip.mp3"),
+    )
+
+    assert (
+        _estimate_for(make_temp_file, mock_site_context, _audio_tag_for("clip.mp3"))
+        == 0
+    )
+
+
+@pytest.mark.django_db
+def test_an_empty_topic_estimates_zero(
+    make_temp_file: Callable[[str, str], Path], mock_site_context: Site
+) -> None:
+    assert _estimate_for(make_temp_file, mock_site_context, "") == 0
+
+
+@pytest.mark.django_db
+def test_resaving_after_the_text_changes_replaces_the_estimate(
+    make_temp_file: Callable[[str, str], Path], mock_site_context: Site
+) -> None:
+    temp_file = make_temp_file(
+        ".md", f"---\ncontent_type: TOPIC\ntitle: Changing\n---\n{'word ' * 400}\n"
+    )
+    (item,) = parse_single_file(temp_file)
+    topic = cast(Topic, save_topic(item, mock_site_context, temp_file.parent))
+    temp_file.write_text(
+        f"---\ncontent_type: TOPIC\ntitle: Changing\nuuid: {topic.id}\n---\n"
+        f"{'word ' * 200}\n"
+    )
+    (item,) = parse_single_file(temp_file)
+
+    resaved = cast(Topic, save_topic(item, mock_site_context, temp_file.parent))
+
+    assert resaved.estimated_learning_seconds == 60

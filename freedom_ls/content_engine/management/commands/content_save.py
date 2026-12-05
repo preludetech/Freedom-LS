@@ -16,6 +16,7 @@ from collections.abc import Callable, Collection, Hashable, Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import datetime
 from functools import partial
+from math import ceil
 from pathlib import Path
 
 import djclick as click
@@ -43,6 +44,7 @@ from freedom_ls.base.git_utils import (
     tracked_files,
     uncommitted_paths,
 )
+from freedom_ls.content_base.models import path_from_root
 from freedom_ls.content_base.schema import (
     DUE_DATE_FIELD_NAMES,
     MINIMUM_LEARNING_TIME_FIELD_NAMES,
@@ -581,6 +583,43 @@ def minimum_learning_time_columns(item: BaseBaseContentModel) -> dict[str, objec
     return {name: getattr(item, name) for name in MINIMUM_LEARNING_TIME_FIELD_NAMES}
 
 
+ESTIMATE_WORDS_PER_MINUTE = 200
+_TAG_RE = re.compile(r"<[^>]*>")
+_TAG_SRC_RE = re.compile(r"""<[^>]*\bsrc\s*=\s*["']([^"']+)["'][^>]*>""")
+
+
+def _audio_duration_seconds(src: str, relative_path: str, site: Site) -> float | None:
+    """The length of the audio file a tag's `src` names, or None when it names no
+    timed audio file on this site."""
+    # site=site is explicit: the command runs with no request, so the manager filters no site.
+    file = (
+        File.objects.not_retired()
+        .filter(
+            site=site,
+            file_path=path_from_root(relative_path, src.strip()),
+            file_type=File.FileType.AUDIO,
+        )
+        .first()
+    )
+    return None if file is None else file.duration_seconds
+
+
+def estimated_learning_seconds(content: str, relative_path: str, site: Site) -> int:
+    """Reading time at ESTIMATE_WORDS_PER_MINUTE plus the length of every audio clip.
+
+    Approximate by design: the stored text is counted as it stands, markdown syntax
+    included, and a clip adds its file's whole duration.
+    """
+    # Tags go with their attribute text, so a label or caption is not counted as reading.
+    words = len(_TAG_RE.sub(" ", content).split())
+    seconds = ceil(words * 60 / ESTIMATE_WORDS_PER_MINUTE)
+    for src in _TAG_SRC_RE.findall(content):
+        duration = _audio_duration_seconds(src, relative_path, site)
+        if duration is not None:
+            seconds += ceil(duration)
+    return seconds
+
+
 def save_topic(item, site, base_path):
     """Save a Topic to the database."""
     return save_with_uuid(
@@ -593,6 +632,11 @@ def save_topic(item, site, base_path):
         | MINIMUM_LEARNING_TIME_FIELD_NAMES,
         **presence_columns(item),
         **minimum_learning_time_columns(item),
+        estimated_learning_seconds=estimated_learning_seconds(
+            markdown_translate(item.content or ""),
+            str(item.file_path.relative_to(base_path)),
+            site,
+        ),
     )
 
 

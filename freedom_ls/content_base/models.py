@@ -29,6 +29,19 @@ class RetirableManager(SiteAwareManager):
         return cast("RetirableQuerySet", self.get_queryset()).not_retired()
 
 
+def path_from_root(file_path: str, other_relative_path: str) -> str:
+    """Resolve a path written relative to the file at `file_path` to a content-root path.
+
+    `file_path` is relative to the content root, and `..` parts climb one directory.
+    """
+    result = Path(file_path).parent
+
+    for part in Path(other_relative_path).parts:
+        result = result.parent if part == ".." else result / part
+
+    return result.as_posix()
+
+
 class BaseContent(SiteAwareModel, TimestampedModel):
     """Base model for all content types."""
 
@@ -85,15 +98,7 @@ class BaseContent(SiteAwareModel, TimestampedModel):
                 graph1.drawio.svg
             02-understanding-the-graph-commits-and-checkout.md
         """
-        parent_dir = Path(self.file_path).parent
-        other_relative_path = Path(other_relative_path)
-
-        result = parent_dir
-
-        for part in other_relative_path.parts:
-            result = result.parent if part == ".." else result / part
-
-        return result.as_posix()
+        return path_from_root(self.file_path, other_relative_path)
 
 
 class TitledContent(BaseContent):
