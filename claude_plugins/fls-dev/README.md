@@ -64,7 +64,7 @@ in every QA session.** Review any new script with the same care as a new allow-l
 it validates its arguments, does not write outside the project, and does not execute its
 arguments as shell code.
 
-### Resources (15)
+### Resources (18)
 
 FLS-specific: `email_templates`, `markdown_content`, `multi_tenant`, `concrete_spec_integration`
 (the per-spec integration procedure a concrete project follows; `concrete/update_fls` follows it).
@@ -74,6 +74,7 @@ FLS delta addenda (extend the matching `ds` resource): `admin_interface` (extend
 `admin_unfold` + `admin_guardian`, the pair FLS's config selects), `factory_boy`, `frontend_styling`,
 `qa_data_helper` (the conventions `sdd:qa-data-helper` reads), `templates_and_cotton`, `testing`,
 `playwright-testing`.
+`user_manual_page_sources` (how `user-docs` finds the files that render a URL path).
 `launcher_editing` and `wrapper_script_migration` (copies of the procedures `/fls-dev:init` follows).
 
 ### Templates

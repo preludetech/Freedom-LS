@@ -45,6 +45,7 @@
 - Upgrade notes: fls-dev:update_upgrade_notes
 - Product docs: fls-dev:update_product_docs
 - Course-author plugin: fls-dev:update_claude_plugin_fls_content
+- User manual: user-docs:update_user_manual
 
 ## QA Hooks
 

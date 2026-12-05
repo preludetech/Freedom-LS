@@ -93,3 +93,114 @@ def test_gitignore_lists_the_local_config() -> None:
     lines = (ROOT / ".gitignore").read_text().splitlines()
 
     assert LOCAL_CONFIG_LINE in lines
+
+
+INIT = ROOT / "claude_plugins/fls-dev/commands/init.md"
+SDD_CONFIG = ROOT / ".claude/sdd/config.md"
+FLOW_MAP = ROOT / ".claude/user-docs/flows.md"
+UPSTREAM_KEYS = {"Upstream name", "Upstream path", "Bug classification"}
+PATH_KEYS = (
+    "Flow map",
+    "Page sources guide",
+    "Vocabulary",
+    "Idea standard",
+)
+EXPECTED_FLOWS = {
+    "continue-a-course": ["learner/continue-a-course.md"],
+    "message-a-learner": [
+        "educator/send-a-message.md",
+        "learner/reply-to-a-message.md",
+    ],
+}
+
+
+def _config_values() -> dict[str, str]:
+    values: dict[str, str] = {}
+    for line in CONFIG.read_text().splitlines():
+        match = re.match(r"^- ([^:|]+):[ \t]*(.*)$", line)
+        if match:
+            values[match.group(1)] = match.group(2).strip()
+    return values
+
+
+def _plugins_path(value: str) -> Path:
+    return ROOT / value.replace("<PLUGINS_ROOT>/", "")
+
+
+def test_every_non_upstream_key_is_filled_and_upstream_keys_are_blank() -> None:
+    values = _config_values()
+
+    blank = {key for key, value in values.items() if not value}
+    assert blank == UPSTREAM_KEYS
+
+
+@pytest.mark.parametrize("key", PATH_KEYS)
+def test_each_path_value_that_fls_fills_exists(key: str) -> None:
+    value = _config_values()[key]
+
+    assert value
+    assert _plugins_path(value).exists()
+
+
+def test_data_helper_guide_exists() -> None:
+    value = _config_values()["Data helper"]
+
+    assert _plugins_path(value.split("|")[1].strip()).is_file()
+
+
+def test_audiences_list_the_three_fls_audiences() -> None:
+    lines = [
+        line
+        for line in CONFIG.read_text().splitlines()
+        if re.match(r"^- (learner|educator|admin) \| ", line)
+    ]
+
+    assert [line.split(" | ")[:2] for line in lines] == [
+        ["- learner", "Learner"],
+        ["- educator", "Educator"],
+        ["- admin", "Administrator"],
+    ]
+
+
+def test_sdd_config_lists_the_user_manual_documentation_hook() -> None:
+    assert "- User manual: user-docs:update_user_manual" in (
+        SDD_CONFIG.read_text().splitlines()
+    )
+
+
+def test_init_command_names_every_template_key() -> None:
+    init = INIT.read_text()
+
+    missing = [key for key in _template_keys() if f"`{key}`" not in init]
+    assert missing == []
+
+
+def test_settings_allow_the_browser_mcp_prefix() -> None:
+    assert "mcp__plugin_ds_playwright__*" in _allow()
+
+
+def test_page_sources_guide_is_listed_in_the_readme() -> None:
+    readme = (ROOT / "claude_plugins/fls-dev/README.md").read_text()
+
+    assert "user_manual_page_sources" in readme
+
+
+def _flow_map() -> dict[str, list[str]]:
+    flows: dict[str, list[str]] = {}
+    current: str | None = None
+    for line in FLOW_MAP.read_text().splitlines():
+        heading = re.match(r"^## (\S+)\s*$", line)
+        if heading:
+            current = heading.group(1)
+            flows[current] = []
+        elif current and re.match(r"^\s+\d+\. .+->\s*(\S+)\s*$", line):
+            flows[current].append(line.rsplit("->", 1)[1].strip())
+    return flows
+
+
+def test_flow_map_holds_the_two_fls_flows_once_it_has_any() -> None:
+    flows = _flow_map()
+    if not flows:
+        pytest.skip("the flow map has no flow section yet")
+
+    assert flows == EXPECTED_FLOWS

@@ -37,7 +37,7 @@ It reaches outside that slice twice. First, migrating a legacy `.claude/fls/` co
 its contents between `.claude/fls-dev/` and `.claude/ds/scripts/`, because the pre-split dir held
 both plugins' wrappers. Step 2 does that relocation and nothing else in `.claude/ds/`. Second, it sets sdd's `Design check` key in `.claude/sdd/config.md`
 and fills the `Plan Review Hooks`, `Review Hooks` and `Documentation Hooks` sections there
-(Steps 8 and 8b).
+(Steps 8 and 8b). Third, it fills the blank keys of `.claude/user-docs/config.md` (Step 8c).
 
 `/ds:init` must have run first — Step 0 enforces it.
 
@@ -55,7 +55,11 @@ and fills the `Plan Review Hooks`, `Review Hooks` and `Documentation Hooks` sect
   ordering. Never overwrite or delete existing config.
 - **`.claude/sdd/config.md`** — set `Design check`, and the `Review Hooks` keys, only when blank or
   absent, and fill the `Plan Review Hooks` and `Documentation Hooks` lists only when empty. Never
-  overwrite a value, never add to a non-empty list and never touch another key.
+  overwrite a value, never add to a non-empty list and never touch another key. One exception: the
+  `User manual: user-docs:update_user_manual` bullet is appended to `Documentation Hooks` when no
+  bullet names that skill, whatever else the list holds.
+- **`.claude/user-docs/config.md`** — fill a blank key, never overwrite a value. Fill the
+  `Audiences` list only when it is empty.
 - **`.gitignore`** — append only the `fls-dev`-owned line. Never remove or reorder, and leave the
   `ds`-owned `.claude/settings.local.json` line alone.
 - **Wrapper scripts** — install a template only when the destination does not exist. An existing
@@ -363,13 +367,55 @@ If `.claude/sdd/config.md` exists:
 - Ensure `## Testing Skills` exists. If its list is empty, write `ds:testing`, `fls-dev:testing`,
   `ds:playwright-tests` and `fls-dev:playwright-tests`, one per bullet.
 
-A non-blank key and a non-empty list are left exactly as they are.
+- Append `User manual: user-docs:update_user_manual` to `## Documentation Hooks` when no bullet
+  there names `user-docs:update_user_manual`, whatever else the list holds. It is appended whether
+  or not `/user-docs:init` has run; Step 8c tells the owner what to run.
+
+A non-blank key and a non-empty list are left exactly as they are, except for that one bullet.
 
 If the file does not exist, list "run `/sdd:init`, then `/fls-dev:init` again" as an outstanding
 action.
 
 Done when each key and list holds those values or what was already there, or the outstanding action
 is listed.
+
+## Step 8c: Fill the user-docs config
+
+Use the same `PLUGINS_ROOT` prefix rule as Step 8 (no `./` prefix when `PLUGINS_ROOT` is `.`).
+
+If `.claude/user-docs/config.md` exists, set each blank key below to its value, and add
+`mcp__plugin_ds_playwright__*` to `permissions.allow` in `.claude/settings.json` when no
+byte-identical string is there. Leave a non-blank key as it is. Never read or write
+`.claude/user-docs/config.local.md`.
+
+| Key | Value |
+| --- | --- |
+| `Manual directory` | `docs/user_manual` |
+| `Base branch` | `main` |
+| `Audiences` (only when the list is empty) | `learner \| Learner \| People taking courses: finding their courses, working through content, tracking progress and messaging.`, `educator \| Educator \| Staff who run cohorts: following learners' progress, sending messages and managing registrations.`, `admin \| Administrator \| People who set up and look after the learning system: sites, users, content and settings.` (one bullet each, `-` then the three fields separated by ` | `) |
+| `Flow map` | `.claude/user-docs/flows.md` |
+| `Playwright MCP` | `mcp__plugin_ds_playwright__` |
+| `Screenshot directory` | `qa-screenshots` |
+| `Port finder` | `.claude/ds/scripts/find_available_port.sh` |
+| `Dev server start` | `uv run --directory <PROJECT_ROOT> python manage.py runserver <PORT>` |
+| `Dev server stop` | `.claude/ds/scripts/kill_runserver.sh <PORT>` |
+| `Base URL` | `http://127.0.0.1:<PORT>` |
+| `Screenshot prep` | the `Screenshot prep` sentence under `## QA Hooks` in `.claude/sdd/config.md`, then "; hide `#debug-branch-badge`" |
+| `Image compressor` | `<PLUGINS_ROOT>/claude_plugins/sdd/scripts/compress_screenshots.sh --max-kb <KB> <DIR>` |
+| `Image size limit (KB)` | `1024` |
+| `Data helper` | `sdd:qa-data-helper \| <PLUGINS_ROOT>/claude_plugins/fls-dev/resources/qa_data_helper.md` |
+| `Page sources guide` | `<PLUGINS_ROOT>/claude_plugins/fls-dev/resources/user_manual_page_sources.md` |
+| `Vocabulary` | `<PLUGINS_ROOT>/claude_plugins/fls-dev/skills/domain-glossary/SKILL.md` |
+| `Commit command` | `git commit` |
+| `Idea folder` | `spec_dd/1. next` |
+| `Idea standard` | `<PLUGINS_ROOT>/claude_plugins/sdd/resources/idea_standard.md` |
+| `Upstream name`, `Upstream path`, `Bug classification` | A concrete project only, recognised by a `submodules/Freedom-LS` entry in `.gitmodules`: `FreedomLS`, `submodules/Freedom-LS`, `<PLUGINS_ROOT>/claude_plugins/fls-dev/resources/user_manual_bug_classification.md`. Blank in FLS itself. |
+
+If the file does not exist, list "run `/user-docs:init`, then `/fls-dev:init` again" as an outstanding
+action.
+
+Done when every key above holds its value or what was already there, `.claude/settings.json` allows
+the browser prefix, or the outstanding action is listed.
 
 ## Step 9: Validate the setup
 
@@ -413,11 +459,14 @@ is listed.
 13. Under `## QA Login` and `## QA Dev Data` in `.claude/sdd/config.md`, `Admin email`,
     `Admin password`, `Base URL`, `DB drop`, `DB create` and `Migrate` are each non-blank, or the
     Step 8b outstanding action is listed.
-14. Report every issue found.
+14. Every key in `.claude/user-docs/config.md` other than the three upstream keys is non-blank, or
+    the Step 8c outstanding action is listed. The `User manual` bullet is present under
+    `## Documentation Hooks` in `.claude/sdd/config.md`.
+15. Report every issue found.
 
 ## Step 10: Summary and outstanding actions
 
 Print what was done, then the outstanding actions: every Step 0 WARN, every `CONFLICT` and `KEEP`
 from Step 2, every `KEEP-AND-HAND-OFF`, the "run `/ds:init` again" instruction if any file moved, and
-every report-only finding from **Step 1, item 5**, retired wrappers included. Name the `Design check` key, the `Review Hooks` keys, the `Documentation Hooks` list and the `QA Login` and `QA Dev Data` keys, with their values. The QA scripts now run from `claude_plugins/sdd/scripts/`. Point the user at `.claude/sdd/config.md` for the dev
+every report-only finding from **Step 1, item 5**, retired wrappers included. Name the `Design check` key, the `Review Hooks` keys, the `Documentation Hooks` list and the `QA Login` and `QA Dev Data` keys, with their values. Also name the `User manual` Documentation Hooks bullet and the `.claude/user-docs/config.md` keys Step 8c filled. The QA scripts now run from `claude_plugins/sdd/scripts/`. Point the user at `.claude/sdd/config.md` for the dev
 credentials and base URL, and at `.claude/fls-dev/config.local.md` for local overrides.
