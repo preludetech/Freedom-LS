@@ -1,6 +1,6 @@
 # Configuration and Extension
 
-_Last updated: 2026-11-24_
+_Last updated: 2026-12-05_
 
 ## Summary
 
@@ -100,6 +100,7 @@ FLS is designed to be installed into an existing Django project as a git submodu
 
 - **App priority.** Apps listed after FLS's own can override FLS behaviour through Django's standard app-override mechanisms.
 - **Template priority.** The host project's template directories are searched first, so any FLS template can be replaced by providing a file at the same path.
+- **The panel framework is a separate package.** The educator interface and the account pages are built on `django-panel-framework`, an MIT-licensed open-source package ([github.com/preludetech/django-panel-framework](https://github.com/preludetech/django-panel-framework)) that FLS installs as a dependency and that another Django project can use without FLS. Its templates are overridden by path like FLS's own.
 - **Content widget registration.** A downstream project can register additional content widgets by adding them to the markdown tag allowlist, making them available in that installation's authored content. See the [custom content widgets how-to](../how%20tos/custom-content-widgets.md).
 - **The public blog is optional.** An installation that does not want a public article blog can leave that app out. Article links in content then show as plain text and article cards show nothing, rather than breaking.
 - **HR attributes and registration rules are optional.** An installation that does not need to record a learner's job title, department, location and start dates can leave the HR attributes app out; nothing else in FLS changes. Registration rules, which register learners for a course from those attributes, are a second optional app that requires the first. See [HR attributes](./hr-attributes.md) and [registration rules](./registration-rules.md).

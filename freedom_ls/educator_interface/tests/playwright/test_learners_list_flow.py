@@ -132,7 +132,7 @@ def test_bulk_add_then_remove_cohort_for_every_matching_learner(
     expect(modal.get_by_role("alert")).to_have_count(0)
     modal.get_by_label("Cohort").select_option(label="Evening group")
     expect(
-        modal.get_by_text(f"Add {matching} learners to Evening group.")
+        modal.get_by_text(f"Add {matching} learners to Evening group?")
     ).to_be_visible()
     modal.get_by_role("button", name="Add to cohort", exact=True).click()
 
@@ -155,7 +155,7 @@ def test_bulk_add_then_remove_cohort_for_every_matching_learner(
     main.get_by_role("menuitem", name="Remove from cohort", exact=True).click()
     modal.get_by_label("Cohort").select_option(label="Evening group")
     expect(
-        modal.get_by_text(f"Remove {matching} learners from Evening group.")
+        modal.get_by_text(f"Remove {matching} learners from Evening group?")
     ).to_be_visible()
     modal.get_by_role("button", name="Remove from cohort", exact=True).click()
 
@@ -445,11 +445,14 @@ def test_learners_list_layout_flow(
     modal.get_by_label("Cohort").select_option(index=0)
 
     expect(modal.get_by_text("Add to cohort?", exact=True)).to_be_visible()
-    expect(modal.get_by_text("Choose a cohort first.")).to_be_visible()
-    expect(
-        modal.get_by_role("button", name="Add to cohort", exact=True)
-    ).to_be_disabled()
+    # No prompt and no error until the dialog is submitted with nothing chosen;
+    # then the field shows its own error.
+    expect(modal.get_by_text("Choose a cohort first.")).to_have_count(0)
     expect(modal.get_by_text("This field is required.")).to_have_count(0)
+    confirm = modal.get_by_role("button", name="Add to cohort", exact=True)
+    expect(confirm).to_be_enabled()
+    confirm.click()
+    expect(modal.get_by_text("This field is required.")).to_be_visible()
 
 
 def test_learners_list_selection_flow(

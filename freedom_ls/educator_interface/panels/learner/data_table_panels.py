@@ -5,6 +5,10 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import cast
 
+from panel_framework.actions import PanelAction
+from panel_framework.panels import DataTablePanel, Panel
+from panel_framework.views import StatusBadge
+
 from django.db.models import OuterRef, QuerySet, Subquery
 from django.http import HttpRequest
 
@@ -45,9 +49,6 @@ from freedom_ls.learner_management.queries import (
     available_to_organisation_expression,
     cohorts_visible_to,
 )
-from freedom_ls.panel_framework.actions import PanelAction
-from freedom_ls.panel_framework.panels import DataTablePanel, Panel
-from freedom_ls.panel_framework.views import StatusBadge
 
 __all__ = [
     "LearnerCohortsPanel",
@@ -78,7 +79,8 @@ class LearnerCohortsPanel(DataTablePanel):
         return annotated
 
     def get_actions(self) -> list[PanelAction]:
-        # Add to cohort sits with the cohorts it changes; the row actions
+        # Add to cohort sits in the panel header, above the cohorts it
+        # changes; the row actions
         # render per row through row_action_urls.
         return [AddToCohortAction(), RemoveFromCohortAction(), MoveToCohortAction()]
 

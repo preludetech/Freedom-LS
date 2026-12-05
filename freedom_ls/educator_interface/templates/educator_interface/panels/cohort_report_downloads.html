@@ -3,8 +3,8 @@
 The Downloads card. The generate form sits beside the card title, outside
 the polled region, so it stays put while a report runs; while its POST is in
 flight the submit button shows its loading label. A cohort
-over the learner limit gets the button disabled, with the reason in the
-region as its description, since a report could only fail.
+over the learner limit gets the button disabled, since a report could only
+fail; the report body states why.
 {% endcomment %}
 
 {% block panel_header_action %}
@@ -20,10 +20,9 @@ region as its description, since a report could only fail.
           x-data="refocusAfterRequest"
           data-refocus-id="{{ region_id }}-generate"
           x-on:htmx:after-request="refocus">
-        <c-button type="submit" variant="secondary" size="small" id="{{ region_id }}-generate"
+        <c-panel-button-header type="submit" id="{{ region_id }}-generate"
                   loading="true" loading_text="Generating…"
-                  disabled="{% if over_limit_message %}true{% endif %}"
-                  aria-describedby="{% if over_limit_message %}{{ region_id }}-limit{% endif %}">Generate report</c-button>
+                  disabled="{% if over_limit_message %}true{% endif %}">Generate report</c-panel-button-header>
     </form>
 {% endblock panel_header_action %}
 

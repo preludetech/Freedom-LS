@@ -1108,6 +1108,11 @@ def _build_course_detail(
             if result is not None
         ]
         has_any_progress = record_id in progress.learner_ids_with_any_progress
+    passable_quiz_ids = {
+        form.id
+        for form in quiz_forms
+        if form.quiz_pass_percentage is not None and form.id not in retired_item_ids
+    }
     completion = _completion_percentage(completed_count, total_count)
     risk_input = CourseRiskInput(
         has_any_progress, completed_count, total_count, last_at, now, quiz_results
@@ -1129,4 +1134,11 @@ def _build_course_detail(
         last_completed_at=last_at,
         flags=_evaluate_at_risk_flags(risk_input),
         progress_status=progress_status(completion),
+        course_progress_id=record_id,
+        passable_quiz_count=len(passable_quiz_ids),
+        passed_quiz_count=sum(
+            1
+            for result in quiz_results
+            if result.passed and result.form_id in passable_quiz_ids
+        ),
     )

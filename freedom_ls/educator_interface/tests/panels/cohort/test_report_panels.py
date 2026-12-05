@@ -12,6 +12,7 @@ from uuid import uuid4
 import lxml.html
 import pytest
 import time_machine
+from panel_framework.context import PanelContext
 from pytest_django.fixtures import DjangoAssertNumQueries, SettingsWrapper
 
 from django.contrib.auth.base_user import AbstractBaseUser
@@ -63,7 +64,6 @@ from freedom_ls.learner_management.models import Cohort, CohortMembership
 from freedom_ls.learner_progress.tests.helpers import course_progress_record
 from freedom_ls.organisations.factories import OrganisationFactory
 from freedom_ls.organisations.models import Organisation
-from freedom_ls.panel_framework.context import PanelContext
 from freedom_ls.reports.factories import GeneratedReportFactory
 from freedom_ls.reports.gather import gather_cohort_report_data
 from freedom_ls.reports.models import GeneratedReport
@@ -438,7 +438,7 @@ class TestReportTab:
         assert rows[1].cssselect("a[href]")
 
     @override_settings(REPORTS_MAX_LEARNERS=1)
-    def test_an_over_limit_cohort_is_told_why_and_offered_no_generate(
+    def test_an_over_limit_cohorts_downloads_region_does_not_repeat_the_warning_and_offers_no_generate(
         self, logged_in_client: Callable[[AbstractBaseUser], Client]
     ) -> None:
         cohort = CohortFactory(name="Big")
@@ -451,16 +451,15 @@ class TestReportTab:
         )
 
         text = " ".join(region.text_content().split())
-        assert (
-            "Big has 2 learners, over the report's learner limit of 1, "
-            "so it is not included." in text
-        )
+        # The report body carries the warning as a callout; the downloads
+        # region used to repeat it as a bare muted line.
+        assert "over the report's learner limit" not in text
         assert not region.cssselect("form")
         assert not region.cssselect("[data-report-error]")
         assert "Try again" not in text
 
     @override_settings(REPORTS_MAX_LEARNERS=1)
-    def test_an_over_limit_cohorts_generate_button_is_disabled_and_described_by_the_reason(
+    def test_an_over_limit_cohorts_generate_button_is_disabled(
         self, logged_in_client: Callable[[AbstractBaseUser], Client]
     ) -> None:
         cohort = CohortFactory(name="Big")
@@ -475,8 +474,8 @@ class TestReportTab:
 
         (button,) = panel.cssselect("header button[type='submit']")
         assert button.get("disabled") is not None
-        (reason,) = panel.cssselect(f"#{button.get('aria-describedby')}")
-        assert "over the report's learner limit of 1" in reason.text_content()
+        assert button.get("aria-describedby") is None
+        assert "over the report's learner limit" not in panel.text_content()
 
     @override_settings(REPORTS_MAX_LEARNERS=1)
     def test_an_over_limit_cohorts_failed_report_is_not_shown_as_an_error(
@@ -497,7 +496,7 @@ class TestReportTab:
         )
 
         text = " ".join(region.text_content().split())
-        assert text.count("over the report's learner limit") == 1
+        assert "over the report's learner limit" not in text
         assert not region.cssselect("[data-report-error]")
         assert "Try again" not in text
 
@@ -517,7 +516,6 @@ class TestReportTab:
         region = lxml.html.fromstring(response.content.decode())
         assert response.status_code == 422
         assert not GeneratedReport.objects.filter(cohort=cohort).exists()
-        assert "over the report's learner limit" in region.text_content()
         assert not region.cssselect("form")
 
 
@@ -589,7 +587,8 @@ class TestNeedsAttentionCard:
         )
         text = " ".join(row.text_content().split())
         assert "Not started" in text
-        assert "No recorded activity" in text
+        # "Not started" already says it: the flag's badge is left out.
+        assert "No recorded activity" not in text
         assert "Has not started any course item." not in text
         assert region.get("aria-busy") is None
 
@@ -1765,7 +1764,7 @@ def test_needs_attention_card_renders_a_skeleton_that_fetches_its_body(
 
 @pytest.mark.django_db
 class TestFlagReasonsOnCohortSurfaces:
-    def test_the_needs_attention_list_prints_the_failed_quiz_reason_not_the_idle_one(
+    def test_the_needs_attention_list_badges_each_flag_once_with_no_sentence(
         self, logged_in_client: Callable[[AbstractBaseUser], Client]
     ) -> None:
         cohort, _idle, _failed = cohort_with_idle_and_failed_learners()
@@ -1776,11 +1775,13 @@ class TestFlagReasonsOnCohortSurfaces:
         )
 
         text = " ".join(region.text_content().split())
-        assert "No recorded activity" in text
+        assert "Not started" in text
+        assert "No recorded activity" not in text
         assert IDLE_REASON not in text
-        assert FAILED_QUIZ_REASON in text
+        assert "Failed most recent quiz" in text
+        assert FAILED_QUIZ_REASON not in text
 
-    def test_the_report_body_prints_the_failed_quiz_reason_not_the_idle_one(
+    def test_the_report_body_badges_each_flag_once_with_no_sentence(
         self, logged_in_client: Callable[[AbstractBaseUser], Client]
     ) -> None:
         cohort, _idle, _failed = cohort_with_idle_and_failed_learners()
@@ -1789,6 +1790,8 @@ class TestFlagReasonsOnCohortSurfaces:
         region = _body_region(client, _body_url(cohort.organisation.slug, cohort.pk))
 
         text = " ".join(region.text_content().split())
-        assert "No recorded activity" in text
+        assert "Not started" in text
+        assert "No recorded activity" not in text
         assert IDLE_REASON not in text
-        assert FAILED_QUIZ_REASON in text
+        assert "Failed most recent quiz" in text
+        assert FAILED_QUIZ_REASON not in text

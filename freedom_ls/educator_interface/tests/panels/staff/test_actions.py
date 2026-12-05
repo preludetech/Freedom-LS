@@ -8,6 +8,7 @@ from typing import cast
 import lxml.html
 import pytest
 from allauth.account.models import EmailAddress
+from panel_framework.context import PanelContext
 
 from django.core import mail
 from django.test import Client, RequestFactory
@@ -55,7 +56,6 @@ from freedom_ls.learner_management.role_assignment import (
 )
 from freedom_ls.organisations.factories import OrganisationFactory
 from freedom_ls.organisations.models import Organisation
-from freedom_ls.panel_framework.context import PanelContext
 from freedom_ls.role_based_permissions.exceptions import (
     RefusalReason,
     RoleChangeRefused,
@@ -3265,6 +3265,27 @@ def _remove_staff_from_cohort(
         _remove_staff_from_cohort_url(organisation, cohort),
         {"user": str(user.pk), "role": role},
     )
+
+
+@pytest.mark.django_db
+def test_the_remove_from_cohort_dialog_puts_the_reason_field_inside_the_modal_body(
+    admin_client, organisation
+):
+    """The optional Reason field used to sit between the modal body and the
+    footer, outside the body's padding, so it touched the dialog's edges."""
+    cohort = _cohort(organisation)
+    user = _staff_member_holding("cohort_viewer", cohort)
+
+    response = admin_client.get(
+        _remove_staff_from_cohort_url(organisation, cohort),
+        {"user": str(user.pk), "role": "cohort_viewer"},
+        HTTP_HX_REQUEST="true",
+    )
+
+    assert response.status_code == 200
+    document = lxml.html.fromstring(response.content.decode())
+    (reason,) = document.cssselect("textarea[name='reason'], input[name='reason']")
+    assert reason.xpath("ancestor::div[@data-modal-scroll]")
 
 
 @pytest.mark.django_db

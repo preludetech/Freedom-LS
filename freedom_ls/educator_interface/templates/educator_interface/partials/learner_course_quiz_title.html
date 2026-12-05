@@ -1,0 +1,13 @@
+{% comment %}
+The Quiz cell of the learner course page's Quiz results table. A quiz row
+shows its title. An attempt row shows "Attempt N", which opens the attempt in
+the quick view when the viewer may open it (`attempt_url` is set).
+Required context: object (QuizResultRow).
+{% endcomment %}
+{% if object.kind == "attempt" and object.attempt_url %}
+    <c-quick-view-trigger href="{{ object.attempt_url }}" url="{{ object.attempt_url }}/__quick-view" class="font-semibold text-primary no-underline hover:text-primary-hover max-md:inline-flex max-md:min-h-11 max-md:items-center" aria-label="{{ object.title }} of {{ object.quiz_title }}">{{ object.title }}</c-quick-view-trigger>
+{% elif object.kind == "attempt" %}
+    {{ object.title }}
+{% else %}
+    <span class="font-medium break-words">{{ object.title }}</span>
+{% endif %}

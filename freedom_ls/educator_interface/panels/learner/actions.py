@@ -5,6 +5,23 @@ from __future__ import annotations
 from collections.abc import Mapping
 from typing import cast
 
+from panel_framework.actions import (
+    INLINE_FORM_TEMPLATE,
+    ConfirmAction,
+    EditAction,
+    FormPanelAction,
+    ModalPanelAction,
+    PanelAction,
+    changed_response,
+    current_page_within,
+    denied_response,
+    join_prose,
+    navigation_response,
+    refusal_response,
+)
+from panel_framework.context import PanelContext
+from panel_framework.events import build_hx_trigger
+
 from django import forms
 from django.db import transaction
 from django.db.models import Model, QuerySet
@@ -45,6 +62,7 @@ from freedom_ls.educator_interface.panels.common.actions import (
     _register_title,
     _uuid_from,
     inactive_cohort_response,
+    inline_save_response,
 )
 from freedom_ls.educator_interface.panels.common.registration_actions import (
     LearnerRegistrationDeactivation,
@@ -84,21 +102,6 @@ from freedom_ls.learner_management.queries import (
 )
 from freedom_ls.learner_progress.utils import move_progress_preview
 from freedom_ls.organisations.utils import get_default_organisation
-from freedom_ls.panel_framework.actions import (
-    ConfirmAction,
-    EditAction,
-    FormPanelAction,
-    ModalPanelAction,
-    PanelAction,
-    changed_response,
-    current_page_within,
-    denied_response,
-    join_prose,
-    navigation_response,
-    refusal_response,
-)
-from freedom_ls.panel_framework.context import PanelContext
-from freedom_ls.panel_framework.events import build_hx_trigger
 
 __all__ = [
     "AddLearnerAction",
@@ -127,13 +130,14 @@ __all__ = [
 class EditLearnerNameAction(EditAction):
     """Edit the learner's first and last name, which live on their user, as
     fields on the Settings tab's Name panel rather than a dialog. A 422
-    re-renders the form in place; a save answers 204 so the panel's own
+    re-renders the form in place; a save answers 200 with a toast so the panel's own
     learnerChanged refresh shows the new name."""
 
     label = "Edit name"
     action_name = "edit_name"
     renders_in_footer = False
-    template_name = "educator_interface/partials/learner_name_form.html"
+    template_name = INLINE_FORM_TEMPLATE
+    inline_form_id = "learner-name-form"
     autofocus_first_field = False
 
     def __init__(self, learner: Learner) -> None:
@@ -168,7 +172,7 @@ class EditLearnerNameAction(EditAction):
                     cast("User", ctx.request.user),
                     details={"old": old_name, "new": user.display_name},
                 )
-        return response
+        return inline_save_response(ctx, response, "Name saved")
 
 
 class LearnerStateAction(ConfirmAction):
@@ -293,6 +297,7 @@ class RegisterLearnerForCourseAction(FormPanelAction):
     individual registration for."""
 
     label = "Register for a course"
+    renders_in_header = True
     action_name = "register_for_course"
     capability = "freedom_ls_learner_management.add_learnercourseregistration"
     form_class = LearnerCourseRegistrationForm
@@ -633,6 +638,7 @@ class AddToCohortAction(FormPanelAction):
     """Adds the learner on the page to an active cohort the user may add to."""
 
     label = "Add to cohort"
+    renders_in_header = True
     action_name = "add_to_cohort"
     variant = "secondary"
     capability = ADD_COHORTMEMBERSHIP
@@ -694,6 +700,7 @@ class AddLearnerAction(FormPanelAction):
     people is the file import."""
 
     label = "Add learner"
+    renders_in_header = True
     action_name = "add_learner"
     capability = ADD_LEARNER
     form_class = AddLearnerForm
@@ -816,6 +823,7 @@ class ImportLearnersAction(PanelAction):
     import's cohort."""
 
     label = "Import learners"
+    renders_in_header = True
     action_name = "import_learners"
     variant = "secondary"
     trigger_template_name = "educator_interface/partials/import_learners_link.html"

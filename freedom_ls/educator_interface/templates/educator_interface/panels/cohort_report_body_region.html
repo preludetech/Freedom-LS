@@ -16,7 +16,7 @@ question_detail_note (what to show in their place when they may not).
     <div class="space-y-8">
         <div class="flex flex-wrap items-center justify-between gap-3">
             <p class="text-sm text-muted">Figures as of <c-datetime :value="data.generated_at" /></p>
-            <c-button type="button" variant="ghost" size="small" hx-get="{{ refresh_url }}" hx-target="#{{ region_id }}" hx-swap="outerHTML">Refresh</c-button>
+            <c-panel-button-header type="button" variant="ghost" hx-get="{{ refresh_url }}" hx-target="#{{ region_id }}" hx-swap="outerHTML">Refresh</c-panel-button-header>
         </div>
 
         <section aria-labelledby="report-glance-title" class="space-y-3">
@@ -62,7 +62,7 @@ question_detail_note (what to show in their place when they may not).
                             <c-panel-table caption="{{ section.title }}{% if table.continued %} (continued){% endif %}">
                                 <c-slot name="head">
                                     <tr>
-                                        <th scope="col" class="sticky left-0 min-w-44 bg-surface">Learner</th>
+                                        <th scope="col" class="min-w-44 bg-surface sm:sticky sm:left-0">Learner</th>
                                         {% if not table.continued %}
                                             <th scope="col">Status</th>
                                             <th scope="col">Completion</th>
@@ -77,7 +77,7 @@ question_detail_note (what to show in their place when they may not).
                                 {% for row in table.rows %}
                                     {% resolve_url_path_template row 'educator_interface:interface' 'learners/{learner_id}' as learner_url %}
                                     <tr>
-                                        <th scope="row" class="sticky left-0 min-w-64 bg-surface text-left whitespace-nowrap">{% learner_avatar avatars row.learner_id as avatar %}<c-panel-person-link :name="row.full_name" :user_id="avatar.user_id" :picture_url="avatar.picture_url" :href="learner_url" /></th>
+                                        <th scope="row" class="min-w-64 bg-surface text-left whitespace-nowrap sm:sticky sm:left-0">{% learner_avatar avatars row.learner_id as avatar %}<c-panel-person-link :name="row.full_name" :user_id="avatar.user_id" :picture_url="avatar.picture_url" :href="learner_url" /></th>
                                         {% if not table.continued %}
                                             <td class="whitespace-nowrap">
                                                 {% progress_status_badge row.completion_percentage as status_badge %}
@@ -125,7 +125,7 @@ question_detail_note (what to show in their place when they may not).
                 <section aria-labelledby="report-confusion-{{ forloop.counter }}-title" class="space-y-3">
                     <c-panel-heading tag="h4" id="report-confusion-{{ forloop.counter }}-title">{{ card.heading }}</c-panel-heading>
                     {% if card.quiz.retired %}<c-panel-status-badge label="Retired" data-testid="retired-badge" />{% endif %}
-                    <c-panel-table caption="{{ card.heading }}">
+                    <c-panel-table caption="{{ card.heading }}" class="[&_td]:px-3 [&_th]:px-3 sm:[&_td]:px-4 sm:[&_th]:px-4">
                         <c-slot name="head">
                             <tr>
                                 <th scope="col">Q</th>
@@ -139,10 +139,10 @@ question_detail_note (what to show in their place when they may not).
                                 <td class="whitespace-nowrap">Q{{ question.question_number }}</td>
                                 <td>
                                     {{ question.question_text }}{% if question.question_retired %} <c-panel-status-badge label="Retired" data-testid="retired-badge" />{% endif %}
-                                    <div class="mt-1 flex flex-wrap gap-1">{% for option in question.correct_options %}<c-chip variant="success" size="xs">{{ option.text }}{% if option.retired %} <c-panel-status-badge label="Retired" data-testid="retired-badge" />{% endif %}</c-chip>{% endfor %}</div>
+                                    <div class="mt-1 flex flex-wrap gap-1">{% for option in question.correct_options %}<c-chip variant="success" size="xs" class="whitespace-normal text-left">{{ option.text }}{% if option.retired %} <c-panel-status-badge label="Retired" data-testid="retired-badge" />{% endif %}</c-chip>{% endfor %}</div>
                                 </td>
                                 <td>
-                                    <div class="flex flex-wrap gap-1">{% for text, count, retired in question.distractors %}<c-chip variant="error" size="xs">{{ text }}{% if retired %} <c-panel-status-badge label="Retired" data-testid="retired-badge" />{% endif %} ×{{ count }}</c-chip>{% endfor %}</div>
+                                    <div class="flex flex-wrap gap-1">{% for text, count, retired in question.distractors %}<c-chip variant="error" size="xs" class="whitespace-normal text-left">{{ text }}{% if retired %} <c-panel-status-badge label="Retired" data-testid="retired-badge" />{% endif %} ×{{ count }}</c-chip>{% endfor %}</div>
                                 </td>
                                 <td>
                                     {% if question.show_percentage %}{{ question.wrong_percentage }}% of {{ question.respondent_count }} learner{{ question.respondent_count|pluralize }}{% else %}{{ question.wrong_count }} of {{ question.respondent_count }} learner{{ question.respondent_count|pluralize }}{% endif %}

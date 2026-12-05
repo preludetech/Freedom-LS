@@ -6,7 +6,8 @@ allowed-tools: Read, Grep, Glob
 
 # Panel framework
 
-`freedom_ls/panel_framework` is a toolkit for building management pages from panels: tables,
+`panel_framework` is an installed package (`github.com/preludetech/django-panel-framework`): a toolkit
+for building management pages from panels: tables,
 record pages, actions, filters, dialogs. A rule about how a panel-framework page looks or behaves
 lives here, not in the brand guidelines and not in a generic plugin: a trigger size, a table
 footer, a sheet's chrome. An app built on the framework keeps its own page-by-page rules (which
@@ -56,8 +57,10 @@ components; `Skill(fls-dev:frontend-styling)` owns the theme tokens.
   `"date"` or `"datetime"`. Use `"datetime"` for a moment in time: it shows the time of day as
   well as the date, where `"date"` shows the date alone. It takes a datetime, never a string.
 - `actions.py`: `PanelAction` is a button and what submitting it does; `FormPanelAction`,
-  `CreateInstanceAction`, `EditAction` and `DeleteAction` build on it. `renders_in_footer` places
-  an action in the panel footer or inline; `submit_buttons` names a form's buttons.
+  `CreateInstanceAction`, `EditAction` and `DeleteAction` build on it. `renders_in_header` places
+  an action in the panel header, beside the heading (`header_actions` in the panel's context);
+  `renders_in_footer` places it in the panel footer, or inline (per row) when `False`;
+  `submit_buttons` names a form's buttons.
   `ConfirmAction` is the confirm dialog (`confirm_label`, `confirm_variant`, `loading_text`, the
   hooks `get_title`, `get_confirm_context`); `DeleteAction` extends it, and
   its `get_known_blocked_reason(ctx, instance)` returns a refusal known without collecting the
@@ -112,11 +115,17 @@ components; `Skill(fls-dev:frontend-styling)` owns the theme tokens.
   `mark_orphaned_runs_failed` and `delete_finished_records`, or `sweep_run_records` for all three.
   The framework schedules none of them: the host does.
 - `static/panel_framework/js/`: `alpine-components.js` and `shell-components.js` (`sidePanel`,
-  `refreshTimer`, `visibilityPoller`). A host loads both.
+  `refreshTimer`, `visibilityPoller`). FLS's base templates load both.
+- `templates/panel_framework/shell/`: the package's default shell, which `panel_framework_view`
+  renders when no `template_name` is passed. FLS passes its own shell (`educator_interface/interface.html`,
+  `accounts/account_page.html`) and compiles the framework's CSS into its own Tailwind build, so the
+  default shell, the compiled `static/panel_framework/css/panel_framework.css` and the scripts in
+  `static/panel_framework/vendor/` are unused here. A change to the framework's CSS sources or
+  template classes still needs `npm run panel_framework_css` in the package, or its tests fail.
 - Public names: a framework module lists what a host may import in `__all__`; `tasks`, `checks`,
   `field_display` and `templatetags` are private.
 
-Components live in `freedom_ls/panel_framework/templates/cotton/`: `data-table`,
+Components live in `panel_framework/templates/cotton/` inside the installed package: `data-table`,
 `data-table-card`, `data-table-actions`, `data-table-cells/{text,link,datetime,date,badge,related_list}`,
 `modal-header`, `modal-body`, `modal-footer`, `modal-trigger`, `quick-view-trigger` and the
 `panel-*` set (`panel-page-header`, `panel-toolbar`, `panel-search-field`, `panel-filter-toggle`,
@@ -129,7 +138,7 @@ Components live in `freedom_ls/panel_framework/templates/cotton/`: `data-table`,
 `table_empty`, `quick_view_host`, `modal_host`, `discard_prompt`, `reason_field`, `error_summary`,
 `sidebar_nav`, `breadcrumbs`. The dialogs are `templates/panel_framework/modal/`: `confirm.html`,
 `delete_confirmation.html`, `form.html` and `message.html`.
-`ls freedom_ls/panel_framework/templates/cotton/` is the current list.
+`panel_framework.__file__` locates the package; `ls <package dir>/templates/cotton/` is the current list.
 
 ## Sites, bulk runs and the task backend
 
@@ -138,7 +147,7 @@ which site a request belongs to. The host says so through a setting.
 
 - `PANEL_FRAMEWORK_SITE_RESOLVER` is the dotted path of a callable that takes the request and
   returns its `Site`, or `None` or a `RequestSite` when the request belongs to no site. Whatever it
-  raises propagates. The default is `freedom_ls.panel_framework.sites.current_site_or_none`, which
+  raises propagates. The default is `panel_framework.sites.current_site_or_none`, which
   wraps `django.contrib.sites.shortcuts.get_current_site` and answers an unknown host with `None`.
   There `SITE_ID` wins over the host name: a project serving several sites from one process must
   set its own resolver, or every request shares one site's runs. FLS sets
@@ -154,12 +163,12 @@ which site a request belongs to. The host says so through a setting.
   `PermittedBulkAction` does this itself, from `resolve_site(ctx.request)`. When no site
   resolves, the bulk-action view answers 422 ("This request belongs to no site.") before the
   preview, and `execute` raises `PermissionDenied` as a backstop.
-- `freedom_ls_panel_framework.W001` is a system-check warning (`checks.check_task_backend`). It
+- `panel_framework.W001` is a system-check warning (`checks.check_task_backend`). It
   fires when `TASKS["default"]["BACKEND"]` is, or subclasses, Django's or the `django_tasks`
   backport's immediate or dummy backend and `DEBUG` is off, because a bulk action over
   `BULK_BACKGROUND_THRESHOLD` rows then runs inline or never. Run a durable backend with a worker,
   or add the id to `SILENCED_SYSTEM_CHECKS` when that is intended.
-- `freedom_ls_panel_framework.W002` (`checks.check_site_resolver`) fires when `SITE_ID` is set,
+- `panel_framework.W002` (`checks.check_site_resolver`) fires when `SITE_ID` is set,
   `PANEL_FRAMEWORK_SITE_RESOLVER` is still the default, and the database holds more than one
   `Site`: every site's runs would be recorded under `SITE_ID`'s. It counts sites, so it runs only
   under `migrate` or `manage.py check --database default`. FLS sets its own resolver and never
@@ -174,17 +183,22 @@ which site a request belongs to. The host says so through a setting.
   | Place | Size | Variant |
   | --- | --- | --- |
   | Dialog footer (`<c-modal-footer>`) | default from `md` up, small below | Cancel `secondary`; the one confirm `primary`, or `error` when it deletes |
-  | Panel footer, page header, empty state | small | `primary` for the panel's one main create action; `secondary` for the rest |
+  | Panel header, panel footer, page header | small | `primary` for the panel's one main create action; `secondary` for the rest |
   | Table row, card | small | `secondary`, a destructive action's trigger included; never `primary` or `error`: the red goes on its dialog's confirm |
   | Toolbar (Filter, Sort, Export), pager | small | `secondary` |
   | Selection bar | small | `ghost`, text only |
   | Text action in content ("Edit", "Change", "Clear all") | small | `link` |
 
+  A hand-written button takes the wrapper for its place, which sets the size and the default
+  variant, and never a `size` of its own: `<c-panel-button-table-cell>` in a table row or card,
+  `<c-panel-button-footer>` in a panel footer, `<c-panel-button-header>` in a panel or page
+  header, `<c-panel-button-dialog>` in a dialog footer. Each renders a `<c-modal-trigger>` when it
+  is given `url`, else a `<c-panel-button>`.
   Every trigger the framework renders is `size="small"` (`{% render_action %}`,
   `<c-modal-trigger>`). The dialog footer's pair is full size from `md` up and small below it. A
   panel holds at most one `primary` button outside a dialog.
 - A button looks the same at every width. Below `md` the shared rule in
-  `freedom_ls/panel_framework/css/panel_framework.css` gives every panel button an invisible 44px-tall hit area and leaves
+  `css/panel_framework.css` in the package gives every panel button an invisible 44px-tall hit area and leaves
   its look alone, so a small button stays about 32px tall on a phone, a dialog footer's included
   (the footer's 16px padding holds the 6px the hit area reaches past the button). A text field is
   44px tall on a phone. No template or button rule adds a height to a button.
@@ -198,9 +212,10 @@ which site a request belongs to. The host says so through a setting.
   the title's left edge, inside `<c-data-table-actions>`. Each button is as wide as its label; none
   stretches to fill the line or shares a line with the detail. The row's trailing slot holds a
   badge, figure or progress bar, never the entry's buttons. A quick view trigger
-  (`partials/quick_view_button.html`) is the one control that may sit there, beside the bar or
-  figure of a row that names a record. A desktop table row keeps its buttons
-  in its actions cell.
+  (`partials/quick_view_button.html`) sits directly after the name of the record it opens, at the
+  left: the `trigger` slot of `<c-panel-list-row>` and `<c-panel-attention-row>`. It never sits at
+  the row's far end. Its icon is centred on the name's first line at every width; on a phone the
+  44px hit area is centred on that line too, not hung below it. A desktop table row keeps its buttons in its actions cell.
 - On a card, a button for one item sits under that item, inside the item's block; the card never
   gathers every item's buttons under one shared label. Where the same label repeats for several
   items, each button's accessible name names its item ("Deactivate Organisation admin").
@@ -236,8 +251,8 @@ their own `c-panel-*` primitives (`panel-button`, `panel-button-group`, `panel-c
 forward to its own `c-button`, `c-back-link` and the rest; the rules here name
 the component an FLS panel template writes. The panel framework's own styles (`.panel-surface`,
 `.panel-canvas`, `.panel-heading`, `.panel-btn`, the modal host, the selection bar and the compact
-table) live in `freedom_ls/panel_framework/css/panel_framework.css`, not in `tailwind.components.css`.
-`freedom_ls/panel_framework/HOST_CONTRACT.md` lists every primitive and what a host must supply.
+table) live in `css/panel_framework.css` in the package, not in `tailwind.components.css`.
+`CUSTOMISING.md` in the package lists every primitive and the hooks an override keeps.
 
 Every anchor in a panel-framework page is a control. The base layer underlines every `<a>`, and
 that underline means "a link inside prose", which these templates never hold. A control takes the
@@ -263,7 +278,10 @@ Every page in an area built on panels has the same three layers: the header band
 (`.panel-surface`, the heading and its toggle), the canvas (`.panel-canvas`) and the cards on it.
 A page whose body another app renders (an allauth page) is wrapped in that structure, its content
 inside a `<c-panel-card>`; it never fills the content column bare. Better still, its job becomes a
-panel with framework actions that call the other app's forms and flows.
+panel with framework actions that call the other app's forms and flows. The exception is a step on
+the way in: set-password (`account/password_set.html`) and reauthenticate keep the entrance layout
+(`account/base_entrance.html`, a centred heading and a full-width button, no shell), so the person
+finishes the step before anything else is offered.
 
 ### Panels
 
@@ -271,8 +289,15 @@ panel with framework actions that call the other app's forms and flows.
   a table panel. The canvas holds boxes and nothing else. A callout, a date line ("Figures as
   of…"), a paragraph, a button, an empty state or a stepper is never a sibling of the cards. It
   goes inside the card it is about: a notice at the top of that card's body, the date its data is
-  from as the card's `description`, a button in the card's `actions` slot. Page navigation (a
+  from as the card's `description`, an add/create button in the card's header beside the title, a submit in the card's `actions`
+  slot. Page navigation (a
   stepper, tabs) goes in the header band. A box carries `data-panel-box`, which the component sets.
+- A panel's add/create actions (Add, Create, Register, Import, New) sit in the panel header,
+  right of the heading, wrapping under it on a narrow card. The action sets
+  `renders_in_header = True` and `_panel_base.html` renders it there; no template overrides
+  `panel_header_action` to place one by hand. The footer holds a form's submit and status lines
+  such as an editable list's cap line, never an add button. An empty state states that the list is
+  empty and repeats no add button: the header already holds it.
 - Each panel does one job. A tab that does several jobs is a `PanelStack` of panels, one per job
   (a cohort's Settings tab: Name, Staff, Status), never one card with sub-headings.
 - A panel's title is the only heading for its job; nothing inside the panel repeats or nests a
@@ -299,6 +324,12 @@ panel with framework actions that call the other app's forms and flows.
   the pager at the right, never a bare pager.
 - An empty table shows `<c-panel-empty-state>` inside the data table's empty row, which carries
   `hover:bg-transparent` so the empty state takes no row hover.
+- Every empty message is `<c-panel-empty-state>`: full size where it stands in for a whole panel
+  body or table, `size="compact"` for a line inside a panel that holds other content. No template
+  writes its own muted "No … yet" paragraph. The component owns its padding (24px above and below,
+  16px each side), and the row or card that holds it adds none.
+- On cards, "Select all on this page" is the header of the card list: it sits above a full-width
+  rule that separates it from the first card, as the column headers sit above a table's rows.
 - A person in a list row is `<c-panel-attention-row>`: the name `text-sm font-semibold`, the chip
   `size="sm"` with its centre on the name's first line. `<c-panel-avatar-chip size="lg">` is for a
   page header only.
@@ -313,8 +344,18 @@ panel with framework actions that call the other app's forms and flows.
 - An avatar is drawn once per person per row group. A nested row naming the same person as the row
   it expands keeps the name and drops the avatar: `<c-panel-avatar-chip avatar_hidden=True>`. The
   avatar shows by default.
+- A table that scrolls sideways in its own region pins its row-header column (`sticky left-0`)
+  from `sm` up only. Below `sm` the whole table scrolls, the row header with it, so a pinned
+  column never takes the width the other columns need. Every table in that region scrolls or
+  wraps; none clips its last column.
 - A row of figures is `<c-panel-stat-row>`, a grid at every width (two columns on a phone), so the
   labels line up.
+- A record a list cannot show a figure for (a cohort over the report's learner limit) is a row
+  like the rest, in its place in the list's order. A short warning takes the place of the figure
+  or bar. It is never a callout above the list.
+- A list that holds more records than it shows is paged with the table footer
+  (`partials/table_footer.html`: the count at the left, `<c-panel-pagination>` at the right). It
+  never stops at "Showing N of M".
 - A list of records in a panel is rows that share one shape: the name in `font-medium`, the
   detail under it in `text-sm text-muted` ("via Group A", "Individual"), the figure at the end in
   `tabular-nums`. A progress bar in a row is `<c-panel-progress-bar size="small">`: a thin bar, with
@@ -358,6 +399,10 @@ panel with framework actions that call the other app's forms and flows.
   (selects and grouped checklists, one group per facet, never a chip cloud; chips show the values
   already applied). Sort opens a menu of columns; choosing the active column again flips its
   direction.
+- A filter with more than `FILTER_SEARCH_THRESHOLD` (8) options opens with a search field above
+  its options, in the popover and in the filter sheet. Typing narrows the options by label, case
+  ignored, and hides a group with no option left. The `filterSearch` Alpine component runs it. A
+  popover's option list scrolls inside the popover.
 - Controls that belong together sit together: Filter next to Sort, the search field next to its
   filters, each sized to its content.
 - From `md` up the toolbar is one row: search, filters, "Add filter", "Clear all" and Export. The
@@ -410,11 +455,19 @@ panel with framework actions that call the other app's forms and flows.
 - Body text in a dialog is one size, the base size; only the title in `<c-modal-header>` differs.
   Lists, consequences, notices and errors in the body take no `text-sm`.
 - A confirm dialog states what is true now and what the action changes, naming the records it
-  touches. A disabled confirm's reason is body text in the dialog's body, never in the footer:
-  directly under the field that causes it (the picker), or at the end of the body when no field
-  does. The footer holds Cancel and the disabled confirm only, and the confirm names the reason
-  with `aria-describedby`. A bulk confirm waiting on its picker gives
-  "Choose a <field label> first." as that reason, worded from the picker field's label.
+  touches. It says each thing once: the body never repeats the title, so a bulk confirm titled
+  "Deactivate 2 cohorts?" opens its body with the skip lines and consequences.
+- A dialog's body is short and is about the dialog's own action. A Deactivate confirm says what
+  deactivating changes and that it can be undone. It says nothing about deleting and gives no
+  count the decision does not turn on.
+- A dialog waiting on a required field (a bulk confirm's picker) shows no prompt and keeps its
+  confirm enabled. Submitting without a value returns the dialog with the field's own error under
+  the field (`partials/field_error.html`), as any form does.
+- A confirm that would change nothing is disabled, and its reason is a
+  `<c-panel-callout tone="warning">` in the body ("Nothing to change: all 3 selected learners will
+  be skipped."), which the confirm names with `aria-describedby`. The title is the action's label
+  ("Add to cohort?") and the body holds no sentence counting zero records. A disabled confirm's
+  reason is never in the footer.
 - A list of options in a dialog (radio choices, search results) is separated by space. An option
   draws no border of its own and options have no dividers between them; the group's own container
   is the one box.
@@ -460,17 +513,24 @@ panel with framework actions that call the other app's forms and flows.
 ### Selection bar
 
 The selection bar shows only while rows are selected or a bulk run is going. It has one position
-at every width: it replaces the whole toolbar above the table, at the toolbar's height, and sticks
-under the site header while the page scrolls. Search, filters and export are out of reach until
-the selection clears. Every control stays inside the bar at 375px.
+at every width: it replaces the whole toolbar above the table and sticks under the site header
+while the page scrolls. From `md` up it is one row at the toolbar's height. On a phone it may be
+taller than the toolbar. Search, filters and export are out of reach until the selection clears.
+Every control stays inside the bar at 375px.
 
 - Actions are ghost, text-only, `size="small"` buttons. `promote_bulk_actions` gives the first
-  `PROMOTED_BULK_ACTION_COUNT` (4) permitted non-destructive actions a button each.
-- Every other action sits under a "More" menu. A destructive action (`BulkAction.destructive`, a
+  `PROMOTED_BULK_ACTION_COUNT` (4) permitted non-destructive actions a button each, from `lg` up.
+- On a phone the bar lists every action, one per line, each starting at the same left edge under
+  the count, destructive ones last in error text. There is no "More" menu on a phone; the bar
+  scrolls when the actions run past its height.
+- From `md` to `lg` every action, promoted ones included, sits under "More", so the bar holds the
+  count, "Select all N", More and Clear on one row.
+- From `lg` up, every action without a button sits under a "More" menu. A destructive action (`BulkAction.destructive`, a
   `variant` of `"error"`) never takes a button: it is last in the menu, in error text, under a rule
   when a non-destructive entry sits above it.
 - The count reads "N selected". "Select all N" (a `variant="link"` button) selects every row the
-  filters match, and reads "Deselect all" once it has. "Clear" empties the selection and sits alone at the right edge.
+  filters match, and reads "Deselect all" once it has. "Deselect all" empties the whole
+  selection, as Clear does; it does not go back to the rows ticked before. "Clear" empties the selection and sits alone at the right edge.
 - Changing page, sort or filters clears the selection.
 - More is a `<c-dropdown-menu>`. Without JavaScript it is a `<details>` with the same panel, rule
   and error tone, never a row of loose buttons.
@@ -488,9 +548,14 @@ the selection clears. Every control stays inside the bar at 375px.
   clothes; a list goes to an import page with a preview.
 - A record's own name is a field on its Settings panel, posted inline to the `edit` action
   (`renders_in_footer = False`), not a dialog. Dialogs are for confirmations and multi-field forms.
+- A form in a panel is a `FormPanel`, which lays every form out the same way: the fields stacked
+  one under another in a column capped at `max-w-md`, each with its label above, its help text and
+  its error under it. Two fields never share a row and no field stretches to the panel's width. A
+  panel adds content around the fields through the `panel_form_before` and `panel_form_after`
+  blocks; no panel template includes `partials/inline_record_form.html` itself.
 - A form in a panel puts its submit button(s) in the card footer (the `actions` slot,
   right-aligned above the rule, where Deactivate sits), never beside or under the fields. The
-  fields and their error lines stay in the body. An inline form panel renders
+  fields and their error lines stay in the body. `FormPanel`'s template renders
   `partials/inline_record_form.html` in `panel_body` and fills `panel_actions` with
   `{{ block.super }}` then `partials/inline_record_form_submit.html` (`form_id`, optional `label`).
   The submit names its form with `form=`, so the form posts with JavaScript off and the button
@@ -590,7 +655,9 @@ page of an app holds which action is that app's skill.
   of WCAG 2.5.8).
 - A status badge stays on one line, so its label is short: a few words naming the state, short
   enough to fit a 375px phone card's value cell. The detail goes in the flag's reason beside it,
-  never in the label.
+  never in the label. A reason shows only when it adds a fact the badge lacks (a number of days);
+  a sentence that restates the badge is left out. Two badges never say the same thing: a status
+  badge that already covers a flag ("Not started" and "No recorded activity") shows alone.
 - Vertical space follows one scale, and the components own it:
   - 4px (`space-y-1`) inside one field: the items of one list value (8px, `space-y-2`, for course
     rows).
@@ -606,12 +673,17 @@ page of an app holds which action is that app's skill.
   `<c-panel-definition-row label>`; no value floats under the title without its label. A custom
   `card_template_name` labels its values the same way the default card does.
 - A card's buttons sit in its item footer (`data-item-footer`, `mt-3`), 12px under the last field,
-  never pressed against it.
+  never pressed against it. A card that holds both per-item buttons and whole-row buttons (a staff
+  card: each role's buttons, then the person's) draws one rule above the whole-row buttons. The
+  rule spans the card's content column, not the card edge to edge. A card with only whole-row
+  buttons draws no rule.
 
 ## What enforces it
 
-`freedom_ls/panel_framework/tests/invariants/test_templates.py` fails on most of the above before
-QA looks: `test_no_control_link_is_hand_styled`, `test_every_anchor_with_visible_text_carries_its_own_classes`,
+`tests/invariants/test_templates.py` in the package repo fails on most of the above before
+QA looks. FLS applies the same rules to its own templates through
+`panel_framework.testing.template_rules`, in `freedom_ls/educator_interface/tests/invariants/test_panel_template_rules.py`
+and `freedom_ls/base/tests/invariants/test_panel_template_rules.py`. The package's tests: `test_no_control_link_is_hand_styled`, `test_every_anchor_with_visible_text_carries_its_own_classes`,
 `test_every_framework_action_trigger_is_small`, `test_every_dialog_ends_in_the_modal_footer_not_a_button_group`,
 `test_the_modal_host_and_the_side_panel_clip_horizontal_overflow`, `test_the_filter_sheet_has_a_close_control`,
 `test_the_quick_view_is_never_modal`, `test_the_base_select_rule_draws_its_own_chevron_inside_the_end_padding`,
@@ -634,8 +706,14 @@ template outside the callout, the field-error partial and the components listed 
 `test_no_button_hand_writes_a_touch_height`, `test_no_panel_button_rule_sets_a_touch_height`,
 `test_every_expand_chevron_turns_when_its_control_opens` and
 `test_every_entry_trigger_names_its_entry` (every `<c-modal-trigger>` in
-`editable_list_entry_triggers.html` passes an `aria_label` naming its entry). In the browser,
-`assert_canvas_holds_only_boxes` (`panel_framework/tests/playwright/assertions.py`) fails on any
+`editable_list_entry_triggers.html` passes an `aria_label` naming its entry). Action placement:
+the package's `test_an_add_action_renders_in_the_panel_header_and_the_rest_in_the_footer` and
+`test_every_framework_add_action_renders_in_the_panel_header`, and FLS's
+`freedom_ls/base/tests/invariants/test_panel_action_placement.py`, which runs
+`panel_framework.testing.action_rules.add_actions_not_in_header` over every FLS `PanelAction`:
+an action whose label starts with Add, Create, Register, Import or New and that renders in the
+footer fails it. In the browser,
+`assert_canvas_holds_only_boxes` (`freedom_ls/tests/playwright_helpers.py`) fails on any
 visible text or control on `.panel-canvas` with no `[data-panel-box]` ancestor; the section smoke
 test, the dashboard, import and account-page flows call it. Call it from the browser test of any
 new page. `educator_interface/tests/playwright/test_touch_targets.py` checks that a small button keeps its
@@ -650,36 +728,27 @@ outside the content engine. `test_app_templates_hand_build_no_admonition_look` i
 fails on a thick start border (`border-s-4`/`border-l-4` and up, or an arbitrary width) in any of
 those templates: that is the admonition look, built by hand.
 
-Four guards cover the standalone backend:
+Three guards cover the standalone backend:
 
-- `freedom_ls/panel_framework/tests/test_import_guard.py` parses every `.py` file under the
-  framework and fails on any import of a `freedom_ls` module outside `freedom_ls.panel_framework`
-  (including a bare `import freedom_ls`). Relative imports pass. No directory is exempt, tests
-  included. Reach host behaviour through a setting, as the site resolver does.
-- `freedom_ls/educator_interface/tests/invariants/test_bulk_run_scoping.py` parses every production
-  `.py` file under `freedom_ls/` (`tests/` and `migrations/` directories excluded) and fails on any
-  `BulkActionRun.objects.<method>` other than `for_site`, `for_request` and `create`, on
+- `tests/test_import_guard.py` in the package repo parses every `.py` file in the package and fails
+  on any import of a `freedom_ls` module. Reach host behaviour through a setting, as the site
+  resolver does. It runs in the package repo.
+- `tests/invariants/test_bulk_run_scoping.py` in the package repo, and
+  `freedom_ls/educator_interface/tests/invariants/test_bulk_run_scoping.py` for FLS's own code,
+  parse every production `.py` file (`tests/` and `migrations/` directories excluded) and fail on
+  any `BulkActionRun.objects.<method>` other than `for_site`, `for_request` and `create`, on
   `BulkActionRun.objects` kept in a variable, and on any use of `BulkActionRun._default_manager` or
-  `_base_manager`. A bare `.filter()`, `.get()` or `.all()` reads every site's runs. Its one
-  allowance is the worker's `_base_manager` read in `panel_framework/bulk_runs.py`, which filters by
-  the site id its task was given. `BulkActionRun.site` has `related_name="+"`, so there is no
+  `_base_manager`. A bare `.filter()`, `.get()` or `.all()` reads every site's runs. The package's
+  one allowance is the worker's `_base_manager` read in `bulk_runs.py`, which filters by the site id
+  its task was given. `BulkActionRun.site` has `related_name="+"`, so there is no
   `site.bulkactionrun_set` to read through.
-- `freedom_ls/educator_interface/tests/invariants/test_framework_copies_match_base.py` holds the
-  framework's private copies to their `freedom_ls.base` originals: `escape_csv_formula`,
-  `EchoWriter`, `Setting` and `AppSettings` must have identical source, and `FORMULA_TRIGGERS`,
-  `UTF8_BOM`, `_E164_PHONE_NUMBER` and the date display formats identical values. It also pins
-  `pagination_suffix` (`freedom_ls/base/templatetags/pagination_tags.py` and the framework's
-  `data_table_tags.py`), `assert_no_horizontal_overflow` and `QA_VIEWPORTS` (`freedom_ls/tests/playwright_helpers.py`
-  and `freedom_ls/panel_framework/tests/playwright/helpers.py`), and the body of the `panelDropdownMenu`
-  Alpine component against `dropdownMenu` in `base`'s `alpine-components.js`. Change each pair in
-  both places at once.
-- `freedom_ls/panel_framework/checks.py` holds `REQUIRED_ICON_NAMES`, the icon names the
-  framework's templates draw. A framework template draws an icon with `<c-panel-icon>`, never
-  `<c-icon>`; FLS's wrapper in `freedom_ls/base/templates/cotton/panel-icon.html` forwards it to
-  `<c-icon>`. The framework's default reads each icon's paths from
-  `templates/panel_framework/icons/<name>.html`. `uv run manage.py check` reports E010 for a name
-  `c-panel-icon` cannot render and W003 for one it renders empty. When a framework template draws
-  a new icon, add its name there and its body template beside the others.
+- `REQUIRED_ICON_NAMES` in the package's `checks.py` lists the icon names the framework's templates
+  draw. A framework template draws an icon with `<c-panel-icon>`, never `<c-icon>`; FLS's wrapper in
+  `freedom_ls/base/templates/cotton/panel-icon.html` forwards it to `<c-icon>`. The framework's
+  default reads each icon's paths from `templates/panel_framework/icons/<name>.html`.
+  `uv run manage.py check` reports E010 for a name `c-panel-icon` cannot render and W003 for one it
+  renders empty. When a framework template draws a new icon, add its name there and its body
+  template beside the others, in the package repo.
 
 `freedom_ls/base/tests/invariants/test_panel_form_buttons.py` fails on any panel template whose `panel_body`, or a
 template it includes, renders a submit button. `accounts/tests/test_allauth_pages.py` checks an
@@ -705,6 +774,10 @@ What QA checks in a screenshot of a panel-framework page, at every viewport.
   phone; a dialog footer's buttons are full size from `md` up and small below it. Each button's
   variant matches its place (outline in rows, cards, toolbar and pager, a Remove or Delete trigger
   included, never red; text-only in the selection bar). Buttons that sit together have a gap between them.
+- The selection bar is one row, as tall as the toolbar it replaced, from `md` up; at 768 it shows
+  the count, "Select all N", More and Clear, with no promoted action buttons.
+- A panel's Add, Create, Register and Import buttons sit in the panel header, to the right of the
+  heading (below it on a narrow card), never in the footer under the list.
 - A list row's or card's Edit, Remove and other entry buttons sit in a footer under the entry's
   title and detail: every entry's buttons start at the title's left edge, the same distance under
   its text, side by side, each as wide as its label.
@@ -736,13 +809,28 @@ What QA checks in a screenshot of a panel-framework page, at every viewport.
   and the chevron turns up while open; a group opened inside a popover draws no second box.
 - A confirmation shows as a modal over the page it came from, JavaScript on or off; body text in a
   dialog is one size.
-- A disabled confirm has its reason in the dialog's body, under the field that causes it, at the
-  body's text size, and its footer holds Cancel and the confirm on one line; a bulk picker dialog
-  with nothing chosen reads "Choose a cohort first." (or the picker's own field).
+- A bulk picker dialog with nothing chosen shows no prompt and an enabled confirm; submitted
+  empty, it shows the field's error under the picker. A confirm with nothing to change is disabled
+  under a warning callout, and its footer holds Cancel and the confirm on one line.
+- No dialog body repeats its title, and a Deactivate dialog does not mention deleting.
+- Fields in a panel form sit one under another in a narrow column; none shares a row or runs the
+  panel's width.
+- A quick view eye sits right after its record's name, level with the name's first line at every
+  width, never at the row's far end.
+- A list that has more records than fit shows a pager, never a bare "Showing N of M".
+- No badge is followed by a sentence saying the same thing, and no two badges on one row say the
+  same thing.
+- A long filter list has a search field above its options.
+- On cards, "Select all on this page" sits above a rule, clear of the first card. On a card with
+  per-item buttons, one rule the width of the card's content separates them from the whole-row
+  buttons below.
+- An empty state has even padding on all sides and is no taller than a few rows of the list it
+  stands in for.
 - A bulk result shows counts ("N records changed", "N records already up to date") and names only
   failed rows.
 - The selection bar sits above the table, in the toolbar's place, at every viewport, and stays in
-  view while the page scrolls.
+  view while the page scrolls. On a phone its actions are one per line on one left edge, with no
+  "More".
 - The table toolbar is one row at tablet and desktop widths; the search field is the part that
   shrinks.
 - A numbered list with per-entry actions (the course outline) is a data table: rows spaced by
@@ -758,7 +846,8 @@ What QA checks in a screenshot of a panel-framework page, at every viewport.
 - A dialog, sheet, table or selection bar (More menu included) stays inside the viewport at every
   width, title and every button included. A table with action columns is cards at 768 and beside
   an open quick view, with no button cut off or behind a sideways scroll. In a table that scrolls
-  sideways in its own region, every person's name is readable and no badge wraps.
+  sideways in its own region, every person's name is readable and no badge wraps; at the phone
+  viewport no column is cut off, and no row-header column is pinned.
 - A page header states each fact once and shows a state badge only for a state that differs from
   the default; a list page starts at its heading and toolbar, with help in a dialog or the docs
   rather than a paragraph above the list.
@@ -783,7 +872,8 @@ What QA checks in a screenshot of a panel-framework page, at every viewport.
   stepper or empty state between or beside the cards. A notice is inside the card it is about, and
   the date a card's figures are from is the muted line under the card's title.
 - Every page of a panel-built area shows the header band, the grey canvas and bordered cards; no
-  page shows its content bare on white in the content column.
+  page shows its content bare on white in the content column. Set-password and reauthenticate are
+  the exception: they show the entrance layout, with no sidebar.
 - A list of records the person acts on has each row's actions on that row's line, with no radio
   column.
 - Options in a dialog (radio choices, search results) are separated by space, with no box around

@@ -5,13 +5,13 @@ from __future__ import annotations
 from typing import cast
 
 from allauth.account.internal import flows
+from panel_framework.actions import PanelAction
+from panel_framework.panels import FormPanel, Panel
 
 from django.http import HttpRequest
 
 from freedom_ls.accounts.models import User
 from freedom_ls.accounts.utils import get_own_user
-from freedom_ls.panel_framework.actions import PanelAction
-from freedom_ls.panel_framework.panels import Panel
 
 from .actions import (
     ACCOUNT_CHANGED,
@@ -39,29 +39,24 @@ class OwnAccountPanel(Panel):
         return super().has_permission(request) and bool(self.available_actions)
 
 
-class NamePanel(OwnAccountPanel):
+class NamePanel(OwnAccountPanel, FormPanel):
     """The user's first and last name as fields with Save, posted inline to
     the edit action. The save response re-renders the form, which is all the
     panel holds, so it needs no refresh events."""
 
     title = "Name"
-    template_name = "accounts/panels/name.html"
 
     def get_actions(self) -> list[PanelAction]:
         return [EditNameAction(cast(User, self.instance))]
 
-    def get_context_data(self) -> dict[str, object]:
-        context = super().get_context_data()
-        context["rename"] = self.available_actions[0].get_context_data(self.ctx)
-        return context
 
-
-class ProfilePicturePanel(OwnAccountPanel):
+class ProfilePicturePanel(OwnAccountPanel, FormPanel):
     """The stored picture, or the initials, above an inline upload form."""
 
     title = "Profile picture"
     template_name = "accounts/panels/profile_picture.html"
     refresh_events = (ACCOUNT_CHANGED,)
+    submit_label = "Save picture"
 
     def get_actions(self) -> list[PanelAction]:
         return [
@@ -71,7 +66,6 @@ class ProfilePicturePanel(OwnAccountPanel):
 
     def get_context_data(self) -> dict[str, object]:
         context = super().get_context_data()
-        context["upload"] = self.available_actions[0].get_context_data(self.ctx)
         # Read fresh rather than from self.instance: a form that has bound a
         # refused file onto the instance must not show it as the current
         # picture.
@@ -81,7 +75,7 @@ class ProfilePicturePanel(OwnAccountPanel):
 
 class EmailAddressesPanel(OwnAccountPanel):
     """The user's email addresses, one row each with its badges and its own
-    actions, and Add email in the footer."""
+    actions, and Add email in the panel header."""
 
     title = "Email addresses"
     template_name = "accounts/panels/email_addresses.html"
@@ -110,7 +104,7 @@ class EmailAddressesPanel(OwnAccountPanel):
         return context
 
 
-class PasswordPanel(OwnAccountPanel):
+class PasswordPanel(OwnAccountPanel, FormPanel):
     """The user's password as an inline form, titled Set password for a user
     who has none."""
 
@@ -121,11 +115,11 @@ class PasswordPanel(OwnAccountPanel):
     def get_actions(self) -> list[PanelAction]:
         return [ChangePasswordAction(cast(User, self.instance))]
 
+    def get_submit_label(self) -> str:
+        return str(self.get_form_action().label)
+
     def get_context_data(self) -> dict[str, object]:
         context = super().get_context_data()
-        action = cast(ChangePasswordAction, self.available_actions[0])
-        context["change"] = action.get_context_data(self.ctx)
-        context["submit_label"] = action.label
-        if not action.has_password:
+        if not cast(ChangePasswordAction, self.get_form_action()).has_password:
             context["title"] = "Set password"
         return context

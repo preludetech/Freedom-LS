@@ -7,6 +7,8 @@ from collections.abc import Mapping
 from typing import cast
 from uuid import UUID
 
+from panel_framework.views import StatusBadge
+
 from django import template
 
 from freedom_ls.content_engine.models import Course
@@ -14,6 +16,7 @@ from freedom_ls.educator_interface.avatars import PersonAvatar
 from freedom_ls.educator_interface.panels.common.badges import retired_badge
 from freedom_ls.educator_interface.panels.common.report import (
     flag_badge,
+    flags_beside_status,
     progress_status_badge,
 )
 from freedom_ls.educator_interface.panels.common.request import (
@@ -24,7 +27,6 @@ from freedom_ls.educator_interface.panels.learner.data_tables import (
     learner_course_cell,
 )
 from freedom_ls.learner_management.models import Learner
-from freedom_ls.panel_framework.views import StatusBadge
 from freedom_ls.reports.report_data import AtRiskFlag
 
 register = template.Library()
@@ -34,6 +36,15 @@ register = template.Library()
 def progress_status_badge_tag(completion_percentage: int) -> StatusBadge:
     """The progress status badge, for `{% progress_status_badge completion as badge %}`."""
     return progress_status_badge(completion_percentage)
+
+
+@register.simple_tag(name="flags_beside_status")
+def flags_beside_status_tag(
+    completion_percentage: int, flags: list[AtRiskFlag]
+) -> list[AtRiskFlag]:
+    """The flags badged beside the status badge, for
+    `{% flags_beside_status completion flags as shown_flags %}`."""
+    return flags_beside_status(completion_percentage, flags)
 
 
 @register.simple_tag(name="flag_badge")

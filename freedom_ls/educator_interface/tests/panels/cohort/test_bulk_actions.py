@@ -5,6 +5,11 @@ from __future__ import annotations
 from typing import TYPE_CHECKING, cast
 
 import pytest
+from panel_framework.bulk_actions import (
+    BulkCount,
+    BulkOutcome,
+    run_apply,
+)
 from pytest_django.fixtures import DjangoCaptureOnCommitCallbacks
 from pytest_mock import MockerFixture
 
@@ -38,11 +43,6 @@ from freedom_ls.learner_management.models import (
 )
 from freedom_ls.organisations.factories import OrganisationFactory
 from freedom_ls.organisations.models import Organisation
-from freedom_ls.panel_framework.bulk_actions import (
-    BulkCount,
-    BulkOutcome,
-    run_apply,
-)
 
 if TYPE_CHECKING:
     from django.test.client import _MonkeyPatchedWSGIResponse
@@ -123,7 +123,7 @@ def test_bulk_cohort_deactivate_confirmation_counts_changes_and_skips(
     )
 
     text = _bulk_text(response)
-    assert "Deactivate 2 cohorts." in text
+    assert "Deactivate 2 cohorts?" in text
     assert "1 is already inactive and will be skipped." in text
 
 
@@ -158,7 +158,7 @@ def test_bulk_cohort_reactivate_confirmation_counts_changes_and_skips(
     )
 
     text = _bulk_text(response)
-    assert "Reactivate 1 cohort." in text
+    assert "Reactivate 1 cohort?" in text
     assert "It gives access to its courses again." in text
     assert "1 is already active and will be skipped." in text
 
@@ -212,7 +212,7 @@ def test_bulk_cohort_register_confirmation_counts_changes_and_skips(
     )
 
     text = _bulk_text(response)
-    assert "Register 1 cohort for Algebra." in text
+    assert "Register 1 cohort for Algebra?" in text
     assert "1 is already registered and will be skipped." in text
     assert "1 is inactive and will be skipped." in text
 
@@ -379,7 +379,7 @@ def test_bulk_cohort_unregister_confirmation_counts_changes_and_skips(
     )
 
     text = _bulk_text(response)
-    assert "Deactivate the Algebra registration for 1 cohort." in text
+    assert "Deactivate the Algebra registration for 1 cohort?" in text
     assert "1 is not registered and will be skipped." in text
     assert "1 is inactive and will be skipped." in text
 
@@ -435,4 +435,12 @@ def test_the_cohorts_bar_promotes_all_four_actions_and_has_no_more_menu(
         "Deactivate",
         "Reactivate",
     ]
-    assert labels("[role='menu'] button[formaction]") == []
+    # From lg up the menu holds nothing; between md and lg it holds the four
+    # promoted actions, which the bar's own buttons give up at that width.
+    assert labels("[role='menu'] button[formaction]:not(.lg\\:hidden)") == []
+    assert labels("fieldset > span [role='menu'] button[formaction]") == [
+        "Register for a course",
+        "Deactivate a course registration",
+        "Deactivate",
+        "Reactivate",
+    ]

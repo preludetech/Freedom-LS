@@ -8,6 +8,7 @@ from typing import TYPE_CHECKING, cast
 
 import lxml.html
 import pytest
+from panel_framework.context import PanelContext
 
 from django.contrib.sites.models import Site
 from django.core import mail
@@ -92,7 +93,6 @@ from freedom_ls.learner_progress.factories import CourseProgressFactory
 from freedom_ls.organisations.factories import OrganisationFactory
 from freedom_ls.organisations.models import Organisation
 from freedom_ls.organisations.utils import get_default_organisation
-from freedom_ls.panel_framework.context import PanelContext
 from freedom_ls.tests.audit_assertions import assert_entry
 from freedom_ls.tests.retire import retire
 
@@ -191,9 +191,29 @@ def test_edit_name_post_sends_the_new_display_name_as_the_page_title(
 
     trigger = json.loads(response["HX-Trigger"])
     assert (response.status_code, trigger["instanceTitleChanged"]["title"]) == (
-        204,
+        200,
         "Grace Hopper",
     )
+
+
+@pytest.mark.django_db
+def test_edit_name_post_carries_a_toast_and_leaves_the_form_in_place(
+    mock_site_context: Site, logged_in_client
+):
+    """A save used to answer 204, which htmx drops with its body, so the
+    success toast never appeared."""
+    organisation = OrganisationFactory()
+    learner = _named_learner(organisation)
+    client = _site_admin_client(mock_site_context, logged_in_client)
+
+    response = _post(
+        client,
+        _edit_name_url(organisation, learner),
+        {"first_name": "Grace", "last_name": "Hopper"},
+    )
+
+    assert response["HX-Reswap"] == "none"
+    assert "toast-region-polite" in response.content.decode()
 
 
 @pytest.mark.django_db
@@ -2190,7 +2210,7 @@ def test_saving_a_learner_under_their_own_name_writes_nothing(staff_client: Clie
         {"first_name": "Ada", "last_name": "Lovelace"},
     )
 
-    assert response.status_code == 204
+    assert response.status_code == 200
     assert not AuditLogEntry.unscoped.exists()
 
 

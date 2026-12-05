@@ -29,7 +29,7 @@ new_role_display_name.
         </fieldset>
     </c-modal-body>
     <c-modal-footer focus_cancel="true">
-        <c-button type="submit" variant="primary" loading="true" loading_text="Checking…">Change role</c-button>
+        <c-panel-button-dialog type="submit" loading="true" loading_text="Checking…">Change role</c-panel-button-dialog>
     </c-modal-footer>
 </form>
 {% elif step == "confirmation" %}
@@ -46,7 +46,7 @@ new_role_display_name.
         <p>{{ staff_member.display_name }} will become {{ new_role_display_name }} on {{ cohort }} only.</p>
     </c-modal-body>
     <c-modal-footer focus_cancel="true">
-        <c-button type="submit" variant="primary" loading="true" loading_text="Changing…">Change role</c-button>
+        <c-panel-button-dialog type="submit" loading="true" loading_text="Changing…">Change role</c-panel-button-dialog>
     </c-modal-footer>
 </form>
 {% endif %}

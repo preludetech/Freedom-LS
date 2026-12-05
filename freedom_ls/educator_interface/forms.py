@@ -1,6 +1,8 @@
 from collections.abc import Mapping
 from typing import cast
 
+from panel_framework.forms import ReasonForm
+
 from django import forms
 from django.core.files.uploadedfile import UploadedFile
 from django.db.models import Model, QuerySet
@@ -21,7 +23,6 @@ from freedom_ls.learner_management.queries import (
     registerable_courses_for_learner,
 )
 from freedom_ls.organisations.models import Organisation
-from freedom_ls.panel_framework.forms import ReasonForm
 from freedom_ls.site_aware_models.forms import ConstraintValidationFormMixin
 
 
@@ -135,6 +136,9 @@ class CohortForm(ConstraintValidationFormMixin):
     """
 
     constraint_fields = ("organisation", "site")
+    # An empty submit has to reach the server so the 422 error summary and
+    # field error render; the browser's native bubble would swallow it.
+    use_required_attribute = False
 
     class Meta:
         model = Cohort
@@ -143,6 +147,9 @@ class CohortForm(ConstraintValidationFormMixin):
 
 class LearnerNameForm(forms.ModelForm):
     """A learner's first and last name, edited on their user."""
+
+    # See CohortForm: the server's 422 path must see an empty submit.
+    use_required_attribute = False
 
     class Meta:
         model = User

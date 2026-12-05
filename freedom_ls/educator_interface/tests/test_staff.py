@@ -720,3 +720,27 @@ def test_more_staff_rows_with_pictures_cost_no_more_queries(
     )
 
     assert len(profile_picture_sources(content)) >= 5
+
+
+@pytest.mark.django_db
+def test_the_staff_name_width_cap_follows_the_container_not_the_viewport(
+    staff_client: Client,
+) -> None:
+    """A staff name was cut to the table column's width on a card at tablet widths.
+
+    The table switches to cards on the container's width, so the cap that keeps
+    the name column narrow must apply on that same container width and never on
+    the viewport's `md` breakpoint.
+    """
+    organisation = OrganisationFactory()
+    member = UserFactory(first_name="Colin", last_name="Cohortadmin")
+    assign_role(UserFactory(superuser=True), member, "organisation_admin", organisation)
+
+    document = _staff_page(staff_client, organisation)
+
+    capped = document.xpath("//*[contains(@class, 'max-w-56')]")
+    assert capped
+    for element in capped:
+        classes = element.get("class").split()
+        assert "md:max-w-56" not in classes
+        assert "@min-[58rem]:max-w-56" in classes

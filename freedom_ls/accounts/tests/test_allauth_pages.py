@@ -52,24 +52,42 @@ def signed_in(db: None, mock_site_context: Site) -> tuple[Client, User]:
     return client, user
 
 
-@pytest.mark.parametrize("url_name", ["account_email", "account_change_password"])
-def test_the_email_and_password_pages_redirect_to_personal_details(
-    signed_in: tuple[Client, User], url_name: str
+@pytest.mark.parametrize(
+    ("url_name", "panel_id"),
+    [
+        (
+            "account_email",
+            "panel-accounts-profile-personal-details-__panels-email-addresses",
+        ),
+        (
+            "account_change_password",
+            "panel-accounts-profile-personal-details-__panels-password",
+        ),
+    ],
+)
+def test_the_email_and_password_pages_redirect_to_their_own_panel(
+    signed_in: tuple[Client, User], url_name: str, panel_id: str
 ) -> None:
+    """The redirect used to land at the top of Personal details, so the
+    Password panel was several screens down on a phone. It now carries the
+    fragment of the panel that replaced the page, and that id is on the page."""
     client, _ = signed_in
+    profile_url = reverse(
+        "accounts:account_profile", kwargs={"path_string": "personal-details"}
+    )
 
     response = client.get(reverse(url_name))
 
     assert response.status_code == 302
-    assert response["Location"] == reverse(
-        "accounts:account_profile", kwargs={"path_string": "personal-details"}
-    )
+    assert response["Location"] == f"{profile_url}#{panel_id}"
+    assert f'id="{panel_id}"' in client.get(profile_url).content.decode()
 
 
-def test_the_set_password_page_still_answers_for_a_user_with_no_password(
+def test_the_set_password_page_answers_in_the_entrance_layout(
     signed_in: tuple[Client, User],
 ) -> None:
-    """A claimed application sends its new user here with a `next`."""
+    """A claimed application sends its new user here with a `next`. It is a
+    step on the way in, laid out like the login page, not an account panel."""
     client, user = signed_in
     user.set_unusable_password()
     user.save()
@@ -79,8 +97,10 @@ def test_the_set_password_page_still_answers_for_a_user_with_no_password(
 
     html = response.content.decode()
     assert response.status_code == 200
-    assert 'id="sidebar-nav"' in html
-    assert "data-page-header" in html
+    assert 'id="sidebar-nav"' not in html
+    assert "data-page-header" not in html
+    assert 'name="password1"' in html
+    assert 'value="/somewhere/"' in html
 
 
 def test_reauthenticate_page_has_no_account_sidebar(

@@ -7,6 +7,7 @@ adds anything missing under "Priority not set"; move it from there to the level 
 
 ## High
 
+- `deactivated-learner-self-registration`
 - `reference-material-content`
 - `sacaa-compliance-assessment-controls`
 - `sacaa-complianc-deletion-and-declaration`
@@ -49,3 +50,4 @@ adds anything missing under "Priority not set"; move it from there to the level 
 - `referral-tracking-labelled-referer-hosts`
 - `admin-leads-list-and-export`
 - `demo-cohorts-seed-command`
+- `panel-framework-shell-adoption`

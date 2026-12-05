@@ -1,0 +1,470 @@
+"""The learner course page: educator_interface/panels/learner/learner_course.py."""
+
+from __future__ import annotations
+
+from collections.abc import Callable
+from datetime import timedelta
+from typing import cast
+
+import lxml.html
+import pytest
+from pytest_django.fixtures import DjangoAssertNumQueries
+
+from django.test import Client
+from django.utils import timezone
+
+from freedom_ls.accounts.factories import UserFactory
+from freedom_ls.accounts.models import User
+from freedom_ls.content_engine.factories import (
+    ContentCollectionItemFactory,
+    CourseFactory,
+    TopicFactory,
+)
+from freedom_ls.content_engine.models import Course
+from freedom_ls.educator_interface.tests.helpers import (
+    _get_document,
+    _get_quick_view,
+    _header_of,
+    _interface_url,
+    organisation_admin_viewer,
+)
+from freedom_ls.form_engine.models import Form
+from freedom_ls.learner_management.factories import (
+    CohortCourseRegistrationFactory,
+    CohortFactory,
+    CohortMembershipFactory,
+    LearnerFactory,
+)
+from freedom_ls.learner_management.models import Learner
+from freedom_ls.learner_progress.factories import CourseProgressFactory
+from freedom_ls.learner_progress.models import CourseProgress
+from freedom_ls.organisations.factories import OrganisationFactory
+from freedom_ls.organisations.models import Organisation
+from freedom_ls.reports.tests.helpers import form_progress, quiz_form, topic_progress
+from freedom_ls.role_based_permissions.utils import assign_object_role
+
+pytestmark = [pytest.mark.django_db, pytest.mark.usefixtures("mock_site_context")]
+
+PAGE_QUERY_BOUND = 60
+
+
+def _learner(organisation: Organisation) -> Learner:
+    return cast(
+        Learner,
+        LearnerFactory(
+            organisation=organisation,
+            user__first_name="Ada",
+            user__last_name="Lovelace",
+        ),
+    )
+
+
+def _quiz_in(course: Course, title: str, pass_percentage: int | None = 50) -> Form:
+    quiz = quiz_form(title, pass_percentage)
+    ContentCollectionItemFactory(
+        collection_object=course,
+        child_object=quiz,
+        order=course.items.count(),
+    )
+    return quiz
+
+
+def _record(learner: Learner, title: str = "Aviation basics") -> CourseProgress:
+    return cast(
+        CourseProgress,
+        CourseProgressFactory(learner=learner, course=CourseFactory(title=title)),
+    )
+
+
+def _sit(
+    record: CourseProgress, quiz: Form, score: int, *, days_ago: int = 0
+) -> object:
+    return form_progress(
+        record,
+        quiz,
+        completed_time=timezone.now() - timedelta(days=days_ago),
+        scores={"score": score, "max_score": 4},
+    )
+
+
+def _admin_client(
+    organisation: Organisation, logged_in_client: Callable[[User], Client]
+) -> Client:
+    return logged_in_client(organisation_admin_viewer(organisation))
+
+
+def _url(organisation: Organisation, record: CourseProgress, suffix: str = "") -> str:
+    return _interface_url(organisation.slug, f"learner-courses/{record.pk}{suffix}")
+
+
+def _page(
+    client: Client, organisation: Organisation, record: CourseProgress
+) -> lxml.html.HtmlElement:
+    return _get_document(client, _url(organisation, record))
+
+
+def _text(element: lxml.html.HtmlElement) -> str:
+    return " ".join(element.text_content().split())
+
+
+def _panel(document: lxml.html.HtmlElement, region_id: str) -> lxml.html.HtmlElement:
+    (region,) = document.cssselect(f"#{region_id}")
+    return region
+
+
+def _table_rows(region: lxml.html.HtmlElement) -> list[list[str]]:
+    return [
+        [_text(cell) for cell in row.cssselect("td")]
+        for row in region.cssselect("table tbody tr")
+    ]
+
+
+def test_the_heading_is_the_course_and_the_subtitle_names_the_learner_and_registration(
+    logged_in_client: Callable[[User], Client],
+) -> None:
+    organisation = OrganisationFactory()
+    record = _record(_learner(organisation))
+
+    document = _page(
+        _admin_client(organisation, logged_in_client), organisation, record
+    )
+
+    header = _text(_header_of(document))
+    assert _text(document.cssselect("#instance-title")[0]) == "Aviation basics"
+    assert "Ada Lovelace · Individual registration" in header
+
+
+def test_a_cohort_registration_names_the_cohort_in_the_subtitle(
+    logged_in_client: Callable[[User], Client],
+) -> None:
+    organisation = OrganisationFactory()
+    learner = _learner(organisation)
+    cohort = CohortFactory(organisation=organisation, name="Group A")
+    CohortMembershipFactory(cohort=cohort, learner=learner)
+    registration = CohortCourseRegistrationFactory(cohort=cohort)
+    record = cast(
+        CourseProgress,
+        CourseProgressFactory(
+            learner=learner,
+            course=registration.course,
+            cohort_registration=registration,
+            learner_registration=None,
+        ),
+    )
+
+    document = _page(
+        _admin_client(organisation, logged_in_client), organisation, record
+    )
+
+    assert "Ada Lovelace · via Group A" in _text(_header_of(document))
+
+
+def test_the_back_link_returns_to_the_learners_courses_tab(
+    logged_in_client: Callable[[User], Client],
+) -> None:
+    organisation = OrganisationFactory()
+    learner = _learner(organisation)
+    record = _record(learner)
+
+    document = _page(
+        _admin_client(organisation, logged_in_client), organisation, record
+    )
+
+    (link,) = document.cssselect("#breadcrumbs a")
+    assert _text(link) == "Back to Ada Lovelace"
+    assert link.get("href") == _interface_url(
+        organisation.slug, f"learners/{learner.pk}/__tabs/courses"
+    )
+
+
+def test_the_figures_panel_shows_the_badges_and_the_four_figures(
+    logged_in_client: Callable[[User], Client],
+) -> None:
+    organisation = OrganisationFactory()
+    record = _record(_learner(organisation))
+    topic = TopicFactory(title="Lift")
+    ContentCollectionItemFactory(
+        collection_object=record.course, child_object=topic, order=0
+    )
+    quiz = _quiz_in(record.course, "Safety quiz")
+    topic_progress(record, topic, complete_time=timezone.now())
+    _sit(record, quiz, 0)
+
+    document = _page(
+        _admin_client(organisation, logged_in_client), organisation, record
+    )
+
+    text = _text(document)
+    assert "Failed most recent quiz" in text
+    assert [_text(term) for term in document.cssselect("main dl dt")][:4] == [
+        "Progress",
+        "Items completed",
+        "Quizzes passed",
+        "Last completed",
+    ]
+    assert "1 of 2" in text
+    assert "0 of 1" in text
+
+
+def test_a_quiz_row_shows_attempts_best_latest_pass_mark_and_result(
+    logged_in_client: Callable[[User], Client],
+) -> None:
+    organisation = OrganisationFactory()
+    record = _record(_learner(organisation))
+    quiz = _quiz_in(record.course, "Safety quiz", 60)
+    _sit(record, quiz, 3, days_ago=2)
+    _sit(record, quiz, 2, days_ago=1)
+
+    document = _page(
+        _admin_client(organisation, logged_in_client), organisation, record
+    )
+
+    quiz_row = _table_rows(_panel(document, "learner_course_quizzes-table"))[0]
+    assert quiz_row[-6] == "Safety quiz"
+    assert quiz_row[-5:-3] == ["2", "75%"]
+    assert quiz_row[-3].startswith("50% · ")
+    assert quiz_row[-2:] == ["60%", "Failed"]
+
+
+def test_a_quizs_attempts_are_child_rows_oldest_first_with_their_marks(
+    logged_in_client: Callable[[User], Client],
+) -> None:
+    organisation = OrganisationFactory()
+    record = _record(_learner(organisation))
+    quiz = _quiz_in(record.course, "Safety quiz", 60)
+    _sit(record, quiz, 3, days_ago=2)
+    _sit(record, quiz, 2, days_ago=1)
+
+    document = _page(
+        _admin_client(organisation, logged_in_client), organisation, record
+    )
+
+    rows = _table_rows(_panel(document, "learner_course_quizzes-table"))[1:]
+    assert [(row[-6], row[-3].split(" · ")[0], row[-1]) for row in rows] == [
+        ("Attempt 1", "75% (3/4)", "Passed"),
+        ("Attempt 2", "50% (2/4)", "Failed"),
+    ]
+
+
+def test_the_quiz_table_starts_with_every_quiz_collapsed(
+    logged_in_client: Callable[[User], Client],
+) -> None:
+    organisation = OrganisationFactory()
+    record = _record(_learner(organisation))
+    _sit(record, _quiz_in(record.course, "Safety quiz"), 4)
+
+    document = _page(
+        _admin_client(organisation, logged_in_client), organisation, record
+    )
+
+    region = _panel(document, "learner_course_quizzes-table")
+    (toggle,) = region.cssselect("table button[aria-controls]")
+    assert toggle.get("aria-label") == "Safety quiz"
+    assert region.cssselect("table[data-child-rows-collapsed]")
+
+
+def test_an_attempt_row_opens_the_attempt_in_the_quick_view(
+    logged_in_client: Callable[[User], Client],
+) -> None:
+    organisation = OrganisationFactory()
+    record = _record(_learner(organisation))
+    sitting = _sit(record, _quiz_in(record.course, "Safety quiz"), 4)
+
+    document = _page(
+        _admin_client(organisation, logged_in_client), organisation, record
+    )
+
+    attempt_url = _interface_url(organisation.slug, f"quiz-attempts/{sitting.pk}")
+    (trigger,) = document.cssselect("table a[aria-label='Attempt 1 of Safety quiz']")
+    assert (trigger.get("href"), trigger.get("hx-get")) == (
+        attempt_url,
+        f"{attempt_url}/__quick-view",
+    )
+
+
+def test_a_quiz_whose_latest_attempt_failed_is_listed_first(
+    logged_in_client: Callable[[User], Client],
+) -> None:
+    organisation = OrganisationFactory()
+    record = _record(_learner(organisation))
+    _sit(record, _quiz_in(record.course, "Passed quiz"), 4)
+    _sit(record, _quiz_in(record.course, "Failed quiz"), 0)
+
+    document = _page(
+        _admin_client(organisation, logged_in_client), organisation, record
+    )
+
+    region = _panel(document, "learner_course_quizzes-table")
+    assert [
+        toggle.get("aria-label")
+        for toggle in region.cssselect("table button[aria-controls]")
+    ] == ["Failed quiz", "Passed quiz"]
+
+
+def test_a_quiz_without_a_pass_mark_reads_none_and_shows_no_result(
+    logged_in_client: Callable[[User], Client],
+) -> None:
+    organisation = OrganisationFactory()
+    record = _record(_learner(organisation))
+    _sit(record, _quiz_in(record.course, "Practice quiz", None), 2)
+
+    document = _page(
+        _admin_client(organisation, logged_in_client), organisation, record
+    )
+
+    quiz_row = _table_rows(_panel(document, "learner_course_quizzes-table"))[0]
+    assert quiz_row[-2:] == ["None", ""]
+
+
+def test_the_quiz_table_footer_counts_quizzes_not_attempts(
+    logged_in_client: Callable[[User], Client],
+) -> None:
+    organisation = OrganisationFactory()
+    record = _record(_learner(organisation))
+    quiz = _quiz_in(record.course, "Safety quiz")
+    _sit(record, quiz, 1, days_ago=1)
+    _sit(record, quiz, 4)
+    _sit(record, _quiz_in(record.course, "Second quiz"), 4)
+
+    document = _page(
+        _admin_client(organisation, logged_in_client), organisation, record
+    )
+
+    assert "2 quizzes" in _text(_panel(document, "learner_course_quizzes-table"))
+
+
+def test_a_course_with_no_attempts_says_so_in_the_quiz_table(
+    logged_in_client: Callable[[User], Client],
+) -> None:
+    organisation = OrganisationFactory()
+    record = _record(_learner(organisation))
+
+    document = _page(
+        _admin_client(organisation, logged_in_client), organisation, record
+    )
+
+    assert "No quiz attempts yet." in _text(
+        _panel(document, "learner_course_quizzes-table")
+    )
+
+
+def test_completed_items_are_listed_newest_first(
+    logged_in_client: Callable[[User], Client],
+) -> None:
+    organisation = OrganisationFactory()
+    record = _record(_learner(organisation))
+    older, newer = TopicFactory(title="Lift"), TopicFactory(title="Drag")
+    ContentCollectionItemFactory(
+        collection_object=record.course, child_object=older, order=0
+    )
+    ContentCollectionItemFactory(
+        collection_object=record.course, child_object=newer, order=1
+    )
+    topic_progress(record, older, complete_time=timezone.now() - timedelta(days=3))
+    topic_progress(record, newer, complete_time=timezone.now())
+
+    document = _page(
+        _admin_client(organisation, logged_in_client), organisation, record
+    )
+
+    region = _panel(document, "learner_course_completed-table")
+    assert [row[0] for row in _table_rows(region)] == ["Drag", "Lift"]
+    assert "2 completed items" in _text(region)
+
+
+def test_the_quick_view_shows_the_course_the_learner_and_no_link_in_its_body(
+    logged_in_client: Callable[[User], Client],
+) -> None:
+    organisation = OrganisationFactory()
+    record = _record(_learner(organisation))
+    _sit(record, _quiz_in(record.course, "Safety quiz"), 4)
+
+    response = _get_quick_view(
+        _admin_client(organisation, logged_in_client),
+        organisation,
+        f"learner-courses/{record.pk}",
+    )
+
+    assert response.status_code == 200
+    body = lxml.html.fromstring(response.content.decode())
+    (frame,) = body.cssselect("[data-quick-view-title]")
+    assert frame.get("data-quick-view-title") == "Aviation basics"
+    assert frame.get("data-quick-view-subtitle") == (
+        "Ada Lovelace · Individual registration"
+    )
+    assert [
+        _text(row) for row in body.cssselect("[data-testid='quick-view-quiz']")
+    ] == ["Safety quiz Latest 100% Passed"]
+    assert body.cssselect("a") == []
+
+
+def test_a_record_of_a_learner_in_another_organisation_is_a_404(
+    logged_in_client: Callable[[User], Client],
+) -> None:
+    organisation = OrganisationFactory()
+    record = _record(_learner(OrganisationFactory()))
+
+    response = _admin_client(organisation, logged_in_client).get(
+        _url(organisation, record)
+    )
+
+    assert response.status_code == 404
+
+
+def test_a_record_made_through_a_cohort_the_educator_cannot_see_is_a_404(
+    logged_in_client: Callable[[User], Client],
+) -> None:
+    organisation = OrganisationFactory()
+    learner = _learner(organisation)
+    seen, hidden = (
+        CohortFactory(organisation=organisation),
+        CohortFactory(organisation=organisation),
+    )
+    CohortMembershipFactory(cohort=seen, learner=learner)
+    CohortMembershipFactory(cohort=hidden, learner=learner)
+    registration = CohortCourseRegistrationFactory(cohort=hidden)
+    record = CourseProgressFactory(
+        learner=learner,
+        course=registration.course,
+        cohort_registration=registration,
+        learner_registration=None,
+    )
+    viewer = cast(User, UserFactory(staff=True))
+    assign_object_role(viewer, seen, "cohort_viewer")
+
+    response = logged_in_client(viewer).get(_url(organisation, record))
+
+    assert response.status_code == 404
+
+
+def test_the_bare_section_path_is_a_404(
+    logged_in_client: Callable[[User], Client],
+) -> None:
+    organisation = OrganisationFactory()
+
+    response = _admin_client(organisation, logged_in_client).get(
+        _interface_url(organisation.slug, "learner-courses")
+    )
+
+    assert response.status_code == 404
+
+
+def test_the_page_costs_no_more_queries_for_twenty_attempts_than_for_two(
+    logged_in_client: Callable[[User], Client],
+    django_assert_max_num_queries: DjangoAssertNumQueries,
+) -> None:
+    organisation = OrganisationFactory()
+    record = _record(_learner(organisation))
+    quiz = _quiz_in(record.course, "Safety quiz")
+    client = _admin_client(organisation, logged_in_client)
+    _sit(record, quiz, 1, days_ago=30)
+    _sit(record, quiz, 2, days_ago=29)
+    with django_assert_max_num_queries(PAGE_QUERY_BOUND):
+        client.get(_url(organisation, record))
+    for day in range(18):
+        _sit(record, quiz, 3, days_ago=day)
+
+    with django_assert_max_num_queries(PAGE_QUERY_BOUND):
+        response = client.get(_url(organisation, record))
+
+    assert response.status_code == 200

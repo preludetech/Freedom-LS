@@ -89,7 +89,7 @@ def test_an_inactive_learner_header_shows_the_inactive_badge(staff_client: Clien
 
 
 @pytest.mark.django_db
-def test_add_to_cohort_sits_under_the_learners_cohorts_panel(staff_client: Client):
+def test_add_to_cohort_sits_in_the_learners_cohorts_panel_header(staff_client: Client):
     organisation = OrganisationFactory()
     learner = LearnerFactory(organisation=organisation)
     page_url = _interface_url(organisation.slug, f"learners/{learner.pk}")
@@ -98,9 +98,10 @@ def test_add_to_cohort_sits_under_the_learners_cohorts_panel(staff_client: Clien
 
     (panel,) = document.cssselect("section[data-panel='cohorts']")
     labels = [
-        button.text_content().strip() for button in panel.cssselect("footer .btn")
+        button.text_content().strip() for button in panel.cssselect("header .btn")
     ]
     assert labels == ["Add to cohort"]
+    assert panel.cssselect("footer .btn") == []
 
 
 @pytest.mark.django_db
@@ -143,11 +144,11 @@ def test_a_cohort_admin_gets_the_cohort_and_course_actions_but_no_settings_tab(
 
     (cohorts_panel,) = overview.cssselect("section[data-panel='cohorts']")
     assert [
-        b.text_content().strip() for b in cohorts_panel.cssselect("footer .btn")
+        b.text_content().strip() for b in cohorts_panel.cssselect("header .btn")
     ] == ["Add to cohort"]
     (courses_panel,) = courses.cssselect("section[data-panel='courses']")
     assert [
-        b.text_content().strip() for b in courses_panel.cssselect("footer .btn")
+        b.text_content().strip() for b in courses_panel.cssselect("header .btn")
     ] == ["Register for a course"]
     assert not overview.cssselect("a[href$='/__tabs/settings']")
 

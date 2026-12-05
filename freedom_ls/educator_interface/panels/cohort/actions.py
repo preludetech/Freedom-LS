@@ -4,6 +4,21 @@ from __future__ import annotations
 
 from typing import cast
 
+from panel_framework.actions import (
+    INLINE_FORM_TEMPLATE,
+    ConfirmAction,
+    DeleteAction,
+    EditAction,
+    FormPanelAction,
+    PanelAction,
+    count_noun,
+    count_phrase,
+    current_page_within,
+    join_prose,
+    navigation_response,
+)
+from panel_framework.context import PanelContext
+
 from django import forms
 from django.db import transaction
 from django.db.models import Model, QuerySet
@@ -22,6 +37,7 @@ from freedom_ls.educator_interface.panels.common.actions import (
     _empty_message,
     _register_title,
     inactive_cohort_response,
+    inline_save_response,
 )
 from freedom_ls.educator_interface.panels.common.registration_actions import (
     ADD_COHORT_REGISTRATION,
@@ -48,7 +64,6 @@ from freedom_ls.learner_management.models import (
 from freedom_ls.learner_management.queries import (
     ADD_COHORTMEMBERSHIP,
     ADD_LEARNER,
-    cohort_course_count,
     cohort_is_empty,
     import_into_cohort_in_progress,
     learners_visible_to,
@@ -57,19 +72,6 @@ from freedom_ls.learner_management.utils import (
     record_cohort_entry,
     register_cohort_for_course,
 )
-from freedom_ls.panel_framework.actions import (
-    ConfirmAction,
-    DeleteAction,
-    EditAction,
-    FormPanelAction,
-    PanelAction,
-    count_noun,
-    count_phrase,
-    current_page_within,
-    join_prose,
-    navigation_response,
-)
-from freedom_ls.panel_framework.context import PanelContext
 from freedom_ls.role_based_permissions.utils import delete_role_rows_for
 
 __all__ = [
@@ -153,12 +155,14 @@ class EditCohortAction(RequiresActiveCohortMixin, EditAction):
     """The cohort's name, a field on the Settings tab's Name panel rather than a
     dialog, offered only while the cohort is active. The panel includes the
     form on first render; a 422 re-renders the form in place, and a save
-    answers 204 so the panel's own cohortChanged refresh shows the new name.
+    answers 200 with a toast so the panel's own cohortChanged refresh shows
+    the new name.
     """
 
     blocked_phrase = "change its name"
     renders_in_footer = False
-    template_name = "educator_interface/partials/cohort_name_form.html"
+    template_name = INLINE_FORM_TEMPLATE
+    inline_form_id = "cohort-name-form"
     autofocus_first_field = False
 
     def refuse_inactive(self, ctx: PanelContext) -> HttpResponse:
@@ -181,7 +185,7 @@ class EditCohortAction(RequiresActiveCohortMixin, EditAction):
                     cast("User", ctx.request.user),
                     details={"old": old_name, "new": cohort.name},
                 )
-        return response
+        return inline_save_response(ctx, response, "Name saved")
 
 
 class CohortStateAction(ConfirmAction):
@@ -194,14 +198,7 @@ class CohortStateAction(ConfirmAction):
         raise NotImplementedError
 
     def get_confirm_context(self, ctx: PanelContext) -> dict[str, object]:
-        cohort = cast(Cohort, ctx.instance)
-        not_empty_sentence = cohort_not_empty_sentence(cohort)
-        return {
-            "cohort": cohort,
-            "cohort_course_count": cohort_course_count(cohort),
-            "not_empty_sentence": not_empty_sentence,
-            "is_empty": not not_empty_sentence,
-        }
+        return {"cohort": cast(Cohort, ctx.instance)}
 
     def refuse_unchanged(self, ctx: PanelContext, cohort: Cohort) -> HttpResponse:
         """The 422 for a cohort already in `target_state`."""
@@ -307,6 +304,7 @@ class RegisterCohortForCourseAction(RequiresActiveCohortMixin, FormPanelAction):
     """Registers the cohort for a course it holds no active registration for."""
 
     label = "Register for a course"
+    renders_in_header = True
     action_name = "register"
     blocked_phrase = "register it for a course"
     capability = ADD_COHORT_REGISTRATION
@@ -361,6 +359,7 @@ class AddExistingLearnersAction(RequiresActiveCohortMixin, FormPanelAction):
     add cohort members but not create learners."""
 
     label = "Add learners"
+    renders_in_header = True
     action_name = "add_existing_learners"
     blocked_phrase = "add learners to it"
     variant = "secondary"

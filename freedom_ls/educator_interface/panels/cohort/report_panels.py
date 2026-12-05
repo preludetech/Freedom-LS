@@ -8,6 +8,15 @@ from collections import defaultdict
 from typing import Literal, cast
 from uuid import UUID
 
+from panel_framework.actions import PanelAction
+from panel_framework.context import PanelContext
+from panel_framework.lazy_panels import (
+    LOADED_PARAM,
+    LazyBodyPanel,
+    render_region,
+)
+from panel_framework.panels import Panel, PanelStack
+
 from django.http import HttpResponse
 from django.urls import reverse
 from django.utils import timezone
@@ -31,14 +40,6 @@ from freedom_ls.learner_management.capabilities import record_question_view
 from freedom_ls.learner_management.models import (
     Cohort,
 )
-from freedom_ls.panel_framework.actions import PanelAction
-from freedom_ls.panel_framework.context import PanelContext
-from freedom_ls.panel_framework.lazy_panels import (
-    LOADED_PARAM,
-    LazyBodyPanel,
-    render_region,
-)
-from freedom_ls.panel_framework.panels import Panel, PanelStack
 from freedom_ls.reports.models import GeneratedReport
 from freedom_ls.reports.report_data import (
     CohortReportData,
@@ -100,7 +101,7 @@ class GenerateReportAction(PanelAction):
     def handle_submit(self, ctx: PanelContext) -> HttpResponse:
         cohort = cast(Cohort, ctx.instance)
         if report_over_limit_message(cohort):
-            # The region explains why; no job is written for a report that
+            # The report body explains why; no job is written for a report that
             # cannot be built.
             return render_region(CohortReportDownloadsPanel(ctx), status=422)
         request_cohort_report(cohort, cast(User, ctx.request.user))

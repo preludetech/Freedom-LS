@@ -23,7 +23,7 @@ Courses tab.
     </ul>
     {% if cell.hidden_count %}
         {% resolve_url_path_template object 'educator_interface:interface' 'learners/{pk}/__tabs/courses' as courses_url %}
-        <c-button variant="link" size="small" href="{{ courses_url }}" aria_label="+{{ cell.hidden_count }} more course{{ cell.hidden_count|pluralize }} for {{ object.user.display_name }}">+{{ cell.hidden_count }} more</c-button>
+        <c-panel-button-table-cell variant="link" href="{{ courses_url }}" aria_label="+{{ cell.hidden_count }} more course{{ cell.hidden_count|pluralize }} for {{ object.user.display_name }}">+{{ cell.hidden_count }} more</c-panel-button-table-cell>
     {% endif %}
 {% else %}
     <span role="img" aria-label="None">—</span>

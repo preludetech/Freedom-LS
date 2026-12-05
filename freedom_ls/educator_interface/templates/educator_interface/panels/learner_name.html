@@ -1,17 +1,11 @@
-{% extends "panel_framework/panels/panel.html" %}
+{% extends "panel_framework/panels/form_panel.html" %}
 {% comment %}
-The learner's first and last name as fields, with Save in the card footer. The email sits above the form as a read-only row. Context: rename (the
-edit action's form context), email.
+The learner's first and last name as a FormPanel, with the email above the
+fields as a read-only row. Context: email.
 {% endcomment %}
 
-{% block panel_body %}
-    <c-panel-definition-list layout="inline" class="mb-3">
+{% block panel_form_before %}
+    <c-panel-definition-list layout="inline">
         <c-panel-definition-row label="Email"><span class="break-words">{{ email }}</span></c-panel-definition-row>
     </c-panel-definition-list>
-    {% include "educator_interface/partials/learner_name_form.html" with form=rename.form action_url=rename.action_url %}
-{% endblock panel_body %}
-
-{% block panel_actions %}
-    {{ block.super }}
-    {% include "panel_framework/partials/inline_record_form_submit.html" with form_id="learner-name-form" %}
-{% endblock panel_actions %}
+{% endblock panel_form_before %}

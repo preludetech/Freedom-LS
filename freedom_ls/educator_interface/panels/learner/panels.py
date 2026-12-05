@@ -4,6 +4,9 @@ from __future__ import annotations
 
 from typing import cast
 
+from panel_framework.actions import PanelAction
+from panel_framework.panels import FormPanel, InstanceDetailsPanel, Panel
+
 from django.http import HttpRequest
 
 from freedom_ls.educator_interface.events import (
@@ -24,13 +27,8 @@ from freedom_ls.educator_interface.panels.learner.last_active import last_active
 from freedom_ls.educator_interface.panels.learner.quick_view import (
     visible_registrations_with_progress,
 )
-from freedom_ls.educator_interface.panels.learner.quiz_attempt import (
-    openable_sitting_ids,
-)
 from freedom_ls.learner_management.models import Learner
 from freedom_ls.learner_management.queries import learner_status
-from freedom_ls.panel_framework.actions import PanelAction
-from freedom_ls.panel_framework.panels import InstanceDetailsPanel, Panel
 from freedom_ls.reports.gather import gather_learner_course_details
 
 __all__ = [
@@ -56,7 +54,7 @@ class LearnerDetailsPanel(InstanceDetailsPanel):
         ]
 
 
-class LearnerNamePanel(Panel):
+class LearnerNamePanel(FormPanel):
     """The learner's first and last name as fields with Save, posted inline
     to the edit action, as the cohort's Name panel is. Shown only to someone
     who may change the name."""
@@ -74,7 +72,6 @@ class LearnerNamePanel(Panel):
 
     def get_context_data(self) -> dict[str, object]:
         context = super().get_context_data()
-        context["rename"] = self.available_actions[0].get_context_data(self.ctx)
         context["email"] = cast(Learner, self.instance).user.email
         return context
 
@@ -104,13 +101,13 @@ class LearnerAccountPanel(Panel):
 
 
 class LearnerCoursesPanel(Panel):
-    """A table row per visible registration, then a section per course with completed items or quiz attempts.
+    """A table row per visible registration, and nothing else: the course
+    name opens the learner course page, which holds the quiz results and the
+    completed items.
 
-    The row holds the recomputed completion and flags; the section holds the
-    completed items and the quiz attempts.
-
-    Runs live and uncached, so a refresh after an educator action reads the
-    current progress.
+    The row holds the recomputed completion and flags. Runs live and
+    uncached, so a refresh after an educator action reads the current
+    progress.
     """
 
     model = Learner
@@ -119,7 +116,8 @@ class LearnerCoursesPanel(Panel):
     refresh_events = (LEARNER_CHANGED, REGISTRATION_CHANGED)
 
     def get_actions(self) -> list[PanelAction]:
-        # Register for a course sits with the registrations it adds to.
+        # Register for a course sits in the panel header, above the
+        # registrations it adds to.
         return [RegisterLearnerForCourseAction()]
 
     def get_context_data(self) -> dict[str, object]:
@@ -144,16 +142,4 @@ class LearnerCoursesPanel(Panel):
             (detail, courses[detail.course_id].shared_by(request.organisation))
             for detail in details
         ]
-        # One check for every attempt on the tab, reusing the registrations
-        # already loaded above.
-        context["openable_sitting_ids"] = openable_sitting_ids(
-            request,
-            [
-                attempt.form_progress_id
-                for detail in details
-                for quiz in detail.quiz_results
-                for attempt in quiz.attempts
-            ],
-            shown_registrations={learner.pk: visible},
-        )
         return context

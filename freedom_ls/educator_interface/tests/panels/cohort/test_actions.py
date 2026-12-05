@@ -23,6 +23,8 @@ from unittest import mock
 
 import lxml.html
 import pytest
+from panel_framework.context import PanelContext
+from panel_framework.events import build_hx_trigger
 
 from django.contrib.auth.models import AbstractBaseUser
 from django.contrib.sites.models import Site
@@ -89,8 +91,6 @@ from freedom_ls.learner_progress.models import CourseProgress
 from freedom_ls.learner_progress.utils import ensure_course_progress_record
 from freedom_ls.organisations.factories import OrganisationFactory
 from freedom_ls.organisations.models import Organisation
-from freedom_ls.panel_framework.context import PanelContext
-from freedom_ls.panel_framework.events import build_hx_trigger
 from freedom_ls.role_based_permissions.utils import assign_object_role
 from freedom_ls.tests.audit_assertions import assert_entry
 
@@ -726,7 +726,7 @@ def test_an_inline_form_field_without_an_error_is_neither_invalid_nor_described(
 
 
 @pytest.mark.django_db
-def test_a_rename_answers_204_with_the_new_title_for_the_page(
+def test_a_rename_answers_200_with_the_new_title_for_the_page(
     staff_client: Client,
 ) -> None:
     organisation = OrganisationFactory()
@@ -738,14 +738,33 @@ def test_a_rename_answers_204_with_the_new_title_for_the_page(
         {"name": "Year 12 Science"},
     )
 
-    assert response.status_code == 204
+    assert response.status_code == 200
     trigger = json.loads(response["HX-Trigger"])
     assert COHORT_CHANGED in trigger
     assert trigger["instanceTitleChanged"]["title"] == "Year 12 Science"
 
 
 @pytest.mark.django_db
-def test_deactivate_fragment_names_how_many_courses_stop_giving_access(
+def test_a_rename_carries_a_toast_and_leaves_the_form_in_place(
+    staff_client: Client,
+) -> None:
+    """A rename used to answer 204, which htmx drops with its body, so the
+    success toast never appeared."""
+    organisation = OrganisationFactory()
+    cohort = CohortFactory(organisation=organisation, name="Year 11 Science")
+
+    response = _post(
+        staff_client,
+        _cohort_url(organisation, cohort, "/__actions/edit"),
+        {"name": "Year 12 Science"},
+    )
+
+    assert response["HX-Reswap"] == "none"
+    assert "toast-region-polite" in response.content.decode()
+
+
+@pytest.mark.django_db
+def test_deactivate_fragment_says_what_learners_keep_and_lose_without_counting(
     staff_client: Client,
 ) -> None:
     organisation = OrganisationFactory()
@@ -756,11 +775,16 @@ def test_deactivate_fragment_names_how_many_courses_stop_giving_access(
     )
 
     assert "Deactivate Evening group" in text
-    assert "stop giving access to its 2 courses" in text
+    assert (
+        "Learners keep their place and their progress, but lose the course access "
+        "this cohort gives them." in text
+    )
+    assert "You can reactivate the cohort at any time." in text
+    assert "2 courses" not in text
 
 
 @pytest.mark.django_db
-def test_deactivate_fragment_says_why_a_non_empty_cohort_cannot_be_deleted(
+def test_deactivate_fragment_of_a_non_empty_cohort_does_not_mention_deleting(
     staff_client: Client,
 ) -> None:
     organisation = OrganisationFactory()
@@ -773,10 +797,8 @@ def test_deactivate_fragment_says_why_a_non_empty_cohort_cannot_be_deleted(
         staff_client, _cohort_url(organisation, cohort, "/__actions/deactivate")
     )
 
-    assert (
-        "Evening group can't be deleted while it has 1 learner and 1 course "
-        "registration, counting inactive learners and inactive registrations." in text
-    )
+    assert "delete" not in text.lower()
+    assert "1 learner" not in text
 
 
 @pytest.mark.django_db
@@ -871,7 +893,7 @@ def test_a_cohort_state_change_locks_the_cohort_row_before_writing_its_entry(
 
 
 @pytest.mark.django_db
-def test_reactivate_fragment_names_how_many_courses_give_access_again(
+def test_reactivate_fragment_says_what_learners_get_back_without_counting(
     staff_client: Client,
 ) -> None:
     organisation = OrganisationFactory()
@@ -882,7 +904,8 @@ def test_reactivate_fragment_names_how_many_courses_give_access_again(
     )
 
     assert "Reactivate Old group" in text
-    assert "give access to its 3 courses again" in text
+    assert "Learners get back the course access this cohort gives them." in text
+    assert "3 courses" not in text
 
 
 @pytest.mark.django_db
@@ -1809,7 +1832,7 @@ def test_saving_a_cohort_under_its_own_name_writes_nothing(
         {"name": "Same"},
     )
 
-    assert response.status_code == 204
+    assert response.status_code == 200
     assert not AuditLogEntry.unscoped.exists()
 
 

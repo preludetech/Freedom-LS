@@ -67,14 +67,23 @@ def _dashboard_url(organisation: Organisation) -> str:
     )
 
 
-def _load_region(client: Client, organisation: Organisation) -> HttpResponse:
-    """The fetch the skeleton fires: the dashboard's own region with loaded=1."""
-    url = _dashboard_url(organisation)
-    region_id = "panel-" + re.sub(r"[^\w-]+", "-", url).strip("-")
+def _region_id(organisation: Organisation) -> str:
+    return "panel-" + re.sub(r"[^\w-]+", "-", _dashboard_url(organisation)).strip("-")
+
+
+def _load_region(
+    client: Client, organisation: Organisation, **params: str
+) -> HttpResponse:
+    """The fetch the skeleton fires: the dashboard's own region with loaded=1.
+    A page link of the Needs attention list sends the same fetch with its
+    page number in `params`."""
     return cast(
         HttpResponse,
         client.get(
-            url, {"loaded": "1"}, HTTP_HX_REQUEST="true", HTTP_HX_TARGET=region_id
+            _dashboard_url(organisation),
+            {"loaded": "1", **params},
+            HTTP_HX_REQUEST="true",
+            HTTP_HX_TARGET=_region_id(organisation),
         ),
     )
 
@@ -217,7 +226,7 @@ def test_every_figure_covers_only_the_cohorts_the_role_can_see(
 
 
 @pytest.mark.django_db
-def test_the_attention_tile_counts_every_flagged_learner_beyond_the_list_cap(
+def test_the_attention_tile_counts_every_flagged_learner_beyond_the_first_page(
     educator: tuple[Organisation, AbstractBaseUser],
     logged_in_client: Callable[[AbstractBaseUser], Client],
 ) -> None:
@@ -230,8 +239,71 @@ def test_the_attention_tile_counts_every_flagged_learner_beyond_the_list_cap(
     document = lxml.html.fromstring(response.content.decode())
     assert ATTENTION_LIST_MAX == 12
     assert _tiles(response)["Learners needing attention"] == "15"
-    assert len(document.xpath("//li/a[@aria-controls='quick-view']")) == 12
-    assert "Showing 12 of 15 learners flagged." in response.content.decode()
+    assert len(_attention_learner_triggers(document)) == 12
+    (count,) = _card(document, "Needs attention").cssselect("[data-entry-count]")
+    assert count.text_content().strip() == "Showing 1\u201312 of 15 learners flagged"
+
+
+def _attention_learner_triggers(
+    document: lxml.html.HtmlElement,
+) -> list[lxml.html.HtmlElement]:
+    """The learner quick view trigger of each Needs attention row."""
+    return list(document.cssselect("li > div > div > a[aria-controls='quick-view']"))
+
+
+@pytest.mark.django_db
+def test_the_needs_attention_list_is_paged_and_a_page_link_refetches_the_region(
+    educator: tuple[Organisation, AbstractBaseUser],
+    logged_in_client: Callable[[AbstractBaseUser], Client],
+) -> None:
+    """The list used to stop at "Showing 12 of 15", with no way to the rest."""
+    organisation, user = educator
+    cohort = _registered_cohort(organisation)
+    _members(cohort, [f"Learner{n:02d}" for n in range(15)])
+    client = logged_in_client(user)
+
+    first = lxml.html.fromstring(_load_region(client, organisation).content.decode())
+    (next_link,) = {
+        link.get("hx-get")
+        for link in _card(first, "Needs attention").xpath(
+            ".//a[normalize-space()='Next']"
+        )
+    }
+    second_response = _load_region(client, organisation, **{"attention-page": "2"})
+    second = lxml.html.fromstring(second_response.content.decode())
+
+    # The link keeps loaded=1, so it fetches the loaded region, and names page 2.
+    assert next_link.startswith(_dashboard_url(organisation) + "?")
+    assert "loaded=1" in next_link
+    assert "attention-page=2" in next_link
+    (target,) = {
+        link.get("hx-target")
+        for link in _card(first, "Needs attention").xpath(
+            ".//a[normalize-space()='Next']"
+        )
+    }
+    assert target == f"#{_region_id(organisation)}"
+    assert len(_attention_learner_triggers(second)) == 3
+    (count,) = _card(second, "Needs attention").cssselect("[data-entry-count]")
+    assert count.text_content().strip() == "Showing 13\u201315 of 15 learners flagged"
+    # The tile still counts every flagged learner.
+    assert _tiles(second_response)["Learners needing attention"] == "15"
+
+
+@pytest.mark.django_db
+def test_a_needs_attention_list_that_fits_one_page_shows_no_pager(
+    educator: tuple[Organisation, AbstractBaseUser],
+    logged_in_client: Callable[[AbstractBaseUser], Client],
+) -> None:
+    organisation, user = educator
+    _members(_registered_cohort(organisation), ["Alpha", "Beta"])
+
+    response = _load_region(logged_in_client(user), organisation)
+
+    card = _card(lxml.html.fromstring(response.content.decode()), "Needs attention")
+    (count,) = card.cssselect("[data-entry-count]")
+    assert count.text_content().strip() == "2 learners flagged"
+    assert card.xpath(".//a[normalize-space()='Next']") == []
 
 
 @pytest.fixture
@@ -261,8 +333,8 @@ def test_a_learner_in_two_cohorts_counts_once_at_the_mean_of_their_completions(
 
     assert figures.average_progress == 25
     assert figures.attention_count == 1
-    assert [len(row.cohorts) for row in figures.attention_rows] == [2]
-    assert figures.attention_rows[0].lowest_completion == 0
+    assert [len(row.cohorts) for row in figures.attention_page] == [2]
+    assert figures.attention_page[0].lowest_completion == 0
 
 
 @pytest.mark.django_db
@@ -280,7 +352,7 @@ def test_attention_rows_order_by_lowest_completion_then_sort_key(
     figures = gathered_figures([cohort])
 
     assert len(zero_progress) == 2
-    assert [row.full_name for row in figures.attention_rows] == [
+    assert [row.full_name for row in figures.attention_page] == [
         "Learner Able",
         "Learner Baker",
         "Learner Aaron",
@@ -337,7 +409,7 @@ def test_the_cohort_progress_list_shows_no_list_markers(
 
 @pytest.mark.django_db
 @override_settings(REPORTS_MAX_LEARNERS=2)
-def test_an_over_limit_cohort_is_counted_inline_and_named_in_a_notice(
+def test_an_over_limit_cohort_is_counted_inline_and_listed_as_a_row(
     educator: tuple[Organisation, AbstractBaseUser],
     logged_in_client: Callable[[AbstractBaseUser], Client],
 ) -> None:
@@ -351,13 +423,22 @@ def test_an_over_limit_cohort_is_counted_inline_and_named_in_a_notice(
 
     assert (inline["Learners"], inline["Cohorts"]) == ("4", "2")
     assert _tiles(loaded)["Learners needing attention"] == "1"
-    assert (
-        "Big has 3 learners, over the report's learner limit of 2, so it is not "
-        "included."
-        in " ".join(
-            lxml.html.fromstring(loaded.content.decode()).text_content().split()
-        )
-    )
+    document = lxml.html.fromstring(loaded.content.decode())
+    rows = {
+        row.xpath("string(.//a[not(@aria-controls)])").strip(): row
+        for row in _card(document, "Cohort progress").cssselect("ul > li")
+    }
+    # Both cohorts are rows of the one list; none is a notice above it.
+    assert list(rows) == ["Small", "Big"]
+    assert document.cssselect("[data-excluded-cohort]") == []
+    assert _card(document, "Cohort progress").cssselect(".callout") == []
+    big = " ".join(rows["Big"].text_content().split())
+    assert big == "Big 3 learners Over the 2 learner limit"
+    # The warning takes the progress bar's place.
+    (badge,) = rows["Big"].cssselect("[data-over-limit]")
+    assert badge.get("data-tone") == "warning"
+    assert rows["Big"].cssselect("progress") == []
+    assert rows["Small"].cssselect("progress")
 
 
 def _card(document: lxml.html.HtmlElement, title: str) -> lxml.html.HtmlElement:
@@ -372,7 +453,7 @@ def _card(document: lxml.html.HtmlElement, title: str) -> lxml.html.HtmlElement:
 
 @pytest.mark.django_db
 @override_settings(REPORTS_MAX_LEARNERS=2)
-def test_the_over_limit_notice_and_the_figures_date_sit_inside_the_cards(
+def test_the_over_limit_warning_and_the_figures_date_sit_inside_the_cards(
     educator: tuple[Organisation, AbstractBaseUser],
     logged_in_client: Callable[[AbstractBaseUser], Client],
 ) -> None:
@@ -385,8 +466,8 @@ def test_the_over_limit_notice_and_the_figures_date_sit_inside_the_cards(
 
     document = lxml.html.fromstring(loaded.content.decode())
     progress = _card(document, "Cohort progress")
-    (notice,) = document.cssselect("[data-excluded-cohort]")
-    assert notice in progress.cssselect("[data-excluded-cohort]")
+    (warning,) = document.cssselect("[data-over-limit]")
+    assert warning in progress.cssselect("ul > li [data-over-limit]")
     for title in ("Needs attention", "Cohort progress"):
         (description,) = _card(document, title).cssselect("header p")
         assert description.text_content().startswith("Figures as of ")
@@ -428,9 +509,8 @@ def test_no_figures_date_is_shown_when_every_cohort_is_over_the_limit(
     loaded = _load_region(logged_in_client(user), organisation).content.decode()
 
     assert "Figures as of" not in loaded
-    assert (
-        "Big has 2 learners, over the report's learner limit of 1, so it is not "
-        "included." in " ".join(lxml.html.fromstring(loaded).text_content().split())
+    assert "Big 2 learners Over the 1 learner limit" in " ".join(
+        lxml.html.fromstring(loaded).text_content().split()
     )
 
 
@@ -534,11 +614,37 @@ def test_an_attention_row_has_one_learner_link_and_a_named_quick_view_trigger(
     response = _load_region(logged_in_client(user), organisation)
 
     document = lxml.html.fromstring(response.content.decode())
-    (row,) = document.xpath("//li[./a[@aria-controls='quick-view']]")
-    (button,) = row.xpath("./a[@aria-controls='quick-view']")
+    (button,) = document.xpath(
+        "//li//a[@aria-controls='quick-view'][@aria-label='Quick view: Learner Alpha']"
+    )
+    (row,) = button.xpath("ancestor::li[1]")
     assert len(row.xpath(f".//a[@href='{learner_path}'][not(@aria-controls)]")) == 1
-    assert button.get("aria-label") == "Quick view: Learner Alpha"
     assert button.get("hx-get") == f"{learner_path}/__quick-view"
+
+
+@pytest.mark.django_db
+def test_an_attention_rows_learner_quick_view_trigger_sits_beside_the_name(
+    educator: tuple[Organisation, AbstractBaseUser],
+    logged_in_client: Callable[[AbstractBaseUser], Client],
+) -> None:
+    """The learner's trigger used to be the row's last child, at the far right
+    of the row, while the cohort's sat beside its name. It now follows the
+    learner's name block directly."""
+    organisation, user = educator
+    (learner,) = _members(_registered_cohort(organisation), ["Alpha"])
+    learner_path = _interface_path(organisation, f"learners/{learner.pk}")
+
+    response = _load_region(logged_in_client(user), organisation)
+
+    document = lxml.html.fromstring(response.content.decode())
+    (button,) = document.xpath(
+        "//li//a[@aria-controls='quick-view'][@aria-label='Quick view: Learner Alpha']"
+    )
+    (row,) = button.xpath("ancestor::li[1]")
+    assert button.getparent() is not row
+    name_block = button.getprevious()
+    assert name_block is not None
+    assert len(name_block.xpath(f".//a[@href='{learner_path}']")) == 1
 
 
 @pytest.mark.django_db
@@ -562,7 +668,7 @@ def test_an_attention_row_names_each_flagged_cohorts_active_courses_without_an_i
     response = _load_region(logged_in_client(user), organisation)
 
     document = lxml.html.fromstring(response.content.decode())
-    (row,) = document.xpath("//li[./a[@aria-controls='quick-view']]")
+    (row,) = document.xpath("//li[./div/div/a[@aria-controls='quick-view']]")
     (cohort_item,) = row.xpath(".//li[span/a[contains(., 'Night class')]]")
     (cohort_link,) = cohort_item.xpath("./span/a[not(@aria-controls)]")
     assert cohort_link.text_content().strip() == "Night class"
@@ -589,7 +695,9 @@ def test_an_attention_rows_cohort_list_shows_no_list_markers(
     response = _load_region(logged_in_client(user), organisation)
 
     document = lxml.html.fromstring(response.content.decode())
-    (cohort_list,) = document.xpath("//li[./a[@aria-controls='quick-view']]//ul")
+    (cohort_list,) = document.xpath(
+        "//li[./div/div/a[@aria-controls='quick-view']]//ul"
+    )
     assert "list-none" in cohort_list.get("class").split()
 
 
@@ -702,7 +810,7 @@ def test_more_flagged_learners_with_pictures_cost_no_more_queries_on_the_dashboa
 
 
 @pytest.mark.django_db
-def test_the_dashboard_prints_the_failed_quiz_reason_not_the_idle_one(
+def test_the_dashboard_badges_each_flag_once_with_no_sentence_restating_it(
     educator: tuple[Organisation, AbstractBaseUser],
     logged_in_client: Callable[[AbstractBaseUser], Client],
 ) -> None:
@@ -717,9 +825,12 @@ def test_the_dashboard_prints_the_failed_quiz_reason_not_the_idle_one(
         .split()
     )
 
-    assert "No recorded activity" in text
+    # "Not started" already says there is no recorded activity.
+    assert "Not started" in text
+    assert "No recorded activity" not in text
     assert IDLE_REASON not in text
-    assert FAILED_QUIZ_REASON in text
+    assert "Failed most recent quiz" in text
+    assert FAILED_QUIZ_REASON not in text
 
 
 def _interface_path(organisation: Organisation, path_string: str) -> str:
@@ -764,6 +875,30 @@ def test_an_attention_rows_cohort_name_is_followed_by_a_quick_view_trigger(
     (trigger,) = name_link.xpath("following-sibling::a[@aria-controls='quick-view']")
     assert trigger.get("hx-get") == f"{cohort_path}/__quick-view"
     assert trigger.get("aria-label") == "Quick view: Night class"
+
+
+@pytest.mark.django_db
+def test_a_cohort_progress_rows_quick_view_trigger_sits_beside_the_name(
+    educator: tuple[Organisation, AbstractBaseUser],
+    logged_in_client: Callable[[AbstractBaseUser], Client],
+) -> None:
+    """The eye used to sit at the row's far end, beside the progress bar."""
+    organisation, user = educator
+    cohort = _registered_cohort(organisation, name="Night class")
+    _members(cohort, ["Alpha"])
+
+    response = _load_region(logged_in_client(user), organisation)
+
+    document = lxml.html.fromstring(response.content.decode())
+    (card,) = document.xpath("//section[.//h2[normalize-space()='Cohort progress']]")
+    (name_link,) = card.xpath(".//a[normalize-space()='Night class']")
+    (trigger,) = card.xpath(".//a[@aria-controls='quick-view']")
+    # The trigger follows the name inside the name's own block, ahead of the
+    # detail line and well before the bar at the row's end.
+    (holder,) = name_link.xpath("following-sibling::*[@data-row-trigger]")
+    assert trigger.getparent() is holder
+    (bar,) = card.cssselect("progress")
+    assert not any(ancestor is holder.getparent() for ancestor in bar.iterancestors())
 
 
 @pytest.mark.django_db
@@ -833,7 +968,7 @@ def test_a_course_outside_courses_visible_to_is_plain_text(
 
 @pytest.mark.django_db
 @override_settings(REPORTS_MAX_LEARNERS=2)
-def test_the_over_limit_notice_links_the_cohort_name_before_the_reason(
+def test_an_over_limit_row_links_the_cohort_and_offers_its_quick_view(
     educator: tuple[Organisation, AbstractBaseUser],
     logged_in_client: Callable[[AbstractBaseUser], Client],
 ) -> None:
@@ -844,6 +979,8 @@ def test_the_over_limit_notice_links_the_cohort_name_before_the_reason(
     response = _load_region(logged_in_client(user), organisation)
 
     document = lxml.html.fromstring(response.content.decode())
+    cohort_path = _interface_path(organisation, f"cohorts/{cohort.pk}")
     (link,) = document.xpath("//a[normalize-space()='Big'][not(@aria-controls)]")
-    assert link.get("href") == _interface_path(organisation, f"cohorts/{cohort.pk}")
-    assert "has 3 learners" in link.tail
+    assert link.get("href") == cohort_path
+    (trigger,) = document.xpath("//a[@aria-label='Quick view: Big']")
+    assert trigger.get("hx-get") == f"{cohort_path}/__quick-view"

@@ -2783,6 +2783,95 @@ class TestGatherLearnerCourseDetails:
             (2, 100, True),
         ]
 
+    def test_the_best_percentage_is_the_highest_of_the_attempts_not_the_latest(
+        self, mock_site_context: Site
+    ) -> None:
+        course, _topic, quiz = _quiz_course()
+        registration, record = _cohort_member(course)
+        form_progress(
+            record,
+            quiz,
+            completed_time=timezone.now() - timedelta(days=1),
+            scores={"score": 2, "max_score": 2},
+        )
+        form_progress(
+            record,
+            quiz,
+            completed_time=timezone.now(),
+            scores={"score": 1, "max_score": 2},
+        )
+
+        (detail,) = gather_learner_course_details(
+            record.learner, [registration], mock_site_context.pk
+        )
+
+        (result,) = detail.quiz_results
+        assert (result.best_percentage, result.latest_percentage) == (100, 50)
+
+    def test_a_detail_counts_the_quizzes_passed_of_those_with_a_pass_mark(
+        self, mock_site_context: Site
+    ) -> None:
+        course, _topic, quiz = _quiz_course()
+        registration, record = _cohort_member(course)
+        form_progress(
+            record,
+            quiz,
+            completed_time=timezone.now(),
+            scores={"score": 2, "max_score": 2},
+        )
+
+        (detail,) = gather_learner_course_details(
+            record.learner, [registration], mock_site_context.pk
+        )
+
+        assert (detail.passed_quiz_count, detail.passable_quiz_count) == (1, 1)
+
+    def test_a_quiz_whose_latest_attempt_failed_is_not_counted_as_passed(
+        self, mock_site_context: Site
+    ) -> None:
+        course, _topic, quiz = _quiz_course()
+        registration, record = _cohort_member(course)
+        form_progress(
+            record,
+            quiz,
+            completed_time=timezone.now(),
+            scores={"score": 0, "max_score": 2},
+        )
+
+        (detail,) = gather_learner_course_details(
+            record.learner, [registration], mock_site_context.pk
+        )
+
+        assert (detail.passed_quiz_count, detail.passable_quiz_count) == (0, 1)
+
+    def test_a_detail_names_its_course_progress_record(
+        self, mock_site_context: Site
+    ) -> None:
+        course, _topic, _quiz = _quiz_course()
+        registration, record = _cohort_member(course)
+
+        (detail,) = gather_learner_course_details(
+            record.learner, [registration], mock_site_context.pk
+        )
+
+        assert detail.course_progress_id == record.pk
+
+    def test_a_detail_with_no_course_progress_record_names_none(
+        self, mock_site_context: Site
+    ) -> None:
+        course, _topic, _quiz = _quiz_course()
+        learner = LearnerFactory()
+        registration: LearnerCourseRegistration = LearnerCourseRegistrationFactory(
+            learner=learner, course=course
+        )
+        CourseProgress.objects.filter(learner=learner).delete()
+
+        (detail,) = gather_learner_course_details(
+            learner, [registration], mock_site_context.pk
+        )
+
+        assert detail.course_progress_id is None
+
     def test_each_attempt_carries_its_sittings_pk(
         self, mock_site_context: Site
     ) -> None:

@@ -5,6 +5,9 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import cast
 
+from panel_framework.actions import PanelAction
+from panel_framework.panels import FormPanel, InstanceDetailsPanel, Panel
+
 from django.db.models import Count, F, Q
 from django.http import HttpRequest
 
@@ -40,8 +43,6 @@ from freedom_ls.learner_management.queries import (
     cohort_counts,
     cohort_educators,
 )
-from freedom_ls.panel_framework.actions import PanelAction
-from freedom_ls.panel_framework.panels import InstanceDetailsPanel, Panel
 
 __all__ = [
     "CohortCourseCompletionPanel",
@@ -144,14 +145,13 @@ class CohortCourseCompletionPanel(Panel):
         return context
 
 
-class CohortNamePanel(Panel):
+class CohortNamePanel(FormPanel):
     """The cohort's name as a field with Save, posted inline to the edit
     action. Hidden when the edit action is not available, as on an inactive
     cohort."""
 
     title = "Name"
     capability = CHANGE_COHORT
-    template_name = "educator_interface/panels/cohort_name.html"
     refresh_events = (COHORT_CHANGED,)
 
     def get_actions(self) -> list[PanelAction]:
@@ -167,11 +167,6 @@ class CohortNamePanel(Panel):
 
     def is_shown(self) -> bool:
         return super().is_shown() and bool(self.available_actions)
-
-    def get_context_data(self) -> dict[str, object]:
-        context = super().get_context_data()
-        context["rename"] = self.available_actions[0].get_context_data(self.ctx)
-        return context
 
 
 class CohortStaffPanel(Panel):
@@ -203,7 +198,6 @@ class CohortStaffPanel(Panel):
         by_name = {action.action_name: action for action in self.available_actions}
         remove = by_name.get("remove_staff_from_cohort")
         change = by_name.get("change_role")
-        context["add_staff"] = by_name.get("add_staff_member")
         context["remove_from_cohort_url"] = (
             remove.get_action_url(self.ctx) if remove else ""
         )

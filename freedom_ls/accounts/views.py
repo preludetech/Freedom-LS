@@ -2,19 +2,21 @@ from __future__ import annotations
 
 from typing import cast
 
+from panel_framework.views import (
+    NavGroup,
+    first_visible_section,
+    panel_framework_view,
+)
+
 from django.conf import settings
 from django.contrib.auth.base_user import AbstractBaseUser
 from django.contrib.auth.decorators import login_required
 from django.contrib.sites.models import Site
 from django.http import Http404, HttpRequest, HttpResponse, StreamingHttpResponse
 from django.shortcuts import redirect, render
+from django.urls import reverse
 from django.utils.http import url_has_allowed_host_and_scheme
 
-from freedom_ls.panel_framework.views import (
-    NavGroup,
-    first_visible_section,
-    panel_framework_view,
-)
 from freedom_ls.site_aware_models.models import get_cached_site
 
 from .legal_docs import get_legal_doc, render_legal_doc
@@ -66,13 +68,15 @@ def account_area(
     )
 
 
-def personal_details_redirect(request: HttpRequest) -> HttpResponse:
+def personal_details_redirect(request: HttpRequest, panel_id: str) -> HttpResponse:
     """allauth's email and change-password pages, which the Personal details
     page's panels replace. Links in allauth's emails and templates land
-    there."""
-    return redirect(
-        "accounts:account_profile", path_string=PersonalDetailsConfig.url_name
+    there, at the panel that took the page's place."""
+    url = reverse(
+        "accounts:account_profile",
+        kwargs={"path_string": PersonalDetailsConfig.url_name},
     )
+    return redirect(f"{url}#{panel_id}")
 
 
 def legal_doc_view(request: HttpRequest, doc_type: str) -> HttpResponse:

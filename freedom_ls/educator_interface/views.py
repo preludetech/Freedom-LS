@@ -2,6 +2,14 @@ from __future__ import annotations
 
 from typing import cast
 
+from panel_framework.views import (
+    NavGroup,
+    build_menu_items,
+    first_visible_section,
+    panel_framework_view,
+    sections_by_url_name,
+)
+
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.db.models import Model
@@ -25,6 +33,9 @@ from freedom_ls.educator_interface.panels.common.request import (
 from freedom_ls.educator_interface.panels.course.config import CourseConfig
 from freedom_ls.educator_interface.panels.dashboard.config import DashboardConfig
 from freedom_ls.educator_interface.panels.learner.config import LearnerConfig
+from freedom_ls.educator_interface.panels.learner.learner_course import (
+    LearnerCourseConfig,
+)
 from freedom_ls.educator_interface.panels.learner.quiz_attempt import (
     QuizAttemptConfig,
 )
@@ -33,13 +44,6 @@ from freedom_ls.learner_management.queries import (
     organisations_accessible_to,
 )
 from freedom_ls.organisations.models import Organisation
-from freedom_ls.panel_framework.views import (
-    NavGroup,
-    build_menu_items,
-    first_visible_section,
-    panel_framework_view,
-    sections_by_url_name,
-)
 
 # TODO
 # Data Tables
@@ -60,6 +64,7 @@ interface_config = [
             CohortConfig,
             LearnerConfig,
             QuizAttemptConfig,
+            LearnerCourseConfig,
             CourseConfig,
         ],
     ),

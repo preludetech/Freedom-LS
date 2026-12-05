@@ -13,11 +13,19 @@ from pytest_django.live_server_helper import LiveServer
 
 from django.contrib.auth.base_user import AbstractBaseUser
 from django.core.files.base import ContentFile
+from django.utils import timezone
 
 from freedom_ls.content_engine.factories import (
     ContentCollectionItemFactory,
     CourseFactory,
 )
+from freedom_ls.form_engine.factories import (
+    FormPageFactory,
+    FormQuestionFactory,
+    QuestionAnswerFactory,
+    QuestionOptionFactory,
+)
+from freedom_ls.form_engine.models import QuestionType
 from freedom_ls.learner_management.factories import (
     CohortCourseRegistrationFactory,
     CohortFactory,
@@ -26,11 +34,16 @@ from freedom_ls.learner_management.factories import (
 )
 from freedom_ls.learner_management.models import Cohort
 from freedom_ls.learner_management.role_assignment import assign_role
+from freedom_ls.learner_progress.tests.helpers import course_progress_record
 from freedom_ls.organisations.factories import OrganisationFactory
 from freedom_ls.organisations.models import Organisation
 from freedom_ls.reports.factories import GeneratedReportFactory
 from freedom_ls.reports.models import GeneratedReport
-from freedom_ls.reports.tests.helpers import quiz_form, requires_tailwind_bundle
+from freedom_ls.reports.tests.helpers import (
+    form_progress,
+    quiz_form,
+    requires_tailwind_bundle,
+)
 from freedom_ls.tests.playwright_helpers import (
     QA_VIEWPORTS,
     assert_no_horizontal_overflow,
@@ -54,26 +67,49 @@ def _seed_report_tab(
     organisation = cast(Organisation, OrganisationFactory(name="Org A"))
     cohort = cast(Cohort, CohortFactory(organisation=organisation, name="Year 9 Maths"))
     course = CourseFactory(title="Algebra")
+    quizzes = []
     for order, title in enumerate(
         ("Unit quiz one", "Unit quiz two", "Unit quiz three")
     ):
+        quiz = quiz_form(title, 50)
+        quizzes.append(quiz)
         ContentCollectionItemFactory(
-            collection_object=course, child_object=quiz_form(title, 50), order=order
+            collection_object=course, child_object=quiz, order=order
         )
-    CohortCourseRegistrationFactory(cohort=cohort, course=course)
+    registration = CohortCourseRegistrationFactory(cohort=cohort, course=course)
+    learners = []
     for first, last in (
         ("Aaron", "Abercrombie"),
         ("Aaron", "Abrahams"),
         ("Amy", "Achterberg"),
     ):
-        CohortMembershipFactory(
-            cohort=cohort,
-            learner=LearnerFactory(
-                organisation=organisation,
-                user__first_name=first,
-                user__last_name=last,
-            ),
+        learner = LearnerFactory(
+            organisation=organisation,
+            user__first_name=first,
+            user__last_name=last,
         )
+        learners.append(learner)
+        CohortMembershipFactory(cohort=cohort, learner=learner)
+    # One wrong answer on the first quiz gives the Quiz confusions table a row.
+    question = FormQuestionFactory(
+        form_page=FormPageFactory(form=quizzes[0], order=0),
+        question="Which of these is the identity element for addition?",
+        type=QuestionType.MULTIPLE_CHOICE,
+        order=0,
+    )
+    QuestionOptionFactory(question=question, text="Zero", correct=True, order=0)
+    wrong = QuestionOptionFactory(
+        question=question, text="One hundred and one", correct=False, order=1
+    )
+    sitting = form_progress(
+        course_progress_record(registration.course, learners[0].user),
+        quizzes[0],
+        completed_time=timezone.now(),
+        scores={"score": 0, "max_score": 1},
+    )
+    QuestionAnswerFactory(
+        form_progress=sitting, question=question
+    ).selected_options.add(wrong)
     educator_user.email = (
         "a.very.long.educator.address.for.the.report@example-school.org"
     )
@@ -87,7 +123,34 @@ def _seed_report_tab(
         report.file.save("r.pdf", ContentFile(b"%PDF-1.4 bytes"), save=True)
     grantor = LearnerFactory(user__superuser=True).user
     assign_role(grantor, educator_user, "organisation_admin", organisation)
+    assign_role(grantor, educator_user, "question_bank_viewer", organisation)
     return organisation, cohort
+
+
+def _assert_learner_column_pinning(page: Page, width: int) -> None:
+    """The Learner column is pinned from 640px up. Below that it scrolls with
+    the table: a pinned column used to take most of a phone's width and clip
+    the columns beside it."""
+    expected = "sticky" if width >= 640 else "static"
+    summary = page.get_by_role("table", name="Algebra")
+    positions = summary.locator("th:first-child").evaluate_all(
+        "els => els.map(el => getComputedStyle(el).position)"
+    )
+    assert len(positions) == 4, f"expected a header and 3 rows at {width}px"
+    assert set(positions) == {expected}, (
+        f"Learner column is {set(positions)}, expected {expected}, at {width}px"
+    )
+
+
+def _assert_confusions_not_clipped(page: Page, width: int) -> None:
+    """The Quiz confusions table fits its region: its question cell wraps
+    rather than pushing the last column past the edge."""
+    confusions = page.get_by_role("table", name="Unit quiz one")
+    expect(confusions, f"confusions table missing at {width}px").to_be_attached()
+    fits = confusions.evaluate(
+        "table => table.scrollWidth <= table.parentElement.clientWidth"
+    )
+    assert fits, f"Quiz confusions table clipped at {width}px"
 
 
 def test_cohort_report_layout_flow(
@@ -101,8 +164,9 @@ def test_cohort_report_layout_flow(
       table's scroll wrapper, so the page never scrolls sideways;
     - the Downloads table fits a phone's card with its Download buttons
       reachable, and the page does not widen;
-    - the sticky learner column keeps a readable name, whole names and a
-      one-line "Not started" badge;
+    - the Learner column is pinned from 640px up and scrolls with the table
+      on a phone, and the Quiz confusions table fits a phone's region;
+    - names are whole and the "Not started" badge stays on one line;
     - at 375px the Download link sits inside its scroll region and the
       requester line is readable on one line.
     """
@@ -128,6 +192,8 @@ def test_cohort_report_layout_flow(
         expect(download, f"Download link hidden at {width}px").to_be_visible()
         assert_no_horizontal_overflow(page)
 
+        _assert_learner_column_pinning(page, width)
+
         names = page.locator("tbody th[scope='row'] span.truncate")
         assert names.count() == 3, f"expected 3 learner names at {width}px"
         for index in range(3):
@@ -135,15 +201,11 @@ def test_cohort_report_layout_flow(
                 "el => el.scrollWidth <= el.clientWidth"
             ), f"name cut short at {width}px"
 
-        if width != 375:
+        if width == 375:
+            _assert_confusions_not_clipped(page, width)
+        else:
             continue
 
-        name_cell = page.locator("tbody th[scope='row']").first
-        name_box = name_cell.bounding_box()
-        assert name_box is not None
-        assert name_box["width"] >= 150, (
-            "learner name cell narrower than 150px at 375px"
-        )
         badge_box = page.get_by_text("Not started").first.bounding_box()
         assert badge_box is not None
         assert badge_box["height"] < 32, "Not started badge wraps at 375px"
