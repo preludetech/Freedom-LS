@@ -396,3 +396,84 @@ def test_readme_resource_count_matches_the_files_on_disk() -> None:
 
     assert f"### Resources ({on_disk})" in readme
     assert "user_manual_bug_classification" in readme
+
+
+def pull_in_section() -> str:
+    text = COMMAND.read_text()
+    return text[
+        text.index("\n## Pull-in scan") : text.index("## Step 5: After the last spec")
+    ]
+
+
+def step_5_items() -> str:
+    text = COMMAND.read_text()
+    return text[
+        text.index("## Step 5: After the last spec") : text.index(
+            "### The integration report"
+        )
+    ]
+
+
+def test_pull_in_read_set_names_the_upstream_idea_glob_and_marker() -> None:
+    worker = section(pull_in_section(), "**Worker.**")
+
+    assert "`spec_dd/1. next/*/idea.md`" in worker
+    assert "`Fix in: upstream`" in worker
+    assert "`# title`" in worker
+
+
+@pytest.mark.parametrize(
+    "field",
+    [
+        "slug (the idea's directory name)",
+        "title",
+        "the project path of the idea",
+        "first paragraph",
+    ],
+)
+def test_idea_card_lists_its_four_fields(field: str) -> None:
+    idea_card = section(pull_in_section(), "**Idea card.**")
+
+    assert field in idea_card
+    assert "outside the ten-card limit" in idea_card
+
+
+def test_idea_slug_check_is_spelled() -> None:
+    slug_check = section(pull_in_section(), "**Slug check.**")
+
+    assert "`[a-z0-9-]+`" in slug_check
+    assert "symlink" in slug_check
+    assert "skipped" in slug_check
+    assert "`git -C <p> rm -r`" in slug_check
+
+
+def test_idea_cards_are_keyed_by_slug_in_the_declined_list_and_already_in_fls() -> None:
+    text = pull_in_section()
+
+    assert "`- idea:<slug> | <title> | <date>`" in text
+    assert "directory of the same slug puts the card under `## Already in FLS`" in text
+
+
+def test_idea_handover_commit_subject_is_spelled() -> None:
+    questions = section(pull_in_section(), "**Questions.**")
+
+    assert "idea: <slug> (handed over from <project>)" in questions
+    assert "spec_dd/1. next/<slug>/idea.md" in questions
+    assert "`Fix in:` line" in questions
+
+
+def test_step_5_deletes_and_stages_the_handed_over_directory() -> None:
+    items = step_5_items()
+
+    assert "git -C <p> rm -r" in items
+    assert "no force flag" in items
+    assert "git -C <p> add spec_dd/fls_integration" in items
+    assert 'git -C <p> add spec_dd/fls_integration "spec_dd/1. next"' in items
+
+
+def test_report_section_7_lists_each_handover() -> None:
+    report = COMMAND.read_text().split("### The integration report")[1]
+    section_7 = report[report.index("\n7. ") : report.index("\n8. ")]
+
+    assert "handover" in section_7
+    assert "slug" in section_7
