@@ -453,6 +453,25 @@ def test_the_note_for_an_away_or_auto_exit_sitting_shows_the_duration_and_time(
 
 
 @pytest.mark.django_db
+@pytest.mark.parametrize(
+    "kind",
+    [DisturbanceKind.LOGOUT, DisturbanceKind.AWAY, DisturbanceKind.AUTO_EXIT],
+)
+@time_machine.travel(LATE, tick=False)
+def test_the_note_puts_its_full_stop_straight_after_the_time(
+    ruled_course: RuledCourse, client: Client, kind: DisturbanceKind
+) -> None:
+    """A space used to follow the time, so the full stop read "13:10 ."."""
+    course, form, user, _record = ruled_course
+    sitting = _last_touched_at_start(course, user, form)
+    sitting.complete_disturbed(kind, AWAY_AT, Disturbance.AUTO_FAIL)
+
+    content = _route_response(client, course, "course_form_complete").content.decode()
+
+    assert "</time>." in content
+
+
+@pytest.mark.django_db
 @time_machine.travel(LATE, tick=False)
 def test_leaving_without_a_post_and_returning_after_the_timeout_lands_on_the_away_results(
     ruled_course: RuledCourse, client: Client
