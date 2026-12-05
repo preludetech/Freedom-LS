@@ -431,7 +431,7 @@ def _document(client: Client) -> lxml.html.HtmlElement:
     return lxml.html.fromstring(client.get(PAGE_URL).content.decode())
 
 
-def test_the_page_stacks_the_email_addresses_and_password_panels(with_addresses):
+def test_the_page_orders_picture_name_password_then_email_addresses(with_addresses):
     client, *_ = with_addresses
 
     names = [
@@ -439,7 +439,7 @@ def test_the_page_stacks_the_email_addresses_and_password_panels(with_addresses)
         for section in _document(client).cssselect("section[data-panel]")
     ]
 
-    assert names[-2:] == ["email-addresses", "password"]
+    assert names == ["profile-picture", "name", "password", "email-addresses"]
 
 
 def test_each_address_is_a_row_with_its_own_actions_and_no_radio(with_addresses):
