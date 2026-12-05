@@ -941,8 +941,11 @@ def save_course_part(item, site, base_path):
         item,
         site,
         base_path,
-        exclude_fields={"children"} | PRESENCE_FIELD_NAMES,
+        exclude_fields={"children"}
+        | PRESENCE_FIELD_NAMES
+        | MINIMUM_LEARNING_TIME_FIELD_NAMES,
         **presence_columns(item),
+        **minimum_learning_time_columns(item),
     )
 
 

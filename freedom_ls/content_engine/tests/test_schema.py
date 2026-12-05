@@ -881,6 +881,23 @@ def _presence_part(**fields: object) -> CoursePart:
     )
 
 
+def test_a_part_file_carries_a_minimum_learning_time() -> None:
+    part = _presence_part(minimum_learning_minutes=30)
+
+    assert part.minimum_learning_minutes == 30
+
+
+def test_a_part_file_carries_the_estimated_minimum_switch() -> None:
+    part = _presence_part(minimum_learning_estimated=True)
+
+    assert part.minimum_learning_estimated is True
+
+
+def test_a_part_refuses_minutes_together_with_the_estimate_switch() -> None:
+    with pytest.raises(ValidationError, match=r"timed/part\.yaml: .*not both"):
+        _presence_part(minimum_learning_minutes=5, minimum_learning_estimated=True)
+
+
 def test_a_part_file_carries_a_presence_rule() -> None:
     part = _presence_part(
         presence_timeout_seconds=150,

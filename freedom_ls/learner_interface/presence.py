@@ -10,7 +10,6 @@ from allauth.account.adapter import get_adapter
 
 from django.contrib import messages
 from django.contrib.auth.views import redirect_to_login
-from django.contrib.contenttypes.models import ContentType
 from django.db import transaction
 from django.db.models import F
 from django.db.models.functions import Coalesce
@@ -24,7 +23,7 @@ from freedom_ls.base.middleware import AUTO_EXIT_TAG
 from freedom_ls.content_base.enums import PresenceExit
 from freedom_ls.content_base.schema import DEFAULT_PRESENCE_WARNING_SECONDS
 from freedom_ls.content_engine.models import CoursePart, Topic
-from freedom_ls.content_engine.models.courses import live_collection_items
+from freedom_ls.content_engine.models.courses import part_holding
 from freedom_ls.form_engine.models import Form
 from freedom_ls.learner_progress.learning_time import (
     LEARNING_TIME_CREDIT_CAP,
@@ -93,28 +92,8 @@ def resolve_presence_rule(
         return None
     if child.presence_timeout_seconds is not None:
         return _own_rule(child)
-    part = _part_holding(course, collection_item)
+    part = part_holding(course, collection_item)
     return None if part is None else _own_rule(part)
-
-
-def _part_holding(
-    course: Course, collection_item: ContentCollectionItem
-) -> CoursePart | None:
-    """The part whose placement list holds this placement.
-
-    Matched by the placement's own collection, not by content: a topic placed in
-    two parts has two placements, and each answers to its own part. The course's
-    placements are memoized, so a page that already walked them pays nothing.
-    """
-    if collection_item.collection_type_id != (
-        ContentType.objects.get_for_model(CoursePart).pk
-    ):
-        return None
-    for part_placement in live_collection_items(course):
-        part = part_placement.child
-        if isinstance(part, CoursePart) and part.pk == collection_item.collection_id:
-            return part
-    return None
 
 
 def enforced_presence_rule(
