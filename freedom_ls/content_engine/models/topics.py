@@ -25,6 +25,9 @@ class Topic(TitledContent, MarkdownContent):
     presence_exit = models.CharField(  # noqa: DJ001
         max_length=20, choices=PresenceExit.choices, null=True, blank=True
     )
+    minimum_learning_minutes = models.PositiveIntegerField(null=True, blank=True)
+    minimum_learning_estimated = models.BooleanField(default=False)
+    estimated_learning_seconds = models.PositiveIntegerField(default=0)
     testing_questions: models.ManyToManyField[FormQuestion, FormQuestionTopic] = (
         models.ManyToManyField(
             "freedom_ls_form_engine.FormQuestion",

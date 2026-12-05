@@ -1,0 +1,13 @@
+{% comment %}
+Why the button below stays disabled: how much learning time is still needed. Reads
+learning_time_shortfall (None renders nothing) and subject, the words the sentence
+opens with. A muted sentence, not a callout: the learner has nothing to fix, only
+time to spend.
+{% endcomment %}
+{% load learning_time_tags %}
+{% if learning_time_shortfall %}
+    <p id="learning-time-reason" class="text-sm text-muted" data-testid="learning-time-reason">
+        {{ subject }} opens after {{ learning_time_shortfall.seconds_left|learning_duration_text }} more learning time on this page.
+        You have {{ learning_time_shortfall.spent_seconds|learning_duration_text }} of {{ learning_time_shortfall.required_seconds|learning_duration_text }}.
+    </p>
+{% endif %}

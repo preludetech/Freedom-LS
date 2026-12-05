@@ -29,6 +29,7 @@ from freedom_ls.content_base.schema import (
     ContentType,
     DueDateFields,
     MarkdownContentModel,
+    MinimumLearningTimeFields,
     PlacementDueDate,
     PresenceRuleFields,
 )
@@ -108,6 +109,7 @@ class Topic(
     MarkdownContentModel,
     DueDateFields,
     PresenceRuleFields,
+    MinimumLearningTimeFields,
     content_type=ContentType.TOPIC,
 ):
     pass
