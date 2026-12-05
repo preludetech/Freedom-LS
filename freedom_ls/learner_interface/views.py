@@ -132,7 +132,10 @@ from freedom_ls.learner_progress.attempts import (
     start_refusal,
 )
 from freedom_ls.learner_progress.disturbance import DisturbanceRule, away_at
-from freedom_ls.learner_progress.learning_time import completion_shortfall
+from freedom_ls.learner_progress.learning_time import (
+    completion_seconds_left,
+    completion_shortfall,
+)
 from freedom_ls.learner_progress.models import (
     AutoExitTrigger,
     CourseFormAttempt,
@@ -191,6 +194,7 @@ from .presence import (
     presence_clock_context,
     presence_duration_text,
     record_interaction,
+    records_learning_time,
     stamp_course_form_attempt,
 )
 from .utils import (
@@ -1762,7 +1766,10 @@ def _stamp_presence(
     if course_progress is None:
         return None
     rule = enforced_presence_rule(course, collection_item, paused=paused, closed=closed)
-    if rule is None:
+    recording = records_learning_time(
+        course, collection_item, course_progress, paused=paused, closed=closed
+    )
+    if rule is None and not recording:
         return None
     mark_presence_enforced(request)
     # A GET nobody navigated to (a prefetch, an embed) is not the learner
@@ -1772,6 +1779,8 @@ def _stamp_presence(
             cast("User", request.user),
             timezone.now(),
             (course_progress, collection_item, rule),
+            # A POST stamps without crediting, so the Next gate judges time already earned.
+            credit=recording and request.method == "GET",
         )
     return rule
 
@@ -1797,9 +1806,10 @@ def _stamp_new_sitting(
 def record_presence_interaction(
     request: HttpRequest, course_slug: str, index: int
 ) -> HttpResponse:
-    """The page's ping: the learner is still interacting. The page's own gates
-    are not run: this writes only the learner's own row, and building the course
-    index on every ping is the cost this endpoint exists to avoid."""
+    """The page's ping: the learner is still interacting. The endpoint builds no
+    course index, so it does not know a locked placement. It refuses to credit
+    learning time when access has ended or the placement has closed, and reads
+    the course's memoized placements and one total."""
     user = cast("User", request.user)
     course = get_object_or_404(Course, slug=course_slug)
     decision = _course_access_decision(user, course)
@@ -1813,22 +1823,42 @@ def record_presence_interaction(
             request, record, AutoExitTrigger.SERVER_CHECK, as_json=True
         )
     course_progress = course_progress_for(user, course)
+    paused = decision.paused_at is not None
     rule = (
         None
         if course_progress is None
         else enforced_presence_rule(
-            course, collection_item, paused=decision.paused_at is not None, closed=False
+            course, collection_item, paused=paused, closed=False
         )
     )
-    if course_progress is None or rule is None:
-        return JsonResponse({"seconds_left": None})
+    # The ping credits the record that opens Next and the quiz, so it honours the
+    # gates that need no course index. A locked placement is not checked: that
+    # needs the index, which this endpoint exists to avoid building.
+    closed = _course_access_redirect(
+        decision, course, route=PlayerRoute.ITEM, collection_item=collection_item
+    ) is not None or _is_closed_for_learner(course_progress, collection_item, now)
+    recording = records_learning_time(
+        course, collection_item, course_progress, paused=paused, closed=closed
+    )
+    if course_progress is None or (rule is None and not recording):
+        return JsonResponse({"seconds_left": None, "learning_seconds_left": None})
     record_interaction(
         user,
         now,
         (course_progress, collection_item, rule),
         skip_within=PING_WRITE_GAP,
+        credit=recording,
     )
-    return JsonResponse({"seconds_left": rule.timeout_seconds})
+    return JsonResponse(
+        {
+            "seconds_left": rule.timeout_seconds if rule else None,
+            "learning_seconds_left": (
+                completion_seconds_left(course, course_progress, collection_item)
+                if recording
+                else None
+            ),
+        }
+    )
 
 
 # A page clock a little ahead of the server's still exits.

@@ -7,6 +7,7 @@ import threading
 from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, datetime, timedelta
+from unittest.mock import patch
 from urllib.parse import quote
 
 import pytest
@@ -31,6 +32,7 @@ from freedom_ls.content_engine.models import Course
 from freedom_ls.form_engine.enums import Disturbance, FormStrategy
 from freedom_ls.form_engine.factories import FormFactory
 from freedom_ls.learner_interface.presence import (
+    PING_WRITE_GAP,
     PresenceRule,
     disturbance_rule_for,
     enforced_presence_rule,
@@ -39,6 +41,7 @@ from freedom_ls.learner_interface.presence import (
     perform_auto_exit,
     presence_duration_text,
     record_interaction,
+    records_learning_time,
     resolve_presence_rule,
 )
 from freedom_ls.learner_progress.disturbance import DisturbanceRule
@@ -759,3 +762,232 @@ def test_an_auto_exit_beside_a_connection_stamping_the_last_interaction_does_not
         ["holder committed", "exit finished"],
         0,
     )
+
+
+T0 = datetime(2026, 5, 4, 10, 0, tzinfo=UTC)
+
+
+def _recording_snapshot(rule: PresenceRule | None = None):
+    """A learner on a topic placement of a course whose topic sets a minimum."""
+    course = CourseFactory()
+    placement = course.items.create(
+        child=TopicFactory(minimum_learning_minutes=10), order=0
+    )
+    user = UserFactory()
+    record = course_progress_record(course, user)
+    row = TopicProgressFactory(
+        course_progress=record,
+        collection_item=placement,
+        topic=placement.child,
+        learning_seconds=None,
+    )
+    return user, record, placement, row, (record, placement, rule)
+
+
+def _two_stamps(snapshot, user, gap: timedelta, **second_kwargs) -> None:
+    record_interaction(user, T0, snapshot, credit=True)
+    record_interaction(user, T0 + gap, snapshot, **second_kwargs)
+
+
+@pytest.mark.django_db
+def test_two_stamps_on_one_placement_credit_the_gap(mock_site_context) -> None:
+    user, _, _, row, snapshot = _recording_snapshot()
+
+    _two_stamps(snapshot, user, timedelta(seconds=40), credit=True)
+
+    row.refresh_from_db()
+    assert row.learning_seconds == 40
+
+
+@pytest.mark.django_db
+def test_a_gap_beyond_the_cap_credits_the_cap_when_no_rule_applies(
+    mock_site_context,
+) -> None:
+    user, _, _, row, snapshot = _recording_snapshot()
+
+    _two_stamps(snapshot, user, timedelta(seconds=400), credit=True)
+
+    row.refresh_from_db()
+    assert row.learning_seconds == 150
+
+
+@pytest.mark.django_db
+def test_a_gap_beyond_the_rules_timeout_credits_the_timeout(mock_site_context) -> None:
+    rule = PresenceRule(60, 30, PresenceExit.DASHBOARD)
+    user, _, _, row, snapshot = _recording_snapshot(rule)
+
+    _two_stamps(snapshot, user, timedelta(seconds=400), credit=True)
+
+    row.refresh_from_db()
+    assert row.learning_seconds == 60
+
+
+@pytest.mark.django_db
+def test_a_credit_is_rounded_to_the_nearest_second(mock_site_context) -> None:
+    user, _, _, row, snapshot = _recording_snapshot()
+
+    _two_stamps(snapshot, user, timedelta(seconds=5, milliseconds=600), credit=True)
+
+    row.refresh_from_db()
+    assert row.learning_seconds == 6
+
+
+@pytest.mark.django_db
+def test_a_null_counter_becomes_the_credit(mock_site_context) -> None:
+    user, _, _, row, snapshot = _recording_snapshot()
+    assert row.learning_seconds is None
+
+    _two_stamps(snapshot, user, timedelta(seconds=12), credit=True)
+
+    row.refresh_from_db()
+    assert row.learning_seconds == 12
+
+
+@pytest.mark.django_db
+def test_a_stamp_on_a_different_placement_credits_nothing(mock_site_context) -> None:
+    user, record, _, row, snapshot = _recording_snapshot()
+    other = record.course.items.create(child=TopicFactory(), order=1)
+    record_interaction(user, T0, (record, other, None), credit=True)
+
+    record_interaction(user, T0 + timedelta(seconds=30), snapshot, credit=True)
+
+    row.refresh_from_db()
+    assert row.learning_seconds is None
+
+
+@pytest.mark.django_db
+def test_a_stamp_for_a_different_course_progress_credits_nothing(
+    mock_site_context,
+) -> None:
+    user, record, placement, row, snapshot = _recording_snapshot()
+    elsewhere = course_progress_record(record.course, UserFactory())
+    record_interaction(user, T0, (elsewhere, placement, None), credit=True)
+
+    record_interaction(user, T0 + timedelta(seconds=30), snapshot, credit=True)
+
+    row.refresh_from_db()
+    assert row.learning_seconds is None
+
+
+@pytest.mark.django_db
+def test_a_write_without_credit_credits_nothing(mock_site_context) -> None:
+    user, _, _, row, snapshot = _recording_snapshot()
+
+    _two_stamps(snapshot, user, timedelta(seconds=30), credit=False)
+
+    row.refresh_from_db()
+    assert row.learning_seconds is None
+
+
+@pytest.mark.django_db
+def test_a_skipped_write_credits_nothing(mock_site_context) -> None:
+    user, _, _, row, snapshot = _recording_snapshot()
+
+    _two_stamps(
+        snapshot,
+        user,
+        timedelta(seconds=4),
+        skip_within=PING_WRITE_GAP,
+        credit=True,
+    )
+
+    row.refresh_from_db()
+    assert row.learning_seconds is None
+
+
+@pytest.mark.django_db
+def test_the_write_after_a_skipped_one_credits_the_whole_gap(
+    mock_site_context,
+) -> None:
+    user, _, _, row, snapshot = _recording_snapshot()
+    record_interaction(user, T0, snapshot, credit=True)
+    record_interaction(
+        user,
+        T0 + timedelta(seconds=4),
+        snapshot,
+        skip_within=PING_WRITE_GAP,
+        credit=True,
+    )
+
+    record_interaction(user, T0 + timedelta(seconds=9), snapshot, credit=True)
+
+    row.refresh_from_db()
+    assert row.learning_seconds == 9
+
+
+@pytest.mark.django_db
+def test_a_write_whose_previous_stamp_has_already_moved_credits_nothing(
+    mock_site_context,
+) -> None:
+    user, _, _, row, snapshot = _recording_snapshot()
+    record_interaction(user, T0, snapshot, credit=True)
+    stale = last_interaction_for(user)
+    # A racing ping lands first and credits its gap.
+    record_interaction(user, T0 + timedelta(seconds=30), snapshot, credit=True)
+
+    with patch(
+        "freedom_ls.learner_interface.presence.last_interaction_for",
+        return_value=stale,
+    ):
+        record_interaction(user, T0 + timedelta(seconds=40), snapshot, credit=True)
+
+    row.refresh_from_db()
+    assert row.learning_seconds == 30
+
+
+@pytest.mark.django_db
+def test_crediting_leaves_the_progress_timestamps_still(mock_site_context) -> None:
+    user, record, _, row, snapshot = _recording_snapshot()
+    before = (row.last_accessed_time, record.updated_at)
+
+    _two_stamps(snapshot, user, timedelta(seconds=30), credit=True)
+
+    row.refresh_from_db()
+    record.refresh_from_db()
+    assert (row.last_accessed_time, record.updated_at) == before
+
+
+@pytest.mark.django_db
+def test_records_learning_time_true_for_a_topic_of_a_recording_course(
+    mock_site_context,
+) -> None:
+    _, record, placement, _, _ = _recording_snapshot()
+
+    assert records_learning_time(record.course, placement, record, paused=False)
+
+
+@pytest.mark.django_db
+def test_records_learning_time_false_for_a_form_placement(mock_site_context) -> None:
+    _, record, _, _, _ = _recording_snapshot()
+    form_placement = record.course.items.create(child=FormFactory(), order=1)
+
+    assert not records_learning_time(
+        record.course, form_placement, record, paused=False
+    )
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("state", [{"paused": True}, {"paused": False, "closed": True}])
+def test_records_learning_time_false_when_paused_or_closed(
+    mock_site_context, state
+) -> None:
+    _, record, placement, _, _ = _recording_snapshot()
+
+    assert not records_learning_time(record.course, placement, record, **state)
+
+
+@pytest.mark.django_db
+def test_records_learning_time_false_without_a_record(mock_site_context) -> None:
+    _, record, placement, _, _ = _recording_snapshot()
+
+    assert not records_learning_time(record.course, placement, None, paused=False)
+
+
+@pytest.mark.django_db
+def test_records_learning_time_false_in_a_non_recording_course(
+    mock_site_context,
+) -> None:
+    course, placement = _placement()
+    record = course_progress_record(course, UserFactory())
+
+    assert not records_learning_time(course, placement, record, paused=False)

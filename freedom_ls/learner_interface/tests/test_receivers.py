@@ -196,3 +196,32 @@ def test_signing_out_records_a_sitting_already_left_as_away_when_it_was_left(
         DisturbanceKind.AWAY,
         left_at + timedelta(seconds=150),
     )
+
+
+@pytest.mark.django_db
+def test_signing_out_clears_a_record_that_holds_a_placement_and_no_timeout(
+    mock_site_context,
+) -> None:
+    course = CourseFactory()
+    placement = course.items.create(
+        child=TopicFactory(minimum_learning_minutes=10), order=0
+    )
+    user = UserFactory()
+    LastInteractionFactory(
+        user=user,
+        last_interaction_at=NOW,
+        course_progress=course_progress_record(course, user),
+        collection_item=placement,
+        timeout_seconds=None,
+        warning_seconds=None,
+        exit=None,
+    )
+    client = Client()
+    client.force_login(user)
+
+    with time_machine.travel(NOW + timedelta(seconds=10), tick=False):
+        client.post(reverse("account_logout"))
+
+    record = last_interaction_for(user)
+    assert record is not None
+    assert record.collection_item_id is None

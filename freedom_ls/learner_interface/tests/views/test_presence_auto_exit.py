@@ -31,6 +31,7 @@ from freedom_ls.learner_progress.factories import (
     AutoExitFactory,
     CourseFormAttemptFactory,
     LastInteractionFactory,
+    TopicProgressFactory,
 )
 from freedom_ls.learner_progress.models import (
     AutoExit,
@@ -471,3 +472,21 @@ def test_a_logout_exit_signs_out_after_its_transaction_has_committed(
         client.post(_url(course))
 
     assert depths == [outer_depth]
+
+
+@pytest.mark.django_db
+def test_the_gap_that_caused_the_exit_is_not_credited(mock_site_context) -> None:
+    course, placement, user, record, client = _setup(minimum_learning_minutes=10)
+    row = TopicProgressFactory(
+        course_progress=record,
+        collection_item=placement,
+        topic=placement.child,
+        learning_seconds=None,
+    )
+    _stamp(user, record, placement, at=NOW)
+
+    with time_machine.travel(NOW + timedelta(seconds=150), tick=False):
+        client.post(_url(course))
+
+    row.refresh_from_db()
+    assert row.learning_seconds is None
