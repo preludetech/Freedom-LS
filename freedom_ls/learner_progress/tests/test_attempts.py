@@ -1325,7 +1325,8 @@ def test_an_attempt_write_to_an_earlier_run_raises_and_writes_nothing(
     assert not FormProgress._base_manager.exists()
 
 
-# A sitting the learner has been away from, under a disturbance rule.
+# Shared by the away-sitting tests: one timeline and rule, so each test only
+# picks the instant it starts a new sitting at.
 
 LAST_INTERACTION = datetime(2030, 1, 1, 12, 0, 0, tzinfo=UTC)
 PRESENCE_TIMEOUT = 100
