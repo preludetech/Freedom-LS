@@ -1,4 +1,4 @@
-"""Browser flow for a topic's minimum learning time on a page with no presence rule."""
+"""Browser flows for minimum learning time: a topic's Next button and a quiz's Start button."""
 
 from __future__ import annotations
 
@@ -17,6 +17,8 @@ from freedom_ls.content_engine.factories import (
     CourseFactory,
     TopicFactory,
 )
+from freedom_ls.form_engine.factories import FormFactory
+from freedom_ls.form_engine.models import FormStrategy
 from freedom_ls.learner_management.factories import LearnerCourseRegistrationFactory
 from freedom_ls.learner_progress.models import LastInteraction, TopicProgress
 
@@ -120,3 +122,43 @@ def test_the_page_counts_down_idles_and_opens_next_when_the_server_confirms(
     with page.expect_response(lambda response: response.url.endswith("/interaction")):
         page.keyboard.press("d")
     assert len(pings) == 2
+
+
+def test_the_quiz_start_page_shows_the_course_shortfall_with_start_disabled_and_no_countdown(
+    live_server: LiveServer, logged_in_page: Page, logged_in_user: User
+) -> None:
+    """A learner opens a quiz that asks for ten minutes on the course.
+
+    - Start is disabled and described by the reason.
+    - The reason is a static sentence: no idle line, no status region.
+    - Time passing on the page changes nothing.
+    """
+    page = logged_in_page
+    course = CourseFactory(access_config={"access_type": "free"})
+    LearnerCourseRegistrationFactory(
+        learner__user=logged_in_user, course=course, is_active=True
+    )
+    quiz = FormFactory(
+        strategy=FormStrategy.QUIZ,
+        quiz_pass_percentage=70,
+        minimum_course_learning_minutes=MINIMUM_MINUTES,
+    )
+    ContentCollectionItemFactory(collection_object=course, child_object=quiz, order=0)
+    page.clock.install()
+    page.goto(_item_url(live_server, course, 1))
+    start = page.get_by_role("button", name="Start")
+    reason = page.get_by_test_id("learning-time-reason")
+
+    expect(start).to_be_disabled()
+    expect(start).to_have_attribute("aria-describedby", "learning-time-reason")
+    expect(reason).to_contain_text(
+        "This quiz opens after 10 minutes more learning time"
+    )
+
+    page.clock.run_for(300_000)
+    expect(reason).to_contain_text("10 minutes more learning time")
+    expect(start).to_be_disabled()
+    expect(page.get_by_test_id("learning-time-status")).to_have_count(0)
+    expect(
+        page.get_by_text("Learning time only counts while you're active")
+    ).to_have_count(0)

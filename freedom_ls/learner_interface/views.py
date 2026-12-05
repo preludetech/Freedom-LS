@@ -130,6 +130,7 @@ from freedom_ls.learner_progress.attempts import (
 from freedom_ls.learner_progress.learning_time import (
     completion_seconds_left,
     completion_shortfall,
+    start_shortfall,
 )
 from freedom_ls.learner_progress.models import (
     AutoExitTrigger,
@@ -2287,6 +2288,13 @@ def view_form(
         )
 
     decision = _page_attempt_decision(course_progress, collection_item, form)
+    # The open-sitting rule lives in start_shortfall, so this page and the start
+    # gate agree on who waits.
+    learning_time_shortfall = (
+        start_shortfall(course, course_progress, collection_item)
+        if course_progress is not None and not paused
+        else None
+    )
 
     # Determine which buttons to show
     buttons = (
@@ -2306,6 +2314,7 @@ def view_form(
         "form": form,
         "attempt_decision": decision,
         **presence_clock_context(course, index, presence_rule, form_page=False),
+        "learning_time_shortfall": learning_time_shortfall,
         "incomplete_form_progress": incomplete_form_progress,
         "completed_form_progress": completed_form_progress,
         "index": index,
@@ -2377,6 +2386,8 @@ def _form_start_gate(request: HttpRequest, course: Course, index: int) -> FormSt
         return refused(_start_page_redirect(course.slug, index))
     # Advisory: start_attempt asks again under the lock.
     if start_refusal(course_progress, collection_item, timezone.now()) is not None:
+        return refused(_start_page_redirect(course.slug, index))
+    if start_shortfall(course, course_progress, collection_item) is not None:
         return refused(_start_page_redirect(course.slug, index))
     return FormStartGate(None, collection_item, course_progress, decision, course_index)
 

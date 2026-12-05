@@ -847,7 +847,8 @@ def save_course(item, site, base_path):
         item.shared_with, "shared_with", item.file_path, site
     )
     # Written on every load, None included, so that deleting `time_limit_days`
-    # from the file removes the limit; a None in the dump would be dropped.
+    # from the file removes the limit; a None in the dump would be dropped. The
+    # same holds for `minimum_course_learning_minutes`.
     course = save_with_uuid(
         Course,
         item,
@@ -960,8 +961,9 @@ def save_form(item, site, base_path):
         base_path,
         exclude_fields=DUE_DATE_FIELD_NAMES
         | PRESENCE_FIELD_NAMES
-        | {"sections", "time_limit_minutes"},
+        | {"sections", "time_limit_minutes", "minimum_course_learning_minutes"},
         time_limit_minutes=item.time_limit_minutes,
+        minimum_course_learning_minutes=item.minimum_course_learning_minutes,
         **presence_columns(item),
     )
 

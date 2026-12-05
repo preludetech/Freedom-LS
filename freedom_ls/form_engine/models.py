@@ -110,6 +110,15 @@ class Form(TitledContent, MarkdownContent):
         ),
     )
 
+    minimum_course_learning_minutes = models.PositiveIntegerField(
+        blank=True,
+        null=True,
+        help_text=_(
+            "Minutes of learning time a learner must have spent on the course "
+            "before a new sitting may start. If empty (default), no minimum applies."
+        ),
+    )
+
     submit_on_exit = models.BooleanField(
         default=False,
         help_text=_(
