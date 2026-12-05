@@ -39,6 +39,10 @@ The user has authorised this in advance for every command, agent and subagent, s
 
 "The todo list" is the current worktree's spec checklist: `spec_dd/2. in progress/<spec>/todo.md`, where `<spec>` is the current branch name. Add or tick items there with `sdd:protected:update_todo`, even when the item is about other code. Every file you write lives inside the current worktree.
 
+## Bugs on a worktree
+
+A bug in code that lives on a feature worktree's branch is fixed on that branch, inside that worktree (`git worktree list` shows them). Never write a follow-up idea or spec under `spec_dd/1. next/` for it. This holds when you find the bug from another worktree such as `main`, and when the fix is bigger than the branch's spec planned. Work in that worktree's directory, add the fix to its todo list, and commit on its branch.
+
 ## IMPORTANT: Use skills whenever possible!
 
 Whenever you are asked to do anything, check what skills are available. Rely on skills and documentation rather than pre-training.
