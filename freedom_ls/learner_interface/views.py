@@ -1394,6 +1394,17 @@ def _ended_sitting_redirect(
     )
 
 
+def _rule_context(rule: DisturbanceRule | None) -> dict[str, object]:
+    """The template context that tells the learner what a disturbance rule does:
+    the rule itself and its presence timeout in words, both None without a rule."""
+    return {
+        "disturbance_rule": rule,
+        "disturbance_duration": (
+            None if rule is None else presence_duration_text(rule.timeout_seconds)
+        ),
+    }
+
+
 def _disturbance_duration(form_progress: FormProgress) -> str | None:
     """The presence timeout a disturbed sitting ran under, in words, for the
     note that says why it ended. None when the sitting recorded no timeout."""
@@ -2370,6 +2381,7 @@ def view_form(
         "form": form,
         "attempt_decision": decision,
         **presence_clock_context(course, index, presence_rule, form_page=False),
+        **_rule_context(disturbance_rule_for(course, collection_item, form)),
         "incomplete_form_progress": incomplete_form_progress,
         "completed_form_progress": completed_form_progress,
         "index": index,
@@ -2665,6 +2677,7 @@ def _render_form_fill_page(
     now: datetime,
     course_index: PlayerCourseIndex | None = None,
     presence_rule: PresenceRule | None = None,
+    disturbance_rule: DisturbanceRule | None = None,
 ) -> HttpResponse:
     """Render one runner page, carrying whatever a submission was rejected for.
 
@@ -2678,7 +2691,8 @@ def _render_form_fill_page(
     ``now`` is the instant the caller's expiry check used, so the countdown
     starts from the same clock that decided the sitting was still open.
     ``presence_rule`` is the rule the caller's stamp returned; a caller with no
-    stamp leaves it out and the page carries no clock.
+    stamp leaves it out and the page carries no clock. ``disturbance_rule`` is
+    the rule the exit dialog describes; a caller with none leaves it out.
     """
 
     def url_for_page(number: int) -> str:
@@ -2717,6 +2731,7 @@ def _render_form_fill_page(
         ),
         **answered_counts(form_progress, current.questions, current.path),
         **presence_clock_context(course, index, presence_rule, form_page=True),
+        **_rule_context(disturbance_rule),
         "remaining_seconds": remaining_seconds,
         "remaining_text": (
             None if remaining_seconds is None else _format_countdown(remaining_seconds)
@@ -2882,6 +2897,7 @@ def form_fill_page(
         now=now,
         course_index=player_index,
         presence_rule=presence_rule,
+        disturbance_rule=disturbance_rule_for(course, collection_item, form),
     )
 
 
@@ -3859,6 +3875,9 @@ def form_submit_and_exit(
                     decision=decision,
                     now=now,
                     presence_rule=presence_rule,
+                    disturbance_rule=disturbance_rule_for(
+                        course, collection_item, form
+                    ),
                 )
         if time_up and not closed:
             # Time is not up by the server's clock: the device's ran ahead, or

@@ -470,3 +470,115 @@ def test_leaving_without_a_post_and_returning_after_the_timeout_lands_on_the_awa
 
     assert FormProgress.objects.get().disturbance_kind == DisturbanceKind.AWAY
     assert response.redirect_chain[-1][0] == _results_url(course)
+
+
+def _start_page(client: Client, course: Course) -> str:
+    return _route_response(client, course, "view_course_item").content.decode()
+
+
+def _fill_page(client: Client, course: Course, user: User, form: Form) -> str:
+    form_attempt(course, user, form)
+    return _route_response(client, course, "form_fill_page").content.decode()
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize(
+    "fields",
+    [
+        {"disturbance": Disturbance.AUTO_FAIL},
+        {"disturbance": Disturbance.AUTO_MARK},
+        {"disturbance": Disturbance.NONE, "submit_on_exit": True},
+    ],
+)
+def test_the_start_page_callout_names_the_timeout_under_a_rule(
+    mock_site_context: object, client: Client, fields: dict[str, object]
+) -> None:
+    user = UserFactory()
+    course = course_with_form(_ruled_quiz(**fields))
+    register_user_for_course(course, user)
+    client.force_login(user)
+
+    content = _start_page(client, course)
+
+    assert (
+        'data-testid="disturbance-callout"' in content,
+        "2 minutes 30 seconds" in content,
+    ) == (
+        True,
+        True,
+    )
+
+
+@pytest.mark.django_db
+def test_the_start_page_callout_is_absent_without_a_rule(
+    mock_site_context: object, client: Client
+) -> None:
+    user = UserFactory()
+    course = course_with_form(_ruled_quiz(presence_timeout_seconds=None))
+    register_user_for_course(course, user)
+    client.force_login(user)
+
+    assert 'data-testid="disturbance-callout"' not in _start_page(client, course)
+
+
+@pytest.mark.django_db
+def test_the_start_page_callout_is_absent_while_paused(
+    ruled_course: RuledCourse, client: Client
+) -> None:
+    course, _form, _user, record = ruled_course
+    CoursePauseFactory(course_progress=record)
+
+    assert 'data-testid="disturbance-callout"' not in _start_page(client, course)
+
+
+@pytest.mark.django_db
+def test_the_exit_dialog_says_how_long_the_learner_has_to_come_back(
+    ruled_course: RuledCourse, client: Client
+) -> None:
+    course, form, user, _record = ruled_course
+
+    content = _fill_page(client, course, user, form)
+
+    assert (
+        'data-testid="exit-disturbance-text"' in content,
+        "2 minutes 30 seconds" in content,
+    ) == (
+        True,
+        True,
+    )
+
+
+@pytest.mark.django_db
+def test_the_exit_dialog_is_unchanged_without_a_rule(
+    mock_site_context: object, client: Client
+) -> None:
+    user = UserFactory()
+    form = _ruled_quiz(presence_timeout_seconds=None)
+    course = course_with_form(form)
+    register_user_for_course(course, user)
+    client.force_login(user)
+
+    assert 'data-testid="exit-disturbance-text"' not in _fill_page(
+        client, course, user, form
+    )
+
+
+@pytest.mark.django_db
+def test_a_submit_on_exit_quiz_under_a_timeout_still_offers_leave_and_submit(
+    mock_site_context: object, client: Client
+) -> None:
+    user = UserFactory()
+    form = _ruled_quiz(disturbance=Disturbance.NONE, submit_on_exit=True)
+    course = course_with_form(form)
+    register_user_for_course(course, user)
+    client.force_login(user)
+
+    content = _fill_page(client, course, user, form)
+
+    assert (
+        'data-testid="leave-and-submit-button"' in content,
+        'data-testid="exit-disturbance-text"' in content,
+    ) == (
+        True,
+        False,
+    )
