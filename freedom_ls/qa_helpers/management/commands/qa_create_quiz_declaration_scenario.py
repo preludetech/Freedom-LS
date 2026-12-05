@@ -97,7 +97,8 @@ def _signed_sitting(
         typed_name=typed_name,
         ip_address=SIGNING_IP,
     )
-    return start_attempt(record, item, declaration=declaration)
+    # The quiz has no presence timeout, so no disturbance rule applies.
+    return start_attempt(record, item, disturbance=None, declaration=declaration)
 
 
 def _completed_signed_sitting(
