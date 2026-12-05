@@ -28,6 +28,7 @@ from freedom_ls.content_engine.models.courses import live_collection_items
 from freedom_ls.form_engine.models import Form
 from freedom_ls.learner_progress.learning_time import (
     LEARNING_TIME_CREDIT_CAP,
+    LearningTimeShortfall,
     is_recording_course,
 )
 from freedom_ls.learner_progress.models import (
@@ -284,11 +285,31 @@ def presence_enforced(request: HttpRequest) -> bool:
 
 
 def presence_clock_context(
-    course: Course, index: int, rule: PresenceRule | None, *, form_page: bool
+    course: Course,
+    index: int,
+    rule: PresenceRule | None,
+    *,
+    form_page: bool,
+    recording: bool = False,
+    learning_time_shortfall: LearningTimeShortfall | None = None,
 ) -> dict[str, object]:
-    """What the page template needs to render the presence clock."""
+    """What the page template needs to render the presence clock.
+
+    `recording` is whether the page credits learning time, which keeps the clock
+    pinging on a page with no presence rule. The shortfall is the one the page
+    counts down; its cap is the longest gap between interactions that still
+    counts as learning.
+    """
+    cap_seconds = (
+        rule.timeout_seconds
+        if rule is not None
+        else int(LEARNING_TIME_CREDIT_CAP.total_seconds())
+    )
     return {
         "presence_rule": rule,
+        "presence_recording": recording,
+        "learning_time_shortfall": learning_time_shortfall,
+        "learning_time_cap_seconds": cap_seconds,
         "presence_ping_url": reverse(
             "learner_interface:record_presence_interaction",
             kwargs={"course_slug": course.slug, "index": index},

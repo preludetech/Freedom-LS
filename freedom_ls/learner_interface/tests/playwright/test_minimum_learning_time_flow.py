@@ -1,0 +1,122 @@
+"""Browser flow for a topic's minimum learning time on a page with no presence rule."""
+
+from __future__ import annotations
+
+from datetime import timedelta
+
+import pytest
+from playwright.sync_api import Page, expect
+from pytest_django.live_server_helper import LiveServer
+
+from django.utils import timezone
+
+from freedom_ls.accounts.models import User
+from freedom_ls.conftest import reverse_url
+from freedom_ls.content_engine.factories import (
+    ContentCollectionItemFactory,
+    CourseFactory,
+    TopicFactory,
+)
+from freedom_ls.learner_management.factories import LearnerCourseRegistrationFactory
+from freedom_ls.learner_progress.models import LastInteraction, TopicProgress
+
+# transaction=True so the live server's own DB connection sees the fixture
+# data this test's connection committed.
+pytestmark = [pytest.mark.playwright, pytest.mark.django_db(transaction=True)]
+
+MINIMUM_MINUTES = 10
+
+
+def _item_url(live_server: LiveServer, course, index: int) -> str:
+    return str(
+        reverse_url(
+            live_server,
+            "learner_interface:view_course_item",
+            kwargs={"course_slug": course.slug, "index": index},
+        )
+    )
+
+
+def test_the_page_counts_down_idles_and_opens_next_when_the_server_confirms(
+    live_server: LiveServer, logged_in_page: Page, logged_in_user: User
+) -> None:
+    """A learner reads a topic that asks for ten minutes and has no presence rule.
+
+    - Next is disabled and described by the reason.
+    - After an interaction the time left counts down.
+    - With no interaction past the cap the count stops and the idle line shows.
+    - When the server has the minimum, the count reaching zero enables Next and
+      fills the status region.
+    - Next reaches a topic with no minimum, where the clock keeps pinging.
+    """
+    page = logged_in_page
+    course = CourseFactory(access_config={"access_type": "free"})
+    LearnerCourseRegistrationFactory(
+        learner__user=logged_in_user, course=course, is_active=True
+    )
+    timed = TopicFactory(minimum_learning_minutes=MINIMUM_MINUTES)
+    timed_placement = ContentCollectionItemFactory(
+        collection_object=course, child_object=timed, order=0
+    )
+    ContentCollectionItemFactory(
+        collection_object=course, child_object=TopicFactory(), order=1
+    )
+    pings: list[str] = []
+    page.on(
+        "request",
+        lambda request: (
+            pings.append(request.url) if request.url.endswith("/interaction") else None
+        ),
+    )
+    page.clock.install()
+    page.goto(_item_url(live_server, course, 1))
+    next_button = page.get_by_role("button", name="Next")
+    left = page.get_by_test_id("learning-time-reason").locator("span").first
+    idle_line = page.get_by_text("Learning time only counts while you're active")
+    status = page.get_by_test_id("learning-time-status")
+
+    expect(next_button).to_be_disabled()
+    expect(next_button).to_have_attribute("aria-describedby", "learning-time-reason")
+    expect(left).to_have_text("10 minutes")
+    expect(status).to_be_empty()
+    expect(idle_line).to_be_hidden()
+
+    with page.expect_response(lambda response: response.url.endswith("/interaction")):
+        page.keyboard.press("a")
+    page.clock.run_for(120_000)
+    expect(left).not_to_have_text("10 minutes")
+    expect(idle_line).to_be_hidden()
+
+    page.clock.run_for(100_000)
+    expect(idle_line).to_be_visible()
+    stopped_at = left.inner_text()
+    page.clock.run_for(120_000)
+    expect(left).to_have_text(stopped_at)
+    expect(next_button).to_be_disabled()
+
+    # The server holds all but thirty seconds. The stamp is backdated so the
+    # confirming ping credits the gap, and the learner's own count reaches zero.
+    TopicProgress.objects.filter(collection_item=timed_placement).update(
+        learning_seconds=MINIMUM_MINUTES * 60 - 30
+    )
+    with page.expect_response(lambda response: response.url.endswith("/interaction")):
+        page.keyboard.press("b")
+    LastInteraction._base_manager.filter(user=logged_in_user).update(
+        last_interaction_at=timezone.now() - timedelta(seconds=120)
+    )
+    expect(idle_line).to_be_hidden()
+    page.clock.run_for(35_000)
+
+    expect(next_button).to_be_enabled()
+    expect(status).to_have_text("Next is now available.")
+
+    next_button.click()
+    expect(page).to_have_url(_item_url(live_server, course, 2))
+    expect(page.get_by_test_id("presence-clock")).to_be_attached()
+    pings.clear()
+    with page.expect_response(lambda response: response.url.endswith("/interaction")):
+        page.keyboard.press("c")
+    page.clock.run_for(6_000)
+    with page.expect_response(lambda response: response.url.endswith("/interaction")):
+        page.keyboard.press("d")
+    assert len(pings) == 2
