@@ -42,7 +42,10 @@ from freedom_ls.content_engine.models import (
     PriceKind,
     Topic,
 )
-from freedom_ls.content_engine.models.courses import prefetch_collection_items
+from freedom_ls.content_engine.models.courses import (
+    part_holding,
+    prefetch_collection_items,
+)
 from freedom_ls.content_engine.prices import CoursePrice
 from freedom_ls.content_engine.schema import Course as CourseSchema
 from freedom_ls.content_engine.validate import parse_single_file
@@ -1555,3 +1558,29 @@ def test_a_prefetched_course_with_no_items_has_an_empty_list(
 
     with django_assert_num_queries(0):
         assert course.collection_items() == []
+
+
+@pytest.mark.django_db
+def test_part_holding_finds_each_placements_own_part(mock_site_context):
+    course = CourseFactory()
+    first_part = CoursePartFactory()
+    second_part = CoursePartFactory()
+    course.items.create(child=first_part, order=0)
+    course.items.create(child=second_part, order=1)
+    topic = TopicFactory()
+    first_placement = first_part.items.create(child=topic, order=0)
+    second_placement = second_part.items.create(child=topic, order=0)
+    placed = Course.objects.get(pk=course.pk)
+
+    assert (
+        part_holding(placed, first_placement),
+        part_holding(placed, second_placement),
+    ) == (first_part, second_part)
+
+
+@pytest.mark.django_db
+def test_part_holding_a_course_level_placement_is_none(mock_site_context):
+    course = CourseFactory()
+    placement = course.items.create(child=TopicFactory(), order=0)
+
+    assert part_holding(Course.objects.get(pk=course.pk), placement) is None
