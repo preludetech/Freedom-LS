@@ -78,7 +78,7 @@ from freedom_ls.form_engine.declarations import (
     form_requires_declaration,
     sitting_needs_declaration,
 )
-from freedom_ls.form_engine.enums import CompletionReason
+from freedom_ls.form_engine.enums import CompletionReason, DisturbanceKind
 from freedom_ls.form_engine.live_tree import live_options
 from freedom_ls.form_engine.models import (
     TIME_UP_LEAD,
@@ -125,12 +125,15 @@ from freedom_ls.learner_progress.attempts import (
     completed_attempts,
     finalise_stale_incomplete,
     get_latest_incomplete,
+    get_open_course_form_attempt,
     sittings_at_placement,
     start_attempt,
     start_refusal,
 )
+from freedom_ls.learner_progress.disturbance import DisturbanceRule, away_at
 from freedom_ls.learner_progress.models import (
     AutoExitTrigger,
+    CourseFormAttempt,
     CourseProgress,
     TopicProgress,
 )
@@ -184,6 +187,7 @@ from .presence import (
     mark_presence_enforced,
     perform_auto_exit,
     presence_clock_context,
+    presence_duration_text,
     record_interaction,
     stamp_course_form_attempt,
 )
@@ -1309,27 +1313,92 @@ def _complete_expired_sitting(found: OpenSitting | None, now: datetime) -> bool:
         return found.sitting.complete_if_expired(now)
 
 
-def _expired_sitting_redirect(
+def _complete_disturbed_sitting(
+    found: OpenSitting | None,
+    course: Course,
+    collection_item: ContentCollectionItem,
+) -> bool:
+    """Complete the learner's open sitting if they have been away from it too
+    long, and say whether it did.
+
+    Runs ahead of every access gate and ahead of the route's own presence
+    stamp: a closed item or ended access does not excuse the absence, and the
+    request must be judged by the interaction before it.
+
+    The check changes state on a GET and ahead of the gates on purpose, as the
+    expiry check does: every route is login-only, and the instant comes from
+    the stored stamp and the server clock, so a forged request can only apply
+    an outcome the learner has already earned.
+    """
+    if found is None:
+        return False
+    record = found.course_progress
+    # The sitting the route read already carries its course attempt, so the
+    # common path, a learner who is not away, asks the database nothing. A pause
+    # only ever spares a sitting, so the look without one is the wider look.
+    if (
+        away_at(found.sitting.course_attempt, timezone.now(), spared_before=None)
+        is None
+    ):
+        return False
+    spared_before = latest_pause_start(record)
+
+    def away() -> tuple[CourseFormAttempt, datetime, DisturbanceRule] | None:
+        attempt = get_open_course_form_attempt(record, collection_item)
+        if attempt is None:
+            return None
+        rule = disturbance_rule_for(course, collection_item, attempt.form_progress.form)
+        if rule is None:
+            return None
+        instant = away_at(attempt, timezone.now(), spared_before=spared_before)
+        return None if instant is None else (attempt, instant, rule)
+
+    with transaction.atomic():
+        # Record first, then sitting: the order start_attempt takes them in.
+        CourseProgress.objects.select_for_update().get(pk=record.pk)
+        # Read under the lock: another request may have stamped or completed
+        # the sitting since the look above.
+        locked = away()
+        if locked is None:
+            return False
+        attempt, instant, rule = locked
+        return attempt.form_progress.complete_disturbed(
+            DisturbanceKind.AWAY, instant, rule.outcome
+        )
+
+
+def _ended_sitting_redirect(
     user: User,
     course: Course,
     collection_item: ContentCollectionItem,
     index: int,
     found: OpenSitting | None = None,
 ) -> HttpResponseRedirect | None:
-    """The results redirect for a sitting this request just completed as expired.
+    """The results redirect for a sitting this request just completed, because
+    its time ran out or because the learner had been away from it too long.
 
     A caller that has already looked the open sitting up passes it as `found`,
     so the request reads it once.
     """
     if found is None:
         found = _open_sitting_at(user, course, collection_item)
-    if not _complete_expired_sitting(found, timezone.now()):
+    if not (
+        _complete_expired_sitting(found, timezone.now())
+        or _complete_disturbed_sitting(found, course, collection_item)
+    ):
         return None
     return redirect(
         "learner_interface:course_form_complete",
         course_slug=course.slug,
         index=index,
     )
+
+
+def _disturbance_duration(form_progress: FormProgress) -> str | None:
+    """The presence timeout a disturbed sitting ran under, in words, for the
+    note that says why it ended. None when the sitting recorded no timeout."""
+    seconds = form_progress.course_attempt.presence_timeout_seconds
+    return None if seconds is None else presence_duration_text(seconds)
 
 
 def _save_page_and_complete(
@@ -1812,7 +1881,7 @@ def view_course_item(request, course_slug, index):
         course, index, viewable_collection_items
     )
     if isinstance(current_collection_item.child, Form):
-        expired = _expired_sitting_redirect(
+        expired = _ended_sitting_redirect(
             cast("User", request.user), course, current_collection_item, index
         )
         if expired is not None:
@@ -2375,14 +2444,14 @@ def _form_start_gate(request: HttpRequest, course: Course, index: int) -> FormSt
     return FormStartGate(None, collection_item, course_progress, decision, course_index)
 
 
-def _expired_form_sitting_redirect(
+def _ended_form_sitting_redirect(
     request: HttpRequest, course: Course, index: int
 ) -> HttpResponseRedirect | None:
-    """`_expired_sitting_redirect` for the routes whose gate resolves the placement
+    """`_ended_sitting_redirect` for the routes whose gate resolves the placement
     itself: the hidden-course and index 404s still come first."""
     raise_404_if_unavailable(request.user, course)
     collection_item = get_form_collection_item_for_index(course, index)
-    return _expired_sitting_redirect(
+    return _ended_sitting_redirect(
         cast("User", request.user), course, collection_item, index
     )
 
@@ -2412,7 +2481,7 @@ def form_start(request: HttpRequest, course_slug: str, index: int) -> HttpRespon
     """Start or resume a form for the current user."""
 
     course = get_object_or_404(Course, slug=course_slug)
-    expired = _expired_form_sitting_redirect(request, course, index)
+    expired = _ended_form_sitting_redirect(request, course, index)
     if expired is not None:
         return expired
     gate = _form_start_gate(request, course, index)
@@ -2467,7 +2536,7 @@ def form_declaration(
 ) -> HttpResponse:
     """The declaration a learner signs before each attempt at a declaration quiz."""
     course = get_object_or_404(Course, slug=course_slug)
-    expired = _expired_form_sitting_redirect(request, course, index)
+    expired = _ended_form_sitting_redirect(request, course, index)
     if expired is not None:
         return expired
     gate = _form_start_gate(request, course, index)
@@ -2693,7 +2762,7 @@ def form_fill_page(
             course_slug=course_slug,
             index=index,
         )
-    expired = _expired_sitting_redirect(
+    expired = _ended_sitting_redirect(
         cast("User", request.user), course, collection_item, index, found
     )
     if expired is not None:
@@ -2826,10 +2895,9 @@ def course_form_complete(request, course_slug, index):
     form = cast("Form", collection_item.child)
 
     # Completing it here lets the access gate below find the finished sitting.
-    _complete_expired_sitting(
-        _open_sitting_at(cast("User", request.user), course, collection_item),
-        timezone.now(),
-    )
+    found = _open_sitting_at(cast("User", request.user), course, collection_item)
+    _complete_expired_sitting(found, timezone.now())
+    _complete_disturbed_sitting(found, course, collection_item)
     course_progress = course_progress_for(request.user, course)
     no_access = _course_access_redirect(
         decision,
@@ -2966,6 +3034,11 @@ def course_form_complete(request, course_slug, index):
         ),
         "time_expired": form_progress.completion_reason
         == CompletionReason.TIME_EXPIRED,
+        "disturbance_duration": (
+            _disturbance_duration(form_progress)
+            if form_progress.disturbance_kind
+            else None
+        ),
         "next_url": next_url,
         "previous_url": previous_url,
         "retry_url": retry_url,
@@ -3694,7 +3767,7 @@ def form_submit_and_exit(
             course_slug=course_slug,
             index=index,
         )
-    expired = _expired_sitting_redirect(
+    expired = _ended_sitting_redirect(
         cast("User", request.user), course, collection_item, index, found
     )
     if expired is not None:
