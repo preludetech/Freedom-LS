@@ -2,11 +2,14 @@
 flow: read-a-learners-conversations
 audience: educator
 url_paths:
+  - /
+  - /educator/organisations/<id>/dashboard
   - /educator/organisations/<id>/learners
   - /educator/organisations/<id>/learners/<id>
   - /educator/organisations/<id>/learners/<id>/__tabs/messages
   - /educator/organisations/<id>/learners/<id>/__tabs/history
 source_files:
+  - freedom_ls/base/templates/partials/header_bar_user_menu.html
   - freedom_ls/educator_interface/panels/learner/instance_view.py
   - freedom_ls/educator_interface/panels/learner/messages.py
   - freedom_ls/educator_interface/messaging.py
@@ -16,7 +19,7 @@ source_files:
   - freedom_ls/comms/templates/comms/partials/thread.html
   - freedom_ls/comms/templates/comms/partials/message_entry.html
   - freedom_ls/role_based_permissions/roles.py
-captured: f76f80974
+captured: 5a3762305
 ---
 
 # How to read a learner's conversations
@@ -45,35 +48,47 @@ conversations you need, because every opening is on the record.
 
 ## Steps
 
-1. In the educator interface, select **Learners** in the sidebar. Then select the learner's name.
+1. On any page, select your initials at the top right. The user menu opens.
 
-   ![The Learners page listing three learners. The name Lena Learner is outlined.](../images/educator-read-a-learners-conversations-01.png)
+   ![The Dashboard page. The circle with the initials OA at the top right of the header is outlined.](../images/educator-read-a-learners-conversations-01.png)
+
+   *As Educator: your initials sit beside the speech bubble and bell icons.*
+
+2. In the user menu, select **Educator Interface**. The educator **Dashboard** opens.
+
+   ![The user menu with Account, Educator Interface and Sign Out. Educator Interface is outlined.](../images/educator-read-a-learners-conversations-02.png)
+
+   *As Educator: the menu shows Educator Interface only to staff with an educator role.*
+
+3. In the sidebar, select **Learners**. Then select the learner's name.
+
+   ![The Learners page listing four learners. The name Lena Learner is outlined.](../images/educator-read-a-learners-conversations-03.png)
 
    *As Educator: the list holds every learner in your organisation.*
 
-2. On the learner's page, select the **Messages** tab. Find **Other educator conversations**, under
+4. On the learner's page, select the **Messages** tab. Find **Other educator conversations**, under
    your own conversation with the learner.
 
-   ![Lena Learner's Messages tab. The Other educator conversations panel, outlined, lists Vic Viewer and Eve Educator.](../images/educator-read-a-learners-conversations-02.png)
+   ![Lena Learner's Messages tab. The Other educator conversations panel, outlined, lists Eve Educator and Vic Viewer.](../images/educator-read-a-learners-conversations-04.png)
 
    *As Educator: each row shows the educator, the start of the latest message and when it was sent.*
 
-3. Select the conversation you want to read.
+5. Select the conversation you want to read.
 
-   ![The Other educator conversations panel. The row for Eve Educator is outlined.](../images/educator-read-a-learners-conversations-03.png)
+   ![The Other educator conversations panel. The row for Eve Educator is outlined.](../images/educator-read-a-learners-conversations-05.png)
 
    *As Educator: the whole row opens the conversation.*
 
-4. Read the conversation. To see older messages, select **Load earlier messages**. When you have
+6. Read the conversation. To see older messages, select **Load earlier messages**. When you have
    finished, select **Close**.
 
-   ![The Conversation with Eve Educator dialog, showing messages between Lena Learner and Eve Educator, a Read only notice and a Close button.](../images/educator-read-a-learners-conversations-04.png)
+   ![The Conversation with Eve Educator dialog, showing messages between Lena Learner and Eve Educator, a Read only notice and a Close button.](../images/educator-read-a-learners-conversations-06.png)
 
    *As Educator: the notice at the bottom says you are reading as an organisation admin, and there is no message box.*
 
-5. To see who has read the learner's conversations, select the **History** tab.
+7. To see who has read the learner's conversations, select the **History** tab.
 
-   ![Lena Learner's History tab. One entry, outlined, reads Conversation viewed, by Orla Admin, with the date and time.](../images/educator-read-a-learners-conversations-05.png)
+   ![Lena Learner's History tab. The newest entry, outlined, reads Conversation viewed, by Orla Admin, with the date and time.](../images/educator-read-a-learners-conversations-07.png)
 
    *As Educator: every opening of a conversation adds a Conversation viewed entry.*
 

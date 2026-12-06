@@ -3,11 +3,14 @@ flow: configure-messaging
 audience: admin
 part: 1 of 2
 url_paths:
+  - /
+  - /admin/
   - /admin/freedom_ls_messaging_policy/sitemessagingconfig/
   - /admin/freedom_ls_messaging_policy/sitemessagingconfig/add/
   - /admin/freedom_ls_messaging_policy/cohortmessagingconfig/add/
   - /admin/freedom_ls_messaging_policy/learnermessagingconfig/add/
 source_files:
+  - freedom_ls/base/templates/partials/header_bar_user_menu.html
   - freedom_ls/messaging_policy/admin.py
   - freedom_ls/messaging_policy/forms.py
   - freedom_ls/messaging_policy/models.py
@@ -16,7 +19,7 @@ source_files:
   - freedom_ls/messaging_policy/policy.py
   - freedom_ls/learner_management/admin_forms.py
   - freedom_ls/site_aware_models/admin.py
-captured: f76f80974
+captured: 5a3762305
 ---
 
 # How to choose who learners can message
@@ -95,52 +98,70 @@ any custom role your site has that can see learners. See [About custom roles](..
 
 The steps set the site first, then one cohort, then one learner. Stop after the level you need.
 
-1. In the admin sidebar, under **Messaging policy**, select **Site messaging configs**. Then select
-   **Add site messaging config**.
+1. On any page, select your initials at the top right. The user menu opens.
 
-   ![The Site messaging configs page with no results. The Add site messaging config button is outlined.](../images/admin-choose-who-learners-can-message-01.png)
+   ![The Dashboard page. The circle with the initials DA at the top right of the header is outlined.](../images/admin-choose-who-learners-can-message-01.png)
+
+   *As Administrator: your initials sit at the right of the header.*
+
+2. In the user menu, select **Admin Panel**. The **Site administration** page opens.
+
+   ![The user menu with Account, Educator Interface, Admin Panel and Sign Out. Admin Panel is outlined.](../images/admin-choose-who-learners-can-message-02.png)
+
+   *As Administrator: the menu shows Admin Panel only to staff users.*
+
+3. In the admin sidebar, under **Messaging policy**, select **Site messaging configs**.
+
+   ![The Site administration page. The sidebar is scrolled to Messaging policy, and Site messaging configs is outlined.](../images/admin-choose-who-learners-can-message-03.png)
+
+   *As Administrator: Messaging policy lists one page for each level you can set.*
+
+4. On the **Site messaging configs** page, select **Add site messaging config**.
+
+   ![The Site messaging configs page with no results. The Add site messaging config button is outlined.](../images/admin-choose-who-learners-can-message-04.png)
 
    *As Administrator: the list is empty until the site has its own messaging settings.*
 
-2. On the **Add site messaging config** page, choose a value for each of the three settings.
+5. On the **Add site messaging config** page, choose a value for each of the three settings.
    This example chooses **Closed** for **Learner to educator**, so no learner can start a
    conversation with an educator unless a cohort or learner setting opens it. It leaves the other
    two on **Inherit**, which keeps the built-in default.
 
-   ![Site messaging settings. Learner to educator is outlined and set to Closed. The two peer settings are on Inherit.](../images/admin-choose-who-learners-can-message-02.png)
+   ![Site messaging settings. Learner to educator is outlined and set to Closed. The two peer settings are on Inherit.](../images/admin-choose-who-learners-can-message-05.png)
 
    *As Administrator: Closed stops learners across the site from starting a conversation with an educator.*
 
-3. Under **Offered educator roles**, choose which educators learners are offered. To pick roles
+6. Under **Offered educator roles**, choose which educators learners are offered. To pick roles
    yourself, clear **Use the settings default**, then tick each role. This example ticks
    **Cohort admin** and **Cohort viewer**, so learners can message both.
 
-   ![The Offered educator roles checkboxes, outlined. Cohort admin and Cohort viewer are ticked.](../images/admin-choose-who-learners-can-message-03.png)
+   ![The Offered educator roles checkboxes, outlined. Cohort admin and Cohort viewer are ticked.](../images/admin-choose-who-learners-can-message-06.png)
 
    *As Administrator: only educators with a ticked role are offered to learners as people to message.*
 
-4. Select **Save**.
+7. Select **Save**.
 
-   ![The Site messaging configs list with one row, outlined: Messaging config for DemoDev, Closed, Inherit, Inherit.](../images/admin-choose-who-learners-can-message-04.png)
+   ![The Site messaging configs list with one row, outlined: Messaging config for DemoDev, Closed, Inherit, Inherit.](../images/admin-choose-who-learners-can-message-07.png)
 
    *As Administrator: the site now has one row, showing each of its three settings.*
 
-5. To give one cohort its own settings, select **Cohort messaging configs** under **Messaging
+8. To give one cohort its own settings, select **Cohort messaging configs** under **Messaging
    policy**, then the plus icon at the top right. Choose the cohort in **Cohort**, choose a value
    for each setting, and select **Save**. This example chooses **Open** for **Learner to educator**
    and **Learner to cohort peer**, so this cohort's learners can message their educators and each
    other although the site is closed.
 
-   ![Cohort messaging settings, outlined. Learner to educator and Learner to cohort peer are Open, and Cohort is Cohort A.](../images/admin-choose-who-learners-can-message-05.png)
+   ![Cohort messaging settings, outlined. Learner to educator and Learner to cohort peer are Open, and Cohort is Cohort A.](../images/admin-choose-who-learners-can-message-08.png)
 
    *As Administrator: this cohort overrides the site, so its learners can message educators and each other.*
 
-6. To give one learner their own settings, select **Learner messaging configs** under **Messaging
+9. To give one learner their own settings, select **Learner messaging configs** under **Messaging
    policy**, then the plus icon at the top right. Enter the learner's email in **Learner email**,
-   choose a value for each setting, and select **Save**. This example chooses **Closed** for
+   choose a value for each setting, and select **Save**. Choose an **Organisation** only when the
+   email belongs to learners in more than one organisation. This example chooses **Closed** for
    **Learner to educator** and **Learner to cohort peer**, which beats the cohort's **Open**.
 
-   ![Learner messaging settings, outlined. Learner email is filled in, and the educator and cohort peer settings are Closed.](../images/admin-choose-who-learners-can-message-06.png)
+   ![Learner messaging settings, outlined. Learner email is filled in, and the educator and cohort peer settings are Closed.](../images/admin-choose-who-learners-can-message-09.png)
 
    *As Administrator: this one learner cannot start conversations, while the rest of the cohort still can.*
 
