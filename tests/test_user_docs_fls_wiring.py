@@ -116,6 +116,42 @@ EXPECTED_FLOWS = {
         "learner/start-a-conversation.md",
     ],
     "read-a-learners-conversations": ["educator/read-a-learners-conversations.md"],
+    "shuffle-a-quiz": [
+        "author/shuffle-a-quiz.md",
+        "learner/take-a-shuffled-quiz.md",
+    ],
+    "draw-quiz-questions": [
+        "author/draw-quiz-questions-from-a-pool.md",
+        "learner/take-a-quiz-with-a-question-pool.md",
+    ],
+    "quiz-declaration": [
+        "author/require-a-quiz-declaration.md",
+        "learner/sign-a-quiz-declaration.md",
+    ],
+    "quiz-time-limit": [
+        "author/set-a-quiz-time-limit.md",
+        "learner/take-a-timed-quiz.md",
+    ],
+    "quiz-attempt-limits": [
+        "author/limit-quiz-attempts.md",
+        "learner/retake-a-quiz.md",
+    ],
+    "inactivity-auto-exit": [
+        "author/set-an-inactivity-rule.md",
+        "learner/stay-active-on-a-timed-page.md",
+        "admin/review-automatic-exits.md",
+    ],
+    "review-a-quiz-attempt": ["educator/review-a-quiz-attempt.md"],
+    "question-bank-access": [
+        "educator/give-access-to-quiz-questions.md",
+        "educator/view-quiz-questions.md",
+    ],
+    "force-delete-a-user": ["admin/force-delete-a-user.md"],
+    "publish-course-content": ["author/publish-course-content.md"],
+    "retire-content": [
+        "author/retire-course-content.md",
+        "educator/spot-retired-content.md",
+    ],
 }
 
 
