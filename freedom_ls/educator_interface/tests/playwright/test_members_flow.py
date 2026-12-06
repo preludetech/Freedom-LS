@@ -117,6 +117,12 @@ def test_add_change_and_remove_a_cohort_admin_refreshes_the_list(
     expect(combobox).to_have_attribute("aria-expanded", "false")
     combobox.fill("second@example.com")
     expect(modal.locator("input[name='email']")).to_have_value("second@example.com")
+    # The typed address also fires the debounced as-you-type search, whose
+    # swap replaces the hint under the field and moves the Next button. Wait
+    # for that swap so the click does not land on the button mid-shift.
+    expect(modal.locator("#staff-search-results")).to_have_attribute(
+        "data-state", "empty"
+    )
     modal.get_by_role("button", name="Next", exact=True).click()
     modal.get_by_text("No roles yet", exact=True).click()
     modal.get_by_role("button", name="Next", exact=True).click()
