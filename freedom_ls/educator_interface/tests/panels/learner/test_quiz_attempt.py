@@ -607,6 +607,9 @@ def test_the_quick_view_stays_under_its_query_bound(
     organisation = OrganisationFactory()
     sitting = _sitting(LearnerFactory(organisation=organisation))
     client = _admin_client(organisation, logged_in_client)
+    # The first request in a fresh process fills the ContentType and Site
+    # caches with extra lookups, so the bound only holds once they are warm.
+    _get_quick_view(client, organisation, f"quiz-attempts/{sitting.pk}")
 
     with django_assert_max_num_queries(35):
         response = _get_quick_view(client, organisation, f"quiz-attempts/{sitting.pk}")
