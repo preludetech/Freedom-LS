@@ -65,5 +65,5 @@ Checklist for taking this spec from idea to merged PR. Commands tick their own i
 
 ## 5. Cleanup
 
-- [ ] (cmd) Run `/sdd:finish_worktree` to close out the worktree, land it on main and remove the worktree
+- [x] (cmd) Run `/sdd:finish_worktree` to close out the worktree, land it on main and remove the worktree
 - [ ] (user) Rebuild and publish the `fls-base` image from `/home/sheena/workspace/lms/freedom_ls_infra/fls-base/Dockerfile` before deploying any FLS commit that carries the `django-panel-framework` pin (spec Requirements §6). The plan checks only stage 2's dependency install; a whole `docker build` is not run because stage 1 fails on FLS's own `package.json`

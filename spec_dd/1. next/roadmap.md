@@ -16,7 +16,6 @@ Priority: 🔴 High · 🟠 Medium · 🟡 Low · ⚪ Priority not set
 - 🔴 High · `sacaa-compliance-assessment-controls-5-test-disturbance` (SACAA compliance)
 - 🔴 High · `sacaa-compliance-assessment-controls-6-minimum-learning-time` (SACAA compliance)
 - 🔴 High · `sacaa-compliance-assessment-controls-7-course-restart` (SACAA compliance)
-- 🔴 High · `extract_panels_framework-5-package-and-install` (Panel framework extraction)
 
 ### Ready to start
 
@@ -180,10 +179,6 @@ Learner record retention, question versions and access, and assessment controls,
 Priority: 🔴 High
 
 The panel framework moves into its own installable package, because another Django project needs it. Parent: `extract_panels_framework`.
-
-### In progress
-
-- `extract_panels_framework-5-package-and-install` — **in progress** — The public `django-panel-framework` repo, tagged `v0.1.0`. FLS installs it by git tag and drops the old table.
 
 ### Ready to start
 
