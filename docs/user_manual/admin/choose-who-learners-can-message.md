@@ -88,7 +88,8 @@ Tick a role when the people who hold it should take questions from learners. For
 **Cohort viewer** if your cohort viewers are tutors, and leave it clear if they are observers.
 You cannot tick **Use the settings default** together with a role.
 
-[About educator roles](about-educator-roles.md) explains what each role is.
+[About educator roles](about-educator-roles.md) explains what each role is. The list also shows
+any custom role your site has that can see learners. See [About custom roles](about-custom-roles.md).
 
 ## Steps
 
