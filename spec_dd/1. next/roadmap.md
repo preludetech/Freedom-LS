@@ -16,12 +16,12 @@ Priority: 🔴 High · 🟠 Medium · 🟡 Low · ⚪ Priority not set
 - 🔴 High · `sacaa-compliance-assessment-controls-5-test-disturbance` (SACAA compliance)
 - 🔴 High · `sacaa-compliance-assessment-controls-6-minimum-learning-time` (SACAA compliance)
 - 🔴 High · `sacaa-compliance-assessment-controls-7-course-restart` (SACAA compliance)
+- 🔴 High · `extract_panels_framework-6-claude-plugin` (Panel framework extraction)
 
 ### Ready to start
 
 - 🔴 High · `deactivated-learner-self-registration` (Educator interface)
 - 🔴 High · `sacaa-compliance-assessment-controls-8-educator-attempt-status` (SACAA compliance)
-- 🔴 High · `extract_panels_framework-6-claude-plugin` (Panel framework extraction)
 - 🔴 High · `learner-public-profile-2-profile-and-page` (Learner public profiles)
 - 🔴 High · `multi-step-course-applications-2-reviewers-and-inbox` (Multi-step course applications)
 - 🔴 High · `multi-step-course-applications-4-reopen-form` (Multi-step course applications)
@@ -180,9 +180,9 @@ Priority: 🔴 High
 
 The panel framework moves into its own installable package, because another Django project needs it. Parent: `extract_panels_framework`.
 
-### Ready to start
+### In progress
 
-- `extract_panels_framework-6-claude-plugin` — **ready** — A generic `panel-framework` Claude Code plugin and developer doc in the package repo. `fls-dev` keeps only a pointer.
+- `extract_panels_framework-6-claude-plugin` — **in progress** — A generic `panel-framework` Claude Code plugin and developer doc in the package repo. `fls-dev` keeps only a pointer.
 
 ![Panel framework extraction](roadmap_diagrams/panel-framework-extraction.svg)
 
