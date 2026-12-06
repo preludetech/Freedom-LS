@@ -25,7 +25,7 @@ Administrator
 ## What a custom role is
 
 Every site starts with the standard roles described in
-[About educator roles](about-educator-roles.md). Your site can also have roles of its own, such
+[About educator roles](../educator/about-educator-roles.md). Your site can also have roles of its own, such
 as a **Senior Teaching Assistant** or a **Guest Reviewer**. Each site has its own set, so a role
 added for one site does not appear on another.
 
@@ -87,6 +87,6 @@ cohort it covers that cohort's learners, on an organisation it covers every coho
 
 ## Related pages
 
-- [About educator roles](about-educator-roles.md)
+- [About educator roles](../educator/about-educator-roles.md)
 - [How to choose who learners can message](choose-who-learners-can-message.md)
 - [Administrator pages](index.md)

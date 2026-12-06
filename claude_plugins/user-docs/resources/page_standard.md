@@ -95,6 +95,10 @@ its steps, in a section headed for what is chosen, such as `## What the settings
    options, roles or levels: one row each, with what it allows.
 5. **Related pages**: the task pages that rely on this page.
 
+A concept page goes in the folder of the audience that does what it explains: the people who
+make the choice it informs, on the screen where they make it. That can differ from the audience of
+the flow that first links it. A page for another audience links it across folders.
+
 A concept page has no steps. A screenshot is optional, and follows the image and caption layout
 above.
 
