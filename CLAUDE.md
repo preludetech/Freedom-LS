@@ -86,32 +86,17 @@ If you are told not to implement a feature immediately then that does not mean t
 
 ## Plugins
 
-`claude_plugins/django-stack` (`ds`), `claude_plugins/sdd`, `claude_plugins/productivity`,
-`claude_plugins/extracted-packages` (`xpkg`) and `claude_plugins/plugin-base` are generic. They stay generic: no FLS name, path, app
-or value goes into them, ever. A project value reaches them only through their per-project
-configuration: `.claude/ds/config.md`, `.claude/sdd/config.md`, `.claude/xpkg/config.md`, or a
-`[tool.*]` table in `pyproject.toml`. FLS-specific content lives in `claude_plugins/fls-dev`, the overlay on `ds`. A
-spec or plan that asks a generic plugin to carry project knowledge is wrong, and the spec review,
-plan review and structure review reject it.
+When creating or editing a plugin, follow `Skill(plugin-base:plugin-writing)`.
 
-A plugin never depends on how Claude Code was started. No plugin file reads, checks, creates or
-edits `claude.sh`, or checks how any plugin was loaded. A plugin finds its own files
-through `${CLAUDE_PLUGIN_ROOT}` or a key in its own `config.md`.
-`tests/test_plugins_ignore_the_launcher.py` enforces the first rule.
+All plugins in `claude_plugins/` are generic except `fls-dev`: FLS names, paths and values go in
+`fls-dev` or a plugin's `.claude/<plugin>/config.md`.
 
-Every plugin is initialised by `/plugin-base:init <plugin>`, and a plugin's own `init` command only
-calls it. A plugin says what it needs in `templates/` (`settings.json`, `config.md`,
-`config.local.md`, `gitignore`), puts its checks in `resources/init_checks.md` and its own steps in
-`resources/init_steps.md`. Init creates or fixes what is missing instead of stopping.
-`Skill(plugin-base:plugin-writing)` holds the rules.
-
-`sdd` is copied into projects that share none of our tools. It names no test runner, test command,
-language tool, framework, CI service or other plugin's path. It reaches each of those through a
-hook key in `.claude/sdd/config.md` that points at a file another plugin or the project owns.
-Running tests is the `Test runner` hook: `sdd` passes a request (`change`, `everything`,
-`before landing`, `one test`, `failed`) and reads back one line. How tests are selected, run,
-recorded or sent to CI belongs in `ds`. `tests/test_sdd_portability.py` fails on a tool name in
-`claude_plugins/sdd`; fix the file, never add an exception to get a pass.
+- `ds`: Django, HTMX, Tailwind, testing and Playwright work in any project
+- `fls-dev`: the FLS-specific layer over `ds`
+- `sdd`: ideas, specs, plans, implementation, QA and worktrees
+- `xpkg`: code that lives in an extracted package
+- `productivity`: writing prose or agent docs
+- `plugin-base`: initialising or writing a plugin
 
 ## Extracted packages
 
