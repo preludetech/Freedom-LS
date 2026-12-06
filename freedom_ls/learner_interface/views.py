@@ -126,6 +126,7 @@ from freedom_ls.learner_progress.attempts import (
     finalise_stale_incomplete,
     get_latest_incomplete,
     get_open_course_form_attempt,
+    latest_sitting_was_disturbed,
     sittings_at_placement,
     start_attempt,
     start_refusal,
@@ -1941,6 +1942,18 @@ def view_course_item(request, course_slug, index):
     )
     if blocked is not None:
         return blocked
+    # A sitting a disturbance ended is explained on the results page, so every
+    # visit to the item lands there until a new sitting is started.
+    if (
+        isinstance(current_item, Form)
+        and course_progress is not None
+        and latest_sitting_was_disturbed(course_progress, current_collection_item)
+    ):
+        return redirect(
+            "learner_interface:course_form_complete",
+            course_slug=course.slug,
+            index=index,
+        )
 
     total = len(viewable_items)
     is_last_item = index >= total

@@ -941,7 +941,8 @@ def test_signing_out_or_coming_back_late_fails_a_sitting_under_a_disturbance_rul
     """A learner sits an auto-fail quiz and leaves it twice.
 
     - The start page states the rule.
-    - Signing out mid-sitting fails it: the next sign-in finds results with a note and 0.
+    - Signing out mid-sitting fails it: opening the quiz after the next sign-in lands on
+      results with a note and 0.
     - Returning after the presence timeout fails the retry as away.
     """
     page = logged_in_page
@@ -959,9 +960,9 @@ def test_signing_out_or_coming_back_late_fails_a_sitting_under_a_disturbance_rul
     page.get_by_role("button", name="Sign Out").click()
     expect(page).not_to_have_url(re.compile(r"/logout/"))
     sign_in(page, live_server, logged_in_user)
-    page.goto(results_url)
+    page.goto(quiz_url)
 
-    expect(page).to_have_url(re.compile(r"/complete$"))
+    expect(page).to_have_url(results_url)
     expect(page.get_by_test_id("disturbance-note")).to_contain_text("You signed out")
     expect(page.get_by_test_id("quiz-percentage")).to_have_text("0%")
 
@@ -970,8 +971,8 @@ def test_signing_out_or_coming_back_late_fails_a_sitting_under_a_disturbance_rul
     FormProgress.objects.filter(user=logged_in_user).update(
         completed_time=timezone.now() - timedelta(minutes=30)
     )
-    page.goto(quiz_url)
-    page.get_by_test_id("try-again-button").click()
+    page.goto(results_url)
+    page.get_by_role("link", name="Retry quiz").click()
     expect(page).to_have_url(re.compile(r"/fill_form/1$"))
     long_ago = timezone.now() - timedelta(minutes=10)
     CourseFormAttempt.objects.filter(

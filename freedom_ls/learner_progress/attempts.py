@@ -428,6 +428,24 @@ def sittings_at_placement(
     )
 
 
+def latest_sitting_was_disturbed(
+    course_progress: CourseProgress,
+    collection_item: ContentCollectionItem,
+) -> bool:
+    """Whether the learner's newest sitting at this placement is finished and
+    was ended by a disturbance. False while a sitting is open, because an open
+    sitting is newer than any finished one."""
+    return bool(
+        FormProgress.objects.filter(
+            course_attempt__course_progress=course_progress,
+            course_attempt__collection_item=collection_item,
+        )
+        .order_by("-start_time")
+        .values_list("disturbance_kind", flat=True)[:1]
+        .first()
+    )
+
+
 def completed_attempts(
     course_progress: CourseProgress,
     collection_item: ContentCollectionItem,
