@@ -1,7 +1,8 @@
 """No plugin depends on how Claude Code was started.
 
-A plugin that is running is loaded. Its files never read, check, create or edit the project's
-launcher script, so the launcher can be renamed or deleted and the plugins loaded another way.
+A plugin that is running is loaded. Its files never name a project's launcher script, so the
+launcher can be renamed or deleted and the plugins loaded another way. Init adds a plugin to a
+launcher only by following what the project already does, without naming it.
 """
 
 from __future__ import annotations
