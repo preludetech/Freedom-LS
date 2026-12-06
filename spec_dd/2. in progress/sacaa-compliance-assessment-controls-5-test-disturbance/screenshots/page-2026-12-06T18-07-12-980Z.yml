@@ -1,0 +1,49 @@
+- generic [ref=f24e1]:
+  - generic:
+    - status
+    - alert
+  - main [ref=f24e2]:
+    - alert [ref=f24e3]
+    - generic [ref=f24e4]:
+      - generic [ref=f24e5]:
+        - generic [ref=f24e6]:
+          - generic [ref=f24e7]:
+            - button "Exit test" [ref=f24e8]
+            - dialog [ref=f24e56]:
+              - generic [ref=f24e59]:
+                - generic [ref=f24e60]:
+                  - heading "Leave the test?" [level=3] [ref=f24e61]
+                  - button "Close dialog" [active] [ref=f24e62]
+                - paragraph [ref=f24e66]: Leaving now will submit your answers and score your attempt. You won't be able to change your answers afterwards.
+                - generic [ref=f24e67]:
+                  - button "Keep going" [ref=f24e68] [cursor=pointer]
+                  - button "Leave and submit" [ref=f24e69] [cursor=pointer]
+          - heading "Alias quiz" [level=2] [ref=f24e11]
+          - generic [ref=f24e12]: 0 of 2 answered
+        - generic [ref=f24e14]:
+          - generic [ref=f24e15]: Page 1 of 2
+          - navigation "Form pages" [ref=f24e19]:
+            - link "Page 1 (current)" [ref=f24e20] [cursor=pointer]:
+              - /url: /courses/qa-disturbance-quizzes/2/fill_form/1
+            - generic "Page 2 (not yet accessible)" [ref=f24e21]
+      - generic [ref=f24e23]:
+        - generic [ref=f24e24]:
+          - heading "Alias quiz — Page 1 of 2" [level=1] [ref=f24e25]
+          - generic [ref=f24e26]: Page 1 of 2
+          - heading "First page" [level=2] [ref=f24e28]
+        - group "1. Is this the first page of the quiz? (required)" [ref=f24e30]:
+          - generic [ref=f24e31]:
+            - generic [ref=f24e32]: "1."
+            - paragraph [ref=f24e33]: Is this the first page of the quiz?
+            - text: "*"
+            - generic [ref=f24e34]: (required)
+          - generic [ref=f24e35]:
+            - generic [ref=f24e36] [cursor=pointer]:
+              - radio "Yes" [ref=f24e37]
+              - generic [ref=f24e40]: "Yes"
+            - generic [ref=f24e41] [cursor=pointer]:
+              - radio "No" [ref=f24e42]
+              - generic [ref=f24e45]: "No"
+      - button "Next" [ref=f24e50] [cursor=pointer]
+  - generic [ref=f24e53] [cursor=pointer]: sacaa-compliance-assessment-controls-5-test-disturbance
+  - generic "Show toolbar" [ref=f24e55]: DJDT

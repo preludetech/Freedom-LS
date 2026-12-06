@@ -1,0 +1,217 @@
+- generic [ref=f78e1]:
+  - banner [ref=f78e2]:
+    - link [ref=f78e3] [cursor=pointer]:
+      - /url: /
+      - img "FirstClass" [ref=f78e4]
+      - heading "FirstClass" [level=1] [ref=f78e5]
+    - navigation [ref=f78e6]:
+      - generic [ref=f78e7]:
+        - generic [ref=f78e8]:
+          - button "Notifications, 3 new" [ref=f78e9]
+          - status:
+            - generic [ref=f78e13]: Notifications, 3 new
+            - generic [aria-hidden] [ref=f78e14]: "3"
+        - button "Open user menu for demodev@email.com" [ref=f78e16] [cursor=pointer]:
+          - generic [ref=f78e17]:
+            - generic [ref=f78e18]: Open user menu for demodev@email.com
+            - generic [aria-hidden] [ref=f78e19]: DE
+  - generic:
+    - status
+    - alert
+  - main [ref=f78e20]:
+    - generic [ref=f78e22]:
+      - dialog "Navigation" [ref=f78e23]:
+        - generic [ref=f78e25]:
+          - generic [ref=f78e26]:
+            - paragraph [ref=f78e27]: Organisation
+            - button "Switch organisation" [ref=f78e29] [cursor=pointer]:
+              - generic [aria-hidden] [ref=f78e30]: D
+              - generic "DemoDev" [ref=f78e31]
+          - navigation "Sections" [ref=f78e34]:
+            - heading "Teaching" [level=2] [ref=f78e35]
+            - list [ref=f78e36]:
+              - listitem [ref=f78e37]:
+                - link "Dashboard" [ref=f78e38] [cursor=pointer]:
+                  - /url: /educator/organisations/demodev/dashboard
+              - listitem [ref=f78e43]:
+                - link "Cohorts" [ref=f78e44] [cursor=pointer]:
+                  - /url: /educator/organisations/demodev/cohorts
+              - listitem [ref=f78e49]:
+                - link "Learners" [ref=f78e50] [cursor=pointer]:
+                  - /url: /educator/organisations/demodev/learners
+              - listitem [ref=f78e55]:
+                - link "Courses" [ref=f78e56] [cursor=pointer]:
+                  - /url: /educator/organisations/demodev/courses
+            - heading "Administration" [level=2] [ref=f78e61]
+            - list [ref=f78e62]:
+              - listitem [ref=f78e63]:
+                - link "Staff" [ref=f78e64] [cursor=pointer]:
+                  - /url: /educator/organisations/demodev/staff
+              - listitem [ref=f78e69]:
+                - link "Audit log" [ref=f78e70] [cursor=pointer]:
+                  - /url: /educator/organisations/demodev/audit-log
+          - generic [ref=f78e75]:
+            - generic [ref=f78e77]:
+              - generic [aria-hidden] [ref=f78e78]: DE
+              - generic [ref=f78e79]: demodev@email.com
+            - link "Account settings" [ref=f78e81] [cursor=pointer]:
+              - /url: /accounts/profile/
+      - generic [ref=f78e86]:
+        - navigation "Back" [ref=f78e88]:
+          - link "Cohorts" [ref=f78e89] [cursor=pointer]:
+            - /url: /educator/organisations/demodev/cohorts
+        - generic [ref=f78e93]:
+          - generic [ref=f78e95]:
+            - heading "QA disturbance cohort" [level=1] [ref=f78e100]
+            - navigation "Cohort sections" [ref=f78e101]:
+              - list [ref=f78e102]:
+                - listitem [ref=f78e103]:
+                  - link "Overview" [ref=f78e104] [cursor=pointer]:
+                    - /url: /educator/organisations/demodev/cohorts/a840466c-0101-44da-804e-2fc079bd409c/__tabs/overview
+                - listitem [ref=f78e105]:
+                  - link "Learners 1" [ref=f78e106] [cursor=pointer]:
+                    - /url: /educator/organisations/demodev/cohorts/a840466c-0101-44da-804e-2fc079bd409c/__tabs/learners
+                    - text: Learners
+                    - generic [ref=f78e107]: "1"
+                - listitem [ref=f78e108]:
+                  - link "Courses 1" [ref=f78e109] [cursor=pointer]:
+                    - /url: /educator/organisations/demodev/cohorts/a840466c-0101-44da-804e-2fc079bd409c/__tabs/courses
+                    - text: Courses
+                    - generic [ref=f78e110]: "1"
+                - listitem [ref=f78e111]:
+                  - link "Report" [ref=f78e112] [cursor=pointer]:
+                    - /url: /educator/organisations/demodev/cohorts/a840466c-0101-44da-804e-2fc079bd409c/__tabs/report
+                - listitem [ref=f78e113]:
+                  - link "Settings" [ref=f78e114] [cursor=pointer]:
+                    - /url: /educator/organisations/demodev/cohorts/a840466c-0101-44da-804e-2fc079bd409c/__tabs/settings
+                - listitem [ref=f78e115]:
+                  - link "History" [ref=f78e116] [cursor=pointer]:
+                    - /url: /educator/organisations/demodev/cohorts/a840466c-0101-44da-804e-2fc079bd409c/__tabs/history
+          - generic [ref=f78e120]:
+            - generic [ref=f78e122]:
+              - generic [ref=f78e123]:
+                - heading "Downloads" [level=2] [ref=f78e125]
+                - button "Generate report" [active] [ref=f78e128] [cursor=pointer]
+              - region "Generated reports" [ref=f78e182]:
+                - table [ref=f78e183]:
+                  - caption [ref=f78e184]: Generated reports
+                  - rowgroup [ref=f78e185]:
+                    - row [ref=f78e186]:
+                      - columnheader "Generated" [ref=f78e187]
+                      - columnheader "By" [ref=f78e188]
+                      - columnheader "Download" [ref=f78e189]
+                  - rowgroup [ref=f78e191]:
+                    - row [ref=f78e192]:
+                      - cell "6 Dec 2026, 18:19" [ref=f78e193]:
+                        - time [ref=f78e194]:
+                          - generic [ref=f78e195]: 6 Dec 2026,
+                          - generic [ref=f78e196]: 18:19
+                      - cell "demodev@email.com" [ref=f78e197]
+                      - cell [ref=f78e198]:
+                        - link "Download the report generated 6 Dec 2026, 18:19" [ref=f78e199] [cursor=pointer]:
+                          - /url: /educator/organisations/demodev/cohorts/a840466c-0101-44da-804e-2fc079bd409c/reports/bc50490a-c8d3-41cd-a1df-275b9a242fe2/download/
+                          - text: Download
+                    - row [ref=f78e203]:
+                      - cell "5 Dec 2026, 13:04" [ref=f78e204]:
+                        - time [ref=f78e205]:
+                          - generic [ref=f78e206]: 5 Dec 2026,
+                          - generic [ref=f78e207]: 13:04
+                      - cell "demodev@email.com" [ref=f78e208]
+                      - cell [ref=f78e209]:
+                        - link "Download the report generated 5 Dec 2026, 13:04" [ref=f78e210] [cursor=pointer]:
+                          - /url: /educator/organisations/demodev/cohorts/a840466c-0101-44da-804e-2fc079bd409c/reports/b794fdbc-24c1-42e7-911b-55a87ccf3d20/download/
+                          - text: Download
+            - generic [ref=f78e154]:
+              - heading "Cohort report" [level=2] [ref=f78e157]
+              - generic [ref=f78e215]:
+                - generic [ref=f78e216]:
+                  - paragraph [ref=f78e217]:
+                    - text: Figures as of
+                    - time [ref=f78e218]:
+                      - generic [ref=f78e219]: 6 Dec 2026,
+                      - generic [ref=f78e220]: 18:19
+                  - button "Refresh" [ref=f78e221] [cursor=pointer]
+                - region [ref=f78e222]:
+                  - heading "Cohort at a glance" [level=3] [ref=f78e223]
+                  - generic [ref=f78e224]:
+                    - generic [ref=f78e225]:
+                      - term [ref=f78e226]: Learners in cohort
+                      - definition [ref=f78e227]: "1"
+                    - generic [ref=f78e228]:
+                      - term [ref=f78e229]: Median completion
+                      - definition [ref=f78e230]: 67%
+                    - generic [ref=f78e231]:
+                      - term [ref=f78e232]: Not started
+                      - definition [ref=f78e233]: "0"
+                    - generic [ref=f78e234]:
+                      - term [ref=f78e235]: Completed everything
+                      - definition [ref=f78e236]: "0"
+                - region [ref=f78e237]:
+                  - heading "Learners needing attention" [level=3] [ref=f78e238]
+                  - list [ref=f78e239]:
+                    - listitem [ref=f78e240]:
+                      - generic [ref=f78e241]:
+                        - link "demodev@email.com" [ref=f78e246] [cursor=pointer]:
+                          - /url: /educator/organisations/demodev/learners/a620debf-f72f-4d72-aa0f-aba99b7d28cb
+                          - generic [ref=f78e247]:
+                            - generic [aria-hidden] [ref=f78e248]: D
+                            - generic [ref=f78e249]: demodev@email.com
+                        - generic [ref=f78e252]:
+                          - generic [ref=f78e253]: In progress
+                          - generic [ref=f78e254]: Failed most recent quiz
+                - region [ref=f78e255]:
+                  - heading "Summary of learner progress" [level=3] [ref=f78e256]
+                  - region [ref=f78e258]:
+                    - heading "Functionality Demo - presence rule" [level=4] [ref=f78e259]
+                    - region "Functionality Demo - presence rule" [ref=f78e260]:
+                      - table [ref=f78e261]:
+                        - caption [ref=f78e262]: Functionality Demo - presence rule
+                        - rowgroup [ref=f78e263]:
+                          - row [ref=f78e264]:
+                            - columnheader "Learner" [ref=f78e265]
+                            - columnheader "Status" [ref=f78e266]
+                            - columnheader "Completion" [ref=f78e267]
+                            - columnheader "Last item completed" [ref=f78e268]
+                            - columnheader "When" [ref=f78e269]
+                            - columnheader "PQ" [ref=f78e270]
+                            - columnheader "DQ" [ref=f78e271]
+                        - rowgroup [ref=f78e272]:
+                          - row [ref=f78e273]:
+                            - rowheader [ref=f78e274]:
+                              - link "demodev@email.com" [ref=f78e277] [cursor=pointer]:
+                                - /url: /educator/organisations/demodev/learners/a620debf-f72f-4d72-aa0f-aba99b7d28cb
+                                - generic [ref=f78e278]:
+                                  - generic [aria-hidden] [ref=f78e279]: D
+                                  - generic [ref=f78e280]: demodev@email.com
+                            - cell "In progress" [ref=f78e282]
+                            - cell "67 67% 4 of 6 items" [ref=f78e284]:
+                              - generic [ref=f78e285]:
+                                - progressbar "demodev@email.com completion" [ref=f78e286]: 67%
+                                - generic [ref=f78e287]: 67%
+                              - text: 4 of 6 items
+                            - cell "Disturbance quiz" [ref=f78e288]
+                            - cell [ref=f78e289]:
+                              - time [ref=f78e290]: 6 Dec 2026
+                            - cell "100% Passed ×1" [ref=f78e291]:
+                              - text: 100%
+                              - generic [ref=f78e292]: Passed
+                              - text: ×1
+                            - cell "0% Failed ×6" [ref=f78e293]:
+                              - text: 0%
+                              - generic [ref=f78e294]: Failed
+                              - text: ×6
+                    - paragraph [ref=f78e295]: PQ = Presence quiz · DQ = Disturbance quiz
+                    - paragraph [ref=f78e296]: Score is the latest attempt · ×n is the number of attempts · quiz columns follow course order.
+                - region [ref=f78e297]:
+                  - heading "Quiz confusions across the cohort" [level=3] [ref=f78e298]
+                  - paragraph [ref=f78e301]: No quiz in this report has any incorrect answers to analyse.
+  - contentinfo [ref=f78e172]:
+    - generic [ref=f78e173]:
+      - paragraph [ref=f78e174]: © 2026 FirstClass
+      - navigation "Legal" [ref=f78e175]:
+        - link "Terms and Conditions" [ref=f78e176] [cursor=pointer]:
+          - /url: /accounts/legal/terms/
+        - link "Privacy Policy" [ref=f78e177] [cursor=pointer]:
+          - /url: /accounts/legal/privacy/
+  - generic [ref=f78e178] [cursor=pointer]: sacaa-compliance-assessment-controls-5-test-disturbance
+  - generic "Show toolbar" [ref=f78e180]: DJDT

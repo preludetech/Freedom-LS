@@ -1,0 +1,119 @@
+- generic [active] [ref=f118e1]:
+  - banner [ref=f118e2]:
+    - link [ref=f118e3] [cursor=pointer]:
+      - /url: /
+      - img "FirstClass" [ref=f118e4]
+      - heading "FirstClass" [level=1] [ref=f118e5]
+    - navigation [ref=f118e6]:
+      - generic [ref=f118e7]:
+        - generic [ref=f118e8]:
+          - button "Notifications, 3 new" [ref=f118e9]
+          - status:
+            - generic [ref=f118e13]: Notifications, 3 new
+            - generic [aria-hidden] [ref=f118e14]: "3"
+        - button "Open user menu for demodev@email.com" [ref=f118e16] [cursor=pointer]:
+          - generic [ref=f118e17]:
+            - generic [ref=f118e18]: Open user menu for demodev@email.com
+            - generic [aria-hidden] [ref=f118e19]: DE
+  - generic:
+    - status:
+      - generic [ref=f118e20]:
+        - paragraph [ref=f118e25]: Successfully signed in as demodev@email.com.
+        - button "Dismiss notification" [ref=f118e26]
+    - alert
+  - main [ref=f118e29]:
+    - generic [ref=f118e31]:
+      - dialog "Course outline" [ref=f118e32]:
+        - generic [ref=f118e35]:
+          - generic [ref=f118e36]:
+            - paragraph [ref=f118e37]: Course outline
+            - paragraph [ref=f118e38]: Functionality Demo - presence rule
+            - generic [ref=f118e40]:
+              - progressbar "Progress for Functionality Demo - presence rule" [ref=f118e41]: 67%
+              - generic [ref=f118e42]: 67% complete
+          - navigation "Course outline" [ref=f118e43]:
+            - list [ref=f118e44]:
+              - listitem [ref=f118e45]:
+                - generic [ref=f118e46]:
+                  - generic [ref=f118e47]: "1."
+                  - generic [ref=f118e48]: Completed
+                  - link "Start here" [ref=f118e53] [cursor=pointer]:
+                    - /url: /courses/functionality-demo-presence-rule/1/
+              - listitem [ref=f118e54]:
+                - button "2. Needs retry Enforced part" [expanded] [ref=f118e55] [cursor=pointer]:
+                  - generic [ref=f118e56]:
+                    - generic [ref=f118e57]: "2."
+                    - generic [ref=f118e58]: Needs retry
+                    - generic [ref=f118e62]: Enforced part
+                - list [ref=f118e68]:
+                  - listitem [ref=f118e69]:
+                    - generic [ref=f118e70]:
+                      - generic [ref=f118e71]: "2.1"
+                      - generic [ref=f118e72]: Completed
+                      - link "Inherits the part rule" [ref=f118e77] [cursor=pointer]:
+                        - /url: /courses/functionality-demo-presence-rule/2/
+                  - listitem [ref=f118e78]:
+                    - generic [ref=f118e79]:
+                      - generic [ref=f118e80]: "2.2"
+                      - generic [ref=f118e81]: Completed
+                      - link "Rule switched off" [ref=f118e86] [cursor=pointer]:
+                        - /url: /courses/functionality-demo-presence-rule/3/
+                  - listitem [ref=f118e87]:
+                    - generic [ref=f118e88]:
+                      - generic [ref=f118e89]: "2.3"
+                      - generic [ref=f118e90]: Completed
+                      - link "Presence quiz" [ref=f118e95] [cursor=pointer]:
+                        - /url: /courses/functionality-demo-presence-rule/4/
+                  - listitem [ref=f118e96]:
+                    - generic [ref=f118e97]:
+                      - generic [ref=f118e98]: "2.4"
+                      - generic [ref=f118e99]: Needs retry
+                      - generic [ref=f118e103]: Disturbance quiz
+              - listitem [ref=f118e104]:
+                - generic [ref=f118e105]:
+                  - generic [ref=f118e106]: "3."
+                  - generic [ref=f118e107]: Locked
+                  - generic [ref=f118e111]: No rule here
+      - generic [ref=f118e112]:
+        - navigation "Breadcrumb" [ref=f118e117]:
+          - list [ref=f118e118]:
+            - listitem [ref=f118e119]:
+              - link "Functionality Demo - presence rule" [ref=f118e120] [cursor=pointer]:
+                - /url: /courses/functionality-demo-presence-rule/detail/
+            - listitem [ref=f118e121]:
+              - generic [aria-hidden] [ref=f118e122]: ">"
+              - link "Enforced part" [ref=f118e123] [cursor=pointer]:
+                - /url: /courses/functionality-demo-presence-rule/2/
+            - listitem [ref=f118e124]:
+              - generic [aria-hidden] [ref=f118e125]: ">"
+              - generic "Disturbance quiz" [ref=f118e126]
+        - generic [ref=f118e127]:
+          - generic [ref=f118e130]:
+            - heading "Quiz not passed" [level=1] [ref=f118e133]
+            - paragraph [ref=f118e134]: You need 50% to pass. Review the material and try again.
+            - paragraph [ref=f118e135]:
+              - text: There was no activity on the quiz for 2 minutes 30 seconds, so it ended at
+              - time [ref=f118e136]:
+                - generic [ref=f118e137]: 6 Dec 2026,
+                - generic [ref=f118e138]: 18:30
+              - text: . Your attempt was failed with a score of 0.
+          - generic [ref=f118e140]:
+            - generic [ref=f118e141]: 0%
+            - generic [ref=f118e147]:
+              - generic [ref=f118e148]: 0 / 2
+              - generic [ref=f118e149]: correct
+          - generic [ref=f118e150]:
+            - link "Previous" [ref=f118e152] [cursor=pointer]:
+              - /url: /courses/functionality-demo-presence-rule/4/
+            - link "Retry quiz" [ref=f118e156] [cursor=pointer]:
+              - /url: /courses/functionality-demo-presence-rule/5/start_form
+  - contentinfo [ref=f118e160]:
+    - generic [ref=f118e161]:
+      - paragraph [ref=f118e162]: © 2026 FirstClass
+      - navigation "Legal" [ref=f118e163]:
+        - link "Terms and Conditions" [ref=f118e164] [cursor=pointer]:
+          - /url: /accounts/legal/terms/
+        - link "Privacy Policy" [ref=f118e165] [cursor=pointer]:
+          - /url: /accounts/legal/privacy/
+  - generic [ref=f118e166] [cursor=pointer]: sacaa-compliance-assessment-controls-5-test-disturbance
+  - generic "Show toolbar" [ref=f118e168]: DJDT

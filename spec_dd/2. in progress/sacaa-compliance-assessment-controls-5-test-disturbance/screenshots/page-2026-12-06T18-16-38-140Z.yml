@@ -1,0 +1,39 @@
+- generic [ref=f61e1]:
+  - generic:
+    - status
+    - alert
+  - main [ref=f61e2]:
+    - alert [ref=f61e3]
+    - generic [ref=f61e4]:
+      - generic [ref=f61e5]:
+        - generic [ref=f61e6]:
+          - button "Exit test" [ref=f61e8]
+          - heading "Limited auto-fail quiz" [level=2] [ref=f61e11]
+          - generic [ref=f61e12]: 0 of 2 answered
+        - generic [ref=f61e14]:
+          - generic [ref=f61e15]: Page 1 of 2
+          - navigation "Form pages" [ref=f61e19]:
+            - link "Page 1 (current)" [ref=f61e20] [cursor=pointer]:
+              - /url: /courses/qa-disturbance-quizzes/3/fill_form/1
+            - generic "Page 2 (not yet accessible)" [ref=f61e21]
+      - generic [ref=f61e23]:
+        - generic [ref=f61e24]:
+          - heading "Limited auto-fail quiz — Page 1 of 2" [level=1] [ref=f61e25]
+          - generic [ref=f61e26]: Page 1 of 2
+          - heading "First page" [active] [level=2] [ref=f61e28]
+        - group "1. Is this the first page of the quiz? (required)" [ref=f61e30]:
+          - generic [ref=f61e31]:
+            - generic [ref=f61e32]: "1."
+            - paragraph [ref=f61e33]: Is this the first page of the quiz?
+            - text: "*"
+            - generic [ref=f61e34]: (required)
+          - generic [ref=f61e35]:
+            - generic [ref=f61e36] [cursor=pointer]:
+              - radio "Yes" [ref=f61e37]
+              - generic [ref=f61e40]: "Yes"
+            - generic [ref=f61e41] [cursor=pointer]:
+              - radio "No" [ref=f61e42]
+              - generic [ref=f61e45]: "No"
+      - button "Next" [ref=f61e50] [cursor=pointer]
+  - generic [ref=f61e53] [cursor=pointer]: sacaa-compliance-assessment-controls-5-test-disturbance
+  - generic "Show toolbar" [ref=f61e55]: DJDT

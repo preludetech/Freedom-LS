@@ -1,0 +1,309 @@
+- generic [ref=f12e1]:
+  - banner [ref=f12e2]:
+    - link [ref=f12e3] [cursor=pointer]:
+      - /url: /
+      - img "FirstClass" [ref=f12e4]
+      - heading "FirstClass" [level=1] [ref=f12e5]
+    - navigation [ref=f12e6]:
+      - generic [ref=f12e7]:
+        - generic [ref=f12e8]:
+          - button "Notifications, 3 new" [ref=f12e9]
+          - status:
+            - generic [ref=f12e13]: Notifications, 3 new
+            - generic [aria-hidden] [ref=f12e14]: "3"
+        - generic [ref=f12e15]:
+          - button "Open user menu for demodev@email.com" [expanded] [active] [ref=f12e16] [cursor=pointer]:
+            - generic [ref=f12e17]:
+              - generic [ref=f12e18]: Open user menu for demodev@email.com
+              - generic [aria-hidden] [ref=f12e19]: DE
+          - menu "User menu" [ref=f12e486]:
+            - menuitem "Account" [ref=f12e487] [cursor=pointer]
+            - menuitem "Educator Interface" [ref=f12e488] [cursor=pointer]
+            - menuitem "Admin Panel" [ref=f12e489] [cursor=pointer]
+            - menuitem "Sign Out" [ref=f12e490] [cursor=pointer]
+  - generic:
+    - status
+    - alert
+  - main [ref=f12e20]:
+    - generic [ref=f12e22]:
+      - generic [ref=f12e23]:
+        - paragraph [ref=f12e24]: Sunday, December 6, 2026
+        - heading "Welcome back, demodev@email.com" [level=1] [ref=f12e25]
+      - status [ref=f12e26]
+      - generic [ref=f12e28]:
+        - generic [ref=f12e29]:
+          - heading "In progress" [level=2] [ref=f12e31]
+          - generic [ref=f12e32]:
+            - generic [ref=f12e33]:
+              - generic [ref=f12e34]: 1 to 3 of 5
+              - navigation "In progress pages" [ref=f12e36]:
+                - link "Previous page" [disabled] [ref=f12e37] [cursor=pointer]
+                - link "Next page" [ref=f12e40] [cursor=pointer]:
+                  - /url: /?page_in-progress=2
+            - generic [ref=f12e43]:
+              - article [ref=f12e44]:
+                - generic [ref=f12e48]:
+                  - paragraph [ref=f12e50]: In progress
+                  - heading [level=3] [ref=f12e54]:
+                    - link "Functionality Demo - timed quiz" [ref=f12e55] [cursor=pointer]:
+                      - /url: /courses/functionality-demo-timed-quiz/
+                  - generic [ref=f12e56]:
+                    - generic [ref=f12e57]:
+                      - progressbar "Progress for Functionality Demo - timed quiz" [ref=f12e58]: 50%
+                      - generic [ref=f12e59]: 50%
+                    - link "Details for Functionality Demo - timed quiz" [ref=f12e62] [cursor=pointer]:
+                      - /url: /courses/functionality-demo-timed-quiz/detail/
+                      - text: Details
+                      - generic [ref=f12e63]: for Functionality Demo - timed quiz
+              - article [ref=f12e67]:
+                - generic [ref=f12e71]:
+                  - paragraph [ref=f12e73]: In progress
+                  - heading [level=3] [ref=f12e77]:
+                    - link "Functionality Demo - presence rule" [ref=f12e78] [cursor=pointer]:
+                      - /url: /courses/functionality-demo-presence-rule/5/
+                  - paragraph [ref=f12e79]: "Next up: Enforced part"
+                  - generic [ref=f12e80]:
+                    - generic [ref=f12e81]:
+                      - progressbar "Progress for Functionality Demo - presence rule" [ref=f12e82]: 67%
+                      - generic [ref=f12e83]: 67%
+                    - link "Details for Functionality Demo - presence rule" [ref=f12e86] [cursor=pointer]:
+                      - /url: /courses/functionality-demo-presence-rule/detail/
+                      - text: Details
+                      - generic [ref=f12e87]: for Functionality Demo - presence rule
+              - article [ref=f12e91]:
+                - generic [ref=f12e95]:
+                  - paragraph [ref=f12e97]: Registered
+                  - heading [level=3] [ref=f12e101]:
+                    - link "QA disturbance quizzes" [ref=f12e102] [cursor=pointer]:
+                      - /url: /courses/qa-disturbance-quizzes/1/
+                  - paragraph [ref=f12e103]: "Next up: Timed part"
+                  - generic [ref=f12e104]:
+                    - generic [ref=f12e105]:
+                      - progressbar "Progress for QA disturbance quizzes" [ref=f12e106]: 0%
+                      - generic [ref=f12e107]: 0%
+                    - link "Details for QA disturbance quizzes" [ref=f12e110] [cursor=pointer]:
+                      - /url: /courses/qa-disturbance-quizzes/detail/
+                      - text: Details
+                      - generic [ref=f12e111]: for QA disturbance quizzes
+        - generic [ref=f12e115]:
+          - generic [ref=f12e116]:
+            - heading "Start here" [level=2] [ref=f12e117]
+            - paragraph [ref=f12e118]: New to the platform? Begin with these.
+          - generic [ref=f12e119]:
+            - generic [ref=f12e120]:
+              - generic [ref=f12e121]: 1 to 3 of 3
+              - generic [ref=f12e122]:
+                - navigation "Start here pages" [ref=f12e123]:
+                  - link "Previous page" [disabled] [ref=f12e124] [cursor=pointer]
+                  - link "Next page" [disabled] [ref=f12e127] [cursor=pointer]
+                - link "Browse all courses" [ref=f12e130] [cursor=pointer]:
+                  - /url: /courses/
+            - generic [ref=f12e134]:
+              - article [ref=f12e135]:
+                - paragraph [ref=f12e139]:
+                  - generic [aria-hidden] [ref=f12e141]: NL
+                  - generic "Northwind Logistics" [ref=f12e142]
+                - generic [ref=f12e143]:
+                  - paragraph [ref=f12e145]: Not registered
+                  - heading [level=3] [ref=f12e148]:
+                    - link "Forklift Safety Basics" [ref=f12e149] [cursor=pointer]:
+                      - /url: /courses/forklift-safety-basics/detail/
+                  - link "Details for Forklift Safety Basics" [ref=f12e153] [cursor=pointer]:
+                    - /url: /courses/forklift-safety-basics/detail/
+                    - text: Details
+                    - generic [ref=f12e154]: for Forklift Safety Basics
+              - article [ref=f12e158]:
+                - generic [ref=f12e162]:
+                  - paragraph [ref=f12e164]: Not registered
+                  - heading [level=3] [ref=f12e167]:
+                    - link "Standard Markdown - Demo Finance" [ref=f12e168] [cursor=pointer]:
+                      - /url: /courses/standard-markdown-demo-finance/detail/
+                  - link "Details for Standard Markdown - Demo Finance" [ref=f12e172] [cursor=pointer]:
+                    - /url: /courses/standard-markdown-demo-finance/detail/
+                    - text: Details
+                    - generic [ref=f12e173]: for Standard Markdown - Demo Finance
+              - article [ref=f12e177]:
+                - paragraph [ref=f12e181]:
+                  - generic [aria-hidden] [ref=f12e183]: NL
+                  - generic "Northwind Logistics" [ref=f12e184]
+                - generic [ref=f12e185]:
+                  - paragraph [ref=f12e187]: Not registered
+                  - heading [level=3] [ref=f12e190]:
+                    - link "Workplace Safety Essentials" [ref=f12e191] [cursor=pointer]:
+                      - /url: /courses/workplace-safety-essentials-2/detail/
+                  - link "Details for Workplace Safety Essentials" [ref=f12e195] [cursor=pointer]:
+                    - /url: /courses/workplace-safety-essentials-2/detail/
+                    - text: Details
+                    - generic [ref=f12e196]: for Workplace Safety Essentials
+        - generic [ref=f12e200]:
+          - generic [ref=f12e201]:
+            - heading "Assessment" [level=2] [ref=f12e202]
+            - paragraph [ref=f12e203]: Courses that end in a graded quiz.
+          - generic [ref=f12e204]:
+            - generic [ref=f12e205]:
+              - generic [ref=f12e206]: 1 to 3 of 3
+              - generic [ref=f12e207]:
+                - navigation "Assessment pages" [ref=f12e208]:
+                  - link "Previous page" [disabled] [ref=f12e209] [cursor=pointer]
+                  - link "Next page" [disabled] [ref=f12e212] [cursor=pointer]
+                - link "Browse all courses" [ref=f12e215] [cursor=pointer]:
+                  - /url: /courses/
+            - generic [ref=f12e219]:
+              - article [ref=f12e220]:
+                - generic [ref=f12e224]:
+                  - paragraph [ref=f12e226]: Not registered
+                  - heading [level=3] [ref=f12e229]:
+                    - link "Functionality Demo - question pools" [ref=f12e230] [cursor=pointer]:
+                      - /url: /courses/functionality-demo-question-pools/detail/
+                  - link "Details for Functionality Demo - question pools" [ref=f12e234] [cursor=pointer]:
+                    - /url: /courses/functionality-demo-question-pools/detail/
+                    - text: Details
+                    - generic [ref=f12e235]: for Functionality Demo - question pools
+              - article [ref=f12e239]:
+                - generic [ref=f12e243]:
+                  - paragraph [ref=f12e245]: Not registered
+                  - heading [level=3] [ref=f12e248]:
+                    - link "Functionality Demo - quiz declaration" [ref=f12e249] [cursor=pointer]:
+                      - /url: /courses/functionality-demo-quiz-declaration/detail/
+                  - link "Details for Functionality Demo - quiz declaration" [ref=f12e253] [cursor=pointer]:
+                    - /url: /courses/functionality-demo-quiz-declaration/detail/
+                    - text: Details
+                    - generic [ref=f12e254]: for Functionality Demo - quiz declaration
+              - article [ref=f12e258]:
+                - generic [ref=f12e262]:
+                  - paragraph [ref=f12e264]: Not registered
+                  - heading [level=3] [ref=f12e267]:
+                    - link "Functionality Demo - shuffled quiz" [ref=f12e268] [cursor=pointer]:
+                      - /url: /courses/functionality-demo-shuffled-quiz/detail/
+                  - link "Details for Functionality Demo - shuffled quiz" [ref=f12e272] [cursor=pointer]:
+                    - /url: /courses/functionality-demo-shuffled-quiz/detail/
+                    - text: Details
+                    - generic [ref=f12e273]: for Functionality Demo - shuffled quiz
+        - generic [ref=f12e277]:
+          - generic [ref=f12e278]:
+            - heading "Pricing" [level=2] [ref=f12e279]
+            - paragraph [ref=f12e280]: One small course for each way a course can be priced.
+          - generic [ref=f12e281]:
+            - generic [ref=f12e282]:
+              - generic [ref=f12e283]: 1 to 3 of 7
+              - generic [ref=f12e284]:
+                - navigation "Pricing pages" [ref=f12e285]:
+                  - link "Previous page" [disabled] [ref=f12e286] [cursor=pointer]
+                  - link "Next page" [ref=f12e289] [cursor=pointer]:
+                    - /url: /?page_pricing-demo=2
+                - link "Browse all courses" [ref=f12e292] [cursor=pointer]:
+                  - /url: /courses/
+            - generic [ref=f12e296]:
+              - article [ref=f12e297]:
+                - generic [ref=f12e301]:
+                  - paragraph [ref=f12e303]: Not registered
+                  - heading [level=3] [ref=f12e306]:
+                    - 'link "Functionality Demo - Price: currency without cents" [ref=f12e307] [cursor=pointer]':
+                      - /url: /courses/functionality-demo-price-currency-without-cents/detail/
+                  - paragraph [ref=f12e308]: ¥15,000
+                  - 'link "Details for Functionality Demo - Price: currency without cents" [ref=f12e312] [cursor=pointer]':
+                    - /url: /courses/functionality-demo-price-currency-without-cents/detail/
+                    - text: Details
+                    - generic [ref=f12e313]: "for Functionality Demo - Price: currency without cents"
+              - article [ref=f12e317]:
+                - generic [ref=f12e321]:
+                  - paragraph [ref=f12e323]: Not registered
+                  - heading [level=3] [ref=f12e326]:
+                    - 'link "Functionality Demo - Price: expired sale" [ref=f12e327] [cursor=pointer]':
+                      - /url: /courses/functionality-demo-price-expired-sale/detail/
+                  - paragraph [ref=f12e328]: ZAR800.00
+                  - 'link "Details for Functionality Demo - Price: expired sale" [ref=f12e332] [cursor=pointer]':
+                    - /url: /courses/functionality-demo-price-expired-sale/detail/
+                    - text: Details
+                    - generic [ref=f12e333]: "for Functionality Demo - Price: expired sale"
+              - article [ref=f12e337]:
+                - generic [ref=f12e341]:
+                  - paragraph [ref=f12e343]: Not registered
+                  - heading [level=3] [ref=f12e346]:
+                    - 'link "Functionality Demo - Price: fixed" [ref=f12e347] [cursor=pointer]':
+                      - /url: /courses/functionality-demo-price-fixed/detail/
+                  - paragraph [ref=f12e348]: $250.00
+                  - 'link "Details for Functionality Demo - Price: fixed" [ref=f12e352] [cursor=pointer]':
+                    - /url: /courses/functionality-demo-price-fixed/detail/
+                    - text: Details
+                    - generic [ref=f12e353]: "for Functionality Demo - Price: fixed"
+        - generic [ref=f12e357]:
+          - heading "Available courses" [level=2] [ref=f12e359]
+          - generic [ref=f12e360]:
+            - generic [ref=f12e361]:
+              - generic [ref=f12e362]: 1 to 3 of 4
+              - generic [ref=f12e363]:
+                - navigation "Available courses pages" [ref=f12e364]:
+                  - link "Previous page" [disabled] [ref=f12e365] [cursor=pointer]
+                  - link "Next page" [ref=f12e368] [cursor=pointer]:
+                    - /url: /?page_available=2
+                - link "Browse all courses" [ref=f12e371] [cursor=pointer]:
+                  - /url: /courses/
+            - generic [ref=f12e375]:
+              - article [ref=f12e376]:
+                - generic [ref=f12e380]:
+                  - paragraph [ref=f12e382]: Not registered
+                  - heading [level=3] [ref=f12e385]:
+                    - link "Functionality Demo - Application gated course" [ref=f12e386] [cursor=pointer]:
+                      - /url: /courses/functionality-demo-application-gated-course/detail/
+                  - paragraph [ref=f12e387]:
+                    - generic [ref=f12e388]:
+                      - generic [ref=f12e389]: "Original price:"
+                      - text: ZAR1,499.00
+                      - generic [ref=f12e390]: "Now:"
+                      - text: ZAR999.00
+                  - link "Details for Functionality Demo - Application gated course" [ref=f12e394] [cursor=pointer]:
+                    - /url: /courses/functionality-demo-application-gated-course/detail/
+                    - text: Details
+                    - generic [ref=f12e395]: for Functionality Demo - Application gated course
+              - article [ref=f12e399]:
+                - generic [ref=f12e403]:
+                  - paragraph [ref=f12e405]: Not registered
+                  - heading [level=3] [ref=f12e408]:
+                    - link "Functionality Demo - Course Parts" [ref=f12e409] [cursor=pointer]:
+                      - /url: /courses/functionality-demo-course-parts/detail/
+                  - link "Details for Functionality Demo - Course Parts" [ref=f12e413] [cursor=pointer]:
+                    - /url: /courses/functionality-demo-course-parts/detail/
+                    - text: Details
+                    - generic [ref=f12e414]: for Functionality Demo - Course Parts
+              - article [ref=f12e418]:
+                - generic [ref=f12e422]:
+                  - paragraph [ref=f12e424]: Not registered
+                  - heading [level=3] [ref=f12e427]:
+                    - link "Functionality Demo - Per-placement Due Dates" [ref=f12e428] [cursor=pointer]:
+                      - /url: /courses/functionality-demo-per-placement-due-dates/detail/
+                  - link "Details for Functionality Demo - Per-placement Due Dates" [ref=f12e432] [cursor=pointer]:
+                    - /url: /courses/functionality-demo-per-placement-due-dates/detail/
+                    - text: Details
+                    - generic [ref=f12e433]: for Functionality Demo - Per-placement Due Dates
+        - generic [ref=f12e437]:
+          - heading "Coming soon" [level=2] [ref=f12e439]
+          - generic [ref=f12e440]:
+            - generic [ref=f12e441]:
+              - generic [ref=f12e442]: 1 to 1 of 1
+              - generic [ref=f12e443]:
+                - navigation "Coming soon pages" [ref=f12e444]:
+                  - link "Previous page" [disabled] [ref=f12e445] [cursor=pointer]
+                  - link "Next page" [disabled] [ref=f12e448] [cursor=pointer]
+                - link "Browse all courses" [ref=f12e451] [cursor=pointer]:
+                  - /url: /courses/
+            - article [ref=f12e456]:
+              - generic [ref=f12e460]:
+                - paragraph [ref=f12e462]: Coming soon
+                - heading [level=3] [ref=f12e466]:
+                  - link "Content Widgets - Demo Reference" [ref=f12e467] [cursor=pointer]:
+                    - /url: /courses/content-widgets-demo-reference/detail/
+                - link "Details for Content Widgets - Demo Reference" [ref=f12e471] [cursor=pointer]:
+                  - /url: /courses/content-widgets-demo-reference/detail/
+                  - text: Details
+                  - generic [ref=f12e472]: for Content Widgets - Demo Reference
+  - contentinfo [ref=f12e476]:
+    - generic [ref=f12e477]:
+      - paragraph [ref=f12e478]: © 2026 FirstClass
+      - navigation "Legal" [ref=f12e479]:
+        - link "Terms and Conditions" [ref=f12e480] [cursor=pointer]:
+          - /url: /accounts/legal/terms/
+        - link "Privacy Policy" [ref=f12e481] [cursor=pointer]:
+          - /url: /accounts/legal/privacy/
+  - generic [ref=f12e482] [cursor=pointer]: sacaa-compliance-assessment-controls-5-test-disturbance
+  - generic "Show toolbar" [ref=f12e484]: DJDT

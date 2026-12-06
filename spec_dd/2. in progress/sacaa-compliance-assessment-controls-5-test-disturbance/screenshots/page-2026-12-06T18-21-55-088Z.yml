@@ -1,0 +1,105 @@
+- generic [active] [ref=f89e1]:
+  - banner [ref=f89e2]:
+    - link [ref=f89e3] [cursor=pointer]:
+      - /url: /
+      - img "FirstClass" [ref=f89e4]
+      - heading "FirstClass" [level=1] [ref=f89e5]
+    - navigation [ref=f89e6]:
+      - generic [ref=f89e7]:
+        - generic [ref=f89e8]:
+          - button "Notifications, 3 new" [ref=f89e9]
+          - status:
+            - generic [ref=f89e13]: Notifications, 3 new
+            - generic [aria-hidden] [ref=f89e14]: "3"
+        - button "Open user menu for demodev@email.com" [ref=f89e16] [cursor=pointer]:
+          - generic [ref=f89e17]:
+            - generic [ref=f89e18]: Open user menu for demodev@email.com
+            - generic [aria-hidden] [ref=f89e19]: DE
+  - generic:
+    - status:
+      - generic [ref=f89e20]:
+        - paragraph [ref=f89e25]: Successfully signed in as demodev@email.com.
+        - button "Dismiss notification" [ref=f89e26]
+    - alert
+  - main [ref=f89e29]:
+    - generic [ref=f89e31]:
+      - dialog "Course outline" [ref=f89e32]:
+        - generic [ref=f89e35]:
+          - generic [ref=f89e36]:
+            - paragraph [ref=f89e37]: Course outline
+            - paragraph [ref=f89e38]: Functionality Demo - show end with Quiz
+            - generic [ref=f89e40]:
+              - progressbar "Progress for Functionality Demo - show end with Quiz" [ref=f89e41]: 25%
+              - generic [ref=f89e42]: 25% complete
+          - navigation "Course outline" [ref=f89e43]:
+            - list [ref=f89e44]:
+              - listitem [ref=f89e45]:
+                - generic [ref=f89e46]:
+                  - generic [ref=f89e47]: "1."
+                  - generic [ref=f89e48]: Completed
+                  - link "Content title 2 - Before Quiz" [ref=f89e53] [cursor=pointer]:
+                    - /url: /courses/functionality-demo-show-end-with-quiz/1/
+              - listitem [ref=f89e54]:
+                - generic [ref=f89e55]:
+                  - generic [ref=f89e56]: "2."
+                  - generic [ref=f89e57]: Needs retry
+                  - generic [ref=f89e61]: Mid course Quiz
+              - listitem [ref=f89e62]:
+                - generic [ref=f89e63]:
+                  - generic [ref=f89e64]: "3."
+                  - generic [ref=f89e65]: Locked
+                  - generic [ref=f89e69]: Content title 4 - After quiz
+              - listitem [ref=f89e70]:
+                - generic [ref=f89e71]:
+                  - generic [ref=f89e72]: "4."
+                  - generic [ref=f89e73]: Locked
+                  - generic [ref=f89e77]: End course Quiz
+      - generic [ref=f89e78]:
+        - navigation "Breadcrumb" [ref=f89e83]:
+          - list [ref=f89e84]:
+            - listitem [ref=f89e85]:
+              - link "Functionality Demo - show end with Quiz" [ref=f89e86] [cursor=pointer]:
+                - /url: /courses/functionality-demo-show-end-with-quiz/detail/
+            - listitem [ref=f89e87]:
+              - generic [aria-hidden] [ref=f89e88]: ">"
+              - generic "Mid course Quiz" [ref=f89e89]
+        - generic [ref=f89e91]:
+          - heading "Mid course Quiz" [level=1] [ref=f89e96]
+          - generic [ref=f89e97]:
+            - generic [ref=f89e98]: 6 questions
+            - generic [ref=f89e101]: 2 pages
+          - region [ref=f89e104]:
+            - heading "Previous attempts" [level=2] [ref=f89e105]
+            - generic [ref=f89e106]:
+              - generic [ref=f89e107]:
+                - time [ref=f89e109]: 6 Dec 2026
+                - generic [ref=f89e110]:
+                  - generic [ref=f89e111]: 50%
+                  - generic [ref=f89e112]: (3 / 6)
+              - generic [ref=f89e113]:
+                - time [ref=f89e115]: 6 Dec 2026
+                - generic [ref=f89e116]:
+                  - generic [ref=f89e117]: 50%
+                  - generic [ref=f89e118]: (3 / 6)
+          - paragraph [ref=f89e119]: "Attempts: 2 of 3 used, 1 left."
+          - generic [ref=f89e120]:
+            - paragraph [ref=f89e121]:
+              - generic [ref=f89e122]:
+                - text: You can try again at
+                - time [ref=f89e123]: 6 Dec 2026, 20:23
+                - text: (in 2 min 0 s).
+            - status [ref=f89e124]
+          - generic [ref=f89e125]:
+            - link "Previous" [ref=f89e127] [cursor=pointer]:
+              - /url: /courses/functionality-demo-show-end-with-quiz/1/
+            - button "Try Again" [disabled] [ref=f89e132]
+  - contentinfo [ref=f89e136]:
+    - generic [ref=f89e137]:
+      - paragraph [ref=f89e138]: © 2026 FirstClass
+      - navigation "Legal" [ref=f89e139]:
+        - link "Terms and Conditions" [ref=f89e140] [cursor=pointer]:
+          - /url: /accounts/legal/terms/
+        - link "Privacy Policy" [ref=f89e141] [cursor=pointer]:
+          - /url: /accounts/legal/privacy/
+  - generic [ref=f89e142] [cursor=pointer]: sacaa-compliance-assessment-controls-5-test-disturbance
+  - generic "Show toolbar" [ref=f89e144]: DJDT

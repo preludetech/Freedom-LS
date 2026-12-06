@@ -1,0 +1,100 @@
+- generic [active] [ref=f67e1]:
+  - banner [ref=f67e2]:
+    - link [ref=f67e3] [cursor=pointer]:
+      - /url: /
+      - img "FirstClass" [ref=f67e4]
+      - heading "FirstClass" [level=1] [ref=f67e5]
+    - navigation [ref=f67e6]:
+      - generic [ref=f67e7]:
+        - generic [ref=f67e8]:
+          - button "Notifications, 3 new" [ref=f67e9]
+          - status:
+            - generic [ref=f67e13]: Notifications, 3 new
+            - generic [aria-hidden] [ref=f67e14]: "3"
+        - button "Open user menu for demodev@email.com" [ref=f67e16] [cursor=pointer]:
+          - generic [ref=f67e17]:
+            - generic [ref=f67e18]: Open user menu for demodev@email.com
+            - generic [aria-hidden] [ref=f67e19]: DE
+  - generic:
+    - status
+    - alert
+  - main [ref=f67e20]:
+    - generic [ref=f67e22]:
+      - dialog "Course outline" [ref=f67e23]:
+        - generic [ref=f67e26]:
+          - generic [ref=f67e27]:
+            - paragraph [ref=f67e28]: Course outline
+            - paragraph [ref=f67e29]: QA disturbance quizzes
+            - generic [ref=f67e31]:
+              - progressbar "Progress for QA disturbance quizzes" [ref=f67e32]: 67%
+              - generic [ref=f67e33]: 67% complete
+          - navigation "Course outline" [ref=f67e34]:
+            - list [ref=f67e35]:
+              - listitem [ref=f67e36]:
+                - button "1. Needs retry Timed part" [expanded] [ref=f67e37] [cursor=pointer]:
+                  - generic [ref=f67e38]:
+                    - generic [ref=f67e39]: "1."
+                    - generic [ref=f67e40]: Needs retry
+                    - generic [ref=f67e44]: Timed part
+                - list [ref=f67e50]:
+                  - listitem [ref=f67e51]:
+                    - generic [ref=f67e52]:
+                      - generic [ref=f67e53]: "1.1"
+                      - generic [ref=f67e54]: Completed
+                      - link "Auto-mark quiz" [ref=f67e59] [cursor=pointer]:
+                        - /url: /courses/qa-disturbance-quizzes/1/
+                  - listitem [ref=f67e60]:
+                    - generic [ref=f67e61]:
+                      - generic [ref=f67e62]: "1.2"
+                      - generic [ref=f67e63]: Completed
+                      - link "Alias quiz" [ref=f67e68] [cursor=pointer]:
+                        - /url: /courses/qa-disturbance-quizzes/2/
+                  - listitem [ref=f67e69]:
+                    - generic [ref=f67e70]:
+                      - generic [ref=f67e71]: "1.3"
+                      - generic [ref=f67e72]: Needs retry
+                      - generic [ref=f67e76]: Limited auto-fail quiz
+      - generic [ref=f67e77]:
+        - navigation "Breadcrumb" [ref=f67e82]:
+          - list [ref=f67e83]:
+            - listitem [ref=f67e84]:
+              - link "QA disturbance quizzes" [ref=f67e85] [cursor=pointer]:
+                - /url: /courses/qa-disturbance-quizzes/detail/
+            - listitem [ref=f67e86]:
+              - generic [aria-hidden] [ref=f67e87]: ">"
+              - link "Timed part" [ref=f67e88] [cursor=pointer]:
+                - /url: /courses/qa-disturbance-quizzes/1/
+            - listitem [ref=f67e89]:
+              - generic [aria-hidden] [ref=f67e90]: ">"
+              - generic "Limited auto-fail quiz" [ref=f67e91]
+        - generic [ref=f67e92]:
+          - generic [ref=f67e95]:
+            - heading "Quiz not passed" [level=1] [ref=f67e98]
+            - paragraph [ref=f67e99]: You need 50% to pass. Review the material and try again.
+            - paragraph [ref=f67e100]:
+              - text: You signed out during the quiz at
+              - time [ref=f67e101]:
+                - generic [ref=f67e102]: 6 Dec 2026,
+                - generic [ref=f67e103]: 18:06
+              - text: . Your attempt was failed with a score of 0.
+          - paragraph [ref=f67e104]: "Attempts: 1 of 2 used, 1 left."
+          - generic [ref=f67e106]:
+            - generic [ref=f67e107]: 0%
+            - generic [ref=f67e113]:
+              - generic [ref=f67e114]: 0 / 2
+              - generic [ref=f67e115]: correct
+          - generic [ref=f67e116]:
+            - link "Previous" [ref=f67e118] [cursor=pointer]:
+              - /url: /courses/qa-disturbance-quizzes/2/
+            - link "Retry quiz" [ref=f67e122] [cursor=pointer]:
+              - /url: /courses/qa-disturbance-quizzes/3/start_form
+  - contentinfo [ref=f67e126]:
+    - generic [ref=f67e127]:
+      - paragraph [ref=f67e128]: © 2026 FirstClass
+      - navigation "Legal" [ref=f67e129]:
+        - link "Terms and Conditions" [ref=f67e130] [cursor=pointer]:
+          - /url: /accounts/legal/terms/
+        - link "Privacy Policy" [ref=f67e131] [cursor=pointer]:
+          - /url: /accounts/legal/privacy/
+  - generic [ref=f67e132] [cursor=pointer]: sacaa-compliance-assessment-controls-5-test-disturbance
+  - generic "Show toolbar" [ref=f67e134]: DJDT

@@ -1,0 +1,119 @@
+- generic [active] [ref=f75e1]:
+  - banner [ref=f75e2]:
+    - link [ref=f75e3] [cursor=pointer]:
+      - /url: /
+      - img "FirstClass" [ref=f75e4]
+      - heading "FirstClass" [level=1] [ref=f75e5]
+    - navigation [ref=f75e6]:
+      - generic [ref=f75e7]:
+        - generic [ref=f75e8]:
+          - button "Notifications, 3 new" [ref=f75e9]
+          - status:
+            - generic [ref=f75e13]: Notifications, 3 new
+            - generic [aria-hidden] [ref=f75e14]: "3"
+        - button "Open user menu for demodev@email.com" [ref=f75e16] [cursor=pointer]:
+          - generic [ref=f75e17]:
+            - generic [ref=f75e18]: Open user menu for demodev@email.com
+            - generic [aria-hidden] [ref=f75e19]: DE
+  - generic:
+    - status
+    - alert
+  - main [ref=f75e20]:
+    - generic [ref=f75e22]:
+      - dialog "Navigation" [ref=f75e23]:
+        - generic [ref=f75e25]:
+          - generic [ref=f75e26]:
+            - paragraph [ref=f75e27]: Organisation
+            - button "Switch organisation" [ref=f75e29] [cursor=pointer]:
+              - generic [aria-hidden] [ref=f75e30]: D
+              - generic "DemoDev" [ref=f75e31]
+          - navigation "Sections" [ref=f75e34]:
+            - heading "Teaching" [level=2] [ref=f75e35]
+            - list [ref=f75e36]:
+              - listitem [ref=f75e37]:
+                - link "Dashboard" [ref=f75e38] [cursor=pointer]:
+                  - /url: /educator/organisations/demodev/dashboard
+              - listitem [ref=f75e43]:
+                - link "Cohorts" [ref=f75e44] [cursor=pointer]:
+                  - /url: /educator/organisations/demodev/cohorts
+              - listitem [ref=f75e49]:
+                - link "Learners" [ref=f75e50] [cursor=pointer]:
+                  - /url: /educator/organisations/demodev/learners
+              - listitem [ref=f75e55]:
+                - link "Courses" [ref=f75e56] [cursor=pointer]:
+                  - /url: /educator/organisations/demodev/courses
+            - heading "Administration" [level=2] [ref=f75e61]
+            - list [ref=f75e62]:
+              - listitem [ref=f75e63]:
+                - link "Staff" [ref=f75e64] [cursor=pointer]:
+                  - /url: /educator/organisations/demodev/staff
+              - listitem [ref=f75e69]:
+                - link "Audit log" [ref=f75e70] [cursor=pointer]:
+                  - /url: /educator/organisations/demodev/audit-log
+          - generic [ref=f75e75]:
+            - generic [ref=f75e77]:
+              - generic [aria-hidden] [ref=f75e78]: DE
+              - generic [ref=f75e79]: demodev@email.com
+            - link "Account settings" [ref=f75e81] [cursor=pointer]:
+              - /url: /accounts/profile/
+      - generic [ref=f75e86]:
+        - navigation "Back" [ref=f75e88]:
+          - link "Back to QA disturbance quizzes" [ref=f75e89] [cursor=pointer]:
+            - /url: /educator/organisations/demodev/learner-courses/e4b1e8aa-a693-46d5-90d7-c6f36e0f1fdb
+        - generic [ref=f75e93]:
+          - generic [ref=f75e96]:
+            - generic [ref=f75e97]:
+              - heading "Auto-mark quiz, attempt 1" [level=1] [ref=f75e100]
+              - paragraph [ref=f75e101]: demodev@email.com · QA disturbance quizzes
+            - generic [ref=f75e103]:
+              - generic [ref=f75e104]:
+                - term [ref=f75e105]: Score
+                - definition [ref=f75e106]: 1/2
+              - generic [ref=f75e107]:
+                - term [ref=f75e108]: Percentage
+                - definition [ref=f75e109]: 50%
+              - generic [ref=f75e110]:
+                - term [ref=f75e111]: Result
+                - definition [ref=f75e112]: Passed
+          - generic [ref=f75e114]:
+            - generic [ref=f75e116]:
+              - heading "Summary" [level=2] [ref=f75e119]
+              - generic [ref=f75e121]:
+                - generic [ref=f75e122]:
+                  - term [ref=f75e123]: Started
+                  - definition [ref=f75e124]:
+                    - time [ref=f75e125]:
+                      - generic [ref=f75e126]: 6 Dec 2026,
+                      - generic [ref=f75e127]: 18:06
+                - generic [ref=f75e128]:
+                  - term [ref=f75e129]: Completed
+                  - definition [ref=f75e130]:
+                    - time [ref=f75e131]:
+                      - generic [ref=f75e132]: 6 Dec 2026,
+                      - generic [ref=f75e133]: 18:06
+                - generic [ref=f75e134]:
+                  - term [ref=f75e135]: Completion reason
+                  - definition [ref=f75e136]: "Disturbance: marked"
+                - generic [ref=f75e137]:
+                  - term [ref=f75e138]: Triggered by
+                  - definition [ref=f75e139]: Signed out
+                - generic [ref=f75e140]:
+                  - term [ref=f75e141]: Disturbed at
+                  - definition [ref=f75e142]:
+                    - time [ref=f75e143]:
+                      - generic [ref=f75e144]: 6 Dec 2026,
+                      - generic [ref=f75e145]: 18:06
+                - generic [ref=f75e146]:
+                  - term [ref=f75e147]: Pass mark (current setting)
+                  - definition [ref=f75e148]: 50%
+            - heading "Paper" [level=2] [ref=f75e153]
+  - contentinfo [ref=f75e168]:
+    - generic [ref=f75e169]:
+      - paragraph [ref=f75e170]: © 2026 FirstClass
+      - navigation "Legal" [ref=f75e171]:
+        - link "Terms and Conditions" [ref=f75e172] [cursor=pointer]:
+          - /url: /accounts/legal/terms/
+        - link "Privacy Policy" [ref=f75e173] [cursor=pointer]:
+          - /url: /accounts/legal/privacy/
+  - generic [ref=f75e174] [cursor=pointer]: sacaa-compliance-assessment-controls-5-test-disturbance
+  - generic "Show toolbar" [ref=f75e176]: DJDT

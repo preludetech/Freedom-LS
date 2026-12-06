@@ -1,0 +1,45 @@
+- generic [ref=f17e1]:
+  - generic:
+    - status
+    - alert
+  - main [ref=f17e2]:
+    - alert [ref=f17e3]
+    - generic [ref=f17e4]:
+      - generic [ref=f17e5]:
+        - generic [ref=f17e6]:
+          - button "Exit test" [ref=f17e8]
+          - heading "Auto-mark quiz" [level=2] [ref=f17e11]
+          - generic [ref=f17e12]: 1 of 2 answered
+        - generic [ref=f17e14]:
+          - generic [ref=f17e15]: Page 2 of 2
+          - navigation "Form pages" [ref=f17e19]:
+            - link "Page 1" [ref=f17e20] [cursor=pointer]:
+              - /url: /courses/qa-disturbance-quizzes/1/fill_form/1
+            - link "Page 2 (current)" [ref=f17e21] [cursor=pointer]:
+              - /url: /courses/qa-disturbance-quizzes/1/fill_form/2
+      - generic [ref=f17e23]:
+        - generic [ref=f17e24]:
+          - heading "Auto-mark quiz — Page 2 of 2" [level=1] [ref=f17e25]
+          - generic [ref=f17e26]: Page 2 of 2
+          - heading "Second page" [active] [level=2] [ref=f17e28]
+        - group "2. Is this the last page of the quiz? (required)" [ref=f17e30]:
+          - generic [ref=f17e31]:
+            - generic [ref=f17e32]: "2."
+            - paragraph [ref=f17e33]: Is this the last page of the quiz?
+            - text: "*"
+            - generic [ref=f17e34]: (required)
+          - generic [ref=f17e35]:
+            - generic [ref=f17e36] [cursor=pointer]:
+              - radio "Yes" [ref=f17e37]
+              - generic [ref=f17e40]: "Yes"
+            - generic [ref=f17e41] [cursor=pointer]:
+              - radio "No" [ref=f17e42]
+              - generic [ref=f17e45]: "No"
+      - generic [ref=f17e47]:
+        - paragraph [ref=f17e48]: Going back won't save unsaved changes on this page.
+        - generic [ref=f17e49]:
+          - link "Previous" [ref=f17e50] [cursor=pointer]:
+            - /url: /courses/qa-disturbance-quizzes/1/fill_form/1
+          - button "Next" [ref=f17e54] [cursor=pointer]
+  - generic [ref=f17e57] [cursor=pointer]: sacaa-compliance-assessment-controls-5-test-disturbance
+  - generic "Show toolbar" [ref=f17e59]: DJDT

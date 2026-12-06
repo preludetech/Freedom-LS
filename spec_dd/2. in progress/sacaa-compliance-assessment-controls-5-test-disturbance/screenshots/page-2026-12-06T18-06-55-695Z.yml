@@ -1,0 +1,48 @@
+- generic [active] [ref=f21e1]:
+  - banner [ref=f21e2]:
+    - link [ref=f21e3] [cursor=pointer]:
+      - /url: /
+      - img "FirstClass" [ref=f21e4]
+      - heading "FirstClass" [level=1] [ref=f21e5]
+    - navigation [ref=f21e6]:
+      - generic [ref=f21e7]:
+        - link "Login" [ref=f21e8] [cursor=pointer]:
+          - /url: /accounts/login/?next=%2Fcourses%2Fqa-disturbance-quizzes%2F1%2F
+        - link "Sign up" [ref=f21e9] [cursor=pointer]:
+          - /url: /accounts/signup/?next=%2Fcourses%2Fqa-disturbance-quizzes%2F1%2F
+  - generic:
+    - status
+    - alert
+  - main [ref=f21e10]:
+    - generic [ref=f21e11]:
+      - heading "Log in" [level=1] [ref=f21e12]
+      - generic [ref=f21e13]:
+        - paragraph [ref=f21e14]:
+          - generic [ref=f21e15]: "Email:"
+          - textbox "Email:" [ref=f21e16]:
+            - /placeholder: Email address
+        - paragraph [ref=f21e17]:
+          - generic [ref=f21e18]: "Password:"
+          - textbox "Password:" [ref=f21e19]:
+            - /placeholder: Password
+        - link "Forgot your password?" [ref=f21e21] [cursor=pointer]:
+          - /url: /accounts/password/reset/
+        - paragraph [ref=f21e22]:
+          - generic [ref=f21e23]: "Remember Me:"
+          - checkbox "Remember Me:" [ref=f21e24] [cursor=pointer]
+        - generic [ref=f21e25]:
+          - button "Log in" [ref=f21e26] [cursor=pointer]
+          - generic [ref=f21e27]:
+            - paragraph [ref=f21e28]: New here?
+            - link "Create an account" [ref=f21e29] [cursor=pointer]:
+              - /url: /accounts/signup/?next=%2Fcourses%2Fqa-disturbance-quizzes%2F1%2F
+  - contentinfo [ref=f21e30]:
+    - generic [ref=f21e31]:
+      - paragraph [ref=f21e32]: © 2026 FirstClass
+      - navigation "Legal" [ref=f21e33]:
+        - link "Terms and Conditions" [ref=f21e34] [cursor=pointer]:
+          - /url: /accounts/legal/terms/
+        - link "Privacy Policy" [ref=f21e35] [cursor=pointer]:
+          - /url: /accounts/legal/privacy/
+  - generic [ref=f21e36] [cursor=pointer]: sacaa-compliance-assessment-controls-5-test-disturbance
+  - generic "Show toolbar" [ref=f21e38]: DJDT

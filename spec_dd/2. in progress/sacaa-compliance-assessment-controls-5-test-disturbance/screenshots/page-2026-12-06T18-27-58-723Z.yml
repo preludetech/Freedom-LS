@@ -1,0 +1,83 @@
+- generic [active] [ref=f112e1]:
+  - banner [ref=f112e2]:
+    - link [ref=f112e3] [cursor=pointer]:
+      - /url: /
+      - img "FirstClass" [ref=f112e4]
+    - navigation [ref=f112e5]:
+      - generic [ref=f112e6]:
+        - generic [ref=f112e7]:
+          - button "Notifications, 3 new" [ref=f112e8]
+          - status:
+            - generic [ref=f112e12]: Notifications, 3 new
+            - generic [aria-hidden] [ref=f112e13]: "3"
+        - button "Open user menu for demodev@email.com" [ref=f112e15] [cursor=pointer]:
+          - generic [ref=f112e16]:
+            - generic [ref=f112e17]: Open user menu for demodev@email.com
+            - generic [aria-hidden] [ref=f112e18]: DE
+  - generic:
+    - status
+    - alert
+  - main [ref=f112e19]:
+    - generic [ref=f112e22]:
+      - navigation "Back" [ref=f112e24]:
+        - link "Back to Functionality Demo - presence rule" [ref=f112e25] [cursor=pointer]:
+          - /url: /educator/organisations/demodev/learner-courses/ffd9db21-cf95-4c9b-8652-b4281654117d
+      - generic [ref=f112e29]:
+        - generic [ref=f112e32]:
+          - generic [ref=f112e33]:
+            - generic [ref=f112e34]:
+              - button "Open navigation panel" [ref=f112e35] [cursor=pointer]
+              - heading "Disturbance quiz, attempt 1" [level=1] [ref=f112e39]
+            - paragraph [ref=f112e40]: demodev@email.com · Functionality Demo - presence rule
+          - generic [ref=f112e42]:
+            - generic [ref=f112e43]:
+              - term [ref=f112e44]: Score
+              - definition [ref=f112e45]: 0/2
+            - generic [ref=f112e46]:
+              - term [ref=f112e47]: Percentage
+              - definition [ref=f112e48]: 0%
+            - generic [ref=f112e49]:
+              - term [ref=f112e50]: Result
+              - definition [ref=f112e51]: Failed
+        - generic [ref=f112e53]:
+          - generic [ref=f112e55]:
+            - heading "Summary" [level=2] [ref=f112e58]
+            - generic [ref=f112e60]:
+              - generic [ref=f112e61]:
+                - term [ref=f112e62]: Started
+                - definition [ref=f112e63]:
+                  - time [ref=f112e64]:
+                    - generic [ref=f112e65]: 6 Dec 2026,
+                    - generic [ref=f112e66]: 17:05
+              - generic [ref=f112e67]:
+                - term [ref=f112e68]: Completed
+                - definition [ref=f112e69]:
+                  - time [ref=f112e70]:
+                    - generic [ref=f112e71]: 6 Dec 2026,
+                    - generic [ref=f112e72]: 17:05
+              - generic [ref=f112e73]:
+                - term [ref=f112e74]: Completion reason
+                - definition [ref=f112e75]: "Disturbance: failed"
+              - generic [ref=f112e76]:
+                - term [ref=f112e77]: Triggered by
+                - definition [ref=f112e78]: Signed out
+              - generic [ref=f112e79]:
+                - term [ref=f112e80]: Disturbed at
+                - definition [ref=f112e81]:
+                  - time [ref=f112e82]:
+                    - generic [ref=f112e83]: 6 Dec 2026,
+                    - generic [ref=f112e84]: 17:05
+              - generic [ref=f112e85]:
+                - term [ref=f112e86]: Pass mark (current setting)
+                - definition [ref=f112e87]: 50%
+          - heading "Paper" [level=2] [ref=f112e92]
+  - contentinfo [ref=f112e107]:
+    - generic [ref=f112e108]:
+      - paragraph [ref=f112e109]: © 2026 FirstClass
+      - navigation "Legal" [ref=f112e110]:
+        - link "Terms and Conditions" [ref=f112e111] [cursor=pointer]:
+          - /url: /accounts/legal/terms/
+        - link "Privacy Policy" [ref=f112e112] [cursor=pointer]:
+          - /url: /accounts/legal/privacy/
+  - generic [ref=f112e113] [cursor=pointer]: sacaa-compliance-assessment-controls-5-test-disturbance
+  - generic "Show toolbar" [ref=f112e115]: DJDT

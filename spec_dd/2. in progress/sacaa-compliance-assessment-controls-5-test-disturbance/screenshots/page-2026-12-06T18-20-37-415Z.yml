@@ -1,0 +1,100 @@
+- generic [ref=f82e1]:
+  - generic:
+    - status
+    - alert
+  - main [ref=f82e2]:
+    - generic [ref=f82e3]:
+      - generic [ref=f82e4]:
+        - generic [ref=f82e5]:
+          - generic [ref=f82e6]:
+            - button "Exit test" [ref=f82e7]
+            - dialog [ref=f82e120]:
+              - generic [ref=f82e123]:
+                - generic [ref=f82e124]:
+                  - heading "Leave the test?" [level=3] [ref=f82e125]
+                  - button "Close dialog" [active] [ref=f82e126]
+                - paragraph [ref=f82e130]: Leaving now will submit your answers and score your attempt. You won't be able to change your answers afterwards.
+                - generic [ref=f82e131]:
+                  - button "Keep going" [ref=f82e132] [cursor=pointer]
+                  - button "Leave and submit" [ref=f82e133] [cursor=pointer]
+          - heading "Mid course Quiz" [level=2] [ref=f82e10]
+          - generic [ref=f82e11]: 3 of 6 answered
+        - generic [ref=f82e13]:
+          - generic [ref=f82e14]: Page 2 of 2
+          - navigation "Form pages" [ref=f82e18]:
+            - link "Page 1" [ref=f82e19] [cursor=pointer]:
+              - /url: /courses/functionality-demo-show-end-with-quiz/2/fill_form/1
+            - link "Page 2 (current)" [ref=f82e20] [cursor=pointer]:
+              - /url: /courses/functionality-demo-show-end-with-quiz/2/fill_form/2
+      - generic [ref=f82e22]:
+        - generic [ref=f82e23]:
+          - heading "Mid course Quiz — Page 2 of 2" [level=1] [ref=f82e24]
+          - generic [ref=f82e25]: Page 2 of 2
+          - generic [ref=f82e26]:
+            - heading "Page 2" [level=2] [ref=f82e27]
+            - paragraph [ref=f82e28]: Something Something
+        - generic [ref=f82e29]:
+          - group "4. Some question blah blah (required)" [ref=f82e30]:
+            - generic [ref=f82e31]:
+              - generic [ref=f82e32]: "4."
+              - paragraph [ref=f82e33]: Some question blah blah
+              - text: "*"
+              - generic [ref=f82e34]: (required)
+            - generic [ref=f82e35]:
+              - generic [ref=f82e36] [cursor=pointer]:
+                - radio "option 1 text" [ref=f82e37]
+                - generic [ref=f82e40]: option 1 text
+              - generic [ref=f82e41] [cursor=pointer]:
+                - radio "option 2 text" [ref=f82e42]
+                - generic [ref=f82e45]: option 2 text
+              - generic [ref=f82e46] [cursor=pointer]:
+                - radio "CORRECT" [ref=f82e47]
+                - generic [ref=f82e50]: CORRECT
+          - generic [ref=f82e51]:
+            - paragraph [ref=f82e52]: "Considering blah blah, answer the following:"
+            - figure "Example of a graph Expand" [ref=f82e54]:
+              - img "Graph example" [ref=f82e55]
+              - generic [ref=f82e57]:
+                - paragraph [ref=f82e58]:
+                  - generic [ref=f82e59]: Example of a graph
+                - button "Expand" [ref=f82e60] [cursor=pointer]
+          - group "5. Some question blah blah (required)" [ref=f82e64]:
+            - generic [ref=f82e65]:
+              - generic [ref=f82e66]: "5."
+              - paragraph [ref=f82e67]: Some question blah blah
+              - text: "*"
+              - generic [ref=f82e68]: (required)
+            - generic [ref=f82e69]:
+              - generic [ref=f82e70] [cursor=pointer]:
+                - radio "CORRECT" [ref=f82e71]
+                - generic [ref=f82e74]: CORRECT
+              - generic [ref=f82e75] [cursor=pointer]:
+                - radio "option 2 text" [ref=f82e76]
+                - generic [ref=f82e79]: option 2 text
+              - generic [ref=f82e80] [cursor=pointer]:
+                - radio "option 3 text" [ref=f82e81]
+                - generic [ref=f82e84]: option 3 text
+          - group "6. Some question blah blah (required)" [ref=f82e85]:
+            - generic [ref=f82e86]:
+              - generic [ref=f82e87]: "6."
+              - paragraph [ref=f82e88]: Some question blah blah
+              - text: "*"
+              - generic [ref=f82e89]: (required)
+            - generic [ref=f82e90]:
+              - generic [ref=f82e91] [cursor=pointer]:
+                - radio "CORRECT" [ref=f82e92]
+                - generic [ref=f82e95]: CORRECT
+              - generic [ref=f82e96] [cursor=pointer]:
+                - radio "option 2 text" [ref=f82e97]
+                - generic [ref=f82e100]: option 2 text
+              - generic [ref=f82e101] [cursor=pointer]:
+                - radio "option 3 text" [ref=f82e102]
+                - generic [ref=f82e105]: option 3 text
+      - generic [ref=f82e107]:
+        - paragraph [ref=f82e108]: Going back won't save unsaved changes on this page.
+        - generic [ref=f82e109]:
+          - link "Previous" [ref=f82e110] [cursor=pointer]:
+            - /url: /courses/functionality-demo-show-end-with-quiz/2/fill_form/1
+          - button "Next" [ref=f82e114] [cursor=pointer]
+  - generic [ref=f82e117] [cursor=pointer]: sacaa-compliance-assessment-controls-5-test-disturbance
+  - generic "Show toolbar" [ref=f82e119]: DJDT

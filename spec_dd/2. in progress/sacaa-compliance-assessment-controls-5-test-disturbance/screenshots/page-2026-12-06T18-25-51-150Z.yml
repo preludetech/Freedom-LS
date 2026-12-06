@@ -1,0 +1,48 @@
+- generic [active] [ref=f105e1]:
+  - banner [ref=f105e2]:
+    - link [ref=f105e3] [cursor=pointer]:
+      - /url: /
+      - img "FirstClass" [ref=f105e4]
+      - heading "FirstClass" [level=1] [ref=f105e5]
+    - navigation [ref=f105e6]:
+      - generic [ref=f105e7]:
+        - link "Login" [ref=f105e8] [cursor=pointer]:
+          - /url: /accounts/login/
+        - link "Sign up" [ref=f105e9] [cursor=pointer]:
+          - /url: /accounts/signup/
+  - generic:
+    - status
+    - alert
+  - main [ref=f105e10]:
+    - generic [ref=f105e11]:
+      - heading "Log in" [level=1] [ref=f105e12]
+      - generic [ref=f105e13]:
+        - paragraph [ref=f105e14]:
+          - generic [ref=f105e15]: "Email:"
+          - textbox "Email:" [ref=f105e16]:
+            - /placeholder: Email address
+        - paragraph [ref=f105e17]:
+          - generic [ref=f105e18]: "Password:"
+          - textbox "Password:" [ref=f105e19]:
+            - /placeholder: Password
+        - link "Forgot your password?" [ref=f105e21] [cursor=pointer]:
+          - /url: /accounts/password/reset/
+        - paragraph [ref=f105e22]:
+          - generic [ref=f105e23]: "Remember Me:"
+          - checkbox "Remember Me:" [ref=f105e24] [cursor=pointer]
+        - generic [ref=f105e25]:
+          - button "Log in" [ref=f105e26] [cursor=pointer]
+          - generic [ref=f105e27]:
+            - paragraph [ref=f105e28]: New here?
+            - link "Create an account" [ref=f105e29] [cursor=pointer]:
+              - /url: /accounts/signup/
+  - contentinfo [ref=f105e30]:
+    - generic [ref=f105e31]:
+      - paragraph [ref=f105e32]: © 2026 FirstClass
+      - navigation "Legal" [ref=f105e33]:
+        - link "Terms and Conditions" [ref=f105e34] [cursor=pointer]:
+          - /url: /accounts/legal/terms/
+        - link "Privacy Policy" [ref=f105e35] [cursor=pointer]:
+          - /url: /accounts/legal/privacy/
+  - generic [ref=f105e36] [cursor=pointer]: sacaa-compliance-assessment-controls-5-test-disturbance
+  - generic "Show toolbar" [ref=f105e38]: DJDT

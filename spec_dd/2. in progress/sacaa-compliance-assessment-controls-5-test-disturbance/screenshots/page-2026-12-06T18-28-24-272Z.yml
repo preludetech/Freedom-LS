@@ -1,0 +1,93 @@
+- generic [active] [ref=f115e1]:
+  - banner [ref=f115e2]:
+    - link [ref=f115e3] [cursor=pointer]:
+      - /url: /
+      - img "FirstClass" [ref=f115e4]
+      - heading "FirstClass" [level=1] [ref=f115e5]
+    - navigation [ref=f115e6]:
+      - generic [ref=f115e7]:
+        - generic [ref=f115e8]:
+          - button "Notifications, 3 new" [ref=f115e9]
+          - status:
+            - generic [ref=f115e13]: Notifications, 3 new
+            - generic [aria-hidden] [ref=f115e14]: "3"
+        - button "Open user menu for demodev@email.com" [ref=f115e16] [cursor=pointer]:
+          - generic [ref=f115e17]:
+            - generic [ref=f115e18]: Open user menu for demodev@email.com
+            - generic [aria-hidden] [ref=f115e19]: DE
+  - generic:
+    - status
+    - alert
+  - main [ref=f115e20]:
+    - generic [ref=f115e23]:
+      - generic [ref=f115e25]:
+        - generic [ref=f115e26]:
+          - button "Open course outline" [ref=f115e27] [cursor=pointer]
+          - navigation "Breadcrumb" [ref=f115e31]:
+            - list [ref=f115e32]:
+              - listitem [ref=f115e33]:
+                - link "Functionality Demo - presence rule" [ref=f115e34] [cursor=pointer]:
+                  - /url: /courses/functionality-demo-presence-rule/detail/
+              - listitem [ref=f115e35]:
+                - generic [aria-hidden] [ref=f115e36]: ">"
+                - link "Enforced part" [ref=f115e37] [cursor=pointer]:
+                  - /url: /courses/functionality-demo-presence-rule/2/
+              - listitem [ref=f115e38]:
+                - generic [aria-hidden] [ref=f115e39]: ">"
+                - generic "Disturbance quiz" [ref=f115e40]
+        - generic [ref=f115e42]:
+          - progressbar "Progress for Functionality Demo - presence rule" [ref=f115e43]: 67%
+          - generic [ref=f115e44]: 67%
+      - alert [ref=f115e45]
+      - generic [ref=f115e47]:
+        - generic [ref=f115e51]:
+          - heading "Disturbance quiz" [level=1] [ref=f115e52]
+          - paragraph [ref=f115e53]: This page needs some activity at least every 2 minutes 30 seconds.
+        - paragraph [ref=f115e55]: This quiz fails your attempt with a score of 0 if you sign out, or leave it for longer than the part's presence timeout. Start it, answer a question, then sign out or wait to see the results page say why it ended.
+        - generic [ref=f115e56]:
+          - generic [ref=f115e57]: 2 questions
+          - generic [ref=f115e60]: 2 pages
+        - region [ref=f115e63]:
+          - heading "Previous attempts" [level=2] [ref=f115e64]
+          - generic [ref=f115e65]:
+            - generic [ref=f115e66]:
+              - time [ref=f115e68]: 6 Dec 2026
+              - generic [ref=f115e69]:
+                - generic [ref=f115e70]: 0%
+                - generic [ref=f115e71]: (0 / 2)
+            - generic [ref=f115e72]:
+              - time [ref=f115e74]: 6 Dec 2026
+              - generic [ref=f115e75]:
+                - generic [ref=f115e76]: 0%
+                - generic [ref=f115e77]: (0 / 2)
+            - generic [ref=f115e78]:
+              - time [ref=f115e80]: 6 Dec 2026
+              - generic [ref=f115e81]:
+                - generic [ref=f115e82]: 0%
+                - generic [ref=f115e83]: (0 / 2)
+            - generic [ref=f115e84]:
+              - time [ref=f115e86]: 6 Dec 2026
+              - generic [ref=f115e87]:
+                - generic [ref=f115e88]: 0%
+                - generic [ref=f115e89]: (0 / 2)
+            - generic [ref=f115e90]:
+              - time [ref=f115e92]: 6 Dec 2026
+              - generic [ref=f115e93]:
+                - generic [ref=f115e94]: 0%
+                - generic [ref=f115e95]: (0 / 2)
+        - generic [ref=f115e96]: If you sign out, or leave this quiz for more than 2 minutes 30 seconds, your attempt ends and is failed with a score of 0. Finish and submit before you leave.
+        - generic [ref=f115e101]:
+          - link "Previous" [ref=f115e103] [cursor=pointer]:
+            - /url: /courses/functionality-demo-presence-rule/4/
+          - link "Continue Form" [ref=f115e107] [cursor=pointer]:
+            - /url: /courses/functionality-demo-presence-rule/5/fill_form/2
+  - contentinfo [ref=f115e111]:
+    - generic [ref=f115e112]:
+      - paragraph [ref=f115e113]: © 2026 FirstClass
+      - navigation "Legal" [ref=f115e114]:
+        - link "Terms and Conditions" [ref=f115e115] [cursor=pointer]:
+          - /url: /accounts/legal/terms/
+        - link "Privacy Policy" [ref=f115e116] [cursor=pointer]:
+          - /url: /accounts/legal/privacy/
+  - generic [ref=f115e117] [cursor=pointer]: sacaa-compliance-assessment-controls-5-test-disturbance
+  - generic "Show toolbar" [ref=f115e119]: DJDT

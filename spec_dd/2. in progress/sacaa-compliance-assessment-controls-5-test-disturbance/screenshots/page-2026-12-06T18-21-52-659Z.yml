@@ -1,0 +1,48 @@
+- generic [active] [ref=f88e1]:
+  - banner [ref=f88e2]:
+    - link [ref=f88e3] [cursor=pointer]:
+      - /url: /
+      - img "FirstClass" [ref=f88e4]
+      - heading "FirstClass" [level=1] [ref=f88e5]
+    - navigation [ref=f88e6]:
+      - generic [ref=f88e7]:
+        - link "Login" [ref=f88e8] [cursor=pointer]:
+          - /url: /accounts/login/?next=%2Fcourses%2Ffunctionality-demo-show-end-with-quiz%2F2%2F
+        - link "Sign up" [ref=f88e9] [cursor=pointer]:
+          - /url: /accounts/signup/?next=%2Fcourses%2Ffunctionality-demo-show-end-with-quiz%2F2%2F
+  - generic:
+    - status
+    - alert
+  - main [ref=f88e10]:
+    - generic [ref=f88e11]:
+      - heading "Log in" [level=1] [ref=f88e12]
+      - generic [ref=f88e13]:
+        - paragraph [ref=f88e14]:
+          - generic [ref=f88e15]: "Email:"
+          - textbox "Email:" [ref=f88e16]:
+            - /placeholder: Email address
+        - paragraph [ref=f88e17]:
+          - generic [ref=f88e18]: "Password:"
+          - textbox "Password:" [ref=f88e19]:
+            - /placeholder: Password
+        - link "Forgot your password?" [ref=f88e21] [cursor=pointer]:
+          - /url: /accounts/password/reset/
+        - paragraph [ref=f88e22]:
+          - generic [ref=f88e23]: "Remember Me:"
+          - checkbox "Remember Me:" [ref=f88e24] [cursor=pointer]
+        - generic [ref=f88e25]:
+          - button "Log in" [ref=f88e26] [cursor=pointer]
+          - generic [ref=f88e27]:
+            - paragraph [ref=f88e28]: New here?
+            - link "Create an account" [ref=f88e29] [cursor=pointer]:
+              - /url: /accounts/signup/?next=%2Fcourses%2Ffunctionality-demo-show-end-with-quiz%2F2%2F
+  - contentinfo [ref=f88e30]:
+    - generic [ref=f88e31]:
+      - paragraph [ref=f88e32]: © 2026 FirstClass
+      - navigation "Legal" [ref=f88e33]:
+        - link "Terms and Conditions" [ref=f88e34] [cursor=pointer]:
+          - /url: /accounts/legal/terms/
+        - link "Privacy Policy" [ref=f88e35] [cursor=pointer]:
+          - /url: /accounts/legal/privacy/
+  - generic [ref=f88e36] [cursor=pointer]: sacaa-compliance-assessment-controls-5-test-disturbance
+  - generic "Show toolbar" [ref=f88e38]: DJDT

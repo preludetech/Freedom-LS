@@ -1,0 +1,240 @@
+- generic [ref=f72e1]:
+  - banner [ref=f72e2]:
+    - link [ref=f72e3] [cursor=pointer]:
+      - /url: /
+      - img "FirstClass" [ref=f72e4]
+      - heading "FirstClass" [level=1] [ref=f72e5]
+    - navigation [ref=f72e6]:
+      - generic [ref=f72e7]:
+        - generic [ref=f72e8]:
+          - button "Notifications, 3 new" [ref=f72e9]
+          - status:
+            - generic [ref=f72e13]: Notifications, 3 new
+            - generic [aria-hidden] [ref=f72e14]: "3"
+        - button "Open user menu for demodev@email.com" [ref=f72e16] [cursor=pointer]:
+          - generic [ref=f72e17]:
+            - generic [ref=f72e18]: Open user menu for demodev@email.com
+            - generic [aria-hidden] [ref=f72e19]: DE
+  - generic:
+    - status
+    - alert
+  - main [ref=f72e20]:
+    - generic [ref=f72e21]:
+      - generic [ref=f72e22]:
+        - dialog "Navigation" [ref=f72e23]:
+          - generic [ref=f72e25]:
+            - generic [ref=f72e26]:
+              - paragraph [ref=f72e27]: Organisation
+              - button "Switch organisation" [ref=f72e29] [cursor=pointer]:
+                - generic [aria-hidden] [ref=f72e30]: D
+                - generic "DemoDev" [ref=f72e31]
+            - navigation "Sections" [ref=f72e34]:
+              - heading "Teaching" [level=2] [ref=f72e35]
+              - list [ref=f72e36]:
+                - listitem [ref=f72e37]:
+                  - link "Dashboard" [ref=f72e38] [cursor=pointer]:
+                    - /url: /educator/organisations/demodev/dashboard
+                - listitem [ref=f72e43]:
+                  - link "Cohorts" [ref=f72e44] [cursor=pointer]:
+                    - /url: /educator/organisations/demodev/cohorts
+                - listitem [ref=f72e49]:
+                  - link "Learners" [ref=f72e50] [cursor=pointer]:
+                    - /url: /educator/organisations/demodev/learners
+                - listitem [ref=f72e55]:
+                  - link "Courses" [ref=f72e56] [cursor=pointer]:
+                    - /url: /educator/organisations/demodev/courses
+              - heading "Administration" [level=2] [ref=f72e61]
+              - list [ref=f72e62]:
+                - listitem [ref=f72e63]:
+                  - link "Staff" [ref=f72e64] [cursor=pointer]:
+                    - /url: /educator/organisations/demodev/staff
+                - listitem [ref=f72e69]:
+                  - link "Audit log" [ref=f72e70] [cursor=pointer]:
+                    - /url: /educator/organisations/demodev/audit-log
+            - generic [ref=f72e75]:
+              - generic [ref=f72e77]:
+                - generic [aria-hidden] [ref=f72e78]: DE
+                - generic [ref=f72e79]: demodev@email.com
+              - link "Account settings" [ref=f72e81] [cursor=pointer]:
+                - /url: /accounts/profile/
+        - generic [ref=f72e86]:
+          - navigation "Back" [ref=f72e88]:
+            - link "Courses" [ref=f72e89] [cursor=pointer]:
+              - /url: /educator/organisations/demodev/courses
+          - generic [ref=f72e93]:
+            - generic [ref=f72e95]:
+              - heading "Functionality Demo - presence rule" [level=1] [ref=f72e100]
+              - navigation "Course sections" [ref=f72e101]:
+                - list [ref=f72e102]:
+                  - listitem [ref=f72e103]:
+                    - link "Overview" [ref=f72e104] [cursor=pointer]:
+                      - /url: /educator/organisations/demodev/courses/3b91c2cc-4bc0-474b-ab53-c8eb3ec144e6/__tabs/overview
+                  - listitem [ref=f72e105]:
+                    - link "Content" [ref=f72e106] [cursor=pointer]:
+                      - /url: /educator/organisations/demodev/courses/3b91c2cc-4bc0-474b-ab53-c8eb3ec144e6/__tabs/content
+            - generic [ref=f72e232]:
+              - generic [ref=f72e234]:
+                - heading "Course content" [level=2] [ref=f72e237]
+                - generic [ref=f72e239]:
+                  - region "Course outline items" [ref=f72e241]:
+                    - table [ref=f72e242]:
+                      - caption [ref=f72e243]: Course outline items
+                      - rowgroup [ref=f72e244]:
+                        - row [ref=f72e245]:
+                          - columnheader "#" [ref=f72e246]
+                          - columnheader "Title" [ref=f72e247]
+                          - columnheader "Type" [ref=f72e248]
+                          - columnheader "Actions" [ref=f72e249]
+                      - rowgroup [ref=f72e251]:
+                        - row [ref=f72e252]:
+                          - cell [ref=f72e253]
+                          - cell "Course details" [ref=f72e254]
+                          - cell "Course" [ref=f72e259]
+                          - cell [ref=f72e260]:
+                            - button "Preview course details page" [ref=f72e262] [cursor=pointer]: Preview
+                        - row [ref=f72e263]:
+                          - cell "1." [ref=f72e264]
+                          - cell "Topic Start here" [ref=f72e265]:
+                            - generic [ref=f72e268]:
+                              - generic [ref=f72e269]: Topic
+                              - generic [ref=f72e273]: Start here
+                          - cell "Topic" [ref=f72e274]
+                          - cell [ref=f72e275]:
+                            - button "Preview Start here" [ref=f72e277] [cursor=pointer]: Preview
+                        - row [ref=f72e278]:
+                          - cell "2." [ref=f72e279]
+                          - cell "Enforced part Part Enforced part" [ref=f72e280]:
+                            - generic [ref=f72e281]:
+                              - button "Enforced part" [expanded] [ref=f72e282]
+                              - generic [ref=f72e286]:
+                                - generic [ref=f72e287]: Part
+                                - generic [ref=f72e291]: Enforced part
+                          - cell "Part" [ref=f72e292]
+                          - cell [ref=f72e293]
+                        - row [ref=f72e336]:
+                          - cell "2.1" [ref=f72e337]
+                          - cell "Topic Inherits the part rule" [ref=f72e338]:
+                            - generic [ref=f72e341]:
+                              - generic [ref=f72e342]: Topic
+                              - generic [ref=f72e346]: Inherits the part rule
+                          - cell "Topic" [ref=f72e347]
+                          - cell [ref=f72e348]:
+                            - button "Preview Inherits the part rule" [ref=f72e350] [cursor=pointer]: Preview
+                        - row [ref=f72e351]:
+                          - cell "2.2" [ref=f72e352]
+                          - cell "Topic Rule switched off" [ref=f72e353]:
+                            - generic [ref=f72e356]:
+                              - generic [ref=f72e357]: Topic
+                              - generic [ref=f72e361]: Rule switched off
+                          - cell "Topic" [ref=f72e362]
+                          - cell [ref=f72e363]:
+                            - button "Preview Rule switched off" [ref=f72e365] [cursor=pointer]: Preview
+                        - row [ref=f72e366]:
+                          - cell "2.3" [ref=f72e367]
+                          - cell "Presence quiz Form Presence quiz" [ref=f72e368]:
+                            - generic [ref=f72e369]:
+                              - button "Presence quiz" [ref=f72e370]
+                              - generic [ref=f72e374]:
+                                - generic [ref=f72e375]: Form
+                                - generic [ref=f72e379]: Presence quiz
+                          - cell "Form" [ref=f72e380]
+                          - cell [ref=f72e381]:
+                            - button "Preview Presence quiz" [ref=f72e383] [cursor=pointer]: Preview
+                        - row [ref=f72e384]:
+                          - cell "2.4" [ref=f72e385]
+                          - cell "Disturbance quiz Form Disturbance quiz" [ref=f72e386]:
+                            - generic [ref=f72e387]:
+                              - button "Disturbance quiz" [ref=f72e388]
+                              - generic [ref=f72e392]:
+                                - generic [ref=f72e393]: Form
+                                - generic [ref=f72e397]: Disturbance quiz
+                          - cell "Form" [ref=f72e398]
+                          - cell [ref=f72e399]:
+                            - button "Preview Disturbance quiz" [ref=f72e401] [cursor=pointer]: Preview
+                        - row [ref=f72e294]:
+                          - cell "3." [ref=f72e295]
+                          - cell "Topic No rule here" [ref=f72e296]:
+                            - generic [ref=f72e299]:
+                              - generic [ref=f72e300]: Topic
+                              - generic [ref=f72e304]: No rule here
+                          - cell "Topic" [ref=f72e305]
+                          - cell [ref=f72e306]:
+                            - button "Preview No rule here" [ref=f72e308] [cursor=pointer]: Preview
+                  - paragraph [ref=f72e310]: 11 course outline items
+              - generic [ref=f72e312]:
+                - heading "Reference" [level=2] [ref=f72e315]
+                - region "Reference outline items" [ref=f72e319]:
+                  - table [ref=f72e320]:
+                    - caption [ref=f72e321]: Reference outline items
+                    - rowgroup [ref=f72e322]:
+                      - row [ref=f72e323]:
+                        - columnheader "#" [ref=f72e324]
+                        - columnheader "Title" [ref=f72e325]
+                        - columnheader "Type" [ref=f72e326]
+                        - columnheader "Actions" [ref=f72e327]
+                    - rowgroup [ref=f72e329]:
+                      - row [ref=f72e330]:
+                        - cell [ref=f72e331]
+                        - cell [ref=f72e332]:
+                          - paragraph [ref=f72e335]: No reference material in this course yet.
+          - generic [ref=f72e221]: Showing Content
+      - dialog [ref=f72e402]:
+        - status [ref=f72e403]
+        - generic [ref=f72e405]:
+          - generic [ref=f72e406]:
+            - heading "Disturbance quiz (Preview) Form" [active] [level=2] [ref=f72e407]:
+              - text: Disturbance quiz (Preview)
+              - generic [ref=f72e408]: Form
+            - button "Close" [ref=f72e409] [cursor=pointer]
+          - generic [ref=f72e413]:
+            - paragraph [ref=f72e415]: This quiz fails your attempt with a score of 0 if you sign out, or leave it for longer than the part's presence timeout. Start it, answer a question, then sign out or wait to see the results page say why it ended.
+            - generic [ref=f72e416]:
+              - generic [ref=f72e417]:
+                - term [ref=f72e418]: Pages
+                - definition [ref=f72e419]: "2"
+              - generic [ref=f72e420]:
+                - term [ref=f72e421]: Questions
+                - definition [ref=f72e422]: "2"
+              - generic [ref=f72e423]:
+                - term [ref=f72e424]: Pass mark
+                - definition [ref=f72e425]: 50%
+              - generic [ref=f72e426]:
+                - term [ref=f72e427]: Time limit
+                - definition [ref=f72e428]: None set
+              - generic [ref=f72e429]:
+                - term [ref=f72e430]: Attempts allowed
+                - definition [ref=f72e431]: No limit
+              - generic [ref=f72e432]:
+                - term [ref=f72e433]: Waits after a failed attempt
+                - definition [ref=f72e434]: None
+              - generic [ref=f72e435]:
+                - term [ref=f72e436]: Shows incorrect answers
+                - definition [ref=f72e437]: "Yes"
+              - generic [ref=f72e438]:
+                - term [ref=f72e439]: Submits on exit
+                - definition [ref=f72e440]: "No"
+              - generic [ref=f72e441]:
+                - term [ref=f72e442]: Disturbance
+                - definition [ref=f72e443]: Auto-fail
+              - generic [ref=f72e444]:
+                - term [ref=f72e445]: Shuffle pages
+                - definition [ref=f72e446]: "No"
+              - generic [ref=f72e447]:
+                - term [ref=f72e448]: Shuffle questions
+                - definition [ref=f72e449]: "No"
+              - generic [ref=f72e450]:
+                - term [ref=f72e451]: Shuffle options
+                - definition [ref=f72e452]: "No"
+          - generic [ref=f72e453]:
+            - button "Previous" [ref=f72e455] [cursor=pointer]
+            - button "Next" [ref=f72e457] [cursor=pointer]
+  - contentinfo [ref=f72e223]:
+    - generic [ref=f72e224]:
+      - paragraph [ref=f72e225]: © 2026 FirstClass
+      - navigation "Legal" [ref=f72e226]:
+        - link "Terms and Conditions" [ref=f72e227] [cursor=pointer]:
+          - /url: /accounts/legal/terms/
+        - link "Privacy Policy" [ref=f72e228] [cursor=pointer]:
+          - /url: /accounts/legal/privacy/
+  - generic [ref=f72e229] [cursor=pointer]: sacaa-compliance-assessment-controls-5-test-disturbance
+  - generic "Show toolbar" [ref=f72e231]: DJDT

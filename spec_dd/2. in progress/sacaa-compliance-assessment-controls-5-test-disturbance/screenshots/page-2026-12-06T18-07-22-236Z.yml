@@ -1,0 +1,45 @@
+- generic [ref=f25e1]:
+  - generic:
+    - status
+    - alert
+  - main [ref=f25e2]:
+    - alert [ref=f25e3]
+    - generic [ref=f25e4]:
+      - generic [ref=f25e5]:
+        - generic [ref=f25e6]:
+          - button "Exit test" [ref=f25e8]
+          - heading "Alias quiz" [level=2] [ref=f25e11]
+          - generic [ref=f25e12]: 1 of 2 answered
+        - generic [ref=f25e14]:
+          - generic [ref=f25e15]: Page 2 of 2
+          - navigation "Form pages" [ref=f25e19]:
+            - link "Page 1" [ref=f25e20] [cursor=pointer]:
+              - /url: /courses/qa-disturbance-quizzes/2/fill_form/1
+            - link "Page 2 (current)" [ref=f25e21] [cursor=pointer]:
+              - /url: /courses/qa-disturbance-quizzes/2/fill_form/2
+      - generic [ref=f25e23]:
+        - generic [ref=f25e24]:
+          - heading "Alias quiz — Page 2 of 2" [level=1] [ref=f25e25]
+          - generic [ref=f25e26]: Page 2 of 2
+          - heading "Second page" [active] [level=2] [ref=f25e28]
+        - group "2. Is this the last page of the quiz? (required)" [ref=f25e30]:
+          - generic [ref=f25e31]:
+            - generic [ref=f25e32]: "2."
+            - paragraph [ref=f25e33]: Is this the last page of the quiz?
+            - text: "*"
+            - generic [ref=f25e34]: (required)
+          - generic [ref=f25e35]:
+            - generic [ref=f25e36] [cursor=pointer]:
+              - radio "Yes" [ref=f25e37]
+              - generic [ref=f25e40]: "Yes"
+            - generic [ref=f25e41] [cursor=pointer]:
+              - radio "No" [ref=f25e42]
+              - generic [ref=f25e45]: "No"
+      - generic [ref=f25e47]:
+        - paragraph [ref=f25e48]: Going back won't save unsaved changes on this page.
+        - generic [ref=f25e49]:
+          - link "Previous" [ref=f25e50] [cursor=pointer]:
+            - /url: /courses/qa-disturbance-quizzes/2/fill_form/1
+          - button "Next" [ref=f25e54] [cursor=pointer]
+  - generic [ref=f25e57] [cursor=pointer]: sacaa-compliance-assessment-controls-5-test-disturbance
+  - generic "Show toolbar" [ref=f25e59]: DJDT

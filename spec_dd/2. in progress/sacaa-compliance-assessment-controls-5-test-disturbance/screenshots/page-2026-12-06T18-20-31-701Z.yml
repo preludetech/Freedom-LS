@@ -1,0 +1,84 @@
+- generic [ref=f81e1]:
+  - generic:
+    - status
+    - alert
+  - main [ref=f81e2]:
+    - generic [ref=f81e3]:
+      - generic [ref=f81e4]:
+        - generic [ref=f81e5]:
+          - button "Exit test" [ref=f81e7]
+          - heading "Mid course Quiz" [level=2] [ref=f81e10]
+          - generic [ref=f81e11]: 0 of 6 answered
+        - generic [ref=f81e13]:
+          - generic [ref=f81e14]: Page 1 of 2
+          - navigation "Form pages" [ref=f81e18]:
+            - link "Page 1 (current)" [ref=f81e19] [cursor=pointer]:
+              - /url: /courses/functionality-demo-show-end-with-quiz/2/fill_form/1
+            - generic "Page 2 (not yet accessible)" [ref=f81e20]
+      - generic [ref=f81e22]:
+        - generic [ref=f81e23]:
+          - heading "Mid course Quiz — Page 1 of 2" [level=1] [ref=f81e24]
+          - generic [ref=f81e25]: Page 1 of 2
+          - generic [ref=f81e26]:
+            - heading "Page 1" [active] [level=2] [ref=f81e27]
+            - paragraph [ref=f81e28]: Something Something
+        - generic [ref=f81e29]:
+          - group "1. Some question blah blah (required)" [ref=f81e30]:
+            - generic [ref=f81e31]:
+              - generic [ref=f81e32]: "1."
+              - paragraph [ref=f81e33]: Some question blah blah
+              - text: "*"
+              - generic [ref=f81e34]: (required)
+            - generic [ref=f81e35]:
+              - generic [ref=f81e36] [cursor=pointer]:
+                - radio "CORRECT" [ref=f81e37]
+                - generic [ref=f81e40]: CORRECT
+              - generic [ref=f81e41] [cursor=pointer]:
+                - radio "option 2 text" [ref=f81e42]
+                - generic [ref=f81e45]: option 2 text
+              - generic [ref=f81e46] [cursor=pointer]:
+                - radio "option 3 text" [ref=f81e47]
+                - generic [ref=f81e50]: option 3 text
+          - generic [ref=f81e51]:
+            - paragraph [ref=f81e52]: "Considering blah blah, answer the following:"
+            - figure "Example of a graph Expand" [ref=f81e54]:
+              - img "Graph example" [ref=f81e55]
+              - generic [ref=f81e57]:
+                - paragraph [ref=f81e58]:
+                  - generic [ref=f81e59]: Example of a graph
+                - button "Expand" [ref=f81e60] [cursor=pointer]
+          - group "2. Some question blah blah (required)" [ref=f81e64]:
+            - generic [ref=f81e65]:
+              - generic [ref=f81e66]: "2."
+              - paragraph [ref=f81e67]: Some question blah blah
+              - text: "*"
+              - generic [ref=f81e68]: (required)
+            - generic [ref=f81e69]:
+              - generic [ref=f81e70] [cursor=pointer]:
+                - radio "option 1 text" [ref=f81e71]
+                - generic [ref=f81e74]: option 1 text
+              - generic [ref=f81e75] [cursor=pointer]:
+                - radio "option 2 text" [ref=f81e76]
+                - generic [ref=f81e79]: option 2 text
+              - generic [ref=f81e80] [cursor=pointer]:
+                - radio "CORRECT" [ref=f81e81]
+                - generic [ref=f81e84]: CORRECT
+          - group "3. Some question blah blah (required)" [ref=f81e85]:
+            - generic [ref=f81e86]:
+              - generic [ref=f81e87]: "3."
+              - paragraph [ref=f81e88]: Some question blah blah
+              - text: "*"
+              - generic [ref=f81e89]: (required)
+            - generic [ref=f81e90]:
+              - generic [ref=f81e91] [cursor=pointer]:
+                - radio "option 1 text" [ref=f81e92]
+                - generic [ref=f81e95]: option 1 text
+              - generic [ref=f81e96] [cursor=pointer]:
+                - radio "CORRECT" [ref=f81e97]
+                - generic [ref=f81e100]: CORRECT
+              - generic [ref=f81e101] [cursor=pointer]:
+                - radio "option 3 text" [ref=f81e102]
+                - generic [ref=f81e105]: option 3 text
+      - button "Next" [ref=f81e110] [cursor=pointer]
+  - generic [ref=f81e113] [cursor=pointer]: sacaa-compliance-assessment-controls-5-test-disturbance
+  - generic "Show toolbar" [ref=f81e115]: DJDT
