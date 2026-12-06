@@ -294,4 +294,4 @@ def test_the_page_names_the_part_and_counts_time_on_its_earlier_topics(
     content = client.get(_item_url(course, 2)).content.decode()
 
     assert "more learning time in Safety basics" in content
-    assert ">1 minute</span> of 10 minutes" in content
+    assert ">1 minute 40 seconds</span> of 10 minutes" in content

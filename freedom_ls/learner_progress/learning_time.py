@@ -113,9 +113,9 @@ def course_learning_seconds(course_progress: CourseProgress) -> int:
 
 
 def learning_duration_text(seconds: int) -> str:
-    """A span in words: hours and minutes from an hour up, whole minutes from a
-    minute up, seconds below a minute."""
-    return spoken_duration(seconds if seconds < 60 else seconds - seconds % 60)
+    """A span in words: seconds below a minute, minutes and seconds from a minute
+    up to an hour, hours and minutes (no seconds) from an hour up."""
+    return spoken_duration(seconds if seconds < 3600 else seconds - seconds % 60)
 
 
 def _completion_checks(

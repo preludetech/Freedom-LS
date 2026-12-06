@@ -811,9 +811,10 @@ document.addEventListener("alpine:init", () => {
             this.learningAnnouncement = `${this.$el.dataset.buttonLabel} is now available.`;
         },
         // Matches the server's learning_duration_text filter: seconds below a
-        // minute, whole minutes from a minute up, hours and minutes from an hour up.
+        // minute, minutes and seconds from a minute up to an hour, hours and
+        // minutes (no seconds) from an hour up.
         _formatLearningDuration(seconds) {
-            const whole = seconds < 60 ? seconds : seconds - (seconds % 60);
+            const whole = seconds < 3600 ? seconds : seconds - (seconds % 60);
             const parts = [];
             for (const [value, unit] of [
                 [Math.floor(whole / 3600), "hour"],

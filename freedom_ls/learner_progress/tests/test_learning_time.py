@@ -128,13 +128,18 @@ def test_completion_shortfall_with_no_minimum_is_none(mock_site_context):
         (0, "0 seconds"),
         (45, "45 seconds"),
         (60, "1 minute"),
-        (119, "1 minute"),
-        (125, "2 minutes"),
+        (88, "1 minute 28 seconds"),
+        (119, "1 minute 59 seconds"),
+        (120, "2 minutes"),
+        (125, "2 minutes 5 seconds"),
+        (3599, "59 minutes 59 seconds"),
         (3600, "1 hour"),
         (3725, "1 hour 2 minutes"),
     ],
 )
-def test_learning_duration_text_ranges(seconds: int, expected: str) -> None:
+def test_learning_duration_text_keeps_the_seconds_below_an_hour(
+    seconds: int, expected: str
+) -> None:
     assert learning_duration_text(seconds) == expected
 
 
