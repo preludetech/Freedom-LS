@@ -3,6 +3,8 @@ flow: message-a-learner
 audience: educator
 part: 1 of 2
 url_paths:
+  - /
+  - /educator/organisations/<id>/dashboard
   - /educator/organisations/<id>/learners
   - /educator/organisations/<id>/learners/<id>
   - /educator/organisations/<id>/learners/<id>/__tabs/messages
@@ -36,8 +38,9 @@ source_files:
   - freedom_ls/comms/templates/comms/partials/composer.html
   - freedom_ls/comms/templates/comms/partials/participant_avatar.html
   - freedom_ls/base/templates/partials/header_bar.html
+  - freedom_ls/base/templates/partials/header_bar_user_menu.html
   - freedom_ls/base/templates/_base.html
-captured: f76f80974
+captured: 5a3762305
 ---
 
 # How to message a learner
@@ -59,79 +62,91 @@ There are three ways in. All of them reach the same conversation, so use whichev
 | --- | --- |
 | The learner's page | You are already looking at the learner. The steps below use this way. |
 | The quick view on the **Learners** page | You want to send a short message without leaving the list. |
-| **New message** on the **Messages** page | You are in your messages, or you want to write to a colleague. |
+| **New message** in the **Messages** panel | You are in your messages, or you want to write to a colleague. |
 
 You have one conversation with each person. If you have written to this learner before, each way
 opens that conversation, with your earlier messages above the message box.
 
-1. In the educator interface, select **Learners** in the sidebar. Then select the learner's name.
+1. On any page, select your initials at the top right. The user menu opens.
 
-   ![The Learners page listing three learners. The name Lara Learner is outlined.](../images/educator-message-a-learner-01.png)
+   ![The Dashboard page. The circle with the initials EE at the top right of the header is outlined.](../images/educator-message-a-learner-01.png)
+
+   *As Educator: your initials sit beside the speech bubble and bell icons.*
+
+2. In the user menu, select **Educator Interface**. The educator **Dashboard** opens.
+
+   ![The user menu with Account, Educator Interface and Sign Out. Educator Interface is outlined.](../images/educator-message-a-learner-02.png)
+
+   *As Educator: the menu shows Educator Interface only to staff with an educator role.*
+
+3. In the sidebar, select **Learners**. Then select the learner's name.
+
+   ![The Learners page listing three learners. The name Lara Learner is outlined.](../images/educator-message-a-learner-03.png)
 
    *As Educator: the list holds the learners in the cohorts and organisations you look after.*
 
-2. On the learner's page, select the **Messages** tab.
+4. On the learner's page, select the **Messages** tab.
 
-   ![Lara Learner's page with the tabs Overview, Courses and Messages. The Messages tab is outlined.](../images/educator-message-a-learner-02.png)
+   ![Lara Learner's page with the tabs Overview, Courses and Messages. The Messages tab is outlined.](../images/educator-message-a-learner-04.png)
 
    *As Educator: the tabs sit under the learner's name.*
 
-3. Type your message in **Message to** the learner, then select **Send**.
+5. Type your message in **Message to** the learner, then select **Send**.
 
-   ![The Messages tab, reading No messages with Lara Learner yet. A message is typed in the box and the Send button is outlined.](../images/educator-message-a-learner-03.png)
+   ![The Messages tab, reading No messages with Lara Learner yet. A message is typed in the box and the Send button is outlined.](../images/educator-message-a-learner-05.png)
 
    *As Educator: the tab says there are no messages yet until you send the first one.*
 
-4. Check that your message shows above the message box.
+6. Check that your message shows above the message box.
 
-   ![The Messages tab with the sent message outlined under the line You, Just now.](../images/educator-message-a-learner-04.png)
+   ![The Messages tab with the sent message outlined under the line You, Just now.](../images/educator-message-a-learner-06.png)
 
    *As Educator: your message sits under today's date, and the message box is empty again.*
 
 ### From the quick view
 
-5. On the **Learners** page, select the eye icon on the learner's row. In the quick view, type in
-   the box under **Messages** and select the send icon. The arrow icon beside **Messages** opens
+7. On the **Learners** page, select the eye icon on the learner's row. In the quick view, type in
+   the box under **Messages** and select the send icon. The open icon beside **Messages** opens
    the full conversation.
 
-   ![The Learners page with the quick view open for Luis Learner. Its Messages section, outlined, shows two earlier messages and a message box.](../images/educator-message-a-learner-05.png)
+   ![The Learners page with the quick view open for Luis Learner. Its Messages section, outlined, shows two earlier messages and a message box.](../images/educator-message-a-learner-07.png)
 
    *As Educator: the quick view shows your latest messages with the learner above the message box.*
 
 ### From the Messages page
 
-6. Select the speech bubble icon at the top right, then **See all messages**. On the **Messages**
-   page, select **New message**, then the person. To find someone, type their name in **To**.
-   Then type your message and select **Send**.
+8. Select the speech bubble icon at the top right, then **New message** at the top of the
+   **Messages** panel. On the **Messages** page, select the person. To find someone, type their
+   name in **To**. Then type your message and select **Send**.
 
-   ![The Messages page with the New message pane open. It lists three learners under Cohort A and three staff under Colleagues.](../images/educator-message-a-learner-06.png)
+   ![The Messages page with the New message pane open. It lists three learners under Cohort A and three staff under Colleagues.](../images/educator-message-a-learner-08.png)
 
    *As Educator: learners are grouped by cohort, and other staff are listed under Colleagues.*
 
 ## Reply to a message
 
-7. On any page, select the speech bubble icon at the top right. A red number on it counts your
+9. On any page, select the speech bubble icon at the top right. A red number on it counts your
    unread conversations.
 
-   ![The Dashboard page. The speech bubble icon in the header is outlined and carries a red badge showing 1.](../images/educator-message-a-learner-07.png)
+   ![The educator Dashboard. The speech bubble icon in the header is outlined and carries a red badge showing 1.](../images/educator-message-a-learner-09.png)
 
    *As Educator: the red badge shows one conversation with unread messages.*
 
-8. In the **Messages** panel, select the conversation marked **Unread**.
+10. In the **Messages** panel, select the conversation marked **Unread**.
 
-   ![The Messages panel listing five conversations. The first, from Lena Learner, is marked Unread and outlined.](../images/educator-message-a-learner-08.png)
+    ![The Messages panel listing five conversations. The second, from Lena Learner, is marked Unread and outlined.](../images/educator-message-a-learner-10.png)
 
-   *As Educator: each row shows the person, the start of the latest message and when it arrived.*
+    *As Educator: each row shows the person, the start of the latest message and when it arrived.*
 
-9. Type your reply in the box at the bottom, then select **Send**.
+11. Type your reply in the box at the bottom, then select **Send**.
 
-   ![The conversation with Lena Learner. A reply is typed in the box at the bottom and the Send button is outlined.](../images/educator-message-a-learner-09.png)
+    ![The conversation with Lena Learner. A reply is typed in the box at the bottom and the Send button is outlined.](../images/educator-message-a-learner-11.png)
 
-   *As Educator: the learner's latest message sits just above the message box.*
+    *As Educator: the learner's latest message sits just above the message box.*
 
-10. Check that your reply shows at the bottom of the conversation.
+12. Check that your reply shows at the bottom of the conversation.
 
-    ![The conversation with the reply outlined at the bottom right, under the line You, Just now.](../images/educator-message-a-learner-10.png)
+    ![The conversation with the reply outlined at the bottom right, under the line You, Just now.](../images/educator-message-a-learner-12.png)
 
     *As Educator: your reply sits on the right, and the unread badge has cleared.*
 
