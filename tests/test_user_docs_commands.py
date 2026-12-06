@@ -130,8 +130,26 @@ def test_page_standard_holds_the_shared_rules() -> None:
         "Vocabulary",
         "<audience folder>",
         "<reader-facing name>",
+        "Explaining a choice",
+        "kind: concept",
+        "# About <subject>",
+        "Several tasks on one page",
+        "Name the whole area that responds",
     ]:
         assert phrase in text, phrase
+
+
+def test_page_standard_example_puts_a_blank_line_above_the_caption() -> None:
+    text = PAGE_STANDARD.read_text(encoding="utf-8")
+    assert re.search(r"!\[[^\]]*\]\([^)]*\)\n\s*\n\s+\*As <reader-facing name>:", text)
+
+
+def test_document_flow_lists_choices_and_writes_concept_pages() -> None:
+    text = command_text()
+    assert "List every choice the flow makes" in text
+    assert "Write each choice section" in text
+    assert "`Concepts`" in text
+    assert "Outline the whole area that responds" in text
 
 
 UPDATE_USER_MANUAL = PLUGIN / "commands/update_user_manual.md"
@@ -165,6 +183,7 @@ def test_update_user_manual_selects_by_diff_and_asks_when_unsure() -> None:
     assert "source_files" in text
     assert "AskUserQuestion" in text
     assert re.search(r"unanswered.*not re-run", text, re.I)
+    assert "kind: concept" in text
 
 
 def test_update_user_manual_writes_the_three_todo_lines() -> None:

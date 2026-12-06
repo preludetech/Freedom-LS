@@ -9,38 +9,16 @@ Set up the `user-docs` Claude Code plugin for this project. `user-docs` writes a
 manual by driving the app in a browser. It reads every project value from
 `.claude/user-docs/config.md`, which this command creates with blank values.
 
-## Two rules that override every step below
+## Rules that hold at every step
 
 **Nothing is written before Step 0 finishes.** Step 0 performs every check that can abort this
-command. If Step 0 returns STOP, print the reason and the fix and end. The project is byte-for-byte
-untouched, so re-running after the fix is always safe and always starts from a clean state. No step
-after Step 0 may abort: from Step 1 onward, a problem is *reported as an outstanding action*, never
-raised as a bail-out.
+command. If Step 0 returns STOP, print the reason and the fix and end, with the project
+byte-for-byte untouched. From Step 1 onward, a problem is *reported as an outstanding action* and
+the run carries on.
 
-**Nothing is force-deleted.** No step may pass `-f` to `git rm`, `-f`/`-r` to `rm`, or `--force` to
-any command. `user-docs:init` deletes nothing, but the rule stands for any future edit.
-
-## Scope
-
-`user-docs:init` is **plugin-bootstrap only.** It merges only **its own** `enabledPlugins` key and
-permissions. Into the shared project-root `claude.sh` it adds **only its own** `--plugin-dir` line;
-it never touches another plugin's. It creates `.claude/user-docs/` and nothing else under `.claude/`.
-
-The generic, plugin-neutral artifacts (the `claude.sh` skeleton, the `SessionStart` hook, and the
-`.claude/settings.local.json` line in `.gitignore`) are created by whatever initialised the
-project's shared Claude Code setup. This command requires `claude.sh` and `.claude/settings.json` to
-exist (Step 0) and otherwise reports on them.
-
-## Hard requirements: do not regress
-
-- **`.claude/settings.json`**: merge, don't replace. Add `Skill(user-docs:*)` and each script entry
-  (Step 1) if missing and `"user-docs": true` to `enabledPlugins` (only this key, never another
-  plugin's). **"Missing" means no byte-identical string is already in the list**, never "no entry
-  semantically covers this". A redundant allow entry is harmless; removing one is a permission
-  change this command is not entitled to make. **Never touch the `hooks` section**; `user-docs`
-  does not own the `SessionStart` hook. Mutate the file's own parsed object and write it back, never
-  rebuild it from a template.
-- **`.claude/user-docs/config.md`**: never overwrite a value. Step 3 only adds keys that are absent.
+**Shared files gain this plugin's own entries only.** In `.claude/settings.json`, `claude.sh` and
+`.gitignore`, everything that belongs to another plugin or to the project stays as it is. Mutate
+each file's own parsed content and write it back.
 
 ## The `PLUGINS_ROOT` rule
 
@@ -68,8 +46,7 @@ directory at runtime. Resolve it in this order, stopping at the first step that 
 
 ## Step 0: Preflight (read everything, write nothing)
 
-Use only `Read`, `Glob`, and read-only `Bash`. Do not create, modify, move, delete, or `chmod`
-anything in this step or before it completes.
+Use only `Read`, `Glob`, and read-only `Bash`.
 
 | # | Check | Verdict |
 |---|---|---|
@@ -83,20 +60,18 @@ anything in this step or before it completes.
 | P7 | `.gitignore` is readable, if present | **WARN** if not |
 | P8 | `git status --porcelain --` on `claude.sh`, `.claude/settings.json` and `.gitignore` | **WARN** if dirty |
 
-P1-P3b are STOPs so this command never writes one file and *then* discovers it cannot finish.
-
-**P3b exists because P1 and P2 are not sufficient.** A project that predates the `claude_plugins`
-layout already *has* a `claude.sh` and a `.claude/settings.json`, so file-existence checks pass and
-this command would add its own `--plugin-dir` line to a launcher still pointing at a plugin
-directory that no longer exists. With `<MAY_CREATE>` false it skips L4 and cannot retire that
-argument, so the launcher would stay broken. Only checking the arguments themselves catches this.
+P3b catches a project that predates the `claude_plugins` layout. Its launcher and settings file
+exist, so P1 and P2 pass, and Step 2 cannot retire the dead `--plugin-dir` argument.
 
 ## Step 1: Merge the settings
 
-1. Add `"Skill(user-docs:*)"` to `permissions.allow` if absent (never duplicate).
-2. Add `"user-docs": true` to `enabledPlugins`. Do not add or remove another plugin's key.
+An entry is absent when no byte-identical string is in the list. An entry that only covers the
+same ground still counts as absent: add beside it.
+
+1. Add `"Skill(user-docs:*)"` to `permissions.allow` if absent.
+2. Add `"user-docs": true` to `enabledPlugins`.
 3. For every `.sh` under `${CLAUDE_PLUGIN_ROOT}/scripts/`, add these three entries to
-   `permissions.allow` when no byte-identical entry exists:
+   `permissions.allow` if absent:
 
    ```
    Bash(<path>:*)
@@ -113,11 +88,8 @@ argument, so the launcher would stay broken. Only checking the arguments themsel
 ## Step 2: Ensure the `user-docs` `--plugin-dir` line
 
 Follow `${CLAUDE_PLUGIN_ROOT}/resources/launcher_editing.md`, using the P5 classification and the
-resolved `PLUGINS_ROOT`. With `<MAY_CREATE>` false this runs L2, L3, L5 and L7 only. It normalises
-the launcher shape, guarantees `PLUGINS_ROOT` exists before any line expands it, and ensures exactly
-one `user-docs` `--plugin-dir` line. It never creates the launcher, retires another plugin's
-argument, or touches the sentinel. Write the launcher as **one atomic file replacement** rather than
-a sequence of in-place edits.
+resolved `PLUGINS_ROOT`. With `<MAY_CREATE>` false this runs L2, L3, L5 and L7 only. Write the
+launcher as one atomic file replacement.
 
 ## Step 3: Config
 

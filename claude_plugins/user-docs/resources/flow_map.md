@@ -12,6 +12,8 @@ section per manual flow, in the order the flows should run. A flow id is kebab-c
   - <persona> | <audience folder> | <email> | <password> | <display name>
 - Actors:
   1. <persona> -> <audience folder>/<page-slug>.md
+- Concepts:
+  - <audience folder>/<page-slug>.md | <subject>
 ```
 
 - **Seed** is the command that creates the flow's data, or `none`.
@@ -19,3 +21,5 @@ section per manual flow, in the order the flows should run. A flow id is kebab-c
 - **Personas** lists each user the flow signs in as, with the audience folder that user's page goes in.
 - **Actors** lists the acting personas in the order things happen. Each one produces the manual page
   after the arrow.
+- **Concepts** lists each concept page the flow's pages link, with the subject it explains. Leave
+  the line out when the flow needs none.

@@ -12,12 +12,12 @@
 ## message-a-learner
 
 - Seed: uv run python manage.py qa_create_direct_messaging_scenario
-- Start: /messages/
+- Start: /educator/learners
 - Personas:
   - eve | educator | edu@qa.test | edu@qa.test | Eve Educator  # pragma: allowlist secret
   - lena | learner | l1@qa.test | l1@qa.test | Lena Learner  # pragma: allowlist secret
 - Actors:
-  1. eve -> educator/send-a-message.md
+  1. eve -> educator/message-a-learner.md
   2. lena -> learner/reply-to-a-message.md
 
 ## configure-messaging
@@ -27,8 +27,17 @@
 - Personas:
   - ada | admin | demodev@email.com | demodev@email.com | DemoDev Admin  # pragma: allowlist secret
   - lena | learner | l1@qa.test | l1@qa.test | Lena Learner  # pragma: allowlist secret
-  - eve | educator | edu@qa.test | edu@qa.test | Eve Educator  # pragma: allowlist secret
 - Actors:
   1. ada -> admin/choose-who-learners-can-message.md
   2. lena -> learner/start-a-conversation.md
-  3. eve -> educator/reply-to-a-learner.md
+- Concepts:
+  - admin/about-educator-roles.md | educator roles
+
+## read-a-learners-conversations
+
+- Seed: uv run python manage.py qa_create_direct_messaging_scenario
+- Start: /educator/learners
+- Personas:
+  - orla | educator | org.admin@qa.test | org.admin@qa.test | Orla Admin  # pragma: allowlist secret
+- Actors:
+  1. orla -> educator/read-a-learners-conversations.md

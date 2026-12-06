@@ -36,7 +36,7 @@ CLEAN_FILES = {
     f"{MANUAL}/index.md": "# Manual\n\n- [Learner](learner/index.md)\n- [Educator](educator/index.md)\n",
     f"{MANUAL}/learner/index.md": "# Learner\n\n- [Part one](part-one.md)\n- [Part two](part-two.md)\n",
     f"{MANUAL}/learner/part-one.md": page(
-        "# How to start\n\n![Start](../images/a.png)\n*As Learner: the start page*\n\n"
+        "# How to start\n\n![Start](../images/a.png)\n\n*As Learner: the start page*\n\n"
         "[Part two](part-two.md#top) [Site](https://example.com) [Mail](mailto:a@b.c) [Up](#top)\n"
     ),
     f"{MANUAL}/learner/part-two.md": page(),
@@ -85,7 +85,7 @@ def test_dangling_link_is_reported(project: Path) -> None:
 def test_dangling_image_is_reported(project: Path) -> None:
     write_tree(
         project,
-        {f"{MANUAL}/learner/part-two.md": page("![x](../images/gone.png)\n*Cap*\n")},
+        {f"{MANUAL}/learner/part-two.md": page("![x](../images/gone.png)\n\n*Cap*\n")},
     )
 
     result = check(project)
@@ -127,7 +127,7 @@ def test_image_without_caption_line_is_reported(project: Path) -> None:
         project,
         {
             f"{MANUAL}/learner/part-one.md": page(
-                "# How to start\n\n![Start](../images/a.png)\nNot a caption\n"
+                "# How to start\n\n![Start](../images/a.png)\n\nNot a caption\n"
             )
         },
     )
@@ -136,6 +136,57 @@ def test_image_without_caption_line_is_reported(project: Path) -> None:
 
     assert lines(result) == [
         f"{MANUAL}/learner/part-one.md:10: image has no caption line under it"
+    ]
+
+
+def test_caption_directly_under_its_image_is_reported(project: Path) -> None:
+    write_tree(
+        project,
+        {
+            f"{MANUAL}/learner/part-one.md": page(
+                "# How to start\n\n![Start](../images/a.png)\n*As Learner: the start*\n"
+            )
+        },
+    )
+
+    result = check(project)
+
+    assert lines(result) == [
+        f"{MANUAL}/learner/part-one.md:10: caption needs a blank line above it"
+    ]
+
+
+def test_concept_page_needs_no_flow_or_url_paths(project: Path) -> None:
+    write_tree(
+        project,
+        {
+            f"{MANUAL}/learner/part-two.md": (
+                "---\nkind: concept\naudience: x\nsource_files: x\ncaptured: x\n---\n"
+                "# About it\n"
+            )
+        },
+    )
+
+    result = check(project)
+
+    assert result.returncode == 0
+    assert result.stdout == ""
+
+
+def test_concept_page_missing_a_key_is_reported(project: Path) -> None:
+    write_tree(
+        project,
+        {
+            f"{MANUAL}/learner/part-two.md": (
+                "---\nkind: concept\naudience: x\ncaptured: x\n---\n# About it\n"
+            )
+        },
+    )
+
+    result = check(project)
+
+    assert lines(result) == [
+        f"{MANUAL}/learner/part-two.md: front matter lacks source_files"
     ]
 
 

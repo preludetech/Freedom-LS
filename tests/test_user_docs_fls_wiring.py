@@ -108,9 +108,14 @@ PATH_KEYS = (
 EXPECTED_FLOWS = {
     "continue-a-course": ["learner/continue-a-course.md"],
     "message-a-learner": [
-        "educator/send-a-message.md",
+        "educator/message-a-learner.md",
         "learner/reply-to-a-message.md",
     ],
+    "configure-messaging": [
+        "admin/choose-who-learners-can-message.md",
+        "learner/start-a-conversation.md",
+    ],
+    "read-a-learners-conversations": ["educator/read-a-learners-conversations.md"],
 }
 
 
@@ -198,7 +203,7 @@ def _flow_map() -> dict[str, list[str]]:
     return flows
 
 
-def test_flow_map_holds_the_two_fls_flows_once_it_has_any() -> None:
+def test_flow_map_holds_the_fls_flows_once_it_has_any() -> None:
     flows = _flow_map()
     if not flows:
         pytest.skip("the flow map has no flow section yet")
