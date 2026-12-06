@@ -73,7 +73,7 @@ in every QA session.** Review any new script with the same care as a new allow-l
 it validates its arguments, does not write outside the project, and does not execute its
 arguments as shell code.
 
-### Resources (17)
+### Resources (18)
 
 FLS-specific: `email_templates`, `markdown_content`, `multi_tenant`, `concrete_spec_integration`
 (the per-spec integration procedure a concrete project follows; `concrete/update_fls` follows it).
