@@ -115,7 +115,7 @@ What runs where:
   - `standalone-icons` runs the standalone command below, with its own `standalone_pytest.ini`.
   - `coverage` combines the unit groups' coverage data and fails under 92%.
   - `test-verdict` fails unless every test job and `coverage` succeeded, and checks that the groups' reports together hold each collected test exactly once.
-- The panel framework's own tests live in the package repo (`github.com/preludetech/django-panel-framework`) and run there with `uv run pytest`. FLS's tests of its panels run in the normal tiers.
+- The panel framework's own tests live in the package repo (`github.com/preludetech/django-panel-framework`) and run there with `uv run pytest`. FLS's tests of its panels run in the normal tiers. For how to test a panel, see `Skill(panel-framework:testing-panels)`.
 - The icons app's tests run with no FLS around them, in CI's `standalone-icons` job. This is a documented command, not a `[tool.test_tiers]` tier:
 
 ```bash
