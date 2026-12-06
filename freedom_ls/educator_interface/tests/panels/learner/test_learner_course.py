@@ -468,3 +468,113 @@ def test_the_page_costs_no_more_queries_for_twenty_attempts_than_for_two(
         response = client.get(_url(organisation, record))
 
     assert response.status_code == 200
+
+
+LEARNING_TIME_NOTE = (
+    "Learning time counts active time on topics only. Idle time, paused time "
+    "and time on quizzes are not counted."
+)
+
+
+def _recording_record(learner: Learner) -> tuple[CourseProgress, Form]:
+    """A course whose first topic sets a 10 minute minimum, a second topic
+    with none, then a quiz that needs 30 minutes across the course."""
+    record = _record(learner)
+    timed = TopicFactory(title="Lift", minimum_learning_minutes=10)
+    plain = TopicFactory(title="Drag")
+    ContentCollectionItemFactory(
+        collection_object=record.course, child_object=timed, order=0
+    )
+    ContentCollectionItemFactory(
+        collection_object=record.course, child_object=plain, order=1
+    )
+    quiz = _quiz_in(record.course, "Safety quiz")
+    quiz.minimum_course_learning_minutes = 30
+    quiz.save()
+    topic_progress(record, plain, learning_seconds=None)
+    topic_progress(record, timed, learning_seconds=300, complete_time=None)
+    return record, quiz
+
+
+def test_the_learning_time_panel_lists_each_topic_in_course_order(
+    logged_in_client: Callable[[User], Client],
+) -> None:
+    organisation = OrganisationFactory()
+    record, _quiz = _recording_record(_learner(organisation))
+
+    document = _page(
+        _admin_client(organisation, logged_in_client), organisation, record
+    )
+
+    region = _panel(document, "learner_course_learning_time-table")
+    assert _table_rows(region) == [
+        ["Lift", "5 minutes", "10 minutes"],
+        ["Drag", "Not recorded", "None"],
+    ]
+    assert "2 topics" in _text(region)
+    (section,) = document.cssselect("section[data-panel='learning_time']")
+    assert LEARNING_TIME_NOTE in _text(section)
+
+
+def test_the_learning_time_panel_sits_between_progress_and_quiz_results(
+    logged_in_client: Callable[[User], Client],
+) -> None:
+    organisation = OrganisationFactory()
+    record, _quiz = _recording_record(_learner(organisation))
+
+    document = _page(
+        _admin_client(organisation, logged_in_client), organisation, record
+    )
+
+    assert [
+        section.get("data-panel")
+        for section in document.cssselect("main section[data-panel]")
+    ][:3] == ["figures", "learning_time", "quizzes"]
+
+
+def test_the_figures_show_learning_time_against_the_quiz_minimum(
+    logged_in_client: Callable[[User], Client],
+) -> None:
+    organisation = OrganisationFactory()
+    record, _quiz = _recording_record(_learner(organisation))
+
+    document = _page(
+        _admin_client(organisation, logged_in_client), organisation, record
+    )
+
+    (figures,) = document.cssselect("section[data-panel='figures']")
+    assert "Learning time 5 minutes of 30 minutes" in _text(figures)
+
+
+def test_the_quick_view_shows_learning_time_against_the_quiz_minimum(
+    logged_in_client: Callable[[User], Client],
+) -> None:
+    organisation = OrganisationFactory()
+    record, _quiz = _recording_record(_learner(organisation))
+
+    response = _get_quick_view(
+        _admin_client(organisation, logged_in_client),
+        organisation,
+        f"learner-courses/{record.pk}",
+    )
+
+    body = lxml.html.fromstring(response.content.decode())
+    assert "Learning time 5 minutes of 30 minutes" in _text(body)
+
+
+def test_a_course_that_records_no_learning_time_shows_none_of_it(
+    logged_in_client: Callable[[User], Client],
+) -> None:
+    organisation = OrganisationFactory()
+    record = _record(_learner(organisation))
+    _sit(record, _quiz_in(record.course, "Safety quiz"), 4)
+    client = _admin_client(organisation, logged_in_client)
+
+    document = _page(client, organisation, record)
+    quick_view = _get_quick_view(
+        client, organisation, f"learner-courses/{record.pk}"
+    ).content.decode()
+
+    assert document.cssselect("section[data-panel='learning_time']") == []
+    assert "Learning time" not in _text(document)
+    assert "Learning time" not in quick_view

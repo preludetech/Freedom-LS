@@ -530,6 +530,23 @@ class TestLearnerCoursesPanel:
         assert "Learning time" in headings
         assert "10 minutes of 30 minutes" in cells
 
+    def test_a_recording_course_with_only_learning_time_links_its_name(
+        self, logged_in_client
+    ):
+        record, timed = self._recording_course_record()
+        topic_progress(record, timed, learning_seconds=60, complete_time=None)
+        learner = record.learner
+        client = logged_in_client(_org_admin(learner.organisation))
+
+        document = lxml.html.fromstring(
+            _courses_panel_html(client, learner.organisation.slug, learner)
+        )
+
+        (link,) = document.cssselect("table a[data-testid='learner-course-link']")
+        assert link.get("href") == _interface_url(
+            learner.organisation.slug, f"learner-courses/{record.pk}"
+        )
+
     def test_a_learner_with_no_recording_course_sees_no_learning_time(
         self, logged_in_client
     ):

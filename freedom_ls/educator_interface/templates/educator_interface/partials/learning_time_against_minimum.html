@@ -1,0 +1,7 @@
+{% load learning_time_tags %}
+{% comment %}
+A course's learning time, against the quiz minimum when one applies
+("25 minutes of 30 minutes"). Empty for a course that records none.
+Required context: detail (LearnerCourseDetail).
+{% endcomment %}
+{% if detail.learning_seconds is not None %}{{ detail.learning_seconds|learning_duration_text }}{% if detail.quiz_minimum_seconds is not None %} of {{ detail.quiz_minimum_seconds|learning_duration_text }}{% endif %}{% endif %}

@@ -223,12 +223,16 @@ class LearnerCourseDetail:
 
     @property
     def has_reportable_activity(self) -> bool:
-        """Whether the learner has finished an item or sat a quiz on the course.
+        """Whether the learner has finished an item, sat a quiz or has learning
+        time recorded on the course.
 
         Wider than a progress status past not started: a failed quiz sitting
-        completes nothing, yet it is an attempt someone has to be able to open.
+        completes nothing, yet it is an attempt someone has to be able to open,
+        and time on an unfinished topic is learning time an educator reads.
         """
-        return bool(self.completed_items or self.quiz_results)
+        return bool(
+            self.completed_items or self.quiz_results or self.topic_learning_times
+        )
 
 
 @dataclasses.dataclass(frozen=True)

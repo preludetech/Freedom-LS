@@ -1,0 +1,10 @@
+{% extends "panel_framework/panels/data_table.html" %}
+
+{% comment %}
+The learner course page's Learning time table, with one line under the
+heading saying what the figures count. The card is flush, so the line pads
+itself to the heading's edges.
+{% endcomment %}
+{% block panel_header %}
+    <p class="px-4 pb-2 text-sm text-muted sm:px-6">Learning time counts active time on topics only. Idle time, paused time and time on quizzes are not counted.</p>
+{% endblock panel_header %}
