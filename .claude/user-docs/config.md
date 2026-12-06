@@ -22,6 +22,7 @@ Paths of the project's user-facing term lists, comma-separated. Pages use these 
 One line per audience as `- <folder> | <reader-facing name> | <description>`. The folder holds that audience's pages and index.
 - learner | Learner | People taking courses: finding their courses, working through content, tracking progress and messaging.
 - educator | Educator | Staff who run cohorts: following learners' progress, sending messages and managing registrations.
+- author | Course author | People who write and publish course content: quiz settings, presence rules and publishing or retiring content.
 - admin | Administrator | People who set up and look after the learning system: sites, users, content and settings.
 
 ## Browser and server
