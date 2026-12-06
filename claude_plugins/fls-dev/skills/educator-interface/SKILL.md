@@ -43,7 +43,12 @@ marked "Earlier run". Quiz results and completed items are on the learner course
   the learner has completed an item or sat a quiz on the course. A failed quiz counts: the course
   still reads "Not started", and the page is the only place its attempt shows. Every registration
   has a course progress record from the moment it is made; with nothing completed and no quiz sat,
-  the name is plain text with no button.
+  the name is plain text with no button. Recorded learning time alone also links a course: time on
+  an unfinished topic, with nothing completed and no quiz sat.
+- A Learning time column sits between Items and Last completed, only when at least one of the
+  learner's courses sets a minimum and so records time. A course that records none leaves its cell
+  empty (no card row on a phone). The cell reads the learner's total, with the quiz minimum
+  against it when one applies: "25 minutes of 30 minutes".
 - The table shows as cards at 768, on a phone and beside an open quick view.
 
 ## Learner course page
@@ -57,11 +62,22 @@ learner's Courses tab and is not in the menu.
   "<learner> · via <cohort>". It has no badge and no stats.
 - Three panels, each doing one job:
   - **Figures**: the status and at-risk badges the Courses tab row shows, above four figures:
-    Progress, Items completed, Quizzes passed, Last completed.
+    Progress, Items completed, Quizzes passed, Last completed. A course that records learning
+    time adds a Learning time tile before Last completed, with "Quiz minimum <time>" under it
+    when a quiz sets one.
+  - **Learning time**: only on a course that records it, between Figures and Quiz results. A
+    muted line under the heading says it counts active time on topics only, not idle time,
+    paused time or quiz time. One row per topic the learner has opened, in course order,
+    unfinished topics included: Topic, Learning time and Minimum. Minimum reads "None" where the
+    topic sets none; Learning time reads "Not recorded" where nothing was recorded. The footer
+    counts topics; "No learning time recorded yet." when empty.
   - **Quiz results**: one row per quiz (Quiz, Attempts, Best, Latest, Pass mark, Result), a quiz
     whose latest attempt failed first. A quiz's attempts are child rows, collapsed when the page
     opens. The footer counts quizzes.
   - **Completed items**: Item and Completed, newest first, with its footer count.
+- The quick view shows the same course figures and each quiz's latest result, with a Learning time
+  row (same "of" wording as the Courses tab) between Quizzes passed and Last completed, only on a
+  course that records time.
 - An attempt review page opened from here has a back link that returns here.
 
 ## Dashboard
@@ -195,8 +211,12 @@ What QA checks in a screenshot of an educator page, on top of the panel framewor
   progress.
 - A learner's Courses tab is the table of registrations and nothing else: a course's name is a link
   with a quick view button beside it once the learner has completed an item or sat a quiz, and
-  plain text before that.
+  plain text before that, or once it has recorded learning time. Its Learning time column is
+  absent when no course has a minimum.
 - A learner course page has a "Back to <learner>" link, no header badge, and three panels:
   badges above four figures, Quiz results with every quiz row collapsed and a "N quizzes" footer,
-  Completed items with its footer count.
+  Completed items with its footer count. On a course with a minimum there is also a Learning time
+  tile (with "Quiz minimum ..." under it), a quick view Learning time row, and a Learning time
+  panel with its muted note and one row per opened topic in course order; a course with no minimum
+  has none of these.
 - A learner's Settings > Name opens with an Email row above the name fields.
