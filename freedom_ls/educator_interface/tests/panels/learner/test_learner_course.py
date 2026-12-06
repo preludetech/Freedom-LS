@@ -38,6 +38,7 @@ from freedom_ls.learner_management.factories import (
 from freedom_ls.learner_management.models import Learner
 from freedom_ls.learner_progress.factories import CourseProgressFactory
 from freedom_ls.learner_progress.models import CourseProgress
+from freedom_ls.learner_progress.tests.helpers import earlier_run_record
 from freedom_ls.organisations.factories import OrganisationFactory
 from freedom_ls.organisations.models import Organisation
 from freedom_ls.reports.tests.helpers import form_progress, quiz_form, topic_progress
@@ -468,3 +469,41 @@ def test_the_page_costs_no_more_queries_for_twenty_attempts_than_for_two(
         response = client.get(_url(organisation, record))
 
     assert response.status_code == 200
+
+
+@pytest.mark.parametrize("cohort", [False, True])
+def test_an_earlier_runs_page_shows_that_runs_attempt_and_opens_it(
+    logged_in_client: Callable[[User], Client], cohort: bool
+) -> None:
+    course = CourseFactory(title="Algebra")
+    quiz = _quiz_in(course, "Unit quiz")
+    earlier = earlier_run_record(cohort=cohort, course=course)
+    organisation = earlier.learner.organisation
+    sitting = _sit(earlier, quiz, 1)
+
+    document = _page(
+        _admin_client(organisation, logged_in_client), organisation, earlier
+    )
+
+    attempt_url = _interface_url(organisation.slug, f"quiz-attempts/{sitting.pk}")
+    (trigger,) = document.cssselect("table a[aria-label='Attempt 1 of Unit quiz']")
+    assert trigger.get("href") == attempt_url
+
+
+def test_the_current_runs_page_after_a_restart_leaves_out_the_earlier_runs_attempts(
+    logged_in_client: Callable[[User], Client],
+) -> None:
+    course = CourseFactory(title="Algebra")
+    quiz = _quiz_in(course, "Unit quiz")
+    earlier = earlier_run_record(cohort=False, course=course)
+    organisation = earlier.learner.organisation
+    _sit(earlier, quiz, 1)
+    current = CourseProgress.objects.exclude(pk=earlier.pk).get(
+        learner=earlier.learner, course=course
+    )
+
+    document = _page(
+        _admin_client(organisation, logged_in_client), organisation, current
+    )
+
+    assert not document.cssselect("table a[aria-label='Attempt 1 of Unit quiz']")
