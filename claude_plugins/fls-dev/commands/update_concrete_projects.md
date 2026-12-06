@@ -384,7 +384,7 @@ For each project, in this order:
 0. Apply this project's pull-in answers, as `## Pull-in scan` describes. No scan and no question runs here. The declined-list append is staged by item 3. For each handed-over idea, run `git -C <p> rm -r "spec_dd/1. next/<slug>"`, with no force flag.
 1. The final sync section of `concrete_spec_integration.md`, with its `checkout` line replaced by `claude_plugins/fls-dev/scripts/concrete_pointer_move.sh <p> origin/main`. Its closing test run (with `-rf`) is skipped when the pointer did not move and `git -C <p> diff --name-only <last-cell-commit>` lists only paths under `spec_dd/`: the last cell's gate already tested this tree, so reuse that cell's `failing:` ids. Run it otherwise, including for a project with no cell this run.
 2. Write the integration report with the `Write` tool to `<p>/spec_dd/fls_integration/<run-date>/integration_report.md`. Its sections are below.
-3. Commit it: `git -C <p> add spec_dd/fls_integration "spec_dd/1. next"` (the second path stages the handed-over deletions), then `uv run --directory <p> git commit -m "Update FLS: integration report <run-date>"`.
+3. Commit it: `git -C <p> add spec_dd/fls_integration` (the `git rm -r` in item 0 already staged the handed-over deletions), then `uv run --directory <p> git commit -m "Update FLS: integration report <run-date>"`.
 4. Push: `git -C <p> push`, whatever the branch, the default branch included.
 
 The report is committed before the push, so it carries no push result. Print the result per project in the run's closing summary; for a rejected push, print the reason and leave the commits as they are.

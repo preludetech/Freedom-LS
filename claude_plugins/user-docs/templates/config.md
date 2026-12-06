@@ -35,6 +35,7 @@
 ## Commits and ideas
 
 - Commit command:
+- Todo helper:
 - Idea folder:
 - Idea standard:
 

@@ -467,8 +467,8 @@ def test_step_5_deletes_and_stages_the_handed_over_directory() -> None:
 
     assert "git -C <p> rm -r" in items
     assert "no force flag" in items
-    assert "git -C <p> add spec_dd/fls_integration" in items
-    assert 'git -C <p> add spec_dd/fls_integration "spec_dd/1. next"' in items
+    assert "`git -C <p> add spec_dd/fls_integration`" in items
+    assert "already staged the handed-over deletions" in items
 
 
 def test_report_section_7_lists_each_handover() -> None:

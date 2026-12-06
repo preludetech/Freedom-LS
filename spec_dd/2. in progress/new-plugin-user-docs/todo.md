@@ -29,6 +29,16 @@ Checklist for taking this spec from idea to merged PR. Commands tick their own i
 - [x] (cmd) Bring the educator and admin task pages in line with the first-step rule in `claude_plugins/user-docs/resources/page_standard.md`: `message-a-learner` and `read-a-learners-conversations` open with how to reach the educator interface, `choose-who-learners-can-message` with how to reach the admin. Re-run `/user-docs:document_flow` for each flow
 - [x] (cmd) user-docs: support actors that work outside the browser (persona email/password `none`, code-block steps, `url_paths: []`), and add the `author` audience
 - [ ] (cmd) Write user-manual pages for the SACAA compliance specs in `spec_dd/3. done/`: run `/user-docs:document_flow` for shuffle-a-quiz, draw-quiz-questions, quiz-declaration, quiz-time-limit, quiz-attempt-limits, inactivity-auto-exit, review-a-quiz-attempt, question-bank-access, force-delete-a-user, publish-course-content, retire-content
+- [x] (cmd) PR review: `update_concrete_projects` Step 5 stages only `spec_dd/fls_integration`, so the report is committed when `spec_dd/1. next` is gone
+- [x] (cmd) PR review: `/fls-dev:init` fills the `author` audience
+- [x] (cmd) PR review: bug ideas carry the run date in their name, and a same-day re-run adds to the idea
+- [x] (cmd) PR review: `collect_images.sh --set-aside` clears earlier captures before a flow, and a flow-stopping bug's captures go to `bugs-<flow id>`
+- [x] (cmd) PR review: `update_user_manual` skips a seed of `none`
+- [x] (cmd) PR review: `check_manual` falls back to `config.md` when the local image limit is blank
+- [x] (cmd) PR review: `check_manual` reports a missing index and an index `index.md` does not link
+- [x] (cmd) PR review: `check_manual` ignores links and images inside code fences
+- [x] (cmd) PR review: `update_user_manual` adds todo lines through the `Todo helper` config key
+- [x] (cmd) PR review: move the DemoDev no-users bootstrap out of agent memory into `qa_data_helper.md`
 
 
 ## 4. Documentation and pull request

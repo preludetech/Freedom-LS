@@ -5,7 +5,7 @@ Usage: check_manual.py <project-root> <manual-dir>
 The manual is `index.md`, one folder per audience (each with its own `index.md` and task pages),
 a `reference` folder (its own `index.md` and the concept pages, each listed in the index of every
 audience its front matter names), and an `images` folder. Exit 0 when clean, 1 when problems were printed, 2 when the image size limit
-is blank or missing. Standard library only.
+is blank, missing or not a number. Links and images inside a fenced code block are not checked. Standard library only.
 """
 
 from __future__ import annotations
@@ -15,6 +15,7 @@ import sys
 from pathlib import Path
 
 LIMIT_KEY = "Image size limit (KB)"
+CONFIG_DIR = ".claude/user-docs"
 FRONT_MATTER_KEYS = ["flow", "audience", "url_paths", "source_files", "captured"]
 CONCEPT_FRONT_MATTER_KEYS = ["audience", "source_files", "captured"]
 CONCEPT_KIND = "concept"
@@ -23,6 +24,7 @@ NOT_AUDIENCES = {"images", REFERENCE_FOLDER}
 LINK_PATTERN = re.compile(r"(!?)\[[^\]]*\]\(\s*<?([^)\s>]*)>?(?:\s+[^)]*)?\)")
 IMAGE_LINE_PATTERN = re.compile(r"!\[[^\]]*\]\([^)]*\)")
 CAPTION_PATTERN = re.compile(r"^\*[^*].*\*$")
+FENCE_PATTERN = re.compile(r"^\s*(```|~~~)")
 EXTERNAL_PATTERN = re.compile(r"^(?:[a-zA-Z][a-zA-Z0-9+.-]*:|#)")
 
 
@@ -38,20 +40,21 @@ def config_limit_line(config_file: Path) -> str | None:
 
 
 def image_size_limit_kb(project_root: Path) -> int:
-    """Read the limit from config.local.md, falling back to config.md. Exit 2 when blank."""
-    config_dir = project_root / ".claude/user-docs"
+    """Read the limit from config.local.md, or from config.md when that has none. Exit 2 when blank."""
     for name in ("config.local.md", "config.md"):
-        value = config_limit_line(config_dir / name)
-        if value is not None:
-            break
-    else:
-        value = ""
-    if not value.isdigit():
-        sys.stderr.write(
-            f"Error: '{LIMIT_KEY}' is blank or missing in .claude/user-docs/config.md\n"
-        )
-        sys.exit(2)
-    return int(value)
+        value = config_limit_line(project_root / CONFIG_DIR / name)
+        if not value:
+            continue
+        if not value.isdigit():
+            sys.stderr.write(
+                f"Error: '{LIMIT_KEY}' is not a whole number in {CONFIG_DIR}/{name}\n"
+            )
+            sys.exit(2)
+        return int(value)
+    sys.stderr.write(
+        f"Error: '{LIMIT_KEY}' is blank or missing in {CONFIG_DIR}/config.md\n"
+    )
+    sys.exit(2)
 
 
 def relative_to_root(path: Path, project_root: Path) -> str:
@@ -96,6 +99,24 @@ def required_front_matter_keys(values: dict[str, str]) -> list[str]:
     if values.get("kind") == CONCEPT_KIND:
         return CONCEPT_FRONT_MATTER_KEYS
     return FRONT_MATTER_KEYS
+
+
+def outside_code_fences(text: str) -> str:
+    """Return `text` with every fenced code block blanked, line numbers unchanged."""
+    kept: list[str] = []
+    fence = ""
+    for line in text.splitlines():
+        match = FENCE_PATTERN.match(line)
+        if fence:
+            if match and match.group(1) == fence:
+                fence = ""
+            kept.append("")
+        elif match:
+            fence = match.group(1)
+            kept.append("")
+        else:
+            kept.append(line)
+    return "\n".join(kept)
 
 
 def link_targets(text: str) -> list[tuple[bool, str]]:
@@ -204,7 +225,7 @@ def problems(manual_dir: Path, limit_kb: int, project_root: Path) -> list[str]:
     linked: set[Path] = set()
     listed_by_index: dict[Path, set[Path]] = {}
     for md_file in [index for index in indexes if index.is_file()] + pages:
-        text = md_file.read_text(encoding="utf-8")
+        text = outside_code_fences(md_file.read_text(encoding="utf-8"))
         label = relative_to_root(md_file, project_root)
         resolved_targets: set[Path] = set()
         for is_image, target in link_targets(text):
@@ -216,6 +237,18 @@ def problems(manual_dir: Path, limit_kb: int, project_root: Path) -> list[str]:
         linked |= resolved_targets
         listed_by_index[md_file] = resolved_targets
         found.extend(caption_problems(label, text))
+
+    top_index = indexes[0]
+    for index in indexes:
+        label = relative_to_root(index, project_root)
+        if not index.is_file():
+            found.append(f"{label}: index is missing")
+        elif (
+            index != top_index
+            and top_index.is_file()
+            and index.resolve() not in listed_by_index[top_index]
+        ):
+            found.append(f"{label}: not listed in index.md")
 
     for page in task_pages:
         label = relative_to_root(page, project_root)

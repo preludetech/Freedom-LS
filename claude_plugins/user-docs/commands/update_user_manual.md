@@ -44,7 +44,8 @@ flows in the question as already selected. An unanswered unsure flow is not re-r
 
 ## Step 3: Record the selection
 
-Before any flow runs, write these lines to `<todo-path>`. With no `todo-path`, print them.
+Before any flow runs, add these lines to `<todo-path>` by following the file `Todo helper` names.
+A blank `Todo helper` writes them into `<todo-path>` directly. With no `todo-path`, print them.
 
 - One line per flow it re-runs: `- [x] Refresh the manual flow <flow id> (affected by <file>)`
 - One line per unsure flow the owner did not pick:
@@ -53,7 +54,7 @@ Before any flow runs, write these lines to `<todo-path>`. With no `todo-path`, p
 ## Step 4: Run the flows
 
 1. Start one server for the whole run by Step 2 of `document_flow.md`, leaving out its seed item.
-2. For each selected flow in flow-map order, run its seed command, then follow
+2. For each selected flow in flow-map order, run its seed command, unless it is `none`, then follow
    `${CLAUDE_PLUGIN_ROOT}/commands/document_flow.md` in hook mode with
    `base-url=<the Base URL for the port>`.
 3. Stop the server with `Dev server stop`.
@@ -62,13 +63,13 @@ Before any flow runs, write these lines to `<todo-path>`. With no `todo-path`, p
 
 Pool the bugs each flow returned. Follow Step 7 of `document_flow.md` once over the pool, with
 `<spec name>` in place of `<flow id>`, so the run writes one idea per side, named
-`user-manual-bugs-<spec name>`.
+`user-manual-bugs-<spec name>-<date>`.
 
 ## Step 6: Find new screens
 
-For each user-visible screen the diff adds that no manual page lists, append
-`- [ ] Document <flow> with /user-docs:document_flow` to `<todo-path>`, or print it with no
-`todo-path`. The owner documents a new flow with that command.
+For each user-visible screen the diff adds that no manual page lists, add
+`- [ ] Document <flow> with /user-docs:document_flow` to `<todo-path>` the way Step 3 adds its
+lines, or print it with no `todo-path`. The owner documents a new flow with that command.
 
 ## Step 7: End
 

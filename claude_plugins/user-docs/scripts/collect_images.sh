@@ -1,6 +1,10 @@
 #!/bin/bash
 # collect_images.sh — Move one manual page's captures into the images directory under their final names.
 # Usage: collect_images.sh <source-dir> <images-dir> <stem> <step> [<step> ...]
+#        collect_images.sh --set-aside <source-dir> <name>
+#
+# --set-aside moves every capture in <source-dir> into its subfolder <name>, out of the way
+# of a later collect. <name> matches [a-z0-9-]+.
 #
 # <stem> is <audience>-<page-slug>. A capture is a regular *.png file directly inside
 # <source-dir>; symlinks and every other file stay where they are. Captures are taken in the
@@ -20,6 +24,21 @@ if [ -z "${CLAUDE_PROJECT_DIR:-}" ]; then
     echo "Error: CLAUDE_PROJECT_DIR is unset and the working directory is not a git work tree" >&2
     exit 1
   }
+fi
+
+SET_ASIDE_NAME=""
+if [ "${1:-}" = "--set-aside" ]; then
+  if [ "$#" -ne 3 ]; then
+    echo "Usage: collect_images.sh --set-aside <source-dir> <name>" >&2
+    exit 1
+  fi
+  SET_ASIDE_NAME="$3"
+  if [[ ! "$SET_ASIDE_NAME" =~ ^[a-z0-9-]+$ ]]; then
+    echo "Error: name must match [a-z0-9-]+: '$SET_ASIDE_NAME'" >&2
+    exit 1
+  fi
+  # The collect arguments are filled so one code path below reads the captures.
+  set -- "$2" "$2/$SET_ASIDE_NAME" "set-aside" "1"
 fi
 
 if [ "$#" -lt 4 ]; then
@@ -83,6 +102,16 @@ CAPTURES=()
 while IFS= read -r -d '' line; do
   CAPTURES+=("${line#*$'\t'}")
 done < <(find "$SOURCE_DIR" -maxdepth 1 -type f -name '*.png' -printf '%T@\t%f\0' | sort -z -t $'\t' -k1,1n -k2,2)
+
+if [ -n "$SET_ASIDE_NAME" ]; then
+  if [ "${#CAPTURES[@]}" -gt 0 ]; then
+    mkdir -p "$IMAGES_DIR"
+    for capture in "${CAPTURES[@]}"; do
+      mv -f -- "$SOURCE_DIR/$capture" "$IMAGES_DIR/$capture"
+    done
+  fi
+  exit 0
+fi
 
 if [ "${#CAPTURES[@]}" -ne "${#STEPS[@]}" ]; then
   echo "Error: ${#STEPS[@]} step(s) given but ${#CAPTURES[@]} capture(s) found in $SOURCE_DIR" >&2

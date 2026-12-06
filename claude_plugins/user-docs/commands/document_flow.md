@@ -70,6 +70,10 @@ flow makes: the control, each option, what the option allows or prevents, and wh
 or default value comes from. Add to the list as the run reaches later screens. Step 5 writes the
 choice sections from it.
 
+Then run a Bash-only turn:
+`${CLAUDE_PLUGIN_ROOT}/scripts/collect_images.sh --set-aside <Screenshot directory> earlier-<flow id>`.
+It moves captures an earlier run left into that subfolder, so this run collects only its own.
+
 Take the actors in flow-map order. For each actor, log in as the persona, then reach the flow's
 `Start` path, or the screen the previous actor left, through the navigation from the screen the
 persona lands on: that navigation is the page's first step. Then perform the steps. To switch actors, sign out
@@ -97,12 +101,17 @@ Note each visited URL path, with ids written as `<id>`, and the step numbers tha
 
 A step whose result differs from what the flow expects, an error page or a server error is a
 candidate bug. Record each one as it happens: the step, the acting persona, the expected result,
-the actual result and the screenshot path.
+the actual result and the step's capture. The step's own capture is the evidence: take no extra
+screenshot for a bug.
 
 After each actor's part, run a Bash-only turn: `${CLAUDE_PLUGIN_ROOT}/scripts/collect_images.sh`
 with `Screenshot directory`, `<Manual directory>/images`, the stem `<audience folder>-<page-slug>`
 and the step numbers that have a capture. That way the screenshot directory never holds two
-pages' captures.
+pages' captures. Record each bug's evidence as the collected image path.
+
+When a bug stopped the flow during the actor's part, run
+`collect_images.sh --set-aside <Screenshot directory> bugs-<flow id>` in place of the collect, and
+record each bug's evidence as its file in that subfolder.
 
 ## Step 4: Compress the images
 
@@ -141,10 +150,13 @@ images for that screen with what the run saw. Refresh what is out of date under 
 1. Read `Bug classification`, when it is set. Ask the owner in a single `AskUserQuestion` batch
    about each bug whose classification or expected behaviour the code cannot settle.
 2. Write every recorded bug into an idea, whether or not it stopped the flow:
-   - **No `Upstream path`:** one idea, `<Idea folder>/user-manual-bugs-<flow id>/idea.md`.
+   - **No `Upstream path`:** one idea, `<Idea folder>/user-manual-bugs-<flow id>-<date>/idea.md`.
    - **With `Upstream path`:** at most two ideas, one per side as `Bug classification` decides:
-     `<Idea folder>/user-manual-bugs-<flow id>-upstream/idea.md` and
-     `<Idea folder>/user-manual-bugs-<flow id>-project/idea.md`.
+     `<Idea folder>/user-manual-bugs-<flow id>-<date>-upstream/idea.md` and
+     `<Idea folder>/user-manual-bugs-<flow id>-<date>-project/idea.md`.
+
+   `<date>` is today as `YYYY-MM-DD`, so each day's run has its own idea. When the idea exists, add
+   the new bugs to it and keep the bugs already in it.
 
 Each idea follows the file named by `Idea standard`:
 

@@ -189,18 +189,43 @@ def test_data_helper_guide_exists() -> None:
     assert _plugins_path(value.split("|")[1].strip()).is_file()
 
 
-def test_audiences_list_the_three_fls_audiences() -> None:
+def test_audiences_list_the_four_fls_audiences() -> None:
     lines = [
         line
         for line in CONFIG.read_text().splitlines()
-        if re.match(r"^- (learner|educator|admin) \| ", line)
+        if re.match(r"^- (learner|educator|author|admin) \| ", line)
     ]
 
     assert [line.split(" | ")[:2] for line in lines] == [
         ["- learner", "Learner"],
         ["- educator", "Educator"],
+        ["- author", "Course author"],
         ["- admin", "Administrator"],
     ]
+
+
+@pytest.mark.parametrize(
+    "audience",
+    [
+        "learner \\| Learner",
+        "educator \\| Educator",
+        "author \\| Course author",
+        "admin \\| Administrator",
+    ],
+)
+def test_fls_init_fills_each_audience(audience: str) -> None:
+    assert f"`{audience} " in INIT.read_text()
+
+
+def test_todo_helper_is_the_sdd_update_todo_file() -> None:
+    assert (
+        "- Todo helper: claude_plugins/sdd/commands/protected/update_todo.md"
+        in CONFIG.read_text().splitlines()
+    )
+    assert (
+        "| `Todo helper` | `<plugins>/sdd/commands/protected/update_todo.md` |"
+        in INIT.read_text()
+    )
 
 
 def test_sdd_config_lists_the_user_manual_documentation_hook() -> None:

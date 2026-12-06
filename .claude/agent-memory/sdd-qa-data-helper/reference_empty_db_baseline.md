@@ -73,11 +73,3 @@ c-audio renders as /content/audio/<File pk>/ (no <audio> tag in HTML). Educator 
 /educator/organisations/demodev/courses/<course pk>/__panels/content/__actions/preview_content?item=<ContentCollectionItem pk>
 (course page /educator/organisations/demodev/courses/<course pk>; slug in URL 404s).
 If asked again, wrap registration+unlock as a qa_helpers command.
-
-Dec 2026 (new-plugin-user-docs): caller wanted DemoDev + courses but NO users (it runs
-qa_create_course_player_learner itself, and create_demo_data would pre-create demodev_s1 with
-first_name "demodev_s1" instead of the seed's "DemoDev Learner One"). Site-only bootstrap:
-Site.objects.get_or_create(domain=demo_sites[DemoDev]["domain"], defaults={"name": "DemoDev"}) +
-ensure_demo_organisations(site) (default org `demodev` comes from the Site post_save receiver),
-then `content_save demo_content DemoDev` -> 23 courses, DemoDev pk 2. No users exist afterwards,
-not even the demodev@ superuser.

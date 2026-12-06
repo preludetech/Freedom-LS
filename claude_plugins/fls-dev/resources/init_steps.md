@@ -96,7 +96,7 @@ non-blank key stays as it is.
 | --- | --- |
 | `Manual directory` | `docs/user_manual` |
 | `Base branch` | `main` |
-| `Audiences` | `learner \| Learner \| People taking courses: finding their courses, working through content, tracking progress and messaging.`, `educator \| Educator \| Staff who run cohorts: following learners' progress, sending messages and managing registrations.`, `admin \| Administrator \| People who set up and look after the learning system: sites, users, content and settings.` (one bullet each, `-` then the three fields separated by ` | `) |
+| `Audiences` | `learner \| Learner \| People taking courses: finding their courses, working through content, tracking progress and messaging.`, `educator \| Educator \| Staff who run cohorts: following learners' progress, sending messages and managing registrations.`, `author \| Course author \| People who write and publish course content: quiz settings, presence rules and publishing or retiring content.`, `admin \| Administrator \| People who set up and look after the learning system: sites, users, content and settings.` (one bullet each, `-` then the three fields separated by ` | `) |
 | `Flow map` | `.claude/user-docs/flows.md` |
 | `Playwright MCP` | `mcp__plugin_ds_playwright__` |
 | `Screenshot directory` | `qa-screenshots` |
@@ -111,6 +111,7 @@ non-blank key stays as it is.
 | `Page sources guide` | `<plugin>/resources/user_manual_page_sources.md` |
 | `Vocabulary` | `<plugin>/skills/domain-glossary/SKILL.md` |
 | `Commit command` | `git commit` |
+| `Todo helper` | `<plugins>/sdd/commands/protected/update_todo.md` |
 | `Idea folder` | `spec_dd/1. next` |
 | `Idea standard` | `<plugins>/sdd/resources/idea_standard.md` |
 | `Upstream name`, `Upstream path`, `Bug classification` | A concrete project only, recognised by a `submodules/Freedom-LS` entry in `.gitmodules`: `FreedomLS`, `submodules/Freedom-LS`, `<plugin>/resources/user_manual_bug_classification.md`. Blank in FLS itself. |

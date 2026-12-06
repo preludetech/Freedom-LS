@@ -24,7 +24,8 @@ template merge.
 
 ### Scripts (3)
 
-`collect_images.sh` moves a flow's screenshots into the manual. `check_manual.sh` and
+`collect_images.sh` moves a flow's screenshots into the manual, and with `--set-aside` moves
+earlier screenshots out of its way. `check_manual.sh` and
 `check_manual.py` check the manual's front matter, links and images.
 
 ### Templates (4)

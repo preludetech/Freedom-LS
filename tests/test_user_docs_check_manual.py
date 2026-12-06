@@ -311,3 +311,82 @@ def test_manual_directory_outside_the_project_is_refused(
 
     assert result.returncode == 2
     assert "inside the project root" in result.stderr
+
+
+def test_blank_local_limit_falls_back_to_the_shared_config(project: Path) -> None:
+    write_tree(
+        project, {".claude/user-docs/config.local.md": "- Image size limit (KB):\n"}
+    )
+
+    result = check(project)
+
+    assert result.returncode == 0, result.stdout + result.stderr
+
+
+def test_non_numeric_local_limit_names_the_local_file(project: Path) -> None:
+    write_tree(
+        project, {".claude/user-docs/config.local.md": "- Image size limit (KB): big\n"}
+    )
+
+    result = check(project)
+
+    assert result.returncode == 2
+    assert ".claude/user-docs/config.local.md" in result.stderr
+
+
+def test_missing_top_index_is_reported(project: Path) -> None:
+    (project / MANUAL / "index.md").unlink()
+
+    result = check(project)
+
+    assert f"{MANUAL}/index.md: index is missing" in lines(result)
+
+
+@pytest.mark.parametrize("folder", ["educator", "reference"])
+def test_missing_folder_index_is_reported(project: Path, folder: str) -> None:
+    (project / MANUAL / folder / "index.md").unlink()
+
+    result = check(project)
+
+    assert f"{MANUAL}/{folder}/index.md: index is missing" in lines(result)
+
+
+@pytest.mark.parametrize(
+    ("link", "folder"),
+    [
+        ("- [Educator](educator/index.md)\n", "educator"),
+        ("- [Reference](reference/index.md)\n", "reference"),
+    ],
+)
+def test_index_the_top_index_does_not_link_is_reported(
+    project: Path, link: str, folder: str
+) -> None:
+    top_index = project / MANUAL / "index.md"
+    top_index.write_text(top_index.read_text().replace(link, ""))
+
+    result = check(project)
+
+    assert lines(result) == [f"{MANUAL}/{folder}/index.md: not listed in index.md"]
+
+
+@pytest.mark.parametrize("fence", ["```", "~~~"])
+def test_links_and_images_inside_a_code_fence_are_ignored(
+    project: Path, fence: str
+) -> None:
+    example = f"{fence}markdown\n![x](missing.png)\n[y](missing.md)\n{fence}\n"
+    write_tree(project, {f"{MANUAL}/learner/part-two.md": page("# How\n\n" + example)})
+
+    result = check(project)
+
+    assert result.returncode == 0, result.stdout
+
+
+def test_a_link_after_a_closed_code_fence_is_still_checked(project: Path) -> None:
+    body = "# How\n\n```\n[y](inside.md)\n```\n\n[Gone](gone.md)\n"
+    write_tree(project, {f"{MANUAL}/learner/part-two.md": page(body)})
+
+    result = check(project)
+
+    assert lines(result) == [
+        f"{MANUAL}/learner/part-two.md: link does not resolve: gone.md"
+    ]

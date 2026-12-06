@@ -178,3 +178,74 @@ def test_a_step_outside_one_to_ninety_nine_is_refused(project: Path, step: str) 
 
     assert result.returncode == 1
     assert (project / SOURCE / "a.png").exists()
+
+
+def set_aside(
+    project: Path, name: str, source: str = SOURCE
+) -> subprocess.CompletedProcess[str]:
+    return run_command(
+        [str(SCRIPT), "--set-aside", source, name],
+        project,
+        {**os.environ, "CLAUDE_PROJECT_DIR": str(project)},
+    )
+
+
+def test_set_aside_moves_each_capture_into_the_named_subfolder(project: Path) -> None:
+    write_captures(project, ["a.png", "b.png"])
+
+    result = set_aside(project, "earlier-my-flow")
+
+    assert result.returncode == 0, result.stderr
+    assert (project / SOURCE / "earlier-my-flow/a.png").read_bytes() == b"a.png"
+    assert (project / SOURCE / "earlier-my-flow/b.png").read_bytes() == b"b.png"
+    assert not (project / SOURCE / "a.png").exists()
+
+
+def test_set_aside_leaves_other_files_and_subfolders(project: Path) -> None:
+    write_captures(project, ["a.png"])
+    (project / SOURCE / "notes.txt").write_text("keep")
+    (project / SOURCE / "bugs-other").mkdir()
+    (project / SOURCE / "bugs-other/old.png").write_bytes(b"old")
+
+    result = set_aside(project, "earlier-my-flow")
+
+    assert result.returncode == 0, result.stderr
+    assert (project / SOURCE / "notes.txt").exists()
+    assert (project / SOURCE / "bugs-other/old.png").exists()
+
+
+def test_set_aside_with_no_captures_succeeds(project: Path) -> None:
+    result = set_aside(project, "earlier-my-flow")
+
+    assert result.returncode == 0, result.stderr
+    assert result.stdout == ""
+
+
+def test_collect_succeeds_after_a_stray_capture_is_set_aside(project: Path) -> None:
+    write_captures(project, ["stray.png"])
+    set_aside(project, "earlier-my-flow")
+    write_captures(project, ["a.png"])
+
+    result = collect(project, STEM, "1")
+
+    assert result.returncode == 0, result.stderr
+    assert (project / IMAGES / f"{STEM}-01.png").read_bytes() == b"a.png"
+
+
+@pytest.mark.parametrize("name", ["../out", "Has Space", "a/b", ""])
+def test_set_aside_refuses_a_name_outside_lowercase_letters_digits_and_hyphens(
+    project: Path, name: str
+) -> None:
+    write_captures(project, ["a.png"])
+
+    result = set_aside(project, name)
+
+    assert result.returncode == 1
+    assert (project / SOURCE / "a.png").exists()
+
+
+def test_set_aside_refuses_a_source_outside_the_root(project: Path) -> None:
+    result = set_aside(project, "earlier-my-flow", source="../elsewhere")
+
+    assert result.returncode == 1
+    assert "inside the project root" in result.stderr

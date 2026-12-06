@@ -208,9 +208,35 @@ def test_update_user_manual_writes_the_three_todo_lines() -> None:
 def test_update_user_manual_defers_to_document_flow() -> None:
     text = hook_text()
     assert "${CLAUDE_PLUGIN_ROOT}/commands/document_flow.md" in text
-    assert "user-manual-bugs-<spec name>" in text
+    assert "user-manual-bugs-<spec name>-<date>" in text
     assert "Commit command" in text
     assert "Fix in: upstream" not in text
+
+
+def test_update_user_manual_skips_a_seed_of_none() -> None:
+    assert "run its seed command, unless it is `none`" in hook_text()
+
+
+def test_update_user_manual_adds_todo_lines_through_the_todo_helper() -> None:
+    text = hook_text()
+    assert "`Todo helper`" in text
+    assert "A blank `Todo helper`" in text
+
+
+def test_document_flow_dates_bug_ideas_and_adds_to_an_existing_one() -> None:
+    text = command_text()
+    assert "user-manual-bugs-<flow id>-<date>/idea.md" in text
+    assert "user-manual-bugs-<flow id>-<date>-upstream/idea.md" in text
+    assert "user-manual-bugs-<flow id>-<date>-project/idea.md" in text
+    assert "`<date>` is today as `YYYY-MM-DD`" in text
+    assert "keep the bugs already in it" in text
+
+
+def test_document_flow_sets_earlier_and_bug_captures_aside() -> None:
+    text = command_text()
+    assert "--set-aside" in text
+    assert "earlier-<flow id>" in text
+    assert "bugs-<flow id>" in text
 
 
 def test_readme_counts_equal_the_files_on_disk() -> None:

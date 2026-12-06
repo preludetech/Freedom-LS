@@ -69,6 +69,9 @@ Path of a project file that explains how to find the source files that render a 
 Command that commits the staged paths. Blank: a run stages exact paths and tells the owner to commit.
 - Commit command: git commit
 
+Path of the file a run follows to add a line to the todo list it is given. Blank: the run writes the line into that todo list itself.
+- Todo helper: claude_plugins/sdd/commands/protected/update_todo.md
+
 Directory where bug ideas go.
 - Idea folder: spec_dd/1. next
 

@@ -49,6 +49,8 @@ that audience's pages and index.
 
 - **Commit command**: command that commits the staged paths. Blank: a run stages exact paths and
   tells the owner to commit.
+- **Todo helper**: path of the file a run follows to add a line to the todo list it is given.
+  Blank: the run writes the line into that todo list itself.
 - **Idea folder**: directory where bug ideas go.
 - **Idea standard**: path of the file that defines the format of a bug idea.
 

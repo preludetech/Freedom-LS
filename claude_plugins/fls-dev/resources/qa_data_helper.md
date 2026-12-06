@@ -20,6 +20,16 @@ Every record belongs to a Site, so give created data the site the tester browses
 2. A one-off script: `uv run python manage.py shell -c "<script>"`, or `uv run python manage.py shell < script.py`.
 3. A management command with arguments, for quantities and specific attributes.
 
+## A demo site with courses and no users
+
+When the caller seeds its own users, skip `create_demo_data`: it creates demo users whose names differ from the seed's. Build the site alone:
+
+1. Get or create the `Site` with the DemoDev domain from `demo_sites` in `freedom_ls/dev_tools/management/commands/create_demo_data.py`. Its default organisation comes from the `Site` post-save receiver.
+2. Call `ensure_demo_organisations(site)` from `freedom_ls/dev_tools/demo_organisations.py`.
+3. Run `uv run python manage.py content_save demo_content DemoDev`.
+
+No user exists afterwards, the superuser included.
+
 ## What the report carries
 
 - Credentials for every created user: email and a simple password such as `testpass123`.
