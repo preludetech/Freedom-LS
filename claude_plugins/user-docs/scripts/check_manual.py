@@ -15,6 +15,8 @@ from pathlib import Path
 
 LIMIT_KEY = "Image size limit (KB)"
 FRONT_MATTER_KEYS = ["flow", "audience", "url_paths", "source_files", "captured"]
+CONCEPT_FRONT_MATTER_KEYS = ["audience", "source_files", "captured"]
+CONCEPT_KIND = "concept"
 LINK_PATTERN = re.compile(r"(!?)\[[^\]]*\]\(\s*<?([^)\s>]*)>?(?:\s+[^)]*)?\)")
 IMAGE_LINE_PATTERN = re.compile(r"!\[[^\]]*\]\([^)]*\)")
 CAPTION_PATTERN = re.compile(r"^\*[^*].*\*$")
@@ -53,18 +55,25 @@ def relative_to_root(path: Path, project_root: Path) -> str:
     return path.relative_to(project_root).as_posix()
 
 
-def front_matter_keys(text: str) -> set[str]:
+def front_matter(text: str) -> dict[str, str]:
+    """Return each top-level front-matter key with the text after its colon."""
     lines = text.splitlines()
     if not lines or lines[0].strip() != "---":
-        return set()
-    keys: set[str] = set()
+        return {}
+    values: dict[str, str] = {}
     for line in lines[1:]:
         if line.strip() == "---":
             break
-        key, separator, _ = line.partition(":")
+        key, separator, value = line.partition(":")
         if separator and not line[0].isspace():
-            keys.add(key.strip())
-    return keys
+            values[key.strip()] = value.strip()
+    return values
+
+
+def required_front_matter_keys(values: dict[str, str]) -> list[str]:
+    if values.get("kind") == CONCEPT_KIND:
+        return CONCEPT_FRONT_MATTER_KEYS
+    return FRONT_MATTER_KEYS
 
 
 def link_targets(text: str) -> list[tuple[bool, str]]:
@@ -84,7 +93,12 @@ def caption_problems(label: str, text: str) -> list[str]:
     for number, line in enumerate(lines, start=1):
         if not IMAGE_LINE_PATTERN.search(line):
             continue
-        following = lines[number].strip() if number < len(lines) else ""
+        directly_under = lines[number].strip() if number < len(lines) else ""
+        if CAPTION_PATTERN.match(directly_under):
+            # With no blank line the caption joins the image's paragraph and renders beside it.
+            found.append(f"{label}:{number}: caption needs a blank line above it")
+            continue
+        following = next((text.strip() for text in lines[number:] if text.strip()), "")
         if not CAPTION_PATTERN.match(following):
             found.append(f"{label}:{number}: image has no caption line under it")
     return found
@@ -132,11 +146,11 @@ def problems(manual_dir: Path, limit_kb: int, project_root: Path) -> list[str]:
         label = relative_to_root(page, project_root)
         if page.resolve() not in listed_by_index.get(page.parent / "index.md", set()):
             found.append(f"{label}: not listed in its audience index")
-        keys = front_matter_keys(page.read_text(encoding="utf-8"))
+        values = front_matter(page.read_text(encoding="utf-8"))
         found.extend(
             f"{label}: front matter lacks {key}"
-            for key in FRONT_MATTER_KEYS
-            if key not in keys
+            for key in required_front_matter_keys(values)
+            if key not in values
         )
 
     for image in images:

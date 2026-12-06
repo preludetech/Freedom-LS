@@ -16,11 +16,15 @@ Checklist for taking this spec from idea to merged PR. Commands tick their own i
 ## 3. Implementation and QA
 
 - [x] (cmd) Run `/sdd:implement_plan` to execute the implementation plan
-- [ ] (user + cmd) Pilot, in a new `./claude.sh` session so the `user-docs` plugin is loaded: run `/user-docs:document_flow continue-a-course` (spec "Scope", the pilot)
+- [x] (user + cmd) Pilot, in a new `./claude.sh` session so the `user-docs` plugin is loaded: run `/user-docs:document_flow continue-a-course` (spec "Scope", the pilot)
 - [ ] (user + cmd) Pilot, same session: run `/user-docs:document_flow message-a-learner`, then confirm `claude_plugins/user-docs/scripts/check_manual.sh docs/user_manual` prints nothing and both messaging pages say "Part N of 2" (spec "Success criteria")
-- [ ] (cmd) Run `/sdd:do_qa` to execute the QA plan
-- [ ] (cmd) Run `/sdd:qa_fix` to decide and fix what QA left open
-- [ ] (user) Review the code and the QA report
+- [x] (cmd) Page standard explains choices, adds concept pages and multi-task pages, and puts a blank line between an image and its caption; `check_manual` enforces the caption layout
+- [ ] (cmd) Re-run `/user-docs:document_flow continue-a-course`: step 1 selects the course card, and names what Details does
+- [ ] (cmd) Re-run `/user-docs:document_flow configure-messaging`: the admin page explains each setting, Inherit and the offered educator roles, and `admin/about-educator-roles.md` exists
+- [ ] (cmd) Run `/user-docs:document_flow message-a-learner`: `educator/message-a-learner.md` covers starting a conversation and replying, and replaces `educator/reply-to-a-learner.md`
+- [ ] (cmd) Run `/user-docs:document_flow read-a-learners-conversations`: `educator/read-a-learners-conversations.md` shows how organisation and site admins read a learner's conversations
+- [ ] (cmd) Confirm `claude_plugins/user-docs/scripts/check_manual.sh docs/user_manual` prints nothing
+
 
 ## 4. Documentation and pull request
 
