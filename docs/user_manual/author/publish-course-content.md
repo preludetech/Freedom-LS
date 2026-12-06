@@ -91,6 +91,8 @@ A load treats the folders you give it as everything the site has. Content the si
 those folders lack is retired: learners stop seeing it. Nothing is deleted, and learners' records
 stay. Give every folder your site loads from in each run. If you leave one out, its content is
 retired.
+See [How to retire course content](retire-course-content.md) to retire content on purpose, and to
+bring it back.
 
 ## Steps
 
@@ -176,6 +178,7 @@ it started with.
 
 ## Related pages
 
+- [How to retire course content](retire-course-content.md)
 - [About quiz attempt records](../reference/about-quiz-attempt-records.md)
 - [How to set a quiz time limit](set-a-quiz-time-limit.md)
 - [How to draw quiz questions from a pool](draw-quiz-questions-from-a-pool.md)

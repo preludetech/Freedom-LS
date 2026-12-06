@@ -7,6 +7,7 @@ Pages for staff who run cohorts: following learners' progress, sending messages 
 - [How to give access to quiz questions](give-access-to-quiz-questions.md): Give a staff member the **Question bank viewer** role, so they can read quiz questions, options and correct answers in the educator interface.
 - [How to view quiz questions](view-quiz-questions.md): Read a course's quiz questions and correct answers, see which questions a cohort got wrong, and find the record of each time you looked.
 - [How to review a quiz attempt](review-a-quiz-attempt.md): Open one of a learner's completed quiz attempts and read its score, why it ended, and the paper the learner was served with their answers.
+- [How to spot retired content](spot-retired-content.md): Find the course content a course author has retired, in your cohort's report and on a learner's page, and read what your learners did with it.
 
 ## Reference
 
