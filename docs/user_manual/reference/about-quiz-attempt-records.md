@@ -25,6 +25,7 @@ source_files:
   - docs/product/learner-experience.md
   - docs/product/educator-interface.md
   - docs/product/content-editing-workflow.md
+  - freedom_ls/educator_interface/templates/educator_interface/panels/quiz_attempt_paper_region.html
 captured: 5a3762305
 ---
 
@@ -120,6 +121,7 @@ not the learner's latest course activity.
 
 ## Related pages
 
+- [How to review a quiz attempt](../educator/review-a-quiz-attempt.md)
 - [How to shuffle a quiz](../author/shuffle-a-quiz.md)
 - [How to draw quiz questions from a pool](../author/draw-quiz-questions-from-a-pool.md)
 - [How to require a quiz declaration](../author/require-a-quiz-declaration.md)

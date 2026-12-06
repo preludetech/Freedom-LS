@@ -4,6 +4,7 @@ Pages for staff who run cohorts: following learners' progress, sending messages 
 
 - [How to message a learner](message-a-learner.md): Start a conversation with a learner you look after, and reply when a learner writes to you.
 - [How to read a learner's conversations](read-a-learners-conversations.md): Read the messages a learner and their other educators have sent each other.
+- [How to review a quiz attempt](review-a-quiz-attempt.md): Open one of a learner's completed quiz attempts and read its score, why it ended, and the paper the learner was served with their answers.
 
 ## Reference
 
