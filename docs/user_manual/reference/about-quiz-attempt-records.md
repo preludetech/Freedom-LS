@@ -36,7 +36,8 @@ so you can answer an auditor's question about who sat what.
 - **Educator**, to read a learner's attempt and know what it shows.
 - **Administrator**, to find the records an audit asks for, and to know which ones only the
   Django admin shows.
-- **Course author**, to know what editing or shuffling a quiz does to attempts already made.
+- **Course author**, to know what editing, shuffling or drawing a quiz's questions does to
+  attempts already made.
 
 ## What every quiz attempt keeps
 
@@ -118,4 +119,5 @@ not the learner's latest course activity.
 ## Related pages
 
 - [How to shuffle a quiz](../author/shuffle-a-quiz.md)
+- [How to draw quiz questions from a pool](../author/draw-quiz-questions-from-a-pool.md)
 - [About educator roles](about-educator-roles.md)
