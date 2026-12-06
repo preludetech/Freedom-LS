@@ -9,6 +9,7 @@ PLUGINS_ROOT="."
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
 CONTROL_PLANE_PLUGINS=/home/sheena/workspace/control_plane_plugins/plugins
+PANEL_FRAMEWORK_PLUGINS=/home/sheena/workspace/software_factory/django-panel-framework.git/main/claude_plugins
 
 CLAUDE_PLUGINS_LOADED=1 claude \
   --plugin-dir "$CONTROL_PLANE_PLUGINS/writing" \
@@ -20,4 +21,5 @@ CLAUDE_PLUGINS_LOADED=1 claude \
   --plugin-dir "$SCRIPT_DIR/$PLUGINS_ROOT/claude_plugins/extracted-packages" \
   --plugin-dir "$SCRIPT_DIR/$PLUGINS_ROOT/claude_plugins/plugin-base" \
   --plugin-dir "$SCRIPT_DIR/$PLUGINS_ROOT/claude_plugins/user-docs" \
+  --plugin-dir "$PANEL_FRAMEWORK_PLUGINS/panel-framework" \
   "$@"

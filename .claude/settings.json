@@ -188,7 +188,8 @@
       "Bash(./claude_plugins/sdd/scripts/python_with.sh:*)",
       "Bash(claude_plugins/sdd/scripts/copy_local_config.sh:*)",
       "Bash(bash claude_plugins/sdd/scripts/copy_local_config.sh:*)",
-      "Bash(./claude_plugins/sdd/scripts/copy_local_config.sh:*)"
+      "Bash(./claude_plugins/sdd/scripts/copy_local_config.sh:*)",
+      "Skill(panel-framework:*)"
     ],
     "deny": [
       "Bash(git commit --no-verify:*)",
