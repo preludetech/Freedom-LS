@@ -159,10 +159,11 @@ Actual: Disturbance quiz Q2 is listed as got wrong by 1 of 1 learner, built from
 
 ## Bug status
 
-- B1: **UNRESOLVED**: After a sign-out or the sweep ends a sitting, opening the quiz shows the start page, not the results page (reason: needs a product decision. The quiz item page could send the learner to results once, which needs a new "seen" marker and so a migration, or on every visit until a new sitting starts. The spec says only that opening the quiz lands on results.)
+- B1: **FIXED** (commit: fb5f5e143) — After a sign-out or the sweep ends a sitting, opening the quiz shows the start page, not the results page. Decision: the quiz item page redirects to results on every visit until a new sitting starts. — after the fix: ![](screenshots/fixed/page-2026-12-06T05-17-21-701Z.png)
 - B2: **FIXED** (commit: 08a1dc1c0): Stray space before the full stop in the results-page disturbance note. Re-checked: the page now reads "13:10. Your attempt…" ![](screenshots/page-2026-12-05T13-30-00-000Z.png)
 - B3: **FIXED** (commit: 5448d79b1): The auto-exit callout ran the "has ended" sentence straight after the Go back link. Re-checked: "…so we brought you back here. Your attempt at Disturbance quiz has ended. Go back to Functionality Demo - presence rule" ![](screenshots/page-2026-12-05T13-40-00-000Z.png)
-- B4: **UNRESOLVED**: The cohort report's "Quiz confusions" counts answers from disturbed_fail sittings, whose marks are not counted (reason: needs a product decision on whether disturbed_fail sittings feed the confusion statistics. The spec does not say.)
+- B4: **FIXED** (commit: c4f6f42ec) — The cohort report's "Quiz confusions" counts answers from disturbed_fail sittings, whose marks are not counted. Decision: disturbed_fail sittings are left out before each learner's first sitting is picked, so the next completed sitting counts. — after the fix: ![](screenshots/fixed/page-2026-12-06T05-18-00-602Z.png)
+- Open todo item: the quick-view query-bound test failed when run on its own. **FIXED** (commit: d764e0236): it now makes a warm-up request first. Test-only, nothing on screen.
 - Test run after the fixes: full suite passed (22441 passed, 0 failed, 3 skipped).
 
 ## General notes
@@ -173,4 +174,4 @@ Actual: Disturbance quiz Q2 is listed as got wrong by 1 of 1 learner, built from
 - B4 is not in the QA plan and needs a product decision, not only a fix.
 - Every test in the plan ran.
 
-status: ok · reason: 4 bugs: 2 fixed, 2 unresolved; report rendered, screenshots verified
+status: ok · reason: 4 bugs: 4 fixed, 0 unresolved; report rendered, screenshots verified
