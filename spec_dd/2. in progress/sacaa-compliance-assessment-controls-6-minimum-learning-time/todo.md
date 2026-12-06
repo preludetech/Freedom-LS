@@ -17,10 +17,10 @@ Checklist for taking this spec from idea to merged PR. Commands tick their own i
 
 - [x] (cmd) Run `/sdd:implement_plan` to execute the implementation plan
 - [x] (cmd) Run `/sdd:do_qa` to execute the QA plan
-- [ ] (cmd) Run `/sdd:qa_fix` to decide and fix what QA left open
+- [x] (cmd) Run `/sdd:qa_fix` to decide and fix what QA left open
 - [ ] (user) Review the code and the QA report
-- [ ] (user) Review the create-cohort footer test change in commit 50f218610: it now measures at 320px after the sheet settles, because at 375px the settled footer fits on one row and the old pass was a mid-slide accident; keep it, or change the dialog so the footer wraps at 375px
-- [ ] (user) Decide whether learner durations of a minute or more should also show seconds (an 88 s minimum reads 'You have 1 minute of 1 minute' while 13 s are still left), then change learning_duration_text and its presenceClock mirror to match
+- [x] (user) Review the create-cohort footer test change in commit 50f218610: it now measures at 320px after the sheet settles, because at 375px the settled footer fits on one row and the old pass was a mid-slide accident; keep it, or change the dialog so the footer wraps at 375px
+- [x] (user) Decide whether learner durations of a minute or more should also show seconds (an 88 s minimum reads 'You have 1 minute of 1 minute' while 13 s are still left), then change learning_duration_text and its presenceClock mirror to match
 
 ## 4. Documentation and pull request
 

@@ -106,6 +106,7 @@ The scratch records name no agent call or command beyond the data-helper work de
 - **FIXED** (commit: f6d717036) — B2 Demo course intro says the clock never stops for inactivity. Re-verified: the intro now says learning time only counts while you're active, and no page signs you out or shows a presence dialog.
 - **FIXED** (commit: 4b5d7c0f2) — B3 Demo topic Read sets its own estimated minimum. Re-verified after reloading the content: Read has no minimum of its own, and the part minimum equals Read's estimate (20 s).
 - **FIXED** (commit: 355da540d) — test run after the fixes: test_minimum_learning_time_flow.py::test_the_page_counts_down_idles_and_opens_next_when_the_server_confirms (the alignment check now waits for the outline to re-dock after a resize)
+- **FIXED** (commit: 6bbb801f7) — Learning-time durations of a minute or more dropped their seconds ("You have 1 minute of 1 minute" with 13 s left). Below an hour they now show minutes and seconds — after the fix: ![](screenshots/fixed/page-2026-12-06T11-40-35-639Z.png) ![](screenshots/fixed/page-2026-12-06T11-40-53-585Z.png) ![](screenshots/fixed/page-2026-12-06T11-41-09-450Z.png)
 
 ## General notes
 
@@ -121,9 +122,9 @@ Difficulties and tangential observations:
 
 - Test 3.6 needed the Explicit minimum raised to 5 minutes temporarily, because every demo minimum is under the 150 s idle allowance. It was restored to 1.
 - Test 10 needed a scratch one-topic course, because the demo course ends in the quiz. No automated test covers the "Finish Course" wording.
-- With an 88 s minimum the sentence read "You have 1 minute of 1 minute" while 13 s were still left. Durations from a minute up show whole minutes, as the spec says, so this is not logged as a bug.
+- With an 88 s minimum the sentence read "You have 1 minute of 1 minute" while 13 s were still left. Decided after QA: durations below an hour now show minutes and seconds (fixed in 6bbb801f7, see Bug status).
 - Test 3.1-3.3: Estimated minimum (88 s) opened before the 150 s idle allowance ran out, as the plan allows.
 - Console: the only errors seen were a 403 from a QA fetch without a CSRF header, a missing favicon, and Django admin's own RelatedObjectLookups unload policy warning. None come from this branch.
 - No page in the demo course showed "Are you still there?", as the test plan expects. The wrong claim fixed in B2 was that the clock never stops for inactivity.
 
-status: ok · reason: 3 bugs — 3 fixed, 0 unresolved; report rendered, screenshots verified
+status: ok · reason: 4 bugs — 4 fixed, 0 unresolved; report rendered, screenshots verified
