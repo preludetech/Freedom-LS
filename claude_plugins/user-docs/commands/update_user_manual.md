@@ -28,8 +28,9 @@ A step that needs a blank key ends `status: blocked · needs: <key>`.
 1. Run `git diff <Base branch>...HEAD --name-only`.
 2. Read each manual page under `Manual directory`. A page is affected when its `source_files`
    shares a path with that list. Group affected pages by flow, using the flow map named by `Flow map`.
-3. A concept page (`kind: concept`) has no flow. When it is affected, rewrite it from its
-   `source_files` under the refresh rule, with no browser run, and set `captured`.
+3. A concept page (`kind: concept`, in `reference/`) has no flow. When it is affected, rewrite it
+   from its `source_files` under the refresh rule, with no browser run, and set `captured`. Keep
+   its `audience` list and the `## Reference` sections of the audience indexes in step.
 4. No affected page ends `no change`.
 
 ## Step 2: Confirm the unsure flows

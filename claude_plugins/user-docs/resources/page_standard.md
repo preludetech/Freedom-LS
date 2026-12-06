@@ -9,9 +9,11 @@ task leaves a decision to them.
 
 ## File location
 
-- A page: `<Manual directory>/<audience folder>/<page-slug>.md`. The slug is kebab-case.
-- Images: `<Manual directory>/images/<audience folder>-<page-slug>-NN.png`, where `NN` is the
-  zero-padded step number. The compressor may have changed the extension, so link the file name
+- A task page: `<Manual directory>/<audience folder>/<page-slug>.md`. The slug is kebab-case.
+- A concept page: `<Manual directory>/reference/<page-slug>.md`, whichever audiences use it. Each
+  concept page lives once, in `reference/`, never in an audience folder.
+- Images: `<Manual directory>/images/<folder>-<page-slug>-NN.png`, where `<folder>` is the
+  page's folder (`reference` for a concept page) and `NN` is the zero-padded step number. The compressor may have changed the extension, so link the file name
   that exists.
 
 ## Front matter
@@ -22,7 +24,7 @@ Every page opens with YAML front matter holding these keys, in this order:
 | --- | --- |
 | `kind` | `concept`. Only on a concept page |
 | `flow` | The flow id from the flow map. Task pages only |
-| `audience` | The audience folder name |
+| `audience` | The audience folder name. On a concept page, a list of every audience folder whose readers use the page, one `  - <audience folder>` line each |
 | `part` | `N of M`. Only in a flow with more than one acting audience |
 | `url_paths` | Each URL path the page visits, with ids written as `<id>`. Task pages only |
 | `source_files` | The files the page's statements were checked against |
@@ -90,14 +92,11 @@ its steps, in a section headed for what is chosen, such as `## What the settings
 
 1. The front matter, with `kind: concept`.
 2. `# About <subject>`, then one line on what the reader will understand.
-3. **Who this is for**.
+3. **Who this is for**: names each audience in `audience` by its `<reader-facing name>`, and
+   what each uses the page for.
 4. The explanation, under headings that name what they explain. Use a table for a set of
    options, roles or levels: one row each, with what it allows.
 5. **Related pages**: the task pages that rely on this page.
-
-A concept page goes in the folder of the audience that does what it explains: the people who
-make the choice it informs, on the screen where they make it. That can differ from the audience of
-the flow that first links it. A page for another audience links it across folders.
 
 A concept page has no steps. A screenshot is optional, and follows the image and caption layout
 above.
@@ -117,7 +116,8 @@ above.
 - Write alt text under 155 characters that says what the image shows. Never begin with
   "Image of".
 - Link the page written for the reader's own audience. A page for one audience links another
-  audience's page only for what that other audience does.
+  audience's page only for what that other audience does. Any page may link a concept page in
+  `reference/`.
 
 ## Flows with more than one acting audience
 
@@ -131,12 +131,16 @@ A flow gives each acting audience its own page, in the order things happen.
 ## Index rules
 
 - `index.md` holds a heading, a short intro and one link per audience index, using the
-  reader-facing name.
-- Each audience index holds a heading, a short intro and one line per page: the page title as a
-  link, then a one-line summary. Order the lines the way a new user needs them: first tasks
-  first, concept pages last.
-- A new `index.md` or audience index starts with the heading and intro only.
-- Every page must be listed in its audience index, and every audience index in `index.md`.
+  reader-facing name, then a last link, **Reference**, to `reference/index.md`.
+- Each audience index holds a heading, a short intro and one line per task page: the page title
+  as a link, then a one-line summary. Order the lines the way a new user needs them, first tasks
+  first. Below them, a `## Reference` section lists, in the same shape, each concept page whose
+  `audience` names that audience.
+- `reference/index.md` holds a heading, a short intro and one line per concept page, in the same
+  shape.
+- A new `index.md`, audience index or `reference/index.md` starts with the heading and intro only.
+- Every task page must be listed in its audience index, every concept page in
+  `reference/index.md` and in the index of each audience it names, and every index in `index.md`.
 
 ## Refresh rule
 

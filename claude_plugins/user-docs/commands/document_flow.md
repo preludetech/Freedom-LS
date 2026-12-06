@@ -112,10 +112,14 @@ above the steps, and every example value is marked as an example.
 
 Write or refresh each concept page the flow's `Concepts` line names, from the source files and
 the project's existing documentation on the subject. A subject the page standard sends to a
-concept page that the flow map does not name yet gets a `Concepts` entry and a page.
+concept page that the flow map does not name yet gets a `Concepts` entry and a page. A concept
+page goes in `<Manual directory>/reference/`. Its `audience` names every audience whose pages
+link it or whose readers make the choices it explains; add this flow's audiences to an existing
+page's list.
 
-Create `<Manual directory>/index.md`, and the `index.md` of every audience in `Audiences`, where
-missing. Then list each page by the index rules.
+Create `<Manual directory>/index.md`, `<Manual directory>/reference/index.md` and the `index.md`
+of every audience in `Audiences`, where missing. Then list each page by the index rules: a
+concept page in `reference/index.md` and under `## Reference` in each audience index it names.
 
 A bug that stops the flow leaves that page unwritten, or unchanged on a refresh.
 

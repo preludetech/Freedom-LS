@@ -31,16 +31,37 @@ def page(body: str = "# How to do it\n", skip: str = "") -> str:
     return front_matter(skip) + body
 
 
+def concept(
+    audiences: tuple[str, ...] = ("learner", "educator"), body: str = "# About it\n"
+) -> str:
+    listed = "".join(f"  - {audience}\n" for audience in audiences)
+    return (
+        f"---\nkind: concept\naudience:\n{listed}source_files:\n  - x\ncaptured: x\n---\n"
+        + body
+    )
+
+
+REFERENCE_LINE = "\n## Reference\n\n- [About it](../reference/about-it.md)\n"
+
+
 CLEAN_FILES = {
     CONFIG: LIMIT_LINE,
-    f"{MANUAL}/index.md": "# Manual\n\n- [Learner](learner/index.md)\n- [Educator](educator/index.md)\n",
-    f"{MANUAL}/learner/index.md": "# Learner\n\n- [Part one](part-one.md)\n- [Part two](part-two.md)\n",
+    f"{MANUAL}/index.md": (
+        "# Manual\n\n- [Learner](learner/index.md)\n- [Educator](educator/index.md)\n"
+        "- [Reference](reference/index.md)\n"
+    ),
+    f"{MANUAL}/learner/index.md": (
+        "# Learner\n\n- [Part one](part-one.md)\n- [Part two](part-two.md)\n"
+        + REFERENCE_LINE
+    ),
     f"{MANUAL}/learner/part-one.md": page(
         "# How to start\n\n![Start](../images/a.png)\n\n*As Learner: the start page*\n\n"
         "[Part two](part-two.md#top) [Site](https://example.com) [Mail](mailto:a@b.c) [Up](#top)\n"
     ),
     f"{MANUAL}/learner/part-two.md": page(),
-    f"{MANUAL}/educator/index.md": "# Educator\n\nNothing here yet.\n",
+    f"{MANUAL}/educator/index.md": "# Educator\n\nNothing here yet.\n" + REFERENCE_LINE,
+    f"{MANUAL}/reference/index.md": "# Reference\n\n- [About it](about-it.md)\n",
+    f"{MANUAL}/reference/about-it.md": concept(),
     f"{MANUAL}/images/a.png": "x",
 }
 
@@ -156,29 +177,20 @@ def test_caption_directly_under_its_image_is_reported(project: Path) -> None:
     ]
 
 
-def test_concept_page_needs_no_flow_or_url_paths(project: Path) -> None:
-    write_tree(
-        project,
-        {
-            f"{MANUAL}/learner/part-two.md": (
-                "---\nkind: concept\naudience: x\nsource_files: x\ncaptured: x\n---\n"
-                "# About it\n"
-            )
-        },
-    )
-
+def test_reference_page_needs_no_flow_or_url_paths(project: Path) -> None:
     result = check(project)
 
-    assert result.returncode == 0
+    assert result.returncode == 0, result.stdout
     assert result.stdout == ""
 
 
-def test_concept_page_missing_a_key_is_reported(project: Path) -> None:
+def test_reference_page_missing_a_key_is_reported(project: Path) -> None:
     write_tree(
         project,
         {
-            f"{MANUAL}/learner/part-two.md": (
-                "---\nkind: concept\naudience: x\ncaptured: x\n---\n# About it\n"
+            f"{MANUAL}/reference/about-it.md": (
+                "---\nkind: concept\naudience:\n  - learner\n  - educator\ncaptured: x\n"
+                "---\n# About it\n"
             )
         },
     )
@@ -186,7 +198,78 @@ def test_concept_page_missing_a_key_is_reported(project: Path) -> None:
     result = check(project)
 
     assert lines(result) == [
-        f"{MANUAL}/learner/part-two.md: front matter lacks source_files"
+        f"{MANUAL}/reference/about-it.md: front matter lacks source_files"
+    ]
+
+
+def test_concept_page_in_an_audience_folder_is_reported(project: Path) -> None:
+    write_tree(project, {f"{MANUAL}/learner/part-two.md": concept(("learner",))})
+
+    result = check(project)
+
+    assert lines(result) == [
+        f"{MANUAL}/learner/part-two.md: concept page belongs in reference/"
+    ]
+
+
+def test_task_page_in_reference_is_reported(project: Path) -> None:
+    write_tree(project, {f"{MANUAL}/reference/about-it.md": page()})
+
+    result = check(project)
+
+    assert (
+        f"{MANUAL}/reference/about-it.md: page in reference/ needs kind: concept"
+        in (lines(result))
+    )
+
+
+def test_reference_page_missing_from_the_reference_index_is_reported(
+    project: Path,
+) -> None:
+    write_tree(project, {f"{MANUAL}/reference/index.md": "# Reference\n"})
+
+    result = check(project)
+
+    assert lines(result) == [
+        f"{MANUAL}/reference/about-it.md: not listed in reference/index.md"
+    ]
+
+
+def test_reference_page_missing_from_an_audience_index_is_reported(
+    project: Path,
+) -> None:
+    write_tree(project, {f"{MANUAL}/educator/index.md": "# Educator\n"})
+
+    result = check(project)
+
+    assert lines(result) == [
+        f"{MANUAL}/reference/about-it.md: not listed in the educator index"
+    ]
+
+
+def test_reference_page_naming_an_unknown_audience_is_reported(project: Path) -> None:
+    write_tree(
+        project,
+        {f"{MANUAL}/reference/about-it.md": concept(("learner", "educator", "guest"))},
+    )
+
+    result = check(project)
+
+    assert lines(result) == [
+        f"{MANUAL}/reference/about-it.md: audience guest is not an audience folder"
+    ]
+
+
+def test_audience_index_listing_a_reference_page_for_another_audience_is_reported(
+    project: Path,
+) -> None:
+    write_tree(project, {f"{MANUAL}/reference/about-it.md": concept(("learner",))})
+
+    result = check(project)
+
+    assert lines(result) == [
+        f"{MANUAL}/educator/index.md: lists reference/about-it.md, "
+        "whose audience does not name educator"
     ]
 
 

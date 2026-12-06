@@ -150,6 +150,15 @@ def test_document_flow_lists_choices_and_writes_concept_pages() -> None:
     assert "Write each choice section" in text
     assert "`Concepts`" in text
     assert "Outline the whole area that responds" in text
+    assert "<Manual directory>/reference/" in text
+    assert "reference/index.md" in text
+
+
+def test_page_standard_puts_concept_pages_in_reference() -> None:
+    text = " ".join(PAGE_STANDARD.read_text(encoding="utf-8").split())
+    assert "`<Manual directory>/reference/<page-slug>.md`" in text
+    assert "`## Reference` section" in text
+    assert "`reference/index.md`" in text
 
 
 UPDATE_USER_MANUAL = PLUGIN / "commands/update_user_manual.md"

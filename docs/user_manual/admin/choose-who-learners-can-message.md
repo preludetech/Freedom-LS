@@ -88,8 +88,8 @@ Tick a role when the people who hold it should take questions from learners. For
 **Cohort viewer** if your cohort viewers are tutors, and leave it clear if they are observers.
 You cannot tick **Use the settings default** together with a role.
 
-[About educator roles](../educator/about-educator-roles.md) explains what each role is. The list also shows
-any custom role your site has that can see learners. See [About custom roles](about-custom-roles.md).
+[About educator roles](../reference/about-educator-roles.md) explains what each role is. The list also shows
+any custom role your site has that can see learners. See [About custom roles](../reference/about-custom-roles.md).
 
 ## Steps
 
@@ -162,7 +162,7 @@ A learner in the open cohort starts a conversation: [How to start a conversation
 
 ## Related pages
 
-- [About educator roles](../educator/about-educator-roles.md)
+- [About educator roles](../reference/about-educator-roles.md)
 - [How to start a conversation](../learner/start-a-conversation.md)
 - [How to message a learner](../educator/message-a-learner.md)
 - [How to read a learner's conversations](../educator/read-a-learners-conversations.md)

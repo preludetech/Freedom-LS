@@ -2,8 +2,9 @@
 
 Usage: check_manual.py <project-root> <manual-dir>
 
-The manual is `index.md`, one folder per audience (each with its own `index.md` and pages), and
-an `images` folder. Exit 0 when clean, 1 when problems were printed, 2 when the image size limit
+The manual is `index.md`, one folder per audience (each with its own `index.md` and task pages),
+a `reference` folder (its own `index.md` and the concept pages, each listed in the index of every
+audience its front matter names), and an `images` folder. Exit 0 when clean, 1 when problems were printed, 2 when the image size limit
 is blank or missing. Standard library only.
 """
 
@@ -17,6 +18,8 @@ LIMIT_KEY = "Image size limit (KB)"
 FRONT_MATTER_KEYS = ["flow", "audience", "url_paths", "source_files", "captured"]
 CONCEPT_FRONT_MATTER_KEYS = ["audience", "source_files", "captured"]
 CONCEPT_KIND = "concept"
+REFERENCE_FOLDER = "reference"
+NOT_AUDIENCES = {"images", REFERENCE_FOLDER}
 LINK_PATTERN = re.compile(r"(!?)\[[^\]]*\]\(\s*<?([^)\s>]*)>?(?:\s+[^)]*)?\)")
 IMAGE_LINE_PATTERN = re.compile(r"!\[[^\]]*\]\([^)]*\)")
 CAPTION_PATTERN = re.compile(r"^\*[^*].*\*$")
@@ -55,19 +58,38 @@ def relative_to_root(path: Path, project_root: Path) -> str:
     return path.relative_to(project_root).as_posix()
 
 
-def front_matter(text: str) -> dict[str, str]:
-    """Return each top-level front-matter key with the text after its colon."""
+def front_matter_lines(text: str) -> list[str]:
     lines = text.splitlines()
     if not lines or lines[0].strip() != "---":
-        return {}
-    values: dict[str, str] = {}
+        return []
+    found: list[str] = []
     for line in lines[1:]:
         if line.strip() == "---":
             break
+        found.append(line)
+    return found
+
+
+def front_matter(text: str) -> dict[str, str]:
+    """Return each top-level front-matter key with the text after its colon."""
+    values: dict[str, str] = {}
+    for line in front_matter_lines(text):
         key, separator, value = line.partition(":")
-        if separator and not line[0].isspace():
+        if separator and line and not line[0].isspace():
             values[key.strip()] = value.strip()
     return values
+
+
+def front_matter_list(text: str, wanted: str) -> list[str]:
+    """Return the `  - item` lines under the top-level key `wanted`."""
+    items: list[str] = []
+    inside = False
+    for line in front_matter_lines(text):
+        if line and not line[0].isspace():
+            inside = line.partition(":")[0].strip() == wanted
+        elif inside and line.strip().startswith("- "):
+            items.append(line.strip()[2:].strip())
+    return items
 
 
 def required_front_matter_keys(values: dict[str, str]) -> list[str]:
@@ -108,20 +130,73 @@ def audience_folders(manual_dir: Path) -> list[Path]:
     return sorted(
         folder
         for folder in manual_dir.iterdir()
-        if folder.is_dir() and folder.name != "images"
+        if folder.is_dir() and folder.name not in NOT_AUDIENCES
     )
+
+
+def reference_problems(
+    manual_dir: Path,
+    audiences: list[Path],
+    reference_pages: list[Path],
+    listed_by_index: dict[Path, set[Path]],
+    project_root: Path,
+) -> list[str]:
+    """Check each reference page is listed where its `audience` says, and nowhere else."""
+    found: list[str] = []
+    audience_names = {folder.name for folder in audiences}
+    reference_index = manual_dir / REFERENCE_FOLDER / "index.md"
+    named_by: dict[Path, list[str]] = {}
+    for page in reference_pages:
+        label = relative_to_root(page, project_root)
+        text = page.read_text(encoding="utf-8")
+        if front_matter(text).get("kind") != CONCEPT_KIND:
+            found.append(
+                f"{label}: page in {REFERENCE_FOLDER}/ needs kind: {CONCEPT_KIND}"
+            )
+        if page.resolve() not in listed_by_index.get(reference_index, set()):
+            found.append(f"{label}: not listed in {REFERENCE_FOLDER}/index.md")
+        named = front_matter_list(text, "audience")
+        named_by[page.resolve()] = named
+        for audience in named:
+            if audience not in audience_names:
+                found.append(f"{label}: audience {audience} is not an audience folder")
+            elif page.resolve() not in listed_by_index.get(
+                manual_dir / audience / "index.md", set()
+            ):
+                found.append(f"{label}: not listed in the {audience} index")
+    for folder in audiences:
+        index = folder / "index.md"
+        for target in sorted(listed_by_index.get(index, set())):
+            if target in named_by and folder.name not in named_by[target]:
+                found.append(
+                    f"{relative_to_root(index, project_root)}: lists "
+                    f"{target.relative_to(manual_dir.resolve()).as_posix()}, "
+                    f"whose audience does not name {folder.name}"
+                )
+    return found
 
 
 def problems(manual_dir: Path, limit_kb: int, project_root: Path) -> list[str]:
     found: list[str] = []
     audiences = audience_folders(manual_dir)
-    indexes = [manual_dir / "index.md"] + [folder / "index.md" for folder in audiences]
-    pages = [
+    reference_dir = manual_dir / REFERENCE_FOLDER
+    indexes = [manual_dir / "index.md", reference_dir / "index.md"] + [
+        folder / "index.md" for folder in audiences
+    ]
+    task_pages = [
         page
         for folder in audiences
         for page in sorted(folder.rglob("*.md"))
         if page not in indexes
     ]
+    reference_pages = [
+        page
+        for page in (
+            sorted(reference_dir.rglob("*.md")) if reference_dir.is_dir() else []
+        )
+        if page not in indexes
+    ]
+    pages = task_pages + reference_pages
     images_dir = manual_dir / "images"
     images = sorted(images_dir.rglob("*")) if images_dir.is_dir() else []
     images = [image for image in images if image.is_file()]
@@ -142,10 +217,19 @@ def problems(manual_dir: Path, limit_kb: int, project_root: Path) -> list[str]:
         listed_by_index[md_file] = resolved_targets
         found.extend(caption_problems(label, text))
 
-    for page in pages:
+    for page in task_pages:
         label = relative_to_root(page, project_root)
         if page.resolve() not in listed_by_index.get(page.parent / "index.md", set()):
             found.append(f"{label}: not listed in its audience index")
+        if front_matter(page.read_text(encoding="utf-8")).get("kind") == CONCEPT_KIND:
+            found.append(f"{label}: concept page belongs in {REFERENCE_FOLDER}/")
+    found.extend(
+        reference_problems(
+            manual_dir, audiences, reference_pages, listed_by_index, project_root
+        )
+    )
+    for page in pages:
+        label = relative_to_root(page, project_root)
         values = front_matter(page.read_text(encoding="utf-8"))
         found.extend(
             f"{label}: front matter lacks {key}"

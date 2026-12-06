@@ -1,6 +1,8 @@
 ---
 kind: concept
-audience: educator
+audience:
+  - educator
+  - admin
 source_files:
   - freedom_ls/role_based_permissions/roles.py
   - freedom_ls/messaging_policy/policy.py
@@ -15,8 +17,9 @@ Understand what each staff role lets a person see and do, so you can choose who 
 
 ## Who this is for
 
-Educator. Giving roles to others needs **Cohort admin** on the cohort, or **Organisation admin**
-on the organisation.
+- **Educator**, to choose which roles to give staff. Giving roles to others needs **Cohort
+  admin** on the cohort, or **Organisation admin** on the organisation.
+- **Administrator**, to choose which roles learners are offered under **Offered educator roles**.
 
 ## How roles work
 
@@ -33,7 +36,7 @@ the tables below gives no access to learners.
 The roles below are the standard ones every site starts with. Your site can also have custom
 roles of its own, and can change what a standard role allows. A custom role appears in lists
 such as **Offered educator roles** but not on this page. See
-[About custom roles](../admin/about-custom-roles.md).
+[About custom roles](about-custom-roles.md).
 
 ## Roles that work with learners
 
@@ -75,7 +78,7 @@ Staff with one of these roles are the educators of the learners the role covers.
 ## Related pages
 
 - [How to choose who learners can message](../admin/choose-who-learners-can-message.md)
-- [About custom roles](../admin/about-custom-roles.md)
-- [How to message a learner](message-a-learner.md)
-- [How to read a learner's conversations](read-a-learners-conversations.md)
-- [Educator pages](index.md)
+- [About custom roles](about-custom-roles.md)
+- [How to message a learner](../educator/message-a-learner.md)
+- [How to read a learner's conversations](../educator/read-a-learners-conversations.md)
+- [Reference](index.md)

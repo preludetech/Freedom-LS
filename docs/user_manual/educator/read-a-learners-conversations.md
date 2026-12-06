@@ -26,7 +26,7 @@ Read the messages a learner and their other educators have sent each other.
 ## Who this is for
 
 Educator with the **Organisation admin** or **Site admin** role. Staff with other roles see only
-their own conversation with a learner. [About educator roles](about-educator-roles.md)
+their own conversation with a learner. [About educator roles](../reference/about-educator-roles.md)
 explains the roles.
 
 ## What you can and cannot see
@@ -89,6 +89,6 @@ educator has exchanged messages with this learner.
 ## Related pages
 
 - [How to message a learner](message-a-learner.md)
-- [About educator roles](about-educator-roles.md)
+- [About educator roles](../reference/about-educator-roles.md)
 - [How to choose who learners can message](../admin/choose-who-learners-can-message.md)
 - [Educator pages](index.md)
