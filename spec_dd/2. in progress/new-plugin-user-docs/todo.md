@@ -27,6 +27,8 @@ Checklist for taking this spec from idea to merged PR. Commands tick their own i
 - [x] (cmd) Concept pages live once in `reference/`, each listed under `## Reference` in the index of every audience its front matter names; `check_manual` enforces it, and the two About pages moved there
 - [ ] (user) Delete the stale untracked `freedom_ls/panel_framework/` (an old built `reference.css`; main moved the panel framework into the `django-panel-framework` package). The remote full test run refuses to start while it is there
 - [ ] (cmd) Bring the educator and admin task pages in line with the first-step rule in `claude_plugins/user-docs/resources/page_standard.md`: `message-a-learner` and `read-a-learners-conversations` open with how to reach the educator interface, `choose-who-learners-can-message` with how to reach the admin. Re-run `/user-docs:document_flow` for each flow
+- [x] (cmd) user-docs: support actors that work outside the browser (persona email/password `none`, code-block steps, `url_paths: []`), and add the `author` audience
+- [ ] (cmd) Write user-manual pages for the SACAA compliance specs in `spec_dd/3. done/`: run `/user-docs:document_flow` for shuffle-a-quiz, draw-quiz-questions, quiz-declaration, quiz-time-limit, quiz-attempt-limits, inactivity-auto-exit, review-a-quiz-attempt, question-bank-access, force-delete-a-user, publish-course-content, retire-content
 
 
 ## 4. Documentation and pull request

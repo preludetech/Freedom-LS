@@ -48,6 +48,9 @@ choice. On a concept page, list each file the explanation was read from.
    screen the reader sees after signing in, through the navigation they would use. In a part
    after the first, the first step opens that screen from where the previous part left the
    reader, or from the navigation when the reader arrives later.
+   A step done outside the browser, such as a file edit or a command, shows the file excerpt
+   or the command in a code block in place of the screenshot. A page with no browser step has
+   `url_paths: []`.
 7. **Result**: what the reader sees when the task is done.
 8. **Related pages**: three to five links.
 
@@ -113,7 +116,8 @@ above.
   card or row. It also names any control inside that goes somewhere else, and where.
 - Keep sentences to about 20 words or fewer. Never use "simply" or "just".
 - Keep URL paths, HTTP codes and model or code names out of the body. They belong in the front
-  matter only.
+  matter only. A key, flag or command the reader types outside the browser is their on-screen
+  label: put it in code formatting in the body.
 - Use the terms in the files named by `Vocabulary`. Where two terms compete, the vocabulary wins.
 - Let the step text carry the whole instruction. Nothing may depend on the image.
 - Write alt text under 155 characters that says what the image shows. Never begin with

@@ -75,7 +75,13 @@ Take the actors in flow-map order. For each actor, log in as the persona, then r
 persona lands on: that navigation is the page's first step. Then perform the steps. To switch actors, sign out
 through the UI, then sign in as the next persona, in the same browser context.
 
-For each step:
+An actor whose persona has `none` for email and password works outside the browser. Write that
+actor's steps from the source files and the project's authoring docs: each step is a file edit or
+a command, shown as a code block. Check each example by running the project's validator or the
+command itself where it can run without changing shared data. Take no screenshots for that actor,
+and skip the collect script after its part.
+
+For each browser step:
 
 1. Apply `Screenshot prep`.
 2. Wait for a selector that proves the screen is ready.
