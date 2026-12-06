@@ -3,6 +3,7 @@ flow: configure-messaging
 audience: learner
 part: 2 of 2
 url_paths:
+  - /
   - /messages/
   - /messages/new/
   - /messages/<id>/
@@ -11,6 +12,8 @@ source_files:
   - freedom_ls/comms/messaging_views.py
   - freedom_ls/messaging_policy/policy.py
   - freedom_ls/comms/templates/comms/thread.html
+  - freedom_ls/comms/templates/comms/partials/messages_button.html
+  - freedom_ls/comms/templates/comms/partials/messages_panel.html
   - freedom_ls/comms/templates/comms/partials/conversation_list.html
   - freedom_ls/comms/templates/comms/partials/conversation_row.html
   - freedom_ls/comms/templates/comms/partials/new_message_button.html
@@ -39,28 +42,40 @@ Learner
 
 ## Steps
 
-1. On the **Messages** page, select **New message**.
+1. On any page, select the speech bubble icon at the top right.
 
-   ![The Messages page with two conversations listed on the left. The New message button beside the Messages heading is outlined.](../images/learner-start-a-conversation-01.png)
+   ![The Dashboard page. The speech bubble icon in the header is outlined.](../images/learner-start-a-conversation-01.png)
+
+   *As Learner: a red number on the icon counts your unread conversations.*
+
+2. In the **Messages** panel, select **See all messages**. The **Messages** page opens.
+
+   ![The Messages panel listing two conversations. See all messages at the bottom of the panel is outlined.](../images/learner-start-a-conversation-02.png)
+
+   *As Learner: the panel shows your latest conversations.*
+
+3. On the **Messages** page, select **New message**.
+
+   ![The Messages page with two conversations listed on the left. The New message button beside the Messages heading is outlined.](../images/learner-start-a-conversation-03.png)
 
    *As Learner: your conversations are listed on the left, newest first.*
 
-2. In the **New message** pane, select the person you want to message. To find someone, type their
+4. In the **New message** pane, select the person you want to message. To find someone, type their
    name in **To**.
 
-   ![The New message pane listing people under Cohort admin, Cohort viewer and a course title. Eve Educator is outlined.](../images/learner-start-a-conversation-02.png)
+   ![The New message pane listing people under Cohort admin, Cohort viewer and a course title. Eve Educator is outlined.](../images/learner-start-a-conversation-04.png)
 
    *As Learner: the list holds only the people you are allowed to message, grouped by how you know them.*
 
-3. Type your message in the box at the bottom, then select **Send**.
+5. Type your message in the box at the bottom, then select **Send**.
 
-   ![A conversation with Eve Educator. A message is typed in the box at the bottom and the Send button is outlined.](../images/learner-start-a-conversation-03.png)
+   ![A conversation with Eve Educator. A message is typed in the box at the bottom and the Send button is outlined.](../images/learner-start-a-conversation-05.png)
 
    *As Learner: if you have messaged this person before, your earlier messages show above the box.*
 
-4. Check that your message shows at the bottom of the conversation.
+6. Check that your message shows at the bottom of the conversation.
 
-   ![The conversation with the new message outlined at the bottom, and Eve Educator marked Just now in the list.](../images/learner-start-a-conversation-04.png)
+   ![The conversation with the new message outlined at the bottom, and Eve Educator marked Just now in the list.](../images/learner-start-a-conversation-06.png)
 
    *As Learner: your message sits on the right, and the conversation moves to the top of your list.*
 

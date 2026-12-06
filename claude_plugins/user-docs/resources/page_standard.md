@@ -44,7 +44,10 @@ choice. On a concept page, list each file the explanation was read from.
    are none.
 5. The choice section, on a page where the reader chooses a value. See "Explaining a choice".
 6. Numbered steps. Each has one action and one screenshot. A step where nothing changes on
-   screen may skip the screenshot.
+   screen may skip the screenshot. The first step opens the screen the task starts on, from the
+   screen the reader sees after signing in, through the navigation they would use. In a part
+   after the first, the first step opens that screen from where the previous part left the
+   reader, or from the navigation when the reader arrives later.
 7. **Result**: what the reader sees when the task is done.
 8. **Related pages**: three to five links.
 
