@@ -33,6 +33,7 @@ from freedom_ls.content_engine.factories import (
     TopicFactory,
 )
 from freedom_ls.content_engine.models import Course, Topic
+from freedom_ls.form_engine.enums import CompletionReason
 from freedom_ls.form_engine.factories import (
     FormFactory,
     FormPageFactory,
@@ -967,6 +968,73 @@ class TestLoadFirstAttemptIds:
             [record.learner_id],
             {quiz.id},
         ) == {earliest.id}
+
+    def test_a_disturbed_fail_sitting_is_skipped_for_the_next_completed_one(
+        self, mock_site_context
+    ):
+        """A sitting ended as disturbed_fail used to count as the learner's first
+        attempt, though its marks are not counted."""
+        course = CourseFactory()
+        quiz = FormFactory(strategy=FormStrategy.QUIZ)
+        _attach(course, quiz)
+        registration, (record,) = _cohort_registered_for(course)
+        with time_machine.travel("2026-01-01T00:00:00Z", tick=False):
+            form_progress(
+                record,
+                quiz,
+                completed_time=timezone.now(),
+                completion_reason=CompletionReason.DISTURBED_FAIL,
+                scores={},
+            )
+        with time_machine.travel("2026-01-02T00:00:00Z", tick=False):
+            second = form_progress(
+                record, quiz, completed_time=timezone.now(), scores={}
+            )
+
+        assert load_first_attempt_ids(
+            mock_site_context.pk, [registration], [record.learner_id], {quiz.id}
+        ) == {second.id}
+
+    def test_a_learner_with_only_a_disturbed_fail_sitting_has_no_first_attempt(
+        self, mock_site_context
+    ):
+        course = CourseFactory()
+        quiz = FormFactory(strategy=FormStrategy.QUIZ)
+        _attach(course, quiz)
+        registration, (record,) = _cohort_registered_for(course)
+        form_progress(
+            record,
+            quiz,
+            completed_time=timezone.now(),
+            completion_reason=CompletionReason.DISTURBED_FAIL,
+            scores={},
+        )
+
+        assert (
+            load_first_attempt_ids(
+                mock_site_context.pk, [registration], [record.learner_id], {quiz.id}
+            )
+            == set()
+        )
+
+    def test_a_disturbed_mark_sitting_still_counts_as_the_first_attempt(
+        self, mock_site_context
+    ):
+        course = CourseFactory()
+        quiz = FormFactory(strategy=FormStrategy.QUIZ)
+        _attach(course, quiz)
+        registration, (record,) = _cohort_registered_for(course)
+        marked = form_progress(
+            record,
+            quiz,
+            completed_time=timezone.now(),
+            completion_reason=CompletionReason.DISTURBED_MARK,
+            scores={},
+        )
+
+        assert load_first_attempt_ids(
+            mock_site_context.pk, [registration], [record.learner_id], {quiz.id}
+        ) == {marked.id}
 
     def test_first_attempts_are_read_in_one_query(
         self, mock_site_context, django_assert_num_queries

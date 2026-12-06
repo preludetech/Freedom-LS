@@ -31,6 +31,7 @@ from django.db.models.functions import RowNumber
 from freedom_ls.accounts.models import User
 from freedom_ls.content_engine.models import Topic
 from freedom_ls.content_engine.models.courses import prefetch_collection_items
+from freedom_ls.form_engine.enums import CompletionReason
 from freedom_ls.form_engine.models import (
     FREE_TEXT_QUESTION_TYPES,
     Form,
@@ -662,6 +663,10 @@ def load_first_attempt_ids(
 ) -> set[UUID]:
     """The id of each learner's earliest completed sitting of each quiz in the report.
 
+    A sitting ended as disturbed_fail is left out before ranking: its marks are
+    not counted, so the learner's earliest other completed sitting is their
+    first attempt, and a learner with only disturbed_fail sittings has none.
+
     Partitioned by the person, matching tally_quiz_answers, which keys its
     cohort-wide respondent and wrong counts on (learner, form). A cohort's
     registrations span several courses, so a quiz placed in two of them would
@@ -679,6 +684,7 @@ def load_first_attempt_ids(
             form_id__in=quiz_form_ids,
             completed_time__isnull=False,
         )
+        .exclude(completion_reason=CompletionReason.DISTURBED_FAIL)
         .annotate(
             rank=Window(
                 RowNumber(),
