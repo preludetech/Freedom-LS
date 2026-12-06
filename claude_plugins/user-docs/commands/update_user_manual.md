@@ -1,7 +1,7 @@
 ---
 description: Refresh the manual flows a branch's diff affected, for a documentation hook or by hand
 argument-hint: [spec-dir=<path>] [todo-path=<path>] [mode: hook]
-allowed-tools: Read, Write, Edit, Glob, Grep, Bash, Agent, AskUserQuestion
+allowed-tools: Read, Write, Edit, Glob, Grep, Bash, Agent, AskUserQuestion, Skill
 ---
 
 Refresh the manual pages the current branch's diff affected, by following
@@ -20,8 +20,8 @@ Without `spec-dir=`, `<spec name>` is the current branch name.
 ## Config
 
 Read `.claude/user-docs/config.md`. `.claude/user-docs/config.local.md` wins key by key. When the
-file is missing, change nothing and end `status: failed` with the reason "run `/user-docs:init`".
-A step that needs a blank key ends `status: blocked · needs: <key>`.
+file is missing, run `/user-docs:init` first. A step that needs a blank key ends
+`status: blocked · needs: <key>`.
 
 ## Step 1: Select the flows
 

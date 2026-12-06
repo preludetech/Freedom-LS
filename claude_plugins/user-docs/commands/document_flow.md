@@ -1,7 +1,7 @@
 ---
 description: Document one manual flow by driving it in the browser, writing manual pages with screenshots and turning bugs into ideas
 argument-hint: <flow id or description> | mode: hook <flow id> base-url=<url>
-allowed-tools: Read, Write, Edit, Glob, Grep, Bash, Agent, AskUserQuestion
+allowed-tools: Read, Write, Edit, Glob, Grep, Bash, Agent, AskUserQuestion, Skill
 ---
 
 Drive one manual flow in the browser and write it up as manual pages. This command runs at
@@ -18,8 +18,9 @@ depth 0, because Step 1 spawns an agent.
 ## Config
 
 Read `.claude/user-docs/config.md`. `.claude/user-docs/config.local.md` wins key by key. Read it
-once before Step 1. A step that needs a blank key ends `status: blocked · needs: <key>`.
-When the file is missing, end `status: failed` with the reason "run `/user-docs:init`".
+once before Step 1. When the file is missing, run `/user-docs:init` first. A step that needs a
+blank key ends `status: blocked · needs: <key>`. `${CLAUDE_PLUGIN_ROOT}/resources/config_keys.md`
+says what each key means.
 
 Page shapes, how to explain a choice, writing rules, multi-actor rules, index rules and the
 refresh rule are in `${CLAUDE_PLUGIN_ROOT}/resources/page_standard.md`. The flow map shape is in

@@ -17,6 +17,7 @@ INIT_STEPS = USER_DOCS / "resources/init_steps.md"
 SETTINGS_TEMPLATE = USER_DOCS / "templates/settings.json"
 GITIGNORE_TEMPLATE = USER_DOCS / "templates/gitignore"
 FLOW_MAP = USER_DOCS / "resources/flow_map.md"
+CONFIG_KEYS = USER_DOCS / "resources/config_keys.md"
 
 SINGLE_VALUE_KEYS = [
     "Manual directory",
@@ -77,12 +78,17 @@ def test_template_holds_each_key(key: str) -> None:
 
 
 @pytest.mark.parametrize("key", SINGLE_VALUE_KEYS)
-def test_template_key_has_a_help_line_above_it(key: str) -> None:
-    lines = template_lines()
-    index = next(i for i, line in enumerate(lines) if line.startswith(f"- {key}:"))
-    above = lines[index - 1]
-    assert above.strip()
-    assert not above.startswith(("#", "- "))
+def test_config_keys_resource_explains_each_key(key: str) -> None:
+    assert f"- **{key}**:" in CONFIG_KEYS.read_text()
+
+
+def test_config_keys_resource_has_the_template_sections() -> None:
+    headings = [
+        line[3:]
+        for line in CONFIG_KEYS.read_text().splitlines()
+        if line.startswith("## ")
+    ]
+    assert headings == SECTIONS
 
 
 def test_only_the_flow_map_ships_with_a_value() -> None:
@@ -90,12 +96,13 @@ def test_only_the_flow_map_ships_with_a_value() -> None:
     assert filled == {"Flow map": ".claude/user-docs/flows.md"}
 
 
-def test_audiences_section_has_help_and_no_audience_lines() -> None:
-    text = TEMPLATE.read_text()
-    section = text.split("## Audiences", 1)[1].split("\n## ", 1)[0]
-    assert "<folder> | <reader-facing name> | <description>" in section
-    bullets = [line for line in section.splitlines() if line.startswith("- ")]
-    assert bullets == []
+def test_audiences_section_ships_empty() -> None:
+    section = TEMPLATE.read_text().split("## Audiences", 1)[1].split("\n## ", 1)[0]
+    assert section.strip() == ""
+
+
+def test_config_keys_resource_gives_the_audience_line_shape() -> None:
+    assert "<folder> | <reader-facing name> | <description>" in CONFIG_KEYS.read_text()
 
 
 @pytest.mark.parametrize(
@@ -109,16 +116,18 @@ def test_audiences_section_has_help_and_no_audience_lines() -> None:
         ("Data helper", ["<agent name> | <guide path>"]),
     ],
 )
-def test_help_text_names_the_placeholders(key: str, placeholders: list[str]) -> None:
-    lines = template_lines()
-    index = next(i for i, line in enumerate(lines) if line.startswith(f"- {key}:"))
-    help_line = lines[index - 1]
+def test_config_keys_resource_names_the_placeholders(
+    key: str, placeholders: list[str]
+) -> None:
+    text = " ".join(CONFIG_KEYS.read_text().split())
+    entry = text.split(f"- **{key}**:", 1)[1].split(" - **", 1)[0]
     for placeholder in placeholders:
-        assert placeholder in help_line
+        assert placeholder in entry
 
 
-def test_template_opening_says_local_file_wins() -> None:
+def test_template_opening_points_at_the_key_meanings_and_says_local_file_wins() -> None:
     opening = "\n".join(template_lines()[:8])
+    assert "resources/config_keys.md" in opening
     assert "config.local.md" in opening
     assert "key by key" in opening
 
@@ -144,7 +153,8 @@ def test_gitignore_template_lists_the_local_config() -> None:
 
 def test_init_steps_create_the_flow_map_and_list_blank_keys() -> None:
     text = INIT_STEPS.read_text()
-    assert "<plugin>/resources/flow_map.md" in text
+    assert "resources/flow_map.md" in text
+    assert "<plugin>/resources/config_keys.md" in text
     assert "every blank key" in text
     assert "`Playwright MCP`" in text
 

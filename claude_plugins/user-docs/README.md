@@ -12,14 +12,15 @@ Manifest name: `user-docs`. Namespace: `/user-docs:*`.
 
 | Command | What it does |
 |---|---|
-| `init` | Runs `/plugin-base:init` to merge `templates/` into the project, creating `.claude/user-docs/config.md` with blank values |
+| `init` | Runs `/plugin-base:init`, which merges `templates/` into the project and creates the flow map |
 | `document_flow` | Drives one flow in the browser and writes its manual pages, screenshots and bug ideas |
 | `update_user_manual` | Refreshes the flows a branch's diff affected. This is the documentation hook command |
 
-### Resources (3)
+### Resources (4)
 
 `page_standard` defines the manual page shape and writing rules. `flow_map` defines the flow map
-shape. `init_steps` is what `init` does after the template merge.
+shape. `config_keys` says what each config key means. `init_steps` is what `init` does after the
+template merge.
 
 ### Scripts (3)
 
@@ -44,9 +45,9 @@ it takes none.
 
 It ends `no change`, `status: failed`, `status: needs-approval` or a `changed: <paths>` line.
 
-Depends on no other plugin at run time; `init` runs `/plugin-base:init`. Everything it needs from the project arrives through
-`.claude/user-docs/config.md`.
+Depends on no other plugin at run time; `init` runs `/plugin-base:init`. Everything it needs from
+the project arrives through `.claude/user-docs/config.md`.
 
-## Loading
+## Setup
 
-Run `/user-docs:init`, then the project's own config step, in that order.
+Run `/user-docs:init`, then fill the blank keys in `.claude/user-docs/config.md`.
