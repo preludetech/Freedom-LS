@@ -17,7 +17,7 @@ A form lives in a **numbered subdirectory** (e.g. `03. quiz/`) containing:
 | `strategy` | `QUIZ`, `CATEGORY_VALUE_SUM`, or `UNSCORED` | Yes | Form scoring strategy |
 | `quiz_show_incorrect` | `bool` | Conditional | Required when `strategy: QUIZ`; **must be absent** for `CATEGORY_VALUE_SUM` and `UNSCORED` |
 | `quiz_pass_percentage` | `int` (0–100) | Conditional | Required when `strategy: QUIZ`; **must be absent** for `CATEGORY_VALUE_SUM` and `UNSCORED` |
-| `submit_on_exit` | `bool` | No (default `false`) | If `true`, partial attempt is finalised on navigation away |
+| `submit_on_exit` | `bool` | No (default `false`) | If `true`, partial attempt is finalised on navigation away. Deprecated on a QUIZ: use `disturbance`. See "Disturbance" below |
 | `shuffle_pages` | `bool` | No (default `false`) | QUIZ only. Each sitting serves the pages in a random order. See "Shuffling a quiz" below |
 | `shuffle_questions` | `bool` | No (default `false`) | QUIZ only. Each sitting serves each page's questions in a random order. `group` keeps questions together |
 | `shuffle_options` | `bool` | No (default `false`) | QUIZ only. Each sitting serves each question's options in a random order. `locked` pins an option |
@@ -48,6 +48,8 @@ Due-date fields follow the same rules as on a topic (see `topic-files.md`, "Due 
 placement").
 
 The presence keys (`presence_timeout_seconds`, `presence_warning_seconds`, `presence_exit`) work on a form of any strategy and follow the rules in `topic-files.md`, "Presence rule": the warning defaults to 60 seconds and the exit to `dashboard`, the warning is at least 20 seconds and shorter than the timeout (so the shortest timeout is 21 seconds), and `presence_timeout_seconds: 0` turns off the rule of the part that holds the form. A form with no keys follows its part's rule. Write them in `form.md` only. Any answers not yet saved on a page are discarded when the rule lapses, so give a quiz a timeout long enough to finish a page. Watching a video or PDF is not interaction. Remove the keys and re-run `content_save` to remove the rule.
+
+**Disturbance.** `disturbance` (QUIZ only) ends a sitting the learner leaves without submitting, by signing out or by being away longer than the presence timeout. `auto_fail` fails it with a score of 0 and needs `quiz_pass_percentage` above 0 (otherwise `disturbance is auto_fail, so set quiz_pass_percentage above 0`). `auto_mark` scores the answers saved so far. `none`, the default, leaves the sitting open. Every placement of the quiz needs a presence timeout, on the quiz or on the part holding it; without one the validator reports `disturbance is <value> but no presence timeout applies at <path>; set presence_timeout_seconds on the form or its part`. Give a timeout long enough for a learner to reconnect after a dropped connection. `submit_on_exit: true` on a quiz under a presence timeout acts as `auto_mark`, so the sitting also ends on sign-out and when the learner stays away. Setting `disturbance: none` beside it turns that off and draws the warning `submit_on_exit is deprecated on quizzes and disturbance: none overrides it; remove one`. `demo_content/functionality_demo_presence_rule/02. Enforced part/04. disturbance-quiz/` is an `auto_fail` example.
 
 ### QUIZ example
 

@@ -527,7 +527,7 @@ presence_timeout_seconds: 150
 title: Enforced part
 ```
 
-Watching a video or reading a PDF is not interaction, so a topic with long media under a short part rule meets the warning; give that topic `presence_timeout_seconds: 0` or a longer timeout of its own. Remove the keys and re-run `content_save` to remove the rule. See `demo_content/functionality_demo_presence_rule` for an enforced part with a topic that turns it off and a quiz under it.
+Watching a video or reading a PDF is not interaction, so a topic with long media under a short part rule meets the warning; give that topic `presence_timeout_seconds: 0` or a longer timeout of its own. Remove the keys and re-run `content_save` to remove the rule. See `demo_content/functionality_demo_presence_rule` for an enforced part with a topic that turns it off and a quiz under it. A quiz under the part can set `disturbance` to end a sitting the learner leaves; see `form-files.md`, "Disturbance".
 
 ### Example (new part — no uuid)
 
