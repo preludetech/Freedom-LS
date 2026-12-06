@@ -29,11 +29,9 @@ from freedom_ls.learner_management.models import Learner
 from freedom_ls.learner_management.role_assignment import assign_role
 from freedom_ls.learner_progress.models import CourseProgress
 from freedom_ls.organisations.factories import OrganisationFactory
-from freedom_ls.panel_framework.tests.playwright.assertions import (
-    assert_canvas_holds_only_boxes,
-)
 from freedom_ls.reports.tests.helpers import topic_progress
 from freedom_ls.tests.playwright_fixtures import sign_in
+from freedom_ls.tests.playwright_helpers import assert_canvas_holds_only_boxes
 
 from .helpers import interface_url
 
