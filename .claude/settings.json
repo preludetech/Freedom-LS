@@ -185,7 +185,10 @@
       "Bash(python3 claude_plugins/plugin-base/scripts/init_plugin.py:*)",
       "Bash(claude_plugins/sdd/scripts/python_with.sh:*)",
       "Bash(bash claude_plugins/sdd/scripts/python_with.sh:*)",
-      "Bash(./claude_plugins/sdd/scripts/python_with.sh:*)"
+      "Bash(./claude_plugins/sdd/scripts/python_with.sh:*)",
+      "Bash(claude_plugins/sdd/scripts/copy_local_config.sh:*)",
+      "Bash(bash claude_plugins/sdd/scripts/copy_local_config.sh:*)",
+      "Bash(./claude_plugins/sdd/scripts/copy_local_config.sh:*)"
     ],
     "deny": [
       "Bash(git commit --no-verify:*)",
