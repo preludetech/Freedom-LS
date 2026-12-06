@@ -601,3 +601,48 @@ def test_a_submit_on_exit_quiz_under_a_timeout_still_offers_leave_and_submit(
         True,
         False,
     )
+
+
+@pytest.mark.django_db
+def test_opening_the_quiz_after_a_sign_out_lands_on_the_results_every_time(
+    ruled_course: RuledCourse, client: Client
+) -> None:
+    """Opening the item showed the start page, with nothing to say why the
+    attempt had ended, once the sign-out had already completed the sitting."""
+    course, form, user, _record = ruled_course
+    form_attempt(course, user, form).complete_disturbed(
+        DisturbanceKind.LOGOUT, DISTURBED_AT, Disturbance.AUTO_FAIL
+    )
+
+    responses = [_route_response(client, course, "view_course_item") for _ in range(2)]
+
+    assert [(r.status_code, r.headers.get("Location")) for r in responses] == [
+        (302, _results_url(course))
+    ] * 2
+
+
+@pytest.mark.django_db
+def test_opening_the_quiz_with_an_ordinary_finished_sitting_shows_the_start_page(
+    ruled_course: RuledCourse, client: Client
+) -> None:
+    course, form, user, _record = ruled_course
+    form_attempt(course, user, form, completed_time=DISTURBED_AT)
+
+    response = _route_response(client, course, "view_course_item")
+
+    assert response.status_code == 200
+
+
+@pytest.mark.django_db
+def test_opening_the_quiz_with_a_sitting_open_after_a_disturbed_one_shows_the_start_page(
+    ruled_course: RuledCourse, client: Client
+) -> None:
+    course, form, user, _record = ruled_course
+    form_attempt(course, user, form).complete_disturbed(
+        DisturbanceKind.LOGOUT, DISTURBED_AT, Disturbance.AUTO_FAIL
+    )
+    form_attempt(course, user, form)
+
+    response = _route_response(client, course, "view_course_item")
+
+    assert response.status_code == 200
