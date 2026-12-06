@@ -155,6 +155,10 @@ through two client organisations has **two `Learner` rows and one `User`**.
 | **disturbance** | `DisturbanceKind`, `FormProgress.disturbance_kind` / `disturbed_at` | One of the three ways a sitting under an effective disturbance rule is left: `logout`, `auto_exit` or `away`. |
 | **away** | `DisturbanceKind.AWAY` | No interaction on the sitting's placement for longer than its presence timeout, found by the server on a later request or by the sweep. Not an **auto exit**, which the learner's page or request carries out. |
 | **enforced page** | `enforced_presence_rule` in `learner_interface/presence.py` | A player page whose placement resolves to a presence rule, while the course is not paused for the learner and the child is not closed. |
+| **learning time** (coined) | `TopicProgress.learning_seconds`, `learning_time.py` | Seconds credited to a `TopicProgress` from interaction stamps on that placement. Not `Course.estimated_duration`, which is an author-set display value. |
+| **minimum learning time** (coined) | `MinimumLearningTimeFields` in `content_base/schema.py`, `learning_time.py` | The front matter rule that refuses completion or a quiz start until enough learning time is recorded. A topic minimum is met by that placement's learning time, a part minimum by the part total, a quiz minimum by the course total. |
+| **learning-time estimate** (coined) | `Topic.estimated_learning_seconds` | Words at 200 per minute plus audio length. What a minimum can be set to instead of explicit minutes. |
+| **recording course** (coined) | `is_recording_course` in `learner_progress/learning_time.py` | A course in which any live topic, part or quiz form sets a minimum. Only its topic pages record learning time, and only it shows learning time to educators. |
 
 Say **"course progress record"** rather than a bare "progress record" when more than one of the three
 models is in play: all three use the phrase, so an unqualified one reads ambiguously.
