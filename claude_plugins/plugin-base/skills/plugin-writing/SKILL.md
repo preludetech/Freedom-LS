@@ -14,9 +14,17 @@ when the job fails without it.
 
 ## Running means loaded
 
-A plugin that is executing is installed. How Claude Code was started, and how this plugin or any
-other was installed, is someone else's business: a plugin leaves the script or setting that starts
-Claude Code unread and untouched.
+A plugin that is executing is installed. Its commands, skills and checks never test how Claude
+Code was started or how any plugin was loaded.
+
+## Follow conventions, never enforce them
+
+Where the project already does something a standard way, the plugin does it that way too. If the
+project lists its plugins in a script that starts Claude Code, init adds the plugin to that script.
+If the project has no such script, init creates none, checks for none and asks for none.
+
+The same holds for every project convention: follow it where it exists. Never require it, check
+that it is followed, or make later work depend on it.
 
 ## Its own files
 
@@ -70,9 +78,10 @@ Handle the layout the plugin has now. Write a migration from an older layout onl
 For every check, stop, step and file, ask in order:
 
 1. Does the plugin's job fail without it? If not, delete it.
-2. Does it name something outside the plugin: the script that starts Claude Code, another
-   plugin's path, a file the plugin does not own? Remove the dependency, or move the value into
-   the plugin's config.
+2. Does it name something outside the plugin: another plugin's path, a file the plugin does not
+   own? Remove the dependency, or move the value into the plugin's config.
 3. Is it a stop on something the plugin could create or fix? Make it create or fix it.
+4. Does it require, check or depend on a project convention, such as how Claude Code is started?
+   Make it follow the convention where it exists and do nothing where it does not.
 
-Done when every remaining line passes all three.
+Done when every remaining line passes all four.

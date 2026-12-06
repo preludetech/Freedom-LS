@@ -26,5 +26,8 @@ keeps what is there, so a second run changes nothing.
    stop, so the user can fix the file and run this again.
 4. **Extra steps.** If `<plugin>/resources/init_steps.md` exists, follow it. In that file
    `<plugin>` means the same directory as here.
-5. **Report** what the script added, what the extra steps did, then every outstanding action.
+5. **Project conventions.** If the project already lists its plugins somewhere, such as a script
+   that starts Claude Code with each plugin, add this plugin there the same way the others are
+   added. If it lists them nowhere, skip this step and say nothing about it.
+6. **Report** what the script added, what the extra steps did, then every outstanding action.
    When a config file was created or gained a key, say where it is so the user can set its values.
