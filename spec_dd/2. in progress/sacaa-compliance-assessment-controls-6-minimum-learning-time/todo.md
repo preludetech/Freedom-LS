@@ -30,7 +30,7 @@ Checklist for taking this spec from idea to merged PR. Commands tick their own i
 - [x] (cmd) In `claude_plugins/fls-dev/skills/alpine-js/SKILL.md`, describe the `presenceClock` no-timeout mode and learning-time display (spec section "Documentation and downstream")
 - [x] (cmd) In `claude_plugins/fls-dev/skills/educator-interface/SKILL.md`, describe the Learner Courses tab's Learning time column and that recorded learning time alone links a course, and the learner course page's Learning time tile, quick-view row and panel, with its visual checklist (spec section "Documentation and downstream")
 - [x] (cmd) In `spec_dd/1. next/learner-interface-features-2-test-out/idea.md`, add that a tested-out section waives its topic and part minimums, and that the quiz minimum still counts only learning time actually recorded (spec section "Documentation and downstream")
-- [ ] (cmd) Run `/sdd:make_pr_quickly` to open the pull request
+- [x] (cmd) Run `/sdd:make_pr_quickly` to open the pull request
 
 ## 5. Cleanup
 
