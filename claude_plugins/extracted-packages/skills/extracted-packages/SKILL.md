@@ -54,9 +54,9 @@ Package code changes only in the paired worktree, on its branch. The package's m
 `uv run` syncs the environment first, which replaces an editable link with the locked copy.
 `UV_NO_SYNC=1` stops that, and must be set in every host worktree that has a paired worktree.
 
-- Scope it to the host with direnv, never a global shell profile, which would stop `uv run`
-  syncing in every other uv project. Put `export UV_NO_SYNC=1` in an `.envrc` in the directory that
-  holds the host's worktrees, then run `direnv allow` there.
+- Scope it to the host with direnv: put `export UV_NO_SYNC=1` in an `.envrc` in the directory that
+  holds the host's worktrees, then run `direnv allow` there. Set in a global shell profile it
+  would stop `uv run` syncing in every other uv project.
 - A session launched outside that directory tree needs `"env": {"UV_NO_SYNC": "1"}` in the
   worktree's untracked `.claude/settings.local.json`.
 - A new dependency arrives only through `uv sync`, which also drops the link. Re-link afterwards:
@@ -76,18 +76,8 @@ The host's main branch moved to a newer release of the package while this branch
 
 ## Registering a package
 
-Add a section to `.claude/xpkg/config.md`, and the machine path to `config.local.md`:
-
-```
-### <distribution name>
-
-- Repo:
-- Main branch:
-- Setup:
-- Tests:
-- Release guide:
-- Link worktree:
-```
+Add a `### <distribution name>` section under `## Packages` in `.claude/xpkg/config.md`, with one
+`- <Key>: <value>` bullet per key. The name is the one `pyproject.toml` and `uv.lock` use.
 
 - `Repo`: absolute path to the bare repo. Machine-specific, so it goes in `config.local.md`.
 - `Main branch`: the branch releases are cut from. Blank means `main`.

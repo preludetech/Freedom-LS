@@ -24,11 +24,18 @@ BANNED = {
 }
 
 
+# The settings template carries the project's session-start hook, which tells a user who
+# started Claude Code without the plugins how to start it with them.
+SESSION_HOOK_TEMPLATE = PLUGINS / "django-stack/templates/settings.json"
+
+
 def _plugin_files() -> list[Path]:
     return sorted(
         path
         for path in PLUGINS.rglob("*")
-        if path.is_file() and path.suffix in TEXT_SUFFIXES
+        if path.is_file()
+        and path.suffix in TEXT_SUFFIXES
+        and path != SESSION_HOOK_TEMPLATE
     )
 
 
