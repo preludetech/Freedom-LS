@@ -1,8 +1,8 @@
 # Freedom LS — Product Documentation
 
-_Last updated: 2026-11-03_
+_Last updated: 2026-12-06_
 
-High-level product documentation for evaluators, operators, and downstream integrators: what Freedom LS does and what can be configured. It is not developer or API reference.
+High-level product documentation for evaluators, operators, and downstream integrators: what Freedom LS does and what can be configured. It is not developer or API reference. Step-by-step instructions for learners, educators, course authors and administrators are in the [user manual](../user_manual/index.md).
 
 Each document labels its claims by actual state — built, operational (needs deployment configuration), or not yet built. Anything incomplete is collected in the [roadmap](./roadmap.md).
 
