@@ -125,4 +125,6 @@ not the learner's latest course activity.
 - [How to require a quiz declaration](../author/require-a-quiz-declaration.md)
 - [How to set a quiz time limit](../author/set-a-quiz-time-limit.md)
 - [How to limit quiz attempts](../author/limit-quiz-attempts.md)
+- [How to set an inactivity rule](../author/set-an-inactivity-rule.md)
+- [How to review automatic exits](../admin/review-automatic-exits.md)
 - [About educator roles](about-educator-roles.md)

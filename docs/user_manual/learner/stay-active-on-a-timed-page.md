@@ -1,0 +1,128 @@
+---
+flow: inactivity-auto-exit
+audience: learner
+part: 2 of 3
+url_paths:
+  - /
+  - /courses/<id>/<id>/
+  - /accounts/login/
+source_files:
+  - freedom_ls/learner_interface/urls.py
+  - freedom_ls/learner_interface/views.py
+  - freedom_ls/learner_interface/presence.py
+  - freedom_ls/learner_interface/middleware.py
+  - freedom_ls/learner_interface/templates/learner_interface/dashboard.html
+  - freedom_ls/learner_interface/templates/learner_interface/partials/course_card.html
+  - freedom_ls/learner_interface/templates/learner_interface/_course_base.html
+  - freedom_ls/learner_interface/templates/learner_interface/partials/course_minimal_toc.html
+  - freedom_ls/learner_interface/templates/learner_interface/course_topic.html
+  - freedom_ls/learner_interface/templates/learner_interface/course_form.html
+  - freedom_ls/learner_interface/templates/learner_interface/course_form_page.html
+  - freedom_ls/learner_interface/templates/learner_interface/partials/presence_notice.html
+  - freedom_ls/learner_interface/templates/learner_interface/partials/presence_clock.html
+  - freedom_ls/learner_interface/static/learner_interface/js/alpine-components.js
+  - freedom_ls/base/templates/account/login.html
+  - freedom_ls/base/templates/partials/auto_exit_callout.html
+captured: a4079deae
+---
+
+# How to stay active on a timed page
+
+Keep working on a page that needs your activity, and know what happens if you step away.
+
+Part 2 of 3. Previous: [How to set an inactivity rule](../author/set-an-inactivity-rule.md).
+
+## Who this is for
+
+Learner
+
+## How the rule works
+
+The course author decides which topics and quizzes need your activity, and how often.
+
+- A page with the rule shows one line under its title, such as "This page needs some activity at
+  least every 45 seconds." Quiz pages with questions don't show the line, but the rule still
+  applies there.
+- Clicking, typing, scrolling, touching the screen and moving the pointer all count as activity.
+  Clicking into a video or PDF on the page counts once.
+- Watching a video or reading a PDF does not count. Move the pointer or scroll now and then.
+- Some time before the end, an **Are you still there?** window opens with a countdown. The author
+  sets how long before the end it opens.
+- Any activity closes the window and starts the time again: select **I'm still here**, press a
+  key such as Escape, or move the pointer.
+- If the countdown reaches 0:00, you are taken to your dashboard or signed out. The author
+  chooses which.
+- Going to another page of the course, or signing out, stops the page's clock. Your activity in
+  another tab of the course also counts.
+- If you close the tab, the clock keeps running. If you come back after the time is up, you are
+  taken to your dashboard or signed out at that point.
+
+On a quiz, your attempt stays open, and you carry on where you left off. Answers you have chosen
+on the page but not yet saved with **Next** are lost. A time limit on the quiz keeps running.
+
+## Steps
+
+1. On the **Dashboard** page, under **In progress**, find your course card. If you have more
+   courses than fit, select the right arrow beside **In progress** to see the next ones.
+
+   ![Dashboard In progress section with the right arrow outlined beside 1 to 3 of 6.](../images/learner-stay-active-on-a-timed-page-01.png)
+
+   *As Learner: the right arrow shows more of your courses in progress.*
+
+2. Select your course card. Selecting anywhere on the card opens the course where you left off.
+   **Details** opens the course overview instead.
+
+   ![Dashboard with the Functionality Demo - presence rule course card outlined, at 60% complete.](../images/learner-stay-active-on-a-timed-page-02.png)
+
+   *As Learner: the whole card opens the course.*
+
+3. In the **Course outline** on the left, select the page you want to work on. This example opens
+   **Start here**.
+
+   ![Course page with the Course outline on the left. Start here is outlined at the top of the outline.](../images/learner-stay-active-on-a-timed-page-03.png)
+
+   *As Learner: the outline lists every page of the course.*
+
+4. Under the page title, read how often the page needs your activity. Then work through the page.
+
+   ![The Start here topic. The line This page needs some activity at least every 45 seconds is outlined under the title.](../images/learner-stay-active-on-a-timed-page-04.png)
+
+   *As Learner: this example page needs activity at least every 45 seconds.*
+
+5. If the **Are you still there?** window opens, select **I'm still here**, or move the pointer or
+   press a key. The window closes and the time starts again.
+
+   ![The Are you still there? window reading We'll sign you out in 0:13 unless you carry on, with I'm still here outlined.](../images/learner-stay-active-on-a-timed-page-05.png)
+
+   *As Learner: the countdown shows how long you have left.*
+
+6. If you were signed out, the sign-in page says why. Sign in to go back to the course.
+
+   ![Log in page with a notice: You were signed out because there was no activity on Start here for 45 seconds. Sign in to carry on.](../images/learner-stay-active-on-a-timed-page-06.png)
+
+   *As Learner: the notice names the page and the time.*
+
+7. If you were taken to your dashboard, a notice at the top says why. Select **Go back to**
+   followed by the course name to return to the course.
+
+   ![Dashboard with a notice: There was no activity on Inherits the part rule for 2 minutes 30 seconds, so we brought you back here.](../images/learner-stay-active-on-a-timed-page-07.png)
+
+   *As Learner: the notice links back to your course.*
+
+## Result
+
+You carry on with the course. Signing in again takes you back to it. Your progress on the page
+is kept, and a quiz attempt is still open with the answers you saved.
+
+## What happens next
+
+Nothing more is needed from you. Your site's administrators can see each time the rule took you
+off a page. The administrator's part is
+[How to review automatic exits](../admin/review-automatic-exits.md).
+
+## Related pages
+
+- [How to continue a course](continue-a-course.md)
+- [How to take a timed quiz](take-a-timed-quiz.md)
+- [Learner pages](index.md)
+- [User manual](../index.md)

@@ -7,6 +7,7 @@ Pages for people who write and publish course content: quiz settings, presence r
 - [How to require a quiz declaration](require-a-quiz-declaration.md): Make learners sign a declaration, in their own typed name, before every attempt at a quiz.
 - [How to set a quiz time limit](set-a-quiz-time-limit.md): Give a quiz a time limit, so each attempt ends and is marked when the time runs out.
 - [How to limit quiz attempts](limit-quiz-attempts.md): Cap how many times a learner can sit a quiz, and make them wait after a failed attempt before they try again.
+- [How to set an inactivity rule](set-an-inactivity-rule.md): Make learners keep interacting with a topic or quiz, and take them off it when they stop.
 
 ## Reference
 
