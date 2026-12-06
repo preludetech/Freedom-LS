@@ -4,6 +4,8 @@ Pages for staff who run cohorts: following learners' progress, sending messages 
 
 - [How to message a learner](message-a-learner.md): Start a conversation with a learner you look after, and reply when a learner writes to you.
 - [How to read a learner's conversations](read-a-learners-conversations.md): Read the messages a learner and their other educators have sent each other.
+- [How to give access to quiz questions](give-access-to-quiz-questions.md): Give a staff member the **Question bank viewer** role, so they can read quiz questions, options and correct answers in the educator interface.
+- [How to view quiz questions](view-quiz-questions.md): Read a course's quiz questions and correct answers, see which questions a cohort got wrong, and find the record of each time you looked.
 - [How to review a quiz attempt](review-a-quiz-attempt.md): Open one of a learner's completed quiz attempts and read its score, why it ended, and the paper the learner was served with their answers.
 
 ## Reference

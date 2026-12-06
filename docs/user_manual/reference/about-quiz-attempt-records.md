@@ -26,6 +26,7 @@ source_files:
   - docs/product/educator-interface.md
   - docs/product/content-editing-workflow.md
   - freedom_ls/educator_interface/templates/educator_interface/panels/quiz_attempt_paper_region.html
+  - docs/product/security-and-data-handling.md
 captured: 5a3762305
 ---
 
@@ -109,7 +110,9 @@ not yet saved on the page are lost.
 ### Question detail views
 
 Only staff with the **Question bank viewer** role see quiz questions, options and correct
-answers. That covers course previews, a cohort's Report tab and a learner's attempt. Every view
+answers. That covers course previews, a cohort's Report tab and a learner's attempt. A
+superuser sees them too, without the role. An organisation admin gives the role; see
+[How to give access to quiz questions](../educator/give-access-to-quiz-questions.md). Every view
 writes an entry in the viewer's organisation's **Audit log**, superusers included. The log covers
 views in the educator interface only, not the cohort report PDF, which holds no question detail.
 
@@ -130,3 +133,4 @@ not the learner's latest course activity.
 - [How to set an inactivity rule](../author/set-an-inactivity-rule.md)
 - [How to review automatic exits](../admin/review-automatic-exits.md)
 - [About educator roles](about-educator-roles.md)
+- [How to view quiz questions](../educator/view-quiz-questions.md)

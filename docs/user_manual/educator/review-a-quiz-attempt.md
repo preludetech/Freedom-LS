@@ -49,6 +49,9 @@ viewer** role. Without it you still see the score, the result and the **Summary*
 **Paper** section reads "Question detail is hidden: you do not have permission to view
 questions." See [About educator roles](../reference/about-educator-roles.md).
 
+A superuser sees the paper without the role. An organisation admin gives the role, as in
+[How to give access to quiz questions](give-access-to-quiz-questions.md).
+
 ## What the attempt shows
 
 | Part | What it tells you |
@@ -171,5 +174,6 @@ admin.
 
 - [About quiz attempt records](../reference/about-quiz-attempt-records.md)
 - [About educator roles](../reference/about-educator-roles.md)
+- [How to view quiz questions](view-quiz-questions.md)
 - [How to message a learner](message-a-learner.md)
 - [Educator pages](index.md)

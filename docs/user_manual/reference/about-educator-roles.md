@@ -8,7 +8,11 @@ source_files:
   - freedom_ls/messaging_policy/policy.py
   - freedom_ls/educator_interface/panels/learner/messages.py
   - docs/product/educator-interface.md
-captured: f76f80974
+  - freedom_ls/learner_management/capabilities.py
+  - freedom_ls/learner_management/role_assignment.py
+  - freedom_ls/educator_interface/panels/common/question_detail.py
+  - docs/product/security-and-data-handling.md
+captured: 03011d606
 ---
 
 # About educator roles
@@ -58,6 +62,23 @@ Staff with one of these roles are the educators of the learners the role covers.
 | **Organisation staff and roles viewer** | See who is on the organisation's staff and the roles they hold. Changes nothing. |
 | **Question bank viewer** | See quiz questions and correct answers wherever their other roles already let them look. |
 
+## Who can see quiz questions
+
+Quiz questions, options and correct answers show only to staff with **Question bank viewer** on
+the organisation. **Organisation admin** and **Site admin** do not show them. A superuser sees
+them without the role.
+
+| Question bank viewer | Detail |
+| --- | --- |
+| Where it shows questions | Course content previews, the quiz confusions on a cohort's **Report** tab, and a learner's quiz attempts. |
+| What others see there | A greyed-out **Needs permission** button on each quiz row, or the sentence "Question detail is hidden: you do not have permission to view questions." |
+| What it covers | The whole organisation. It cannot be given on one cohort. |
+| Who can give it | **Organisation admin** on the organisation, and **Site admin**. Not **Cohort admin**. |
+| What is logged | Each grant and removal, as **Role assigned** and **Role deactivated**. Each view of question detail, as **Question detail viewed**, superusers included. |
+
+Cohort report PDFs never include questions or answers, whoever downloads them. Read the
+**Question detail viewed** entries in the organisation's **Audit log**.
+
 ## What each role means for messaging
 
 | Role | Can message the learners it covers | Can be offered to learners as someone to message | Can read a learner's conversations with other educators |
@@ -82,4 +103,6 @@ Staff with one of these roles are the educators of the learners the role covers.
 - [About custom roles](about-custom-roles.md)
 - [How to message a learner](../educator/message-a-learner.md)
 - [How to read a learner's conversations](../educator/read-a-learners-conversations.md)
+- [How to give access to quiz questions](../educator/give-access-to-quiz-questions.md)
+- [How to view quiz questions](../educator/view-quiz-questions.md)
 - [Reference](index.md)
