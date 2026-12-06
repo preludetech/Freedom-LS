@@ -9,6 +9,7 @@ source_files:
   - freedom_ls/form_engine/enums.py
   - freedom_ls/form_engine/served_paper.py
   - freedom_ls/form_engine/admin.py
+  - freedom_ls/form_engine/config.py
   - freedom_ls/learner_progress/models.py
   - freedom_ls/learner_progress/admin.py
   - freedom_ls/audit_log/actions.py
@@ -120,4 +121,5 @@ not the learner's latest course activity.
 
 - [How to shuffle a quiz](../author/shuffle-a-quiz.md)
 - [How to draw quiz questions from a pool](../author/draw-quiz-questions-from-a-pool.md)
+- [How to require a quiz declaration](../author/require-a-quiz-declaration.md)
 - [About educator roles](about-educator-roles.md)
