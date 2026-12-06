@@ -17,7 +17,7 @@ Checklist for taking this spec from idea to merged PR. Commands tick their own i
 
 - [x] (cmd) Run `/sdd:implement_plan` to execute the implementation plan
 - [x] (user + cmd) Pilot, in a new `./claude.sh` session so the `user-docs` plugin is loaded: run `/user-docs:document_flow continue-a-course` (spec "Scope", the pilot)
-- [ ] (user + cmd) Pilot, same session: run `/user-docs:document_flow message-a-learner`, then confirm `claude_plugins/user-docs/scripts/check_manual.sh docs/user_manual` prints nothing and both messaging pages say "Part N of 2" (spec "Success criteria")
+- [x] (user + cmd) Pilot, same session: run `/user-docs:document_flow message-a-learner`, then confirm `claude_plugins/user-docs/scripts/check_manual.sh docs/user_manual` prints nothing and both messaging pages say "Part N of 2" (spec "Success criteria")
 - [x] (cmd) Page standard explains choices, adds concept pages and multi-task pages, and puts a blank line between an image and its caption; `check_manual` enforces the caption layout
 - [x] (cmd) Re-run `/user-docs:document_flow continue-a-course`: step 1 selects the course card, and names what Details does
 - [x] (cmd) Re-run `/user-docs:document_flow configure-messaging`: the admin page explains each setting, Inherit and the offered educator roles, and `admin/about-educator-roles.md` exists
@@ -26,7 +26,6 @@ Checklist for taking this spec from idea to merged PR. Commands tick their own i
 - [x] (cmd) Confirm `claude_plugins/user-docs/scripts/check_manual.sh docs/user_manual` prints nothing
 - [x] (cmd) Concept pages live once in `reference/`, each listed under `## Reference` in the index of every audience its front matter names; `check_manual` enforces it, and the two About pages moved there
 - [ ] (user) Delete the stale untracked `freedom_ls/panel_framework/` (an old built `reference.css`; main moved the panel framework into the `django-panel-framework` package). The remote full test run refuses to start while it is there
-- [ ] (user) Review the user-docs init rewrite done during the rebase onto main (commit 069556129): it now runs `/plugin-base:init` with `templates/` and `resources/init_steps.md` instead of editing the launcher
 - [ ] (cmd) Bring the educator and admin task pages in line with the first-step rule in `claude_plugins/user-docs/resources/page_standard.md`: `message-a-learner` and `read-a-learners-conversations` open with how to reach the educator interface, `choose-who-learners-can-message` with how to reach the admin. Re-run `/user-docs:document_flow` for each flow
 
 
