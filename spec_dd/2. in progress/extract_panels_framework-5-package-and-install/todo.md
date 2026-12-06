@@ -53,6 +53,7 @@ Checklist for taking this spec from idea to merged PR. Commands tick their own i
 - [x] (user) Decide whether /accounts/password/set/ keeps its deliberate entrance layout or takes the panel shape QA plan row 8.5 describes, then change the template or the plan (QA bug B11)
 - [x] (user) Decide whether the panel-framework reference page's Reason dialog examples should refuse an empty reason or are static renders like the Editable list, then fix the package's reference/_examples.html or the plan row 9.10 (QA bug B12)
 - [x] (user) Correct the educator-interface skill's Learner Courses tab rule: a not-started registration does have a course progress record (it is created at registration); 'not started' is the record's own not-started status, which the fix in f91ac2419 now uses
+- [x] (cmd) Fix the flaky create cohort dialog footer test (it passed only while the bottom sheet was sliding up)
 
 ## 4. Documentation and pull request
 
