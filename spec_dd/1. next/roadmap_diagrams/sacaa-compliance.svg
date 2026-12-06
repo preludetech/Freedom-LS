@@ -19,7 +19,7 @@
 <text x="40.0" y="148.0" fill="#111827">sacaa-compliance-assessment-</text>
 <text x="40.0" y="163.0" fill="#111827">controls-6-minimum-learning-</text>
 <text x="40.0" y="178.0" fill="#111827">time</text>
-<rect x="354.0" y="126.0" width="250" height="65" rx="6" fill="#dcfce7" stroke="#16a34a" stroke-width="1.5"/>
+<rect x="354.0" y="126.0" width="250" height="65" rx="6" fill="#dbeafe" stroke="#2563eb" stroke-width="1.5"/>
 <path d="M362.0,126.0 H360.0 A6,6 0 0 0 354.0,132.0 V185.0 A6,6 0 0 0 360.0,191.0 H362.0 Z" fill="#991b1b"/>
 <text x="370.0" y="148.0" fill="#111827">sacaa-compliance-assessment-</text>
 <text x="370.0" y="163.0" fill="#111827">controls-8-educator-attempt-</text>

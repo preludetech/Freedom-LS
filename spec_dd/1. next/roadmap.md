@@ -16,12 +16,12 @@ Priority: 🔴 High · 🟠 Medium · 🟡 Low · ⚪ Priority not set
 - 🔴 High · `sacaa-compliance-assessment-controls-5-test-disturbance` (SACAA compliance)
 - 🔴 High · `sacaa-compliance-assessment-controls-6-minimum-learning-time` (SACAA compliance)
 - 🔴 High · `sacaa-compliance-assessment-controls-7-course-restart` (SACAA compliance)
+- 🔴 High · `sacaa-compliance-assessment-controls-8-educator-attempt-status` (SACAA compliance)
 - 🔴 High · `extract_panels_framework-6-claude-plugin` (Panel framework extraction)
 
 ### Ready to start
 
 - 🔴 High · `deactivated-learner-self-registration` (Educator interface)
-- 🔴 High · `sacaa-compliance-assessment-controls-8-educator-attempt-status` (SACAA compliance)
 - 🔴 High · `learner-public-profile-2-profile-and-page` (Learner public profiles)
 - 🔴 High · `multi-step-course-applications-2-reviewers-and-inbox` (Multi-step course applications)
 - 🔴 High · `multi-step-course-applications-4-reopen-form` (Multi-step course applications)
@@ -151,10 +151,7 @@ Learner record retention, question versions and access, and assessment controls,
 - `sacaa-compliance-assessment-controls-1-score-moderation` — **in progress** — A moderator overrides a learner's mark on one quiz question with a reason; the system mark is kept. Collides with `sacaa-compliance-content-versions-and-access-5-answered-version-review`.
 - `sacaa-compliance-assessment-controls-5-test-disturbance` — **in progress** — Leaving a quiz (logout, session end, auto exit, leave and return) auto-fails or auto-marks the attempt.
 - `sacaa-compliance-assessment-controls-6-minimum-learning-time` — **in progress** — Active learning time is recorded; topics, course parts and quizzes require a minimum before learners move on.
-
-### Ready to start
-
-- `sacaa-compliance-assessment-controls-8-educator-attempt-status` — **ready** — Educators see a learner's used and remaining quiz attempts and when the next one opens.
+- `sacaa-compliance-assessment-controls-8-educator-attempt-status` — **in progress** — Educators see a learner's used and remaining quiz attempts and when the next one opens.
 
 ### Waiting on a collision
 
