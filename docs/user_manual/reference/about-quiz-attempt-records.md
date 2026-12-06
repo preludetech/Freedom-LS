@@ -17,6 +17,8 @@ source_files:
   - freedom_ls/accounts/models.py
   - freedom_ls/accounts/middleware.py
   - freedom_ls/accounts/config.py
+  - freedom_ls/accounts/admin.py
+  - freedom_ls/learner_progress/force_delete.py
   - freedom_ls/educator_interface/panels/learner/last_active.py
   - freedom_ls/educator_interface/panels/learner/quiz_attempt.py
   - freedom_ls/educator_interface/templates/educator_interface/quick_views/quiz_attempt.html
@@ -27,7 +29,7 @@ source_files:
   - docs/product/content-editing-workflow.md
   - freedom_ls/educator_interface/templates/educator_interface/panels/quiz_attempt_paper_region.html
   - docs/product/security-and-data-handling.md
-captured: 5a3762305
+captured: 9c374e9f1
 ---
 
 # About quiz attempt records
@@ -47,7 +49,9 @@ so you can answer an auditor's question about who sat what.
 
 An attempt is one sitting of a quiz, from start to submission. Each one is kept as its own
 record, so a learner's re-sits never replace earlier attempts. Nobody can change or delete an
-attempt from the admin.
+attempt from the admin. The one exception is a superuser's force delete of the learner or their
+account, which erases their attempts and records who did it in the audit log; see
+[How to force delete a user](../admin/force-delete-a-user.md).
 
 | Record | What it holds | Where you see it |
 | --- | --- | --- |
@@ -98,7 +102,7 @@ them with it.
 | --- | --- | --- |
 | Automatic exits | Each time a presence rule took the learner off a topic or quiz: when they last interacted, when the rule ran out, the rule's timeout, warning and exit, and whether the page's countdown or the server's check caught it | The Django admin, under **Auto exits** |
 | Question detail views | Each time a staff member viewed quiz questions, options or correct answers: who, which quizzes and where | The **Audit log**, as **Question detail viewed** |
-| Last active | When each person last used the site while signed in. **Never** for someone who has not | The learner's quick view in the educator interface, and the Users list in the Django admin |
+| Last active | When each person last used the site while signed in. **Never** for someone who has not, shown as a dash in the Django admin | The learner's quick view in the educator interface, and the Users list and each user's page in the Django admin |
 
 ### Automatic exits
 
@@ -132,5 +136,6 @@ not the learner's latest course activity.
 - [How to limit quiz attempts](../author/limit-quiz-attempts.md)
 - [How to set an inactivity rule](../author/set-an-inactivity-rule.md)
 - [How to review automatic exits](../admin/review-automatic-exits.md)
+- [How to force delete a user](../admin/force-delete-a-user.md)
 - [About educator roles](about-educator-roles.md)
 - [How to view quiz questions](../educator/view-quiz-questions.md)
