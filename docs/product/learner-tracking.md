@@ -9,7 +9,7 @@ _Last updated: 2026-12-06_
 - A learner's course can have several **runs**. When staff restart a course, the earlier run's progress, attempts and answers are kept, readable and unchangeable, and the learner starts a new run from zero. See [Course Runs](#course-runs).
 - A learner's record shows each question as they were shown it, so later edits to a quiz do not rewrite their history.
 - Educators see progress and quiz results for their cohorts in the [educator interface](./educator-interface.md) and can generate a [cohort report](./reports.md). Tracking records are read-only in the Django admin.
-- **Not built:** time-on-task, xAPI, and a CSV or API export of scores. See [roadmap](./roadmap.md).
+- **Not built:** time-on-task outside courses that set a minimum learning time, xAPI, and a CSV or API export of scores. See [roadmap](./roadmap.md).
 
 ## What Is Recorded
 
@@ -18,6 +18,8 @@ _Last updated: 2026-12-06_
 **Quiz and form attempts** — each attempt is its own record, so the full history is kept. A quiz attempt holds the paper the learner was served, their answers, the score, the pass/fail result, and why it ended, including, when a disturbance rule ended it, how and when the learner left. An attempt is marked against the questions and question wording it served, so a quiz edited afterwards does not change an earlier score or what the record shows.
 
 **Courses** — start, last-accessed and completion times, the progress percentage, and the item to resume from. Browsing a course without registering leaves no record.
+
+**Learning time** — only for courses that set a [minimum learning time](./learner-experience.md#minimum-learning-time) on a topic, a part or a quiz. In those courses FLS records the active time each learner spends on each topic. Time on quizzes is not counted. Educators see it in the [educator interface](./educator-interface.md#the-learner-page), and it is read-only in the Django admin. It is not part of the [cohort report](./reports.md).
 
 Progress belongs to the registration that granted access. A learner registered for the same course twice, for example through two organisations, has two independent sets of progress. See [multi-tenancy and isolation](./multi-tenancy-and-isolation.md#organisations). A restart gives the learner a new registration, so each run has its own progress.
 
@@ -45,7 +47,7 @@ Staff restart a course from the learner's page in the [educator interface](./edu
 
 ## Limits
 
-- **No time-on-task.** Start and completion times are recorded, not time spent.
+- **No time-on-task in other courses.** Courses that set no minimum learning time record start and completion times, not time spent.
 - **Stimulus text is not versioned.** Question wording is kept as the learner saw it; other form text is not.
 - **No structured score export.** The [cohort report](./reports.md) is a document for reading and filing; integrating scores elsewhere needs a custom integration.
 - **No xAPI.** See [roadmap](./roadmap.md).
