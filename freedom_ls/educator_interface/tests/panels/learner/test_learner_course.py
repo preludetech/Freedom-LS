@@ -622,7 +622,7 @@ def test_the_learning_time_panel_sits_between_progress_and_quiz_results(
     ][:3] == ["figures", "learning_time", "quizzes"]
 
 
-def test_the_figures_show_learning_time_against_the_quiz_minimum(
+def test_the_figures_show_learning_time_with_the_quiz_minimum_under_it(
     logged_in_client: Callable[[User], Client],
 ) -> None:
     organisation = OrganisationFactory()
@@ -633,7 +633,7 @@ def test_the_figures_show_learning_time_against_the_quiz_minimum(
     )
 
     (figures,) = document.cssselect("section[data-panel='figures']")
-    assert "Learning time 5 minutes of 30 minutes" in _text(figures)
+    assert "Learning time 5 minutes Quiz minimum 30 minutes" in _text(figures)
 
 
 def test_the_quick_view_shows_learning_time_against_the_quiz_minimum(

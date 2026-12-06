@@ -1,10 +1,11 @@
 {% extends "panel_framework/panels/panel.html" %}
-{% load educator_tags %}
+{% load educator_tags learning_time_tags %}
 
 {% comment %}
 One learner's standing on one course: the status and at-risk badges the
 learner's Courses tab row shows, above the course's four figures, and its
-learning time when it records any.
+learning time when it records any. The quiz minimum sits under the learning
+time rather than beside it, so the figure stays short on a phone.
 A course with several runs names the run and how it started, and an earlier
 run carries the Earlier run badge. Required context: detail (LearnerCourseDetail).
 {% endcomment %}
@@ -22,9 +23,7 @@ run carries the Earlier run badge. Required context: detail (LearnerCourseDetail
             <c-panel-stat-tile variant="inline" label="Items completed" value="{{ detail.completed_item_count }} of {{ detail.total_item_count }}" />
             <c-panel-stat-tile variant="inline" label="Quizzes passed" value="{{ detail.passed_quiz_count }} of {{ detail.passable_quiz_count }}" />
             {% if detail.learning_seconds is not None %}
-                <c-panel-stat-tile variant="inline" label="Learning time">
-                    <c-slot name="value_content">{% include "educator_interface/partials/learning_time_against_minimum.html" %}</c-slot>
-                </c-panel-stat-tile>
+                <c-panel-stat-tile variant="inline" label="Learning time" value="{{ detail.learning_seconds|learning_duration_text }}" sub="{% if detail.quiz_minimum_seconds is not None %}Quiz minimum {{ detail.quiz_minimum_seconds|learning_duration_text }}{% endif %}" />
             {% endif %}
             <c-panel-stat-tile variant="inline" label="Last completed" :sub="detail.last_completed_title">
                 <c-slot name="value_content">{% if detail.last_completed_at %}<c-date :value="detail.last_completed_at" />{% else %}Nothing yet{% endif %}</c-slot>
