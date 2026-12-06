@@ -37,6 +37,7 @@ Checklist for taking this spec from idea to merged PR. Commands tick their own i
 - [x] (cmd) In `spec_dd/1. next/learner-interface-features-2-test-out/idea.md`, open question 7: record spec Decisions 1 and 2, and that line 40 ("A learner has one individual registration per course") no longer holds (spec, "Documentation and downstream")
 - [x] (cmd) In the ideas `spec_dd/1. next/deadlines-4-learner-self-pause`, `-5-reminders`, `-6-educator-management`, `-7-educator-at-risk` and `sacaa-compliance-assessment-controls-6-minimum-learning-time`: add one line each saying its readers skip earlier runs through the `learner_progress` helper (spec, "Documentation and downstream")
 - [x] (cmd) Run `/sdd:make_pr_quickly` to open the pull request
+- [x] (cmd) Rebase onto main: main moved quiz results off the learner Courses tab onto the learner course page; an earlier run's row links to its own learner course page, which now opens for an earlier run's record (read-only)
 
 ## 5. Cleanup
 
