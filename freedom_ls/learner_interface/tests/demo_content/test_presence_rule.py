@@ -68,3 +68,20 @@ def test_demo_course_has_a_quiz_that_fails_a_disturbed_sitting(
     form = Form.objects.get(title="Disturbance quiz", site=site)
 
     assert form.disturbance == Disturbance.AUTO_FAIL
+
+
+@pytest.mark.django_db
+def test_disturbance_quiz_last_page_marks_yes_correct(
+    site: Site,
+    loaded_demo_content: Site,
+    mock_site_context: object,
+) -> None:
+    """The last-page question marked 'No' correct, so a truthful 'Yes' was scored wrong."""
+    form = Form.objects.get(title="Disturbance quiz", site=site)
+    last_page = form.pages.order_by("order").last()
+    assert last_page is not None
+    question = last_page.questions.get()
+
+    correct = [option.text for option in question.options.filter(correct=True)]
+
+    assert correct == ["Yes"]
