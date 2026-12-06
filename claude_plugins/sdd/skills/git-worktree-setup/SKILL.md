@@ -16,12 +16,14 @@ To create a new worktree, from inside the current worktree:
 ```bash
 parent="$(dirname "$(git rev-parse --show-toplevel)")"   # the bare repo
 git worktree add -b <branch-name> "$parent/<branch-name>" HEAD
+# copy the gitignored local config: .claude/settings.local.json and each .claude/<plugin>/config.local.md
 cd "$parent/<branch-name>"
 # then run the configured Setup script, if any (dependency install, DB creation, migrations, seed data)
 ```
 
 The absolute path keeps the new worktree a sibling, never nested inside the current one, and
-`HEAD` makes the current branch its base. From the bare repo itself, `git worktree add <name>`
+`HEAD` makes the current branch its base. `git worktree add` checks out tracked files only, so the
+gitignored local configuration under `.claude/` is copied across by hand. From the bare repo itself, `git worktree add <name>`
 branches off the bare repo's `HEAD` instead.
 
 Per-worktree resources (e.g. a per-branch dev database) are set up by the project's own tooling, not

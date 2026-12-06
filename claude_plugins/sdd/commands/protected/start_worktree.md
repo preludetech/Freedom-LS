@@ -37,7 +37,23 @@ git worktree add -b <spec-folder-name> "$parent/<spec-folder-name>" HEAD
 
 Never `cd ..` first.
 
-## Step 3: Prepare the new worktree for development
+## Step 3: Copy the local Claude configuration
+
+`git worktree add` checks out tracked files only, so the gitignored local configuration under
+`.claude/` stays behind. Copy each one that exists from the current worktree into the new one, at
+the same path: `.claude/settings.local.json` and every `.claude/<plugin>/config.local.md`.
+
+```bash
+src="$(git rev-parse --show-toplevel)"
+cd "$src" && for f in .claude/settings.local.json .claude/*/config.local.md; do
+  if [ -f "$f" ]; then
+    mkdir -p "$parent/<spec-folder-name>/$(dirname "$f")"
+    cp "$f" "$parent/<spec-folder-name>/$f"
+  fi
+done
+```
+
+## Step 4: Prepare the new worktree for development
 
 Read **Setup script** under `## Worktree Scripts` in `.claude/sdd/config.md` (`config.local.md` wins):
 
@@ -48,6 +64,6 @@ Read **Setup script** under `## Worktree Scripts` in `.claude/sdd/config.md` (`c
 cd "$parent/<spec-folder-name>"   # then run the configured Setup script, if any
 ```
 
-## Step 4: Report back
+## Step 5: Report back
 
 Print the worktree path and a one-line note that the caller (`/sdd:start`) should pick up from there.
