@@ -136,6 +136,48 @@ def test_existing_package_branch_is_checked_out_not_recreated(
     assert git(worktree, "rev-parse", "HEAD") == tip
 
 
+def test_branch_that_exists_only_on_origin_is_checked_out_not_recreated(
+    project: Path, package_repo: Path, stub_tools: StubTools, tmp_path: Path
+) -> None:
+    # Arrange: another machine pushed the branch; this Repo has never seen it.
+    origin = tmp_path / "origin.git"
+    git(tmp_path, "clone", "--quiet", "--bare", str(package_repo), str(origin))
+    git(package_repo, "remote", "add", "origin", str(origin))
+    other_machine = tmp_path / "other_machine"
+    git(tmp_path, "clone", "--quiet", str(origin), str(other_machine))
+    git(other_machine, "checkout", "--quiet", "-b", HOST_BRANCH)
+    (other_machine / "feature").write_text("work\n")
+    git(other_machine, "add", "feature")
+    git(other_machine, "commit", "--quiet", "-m", "feature")
+    git(other_machine, "push", "--quiet", "origin", HOST_BRANCH)
+    tip = git(other_machine, "rev-parse", "HEAD")
+
+    # Act
+    result = start(project, stub_tools)
+
+    # Assert
+    assert result.returncode == 0, result.stderr
+    assert git(package_repo / HOST_BRANCH, "rev-parse", "HEAD") == tip
+
+
+def test_failed_setup_removes_the_worktree_so_the_next_run_sets_up_again(
+    project: Path, package_repo: Path, stub_tools: StubTools
+) -> None:
+    # Arrange
+    write_config(
+        project, "config.md", package_section(PACKAGE, Repo=package_repo, Setup="false")
+    )
+
+    # Act
+    result = start(project, stub_tools)
+
+    # Assert
+    assert result.returncode != 0
+    assert "Setup failed" in result.stderr
+    assert not (package_repo / HOST_BRANCH).exists()
+    assert stub_tools.log_lines() == []
+
+
 def test_host_branch_named_like_the_package_main_branch_is_refused(
     project: Path, package_repo: Path, stub_tools: StubTools
 ) -> None:

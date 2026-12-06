@@ -93,3 +93,10 @@ The panel framework has left FLS. It is now the `django-panel-framework` package
    duplicate it. If Tailwind builds in a Node-only Docker stage, feed it the installed
    `panel_framework` directory from a Python stage that ran first.
 6. Rebuild Tailwind, then run `uv run manage.py migrate` and `uv run manage.py check`.
+7. Only for a project that loads FLS's Claude Code plugins from `claude_plugins/`: load the new
+   `plugin-base` plugin the same way the project loads the others, then run `/sdd:init`. Every
+   plugin's init now runs through `plugin-base`. `/sdd:init` adds a `## Plugin` section with a
+   `Plugin directory` key to `.claude/sdd/config.md`. The `sdd` commands now find their scripts
+   through that key, so until it is set `/sdd:finish_worktree`, `/sdd:do_qa`, `/sdd:qa_fix`,
+   `/sdd:register_design` and the pre-step rebase cannot find them. Init changes nothing else
+   already in the file.

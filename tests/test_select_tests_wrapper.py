@@ -84,7 +84,7 @@ def test_wrapper_exits_with_the_exit_code_of_uv(
 
 
 @pytest.mark.parametrize("case", WRAPPER_CASES)
-def test_template_differs_from_the_generated_wrapper_only_on_the_plugins_root_line(
+def test_template_differs_from_the_generated_wrapper_only_on_the_plugin_line(
     case: WrapperCase,
 ) -> None:
     # Arrange
@@ -97,7 +97,9 @@ def test_template_differs_from_the_generated_wrapper_only_on_the_plugins_root_li
     ]
 
     # Assert
-    assert differing == [('PLUGINS_ROOT="__PLUGINS_ROOT__"', 'PLUGINS_ROOT="."')]
+    assert differing == [
+        ('PLUGIN="{{plugin}}"', 'PLUGIN="claude_plugins/django-stack"')
+    ]
 
 
 @pytest.mark.parametrize("case", WRAPPER_CASES)

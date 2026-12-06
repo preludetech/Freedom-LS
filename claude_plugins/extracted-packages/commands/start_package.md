@@ -16,9 +16,11 @@ the project root with no `./` prefix, so it matches the project's allow entries.
 <scripts>/start_package_worktree.sh <package>
 ```
 
-It creates the worktree `<Repo>/<current branch>` on a package branch of the same name, cut from
-the package's main branch, runs the package's `Setup` there, and installs it editable here. Run
-again, it keeps the worktree and only re-links.
+It creates the worktree `<Repo>/<current branch>` on a package branch of the same name, runs the
+package's `Setup` there, and installs it editable here. The branch is the one the `Repo` holds,
+else the one origin holds, else a new one cut from the package's main branch. Run again, it keeps
+the worktree and only re-links. When `Setup` fails it removes the new worktree and keeps the
+branch, so the next run starts clean.
 
 A non-zero exit prints its reason: relay it and stop.
 

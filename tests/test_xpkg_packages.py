@@ -240,6 +240,36 @@ dependencies = [
 """
 
 
+def test_pin_script_locks_the_project_it_pinned_not_the_working_directory(
+    tmp_path: Path, stub_tools: StubTools
+) -> None:
+    # Arrange
+    project = tmp_path / "project"
+    write_config(project, "config.md", package_section("example-package"))
+    (project / "pyproject.toml").write_text(
+        'dependencies = ["example-package @ git+https://example.com/x.git@v1"]\n'
+    )
+    elsewhere = tmp_path / "elsewhere"
+    elsewhere.mkdir()
+    write_stub(stub_tools.bin_dir / "uv", exit_var="STUB_UV_EXIT_CODE")
+    environment = stub_tools.env(CLAUDE_PROJECT_DIR=str(project))
+
+    # Act
+    result = subprocess.run(  # noqa: S603
+        [str(XPKG_SCRIPTS / "pin_package.sh"), "example-package", "v2"],
+        cwd=elsewhere,
+        env=environment,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+
+    # Assert
+    assert result.returncode == 0, result.stderr
+    assert "x.git@v2" in (project / "pyproject.toml").read_text()
+    assert stub_tools.log_lines() == [f"uv lock --directory {project}"]
+
+
 def test_pin_rewrites_only_the_named_package_ref(
     tmp_path: Path, stub_tools: StubTools
 ) -> None:

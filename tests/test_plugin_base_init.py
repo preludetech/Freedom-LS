@@ -169,6 +169,37 @@ def test_plugin_placeholder_is_absolute_for_a_plugin_outside_the_project(
     ]
 
 
+def test_wrapper_script_is_installed_executable_and_names_the_plugin(
+    project: Path,
+) -> None:
+    plugin = make_plugin(project / "plugins" / "example")
+    (plugin / "templates" / "wrapper_scripts").mkdir()
+    (plugin / "templates" / "wrapper_scripts" / "hello.sh").write_text(
+        '#!/bin/sh\necho "{{plugin}}"\n'
+    )
+
+    run_init(plugin, project)
+
+    wrapper = project / ".claude" / "example" / "scripts" / "hello.sh"
+    printed = subprocess.run(  # noqa: S603
+        [str(wrapper)], capture_output=True, text=True, check=True
+    )
+    assert printed.stdout == "plugins/example\n"
+
+
+def test_existing_wrapper_script_is_kept(project: Path) -> None:
+    plugin = make_plugin(project / "plugins" / "example")
+    (plugin / "templates" / "wrapper_scripts").mkdir()
+    (plugin / "templates" / "wrapper_scripts" / "hello.sh").write_text("new\n")
+    wrapper = project / ".claude" / "example" / "scripts" / "hello.sh"
+    wrapper.parent.mkdir(parents=True)
+    wrapper.write_text("customised\n")
+
+    run_init(plugin, project)
+
+    assert wrapper.read_text() == "customised\n"
+
+
 def test_absent_config_is_copied_from_the_template(
     tmp_path: Path, project: Path
 ) -> None:

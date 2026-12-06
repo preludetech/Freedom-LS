@@ -36,8 +36,8 @@ Package code changes only in the paired worktree, on its branch. The package's m
 `site-packages` are never edited.
 
 1. **Start.** The first time the host branch needs a package change, run
-   `/xpkg:start_package <package>`. It creates the paired worktree from the package's main branch
-   and links it.
+   `/xpkg:start_package <package>`. It creates the paired worktree and links it. The branch is the
+   one origin already holds, or a new one cut from the package's main branch.
 2. **Work.** Edit and test in the paired worktree with the package's own `Tests` command, and
    commit there by the package repo's conventions. Run the host's tests from the host worktree.
 3. **Sync the pin.** Run `/xpkg:sync_pin` after committing package work and before any of these:

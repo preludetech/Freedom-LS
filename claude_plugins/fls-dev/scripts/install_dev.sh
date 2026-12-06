@@ -12,5 +12,6 @@ git submodule update --init --recursive
 
 "$(dirname "$0")/rebuild_after_rebase.sh"
 
-# Apply migrations
-uv run manage.py migrate
+# Apply migrations. `--no-sync`: the rebuild has just synced, and a second sync would
+# replace a linked package worktree with the locked copy.
+uv run --no-sync manage.py migrate

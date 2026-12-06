@@ -25,7 +25,7 @@ Checklist for taking this spec from idea to merged PR. Commands tick their own i
 - [x] (cmd) The three package items above need no action from you now: `/sdd:finish_worktree` runs `/xpkg:finish_packages` as a finish hook, which tests the package's `main`, tags and pushes `v0.5.0`, bumps the FLS pin and runs `uv lock`. CLAUDE.md `## Extracted packages` authorises those pushes
 - [ ] (user) Review the new `xpkg` plugin (`claude_plugins/extracted-packages`), the `## Finish Hooks` list added to `sdd`, and the push authorisation in CLAUDE.md `## Extracted packages`. Restart Claude with `./claude.sh` to load the plugin
 - [ ] (user) Set up the business dashboard project for the panel framework: copy `claude_plugins/extracted-packages` into it, run `/xpkg:init` there, and register `django-panel-framework` in its `.claude/xpkg/config.md`
-- [ ] (user) Decide: remove the "PLUGINS NOT LOADED" `SessionStart` hook from `.claude/settings.json`. It aborts any session not started with `./claude.sh`, so it has to go before `claude.sh` can be renamed or deleted. No plugin installs or needs it any more.
+- [x] (user) Decide: remove the "PLUGINS NOT LOADED" `SessionStart` hook from `.claude/settings.json`. It aborts any session not started with `./claude.sh`, so it has to go before `claude.sh` can be renamed or deleted. No plugin installs or needs it any more. DECISION: the hook stays in this project; the ds plugin no longer installs it
 - [ ] (user) Review the code and the QA report
 - [x] (user) Put `UV_NO_SYNC=1` in your shell profile and in the `env` block of `.claude/settings.local.json`, so `uv run` and the pre-commit hook keep a linked package worktree (spec Requirements §4)
 - [x] (user) Decide whether migration educator_interface 0004 may stop with ProtectedError on a database where an audit_log AuditLogEntry points at the old freedom_ls_panel_framework content type (AuditLogEntry.target_content_type is PROTECT). Check production for such rows before deploying, then either keep the migration or have it handle those rows
@@ -54,6 +54,8 @@ Checklist for taking this spec from idea to merged PR. Commands tick their own i
 - [x] (user) Decide whether the panel-framework reference page's Reason dialog examples should refuse an empty reason or are static renders like the Editable list, then fix the package's reference/_examples.html or the plan row 9.10 (QA bug B12)
 - [x] (user) Correct the educator-interface skill's Learner Courses tab rule: a not-started registration does have a course progress record (it is created at registration); 'not started' is the record's own not-started status, which the fix in f91ac2419 now uses
 - [x] (cmd) Fix the flaky create cohort dialog footer test (it passed only while the bottom sheet was sliding up)
+- [x] (cmd) Fix the PR 304 plugin review findings: ds init installs no session hook; plugin-base installs wrapper scripts with a valid plugin path; fls-dev finds the xpkg scripts through `.claude/fls-dev/config.md`; xpkg checks origin when starting a package, checking a landing and syncing a pin
+- [ ] (user) Decide whether `claude_plugins/fls-dev/scripts/install_dev.sh` should stop reaching `django-stack/scripts/install_pre_commit_hook.sh` by relative path and read it from a key in `.claude/fls-dev/config.md` instead, as the xpkg scripts now are
 
 ## 4. Documentation and pull request
 

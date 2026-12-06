@@ -36,11 +36,11 @@ conflicts on a pin, and how to register a package.
 
 | Script | What it does |
 |---|---|
-| `packages.py` | Reads the config. `list`, `get`, `worktree`, `links`, `pin` |
+| `packages.py` | Reads the config. `list`, `root`, `get`, `worktree`, `links`, `pin` |
 | `link_packages.sh` | Sourced by the project's own rebuild script after `uv sync`. Links every paired worktree and exports `UV_NO_SYNC=1`. The caller sets `XPKG_SCRIPTS` to the scripts directory first |
-| `start_package_worktree.sh` | Creates, sets up and links one paired worktree |
-| `pin_package.sh` | Rewrites one package's git ref in `pyproject.toml` and re-locks |
-| `check_package_pins.py` | Fails when an installed package is not the locked commit; `--landing` also fails on a pin that is not a release tag or a remaining paired worktree. Run with the project environment's own interpreter |
+| `start_package_worktree.sh` | Creates, sets up and links one paired worktree, on the branch origin holds when there is one |
+| `pin_package.sh` | Rewrites one package's git ref in `pyproject.toml` and re-locks, both in the project root `packages.py root` prints |
+| `check_package_pins.py` | Fails when an installed package is not the locked commit; `--landing` also fails on a pin that is not a release tag or a remaining paired worktree, after fetching the package's tags and main branch from origin. Run with the project environment's own interpreter |
 
 ## Wiring a project
 

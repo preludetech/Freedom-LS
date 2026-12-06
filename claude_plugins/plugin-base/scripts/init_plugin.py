@@ -9,6 +9,7 @@ Reads the plugin's `templates/` directory and adds what the project lacks:
 - `config.md`         into `.claude/<name>/config.md`
 - `config.local.md`   to `.claude/<name>/config.local.md`, when that file is absent
 - `gitignore`         lines into `.gitignore`
+- `wrapper_scripts/*` to `.claude/<name>/scripts/`, executable, each when that file is absent
 
 `<name>` is the `name` in the plugin's `.claude-plugin/plugin.json`. `{{plugin}}` in a template
 becomes the plugin's directory: relative to the project when inside it, otherwise absolute.
@@ -30,6 +31,7 @@ from pathlib import Path
 type Json = dict[str, Json] | list[Json] | str | int | float | bool | None
 
 PLACEHOLDER = "{{plugin}}"
+WRAPPER_DIR = "wrapper_scripts"
 KEY_BULLET = re.compile(r"^- ([^:]+):")
 
 
@@ -206,9 +208,20 @@ def main() -> None:
         if len(added) > before:
             writes[gitignore_path] = merged
 
+    scripts: list[Path] = []
+    for source in sorted((plugin / "templates" / WRAPPER_DIR).glob("*")):
+        script_path = config_dir / "scripts" / source.name
+        script = template(f"{WRAPPER_DIR}/{source.name}")
+        if script is not None and not script_path.exists():
+            writes[script_path] = script
+            scripts.append(script_path)
+            added.append(f"scripts: created .claude/{name}/scripts/{source.name}")
+
     for path, text in writes.items():
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(text, encoding="utf-8")
+    for path in scripts:
+        path.chmod(0o755)
 
     sys.stdout.write("\n".join(added or ["nothing to add"]) + "\n")
 

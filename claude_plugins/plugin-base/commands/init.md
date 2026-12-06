@@ -11,7 +11,8 @@ keeps what is there, so a second run changes nothing.
 
 1. **Find the plugin.** `<plugin>` is `$ARGUMENTS` when it is a directory. Otherwise it is the
    directory beside `${CLAUDE_PLUGIN_ROOT}` whose `.claude-plugin/plugin.json` has that `name`.
-   With no match, list the names found there and stop.
+   With no match, list the names found there and stop. Inside the project, write `<plugin>`
+   relative to the project root with no `./` prefix, in every command and in every file you edit.
 2. **Checks.** If `<plugin>/resources/init_checks.md` exists, follow it before anything is
    written. It says which results stop the init.
 3. **Merge.** Run:
@@ -21,7 +22,8 @@ keeps what is there, so a second run changes nothing.
    ```
 
    It merges the plugin's `templates/` into `.claude/settings.json`, `.claude/<name>/config.md`,
-   `.claude/<name>/config.local.md` and `.gitignore`, and prints each addition. A non-zero exit
+   `.claude/<name>/config.local.md`, `.claude/<name>/scripts/` and `.gitignore`, and prints each
+   addition. A non-zero exit
    means `.claude/settings.json` is not valid JSON and nothing was written: show the error and
    stop, so the user can fix the file and run this again.
 4. **Extra steps.** If `<plugin>/resources/init_steps.md` exists, follow it. In that file

@@ -7,8 +7,10 @@ Run it with the project environment's own interpreter. A git install records its
 An editable install records only a directory, so its commit and cleanliness are read from
 that worktree. `--landing` adds what must hold before the branch lands: the pin is a
 release tag, not a commit or a branch; the paired package worktree is gone; and the locked
-commit is on the package's main branch. Prints every failure with the next step and exits
-1, or exits 0.
+commit is on the package's main branch. When the package's `Repo` has an `origin`, its tags
+and main branch are fetched first and the commit is checked against origin's main branch, so
+a `Repo` that is behind origin does not fail. Prints every failure with the next step and
+exits 1, or exits 0.
 
 `--lock` defaults to `uv.lock` in the project. A machine without the package's `Repo`
 cannot tell a tag from a branch, so there `--landing` refuses only a commit pin.
@@ -127,6 +129,17 @@ def landing_failures(
     repo = keys.get("Repo", "")
     if not repo or not Path(repo).is_dir():
         return failures
+    main = main_branch(keys)
+    main_tip = main
+    if _git(Path(repo), "remote", "get-url", "origin").returncode == 0:
+        fetched = _git(Path(repo), "fetch", "--quiet", "--tags", "origin", main)
+        if fetched.returncode != 0:
+            return [
+                *failures,
+                f"{package}: could not fetch {main} and the tags from origin: "
+                f"{fetched.stderr.strip()}",
+            ]
+        main_tip = "FETCH_HEAD"
     is_tag = _git(Path(repo), "show-ref", "--verify", "--quiet", f"refs/tags/{ref}")
     if not COMMIT.match(ref) and is_tag.returncode != 0:
         failures.append(
@@ -136,8 +149,8 @@ def landing_failures(
     worktree = paired_worktree(keys, branch)
     if worktree is not None and not keys.get("Link worktree") and worktree.exists():
         failures.append(f"{package}: paired worktree {worktree} remains. {FINISH_STEP}")
-    main = main_branch(keys)
-    if _git(Path(repo), "merge-base", "--is-ancestor", locked, main).returncode != 0:
+    on_main = _git(Path(repo), "merge-base", "--is-ancestor", locked, main_tip)
+    if on_main.returncode != 0:
         failures.append(
             f"{package}: locked commit {locked} is not on the package's {main} branch. "
             f"{FINISH_STEP}"

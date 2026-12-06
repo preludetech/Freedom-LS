@@ -4,20 +4,18 @@
 
 set -euo pipefail
 
-# PLUGINS_ROOT is set during `fls-dev:init` to the relative path from the project root
-# to the checkout that holds `claude_plugins/` (default "." — the project root itself).
-PLUGINS_ROOT="__PLUGINS_ROOT__"
+# PLUGIN is the plugin's directory, set during `fls-dev:init`: relative to the project root, or
+# absolute for a plugin outside the project.
+PLUGIN="{{plugin}}"
 SCRIPT_DIR="$(dirname "$(readlink -f "$0")")"
 PROJECT_ROOT="$SCRIPT_DIR/../../.."
-PLUGIN_DIR="$PROJECT_ROOT/$PLUGINS_ROOT/claude_plugins/fls-dev"
+case "$PLUGIN" in
+    /*) PLUGIN_DIR="$PLUGIN" ;;
+    *) PLUGIN_DIR="$PROJECT_ROOT/$PLUGIN" ;;
+esac
 
 # === Base setup ===
-"$PLUGIN_DIR/scripts/rebuild_after_rebase.sh" "$@"
-# The venv's own interpreter: `uv run` would re-sync first and replace a
-# linked package worktree with the locked copy before the check saw it.
-"$PROJECT_ROOT/.venv/bin/python" \
-    "$PLUGIN_DIR/../extracted-packages/scripts/check_package_pins.py" \
-    --project "$PROJECT_ROOT" --lock "$PROJECT_ROOT/uv.lock" --landing
+"$PLUGIN_DIR/scripts/prepare_landing.sh" "$@"
 
 # === Project-specific setup ===
 # Add your implementation-specific steps below:

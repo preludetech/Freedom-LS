@@ -24,12 +24,20 @@ No paired package: report `changed: none` and stop.
    commit that work in the package worktree first, by the package repo's conventions.
 2. **Compare.** `<sha>` is `git -C <worktree> rev-parse HEAD`. When `uv.lock` already records
    `<sha>` for the package, it is in sync: go to the next package.
-3. **Push.** `git -C <worktree> push origin HEAD:refs/heads/<branch>`. When the push is rejected
-   because the package branch was rebased, read the remote tip with
-   `git -C <worktree> ls-remote origin refs/heads/<branch>` and push again with
-   `--force-with-lease=refs/heads/<branch>:<remote tip>`. Only this branch is ever forced; the
-   package's main branch never is.
-4. **Pin.** `<scripts>/pin_package.sh <package> <sha>`.
+3. **Fetch.** When `git -C <worktree> ls-remote origin refs/heads/<branch>` prints the branch, run
+   `git -C <worktree> fetch origin refs/heads/<branch>`. `<remote>` is the commit
+   `git -C <worktree> rev-parse FETCH_HEAD` prints.
+4. **Push.** The push is `git -C <worktree> push origin HEAD:refs/heads/<branch>`. Which form it
+   takes depends on what origin holds:
+
+   | Origin's branch | Do |
+   |---|---|
+   | Absent, or `git -C <worktree> merge-base --is-ancestor <remote> HEAD` exits 0 | Push. |
+   | Otherwise, and `git -C <worktree> cherry HEAD <remote>` prints no line starting `+` | Origin holds only earlier copies of this worktree's commits, from before a rebase. Push with `--force-with-lease=refs/heads/<branch>:<remote>`. |
+   | Otherwise | Origin holds work this worktree lacks. `git -C <worktree> rebase <remote>`, resolve conflicts, run the package's `Tests` until they pass, take `<sha>` again, then push. |
+
+   Only this branch is ever forced; the package's main branch never is.
+5. **Pin.** `<scripts>/pin_package.sh <package> <sha>`.
 
 ## Step 3: Commit the pins
 

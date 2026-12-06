@@ -74,7 +74,7 @@ product-specific pytest pre-commit runner is intentionally **not** here), `.mcp.
 server), `.lsp.json` (Pyright).
 
 ### Templates
-`ds:init` ships `templates/settings.json` (the generic permission baseline + the `SessionStart` hook),
+`ds:init` ships `templates/settings.json` (the generic permission baseline),
 `templates/config.md`, `templates/gitignore` and `templates/wrapper_scripts/` (`find_available_port.sh`, `db_clear.sh`,
 `kill_runserver.sh`).
 

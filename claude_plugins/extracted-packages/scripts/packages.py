@@ -1,6 +1,7 @@
 """Read the extracted packages a project configures.
 
 usage: packages.py [--project DIR] list
+       packages.py [--project DIR] root
        packages.py [--project DIR] get <package> <key>
        packages.py [--project DIR] worktree <package>
        packages.py [--project DIR] links
@@ -10,7 +11,7 @@ The packages are the `### <distribution>` headings under `## Packages` in
 `.claude/xpkg/config.md`; each holds `- <Key>: <value>` lines. The same heading in
 `config.local.md` overrides it key by key.
 
-`worktree` prints the directory paired with the current branch: `<Repo>/<Link worktree>`,
+`root` prints the project whose config is read. `worktree` prints the directory paired with the current branch: `<Repo>/<Link worktree>`,
 or `<Repo>/<current branch>` without that key. `links` prints every such directory that
 holds a `pyproject.toml`, one per line. `pin` rewrites the package's git ref in
 `pyproject.toml`.
@@ -146,6 +147,7 @@ def _parser() -> argparse.ArgumentParser:
     parser.add_argument("--project", type=Path, default=None)
     commands = parser.add_subparsers(dest="command", required=True)
     commands.add_parser("list")
+    commands.add_parser("root")
     get = commands.add_parser("get")
     get.add_argument("package")
     get.add_argument("key")
@@ -162,7 +164,9 @@ def main(argv: list[str]) -> int:
     args = _parser().parse_args(argv[1:])
     root = project_root(args.project)
     packages = load_packages(root)
-    if args.command == "list":
+    if args.command == "root":
+        print(root)  # noqa: T201
+    elif args.command == "list":
         for name in packages:
             print(name)  # noqa: T201
     elif args.command == "get":

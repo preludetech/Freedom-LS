@@ -164,6 +164,20 @@ def test_landing_passes_for_a_release_on_the_package_main_branch(
     assert result.returncode == 0, result.stdout + result.stderr
 
 
+def test_landing_passes_when_the_release_tag_is_only_on_origin(
+    project: Path, tmp_path: Path
+) -> None:
+    origin = make_package_repo(tmp_path)
+    stale_repo = tmp_path / "stale_repo"
+    git(tmp_path, "clone", "--quiet", str(origin), str(stale_repo))
+    git(origin, "tag", "v0.1.0")
+    write_config(project, "config.local.md", package_section(PACKAGE, Repo=stale_repo))
+
+    result = run_check(project, write_direct_urls(tmp_path, None), "--landing")
+
+    assert result.returncode == 0, result.stdout + result.stderr
+
+
 def test_landing_fails_while_the_pin_is_a_branch(project: Path, tmp_path: Path) -> None:
     repo = make_package_repo(tmp_path)
     write_config(project, "config.local.md", package_section(PACKAGE, Repo=repo))

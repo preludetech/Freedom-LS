@@ -11,8 +11,8 @@ Manifest name: `fls-dev`. Namespace: `/fls-dev:*`, `Skill(fls-dev:*)`. Config di
 
 `fls-dev` depends on `sdd` at runtime: its FLS-specific SDD steps spawn the `sdd` plugin's
 `sdd:sdd-worker` / `sdd:sdd-mechanic` agents, and read `sdd`'s `commands/protected/*` helpers by path.
-Its `rebuild_after_rebase.sh` and `prepare_landing.sh` call the `xpkg` plugin's scripts
-(`claude_plugins/extracted-packages/scripts/`) to link and check extracted packages.
+Its `rebuild_after_rebase.sh` and `prepare_landing.sh` run the `xpkg` plugin's scripts to link
+and check extracted packages, when the project's `.claude/fls-dev/config.md` names them.
 
 ## What's inside (counted from disk)
 
@@ -43,13 +43,19 @@ product docs under `docs/product/`, and the sync of the course-author plugin.
 
 `/fls-dev:init` runs `/plugin-base:init`, which merges `templates/` into the project (permissions,
 the `.claude/fls-dev/` config, the `.gitignore` line) and then follows `resources/init_steps.md`:
-install the dev/DB wrapper scripts and fill the hook keys in `.claude/sdd/config.md`.
+point `.claude/fls-dev/config.md` at the `xpkg` scripts and fill the hook keys in
+`.claude/sdd/config.md`.
 
 ### Scripts (7)
 
 `dev_db_delete.sh`, `dev_db_init.sh`, `install_dev.sh` — per-branch dev/test database
 setup and teardown.
-`rebuild_after_rebase.sh` — dependency and database rebuild after a rebase.
+`rebuild_after_rebase.sh` — dependency and database rebuild after a rebase. After `uv sync` it
+sources the script the `Package link script` key names, which links paired package worktrees.
+`prepare_landing.sh` — that rebuild, then the check the `Package pin check` key names, run with
+`--landing`. Both keys sit under `## Extracted Packages` in `.claude/fls-dev/config.md`; a blank
+key skips its step.
+`config_value.sh` — prints one key of that config file.
 `concrete_pointer_move.sh`, `concrete_projects.sh`, `concrete_rollback.sh` — the concrete-project
 integration run.
 

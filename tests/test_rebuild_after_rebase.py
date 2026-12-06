@@ -15,7 +15,12 @@ from pathlib import Path
 import pytest
 
 from tests.stub_tools import StubTools, run_script, write_stub
-from tests.xpkg_helpers import make_package_dir, package_section, write_config
+from tests.xpkg_helpers import (
+    XPKG_SCRIPTS,
+    make_package_dir,
+    package_section,
+    write_config,
+)
 
 pytestmark = pytest.mark.dev_tooling
 
@@ -146,8 +151,14 @@ def test_wrapper_script_produces_the_same_log(
 def test_linked_package_worktree_is_installed_between_sync_and_npm(
     stub_tools: StubTools, tmp_path: Path, project: Path
 ) -> None:
-    # Arrange
+    # Arrange: the working directory's fls-dev config names the link script.
     package_dir = make_package_dir(tmp_path / "package_repo" / "some_branch")
+    config = tmp_path / ".claude" / "fls-dev" / "config.md"
+    config.parent.mkdir(parents=True)
+    config.write_text(
+        "## Extracted Packages\n\n"
+        f"- Package link script: {XPKG_SCRIPTS / 'link_packages.sh'}\n"
+    )
     child_env = stub_tools.env(
         CLAUDE_PROJECT_DIR=project, STUB_GIT_OUTPUT="some_branch"
     )

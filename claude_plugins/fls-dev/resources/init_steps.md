@@ -2,18 +2,14 @@
 
 `<plugins>` is the directory that holds `<plugin>`.
 
-## 1. Install the wrapper scripts
+## 1. Point at the xpkg scripts
 
-For each file in `<plugin>/templates/wrapper_scripts/` with no file of that name in
-`.claude/fls-dev/scripts/`: copy it there, replace `__PLUGINS_ROOT__`, and `chmod +x`. A script
-already there stays as it is.
+Skip this step when `<plugins>/extracted-packages/scripts/` does not exist. Otherwise, under
+`## Extracted Packages` in `.claude/fls-dev/config.md`, a blank key takes the value below and a
+non-blank key stays as it is.
 
-A wrapper finds the plugin at `<project root>/<PLUGINS_ROOT>/claude_plugins/fls-dev`.
-`__PLUGINS_ROOT__` becomes `<plugin>` with that trailing `claude_plugins/fls-dev` removed, or `.`
-when nothing is left. For a plugin installed anywhere else, set `PLUGIN_DIR` in each new wrapper
-to `<plugin>` instead.
-
-Done when every template has a script of its name in `.claude/fls-dev/scripts/`.
+- `Package link script: <plugins>/extracted-packages/scripts/link_packages.sh`
+- `Package pin check: <plugins>/extracted-packages/scripts/check_package_pins.py`
 
 ## 2. Fill the sdd hooks
 
