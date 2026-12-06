@@ -9,3 +9,6 @@ Asked by `/sdd:start` before the spec was written.
 - Q: Which list views carry the flag? → A: The learners table on a cohort's page and the educator learner list (asked up front)
 - Q: Main's working tree had two unrelated uncommitted changes when the worktree was made; proceed? → A: Create the worktree anyway and leave those changes untouched (asked up front)
 - Q: The learner lists show no at-risk badge today; how is the "No attempts left" flag built? → A: As a new at-risk rule in `AT_RISK_RULES`, shown in the two learner lists and, through the existing flag pipeline, everywhere at-risk flags already appear (asked while the research ran)
+- Q: The quiz attempts table is on the learner course page, not the Courses tab; where do the numbers go? → A: The Quiz results table on the learner course page (asked at the end of the spec review)
+- Q: The cohort report and dashboard key sittings per learner, mixing course runs; how does the flag behave there? → A: Judge the record and placement of the learner's latest sitting (asked at the end of the spec review)
+- Q: Which at-risk flags show in the learner lists' Courses cell? → A: All of that course's flags, on their own line under the title (asked at the end of the spec review)
