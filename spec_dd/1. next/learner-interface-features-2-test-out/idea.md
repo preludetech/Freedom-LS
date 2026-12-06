@@ -28,6 +28,7 @@ From the effort:
 - Quiz questions name the section they test. `learner-interface-features-1-question-sections` gives them that; this spec builds on it and does not redo it.
 - `learner-interface-features-3-revision-questions` must treat test-out completion as finished. Whichever of the two lands second wires that in.
 - Design questions are settled in this spec's own research, not before it.
+- Minimum learning time (`sacaa-compliance-assessment-controls-6-minimum-learning-time`): a tested-out section waives its own topic and part minimums. A quiz's course-wide minimum still counts only learning time actually recorded, so tested-out sections add none to it.
 
 Facts about today's code:
 - Nothing marks an item done other than studying it. No skip, exempt or waived status exists.
