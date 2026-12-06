@@ -449,8 +449,18 @@ def test_start_with_ready_questions_stores_a_session(mock_site_context) -> None:
 
 
 def _option_texts_in_order(html: str, options) -> list[str]:
-    """The option texts, in the order they appear in `html`."""
-    return sorted((option.text for option in options), key=html.index)
+    """The option texts, in the order elements showing exactly that text appear in `html`.
+
+    Matches whole element text rather than a substring, so an option text that
+    also appears inside the generated question sentence is not found there first.
+    """
+    option_texts = {option.text for option in options}
+    found: list[str] = []
+    for element in lxml.html.fromstring(html).iter():
+        text = element.text_content().strip()
+        if text in option_texts and text not in found:
+            found.append(text)
+    return found
 
 
 @pytest.mark.django_db
