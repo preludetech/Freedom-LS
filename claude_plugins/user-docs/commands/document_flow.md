@@ -70,8 +70,9 @@ flow makes: the control, each option, what the option allows or prevents, and wh
 or default value comes from. Add to the list as the run reaches later screens. Step 5 writes the
 choice sections from it.
 
-Take the actors in flow-map order. For each actor, log in as the persona at the flow's `Start`
-path, or at the screen the previous actor left, and perform the steps. To switch actors, sign out
+Take the actors in flow-map order. For each actor, log in as the persona, then reach the flow's
+`Start` path, or the screen the previous actor left, through the navigation from the screen the
+persona lands on: that navigation is the page's first step. Then perform the steps. To switch actors, sign out
 through the UI, then sign in as the next persona, in the same browser context.
 
 For each step:
