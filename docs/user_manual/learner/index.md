@@ -7,5 +7,6 @@ Pages for people taking courses: finding their courses, working through content,
 - [How to take a quiz with a question pool](take-a-quiz-with-a-question-pool.md): Take a quiz that picks its questions from a larger set, so each attempt can ask different questions.
 - [How to sign a quiz declaration](sign-a-quiz-declaration.md): Sign the declaration some quizzes ask for, so you can start the attempt.
 - [How to take a timed quiz](take-a-timed-quiz.md): Take a quiz that has a time limit, and know what happens when the time runs out.
+- [How to retake a quiz](retake-a-quiz.md): Try a quiz again after failing it, and know how many attempts you have and when you can start the next one.
 - [How to start a conversation](start-a-conversation.md): Send a message to one of your educators, or to another learner when your cohort allows it.
 - [How to reply to a message](reply-to-a-message.md): Read a new message from an educator and send your reply.

@@ -124,4 +124,5 @@ not the learner's latest course activity.
 - [How to draw quiz questions from a pool](../author/draw-quiz-questions-from-a-pool.md)
 - [How to require a quiz declaration](../author/require-a-quiz-declaration.md)
 - [How to set a quiz time limit](../author/set-a-quiz-time-limit.md)
+- [How to limit quiz attempts](../author/limit-quiz-attempts.md)
 - [About educator roles](about-educator-roles.md)
