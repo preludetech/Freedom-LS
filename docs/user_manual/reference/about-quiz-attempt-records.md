@@ -20,6 +20,7 @@ source_files:
   - freedom_ls/educator_interface/panels/learner/last_active.py
   - freedom_ls/educator_interface/panels/learner/quiz_attempt.py
   - freedom_ls/educator_interface/templates/educator_interface/quick_views/quiz_attempt.html
+  - freedom_ls/reports/templates/reports/partials/learner_detail.html
   - docs/product/learner-tracking.md
   - docs/product/learner-experience.md
   - docs/product/educator-interface.md
@@ -122,4 +123,5 @@ not the learner's latest course activity.
 - [How to shuffle a quiz](../author/shuffle-a-quiz.md)
 - [How to draw quiz questions from a pool](../author/draw-quiz-questions-from-a-pool.md)
 - [How to require a quiz declaration](../author/require-a-quiz-declaration.md)
+- [How to set a quiz time limit](../author/set-a-quiz-time-limit.md)
 - [About educator roles](about-educator-roles.md)
