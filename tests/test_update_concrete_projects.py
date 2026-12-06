@@ -383,11 +383,11 @@ def test_command_keeps_only_the_baseline_and_environment_rows_in_its_table() -> 
 
 
 def test_init_bug_classification_path_exists() -> None:
-    init = (FLS_DEV / "commands/init.md").read_text()
-    written = "<PLUGINS_ROOT>/claude_plugins/fls-dev/resources/user_manual_bug_classification.md"
+    init_steps = (FLS_DEV / "resources/init_steps.md").read_text()
+    written = "<plugin>/resources/user_manual_bug_classification.md"
 
-    assert written in init
-    assert (REPO_ROOT / written.replace("<PLUGINS_ROOT>/", "")).is_file()
+    assert written in init_steps
+    assert (FLS_DEV / written.replace("<plugin>/", "")).is_file()
 
 
 def test_readme_resource_count_matches_the_files_on_disk() -> None:

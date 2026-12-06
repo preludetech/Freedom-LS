@@ -1,20 +1,21 @@
-"""The user-docs config template, init command, launcher resource and flow-map resource."""
+"""The user-docs templates, init command, init steps and flow-map resource."""
 
 from __future__ import annotations
 
+import json
 import re
 from pathlib import Path
 
 import pytest
-
-from tests.plugin_markdown import code_fragments
 
 pytestmark = pytest.mark.dev_tooling
 
 USER_DOCS = Path(__file__).resolve().parents[1] / "claude_plugins/user-docs"
 TEMPLATE = USER_DOCS / "templates/config.md"
 INIT = USER_DOCS / "commands/init.md"
-LAUNCHER = USER_DOCS / "resources/launcher_editing.md"
+INIT_STEPS = USER_DOCS / "resources/init_steps.md"
+SETTINGS_TEMPLATE = USER_DOCS / "templates/settings.json"
+GITIGNORE_TEMPLATE = USER_DOCS / "templates/gitignore"
 FLOW_MAP = USER_DOCS / "resources/flow_map.md"
 
 SINGLE_VALUE_KEYS = [
@@ -122,51 +123,30 @@ def test_template_opening_says_local_file_wins() -> None:
     assert "key by key" in opening
 
 
-def test_init_spells_the_three_allow_entry_forms() -> None:
-    fragments = "\n".join(code_fragments(INIT.read_text()))
-    for form in ("Bash(<path>:*)", "Bash(bash <path>:*)", "Bash(./<path>:*)"):
-        assert form in fragments
+def test_init_runs_the_shared_plugin_init() -> None:
+    assert "/plugin-base:init ${CLAUDE_PLUGIN_ROOT}" in INIT.read_text()
 
 
-def test_init_merges_both_settings_keys_and_guards_hooks() -> None:
-    text = INIT.read_text()
-    assert "Skill(user-docs:*)" in text
-    assert '"user-docs": true' in text
-    assert "Never touch `hooks`" in text or "never touch the `hooks`" in text.lower()
+def test_settings_template_allows_the_skill_and_each_script_in_three_forms() -> None:
+    allow = json.loads(SETTINGS_TEMPLATE.read_text())["permissions"]["allow"]
+    assert "Skill(user-docs:*)" in allow
+    for script in sorted((USER_DOCS / "scripts").glob("*.sh")):
+        path = f"{{{{plugin}}}}/scripts/{script.name}"
+        for form in (f"Bash({path}:*)", f"Bash(bash {path}:*)", f"Bash(./{path}:*)"):
+            assert form in allow
 
 
-def test_init_validates_plugins_root_against_the_plugin_directory() -> None:
-    assert "<PLUGINS_ROOT>/claude_plugins/user-docs/" in INIT.read_text()
+def test_gitignore_template_lists_the_local_config() -> None:
+    assert ".claude/user-docs/config.local.md" in (
+        GITIGNORE_TEMPLATE.read_text().splitlines()
+    )
 
 
-def test_init_allowed_tools() -> None:
-    assert "allowed-tools: Read, Write, Edit, Bash, Glob" in INIT.read_text()
-
-
-def test_init_points_at_the_resources_and_template() -> None:
-    text = INIT.read_text()
-    for path in (
-        "${CLAUDE_PLUGIN_ROOT}/resources/launcher_editing.md",
-        "${CLAUDE_PLUGIN_ROOT}/templates/config.md",
-        "${CLAUDE_PLUGIN_ROOT}/resources/flow_map.md",
-    ):
-        assert path in text
-
-
-def test_init_gitignores_the_local_config() -> None:
-    assert ".claude/user-docs/config.local.md" in INIT.read_text()
-
-
-def test_init_summary_names_blank_keys_and_the_browser_allow_entry() -> None:
-    text = INIT.read_text()
+def test_init_steps_create_the_flow_map_and_list_blank_keys() -> None:
+    text = INIT_STEPS.read_text()
+    assert "<plugin>/resources/flow_map.md" in text
     assert "every blank key" in text
     assert "`Playwright MCP`" in text
-
-
-def test_launcher_resource_names_the_plugin() -> None:
-    text = LAUNCHER.read_text()
-    assert "`user-docs`" in text
-    assert "<MAY_CREATE>` | **false**" in text
 
 
 def test_flow_map_resource_names_the_four_parts_of_a_flow() -> None:
