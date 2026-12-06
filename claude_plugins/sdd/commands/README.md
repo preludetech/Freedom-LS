@@ -28,7 +28,7 @@ Why it runs in this order: Step 3 waits for Step 2's commit because the new work
 
 ## Setting up a project
 
-Run `/sdd:init` once per project. It writes `.claude/sdd/config.md`, adds `.gitignore` lines and the permission entries the commands need. If `.claude/settings.json` is missing it creates it; the only stop is a settings file that is not valid JSON.
+Run `/sdd:init` once per project. It writes `.claude/sdd/config.md`, adds `.gitignore` lines and the permission entries the commands need. If `.claude/settings.json` is missing it creates it; the only stop is a settings file that is not valid JSON. `resources/config_keys.md` says what each config key means.
 
 - The script allow entries exist because the commands call the scripts by that path. Without them every call prompts, and a non-interactive agent returns `blocked`.
 - `worktree.baseRef: head` applies to every worktree Claude Code creates in the project. It branches a sub-agent's worktree from the current branch, so a batch worktree starts from the feature branch.

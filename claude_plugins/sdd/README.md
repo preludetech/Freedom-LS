@@ -6,7 +6,7 @@ It is the *scaffolding* for taking a feature from idea to merged PR. `sdd` needs
 `productivity` plugin loaded, because its writing standard invokes `productivity:unslop`; nothing
 else project-specific reaches it except through the project's configuration in `.claude/sdd/config.md`
 (worktree scripts, rebase, design, test, plan review, review, documentation, QA hooks, and
-vocabulary sources). `/sdd:init` documents every key.
+vocabulary sources). `resources/config_keys.md` says what every key means.
 
 Manifest name: `sdd`. Namespace: `/sdd:*`, `Skill(sdd:*)`.
 
@@ -60,9 +60,10 @@ tool or CI service: the project's runner file owns all of it. A blank key return
 The `Pre-test rebuild` key in the same section names a script the runner runs before the tests of
 `/sdd:finish_worktree`'s landing run.
 
-`/sdd:init` sets up this plugin's project configuration: its permission entries in
-`.claude/settings.json` and the `.claude/sdd/` config, which records where the plugin lives in its
-`Plugin directory` key.
+`/sdd:init` sets up this plugin's project configuration through `/plugin-base:init`, which merges
+`templates/` into `.claude/settings.json`, `.claude/sdd/config.md` and `.gitignore`. The config
+records where the plugin lives in its `Plugin directory` key. A project that copies `sdd` copies
+the `plugin-base` plugin with it.
 
 ### Agents (4)
 `sdd-worker` (Sonnet) — one non-interactive unit of fan-out work (research topic / review dimension /

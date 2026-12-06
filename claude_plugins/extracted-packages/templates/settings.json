@@ -1,0 +1,14 @@
+{
+  "permissions": {
+    "allow": [
+      "Skill(xpkg:*)",
+      "Bash({{plugin}}/scripts/start_package_worktree.sh:*)",
+      "Bash(bash {{plugin}}/scripts/start_package_worktree.sh:*)",
+      "Bash(./{{plugin}}/scripts/start_package_worktree.sh:*)",
+      "Bash({{plugin}}/scripts/pin_package.sh:*)",
+      "Bash(bash {{plugin}}/scripts/pin_package.sh:*)",
+      "Bash(./{{plugin}}/scripts/pin_package.sh:*)",
+      "Bash(python3 {{plugin}}/scripts/packages.py:*)"
+    ]
+  }
+}

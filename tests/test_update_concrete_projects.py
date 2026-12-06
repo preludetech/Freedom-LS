@@ -21,7 +21,7 @@ COMMAND_FORM_SOURCES = [
     COMMAND,
     FLS_DEV / "resources/concrete_spec_integration.md",
     DO_QA,
-    FLS_DEV / "commands/init.md",
+    FLS_DEV / "resources/init_steps.md",
     FLS_DEV / "commands/concrete/update_fls.md",
 ]
 PROJECT_FORM_PREFIXES = (
@@ -249,7 +249,7 @@ def test_dev_server_start_form_carries_the_project_directory() -> None:
     """A project-root QA run must start the other project's server, not this one's."""
     forms = [
         f
-        for f in code_fragments((FLS_DEV / "commands/init.md").read_text())
+        for f in code_fragments((FLS_DEV / "resources/init_steps.md").read_text())
         if "manage.py runserver" in f
     ]
 

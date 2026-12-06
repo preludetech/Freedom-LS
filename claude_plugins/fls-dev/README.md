@@ -41,14 +41,9 @@ The three `update_*` commands (`update_upgrade_notes`, `update_product_docs`,
 `ds:app_map`. They stay runnable alone. They produce the upgrade notes for downstream projects, the
 product docs under `docs/product/`, and the sync of the course-author plugin.
 
-`/fls-dev:init` sets up only the `fls-dev` slice (its permissions, the
-`.claude/fls-dev/` config dir, and its dev/DB wrapper scripts). It
-also migrates a legacy `.claude/fls/` config dir **per file**: it moves what has no counterpart,
-deletes only byte-identical duplicates, and preserves both sides of any conflict as a `.legacy`
-copy rather than merging. `ds`-owned wrappers the legacy dir carried are relocated to
-`.claude/ds/scripts/` without editing their contents, and `FLS_PATH` → `PLUGINS_ROOT` plus the
-`fls`-era header comments are rewritten in this plugin's own wrappers. `/ds:init` must run first;
-preflight enforces it.
+`/fls-dev:init` runs `/plugin-base:init`, which merges `templates/` into the project (permissions,
+the `.claude/fls-dev/` config, the `.gitignore` line) and then follows `resources/init_steps.md`:
+install the dev/DB wrapper scripts and fill the hook keys in `.claude/sdd/config.md`.
 
 ### Scripts (7)
 
@@ -75,13 +70,13 @@ FLS delta addenda (extend the matching `ds` resource): `admin_interface` (extend
 `admin_unfold` + `admin_guardian`, the pair FLS's config selects), `factory_boy`, `frontend_styling`,
 `qa_data_helper` (the conventions `sdd:qa-data-helper` reads), `templates_and_cotton`, `testing`,
 `playwright-testing`.
-`wrapper_script_migration` (a copy of the procedure `/fls-dev:init` follows).
+`init_steps` (what `/fls-dev:init` does after the template merge).
 
 ### Templates
 
-`config.md`, `config.local.md` (config templates `/fls-dev:init` copies into `.claude/fls-dev/`), and
-`wrapper_scripts/` (`dev_db_delete.sh`, `dev_db_init.sh`, `install_dev.sh`,
-`rebuild_after_rebase.sh`). The `settings.json` baseline is a `ds`-owned template.
+`settings.json`, `config.md`, `config.local.md` and `gitignore` (merged into the project by
+`/plugin-base:init`), and `wrapper_scripts/` (`dev_db_delete.sh`, `dev_db_init.sh`,
+`install_dev.sh`, `prepare_landing.sh`, `rebuild_after_rebase.sh`).
 
 ## Why it works this way
 

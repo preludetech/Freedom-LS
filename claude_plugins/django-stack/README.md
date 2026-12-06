@@ -42,9 +42,9 @@ Top level: `init`, `commit`, `app_map`, `catchup`, `make_github_issue`, `rebase_
 `placeholder_page`.
 `periodic/`: `README`, `dependabot_prs`.
 
-`/ds:init` sets up the project's `ds` configuration: its permissions in `.claude/settings.json`, the
-`.claude/ds/` config, the wrapper scripts and its `.gitignore` lines. It also migrates wrapper
-scripts an older init generated.
+`/ds:init` runs `/plugin-base:init`, which merges `templates/` into the project (permissions in
+`.claude/settings.json`, the `.claude/ds/` config, the `.gitignore` lines) and then follows
+`resources/init_steps.md` to install the wrapper scripts.
 
 ### Agents (1)
 `code-reviewer` — a generic Python/Django/HTMX reviewer. Its persistent memory lives at
@@ -61,9 +61,7 @@ whichever worktree commits), plus the hook scripts under `scripts/hooks/` (`ruff
 `admin_standard`, `admin_unfold`, `admin_guardian`, `alpine_csp_build`, `alpine_no_csp`, `factory_boy`,
 `frontend_styling`, `templates_and_cotton`, `testing`, `test_tiers`, `playwright-testing`, `qa_diff_scoping`, `agent_memory_guidelines`
 (a self-contained copy — duplicated here because `${CLAUDE_PLUGIN_ROOT}` is per-plugin and
-`code-reviewer` reads it), plus `wrapper_script_migration`, the procedure `/ds:init` follows,
-duplicated into each plugin that ships wrapper scripts for the same reason. Apart from a parameter
-table at the top, the copies are identical; diff them when you change one.
+`code-reviewer` reads it), plus `init_steps`, what `/ds:init` does after the template merge.
 
 Config-driven resources come in mutually-exclusive sets, and the owning skill routes to exactly one:
 `admin_standard` **or** `admin_unfold` (plus `admin_guardian` only when enabled), and
@@ -76,8 +74,8 @@ product-specific pytest pre-commit runner is intentionally **not** here), `.mcp.
 server), `.lsp.json` (Pyright).
 
 ### Templates
-`ds:init` ships `templates/settings.json` (the generic permission baseline + the `SessionStart` hook)
-and `templates/wrapper_scripts/` (`find_available_port.sh`, `db_clear.sh`,
+`ds:init` ships `templates/settings.json` (the generic permission baseline + the `SessionStart` hook),
+`templates/config.md`, `templates/gitignore` and `templates/wrapper_scripts/` (`find_available_port.sh`, `db_clear.sh`,
 `kill_runserver.sh`).
 
 ## Why it works this way

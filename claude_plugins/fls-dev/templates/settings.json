@@ -1,0 +1,28 @@
+{
+  "permissions": {
+    "allow": [
+      "Skill(fls-dev:*)",
+      "Bash(.claude/fls-dev/scripts/dev_db_delete.sh:*)",
+      "Bash(bash .claude/fls-dev/scripts/dev_db_delete.sh:*)",
+      "Bash(./.claude/fls-dev/scripts/dev_db_delete.sh:*)",
+      "Bash(.claude/fls-dev/scripts/dev_db_init.sh:*)",
+      "Bash(bash .claude/fls-dev/scripts/dev_db_init.sh:*)",
+      "Bash(./.claude/fls-dev/scripts/dev_db_init.sh:*)",
+      "Bash(.claude/fls-dev/scripts/install_dev.sh:*)",
+      "Bash(bash .claude/fls-dev/scripts/install_dev.sh:*)",
+      "Bash(./.claude/fls-dev/scripts/install_dev.sh:*)",
+      "Bash(.claude/fls-dev/scripts/prepare_landing.sh:*)",
+      "Bash(bash .claude/fls-dev/scripts/prepare_landing.sh:*)",
+      "Bash(./.claude/fls-dev/scripts/prepare_landing.sh:*)",
+      "Bash(.claude/fls-dev/scripts/rebuild_after_rebase.sh:*)",
+      "Bash(bash .claude/fls-dev/scripts/rebuild_after_rebase.sh:*)",
+      "Bash(./.claude/fls-dev/scripts/rebuild_after_rebase.sh:*)",
+      "Bash({{plugin}}/scripts/concrete_pointer_move.sh:*)",
+      "Bash(bash {{plugin}}/scripts/concrete_pointer_move.sh:*)",
+      "Bash(./{{plugin}}/scripts/concrete_pointer_move.sh:*)",
+      "Bash({{plugin}}/scripts/concrete_rollback.sh:*)",
+      "Bash(bash {{plugin}}/scripts/concrete_rollback.sh:*)",
+      "Bash(./{{plugin}}/scripts/concrete_rollback.sh:*)"
+    ]
+  }
+}

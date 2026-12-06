@@ -139,9 +139,9 @@ def test_finish_worktree_spells_the_flaky_test_wording(wording: str) -> None:
     assert wording in (COMMANDS / "finish_worktree.md").read_text()
 
 
-def test_init_template_holds_the_flaky_test_guide_key_under_test_hooks() -> None:
-    text = (COMMANDS / "init.md").read_text()
-    template = text.split("## Test Hooks\n", 1)[1].split("\n   ## ", 1)[0]
+def test_config_template_holds_the_flaky_test_guide_key_under_test_hooks() -> None:
+    text = (COMMANDS.parent / "templates/config.md").read_text()
+    template = text.split("## Test Hooks\n", 1)[1].split("\n## ", 1)[0]
 
     assert "- Flaky test guide:" in template
 

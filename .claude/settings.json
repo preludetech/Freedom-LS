@@ -79,7 +79,6 @@
       "Bash(.claude/fls-dev/scripts/install_dev.sh:*)",
       "Bash(.claude/fls-dev/scripts/rebuild_after_rebase.sh:*)",
       "Bash(.claude/fls-dev/scripts/prepare_landing.sh:*)",
-
       "Bash(bash .claude/ds/scripts/db_clear.sh:*)",
       "Bash(bash .claude/ds/scripts/find_available_port.sh:*)",
       "Bash(bash .claude/ds/scripts/full_run_record.sh:*)",
@@ -174,7 +173,12 @@
       "Bash(npm --prefix * run tailwind_build*)",
       "Bash(git worktree list*)",
       "Bash(git worktree remove --force --force .claude/worktrees/*)",
-      "Bash(git cherry-pick *)"
+      "Bash(git cherry-pick *)",
+      "Skill(plugin-base:*)",
+      "Bash(python3 claude_plugins/plugin-base/scripts/init_plugin.py:*)",
+      "Bash(claude_plugins/sdd/scripts/python_with.sh:*)",
+      "Bash(bash claude_plugins/sdd/scripts/python_with.sh:*)",
+      "Bash(./claude_plugins/sdd/scripts/python_with.sh:*)"
     ],
     "deny": [
       "Bash(git commit --no-verify:*)",
@@ -196,7 +200,8 @@
     "fls-dev": true,
     "sdd": true,
     "productivity": true,
-    "xpkg": true
+    "xpkg": true,
+    "plugin-base": true
   },
   "hooks": {
     "PreToolUse": [

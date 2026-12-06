@@ -1,0 +1,5 @@
+{
+  "name": "plugin-base",
+  "version": "1.0.0",
+  "description": "Initialises any plugin from its templates, and holds the rules for writing one"
+}

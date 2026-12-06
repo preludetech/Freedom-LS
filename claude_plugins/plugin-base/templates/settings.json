@@ -1,0 +1,8 @@
+{
+  "permissions": {
+    "allow": [
+      "Skill(plugin-base:*)",
+      "Bash(python3 {{plugin}}/scripts/init_plugin.py:*)"
+    ]
+  }
+}
