@@ -1,0 +1,9 @@
+# Course author
+
+Pages for people who write and publish course content: quiz settings, presence rules and publishing or retiring content.
+
+- [How to shuffle a quiz](shuffle-a-quiz.md): Give each learner, and each re-sit, the quiz's pages, questions and answer options in a new order.
+
+## Reference
+
+- [About quiz attempt records](../reference/about-quiz-attempt-records.md): Understand what the learning system keeps about every quiz attempt, and where you can read it, so you can answer an auditor's question about who sat what.
