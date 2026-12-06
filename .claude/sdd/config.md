@@ -22,6 +22,10 @@
 
 - Design check: claude_plugins/fls-dev/commands/protected/design_check.md
 
+## Mockup Hooks
+
+- App shells: claude_plugins/fls-dev/resources/mockup_shells.md
+
 ## Test Hooks
 
 - Test runner: claude_plugins/django-stack/resources/test_runner.md
@@ -103,6 +107,7 @@
 - Brand voice and copy: .claude/skills/brand-guidelines/voice.md
 - Educator interface pages: claude_plugins/fls-dev/skills/educator-interface/SKILL.md
 - User manual pages: claude_plugins/user-docs/resources/page_standard.md
+- Mockups (drawio page sketches for ideas and specs): claude_plugins/sdd/skills/mockups/SKILL.md
 
 ## Vocabulary Sources
 

@@ -34,6 +34,11 @@ A **Design check** value points at a file that screenshots the running app for t
 it is given and returns their paths; `/sdd:implement_plan` then compares those screenshots with
 the design's. Blank means "this project has no such step", and the check is skipped.
 
+An **App shells** value points at a file describing every page shell the app draws (top bar,
+sidebar or outline, content column), its components, colours and the click paths to common
+pages. `sdd:mockups` draws each mockup inside these shells. Blank means the skill reads the
+project's base templates for the same facts.
+
 A **Test runner** value points at a file that runs the project's tests. It takes the requests
 `protected/run_tests.md` lists (`change`, `everything`, `before landing`, `one test`, `failed`)
 and returns the `tests:` line that file defines. Another plugin or the project owns the file,

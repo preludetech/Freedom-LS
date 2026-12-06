@@ -74,16 +74,18 @@ memory lives at `.claude/agent-memory/sdd-qa-data-helper/`. `qa-bugfixer` (Sonne
 QA-reported bug TDD-style (failing test, fix, test the change, commit), using the skills under
 `## Testing Skills` in `.claude/sdd/config.md`.
 
-### Skills (5)
+### Skills (7)
 `claude-code-authoring` (+4 resources: `subagents`, `model_tiering`, `fanout_recipe`, `interactive_cli`) —
 how Claude Code commands/skills/agents actually behave (targets 2.1.x); `git-worktree-setup` — the generic
 bare-repo/worktree mechanics;
 `update-claude-project-settings` — audits `.claude/settings.json` and promotes useful permissions from
 `.claude/settings.local.json`; `planning-references-in-code` — keeps spec, plan, slice, batch, QA-bug and
 `spec_dd/` references out of code comments, docstrings and test names; `outstanding-items` — puts
-everything outstanding from the user into the spec's `todo.md`, so the chat never holds the only copy.
+everything outstanding from the user into the spec's `todo.md`, so the chat never holds the only copy;
+`mockups` — low-fidelity `.drawio.svg` mockups drawn inside the app's real page shells, which the
+`App shells` key in `.claude/sdd/config.md` (`## Mockup Hooks`) points at.
 
-### Scripts (10 files)
+### Scripts (15 files)
 `upstream_change_scan.sh`, `land_on_main.sh`, `design_screenshots.sh` (+ `design_screenshots.py`) — the
 rebase upstream scan, the close-out landing and design screenshots. The QA scripts, allow-listed at
 `claude_plugins/sdd/scripts/`: `qa_cleanup.sh`, `qa_collect_screenshots.sh`, `compress_screenshots.sh`
@@ -91,7 +93,8 @@ rebase upstream scan, the close-out landing and design screenshots. The QA scrip
 spec directory, the screenshot source directory and an optional subfolder name (`fixed` for
 `qa_fix`), and refuses a directory outside the project or a subfolder that is not a plain name.
 `python_with.sh` runs Python with one extra package for the two screenshot scripts, using the
-`Python with packages` command in `.claude/sdd/config.md` (`## Script Hooks`).
+`Python with packages` command in `.claude/sdd/config.md` (`## Script Hooks`). `drawio_mockup.py` (drawing
+primitives) and `export_mockup.sh` (drawio export plus a PNG preview) build `sdd:mockups` files.
 
 ### Resources (9)
 `agent_memory_guidelines` — how agents treat memory; `domain_vocabulary` — use the project's existing words, and
