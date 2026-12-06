@@ -509,6 +509,8 @@ One `part.yaml` per course-part subdirectory; its presence identifies the direct
 | `presence_timeout_seconds` | `int` (>= 0) | No | Seconds a learner may go without interacting with a page of this part before they are taken away from it. Every topic and form in the part follows it unless it sets its own rule. `0` is the same as leaving it out. The shortest rule is 21 seconds. See "Presence rule on a part" below |
 | `presence_warning_seconds` | `int` (> 0) | No (default `60`) | Seconds before the end of the timeout at which the learner is warned. At least `20`, shorter than the timeout. Needs `presence_timeout_seconds` |
 | `presence_exit` | `dashboard` or `logout` | No (default `dashboard`) | Where the learner goes when the rule lapses: their dashboard, or signed out. Needs `presence_timeout_seconds` |
+| `minimum_learning_minutes` | `int` (> 0) | No | Minutes of learning time the learner must spend on the topics of this part together. Not allowed together with `minimum_learning_estimated`. See "Minimum learning time on a part" below |
+| `minimum_learning_estimated` | `bool` | No (default `false`) | Use the sum of the learning-time estimates of the part's topics as the minimum. Not allowed together with `minimum_learning_minutes`. See "Minimum learning time on a part" below |
 | `tags` | `list[str]` | No | Optional tag list |
 | `meta` | `dict` | No | Arbitrary metadata |
 
@@ -528,6 +530,23 @@ title: Enforced part
 ```
 
 Watching a video or reading a PDF is not interaction, so a topic with long media under a short part rule meets the warning; give that topic `presence_timeout_seconds: 0` or a longer timeout of its own. Remove the keys and re-run `content_save` to remove the rule. See `demo_content/functionality_demo_presence_rule` for an enforced part with a topic that turns it off and a quiz under it. A quiz under the part can set `disturbance` to end a sitting the learner leaves; see `form-files.md`, "Disturbance".
+
+### Minimum learning time on a part
+
+`minimum_learning_minutes` or `minimum_learning_estimated: true` on `part.yaml` sets one total of learning time for the whole part. The time is counted across every topic in the part together. It does not become a minimum on each topic; a topic's own minimum (see `topic-files.md`, "Minimum learning time") is a separate rule.
+
+```yaml
+---
+content_type: COURSE_PART
+minimum_learning_minutes: 30
+title: Enforced part
+```
+
+- Set one of the two keys, not both (the same error as on a topic). `minimum_learning_minutes` is a whole number greater than 0.
+- With `minimum_learning_estimated: true` the minimum is the sum of the learning-time estimates of the topics placed in the part. The estimate is approximate: text at 200 words a minute plus the full length of audio clips, no video (see `topic-files.md`).
+- The total is checked on the part's last item. When that is a topic, its Next stays disabled until the total is met. When it is a quiz, the learner cannot start the quiz until it is met.
+- Only active time on topics counts. Idle time, paused time and time on quizzes do not.
+- Remove the keys and re-run `content_save` to remove the rule. See `demo_content/functionality_demo_minimum_learning_time` for a part with a total and a part that ends in a quiz.
 
 ### Example (new part — no uuid)
 

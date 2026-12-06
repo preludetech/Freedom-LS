@@ -24,6 +24,8 @@ form is preferred.
 | `presence_timeout_seconds` | `int` (>= 0) | No | Seconds the learner may go without interacting with the page before they are taken away from it. `0` turns off a rule the topic's part sets. The shortest rule is 21 seconds. Remove the key to remove the rule. See "Presence rule" below |
 | `presence_warning_seconds` | `int` (> 0) | No (default `60`) | Seconds before the end of the timeout at which the learner is warned. At least `20`, and shorter than the timeout. Needs `presence_timeout_seconds` |
 | `presence_exit` | `dashboard` or `logout` | No (default `dashboard`) | Where the learner goes when the rule lapses: their dashboard, or signed out. Needs `presence_timeout_seconds` |
+| `minimum_learning_minutes` | `int` (> 0) | No | Minutes of learning time the learner must spend on this topic before Next opens. Not allowed together with `minimum_learning_estimated`. Remove the key to remove the rule. See "Minimum learning time" below |
+| `minimum_learning_estimated` | `bool` | No (default `false`) | Use the topic's learning-time estimate (text and audio) as the minimum instead of typing minutes. Not allowed together with `minimum_learning_minutes`. See "Minimum learning time" below |
 | `uuid` | `str` | No | Written by `content_save --generate-uuids`, then you commit the result — **omit on new files** |
 | `tags` | `list[str]` | No | Optional tag list |
 | `meta` | `dict` | No | Arbitrary metadata for downstream use |
@@ -70,6 +72,24 @@ presence_exit: logout
 - Watching a video or reading a PDF is not interaction. A topic with long media under a short rule shows the warning part-way through, so set the timeout longer than the media, or put `presence_timeout_seconds: 0` on that topic.
 - Remove the keys and re-run `content_save` to remove the rule.
 - Applies to TOPIC, FORM and COURSE_PART files only, not ACTIVITY, ARTICLE or `course.md`. See `demo_content/functionality_demo_presence_rule` for a working example.
+
+### Minimum learning time
+
+A topic can hold the learner on its page until they have spent a minimum of active learning time there. Set `minimum_learning_minutes` to a number of minutes, or set `minimum_learning_estimated: true` to use the topic's learning-time estimate. Until the minimum is met the learner's Next button stays disabled and says how much time is left. Write the key in the topic's own `content.md` frontmatter.
+
+```yaml
+---
+content_type: TOPIC
+title: Key ideas
+minimum_learning_minutes: 5
+---
+```
+
+- Set one of the two keys, not both. Both together fail validation with `minimum_learning_minutes and minimum_learning_estimated are both set; set minimum_learning_minutes or minimum_learning_estimated, not both`. `minimum_learning_minutes` must be a whole number greater than 0.
+- The estimate is approximate. `content_save` works it out on every save: the words of the body at 200 words a minute (HTML tags and their attribute text are not counted, markdown syntax is), plus the full length of every audio clip the topic embeds with a `src` that resolves to an audio file with a known duration. Video and other media add nothing. Save audio files before the topic they belong to, or re-save the topic, so the clip is counted.
+- Only active time on topic pages counts. Idle time, paused time and time on quizzes do not.
+- A part's own minimum (see `course-files.md`, "Minimum learning time on a part") and a quiz's course minimum (see `form-files.md`, "Minimum learning time for a quiz") are separate rules.
+- Remove the keys and re-run `content_save` to remove the rule. Applies to TOPIC and COURSE_PART files only. See `demo_content/functionality_demo_minimum_learning_time` for a working example.
 
 ### Heading rule (load-bearing)
 

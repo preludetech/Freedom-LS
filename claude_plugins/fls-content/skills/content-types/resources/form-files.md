@@ -23,6 +23,7 @@ A form lives in a **numbered subdirectory** (e.g. `03. quiz/`) containing:
 | `shuffle_options` | `bool` | No (default `false`) | QUIZ only. Each sitting serves each question's options in a random order. `locked` pins an option |
 | `disturbance` | `none`, `auto_fail` or `auto_mark` | No (default `none`) | QUIZ only. What happens to a sitting the learner leaves without submitting, by signing out or by being away longer than the presence timeout: `auto_fail` ends it as a fail with a score of 0, `auto_mark` scores the saved answers. Needs a presence timeout on the quiz or its part. `auto_fail` needs `quiz_pass_percentage` above 0 |
 | `time_limit_minutes` | `int` (> 0) | No (default none) | QUIZ only. Minutes a learner has to finish a sitting, counted from when it starts. When time runs out the sitting is submitted with the answers saved so far. Remove the line to remove the limit. See "Timing a quiz" below |
+| `minimum_course_learning_minutes` | `int` (> 0) | No (default none) | QUIZ only. Minutes of learning time the learner must have spent on the whole course before a new sitting may start. Remove the line to remove the minimum. See "Minimum learning time for a quiz" below |
 | `max_attempts` | `int` (0–32767) | No (default `0`) | QUIZ only. The most sittings a learner may complete at one placement of the quiz. `0` means no limit |
 | `retry_wait_minutes` | `list[int]` (each 1 to 525600) | No (default none) | QUIZ only. Minutes a learner waits after a failed sitting before the next one may start. Entry N applies after the Nth failed sitting, and the last entry repeats for every failure after the list runs out. Leave the key out for no wait |
 | `requires_declaration` | `bool` | No (default `false`) | QUIZ only. The learner signs a declaration before every attempt. A form a course names as its `application_form` must not set it |
@@ -39,7 +40,7 @@ A form lives in a **numbered subdirectory** (e.g. `03. quiz/`) containing:
 | `presence_exit` | `dashboard` or `logout` | No (default `dashboard`) | Where the learner goes when the rule lapses: their dashboard, or signed out. Needs `presence_timeout_seconds` |
 | `uuid` | `str` | No | Written by `content_save --generate-uuids`, then you commit the result — **omit on new files** |
 
-A shuffle knob set to `true` on a `CATEGORY_VALUE_SUM` or `UNSCORED` form fails validation with `<knob> should only be set when strategy is QUIZ`. `time_limit_minutes`, `max_attempts` and `retry_wait_minutes` follow the same rule: any value on a non-QUIZ form fails with the same error. On a QUIZ form, `max_attempts` must be a whole number from 0 to 32767. `retry_wait_minutes` entries must be whole numbers from 1 to 525600 (one year), so `0`, a negative number, a decimal or a longer wait fails validation. `retry_wait_minutes: []` fails with `retry_wait_minutes must not be an empty list; remove the key for no wait`. The knobs go in `form.md` only, never in a page header.
+A shuffle knob set to `true` on a `CATEGORY_VALUE_SUM` or `UNSCORED` form fails validation with `<knob> should only be set when strategy is QUIZ`. `time_limit_minutes`, `minimum_course_learning_minutes`, `max_attempts` and `retry_wait_minutes` follow the same rule: any value on a non-QUIZ form fails with the same error. On a QUIZ form, `max_attempts` must be a whole number from 0 to 32767. `retry_wait_minutes` entries must be whole numbers from 1 to 525600 (one year), so `0`, a negative number, a decimal or a longer wait fails validation. `retry_wait_minutes: []` fails with `retry_wait_minutes must not be an empty list; remove the key for no wait`. The knobs go in `form.md` only, never in a page header.
 
 `requires_declaration` and `declaration_text` follow the same QUIZ-only rule, with the same error. `declaration_text` without `requires_declaration: true` fails with `declaration_text should only be set when requires_declaration is true`. A form that a course's `access_config` names as its `application_form` cannot set `requires_declaration: true`: the validator reports `application_form <path> names a form (<file>) with requires_declaration: true` on the course. Name a form without it, or remove it from that form.
 
@@ -408,6 +409,29 @@ time_limit_minutes: 10
 - `0`, a negative number or a non-whole number fails validation. The knob is QUIZ only.
 - Deleting `time_limit_minutes` from `form.md` and re-running `content_save` clears the limit on the next load.
 - Say the limit in the intro body, because the learner needs to know it before starting. See `demo_content/functionality_demo_quiz_time_limit` for a working example.
+
+---
+
+## Minimum learning time for a quiz
+
+`minimum_course_learning_minutes` in the `form.md` front matter holds a `QUIZ` form back until the learner has spent that many minutes of learning time on the course in total, counting every topic they have worked through. It is a whole number of minutes greater than 0. Leave it out for no minimum. Until it is met the Start button is disabled and says how much time is left. A learner with a sitting already open can resume it.
+
+```yaml
+---
+content_type: FORM
+strategy: QUIZ
+title: Knowledge check
+quiz_pass_percentage: 50
+quiz_show_incorrect: true
+minimum_course_learning_minutes: 90
+---
+```
+
+- A non-QUIZ form with the key fails with `minimum_course_learning_minutes should only be set when strategy is QUIZ`. `0`, a negative number or a non-whole number fails validation.
+- The quiz takes explicit minutes only; there is no estimate switch for it.
+- Only active time on topics counts. Idle time, paused time and time on quizzes do not.
+- A part's minimum (see `course-files.md`, "Minimum learning time on a part") is checked on the quiz too when the quiz is the last item of the part.
+- Deleting the key from `form.md` and re-running `content_save` clears the minimum. Say the minimum in the intro body so the learner knows it before starting. See `demo_content/functionality_demo_minimum_learning_time` for a working example.
 
 ---
 
