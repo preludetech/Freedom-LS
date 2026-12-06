@@ -25,6 +25,7 @@ from freedom_ls.base.tests.templatetags.wait_duration_cases import WAIT_DURATION
 from freedom_ls.conftest import reverse_url
 from freedom_ls.content_engine.models import Course
 from freedom_ls.form_engine.conditions import ServedPaper
+from freedom_ls.form_engine.enums import Disturbance
 from freedom_ls.form_engine.factories import (
     FormContentFactory,
     FormFactory,
@@ -47,6 +48,8 @@ from freedom_ls.learner_interface.tests.helpers import (
     form_attempt,
 )
 from freedom_ls.learner_management.tests.helpers import register_user_for_course
+from freedom_ls.learner_progress.models import CourseFormAttempt
+from freedom_ls.tests.playwright_fixtures import sign_in
 from freedom_ls.tests.playwright_helpers import (
     QA_VIEWPORTS,
     assert_header_lines_up_with_content,
@@ -903,3 +906,82 @@ def test_the_try_again_button_turns_active_when_the_wait_ends_without_a_reload(
     assert FormProgress.objects.filter(user=logged_in_user, form=form).count() == 2, (
         "a new sitting exists"
     )
+
+
+def _auto_fail_quiz_course() -> Course:
+    """A two-page quiz under a 150 second presence rule that fails a disturbed sitting."""
+    form = FormFactory(
+        title="Disturbance Quiz",
+        strategy=FormStrategy.QUIZ,
+        quiz_pass_percentage=50,
+        max_attempts=3,
+        presence_timeout_seconds=150,
+        disturbance=Disturbance.AUTO_FAIL,
+    )
+    for order, (question_text, option) in enumerate(
+        [("What is 2+2?", "4"), ("What is 3+3?", "6")]
+    ):
+        form_page = FormPageFactory(form=form, title=f"Page {order + 1}", order=order)
+        question = FormQuestionFactory(
+            form_page=form_page,
+            question=question_text,
+            type="multiple_choice",
+            order=0,
+            required=True,
+        )
+        QuestionOptionFactory(question=question, text=option, correct=True, order=0)
+    return course_with_form(form, title="Disturbance Course", slug="disturbance-course")
+
+
+def test_signing_out_or_coming_back_late_fails_a_sitting_under_a_disturbance_rule(
+    live_server: LiveServer,
+    logged_in_page: Page,
+    logged_in_user: User,
+) -> None:
+    """A learner sits an auto-fail quiz and leaves it twice.
+
+    - The start page states the rule.
+    - Signing out mid-sitting fails it: opening the quiz after the next sign-in lands on
+      results with a note and 0.
+    - Returning after the presence timeout fails the retry as away.
+    """
+    page = logged_in_page
+    course = _auto_fail_quiz_course()
+    register_user_for_course(course, logged_in_user)
+    quiz_url = navigate_to_form(page, live_server, course)
+    results_url = form_item_url(live_server, course, "course_form_complete")
+    expect(page.get_by_test_id("disturbance-callout")).to_be_visible()
+
+    start_form(page)
+    answer_multiple_choice_question(page, "4")
+    click_next(page)
+    expect(page.get_by_text("What is 3+3?")).to_be_visible()
+    page.goto(str(reverse_url(live_server, "account_logout")))
+    page.get_by_role("button", name="Sign Out").click()
+    expect(page).not_to_have_url(re.compile(r"/logout/"))
+    sign_in(page, live_server, logged_in_user)
+    page.goto(quiz_url)
+
+    expect(page).to_have_url(results_url)
+    expect(page.get_by_test_id("disturbance-note")).to_contain_text("You signed out")
+    expect(page.get_by_test_id("quiz-percentage")).to_have_text("0%")
+
+    # The signed-out sitting moves back so the aged retry below, which ends at
+    # its own lapse, is still the most recent result.
+    FormProgress.objects.filter(user=logged_in_user).update(
+        completed_time=timezone.now() - timedelta(minutes=30)
+    )
+    page.goto(results_url)
+    page.get_by_role("link", name="Retry quiz").click()
+    expect(page).to_have_url(re.compile(r"/fill_form/1$"))
+    long_ago = timezone.now() - timedelta(minutes=10)
+    CourseFormAttempt.objects.filter(
+        form_progress__user=logged_in_user, form_progress__completed_time__isnull=True
+    ).update(last_interaction_at=long_ago)
+    FormProgress.objects.filter(
+        user=logged_in_user, completed_time__isnull=True
+    ).update(start_time=long_ago)
+    page.goto(quiz_url)
+
+    expect(page).to_have_url(re.compile(r"/complete$"))
+    expect(page.get_by_test_id("disturbance-note")).to_contain_text("You were away")

@@ -40,8 +40,11 @@ from freedom_ls.site_aware_models.models import (
 )
 
 from .enums import (
+    DISTURBANCE_REASONS,
     FREE_TEXT_QUESTION_TYPES,
     CompletionReason,
+    Disturbance,
+    DisturbanceKind,
     FormStrategy,
     QuestionType,
 )
@@ -115,6 +118,16 @@ class Form(TitledContent, MarkdownContent):
         help_text=_(
             "If True, leaving the test mid-attempt finalises and scores it. "
             "If False (default), the attempt is saved and can be resumed."
+        ),
+    )
+    disturbance = models.CharField(
+        max_length=10,
+        choices=Disturbance.choices,
+        default=Disturbance.NONE,
+        help_text=_(
+            "What happens to a quiz sitting the learner leaves without submitting. "
+            "Auto-fail completes it as a fail, auto-mark scores the answers given, "
+            "none (default) leaves it open."
         ),
     )
     shuffle_pages = models.BooleanField(
@@ -879,6 +892,18 @@ class FormProgress(SiteAwareModel):
         default=CompletionReason.LEARNER_SUBMITTED,
         help_text=_("Why this sitting was completed"),
     )
+    disturbance_kind = models.CharField(  # noqa: DJ001
+        max_length=10,
+        choices=DisturbanceKind.choices,
+        null=True,
+        blank=True,
+        help_text=_("How the learner left a sitting that a disturbance rule ended"),
+    )
+    disturbed_at = models.DateTimeField(
+        null=True,
+        blank=True,
+        help_text=_("When the learner left a sitting that a disturbance rule ended"),
+    )
     time_limit_minutes = models.PositiveIntegerField(
         null=True,
         blank=True,
@@ -1071,6 +1096,8 @@ class FormProgress(SiteAwareModel):
         reason: CompletionReason = CompletionReason.LEARNER_SUBMITTED,
         *,
         time_up_lead: timedelta = timedelta(0),
+        disturbance_kind: DisturbanceKind | None = None,
+        disturbed_at: datetime | None = None,
     ) -> None:
         """Finish the sitting: keep only the answers it was asked, record what it
         was asked, score it, record why it ended, then tell the apps above.
@@ -1081,7 +1108,17 @@ class FormProgress(SiteAwareModel):
         A `time_expired` completion is refused, and the sitting stays open, unless
         its time has run out by the form's limit as it is now. `time_up_lead` is
         how far ahead of the expiry a time-up post is still believed.
+
+        A disturbance reason comes with the kind and the instant the learner left,
+        and no other reason does. If the time limit ran out before that instant the
+        sitting ended then, for that reason, and the disturbance is not recorded.
         """
+        has_kind, has_instant = disturbance_kind is not None, disturbed_at is not None
+        if has_kind != has_instant or has_kind != (reason in DISTURBANCE_REASONS):
+            raise ValueError(
+                "A disturbance kind and instant go with a disturbance reason, "
+                "and with no other."
+            )
         # Local import: conditions imports this module.
         from .conditions import current_path
         from .served_paper import ensure_served_paper
@@ -1098,6 +1135,14 @@ class FormProgress(SiteAwareModel):
                 return
             now = timezone.now()
             expiry = self.expires_at()
+            if disturbed_at is not None:
+                # An auto exit is believed a few seconds ahead of its lapse, so the
+                # instant can be in the future. Never store a future time.
+                disturbed_at = min(disturbed_at, now)
+                if expiry is not None and expiry <= disturbed_at:
+                    # The clock ran out first: the sitting ended then, for that reason.
+                    reason = CompletionReason.TIME_EXPIRED
+                    disturbance_kind = disturbed_at = None
             if reason == CompletionReason.LEARNER_SUBMITTED and self.is_expired(now):
                 # A manual submit that lost the race to the clock.
                 reason = CompletionReason.TIME_EXPIRED
@@ -1120,14 +1165,26 @@ class FormProgress(SiteAwareModel):
             self.asked = path.as_asked()
             # The expiry instant, not now, when the sitting lapsed earlier: a late
             # request or sweep must not read as overtime. Never a future time.
-            self.completed_time = (
-                min(expiry, now)
-                if reason == CompletionReason.TIME_EXPIRED and expiry is not None
-                else now
-            )
+            if disturbed_at is not None:
+                self.completed_time = disturbed_at
+            else:
+                self.completed_time = (
+                    min(expiry, now)
+                    if reason == CompletionReason.TIME_EXPIRED and expiry is not None
+                    else now
+                )
             self.completion_reason = reason
+            self.disturbance_kind = disturbance_kind
+            self.disturbed_at = disturbed_at
             self.time_limit_minutes = self.form.time_limit_minutes
-            self.score(path)
+            if reason == CompletionReason.DISTURBED_FAIL:
+                # A deliberate 0, not a marking of the answers: they stay as given.
+                self.scores = {
+                    "score": 0,
+                    "max_score": self.compute_quiz_scores(path)["max_score"],
+                }
+            else:
+                self.score(path)
             self.save()
         # Sent once the block has committed or released its savepoint, not through
         # on_commit: the receivers that update course progress and webhooks read
@@ -1135,6 +1192,19 @@ class FormProgress(SiteAwareModel):
         form_attempt_completed.send(
             sender=type(self), user=self.user, form=self.form, attempt=self
         )
+
+    def complete_disturbed(
+        self, kind: DisturbanceKind, at: datetime, outcome: Disturbance
+    ) -> bool:
+        """Complete the sitting because the learner left it. True when the sitting
+        is now completed for that disturbance reason."""
+        reason = (
+            CompletionReason.DISTURBED_FAIL
+            if outcome == Disturbance.AUTO_FAIL
+            else CompletionReason.DISTURBED_MARK
+        )
+        self.complete(reason, disturbance_kind=kind, disturbed_at=at)
+        return self.completed_time is not None and self.completion_reason == reason
 
     def complete_if_expired(self, now: datetime) -> bool:
         """Complete the sitting as time-expired if its time has run out, saving

@@ -22,6 +22,7 @@ from django.utils import timezone
 from freedom_ls.accounts.factories import UserFactory
 from freedom_ls.content_base.models import BaseContent
 from freedom_ls.form_engine.conditions import answers_by_question, current_path
+from freedom_ls.form_engine.enums import Disturbance, DisturbanceKind
 from freedom_ls.form_engine.factories import (
     FormContentFactory,
     FormDeclarationFactory,
@@ -55,6 +56,7 @@ from freedom_ls.form_engine.models import (
     question_answer_file_upload_to,
     save_question_version,
 )
+from freedom_ls.form_engine.queries import quiz_verdict
 from freedom_ls.form_engine.signals import form_attempt_completed
 from freedom_ls.form_engine.tests.helpers import (
     VersionedQuiz,
@@ -2251,3 +2253,146 @@ def test_is_attempt_limited_follows_strategy_cap_and_waits(
     )
 
     assert form.is_attempt_limited() is expected
+
+
+# Completing a sitting because the learner left it.
+
+LEFT_AT = START + timedelta(minutes=10)
+
+
+@pytest.mark.django_db
+def test_a_disturbance_before_the_expiry_records_reason_kind_and_instant(
+    mock_site_context,
+):
+    sitting = _timed_sitting()
+
+    with time_machine.travel(LEFT_AT + timedelta(minutes=1), tick=False):
+        sitting.complete_disturbed(
+            DisturbanceKind.LOGOUT, LEFT_AT, Disturbance.AUTO_MARK
+        )
+
+    sitting.refresh_from_db()
+    assert (
+        sitting.completion_reason,
+        sitting.disturbance_kind,
+        sitting.disturbed_at,
+        sitting.completed_time,
+    ) == (
+        CompletionReason.DISTURBED_MARK,
+        DisturbanceKind.LOGOUT,
+        LEFT_AT,
+        LEFT_AT,
+    )
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize(
+    "left_at", [EXPIRY, EXPIRY + timedelta(minutes=5)], ids=["at", "after"]
+)
+def test_a_disturbance_no_earlier_than_the_expiry_records_the_time_running_out(
+    mock_site_context, left_at
+):
+    sitting = _timed_sitting()
+
+    with time_machine.travel(EXPIRY + timedelta(hours=1), tick=False):
+        sitting.complete_disturbed(
+            DisturbanceKind.LOGOUT, left_at, Disturbance.AUTO_FAIL
+        )
+
+    sitting.refresh_from_db()
+    assert (
+        sitting.completion_reason,
+        sitting.completed_time,
+        sitting.disturbance_kind,
+        sitting.disturbed_at,
+    ) == (CompletionReason.TIME_EXPIRED, EXPIRY, None, None)
+
+
+@pytest.mark.django_db
+def test_a_disturbance_instant_in_the_future_is_stored_as_now(mock_site_context):
+    sitting = _timed_sitting()
+    now = LEFT_AT
+
+    with time_machine.travel(now, tick=False):
+        completed = sitting.complete_disturbed(
+            DisturbanceKind.AUTO_EXIT,
+            now + timedelta(seconds=4),
+            Disturbance.AUTO_MARK,
+        )
+
+    sitting.refresh_from_db()
+    assert (completed, sitting.completed_time, sitting.disturbed_at) == (
+        True,
+        now,
+        now,
+    )
+
+
+@pytest.mark.django_db
+def test_a_second_disturbance_changes_nothing(mock_site_context):
+    sitting = _timed_sitting()
+    with time_machine.travel(LEFT_AT + timedelta(minutes=2), tick=False):
+        sitting.complete_disturbed(
+            DisturbanceKind.LOGOUT, LEFT_AT, Disturbance.AUTO_MARK
+        )
+
+        second = sitting.complete_disturbed(
+            DisturbanceKind.AWAY, LEFT_AT + timedelta(minutes=1), Disturbance.AUTO_FAIL
+        )
+
+    sitting.refresh_from_db()
+    assert (second, sitting.disturbance_kind, sitting.disturbed_at) == (
+        False,
+        DisturbanceKind.LOGOUT,
+        LEFT_AT,
+    )
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize(
+    ("reason", "kind", "at"),
+    [
+        (CompletionReason.DISTURBED_FAIL, DisturbanceKind.LOGOUT, None),
+        (CompletionReason.DISTURBED_FAIL, None, LEFT_AT),
+        (CompletionReason.LEARNER_SUBMITTED, DisturbanceKind.LOGOUT, LEFT_AT),
+        (CompletionReason.DISTURBED_MARK, None, None),
+    ],
+    ids=["no-instant", "no-kind", "other-reason", "no-pair"],
+)
+def test_a_disturbance_completion_with_a_mismatched_pair_is_refused(
+    mock_site_context, reason, kind, at
+):
+    sitting = _timed_sitting()
+
+    with pytest.raises(ValueError, match="disturbance"):
+        sitting.complete(reason, disturbance_kind=kind, disturbed_at=at)
+
+
+@pytest.mark.django_db
+def test_a_disturbed_fail_stores_zero_of_the_max_score_and_keeps_the_answers(
+    two_question_quiz,
+):
+    progress = two_question_quiz.progress
+
+    progress.complete_disturbed(
+        DisturbanceKind.LOGOUT, timezone.now(), Disturbance.AUTO_FAIL
+    )
+
+    progress.refresh_from_db()
+    assert (
+        progress.scores,
+        progress.answers.count(),
+        quiz_verdict(two_question_quiz.form, progress),
+    ) == ({"score": 0, "max_score": 2}, 1, False)
+
+
+@pytest.mark.django_db
+def test_a_disturbed_mark_scores_the_saved_answers_only(two_question_quiz):
+    progress = two_question_quiz.progress
+
+    progress.complete_disturbed(
+        DisturbanceKind.LOGOUT, timezone.now(), Disturbance.AUTO_MARK
+    )
+
+    progress.refresh_from_db()
+    assert progress.scores == {"score": 1, "max_score": 2}

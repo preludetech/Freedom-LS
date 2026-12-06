@@ -16,8 +16,17 @@ from freedom_ls.content_base.enums import PresenceExit
 from freedom_ls.content_engine.factories import CourseFactory, TopicFactory
 from freedom_ls.content_engine.models import Course
 from freedom_ls.content_engine.models.courses import CourseVisibility
+from freedom_ls.form_engine.enums import (
+    CompletionReason,
+    Disturbance,
+    DisturbanceKind,
+    FormStrategy,
+)
+from freedom_ls.form_engine.factories import FormFactory
+from freedom_ls.form_engine.models import FormProgress
 from freedom_ls.learner_progress.factories import (
     AutoExitFactory,
+    CourseFormAttemptFactory,
     LastInteractionFactory,
 )
 from freedom_ls.learner_progress.models import AutoExit, LastInteraction
@@ -248,3 +257,167 @@ def test_the_login_page_after_a_logout_exit_shows_a_callout_not_a_toast(
 
     assert len(page.cssselect('[data-testid="auto-exit-callout"]')) == 1
     assert page.cssselect("#toast-region-polite [data-severity]") == []
+
+
+def _quiz_setup(
+    *,
+    exit: str = PresenceExit.DASHBOARD,
+    ruled: bool = True,
+    title: str = "Safety quiz",
+):
+    """A learner mid-sitting at a quiz placement whose presence stamp lapsed at
+    NOW + 150 seconds."""
+    course = CourseFactory()
+    form = FormFactory(
+        title=title,
+        strategy=FormStrategy.QUIZ,
+        presence_timeout_seconds=150,
+        disturbance=Disturbance.AUTO_FAIL if ruled else Disturbance.NONE,
+    )
+    placement = course.items.create(child=form, order=0)
+    user = UserFactory()
+    record = course_progress_record(course, user)
+    attempt = CourseFormAttemptFactory(
+        form=form, course_progress=record, collection_item=placement
+    )
+    LastInteractionFactory(
+        user=user,
+        last_interaction_at=NOW,
+        course_progress=record,
+        collection_item=placement,
+        timeout_seconds=150,
+        warning_seconds=60,
+        exit=exit,
+    )
+    client = Client()
+    client.force_login(user)
+    sitting: FormProgress = attempt.form_progress
+    return course, client, sitting
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("via_server_check", [False, True], ids=["client", "server"])
+def test_an_exit_from_a_ruled_quiz_completes_the_sitting_at_the_lapse(
+    mock_site_context, via_server_check: bool
+) -> None:
+    course, client, sitting = _quiz_setup()
+    lapse = NOW + timedelta(seconds=150)
+
+    with time_machine.travel(lapse + timedelta(seconds=30), tick=False):
+        if via_server_check:
+            client.get(reverse("learner_interface:dashboard"))
+        else:
+            client.post(_url(course))
+
+    sitting.refresh_from_db()
+    assert (
+        sitting.completion_reason,
+        sitting.disturbance_kind,
+        sitting.disturbed_at,
+    ) == (CompletionReason.DISTURBED_FAIL, DisturbanceKind.AUTO_EXIT, lapse)
+
+
+@pytest.mark.django_db
+def test_a_logout_exit_from_a_ruled_quiz_records_auto_exit_not_logout(
+    mock_site_context,
+) -> None:
+    course, client, sitting = _quiz_setup(exit=PresenceExit.LOGOUT)
+
+    with time_machine.travel(NOW + timedelta(seconds=150), tick=False):
+        client.post(_url(course))
+
+    sitting.refresh_from_db()
+    assert sitting.disturbance_kind == DisturbanceKind.AUTO_EXIT
+
+
+@pytest.mark.django_db
+def test_the_callout_after_an_exit_from_a_ruled_quiz_says_the_attempt_ended(
+    mock_site_context,
+) -> None:
+    course, client, _ = _quiz_setup(title="Safety quiz")
+    with time_machine.travel(NOW + timedelta(seconds=150), tick=False):
+        client.post(_url(course))
+
+    page = lxml.html.fromstring(
+        client.get(reverse("learner_interface:dashboard")).content
+    )
+
+    callout = page.cssselect('[data-testid="auto-exit-callout"]')[0]
+    assert "Your attempt at Safety quiz has ended." in callout.text_content()
+
+
+@pytest.mark.django_db
+def test_the_callout_puts_the_ended_sentence_before_the_go_back_link(
+    mock_site_context,
+) -> None:
+    """The ended sentence used to run on after the link with no full stop; the link
+    now comes last as the call to action."""
+    course, client, _ = _quiz_setup(title="Safety quiz")
+    with time_machine.travel(NOW + timedelta(seconds=150), tick=False):
+        client.post(_url(course))
+
+    page = lxml.html.fromstring(
+        client.get(reverse("learner_interface:dashboard")).content
+    )
+
+    callout = page.cssselect('[data-testid="auto-exit-callout"]')[0]
+    text = " ".join(callout.text_content().split())
+    assert text.endswith(
+        "so we brought you back here. Your attempt at Safety quiz has ended. "
+        f"Go back to {course.title}"
+    )
+
+
+@pytest.mark.django_db
+def test_the_callout_after_an_exit_from_an_unruled_quiz_does_not_say_it_ended(
+    mock_site_context,
+) -> None:
+    course, client, sitting = _quiz_setup(ruled=False)
+    with time_machine.travel(NOW + timedelta(seconds=150), tick=False):
+        client.post(_url(course))
+
+    page = lxml.html.fromstring(
+        client.get(reverse("learner_interface:dashboard")).content
+    )
+
+    callout = page.cssselect('[data-testid="auto-exit-callout"]')[0]
+    sitting.refresh_from_db()
+    assert ("has ended" in callout.text_content(), sitting.completed_time) == (
+        False,
+        None,
+    )
+
+
+@pytest.mark.django_db
+def test_an_exit_from_a_topic_leaves_the_callout_as_it_was(mock_site_context) -> None:
+    course, placement, user, record, client = _setup()
+    _stamp(user, record, placement, at=NOW)
+    with time_machine.travel(NOW + timedelta(seconds=150), tick=False):
+        client.post(_url(course))
+
+    page = lxml.html.fromstring(
+        client.get(reverse("learner_interface:dashboard")).content
+    )
+
+    callout = page.cssselect('[data-testid="auto-exit-callout"]')[0]
+    assert "has ended" not in callout.text_content()
+
+
+@pytest.mark.django_db
+def test_an_exit_from_a_ruled_quiz_with_no_open_sitting_still_records_the_exit(
+    mock_site_context,
+) -> None:
+    course, client, sitting = _quiz_setup()
+    FormProgress._base_manager.filter(pk=sitting.pk).update(completed_time=NOW)
+
+    with time_machine.travel(NOW + timedelta(seconds=150), tick=False):
+        client.post(_url(course))
+
+    page = lxml.html.fromstring(
+        client.get(reverse("learner_interface:dashboard")).content
+    )
+    callout = page.cssselect('[data-testid="auto-exit-callout"]')[0]
+    assert (AutoExit.objects.count(), "has ended" in callout.text_content()) == (
+        1,
+        False,
+    )

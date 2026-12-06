@@ -1,6 +1,6 @@
 # Cohort Reports
 
-_Last updated: 2026-11-28_
+_Last updated: 2026-12-06_
 
 ## Summary
 
@@ -31,7 +31,7 @@ The audience is internal educators and staff, so the report uses learners' real 
 
 ![](screenshots/cohort_report_summary_table.png)
 
-**Details per learner** — one section per learner, alphabetical by surname, starting on a fresh page and carrying their name in the running header. It shows every at-risk flag they tripped, every item they completed and when, and every quiz attempt with its score and whether the learner submitted it or [time ran out](./learner-experience.md#quiz-time-limit). The PDF does not list which questions or options a learner got wrong. A learner with nothing recorded gets an explicit "No activity recorded" line, and a learner with no flags is told so — silent omission reads as a data bug.
+**Details per learner** — one section per learner, alphabetical by surname, starting on a fresh page and carrying their name in the running header. It shows every at-risk flag they tripped, every item they completed and when, and every quiz attempt with its score and whether the learner submitted it, [time ran out](./learner-experience.md#quiz-time-limit), or a [disturbance rule](./learner-experience.md#presence-rule) ended it, with how the learner left and when. The PDF does not list which questions or options a learner got wrong. A learner with nothing recorded gets an explicit "No activity recorded" line, and a learner with no flags is told so — silent omission reads as a data bug.
 
 ## At-Risk Flags
 
@@ -43,7 +43,7 @@ The rules are a fixed list in code. There is no setting to add, remove, or retun
 
 ## Quiz Confusions
 
-The Report tab's quiz confusions ask, cohort-wide, which questions people got wrong — using each learner's **first** completed attempt only. Retakes let a learner remember an answer they have already seen, which would make a genuinely hard question look easy.
+The Report tab's quiz confusions ask, cohort-wide, which questions people got wrong — using each learner's **first** completed attempt only. An attempt a [disturbance rule](./learner-experience.md#presence-rule) failed is left out, since its marks are not counted. Retakes let a learner remember an answer they have already seen, which would make a genuinely hard question look easy.
 
 Questions are ranked worst-first and the list is capped per quiz with the cap disclosed ("showing worst 10 of 23 questions with at least one incorrect answer"). The correct option is always shown beside the incorrect ones the question attracted, so a table stands on its own without turning back to the course. Below a small-group threshold the report gives a plain count — "7 of 9 learners got this wrong" — rather than a percentage, which would imply a precision that is not there. The analysis carries a standing caution that a high error rate can mean a hard-but-fair question rather than a broken one.
 

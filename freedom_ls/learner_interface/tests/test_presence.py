@@ -3,6 +3,9 @@
 from __future__ import annotations
 
 import json
+import threading
+from collections.abc import Callable
+from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, datetime, timedelta
 from urllib.parse import quote
 
@@ -11,6 +14,7 @@ import pytest
 from django.contrib.messages import get_messages
 from django.contrib.messages.storage.session import SessionStorage
 from django.contrib.sessions.backends.db import SessionStore
+from django.db import connection, transaction
 from django.http import HttpRequest, HttpResponse
 from django.test import RequestFactory
 from django.urls import reverse
@@ -24,9 +28,11 @@ from freedom_ls.content_engine.factories import (
     TopicFactory,
 )
 from freedom_ls.content_engine.models import Course
+from freedom_ls.form_engine.enums import Disturbance, FormStrategy
 from freedom_ls.form_engine.factories import FormFactory
 from freedom_ls.learner_interface.presence import (
     PresenceRule,
+    disturbance_rule_for,
     enforced_presence_rule,
     is_navigation,
     last_interaction_for,
@@ -35,13 +41,17 @@ from freedom_ls.learner_interface.presence import (
     record_interaction,
     resolve_presence_rule,
 )
+from freedom_ls.learner_progress.disturbance import DisturbanceRule
 from freedom_ls.learner_progress.factories import (
+    CourseFormAttemptFactory,
     LastInteractionFactory,
     TopicProgressFactory,
 )
 from freedom_ls.learner_progress.models import (
     AutoExit,
     AutoExitTrigger,
+    CourseFormAttempt,
+    CourseProgress,
     LastInteraction,
 )
 from freedom_ls.learner_progress.tests.helpers import course_progress_record
@@ -314,6 +324,65 @@ def test_record_interaction_inside_the_skip_window_writes_nothing(
 
 
 @pytest.mark.django_db
+def test_record_interaction_stamps_the_open_course_form_attempt_at_the_placement(
+    mock_site_context,
+) -> None:
+    user, placement, snapshot = _snapshot()
+    attempt = CourseFormAttemptFactory(
+        course_progress=snapshot[0],
+        collection_item=placement,
+        form=FormFactory(strategy=FormStrategy.QUIZ),
+    )
+    updated_at = attempt.updated_at
+
+    record_interaction(user, NOW, snapshot)
+
+    attempt.refresh_from_db()
+    assert (attempt.last_interaction_at, attempt.presence_timeout_seconds) == (
+        NOW,
+        300,
+    )
+    assert attempt.updated_at == updated_at
+
+
+@pytest.mark.django_db
+def test_record_interaction_leaves_a_completed_course_form_attempt_unstamped(
+    mock_site_context,
+) -> None:
+    user, placement, snapshot = _snapshot()
+    CourseFormAttemptFactory(
+        course_progress=snapshot[0],
+        collection_item=placement,
+        form=FormFactory(strategy=FormStrategy.QUIZ),
+        form_progress__completed_time=NOW,
+    )
+
+    record_interaction(user, NOW, snapshot)
+
+    assert CourseFormAttempt.objects.get().last_interaction_at is None
+
+
+@pytest.mark.django_db
+def test_record_interaction_inside_the_skip_window_leaves_the_course_form_attempt_alone(
+    mock_site_context,
+) -> None:
+    user, placement, snapshot = _snapshot()
+    attempt = CourseFormAttemptFactory(
+        course_progress=snapshot[0],
+        collection_item=placement,
+        form=FormFactory(strategy=FormStrategy.QUIZ),
+    )
+    record_interaction(user, NOW, snapshot)
+
+    record_interaction(
+        user, NOW + timedelta(seconds=4), snapshot, skip_within=timedelta(seconds=5)
+    )
+
+    attempt.refresh_from_db()
+    assert attempt.last_interaction_at == NOW
+
+
+@pytest.mark.django_db
 def test_record_interaction_moves_no_progress_timestamp(mock_site_context) -> None:
     user, placement, (record, _, rule) = _snapshot()
     topic_progress = TopicProgressFactory(
@@ -544,3 +613,149 @@ def test_the_loser_of_a_logout_auto_exit_race_stays_signed_in(
 
     assert request.user.is_authenticated
     assert not AutoExit.objects.exists()
+
+
+def _form_placement(**form_fields: object):
+    course = CourseFactory()
+    form = FormFactory(strategy=FormStrategy.QUIZ, **form_fields)
+    placement = course.items.create(child=form, order=0)
+    return course, placement, form
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize(
+    ("disturbance", "outcome"),
+    [
+        (Disturbance.AUTO_FAIL, Disturbance.AUTO_FAIL),
+        (Disturbance.AUTO_MARK, Disturbance.AUTO_MARK),
+    ],
+)
+def test_disturbance_rule_for_gives_the_forms_outcome_and_the_presence_timeout(
+    mock_site_context, disturbance, outcome
+):
+    course, placement, form = _form_placement(
+        presence_timeout_seconds=150, disturbance=disturbance
+    )
+
+    rule = disturbance_rule_for(course, placement, form)
+
+    assert rule == DisturbanceRule(outcome=outcome, timeout_seconds=150)
+
+
+@pytest.mark.django_db
+def test_disturbance_rule_for_reads_submit_on_exit_as_auto_mark_when_timed(
+    mock_site_context,
+):
+    course, placement, form = _form_placement(
+        presence_timeout_seconds=150, submit_on_exit=True
+    )
+
+    rule = disturbance_rule_for(course, placement, form)
+
+    assert rule == DisturbanceRule(outcome=Disturbance.AUTO_MARK, timeout_seconds=150)
+
+
+@pytest.mark.django_db
+def test_disturbance_rule_for_is_none_for_submit_on_exit_without_a_timeout(
+    mock_site_context,
+):
+    course, placement, form = _form_placement(submit_on_exit=True)
+
+    assert disturbance_rule_for(course, placement, form) is None
+
+
+@pytest.mark.django_db
+def test_an_explicit_disturbance_beats_submit_on_exit(mock_site_context):
+    course, placement, form = _form_placement(
+        presence_timeout_seconds=150,
+        submit_on_exit=True,
+        disturbance=Disturbance.AUTO_FAIL,
+    )
+
+    rule = disturbance_rule_for(course, placement, form)
+
+    assert rule == DisturbanceRule(outcome=Disturbance.AUTO_FAIL, timeout_seconds=150)
+
+
+@pytest.mark.django_db
+def test_disturbance_rule_for_is_none_for_a_survey_with_submit_on_exit(
+    mock_site_context,
+):
+    course = CourseFactory()
+    form = FormFactory(
+        strategy=FormStrategy.UNSCORED,
+        presence_timeout_seconds=150,
+        submit_on_exit=True,
+    )
+    placement = course.items.create(child=form, order=0)
+
+    assert disturbance_rule_for(course, placement, form) is None
+
+
+def _hold_while_exiting(
+    hold: Callable[[], None], record: LastInteraction
+) -> tuple[list[str], HttpResponse]:
+    """Run `hold` on its own connection inside a transaction, and run an auto exit
+    from `record` on this one once `hold` has taken its lock. Returns the order
+    in which the holder committed and the exit finished, and the exit's response."""
+    order: list[str] = []
+    locked = threading.Event()
+
+    def _holder() -> None:
+        try:
+            with transaction.atomic():
+                hold()
+                locked.set()
+                # Long enough for the exit to reach the held row and block.
+                threading.Event().wait(0.5)
+                order.append("holder committed")
+        finally:
+            connection.close()
+
+    with ThreadPoolExecutor(max_workers=1) as pool:
+        future = pool.submit(_holder)
+        assert locked.wait(timeout=10)
+        response = perform_auto_exit(
+            _exit_request(), record, AutoExitTrigger.SERVER_CHECK
+        )
+        order.append("exit finished")
+        future.result()
+    return order, response
+
+
+@pytest.mark.django_db(transaction=True)
+def test_an_auto_exit_waits_for_a_connection_holding_the_course_progress_row(
+    mock_site_context,
+) -> None:
+    record, _ = _lapsed_record()
+    assert record.course_progress is not None
+    progress_pk = record.course_progress.pk
+
+    def hold() -> None:
+        CourseProgress._base_manager.select_for_update().get(pk=progress_pk)
+
+    order, _response = _hold_while_exiting(hold, record)
+
+    assert (order, AutoExit.objects.count()) == (
+        ["holder committed", "exit finished"],
+        1,
+    )
+
+
+@pytest.mark.django_db(transaction=True)
+def test_an_auto_exit_beside_a_connection_stamping_the_last_interaction_does_not_deadlock(
+    mock_site_context,
+) -> None:
+    record, _ = _lapsed_record()
+
+    def hold() -> None:
+        LastInteraction._base_manager.filter(pk=record.pk).update(
+            last_interaction_at=LAPSED_AT + timedelta(minutes=10)
+        )
+
+    order, _response = _hold_while_exiting(hold, record)
+
+    assert (order, AutoExit.objects.count()) == (
+        ["holder committed", "exit finished"],
+        0,
+    )

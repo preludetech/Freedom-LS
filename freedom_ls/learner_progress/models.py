@@ -19,6 +19,7 @@ from freedom_ls.learner_management.models import (
     LearnerCourseRegistration,
     UpdatedAtInUpdateFieldsMixin,
 )
+from freedom_ls.learner_progress.disturbance import presence_server_tolerance
 from freedom_ls.site_aware_models.models import (
     SiteAwareManager,
     SiteAwareModel,
@@ -289,6 +290,12 @@ class CourseFormAttempt(SiteAwareModel, TimestampedModel):
     form_progress = models.OneToOneField(
         FormProgress, on_delete=models.CASCADE, related_name="course_attempt"
     )
+    #: When the learner last interacted with the quiz page, and the presence
+    #: timeout in force then. Written by a filtered update so no auto_now
+    #: column moves; a disturbance rule reads them to tell a learner who left
+    #: from one who is still there.
+    last_interaction_at = models.DateTimeField(null=True, blank=True)
+    presence_timeout_seconds = models.PositiveIntegerField(null=True, blank=True)
 
     class Meta:
         verbose_name = "course form attempt"
@@ -333,7 +340,7 @@ class LastInteraction(SiteAwareModel):
         from exiting a learner whose page is about to: it covers the ping
         throttle window and a slow round trip.
         """
-        return timedelta(seconds=min((self.timeout_seconds or 0) // 4, 5) + 10)
+        return presence_server_tolerance(self.timeout_seconds or 0)
 
     def is_stale(self, now: datetime) -> bool:
         lapse = self.lapses_at()

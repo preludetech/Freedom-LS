@@ -2119,6 +2119,7 @@ def test_a_multi_page_quiz_row_shows_its_facts_in_place_of_the_count_chips(
         "Waits after a failed attempt": "None",
         "Shows incorrect answers": "Yes",
         "Submits on exit": "Yes",
+        "Disturbance": "None",
         "Shuffle pages": "No",
         "Shuffle questions": "Yes",
         "Shuffle options": "No",
@@ -2162,6 +2163,21 @@ def test_a_quiz_row_shows_its_attempt_limit_and_waits(
 
     assert facts["Attempts allowed"] == attempts_allowed
     assert facts["Waits after a failed attempt"] == waits
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize(
+    ("disturbance", "label"),
+    [("none", "None"), ("auto_fail", "Auto-fail"), ("auto_mark", "Auto-mark")],
+)
+def test_a_quiz_row_shows_its_disturbance_rule(
+    staff_client: Client, disturbance: str, label: str
+) -> None:
+    form, _pages = _quiz(1, disturbance=disturbance)
+
+    facts = _quiz_facts_block(_drawing_page_preview(staff_client, form, None))
+
+    assert facts["Disturbance"] == label
 
 
 @pytest.mark.django_db

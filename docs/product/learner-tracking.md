@@ -1,11 +1,11 @@
 # Learner Tracking
 
-_Last updated: 2026-12-01_
+_Last updated: 2026-12-06_
 
 ## Summary
 
 - FLS records completion for every topic and form a learner works through, a progress percentage per course, and where to resume. This is the closest built-in equivalent to an activity log.
-- Every quiz attempt is kept, with its answers, score, pass/fail result, and whether the learner submitted or the [time limit](./learner-experience.md#quiz-time-limit) ran out.
+- Every quiz attempt is kept, with its answers, score, pass/fail result, and whether the learner submitted, the [time limit](./learner-experience.md#quiz-time-limit) ran out, or a [disturbance rule](./learner-experience.md#presence-rule) ended it because the learner left.
 - A learner's record shows each question as they were shown it, so later edits to a quiz do not rewrite their history.
 - Educators see progress and quiz results for their cohorts in the [educator interface](./educator-interface.md) and can generate a [cohort report](./reports.md). Tracking records are read-only in the Django admin.
 - **Not built:** time-on-task, xAPI, and a CSV or API export of scores. See [roadmap](./roadmap.md).
@@ -14,7 +14,7 @@ _Last updated: 2026-12-01_
 
 **Topics** — when the learner started, last opened and completed each topic.
 
-**Quiz and form attempts** — each attempt is its own record, so the full history is kept. A quiz attempt holds the paper the learner was served, their answers, the score, the pass/fail result, and why it ended. An attempt is marked against the questions and question wording it served, so a quiz edited afterwards does not change an earlier score or what the record shows.
+**Quiz and form attempts** — each attempt is its own record, so the full history is kept. A quiz attempt holds the paper the learner was served, their answers, the score, the pass/fail result, and why it ended, including, when a disturbance rule ended it, how and when the learner left. An attempt is marked against the questions and question wording it served, so a quiz edited afterwards does not change an earlier score or what the record shows.
 
 **Courses** — start, last-accessed and completion times, the progress percentage, and the item to resume from. Browsing a course without registering leaves no record.
 

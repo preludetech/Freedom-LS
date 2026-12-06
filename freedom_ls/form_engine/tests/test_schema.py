@@ -950,6 +950,71 @@ def test_a_wait_list_without_a_cap_is_accepted() -> None:
     assert form.retry_wait_minutes == [5]
 
 
+def test_disturbance_defaults_to_none() -> None:
+    form = Form.model_validate(_quiz_with_limit())
+
+    assert form.disturbance == "none"
+
+
+@pytest.mark.parametrize("value", ["none", "auto_fail", "auto_mark"])
+def test_a_quiz_accepts_each_disturbance_value(value: str) -> None:
+    form = Form.model_validate(_quiz_with_limit(disturbance=value))
+
+    assert form.disturbance == value
+
+
+@pytest.mark.parametrize("strategy", ["UNSCORED", "CATEGORY_VALUE_SUM"])
+@pytest.mark.parametrize("value", ["auto_fail", "auto_mark"])
+def test_a_disturbance_rule_on_a_non_quiz_form_is_rejected(
+    strategy: str, value: str
+) -> None:
+    with pytest.raises(
+        ValidationError,
+        match="disturbance should only be set when strategy is QUIZ",
+    ):
+        Form.model_validate(
+            {
+                "content_type": "FORM",
+                "file_path": "forms/survey/form.md",
+                "title": "Survey",
+                "strategy": strategy,
+                "disturbance": value,
+            }
+        )
+
+
+def test_a_none_disturbance_on_a_non_quiz_form_is_accepted() -> None:
+    form = Form.model_validate(
+        {
+            "content_type": "FORM",
+            "file_path": "forms/survey/form.md",
+            "title": "Survey",
+            "strategy": "UNSCORED",
+            "disturbance": "none",
+        }
+    )
+
+    assert form.disturbance == "none"
+
+
+def test_auto_fail_with_a_zero_pass_mark_is_rejected() -> None:
+    with pytest.raises(
+        ValidationError,
+        match="disturbance is auto_fail, so set quiz_pass_percentage above 0",
+    ):
+        Form.model_validate(
+            _quiz_with_limit(disturbance="auto_fail", quiz_pass_percentage=0)
+        )
+
+
+def test_auto_mark_with_a_zero_pass_mark_is_accepted() -> None:
+    form = Form.model_validate(
+        _quiz_with_limit(disturbance="auto_mark", quiz_pass_percentage=0)
+    )
+
+    assert form.disturbance == "auto_mark"
+
+
 def _presence_form(strategy: str = "UNSCORED", **fields: object) -> dict[str, object]:
     return {
         "content_type": "FORM",

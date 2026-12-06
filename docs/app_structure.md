@@ -124,6 +124,7 @@ flowchart TB
     deployment --> base
     deployment --> content_engine
     deployment --> form_engine
+    deployment --> learner_interface
     deployment --> learner_management
     deployment --> mail
     deployment --> organisations
@@ -208,6 +209,7 @@ flowchart TB
     qa_helpers --> accounts
     qa_helpers --> audit_log
     qa_helpers --> comms
+    qa_helpers --> content_base
     qa_helpers --> content_engine
     qa_helpers --> course_applications
     qa_helpers --> course_interest
@@ -329,7 +331,7 @@ flowchart TB
 | course_interest | accounts, api, content_engine, course_access, referral_tracking, site_aware_models | learner_management |
 | course_recommendations | accounts, content_engine, learner_management, site_aware_models | — |
 | deadlines | accounts, audit_log, base, comms, content_base, content_engine, learner_management, learner_progress, organisations, site_aware_models | — |
-| deployment | base, content_engine, form_engine, learner_management, mail, organisations, referral_tracking, reports | accounts |
+| deployment | base, content_engine, form_engine, learner_interface, learner_management, mail, organisations, referral_tracking, reports | accounts |
 | dev_tools | accounts, base, content_engine, form_engine, learner_management, learner_progress, organisations | course_applications, registration_rules |
 | educator_interface | accounts, audit_log, base, comms, content_engine, form_engine, learner_management, learner_progress, organisations, reports, role_based_permissions, site_aware_models | course_interest |
 | form_engine | accounts, base, content_base, markdown_rendering, site_aware_models | — |
@@ -345,7 +347,7 @@ flowchart TB
 | messaging_policy | accounts, base, comms, learner_management, organisations, role_based_permissions, site_aware_models | — |
 | meta_pixel | base | accounts, content_engine, learner_management |
 | organisations | base, site_aware_models | accounts, role_based_permissions |
-| qa_helpers | accounts, audit_log, comms, content_engine, course_applications, course_interest, course_recommendations, deadlines, educator_interface, form_engine, hr_attributes, learner_interface, learner_management, learner_progress, mail, messaging_policy, organisations, referral_tracking, registration_rules, reports, revision, role_based_permissions, site_aware_models, webhooks | — |
+| qa_helpers | accounts, audit_log, comms, content_base, content_engine, course_applications, course_interest, course_recommendations, deadlines, educator_interface, form_engine, hr_attributes, learner_interface, learner_management, learner_progress, mail, messaging_policy, organisations, referral_tracking, registration_rules, reports, revision, role_based_permissions, site_aware_models, webhooks | — |
 | referral_tracking | accounts, api, base, site_aware_models | — |
 | registration_rules | accounts, base, content_engine, course_recommendations, hr_attributes, learner_management, learner_progress, organisations, site_aware_models | comms, webhooks |
 | reports | accounts, base, content_engine, form_engine, learner_management, learner_progress, organisations, site_aware_models | role_based_permissions |

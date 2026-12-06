@@ -11,6 +11,9 @@ paper when it may not render), otherwise quiz_attempt_paper_context().
         <p>{{ question_detail_note }}</p>
     {% else %}
         <div class="flex flex-col gap-8">
+            {% if disturbed_fail %}
+                <c-panel-callout tone="info" data-testid="disturbed-fail-note">Failed because of a disturbance. These marks are not counted.</c-panel-callout>
+            {% endif %}
             {% if score_outdated %}
                 <c-panel-callout tone="warning">This quiz has changed since the attempt was marked. The score is the one recorded at submission; the marks below use the current answers.</c-panel-callout>
             {% endif %}

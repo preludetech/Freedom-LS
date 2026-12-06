@@ -26,8 +26,10 @@ from django.db.models import QuerySet
 from django.utils import timezone
 
 from freedom_ls.content_engine.models import ContentCollectionItem
+from freedom_ls.form_engine.enums import DisturbanceKind
 from freedom_ls.form_engine.models import Form, FormDeclaration, FormProgress
 from freedom_ls.form_engine.queries import quiz_verdict
+from freedom_ls.learner_progress.disturbance import DisturbanceRule, away_at
 from freedom_ls.learner_progress.models import CourseFormAttempt, CourseProgress
 
 # A sitting opened this recently is reused by a second start rather than finalised:
@@ -35,12 +37,12 @@ from freedom_ls.learner_progress.models import CourseFormAttempt, CourseProgress
 START_REUSE_WINDOW = timedelta(seconds=10)
 
 
-def get_latest_incomplete(
+def get_open_course_form_attempt(
     course_progress: CourseProgress,
     collection_item: ContentCollectionItem,
-) -> FormProgress | None:
-    """The learner's open attempt at this placement in this record, if any."""
-    course_attempt = (
+) -> CourseFormAttempt | None:
+    """The learner's open course form attempt at this placement in this record, if any."""
+    return (
         CourseFormAttempt.objects.filter(
             course_progress=course_progress,
             collection_item=collection_item,
@@ -50,18 +52,40 @@ def get_latest_incomplete(
         .order_by("-form_progress__start_time")
         .first()
     )
+
+
+def get_latest_incomplete(
+    course_progress: CourseProgress,
+    collection_item: ContentCollectionItem,
+) -> FormProgress | None:
+    """The learner's open attempt at this placement in this record, if any."""
+    course_attempt = get_open_course_form_attempt(course_progress, collection_item)
     return course_attempt.form_progress if course_attempt else None
 
 
 def _open_sitting_unless_expired(
     course_progress: CourseProgress,
     collection_item: ContentCollectionItem,
+    *,
+    disturbance: DisturbanceRule | None,
+    spared_before: datetime | None,
 ) -> FormProgress | None:
     """The open sitting at this placement, after completing it if its time has
-    run out. Call it under the course progress lock."""
-    sitting = get_latest_incomplete(course_progress, collection_item)
-    if sitting is not None and sitting.complete_if_expired(timezone.now()):
+    run out or, under a disturbance rule, if the learner has been away from it.
+    Call it under the course progress lock."""
+    attempt = get_open_course_form_attempt(course_progress, collection_item)
+    if attempt is None:
         return None
+    sitting = attempt.form_progress
+    now = timezone.now()
+    if sitting.complete_if_expired(now):
+        return None
+    if disturbance is not None:
+        instant = away_at(attempt, now, spared_before=spared_before)
+        if instant is not None and sitting.complete_disturbed(
+            DisturbanceKind.AWAY, instant, disturbance.outcome
+        ):
+            return None
     return sitting
 
 
@@ -130,15 +154,19 @@ def finalise_stale_incomplete(
     collection_item: ContentCollectionItem,
     *,
     kept_if_untouched_since: datetime | None = None,
+    disturbance: DisturbanceRule | None,
 ) -> FormProgress | None:
     """For submit-on-exit forms: complete the learner's open attempt, if there is one.
+
+    A sitting under a disturbance rule is never finalised here: it ends by its
+    rule, so reopening the quiz does not end it.
 
     An attempt last touched at or before `kept_if_untouched_since` was interrupted, not
     left, so it stays open for the learner to continue. Safe for save-on-exit forms
     (no-op) and idempotent via complete().
     """
     form = cast("Form", collection_item.child)
-    if not form.submit_on_exit:
+    if disturbance is not None or not form.submit_on_exit:
         return None
     incomplete = get_latest_incomplete(course_progress, collection_item)
     if incomplete is None:
@@ -174,6 +202,7 @@ def close_left_signed_sitting(
     collection_item: ContentCollectionItem,
     *,
     kept_if_untouched_since: datetime | None = None,
+    disturbance: DisturbanceRule | None,
 ) -> FormProgress | None:
     """The open sitting a declaration quiz should resume, after finalising one
     the learner left (submit-on-exit forms only).
@@ -185,13 +214,19 @@ def close_left_signed_sitting(
     """
     with transaction.atomic():
         CourseProgress.objects.select_for_update().get(pk=course_progress.pk)
-        open_sitting = _open_sitting_unless_expired(course_progress, collection_item)
+        open_sitting = _open_sitting_unless_expired(
+            course_progress,
+            collection_item,
+            disturbance=disturbance,
+            spared_before=kept_if_untouched_since,
+        )
         if open_sitting is None or _kept_open(open_sitting, signing=True):
             return open_sitting
         finalised = finalise_stale_incomplete(
             course_progress,
             collection_item,
             kept_if_untouched_since=kept_if_untouched_since,
+            disturbance=disturbance,
         )
         return None if finalised is not None else open_sitting
 
@@ -301,6 +336,7 @@ def start_attempt(
     collection_item: ContentCollectionItem,
     *,
     kept_if_untouched_since: datetime | None = None,
+    disturbance: DisturbanceRule | None,
     declaration: FormDeclaration | None = None,
 ) -> FormProgress:
     """Begin, or resume, the learner's sitting at this placement.
@@ -309,7 +345,9 @@ def start_attempt(
     serialise instead of each finalising the other's brand-new sitting. An open
     sitting started within `START_REUSE_WINDOW` and not yet answered is reused
     untouched, since that is a double start; any other is finalised first for
-    submit-on-exit forms (see `finalise_stale_incomplete`).
+    submit-on-exit forms (see `finalise_stale_incomplete`). A sitting the
+    learner has been away from, under a `disturbance` rule, is completed first,
+    so the attempt count and any retry wait include it.
 
     `declaration` is an unsaved `FormDeclaration` with its text, typed name and
     IP address set. It is saved against the sitting returned, in the same
@@ -322,7 +360,12 @@ def start_attempt(
     """
     with transaction.atomic():
         CourseProgress.objects.select_for_update().get(pk=course_progress.pk)
-        open_sitting = _open_sitting_unless_expired(course_progress, collection_item)
+        open_sitting = _open_sitting_unless_expired(
+            course_progress,
+            collection_item,
+            disturbance=disturbance,
+            spared_before=kept_if_untouched_since,
+        )
         reusable = open_sitting is not None and _kept_open(
             open_sitting, signing=declaration is not None
         )
@@ -331,6 +374,7 @@ def start_attempt(
                 course_progress,
                 collection_item,
                 kept_if_untouched_since=kept_if_untouched_since,
+                disturbance=disturbance,
             )
         # Asked after the stale handling, so a sitting the lines above just
         # completed is counted.
@@ -374,6 +418,24 @@ def sittings_at_placement(
     return SittingsAtPlacement(
         has_open=any(time is None for time in times),
         has_completed=any(time is not None for time in times),
+    )
+
+
+def latest_sitting_was_disturbed(
+    course_progress: CourseProgress,
+    collection_item: ContentCollectionItem,
+) -> bool:
+    """Whether the learner's newest sitting at this placement is finished and
+    was ended by a disturbance. False while a sitting is open, because an open
+    sitting is newer than any finished one."""
+    return bool(
+        FormProgress.objects.filter(
+            course_attempt__course_progress=course_progress,
+            course_attempt__collection_item=collection_item,
+        )
+        .order_by("-start_time")
+        .values_list("disturbance_kind", flat=True)[:1]
+        .first()
     )
 
 

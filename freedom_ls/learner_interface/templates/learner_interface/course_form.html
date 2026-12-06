@@ -61,6 +61,15 @@
                     This quiz has a time limit of {{ form.time_limit_minutes|quiz_time_limit_text }}. The clock starts when you press Start and does not stop if you leave. When time runs out, your quiz is submitted with the answers you have saved.
                 </c-callout>
             {% endif %}
+            {% if disturbance_rule %}
+                <c-callout tone="info" class="text-left" data-testid="disturbance-callout">
+                    {% if disturbance_rule.outcome == "auto_fail" %}
+                        If you sign out, or leave this quiz for more than {{ disturbance_duration }}, your attempt ends and is failed with a score of 0. Finish and submit before you leave.
+                    {% else %}
+                        If you sign out, or leave this quiz for more than {{ disturbance_duration }}, your attempt ends and is marked with the answers you have saved. Answers on the page you are on are lost.
+                    {% endif %}
+                </c-callout>
+            {% endif %}
             <c-player-footer :previous_url="previous_url">
                 {% for button in buttons %}
                     {% if button.action == "continue" %}

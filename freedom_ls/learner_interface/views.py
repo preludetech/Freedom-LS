@@ -61,7 +61,7 @@ from freedom_ls.deadlines.consequences import (
 from freedom_ls.deadlines.loader import get_deadline_policy
 from freedom_ls.deadlines.models import AfterAccessEnded
 from freedom_ls.deadlines.policy import ResolvedDeadlinePolicy
-from freedom_ls.deadlines.queries import pauses_for
+from freedom_ls.deadlines.queries import latest_pause_start
 from freedom_ls.deadlines.resolver import (
     CourseDeadlines,
     course_deadlines,
@@ -76,7 +76,7 @@ from freedom_ls.form_engine.declarations import (
     form_requires_declaration,
     sitting_needs_declaration,
 )
-from freedom_ls.form_engine.enums import CompletionReason
+from freedom_ls.form_engine.enums import CompletionReason, DisturbanceKind
 from freedom_ls.form_engine.live_tree import live_options
 from freedom_ls.form_engine.models import (
     TIME_UP_LEAD,
@@ -123,12 +123,16 @@ from freedom_ls.learner_progress.attempts import (
     completed_attempts,
     finalise_stale_incomplete,
     get_latest_incomplete,
+    get_open_course_form_attempt,
+    latest_sitting_was_disturbed,
     sittings_at_placement,
     start_attempt,
     start_refusal,
 )
+from freedom_ls.learner_progress.disturbance import DisturbanceRule, away_at
 from freedom_ls.learner_progress.models import (
     AutoExitTrigger,
+    CourseFormAttempt,
     CourseProgress,
     TopicProgress,
 )
@@ -172,13 +176,16 @@ from .forms import FormDeclarationForm
 from .presence import (
     PING_WRITE_GAP,
     PresenceRule,
+    disturbance_rule_for,
     enforced_presence_rule,
     is_navigation,
     last_interaction_for,
     mark_presence_enforced,
     perform_auto_exit,
     presence_clock_context,
+    presence_duration_text,
     record_interaction,
+    stamp_course_form_attempt,
 )
 from .utils import (
     BLOCKED,
@@ -1273,27 +1280,103 @@ def _complete_expired_sitting(found: OpenSitting | None, now: datetime) -> bool:
         return found.sitting.complete_if_expired(now)
 
 
-def _expired_sitting_redirect(
+def _complete_disturbed_sitting(
+    found: OpenSitting | None,
+    course: Course,
+    collection_item: ContentCollectionItem,
+) -> bool:
+    """Complete the learner's open sitting if they have been away from it too
+    long, and say whether it did.
+
+    Runs ahead of every access gate and ahead of the route's own presence
+    stamp: a closed item or ended access does not excuse the absence, and the
+    request must be judged by the interaction before it.
+
+    The check changes state on a GET and ahead of the gates on purpose, as the
+    expiry check does: every route is login-only, and the instant comes from
+    the stored stamp and the server clock, so a forged request can only apply
+    an outcome the learner has already earned.
+    """
+    if found is None:
+        return False
+    record = found.course_progress
+    # The sitting the route read already carries its course attempt, so the
+    # common path, a learner who is not away, asks the database nothing. A pause
+    # only ever spares a sitting, so the look without one is the wider look.
+    if (
+        away_at(found.sitting.course_attempt, timezone.now(), spared_before=None)
+        is None
+    ):
+        return False
+    spared_before = latest_pause_start(record)
+
+    def away() -> tuple[CourseFormAttempt, datetime, DisturbanceRule] | None:
+        attempt = get_open_course_form_attempt(record, collection_item)
+        if attempt is None:
+            return None
+        rule = disturbance_rule_for(course, collection_item, attempt.form_progress.form)
+        if rule is None:
+            return None
+        instant = away_at(attempt, timezone.now(), spared_before=spared_before)
+        return None if instant is None else (attempt, instant, rule)
+
+    with transaction.atomic():
+        # Record first, then sitting: the order start_attempt takes them in.
+        CourseProgress.objects.select_for_update().get(pk=record.pk)
+        # Read under the lock: another request may have stamped or completed
+        # the sitting since the look above.
+        locked = away()
+        if locked is None:
+            return False
+        attempt, instant, rule = locked
+        return attempt.form_progress.complete_disturbed(
+            DisturbanceKind.AWAY, instant, rule.outcome
+        )
+
+
+def _ended_sitting_redirect(
     user: User,
     course: Course,
     collection_item: ContentCollectionItem,
     index: int,
     found: OpenSitting | None = None,
 ) -> HttpResponseRedirect | None:
-    """The results redirect for a sitting this request just completed as expired.
+    """The results redirect for a sitting this request just completed, because
+    its time ran out or because the learner had been away from it too long.
 
     A caller that has already looked the open sitting up passes it as `found`,
     so the request reads it once.
     """
     if found is None:
         found = _open_sitting_at(user, course, collection_item)
-    if not _complete_expired_sitting(found, timezone.now()):
+    if not (
+        _complete_expired_sitting(found, timezone.now())
+        or _complete_disturbed_sitting(found, course, collection_item)
+    ):
         return None
     return redirect(
         "learner_interface:course_form_complete",
         course_slug=course.slug,
         index=index,
     )
+
+
+def _rule_context(rule: DisturbanceRule | None) -> dict[str, object]:
+    """The template context that tells the learner what a disturbance rule does:
+    the rule itself and its presence timeout in words, both None without a rule."""
+    return {
+        "disturbance_rule": rule,
+        "disturbance_duration": (
+            None if rule is None else presence_duration_text(rule.timeout_seconds)
+        ),
+    }
+
+
+def _disturbance_duration(form_progress: FormProgress) -> str | None:
+    """The presence timeout a disturbed sitting ran under, in words, for the
+    note that says why it ended. None when the sitting recorded no timeout."""
+    seconds = form_progress.course_attempt.presence_timeout_seconds
+    return None if seconds is None else presence_duration_text(seconds)
 
 
 def _save_page_and_complete(
@@ -1433,13 +1516,6 @@ def _read_only_route_redirect(
     ):
         return None
     return redirect("learner_interface:course_detail", course_slug=course.slug)
-
-
-def _latest_pause_start(course_progress: CourseProgress) -> datetime | None:
-    """When the record's most recent pause began, or None if it was never paused. A
-    sitting untouched since then was interrupted by the pause, not left."""
-    pauses = pauses_for([course_progress]).get(course_progress.pk, [])
-    return max((pause.started_at for pause in pauses), default=None)
 
 
 def _outline_mode(decision: CourseAccessDecision) -> OutlineMode:
@@ -1664,6 +1740,22 @@ def _stamp_presence(
     return rule
 
 
+def _stamp_new_sitting(
+    collection_item: ContentCollectionItem,
+    course_progress: CourseProgress,
+    rule: DisturbanceRule | None,
+) -> None:
+    """Stamp a sitting that has just been started under a disturbance rule.
+
+    The sitting did not exist when the request's presence stamp ran, so that
+    stamp missed it; without this its first interaction would be its start time.
+    """
+    if rule is not None:
+        stamp_course_form_attempt(
+            course_progress, collection_item, timezone.now(), rule.timeout_seconds
+        )
+
+
 @login_required
 @require_POST
 def record_presence_interaction(
@@ -1763,7 +1855,7 @@ def view_course_item(request, course_slug, index):
         course, index, viewable_collection_items
     )
     if isinstance(current_collection_item.child, Form):
-        expired = _expired_sitting_redirect(
+        expired = _ended_sitting_redirect(
             cast("User", request.user), course, current_collection_item, index
         )
         if expired is not None:
@@ -1814,6 +1906,18 @@ def view_course_item(request, course_slug, index):
     )
     if blocked is not None:
         return blocked
+    # A sitting a disturbance ended is explained on the results page, so every
+    # visit to the item lands there until a new sitting is started.
+    if (
+        isinstance(current_item, Form)
+        and course_progress is not None
+        and latest_sitting_was_disturbed(course_progress, current_collection_item)
+    ):
+        return redirect(
+            "learner_interface:course_form_complete",
+            course_slug=course.slug,
+            index=index,
+        )
 
     total = len(viewable_items)
     is_last_item = index >= total
@@ -1848,7 +1952,10 @@ def view_course_item(request, course_slug, index):
         and finalise_stale_incomplete(
             course_progress,
             current_collection_item,
-            kept_if_untouched_since=_latest_pause_start(course_progress),
+            kept_if_untouched_since=latest_pause_start(course_progress),
+            disturbance=disturbance_rule_for(
+                course, current_collection_item, current_item
+            ),
         )
         is not None
     ):
@@ -2246,6 +2353,7 @@ def view_form(
         "form": form,
         "attempt_decision": decision,
         **presence_clock_context(course, index, presence_rule, form_page=False),
+        **_rule_context(disturbance_rule_for(course, collection_item, form)),
         "incomplete_form_progress": incomplete_form_progress,
         "completed_form_progress": completed_form_progress,
         "index": index,
@@ -2321,14 +2429,14 @@ def _form_start_gate(request: HttpRequest, course: Course, index: int) -> FormSt
     return FormStartGate(None, collection_item, course_progress, decision, course_index)
 
 
-def _expired_form_sitting_redirect(
+def _ended_form_sitting_redirect(
     request: HttpRequest, course: Course, index: int
 ) -> HttpResponseRedirect | None:
-    """`_expired_sitting_redirect` for the routes whose gate resolves the placement
+    """`_ended_sitting_redirect` for the routes whose gate resolves the placement
     itself: the hidden-course and index 404s still come first."""
     raise_404_if_unavailable(request.user, course)
     collection_item = get_form_collection_item_for_index(course, index)
-    return _expired_sitting_redirect(
+    return _ended_sitting_redirect(
         cast("User", request.user), course, collection_item, index
     )
 
@@ -2357,7 +2465,7 @@ def form_start(request: HttpRequest, course_slug: str, index: int) -> HttpRespon
     """Start or resume a form for the current user."""
 
     course = get_object_or_404(Course, slug=course_slug)
-    expired = _expired_form_sitting_redirect(request, course, index)
+    expired = _ended_form_sitting_redirect(request, course, index)
     if expired is not None:
         return expired
     gate = _form_start_gate(request, course, index)
@@ -2367,6 +2475,7 @@ def form_start(request: HttpRequest, course_slug: str, index: int) -> HttpRespon
     # The gate redirects when there is no record, so none is left here.
     course_progress = cast("CourseProgress", gate.course_progress)
     form = cast("Form", collection_item.child)
+    disturbance = disturbance_rule_for(course, collection_item, form)
     # The route only redirects, but the stamp marks the request enforced so the
     # middleware keeps the snapshot the learner arrived with.
     _stamp_presence(
@@ -2384,7 +2493,8 @@ def form_start(request: HttpRequest, course_slug: str, index: int) -> HttpRespon
         open_sitting = close_left_signed_sitting(
             course_progress,
             collection_item,
-            kept_if_untouched_since=_latest_pause_start(course_progress),
+            kept_if_untouched_since=latest_pause_start(course_progress),
+            disturbance=disturbance,
         )
         if open_sitting is None or sitting_needs_declaration(open_sitting):
             return _declaration_redirect(course_slug, index)
@@ -2396,10 +2506,12 @@ def form_start(request: HttpRequest, course_slug: str, index: int) -> HttpRespon
             form_progress = start_attempt(
                 course_progress,
                 collection_item,
-                kept_if_untouched_since=_latest_pause_start(course_progress),
+                kept_if_untouched_since=latest_pause_start(course_progress),
+                disturbance=disturbance,
             )
         except AttemptRefused:
             return _start_page_redirect(course_slug, index)
+        _stamp_new_sitting(collection_item, course_progress, disturbance)
     ensure_served_paper(form_progress)
     return _form_page_redirect(course_slug, index, form_progress)
 
@@ -2410,7 +2522,7 @@ def form_declaration(
 ) -> HttpResponse:
     """The declaration a learner signs before each attempt at a declaration quiz."""
     course = get_object_or_404(Course, slug=course_slug)
-    expired = _expired_form_sitting_redirect(request, course, index)
+    expired = _ended_form_sitting_redirect(request, course, index)
     if expired is not None:
         return expired
     gate = _form_start_gate(request, course, index)
@@ -2420,6 +2532,7 @@ def form_declaration(
     # The gate redirects when there is no record, so none is left here.
     course_progress = cast("CourseProgress", gate.course_progress)
     form = cast("Form", collection_item.child)
+    disturbance = disturbance_rule_for(course, collection_item, form)
     presence_rule = _stamp_presence(
         request,
         course,
@@ -2457,7 +2570,8 @@ def form_declaration(
             form_progress = start_attempt(
                 course_progress,
                 collection_item,
-                kept_if_untouched_since=_latest_pause_start(course_progress),
+                kept_if_untouched_since=latest_pause_start(course_progress),
+                disturbance=disturbance,
                 declaration=FormDeclaration(
                     declaration_text=text,
                     typed_name=declaration_form.cleaned_data["typed_name"],
@@ -2466,6 +2580,7 @@ def form_declaration(
             )
         except AttemptRefused:
             return _start_page_redirect(course_slug, index)
+        _stamp_new_sitting(collection_item, course_progress, disturbance)
         ensure_served_paper(form_progress)
         return _form_page_redirect(course_slug, index, form_progress)
 
@@ -2532,6 +2647,7 @@ def _render_form_fill_page(
     now: datetime,
     course_index: PlayerCourseIndex | None = None,
     presence_rule: PresenceRule | None = None,
+    disturbance_rule: DisturbanceRule | None = None,
 ) -> HttpResponse:
     """Render one runner page, carrying whatever a submission was rejected for.
 
@@ -2545,7 +2661,8 @@ def _render_form_fill_page(
     ``now`` is the instant the caller's expiry check used, so the countdown
     starts from the same clock that decided the sitting was still open.
     ``presence_rule`` is the rule the caller's stamp returned; a caller with no
-    stamp leaves it out and the page carries no clock.
+    stamp leaves it out and the page carries no clock. ``disturbance_rule`` is
+    the rule the exit dialog describes; a caller with none leaves it out.
     """
 
     def url_for_page(number: int) -> str:
@@ -2584,6 +2701,7 @@ def _render_form_fill_page(
         ),
         **answered_counts(form_progress, current.questions, current.path),
         **presence_clock_context(course, index, presence_rule, form_page=True),
+        **_rule_context(disturbance_rule),
         "remaining_seconds": remaining_seconds,
         "remaining_text": (
             None if remaining_seconds is None else _format_countdown(remaining_seconds)
@@ -2634,7 +2752,7 @@ def form_fill_page(
             course_slug=course_slug,
             index=index,
         )
-    expired = _expired_sitting_redirect(
+    expired = _ended_sitting_redirect(
         cast("User", request.user), course, collection_item, index, found
     )
     if expired is not None:
@@ -2747,6 +2865,7 @@ def form_fill_page(
         now=now,
         course_index=player_index,
         presence_rule=presence_rule,
+        disturbance_rule=disturbance_rule_for(course, collection_item, form),
     )
 
 
@@ -2766,10 +2885,9 @@ def course_form_complete(request, course_slug, index):
     form = cast("Form", collection_item.child)
 
     # Completing it here lets the access gate below find the finished sitting.
-    _complete_expired_sitting(
-        _open_sitting_at(cast("User", request.user), course, collection_item),
-        timezone.now(),
-    )
+    found = _open_sitting_at(cast("User", request.user), course, collection_item)
+    _complete_expired_sitting(found, timezone.now())
+    _complete_disturbed_sitting(found, course, collection_item)
     course_progress = course_progress_for(request.user, course)
     no_access = _course_access_redirect(
         decision,
@@ -2805,7 +2923,13 @@ def course_form_complete(request, course_slug, index):
         if form.strategy == FormStrategy.QUIZ and form_progress.served_paper is not None
         else None
     )
-    incorrect_answers = form_progress.get_incorrect_quiz_answers(path)
+    # An auto-failed sitting is scored 0 whatever was answered, so listing
+    # incorrect answers would contradict the verdict.
+    incorrect_answers = (
+        []
+        if form_progress.completion_reason == CompletionReason.DISTURBED_FAIL
+        else form_progress.get_incorrect_quiz_answers(path)
+    )
 
     # Only set for QUIZ forms; non-quiz forms do not have a numeric percentage.
     percentage = None
@@ -2900,6 +3024,11 @@ def course_form_complete(request, course_slug, index):
         ),
         "time_expired": form_progress.completion_reason
         == CompletionReason.TIME_EXPIRED,
+        "disturbance_duration": (
+            _disturbance_duration(form_progress)
+            if form_progress.disturbance_kind
+            else None
+        ),
         "next_url": next_url,
         "previous_url": previous_url,
         "retry_url": retry_url,
@@ -3623,7 +3752,7 @@ def form_submit_and_exit(
             course_slug=course_slug,
             index=index,
         )
-    expired = _expired_sitting_redirect(
+    expired = _ended_sitting_redirect(
         cast("User", request.user), course, collection_item, index, found
     )
     if expired is not None:
@@ -3707,6 +3836,9 @@ def form_submit_and_exit(
                     decision=decision,
                     now=now,
                     presence_rule=presence_rule,
+                    disturbance_rule=disturbance_rule_for(
+                        course, collection_item, form
+                    ),
                 )
         if time_up and not closed:
             # Time is not up by the server's clock: the device's ran ahead, or
