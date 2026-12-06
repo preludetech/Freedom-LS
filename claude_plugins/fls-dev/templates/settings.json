@@ -2,6 +2,7 @@
   "permissions": {
     "allow": [
       "Skill(fls-dev:*)",
+      "mcp__plugin_ds_playwright__*",
       "Bash(.claude/fls-dev/scripts/dev_db_delete.sh:*)",
       "Bash(bash .claude/fls-dev/scripts/dev_db_delete.sh:*)",
       "Bash(./.claude/fls-dev/scripts/dev_db_delete.sh:*)",

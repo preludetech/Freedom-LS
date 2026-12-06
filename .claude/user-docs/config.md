@@ -1,0 +1,87 @@
+# user-docs config
+
+Per-project values for the `user-docs` plugin. A `config.local.md` beside this file wins over it, key by key.
+A command that needs a blank key ends `status: blocked` and names the key.
+
+## Manual
+
+Root directory of the manual, for example `docs/user_manual`.
+- Manual directory: docs/user_manual
+
+Path of the flow map, the file listing each manual flow's seed and actors.
+- Flow map: .claude/user-docs/flows.md
+
+The branch a change's diff is taken against.
+- Base branch: main
+
+Paths of the project's user-facing term lists, comma-separated. Pages use these terms.
+- Vocabulary: claude_plugins/fls-dev/skills/domain-glossary/SKILL.md
+
+## Audiences
+
+One line per audience as `- <folder> | <reader-facing name> | <description>`. The folder holds that audience's pages and index.
+- learner | Learner | People taking courses: finding their courses, working through content, tracking progress and messaging.
+- educator | Educator | Staff who run cohorts: following learners' progress, sending messages and managing registrations.
+- author | Course author | People who write and publish course content: quiz settings, presence rules and publishing or retiring content.
+- admin | Administrator | People who set up and look after the learning system: sites, users, content and settings.
+
+## Browser and server
+
+Tool-name prefix of the browser MCP, for example the part before the tool name.
+- Playwright MCP: mcp__plugin_ds_playwright__
+
+Directory where that MCP writes screenshots, relative to the project root.
+- Screenshot directory: qa-screenshots
+
+Command that prints one free port.
+- Port finder: .claude/ds/scripts/find_available_port.sh
+
+Command that starts the dev server in the background. Use `<PORT>` and `<PROJECT_ROOT>` as placeholders.
+- Dev server start: uv run --directory <PROJECT_ROOT> python manage.py runserver <PORT>
+
+Command that stops the dev server. Use `<PORT>` and `<PROJECT_ROOT>` as placeholders.
+- Dev server stop: .claude/ds/scripts/kill_runserver.sh <PORT>
+
+Address the browser opens, with `<PORT>` as the placeholder for the free port.
+- Base URL: http://127.0.0.1:<PORT>
+
+What to hide before each capture, such as development-only overlays.
+- Screenshot prep: if #djDebugToolbar is visible, click #djHideToolBarButton so the Django debug toolbar collapses to its tab; hide `#debug-branch-badge`
+
+## Images
+
+Command that shrinks images over the limit in a directory. Use `<KB>` for the limit and `<DIR>` for the directory. It may save a file under a new extension.
+- Image compressor: claude_plugins/sdd/scripts/compress_screenshots.sh --max-kb <KB> <DIR>
+
+Hard limit per image, in kilobytes.
+- Image size limit (KB): 1024
+
+## Project guides
+
+Agent that creates test data, then the path of the guide to pass it, as `<agent name> | <guide path>`.
+- Data helper: sdd:qa-data-helper | claude_plugins/fls-dev/resources/qa_data_helper.md
+
+Path of a project file that explains how to find the source files that render a URL path.
+- Page sources guide: claude_plugins/fls-dev/resources/user_manual_page_sources.md
+
+## Commits and ideas
+
+Command that commits the staged paths. Blank: a run stages exact paths and tells the owner to commit.
+- Commit command: git commit
+
+Directory where bug ideas go.
+- Idea folder: spec_dd/1. next
+
+Path of the file that defines the format of a bug idea.
+- Idea standard: claude_plugins/sdd/resources/idea_standard.md
+
+## Upstream
+
+Name of the vendored upstream project. Blank when the project vendors none.
+- Upstream name:
+
+Path of the vendored upstream project, relative to the project root. Blank when the project vendors none.
+- Upstream path:
+
+Path of a project file that says which side a bug's fix lands on. Blank when there is no upstream.
+- Bug classification:

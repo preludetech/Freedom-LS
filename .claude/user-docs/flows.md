@@ -1,0 +1,175 @@
+# Flow map (shape defined in claude_plugins/user-docs/resources/flow_map.md)
+
+## continue-a-course
+
+- Seed: uv run python manage.py qa_create_course_player_learner
+- Start: /courses/functionality-demo-course-parts/
+- Personas:
+  - learner | learner | demodev_s1@email.com | demodev_s1@email.com | DemoDev Learner One  # pragma: allowlist secret
+- Actors:
+  1. learner -> learner/continue-a-course.md
+
+## message-a-learner
+
+- Seed: uv run python manage.py qa_create_direct_messaging_scenario
+- Start: /educator/learners
+- Personas:
+  - eve | educator | edu@qa.test | edu@qa.test | Eve Educator  # pragma: allowlist secret
+  - lena | learner | l1@qa.test | l1@qa.test | Lena Learner  # pragma: allowlist secret
+- Actors:
+  1. eve -> educator/message-a-learner.md
+  2. lena -> learner/reply-to-a-message.md
+
+## configure-messaging
+
+- Seed: uv run python manage.py qa_create_direct_messaging_scenario
+- Start: /admin/freedom_ls_messaging_policy/sitemessagingconfig/
+- Personas:
+  - ada | admin | demodev@email.com | demodev@email.com | DemoDev Admin  # pragma: allowlist secret
+  - lena | learner | l1@qa.test | l1@qa.test | Lena Learner  # pragma: allowlist secret
+- Actors:
+  1. ada -> admin/choose-who-learners-can-message.md
+  2. lena -> learner/start-a-conversation.md
+- Concepts:
+  - reference/about-educator-roles.md | educator roles
+
+## read-a-learners-conversations
+
+- Seed: uv run python manage.py qa_create_direct_messaging_scenario
+- Start: /educator/learners
+- Personas:
+  - orla | educator | org.admin@qa.test | org.admin@qa.test | Orla Admin  # pragma: allowlist secret
+- Actors:
+  1. orla -> educator/read-a-learners-conversations.md
+
+## shuffle-a-quiz
+
+- Seed: uv run python manage.py qa_create_quiz_declaration_scenario --extra-course-slug functionality-demo-shuffled-quiz
+- Start: /courses/functionality-demo-shuffled-quiz/
+- Personas:
+  - author | author | none | none | Course author
+  - ana | learner | qa-decl-a@example.com | testpass123 | QA Declaration A  # pragma: allowlist secret
+- Actors:
+  1. author -> author/shuffle-a-quiz.md
+  2. ana -> learner/take-a-shuffled-quiz.md
+- Concepts:
+  - reference/about-quiz-attempt-records.md | what a quiz attempt keeps
+
+## draw-quiz-questions
+
+- Seed: uv run python manage.py qa_create_quiz_declaration_scenario --extra-course-slug functionality-demo-question-pools
+- Start: /courses/functionality-demo-question-pools/
+- Personas:
+  - author | author | none | none | Course author
+  - ana | learner | qa-decl-a@example.com | testpass123 | QA Declaration A  # pragma: allowlist secret
+- Actors:
+  1. author -> author/draw-quiz-questions-from-a-pool.md
+  2. ana -> learner/take-a-quiz-with-a-question-pool.md
+- Concepts:
+  - reference/about-quiz-attempt-records.md | what a quiz attempt keeps
+
+## quiz-declaration
+
+- Seed: uv run python manage.py qa_create_quiz_declaration_scenario
+- Start: /courses/functionality-demo-quiz-declaration/
+- Personas:
+  - author | author | none | none | Course author
+  - ana | learner | qa-decl-a@example.com | testpass123 | QA Declaration A  # pragma: allowlist secret
+- Actors:
+  1. author -> author/require-a-quiz-declaration.md
+  2. ana -> learner/sign-a-quiz-declaration.md
+- Concepts:
+  - reference/about-quiz-attempt-records.md | what a quiz attempt keeps
+
+## quiz-time-limit
+
+- Seed: uv run python manage.py qa_create_quiz_declaration_scenario --extra-course-slug functionality-demo-timed-quiz
+- Start: /courses/functionality-demo-timed-quiz/
+- Personas:
+  - author | author | none | none | Course author
+  - ana | learner | qa-decl-a@example.com | testpass123 | QA Declaration A  # pragma: allowlist secret
+- Actors:
+  1. author -> author/set-a-quiz-time-limit.md
+  2. ana -> learner/take-a-timed-quiz.md
+
+## quiz-attempt-limits
+
+- Seed: uv run python manage.py qa_create_quiz_declaration_scenario --extra-course-slug functionality-demo-show-end-with-quiz
+- Start: /courses/functionality-demo-show-end-with-quiz/
+- Personas:
+  - author | author | none | none | Course author
+  - ana | learner | qa-decl-a@example.com | testpass123 | QA Declaration A  # pragma: allowlist secret
+- Actors:
+  1. author -> author/limit-quiz-attempts.md
+  2. ana -> learner/retake-a-quiz.md
+
+## inactivity-auto-exit
+
+- Seed: uv run python manage.py qa_create_quiz_declaration_scenario --extra-course-slug functionality-demo-presence-rule
+- Start: /courses/functionality-demo-presence-rule/
+- Personas:
+  - author | author | none | none | Course author
+  - ana | learner | qa-decl-a@example.com | testpass123 | QA Declaration A  # pragma: allowlist secret
+  - ada | admin | demodev@email.com | demodev@email.com | DemoDev Admin  # pragma: allowlist secret
+- Actors:
+  1. author -> author/set-an-inactivity-rule.md
+  2. ana -> learner/stay-active-on-a-timed-page.md
+  3. ada -> admin/review-automatic-exits.md
+- Concepts:
+  - reference/about-quiz-attempt-records.md | what a quiz attempt keeps
+
+## review-a-quiz-attempt
+
+- Seed: uv run python manage.py qa_create_attempt_review_scenario
+- Start: /educator/learners
+- Personas:
+  - ada | educator | demodev@email.com | demodev@email.com | DemoDev Admin  # pragma: allowlist secret
+- Actors:
+  1. ada -> educator/review-a-quiz-attempt.md
+- Concepts:
+  - reference/about-quiz-attempt-records.md | what a quiz attempt keeps
+
+## question-bank-access
+
+- Seed: uv run python manage.py qa_create_question_access_scenario
+- Start: /educator/learners
+- Personas:
+  - nina | educator | qa.nonholder@qa.test | testpass123 | QA Non-holder  # pragma: allowlist secret
+  - hal | educator | qa.holder@qa.test | testpass123 | QA Holder  # pragma: allowlist secret
+- Actors:
+  1. nina -> educator/give-access-to-quiz-questions.md
+  2. hal -> educator/view-quiz-questions.md
+- Concepts:
+  - reference/about-educator-roles.md | educator roles
+  - reference/about-quiz-attempt-records.md | what a quiz attempt keeps
+
+## force-delete-a-user
+
+- Seed: uv run python manage.py qa_create_force_delete_users
+- Start: /admin/freedom_ls_accounts/user/
+- Personas:
+  - sam | admin | qa_fd_super@email.com | qa_fd_super@email.com | QA Force-delete Superuser  # pragma: allowlist secret
+- Actors:
+  1. sam -> admin/force-delete-a-user.md
+- Concepts:
+  - reference/about-quiz-attempt-records.md | what a quiz attempt keeps
+
+## publish-course-content
+
+- Seed: none
+- Start: none
+- Personas:
+  - author | author | none | none | Course author
+- Actors:
+  1. author -> author/publish-course-content.md
+
+## retire-content
+
+- Seed: uv run python manage.py qa_create_retire_walkthrough_scenario
+- Start: /educator/learners
+- Personas:
+  - author | author | none | none | Course author
+  - ada | educator | demodev@email.com | demodev@email.com | DemoDev Admin  # pragma: allowlist secret
+- Actors:
+  1. author -> author/retire-course-content.md
+  2. ada -> educator/spot-retired-content.md

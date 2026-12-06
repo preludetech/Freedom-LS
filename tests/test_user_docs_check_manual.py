@@ -1,0 +1,313 @@
+"""check_manual.sh prints one line per problem in a manual directory and exits non-zero on any."""
+
+from __future__ import annotations
+
+import os
+import subprocess
+from pathlib import Path
+
+import pytest
+
+from tests._script_trees import run_command, write_tree
+
+pytestmark = pytest.mark.dev_tooling
+
+SCRIPT = (
+    Path(__file__).resolve().parents[1]
+    / "claude_plugins/user-docs/scripts/check_manual.sh"
+)
+MANUAL = "docs/user_manual"
+CONFIG = ".claude/user-docs/config.md"
+LIMIT_LINE = "- Image size limit (KB): 1\n"
+KEYS = ["flow", "audience", "url_paths", "source_files", "captured"]
+
+
+def front_matter(skip: str = "") -> str:
+    lines = [f"{key}: x" for key in KEYS if key != skip]
+    return "---\n" + "\n".join(lines) + "\n---\n"
+
+
+def page(body: str = "# How to do it\n", skip: str = "") -> str:
+    return front_matter(skip) + body
+
+
+def concept(
+    audiences: tuple[str, ...] = ("learner", "educator"), body: str = "# About it\n"
+) -> str:
+    listed = "".join(f"  - {audience}\n" for audience in audiences)
+    return (
+        f"---\nkind: concept\naudience:\n{listed}source_files:\n  - x\ncaptured: x\n---\n"
+        + body
+    )
+
+
+REFERENCE_LINE = "\n## Reference\n\n- [About it](../reference/about-it.md)\n"
+
+
+CLEAN_FILES = {
+    CONFIG: LIMIT_LINE,
+    f"{MANUAL}/index.md": (
+        "# Manual\n\n- [Learner](learner/index.md)\n- [Educator](educator/index.md)\n"
+        "- [Reference](reference/index.md)\n"
+    ),
+    f"{MANUAL}/learner/index.md": (
+        "# Learner\n\n- [Part one](part-one.md)\n- [Part two](part-two.md)\n"
+        + REFERENCE_LINE
+    ),
+    f"{MANUAL}/learner/part-one.md": page(
+        "# How to start\n\n![Start](../images/a.png)\n\n*As Learner: the start page*\n\n"
+        "[Part two](part-two.md#top) [Site](https://example.com) [Mail](mailto:a@b.c) [Up](#top)\n"
+    ),
+    f"{MANUAL}/learner/part-two.md": page(),
+    f"{MANUAL}/educator/index.md": "# Educator\n\nNothing here yet.\n" + REFERENCE_LINE,
+    f"{MANUAL}/reference/index.md": "# Reference\n\n- [About it](about-it.md)\n",
+    f"{MANUAL}/reference/about-it.md": concept(),
+    f"{MANUAL}/images/a.png": "x",
+}
+
+
+@pytest.fixture
+def project(tmp_path: Path) -> Path:
+    root = tmp_path / "project"
+    write_tree(root, CLEAN_FILES)
+    return root
+
+
+def check(project: Path, directory: str = MANUAL) -> subprocess.CompletedProcess[str]:
+    return run_command(
+        [str(SCRIPT), directory],
+        project,
+        {**os.environ, "CLAUDE_PROJECT_DIR": str(project)},
+    )
+
+
+def lines(result: subprocess.CompletedProcess[str]) -> list[str]:
+    return result.stdout.strip().splitlines()
+
+
+def test_clean_manual_passes_with_no_output(project: Path) -> None:
+    result = check(project)
+
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert result.stdout == ""
+
+
+def test_dangling_link_is_reported(project: Path) -> None:
+    write_tree(project, {f"{MANUAL}/learner/part-two.md": page("[Gone](gone.md)\n")})
+
+    result = check(project)
+
+    assert result.returncode == 1
+    assert lines(result) == [
+        f"{MANUAL}/learner/part-two.md: link does not resolve: gone.md"
+    ]
+
+
+def test_dangling_image_is_reported(project: Path) -> None:
+    write_tree(
+        project,
+        {f"{MANUAL}/learner/part-two.md": page("![x](../images/gone.png)\n\n*Cap*\n")},
+    )
+
+    result = check(project)
+
+    assert lines(result) == [
+        f"{MANUAL}/learner/part-two.md: image does not resolve: ../images/gone.png"
+    ]
+
+
+def test_page_missing_from_its_audience_index_is_reported(project: Path) -> None:
+    write_tree(project, {f"{MANUAL}/learner/extra.md": page()})
+
+    result = check(project)
+
+    assert lines(result) == [
+        f"{MANUAL}/learner/extra.md: not listed in its audience index"
+    ]
+
+
+def test_orphan_image_is_reported(project: Path) -> None:
+    write_tree(project, {f"{MANUAL}/images/orphan.png": "x"})
+
+    result = check(project)
+
+    assert lines(result) == [f"{MANUAL}/images/orphan.png: no page links this image"]
+
+
+@pytest.mark.parametrize("key", KEYS)
+def test_missing_front_matter_key_is_reported(project: Path, key: str) -> None:
+    write_tree(project, {f"{MANUAL}/learner/part-two.md": page(skip=key)})
+
+    result = check(project)
+
+    assert lines(result) == [f"{MANUAL}/learner/part-two.md: front matter lacks {key}"]
+
+
+def test_image_without_caption_line_is_reported(project: Path) -> None:
+    write_tree(
+        project,
+        {
+            f"{MANUAL}/learner/part-one.md": page(
+                "# How to start\n\n![Start](../images/a.png)\n\nNot a caption\n"
+            )
+        },
+    )
+
+    result = check(project)
+
+    assert lines(result) == [
+        f"{MANUAL}/learner/part-one.md:10: image has no caption line under it"
+    ]
+
+
+def test_caption_directly_under_its_image_is_reported(project: Path) -> None:
+    write_tree(
+        project,
+        {
+            f"{MANUAL}/learner/part-one.md": page(
+                "# How to start\n\n![Start](../images/a.png)\n*As Learner: the start*\n"
+            )
+        },
+    )
+
+    result = check(project)
+
+    assert lines(result) == [
+        f"{MANUAL}/learner/part-one.md:10: caption needs a blank line above it"
+    ]
+
+
+def test_reference_page_needs_no_flow_or_url_paths(project: Path) -> None:
+    result = check(project)
+
+    assert result.returncode == 0, result.stdout
+    assert result.stdout == ""
+
+
+def test_reference_page_missing_a_key_is_reported(project: Path) -> None:
+    write_tree(
+        project,
+        {
+            f"{MANUAL}/reference/about-it.md": (
+                "---\nkind: concept\naudience:\n  - learner\n  - educator\ncaptured: x\n"
+                "---\n# About it\n"
+            )
+        },
+    )
+
+    result = check(project)
+
+    assert lines(result) == [
+        f"{MANUAL}/reference/about-it.md: front matter lacks source_files"
+    ]
+
+
+def test_concept_page_in_an_audience_folder_is_reported(project: Path) -> None:
+    write_tree(project, {f"{MANUAL}/learner/part-two.md": concept(("learner",))})
+
+    result = check(project)
+
+    assert lines(result) == [
+        f"{MANUAL}/learner/part-two.md: concept page belongs in reference/"
+    ]
+
+
+def test_task_page_in_reference_is_reported(project: Path) -> None:
+    write_tree(project, {f"{MANUAL}/reference/about-it.md": page()})
+
+    result = check(project)
+
+    assert (
+        f"{MANUAL}/reference/about-it.md: page in reference/ needs kind: concept"
+        in (lines(result))
+    )
+
+
+def test_reference_page_missing_from_the_reference_index_is_reported(
+    project: Path,
+) -> None:
+    write_tree(project, {f"{MANUAL}/reference/index.md": "# Reference\n"})
+
+    result = check(project)
+
+    assert lines(result) == [
+        f"{MANUAL}/reference/about-it.md: not listed in reference/index.md"
+    ]
+
+
+def test_reference_page_missing_from_an_audience_index_is_reported(
+    project: Path,
+) -> None:
+    write_tree(project, {f"{MANUAL}/educator/index.md": "# Educator\n"})
+
+    result = check(project)
+
+    assert lines(result) == [
+        f"{MANUAL}/reference/about-it.md: not listed in the educator index"
+    ]
+
+
+def test_reference_page_naming_an_unknown_audience_is_reported(project: Path) -> None:
+    write_tree(
+        project,
+        {f"{MANUAL}/reference/about-it.md": concept(("learner", "educator", "guest"))},
+    )
+
+    result = check(project)
+
+    assert lines(result) == [
+        f"{MANUAL}/reference/about-it.md: audience guest is not an audience folder"
+    ]
+
+
+def test_audience_index_listing_a_reference_page_for_another_audience_is_reported(
+    project: Path,
+) -> None:
+    write_tree(project, {f"{MANUAL}/reference/about-it.md": concept(("learner",))})
+
+    result = check(project)
+
+    assert lines(result) == [
+        f"{MANUAL}/educator/index.md: lists reference/about-it.md, "
+        "whose audience does not name educator"
+    ]
+
+
+def test_oversize_image_is_reported(project: Path) -> None:
+    (project / MANUAL / "images/a.png").write_bytes(b"x" * 2048)
+
+    result = check(project)
+
+    assert lines(result) == [f"{MANUAL}/images/a.png: 2 KB is over the 1 KB limit"]
+
+
+def test_local_config_overrides_the_limit(project: Path) -> None:
+    (project / MANUAL / "images/a.png").write_bytes(b"x" * 2048)
+    write_tree(
+        project, {".claude/user-docs/config.local.md": "- Image size limit (KB): 5\n"}
+    )
+
+    result = check(project)
+
+    assert result.returncode == 0, result.stdout
+
+
+def test_blank_limit_exits_two_naming_the_key(project: Path) -> None:
+    write_tree(project, {CONFIG: "- Image size limit (KB):\n"})
+
+    result = check(project)
+
+    assert result.returncode == 2
+    assert "Image size limit (KB)" in result.stderr
+
+
+def test_manual_directory_outside_the_project_is_refused(
+    project: Path, tmp_path: Path
+) -> None:
+    outside = tmp_path / "elsewhere"
+    outside.mkdir()
+
+    result = check(project, str(outside))
+
+    assert result.returncode == 2
+    assert "inside the project root" in result.stderr

@@ -1,0 +1,168 @@
+---
+description: Document one manual flow by driving it in the browser, writing manual pages with screenshots and turning bugs into ideas
+argument-hint: <flow id or description> | mode: hook <flow id> base-url=<url>
+allowed-tools: Read, Write, Edit, Glob, Grep, Bash, Agent, AskUserQuestion, Skill
+---
+
+Drive one manual flow in the browser and write it up as manual pages. This command runs at
+depth 0, because Step 1 spawns an agent.
+
+## Inputs
+
+- **Standalone:** a flow id, or a description of the flow, in `$ARGUMENTS`.
+- **Hook mode:** `mode: hook`, a flow id and `base-url=<url>`. The only caller is
+  `update_user_manual`. It has started the server, and it files the bugs and commits once for its
+  whole run. Hook mode skips every part marked *standalone*, and ends with `changed: <paths>` and
+  the bugs it recorded.
+
+## Config
+
+Read `.claude/user-docs/config.md`. `.claude/user-docs/config.local.md` wins key by key. Read it
+once before Step 1. When the file is missing, run `/user-docs:init` first. A step that needs a
+blank key ends `status: blocked · needs: <key>`. `${CLAUDE_PLUGIN_ROOT}/resources/config_keys.md`
+says what each key means.
+
+Page shapes, how to explain a choice, writing rules, multi-actor rules, index rules and the
+refresh rule are in `${CLAUDE_PLUGIN_ROOT}/resources/page_standard.md`. The flow map shape is in
+`${CLAUDE_PLUGIN_ROOT}/resources/flow_map.md`. Read both before Step 1.
+
+## Browser rules
+
+These hold at every step.
+
+1. **One browser server.** Use only tools whose names start with the `Playwright MCP` value, and no
+   other browser server. Only that server writes screenshots to `Screenshot directory`. If it is
+   unavailable, say why, say how to fix it, and stop.
+2. **Bash and browser calls never share a turn.** A turn holds Bash calls or browser calls, never
+   both. A denied sibling cancels the whole batch.
+3. **The server start is a solo, backgrounded call.** Issue `Dev server start` alone, run in the
+   background, and wait for it before anything else. Every `Agent` spawn is also a solo call.
+4. **Pass paths, never contents.** Between steps and into every spawn prompt, pass file paths and
+   small fields. Snapshot trees, page HTML and screenshot bytes stay where the tool put them.
+5. **A screenshot call takes no `filename`.** A custom name lands outside `Screenshot directory`
+   and the collect script cannot find it.
+
+Run every command from the project root, non-interactively.
+
+## Step 1: Resolve the manual flow
+
+1. Find the flow in the file named by `Flow map`.
+2. When it is missing, write its entry from the description in the shape
+   `resources/flow_map.md` defines. Each persona's audience must be a folder listed in
+   `Audiences`. Ask the owner to confirm the entry in one `AskUserQuestion`, and fix it until
+   confirmed.
+3. Spawn the `Data helper` agent, with the guide path from that key in its prompt, asking it to
+   create the data the flow's seed does not.
+
+## Step 2: Start the server (*standalone*)
+
+1. Run `Port finder` to get a free port. Check it is digits only.
+2. Run `Dev server start` with `<PORT>` and `<PROJECT_ROOT>` filled.
+   Open `Base URL` with `<PORT>` filled, and confirm the app answers.
+3. Run the flow's seed command, unless it is `none`.
+4. Set the browser viewport to 1280x800.
+
+## Step 3: Drive the flow
+
+Before the first actor, read the files `Page sources guide` points to for the flow's `Start`
+path, and the files that decide what each option on those screens does. List every choice the
+flow makes: the control, each option, what the option allows or prevents, and where an inherited
+or default value comes from. Add to the list as the run reaches later screens. Step 5 writes the
+choice sections from it.
+
+Take the actors in flow-map order. For each actor, log in as the persona, then reach the flow's
+`Start` path, or the screen the previous actor left, through the navigation from the screen the
+persona lands on: that navigation is the page's first step. Then perform the steps. To switch actors, sign out
+through the UI, then sign in as the next persona, in the same browser context.
+
+An actor whose persona has `none` for email and password works outside the browser. Write that
+actor's steps from the source files and the project's authoring docs: each step is a file edit or
+a command, shown as a code block. Check each example by running the project's validator or the
+command itself where it can run without changing shared data. Take no screenshots for that actor,
+and skip the collect script after its part.
+
+For each browser step:
+
+1. Apply `Screenshot prep`.
+2. Wait for a selector that proves the screen is ready.
+3. Take a `browser_snapshot`. Outline the control the step acts on by its ref, with a fixed 3px
+   outline, through the browser's evaluate tool. Outline the whole area that responds: when a
+   card or row is the link, outline the card or row. Note any control inside it that goes
+   somewhere else.
+4. Screenshot the ref of the container the step concerns. A page's first step, or a step with no
+   fitting container, gets a viewport screenshot. A step where nothing changes may skip it.
+5. Remove the outline.
+
+Note each visited URL path, with ids written as `<id>`, and the step numbers that have a capture.
+
+A step whose result differs from what the flow expects, an error page or a server error is a
+candidate bug. Record each one as it happens: the step, the acting persona, the expected result,
+the actual result and the screenshot path.
+
+After each actor's part, run a Bash-only turn: `${CLAUDE_PLUGIN_ROOT}/scripts/collect_images.sh`
+with `Screenshot directory`, `<Manual directory>/images`, the stem `<audience folder>-<page-slug>`
+and the step numbers that have a capture. That way the screenshot directory never holds two
+pages' captures.
+
+## Step 4: Compress the images
+
+Run `Image compressor` with `<KB>` set to `Image size limit (KB)` and `<DIR>` set to
+`<Manual directory>/images`. Delete the image of any step a refreshed page no longer has.
+
+## Step 5: Write each manual page
+
+For each actor, write `<Manual directory>/<audience folder>/<page-slug>.md` by
+`resources/page_standard.md`. Fill `source_files` from `Page sources guide`, and `captured` from
+`git rev-parse --short HEAD`. Follow the refresh rule when the page exists.
+
+Write each choice section from the Step 3 list. Every option a step names has its explanation
+above the steps, and every example value is marked as an example.
+
+Write or refresh each concept page the flow's `Concepts` line names, from the source files and
+the project's existing documentation on the subject. A subject the page standard sends to a
+concept page that the flow map does not name yet gets a `Concepts` entry and a page. A concept
+page goes in `<Manual directory>/reference/`. Its `audience` names every audience whose pages
+link it or whose readers make the choices it explains; add this flow's audiences to an existing
+page's list.
+
+Create `<Manual directory>/index.md`, `<Manual directory>/reference/index.md` and the `index.md`
+of every audience in `Audiences`, where missing. Then list each page by the index rules: a
+concept page in `reference/index.md` and under `## Reference` in each audience index it names.
+
+A bug that stops the flow leaves that page unwritten, or unchanged on a refresh.
+
+## Step 6: Check other pages
+
+For each other manual page whose `url_paths` lists a path this run visited, compare its steps and
+images for that screen with what the run saw. Refresh what is out of date under the refresh rule.
+
+## Step 7: Write up the bugs (*standalone*)
+
+1. Read `Bug classification`, when it is set. Ask the owner in a single `AskUserQuestion` batch
+   about each bug whose classification or expected behaviour the code cannot settle.
+2. Write every recorded bug into an idea, whether or not it stopped the flow:
+   - **No `Upstream path`:** one idea, `<Idea folder>/user-manual-bugs-<flow id>/idea.md`.
+   - **With `Upstream path`:** at most two ideas, one per side as `Bug classification` decides:
+     `<Idea folder>/user-manual-bugs-<flow id>-upstream/idea.md` and
+     `<Idea folder>/user-manual-bugs-<flow id>-project/idea.md`.
+
+Each idea follows the file named by `Idea standard`:
+
+- It records the observed behaviour and the reproduction steps, and leaves the fix to whoever
+  picks the idea up.
+- Before an evidence line goes into an idea, redact any value on a line matching
+  `KEY|SECRET|TOKEN|PASSWORD|DATABASE_URL`.
+- An upstream idea's first line after its `# title` reads `Fix in: upstream (<Upstream name>)`.
+- The run never writes under `Upstream path`.
+
+## Step 8: Check the manual and commit
+
+1. Run `${CLAUDE_PLUGIN_ROOT}/scripts/check_manual.sh` with `<Manual directory>`. Fix every line
+   it prints, and run it again until it prints nothing. An image no page links is deleted by name.
+
+The rest is *standalone*:
+
+2. Stop the server with `Dev server stop`, with `<PORT>` and `<PROJECT_ROOT>` filled.
+3. Stage the manual changes, the flow map and any ideas, each by exact path.
+4. Commit the staged paths through `Commit command`. A blank `Commit command` leaves them staged:
+   tell the owner which paths are staged and that they need to commit.

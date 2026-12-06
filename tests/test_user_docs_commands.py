@@ -1,0 +1,225 @@
+"""The user-docs commands and the page standard they share."""
+
+from __future__ import annotations
+
+import re
+from pathlib import Path
+
+import pytest
+
+pytestmark = pytest.mark.dev_tooling
+
+REPO_ROOT = Path(__file__).resolve().parents[1]
+PLUGIN = REPO_ROOT / "claude_plugins/user-docs"
+DOCUMENT_FLOW = PLUGIN / "commands/document_flow.md"
+PAGE_STANDARD = PLUGIN / "resources/page_standard.md"
+CONFIG_TEMPLATE = PLUGIN / "templates/config.md"
+CHECK_SCRIPT = PLUGIN / "scripts/check_manual.py"
+
+# Every config key document_flow reads by name.
+KEYS_READ_BY_DOCUMENT_FLOW = [
+    "Manual directory",
+    "Audiences",
+    "Flow map",
+    "Playwright MCP",
+    "Screenshot directory",
+    "Port finder",
+    "Dev server start",
+    "Dev server stop",
+    "Base URL",
+    "Screenshot prep",
+    "Image compressor",
+    "Image size limit (KB)",
+    "Data helper",
+    "Commit command",
+    "Idea folder",
+    "Idea standard",
+    "Upstream name",
+    "Upstream path",
+    "Bug classification",
+    "Page sources guide",
+]
+
+
+def template_keys() -> set[str]:
+    """Each `- Key:` line and each `## Section` heading of the template."""
+    text = CONFIG_TEMPLATE.read_text(encoding="utf-8")
+    pairs = re.findall(r"^(?:- ([^:\n]+):|## (\w+))", text, re.MULTILINE)
+    return {key or section for key, section in pairs}
+
+
+def command_text() -> str:
+    """The command with line wraps collapsed, so a phrase matches across them."""
+    return " ".join(DOCUMENT_FLOW.read_text(encoding="utf-8").split())
+
+
+def frontmatter(path: Path) -> str:
+    text = path.read_text(encoding="utf-8")
+    return text.split("---", 2)[1]
+
+
+def test_document_flow_names_each_browser_rule() -> None:
+    text = command_text()
+    assert "Playwright MCP" in text
+    assert "no other browser" in text
+    assert re.search(r"never\s+both", text)
+    assert "Bash" in text
+    assert re.search(
+        r"server start.*solo.*background|solo.*background.*server start",
+        text,
+        re.S | re.I,
+    )
+    assert re.search(r"pass(?:es)? paths?, never (?:file )?contents", text, re.I)
+    assert re.search(r"never pass `filename`|takes no `filename`", text)
+
+
+def test_document_flow_reads_only_keys_the_template_defines() -> None:
+    text = command_text()
+    template = template_keys()
+    for key in KEYS_READ_BY_DOCUMENT_FLOW:
+        assert key in template, key
+        assert key in text, key
+
+
+def test_document_flow_frontmatter_lists_no_mcp_tool() -> None:
+    header = frontmatter(DOCUMENT_FLOW)
+    assert "mcp__" not in header
+    assert re.search(r"allowed-tools:.*AskUserQuestion", header)
+
+
+def test_document_flow_points_at_the_shared_resources() -> None:
+    text = DOCUMENT_FLOW.read_text(encoding="utf-8")
+    assert "resources/page_standard.md" in text
+    assert "resources/flow_map.md" in text
+    # The page shape and the flow-map shape live in their resources only.
+    assert "## Who this is for" not in text
+    assert "- Seed:" not in text
+
+
+def test_document_flow_handles_hook_mode_and_bugs() -> None:
+    text = command_text()
+    assert "mode: hook" in text
+    assert "base-url=" in text
+    assert "changed:" in text
+    assert "Fix in: upstream" in text
+    assert "KEY|SECRET|TOKEN|PASSWORD|DATABASE_URL" in text
+    assert "never writes under `Upstream path`" in text
+
+
+def test_page_standard_names_every_front_matter_key_the_check_requires() -> None:
+    script = CHECK_SCRIPT.read_text(encoding="utf-8")
+    match = re.search(r"FRONT_MATTER_KEYS = \[(.*?)\]", script, re.S)
+    assert match
+    required = re.findall(r'"(\w+)"', match.group(1))
+    assert required
+    text = PAGE_STANDARD.read_text(encoding="utf-8")
+    for key in [*required, "part"]:
+        assert f"`{key}`" in text, key
+
+
+def test_page_standard_holds_the_shared_rules() -> None:
+    text = PAGE_STANDARD.read_text(encoding="utf-8")
+    for phrase in [
+        "Part N of M",
+        "What happens next",
+        "Page sources guide",
+        "Related pages",
+        "Result",
+        "Who this is for",
+        "Before you start",
+        "Vocabulary",
+        "<audience folder>",
+        "<reader-facing name>",
+        "Explaining a choice",
+        "kind: concept",
+        "# About <subject>",
+        "Several tasks on one page",
+        "Name the whole area that responds",
+    ]:
+        assert phrase in text, phrase
+
+
+def test_page_standard_example_puts_a_blank_line_above_the_caption() -> None:
+    text = PAGE_STANDARD.read_text(encoding="utf-8")
+    assert re.search(r"!\[[^\]]*\]\([^)]*\)\n\s*\n\s+\*As <reader-facing name>:", text)
+
+
+def test_document_flow_lists_choices_and_writes_concept_pages() -> None:
+    text = command_text()
+    assert "List every choice the flow makes" in text
+    assert "Write each choice section" in text
+    assert "`Concepts`" in text
+    assert "Outline the whole area that responds" in text
+    assert "<Manual directory>/reference/" in text
+    assert "reference/index.md" in text
+
+
+def test_page_standard_puts_concept_pages_in_reference() -> None:
+    text = " ".join(PAGE_STANDARD.read_text(encoding="utf-8").split())
+    assert "`<Manual directory>/reference/<page-slug>.md`" in text
+    assert "`## Reference` section" in text
+    assert "`reference/index.md`" in text
+
+
+UPDATE_USER_MANUAL = PLUGIN / "commands/update_user_manual.md"
+README = PLUGIN / "README.md"
+
+
+def hook_text() -> str:
+    """The hook command with line wraps collapsed, so a phrase matches across them."""
+    return " ".join(UPDATE_USER_MANUAL.read_text(encoding="utf-8").split())
+
+
+def test_update_user_manual_has_the_same_tools_as_document_flow() -> None:
+    assert frontmatter(UPDATE_USER_MANUAL).split("allowed-tools:")[1].strip() == (
+        frontmatter(DOCUMENT_FLOW).split("allowed-tools:")[1].strip()
+    )
+
+
+def test_update_user_manual_names_its_inputs_and_endings() -> None:
+    text = hook_text()
+    for phrase in ["spec-dir=", "todo-path=", "mode: hook", "no change"]:
+        assert phrase in text, phrase
+    for ending in ["status: failed", "status: needs-approval", "changed:"]:
+        assert ending in text, ending
+    assert "/user-docs:init" in text
+
+
+def test_update_user_manual_selects_by_diff_and_asks_when_unsure() -> None:
+    text = hook_text()
+    assert "Base branch" in text
+    assert "...HEAD --name-only" in text
+    assert "source_files" in text
+    assert "AskUserQuestion" in text
+    assert re.search(r"unanswered.*not re-run", text, re.I)
+    assert "kind: concept" in text
+
+
+def test_update_user_manual_writes_the_three_todo_lines() -> None:
+    text = hook_text()
+    assert "- [x] Refresh the manual flow <flow id> (affected by <file>)" in text
+    assert (
+        "- [ ] Decide whether <flow id> needs /user-docs:document_flow "
+        "(shares <file>)" in text
+    )
+    assert "- [ ] Document <flow> with /user-docs:document_flow" in text
+
+
+def test_update_user_manual_defers_to_document_flow() -> None:
+    text = hook_text()
+    assert "${CLAUDE_PLUGIN_ROOT}/commands/document_flow.md" in text
+    assert "user-manual-bugs-<spec name>" in text
+    assert "Commit command" in text
+    assert "Fix in: upstream" not in text
+
+
+def test_readme_counts_equal_the_files_on_disk() -> None:
+    text = README.read_text(encoding="utf-8")
+    for heading, folder in [
+        ("Commands", "commands"),
+        ("Resources", "resources"),
+        ("Scripts", "scripts"),
+        ("Templates", "templates"),
+    ]:
+        count = len([p for p in (PLUGIN / folder).iterdir() if p.is_file()])
+        assert f"### {heading} ({count})" in text, heading

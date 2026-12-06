@@ -1,0 +1,247 @@
+"""The user-docs plugin is loaded, permitted and configured in this repository."""
+
+from __future__ import annotations
+
+import json
+import re
+import subprocess
+from pathlib import Path
+
+import pytest
+
+pytestmark = pytest.mark.dev_tooling
+
+ROOT = Path(__file__).resolve().parents[1]
+USER_DOCS = ROOT / "claude_plugins/user-docs"
+SETTINGS = ROOT / ".claude/settings.json"
+CONFIG = ROOT / ".claude/user-docs/config.md"
+TEMPLATE = USER_DOCS / "templates/config.md"
+LOCAL_CONFIG_LINE = ".claude/user-docs/config.local.md"
+KEY_LINE = re.compile(r"^- ([^:|]+):", re.MULTILINE)
+
+
+def _settings() -> dict[str, object]:
+    settings: dict[str, object] = json.loads(SETTINGS.read_text())
+    return settings
+
+
+def _allow() -> list[str]:
+    permissions = _settings()["permissions"]
+    assert isinstance(permissions, dict)
+    allow = permissions["allow"]
+    assert isinstance(allow, list)
+    return allow
+
+
+def _template_keys() -> list[str]:
+    return KEY_LINE.findall(TEMPLATE.read_text())
+
+
+def test_launcher_has_exactly_one_user_docs_plugin_dir_line() -> None:
+    lines = [
+        line
+        for line in (ROOT / "claude.sh").read_text().splitlines()
+        if "--plugin-dir" in line
+        and line.rstrip(" \\").endswith('claude_plugins/user-docs"')
+    ]
+
+    assert len(lines) == 1
+
+
+def test_settings_enable_the_plugin_and_allow_its_skills() -> None:
+    enabled = _settings()["enabledPlugins"]
+
+    assert isinstance(enabled, dict)
+    assert enabled["user-docs"] is True
+    assert "Skill(user-docs:*)" in _allow()
+
+
+@pytest.mark.parametrize(
+    "script", sorted((USER_DOCS / "scripts").glob("*.sh")), ids=lambda p: p.name
+)
+def test_settings_allow_each_script_in_all_three_spellings(script: Path) -> None:
+    path = f"claude_plugins/user-docs/scripts/{script.name}"
+    allow = _allow()
+
+    assert f"Bash({path}:*)" in allow
+    assert f"Bash(bash {path}:*)" in allow
+    assert f"Bash(./{path}:*)" in allow
+
+
+def test_settings_hooks_match_main() -> None:
+    for ref in ("origin/main", "main"):
+        shown = subprocess.run(  # noqa: S603
+            ["git", "show", f"{ref}:.claude/settings.json"],  # noqa: S607
+            cwd=ROOT,
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        if shown.returncode == 0:
+            assert _settings()["hooks"] == json.loads(shown.stdout)["hooks"]
+            return
+    pytest.skip("neither origin/main nor main is available")
+
+
+def test_config_holds_every_template_key() -> None:
+    present = set(KEY_LINE.findall(CONFIG.read_text()))
+
+    assert set(_template_keys()) - present == set()
+
+
+def test_gitignore_lists_the_local_config() -> None:
+    lines = (ROOT / ".gitignore").read_text().splitlines()
+
+    assert LOCAL_CONFIG_LINE in lines
+
+
+INIT = ROOT / "claude_plugins/fls-dev/resources/init_steps.md"
+SDD_CONFIG = ROOT / ".claude/sdd/config.md"
+FLOW_MAP = ROOT / ".claude/user-docs/flows.md"
+UPSTREAM_KEYS = {"Upstream name", "Upstream path", "Bug classification"}
+PATH_KEYS = (
+    "Flow map",
+    "Page sources guide",
+    "Vocabulary",
+    "Idea standard",
+)
+EXPECTED_FLOWS = {
+    "continue-a-course": ["learner/continue-a-course.md"],
+    "message-a-learner": [
+        "educator/message-a-learner.md",
+        "learner/reply-to-a-message.md",
+    ],
+    "configure-messaging": [
+        "admin/choose-who-learners-can-message.md",
+        "learner/start-a-conversation.md",
+    ],
+    "read-a-learners-conversations": ["educator/read-a-learners-conversations.md"],
+    "shuffle-a-quiz": [
+        "author/shuffle-a-quiz.md",
+        "learner/take-a-shuffled-quiz.md",
+    ],
+    "draw-quiz-questions": [
+        "author/draw-quiz-questions-from-a-pool.md",
+        "learner/take-a-quiz-with-a-question-pool.md",
+    ],
+    "quiz-declaration": [
+        "author/require-a-quiz-declaration.md",
+        "learner/sign-a-quiz-declaration.md",
+    ],
+    "quiz-time-limit": [
+        "author/set-a-quiz-time-limit.md",
+        "learner/take-a-timed-quiz.md",
+    ],
+    "quiz-attempt-limits": [
+        "author/limit-quiz-attempts.md",
+        "learner/retake-a-quiz.md",
+    ],
+    "inactivity-auto-exit": [
+        "author/set-an-inactivity-rule.md",
+        "learner/stay-active-on-a-timed-page.md",
+        "admin/review-automatic-exits.md",
+    ],
+    "review-a-quiz-attempt": ["educator/review-a-quiz-attempt.md"],
+    "question-bank-access": [
+        "educator/give-access-to-quiz-questions.md",
+        "educator/view-quiz-questions.md",
+    ],
+    "force-delete-a-user": ["admin/force-delete-a-user.md"],
+    "publish-course-content": ["author/publish-course-content.md"],
+    "retire-content": [
+        "author/retire-course-content.md",
+        "educator/spot-retired-content.md",
+    ],
+}
+
+
+def _config_values() -> dict[str, str]:
+    values: dict[str, str] = {}
+    for line in CONFIG.read_text().splitlines():
+        match = re.match(r"^- ([^:|]+):[ \t]*(.*)$", line)
+        if match:
+            values[match.group(1)] = match.group(2).strip()
+    return values
+
+
+def _plugins_path(value: str) -> Path:
+    return ROOT / value.replace("<PLUGINS_ROOT>/", "")
+
+
+def test_every_non_upstream_key_is_filled_and_upstream_keys_are_blank() -> None:
+    values = _config_values()
+
+    blank = {key for key, value in values.items() if not value}
+    assert blank == UPSTREAM_KEYS
+
+
+@pytest.mark.parametrize("key", PATH_KEYS)
+def test_each_path_value_that_fls_fills_exists(key: str) -> None:
+    value = _config_values()[key]
+
+    assert value
+    assert _plugins_path(value).exists()
+
+
+def test_data_helper_guide_exists() -> None:
+    value = _config_values()["Data helper"]
+
+    assert _plugins_path(value.split("|")[1].strip()).is_file()
+
+
+def test_audiences_list_the_three_fls_audiences() -> None:
+    lines = [
+        line
+        for line in CONFIG.read_text().splitlines()
+        if re.match(r"^- (learner|educator|admin) \| ", line)
+    ]
+
+    assert [line.split(" | ")[:2] for line in lines] == [
+        ["- learner", "Learner"],
+        ["- educator", "Educator"],
+        ["- admin", "Administrator"],
+    ]
+
+
+def test_sdd_config_lists_the_user_manual_documentation_hook() -> None:
+    assert "- User manual: user-docs:update_user_manual" in (
+        SDD_CONFIG.read_text().splitlines()
+    )
+
+
+def test_init_command_names_every_template_key() -> None:
+    init = INIT.read_text()
+
+    missing = [key for key in _template_keys() if f"`{key}`" not in init]
+    assert missing == []
+
+
+def test_settings_allow_the_browser_mcp_prefix() -> None:
+    assert "mcp__plugin_ds_playwright__*" in _allow()
+
+
+def test_page_sources_guide_is_listed_in_the_readme() -> None:
+    readme = (ROOT / "claude_plugins/fls-dev/README.md").read_text()
+
+    assert "user_manual_page_sources" in readme
+
+
+def _flow_map() -> dict[str, list[str]]:
+    flows: dict[str, list[str]] = {}
+    current: str | None = None
+    for line in FLOW_MAP.read_text().splitlines():
+        heading = re.match(r"^## (\S+)\s*$", line)
+        if heading:
+            current = heading.group(1)
+            flows[current] = []
+        elif current and re.match(r"^\s+\d+\. .+->\s*(\S+)\s*$", line):
+            flows[current].append(line.rsplit("->", 1)[1].strip())
+    return flows
+
+
+def test_flow_map_holds_the_fls_flows_once_it_has_any() -> None:
+    flows = _flow_map()
+    if not flows:
+        pytest.skip("the flow map has no flow section yet")
+
+    assert flows == EXPECTED_FLOWS

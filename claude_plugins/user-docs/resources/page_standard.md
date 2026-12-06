@@ -1,0 +1,157 @@
+# Manual page standard
+
+Every manual page, `index.md` and audience index follows this file. Every example uses placeholders: replace each with the project's own value.
+
+The manual has two kinds of page. A **task page** walks the reader through a task, and a manual
+flow produces it. A **concept page** explains a subject that task pages rely on, and is written
+from the source. The reader should finish a page able to decide for themselves, wherever the
+task leaves a decision to them.
+
+## File location
+
+- A task page: `<Manual directory>/<audience folder>/<page-slug>.md`. The slug is kebab-case.
+- A concept page: `<Manual directory>/reference/<page-slug>.md`, whichever audiences use it. Each
+  concept page lives once, in `reference/`, never in an audience folder.
+- Images: `<Manual directory>/images/<folder>-<page-slug>-NN.png`, where `<folder>` is the
+  page's folder (`reference` for a concept page) and `NN` is the zero-padded step number. The compressor may have changed the extension, so link the file name
+  that exists.
+
+## Front matter
+
+Every page opens with YAML front matter holding these keys, in this order:
+
+| Key | Holds |
+| --- | --- |
+| `kind` | `concept`. Only on a concept page |
+| `flow` | The flow id from the flow map. Task pages only |
+| `audience` | The audience folder name. On a concept page, a list of every audience folder whose readers use the page, one `  - <audience folder>` line each |
+| `part` | `N of M`. Only in a flow with more than one acting audience |
+| `url_paths` | Each URL path the page visits, with ids written as `<id>`. Task pages only |
+| `source_files` | The files the page's statements were checked against |
+| `captured` | The short commit hash of the code the run saw |
+
+On a task page, `source_files` comes from the file named by `Page sources guide`. Read it, then
+list the files it points to for each path in `url_paths`, and add each file read to explain a
+choice. On a concept page, list each file the explanation was read from.
+
+## Task page shape, in order
+
+1. The front matter.
+2. `# How to <task>`, then one line on what the reader achieves.
+3. **Who this is for**: names the audience by its `<reader-facing name>`. When only some of that
+   audience can do the task, it also names the role or permission the task needs.
+4. **Before you start**: one link to each prerequisite page. Leave the section out when there
+   are none.
+5. The choice section, on a page where the reader chooses a value. See "Explaining a choice".
+6. Numbered steps. Each has one action and one screenshot. A step where nothing changes on
+   screen may skip the screenshot. The first step opens the screen the task starts on, from the
+   screen the reader sees after signing in, through the navigation they would use. In a part
+   after the first, the first step opens that screen from where the previous part left the
+   reader, or from the navigation when the reader arrives later.
+   A step done outside the browser, such as a file edit or a command, shows the file excerpt
+   or the command in a code block in place of the screenshot. A page with no browser step has
+   `url_paths: []`.
+7. **Result**: what the reader sees when the task is done.
+8. **Related pages**: three to five links.
+
+A step's image sits on its own line. Its italic caption sits on its own line under a blank line,
+and names the acting user. The blank line is what puts the caption below the image: without it
+the two render side by side.
+
+```markdown
+1. On the **<page name>** page, select **<control>**.
+
+   ![<what the image shows>](../images/<audience folder>-<page-slug>-01.png)
+
+   *As <reader-facing name>: <what the reader sees>.*
+```
+
+### Several tasks on one page
+
+One audience's closely related tasks on the same screens share a page, such as starting a thing
+and answering one. The title names the broad task. Each task gets its own `##` heading, written
+as the task, with its own numbered steps. Step images still number through the page.
+
+A task with several ways in lists each way, shortest first, and says when each one suits.
+
+## Explaining a choice
+
+A step that asks the reader to pick a value is a choice. The page explains every choice before
+its steps, in a section headed for what is chosen, such as `## What the settings mean`.
+
+- **Each option.** Say what it allows or prevents, for whom, and when a reader would pick it. A
+  table suits a list of options.
+- **Each term on the screen.** Explain a term where it first appears. A value that stands for
+  another value, such as an inherited or default one, says where the value comes from, level by
+  level in order, and what it is when nobody has set anything.
+- **What the choice leaves alone.** Say what stays possible or impossible whichever option the
+  reader picks.
+- **The meaning comes from the source.** Read the files that decide what each option does. The
+  screen shows the label, and seldom the effect.
+- **Steps say "choose".** The step names the control and tells the reader to choose. The value
+  the run picked appears as an example, marked as one: "This example chooses **<value>**, which
+  <effect>."
+- **A long explanation gets a concept page.** When a subject needs more than a short table, or
+  several pages need it, link its concept page instead of repeating it.
+
+## Concept page shape, in order
+
+1. The front matter, with `kind: concept`.
+2. `# About <subject>`, then one line on what the reader will understand.
+3. **Who this is for**: names each audience in `audience` by its `<reader-facing name>`, and
+   what each uses the page for.
+4. The explanation, under headings that name what they explain. Use a table for a set of
+   options, roles or levels: one row each, with what it allows.
+5. **Related pages**: the task pages that rely on this page.
+
+A concept page has no steps. A screenshot is optional, and follows the image and caption layout
+above.
+
+## Writing rules
+
+- Write in the second person, active voice, with imperative steps.
+- Say where before what: "On the **<page name>** page, select **<control>**."
+- Put UI labels in bold, exactly as the screen shows them. Name icons in words.
+- Name the whole area that responds. When a card or row is the link, the step says to select the
+  card or row. It also names any control inside that goes somewhere else, and where.
+- Keep sentences to about 20 words or fewer. Never use "simply" or "just".
+- Keep URL paths, HTTP codes and model or code names out of the body. They belong in the front
+  matter only. A key, flag or command the reader types outside the browser is their on-screen
+  label: put it in code formatting in the body.
+- Use the terms in the files named by `Vocabulary`. Where two terms compete, the vocabulary wins.
+- Let the step text carry the whole instruction. Nothing may depend on the image.
+- Write alt text under 155 characters that says what the image shows. Never begin with
+  "Image of".
+- Link the page written for the reader's own audience. A page for one audience links another
+  audience's page only for what that other audience does. Any page may link a concept page in
+  `reference/`.
+
+## Flows with more than one acting audience
+
+A flow gives each acting audience its own page, in the order things happen.
+
+- Each page opens, straight after the intro line, with "Part N of M" and links the previous and
+  next parts.
+- Each page ends with a "What happens next" line that links the other audience's page.
+- The `part` front-matter key holds `N of M` on each of them.
+
+## Index rules
+
+- `index.md` holds a heading, a short intro and one link per audience index, using the
+  reader-facing name, then a last link, **Reference**, to `reference/index.md`.
+- Each audience index holds a heading, a short intro and one line per task page: the page title
+  as a link, then a one-line summary. Order the lines the way a new user needs them, first tasks
+  first. Below them, a `## Reference` section lists, in the same shape, each concept page whose
+  `audience` names that audience.
+- `reference/index.md` holds a heading, a short intro and one line per concept page, in the same
+  shape.
+- A new `index.md`, audience index or `reference/index.md` starts with the heading and intro only.
+- Every task page must be listed in its audience index, every concept page in
+  `reference/index.md` and in the index of each audience it names, and every index in `index.md`.
+
+## Refresh rule
+
+When the page already exists, rewrite it from the new run. Keep each existing sentence that still
+matches the screen and this standard, word for word. Replace a sentence only when it no longer
+matches. Update the images, and delete an image the page no longer links. The git diff is the
+only record of what changed.

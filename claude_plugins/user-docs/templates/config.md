@@ -1,0 +1,45 @@
+# user-docs config
+
+<!-- This project's values. `resources/config_keys.md` in the user-docs plugin says what each key
+     means. A `config.local.md` beside this file wins over it, key by key. -->
+
+## Manual
+
+- Manual directory:
+- Flow map: .claude/user-docs/flows.md
+- Base branch:
+- Vocabulary:
+
+## Audiences
+
+## Browser and server
+
+- Playwright MCP:
+- Screenshot directory:
+- Port finder:
+- Dev server start:
+- Dev server stop:
+- Base URL:
+- Screenshot prep:
+
+## Images
+
+- Image compressor:
+- Image size limit (KB):
+
+## Project guides
+
+- Data helper:
+- Page sources guide:
+
+## Commits and ideas
+
+- Commit command:
+- Idea folder:
+- Idea standard:
+
+## Upstream
+
+- Upstream name:
+- Upstream path:
+- Bug classification:

@@ -97,6 +97,7 @@ All plugins in `claude_plugins/` are generic except `fls-dev`: FLS names, paths 
 - `xpkg`: code that lives in an extracted package
 - `productivity`: writing prose or agent docs
 - `plugin-base`: initialising or writing a plugin
+- `user-docs`: the user manual, written by driving flows in the browser
 
 ## Extracted packages
 

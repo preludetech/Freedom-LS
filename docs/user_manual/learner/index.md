@@ -1,0 +1,11 @@
+# Learner
+
+Pages for people taking courses: finding their courses, working through content, tracking progress and messaging.
+
+- [How to continue a course](continue-a-course.md): Pick up a course where you left off and work through its topics in order.
+- [How to take a shuffled quiz](take-a-shuffled-quiz.md): Take a quiz whose pages, questions and answer options come in an order of their own for each attempt.
+- [How to take a quiz with a question pool](take-a-quiz-with-a-question-pool.md): Take a quiz that picks its questions from a larger set, so each attempt can ask different questions.
+- [How to sign a quiz declaration](sign-a-quiz-declaration.md): Sign the declaration some quizzes ask for, so you can start the attempt.
+- [How to take a timed quiz](take-a-timed-quiz.md): Take a quiz that has a time limit, and know what happens when the time runs out.
+- [How to start a conversation](start-a-conversation.md): Send a message to one of your educators, or to another learner when your cohort allows it.
+- [How to reply to a message](reply-to-a-message.md): Read a new message from an educator and send your reply.

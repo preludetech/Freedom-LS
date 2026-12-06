@@ -1,0 +1,12 @@
+# Course author
+
+Pages for people who write and publish course content: quiz settings, presence rules and publishing or retiring content.
+
+- [How to shuffle a quiz](shuffle-a-quiz.md): Give each learner, and each re-sit, the quiz's pages, questions and answer options in a new order.
+- [How to draw quiz questions from a pool](draw-quiz-questions-from-a-pool.md): Write more questions than a quiz page asks, so each attempt gets its own set and a re-sit asks different questions.
+- [How to require a quiz declaration](require-a-quiz-declaration.md): Make learners sign a declaration, in their own typed name, before every attempt at a quiz.
+- [How to set a quiz time limit](set-a-quiz-time-limit.md): Give a quiz a time limit, so each attempt ends and is marked when the time runs out.
+
+## Reference
+
+- [About quiz attempt records](../reference/about-quiz-attempt-records.md): Understand what the learning system keeps about every quiz attempt, and where you can read it, so you can answer an auditor's question about who sat what.
