@@ -1,7 +1,7 @@
 ---
 flow: configure-messaging
 audience: learner
-part: 2 of 3
+part: 2 of 2
 url_paths:
   - /messages/
   - /messages/new/
@@ -24,15 +24,14 @@ source_files:
   - freedom_ls/base/templates/cotton/page.html
   - freedom_ls/base/templates/cotton/button.html
   - freedom_ls/base/templates/_base.html
-captured: 4710bee30
+captured: f76f80974
 ---
 
 # How to start a conversation
 
 Send a message to one of your educators, or to another learner when your cohort allows it.
 
-Part 2 of 3. Previous: [How to choose who learners can message](../admin/choose-who-learners-can-message.md).
-Next: [How to reply to a learner](../educator/reply-to-a-learner.md).
+Part 2 of 2. Previous: [How to choose who learners can message](../admin/choose-who-learners-can-message.md).
 
 ## Who this is for
 
@@ -43,22 +42,26 @@ Learner
 1. On the **Messages** page, select **New message**.
 
    ![The Messages page with two conversations listed on the left. The New message button beside the Messages heading is outlined.](../images/learner-start-a-conversation-01.png)
+
    *As Learner: your conversations are listed on the left, newest first.*
 
 2. In the **New message** pane, select the person you want to message. To find someone, type their
    name in **To**.
 
    ![The New message pane listing people under Cohort admin, Cohort viewer and a course title. Eve Educator is outlined.](../images/learner-start-a-conversation-02.png)
+
    *As Learner: the list holds only the people you are allowed to message, grouped by how you know them.*
 
 3. Type your message in the box at the bottom, then select **Send**.
 
    ![A conversation with Eve Educator. A message is typed in the box at the bottom and the Send button is outlined.](../images/learner-start-a-conversation-03.png)
+
    *As Learner: if you have messaged this person before, your earlier messages show above the box.*
 
 4. Check that your message shows at the bottom of the conversation.
 
    ![The conversation with the new message outlined at the bottom, and Eve Educator marked Just now in the list.](../images/learner-start-a-conversation-04.png)
+
    *As Learner: your message sits on the right, and the conversation moves to the top of your list.*
 
 ## Result
@@ -71,12 +74,13 @@ messaging to them. You can still reply to any educator who messages you.
 
 ## What happens next
 
-Your educator reads your message and replies: [How to reply to a learner](../educator/reply-to-a-learner.md).
+Your educator reads your message and replies from their own messages: [How to message a learner](../educator/message-a-learner.md).
+When the reply arrives, see [How to reply to a message](reply-to-a-message.md).
 
 ## Related pages
 
 - [How to choose who learners can message](../admin/choose-who-learners-can-message.md)
-- [How to reply to a learner](../educator/reply-to-a-learner.md)
+- [How to reply to a message](reply-to-a-message.md)
 - [How to continue a course](continue-a-course.md)
 - [Learner pages](index.md)
 - [User manual](../index.md)
