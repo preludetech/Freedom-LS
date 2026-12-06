@@ -24,6 +24,7 @@ Checklist for taking this spec from idea to merged PR. Commands tick their own i
 - [x] (cmd) Run `/user-docs:document_flow message-a-learner`: `educator/message-a-learner.md` covers starting a conversation and replying, and replaces `educator/reply-to-a-learner.md`
 - [x] (cmd) Run `/user-docs:document_flow read-a-learners-conversations`: `educator/read-a-learners-conversations.md` shows how organisation and site admins read a learner's conversations
 - [x] (cmd) Confirm `claude_plugins/user-docs/scripts/check_manual.sh docs/user_manual` prints nothing
+- [x] (cmd) Concept pages live once in `reference/`, each listed under `## Reference` in the index of every audience its front matter names; `check_manual` enforces it, and the two About pages moved there
 - [ ] (user) Delete the stale untracked `freedom_ls/panel_framework/` (an old built `reference.css`; main moved the panel framework into the `django-panel-framework` package). The remote full test run refuses to start while it is there
 - [ ] (user) Review the user-docs init rewrite done during the rebase onto main (commit 069556129): it now runs `/plugin-base:init` with `templates/` and `resources/init_steps.md` instead of editing the launcher
 
