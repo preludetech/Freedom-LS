@@ -65,6 +65,8 @@
 - Actors:
   1. author -> author/draw-quiz-questions-from-a-pool.md
   2. ana -> learner/take-a-quiz-with-a-question-pool.md
+- Concepts:
+  - reference/about-quiz-attempt-records.md | what a quiz attempt keeps
 
 ## quiz-declaration
 
