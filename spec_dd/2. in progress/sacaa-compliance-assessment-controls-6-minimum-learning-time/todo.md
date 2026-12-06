@@ -21,6 +21,7 @@ Checklist for taking this spec from idea to merged PR. Commands tick their own i
 - [ ] (user) Review the code and the QA report
 - [x] (user) Review the create-cohort footer test change in commit 50f218610: it now measures at 320px after the sheet settles, because at 375px the settled footer fits on one row and the old pass was a mid-slide accident; keep it, or change the dialog so the footer wraps at 375px
 - [x] (user) Decide whether learner durations of a minute or more should also show seconds (an 88 s minimum reads 'You have 1 minute of 1 minute' while 13 s are still left), then change learning_duration_text and its presenceClock mirror to match
+- [ ] (user) Decide how to rebase onto main: main's 4b7012ebe moved the per-course sections (completed items, quiz results) out of the Learner Courses tab onto a new learner course page, and batch 8 (03275c410) adds the per-topic "Learning time" list to that section. Choose where the list goes (the learner course page is the likely place) and whether recorded learning time alone makes the course name a link (main's `has_reportable_activity`); then re-run `/sdd:document`
 
 ## 4. Documentation and pull request
 
