@@ -66,6 +66,7 @@ Priority: 🔴 High · 🟠 Medium · 🟡 Low · ⚪ Priority not set
 - ⚪ Priority not set · `learner-interface-features-5-protected-video` (Learner interface features)
 - ⚪ Priority not set · `learner-interface-features-6-revision-dashboard` (Learner interface features)
 - ⚪ Priority not set · `demo-cohorts-seed-command` (Tooling and operations)
+- ⚪ Priority not set · `qa-delete-all-courses-command` (Tooling and operations)
 
 ### Waiting on a collision
 
@@ -95,11 +96,12 @@ Developer tooling, deployment and downstream fixes.
 - `audit-log-describe-test-flake` — **ready** — Find and fix why the audit-log describe test fails in loaded full runs but passes alone.
 - `dev-site-bootstrap-command` — **ready** — A development command that creates the forced-name dev Site and a verified dev superuser.
 - `demo-cohorts-seed-command` — **ready** — A development command that fills a site with deterministic demo cohorts and learners for demos.
+- `qa-delete-all-courses-command` — **ready** — A `qa_*` command that deletes every course and its content on every site, for clean-slate QA.
 
 ![Tooling and operations](roadmap_diagrams/tooling-and-operations.svg)
 
 **Notes**
-- `housekeeping-sentry-cron-checkin`, `forced-site-name-for-host-based-site-lookup`, `dev-site-bootstrap-command` and `demo-cohorts-seed-command` are pull-ins from First-Class-LMS.
+- `housekeeping-sentry-cron-checkin`, `forced-site-name-for-host-based-site-lookup`, `dev-site-bootstrap-command`, `demo-cohorts-seed-command` and `qa-delete-all-courses-command` are pull-ins from First-Class-LMS.
 
 ## SACAA compliance
 
