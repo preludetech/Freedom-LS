@@ -507,3 +507,54 @@ def test_the_current_runs_page_after_a_restart_leaves_out_the_earlier_runs_attem
     )
 
     assert not document.cssselect("table a[aria-label='Attempt 1 of Unit quiz']")
+
+
+def test_an_earlier_runs_page_names_its_run_and_carries_the_earlier_run_badge(
+    logged_in_client: Callable[[User], Client],
+) -> None:
+    """An earlier run's page used to look the same as the current run's."""
+    course = CourseFactory(title="Algebra")
+    earlier = earlier_run_record(cohort=False, course=course)
+    organisation = earlier.learner.organisation
+
+    document = _page(
+        _admin_client(organisation, logged_in_client), organisation, earlier
+    )
+
+    figures = _text(document.cssselect("main")[0])
+    assert "Earlier run" in figures
+    assert "Run 1" in figures
+
+
+def test_the_current_run_after_a_restart_names_its_run_without_the_earlier_run_badge(
+    logged_in_client: Callable[[User], Client],
+) -> None:
+    course = CourseFactory(title="Algebra")
+    earlier = earlier_run_record(cohort=False, course=course)
+    organisation = earlier.learner.organisation
+    current = CourseProgress.objects.exclude(pk=earlier.pk).get(
+        learner=earlier.learner, course=course
+    )
+
+    document = _page(
+        _admin_client(organisation, logged_in_client), organisation, current
+    )
+
+    figures = _text(document.cssselect("main")[0])
+    assert "Run 2" in figures
+    assert "Earlier run" not in figures
+
+
+def test_a_single_run_page_shows_no_run_text_and_no_earlier_run_badge(
+    logged_in_client: Callable[[User], Client],
+) -> None:
+    organisation = OrganisationFactory()
+    record = _record(_learner(organisation))
+
+    document = _page(
+        _admin_client(organisation, logged_in_client), organisation, record
+    )
+
+    figures = _text(document.cssselect("main")[0])
+    assert "Run 1" not in figures
+    assert "Earlier run" not in figures
