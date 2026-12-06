@@ -27,8 +27,8 @@ Checklist for taking this spec from idea to merged PR. Commands tick their own i
 
 ## 4. Documentation and pull request
 
-- [ ] (cmd) Run `/sdd:document` to run the project's documentation hooks
-- [ ] (cmd) In `claude_plugins/fls-dev/skills/domain-glossary/SKILL.md`, add rows for disturbance rule, effective disturbance rule, disturbance and away (the away row says it is not an auto exit), and extend the **interaction** row to say the clock is also stamped on the course form attempt, from the spec's 'Documentation and downstream' section
+- [x] (cmd) Run `/sdd:document` to run the project's documentation hooks
+- [x] (cmd) In `claude_plugins/fls-dev/skills/domain-glossary/SKILL.md`, add rows for disturbance rule, effective disturbance rule, disturbance and away (the away row says it is not an auto exit), and extend the **interaction** row to say the clock is also stamped on the course form attempt, from the spec's 'Documentation and downstream' section
 - [ ] (cmd) Run `/sdd:make_pr_quickly` to open the pull request
 
 ## 5. Cleanup
