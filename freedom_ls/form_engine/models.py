@@ -1098,12 +1098,13 @@ class FormProgress(SiteAwareModel):
         time_up_lead: timedelta = timedelta(0),
         disturbance_kind: DisturbanceKind | None = None,
         disturbed_at: datetime | None = None,
-    ) -> None:
+    ) -> bool:
         """Finish the sitting: keep only the answers it was asked, record what it
-        was asked, score it, record why it ended, then tell the apps above.
+        was asked, score it, record why it ended, then tell the apps above. True
+        when this call completed it, for whatever reason it ended up recorded.
 
         Idempotent and safe under concurrency: the first completion wins and a
-        later one changes nothing and sends no signal.
+        later one changes nothing, sends no signal and returns False.
 
         A `time_expired` completion is refused, and the sitting stays open, unless
         its time has run out by the form's limit as it is now. `time_up_lead` is
@@ -1132,7 +1133,7 @@ class FormProgress(SiteAwareModel):
                 from_queryset=FormProgress._base_manager.select_for_update(of=("self",))
             )
             if self.completed_time:
-                return
+                return False
             now = timezone.now()
             expiry = self.expires_at()
             if disturbed_at is not None:
@@ -1151,7 +1152,7 @@ class FormProgress(SiteAwareModel):
             ):
                 # The caller judged a copy read before the lock. The limit has
                 # since been removed or raised, so the sitting stays open.
-                return
+                return False
             ensure_served_paper(self)
             path = current_path(self)
             # Only this form's own off-path questions: an answer whose question
@@ -1192,19 +1193,20 @@ class FormProgress(SiteAwareModel):
         form_attempt_completed.send(
             sender=type(self), user=self.user, form=self.form, attempt=self
         )
+        return True
 
     def complete_disturbed(
         self, kind: DisturbanceKind, at: datetime, outcome: Disturbance
     ) -> bool:
-        """Complete the sitting because the learner left it. True when the sitting
-        is now completed for that disturbance reason."""
+        """Complete the sitting because the learner left it. True when this call
+        ended the sitting: for the disturbance, or as time-expired when the
+        limit ran out before the learner left."""
         reason = (
             CompletionReason.DISTURBED_FAIL
             if outcome == Disturbance.AUTO_FAIL
             else CompletionReason.DISTURBED_MARK
         )
-        self.complete(reason, disturbance_kind=kind, disturbed_at=at)
-        return self.completed_time is not None and self.completion_reason == reason
+        return self.complete(reason, disturbance_kind=kind, disturbed_at=at)
 
     def complete_if_expired(self, now: datetime) -> bool:
         """Complete the sitting as time-expired if its time has run out, saving

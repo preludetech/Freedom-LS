@@ -8,10 +8,13 @@ from typing import TYPE_CHECKING, NamedTuple
 
 import sentry_sdk
 
+from django.core.exceptions import ObjectDoesNotExist
+from django.db import DatabaseError
 from django.db.models import (
     DateTimeField,
     ExpressionWrapper,
     F,
+    Q,
     QuerySet,
     Value,
 )
@@ -19,7 +22,7 @@ from django.db.models.functions import Coalesce
 from django.utils import timezone
 
 from freedom_ls.deadlines.queries import latest_pause_start
-from freedom_ls.form_engine.enums import DisturbanceKind
+from freedom_ls.form_engine.enums import Disturbance, DisturbanceKind, FormStrategy
 from freedom_ls.learner_interface.presence import disturbance_rule_for
 from freedom_ls.learner_progress.disturbance import (
     DisturbanceRule,
@@ -66,22 +69,32 @@ def _complete_each(
             rule = _rule_for(attempt)
             if rule is not None and complete(attempt, rule):
                 completed += 1
-        except Exception as exc:
+        except (DatabaseError, ObjectDoesNotExist, ValueError) as exc:
             sentry_sdk.capture_exception(exc)
             failed += 1
     return completed, failed
 
 
 def disturb_open_sittings_on_logout(user: User, now: datetime) -> None:
+    def complete_on_logout(attempt: CourseFormAttempt, rule: DisturbanceRule) -> bool:
+        spared_before = latest_pause_start(attempt.course_progress)
+        if pause_spared(attempt, spared_before):
+            return False
+        # A learner who had already left before the sweep noticed left then, not
+        # at the sign-out: the record and the retry wait start from that instant.
+        left_at = away_at(attempt, now, spared_before=spared_before)
+        if left_at is not None:
+            return attempt.form_progress.complete_disturbed(
+                DisturbanceKind.AWAY, left_at, rule.outcome
+            )
+        return attempt.form_progress.complete_disturbed(
+            DisturbanceKind.LOGOUT, now, rule.outcome
+        )
+
     # The base manager: the receiver also runs for logouts outside a learner page.
     _complete_each(
         CourseFormAttempt._base_manager.filter(form_progress__user=user),
-        lambda attempt, rule: (
-            not pause_spared(attempt, latest_pause_start(attempt.course_progress))
-            and attempt.form_progress.complete_disturbed(
-                DisturbanceKind.LOGOUT, now, rule.outcome
-            )
-        ),
+        complete_on_logout,
     )
 
 
@@ -92,9 +105,17 @@ class DisturbedSittingSweep(NamedTuple):
 
 def _possibly_away(now: datetime) -> QuerySet[CourseFormAttempt]:
     # Coarse on purpose: the tolerance and the pause rule are applied per row by
-    # away_at, so they have one definition.
+    # away_at, so they have one definition. Narrowed to quizzes a disturbance
+    # can end: the others never complete here and would be re-read every run.
     return (
-        CourseFormAttempt._base_manager.filter(presence_timeout_seconds__isnull=False)
+        CourseFormAttempt._base_manager.filter(
+            presence_timeout_seconds__isnull=False,
+            form_progress__form__strategy=FormStrategy.QUIZ,
+        )
+        .filter(
+            ~Q(form_progress__form__disturbance=Disturbance.NONE)
+            | Q(form_progress__form__submit_on_exit=True)
+        )
         .annotate(
             lapse=ExpressionWrapper(
                 Coalesce("last_interaction_at", "form_progress__start_time")

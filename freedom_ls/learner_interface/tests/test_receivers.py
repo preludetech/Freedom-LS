@@ -120,7 +120,7 @@ def test_a_failing_sitting_is_reported_and_does_not_stop_the_others_or_the_logou
 
     def fail_for_one(self, *args, **kwargs):
         if self.pk == failing.pk:
-            raise RuntimeError("malformed quiz")
+            raise ValueError("malformed quiz")
         return real(self, *args, **kwargs)
 
     client = Client()
@@ -174,3 +174,25 @@ def test_signing_out_ends_a_sitting_touched_after_a_pause_began(
 
     sitting.refresh_from_db()
     assert sitting.completion_reason == CompletionReason.DISTURBED_FAIL
+
+
+@pytest.mark.django_db
+def test_signing_out_records_a_sitting_already_left_as_away_when_it_was_left(
+    mock_site_context,
+) -> None:
+    """The sweep had not yet caught the learner leaving: the sitting ended when
+    they left, not when they later signed out."""
+    user = UserFactory()
+    sitting = _open_sitting(user)
+    left_at = NOW - timedelta(minutes=10)
+    CourseFormAttempt._base_manager.filter(form_progress=sitting).update(
+        last_interaction_at=left_at, presence_timeout_seconds=150
+    )
+
+    _sign_out(user)
+
+    sitting.refresh_from_db()
+    assert (sitting.disturbance_kind, sitting.disturbed_at) == (
+        DisturbanceKind.AWAY,
+        left_at + timedelta(seconds=150),
+    )

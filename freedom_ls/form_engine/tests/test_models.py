@@ -2281,8 +2281,8 @@ LEFT_AT = START + timedelta(minutes=10)
 
 @pytest.mark.django_db
 def test_a_disturbance_before_the_expiry_records_reason_kind_and_instant(
-    mock_site_context,
-):
+    mock_site_context: Site,
+) -> None:
     sitting = _timed_sitting()
 
     with time_machine.travel(LEFT_AT + timedelta(minutes=1), tick=False):
@@ -2309,26 +2309,29 @@ def test_a_disturbance_before_the_expiry_records_reason_kind_and_instant(
     "left_at", [EXPIRY, EXPIRY + timedelta(minutes=5)], ids=["at", "after"]
 )
 def test_a_disturbance_no_earlier_than_the_expiry_records_the_time_running_out(
-    mock_site_context, left_at
-):
+    mock_site_context: Site, left_at: datetime
+) -> None:
     sitting = _timed_sitting()
 
     with time_machine.travel(EXPIRY + timedelta(hours=1), tick=False):
-        sitting.complete_disturbed(
+        ended = sitting.complete_disturbed(
             DisturbanceKind.LOGOUT, left_at, Disturbance.AUTO_FAIL
         )
 
     sitting.refresh_from_db()
     assert (
+        ended,
         sitting.completion_reason,
         sitting.completed_time,
         sitting.disturbance_kind,
         sitting.disturbed_at,
-    ) == (CompletionReason.TIME_EXPIRED, EXPIRY, None, None)
+    ) == (True, CompletionReason.TIME_EXPIRED, EXPIRY, None, None)
 
 
 @pytest.mark.django_db
-def test_a_disturbance_instant_in_the_future_is_stored_as_now(mock_site_context):
+def test_a_disturbance_instant_in_the_future_is_stored_as_now(
+    mock_site_context: Site,
+) -> None:
     sitting = _timed_sitting()
     now = LEFT_AT
 
@@ -2348,7 +2351,7 @@ def test_a_disturbance_instant_in_the_future_is_stored_as_now(mock_site_context)
 
 
 @pytest.mark.django_db
-def test_a_second_disturbance_changes_nothing(mock_site_context):
+def test_a_second_disturbance_changes_nothing(mock_site_context: Site) -> None:
     sitting = _timed_sitting()
     with time_machine.travel(LEFT_AT + timedelta(minutes=2), tick=False):
         sitting.complete_disturbed(
@@ -2379,8 +2382,11 @@ def test_a_second_disturbance_changes_nothing(mock_site_context):
     ids=["no-instant", "no-kind", "other-reason", "no-pair"],
 )
 def test_a_disturbance_completion_with_a_mismatched_pair_is_refused(
-    mock_site_context, reason, kind, at
-):
+    mock_site_context: Site,
+    reason: CompletionReason,
+    kind: DisturbanceKind | None,
+    at: datetime | None,
+) -> None:
     sitting = _timed_sitting()
 
     with pytest.raises(ValueError, match="disturbance"):
@@ -2389,8 +2395,8 @@ def test_a_disturbance_completion_with_a_mismatched_pair_is_refused(
 
 @pytest.mark.django_db
 def test_a_disturbed_fail_stores_zero_of_the_max_score_and_keeps_the_answers(
-    two_question_quiz,
-):
+    two_question_quiz: TwoQuestionQuiz,
+) -> None:
     progress = two_question_quiz.progress
 
     progress.complete_disturbed(
@@ -2406,7 +2412,9 @@ def test_a_disturbed_fail_stores_zero_of_the_max_score_and_keeps_the_answers(
 
 
 @pytest.mark.django_db
-def test_a_disturbed_mark_scores_the_saved_answers_only(two_question_quiz):
+def test_a_disturbed_mark_scores_the_saved_answers_only(
+    two_question_quiz: TwoQuestionQuiz,
+) -> None:
     progress = two_question_quiz.progress
 
     progress.complete_disturbed(

@@ -1323,11 +1323,13 @@ def validate_disturbance_placements(
 
 
 def disturbance_warnings(all_parsed: Sequence[BaseBaseContentModel]) -> list[str]:
-    """One line per quiz that sets disturbance: none beside submit_on_exit. An omitted
+    """One line per quiz that sets disturbance: none beside submit_on_exit. The
+    alias still applies there, which the author may not expect. An omitted
     disturbance is the default and draws nothing."""
     return [
-        f"{item.file_path}: submit_on_exit is deprecated on quizzes and disturbance: "
-        "none overrides it; remove one"
+        f"{item.file_path}: submit_on_exit is deprecated on quizzes and still ends "
+        "the sitting as auto_mark; remove it, or set disturbance to auto_fail or "
+        "auto_mark"
         for item in all_parsed
         if isinstance(item, Form)
         and item.strategy == FormStrategy.QUIZ

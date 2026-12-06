@@ -30,6 +30,14 @@ Checklist for taking this spec from idea to merged PR. Commands tick their own i
 - [x] (cmd) Run `/sdd:document` to run the project's documentation hooks
 - [x] (cmd) In `claude_plugins/fls-dev/skills/domain-glossary/SKILL.md`, add rows for disturbance rule, effective disturbance rule, disturbance and away (the away row says it is not an auto exit), and extend the **interaction** row to say the clock is also stamped on the course form attempt, from the spec's 'Documentation and downstream' section
 - [x] (cmd) Run `/sdd:make_pr_quickly` to open the pull request
+- [x] (cmd) PR 305 review: an auto exit spares a pause-spared sitting (`_end_ruled_sitting` checks `pause_spared`)
+- [x] (cmd) PR 305 review: the `disturbance: none` + `submit_on_exit` warning says the alias still ends the sitting as auto_mark (both validators, form-files.md, spec)
+- [x] (cmd) PR 305 review: `perform_auto_exit` logs out after its transaction commits
+- [x] (cmd) PR 305 review: the disturbance sweep queries only ruled quizzes
+- [x] (cmd) PR 305 review: `complete_disturbed` reports an ended attempt when the time limit ran out first
+- [x] (cmd) PR 305 review: logout records a sitting the learner had already left as `away` at its away instant (spec updated)
+- [x] (cmd) PR 305 review: `_complete_each` catches specific exception types
+- [x] (cmd) PR 305 review: type hints on the new disturbance tests in form_engine/tests/test_models.py
 
 ## 5. Cleanup
 

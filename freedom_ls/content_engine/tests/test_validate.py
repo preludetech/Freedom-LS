@@ -3233,3 +3233,21 @@ def test_disturbance_none_warns_only_beside_submit_on_exit(
     )
 
     assert bool(disturbance_warnings(_parse_all(tmp_path))) is warns
+
+
+def test_the_disturbance_none_warning_says_submit_on_exit_still_applies(
+    tmp_path: Path,
+) -> None:
+    _write_widget_file(
+        tmp_path / "quiz" / "form.md",
+        "---\ncontent_type: FORM\ntitle: Quiz\nstrategy: QUIZ\n"
+        "quiz_show_incorrect: true\nquiz_pass_percentage: 70\n"
+        "disturbance: none\nsubmit_on_exit: true\n---\n",
+    )
+
+    (warning,) = disturbance_warnings(_parse_all(tmp_path))
+
+    assert warning.endswith(
+        "submit_on_exit is deprecated on quizzes and still ends the sitting as "
+        "auto_mark; remove it, or set disturbance to auto_fail or auto_mark"
+    )

@@ -17,9 +17,10 @@ from freedom_ls.form_engine.enums import (
     FormStrategy,
 )
 from freedom_ls.form_engine.factories import FormFactory
-from freedom_ls.form_engine.models import FormProgress
+from freedom_ls.form_engine.models import Form, FormProgress
 from freedom_ls.learner_interface.disturbance import (
     DisturbedSittingSweep,
+    _possibly_away,
     complete_disturbed_sittings,
 )
 from freedom_ls.learner_progress.factories import (
@@ -142,7 +143,7 @@ def test_a_failing_sitting_is_reported_counted_and_does_not_stop_the_next(
 
     def fail_for_one(self, *args, **kwargs):
         if self.pk == failing.form_progress_id:
-            raise RuntimeError("malformed quiz")
+            raise ValueError("malformed quiz")
         return real(self, *args, **kwargs)
 
     with (
@@ -161,3 +162,30 @@ def test_a_failing_sitting_is_reported_counted_and_does_not_stop_the_next(
         CompletionReason.DISTURBED_FAIL,
         1,
     )
+
+
+@pytest.mark.django_db
+@time_machine.travel(NOW, tick=False)
+@pytest.mark.parametrize(
+    ("form_fields", "read"),
+    [
+        pytest.param({"disturbance": Disturbance.AUTO_FAIL}, True, id="ruled"),
+        pytest.param(
+            {"disturbance": Disturbance.NONE, "submit_on_exit": True},
+            True,
+            id="alias",
+        ),
+        pytest.param(
+            {"disturbance": Disturbance.NONE, "submit_on_exit": False},
+            False,
+            id="save-on-exit",
+        ),
+    ],
+)
+def test_the_sweep_reads_only_quizzes_a_disturbance_can_end(
+    mock_site_context, form_fields: dict[str, object], read: bool
+) -> None:
+    attempt = _away_sitting()
+    Form._base_manager.filter(pk=attempt.form_progress.form_id).update(**form_fields)
+
+    assert _possibly_away(NOW).filter(pk=attempt.pk).exists() is read

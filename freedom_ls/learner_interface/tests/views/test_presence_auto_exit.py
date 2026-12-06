@@ -3,11 +3,13 @@
 from __future__ import annotations
 
 from datetime import UTC, datetime, timedelta
+from unittest.mock import patch
 
 import lxml.html
 import pytest
 import time_machine
 
+from django.db import connection
 from django.test import Client
 from django.urls import reverse
 
@@ -16,6 +18,7 @@ from freedom_ls.content_base.enums import PresenceExit
 from freedom_ls.content_engine.factories import CourseFactory, TopicFactory
 from freedom_ls.content_engine.models import Course
 from freedom_ls.content_engine.models.courses import CourseVisibility
+from freedom_ls.deadlines.factories import CoursePauseFactory
 from freedom_ls.form_engine.enums import (
     CompletionReason,
     Disturbance,
@@ -29,7 +32,11 @@ from freedom_ls.learner_progress.factories import (
     CourseFormAttemptFactory,
     LastInteractionFactory,
 )
-from freedom_ls.learner_progress.models import AutoExit, LastInteraction
+from freedom_ls.learner_progress.models import (
+    AutoExit,
+    CourseFormAttempt,
+    LastInteraction,
+)
 from freedom_ls.learner_progress.tests.helpers import course_progress_record
 
 NOW = datetime(2026, 5, 4, 10, 0, tzinfo=UTC)
@@ -421,3 +428,46 @@ def test_an_exit_from_a_ruled_quiz_with_no_open_sitting_still_records_the_exit(
         1,
         False,
     )
+
+
+@pytest.mark.django_db
+def test_an_exit_from_a_ruled_quiz_a_pause_interrupted_leaves_the_sitting_open(
+    mock_site_context,
+) -> None:
+    course, client, sitting = _quiz_setup()
+    attempt = CourseFormAttempt._base_manager.get(form_progress=sitting)
+    CourseFormAttempt._base_manager.filter(pk=attempt.pk).update(
+        last_interaction_at=NOW
+    )
+    CoursePauseFactory(
+        course_progress=attempt.course_progress, started_at=NOW + timedelta(seconds=60)
+    )
+
+    with time_machine.travel(NOW + timedelta(seconds=150), tick=False):
+        client.post(_url(course))
+
+    sitting.refresh_from_db()
+    assert sitting.completed_time is None
+
+
+@pytest.mark.django_db
+def test_a_logout_exit_signs_out_after_its_transaction_has_committed(
+    mock_site_context,
+) -> None:
+    """The logout receiver completes the learner's other sittings, each taking its
+    own locks; inside the exit's transaction it would hold them in the reverse
+    order of a request that starts a quiz."""
+    course, client, _ = _quiz_setup(exit=PresenceExit.LOGOUT)
+    outer_depth = len(connection.atomic_blocks)
+    depths: list[int] = []
+
+    with (
+        patch(
+            "freedom_ls.learner_interface.receivers.disturb_open_sittings_on_logout",
+            side_effect=lambda *args: depths.append(len(connection.atomic_blocks)),
+        ),
+        time_machine.travel(NOW + timedelta(seconds=150), tick=False),
+    ):
+        client.post(_url(course))
+
+    assert depths == [outer_depth]

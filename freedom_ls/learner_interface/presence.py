@@ -23,10 +23,11 @@ from freedom_ls.content_base.enums import PresenceExit
 from freedom_ls.content_base.schema import DEFAULT_PRESENCE_WARNING_SECONDS
 from freedom_ls.content_engine.models import CoursePart, Topic
 from freedom_ls.content_engine.models.courses import live_collection_items
+from freedom_ls.deadlines.queries import latest_pause_start
 from freedom_ls.form_engine.enums import Disturbance, DisturbanceKind, FormStrategy
 from freedom_ls.form_engine.models import Form
 from freedom_ls.learner_progress.attempts import get_open_course_form_attempt
-from freedom_ls.learner_progress.disturbance import DisturbanceRule
+from freedom_ls.learner_progress.disturbance import DisturbanceRule, pause_spared
 from freedom_ls.learner_progress.models import (
     AutoExit,
     AutoExitTrigger,
@@ -336,9 +337,10 @@ def _end_ruled_sitting(
     exited_at: datetime,
 ) -> bool:
     """Complete the open quiz sitting at the placement when a disturbance rule
-    covers it. True when the sitting is now completed by the exit."""
+    covers it and no pause interrupted it. True when the sitting is now
+    completed by the exit."""
     attempt = get_open_course_form_attempt(course_progress, collection_item)
-    if attempt is None:
+    if attempt is None or pause_spared(attempt, latest_pause_start(course_progress)):
         return False
     sitting = attempt.form_progress
     rule = disturbance_rule_for(course_progress.course, collection_item, sitting.form)
@@ -378,6 +380,7 @@ def perform_auto_exit(
     target = _exit_target(record.course_progress.course, record.exit)
     course_progress = record.course_progress
     collection_item = record.collection_item
+    attempt_ended = False
     with transaction.atomic():
         # The record's course progress row first: every path that completes a
         # sitting locks it before the sitting, so the exit cannot deadlock
@@ -402,19 +405,23 @@ def perform_auto_exit(
                 trigger=trigger,
             )
             attempt_ended = _end_ruled_sitting(course_progress, collection_item, lapse)
-            if record.exit == PresenceExit.LOGOUT:
-                # Signed out first: the message is stored after the session is
-                # flushed, so the login page still has it.
-                get_adapter(request).logout(request)
-            messages.warning(
-                request,
-                _exit_message(
-                    record.course_progress.course,
-                    record.collection_item,
-                    record.timeout_seconds,
-                    record.exit,
-                    attempt_ended,
-                ),
-                extra_tags=AUTO_EXIT_TAG,
-            )
+    if won:
+        if record.exit == PresenceExit.LOGOUT:
+            # After the commit: the logout receiver completes the learner's other
+            # sittings, each locking its sitting before its course progress row,
+            # which must not happen while this block holds a course progress lock.
+            # Signed out before the message: it is stored after the session is
+            # flushed, so the login page still has it.
+            get_adapter(request).logout(request)
+        messages.warning(
+            request,
+            _exit_message(
+                course_progress.course,
+                collection_item,
+                record.timeout_seconds,
+                record.exit,
+                attempt_ended,
+            ),
+            extra_tags=AUTO_EXIT_TAG,
+        )
     return _exit_response(request, target, as_json=as_json)
