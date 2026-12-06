@@ -100,3 +100,10 @@ The panel framework has left FLS. It is now the `django-panel-framework` package
    through that key, so until it is set `/sdd:finish_worktree`, `/sdd:do_qa`, `/sdd:qa_fix`,
    `/sdd:register_design` and the pre-step rebase cannot find them. Init changes nothing else
    already in the file.
+8. For the same projects, when they use `fls-dev`: run `/fls-dev:init` as well. It adds a
+   `## Plugins` section to `.claude/fls-dev/config.md` with `sdd directory`, `ds directory` and
+   `xpkg directory`, and fills each from where that plugin sits. `fls-dev` now finds the other
+   plugins through those keys. Until `ds directory` is set, `install_dev.sh` stops with a message
+   naming the key, and `/fls-dev:update_upgrade_notes`, `/fls-dev:update_product_docs` and the
+   other `fls-dev` commands cannot find the `sdd` files they read. `xpkg directory` stays blank in
+   a project with no extracted packages.

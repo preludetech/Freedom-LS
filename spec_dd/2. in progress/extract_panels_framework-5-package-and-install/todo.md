@@ -55,7 +55,8 @@ Checklist for taking this spec from idea to merged PR. Commands tick their own i
 - [x] (user) Correct the educator-interface skill's Learner Courses tab rule: a not-started registration does have a course progress record (it is created at registration); 'not started' is the record's own not-started status, which the fix in f91ac2419 now uses
 - [x] (cmd) Fix the flaky create cohort dialog footer test (it passed only while the bottom sheet was sliding up)
 - [x] (cmd) Fix the PR 304 plugin review findings: ds init installs no session hook; plugin-base installs wrapper scripts with a valid plugin path; fls-dev finds the xpkg scripts through `.claude/fls-dev/config.md`; xpkg checks origin when starting a package, checking a landing and syncing a pin
-- [ ] (user) Decide whether `claude_plugins/fls-dev/scripts/install_dev.sh` should stop reaching `django-stack/scripts/install_pre_commit_hook.sh` by relative path and read it from a key in `.claude/fls-dev/config.md` instead, as the xpkg scripts now are
+- [x] (user) Decide whether `claude_plugins/fls-dev/scripts/install_dev.sh` should stop reaching `django-stack/scripts/install_pre_commit_hook.sh` by relative path and read it from a key in `.claude/fls-dev/config.md` instead, as the xpkg scripts now are. DECISION: fls-dev follows the convention everywhere
+- [x] (cmd) fls-dev reaches `sdd`, `ds` and `xpkg` through `sdd directory`, `ds directory` and `xpkg directory` under `## Plugins` in `.claude/fls-dev/config.md`, never by path (guard: `tests/test_fls_dev_reaches_plugins_by_key.py`)
 
 ## 4. Documentation and pull request
 

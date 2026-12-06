@@ -2,14 +2,20 @@
 
 `<plugins>` is the directory that holds `<plugin>`.
 
-## 1. Point at the xpkg scripts
+## 1. Point at the other plugins
 
-Skip this step when `<plugins>/extracted-packages/scripts/` does not exist. Otherwise, under
-`## Extracted Packages` in `.claude/fls-dev/config.md`, a blank key takes the value below and a
-non-blank key stays as it is.
+Under `## Plugins` in `.claude/fls-dev/config.md`, a blank key takes the value below when that
+directory exists. A non-blank key stays as it is.
 
-- `Package link script: <plugins>/extracted-packages/scripts/link_packages.sh`
-- `Package pin check: <plugins>/extracted-packages/scripts/check_package_pins.py`
+- `sdd directory: <plugins>/sdd`
+- `ds directory: <plugins>/django-stack`
+- `xpkg directory: <plugins>/extracted-packages`
+
+List each of `sdd directory` and `ds directory` still blank as an outstanding action: "set
+`<key>` in `.claude/fls-dev/config.md` to where that plugin lives". `xpkg directory` may stay
+blank.
+
+`<ds>` below is the `ds directory` value.
 
 ## 2. Fill the sdd hooks
 
@@ -32,7 +38,7 @@ non-blank key and a non-empty list stay exactly as they are.
 `## Review Hooks`
 
 - `Test standard: <plugin>/skills/testing/SKILL.md`
-- `Comment standard: <plugins>/django-stack/skills/code-comments/SKILL.md`
+- `Comment standard: <ds>/skills/code-comments/SKILL.md`
 
 `## Documentation Hooks`, skill names that `/sdd:document` invokes with the `Skill` tool
 
@@ -50,7 +56,7 @@ non-blank key and a non-empty list stay exactly as they are.
 - `Dev server start:` set to `uv run --directory <PROJECT_ROOT> python manage.py runserver <PORT>`
 - `Dev server stop: .claude/ds/scripts/kill_runserver.sh <PORT>`
 - `Branch badge: debug-branch-badge`
-- `Diff scoping: <plugins>/django-stack/resources/qa_diff_scoping.md`
+- `Diff scoping: <ds>/resources/qa_diff_scoping.md`
 - `Data helper guide: <plugin>/resources/qa_data_helper.md`
 - `Screenshot prep: if #djDebugToolbar is visible, click #djHideToolBarButton so the Django debug toolbar collapses to its tab`
 - `Layout regions: {"header": "#interface-main > div:first-of-type", "content": "#interface-main > :not(div:first-of-type)", "sidebar": "dialog.side-panel-dialog"}`

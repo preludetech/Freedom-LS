@@ -1,9 +1,11 @@
 # FLS Plugin Configuration
 
-## Extracted Packages
+## Plugins
 
-<!-- Paths from the project root to the xpkg plugin's scripts. A blank key skips its step.
-     "Scripts" in the fls-dev README says what each one runs. -->
+<!-- Where the plugins fls-dev builds on live, as paths from the project root. `/fls-dev:init`
+     fills them. `xpkg directory` stays blank in a project with no extracted packages.
+     "Other plugins" in the fls-dev README says what reads each key. -->
 
-- Package link script:
-- Package pin check:
+- sdd directory:
+- ds directory:
+- xpkg directory:

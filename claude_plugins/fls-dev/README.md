@@ -9,10 +9,18 @@ skill** that references the `ds` (or `sdd`) skill and adds only the FLS delta.
 
 Manifest name: `fls-dev`. Namespace: `/fls-dev:*`, `Skill(fls-dev:*)`. Config dir: `.claude/fls-dev/`.
 
-`fls-dev` depends on `sdd` at runtime: its FLS-specific SDD steps spawn the `sdd` plugin's
-`sdd:sdd-worker` / `sdd:sdd-mechanic` agents, and read `sdd`'s `commands/protected/*` helpers by path.
-Its `rebuild_after_rebase.sh` and `prepare_landing.sh` run the `xpkg` plugin's scripts to link
-and check extracted packages, when the project's `.claude/fls-dev/config.md` names them.
+## Other plugins
+
+`fls-dev` builds on `sdd` and `ds`, and on `xpkg` in a project with extracted packages. It reaches
+each one by skill or agent name, or through a key under `## Plugins` in
+`.claude/fls-dev/config.md`, which `/fls-dev:init` fills. Its files write `<sdd>` and `<ds>` for
+the first two values.
+
+| Key | What reads it |
+|---|---|
+| `sdd directory` | The commands, for `sdd`'s helpers, resources and scripts. |
+| `ds directory` | `install_dev.sh` (the pre-commit hook installer), `ds_runner.py` (the test runner) and the files that cite a `ds` resource. |
+| `xpkg directory` | `rebuild_after_rebase.sh` (links paired package worktrees) and `prepare_landing.sh` (the landing pin check). Blank skips both. |
 
 ## What's inside (counted from disk)
 
@@ -43,7 +51,7 @@ product docs under `docs/product/`, and the sync of the course-author plugin.
 
 `/fls-dev:init` runs `/plugin-base:init`, which merges `templates/` into the project (permissions,
 the `.claude/fls-dev/` config, the `.gitignore` line) and then follows `resources/init_steps.md`:
-point `.claude/fls-dev/config.md` at the `xpkg` scripts and fill the hook keys in
+point `.claude/fls-dev/config.md` at the other plugins and fill the hook keys in
 `.claude/sdd/config.md`.
 
 ### Scripts (7)
@@ -51,11 +59,10 @@ point `.claude/fls-dev/config.md` at the `xpkg` scripts and fill the hook keys i
 `dev_db_delete.sh`, `dev_db_init.sh`, `install_dev.sh` — per-branch dev/test database
 setup and teardown.
 `rebuild_after_rebase.sh` — dependency and database rebuild after a rebase. After `uv sync` it
-sources the script the `Package link script` key names, which links paired package worktrees.
-`prepare_landing.sh` — that rebuild, then the check the `Package pin check` key names, run with
-`--landing`. Both keys sit under `## Extracted Packages` in `.claude/fls-dev/config.md`; a blank
-key skips its step.
-`config_value.sh` — prints one key of that config file.
+links paired package worktrees again.
+`prepare_landing.sh` — that rebuild, then the extracted-package pin check, run with `--landing`.
+`config_value.sh` — prints one key of `.claude/fls-dev/config.md`.
+All of them run from the project root.
 `concrete_pointer_move.sh`, `concrete_projects.sh`, `concrete_rollback.sh` — the concrete-project
 integration run.
 

@@ -9,6 +9,8 @@ Inputs from the caller: `<spec-dir>`, `<todo-path>`, and `mode: hook`, passed as
 when another command runs you as a hook. Without `mode: hook` you are standalone. In hook mode you
 still commit your own work.
 
+`<sdd>` is the `sdd directory` value under `## Plugins` in `.claude/fls-dev/config.md`. Write a script path as that value gives it, with no `./` prefix.
+
 ## Purpose and audience
 
 `docs/product/` is high-level **product documentation**, not developer or API reference. Its readers (technical decision-makers, downstream integrators, operators) evaluate, operate or integrate FLS and need to know *what the product does and what can be configured*, not how it is implemented.
@@ -71,7 +73,7 @@ This command runs at **depth 0** and fans work out to subagents.
 
 ## Step 0: Pre-step rebase
 
-Read `claude_plugins/sdd/commands/protected/pre_step_rebase.md` and follow its steps (skip this in hook mode).
+Read `<sdd>/commands/protected/pre_step_rebase.md` and follow its steps (skip this in hook mode).
 
 ## Step 1: Decide whether any doc changes — and which
 
@@ -185,7 +187,7 @@ Every image under `docs/product/screenshots/` must land under the 1024 KB pre-co
 find docs/product/screenshots -type f \( -name '*.png' -o -name '*.jpg' \) -size +1024k
 ```
 
-Anything listed trips the pre-commit hook. Screenshots copied in 4b are already compressed by `/sdd:do_qa`, so an offender is normally a fresh capture from 4c: re-capture it at a smaller viewport or downscale it. `claude_plugins/sdd/scripts/compress_screenshots.py` only scans `spec_dd/`, so it will not fix files under `docs/`.
+Anything listed trips the pre-commit hook. Screenshots copied in 4b are already compressed by `/sdd:do_qa`, so an offender is normally a fresh capture from 4c: re-capture it at a smaller viewport or downscale it. `<sdd>/scripts/compress_screenshots.py` only scans `spec_dd/`, so it will not fix files under `docs/`.
 
 ### 4e: Reference screenshots from docs
 
@@ -202,14 +204,14 @@ Use the extension the file actually has (`.jpg` if QA's compression converted it
 Once all doc edits (and any screenshot references) are applied, delete this command's scratch files, listing the **explicit, known paths** (one `.sdd-work/<doc>.md` per worker spawned in the Step 2 fan-out) and letting the wrapper drop the directory once it is empty:
 
 ```bash
-claude_plugins/sdd/scripts/delete_sdd_work_files.sh --prune-empty .sdd-work/<doc>.md …
+<sdd>/scripts/delete_sdd_work_files.sh --prune-empty .sdd-work/<doc>.md …
 ```
 
 `--prune-empty` uses `rmdir`, which only removes an **empty** directory, so a concurrent SDD command's scratch files survive and the prune is skipped with a notice. Never wipe `.sdd-work/` wholesale: other SDD commands share it, and the `security-guard` PreToolUse hook blocks a recursive force-delete.
 
 ## Step 6: Commit and push
 
-Delegate to `sdd:sdd-mechanic`: read `claude_plugins/sdd/resources/commit_and_push.md` and follow its
+Delegate to `sdd:sdd-mechanic`: read `<sdd>/resources/commit_and_push.md` and follow its
 steps with `<summary>`: `update the product docs`. Tell it to stage the edited files under
 `docs/product/`, and any screenshots copied in there.
 

@@ -9,9 +9,11 @@ Inputs from the caller: `<spec-dir>`, `<todo-path>`, and `mode: hook`, passed as
 when another command runs you as a hook. Without `mode: hook` you are standalone. In hook mode you
 still commit your own work.
 
+`<sdd>` is the `sdd directory` value under `## Plugins` in `.claude/fls-dev/config.md`. Write a script path as that value gives it, with no `./` prefix.
+
 ## Step 0: Pre-step rebase
 
-Read `claude_plugins/sdd/commands/protected/pre_step_rebase.md` and follow its steps (skip this in hook mode).
+Read `<sdd>/commands/protected/pre_step_rebase.md` and follow its steps (skip this in hook mode).
 
 ## Step 1: Detect authoring-relevant changes (zero-token)
 
@@ -56,14 +58,14 @@ Read `.sdd-work/fls_content_sync.md` by path. Apply the drafted edits to the rel
 After all edits are applied, delete this command's scratch file by name and let the wrapper drop the directory once it is empty:
 
 ```bash
-claude_plugins/sdd/scripts/delete_sdd_work_files.sh --prune-empty .sdd-work/fls_content_sync.md
+<sdd>/scripts/delete_sdd_work_files.sh --prune-empty .sdd-work/fls_content_sync.md
 ```
 
 `--prune-empty` uses `rmdir`, which only removes an **empty** directory, so a concurrent SDD command's scratch files survive and the prune is skipped with a notice. Never wipe `.sdd-work/` wholesale: other SDD commands share it, and the `security-guard` PreToolUse hook blocks a recursive force-delete.
 
 ## Step 4: Commit and push
 
-Delegate to `sdd:sdd-mechanic`: read `claude_plugins/sdd/resources/commit_and_push.md` and follow its
+Delegate to `sdd:sdd-mechanic`: read `<sdd>/resources/commit_and_push.md` and follow its
 steps with `<summary>`: `sync the fls-content author plugin`. Tell it to stage the edited files under
 `claude_plugins/fls-content/`.
 

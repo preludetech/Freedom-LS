@@ -9,14 +9,14 @@ set -eu
 
 uv sync
 # `uv sync` replaced any linked package worktree with the locked copy. The
-# project's `Package link script` key names the script that links them again;
-# a project with no extracted packages leaves it blank.
-link_script="$("$(dirname "$0")/config_value.sh" "Package link script")"
-if [ -n "$link_script" ]; then
+# xpkg plugin, at the project's `xpkg directory` key, links them again; a
+# project with no extracted packages leaves the key blank.
+xpkg_dir="$("$(dirname "$0")/config_value.sh" "xpkg directory")"
+if [ -n "$xpkg_dir" ]; then
     # shellcheck disable=SC2034 # read by the sourced script, which cannot find its own path
-    XPKG_SCRIPTS="$(dirname "$link_script")"
-    # shellcheck disable=SC1090 # the path is only known at run time
-    . "$link_script"
+    XPKG_SCRIPTS="$xpkg_dir/scripts"
+    # shellcheck disable=SC1090,SC1091 # the path is only known at run time
+    . "$xpkg_dir/scripts/link_packages.sh"
 fi
 npm i
 npm run tailwind_build

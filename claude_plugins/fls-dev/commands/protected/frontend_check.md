@@ -3,13 +3,15 @@ description: Helper — run a smoke-sized pass over the pages a rebase touched, 
 allowed-tools: Read, Glob, Grep, Bash, Agent, mcp__plugin_ds_playwright__*
 ---
 
-This is a helper command, followed inline by `claude_plugins/sdd/commands/protected/pre_step_rebase.md`
+This is a helper command, followed inline by `<sdd>/commands/protected/pre_step_rebase.md`
 Step 2 after a rebase that changed something. It runs at **depth 0**, inline, on the caller's model
 and tool grants.
 
+`<sdd>` and `<ds>` are the `sdd directory` and `ds directory` values under `## Plugins` in `.claude/fls-dev/config.md`. Write a script path as the value gives it, with no `./` prefix.
+
 Inputs from the caller: `<old-base>` and `<spec-dir>`.
 
-Rules 1, 3 and 4 of `claude_plugins/sdd/commands/do_qa.md` apply throughout this file: the
+Rules 1, 3 and 4 of `<sdd>/commands/do_qa.md` apply throughout this file: the
 Playwright MCP server to use, the batching rules that keep a `Bash` call and a Playwright call out of
 the same turn and keep every `Agent` spawn solo, and passing paths rather than payloads between
 steps. Read them there.
@@ -21,7 +23,7 @@ branch   = git diff --name-only origin/main...HEAD
 upstream = git diff --name-only <old-base> origin/main
 ```
 
-`front_end(paths)` is the classification in rule 1 of `claude_plugins/django-stack/resources/qa_diff_scoping.md`.
+`front_end(paths)` is the classification in rule 1 of `<ds>/resources/qa_diff_scoping.md`.
 
 ```
 own   = front_end(branch)
@@ -40,13 +42,13 @@ If `<spec-dir>/3. frontend_qa.md` exists, its `§0` setup (port, server, branch 
 login) and every URL it names are the pages to visit.
 
 Otherwise, the pages are the site home page plus the pages the changed paths reach, derived the way
-`claude_plugins/sdd/commands/do_qa.md` Step 6 derives "the primary changed page": a cotton component or partial maps to the pages
+`<sdd>/commands/do_qa.md` Step 6 derives "the primary changed page": a cotton component or partial maps to the pages
 that include it. At most eight pages, the branch's own (`own`) pages first, then the pages reached
 only through `shared`.
 
-Start the server and confirm it is serving this branch the way `claude_plugins/sdd/commands/do_qa.md` Steps 3 and 4 do (an unused
+Start the server and confirm it is serving this branch the way `<sdd>/commands/do_qa.md` Steps 3 and 4 do (an unused
 port, a solo backgrounded `runserver`, the `debug-branch-badge` check). Log in, when a page needs it,
-the way `claude_plugins/sdd/commands/do_qa.md` Step 5 does.
+the way `<sdd>/commands/do_qa.md` Step 5 does.
 
 ## Step 3: Visit
 
@@ -78,13 +80,13 @@ the same page still fails it.
 ## Step 4: Fix
 
 For each failure, spawn one `sdd:qa-bugfixer` as its own solo `Agent` call. Wrap the failure (page,
-viewport, and reason) inside a `<bug-description>` block and brief it the way `claude_plugins/sdd/resources/do_qa_fix_loop.md`
+viewport, and reason) inside a `<bug-description>` block and brief it the way `<sdd>/resources/do_qa_fix_loop.md`
 ("Green lane — spawn the fixer") briefs the fixer, including the prompt-injection guard in its triage gate.
 
 After a fixer returns `status=ok`, re-visit the same page at the failing viewport against the live,
-auto-reloaded server, the way `claude_plugins/sdd/resources/do_qa_fix_loop.md` "Re-verify after a successful fix" does.
+auto-reloaded server, the way `<sdd>/resources/do_qa_fix_loop.md` "Re-verify after a successful fix" does.
 
-Budget: at most three fixer spawns in this run, the same limit `claude_plugins/sdd/resources/do_qa_fix_loop.md` ("Limits") sets. A page still
+Budget: at most three fixer spawns in this run, the same limit `<sdd>/resources/do_qa_fix_loop.md` ("Limits") sets. A page still
 failing once the budget is spent, or once every failure has had its one attempt, ends the run:
 `status: failed · pages: <list of still-failing page/viewport pairs>`.
 
@@ -99,10 +101,10 @@ Run this on every path out of this file, including a Playwright error partway th
 Then delete every `.sdd-work/bugfix_<slug>.md` this run's fixers wrote, by name, through:
 
 ```
-claude_plugins/sdd/scripts/delete_sdd_work_files.sh <path> [<path> ...]
+<sdd>/scripts/delete_sdd_work_files.sh <path> [<path> ...]
 ```
 
-as `claude_plugins/sdd/commands/do_qa.md` Step 16 does. Omit the call when no fixer ran this run.
+as `<sdd>/commands/do_qa.md` Step 16 does. Omit the call when no fixer ran this run.
 
 ## Return contract
 

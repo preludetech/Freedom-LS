@@ -5,6 +5,8 @@ Inputs from the caller: `<plan-path>`, `<spec-path>`, `<output-path>`.
 Read the plan and the spec. Check only what the plan adds or changes, one narrow check per
 trigger. Read the skill file each trigger names before judging it.
 
+`<ds>` is the `ds directory` value under `## Plugins` in `.claude/fls-dev/config.md`.
+
 - A new model extends `SiteAwareModel` (or `SiteAwareModelBase` with a custom primary key) or the
   plan says why not, and never sets `site_id` by hand
   (`claude_plugins/fls-dev/skills/multi-tenant/SKILL.md`).
@@ -18,7 +20,7 @@ trigger. Read the skill file each trigger names before judging it.
 - A consent read or write keeps `LegalConsent` append-only: no update of an existing row, and no
   write on behalf of a user id from the request (the same file).
 - An HTMX validation failure returns 422 and relies on the global CSRF header rather than adding
-  a token to the request (`claude_plugins/django-stack/skills/htmx/SKILL.md`).
+  a token to the request (`<ds>/skills/htmx/SKILL.md`).
 - An educator-side view resolves access through
   `learner_management.queries.organisations_accessible_to`, the mechanism
   `claude_plugins/fls-dev/skills/testing/SKILL.md` documents for every `educator_interface`

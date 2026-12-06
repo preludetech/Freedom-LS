@@ -4,7 +4,8 @@
 
 /home/sheena/workspace/first_class/First-Class-LMS.git/main
 
-## Extracted Packages
+## Plugins
 
-- Package link script: claude_plugins/extracted-packages/scripts/link_packages.sh
-- Package pin check: claude_plugins/extracted-packages/scripts/check_package_pins.py
+- sdd directory: claude_plugins/sdd
+- ds directory: claude_plugins/django-stack
+- xpkg directory: claude_plugins/extracted-packages

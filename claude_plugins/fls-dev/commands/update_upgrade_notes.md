@@ -9,6 +9,8 @@ Inputs from the caller: `<spec-dir>`, `<todo-path>`, and `mode: hook`, passed as
 when another command runs you as a hook. Without `mode: hook` you are standalone. In hook mode you
 still commit your own work.
 
+`<sdd>` is the `sdd directory` value under `## Plugins` in `.claude/fls-dev/config.md`. Write a script path as that value gives it, with no `./` prefix.
+
 This command runs at **depth 0**. It reads the spec, plan and git diff and produces one structured file. No fan-out.
 
 ## upgrade_notes.md schema
@@ -58,7 +60,7 @@ Every unused list stays `[]` and every unused flag stays `false`; a list you pop
 
 ## Step 0: Pre-step rebase
 
-Read `claude_plugins/sdd/commands/protected/pre_step_rebase.md` and follow its steps (skip this in hook mode).
+Read `<sdd>/commands/protected/pre_step_rebase.md` and follow its steps (skip this in hook mode).
 
 ## Step 1: Locate the spec directory
 
@@ -131,5 +133,5 @@ HEAD rather than trusting what it already says.
 
 ## Step 5: Commit and push
 
-Delegate to `sdd:sdd-mechanic`: read `claude_plugins/sdd/resources/commit_and_push.md` and follow its
+Delegate to `sdd:sdd-mechanic`: read `<sdd>/resources/commit_and_push.md` and follow its
 steps with `<summary>`: `write the upgrade notes`. Tell it to stage `upgrade_notes.md`.

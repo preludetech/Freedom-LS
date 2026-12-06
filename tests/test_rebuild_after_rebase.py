@@ -151,14 +151,11 @@ def test_wrapper_script_produces_the_same_log(
 def test_linked_package_worktree_is_installed_between_sync_and_npm(
     stub_tools: StubTools, tmp_path: Path, project: Path
 ) -> None:
-    # Arrange: the working directory's fls-dev config names the link script.
+    # Arrange: the working directory's fls-dev config names the xpkg plugin.
     package_dir = make_package_dir(tmp_path / "package_repo" / "some_branch")
     config = tmp_path / ".claude" / "fls-dev" / "config.md"
     config.parent.mkdir(parents=True)
-    config.write_text(
-        "## Extracted Packages\n\n"
-        f"- Package link script: {XPKG_SCRIPTS / 'link_packages.sh'}\n"
-    )
+    config.write_text(f"## Plugins\n\n- xpkg directory: {XPKG_SCRIPTS.parent}\n")
     child_env = stub_tools.env(
         CLAUDE_PROJECT_DIR=project, STUB_GIT_OUTPUT="some_branch"
     )

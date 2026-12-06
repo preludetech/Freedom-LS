@@ -168,7 +168,9 @@ Refresh it when a group runs much longer than the others.
 
 ## Memory settings
 
-The test runner sizes its xdist worker count to free memory. `claude_plugins/django-stack/resources/test_tiers.md` defines what each setting means; this section records FLS's values and how they were measured.
+`<ds>` is the `ds directory` value under `## Plugins` in `.claude/fls-dev/config.md`.
+
+The test runner sizes its xdist worker count to free memory. `<ds>/resources/test_tiers.md` defines what each setting means; this section records FLS's values and how they were measured.
 
 Measured 2026-11-12, each rounded up to the next 256 MB:
 

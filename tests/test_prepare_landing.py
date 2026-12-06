@@ -27,7 +27,7 @@ TEMPLATE = (
 )
 WRAPPER = REPO_ROOT / ".claude" / "fls-dev" / "scripts" / "prepare_landing.sh"
 PLUGIN_SCRIPTS = REPO_ROOT / "claude_plugins" / "fls-dev" / "scripts"
-PIN_CHECK = "plugins/xpkg/check_package_pins.py"
+XPKG_DIRECTORY = "plugins/xpkg"
 
 
 @pytest.fixture
@@ -42,7 +42,7 @@ def project(tmp_path: Path) -> Path:
     shutil.copy(PLUGIN_SCRIPTS / "config_value.sh", scripts)
     write_stub(scripts / "rebuild_after_rebase.sh", exit_var="STUB_REBUILD_EXIT_CODE")
     (root / ".claude" / "fls-dev" / "config.md").write_text(
-        f"## Extracted Packages\n\n- Package pin check: {PIN_CHECK}\n"
+        f"## Plugins\n\n- xpkg directory: {XPKG_DIRECTORY}\n"
     )
     venv_bin = root / ".venv" / "bin"
     venv_bin.mkdir(parents=True)
@@ -75,7 +75,7 @@ def test_rebuild_runs_first_with_the_wrappers_arguments(
     assert stub_tools.log_lines()[0] == "rebuild_after_rebase.sh --one two"
 
 
-def test_venv_python_runs_the_configured_pin_check_against_the_project_lock(
+def test_venv_python_runs_the_xpkg_pin_check_against_the_project_lock(
     project: Path, stub_tools: StubTools
 ) -> None:
     # Act
@@ -83,16 +83,17 @@ def test_venv_python_runs_the_configured_pin_check_against_the_project_lock(
 
     # Assert
     assert stub_tools.log_lines()[1] == (
-        f"python {PIN_CHECK} --project . --lock uv.lock --landing"
+        f"python {XPKG_DIRECTORY}/scripts/check_package_pins.py "
+        "--project . --lock uv.lock --landing"
     )
 
 
-def test_blank_pin_check_key_runs_only_the_rebuild(
+def test_blank_xpkg_directory_runs_only_the_rebuild(
     project: Path, stub_tools: StubTools
 ) -> None:
     # Arrange
     (project / ".claude" / "fls-dev" / "config.md").write_text(
-        "## Extracted Packages\n\n- Package pin check:\n"
+        "## Plugins\n\n- xpkg directory:\n"
     )
 
     # Act

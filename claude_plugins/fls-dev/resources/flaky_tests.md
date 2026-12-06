@@ -3,8 +3,10 @@
 You are fixing a test that passed on at least one run and failed on another. Find the cause in the
 code or the test, and fix it there. Never skip, delete, mark or retry-wrap the test.
 
+`<ds>` is the `ds directory` value under `## Plugins` in `.claude/fls-dev/config.md`.
+
 Run the test on its own as the tier definition's single test run
-(`claude_plugins/django-stack/resources/test_tiers.md`, "A single test run"). Read the failure
+(`<ds>/resources/test_tiers.md`, "A single test run"). Read the failure
 output first: it usually names which of the causes below applies. The facts about fixtures,
 markers and the browser tests are in `skills/testing/SKILL.md`, `resources/testing.md` and
 `resources/playwright-testing.md`; this guide points at them.
