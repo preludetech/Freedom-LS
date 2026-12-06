@@ -21,5 +21,7 @@ quiet() { grep -v -e inotify -e atk-bridge -e '^$' || true; }
 drawio -x -f svg -e -u --theme light --embed-svg-fonts false -b 20 -o "$out" "$src" 2>&1 | quiet
 drawio -x -f png --theme light -b 20 -o "$preview" "$src" 2>&1 | quiet
 test -s "$out" && test -s "$preview"
+# end the file with a newline, as end-of-file linters expect
+[[ -z $(tail -c 1 "$out") ]] || printf '\n' >> "$out"
 echo "svg: $out"
 echo "preview: $preview"
