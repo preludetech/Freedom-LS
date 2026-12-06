@@ -92,7 +92,7 @@
 ## Rule Files
 
 - Brand visual system: .claude/skills/brand-guidelines/visual.md
-- Panel-framework pages (tables, actions, dialogs, the quick view): claude_plugins/fls-dev/skills/panel-framework/SKILL.md
+- Panel-framework pages, FLS specifics: claude_plugins/fls-dev/skills/panel-framework/SKILL.md
 - Brand voice and copy: .claude/skills/brand-guidelines/voice.md
 - Educator interface pages: claude_plugins/fls-dev/skills/educator-interface/SKILL.md
 - User manual pages: claude_plugins/user-docs/resources/page_standard.md
