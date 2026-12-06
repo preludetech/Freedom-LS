@@ -3747,6 +3747,20 @@ class TestLearnerCourseDetailLearningTime:
             row.completed_at is not None for row in detail.topic_learning_times
         ] == [True, False]
 
+    def test_learning_time_alone_is_reportable_activity(
+        self, mock_site_context: Site
+    ) -> None:
+        course, timed, _plain = _timed_course()
+        registration, record = _cohort_member(course)
+        topic_progress(record, timed, learning_seconds=90)
+
+        (detail,) = gather_learner_course_details(
+            record.learner, [registration], mock_site_context.pk
+        )
+
+        assert (detail.completed_items, detail.quiz_results) == ([], [])
+        assert detail.has_reportable_activity is True
+
     def test_a_topic_placed_twice_gives_two_rows(self, mock_site_context: Site) -> None:
         course, timed, _plain = _timed_course()
         second_placement = _attach(course, timed, order=2)

@@ -12,6 +12,9 @@ Required context: detail (LearnerCourseDetail).
     <c-panel-definition-row label="Progress">{{ detail.completion_percentage }}%</c-panel-definition-row>
     <c-panel-definition-row label="Items completed">{{ detail.completed_item_count }} of {{ detail.total_item_count }}</c-panel-definition-row>
     <c-panel-definition-row label="Quizzes passed">{{ detail.passed_quiz_count }} of {{ detail.passable_quiz_count }}</c-panel-definition-row>
+    {% if detail.learning_seconds is not None %}
+        <c-panel-definition-row label="Learning time">{% include "educator_interface/partials/learning_time_against_minimum.html" %}</c-panel-definition-row>
+    {% endif %}
     <c-panel-definition-row label="Last completed">
         {% if detail.last_completed_at %}{{ detail.last_completed_title }}, <c-date :value="detail.last_completed_at" />{% else %}Nothing completed yet{% endif %}
     </c-panel-definition-row>

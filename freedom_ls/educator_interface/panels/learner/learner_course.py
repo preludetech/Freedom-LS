@@ -36,6 +36,7 @@ from freedom_ls.educator_interface.panels.learner.quiz_attempt import (
 from freedom_ls.educator_interface.paths import interface_path
 from freedom_ls.learner_management.models import Learner
 from freedom_ls.learner_management.queries import learners_visible_to
+from freedom_ls.learner_progress.learning_time import learning_duration_text
 from freedom_ls.learner_progress.models import CourseProgress
 from freedom_ls.learner_progress.queries import LearnerRegistrationProgress
 from freedom_ls.reports.gather import gather_learner_course_details
@@ -43,6 +44,7 @@ from freedom_ls.reports.report_data import (
     CompletedItem,
     LearnerCourseDetail,
     QuizResult,
+    TopicLearningTime,
 )
 
 __all__ = [
@@ -51,12 +53,16 @@ __all__ = [
     "LearnerCourseFacts",
     "LearnerCourseFiguresPanel",
     "LearnerCourseInstanceView",
+    "LearnerCourseLearningTimePanel",
+    "LearnerCourseLearningTimeTable",
     "LearnerCourseQuickView",
     "LearnerCourseQuizResultsPanel",
     "LearnerCourseQuizTable",
     "LearnerCourseStack",
+    "LearningTimeRow",
     "QuizResultRow",
     "learner_course_facts",
+    "learning_time_rows",
     "quiz_result_rows",
 ]
 
@@ -366,6 +372,87 @@ class LearnerCourseQuizResultsPanel(DataTablePanel):
         )
 
 
+@dataclass(frozen=True)
+class LearningTimeRow:
+    """One row of the Learning time table: a topic placement, with its time
+    and its minimum in words."""
+
+    title: str
+    learning_time: str
+    minimum: str
+
+
+def _learning_time_row(row: TopicLearningTime) -> LearningTimeRow:
+    return LearningTimeRow(
+        title=row.title,
+        learning_time=(
+            "Not recorded"
+            if row.learning_seconds is None
+            else learning_duration_text(row.learning_seconds)
+        ),
+        minimum=(
+            "None"
+            if row.minimum_seconds is None
+            else learning_duration_text(row.minimum_seconds)
+        ),
+    )
+
+
+def learning_time_rows(detail: LearnerCourseDetail) -> list[LearningTimeRow]:
+    """One row per topic placement the learner has a progress row for, in
+    course order, unfinished topics included."""
+    return [_learning_time_row(row) for row in detail.topic_learning_times]
+
+
+class LearnerCourseLearningTimeTable(DataTable):
+    noun = "topics"
+    noun_singular = "topic"
+    empty_message = "No learning time recorded yet."
+
+    @staticmethod
+    def get_columns() -> list[Column]:
+        text = "cotton/data-table-cells/text.html"
+        return [
+            Column(header="Topic", template_name=text, attr="title", card="primary"),
+            Column(
+                header="Learning time",
+                template_name=text,
+                attr="learning_time",
+                cell_class="whitespace-nowrap tabular-nums",
+            ),
+            Column(
+                header="Minimum",
+                template_name=text,
+                attr="minimum",
+                cell_class="whitespace-nowrap tabular-nums",
+            ),
+        ]
+
+    @staticmethod
+    def get_row_label(row: object) -> str:
+        return cast(LearningTimeRow, row).title
+
+
+class LearnerCourseLearningTimePanel(DataTablePanel):
+    """The learning time on each topic of a course that records it. A course
+    that sets no minimum records none, so the panel is not shown."""
+
+    model = CourseProgress
+    title = "Learning time"
+    template_name = "educator_interface/panels/learner_course_learning_time.html"
+    data_table = LearnerCourseLearningTimeTable
+    table_key = "learner_course_learning_time"
+
+    def is_shown(self) -> bool:
+        return (
+            super().is_shown()
+            and _facts(self.instance, self.request).detail.learning_seconds is not None
+        )
+
+    def get_row_sequence(self, request: HttpRequest) -> Sequence[object]:
+        return learning_time_rows(_facts(self.instance, request).detail)
+
+
 def _completed_at(item: CompletedItem) -> datetime:
     return item.completed_at
 
@@ -414,6 +501,7 @@ class LearnerCourseStack(PanelStack):
     title = "Learner course"
     children = {
         "figures": LearnerCourseFiguresPanel,
+        "learning_time": LearnerCourseLearningTimePanel,
         "quizzes": LearnerCourseQuizResultsPanel,
         "completed": LearnerCourseCompletedItemsPanel,
     }

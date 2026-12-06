@@ -3,7 +3,8 @@
 
 {% comment %}
 One learner's standing on one course: the status and at-risk badges the
-learner's Courses tab row shows, above the course's four figures.
+learner's Courses tab row shows, above the course's four figures, and its
+learning time when it records any.
 A course with several runs names the run and how it started, and an earlier
 run carries the Earlier run badge. Required context: detail (LearnerCourseDetail).
 {% endcomment %}
@@ -20,6 +21,11 @@ run carries the Earlier run badge. Required context: detail (LearnerCourseDetail
             <c-panel-stat-tile variant="inline" label="Progress" value="{{ detail.completion_percentage }}%" />
             <c-panel-stat-tile variant="inline" label="Items completed" value="{{ detail.completed_item_count }} of {{ detail.total_item_count }}" />
             <c-panel-stat-tile variant="inline" label="Quizzes passed" value="{{ detail.passed_quiz_count }} of {{ detail.passable_quiz_count }}" />
+            {% if detail.learning_seconds is not None %}
+                <c-panel-stat-tile variant="inline" label="Learning time">
+                    <c-slot name="value_content">{% include "educator_interface/partials/learning_time_against_minimum.html" %}</c-slot>
+                </c-panel-stat-tile>
+            {% endif %}
             <c-panel-stat-tile variant="inline" label="Last completed" :sub="detail.last_completed_title">
                 <c-slot name="value_content">{% if detail.last_completed_at %}<c-date :value="detail.last_completed_at" />{% else %}Nothing yet{% endif %}</c-slot>
             </c-panel-stat-tile>

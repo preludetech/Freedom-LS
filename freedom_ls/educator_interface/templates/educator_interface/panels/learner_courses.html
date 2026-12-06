@@ -1,5 +1,5 @@
 {% extends "panel_framework/panels/panel.html" %}
-{% load panel_tags educator_tags learning_time_tags %}
+{% load panel_tags educator_tags %}
 {% comment %}
 An earlier run is a row of its own after its course's current run. A course
 with one run shows neither its run number nor how it started.
@@ -39,9 +39,6 @@ with one run shows neither its run number nor how it started.
                     </div>
                 {% endif %}
             {% endpartialdef %}
-            {% partialdef learning-time %}
-                {% if detail.learning_seconds is not None %}{{ detail.learning_seconds|learning_duration_text }}{% if detail.quiz_minimum_seconds is not None %} of {{ detail.quiz_minimum_seconds|learning_duration_text }}{% endif %}{% endif %}
-            {% endpartialdef %}
             {% partialdef last-completed %}
                 {% if detail.last_completed_at %}{{ detail.last_completed_title }}, <c-date :value="detail.last_completed_at" />{% else %}Nothing completed yet{% endif %}
             {% endpartialdef %}
@@ -68,7 +65,7 @@ with one run shows neither its run number nor how it started.
                         <td>{% partial status-cell %}</td>
                         <td><div class="w-32"><c-panel-progress-bar percentage="{{ detail.completion_percentage }}" label="{{ detail.course_title }} progress" /></div></td>
                         <td class="whitespace-nowrap tabular-nums">{{ detail.completed_item_count }} of {{ detail.total_item_count }}</td>
-                        {% if show_learning_time %}<td class="whitespace-nowrap tabular-nums">{% partial learning-time %}</td>{% endif %}
+                        {% if show_learning_time %}<td class="whitespace-nowrap tabular-nums">{% include "educator_interface/partials/learning_time_against_minimum.html" %}</td>{% endif %}
                         <td>{% partial last-completed %}</td>
                         <td>{% if detail.run.is_current and row_action_urls.restart_course %}{% partial restart-trigger %}{% endif %}</td>
                     </tr>
@@ -81,7 +78,7 @@ with one run shows neither its run number nor how it started.
                             <c-panel-definition-row label="Status">{% partial status-cell %}</c-panel-definition-row>
                             <c-panel-definition-row label="Progress"><c-panel-progress-bar percentage="{{ detail.completion_percentage }}" label="{{ detail.course_title }} progress" /></c-panel-definition-row>
                             <c-panel-definition-row label="Items">{{ detail.completed_item_count }} of {{ detail.total_item_count }}</c-panel-definition-row>
-                            {% if detail.learning_seconds is not None %}<c-panel-definition-row label="Learning time">{% partial learning-time %}</c-panel-definition-row>{% endif %}
+                            {% if detail.learning_seconds is not None %}<c-panel-definition-row label="Learning time">{% include "educator_interface/partials/learning_time_against_minimum.html" %}</c-panel-definition-row>{% endif %}
                             <c-panel-definition-row label="Last completed">{% partial last-completed %}</c-panel-definition-row>
                         </c-panel-table-card>
                     {% endfor %}
