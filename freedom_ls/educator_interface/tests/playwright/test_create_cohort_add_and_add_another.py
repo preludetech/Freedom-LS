@@ -1,6 +1,7 @@
 """The Create cohort dialog, in one flow.
 
-Proves: at 375px the footer wraps and its actions sit at the right edge; on
+Proves: the footer's actions sit at the right edge at 375px, and still do on
+a page narrow enough to wrap the footer; on
 desktop "Add and add another" keeps the dialog open with an empty field, and
 "Add" opens the last cohort's page while the first cohort exists."""
 
@@ -9,7 +10,7 @@ from __future__ import annotations
 import re
 
 import pytest
-from playwright.sync_api import Page, expect
+from playwright.sync_api import FloatRect, Locator, Page, expect
 from pytest_django.live_server_helper import LiveServer
 
 from django.contrib.auth.base_user import AbstractBaseUser
@@ -23,6 +24,25 @@ from .helpers import interface_url
 # data this test's connection committed.
 pytestmark = [pytest.mark.playwright, pytest.mark.django_db(transaction=True)]
 
+# The dialog footer's gap-3 and px-6, in pixels.
+FOOTER_GAP = 12
+FOOTER_PADDING = 24
+
+
+def _box(locator: Locator, where: str) -> FloatRect:
+    box = locator.bounding_box()
+    assert box is not None, f"{locator} has no box {where}"
+    return box
+
+
+def _assert_add_at_right_edge(footer: Locator, add: Locator, where: str) -> None:
+    footer_box = _box(footer, where)
+    add_box = _box(add, where)
+    content_right = footer_box["x"] + footer_box["width"] - FOOTER_PADDING
+    assert abs(add_box["x"] + add_box["width"] - content_right) <= 1, (
+        f"Add button not at the footer's right edge {where}"
+    )
+
 
 def test_create_cohort_dialog_flow(
     live_server: LiveServer,
@@ -35,33 +55,44 @@ def test_create_cohort_dialog_flow(
     educator_user.save()
     cohorts_url = interface_url(live_server, organisation.slug, "cohorts")
 
-    # On a phone the footer wraps. The actions wrapper was only as wide as its
-    # content, so its right alignment did nothing once it dropped onto its own
-    # row below Cancel.
+    # Once the footer wraps, its actions row must still end at the right edge.
+    # The actions wrapper was once only as wide as its content, so its right
+    # alignment did nothing on its own row below Cancel.
+    #
+    # Below sm the dialog is a bottom sheet that slides up. Reduced motion
+    # turns the slide off, so every box is read on a sheet that has stopped.
+    page.emulate_media(reduced_motion="reduce")
     page.set_viewport_size({"width": 375, "height": 812})
     page.goto(cohorts_url)
     page.get_by_role("button", name="Create cohort").first.click()
     footer = page.locator("#app-modal [data-modal-footer]:visible")
     expect(footer, "dialog footer not visible at 375px").to_be_visible()
     add = footer.get_by_role("button", name="Add", exact=True)
+    add_another = footer.get_by_role("button", name="Add and add another")
     cancel = footer.get_by_role("button", name="Cancel")
-    add_box = add.bounding_box()
-    cancel_box = cancel.bounding_box()
-    footer_box = footer.bounding_box()
-    assert add_box is not None, "Add button has no box at 375px"
-    assert cancel_box is not None, "Cancel button has no box at 375px"
-    assert footer_box is not None, "dialog footer has no box at 375px"
-    assert add_box["y"] > cancel_box["y"], "the footer should wrap at 375px"
-    # The footer's right padding is px-6 (24px).
-    content_right = footer_box["x"] + footer_box["width"] - 24
-    assert abs(add_box["x"] + add_box["width"] - content_right) <= 1, (
-        "Add button not at the footer's right edge at 375px"
+
+    _assert_add_at_right_edge(footer, add, "at 375px")
+
+    # The buttons fit on one row at 375px, so narrow the page to just under
+    # the width that row needs: the three buttons, the two gap-3 gaps (12px)
+    # between them and the footer's px-6 padding. Measuring the buttons keeps
+    # the wrap independent of the fonts the machine has.
+    one_row_width = (
+        sum(_box(button, "at 375px")["width"] for button in (cancel, add_another, add))
+        + 2 * FOOTER_GAP
+        + 2 * FOOTER_PADDING
     )
+    page.set_viewport_size({"width": int(one_row_width) - 8, "height": 812})
+    assert _box(add, "when narrowed")["y"] > _box(cancel, "when narrowed")["y"], (
+        "the footer should wrap when it is narrower than its buttons"
+    )
+    _assert_add_at_right_edge(footer, add, "when wrapped")
     cancel.click()
     expect(
         page.locator("#app-modal"), "dialog still open after Cancel"
     ).not_to_be_visible()
 
+    page.emulate_media(reduced_motion="no-preference")
     page.set_viewport_size({"width": 1280, "height": 900})
     page.goto(cohorts_url)
     page.get_by_role("button", name="Create cohort").first.click()
