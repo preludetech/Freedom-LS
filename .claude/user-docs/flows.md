@@ -31,7 +31,7 @@
   1. ada -> admin/choose-who-learners-can-message.md
   2. lena -> learner/start-a-conversation.md
 - Concepts:
-  - admin/about-educator-roles.md | educator roles
+  - educator/about-educator-roles.md | educator roles
 
 ## read-a-learners-conversations
 
