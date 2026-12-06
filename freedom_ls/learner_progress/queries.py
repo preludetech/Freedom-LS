@@ -9,7 +9,10 @@ from django.db.models import Exists, F, OuterRef, Q
 
 from freedom_ls.form_engine.models import FormProgress
 from freedom_ls.form_engine.queries import attempt_completes_form
-from freedom_ls.learner_management.queries import learner_for_course
+from freedom_ls.learner_management.queries import (
+    closed_for_learner_expression,
+    learner_for_course,
+)
 from freedom_ls.learner_progress.models import (
     CourseFormAttempt,
     CourseProgress,
@@ -28,6 +31,52 @@ if TYPE_CHECKING:
         Learner,
         LearnerCourseRegistration,
     )
+
+
+def earlier_run_expression() -> Q:
+    """True on a course progress record that a later run of the same learner and course follows.
+
+    A run is closed either because its own registration was superseded or,
+    for a cohort run, because a restart registration closed the cohort
+    registration for this learner alone.
+    """
+    return Q(learner_registration__superseded_at__isnull=False) | Q(
+        closed_for_learner_expression(
+            OuterRef("learner_id"), OuterRef("cohort_registration_id")
+        )
+    )
+
+
+def is_earlier_run(record: CourseProgress) -> bool:
+    return CourseProgress._base_manager.filter(
+        earlier_run_expression(), pk=record.pk
+    ).exists()
+
+
+class EarlierRunError(Exception):
+    """A write reached a run that a restart has closed."""
+
+
+def require_current_run(record: CourseProgress) -> None:
+    if is_earlier_run(record):
+        raise EarlierRunError
+
+
+def update_current_run(record: CourseProgress, **values: object) -> None:
+    """Write fields to a run in one statement that matches only a current run.
+
+    Same guarantee as require_current_run followed by a save, without the extra
+    query: a run a restart has closed matches nothing, and raises.
+    """
+    written = (
+        CourseProgress._base_manager.filter(pk=record.pk)
+        .exclude(earlier_run_expression())
+        .update(**values)
+    )
+    if not written:
+        raise EarlierRunError
+    for field, value in values.items():
+        setattr(record, field, value)
 
 
 def started_course_exists(learner: OuterRef | UUID, course: OuterRef | UUID) -> Exists:
@@ -232,24 +281,50 @@ def course_progress_by_course_for(
     Courses with no registration, or with a registration that has not minted a
     record, are simply absent from the result.
     """
-    from freedom_ls.learner_management.models import LearnerCourseRegistration
+    from freedom_ls.learner_management.models import (
+        LearnerCourseRegistration,
+        RunStartReason,
+    )
     from freedom_ls.learner_management.queries import (
+        NOT_SUPERSEDED,
         access_granting_cohort_registrations,
+        closed_for_learner_expression,
     )
 
     course_ids = {course.pk for course in courses}
     if not course_ids:
         return {}
 
-    # learner_for_course's order, restated in bulk: a cohort registration beats
-    # an individual one, and within each kind the first row seen per course
-    # wins under (-is_active, -registered_at). Sorting by course_id first
-    # only groups the rows; it does not change which one comes first per course.
+    # learner_for_course's order, restated in bulk: a restart registration
+    # beats everything, a cohort registration beats an individual one, and
+    # within each kind the first row seen per course wins under
+    # (-is_active, -registered_at). Sorting by course_id first only groups the
+    # rows; it does not change which one comes first per course.
     winning_grant: dict[UUID, tuple[str, UUID, UUID]] = {}
+
+    # Read once and walked twice: restart registrations seed the winners
+    # before the cohort rows, the rest follow them.
+    individual_rows = list(
+        LearnerCourseRegistration.objects.filter(
+            NOT_SUPERSEDED, learner__user=user, course_id__in=course_ids
+        )
+        .order_by("course_id", "-is_active", "-registered_at")
+        .values_list("course_id", "id", "learner_id", "start_reason")
+    )
+    for course_id, registration_id, learner_id, start_reason in individual_rows:
+        if start_reason == RunStartReason.RESTARTED:
+            winning_grant.setdefault(
+                course_id, (_INDIVIDUAL_GRANT, registration_id, learner_id)
+            )
 
     cohort_rows = (
         access_granting_cohort_registrations()
         .filter(
+            # A cohort registration a restart closed for this member grants
+            # them no run.
+            ~closed_for_learner_expression(
+                OuterRef("cohort__cohortmembership__learner"), OuterRef("pk")
+            ),
             course_id__in=course_ids,
             cohort__cohortmembership__learner__user=user,
             cohort__cohortmembership__learner__is_active=True,
@@ -274,14 +349,7 @@ def course_progress_by_course_for(
             course_id, (_COHORT_GRANT, registration_id, learner_id)
         )
 
-    individual_rows = (
-        LearnerCourseRegistration.objects.filter(
-            learner__user=user, course_id__in=course_ids
-        )
-        .order_by("course_id", "-is_active", "-registered_at")
-        .values_list("course_id", "id", "learner_id")
-    )
-    for course_id, registration_id, learner_id in individual_rows:
+    for course_id, registration_id, learner_id, _ in individual_rows:
         winning_grant.setdefault(
             course_id, (_INDIVIDUAL_GRANT, registration_id, learner_id)
         )
@@ -352,20 +420,70 @@ def registrations_with_progress_for_learner(
     """
     from freedom_ls.learner_management.models import LearnerCourseRegistration
     from freedom_ls.learner_management.queries import (
+        NOT_SUPERSEDED,
         access_granting_cohort_registrations,
+        closed_for_learner_expression,
     )
 
     individual_registrations = list(
-        LearnerCourseRegistration.objects.filter(learner=learner, is_active=True)
+        LearnerCourseRegistration.objects.filter(
+            NOT_SUPERSEDED, learner=learner, is_active=True
+        )
         .select_related("course")
         .prefetch_related("course__organisations")
     )
     cohort_registrations = list(
         access_granting_cohort_registrations()
         .filter(cohort__cohortmembership__learner=learner)
+        .filter(~closed_for_learner_expression(learner, OuterRef("pk")))
         .select_related("cohort", "course")
         .prefetch_related("course__organisations")
     )
+    return _paired_with_records(learner, individual_registrations, cohort_registrations)
+
+
+def earlier_runs_for_learner(learner: Learner) -> list[LearnerRegistrationProgress]:
+    """This learner's earlier runs: their superseded individual registrations
+    and the cohort registrations a restart closed for them, each paired with
+    its `CourseProgress` record if one exists.
+
+    A run stays listed whether or not its registration is still active, and
+    a cohort run whether or not the learner is still in the cohort, since
+    both are history. Costs the same fixed number of queries as
+    `registrations_with_progress_for_learner`.
+    """
+    from freedom_ls.learner_management.models import (
+        CohortCourseRegistration,
+        LearnerCourseRegistration,
+    )
+    from freedom_ls.learner_management.queries import (
+        closed_cohort_registration_pairs,
+    )
+
+    individual_registrations = list(
+        LearnerCourseRegistration.objects.filter(
+            learner=learner, superseded_at__isnull=False
+        )
+        .select_related("course")
+        .prefetch_related("course__organisations")
+    )
+    closed_cohort_ids = [
+        cohort_registration_id
+        for _, cohort_registration_id in closed_cohort_registration_pairs([learner.pk])
+    ]
+    cohort_registrations = list(
+        CohortCourseRegistration.objects.filter(pk__in=closed_cohort_ids)
+        .select_related("cohort", "course")
+        .prefetch_related("course__organisations")
+    )
+    return _paired_with_records(learner, individual_registrations, cohort_registrations)
+
+
+def _paired_with_records(
+    learner: Learner,
+    individual_registrations: list[LearnerCourseRegistration],
+    cohort_registrations: list[CohortCourseRegistration],
+) -> list[LearnerRegistrationProgress]:
     records = CourseProgress.objects.filter(learner=learner)
     record_by_individual_registration = {
         record.learner_registration_id: record
@@ -379,13 +497,13 @@ def registrations_with_progress_for_learner(
     }
 
     results: list[LearnerRegistrationProgress] = []
-    for registration in individual_registrations:
-        record = record_by_individual_registration.get(registration.pk)
+    for individual in individual_registrations:
+        record = record_by_individual_registration.get(individual.pk)
         results.append(
             LearnerRegistrationProgress(
-                course=registration.course,
+                course=individual.course,
                 cohort=None,
-                registration=registration,
+                registration=individual,
                 progress_percentage=(
                     record.progress_percentage if record is not None else None
                 ),
@@ -394,13 +512,13 @@ def registrations_with_progress_for_learner(
                 ),
             )
         )
-    for registration in cohort_registrations:
-        record = record_by_cohort_registration.get(registration.pk)
+    for cohort_registration in cohort_registrations:
+        record = record_by_cohort_registration.get(cohort_registration.pk)
         results.append(
             LearnerRegistrationProgress(
-                course=registration.course,
-                cohort=registration.cohort,
-                registration=registration,
+                course=cohort_registration.course,
+                cohort=cohort_registration.cohort,
+                registration=cohort_registration,
                 progress_percentage=(
                     record.progress_percentage if record is not None else None
                 ),

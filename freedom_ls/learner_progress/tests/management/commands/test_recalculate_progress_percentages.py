@@ -15,7 +15,10 @@ from freedom_ls.form_engine.models import FormProgress
 from freedom_ls.learner_management.factories import LearnerFactory
 from freedom_ls.learner_progress.factories import CourseProgressFactory
 from freedom_ls.learner_progress.models import CourseProgress
-from freedom_ls.learner_progress.tests.helpers import age_updated_at
+from freedom_ls.learner_progress.tests.helpers import (
+    age_updated_at,
+    earlier_run_record,
+)
 from freedom_ls.learner_progress.tests.quiz_fixtures import ScoredQuiz, SitQuiz
 
 
@@ -148,3 +151,19 @@ def test_only_a_corrected_record_has_its_updated_at_advanced(
         corrected.updated_at > corrected_past,
         untouched.updated_at == untouched_past,
     ) == (True, True)
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("cohort", [False, True])
+def test_the_backfill_leaves_an_earlier_run_alone(
+    mock_site_context: Site,
+    course_with_scored_quiz: Callable[..., ScoredQuiz],
+    cohort: bool,
+) -> None:
+    course, *_ = course_with_scored_quiz(slug="restarted")
+    earlier = earlier_run_record(cohort=cohort, course=course)
+    stale = CourseProgress._base_manager.filter(pk=earlier.pk).values().get()
+
+    call_command("recalculate_progress_percentages")
+
+    assert CourseProgress._base_manager.filter(pk=earlier.pk).values().get() == stale

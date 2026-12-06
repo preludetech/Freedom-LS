@@ -9,6 +9,7 @@ from unfold.decorators import display
 
 from django.contrib import admin
 from django.db import models
+from django.db.models import BooleanField, Case, Value, When
 from django.http import HttpRequest
 from django.utils.translation import gettext
 from django.utils.translation import gettext_lazy as _
@@ -33,6 +34,7 @@ from .models import (
     LastInteraction,
     TopicProgress,
 )
+from .queries import earlier_run_expression
 
 admin.site.unregister(User)
 
@@ -114,6 +116,30 @@ class CourseProgressStatusFilter(CompletionListFilter):
         if self.value() == "not_started":
             return queryset.filter(started_at__isnull=True)
         return super().queryset(request, queryset)
+
+
+class CourseProgressRunStateFilter(admin.SimpleListFilter):
+    """The current run of a course, or a run that a restart has closed."""
+
+    title = _("run state")
+    parameter_name = "run_state"
+
+    def lookups(
+        self, request: HttpRequest, model_admin: admin.ModelAdmin
+    ) -> list[tuple[str, str]]:
+        return [
+            ("current", gettext("Current run")),
+            ("earlier", gettext("Earlier run")),
+        ]
+
+    def queryset(
+        self, request: HttpRequest, queryset: models.QuerySet[CourseProgress]
+    ) -> models.QuerySet[CourseProgress]:
+        if self.value() == "current":
+            return queryset.exclude(earlier_run_expression())
+        if self.value() == "earlier":
+            return queryset.filter(earlier_run_expression())
+        return queryset
 
 
 def quiz_result(attempt: FormProgress) -> str | None:
@@ -257,6 +283,7 @@ class CourseProgressAdmin(ReadOnlyAdminMixin, SiteAwareModelAdmin):
         "learner",
         "course",
         "status",
+        "run_state",
         "progress_percentage",
         "learner_registration",
         "cohort_registration",
@@ -267,6 +294,7 @@ class CourseProgressAdmin(ReadOnlyAdminMixin, SiteAwareModelAdmin):
     ]
     list_filter = [
         CourseProgressStatusFilter,
+        CourseProgressRunStateFilter,
         ("course", RelatedDropdownFilter),
         ("learner__organisation", RelatedDropdownFilter),
         ("cohort_registration__cohort", RelatedDropdownFilter),
@@ -315,6 +343,22 @@ class CourseProgressAdmin(ReadOnlyAdminMixin, SiteAwareModelAdmin):
             },
         ),
     )
+
+    def get_queryset(self, request: HttpRequest) -> models.QuerySet[CourseProgress]:
+        records: models.QuerySet[CourseProgress] = super().get_queryset(request)
+        return records.annotate(
+            is_earlier_run=Case(
+                When(earlier_run_expression(), then=Value(True)),
+                default=Value(False),
+                output_field=BooleanField(),
+            )
+        )
+
+    @display(description="Run state", ordering="is_earlier_run")
+    def run_state(self, obj: CourseProgress) -> str:
+        # `is_earlier_run` is the annotation `get_queryset` adds.
+        earlier = bool(getattr(obj, "is_earlier_run", False))
+        return gettext("Earlier run") if earlier else gettext("Current run")
 
     @display(
         description="Status",

@@ -94,6 +94,12 @@ def _describe_course(entry: AuditLogEntry) -> str:
     return course
 
 
+def _describe_restart(entry: AuditLogEntry) -> str:
+    course = str(entry.details.get("course_title", ""))
+    cohort = entry.details.get("cohort_name")
+    return f"{course} (earlier run through {cohort})" if cohort else course
+
+
 def _describe_paused(entry: AuditLogEntry) -> str:
     planned = entry.details.get("planned_resume_on")
     if not planned:
@@ -221,6 +227,12 @@ FLS_AUDIT_ACTIONS: tuple[AuditAction, ...] = (
         "registration.deactivated",
         "Learner course registration deactivated",
         _describe_course,
+        group="Course registrations",
+    ),
+    AuditAction(
+        "registration.restarted",
+        "Learner course registration restarted",
+        _describe_restart,
         group="Course registrations",
     ),
     AuditAction(

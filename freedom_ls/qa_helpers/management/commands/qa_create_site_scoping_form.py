@@ -266,7 +266,7 @@ def _build_course_progress(
     """
     registration: LearnerCourseRegistration | None = (
         LearnerCourseRegistration._base_manager.filter(
-            site=site, learner=learner, course=course
+            superseded_at__isnull=True, site=site, learner=learner, course=course
         ).first()
     )
     created = registration is None

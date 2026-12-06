@@ -94,6 +94,22 @@ def test_course_progress_status_filter_separates_the_three_states(superuser_clie
     assert set(visible("incomplete")) == {in_progress.pk, never_opened.pk}
 
 
+def test_course_progress_run_state_filter_returns_each_side(
+    superuser_client: Client,
+) -> None:
+    earlier = CourseProgressFactory(learner_registration__superseded_at=timezone.now())
+    current = CourseProgressFactory()
+    url = reverse("admin:freedom_ls_learner_progress_courseprogress_changelist")
+
+    def visible(run_state: str) -> list:
+        response = superuser_client.get(url, {"run_state": run_state})
+        assert response.status_code == 200
+        return [row.pk for row in response.context["cl"].result_list]
+
+    assert visible("earlier") == [earlier.pk]
+    assert visible("current") == [current.pk]
+
+
 def test_course_progress_change_page_carries_the_item_panels(superuser_client):
     """The topics and form attempts behind one record, on the record's page."""
     record = CourseProgressFactory()

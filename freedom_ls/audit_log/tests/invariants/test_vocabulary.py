@@ -37,6 +37,7 @@ VERBS = frozenset(
         "added",
         "deactivated",
         "reactivated",
+        "restarted",
         "removed",
         "deleted",
         "assigned",

@@ -3,6 +3,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING, cast
 
 from django.db import transaction
+from django.db.models import OuterRef
 
 from freedom_ls.audit_log.writer import record_entry
 
@@ -37,13 +38,15 @@ def is_registered_for_course(user: RequestUser, course: Course) -> bool:
     """
     from freedom_ls.learner_management.models import LearnerCourseRegistration
     from freedom_ls.learner_management.queries import (
+        LEARNER_REGISTRATION_GRANTS_ACCESS,
         access_granting_cohort_registrations,
+        closed_for_learner_expression,
     )
 
     if not user.is_authenticated:
         return False
     direct = LearnerCourseRegistration.objects.filter(
-        learner__user=user, learner__is_active=True, course=course, is_active=True
+        LEARNER_REGISTRATION_GRANTS_ACCESS, learner__user=user, course=course
     ).exists()
     if direct:
         return True
@@ -55,6 +58,9 @@ def is_registered_for_course(user: RequestUser, course: Course) -> bool:
     cohort = (
         access_granting_cohort_registrations()
         .filter(
+            ~closed_for_learner_expression(
+                OuterRef("cohort__cohortmembership__learner"), OuterRef("pk")
+            ),
             cohort__cohortmembership__learner__user=cast("User", user),
             cohort__cohortmembership__learner__is_active=True,
             course=course,

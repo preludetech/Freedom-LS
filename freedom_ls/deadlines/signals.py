@@ -12,6 +12,7 @@ from django.contrib.contenttypes.models import ContentType
 from django.contrib.sites.models import Site
 from django.dispatch import receiver
 
+from freedom_ls.accounts.models import User
 from freedom_ls.content_engine.models import ContentCollectionItem, Course, CoursePart
 from freedom_ls.content_engine.moved_children import MovedChild
 from freedom_ls.content_engine.signals import (
@@ -19,10 +20,21 @@ from freedom_ls.content_engine.signals import (
     part_placement_removed,
 )
 from freedom_ls.deadlines.models import (
+    CohortCourseRegistrationDeadlineConfig,
+    CohortDeadlineConfig,
     CohortDeadlineOverride,
+    DeadlineConfigFields,
     DeadlineExtension,
+    LearnerCourseRegistrationDeadlineConfig,
     LearnerDeadlineOverride,
 )
+from freedom_ls.learner_management.models import (
+    CohortCourseRegistration,
+    Learner,
+    LearnerCourseRegistration,
+)
+from freedom_ls.learner_management.signals import registration_restarted
+from freedom_ls.learner_progress.utils import ensure_course_progress_record
 
 
 @receiver(collection_items_synced)
@@ -117,3 +129,82 @@ def delete_deadlines_on_removed_part_topics(
         _, per_model = rows.filter(collection_item__in=part_items).delete()
         deleted.update(per_model)
     return deleted
+
+
+def _config_values(row: DeadlineConfigFields | None) -> dict[str, object]:
+    if row is None:
+        return {}
+    return {
+        field.name: getattr(row, field.name)
+        for field in DeadlineConfigFields._meta.concrete_fields
+    }
+
+
+def _effective_cohort_config(
+    cohort_registration: CohortCourseRegistration,
+) -> dict[str, object]:
+    """The cohort's config values with the registration's layered over them, field by
+    field. A field the registration leaves at its default (inherit or empty) takes the
+    cohort's value, as the resolver reads it."""
+    cohort_row = CohortDeadlineConfig._base_manager.filter(
+        cohort_id=cohort_registration.cohort_id
+    ).first()
+    registration_row = CohortCourseRegistrationDeadlineConfig._base_manager.filter(
+        cohort_registration=cohort_registration
+    ).first()
+    values = _config_values(cohort_row)
+    for field in DeadlineConfigFields._meta.concrete_fields:
+        value = getattr(registration_row, field.name, field.get_default())
+        if value != field.get_default():
+            values[field.name] = value
+    return values
+
+
+@receiver(registration_restarted, dispatch_uid="deadlines.registration_restarted")
+def carry_deadline_config_on_restart(
+    sender: type[Learner],
+    learner: Learner,
+    previous_registration: LearnerCourseRegistration | CohortCourseRegistration,
+    registration: LearnerCourseRegistration,
+    actor: User,
+    **kwargs: object,
+) -> None:
+    """Give the restart registration the deadline config the earlier run resolved to, and
+    turn a cohort's deadline overrides into the learner's own.
+
+    The new run's relative deadlines count from its own start, so the same number of
+    days gives the learner a fresh clock; an absolute date stays as it was. Copying the
+    values means a later edit to the cohort's config does not reach a learner who has
+    restarted. Pauses, extensions and the earlier learner overrides stay on the earlier
+    run.
+    """
+    record = ensure_course_progress_record(learner, registration.course, registration)
+    if isinstance(previous_registration, LearnerCourseRegistration):
+        source = LearnerCourseRegistrationDeadlineConfig._base_manager.filter(
+            learner_registration=previous_registration
+        ).first()
+        values = _config_values(source)
+    else:
+        values = _effective_cohort_config(previous_registration)
+        for override in CohortDeadlineOverride._base_manager.filter(
+            cohort_registration=previous_registration
+        ):
+            LearnerDeadlineOverride._base_manager.update_or_create(
+                course_progress=record,
+                collection_item=override.collection_item,
+                defaults={
+                    "site": record.site,
+                    "kind": override.kind,
+                    "due_date": override.due_date,
+                    "due_time": override.due_time,
+                    "due_days_after_registration": override.due_days_after_registration,
+                    "replaced_value": override.replaced_value,
+                    "set_by": actor,
+                    "reason": override.reason,
+                },
+            )
+    if values:
+        LearnerCourseRegistrationDeadlineConfig._base_manager.update_or_create(
+            learner_registration=registration,
+            defaults={"site": registration.site, **values},
+        )

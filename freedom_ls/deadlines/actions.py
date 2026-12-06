@@ -35,7 +35,11 @@ from freedom_ls.learner_management.utils import (
     learner_webhook_payload,
 )
 from freedom_ls.learner_progress.models import CourseProgress
-from freedom_ls.learner_progress.queries import completed_collection_item_ids
+from freedom_ls.learner_progress.queries import (
+    EarlierRunError,
+    completed_collection_item_ids,
+    require_current_run,
+)
 from freedom_ls.site_aware_models.time_zones import site_time_zone
 
 
@@ -63,6 +67,10 @@ def _check(record: CourseProgress, reason: str) -> str:
             _("Keep the reason to %(limit)d characters or fewer.")
             % {"limit": REASON_LENGTH}
         )
+    try:
+        require_current_run(record)
+    except EarlierRunError:
+        raise DeadlineActionError(_("This course was restarted.")) from None
     if record.completed_time is not None:
         raise DeadlineActionError(_("This course is complete."))
     return reason
@@ -175,7 +183,8 @@ def resume_course(
     now: datetime | None = None,
 ) -> CoursePause | None:
     """End the record's open pause, moving its deadlines by the days paused. None, writing
-    nothing, when the record is not paused, so a repeated post is a no-op.
+    nothing, when the record is not paused, so a repeated post is a no-op. With no open
+    pause it returns before the earlier-run check, which is safe because nothing is written.
 
     Setting `resume_announced_at` here keeps the sweep from announcing a pause staff
     already ended."""

@@ -8,4 +8,4 @@ class MessagingPolicyConfig(AppConfig):
     default_auto_field = "django.db.models.BigAutoField"
 
     def ready(self) -> None:
-        from freedom_ls.messaging_policy import checks  # noqa: F401
+        from freedom_ls.messaging_policy import checks, signals  # noqa: F401

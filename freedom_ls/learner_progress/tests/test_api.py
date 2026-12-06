@@ -23,8 +23,10 @@ from freedom_ls.tests.app_guards import app_not_installed
 if app_not_installed("freedom_ls.api"):
     pytest.skip("freedom_ls.api not installed", allow_module_level=True)
 
+from freedom_ls.accounts.factories import UserFactory
 from freedom_ls.api.scopes import ApiScope
 from freedom_ls.api.tests.helpers import bearer_auth_for, collect_pages, query_count
+from freedom_ls.learner_management.learner_actions import restart_course
 from freedom_ls.learner_progress.factories import (
     CourseProgressFactory,
     TopicProgressFactory,
@@ -36,6 +38,7 @@ from freedom_ls.learner_progress.tests.helpers import (
     change_user_email,
     change_user_first_name,
     cohort_registration_record,
+    earlier_run_record,
     inactive_cohort_registration_record,
     inactive_learner_record,
     inactive_learner_registration_record,
@@ -57,6 +60,10 @@ EXPECTED_FIELDS = {
     "course_title",
     "registration_id",
     "registration_kind",
+    "is_current_run",
+    "start_reason",
+    "previous_registration_id",
+    "previous_registration_kind",
     "user_id",
     "user_email",
     "user_first_name",
@@ -358,3 +365,144 @@ def test_changing_a_flattened_source_leaves_updated_at_alone(
     mutate(record)
 
     assert client.get(url, headers=auth).json()["updated_at"] == before
+
+
+def _row_for(client: APIClient, auth: dict[str, str], record: CourseProgress) -> dict:
+    response = client.get(reverse(DETAIL_URL_NAME, args=[record.pk]), headers=auth)
+    row: dict = response.json()
+    return row
+
+
+def _run_fields(row: dict) -> tuple[object, object, object, object]:
+    return (
+        row["is_current_run"],
+        row["start_reason"],
+        row["previous_registration_id"],
+        row["previous_registration_kind"],
+    )
+
+
+def test_a_registered_run_is_current_and_has_no_previous_registration(
+    client: APIClient, auth: dict[str, str]
+) -> None:
+    record = learner_registration_record()
+
+    row = _row_for(client, auth, record)
+
+    assert _run_fields(row) == (True, "registered", None, None)
+
+
+def test_a_cohort_run_reads_registered_with_null_previous_fields(
+    client: APIClient, auth: dict[str, str]
+) -> None:
+    record = cohort_registration_record()
+
+    row = _row_for(client, auth, record)
+
+    assert _run_fields(row) == (True, "registered", None, None)
+
+
+def test_a_superseded_individual_run_is_listed_as_an_earlier_run(
+    client: APIClient, auth: dict[str, str]
+) -> None:
+    record = earlier_run_record(cohort=False)
+
+    row = _row_for(client, auth, record)
+
+    assert _run_fields(row) == (False, "registered", None, None)
+    assert str(record.pk) in _listed_ids(client, auth)
+
+
+def test_a_closed_cohort_run_is_listed_as_an_earlier_run(
+    client: APIClient, auth: dict[str, str]
+) -> None:
+    record = earlier_run_record(cohort=True)
+
+    row = _row_for(client, auth, record)
+
+    assert _run_fields(row) == (False, "registered", None, None)
+
+
+@pytest.mark.parametrize(
+    "make_record", [learner_registration_record, cohort_registration_record]
+)
+def test_a_restart_re_emits_the_earlier_run_under_updated_since(
+    client: APIClient,
+    auth: dict[str, str],
+    make_record: Callable[[], CourseProgress],
+) -> None:
+    record = make_record()
+    set_updated_at(record, datetime(2020, 1, 1, tzinfo=UTC))
+
+    restart_course(record.learner, record.course, actor=UserFactory(), reason="Again")
+
+    rows = client.get(reverse(LIST_URL_NAME), SINCE, headers=auth).json()["results"]
+    assert {row["id"]: row["is_current_run"] for row in rows}.get(
+        str(record.pk)
+    ) is False
+
+
+def test_the_restart_run_names_the_individual_registration_it_replaced(
+    client: APIClient, auth: dict[str, str]
+) -> None:
+    earlier = earlier_run_record(cohort=False)
+    restart = CourseProgress._base_manager.get(
+        learner_registration__previous_learner_registration=earlier.learner_registration
+    )
+
+    row = _row_for(client, auth, restart)
+
+    assert _run_fields(row) == (
+        True,
+        "restarted",
+        str(earlier.learner_registration_id),
+        "learner",
+    )
+
+
+def test_the_restart_run_names_the_cohort_registration_it_replaced(
+    client: APIClient, auth: dict[str, str]
+) -> None:
+    earlier = earlier_run_record(cohort=True)
+    restart = CourseProgress._base_manager.get(
+        learner_registration__previous_cohort_registration=earlier.cohort_registration
+    )
+
+    row = _row_for(client, auth, restart)
+
+    assert _run_fields(row) == (
+        True,
+        "restarted",
+        str(earlier.cohort_registration_id),
+        "cohort",
+    )
+
+
+def test_the_schema_declares_the_run_fields(
+    client: APIClient, auth: dict[str, str]
+) -> None:
+    document = client.get(reverse("api:schema"), headers=auth).json()
+    component = document["components"]["schemas"]["CourseProgressApi"]["properties"]
+
+    assert component["is_current_run"]["type"] == "boolean"
+    assert resolve_ref(document, component["start_reason"])["enum"] == [
+        "registered",
+        "restarted",
+    ]
+    assert component["previous_registration_kind"]["nullable"] is True
+    assert "previous_registration_id" in component
+
+
+def test_the_query_count_with_restart_runs_does_not_grow_with_the_page_size(
+    client: APIClient, auth: dict[str, str]
+) -> None:
+    for _ in range(2):
+        earlier_run_record(cohort=False)
+        earlier_run_record(cohort=True)
+    url = reverse(LIST_URL_NAME)
+    client.get(url, headers=auth)
+
+    small = query_count(client, url, {"page_size": 2}, auth)
+    large = query_count(client, url, {"page_size": 50}, auth)
+
+    assert small == large

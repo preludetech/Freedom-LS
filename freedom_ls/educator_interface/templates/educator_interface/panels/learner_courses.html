@@ -1,5 +1,9 @@
 {% extends "panel_framework/panels/panel.html" %}
 {% load panel_tags educator_tags %}
+{% comment %}
+An earlier run is a row of its own after its course's current run. A course
+with one run shows neither its run number nor how it started.
+{% endcomment %}
 
 {% block panel_body %}
     {% if details %}
@@ -16,9 +20,32 @@
                 {% endif %}
                 <p class="text-sm text-muted">{% if detail.cohort_name %}via {{ detail.cohort_name }}{% else %}Individual{% endif %}</p>
                 {% include "educator_interface/partials/course_shared_by.html" %}
+                {% if detail.run.course_has_several_runs %}
+                    <p class="flex flex-wrap gap-x-2 text-sm text-muted"><span>Run {{ detail.run.number }}</span><span>{{ detail.run.start_reason|run_start_label }}</span></p>
+                {% endif %}
+                {% if detail.run.restart_reason %}
+                    <p class="text-sm text-muted">Reason: {{ detail.run.restart_reason }}</p>
+                {% endif %}
+            {% endpartialdef %}
+            {% partialdef status-cell %}
+                {% if detail.run.is_current %}
+                    {% include "educator_interface/partials/learner_badges.html" with completion_percentage=detail.completion_percentage flags=detail.flags %}
+                {% else %}
+                    <div class="flex flex-col gap-1">
+                        <div><c-panel-status-badge label="Earlier run" tone="muted" /></div>
+                        {% include "educator_interface/partials/learner_badges.html" with completion_percentage=detail.completion_percentage flags="" %}
+                        <p class="text-sm text-muted">Started: <c-date :value="detail.run.started_at" /></p>
+                        <p class="text-sm text-muted">Closed: <c-date :value="detail.run.closed_at" /></p>
+                    </div>
+                {% endif %}
             {% endpartialdef %}
             {% partialdef last-completed %}
                 {% if detail.last_completed_at %}{{ detail.last_completed_title }}, <c-date :value="detail.last_completed_at" />{% else %}Nothing completed yet{% endif %}
+            {% endpartialdef %}
+            {% partialdef restart-trigger %}
+                <c-data-table-actions>
+                    <c-panel-button-table-cell url="{{ row_action_urls.restart_course }}?course={{ detail.course_id }}" label="Restart course" aria_label="Restart {{ detail.course_title }}" />
+                </c-data-table-actions>
             {% endpartialdef %}
             <c-panel-table caption="Courses for {{ learner_name }}" cards="true" cards_when_narrow="true">
                 <c-slot name="head">
@@ -28,22 +55,25 @@
                         <th scope="col">Progress</th>
                         <th scope="col">Items</th>
                         <th scope="col">Last completed</th>
+                        <th scope="col"><span class="sr-only">Actions</span></th>
                     </tr>
                 </c-slot>
                 {% for detail, sharers in details %}
                     <tr>
                         <td>{% partial course-cell %}</td>
-                        <td>{% include "educator_interface/partials/learner_badges.html" with completion_percentage=detail.completion_percentage flags=detail.flags %}</td>
+                        <td>{% partial status-cell %}</td>
                         <td><div class="w-32"><c-panel-progress-bar percentage="{{ detail.completion_percentage }}" label="{{ detail.course_title }} progress" /></div></td>
                         <td class="whitespace-nowrap tabular-nums">{{ detail.completed_item_count }} of {{ detail.total_item_count }}</td>
                         <td>{% partial last-completed %}</td>
+                        <td>{% if detail.run.is_current and row_action_urls.restart_course %}{% partial restart-trigger %}{% endif %}</td>
                     </tr>
                 {% endfor %}
                 <c-slot name="card_rows">
                     {% for detail, sharers in details %}
                         <c-panel-table-card>
                             <c-slot name="content">{% partial course-cell %}</c-slot>
-                            <c-panel-definition-row label="Status">{% include "educator_interface/partials/learner_badges.html" with completion_percentage=detail.completion_percentage flags=detail.flags %}</c-panel-definition-row>
+                            {% if detail.run.is_current and row_action_urls.restart_course %}<c-slot name="footer"><c-data-table-actions>{% partial restart-trigger %}</c-data-table-actions></c-slot>{% endif %}
+                            <c-panel-definition-row label="Status">{% partial status-cell %}</c-panel-definition-row>
                             <c-panel-definition-row label="Progress"><c-panel-progress-bar percentage="{{ detail.completion_percentage }}" label="{{ detail.course_title }} progress" /></c-panel-definition-row>
                             <c-panel-definition-row label="Items">{{ detail.completed_item_count }} of {{ detail.total_item_count }}</c-panel-definition-row>
                             <c-panel-definition-row label="Last completed">{% partial last-completed %}</c-panel-definition-row>

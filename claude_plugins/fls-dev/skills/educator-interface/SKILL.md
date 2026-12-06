@@ -18,7 +18,7 @@ instance pages that puts each action here:
 | Thing shown | Control beside it |
 |---|---|
 | A learner's Cohorts panel (Overview tab) | Add to cohort (header), Remove, Move |
-| A learner's Courses tab | Register for a course (header) |
+| A learner's Courses tab | Register for a course (header); Restart course on each current run's row (not on an earlier run's row) |
 | A learner's Courses tab registrations table | The course name opens the learner course page (quick view; full page) |
 | A learner course page's Quiz results table | The attempt number on an attempt row opens the attempt (quick view; full attempt review page) |
 | A learner's Course registrations list (Overview tab) | Deactivate / Reactivate a registration |
@@ -30,9 +30,14 @@ instance pages that puts each action here:
 
 ## Learner Courses tab
 
-The Courses panel is one table with one row per registration (Course, Status, Progress, Items,
-Last completed) and nothing after it. Quiz results and completed items are on the learner course
-page.
+The Courses panel is one table with one row per run (Course, Status, Progress, Items, Last
+completed, Actions) and nothing after it: a course's current run first, then a row per earlier run
+marked "Earlier run". Quiz results and completed items are on the learner course page.
+
+- Restart course is on the current run's row (the card footer when shown as cards), never on an
+  earlier run's row.
+- An earlier run's course name opens the learner course page for that run's own course progress
+  record, read-only, under the same rule as a current run.
 
 - A course name is a link to the learner course page, with a quick view button beside it, once
   the learner has completed an item or sat a quiz on the course. A failed quiz counts: the course

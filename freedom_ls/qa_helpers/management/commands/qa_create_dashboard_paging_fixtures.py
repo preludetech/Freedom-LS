@@ -356,6 +356,7 @@ def _register(user: User, course: Course, site: Site) -> CourseProgress:
     """Register the learner individually and return their progress record."""
     learner = _learner_for(user, site)
     registration, _ = LearnerCourseRegistration.objects.get_or_create(
+        superseded_at__isnull=True,
         learner=learner,
         course=course,
         site=site,

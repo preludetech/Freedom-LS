@@ -17,6 +17,7 @@ from django.db.models import Model
 from django.utils import timezone
 
 from freedom_ls.accounts import admin as accounts_admin
+from freedom_ls.accounts.factories import UserFactory
 from freedom_ls.accounts.models import User
 from freedom_ls.content_engine.factories import CourseFactory
 from freedom_ls.content_engine.models import ContentCollectionItem, Course
@@ -26,6 +27,7 @@ from freedom_ls.learner_management.factories import (
     CohortMembershipFactory,
     LearnerFactory,
 )
+from freedom_ls.learner_management.learner_actions import restart_course
 from freedom_ls.learner_management.models import (
     Cohort,
     CohortCourseRegistration,
@@ -236,3 +238,21 @@ def concurrent_starts(
     with ThreadPoolExecutor(max_workers=2) as pool:
         futures = [pool.submit(_start) for _ in range(2)]
         return [future.result() for future in futures]
+
+
+def earlier_run_record(*, cohort: bool, course: Course | None = None) -> CourseProgress:
+    """The record a restart has closed, for an individual or a cohort learner.
+
+    The learner's current run is the restart registration's record; the one
+    returned is the run it replaced.
+    """
+    course = course or CourseFactory()
+    if cohort:
+        world = make_move_world()
+        learner = world.learner
+        _, record = cohort_record(world, world.source, course, percentage=40)
+    else:
+        record = CourseProgressFactory(course=course, progress_percentage=40)
+        learner = record.learner
+    restart_course(learner, course, actor=UserFactory(), reason="Fresh start")
+    return record

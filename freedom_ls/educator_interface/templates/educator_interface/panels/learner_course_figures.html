@@ -1,12 +1,20 @@
 {% extends "panel_framework/panels/panel.html" %}
+{% load educator_tags %}
 
 {% comment %}
 One learner's standing on one course: the status and at-risk badges the
 learner's Courses tab row shows, above the course's four figures.
-Required context: detail (LearnerCourseDetail).
+A course with several runs names the run and how it started, and an earlier
+run carries the Earlier run badge. Required context: detail (LearnerCourseDetail).
 {% endcomment %}
 {% block panel_body %}
     <div class="space-y-4">
+        {% if detail.run.course_has_several_runs %}
+            <div class="flex flex-wrap items-center gap-2 text-sm text-muted">
+                {% if not detail.run.is_current %}<c-panel-status-badge label="Earlier run" tone="muted" />{% endif %}
+                <span>Run {{ detail.run.number }}</span><span>{{ detail.run.start_reason|run_start_label }}</span>
+            </div>
+        {% endif %}
         {% include "educator_interface/partials/learner_badges.html" with completion_percentage=detail.completion_percentage flags=detail.flags %}
         <c-panel-stat-row variant="inline">
             <c-panel-stat-tile variant="inline" label="Progress" value="{{ detail.completion_percentage }}%" />

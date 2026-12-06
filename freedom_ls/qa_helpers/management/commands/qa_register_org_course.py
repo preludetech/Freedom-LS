@@ -86,7 +86,7 @@ def command(
     learner = LearnerFactory(user=user, organisation=organisation, site=site)
 
     registration = LearnerCourseRegistration.objects.filter(
-        learner=learner, course=course
+        superseded_at__isnull=True, learner=learner, course=course
     ).first()
     if registration is None:
         LearnerCourseRegistrationFactory(

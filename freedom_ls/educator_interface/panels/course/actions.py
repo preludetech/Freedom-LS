@@ -47,6 +47,7 @@ from freedom_ls.learner_management.models import (
 )
 from freedom_ls.learner_management.queries import (
     COURSE_NOT_OPEN_MESSAGE,
+    NOT_SUPERSEDED,
     CourseNotOpenError,
     cohorts_visible_to,
     learners_permitted_for,
@@ -103,6 +104,7 @@ def _course_learner_registrations(
     registrations of."""
     request = scoped(ctx)
     return LearnerCourseRegistration.objects.filter(
+        NOT_SUPERSEDED,
         course=cast(Course, ctx.instance),
         learner__in=learners_permitted_for(
             request.user, request.organisation, CHANGE_LEARNER_REGISTRATION
@@ -265,7 +267,7 @@ class RegisterLearnerOnCourseAction(CourseRegisterAction):
     def _learners(self, ctx: PanelContext) -> QuerySet[Learner]:
         request = scoped(ctx)
         registered = LearnerCourseRegistration.objects.filter(
-            course=cast(Course, ctx.instance), is_active=True
+            NOT_SUPERSEDED, course=cast(Course, ctx.instance), is_active=True
         ).values("learner_id")
         return (
             learners_permitted_for(

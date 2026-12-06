@@ -59,8 +59,14 @@ children. Do not add a third sense. To be unambiguous, say **collection item** f
 | Term | Defined at | Means |
 | --- | --- | --- |
 | `Learner` | `models.py` | **A user's association with one organisation.** One row per `(user, organisation)` — `unique_learner_per_organisation`. Fields: `user`, `organisation`, `is_active`, `created_at`. See the note below. |
-| `LearnerCourseRegistration` | `models.py` | One learner registered for one course. Fields: `learner`, `course`, `is_active`, `self_registered` (the learner made it, not staff; false on rows older than the field), `registered_at`. Keyed `(site, learner, course)`. It has **no** `organisation` field — that comes from `learner.organisation`. |
+| `LearnerCourseRegistration` | `models.py` | One learner registered for one course. Fields: `learner`, `course`, `is_active`, `self_registered` (the learner made it, not staff; false on rows older than the field), `registered_at`. Keyed `(site, learner, course)` among non-superseded rows, so a learner can hold several rows for one course, one per run. Also `start_reason`, `superseded_at` and the link to the previous run's registration. It has **no** `organisation` field — that comes from `learner.organisation`. |
 | `CohortCourseRegistration` | `models.py` | A cohort registered for a course. Its organisation is reached through `cohort.organisation`. |
+| **run** | `LearnerCourseRegistration` + `CourseProgress` | One learner's pass through one course: one registration plus that learner's `CourseProgress` under it. For an individual registration the registration is the run; for a cohort registration the run is the cohort registration as it applies to one learner. Not "attempt" (`CourseFormAttempt`), and never a job execution. |
+| **restart registration** | `LearnerCourseRegistration` | A registration whose `start_reason` is `restarted`: minted by a restart, linked to the registration of the run it follows. |
+| **superseded** | `LearnerCourseRegistration.superseded_at` | A registration a later restart registration follows. Unrelated to a superseded `CourseApplication` or storage file. |
+| **closed for the learner** | `previous_cohort_registration` | A cohort registration's run for one learner, after a restart registration of that learner names it. The cohort registration is unchanged for everyone else. |
+| **earlier run** / **current run** | `learner_progress/queries.py` | An earlier run is superseded or closed for the learner; the current run is the one `learner_for_course` resolves for the learner and course. |
+| **run number** | derived | A run's position in its chain, oldest first, from 1. Never stored. |
 | **application** | `CourseApplication` in `freedom_ls/course_applications/models.py` | A request to take an application-gated course. Its `state` is `draft`, `submitted`, `approved`, `rejected` or `withdrawn`. Approval is what leads to a registration; it is not one. |
 | `Cohort` | `models.py` | A group of learners, owned by an organisation. |
 | `CohortMembership` | `models.py` | One learner's membership of a cohort, keyed `(learner, cohort)`. **Not** a registration — a membership grants access via the cohort's registrations. Its `clean()` enforces that the learner and the cohort share an organisation. |
@@ -224,6 +230,7 @@ The noun is a glossary noun in snake_case: `learner`, `cohort`, `cohort_membersh
 | `paused` / `resumed` | A `CoursePause` opened / ended on a `CourseProgress`: `course.paused`, `course.resumed`. | `suspended`, `unsuspended`, `held` |
 | `extended` | Days were added to a learner's deadlines by a `DeadlineExtension`: `deadline.extended`. | `postponed`, `moved` |
 | `approved` / `rejected` | A reviewer decided a `CourseApplication`: `application.approved`, `application.rejected`. In code, audit actions and the API the verb is `rejected`; the words a person reads for that state are "Declined" and its "Reason" (the `rejection_message`). | `accepted`, `admitted` / `denied`, and `declined` as a code name |
+| `restarted` | A learner's run was closed and a new run started for them by staff: `registration.restarted`. | `reset`, `retaken`, `reregistered` |
 | `exported` | A copy of records left the system as a file: `audit_log.exported`. | `downloaded` |
 | `moved`, `renamed`, `resent`, `completed`, `committed`, `signed_up` | As read. `user.signed_up` is an account being created at signup — never `user.registered`, since registration means course access. A verb may carry the thing it acted on when the noun alone would mislead: `learner.setup_email_resent`. | |
 

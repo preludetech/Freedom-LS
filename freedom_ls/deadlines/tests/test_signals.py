@@ -2,16 +2,19 @@
 
 from __future__ import annotations
 
+from datetime import UTC, date, datetime, timedelta
 from functools import partial
 from pathlib import Path
 from uuid import UUID
 
 import pytest
+import time_machine
 
 from django.contrib.sites.models import Site
 from django.db import connection
 from django.test.utils import CaptureQueriesContext
 
+from freedom_ls.accounts.factories import UserFactory
 from freedom_ls.content_engine.factories import (
     CourseFactory,
     CoursePartFactory,
@@ -28,17 +31,28 @@ from freedom_ls.content_engine.models import (
 )
 from freedom_ls.content_engine.moved_children import moved_children
 from freedom_ls.content_engine.signals import collection_items_synced
+from freedom_ls.content_engine.tests.helpers import collection_item_for
 from freedom_ls.deadlines.factories import (
+    CohortCourseRegistrationDeadlineConfigFactory,
+    CohortDeadlineConfigFactory,
     CohortDeadlineOverrideFactory,
+    CoursePauseFactory,
     DeadlineExtensionFactory,
+    LearnerCourseRegistrationDeadlineConfigFactory,
     LearnerDeadlineOverrideFactory,
 )
 from freedom_ls.deadlines.models import (
+    AfterAccessEnded,
     CohortDeadlineOverride,
+    CoursePause,
     DeadlineExtension,
+    DeadlineKind,
+    DeadlineSwitch,
     ExtensionTarget,
+    LearnerCourseRegistrationDeadlineConfig,
     LearnerDeadlineOverride,
 )
+from freedom_ls.deadlines.resolver import course_deadlines
 from freedom_ls.deadlines.signals import (
     carry_over_deadline_overrides,
     delete_deadlines_on_removed_part_topics,
@@ -48,8 +62,21 @@ from freedom_ls.deadlines.tests.helpers import (
     write_part,
     write_topic,
 )
-from freedom_ls.learner_management.factories import CohortCourseRegistrationFactory
+from freedom_ls.learner_management.factories import (
+    CohortCourseRegistrationFactory,
+    CohortFactory,
+    CohortMembershipFactory,
+    LearnerCourseRegistrationFactory,
+    LearnerFactory,
+)
+from freedom_ls.learner_management.learner_actions import restart_course
+from freedom_ls.learner_management.models import (
+    Cohort,
+    CohortCourseRegistration,
+    LearnerCourseRegistration,
+)
 from freedom_ls.learner_progress.factories import CourseProgressFactory
+from freedom_ls.learner_progress.models import CourseProgress
 from freedom_ls.tests.factories import SiteFactory
 from freedom_ls.tests.retire import retire
 from freedom_ls.tests.site_context import drop_ambient_request
@@ -422,3 +449,260 @@ def test_removing_one_of_two_placements_keeps_an_override_on_a_retired_topic(
     )
 
     assert LearnerDeadlineOverride.objects.filter(pk=override.pk).exists()
+
+
+RUN_STARTED = datetime(2026, 3, 1, 9, 0, tzinfo=UTC)
+RESTARTED = datetime(2026, 4, 10, 9, 0, tzinfo=UTC)
+CHECKED = datetime(2026, 4, 11, 9, 0, tzinfo=UTC)
+
+
+def _course_with_a_topic() -> tuple[Course, ContentCollectionItem]:
+    course: Course = CourseFactory()
+    topic = TopicFactory()
+    course.items.create(child=topic, order=0)
+    return course, collection_item_for(course, topic)
+
+
+def _restart_individual_run(
+    course: Course,
+) -> tuple[LearnerCourseRegistration, LearnerCourseRegistration]:
+    learner = LearnerFactory()
+    with time_machine.travel(RUN_STARTED, tick=False):
+        registration: LearnerCourseRegistration = LearnerCourseRegistrationFactory(
+            learner=learner, course=course
+        )
+    LearnerCourseRegistrationDeadlineConfigFactory(
+        learner_registration=registration,
+        mark_overdue=DeadlineSwitch.ON,
+        grace_window=timedelta(days=2),
+        after_access_ended=AfterAccessEnded.NOTHING,
+        max_pauses=3,
+    )
+    with time_machine.travel(RESTARTED, tick=False):
+        restart = restart_course(
+            learner, course, actor=UserFactory(), reason="Fresh start"
+        )
+    return registration, restart
+
+
+def _restart_cohort_run(
+    course: Course,
+) -> tuple[CohortCourseRegistration, LearnerCourseRegistration, Cohort]:
+    learner = LearnerFactory()
+    cohort: Cohort = CohortFactory(organisation=learner.organisation)
+    CohortMembershipFactory(cohort=cohort, learner=learner)
+    with time_machine.travel(RUN_STARTED, tick=False):
+        registration: CohortCourseRegistration = CohortCourseRegistrationFactory(
+            cohort=cohort, course=course
+        )
+        CourseProgressFactory(
+            learner=learner,
+            course=course,
+            learner_registration=None,
+            cohort_registration=registration,
+        )
+    with time_machine.travel(RESTARTED, tick=False):
+        restart = restart_course(
+            learner, course, actor=UserFactory(), reason="Fresh start"
+        )
+    return registration, restart, cohort
+
+
+def _record_of(registration: LearnerCourseRegistration) -> CourseProgress:
+    return CourseProgress._base_manager.get(learner_registration=registration)
+
+
+@pytest.mark.django_db
+def test_an_individual_restart_copies_the_earlier_registrations_config(
+    mock_site_context: Site,
+) -> None:
+    course = CourseFactory()
+
+    _, restart = _restart_individual_run(course)
+
+    config = restart.deadline_config
+    assert (
+        config.mark_overdue,
+        config.grace_window,
+        config.after_access_ended,
+        config.max_pauses,
+        config.close_items,
+    ) == (
+        DeadlineSwitch.ON,
+        timedelta(days=2),
+        AfterAccessEnded.NOTHING,
+        3,
+        DeadlineSwitch.INHERIT,
+    )
+
+
+@pytest.mark.django_db
+def test_an_individual_restart_without_a_config_creates_none(
+    mock_site_context: Site,
+) -> None:
+    learner = LearnerFactory()
+    registration = LearnerCourseRegistrationFactory(learner=learner)
+
+    restart = restart_course(
+        learner, registration.course, actor=UserFactory(), reason="Fresh start"
+    )
+
+    assert not LearnerCourseRegistrationDeadlineConfig._base_manager.filter(
+        learner_registration=restart
+    ).exists()
+
+
+@pytest.mark.django_db
+def test_a_cohort_restart_writes_the_cohort_config_under_the_registrations(
+    mock_site_context: Site,
+) -> None:
+    course = CourseFactory()
+    learner = LearnerFactory()
+    cohort = CohortFactory(organisation=learner.organisation)
+    CohortMembershipFactory(cohort=cohort, learner=learner)
+    registration = CohortCourseRegistrationFactory(cohort=cohort, course=course)
+    CohortDeadlineConfigFactory(
+        cohort=cohort,
+        mark_overdue=DeadlineSwitch.ON,
+        close_items=DeadlineSwitch.ON,
+        grace_window=timedelta(days=1),
+    )
+    CohortCourseRegistrationDeadlineConfigFactory(
+        cohort_registration=registration,
+        close_items=DeadlineSwitch.OFF,
+        grace_window=timedelta(days=5),
+    )
+
+    restart = restart_course(learner, course, actor=UserFactory(), reason="Fresh start")
+
+    config = restart.deadline_config
+    assert (config.mark_overdue, config.close_items, config.grace_window) == (
+        DeadlineSwitch.ON,
+        DeadlineSwitch.OFF,
+        timedelta(days=5),
+    )
+
+
+@pytest.mark.django_db
+def test_a_later_edit_to_the_cohort_config_does_not_reach_the_restarted_learner(
+    mock_site_context: Site,
+) -> None:
+    course = CourseFactory()
+    learner = LearnerFactory()
+    cohort = CohortFactory(organisation=learner.organisation)
+    CohortMembershipFactory(cohort=cohort, learner=learner)
+    CohortCourseRegistrationFactory(cohort=cohort, course=course)
+    cohort_config = CohortDeadlineConfigFactory(
+        cohort=cohort, mark_overdue=DeadlineSwitch.ON
+    )
+    restart = restart_course(learner, course, actor=UserFactory(), reason="Fresh start")
+
+    cohort_config.mark_overdue = DeadlineSwitch.OFF
+    cohort_config.save()
+
+    restart.deadline_config.refresh_from_db()
+    assert restart.deadline_config.mark_overdue == DeadlineSwitch.ON
+
+
+@pytest.mark.django_db
+def test_a_relative_deadline_of_an_individual_run_counts_from_the_restart(
+    mock_site_context: Site,
+) -> None:
+    course, item = _course_with_a_topic()
+    item.due_days_after_registration = 7
+    item.save()
+    _, restart = _restart_individual_run(course)
+
+    due = course_deadlines(_record_of(restart), now=CHECKED).items[item.pk].due_at
+
+    assert due is not None
+    assert due.date() == RESTARTED.date() + timedelta(days=7)
+
+
+@pytest.mark.django_db
+def test_a_cohort_relative_override_counts_from_the_restart(
+    mock_site_context: Site,
+) -> None:
+    course, item = _course_with_a_topic()
+    learner = LearnerFactory()
+    cohort = CohortFactory(organisation=learner.organisation)
+    CohortMembershipFactory(cohort=cohort, learner=learner)
+    with time_machine.travel(RUN_STARTED, tick=False):
+        registration = CohortCourseRegistrationFactory(cohort=cohort, course=course)
+        CourseProgressFactory(
+            learner=learner,
+            course=course,
+            learner_registration=None,
+            cohort_registration=registration,
+        )
+    CohortDeadlineOverrideFactory(
+        cohort_registration=registration,
+        collection_item=item,
+        due_days_after_registration=7,
+    )
+    with time_machine.travel(RESTARTED, tick=False):
+        restart = restart_course(
+            learner, course, actor=UserFactory(), reason="Fresh start"
+        )
+
+    due = course_deadlines(_record_of(restart), now=CHECKED).items[item.pk].due_at
+
+    assert due is not None
+    assert due.date() == RESTARTED.date() + timedelta(days=7)
+
+
+@pytest.mark.django_db
+def test_a_cohort_absolute_override_carries_unchanged_with_the_actor_as_setter(
+    mock_site_context: Site,
+) -> None:
+    course, item = _course_with_a_topic()
+    learner = LearnerFactory()
+    cohort = CohortFactory(organisation=learner.organisation)
+    CohortMembershipFactory(cohort=cohort, learner=learner)
+    registration = CohortCourseRegistrationFactory(cohort=cohort, course=course)
+    CohortDeadlineOverrideFactory(
+        cohort_registration=registration,
+        collection_item=item,
+        kind=DeadlineKind.FIXED,
+        due_date=date(2026, 6, 30),
+        due_days_after_registration=None,
+        reason="Exam week",
+    )
+    actor = UserFactory()
+
+    restart = restart_course(learner, course, actor=actor, reason="Fresh start")
+
+    carried = LearnerDeadlineOverride._base_manager.get(
+        course_progress=_record_of(restart)
+    )
+    assert (
+        carried.collection_item,
+        carried.kind,
+        carried.due_date,
+        carried.set_by,
+        carried.reason,
+    ) == (item, DeadlineKind.FIXED, date(2026, 6, 30), actor, "Exam week")
+
+
+@pytest.mark.django_db
+def test_the_earlier_runs_pauses_and_extensions_stay_on_it(
+    mock_site_context: Site,
+) -> None:
+    course = CourseFactory()
+    learner = LearnerFactory()
+    registration = LearnerCourseRegistrationFactory(learner=learner, course=course)
+    earlier = CourseProgressFactory(
+        learner=learner, course=course, learner_registration=registration
+    )
+    pause = CoursePauseFactory(course_progress=earlier)
+    extension = DeadlineExtensionFactory(course_progress=earlier)
+
+    restart_course(learner, course, actor=UserFactory(), reason="Fresh start")
+
+    assert (
+        CoursePause._base_manager.filter(course_progress=earlier).get() == pause,
+        DeadlineExtension._base_manager.filter(course_progress=earlier).get()
+        == extension,
+        CoursePause._base_manager.count(),
+        DeadlineExtension._base_manager.count(),
+    ) == (True, True, 1, 1)

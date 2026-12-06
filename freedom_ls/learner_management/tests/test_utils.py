@@ -18,8 +18,10 @@ import pytest
 import time_machine
 
 from django.contrib.auth.models import AnonymousUser
+from django.contrib.sites.models import Site
 from django.db import connection, transaction
 from django.test.utils import CaptureQueriesContext
+from django.utils import timezone
 
 from freedom_ls.accounts.factories import UserFactory
 from freedom_ls.accounts.models import User
@@ -731,3 +733,50 @@ class TestCohortRegistrationAudit:
             run_then_fail()
 
         assert AuditLogEntry.unscoped.count() == 0
+
+
+@pytest.mark.django_db
+def test_a_superseded_registration_alone_grants_no_access(
+    mock_site_context: Site,
+) -> None:
+    registration = LearnerCourseRegistrationFactory(superseded_at=timezone.now())
+
+    assert not is_registered_for_course(registration.learner.user, registration.course)
+
+
+@pytest.mark.django_db
+def test_a_restart_registration_grants_access_after_its_predecessor_is_superseded(
+    mock_site_context: Site,
+) -> None:
+    previous = LearnerCourseRegistrationFactory(superseded_at=timezone.now())
+    LearnerCourseRegistrationFactory(
+        learner=previous.learner,
+        course=previous.course,
+        start_reason="restarted",
+        restart_reason="Fresh start",
+        previous_learner_registration=previous,
+    )
+
+    assert is_registered_for_course(previous.learner.user, previous.course)
+
+
+@pytest.mark.django_db
+def test_a_cohort_run_a_restart_closed_grants_no_access_to_that_learner(
+    mock_site_context: Site,
+) -> None:
+    cohort_registration = CohortCourseRegistrationFactory()
+    learner = LearnerFactory(organisation=cohort_registration.cohort.organisation)
+    other = LearnerFactory(organisation=cohort_registration.cohort.organisation)
+    CohortMembershipFactory(cohort=cohort_registration.cohort, learner=learner)
+    CohortMembershipFactory(cohort=cohort_registration.cohort, learner=other)
+    LearnerCourseRegistrationFactory(
+        learner=learner,
+        course=cohort_registration.course,
+        start_reason="restarted",
+        restart_reason="Fresh start",
+        previous_cohort_registration=cohort_registration,
+        is_active=False,
+    )
+
+    assert not is_registered_for_course(learner.user, cohort_registration.course)
+    assert is_registered_for_course(other.user, cohort_registration.course)

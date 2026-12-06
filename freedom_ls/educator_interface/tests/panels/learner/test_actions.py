@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import re
+from collections.abc import Callable
 from typing import TYPE_CHECKING, cast
 
 import lxml.html
@@ -17,6 +18,7 @@ from django.urls import reverse
 
 from freedom_ls.accounts.config import config
 from freedom_ls.accounts.factories import UserFactory
+from freedom_ls.accounts.models import User
 from freedom_ls.audit_log.models import AuditLogEntry
 from freedom_ls.content_engine.factories import CourseFactory
 from freedom_ls.content_engine.models import (
@@ -65,6 +67,7 @@ from freedom_ls.educator_interface.tests.helpers import (
     _remove_url_from_learner,
     _resend_url,
     _RolledBackError,
+    _row_details,
     _site_admin_client,
     course_per_reach_row,
 )
@@ -75,7 +78,10 @@ from freedom_ls.learner_management.factories import (
     LearnerCourseRegistrationFactory,
     LearnerFactory,
 )
-from freedom_ls.learner_management.learner_actions import move_between_cohorts
+from freedom_ls.learner_management.learner_actions import (
+    move_between_cohorts,
+    restart_course,
+)
 from freedom_ls.learner_management.models import (
     Cohort,
     CohortMembership,
@@ -85,6 +91,7 @@ from freedom_ls.learner_management.models import (
 from freedom_ls.learner_management.queries import (
     COURSE_NOT_OPEN_MESSAGE,
     COURSE_RETIRED_MESSAGE,
+    learner_for_course,
 )
 from freedom_ls.learner_management.role_assignment import (
     assign_role,
@@ -2426,3 +2433,329 @@ def test_a_move_shows_on_both_cohorts_and_the_learner_history_tabs(
     assert [[row[2] for row in rows] for rows in shown] == [
         ["Learner moved between cohorts From Alpha to Beta"]
     ] * 3
+
+
+def _learner_restart_url(organisation: Organisation, learner: Learner) -> str:
+    return _interface_url(
+        organisation.slug,
+        f"learners/{learner.pk}/__tabs/courses/__panels/courses"
+        "/__actions/restart_course",
+    )
+
+
+def _individual_run(organisation: Organisation) -> tuple[Learner, Course]:
+    learner = cast(Learner, LearnerFactory(organisation=organisation))
+    registration = LearnerCourseRegistrationFactory(learner=learner)
+    return learner, cast(Course, registration.course)
+
+
+def _cohort_run(organisation: Organisation) -> tuple[Learner, Course]:
+    learner, cohort = _membership(organisation)
+    registration = CohortCourseRegistrationFactory(cohort=cohort)
+    return learner, cast(Course, registration.course)
+
+
+def _current_registration_pk(learner: Learner, course: Course) -> str:
+    resolved = learner_for_course(learner.user, course)
+    assert resolved is not None
+    return str(resolved.registration.pk)
+
+
+def _restart_data(learner: Learner, course: Course, **extra: str) -> dict[str, str]:
+    return {
+        "course": str(course.pk),
+        "current_registration": _current_registration_pk(learner, course),
+        "reason": "Fresh start",
+        **extra,
+    }
+
+
+_RUN_KINDS = [_individual_run, _cohort_run]
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("make_run", _RUN_KINDS)
+def test_restart_dialog_carries_the_current_registration_and_a_reason_field(
+    staff_client: Client, make_run: Callable[[Organisation], tuple[Learner, Course]]
+) -> None:
+    organisation = OrganisationFactory()
+    learner, course = make_run(organisation)
+
+    dialog = _picker_dialog(
+        staff_client,
+        _learner_restart_url(organisation, learner) + f"?course={course.pk}",
+    )
+
+    (hidden,) = dialog.cssselect("input[name=current_registration]")
+    assert hidden.get("value") == _current_registration_pk(learner, course)
+    assert len(dialog.cssselect("textarea[name=reason], input[name=reason]")) == 1
+
+
+@pytest.mark.django_db
+def test_restart_dialog_names_the_learner_and_the_course(staff_client: Client) -> None:
+    organisation = OrganisationFactory()
+    learner = cast(Learner, LearnerFactory(organisation=organisation))
+    LearnerCourseRegistrationFactory(
+        learner=learner, course=CourseFactory(title="Algebra")
+    )
+    course = Course.objects.get(title="Algebra")
+
+    dialog = _picker_dialog(
+        staff_client,
+        _learner_restart_url(organisation, learner) + f"?course={course.pk}",
+    )
+
+    assert _dialog_title(dialog) == f"Restart {learner.user.display_name}'s Algebra?"
+
+
+@pytest.mark.django_db
+def test_restart_dialog_names_the_cohort_only_for_a_cohort_run(
+    staff_client: Client,
+) -> None:
+    organisation = OrganisationFactory()
+    learner, course = _cohort_run(organisation)
+    solo, solo_course = _individual_run(organisation)
+
+    cohort_text = _get_fragment(
+        staff_client,
+        _learner_restart_url(organisation, learner) + f"?course={course.pk}",
+    )
+    solo_text = _get_fragment(
+        staff_client,
+        _learner_restart_url(organisation, solo) + f"?course={solo_course.pk}",
+    )
+
+    assert "and its other learners are not changed" in cohort_text
+    assert "and its other learners are not changed" not in solo_text
+
+
+@pytest.mark.django_db
+def test_restart_dialog_says_not_started_for_a_zero_percent_run_with_no_activity(
+    staff_client: Client,
+) -> None:
+    """A run whose progress record sits at 0% with nothing started used to read
+    "is 0% through this course" instead of "has not started this course"."""
+    organisation = OrganisationFactory()
+    learner, course = _individual_run(organisation)
+    resolved = learner_for_course(learner.user, course)
+    assert resolved is not None
+    CourseProgressFactory(
+        learner=learner,
+        course=course,
+        learner_registration=resolved.registration,
+        progress_percentage=0,
+    )
+
+    text = _get_fragment(
+        staff_client,
+        _learner_restart_url(organisation, learner) + f"?course={course.pk}",
+    )
+
+    assert f"{learner.user.display_name} has not started this course." in text
+    assert "0% through this course" not in text
+
+
+@pytest.mark.django_db
+def test_restart_dialog_addresses_the_learners_own_user_as_you_and_sends_no_notification_line(
+    mock_site_context: Site,
+    logged_in_client: Callable[[User], Client],
+) -> None:
+    organisation = OrganisationFactory()
+    learner, course = _individual_run(organisation)
+    assign_role(
+        UserFactory(superuser=True), learner.user, "organisation_admin", organisation
+    )
+
+    text = _get_fragment(
+        logged_in_client(learner.user),
+        _learner_restart_url(organisation, learner) + f"?course={course.pk}",
+    )
+
+    assert "You have not started this course." in text
+    assert "is told their course was restarted" not in text
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("make_run", _RUN_KINDS)
+def test_restart_post_restarts_the_run_and_answers_204_with_both_events(
+    staff_client: Client, make_run: Callable[[Organisation], tuple[Learner, Course]]
+) -> None:
+    organisation = OrganisationFactory()
+    learner, course = make_run(organisation)
+    data = _restart_data(learner, course)
+
+    response = _post(staff_client, _learner_restart_url(organisation, learner), data)
+
+    trigger = json.loads(response["HX-Trigger"])
+    assert response.status_code == 204
+    assert _current_registration_pk(learner, course) != data["current_registration"]
+    assert trigger[REGISTRATION_CHANGED] == {"ids": [str(learner.pk)]}
+    assert trigger[LEARNER_CHANGED] == {"ids": [str(learner.pk)]}
+
+
+@pytest.mark.django_db
+def test_restart_post_without_a_reason_answers_422_and_restarts_nothing(
+    staff_client: Client,
+) -> None:
+    organisation = OrganisationFactory()
+    learner, course = _individual_run(organisation)
+    data = _restart_data(learner, course, reason="")
+
+    response = _post(staff_client, _learner_restart_url(organisation, learner), data)
+
+    assert response.status_code == 422
+    assert _current_registration_pk(learner, course) == data["current_registration"]
+
+
+@pytest.mark.django_db
+def test_restart_post_from_a_stale_dialog_is_refused_and_restarts_nothing(
+    staff_client: Client,
+) -> None:
+    organisation = OrganisationFactory()
+    learner, course = _individual_run(organisation)
+    data = _restart_data(learner, course)
+    restart_course(learner, course, actor=UserFactory(), reason="Already done")
+    current = _current_registration_pk(learner, course)
+
+    response = _post(staff_client, _learner_restart_url(organisation, learner), data)
+
+    assert response.status_code == 422
+    assert "This course was already restarted." in response.content.decode()
+    assert _current_registration_pk(learner, course) == current
+
+
+@pytest.mark.django_db
+def test_a_cohort_viewers_forged_restart_answers_403_and_restarts_nothing(
+    mock_site_context: Site, logged_in_client: Callable[[User], Client]
+) -> None:
+    organisation = OrganisationFactory()
+    learner, cohort = _membership(organisation)
+    course = CohortCourseRegistrationFactory(cohort=cohort).course
+    data = _restart_data(learner, course)
+    grantor = LearnerFactory(user__superuser=True).user
+    viewer = LearnerFactory(user__staff=True, organisation=organisation).user
+    assign_role(grantor, viewer, "cohort_viewer", cohort)
+
+    response = _post(
+        logged_in_client(viewer), _learner_restart_url(organisation, learner), data
+    )
+
+    assert response.status_code == 403
+    assert _current_registration_pk(learner, course) == data["current_registration"]
+
+
+@pytest.mark.django_db
+def test_restart_of_a_run_through_a_cohort_the_educator_cannot_see_is_404(
+    mock_site_context: Site, logged_in_client: Callable[[User], Client]
+) -> None:
+    organisation = OrganisationFactory()
+    learner, own_cohort = _membership(organisation)
+    hidden_cohort = CohortFactory(organisation=organisation)
+    CohortMembershipFactory(cohort=hidden_cohort, learner=learner)
+    course = LearnerCourseRegistrationFactory(learner=learner).course
+    CohortCourseRegistrationFactory(cohort=hidden_cohort, course=course)
+    data = _restart_data(learner, course)
+    educator = LearnerFactory(user__staff=True, organisation=organisation).user
+    assign_role(UserFactory(superuser=True), educator, "cohort_admin", own_cohort)
+    client = logged_in_client(educator)
+    url = _learner_restart_url(organisation, learner)
+
+    dialog = client.get(f"{url}?course={course.pk}", HTTP_HX_REQUEST="true")
+    response = _post(client, url, data)
+
+    assert (dialog.status_code, response.status_code) == (404, 404)
+    assert _current_registration_pk(learner, course) == data["current_registration"]
+
+
+@pytest.mark.django_db
+def test_restart_by_a_viewer_who_holds_the_capability_in_another_organisation_is_404(
+    mock_site_context: Site,
+    logged_in_client: Callable[[User], Client],
+) -> None:
+    organisation = OrganisationFactory()
+    learner, course = _individual_run(organisation)
+    data = _restart_data(learner, course)
+    elsewhere = OrganisationFactory()
+    outsider = UserFactory(staff=True)
+    assign_role(UserFactory(superuser=True), outsider, "organisation_admin", elsewhere)
+
+    response = _post(
+        logged_in_client(outsider), _learner_restart_url(organisation, learner), data
+    )
+
+    assert response.status_code == 404
+    assert _current_registration_pk(learner, course) == data["current_registration"]
+
+
+@pytest.mark.django_db
+def test_restart_of_a_course_the_learner_has_no_current_run_on_answers_404(
+    staff_client: Client,
+) -> None:
+    organisation = OrganisationFactory()
+    learner, _course = _individual_run(organisation)
+    other = CourseFactory()
+
+    response = _post(
+        staff_client,
+        _learner_restart_url(organisation, learner),
+        {"course": str(other.pk), "current_registration": "x", "reason": "Fresh start"},
+    )
+
+    assert response.status_code == 404
+
+
+@pytest.mark.django_db
+def test_restart_of_a_retired_course_is_refused_and_restarts_nothing(
+    staff_client: Client,
+) -> None:
+    organisation = OrganisationFactory()
+    learner, course = _individual_run(organisation)
+    data = _restart_data(learner, course)
+    retire(course)
+
+    response = _post(staff_client, _learner_restart_url(organisation, learner), data)
+
+    assert response.status_code == 422
+    assert "Cannot restart this course" in response.content.decode()
+    assert _current_registration_pk(learner, course) == data["current_registration"]
+
+
+@pytest.mark.django_db
+def test_restart_of_a_deactivated_learner_is_refused_with_the_services_message(
+    staff_client: Client,
+) -> None:
+    organisation = OrganisationFactory()
+    learner, course = _individual_run(organisation)
+    data = _restart_data(learner, course)
+    Learner.objects.filter(pk=learner.pk).update(is_active=False)
+
+    response = _post(staff_client, _learner_restart_url(organisation, learner), data)
+
+    assert response.status_code == 422
+    assert "This learner is deactivated." in response.content.decode()
+
+
+@pytest.mark.django_db
+def test_a_restart_adds_one_history_entry_with_the_actor_and_the_reason(
+    staff_client: Client,
+) -> None:
+    organisation = OrganisationFactory()
+    learner, course = _individual_run(organisation)
+
+    _post(
+        staff_client,
+        _learner_restart_url(organisation, learner),
+        _restart_data(learner, course, reason="Retake after policy change"),
+    )
+
+    document = _learner_page(staff_client, learner, "history")
+    (row,) = [
+        row
+        for row in _history_rows(document)
+        if "Learner course registration restarted" in " ".join(row)
+    ]
+    assert "Retake after policy change" in " ".join(
+        _row_details(document, "[data-tab-set]")
+    )
+    actor = User.objects.get(pk=staff_client.session["_auth_user_id"])
+    assert actor.email in " ".join(row)

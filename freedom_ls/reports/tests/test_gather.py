@@ -8,6 +8,7 @@ from uuid import UUID
 
 import pytest
 import time_machine
+from pytest_django.fixtures import DjangoAssertNumQueries
 
 from django.contrib.sites.models import Site
 from django.db.models import Prefetch
@@ -44,6 +45,7 @@ from freedom_ls.learner_management.factories import (
     LearnerCourseRegistrationFactory,
     LearnerFactory,
 )
+from freedom_ls.learner_management.learner_actions import restart_course
 from freedom_ls.learner_management.models import (
     Cohort,
     CohortCourseRegistration,
@@ -53,7 +55,14 @@ from freedom_ls.learner_management.models import (
 from freedom_ls.learner_management.queries import cohort_counts
 from freedom_ls.learner_progress.factories import TopicProgressFactory
 from freedom_ls.learner_progress.models import CourseProgress
-from freedom_ls.learner_progress.tests.helpers import course_progress_record
+from freedom_ls.learner_progress.queries import (
+    earlier_runs_for_learner,
+    registrations_with_progress_for_learner,
+)
+from freedom_ls.learner_progress.tests.helpers import (
+    course_progress_record,
+    earlier_run_record,
+)
 from freedom_ls.learner_progress.utils import ensure_course_progress_record
 from freedom_ls.organisations.factories import OrganisationFactory
 from freedom_ls.organisations.utils import get_default_organisation
@@ -81,6 +90,7 @@ from freedom_ls.reports.gather import (
     _truncate_to_budget,
     _unique_abbreviations,
     _wordmark_size_class,
+    active_registrations,
     attempt_number_of,
     build_confusion_block,
     build_progress_data,
@@ -104,6 +114,7 @@ from freedom_ls.reports.indexes import (
 from freedom_ls.reports.report_data import (
     AtRiskFlag,
     CorrectOption,
+    LearnerCourseDetail,
     LearnerDetail,
     LearnerRow,
     LearnerSummary,
@@ -145,7 +156,7 @@ LONG_COHORT_NAME = "Autumn Intake for Advanced Environmental Fieldwork and Surve
 # Established empirically: the number of queries gather_cohort_report_data
 # issues for one course with one quiz, regardless of how many learners or
 # questions it has. See test_query_count_is_constant_across_learner_and_question_scale.
-GATHER_QUERY_BOUND = 12
+GATHER_QUERY_BOUND = 14
 
 # The most queries gather_learner_course_details issues for one course with one
 # quiz, however many attempts or registrations the learner has.
@@ -1354,6 +1365,193 @@ class TestScopedToOneCourseProgressRecord:
         detail = data.learners[0]
         assert detail.has_any_progress is False
         assert [flag.rule_id for flag in detail.flags] == ["no_activity"]
+
+
+class _RestartedMemberWorld:
+    """A cohort of three on one course holding a topic and a one-question quiz.
+
+    The first member completed the topic and sat the quiz wrongly on the cohort
+    run; `restart` then starts a new run for them.
+    """
+
+    def __init__(self) -> None:
+        self.course = CourseFactory()
+        self.topic = TopicFactory(title="Basics")
+        self.quiz = FormFactory(strategy=FormStrategy.QUIZ, quiz_pass_percentage=50)
+        _attach(self.course, self.topic, order=0)
+        _attach(self.course, self.quiz, order=1)
+        page = FormPageFactory(form=self.quiz, order=0)
+        self.question = FormQuestionFactory(
+            form_page=page, type=QuestionType.MULTIPLE_CHOICE, order=0
+        )
+        QuestionOptionFactory(
+            question=self.question, text="Right", correct=True, order=0
+        )
+        self.old_option = QuestionOptionFactory(
+            question=self.question, text="Old mistake", correct=False, order=1
+        )
+        self.new_option = QuestionOptionFactory(
+            question=self.question, text="New mistake", correct=False, order=2
+        )
+        self.cohort = CohortFactory()
+        self.registration = CohortCourseRegistrationFactory(
+            cohort=self.cohort, course=self.course
+        )
+        self.restarted = self.add_member()
+        self.add_member()
+        self.add_member()
+
+    def add_member(self) -> User:
+        user: User = UserFactory()
+        CohortMembershipFactory(cohort=self.cohort, learner__user=user)
+        course_progress_record(self.course, user)
+        return user
+
+    def sit(self, record: CourseProgress, option: object, day: str) -> None:
+        with time_machine.travel(day, tick=False):
+            sitting = form_progress(
+                record,
+                self.quiz,
+                completed_time=timezone.now(),
+                scores={"score": 0, "max_score": 1},
+            )
+            QuestionAnswerFactory(
+                form_progress=sitting, question=self.question
+            ).selected_options.add(option)
+
+    def restart(self, user: User | None = None) -> CourseProgress:
+        learner = Learner.objects.get(user=user or self.restarted)
+        restart = restart_course(
+            learner, self.course, actor=UserFactory(), reason="Fresh start"
+        )
+        record: CourseProgress = ensure_course_progress_record(
+            learner, self.course, restart
+        )
+        return record
+
+    def closed_record(self) -> CourseProgress:
+        record: CourseProgress = CourseProgress.objects.get(
+            learner__user=self.restarted, cohort_registration=self.registration
+        )
+        return record
+
+
+@pytest.fixture
+def restarted_member_world(mock_site_context: Site) -> _RestartedMemberWorld:
+    world = _RestartedMemberWorld()
+    closed = world.closed_record()
+    topic_progress(closed, world.topic, complete_time=timezone.now())
+    world.sit(closed, world.old_option, "2026-01-01T00:00:00Z")
+    return world
+
+
+@pytest.mark.django_db
+class TestCohortReportFollowsTheCurrentRun:
+    def _restarted_row(
+        self, world: _RestartedMemberWorld, mock_site_context: Site
+    ) -> LearnerRow:
+        data = gather_cohort_report_data(str(world.cohort.id), mock_site_context.pk)
+        (row,) = [
+            row
+            for row in data.courses[0].learner_rows
+            if row.learner_id == Learner.objects.get(user=world.restarted).pk
+        ]
+        return row
+
+    def test_a_restarted_member_reads_at_the_new_runs_figures(
+        self, mock_site_context: Site, restarted_member_world: _RestartedMemberWorld
+    ) -> None:
+        restarted_member_world.restart()
+
+        row = self._restarted_row(restarted_member_world, mock_site_context)
+
+        assert (row.completed_item_count, row.total_item_count) == (0, 2)
+        assert row.quiz_cells[restarted_member_world.quiz.id] is None
+
+    def test_a_restarted_member_is_labelled_and_the_others_are_not(
+        self, mock_site_context: Site, restarted_member_world: _RestartedMemberWorld
+    ) -> None:
+        restarted_member_world.restart()
+
+        data = gather_cohort_report_data(
+            str(restarted_member_world.cohort.id), mock_site_context.pk
+        )
+
+        assert [row.restarted for row in data.courses[0].learner_rows].count(True) == 1
+        assert [detail.restarted for detail in data.learners].count(True) == 1
+        assert self._restarted_row(restarted_member_world, mock_site_context).restarted
+
+    def test_a_quiz_sat_in_both_runs_is_never_folded_into_one_figure(
+        self, mock_site_context: Site, restarted_member_world: _RestartedMemberWorld
+    ) -> None:
+        record = restarted_member_world.restart()
+        restarted_member_world.sit(
+            record, restarted_member_world.new_option, "2026-02-01T00:00:00Z"
+        )
+
+        row = self._restarted_row(restarted_member_world, mock_site_context)
+
+        result = row.quiz_cells[restarted_member_world.quiz.id]
+        assert result is not None
+        assert result.attempt_count == 1
+
+    def test_the_confusion_tally_leaves_out_the_closed_runs_sittings(
+        self, mock_site_context: Site, restarted_member_world: _RestartedMemberWorld
+    ) -> None:
+        record = restarted_member_world.restart()
+        restarted_member_world.sit(
+            record, restarted_member_world.new_option, "2026-02-01T00:00:00Z"
+        )
+
+        data = gather_cohort_report_data(
+            str(restarted_member_world.cohort.id), mock_site_context.pk
+        )
+
+        confusion = (
+            data.courses[0]
+            .confusions_by_quiz[restarted_member_world.quiz.id]
+            .questions[0]
+        )
+        assert confusion.distractors == [("New mistake", 1, False)]
+
+    def test_a_member_restarted_twice_reads_at_the_latest_run(
+        self, mock_site_context: Site, restarted_member_world: _RestartedMemberWorld
+    ) -> None:
+        restarted_member_world.restart()
+        record = restarted_member_world.restart()
+        topic_progress(
+            record, restarted_member_world.topic, complete_time=timezone.now()
+        )
+
+        row = self._restarted_row(restarted_member_world, mock_site_context)
+
+        assert (row.completed_item_count, row.total_item_count) == (1, 2)
+        assert row.restarted is True
+
+    def test_the_progress_gather_counts_the_current_run(
+        self, mock_site_context: Site, restarted_member_world: _RestartedMemberWorld
+    ) -> None:
+        restarted_member_world.restart()
+
+        data = gather_cohort_progress(
+            str(restarted_member_world.cohort.id), mock_site_context.pk
+        )
+
+        assert data.not_started_count == 3
+
+    def test_the_query_count_does_not_grow_with_the_restarts(
+        self,
+        mock_site_context: Site,
+        restarted_member_world: _RestartedMemberWorld,
+        django_assert_max_num_queries: DjangoAssertNumQueries,
+    ) -> None:
+        restarted_member_world.restart()
+        restarted_member_world.restart(restarted_member_world.add_member())
+
+        with django_assert_max_num_queries(GATHER_QUERY_BOUND):
+            gather_cohort_report_data(
+                str(restarted_member_world.cohort.id), mock_site_context.pk
+            )
 
 
 # Tests of the query-free helpers in freedom_ls.reports.gather.
@@ -3346,3 +3544,122 @@ class TestGatherCourseDetailsForLearners:
         assert sorted(
             (d.cohort_name is not None, d.completion_percentage) for d in entries
         ) == [(False, 0), (True, 50)]
+
+
+@pytest.mark.django_db
+class TestEarlierRunsInLearnerCourseDetails:
+    def _details(self, cohort: bool) -> list[LearnerCourseDetail]:
+        earlier = earlier_run_record(cohort=cohort)
+        learner = earlier.learner
+        current = [
+            entry.registration
+            for entry in registrations_with_progress_for_learner(learner)
+        ]
+        past = [entry.registration for entry in earlier_runs_for_learner(learner)]
+        return gather_learner_course_details(learner, current, learner.site_id, past)
+
+    @pytest.mark.parametrize("cohort", [False, True])
+    def test_the_current_run_comes_first_and_the_earlier_run_after_it(
+        self, mock_site_context: Site, cohort: bool
+    ) -> None:
+        current, earlier = self._details(cohort)
+
+        assert (current.run.is_current, current.run.number) == (True, 2)
+        assert (earlier.run.is_current, earlier.run.number) == (False, 1)
+
+    @pytest.mark.parametrize("cohort", [False, True])
+    def test_an_earlier_run_closes_when_the_restart_registration_was_made(
+        self, mock_site_context: Site, cohort: bool
+    ) -> None:
+        current, earlier = self._details(cohort)
+
+        assert current.run.closed_at is None
+        assert earlier.run.closed_at is not None
+        assert earlier.run.closed_at >= earlier.run.started_at
+        assert abs(earlier.run.closed_at - current.run.started_at) < timedelta(
+            seconds=5
+        )
+
+    def test_a_cohort_run_keeps_its_closed_date_after_the_restart_registration_is_deactivated(
+        self, mock_site_context: Site
+    ) -> None:
+        """A cohort run showed no closed date once the restart registration
+        that closed it was deactivated, though the run still counted as closed."""
+        earlier = earlier_run_record(cohort=True)
+        learner = earlier.learner
+        restart = LearnerCourseRegistration.objects.get(
+            learner=learner, previous_cohort_registration__isnull=False
+        )
+        LearnerCourseRegistration.objects.filter(pk=restart.pk).update(is_active=False)
+        current = [
+            entry.registration
+            for entry in registrations_with_progress_for_learner(learner)
+        ]
+        past = [entry.registration for entry in earlier_runs_for_learner(learner)]
+
+        details = gather_learner_course_details(learner, current, learner.site_id, past)
+
+        (earlier_detail,) = [d for d in details if not d.run.is_current]
+        assert earlier_detail.run.closed_at == restart.registered_at
+
+    def test_the_run_labels_say_how_each_run_started(
+        self, mock_site_context: Site
+    ) -> None:
+        current, earlier = self._details(False)
+
+        assert (current.run.start_reason, current.run.restart_reason) == (
+            "restarted",
+            "Fresh start",
+        )
+        assert (earlier.run.start_reason, earlier.run.restart_reason) == (
+            "registered",
+            "",
+        )
+        assert current.run.course_has_several_runs is True
+
+    def test_a_course_with_one_run_is_not_marked_as_having_several(
+        self, mock_site_context: Site
+    ) -> None:
+        registration: LearnerCourseRegistration = LearnerCourseRegistrationFactory()
+
+        (detail,) = gather_learner_course_details(
+            registration.learner, [registration], registration.site_id
+        )
+
+        assert detail.run.course_has_several_runs is False
+        assert detail.run.number == 1
+
+    def test_a_course_held_individually_and_through_a_cohort_has_one_run_each(
+        self, mock_site_context: Site
+    ) -> None:
+        individual: LearnerCourseRegistration = LearnerCourseRegistrationFactory()
+        learner = individual.learner
+        cohort = CohortFactory(organisation=learner.organisation)
+        CohortMembershipFactory(cohort=cohort, learner=learner)
+        through_cohort: CohortCourseRegistration = CohortCourseRegistrationFactory(
+            cohort=cohort, course=individual.course
+        )
+
+        details = gather_learner_course_details(
+            learner, [individual, through_cohort], learner.site_id
+        )
+
+        assert [d.run.course_has_several_runs for d in details] == [False, False]
+
+
+@pytest.mark.django_db
+class TestActiveRegistrationsAreCurrentRuns:
+    @pytest.mark.parametrize("cohort", [False, True])
+    def test_a_restarted_course_yields_only_the_restart_registration(
+        self, mock_site_context: Site, cohort: bool
+    ) -> None:
+        earlier = earlier_run_record(cohort=cohort)
+        learner = Learner.objects.prefetch_related(
+            "learnercourseregistration_set",
+            "cohortmembership_set__cohort__course_registrations",
+        ).get(pk=earlier.learner_id)
+
+        (current,) = active_registrations(learner)
+
+        assert isinstance(current, LearnerCourseRegistration)
+        assert current.superseded_at is None

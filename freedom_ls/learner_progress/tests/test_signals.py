@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from collections.abc import Callable
 from typing import cast
 from unittest.mock import patch
 
@@ -32,6 +33,7 @@ from freedom_ls.learner_management.learner_actions import (
     deactivate_learner,
     move_between_cohorts,
     register_for_course,
+    restart_course,
 )
 from freedom_ls.learner_management.models import (
     CohortCourseRegistration,
@@ -49,6 +51,7 @@ from freedom_ls.learner_progress.factories import (
     TopicProgressFactory,
 )
 from freedom_ls.learner_progress.models import CourseProgress, TopicProgress
+from freedom_ls.learner_progress.queries import course_progress_for
 from freedom_ls.learner_progress.signals import _ensure_and_announce
 from freedom_ls.learner_progress.tests.helpers import (
     age_updated_at,
@@ -1425,3 +1428,183 @@ def test_a_course_left_with_nothing_to_complete_keeps_its_stored_percentage_and_
 
     record.refresh_from_db()
     assert (record.progress_percentage, record.completed_time) == (100, finished_at)
+
+
+def _individual_run() -> CourseProgress:
+    registration = LearnerCourseRegistrationFactory()
+    return cast(
+        "CourseProgress", CourseProgress.objects.get(learner_registration=registration)
+    )
+
+
+def _cohort_run() -> CourseProgress:
+    learner = LearnerFactory()
+    cohort = CohortFactory(organisation=learner.organisation)
+    CohortMembershipFactory(cohort=cohort, learner=learner)
+    registration = CohortCourseRegistrationFactory(cohort=cohort)
+    return cast(
+        "CourseProgress",
+        CourseProgress.objects.get(learner=learner, cohort_registration=registration),
+    )
+
+
+@pytest.mark.parametrize(
+    ("make_run", "previous_kind"),
+    [(_individual_run, "learner"), (_cohort_run, "cohort")],
+)
+# transaction=True so that on_commit hooks fire and mint the records
+@pytest.mark.django_db(transaction=True)
+def test_a_restart_fires_one_webhook_with_every_payload_field(
+    mock_site_context: object,
+    make_run: Callable[[], CourseProgress],
+    previous_kind: str,
+) -> None:
+    previous_record = make_run()
+    learner = previous_record.learner
+    previous_id = (
+        previous_record.learner_registration_id
+        or previous_record.cohort_registration_id
+    )
+    actor = UserFactory()
+
+    with patch("freedom_ls.webhooks.events.fire_webhook_event") as mock_fire:
+        new = restart_course(
+            learner, previous_record.course, actor=actor, reason="Fresh start"
+        )
+
+    new_record = CourseProgress.objects.get(learner_registration=new)
+    mock_fire.assert_called_once_with(
+        "registration.restarted",
+        {
+            "user_id": learner.user_id,
+            "user_email": learner.user.email,
+            "organisation_id": str(learner.organisation_id),
+            "learner_id": str(learner.pk),
+            "course_id": str(previous_record.course_id),
+            "course_title": previous_record.course.title,
+            "previous_registration_id": str(previous_id),
+            "previous_registration_kind": previous_kind,
+            "previous_course_progress_id": str(previous_record.pk),
+            "registration_id": str(new.pk),
+            "course_progress_id": str(new_record.pk),
+            "registered_at": new.registered_at.isoformat(),
+            "reason": "Fresh start",
+            "actor_id": str(actor.pk),
+        },
+        site=learner.site,
+    )
+
+
+# transaction=True so that on_commit hooks fire and mint the records
+@pytest.mark.django_db(transaction=True)
+def test_a_restart_by_staff_notifies_the_learner_once(
+    mock_site_context: object,
+) -> None:
+    previous_record = _individual_run()
+
+    restart_course(
+        previous_record.learner,
+        previous_record.course,
+        actor=UserFactory(),
+        reason="Again",
+    )
+
+    notifications = Notification.objects.filter(category="course.restarted")
+    assert [(n.user, n.data) for n in notifications] == [
+        (previous_record.learner.user, {"course_title": previous_record.course.title})
+    ]
+
+
+# transaction=True so that on_commit hooks fire and mint the records
+@pytest.mark.django_db(transaction=True)
+def test_a_restart_by_the_learner_raises_no_notification_and_still_fires_the_webhook(
+    mock_site_context: object,
+) -> None:
+    previous_record = _individual_run()
+    learner = previous_record.learner
+
+    with patch("freedom_ls.webhooks.events.fire_webhook_event") as mock_fire:
+        restart_course(
+            learner, previous_record.course, actor=learner.user, reason="Again"
+        )
+
+    assert not Notification.objects.filter(category="course.restarted").exists()
+    mock_fire.assert_called_once()
+
+
+# transaction=True so that on_commit hooks fire and mint the records
+@pytest.mark.django_db(transaction=True)
+def test_reactivating_a_restart_registration_fires_registration_reactivated(
+    mock_site_context: object,
+) -> None:
+    previous_record = _individual_run()
+    new = restart_course(
+        previous_record.learner,
+        previous_record.course,
+        actor=UserFactory(),
+        reason="Again",
+    )
+    new.is_active = False
+    new.save(update_fields=["is_active"])
+    new = LearnerCourseRegistration.objects.get(pk=new.pk)
+    new.is_active = True
+
+    with patch("freedom_ls.webhooks.events.fire_webhook_event_for_site") as mock_fire:
+        new.save(update_fields=["is_active"])
+
+    assert [c.args[0] for c in mock_fire.call_args_list] == ["registration.reactivated"]
+
+
+# transaction=True so that on_commit hooks fire and mint the records
+@pytest.mark.django_db(transaction=True)
+def test_completing_the_new_run_fires_course_completed_with_the_new_records_id(
+    mock_site_context: object, client: object
+) -> None:
+    previous_record = _individual_run()
+    learner = previous_record.learner
+    CourseProgress.objects.filter(pk=previous_record.pk).update(
+        completed_time=timezone.now()
+    )
+    new = restart_course(
+        learner, previous_record.course, actor=UserFactory(), reason="Again"
+    )
+    new_record = CourseProgress.objects.get(learner_registration=new)
+    client.force_login(learner.user)
+
+    with patch("freedom_ls.webhooks.events.fire_webhook_event") as mock_fire:
+        client.get(
+            reverse(
+                "learner_interface:course_finish",
+                kwargs={"course_slug": previous_record.course.slug},
+            )
+        )
+
+    event_type, payload = mock_fire.call_args.args
+    assert (event_type, payload["course_progress_id"]) == (
+        "course.completed",
+        str(new_record.pk),
+    )
+
+
+@pytest.mark.django_db
+def test_a_content_change_recalculates_the_current_run_and_leaves_the_earlier_run(
+    mock_site_context: object,
+) -> None:
+    course, earlier, kept, retiring = _course_with_two_topics_one_completed()
+    restart_course(earlier.learner, course, actor=UserFactory(), reason="Fresh start")
+    current = course_progress_for(earlier.learner.user, course)
+    assert current is not None
+    TopicProgressFactory(
+        course_progress=current,
+        collection_item=ContentCollectionItem.objects.get(child_id=kept.pk),
+        topic=kept,
+        complete_time=timezone.now(),
+    )
+    before = CourseProgress._base_manager.filter(pk=earlier.pk).values().get()
+    retire(retiring)
+
+    course_retirement_changed.send(sender=Course, site=course.site, course=course)
+
+    current.refresh_from_db()
+    assert current.progress_percentage == 100
+    assert CourseProgress._base_manager.filter(pk=earlier.pk).values().get() == before

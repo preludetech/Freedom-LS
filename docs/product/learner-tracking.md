@@ -1,11 +1,12 @@
 # Learner Tracking
 
-_Last updated: 2026-12-01_
+_Last updated: 2026-12-03_
 
 ## Summary
 
 - FLS records completion for every topic and form a learner works through, a progress percentage per course, and where to resume. This is the closest built-in equivalent to an activity log.
 - Every quiz attempt is kept, with its answers, score, pass/fail result, and whether the learner submitted or the [time limit](./learner-experience.md#quiz-time-limit) ran out.
+- A learner's course can have several **runs**. When staff restart a course, the earlier run's progress, attempts and answers are kept, readable and unchangeable, and the learner starts a new run from zero. See [Course Runs](#course-runs).
 - A learner's record shows each question as they were shown it, so later edits to a quiz do not rewrite their history.
 - Educators see progress and quiz results for their cohorts in the [educator interface](./educator-interface.md) and can generate a [cohort report](./reports.md). Tracking records are read-only in the Django admin.
 - **Not built:** time-on-task, xAPI, and a CSV or API export of scores. See [roadmap](./roadmap.md).
@@ -18,13 +19,23 @@ _Last updated: 2026-12-01_
 
 **Courses** — start, last-accessed and completion times, the progress percentage, and the item to resume from. Browsing a course without registering leaves no record.
 
-Progress belongs to the registration that granted access. A learner registered for the same course twice, for example through two organisations, has two independent sets of progress. See [multi-tenancy and isolation](./multi-tenancy-and-isolation.md#organisations).
+Progress belongs to the registration that granted access. A learner registered for the same course twice, for example through two organisations, has two independent sets of progress. See [multi-tenancy and isolation](./multi-tenancy-and-isolation.md#organisations). A restart gives the learner a new registration, so each run has its own progress.
 
 Losing access never deletes progress. When a cohort or its course registration is deactivated, its members lose access through it, and their progress waits for them if access is restored.
 
 ## Progress Percentage
 
 The percentage is completed items divided by total items in the course. A topic or survey counts once the learner completes it. A quiz counts only once the learner's latest attempt passes, unless it has no pass mark. A topic or quiz placed twice in a course counts as two items.
+
+## Course Runs
+
+A **run** is one learner's pass through one course. Most learners have one. When staff restart a course for a learner, a new run begins and the learner starts again from zero: nothing from the earlier run counts towards it, so they complete every item and pass every assessment again. Only that learner restarts. If the course came through a cohort, the cohort and its other learners are unchanged.
+
+The earlier run is kept for the record. Its topic completion, quiz attempts, answers, scores and progress percentage stay readable and cannot be changed, which supports record-retention requirements. A quiz sitting still open when the course is restarted is closed with the reason "Course restarted".
+
+Earlier runs are left out of the current run's progress, deadlines, course access and reporting. Deadline settings carry to the new run as a snapshot taken at the restart, so later changes to the cohort's deadline settings do not reach a learner restarted from it, and the deadline clock starts again. A learner's own deadline overrides, pauses and extensions stay with the earlier run.
+
+Staff restart a course from the learner's page in the [educator interface](./educator-interface.md#the-learner-page), with a required reason that is kept in the audit log, and a restart cannot be undone. Not built: a learner-facing view of earlier runs, a limit on the number of restarts, automatic restarts (a [quiz attempt limit](./learner-experience.md#quiz-attempt-limits) only locks the quiz), and deleting an earlier run.
 
 ## Who Can Read Tracking Data
 

@@ -27,6 +27,7 @@ from freedom_ls.educator_interface.panels.common.request import (
     OrganisationSectionConfig,
 )
 from freedom_ls.educator_interface.panels.learner.quick_view import (
+    visible_earlier_runs,
     visible_registrations_with_progress,
 )
 from freedom_ls.educator_interface.panels.learner.quiz_attempt import (
@@ -81,8 +82,8 @@ def learner_course_facts(
     record: CourseProgress, request: OrganisationScopedRequest
 ) -> LearnerCourseFacts | None:
     """The page's facts, or None when this educator may not open the record:
-    its learner is not one they see in this organisation, or its registration
-    is not among those the learner's Courses tab shows them.
+    its learner is not one they see in this organisation, or its run is not
+    among those the learner's Courses tab shows them, current or earlier.
 
     Cached on the record, so the authorisation, header, panels and quick view
     of one request share a single lookup.
@@ -105,21 +106,64 @@ def _load_facts(
     if learner is None:
         return None
     registration_id = record.cohort_registration_id or record.learner_registration_id
-    shown = visible_registrations_with_progress(learner, request)
+    current = visible_registrations_with_progress(learner, request)
     entry = next(
-        (entry for entry in shown if entry.registration.pk == registration_id), None
+        (entry for entry in current if entry.registration.pk == registration_id), None
     )
-    if entry is None:
+    if entry is not None:
+        (detail,) = gather_learner_course_details(
+            learner, [entry.registration], learner.site_id
+        )
+        return LearnerCourseFacts(
+            learner=learner,
+            course=entry.course,
+            cohort_name=detail.cohort_name,
+            detail=detail,
+            shown=current,
+        )
+    return _earlier_run_facts(record, learner, current, request)
+
+
+def _earlier_run_facts(
+    record: CourseProgress,
+    learner: Learner,
+    current: Sequence[LearnerRegistrationProgress],
+    request: OrganisationScopedRequest,
+) -> LearnerCourseFacts | None:
+    """The facts of an earlier run the Courses tab lists, or None when it
+    lists no earlier run with this record.
+
+    The course's current runs are gathered with its earlier ones so each run
+    is numbered as the Courses tab numbers it, and the detail is picked by
+    its record, since one course can have several earlier runs.
+    """
+    earlier = visible_earlier_runs(learner, request)
+    course_earlier = [
+        entry.registration for entry in earlier if entry.course.pk == record.course_id
+    ]
+    if not course_earlier:
         return None
-    (detail,) = gather_learner_course_details(
-        learner, [entry.registration], learner.site_id
+    course_current = [
+        entry.registration for entry in current if entry.course.pk == record.course_id
+    ]
+    detail = next(
+        (
+            detail
+            for detail in gather_learner_course_details(
+                learner, course_current, learner.site_id, course_earlier
+            )
+            if detail.course_progress_id == record.pk and not detail.run.is_current
+        ),
+        None,
     )
+    if detail is None:
+        return None
     return LearnerCourseFacts(
         learner=learner,
-        course=entry.course,
+        course=course_earlier[0].course,
         cohort_name=detail.cohort_name,
         detail=detail,
-        shown=shown,
+        shown=[*current, *earlier],
     )
 
 

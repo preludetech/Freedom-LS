@@ -21,6 +21,13 @@ class LearnerCourseRegistrationApiSerializer(serializers.ModelSerializer):
         source="learner.organisation.name", read_only=True
     )
 
+    previous_learner_registration_id = serializers.UUIDField(
+        read_only=True, allow_null=True
+    )
+    previous_cohort_registration_id = serializers.UUIDField(
+        read_only=True, allow_null=True
+    )
+
     class Meta:
         model = LearnerCourseRegistration
         fields = (
@@ -35,6 +42,10 @@ class LearnerCourseRegistrationApiSerializer(serializers.ModelSerializer):
             "organisation_name",
             "self_registered",
             "is_active",
+            "start_reason",
+            "superseded_at",
+            "previous_learner_registration_id",
+            "previous_cohort_registration_id",
             "registered_at",
             "updated_at",
         )
