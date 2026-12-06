@@ -19,7 +19,8 @@ Understand what each staff role lets a person see and do, so you can choose who 
 
 - **Educator**, to choose which roles to give staff. Giving roles to others needs **Cohort
   admin** on the cohort, or **Organisation admin** on the organisation.
-- **Administrator**, to choose which roles learners are offered under **Offered educator roles**.
+- **Administrator**, to choose which staff roles learners can message, under **Offered educator
+  roles**.
 
 ## How roles work
 
