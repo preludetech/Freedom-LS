@@ -272,7 +272,14 @@ def _start_quiz(page: Page, live_server: LiveServer, course: Course) -> None:
             )
         )
     )
-    page.get_by_role("link", name=re.compile(r"^(Start|Continue) Form$")).click()
+    # Follow the link without clicking it: a click is an interaction on the item
+    # page, whose ping can reach the server after the test has aged the stored
+    # interaction and so undo it.
+    href = page.get_by_role(
+        "link", name=re.compile(r"^(Start|Continue) Form$")
+    ).get_attribute("href")
+    assert href is not None
+    page.goto(str(live_server.url) + href if href.startswith("/") else href)
     expect(page).to_have_url(re.compile(r"/fill_form/1$"))
 
 
