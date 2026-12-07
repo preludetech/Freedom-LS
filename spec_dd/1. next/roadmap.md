@@ -13,7 +13,6 @@ Priority: 🔴 High · 🟠 Medium · 🟡 Low · ⚪ Priority not set
 
 - 🔴 High · `move-generic-plugins-to-control-plane` (Tooling and operations)
 - 🔴 High · `sacaa-compliance-assessment-controls-1-score-moderation` (SACAA compliance)
-- 🔴 High · `sacaa-compliance-assessment-controls-6-minimum-learning-time` (SACAA compliance)
 - 🔴 High · `sacaa-compliance-assessment-controls-8-educator-attempt-status` (SACAA compliance)
 - 🔴 High · `extract_panels_framework-6-claude-plugin` (Panel framework extraction)
 - ⚪ Priority not set · `mutation-testing` (Tooling and operations)
@@ -152,7 +151,6 @@ Learner record retention, question versions and access, and assessment controls,
 ### In progress
 
 - `sacaa-compliance-assessment-controls-1-score-moderation` — **in progress** — A moderator overrides a learner's mark on one quiz question with a reason; the system mark is kept. Collides with `sacaa-compliance-content-versions-and-access-5-answered-version-review`.
-- `sacaa-compliance-assessment-controls-6-minimum-learning-time` — **in progress** — Active learning time is recorded; topics, course parts and quizzes require a minimum before learners move on.
 - `sacaa-compliance-assessment-controls-8-educator-attempt-status` — **in progress** — Educators see a learner's used and remaining quiz attempts and when the next one opens.
 
 ### Ready to start
