@@ -77,6 +77,7 @@ Priority: 🔴 High · 🟠 Medium · 🟡 Low · ⚪ Priority not set
 
 ### Waiting on a collision
 
+- 🔴 High · `sacaa-compliance-assessment-controls-9-extra-quiz-attempts` (SACAA compliance): collides with in-progress `sacaa-compliance-assessment-controls-1-score-moderation`
 - 🔴 High · `sacaa-compliance-content-versions-and-access-5-answered-version-review` (SACAA compliance): collides with in-progress `sacaa-compliance-assessment-controls-1-score-moderation`
 
 ### Needs work on main first
@@ -160,21 +161,20 @@ Learner record retention, question versions and access, and assessment controls,
 
 ### Waiting on a collision
 
+- `sacaa-compliance-assessment-controls-9-extra-quiz-attempts` — **ready** — Educators give one learner extra attempts at an attempt-limited quiz, with a required reason and an audit entry. Collides with `sacaa-compliance-assessment-controls-1-score-moderation`.
 - `sacaa-compliance-content-versions-and-access-5-answered-version-review` — **ready** — Educators reviewing an attempt see the question version answered, when it changed, and whether it is still served.
 
 ![SACAA compliance](roadmap_diagrams/sacaa-compliance.svg)
 
 **Notes**
-- Build order: `sacaa-compliance-content-versions-and-access-3-question-versions` follows `sacaa-compliance-content-versions-and-access-2-retire-removed-content`; `sacaa-compliance-content-versions-and-access-5-answered-version-review` follows it and `sacaa-compliance-content-versions-and-access-4-question-access`.
-- Build order: `sacaa-compliance-assessment-controls-2-attempt-limits`, `sacaa-compliance-assessment-controls-3-test-time-limit`, `sacaa-compliance-assessment-controls-4-inactivity-auto-exit` and `sacaa-compliance-assessment-controls-7-course-restart` can start now; `sacaa-compliance-assessment-controls-1-score-moderation` follows `sacaa-compliance-content-versions-and-access-4-question-access`; `sacaa-compliance-assessment-controls-5-test-disturbance` follows `sacaa-compliance-assessment-controls-3-test-time-limit` and `sacaa-compliance-assessment-controls-4-inactivity-auto-exit`; `sacaa-compliance-assessment-controls-6-minimum-learning-time` follows `sacaa-compliance-assessment-controls-4-inactivity-auto-exit`.
-- Collisions share code: `sacaa-compliance-assessment-controls-2-attempt-limits`, `sacaa-compliance-assessment-controls-3-test-time-limit` and `sacaa-compliance-assessment-controls-5-test-disturbance` all edit `start_attempt`, `_form_start_gate` and the `Form` schema; `sacaa-compliance-assessment-controls-1-score-moderation` shares `compute_quiz_scores` and the attempt review panel with its partners. `sacaa-compliance-assessment-controls-8-educator-attempt-status` shares `QuizAttemptSummaryPanel` with `sacaa-compliance-assessment-controls-1-score-moderation` and `sacaa-compliance-assessment-controls-5-test-disturbance`, and `reports/at_risk.py` with `deadlines-7-educator-at-risk`; any of them may bump `SCHEMA_VERSION` in `reports/screen_cache.py`.
-- Decided, retention: only superusers force delete, at any time, with a required reason in the audit log. It replaces the User admin's delete button and "delete selected" action. No retention-window gate, no automatic cleanup.
-- Decided, content: each source path is a git repo with a clean tree before `content_save`, and the commit hash is recorded. Retired content is served to no one and never deleted. Each `FormQuestion` change makes an immutable version; an attempt pins its versions at start.
-- Decided, access: a new organisation-scoped role views questions and answers in the educator interface, every view audited, superusers' included. The Django admin loses its question and option pages and QUIZ answer views. `sacaa-compliance-content-versions-and-access-4-question-access` gates and logs the attempt review; `sacaa-compliance-content-versions-and-access-5-answered-version-review` reuses `can_view_course_questions`, `record_question_view` and the Paper panel gate, and adds only the answered-version display.
-- Decided, assessment: every control is off by default and set in content front matter; a course part's setting applies to its children. A moderated mark sits beside the system mark. Staff restart a course by hand; attempts count per `CourseProgress`. An expired or disturbed attempt completes with a reason and counts; tab switching is not a disturbance.
-- Assumptions: force deleting a user also removes their course progress; force deleting a learner keeps the `User`. A question version covers text, type, required, bounds and options. A time limit runs on wall-clock time; the auto-exit warning has an "I'm still here" button (WCAG 2.2.1).
-- Out of scope: `content_snapshots`, regrading, versioning topics or courses, self-service account deletion, focus-loss detection, per-cohort overrides, identity verification.
-- References: CAR 141.01.17 five-year retention in `sacaa-compliance/research_sacaa_requirements.md`; the `research_*.md` files in `sacaa-compliance-content-versions-and-access` and `sacaa-compliance-assessment-controls`.
+- Build order: `sacaa-compliance-content-versions-and-access-5-answered-version-review` and `sacaa-compliance-assessment-controls-9-extra-quiz-attempts` follow the in-progress `sacaa-compliance-assessment-controls-1-score-moderation`; `user-manual-bugs-retire-content` can start any time.
+- Collisions share code: all three edit the attempt review page; `sacaa-compliance-assessment-controls-1-score-moderation` and `sacaa-compliance-assessment-controls-9-extra-quiz-attempts` share `QuizAttemptSummaryPanel`, and the latter changes `decide_attempt`.
+- Decided, content: retired content is served to no one and never deleted. Each `FormQuestion` change makes an immutable version; an attempt pins its versions at start.
+- Decided, access: `sacaa-compliance-content-versions-and-access-5-answered-version-review` reuses `can_view_course_questions`, `record_question_view` and the Paper panel gate, and adds only the answered-version display.
+- Decided, assessment: every control is off by default and set in content front matter. A moderated mark sits beside the system mark. Attempts count per `CourseProgress`; a course restart starts a new count.
+- Assumptions: a question version covers text, type, required, bounds and options.
+- Out of scope: regrading, versioning topics or courses, per-cohort overrides, bulk extra-attempt grants.
+- References: the `research_*.md` files in `sacaa-compliance-content-versions-and-access` and `sacaa-compliance-assessment-controls`.
 
 ## Learner public profiles
 
