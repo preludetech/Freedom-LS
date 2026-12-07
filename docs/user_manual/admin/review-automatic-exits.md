@@ -37,7 +37,7 @@ Nobody can change or delete a record from the admin.
 | Field | What it holds |
 | --- | --- |
 | **Course progress** | The learner and the course |
-| **Collection item** | The page the learner was taken off, with the course part that holds it |
+| **Page** | The page the learner was taken off, after the course or course part that holds it |
 | **Last interaction at** | When the learner last clicked, typed, scrolled or moved the pointer on the page |
 | **Exited at** | When the rule ran out: the last interaction plus the timeout |
 | **Observed at** | When the learning system acted on it |
