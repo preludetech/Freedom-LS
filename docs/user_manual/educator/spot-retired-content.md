@@ -30,7 +30,7 @@ source_files:
   - freedom_ls/reports/templates/reports/partials/course_summary_table.html
   - freedom_ls/reports/templates/reports/partials/learner_detail.html
   - freedom_ls/base/templates/partials/header_bar_user_menu.html
-captured: 9b2892c13
+captured: 5c54d2db7
 ---
 
 # How to spot retired content
@@ -129,10 +129,10 @@ course headings in the report show a retired course without it.
    *As Educator: Learners sits between Cohorts and Courses.*
 
 9. On the **Learners** page, find the **Retired** badge beside a course in the courses column.
-   Then select the learner's name. This example selects **Cohort 1**. The eye icon beside the name
-   opens the learner's quick view instead.
+   Then select the learner's name. This example searches for **qa-cohort** and selects **Cohort
+   1**. The eye icon beside the name opens the learner's quick view instead.
 
-   ![The Learners page. Cohort 1 and Cohort 2 each list Functionality Demo - show end with Topic with a Retired badge. The name Cohort 1 is outlined.](../images/educator-spot-retired-content-09.png)
+   ![The Learners page searched for qa-cohort. Cohort 1 and Cohort 2 each list Functionality Demo - show end with Topic with a Retired badge. The name Cohort 1 is outlined.](../images/educator-spot-retired-content-09.png)
 
    *As Educator: the retired course keeps its progress bar.*
 

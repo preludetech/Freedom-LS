@@ -14,7 +14,12 @@ source_files:
   - freedom_ls/learner_interface/templates/learner_interface/partials/attempt_decision.html
   - freedom_ls/educator_interface/panels/course/content_preview.py
   - freedom_ls/content_engine/validate.py
-captured: 8850e3c85
+  - freedom_ls/educator_interface/panels/common/attempt_status.py
+  - freedom_ls/educator_interface/panels/learner/learner_course.py
+  - freedom_ls/educator_interface/panels/learner/quiz_attempt.py
+  - freedom_ls/educator_interface/templates/educator_interface/partials/attempt_status_lines.html
+  - freedom_ls/reports/at_risk.py
+captured: 5c54d2db7
 ---
 
 # How to limit quiz attempts
@@ -130,8 +135,19 @@ A learner who passes sees **You passed this quiz, so it can't be retaken.**
 ## What educators see
 
 Educators see **Attempts allowed** and **Waits after a failed attempt** when they preview the
-quiz in the course outline. Nobody can give a learner an extra attempt or reset their count yet,
-and educators can't see a learner's attempts left or next opening time.
+quiz in the course outline. Nobody can give a learner an extra attempt or reset their count yet.
+
+On a learner's course page, the **Attempts** column under **Quiz results** shows each learner's
+attempts used and left, a **No attempts left** badge when none are left, and when the next
+attempt opens while a retry wait runs. The learner's attempt page shows the same standing.
+
+![The Quiz results table with the Attempts column outlined, showing 3 of 3 used with No attempts left, 2 left, and Next attempt opens times.](../images/author-limit-quiz-attempts-01.png)
+
+*As Educator: each quiz shows the attempts used and left.*
+
+A learner with no attempts left also gets a **No attempts left** at-risk badge under the course,
+on the educator's **Learners** list. See
+[How to review a quiz attempt](../educator/review-a-quiz-attempt.md).
 
 ## Result
 

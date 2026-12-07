@@ -16,9 +16,13 @@ source_files:
   - freedom_ls/educator_interface/panels/learner/learner_course.py
   - freedom_ls/educator_interface/panels/learner/quiz_attempt.py
   - freedom_ls/educator_interface/panels/common/question_detail.py
+  - freedom_ls/educator_interface/panels/common/attempt_status.py
+  - freedom_ls/educator_interface/templates/educator_interface/data-table-cells/learner_courses.html
   - freedom_ls/educator_interface/templates/educator_interface/panels/learner_courses.html
   - freedom_ls/educator_interface/templates/educator_interface/partials/learner_course_quiz_title.html
   - freedom_ls/educator_interface/templates/educator_interface/partials/learner_course_quiz_latest.html
+  - freedom_ls/educator_interface/templates/educator_interface/partials/learner_course_quiz_attempts.html
+  - freedom_ls/educator_interface/templates/educator_interface/partials/attempt_status_lines.html
   - freedom_ls/educator_interface/templates/educator_interface/quick_views/quiz_attempt.html
   - freedom_ls/educator_interface/templates/educator_interface/panels/quiz_attempt_paper_region.html
   - freedom_ls/educator_interface/templates/educator_interface/partials/quiz_attempt_verdict.html
@@ -28,10 +32,12 @@ source_files:
   - freedom_ls/form_engine/models.py
   - freedom_ls/form_engine/queries.py
   - freedom_ls/reports/gather.py
+  - freedom_ls/reports/at_risk.py
+  - freedom_ls/learner_progress/attempts.py
   - freedom_ls/learner_management/capabilities.py
   - freedom_ls/role_based_permissions/roles.py
   - freedom_ls/base/templates/partials/header_bar_user_menu.html
-captured: 20a2368d9
+captured: 5c54d2db7
 ---
 
 # How to review a quiz attempt
@@ -62,6 +68,8 @@ A superuser sees the paper without the role. An organisation admin gives the rol
 | **Completion reason** | **Learner submitted** when the learner selected **Submit**. **Time ran out** when the quiz's time limit ended the attempt. |
 | **Time limit** | The time limit that applied to this attempt. It shows only when the attempt had one. |
 | **Pass mark (current setting)** | The quiz's pass mark as it is set now, which may differ from when the learner sat it. |
+| **Attempts (current standing)** | How many attempts the learner has used and how many are left now, not when they sat this attempt. It shows only on a quiz with an attempt limit. |
+| **Next attempt opens** | When the learner can start their next attempt, while a retry wait after a failed attempt runs. |
 | **Paper** | Every page in the order this learner was served it, with their answers and a mark per question. |
 
 **Pass mark (current setting)** matters because the result follows it. If a course author raises
@@ -102,12 +110,12 @@ For everything an attempt keeps, see
 
    *As Educator: Learners sits between Cohorts and Courses.*
 
-4. On the **Learners** page, select the learner's name. The eye icon beside the name opens the
-   learner's quick view instead.
+4. On the **Learners** page, select the learner's name. To find them in a long list, type their
+   name in **Search** first. The eye icon beside the name opens the learner's quick view instead.
 
-   ![The Learners page with a row per learner. The name Lerato Mokoena is outlined.](../images/educator-review-a-quiz-attempt-04.png)
+   ![The Learners page filtered by the search Lerato. The name Lerato Mokoena is outlined.](../images/educator-review-a-quiz-attempt-04.png)
 
-   *As Educator: each row shows the learner's courses and their progress.*
+   *As Educator: each row shows the learner's courses, their progress and any at-risk badges.*
 
 5. On the learner's page, select the **Courses** tab.
 
@@ -158,10 +166,52 @@ For everything an attempt keeps, see
     Each question shows its number, its wording as the learner read it, and its ID in small grey
     type. Quote the ID when you ask a course author about a question.
 
+## Check how many attempts a learner has left
+
+A course author can give a quiz an attempt limit (the most attempts a learner can submit) and a
+retry wait (how long a learner waits after a failed attempt). The **Attempts** column under
+**Quiz results** shows where the learner stands at each quiz:
+
+| The cell shows | What it means |
+| --- | --- |
+| A number, such as **2** | The quiz has no attempt limit. The number is the attempts the learner has submitted. |
+| **2 of 3 used** and **1 left** | The quiz has an attempt limit. The learner can try again. |
+| **3 of 3 used** and a **No attempts left** badge | The learner has used every attempt without passing, and can't sit the quiz again. |
+| **Next attempt opens** and a time | A retry wait is running after a failed attempt. The learner can start again at that time. |
+| **1 of 1 used** with nothing under it | The learner passed, so what is left no longer matters. |
+
+A learner with no attempts left at any quiz in a course also gets a **No attempts left** at-risk
+badge under that course, on the **Learners** page and on a cohort's **Learners** tab. The other
+at-risk badges, such as **Failed most recent quiz** and **No recorded activity**, show there too.
+
+12. In the sidebar, select **Learners**. On the **Learners** page, find the learner with a **No
+    attempts left** badge under a course, and select their name.
+
+    ![The Learners page searched for Asha. Asha Spent's name is outlined; her course shows Failed most recent quiz and No attempts left badges.](../images/educator-review-a-quiz-attempt-12.png)
+
+    *As Educator: the badges sit under the course they belong to.*
+
+13. Open the learner's course as in steps 5 and 6. Under **Quiz results**, read the **Attempts**
+    column.
+
+    ![The Quiz results table with the Attempts column outlined, showing 3 of 3 used with No attempts left, 2 left, and Next attempt opens times.](../images/educator-review-a-quiz-attempt-13.png)
+
+    *As Educator: each quiz shows its attempts used and left, and when the next attempt opens during a wait.*
+
+14. Open an attempt at a quiz with an attempt limit, as in steps 7 to 9. In the **Summary**, read
+    **Attempts (current standing)** and **Next attempt opens**.
+
+    ![The Summary of Waiting quiz, attempt 1. Attempts (current standing) 1 of 3 used, 2 left, and Next attempt opens 7 Dec 2026, 21:25 are outlined.](../images/educator-review-a-quiz-attempt-14.png)
+
+    *As Educator: the standing is the learner's now, whichever attempt you open.*
+
+Nobody can give a learner an extra attempt or reset their count yet.
+
 ## Result
 
 You see the attempt's recorded score, its result against today's pass mark, why it ended, and,
-with the **Question bank viewer** role, the paper as the learner was served it.
+with the **Question bank viewer** role, the paper as the learner was served it. On a quiz with an
+attempt limit, you also see how many attempts the learner has left, and when the next one opens.
 
 Each time you open the paper, the **Audit log** records it, and the learner's **History** tab
 shows that you reviewed their attempt. Select **Back to** and the course name at the top of the
