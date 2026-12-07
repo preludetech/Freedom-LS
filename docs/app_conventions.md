@@ -102,9 +102,11 @@ dependency direction decides which apps it may import from. See "Test organisati
 in `resources/testing.md` in the ds plugin for the rules themselves, and
 `claude_plugins/fls-dev/skills/testing/SKILL.md` for FLS's instances of them.
 
-Three pre-commit and CI hooks enforce them: `app-map-fresh` checks that `docs/app_structure.md`
-and the generated import-linter contracts are up to date, `lint-imports` checks dependency
-direction against those contracts, and `test-mirroring` checks mirroring.
+`lint-imports` checks dependency direction against the import-linter contracts, and it still runs
+in pre-commit and CI. The other two checks run only on demand, through the ds plugin:
+`/ds:app_map` checks that `docs/app_structure.md` and the generated import-linter contracts are up
+to date, and `scripts/check_test_mirroring.py` in the ds plugin checks mirroring. Neither is a
+pre-commit or CI hook any more.
 
 Each check starts from a baseline of the violations that existed when it landed, the import
 baseline for dependency direction and the mirroring baseline for mirroring, so it fails only on a
