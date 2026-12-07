@@ -18,7 +18,6 @@ Priority: 🔴 High · 🟠 Medium · 🟡 Low · ⚪ Priority not set
 ### Ready to start
 
 - 🔴 High · `deactivated-learner-self-registration` (Educator interface)
-- 🔴 High · `user-manual-bugs-retire-content` (SACAA compliance)
 - 🔴 High · `learner-public-profile-2-profile-and-page` (Learner public profiles)
 - 🔴 High · `multi-step-course-applications-2-reviewers-and-inbox` (Multi-step course applications)
 - 🔴 High · `multi-step-course-applications-4-reopen-form` (Multi-step course applications)
@@ -155,10 +154,6 @@ Learner record retention, question versions and access, and assessment controls,
 
 - `sacaa-compliance-assessment-controls-1-score-moderation` — **in progress** — A moderator overrides a learner's mark on one quiz question with a reason; the system mark is kept. Collides with `sacaa-compliance-content-versions-and-access-5-answered-version-review`.
 
-### Ready to start
-
-- `user-manual-bugs-retire-content` — **ready** — Retired courses show a Retired badge on the Cohorts page and the cohort Overview and Report tabs.
-
 ### Waiting on a collision
 
 - `sacaa-compliance-assessment-controls-9-extra-quiz-attempts` — **ready** — Educators give one learner extra attempts at an attempt-limited quiz, with a required reason and an audit entry. Collides with `sacaa-compliance-assessment-controls-1-score-moderation`.
@@ -167,7 +162,7 @@ Learner record retention, question versions and access, and assessment controls,
 ![SACAA compliance](roadmap_diagrams/sacaa-compliance.svg)
 
 **Notes**
-- Build order: `sacaa-compliance-content-versions-and-access-5-answered-version-review` and `sacaa-compliance-assessment-controls-9-extra-quiz-attempts` follow the in-progress `sacaa-compliance-assessment-controls-1-score-moderation`; `user-manual-bugs-retire-content` can start any time.
+- Build order: `sacaa-compliance-content-versions-and-access-5-answered-version-review` and `sacaa-compliance-assessment-controls-9-extra-quiz-attempts` follow the in-progress `sacaa-compliance-assessment-controls-1-score-moderation`.
 - Collisions share code: all three edit the attempt review page; `sacaa-compliance-assessment-controls-1-score-moderation` and `sacaa-compliance-assessment-controls-9-extra-quiz-attempts` share `QuizAttemptSummaryPanel`, and the latter changes `decide_attempt`.
 - Decided, content: retired content is served to no one and never deleted. Each `FormQuestion` change makes an immutable version; an attempt pins its versions at start.
 - Decided, access: `sacaa-compliance-content-versions-and-access-5-answered-version-review` reuses `can_view_course_questions`, `record_question_view` and the Paper panel gate, and adds only the answered-version display.
