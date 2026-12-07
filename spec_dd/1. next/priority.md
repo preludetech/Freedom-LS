@@ -13,7 +13,6 @@ adds anything missing under "Priority not set"; move it from there to the level 
 - `sacaa-compliance-assessment-controls`
 - `sacaa-complianc-deletion-and-declaration`
 - `sacaa-compliance-content-versions-and-access`
-- `extract_panels_framework`
 - `learner-public-profile`
 - `multi-step-course-applications`
 

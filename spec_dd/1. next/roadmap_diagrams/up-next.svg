@@ -1,220 +1,214 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1288" height="1379" viewBox="0 0 1288 1379" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="12">
+<svg xmlns="http://www.w3.org/2000/svg" width="1288" height="1296" viewBox="0 0 1288 1296" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="12">
 <defs><marker id="arrow" viewBox="0 0 10 10" refX="10" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#4b5563"/></marker></defs>
-<rect width="1288" height="1379" fill="#ffffff"/>
+<rect width="1288" height="1296" fill="#ffffff"/>
 <text x="24" y="38" font-size="15" font-weight="bold" fill="#111827">Up next</text>
-<path d="M274.0,192.0 C314.0,192.0 314.0,83.0 354.0,83.0" fill="none" stroke="#4b5563" stroke-width="1.3" marker-end="url(#arrow)"/>
-<path d="M274.0,834.0 C314.0,834.0 314.0,658.0 354.0,658.0" fill="none" stroke="#4b5563" stroke-width="1.3" marker-end="url(#arrow)"/>
-<path d="M274.0,834.0 C314.0,834.0 314.0,958.0 354.0,958.0" fill="none" stroke="#4b5563" stroke-width="1.3" marker-end="url(#arrow)"/>
-<path d="M604.0,658.0 C644.0,658.0 644.0,763.0 684.0,763.0" fill="none" stroke="#4b5563" stroke-width="1.3" marker-end="url(#arrow)"/>
-<path d="M934.0,763.0 C974.0,763.0 974.0,758.5 1014.0,758.5" fill="none" stroke="#4b5563" stroke-width="1.3" marker-end="url(#arrow)"/>
-<path d="M274.0,834.0 C314.0,834.0 314.0,1026.0 354.0,1026.0" fill="none" stroke="#4b5563" stroke-width="1.3" marker-end="url(#arrow)"/>
-<path d="M274.0,622.5 C314.0,622.5 314.0,333.5 354.0,333.5" fill="none" stroke="#4b5563" stroke-width="1.3" marker-end="url(#arrow)"/>
-<path d="M274.0,328.0 C314.0,328.0 314.0,250.5 354.0,250.5" fill="none" stroke="#4b5563" stroke-width="1.3" marker-end="url(#arrow)"/>
-<path d="M604.0,250.5 C644.0,250.5 644.0,573.5 684.0,573.5 L934.0,573.5 C974.0,573.5 974.0,600.0 1014.0,600.0" fill="none" stroke="#4b5563" stroke-width="1.3" marker-end="url(#arrow)"/>
-<path d="M934.0,619.5 C974.0,619.5 974.0,600.0 1014.0,600.0" fill="none" stroke="#4b5563" stroke-width="1.3" marker-end="url(#arrow)"/>
-<path d="M274.0,622.5 C314.0,622.5 314.0,890.0 354.0,890.0" fill="none" stroke="#4b5563" stroke-width="1.3" marker-end="url(#arrow)"/>
-<path d="M604.0,333.5 C644.0,333.5 644.0,619.5 684.0,619.5" fill="none" stroke="#4b5563" stroke-width="1.3" marker-end="url(#arrow)"/>
-<path d="M934.0,619.5 C974.0,619.5 974.0,683.0 1014.0,683.0" fill="none" stroke="#4b5563" stroke-width="1.3" marker-end="url(#arrow)"/>
-<path d="M274.0,970.0 C314.0,970.0 314.0,1094.0 354.0,1094.0" fill="none" stroke="#4b5563" stroke-width="1.3" marker-end="url(#arrow)"/>
-<path d="M274.0,1038.0 C314.0,1038.0 314.0,1154.5 354.0,1154.5" fill="none" stroke="#4b5563" stroke-width="1.3" marker-end="url(#arrow)"/>
-<path d="M274.0,1106.0 C314.0,1106.0 314.0,1215.0 354.0,1215.0" fill="none" stroke="#4b5563" stroke-width="1.3" marker-end="url(#arrow)"/>
-<path d="M274.0,1166.5 C314.0,1166.5 314.0,1275.5 354.0,1275.5" fill="none" stroke="#4b5563" stroke-width="1.3" marker-end="url(#arrow)"/>
-<path d="M274.0,260.0 C314.0,260.0 314.0,151.0 354.0,151.0" fill="none" stroke="#4b5563" stroke-width="1.3" marker-end="url(#arrow)"/>
-<path d="M604.0,151.0 C644.0,151.0 644.0,527.5 684.0,527.5" fill="none" stroke="#4b5563" stroke-width="1.3" marker-end="url(#arrow)"/>
-<path d="M274.0,396.0 C314.0,396.0 314.0,197.0 354.0,197.0 L604.0,197.0 C644.0,197.0 644.0,527.5 684.0,527.5" fill="none" stroke="#4b5563" stroke-width="1.3" marker-end="url(#arrow)"/>
-<path d="M274.0,547.0 C314.0,547.0 314.0,704.0 354.0,704.0 L604.0,704.0 C644.0,704.0 644.0,823.5 684.0,823.5" fill="none" stroke="#4b5563" stroke-width="1.3" marker-end="url(#arrow)"/>
-<path d="M274.0,698.0 C314.0,698.0 314.0,728.0 354.0,728.0 L604.0,728.0 C644.0,728.0 644.0,823.5 684.0,823.5" fill="none" stroke="#4b5563" stroke-width="1.3" marker-end="url(#arrow)"/>
-<path d="M604.0,774.0 C644.0,774.0 644.0,823.5 684.0,823.5" fill="none" stroke="#4b5563" stroke-width="1.3" marker-end="url(#arrow)"/>
-<path d="M274.0,766.0 C314.0,766.0 314.0,820.0 354.0,820.0 L604.0,820.0 C644.0,820.0 644.0,823.5 684.0,823.5" fill="none" stroke="#4b5563" stroke-width="1.3" marker-end="url(#arrow)"/>
-<path d="M274.0,902.0 C314.0,902.0 314.0,844.0 354.0,844.0 L604.0,844.0 C644.0,844.0 644.0,823.5 684.0,823.5" fill="none" stroke="#4b5563" stroke-width="1.3" marker-end="url(#arrow)"/>
-<path d="M274.0,766.0 C314.0,766.0 314.0,774.0 354.0,774.0" fill="none" stroke="#4b5563" stroke-width="1.3" marker-end="url(#arrow)"/>
-<path d="M274.0,396.0 C314.0,396.0 314.0,416.5 354.0,416.5" fill="none" stroke="#4b5563" stroke-width="1.3" marker-end="url(#arrow)"/>
-<path d="M274.0,471.5 C314.0,471.5 314.0,499.5 354.0,499.5" fill="none" stroke="#4b5563" stroke-width="1.3" marker-end="url(#arrow)"/>
-<path d="M274.0,471.5 C314.0,471.5 314.0,582.5 354.0,582.5" fill="none" stroke="#4b5563" stroke-width="1.3" marker-end="url(#arrow)"/>
-<path d="M604.0,416.5 C644.0,416.5 644.0,695.0 684.0,695.0" fill="none" stroke="#4b5563" stroke-width="1.3" marker-end="url(#arrow)"/>
-<path d="M604.0,499.5 C644.0,499.5 644.0,695.0 684.0,695.0" fill="none" stroke="#4b5563" stroke-width="1.3" marker-end="url(#arrow)"/>
-<path d="M604.0,582.5 C644.0,582.5 644.0,695.0 684.0,695.0" fill="none" stroke="#4b5563" stroke-width="1.3" marker-end="url(#arrow)"/>
-<rect x="24.0" y="167.0" width="250" height="50" rx="6" fill="#dcfce7" stroke="#16a34a" stroke-width="1.5"/>
-<path d="M32.0,167.0 H30.0 A6,6 0 0 0 24.0,173.0 V211.0 A6,6 0 0 0 30.0,217.0 H32.0 Z" fill="#facc15"/>
-<text x="40.0" y="189.0" fill="#111827">educator-interface-staff-</text>
-<text x="40.0" y="204.0" fill="#111827">invitations-and-cohort-staff</text>
+<path d="M274.0,143.0 C314.0,143.0 314.0,83.0 354.0,83.0" fill="none" stroke="#4b5563" stroke-width="1.3" marker-end="url(#arrow)"/>
+<path d="M274.0,279.0 C314.0,279.0 314.0,151.0 354.0,151.0" fill="none" stroke="#4b5563" stroke-width="1.3" marker-end="url(#arrow)"/>
+<path d="M274.0,279.0 C314.0,279.0 314.0,385.0 354.0,385.0" fill="none" stroke="#4b5563" stroke-width="1.3" marker-end="url(#arrow)"/>
+<path d="M604.0,151.0 C644.0,151.0 644.0,478.5 684.0,478.5" fill="none" stroke="#4b5563" stroke-width="1.3" marker-end="url(#arrow)"/>
+<path d="M934.0,478.5 C974.0,478.5 974.0,551.0 1014.0,551.0" fill="none" stroke="#4b5563" stroke-width="1.3" marker-end="url(#arrow)"/>
+<path d="M274.0,279.0 C314.0,279.0 314.0,521.0 354.0,521.0" fill="none" stroke="#4b5563" stroke-width="1.3" marker-end="url(#arrow)"/>
+<path d="M274.0,558.5 C314.0,558.5 314.0,309.5 354.0,309.5" fill="none" stroke="#4b5563" stroke-width="1.3" marker-end="url(#arrow)"/>
+<path d="M274.0,211.0 C314.0,211.0 314.0,226.5 354.0,226.5" fill="none" stroke="#4b5563" stroke-width="1.3" marker-end="url(#arrow)"/>
+<path d="M604.0,226.5 C644.0,226.5 644.0,517.0 684.0,517.0 L934.0,517.0 C974.0,517.0 974.0,626.5 1014.0,626.5" fill="none" stroke="#4b5563" stroke-width="1.3" marker-end="url(#arrow)"/>
+<path d="M934.0,563.0 C974.0,563.0 974.0,626.5 1014.0,626.5" fill="none" stroke="#4b5563" stroke-width="1.3" marker-end="url(#arrow)"/>
+<path d="M274.0,558.5 C314.0,558.5 314.0,943.0 354.0,943.0" fill="none" stroke="#4b5563" stroke-width="1.3" marker-end="url(#arrow)"/>
+<path d="M604.0,309.5 C644.0,309.5 644.0,563.0 684.0,563.0" fill="none" stroke="#4b5563" stroke-width="1.3" marker-end="url(#arrow)"/>
+<path d="M934.0,563.0 C974.0,563.0 974.0,709.5 1014.0,709.5" fill="none" stroke="#4b5563" stroke-width="1.3" marker-end="url(#arrow)"/>
+<path d="M274.0,936.0 C314.0,936.0 314.0,1011.0 354.0,1011.0" fill="none" stroke="#4b5563" stroke-width="1.3" marker-end="url(#arrow)"/>
+<path d="M274.0,1004.0 C314.0,1004.0 314.0,1071.5 354.0,1071.5" fill="none" stroke="#4b5563" stroke-width="1.3" marker-end="url(#arrow)"/>
+<path d="M274.0,1072.0 C314.0,1072.0 314.0,1132.0 354.0,1132.0" fill="none" stroke="#4b5563" stroke-width="1.3" marker-end="url(#arrow)"/>
+<path d="M274.0,1132.5 C314.0,1132.5 314.0,1192.5 354.0,1192.5" fill="none" stroke="#4b5563" stroke-width="1.3" marker-end="url(#arrow)"/>
+<path d="M274.0,347.0 C314.0,347.0 314.0,453.0 354.0,453.0" fill="none" stroke="#4b5563" stroke-width="1.3" marker-end="url(#arrow)"/>
+<path d="M604.0,453.0 C644.0,453.0 644.0,631.0 684.0,631.0" fill="none" stroke="#4b5563" stroke-width="1.3" marker-end="url(#arrow)"/>
+<path d="M274.0,415.0 C314.0,415.0 314.0,567.0 354.0,567.0 L604.0,567.0 C644.0,567.0 644.0,699.0 684.0,699.0" fill="none" stroke="#4b5563" stroke-width="1.3" marker-end="url(#arrow)"/>
+<path d="M274.0,483.0 C314.0,483.0 314.0,591.0 354.0,591.0 L604.0,591.0 C644.0,591.0 644.0,699.0 684.0,699.0" fill="none" stroke="#4b5563" stroke-width="1.3" marker-end="url(#arrow)"/>
+<path d="M604.0,637.0 C644.0,637.0 644.0,699.0 684.0,699.0" fill="none" stroke="#4b5563" stroke-width="1.3" marker-end="url(#arrow)"/>
+<path d="M274.0,634.0 C314.0,634.0 314.0,683.0 354.0,683.0 L604.0,683.0 C644.0,683.0 644.0,699.0 684.0,699.0" fill="none" stroke="#4b5563" stroke-width="1.3" marker-end="url(#arrow)"/>
+<path d="M274.0,702.0 C314.0,702.0 314.0,707.0 354.0,707.0 L604.0,707.0 C644.0,707.0 644.0,699.0 684.0,699.0" fill="none" stroke="#4b5563" stroke-width="1.3" marker-end="url(#arrow)"/>
+<path d="M274.0,634.0 C314.0,634.0 314.0,637.0 354.0,637.0" fill="none" stroke="#4b5563" stroke-width="1.3" marker-end="url(#arrow)"/>
+<path d="M274.0,777.5 C314.0,777.5 314.0,760.5 354.0,760.5" fill="none" stroke="#4b5563" stroke-width="1.3" marker-end="url(#arrow)"/>
+<path d="M274.0,777.5 C314.0,777.5 314.0,843.5 354.0,843.5" fill="none" stroke="#4b5563" stroke-width="1.3" marker-end="url(#arrow)"/>
+<path d="M274.0,860.5 C314.0,860.5 314.0,897.0 354.0,897.0 L604.0,897.0 C644.0,897.0 644.0,774.5 684.0,774.5" fill="none" stroke="#4b5563" stroke-width="1.3" marker-end="url(#arrow)"/>
+<path d="M604.0,760.5 C644.0,760.5 644.0,774.5 684.0,774.5" fill="none" stroke="#4b5563" stroke-width="1.3" marker-end="url(#arrow)"/>
+<path d="M604.0,843.5 C644.0,843.5 644.0,774.5 684.0,774.5" fill="none" stroke="#4b5563" stroke-width="1.3" marker-end="url(#arrow)"/>
+<rect x="24.0" y="118.0" width="250" height="50" rx="6" fill="#dcfce7" stroke="#16a34a" stroke-width="1.5"/>
+<path d="M32.0,118.0 H30.0 A6,6 0 0 0 24.0,124.0 V162.0 A6,6 0 0 0 30.0,168.0 H32.0 Z" fill="#facc15"/>
+<text x="40.0" y="140.0" fill="#111827">educator-interface-staff-</text>
+<text x="40.0" y="155.0" fill="#111827">invitations-and-cohort-staff</text>
 <rect x="354.0" y="58.0" width="250" height="50" rx="6" fill="#f3f4f6" stroke="#9ca3af" stroke-width="1.5"/>
 <path d="M362.0,58.0 H360.0 A6,6 0 0 0 354.0,64.0 V102.0 A6,6 0 0 0 360.0,108.0 H362.0 Z" fill="#facc15"/>
 <text x="370.0" y="80.0" fill="#111827">educator-interface-message-</text>
 <text x="370.0" y="95.0" fill="#111827">from-anywhere</text>
-<rect x="24.0" y="371.0" width="250" height="50" rx="6" fill="#dbeafe" stroke="#2563eb" stroke-width="1.5"/>
-<path d="M32.0,371.0 H30.0 A6,6 0 0 0 24.0,377.0 V415.0 A6,6 0 0 0 30.0,421.0 H32.0 Z" fill="#991b1b"/>
-<text x="40.0" y="393.0" fill="#111827">extract_panels_framework-6-</text>
-<text x="40.0" y="408.0" fill="#111827">claude-plugin</text>
-<rect x="24.0" y="809.0" width="250" height="50" rx="6" fill="#dcfce7" stroke="#16a34a" stroke-width="1.5"/>
-<path d="M32.0,809.0 H30.0 A6,6 0 0 0 24.0,815.0 V853.0 A6,6 0 0 0 30.0,859.0 H32.0 Z" fill="#991b1b"/>
-<text x="40.0" y="831.0" fill="#111827">learner-public-profile-2-</text>
-<text x="40.0" y="846.0" fill="#111827">profile-and-page</text>
-<rect x="354.0" y="633.0" width="250" height="50" rx="6" fill="#f3f4f6" stroke="#9ca3af" stroke-width="1.5"/>
-<path d="M362.0,633.0 H360.0 A6,6 0 0 0 354.0,639.0 V677.0 A6,6 0 0 0 360.0,683.0 H362.0 Z" fill="#991b1b"/>
-<text x="370.0" y="655.0" fill="#111827">learner-public-profile-3-</text>
-<text x="370.0" y="670.0" fill="#111827">completed-courses</text>
-<rect x="354.0" y="933.0" width="250" height="50" rx="6" fill="#f3f4f6" stroke="#9ca3af" stroke-width="1.5"/>
-<path d="M362.0,933.0 H360.0 A6,6 0 0 0 354.0,939.0 V977.0 A6,6 0 0 0 360.0,983.0 H362.0 Z" fill="#991b1b"/>
-<text x="370.0" y="955.0" fill="#111827">learner-public-profile-4-</text>
-<text x="370.0" y="970.0" fill="#111827">certificates</text>
-<rect x="684.0" y="745.5" width="250" height="35" rx="6" fill="#f3f4f6" stroke="#9ca3af" stroke-width="1.5"/>
-<path d="M692.0,745.5 H690.0 A6,6 0 0 0 684.0,751.5 V774.5 A6,6 0 0 0 690.0,780.5 H692.0 Z" fill="#991b1b"/>
-<text x="700.0" y="767.5" fill="#111827">learner-public-profile-5-index</text>
-<rect x="1014.0" y="733.5" width="250" height="50" rx="6" fill="#f3f4f6" stroke="#9ca3af" stroke-width="1.5"/>
-<path d="M1022.0,733.5 H1020.0 A6,6 0 0 0 1014.0,739.5 V777.5 A6,6 0 0 0 1020.0,783.5 H1022.0 Z" fill="#991b1b"/>
-<text x="1030.0" y="755.5" fill="#111827">learner-public-profile-6-</text>
-<text x="1030.0" y="770.5" fill="#111827">index-access</text>
-<rect x="354.0" y="1001.0" width="250" height="50" rx="6" fill="#f3f4f6" stroke="#9ca3af" stroke-width="1.5"/>
-<path d="M362.0,1001.0 H360.0 A6,6 0 0 0 354.0,1007.0 V1045.0 A6,6 0 0 0 360.0,1051.0 H362.0 Z" fill="#991b1b"/>
-<text x="370.0" y="1023.0" fill="#111827">learner-public-profile-7-</text>
-<text x="370.0" y="1038.0" fill="#111827">contact</text>
-<rect x="24.0" y="590.0" width="250" height="65" rx="6" fill="#dcfce7" stroke="#16a34a" stroke-width="1.5"/>
-<path d="M32.0,590.0 H30.0 A6,6 0 0 0 24.0,596.0 V649.0 A6,6 0 0 0 30.0,655.0 H32.0 Z" fill="#991b1b"/>
-<text x="40.0" y="612.0" fill="#111827">multi-step-course-</text>
-<text x="40.0" y="627.0" fill="#111827">applications-2-reviewers-and-</text>
-<text x="40.0" y="642.0" fill="#111827">inbox</text>
-<rect x="24.0" y="303.0" width="250" height="50" rx="6" fill="#dcfce7" stroke="#16a34a" stroke-width="1.5"/>
-<path d="M32.0,303.0 H30.0 A6,6 0 0 0 24.0,309.0 V347.0 A6,6 0 0 0 30.0,353.0 H32.0 Z" fill="#991b1b"/>
-<text x="40.0" y="325.0" fill="#111827">multi-step-course-</text>
-<text x="40.0" y="340.0" fill="#111827">applications-4-reopen-form</text>
-<rect x="354.0" y="301.0" width="250" height="65" rx="6" fill="#f3f4f6" stroke="#9ca3af" stroke-width="1.5"/>
-<path d="M362.0,301.0 H360.0 A6,6 0 0 0 354.0,307.0 V360.0 A6,6 0 0 0 360.0,366.0 H362.0 Z" fill="#991b1b"/>
-<text x="370.0" y="323.0" fill="#111827">multi-step-course-</text>
-<text x="370.0" y="338.0" fill="#111827">applications-3-approval-</text>
-<text x="370.0" y="353.0" fill="#111827">outcome</text>
-<rect x="354.0" y="218.0" width="250" height="65" rx="6" fill="#f3f4f6" stroke="#9ca3af" stroke-width="1.5"/>
-<path d="M362.0,218.0 H360.0 A6,6 0 0 0 354.0,224.0 V277.0 A6,6 0 0 0 360.0,283.0 H362.0 Z" fill="#991b1b"/>
-<text x="370.0" y="240.0" fill="#111827">multi-step-course-</text>
-<text x="370.0" y="255.0" fill="#111827">applications-5-requirements-</text>
-<text x="370.0" y="270.0" fill="#111827">and-resolver</text>
-<rect x="1014.0" y="567.5" width="250" height="65" rx="6" fill="#f3f4f6" stroke="#9ca3af" stroke-width="1.5"/>
-<path d="M1022.0,567.5 H1020.0 A6,6 0 0 0 1014.0,573.5 V626.5 A6,6 0 0 0 1020.0,632.5 H1022.0 Z" fill="#991b1b"/>
-<text x="1030.0" y="589.5" fill="#111827">multi-step-course-</text>
-<text x="1030.0" y="604.5" fill="#111827">applications-6-reviewer-</text>
-<text x="1030.0" y="619.5" fill="#111827">verdicts</text>
-<rect x="354.0" y="865.0" width="250" height="50" rx="6" fill="#f3f4f6" stroke="#9ca3af" stroke-width="1.5"/>
-<path d="M362.0,865.0 H360.0 A6,6 0 0 0 354.0,871.0 V909.0 A6,6 0 0 0 360.0,915.0 H362.0 Z" fill="#991b1b"/>
-<text x="370.0" y="887.0" fill="#111827">multi-step-course-</text>
-<text x="370.0" y="902.0" fill="#111827">applications-9-help-requests</text>
-<rect x="684.0" y="594.5" width="250" height="50" rx="6" fill="#f3f4f6" stroke="#9ca3af" stroke-width="1.5"/>
-<path d="M692.0,594.5 H690.0 A6,6 0 0 0 684.0,600.5 V638.5 A6,6 0 0 0 690.0,644.5 H692.0 Z" fill="#991b1b"/>
-<text x="700.0" y="616.5" fill="#111827">multi-step-course-</text>
-<text x="700.0" y="631.5" fill="#111827">applications-10-intake-courses</text>
-<rect x="1014.0" y="650.5" width="250" height="65" rx="6" fill="#f3f4f6" stroke="#9ca3af" stroke-width="1.5"/>
-<path d="M1022.0,650.5 H1020.0 A6,6 0 0 0 1014.0,656.5 V709.5 A6,6 0 0 0 1020.0,715.5 H1022.0 Z" fill="#991b1b"/>
-<text x="1030.0" y="672.5" fill="#111827">multi-step-course-</text>
-<text x="1030.0" y="687.5" fill="#111827">applications-11-applicant-</text>
-<text x="1030.0" y="702.5" fill="#111827">picks-onward-courses</text>
-<rect x="24.0" y="945.0" width="250" height="50" rx="6" fill="#dcfce7" stroke="#16a34a" stroke-width="1.5"/>
-<path d="M32.0,945.0 H30.0 A6,6 0 0 0 24.0,951.0 V989.0 A6,6 0 0 0 30.0,995.0 H32.0 Z" fill="#fb923c"/>
-<text x="40.0" y="967.0" fill="#111827">learner-interface-features-4-</text>
-<text x="40.0" y="982.0" fill="#111827">flashcards</text>
-<rect x="354.0" y="1069.0" width="250" height="50" rx="6" fill="#f3f4f6" stroke="#9ca3af" stroke-width="1.5"/>
-<path d="M362.0,1069.0 H360.0 A6,6 0 0 0 354.0,1075.0 V1113.0 A6,6 0 0 0 360.0,1119.0 H362.0 Z" fill="#fb923c"/>
-<text x="370.0" y="1091.0" fill="#111827">content-widget-sayit-reveal-3-</text>
-<text x="370.0" y="1106.0" fill="#111827">audio-on-revision-flashcards</text>
-<rect x="24.0" y="1013.0" width="250" height="50" rx="6" fill="#dcfce7" stroke="#16a34a" stroke-width="1.5"/>
-<path d="M32.0,1013.0 H30.0 A6,6 0 0 0 24.0,1019.0 V1057.0 A6,6 0 0 0 30.0,1063.0 H32.0 Z" fill="#fb923c"/>
-<text x="40.0" y="1035.0" fill="#111827">user-communication-6-</text>
-<text x="40.0" y="1050.0" fill="#111827">moderation</text>
-<rect x="354.0" y="1137.0" width="250" height="35" rx="6" fill="#f3f4f6" stroke="#9ca3af" stroke-width="1.5"/>
-<path d="M362.0,1137.0 H360.0 A6,6 0 0 0 354.0,1143.0 V1166.0 A6,6 0 0 0 360.0,1172.0 H362.0 Z" fill="#fb923c"/>
-<text x="370.0" y="1159.0" fill="#111827">user-communication-8-realtime</text>
-<rect x="24.0" y="1081.0" width="250" height="50" rx="6" fill="#dcfce7" stroke="#16a34a" stroke-width="1.5"/>
-<path d="M32.0,1081.0 H30.0 A6,6 0 0 0 24.0,1087.0 V1125.0 A6,6 0 0 0 30.0,1131.0 H32.0 Z" fill="#fb923c"/>
-<text x="40.0" y="1103.0" fill="#111827">referral-tracking-external-</text>
-<text x="40.0" y="1118.0" fill="#111827">referer-first-touch</text>
-<rect x="24.0" y="1149.0" width="250" height="35" rx="6" fill="#dcfce7" stroke="#16a34a" stroke-width="1.5"/>
-<path d="M32.0,1149.0 H30.0 A6,6 0 0 0 24.0,1155.0 V1178.0 A6,6 0 0 0 30.0,1184.0 H32.0 Z" fill="#facc15"/>
-<text x="40.0" y="1171.0" fill="#111827">lead-capture-forms</text>
-<rect x="354.0" y="1190.0" width="250" height="50" rx="6" fill="#f3f4f6" stroke="#9ca3af" stroke-width="1.5"/>
-<path d="M362.0,1190.0 H360.0 A6,6 0 0 0 354.0,1196.0 V1234.0 A6,6 0 0 0 360.0,1240.0 H362.0 Z" fill="#9ca3af"/>
-<text x="370.0" y="1212.0" fill="#111827">referral-tracking-labelled-</text>
-<text x="370.0" y="1227.0" fill="#111827">referer-hosts</text>
-<rect x="354.0" y="1258.0" width="250" height="35" rx="6" fill="#f3f4f6" stroke="#9ca3af" stroke-width="1.5"/>
-<path d="M362.0,1258.0 H360.0 A6,6 0 0 0 354.0,1264.0 V1287.0 A6,6 0 0 0 360.0,1293.0 H362.0 Z" fill="#9ca3af"/>
-<text x="370.0" y="1280.0" fill="#111827">admin-leads-list-and-export</text>
-<rect x="24.0" y="235.0" width="250" height="50" rx="6" fill="#dcfce7" stroke="#16a34a" stroke-width="1.5"/>
-<path d="M32.0,235.0 H30.0 A6,6 0 0 0 24.0,241.0 V279.0 A6,6 0 0 0 30.0,285.0 H32.0 Z" fill="#fb923c"/>
-<text x="40.0" y="257.0" fill="#111827">extract-semantic-icons-app-2-</text>
-<text x="40.0" y="272.0" fill="#111827">host-icons</text>
+<rect x="24.0" y="254.0" width="250" height="50" rx="6" fill="#dcfce7" stroke="#16a34a" stroke-width="1.5"/>
+<path d="M32.0,254.0 H30.0 A6,6 0 0 0 24.0,260.0 V298.0 A6,6 0 0 0 30.0,304.0 H32.0 Z" fill="#991b1b"/>
+<text x="40.0" y="276.0" fill="#111827">learner-public-profile-2-</text>
+<text x="40.0" y="291.0" fill="#111827">profile-and-page</text>
 <rect x="354.0" y="126.0" width="250" height="50" rx="6" fill="#f3f4f6" stroke="#9ca3af" stroke-width="1.5"/>
-<path d="M362.0,126.0 H360.0 A6,6 0 0 0 354.0,132.0 V170.0 A6,6 0 0 0 360.0,176.0 H362.0 Z" fill="#fb923c"/>
-<text x="370.0" y="148.0" fill="#111827">extract-semantic-icons-app-3-</text>
-<text x="370.0" y="163.0" fill="#111827">package-and-install</text>
-<rect x="684.0" y="502.5" width="250" height="50" rx="6" fill="#f3f4f6" stroke="#9ca3af" stroke-width="1.5"/>
-<path d="M692.0,502.5 H690.0 A6,6 0 0 0 684.0,508.5 V546.5 A6,6 0 0 0 690.0,552.5 H692.0 Z" fill="#fb923c"/>
-<text x="700.0" y="524.5" fill="#111827">extract-semantic-icons-app-4-</text>
-<text x="700.0" y="539.5" fill="#111827">claude-plugin</text>
-<rect x="24.0" y="522.0" width="250" height="50" rx="6" fill="#dcfce7" stroke="#16a34a" stroke-width="1.5"/>
-<path d="M32.0,522.0 H30.0 A6,6 0 0 0 24.0,528.0 V566.0 A6,6 0 0 0 30.0,572.0 H32.0 Z" fill="#facc15"/>
-<text x="40.0" y="544.0" fill="#111827">faster-test-runs-2-reuse-test-</text>
-<text x="40.0" y="559.0" fill="#111827">database</text>
-<rect x="24.0" y="673.0" width="250" height="50" rx="6" fill="#dcfce7" stroke="#16a34a" stroke-width="1.5"/>
-<path d="M32.0,673.0 H30.0 A6,6 0 0 0 24.0,679.0 V717.0 A6,6 0 0 0 30.0,723.0 H32.0 Z" fill="#facc15"/>
-<text x="40.0" y="695.0" fill="#111827">faster-test-runs-9-machine-</text>
-<text x="40.0" y="710.0" fill="#111827">wide-test-run-limit</text>
-<rect x="24.0" y="741.0" width="250" height="50" rx="6" fill="#dcfce7" stroke="#16a34a" stroke-width="1.5"/>
-<path d="M32.0,741.0 H30.0 A6,6 0 0 0 24.0,747.0 V785.0 A6,6 0 0 0 30.0,791.0 H32.0 Z" fill="#facc15"/>
-<text x="40.0" y="763.0" fill="#111827">faster-test-runs-12-reliable-</text>
-<text x="40.0" y="778.0" fill="#111827">full-run-record</text>
-<rect x="24.0" y="877.0" width="250" height="50" rx="6" fill="#dcfce7" stroke="#16a34a" stroke-width="1.5"/>
-<path d="M32.0,877.0 H30.0 A6,6 0 0 0 24.0,883.0 V921.0 A6,6 0 0 0 30.0,927.0 H32.0 Z" fill="#facc15"/>
-<text x="40.0" y="899.0" fill="#111827">faster-test-runs-13-</text>
-<text x="40.0" y="914.0" fill="#111827">checkpoint-shared-paths</text>
-<rect x="684.0" y="798.5" width="250" height="50" rx="6" fill="#f3f4f6" stroke="#9ca3af" stroke-width="1.5"/>
-<path d="M692.0,798.5 H690.0 A6,6 0 0 0 684.0,804.5 V842.5 A6,6 0 0 0 690.0,848.5 H692.0 Z" fill="#facc15"/>
-<text x="700.0" y="820.5" fill="#111827">faster-test-runs-7-claude-</text>
-<text x="700.0" y="835.5" fill="#111827">cloud-test-runs</text>
-<rect x="354.0" y="749.0" width="250" height="50" rx="6" fill="#f3f4f6" stroke="#9ca3af" stroke-width="1.5"/>
-<path d="M362.0,749.0 H360.0 A6,6 0 0 0 354.0,755.0 V793.0 A6,6 0 0 0 360.0,799.0 H362.0 Z" fill="#facc15"/>
-<text x="370.0" y="771.0" fill="#111827">faster-test-runs-11-record-</text>
-<text x="370.0" y="786.0" fill="#111827">failed-full-runs</text>
-<rect x="24.0" y="439.0" width="250" height="65" rx="6" fill="#dcfce7" stroke="#16a34a" stroke-width="1.5"/>
-<path d="M32.0,439.0 H30.0 A6,6 0 0 0 24.0,445.0 V498.0 A6,6 0 0 0 30.0,504.0 H32.0 Z" fill="#9ca3af"/>
-<text x="40.0" y="461.0" fill="#111827">educator-interface-helptext-</text>
-<text x="40.0" y="476.0" fill="#111827">and-plugin-hygene-2-domain-</text>
-<text x="40.0" y="491.0" fill="#111827">knowledge-plugin</text>
-<rect x="354.0" y="384.0" width="250" height="65" rx="6" fill="#f3f4f6" stroke="#9ca3af" stroke-width="1.5"/>
-<path d="M362.0,384.0 H360.0 A6,6 0 0 0 354.0,390.0 V443.0 A6,6 0 0 0 360.0,449.0 H362.0 Z" fill="#9ca3af"/>
-<text x="370.0" y="406.0" fill="#111827">educator-interface-helptext-</text>
-<text x="370.0" y="421.0" fill="#111827">and-plugin-hygene-1-help-</text>
-<text x="370.0" y="436.0" fill="#111827">widget</text>
-<rect x="354.0" y="467.0" width="250" height="65" rx="6" fill="#f3f4f6" stroke="#9ca3af" stroke-width="1.5"/>
-<path d="M362.0,467.0 H360.0 A6,6 0 0 0 354.0,473.0 V526.0 A6,6 0 0 0 360.0,532.0 H362.0 Z" fill="#9ca3af"/>
-<text x="370.0" y="489.0" fill="#111827">educator-interface-helptext-</text>
-<text x="370.0" y="504.0" fill="#111827">and-plugin-hygene-3-sdd-uses-</text>
-<text x="370.0" y="519.0" fill="#111827">domain-knowledge</text>
-<rect x="354.0" y="550.0" width="250" height="65" rx="6" fill="#f3f4f6" stroke="#9ca3af" stroke-width="1.5"/>
-<path d="M362.0,550.0 H360.0 A6,6 0 0 0 354.0,556.0 V609.0 A6,6 0 0 0 360.0,615.0 H362.0 Z" fill="#9ca3af"/>
-<text x="370.0" y="572.0" fill="#111827">educator-interface-helptext-</text>
-<text x="370.0" y="587.0" fill="#111827">and-plugin-hygene-4-helptext-</text>
-<text x="370.0" y="602.0" fill="#111827">authoring-plugin</text>
-<rect x="684.0" y="662.5" width="250" height="65" rx="6" fill="#f3f4f6" stroke="#9ca3af" stroke-width="1.5"/>
-<path d="M692.0,662.5 H690.0 A6,6 0 0 0 684.0,668.5 V721.5 A6,6 0 0 0 690.0,727.5 H692.0 Z" fill="#9ca3af"/>
-<text x="700.0" y="684.5" fill="#111827">educator-interface-helptext-</text>
-<text x="700.0" y="699.5" fill="#111827">and-plugin-hygene-5-educator-</text>
-<text x="700.0" y="714.5" fill="#111827">help-text</text>
-<rect x="24.0" y="1317" width="16" height="12" rx="3" fill="#dbeafe" stroke="#2563eb" stroke-width="1.5"/>
-<text x="46.0" y="1327" fill="#374151">in progress</text>
-<rect x="154.3" y="1317" width="16" height="12" rx="3" fill="#dcfce7" stroke="#16a34a" stroke-width="1.5"/>
-<text x="176.3" y="1327" fill="#374151">ready</text>
-<rect x="240.8" y="1317" width="16" height="12" rx="3" fill="#fef3c7" stroke="#d97706" stroke-width="1.5"/>
-<text x="262.8" y="1327" fill="#374151">needs work on main first</text>
-<rect x="466.0" y="1317" width="16" height="12" rx="3" fill="#fce7f3" stroke="#db2777" stroke-width="1.5"/>
-<text x="488.0" y="1327" fill="#374151">waiting on a collision</text>
-<rect x="676.6" y="1317" width="16" height="12" rx="3" fill="#f3f4f6" stroke="#9ca3af" stroke-width="1.5"/>
-<text x="698.6" y="1327" fill="#374151">blocked</text>
-<rect x="777.7" y="1317" width="16" height="12" rx="3" fill="#ffffff" stroke="#6b7280" stroke-width="1.5" stroke-dasharray="5 4"/>
-<text x="799.7" y="1327" fill="#374151">other feature</text>
-<text x="24" y="1349" fill="#374151">Priority:</text>
-<rect x="101.7" y="1339" width="16" height="12" rx="3" fill="#991b1b"/>
-<text x="123.7" y="1349" fill="#374151">High</text>
-<rect x="180.9" y="1339" width="16" height="12" rx="3" fill="#fb923c"/>
-<text x="202.9" y="1349" fill="#374151">Medium</text>
-<rect x="274.7" y="1339" width="16" height="12" rx="3" fill="#facc15"/>
-<text x="296.7" y="1349" fill="#374151">Low</text>
-<rect x="346.6" y="1339" width="16" height="12" rx="3" fill="#9ca3af"/>
-<text x="368.6" y="1349" fill="#374151">Priority not set</text>
+<path d="M362.0,126.0 H360.0 A6,6 0 0 0 354.0,132.0 V170.0 A6,6 0 0 0 360.0,176.0 H362.0 Z" fill="#991b1b"/>
+<text x="370.0" y="148.0" fill="#111827">learner-public-profile-3-</text>
+<text x="370.0" y="163.0" fill="#111827">completed-courses</text>
+<rect x="354.0" y="360.0" width="250" height="50" rx="6" fill="#f3f4f6" stroke="#9ca3af" stroke-width="1.5"/>
+<path d="M362.0,360.0 H360.0 A6,6 0 0 0 354.0,366.0 V404.0 A6,6 0 0 0 360.0,410.0 H362.0 Z" fill="#991b1b"/>
+<text x="370.0" y="382.0" fill="#111827">learner-public-profile-4-</text>
+<text x="370.0" y="397.0" fill="#111827">certificates</text>
+<rect x="684.0" y="461.0" width="250" height="35" rx="6" fill="#f3f4f6" stroke="#9ca3af" stroke-width="1.5"/>
+<path d="M692.0,461.0 H690.0 A6,6 0 0 0 684.0,467.0 V490.0 A6,6 0 0 0 690.0,496.0 H692.0 Z" fill="#991b1b"/>
+<text x="700.0" y="483.0" fill="#111827">learner-public-profile-5-index</text>
+<rect x="1014.0" y="526.0" width="250" height="50" rx="6" fill="#f3f4f6" stroke="#9ca3af" stroke-width="1.5"/>
+<path d="M1022.0,526.0 H1020.0 A6,6 0 0 0 1014.0,532.0 V570.0 A6,6 0 0 0 1020.0,576.0 H1022.0 Z" fill="#991b1b"/>
+<text x="1030.0" y="548.0" fill="#111827">learner-public-profile-6-</text>
+<text x="1030.0" y="563.0" fill="#111827">index-access</text>
+<rect x="354.0" y="496.0" width="250" height="50" rx="6" fill="#f3f4f6" stroke="#9ca3af" stroke-width="1.5"/>
+<path d="M362.0,496.0 H360.0 A6,6 0 0 0 354.0,502.0 V540.0 A6,6 0 0 0 360.0,546.0 H362.0 Z" fill="#991b1b"/>
+<text x="370.0" y="518.0" fill="#111827">learner-public-profile-7-</text>
+<text x="370.0" y="533.0" fill="#111827">contact</text>
+<rect x="24.0" y="526.0" width="250" height="65" rx="6" fill="#dcfce7" stroke="#16a34a" stroke-width="1.5"/>
+<path d="M32.0,526.0 H30.0 A6,6 0 0 0 24.0,532.0 V585.0 A6,6 0 0 0 30.0,591.0 H32.0 Z" fill="#991b1b"/>
+<text x="40.0" y="548.0" fill="#111827">multi-step-course-</text>
+<text x="40.0" y="563.0" fill="#111827">applications-2-reviewers-and-</text>
+<text x="40.0" y="578.0" fill="#111827">inbox</text>
+<rect x="24.0" y="186.0" width="250" height="50" rx="6" fill="#dcfce7" stroke="#16a34a" stroke-width="1.5"/>
+<path d="M32.0,186.0 H30.0 A6,6 0 0 0 24.0,192.0 V230.0 A6,6 0 0 0 30.0,236.0 H32.0 Z" fill="#991b1b"/>
+<text x="40.0" y="208.0" fill="#111827">multi-step-course-</text>
+<text x="40.0" y="223.0" fill="#111827">applications-4-reopen-form</text>
+<rect x="354.0" y="277.0" width="250" height="65" rx="6" fill="#f3f4f6" stroke="#9ca3af" stroke-width="1.5"/>
+<path d="M362.0,277.0 H360.0 A6,6 0 0 0 354.0,283.0 V336.0 A6,6 0 0 0 360.0,342.0 H362.0 Z" fill="#991b1b"/>
+<text x="370.0" y="299.0" fill="#111827">multi-step-course-</text>
+<text x="370.0" y="314.0" fill="#111827">applications-3-approval-</text>
+<text x="370.0" y="329.0" fill="#111827">outcome</text>
+<rect x="354.0" y="194.0" width="250" height="65" rx="6" fill="#f3f4f6" stroke="#9ca3af" stroke-width="1.5"/>
+<path d="M362.0,194.0 H360.0 A6,6 0 0 0 354.0,200.0 V253.0 A6,6 0 0 0 360.0,259.0 H362.0 Z" fill="#991b1b"/>
+<text x="370.0" y="216.0" fill="#111827">multi-step-course-</text>
+<text x="370.0" y="231.0" fill="#111827">applications-5-requirements-</text>
+<text x="370.0" y="246.0" fill="#111827">and-resolver</text>
+<rect x="1014.0" y="594.0" width="250" height="65" rx="6" fill="#f3f4f6" stroke="#9ca3af" stroke-width="1.5"/>
+<path d="M1022.0,594.0 H1020.0 A6,6 0 0 0 1014.0,600.0 V653.0 A6,6 0 0 0 1020.0,659.0 H1022.0 Z" fill="#991b1b"/>
+<text x="1030.0" y="616.0" fill="#111827">multi-step-course-</text>
+<text x="1030.0" y="631.0" fill="#111827">applications-6-reviewer-</text>
+<text x="1030.0" y="646.0" fill="#111827">verdicts</text>
+<rect x="354.0" y="918.0" width="250" height="50" rx="6" fill="#f3f4f6" stroke="#9ca3af" stroke-width="1.5"/>
+<path d="M362.0,918.0 H360.0 A6,6 0 0 0 354.0,924.0 V962.0 A6,6 0 0 0 360.0,968.0 H362.0 Z" fill="#991b1b"/>
+<text x="370.0" y="940.0" fill="#111827">multi-step-course-</text>
+<text x="370.0" y="955.0" fill="#111827">applications-9-help-requests</text>
+<rect x="684.0" y="538.0" width="250" height="50" rx="6" fill="#f3f4f6" stroke="#9ca3af" stroke-width="1.5"/>
+<path d="M692.0,538.0 H690.0 A6,6 0 0 0 684.0,544.0 V582.0 A6,6 0 0 0 690.0,588.0 H692.0 Z" fill="#991b1b"/>
+<text x="700.0" y="560.0" fill="#111827">multi-step-course-</text>
+<text x="700.0" y="575.0" fill="#111827">applications-10-intake-courses</text>
+<rect x="1014.0" y="677.0" width="250" height="65" rx="6" fill="#f3f4f6" stroke="#9ca3af" stroke-width="1.5"/>
+<path d="M1022.0,677.0 H1020.0 A6,6 0 0 0 1014.0,683.0 V736.0 A6,6 0 0 0 1020.0,742.0 H1022.0 Z" fill="#991b1b"/>
+<text x="1030.0" y="699.0" fill="#111827">multi-step-course-</text>
+<text x="1030.0" y="714.0" fill="#111827">applications-11-applicant-</text>
+<text x="1030.0" y="729.0" fill="#111827">picks-onward-courses</text>
+<rect x="24.0" y="911.0" width="250" height="50" rx="6" fill="#dcfce7" stroke="#16a34a" stroke-width="1.5"/>
+<path d="M32.0,911.0 H30.0 A6,6 0 0 0 24.0,917.0 V955.0 A6,6 0 0 0 30.0,961.0 H32.0 Z" fill="#fb923c"/>
+<text x="40.0" y="933.0" fill="#111827">learner-interface-features-4-</text>
+<text x="40.0" y="948.0" fill="#111827">flashcards</text>
+<rect x="354.0" y="986.0" width="250" height="50" rx="6" fill="#f3f4f6" stroke="#9ca3af" stroke-width="1.5"/>
+<path d="M362.0,986.0 H360.0 A6,6 0 0 0 354.0,992.0 V1030.0 A6,6 0 0 0 360.0,1036.0 H362.0 Z" fill="#fb923c"/>
+<text x="370.0" y="1008.0" fill="#111827">content-widget-sayit-reveal-3-</text>
+<text x="370.0" y="1023.0" fill="#111827">audio-on-revision-flashcards</text>
+<rect x="24.0" y="979.0" width="250" height="50" rx="6" fill="#dcfce7" stroke="#16a34a" stroke-width="1.5"/>
+<path d="M32.0,979.0 H30.0 A6,6 0 0 0 24.0,985.0 V1023.0 A6,6 0 0 0 30.0,1029.0 H32.0 Z" fill="#fb923c"/>
+<text x="40.0" y="1001.0" fill="#111827">user-communication-6-</text>
+<text x="40.0" y="1016.0" fill="#111827">moderation</text>
+<rect x="354.0" y="1054.0" width="250" height="35" rx="6" fill="#f3f4f6" stroke="#9ca3af" stroke-width="1.5"/>
+<path d="M362.0,1054.0 H360.0 A6,6 0 0 0 354.0,1060.0 V1083.0 A6,6 0 0 0 360.0,1089.0 H362.0 Z" fill="#fb923c"/>
+<text x="370.0" y="1076.0" fill="#111827">user-communication-8-realtime</text>
+<rect x="24.0" y="1047.0" width="250" height="50" rx="6" fill="#dcfce7" stroke="#16a34a" stroke-width="1.5"/>
+<path d="M32.0,1047.0 H30.0 A6,6 0 0 0 24.0,1053.0 V1091.0 A6,6 0 0 0 30.0,1097.0 H32.0 Z" fill="#fb923c"/>
+<text x="40.0" y="1069.0" fill="#111827">referral-tracking-external-</text>
+<text x="40.0" y="1084.0" fill="#111827">referer-first-touch</text>
+<rect x="24.0" y="1115.0" width="250" height="35" rx="6" fill="#dcfce7" stroke="#16a34a" stroke-width="1.5"/>
+<path d="M32.0,1115.0 H30.0 A6,6 0 0 0 24.0,1121.0 V1144.0 A6,6 0 0 0 30.0,1150.0 H32.0 Z" fill="#facc15"/>
+<text x="40.0" y="1137.0" fill="#111827">lead-capture-forms</text>
+<rect x="354.0" y="1107.0" width="250" height="50" rx="6" fill="#f3f4f6" stroke="#9ca3af" stroke-width="1.5"/>
+<path d="M362.0,1107.0 H360.0 A6,6 0 0 0 354.0,1113.0 V1151.0 A6,6 0 0 0 360.0,1157.0 H362.0 Z" fill="#9ca3af"/>
+<text x="370.0" y="1129.0" fill="#111827">referral-tracking-labelled-</text>
+<text x="370.0" y="1144.0" fill="#111827">referer-hosts</text>
+<rect x="354.0" y="1175.0" width="250" height="35" rx="6" fill="#f3f4f6" stroke="#9ca3af" stroke-width="1.5"/>
+<path d="M362.0,1175.0 H360.0 A6,6 0 0 0 354.0,1181.0 V1204.0 A6,6 0 0 0 360.0,1210.0 H362.0 Z" fill="#9ca3af"/>
+<text x="370.0" y="1197.0" fill="#111827">admin-leads-list-and-export</text>
+<rect x="24.0" y="322.0" width="250" height="50" rx="6" fill="#dcfce7" stroke="#16a34a" stroke-width="1.5"/>
+<path d="M32.0,322.0 H30.0 A6,6 0 0 0 24.0,328.0 V366.0 A6,6 0 0 0 30.0,372.0 H32.0 Z" fill="#fb923c"/>
+<text x="40.0" y="344.0" fill="#111827">extract-semantic-icons-app-2-</text>
+<text x="40.0" y="359.0" fill="#111827">host-icons</text>
+<rect x="354.0" y="428.0" width="250" height="50" rx="6" fill="#f3f4f6" stroke="#9ca3af" stroke-width="1.5"/>
+<path d="M362.0,428.0 H360.0 A6,6 0 0 0 354.0,434.0 V472.0 A6,6 0 0 0 360.0,478.0 H362.0 Z" fill="#fb923c"/>
+<text x="370.0" y="450.0" fill="#111827">extract-semantic-icons-app-3-</text>
+<text x="370.0" y="465.0" fill="#111827">package-and-install</text>
+<rect x="684.0" y="606.0" width="250" height="50" rx="6" fill="#f3f4f6" stroke="#9ca3af" stroke-width="1.5"/>
+<path d="M692.0,606.0 H690.0 A6,6 0 0 0 684.0,612.0 V650.0 A6,6 0 0 0 690.0,656.0 H692.0 Z" fill="#fb923c"/>
+<text x="700.0" y="628.0" fill="#111827">extract-semantic-icons-app-4-</text>
+<text x="700.0" y="643.0" fill="#111827">claude-plugin</text>
+<rect x="24.0" y="390.0" width="250" height="50" rx="6" fill="#dcfce7" stroke="#16a34a" stroke-width="1.5"/>
+<path d="M32.0,390.0 H30.0 A6,6 0 0 0 24.0,396.0 V434.0 A6,6 0 0 0 30.0,440.0 H32.0 Z" fill="#facc15"/>
+<text x="40.0" y="412.0" fill="#111827">faster-test-runs-2-reuse-test-</text>
+<text x="40.0" y="427.0" fill="#111827">database</text>
+<rect x="24.0" y="458.0" width="250" height="50" rx="6" fill="#dcfce7" stroke="#16a34a" stroke-width="1.5"/>
+<path d="M32.0,458.0 H30.0 A6,6 0 0 0 24.0,464.0 V502.0 A6,6 0 0 0 30.0,508.0 H32.0 Z" fill="#facc15"/>
+<text x="40.0" y="480.0" fill="#111827">faster-test-runs-9-machine-</text>
+<text x="40.0" y="495.0" fill="#111827">wide-test-run-limit</text>
+<rect x="24.0" y="609.0" width="250" height="50" rx="6" fill="#dcfce7" stroke="#16a34a" stroke-width="1.5"/>
+<path d="M32.0,609.0 H30.0 A6,6 0 0 0 24.0,615.0 V653.0 A6,6 0 0 0 30.0,659.0 H32.0 Z" fill="#facc15"/>
+<text x="40.0" y="631.0" fill="#111827">faster-test-runs-12-reliable-</text>
+<text x="40.0" y="646.0" fill="#111827">full-run-record</text>
+<rect x="24.0" y="677.0" width="250" height="50" rx="6" fill="#dcfce7" stroke="#16a34a" stroke-width="1.5"/>
+<path d="M32.0,677.0 H30.0 A6,6 0 0 0 24.0,683.0 V721.0 A6,6 0 0 0 30.0,727.0 H32.0 Z" fill="#facc15"/>
+<text x="40.0" y="699.0" fill="#111827">faster-test-runs-13-</text>
+<text x="40.0" y="714.0" fill="#111827">checkpoint-shared-paths</text>
+<rect x="684.0" y="674.0" width="250" height="50" rx="6" fill="#f3f4f6" stroke="#9ca3af" stroke-width="1.5"/>
+<path d="M692.0,674.0 H690.0 A6,6 0 0 0 684.0,680.0 V718.0 A6,6 0 0 0 690.0,724.0 H692.0 Z" fill="#facc15"/>
+<text x="700.0" y="696.0" fill="#111827">faster-test-runs-7-claude-</text>
+<text x="700.0" y="711.0" fill="#111827">cloud-test-runs</text>
+<rect x="354.0" y="612.0" width="250" height="50" rx="6" fill="#f3f4f6" stroke="#9ca3af" stroke-width="1.5"/>
+<path d="M362.0,612.0 H360.0 A6,6 0 0 0 354.0,618.0 V656.0 A6,6 0 0 0 360.0,662.0 H362.0 Z" fill="#facc15"/>
+<text x="370.0" y="634.0" fill="#111827">faster-test-runs-11-record-</text>
+<text x="370.0" y="649.0" fill="#111827">failed-full-runs</text>
+<rect x="24.0" y="745.0" width="250" height="65" rx="6" fill="#dcfce7" stroke="#16a34a" stroke-width="1.5"/>
+<path d="M32.0,745.0 H30.0 A6,6 0 0 0 24.0,751.0 V804.0 A6,6 0 0 0 30.0,810.0 H32.0 Z" fill="#9ca3af"/>
+<text x="40.0" y="767.0" fill="#111827">educator-interface-helptext-</text>
+<text x="40.0" y="782.0" fill="#111827">and-plugin-hygene-2-domain-</text>
+<text x="40.0" y="797.0" fill="#111827">knowledge-plugin</text>
+<rect x="24.0" y="828.0" width="250" height="65" rx="6" fill="#dcfce7" stroke="#16a34a" stroke-width="1.5"/>
+<path d="M32.0,828.0 H30.0 A6,6 0 0 0 24.0,834.0 V887.0 A6,6 0 0 0 30.0,893.0 H32.0 Z" fill="#9ca3af"/>
+<text x="40.0" y="850.0" fill="#111827">educator-interface-helptext-</text>
+<text x="40.0" y="865.0" fill="#111827">and-plugin-hygene-1-help-</text>
+<text x="40.0" y="880.0" fill="#111827">widget</text>
+<rect x="354.0" y="728.0" width="250" height="65" rx="6" fill="#f3f4f6" stroke="#9ca3af" stroke-width="1.5"/>
+<path d="M362.0,728.0 H360.0 A6,6 0 0 0 354.0,734.0 V787.0 A6,6 0 0 0 360.0,793.0 H362.0 Z" fill="#9ca3af"/>
+<text x="370.0" y="750.0" fill="#111827">educator-interface-helptext-</text>
+<text x="370.0" y="765.0" fill="#111827">and-plugin-hygene-3-sdd-uses-</text>
+<text x="370.0" y="780.0" fill="#111827">domain-knowledge</text>
+<rect x="354.0" y="811.0" width="250" height="65" rx="6" fill="#f3f4f6" stroke="#9ca3af" stroke-width="1.5"/>
+<path d="M362.0,811.0 H360.0 A6,6 0 0 0 354.0,817.0 V870.0 A6,6 0 0 0 360.0,876.0 H362.0 Z" fill="#9ca3af"/>
+<text x="370.0" y="833.0" fill="#111827">educator-interface-helptext-</text>
+<text x="370.0" y="848.0" fill="#111827">and-plugin-hygene-4-helptext-</text>
+<text x="370.0" y="863.0" fill="#111827">authoring-plugin</text>
+<rect x="684.0" y="742.0" width="250" height="65" rx="6" fill="#f3f4f6" stroke="#9ca3af" stroke-width="1.5"/>
+<path d="M692.0,742.0 H690.0 A6,6 0 0 0 684.0,748.0 V801.0 A6,6 0 0 0 690.0,807.0 H692.0 Z" fill="#9ca3af"/>
+<text x="700.0" y="764.0" fill="#111827">educator-interface-helptext-</text>
+<text x="700.0" y="779.0" fill="#111827">and-plugin-hygene-5-educator-</text>
+<text x="700.0" y="794.0" fill="#111827">help-text</text>
+<rect x="24.0" y="1234" width="16" height="12" rx="3" fill="#dbeafe" stroke="#2563eb" stroke-width="1.5"/>
+<text x="46.0" y="1244" fill="#374151">in progress</text>
+<rect x="154.3" y="1234" width="16" height="12" rx="3" fill="#dcfce7" stroke="#16a34a" stroke-width="1.5"/>
+<text x="176.3" y="1244" fill="#374151">ready</text>
+<rect x="240.8" y="1234" width="16" height="12" rx="3" fill="#fef3c7" stroke="#d97706" stroke-width="1.5"/>
+<text x="262.8" y="1244" fill="#374151">needs work on main first</text>
+<rect x="466.0" y="1234" width="16" height="12" rx="3" fill="#fce7f3" stroke="#db2777" stroke-width="1.5"/>
+<text x="488.0" y="1244" fill="#374151">waiting on a collision</text>
+<rect x="676.6" y="1234" width="16" height="12" rx="3" fill="#f3f4f6" stroke="#9ca3af" stroke-width="1.5"/>
+<text x="698.6" y="1244" fill="#374151">blocked</text>
+<rect x="777.7" y="1234" width="16" height="12" rx="3" fill="#ffffff" stroke="#6b7280" stroke-width="1.5" stroke-dasharray="5 4"/>
+<text x="799.7" y="1244" fill="#374151">other feature</text>
+<text x="24" y="1266" fill="#374151">Priority:</text>
+<rect x="101.7" y="1256" width="16" height="12" rx="3" fill="#991b1b"/>
+<text x="123.7" y="1266" fill="#374151">High</text>
+<rect x="180.9" y="1256" width="16" height="12" rx="3" fill="#fb923c"/>
+<text x="202.9" y="1266" fill="#374151">Medium</text>
+<rect x="274.7" y="1256" width="16" height="12" rx="3" fill="#facc15"/>
+<text x="296.7" y="1266" fill="#374151">Low</text>
+<rect x="346.6" y="1256" width="16" height="12" rx="3" fill="#9ca3af"/>
+<text x="368.6" y="1266" fill="#374151">Priority not set</text>
 </svg>

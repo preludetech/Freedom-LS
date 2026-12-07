@@ -14,7 +14,6 @@ Priority: 🔴 High · 🟠 Medium · 🟡 Low · ⚪ Priority not set
 - 🔴 High · `move-generic-plugins-to-control-plane` (Tooling and operations)
 - 🔴 High · `sacaa-compliance-assessment-controls-1-score-moderation` (SACAA compliance)
 - 🔴 High · `sacaa-compliance-assessment-controls-8-educator-attempt-status` (SACAA compliance)
-- 🔴 High · `extract_panels_framework-6-claude-plugin` (Panel framework extraction)
 - ⚪ Priority not set · `mutation-testing` (Tooling and operations)
 
 ### Ready to start
@@ -73,6 +72,7 @@ Priority: 🔴 High · 🟠 Medium · 🟡 Low · ⚪ Priority not set
 - ⚪ Priority not set · `demo-cohorts-seed-command` (Tooling and operations)
 - ⚪ Priority not set · `qa-delete-all-courses-command` (Tooling and operations)
 - ⚪ Priority not set · `panel-framework-shell-adoption` (Panel framework)
+- ⚪ Priority not set · `educator-interface-helptext-and-plugin-hygene-1-help-widget` (Contextual help)
 - ⚪ Priority not set · `educator-interface-helptext-and-plugin-hygene-2-domain-knowledge-plugin` (Contextual help)
 - ⚪ Priority not set · `panels-framework-add-organisation-switcher` (Panel framework)
 - ⚪ Priority not set · `social-icon-component` (Tooling and operations)
@@ -181,29 +181,6 @@ Learner record retention, question versions and access, and assessment controls,
 - Assumptions: force deleting a user also removes their course progress; force deleting a learner keeps the `User`. A question version covers text, type, required, bounds and options. A time limit runs on wall-clock time; the auto-exit warning has an "I'm still here" button (WCAG 2.2.1).
 - Out of scope: `content_snapshots`, regrading, versioning topics or courses, self-service account deletion, focus-loss detection, per-cohort overrides, identity verification.
 - References: CAR 141.01.17 five-year retention in `sacaa-compliance/research_sacaa_requirements.md`; the `research_*.md` files in `sacaa-compliance-content-versions-and-access` and `sacaa-compliance-assessment-controls`.
-
-## Panel framework extraction
-
-Priority: 🔴 High
-
-The panel framework moves into its own installable package, because another Django project needs it. Parent: `extract_panels_framework`.
-
-### In progress
-
-- `extract_panels_framework-6-claude-plugin` — **in progress** — A generic `panel-framework` Claude Code plugin and developer doc in the package repo. `fls-dev` keeps only a pointer.
-
-![Panel framework extraction](roadmap_diagrams/panel-framework-extraction.svg)
-
-**Notes**
-- Specs touching `educator_interface`, `comms`, `reports` or `learner_management` rebase onto `extract_panels_framework-5-package-and-install` once it changes the import prefix.
-- Decided: a public repo at `preludetech/django-panel-framework`, owned by Prelude Technologies, released by git tag; no PyPI and no submodule.
-- Decided: MIT licence, copyright Prelude Technologies. The repo takes no outside contributions for now and keeps bundled third-party licence notices (Heroicons, MIT).
-- Decided: app label `panel_framework` starting from a clean `0001`, and no data is migrated. FLS pins it with a PEP 508 git URL in `[project].dependencies`.
-- Decided: multi-site stays. A settings-declared site resolver defaults to `get_current_site`.
-- Assumed: there is no shared core package. If one turns out to be needed, stop and say so. The package ships overridable primitives, and the host schedules the bulk-run sweep.
-- Open: the uv editable-install spike (`extract_panels_framework-5-package-and-install`).
-- The other project must not install the package before `extract_panels_framework-5-package-and-install`.
-- References: `research_packaging_and_distribution.md` and `research_coupling_audit.md`, both in the parent.
 
 ## Learner public profiles
 
@@ -461,7 +438,7 @@ The icons app becomes an installable package another Django project can use and 
 ### Blocked
 
 - `extract-semantic-icons-app-3-package-and-install` — **blocked** by `extract-semantic-icons-app-2-host-icons` — The public `django-semantic-icons` repo, tagged `v0.1.0`; FLS and First-Class install it by git tag.
-- `extract-semantic-icons-app-4-claude-plugin` — **blocked** by `extract-semantic-icons-app-3-package-and-install`, `extract_panels_framework-6-claude-plugin` — A generic `semantic-icons` Claude Code plugin and host doc in the package repo; `fls-dev:icon-usage` keeps only FLS specifics.
+- `extract-semantic-icons-app-4-claude-plugin` — **blocked** by `extract-semantic-icons-app-3-package-and-install` — A generic `semantic-icons` Claude Code plugin and host doc in the package repo; `fls-dev:icon-usage` keeps only FLS specifics.
 
 ![Semantic icons extraction](roadmap_diagrams/semantic-icons-extraction.svg)
 
@@ -557,10 +534,10 @@ Help icons that explain confusing parts of a page, and the plugins for writing h
 ### Ready to start
 
 - `educator-interface-helptext-and-plugin-hygene-2-domain-knowledge-plugin` — **ready** — A `domain-knowledge` plugin in the control plane lists each project's vocabulary sources, layered across repos.
+- `educator-interface-helptext-and-plugin-hygene-1-help-widget` — **ready** — The panel framework gets an optional help widget on panel headings, column headers, details rows and action buttons. Collides with `educator-interface-data-table-columns-and-filters`.
 
 ### Blocked
 
-- `educator-interface-helptext-and-plugin-hygene-1-help-widget` — **blocked** by `extract_panels_framework-6-claude-plugin` — The panel framework gets an optional help widget on panel headings, column headers, details rows and action buttons. Collides with `educator-interface-data-table-columns-and-filters`.
 - `educator-interface-helptext-and-plugin-hygene-3-sdd-uses-domain-knowledge` — **blocked** by `educator-interface-helptext-and-plugin-hygene-2-domain-knowledge-plugin` — `sdd` looks words up through `domain-knowledge`; FLS registers its glossary and the panel framework's vocabulary.
 - `educator-interface-helptext-and-plugin-hygene-4-helptext-authoring-plugin` — **blocked** by `educator-interface-helptext-and-plugin-hygene-2-domain-knowledge-plugin` — A generic `helptext-authoring` plugin in the control plane with rules for writing help text in the project's words.
 - `educator-interface-helptext-and-plugin-hygene-5-educator-help-text` — **blocked** by `educator-interface-helptext-and-plugin-hygene-1-help-widget`, `educator-interface-helptext-and-plugin-hygene-3-sdd-uses-domain-knowledge`, `educator-interface-helptext-and-plugin-hygene-4-helptext-authoring-plugin` — Educators see help on staff roles, staff and learner deactivation, course restart and other educator conversations. Collides with `educator-interface-staff-invitations-and-cohort-staff`.
