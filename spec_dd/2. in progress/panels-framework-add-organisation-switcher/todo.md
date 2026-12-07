@@ -10,7 +10,7 @@ Checklist for taking this spec from idea to merged PR. Commands tick their own i
 
 ## 2. Plan
 
-- [ ] (cmd) Run `/sdd:plan_from_spec` to generate the implementation plan and QA plan
+- [x] (cmd) Run `/sdd:plan_from_spec` to generate the implementation plan and QA plan
 - [ ] (user) Review both plans and edit where needed
 
 ## 3. Implementation and QA
@@ -23,6 +23,10 @@ Checklist for taking this spec from idea to merged PR. Commands tick their own i
 ## 4. Documentation and pull request
 
 - [ ] (cmd) Run `/sdd:document` to run the project's documentation hooks
+- [ ] (cmd) In the paired package worktree, document scoping in `README.md`, `panel_framework/CUSTOMISING.md`, `CHANGELOG.md` and `docs/reference.md`, saying "scope" throughout and naming the switch header `X-Scope-Switch` without the old name; then run `/xpkg:sync_pin` (spec: Documentation and downstream, first bullet)
+- [ ] (cmd) In the paired package worktree, update the `panel-framework` plugin skills for `ScopeConfig`, the scope switcher and the create dialog, and add `#scope-switcher` to the reserved ids in `claude_plugins/panel-framework/skills/host-contract/SKILL.md`; check `grep -rni "organisation\|educator\|cohort\|learner" README.md CUSTOMISING.md docs/reference.md claude_plugins/panel-framework` prints nothing; then run `/xpkg:sync_pin` (spec: Documentation and downstream, first bullet; Success criteria, first bullet)
+- [ ] (cmd) Record `EDUCATOR_SCOPE` in `claude_plugins/fls-dev/skills/panel-framework/SKILL.md` (spec: Documentation and downstream, FLS bullet)
+- [ ] (cmd) Update `claude_plugins/fls-dev/skills/testing/SKILL.md` where it names `scope_request` or the switcher (spec: Documentation and downstream, FLS bullet)
 - [ ] (cmd) Run `/sdd:make_pr_quickly` to open the pull request
 
 ## 5. Cleanup
