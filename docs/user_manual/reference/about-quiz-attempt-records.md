@@ -29,7 +29,7 @@ source_files:
   - docs/product/content-editing-workflow.md
   - freedom_ls/educator_interface/templates/educator_interface/panels/quiz_attempt_paper_region.html
   - docs/product/security-and-data-handling.md
-captured: 9c374e9f1
+captured: 8850e3c85
 ---
 
 # About quiz attempt records
@@ -45,6 +45,29 @@ so you can answer an auditor's question about who sat what.
 - **Course author**, to know what editing, shuffling or drawing a quiz's questions does to
   attempts already made.
 
+## How an attempt runs
+
+An attempt is one sitting of a quiz, from start to submission. At its centre is the **paper**:
+the questions this learner was given, in the order they were given them.
+
+![Timeline: the learner starts the quiz, a paper is made by the quiz's settings, the learner answers on that paper, submits or runs out of time, and the answers are marked against that paper. The next attempt gets a new paper.](../images/reference-about-quiz-attempt-records-lifecycle.drawio.svg)
+
+*How a quiz attempt runs, from start to marking.*
+
+1. **The learner starts the quiz.**
+2. **A paper is made.** The quiz's settings decide which questions go on it and in what order.
+   A quiz may pick a few questions at random from a larger set on each page, and may shuffle
+   the pages, the questions and the answer options. A quiz with none of these settings gives
+   every learner the same paper, in the order it was written.
+3. **The learner answers the questions on that paper.** Each answer belongs to this paper. A
+   learner who leaves and comes back finds the same paper, in the same order.
+4. **The learner submits, or the time runs out.**
+5. **The answers are marked against that paper.** The score counts the questions on the paper,
+   with the wording the learner saw, even if the quiz has been edited since.
+
+The next attempt starts again at step 1, with a new paper made by the same settings. On a quiz
+that picks or shuffles questions, it can hold different questions in a different order.
+
 ## What every quiz attempt keeps
 
 An attempt is one sitting of a quiz, from start to submission. Each one is kept as its own
@@ -55,27 +78,27 @@ account, which erases their attempts and records who did it in the audit log; se
 
 | Record | What it holds | Where you see it |
 | --- | --- | --- |
-| The paper served | The pages, the questions on each page and the order of each question's options, as this learner saw them. Saved before the first page appears, and never changed | The attempt, in the educator interface |
-| Question versions | The wording, options and correct answers of each question at the moment the paper was saved | The attempt, in the educator interface |
+| The paper | The pages, the questions on each page and the order of each question's options, as this learner saw them. Made when the attempt starts, and never changed | The attempt, in the educator interface |
+| Question versions | The wording, options and correct answers of each question when the paper was made | The attempt, in the educator interface |
 | Answers and score | Each answer, the score, and whether the attempt passed | The attempt, the learner's course page and the cohort report |
 | Start and finish | When the attempt started and when it was completed | The attempt, and the Django admin |
 | Why it ended | **Learner submitted** or **Time ran out**, with the time limit that applied | The attempt, and the cohort report |
 | Declaration | When the quiz asks for one: the declaration text shown, the name the learner typed, the time they signed and their IP address | The Django admin, on the attempt's record |
 
-### The paper served
+### The paper
 
-The paper is saved once, before the learner sees the first page, and the attempt follows it to
-the end. A learner who leaves and comes back sees the same order. On a shuffled quiz, or one
-that draws questions from a pool, it is the only record of which questions this learner got and
-in what order. The educator interface shows the attempt in that order.
+The paper is made once, when the attempt starts, and the attempt keeps it to the end. On a
+shuffled quiz, or one that picks questions from a larger set, the paper is the only record of
+which questions this learner got and in what order. The educator interface shows the attempt in
+that order.
 
-An attempt made before the system kept the paper says so on the attempt, and shows the quiz in
-its written order.
+An attempt made before the learning system kept papers says so on the attempt, and shows the
+quiz in its written order.
 
 ### Question versions
 
-Every change to a question makes a new version, a typo fix included. The paper points at the
-version the learner was served. An attempt already under way keeps its versions when the quiz
+Every change to a question makes a new version, a typo fix included. The paper records the
+version the learner was given. An attempt already under way keeps its versions when the quiz
 is edited, so an edit reaches only attempts started after it. Stored scores are never
 recalculated. A cohort report is the exception: it counts answers against the question as it
 reads now.
@@ -137,5 +160,6 @@ not the learner's latest course activity.
 - [How to set an inactivity rule](../author/set-an-inactivity-rule.md)
 - [How to review automatic exits](../admin/review-automatic-exits.md)
 - [How to force delete a user](../admin/force-delete-a-user.md)
+- [About content ids](about-content-ids.md)
 - [About educator roles](about-educator-roles.md)
 - [How to view quiz questions](../educator/view-quiz-questions.md)

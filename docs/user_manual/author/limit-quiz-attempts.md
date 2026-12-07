@@ -14,153 +14,132 @@ source_files:
   - freedom_ls/learner_interface/templates/learner_interface/partials/attempt_decision.html
   - freedom_ls/educator_interface/panels/course/content_preview.py
   - freedom_ls/content_engine/validate.py
-captured: e7c521331
+captured: 8850e3c85
 ---
 
 # How to limit quiz attempts
 
-Cap how many times a learner can sit a quiz, and make them wait after a failed attempt before
-they try again.
+Set the most attempts a learner can make at a quiz, and make them wait after a failed attempt
+before they try again.
 
 Part 1 of 2. Next: [How to retake a quiz](../learner/retake-a-quiz.md).
 
 ## Who this is for
 
-Course author. You need to be able to edit the course's content files and load them into the
-learning system, or to hand them to the person who loads them.
+Course author.
 
-## Before you start
+## Settings
 
-- The quiz exists as a form folder: a `form.md` file and one numbered `.yaml` file per page.
-- The form's `strategy` is `QUIZ`, with a `quiz_pass_percentage`. A wait follows a failed
-  attempt, so the quiz needs a pass mark to fail against. Surveys and other forms can't limit
-  attempts.
+Both are quiz settings. They work only on a quiz with a pass mark, because a wait follows a
+failed attempt. Use either one, or both.
 
-## What the settings mean
+| Name | Type | Description | Required | Examples |
+| --- | --- | --- | --- | --- |
+| `max_attempts` | Whole number | The attempt limit: the most attempts a learner can submit. `0` means no limit. Left out, there is no limit | No | `3` |
+| `retry_wait_minutes` | List of whole numbers | The retry waits: how many minutes a learner waits after each failed attempt before they can start another. The first number follows the first failure, the second follows the second failure, and so on. Left out, there is no wait | No | `[60]`, `[60, 1440]` |
 
-Two settings in the quiz's `form.md` control re-sits. Use either one, or both.
+## How the retry waits are used
 
-| Setting | What it does | When you leave it out |
+| Name | Type | Description |
 | --- | --- | --- |
-| `max_attempts` | The most attempts a learner can submit. A whole number from 0 to 32767. `0` means no limit | No limit. The learner can sit the quiz as often as they like |
-| `retry_wait_minutes` | A list of waits in minutes, one per failed attempt. The first entry follows the first failure, the second entry the second failure, and so on. Each entry is a whole number from 1 to 525600 (one year) | No wait. The learner can try again straight after failing |
+| `retry_wait_minutes` | List of whole numbers | Minutes to wait after each failed attempt |
 
-### When the list is shorter than the number of failures
+When a learner has failed more times than the list has numbers, the last number repeats. With
+`[60, 120]`, a learner waits 60 minutes after their first failure and 120 minutes after the
+second. After every later failure they wait 120 minutes again.
 
-The last entry repeats. With `retry_wait_minutes: [60, 120]`, a learner waits 60 minutes after
-their first failure and 120 minutes after their second. After every later failure they wait
-120 minutes again.
+A list of one number, such as `[30]`, gives the same wait after every failure.
 
-A list with one entry, such as `[30]`, gives the same wait after every failure.
+The wait starts when the failed attempt is submitted.
 
-### How the two settings work together
+## How the two settings work together
 
-- **Only `max_attempts`.** The learner can try again at once after a failure, until the attempts
-  run out.
-- **Only `retry_wait_minutes`.** There is no cap. The learner waits after each failure, and can
-  keep trying.
-- **Both.** The learner waits after each failure until the last attempt is used. When the last
-  allowed attempt fails, the learner sees **No attempts left**, not a wait.
-- **Neither.** The quiz works as it always has: unlimited attempts, no waits, and the learner
-  can sit it again after passing.
+| Name | Type | Description |
+| --- | --- | --- |
+| `max_attempts` | Whole number | The attempt limit: the most attempts a learner can submit |
+| `retry_wait_minutes` | List of whole numbers | Minutes to wait after each failed attempt |
 
-### What the learner sees
+![Flowchart: after an attempt, a pass ends the quiz. A failure with attempts left leads to the retry wait, then a new attempt. A failure with none left ends at No attempts left.](../images/author-limit-quiz-attempts-after-an-attempt.drawio.svg)
 
-- **Attempts used and attempts left.** With `max_attempts` set, the quiz page and the result
-  page show a line such as **Attempts: 1 of 3 used, 2 left.** Without a cap there is no count
-  line.
-- **No attempts left.** Once every allowed attempt is used without a pass, a warning reads
-  **No attempts left. You have used all 3 attempts.** There is no button to try again.
-- **A live countdown.** During a wait, the page reads **You can try again at** a time in the
-  learner's own time zone, followed by the time left, such as **(in 1 min 0 s)**. The time left
-  counts down each second. The **Try Again** or **Retry quiz** button is greyed out. At zero the
-  line changes to **You can try again now.** and the button turns on without a reload.
-- **No retake after a pass.** On a quiz with either setting, a learner who passes can't start
-  another attempt. The quiz page reads **You passed this quiz, so it can't be retaken.**
+*What happens after each attempt at a quiz with both settings.*
 
-### What the server enforces
+- **Only `max_attempts`.** After a failure the learner can try again at once, until they reach
+  the attempt limit.
+- **Only `retry_wait_minutes`.** There is no attempt limit. The learner waits after each failure
+  and can keep trying.
+- **Both.** The learner waits after each failure until they reach the attempt limit. When the
+  last allowed attempt fails, the learner sees **No attempts left**, not a wait.
+- **Neither.** The learner can sit the quiz as often as they like, with no waits, even after
+  passing.
 
-The learning system checks the cap, the wait and the pass every time a learner starts an
-attempt. A learner who types the quiz's start address, opens the quiz in a second tab or
-changes the page in their browser is sent back to the quiz page, and no attempt is made. The
-greyed-out button and the countdown only show what the server will allow.
+With either setting, a learner who passes can't start another attempt.
 
-### What counts, and what the settings leave alone
+## What counts as an attempt
 
 - An attempt counts once it is submitted. That includes an attempt a time limit ended, and one
-  a quiz submitted when the learner left it. An attempt still open doesn't count.
-- The wait runs from the moment the failed attempt was submitted.
+  the quiz submitted when the learner left it. An attempt still open doesn't count.
 - Counts belong to one place in one course. If the same quiz appears twice in a course, each
   place has its own count.
 - Every attempt is kept as its own record. See
   [About quiz attempt records](../reference/about-quiz-attempt-records.md).
-- Nobody can give a learner an extra attempt or reset their count from the learning system yet.
-  Educators can't see a learner's attempts used, attempts left or next opening time either.
-- The questions, the marking and the pass mark don't change.
 
-## Steps
+The learning system checks the attempt limit, the retry wait and an earlier pass each time a
+learner starts an attempt. A learner can't get round them by opening the quiz in a second tab or
+going to the quiz's address directly. They are sent back to the quiz page, and no attempt starts.
 
-1. In the quiz's `form.md`, add `max_attempts`, `retry_wait_minutes` or both to the front
-   matter, between the two `---` lines. This example allows 3 attempts, a 1-minute wait after
-   the first failure and a 2-minute wait after the second.
+## What is checked
 
-   ```yaml
-   ---
-   content_type: FORM
-   strategy: QUIZ
-   title: Mid course Quiz
-   quiz_show_incorrect: true
-   quiz_pass_percentage: 80
-   submit_on_exit: true
-   max_attempts: 3
-   retry_wait_minutes: [1, 2]
-   ---
-   ```
+| Name | Accepted values |
+| --- | --- |
+| `max_attempts` | A whole number from 0 to 32767 |
+| `retry_wait_minutes` | A list of one or more whole numbers, each from 1 to 525600 (one year). For no wait, leave the setting out instead of giving an empty list |
 
-   The waits in this example are short so you can watch them end. A real assessment would use
-   longer ones, such as `[60, 1440]` for an hour and then a day.
+Both settings are refused on a form that is not a quiz.
 
-2. Check the content folder. Replace `<content folder>` with the folder that holds your
-   courses.
+## What learners see
 
-   ```bash
-   uv run python manage.py content_validate <content folder>
-   ```
+The quiz page shows the attempts used and left before the learner starts, such as
+**Attempts: 0 of 3 used, 3 left.** Without an attempt limit there is no count.
 
-   The check stops with an error when a setting can't work as written:
+![Quiz start page reading Attempts: 0 of 3 used, 3 left, with the Start Form button outlined.](../images/learner-retake-a-quiz-02.png)
 
-   - either setting on a form that is not a quiz;
-   - `max_attempts` below 0, above 32767, or not a whole number;
-   - a wait of `0`, a negative number, a decimal or more than 525600;
-   - an empty list, `retry_wait_minutes: []`.
+*As Learner: the quiz page shows the attempts left before the learner starts.*
 
-   For example, an empty list gives:
+After a failed attempt with a retry wait, the result page says when the next attempt opens, in
+the learner's own time zone, with a countdown.
 
-   ```text
-   Problem: Value error, retry_wait_minutes must not be an empty list; remove the key for no wait
-   ```
+![Result page reading Attempts: 1 of 3 used, 2 left, and You can try again at 19:30 (in 55 s), outlined.](../images/learner-retake-a-quiz-04.png)
 
-   To have no wait, delete the `retry_wait_minutes` line.
+*As Learner: the result page says when the next attempt opens.*
 
-3. Commit your changes, then load them. Replace `<content folder>` and `<site name>` with your
-   own values.
+The **Retry quiz** button stays greyed out until the wait ends, then turns on without a reload.
 
-   ```bash
-   git commit -am "Limit attempts at the module quiz"
-   uv run python manage.py content_save <content folder> <site name>
-   ```
+![Bottom of the result page with the greyed-out Retry quiz button outlined.](../images/learner-retake-a-quiz-05.png)
 
-   The load refuses files that are not committed. A new file needs its ids written in first:
-   run the load once with `--generate-uuids`, then commit the result.
+*As Learner: Retry quiz stays off during the wait.*
+
+Once every allowed attempt is used without a pass, a warning replaces the countdown, and there
+is no button to try again.
+
+![Result page reading Quiz not passed, with the warning No attempts left. You have used all 3 attempts outlined.](../images/learner-retake-a-quiz-09.png)
+
+*As Learner: the warning shows when no attempts are left.*
+
+A learner who passes sees **You passed this quiz, so it can't be retaken.**
+
+## What educators see
+
+Educators see **Attempts allowed** and **Waits after a failed attempt** when they preview the
+quiz in the course outline. Nobody can give a learner an extra attempt or reset their count yet,
+and educators can't see a learner's attempts left or next opening time.
 
 ## Result
 
-The quiz page shows each learner's attempts used and left, and the server refuses any attempt
-past the cap or before a wait ends. Educators see **Attempts allowed** and **Waits after a
-failed attempt** when they preview the quiz in the course outline.
+Each learner sees their attempts used and left, and the learning system refuses any attempt past
+the attempt limit or before a retry wait ends. The questions, the marking and the pass mark don't
+change.
 
-To remove a limit, delete its line, then commit and load again. The quiz goes back to no cap or
-no wait.
+To remove a limit, remove its setting. The quiz goes back to no attempt limit or no wait.
 
 ## What happens next
 
@@ -172,4 +151,5 @@ Learners take the quiz, and wait or run out of attempts when they fail. See
 - [How to retake a quiz](../learner/retake-a-quiz.md)
 - [How to set a quiz time limit](set-a-quiz-time-limit.md)
 - [About quiz attempt records](../reference/about-quiz-attempt-records.md)
+- [About loading course content](../reference/about-loading-course-content.md)
 - [Course author pages](index.md)

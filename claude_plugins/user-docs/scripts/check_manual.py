@@ -4,7 +4,8 @@ Usage: check_manual.py <project-root> <manual-dir>
 
 The manual is `index.md`, one folder per audience (each with its own `index.md` and task pages),
 a `reference` folder (its own `index.md` and the concept pages, each listed in the index of every
-audience its front matter names), and an `images` folder. Exit 0 when clean, 1 when problems were printed, 2 when the image size limit
+audience its front matter names), and an `images` folder. The top `index.md` lists every page,
+grouped by topic. Exit 0 when clean, 1 when problems were printed, 2 when the image size limit
 is blank, missing or not a number. A link or image outside the manual directory is a problem. Links and images
 inside a fenced code block are not checked. Standard library only.
 """
@@ -265,6 +266,12 @@ def problems(manual_dir: Path, limit_kb: int, project_root: Path) -> list[str]:
             manual_dir, audiences, reference_pages, listed_by_index, project_root
         )
     )
+    if top_index.is_file():
+        found.extend(
+            f"{relative_to_root(page, project_root)}: not listed in index.md"
+            for page in pages
+            if page.resolve() not in listed_by_index[top_index]
+        )
     for page in pages:
         label = relative_to_root(page, project_root)
         values = front_matter(page.read_text(encoding="utf-8"))

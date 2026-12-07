@@ -47,7 +47,10 @@ REFERENCE_LINE = "\n## Reference\n\n- [About it](../reference/about-it.md)\n"
 CLEAN_FILES = {
     CONFIG: LIMIT_LINE,
     f"{MANUAL}/index.md": (
-        "# Manual\n\n- [Learner](learner/index.md)\n- [Educator](educator/index.md)\n"
+        "# Manual\n\n## Starting\n\n- [About it](reference/about-it.md)\n\n"
+        "#### Start and finish\n\n1. [Part one](learner/part-one.md)\n"
+        "2. [Part two](learner/part-two.md)\n\n"
+        "## By role\n\n- [Learner](learner/index.md)\n- [Educator](educator/index.md)\n"
         "- [Reference](reference/index.md)\n"
     ),
     f"{MANUAL}/learner/index.md": (
@@ -151,8 +154,33 @@ def test_dangling_image_is_reported(project: Path) -> None:
     ]
 
 
+def test_page_missing_from_the_top_index_is_reported(project: Path) -> None:
+    write_tree(
+        project,
+        {
+            f"{MANUAL}/learner/part-three.md": page(),
+            f"{MANUAL}/learner/index.md": (
+                "# Learner\n\n- [Part one](part-one.md)\n- [Part two](part-two.md)\n"
+                "- [Part three](part-three.md)\n" + REFERENCE_LINE
+            ),
+        },
+    )
+
+    result = check(project)
+
+    assert result.returncode == 1
+    assert lines(result) == [f"{MANUAL}/learner/part-three.md: not listed in index.md"]
+
+
 def test_page_missing_from_its_audience_index_is_reported(project: Path) -> None:
-    write_tree(project, {f"{MANUAL}/learner/extra.md": page()})
+    top = (project / MANUAL / "index.md").read_text()
+    write_tree(
+        project,
+        {
+            f"{MANUAL}/learner/extra.md": page(),
+            f"{MANUAL}/index.md": top + "- [Extra](learner/extra.md)\n",
+        },
+    )
 
     result = check(project)
 

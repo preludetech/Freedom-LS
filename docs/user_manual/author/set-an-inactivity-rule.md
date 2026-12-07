@@ -18,7 +18,7 @@ source_files:
   - demo_content/functionality_demo_presence_rule/01. start-here/content.md
   - demo_content/functionality_demo_presence_rule/02. Enforced part/part.yaml
   - demo_content/functionality_demo_presence_rule/02. Enforced part/02. rule-off/content.md
-captured: a4079deae
+captured: 8850e3c85
 ---
 
 # How to set an inactivity rule
@@ -29,67 +29,76 @@ Part 1 of 3. Next: [How to stay active on a timed page](../learner/stay-active-o
 
 ## Who this is for
 
-Course author. You need to be able to edit the course's content files and load them into the
-learning system, or to hand them to the person who loads them.
+Course author.
 
-## Before you start
+## Settings
 
-- The course exists as a content folder, with a `course.md` file.
-- The topics, quizzes or course parts the rule covers exist as files in it.
+The learning system calls this rule a presence rule. You can set it on a topic, on a quiz or
+other form, or on a course part, where it covers every topic and quiz in the part. Activities,
+articles and the course itself can't carry the rule.
 
-## What the settings mean
+| Name | Type | Description | Required | Examples |
+| --- | --- | --- | --- | --- |
+| `presence_timeout_seconds` | Whole number | The timeout: how many seconds the learner may go without interacting before they are taken off the page. `0` on a topic or quiz turns off its course part's rule for that page. Left out, the page uses its course part's rule, or has none | Yes, for a rule | `45`, `150` |
+| `presence_warning_seconds` | Whole number | The warning time: how many seconds before the end of the timeout a warning opens. Left out, it is 60 | No | `20`, `60` |
+| `presence_exit` | `dashboard` or `logout` | Where the learner goes when the time is up: `dashboard` takes them to their dashboard, `logout` signs them out. Left out, it is `dashboard` | No | `logout` |
 
-The learning system calls this rule a presence rule. Three settings in a file's front matter set
-it. You can put them on a topic (`content.md`), a form such as a quiz (`form.md`) or a course part
-(`part.yaml`). Activities, articles and the course itself can't carry the rule.
+## How the rule runs
 
-| Setting | What it does | When nobody sets it |
+| Name | Type | Description |
 | --- | --- | --- |
-| `presence_timeout_seconds` | How many seconds the learner may go without interacting before they are taken off the page. The shortest rule is 21 seconds. `0` turns off the rule of the part that holds the page | No rule, unless the page's part has one |
-| `presence_warning_seconds` | How many seconds before the end a warning opens. At least 20, and shorter than the timeout | 60 |
-| `presence_exit` | Where the learner goes when the time runs out: `dashboard` takes them to their dashboard, `logout` signs them out | `dashboard` |
+| `presence_timeout_seconds` | Whole number | Seconds without interaction before the learner is taken off the page |
+| `presence_warning_seconds` | Whole number | Seconds before the end of the timeout that the warning opens |
 
-The warning sits inside the timeout. With a timeout of 150 and a warning of 60, the warning opens
-after 90 quiet seconds, and the learner leaves at 150.
+![Timeline: the learner interacts, stops interacting, the warning opens with a countdown, then the learner goes to the dashboard or is signed out. Interacting during the warning starts the time again.](../images/author-set-an-inactivity-rule-timeline.drawio.svg)
 
-Because the default warning is 60 seconds, a timeout of 60 or less needs its own
-`presence_warning_seconds`. For example, a 45-second rule needs a warning between 20 and 44.
+*How an inactivity rule runs on one page.*
 
-### Which exit to choose
+The warning sits inside the timeout. With a timeout of 150 and a warning time of 60, the warning
+opens after 90 quiet seconds, and the learner leaves at 150. Any interaction during the warning
+closes it and starts the time again.
 
-- Choose `dashboard` when you want learners kept at the screen but free to carry on at once. It is
-  the gentler exit.
+Because the default warning time is 60 seconds, a timeout of 60 or less needs its own
+`presence_warning_seconds`. For example, a 45-second timeout needs a warning time from 20 to 44.
+
+Clicking, typing, scrolling, touching and moving the pointer count as interaction. Clicking into
+an embedded video or PDF counts once. Watching a video or reading a PDF does not count. Give a
+page with long media a timeout longer than the media, or turn the rule off on that page.
+
+## Which exit to choose
+
+| Name | Type | Description |
+| --- | --- | --- |
+| `presence_exit` | `dashboard` or `logout` | Where the learner goes when the time is up |
+
+- Choose `dashboard` when you want learners kept at the screen but free to carry on at once. It
+  is the gentler exit.
 - Choose `logout` when your rules say an unattended learner must be signed out. The learner signs
   in again and goes back to the course.
 
-### Where a page's rule comes from
+## Where a page's rule comes from
+
+| Name | Type | Description |
+| --- | --- | --- |
+| `presence_timeout_seconds` | Whole number | The timeout. `0` on a topic or quiz turns off its course part's rule |
 
 The learning system looks for a rule in this order, and uses the first it finds:
 
-1. The topic's or quiz's own `presence_timeout_seconds`. Any number above `0` is the page's
-   whole rule. `0` means no rule on this page.
-2. The rule on the part that holds the page.
+1. The topic's or quiz's own timeout. Any number above `0` makes the page's whole rule. `0` means
+   no rule on this page.
+2. The rule on the course part that holds the page.
 3. No rule.
 
-A page's own rule replaces its part's rule whole. Settings are never mixed. So a topic that sets
-only `presence_timeout_seconds` gets the default warning and exit, not the part's. A part treats
-`0` the same as no rule.
+A page's own rule replaces its course part's rule whole. Settings are never mixed. So a topic
+that sets only a timeout gets the default warning time and exit, not the course part's. A course
+part treats `0` the same as no rule.
 
-### What learners interact with
+## What the rule leaves alone
 
-Clicking, typing, scrolling, touching and moving the pointer count as interaction. Clicking into an
-embedded video or PDF counts once. Watching a video or reading a PDF does not count. Give a page
-with long media a timeout longer than the media, or put `presence_timeout_seconds: 0` on it.
-
-### What the rule leaves alone
-
-- The learner sees one line under the page title: "This page needs some activity at least every
-  2 minutes 30 seconds", with the page's own time. Quiz pages, where the questions are, don't
-  show that line, but the rule still applies there.
-- The server enforces the rule too. A learner who closes the tab or turns off JavaScript is taken
-  off the page on their next visit, once the time has passed.
-- Leaving the page for another page of the course, or signing out, stops its clock. Only a learner who stays
-  on a page, or leaves without signing out, is taken off.
+- The learning system enforces the rule too. A learner who closes the tab or turns off
+  JavaScript is taken off the page on their next visit, once the time has passed.
+- Leaving the page for another page of the course, or signing out, stops its clock. Only a
+  learner who stays on a page, or leaves without signing out, is taken off.
 - A quiz attempt stays open after the learner is taken off it. Answers not yet saved on the page
   are lost, so give a quiz enough time to finish a page. A time limit on the quiz keeps running.
 - The rule does not apply while the course is paused for the learner, or on a page they can't
@@ -98,88 +107,58 @@ with long media a timeout longer than the media, or put `presence_timeout_second
 - Each time the rule takes a learner off a page, the learning system keeps a record. See
   [About quiz attempt records](../reference/about-quiz-attempt-records.md).
 
-## Steps
+## What is checked
 
-1. To give one topic its own rule, add the settings to the front matter of its `content.md`,
-   between the two `---` lines. This example signs the learner out after 45 quiet seconds, with
-   a warning 20 seconds before.
+| Name | Accepted values |
+| --- | --- |
+| `presence_timeout_seconds` | A whole number of 0 or more. A rule that warns needs at least 21 |
+| `presence_warning_seconds` | A whole number of at least 20, and shorter than the timeout. Only beside a timeout above 0 |
+| `presence_exit` | `dashboard` or `logout`. Only beside a timeout above 0 |
 
-   ```yaml
-   ---
-   content_type: TOPIC
-   title: Start here
-   presence_timeout_seconds: 45
-   presence_warning_seconds: 20
-   presence_exit: logout
-   ---
+A warning time or exit with no timeout, or beside a timeout of `0`, is refused.
 
-   This page signs you out after 45 seconds without interaction, with a warning 20 seconds before.
-   ```
+## What learners see
 
-   A quiz takes the same settings in its `form.md`.
+A page with a rule shows one line under its title, with the page's own time. Quiz pages, where
+the questions are, don't show the line, but the rule still applies there.
 
-2. To give every topic and quiz in a course part the same rule, add the settings to the part's
-   `part.yaml`. This example sets a timeout of 150 seconds, so the warning and exit keep their
-   defaults: a warning 60 seconds before, then the dashboard.
+![The Start here topic. The line This page needs some activity at least every 45 seconds is outlined under the title.](../images/learner-stay-active-on-a-timed-page-04.png)
 
-   ```yaml
-   ---
-   content_type: COURSE_PART
-   title: Enforced part
-   presence_timeout_seconds: 150
-   ```
+*As Learner: this example page needs activity at least every 45 seconds.*
 
-   A `part.yaml` has no closing `---`.
+When the warning time is reached, a window asks whether the learner is still there, with a
+countdown.
 
-3. To turn the part's rule off for one topic or quiz in it, set `presence_timeout_seconds` to `0`
-   in that file. Leave out the other two settings.
+![The Are you still there? window reading We'll sign you out in 0:13 unless you carry on, with I'm still here outlined.](../images/learner-stay-active-on-a-timed-page-05.png)
 
-   ```yaml
-   ---
-   content_type: TOPIC
-   title: Rule switched off
-   presence_timeout_seconds: 0
-   ---
-   ```
+*As Learner: the countdown shows how long is left.*
 
-4. Check the content folder. Replace `<content folder>` with the folder that holds your courses.
+With the `logout` exit, the sign-in page then says why the learner was signed out.
 
-   ```bash
-   uv run python manage.py content_validate <content folder>
-   ```
+![Log in page with a notice: You were signed out because there was no activity on Start here for 45 seconds. Sign in to carry on.](../images/learner-stay-active-on-a-timed-page-06.png)
 
-   The check prints nothing more when the rules are valid. It stops with an error when a rule
-   can't work as written:
+*As Learner: the notice names the page and the time.*
 
-   - a warning or exit without a timeout;
-   - a warning or exit beside a timeout of `0`;
-   - a warning under 20 seconds;
-   - a warning as long as the timeout, or longer.
+With the `dashboard` exit, the dashboard says why the learner was brought back.
 
-   For example, a 45-second timeout with no warning set, or with `presence_warning_seconds: 60`,
-   gives an error that reads, after the file name:
+![Dashboard with a notice: There was no activity on Inherits the part rule for 2 minutes 30 seconds, so we brought you back here.](../images/learner-stay-active-on-a-timed-page-07.png)
 
-   ```text
-   presence_timeout_seconds is 45, so set presence_warning_seconds below 45 (and at least 20)
-   ```
+*As Learner: the notice links back to the course.*
 
-5. Commit your changes, then load them. Replace `<content folder>` and `<site name>` with your
-   own values.
+## What administrators see
 
-   ```bash
-   git commit -am "Ask learners to keep interacting with the safety topics"
-   uv run python manage.py content_save <content folder> <site name>
-   ```
+Each automatic exit is kept as a record, with the rule that applied and when it happened.
 
-   The load refuses files that are not committed. A new file needs its ids written in first:
-   run the load once with `--generate-uuids`, then commit the result.
+![An auto exit record: timeout 150 seconds, warning 60 seconds, exit Dashboard, trigger Page countdown.](../images/admin-review-automatic-exits-06.png)
+
+*As Administrator: the record keeps the rule that applied and both times.*
 
 ## Result
 
-Each page with a rule shows the one-line notice under its title. A learner who stops interacting
-sees the warning, then goes to their dashboard or is signed out.
+Each page with a rule shows the one-line notice under its title. A learner who stops
+interacting sees the warning, then goes to their dashboard or is signed out.
 
-To remove a rule, delete its settings, then commit and load again.
+To remove a rule, remove its settings.
 
 ## What happens next
 
@@ -191,6 +170,8 @@ can read every automatic exit. See
 ## Related pages
 
 - [How to stay active on a timed page](../learner/stay-active-on-a-timed-page.md)
+- [How to review automatic exits](../admin/review-automatic-exits.md)
 - [About quiz attempt records](../reference/about-quiz-attempt-records.md)
 - [How to set a quiz time limit](set-a-quiz-time-limit.md)
+- [About loading course content](../reference/about-loading-course-content.md)
 - [Course author pages](index.md)

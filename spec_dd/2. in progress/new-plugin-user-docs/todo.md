@@ -41,6 +41,8 @@ Checklist for taking this spec from idea to merged PR. Commands tick their own i
 - [x] (cmd) PR review: move the DemoDev no-users bootstrap out of agent memory into `qa_data_helper.md`
 - [x] (cmd) user-docs for concrete projects: layered flow map (inherit by default; Override, Replaces, Omit, project flows), `Upstream flow map` and `Upstream manual` keys, inherited flows start from the upstream page and treat customised screens as a hint, new `/user-docs:render_manual` (resumable re-render, every screenshot retaken), `update_user_manual` expands a moved upstream pointer, `check_manual` reports links leaving the manual, fls-dev wiring
 - [ ] (user) Pilot `/user-docs:render_manual` in First-Class-LMS once this branch is in its submodule: `/fls-dev:init` fills the two Upstream keys, then render `continue-a-course`
+- [ ] (user) Install the drawio plugin from the control-plane marketplace (`/plugin install drawio@control-plane-plugins`) so user-docs runs can call `drawio:drawio-diagrams`
+- [ ] (cmd) Capture educator screenshots for the author settings pages' "What educators see" sections (the course-outline quiz preview: attempts allowed, time limit, draw lines) on the next render of those flows
 
 
 ## 4. Documentation and pull request

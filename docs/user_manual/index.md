@@ -1,7 +1,85 @@
 # User manual
 
-Step-by-step pages for each task in the learning system, grouped by who does the task.
-**Reference** holds the explanations those pages rely on.
+Step-by-step pages for each task in the learning system, grouped by topic. A task that passes
+from one person to another, such as an author setting up a quiz and a learner taking it, is
+listed as a numbered sequence, in the order things happen. **Reference** pages hold the
+explanations the task pages rely on.
+
+## Courses and content
+
+- [How to continue a course](learner/continue-a-course.md): Pick up a course where you left off and work through its topics in order.
+- [About content ids](reference/about-content-ids.md): Why every topic, quiz, question and option carries an id, and what happens to learners' records when it changes.
+- [About loading course content](reference/about-loading-course-content.md): The technical detail of getting course files into the learning system: checks, ignored files and the load command.
+
+#### Retire course content
+
+1. [How to retire course content](author/retire-course-content.md) (Course author)
+2. [How to spot retired content](educator/spot-retired-content.md) (Educator)
+
+## Messaging
+
+- [How to read a learner's conversations](educator/read-a-learners-conversations.md): Read the messages a learner and their other educators have sent each other.
+
+#### Message a learner
+
+1. [How to message a learner](educator/message-a-learner.md) (Educator)
+2. [How to reply to a message](learner/reply-to-a-message.md) (Learner)
+
+#### Choose who learners can message
+
+1. [How to choose who learners can message](admin/choose-who-learners-can-message.md) (Administrator)
+2. [How to start a conversation](learner/start-a-conversation.md) (Learner)
+
+## Quizzes
+
+- [How to review a quiz attempt](educator/review-a-quiz-attempt.md): Open a learner's completed quiz attempt and read its score, why it ended and the paper they were given.
+- [About quiz attempt records](reference/about-quiz-attempt-records.md): What the learning system keeps about every quiz attempt, and where you can read it.
+
+#### Shuffle a quiz
+
+1. [How to shuffle a quiz](author/shuffle-a-quiz.md) (Course author)
+2. [How to take a shuffled quiz](learner/take-a-shuffled-quiz.md) (Learner)
+
+#### Draw quiz questions from a pool
+
+1. [How to draw quiz questions from a pool](author/draw-quiz-questions-from-a-pool.md) (Course author)
+2. [How to take a quiz with a question pool](learner/take-a-quiz-with-a-question-pool.md) (Learner)
+
+#### Require a quiz declaration
+
+1. [How to require a quiz declaration](author/require-a-quiz-declaration.md) (Course author)
+2. [How to sign a quiz declaration](learner/sign-a-quiz-declaration.md) (Learner)
+
+#### Set a quiz time limit
+
+1. [How to set a quiz time limit](author/set-a-quiz-time-limit.md) (Course author)
+2. [How to take a timed quiz](learner/take-a-timed-quiz.md) (Learner)
+
+#### Limit quiz attempts
+
+1. [How to limit quiz attempts](author/limit-quiz-attempts.md) (Course author)
+2. [How to retake a quiz](learner/retake-a-quiz.md) (Learner)
+
+#### Give access to quiz questions
+
+1. [How to give access to quiz questions](educator/give-access-to-quiz-questions.md) (Educator)
+2. [How to view quiz questions](educator/view-quiz-questions.md) (Educator)
+
+## Presence and inactivity
+
+#### Set an inactivity rule
+
+1. [How to set an inactivity rule](author/set-an-inactivity-rule.md) (Course author)
+2. [How to stay active on a timed page](learner/stay-active-on-a-timed-page.md) (Learner)
+3. [How to review automatic exits](admin/review-automatic-exits.md) (Administrator)
+
+## Users and roles
+
+- [How to force delete a user](admin/force-delete-a-user.md): Erase a person's account and every record that hangs off it, with a reason the audit log keeps.
+- [About educator roles](reference/about-educator-roles.md): What each staff role lets a person see and do.
+- [About custom roles](reference/about-custom-roles.md): How your site can have roles of its own, and who sets them up.
+
+## By role
 
 - [Learner](learner/index.md)
 - [Educator](educator/index.md)

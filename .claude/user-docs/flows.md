@@ -2,6 +2,7 @@
 
 ## continue-a-course
 
+- Topic: Courses and content
 - Seed: uv run python manage.py qa_create_course_player_learner
 - Start: /courses/functionality-demo-course-parts/
 - Personas:
@@ -11,6 +12,7 @@
 
 ## message-a-learner
 
+- Topic: Messaging
 - Seed: uv run python manage.py qa_create_direct_messaging_scenario
 - Start: /educator/learners
 - Personas:
@@ -22,6 +24,7 @@
 
 ## configure-messaging
 
+- Topic: Messaging
 - Seed: uv run python manage.py qa_create_direct_messaging_scenario
 - Start: /admin/freedom_ls_messaging_policy/sitemessagingconfig/
 - Personas:
@@ -31,10 +34,11 @@
   1. ada -> admin/choose-who-learners-can-message.md
   2. lena -> learner/start-a-conversation.md
 - Concepts:
-  - reference/about-educator-roles.md | educator roles
+  - reference/about-educator-roles.md | educator roles | Users and roles
 
 ## read-a-learners-conversations
 
+- Topic: Messaging
 - Seed: uv run python manage.py qa_create_direct_messaging_scenario
 - Start: /educator/learners
 - Personas:
@@ -44,6 +48,7 @@
 
 ## shuffle-a-quiz
 
+- Topic: Quizzes
 - Seed: uv run python manage.py qa_create_quiz_declaration_scenario --extra-course-slug functionality-demo-shuffled-quiz
 - Start: /courses/functionality-demo-shuffled-quiz/
 - Personas:
@@ -57,6 +62,7 @@
 
 ## draw-quiz-questions
 
+- Topic: Quizzes
 - Seed: uv run python manage.py qa_create_quiz_declaration_scenario --extra-course-slug functionality-demo-question-pools
 - Start: /courses/functionality-demo-question-pools/
 - Personas:
@@ -70,6 +76,7 @@
 
 ## quiz-declaration
 
+- Topic: Quizzes
 - Seed: uv run python manage.py qa_create_quiz_declaration_scenario
 - Start: /courses/functionality-demo-quiz-declaration/
 - Personas:
@@ -83,6 +90,7 @@
 
 ## quiz-time-limit
 
+- Topic: Quizzes
 - Seed: uv run python manage.py qa_create_quiz_declaration_scenario --extra-course-slug functionality-demo-timed-quiz
 - Start: /courses/functionality-demo-timed-quiz/
 - Personas:
@@ -94,6 +102,7 @@
 
 ## quiz-attempt-limits
 
+- Topic: Quizzes
 - Seed: uv run python manage.py qa_create_quiz_declaration_scenario --extra-course-slug functionality-demo-show-end-with-quiz
 - Start: /courses/functionality-demo-show-end-with-quiz/
 - Personas:
@@ -105,6 +114,7 @@
 
 ## inactivity-auto-exit
 
+- Topic: Presence and inactivity
 - Seed: uv run python manage.py qa_create_quiz_declaration_scenario --extra-course-slug functionality-demo-presence-rule
 - Start: /courses/functionality-demo-presence-rule/
 - Personas:
@@ -120,6 +130,7 @@
 
 ## review-a-quiz-attempt
 
+- Topic: Quizzes
 - Seed: uv run python manage.py qa_create_attempt_review_scenario
 - Start: /educator/learners
 - Personas:
@@ -131,6 +142,7 @@
 
 ## question-bank-access
 
+- Topic: Quizzes
 - Seed: uv run python manage.py qa_create_question_access_scenario
 - Start: /educator/learners
 - Personas:
@@ -140,11 +152,12 @@
   1. nina -> educator/give-access-to-quiz-questions.md
   2. hal -> educator/view-quiz-questions.md
 - Concepts:
-  - reference/about-educator-roles.md | educator roles
+  - reference/about-educator-roles.md | educator roles | Users and roles
   - reference/about-quiz-attempt-records.md | what a quiz attempt keeps
 
 ## force-delete-a-user
 
+- Topic: Users and roles
 - Seed: uv run python manage.py qa_create_force_delete_users
 - Start: /admin/freedom_ls_accounts/user/
 - Personas:
@@ -152,19 +165,12 @@
 - Actors:
   1. sam -> admin/force-delete-a-user.md
 - Concepts:
+  - reference/about-custom-roles.md | custom roles
   - reference/about-quiz-attempt-records.md | what a quiz attempt keeps
-
-## publish-course-content
-
-- Seed: none
-- Start: none
-- Personas:
-  - author | author | none | none | Course author
-- Actors:
-  1. author -> author/publish-course-content.md
 
 ## retire-content
 
+- Topic: Courses and content
 - Seed: uv run python manage.py qa_create_retire_walkthrough_scenario
 - Start: /educator/learners
 - Personas:
@@ -173,3 +179,6 @@
 - Actors:
   1. author -> author/retire-course-content.md
   2. ada -> educator/spot-retired-content.md
+- Concepts:
+  - reference/about-content-ids.md | why content keeps an id
+  - reference/about-loading-course-content.md | how content is loaded

@@ -54,6 +54,12 @@ that audience's pages and index.
 - **Idea folder**: directory where bug ideas go.
 - **Idea standard**: path of the file that defines the format of a bug idea.
 
+## Diagrams
+
+- **Diagram skill**: name of the skill that draws a diagram file, such as `drawio:drawio-diagrams`.
+  Pages get diagrams where the page standard asks for one, and the skill applies the project's
+  own theme. Blank: pages explain those processes as numbered lists instead.
+
 ## Upstream
 
 All five stay blank when the project vendors no upstream project.

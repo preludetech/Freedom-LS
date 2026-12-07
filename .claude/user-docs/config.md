@@ -78,6 +78,11 @@ Directory where bug ideas go.
 Path of the file that defines the format of a bug idea.
 - Idea standard: claude_plugins/sdd/resources/idea_standard.md
 
+## Diagrams
+
+Name of the skill that draws a diagram file. Blank: no diagrams.
+- Diagram skill: drawio:drawio-diagrams
+
 ## Upstream
 
 Name of the vendored upstream project. Blank when the project vendors none.

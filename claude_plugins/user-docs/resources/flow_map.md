@@ -6,6 +6,7 @@ section per manual flow, in the order the flows should run. A flow id is kebab-c
 ```markdown
 ## <flow-id>
 
+- Topic: <topic>
 - Seed: <command> | none
 - Start: <URL path>
 - Personas:
@@ -13,9 +14,12 @@ section per manual flow, in the order the flows should run. A flow id is kebab-c
 - Actors:
   1. <persona> -> <audience folder>/<page-slug>.md
 - Concepts:
-  - reference/<page-slug>.md | <subject>
+  - reference/<page-slug>.md | <subject> [| <topic>]
 ```
 
+- **Topic** is the subject the flow belongs to in `index.md`, such as `Quizzes` or `Messaging`.
+  Flows with the same topic share a section there. Topics appear in the order the flow map first
+  names them.
 - **Seed** is the command that creates the flow's data, or `none`.
 - **Start** is the URL path where the first actor begins.
 - **Personas** lists each user the flow signs in as, with the audience folder that user's page goes in.
@@ -24,8 +28,9 @@ section per manual flow, in the order the flows should run. A flow id is kebab-c
 - **Actors** lists the acting personas in the order things happen. Each one produces the manual page
   after the arrow.
 - **Concepts** lists each concept page the flow's pages link, with the subject it explains. Concept
-  pages live in `reference/`; the audiences that use one are in its own front matter. Leave the
-  line out when the flow needs none.
+  pages live in `reference/`; the audiences that use one are in its own front matter. A concept
+  page goes under the `<topic>` its line gives, or else under the topic of the first flow that
+  names it. Every concept page is named by at least one flow. Leave the line out when the flow needs none.
 
 ## Layering on an upstream flow map
 

@@ -17,7 +17,7 @@ source_files:
   - freedom_ls/educator_interface/panels/course/content_preview.py
   - freedom_ls/educator_interface/panels/learner/quiz_attempt.py
   - freedom_ls/reports/templates/reports/partials/learner_detail.html
-captured: 67e3db2c4
+captured: 8850e3c85
 ---
 
 # How to set a quiz time limit
@@ -28,105 +28,92 @@ Part 1 of 2. Next: [How to take a timed quiz](../learner/take-a-timed-quiz.md).
 
 ## Who this is for
 
-Course author. You need to be able to edit the course's content files and load them into the
-learning system, or to hand them to the person who loads them.
+Course author.
 
-## Before you start
+## Settings
 
-- The quiz exists as a form folder: a `form.md` file and one numbered `.yaml` file per page.
-- The form's `strategy` is `QUIZ`. Surveys and other forms can't have a time limit.
+This is a quiz setting. Surveys and other forms can't have a time limit.
 
-## What the setting means
+| Name | Type | Description | Required | Examples |
+| --- | --- | --- | --- | --- |
+| `time_limit_minutes` | Whole number | The time limit: how many minutes the learner has for one attempt, counted from when they select **Start Form**. Left out, the quiz has no time limit | No | `10`, `45` |
 
-One setting in the quiz's `form.md` sets the limit.
+Say the time limit in the quiz's introduction too, so learners know it before they start.
 
-| Setting | What it does | When to use it |
+## How the time limit runs
+
+| Name | Type | Description |
 | --- | --- | --- |
-| `time_limit_minutes` | How many minutes the learner has for one attempt, counted from when they select **Start Form**. A whole number greater than 0. Leave it out for no limit | An assessment where every learner must get the same amount of time |
+| `time_limit_minutes` | Whole number | Minutes the learner has for one attempt |
 
-What the learner sees and what happens:
-
-- The quiz page shows the limit, with a note that the clock does not stop if they leave.
-- A countdown at the top of each quiz page shows the time left.
-- On a quiz longer than 5 minutes, warnings appear with 5 minutes and 1 minute left. A limit
+- The clock starts when the learner selects **Start Form**.
+- On a quiz longer than 5 minutes, warnings appear with 5 minutes and 1 minute left. A time limit
   of 5 minutes or less shows the countdown only.
 - At 0:00 the quiz submits itself. The answers saved so far, and those on the open page, are
   marked.
-- The clock keeps running if the learner leaves, closes the tab or signs out. The server ends
-  the attempt at the limit whatever the learner's browser does. The learner sees "Time ran out"
-  on the result page the next time they open the quiz.
-
-What the limit leaves alone:
-
-- Each attempt records why it ended: **Learner submitted** or **Time ran out**. Educators see
-  the reason on the learner's attempt and in the cohort report's attempts table. The attempt
-  also shows the limit that applied. See [About quiz attempt records](../reference/about-quiz-attempt-records.md).
-- There is no way to give one learner extra time, and the learner can't pause the clock.
-- The questions, the marking and the pass mark don't change. Unanswered questions count as
-  wrong.
-- A change to the limit reaches attempts already under way at the next load: a shorter limit
-  can end them sooner, and removing the limit leaves them untimed.
+- The clock keeps running if the learner leaves, closes the tab or signs out. The learning system
+  ends the attempt at the time limit whatever the learner's browser does. The learner sees
+  **Time ran out** on the result page the next time they open the quiz.
 - An attempt whose learner never comes back is closed by the learning system's scheduled
   housekeeping. Ask whoever runs your learning system to check that it is scheduled.
 
-## Steps
+## What the time limit leaves alone
 
-1. In the quiz's `form.md`, add `time_limit_minutes` to the front matter, between the two `---`
-   lines. This example gives learners 10 minutes.
+- There is no way to give one learner extra time, and the learner can't pause the clock.
+- The questions, the marking and the pass mark don't change. Unanswered questions count as
+  wrong.
+- Each attempt records why it ended: **Learner submitted** or **Time ran out**, and the time
+  limit that applied. See [About quiz attempt records](../reference/about-quiz-attempt-records.md).
+- A change to the time limit also reaches attempts already under way once it is published: a
+  shorter limit can end them sooner, and removing the limit leaves them untimed.
 
-   ```yaml
-   ---
-   content_type: FORM
-   strategy: QUIZ
-   title: Timed quiz
-   quiz_pass_percentage: 50
-   quiz_show_incorrect: true
-   time_limit_minutes: 10
-   ---
+## What is checked
 
-   You have ten minutes. The clock starts when you press Start and keeps running if you leave.
-   When time runs out, your quiz is submitted with the answers you have saved.
-   ```
+| Name | Accepted values |
+| --- | --- |
+| `time_limit_minutes` | A whole number of 1 or more |
 
-   Say the limit in the text under the front matter too, so learners know it before they start.
+The setting is refused on a form that is not a quiz.
 
-2. Check the content folder. Replace `<content folder>` with the folder that holds your
-   courses.
+## What learners see
 
-   ```bash
-   uv run python manage.py content_validate <content folder>
-   ```
+The quiz page shows the time limit, with a note that the clock does not stop if they leave.
 
-   The check stops with an error when the setting can't work as written:
+![Quiz start page showing 4 questions, 2 pages, 10 minutes, a time limit note and the Start Form button outlined.](../images/learner-take-a-timed-quiz-03.png)
 
-   - `time_limit_minutes` on a form that is not a quiz;
-   - `0`, a negative number or a number that isn't whole.
+*As Learner: the quiz page shows the time limit before the learner starts.*
 
-   For example, `time_limit_minutes: 0` gives:
+A countdown at the top of each quiz page shows the time left.
 
-   ```text
-   Field: time_limit_minutes
-   Problem: Input should be greater than 0
-   Given value: 0
-   ```
+![First quiz page with two answered questions and the countdown at 9:41 outlined in the top bar.](../images/learner-take-a-timed-quiz-04.png)
 
-3. Commit your changes, then load them. Replace `<content folder>` and `<site name>` with your
-   own values.
+*As Learner: the countdown sits beside the number of questions answered.*
 
-   ```bash
-   git commit -am "Give the module quiz a time limit"
-   uv run python manage.py content_save <content folder> <site name>
-   ```
+With 5 minutes left, a warning reminds the learner that their saved answers are submitted when
+time runs out. A second warning follows with 1 minute left.
 
-   The load refuses files that are not committed. A new file needs its ids written in first:
-   run the load once with `--generate-uuids`, then commit the result.
+![Quiz page with the warning 5 minutes left. When time runs out, your quiz is submitted with your saved answers.](../images/learner-take-a-timed-quiz-05.png)
+
+*As Learner: the 5-minute warning.*
+
+When the clock runs out, the result page says so.
+
+![Result page reading Quiz passed! with the line Time ran out outlined, a score of 75% and 3 of 4 correct.](../images/learner-take-a-timed-quiz-07.png)
+
+*As Learner: the result page after the time ran out.*
+
+## What educators see
+
+Educators see the time limit under **Time limit** when they preview the quiz in the course
+outline. They see why each attempt ended on the learner's attempt and in the cohort report's
+attempts table.
 
 ## Result
 
-The quiz page shows the limit, and every attempt started from now on runs against the clock.
-Educators see the limit under **Time limit** when they preview the quiz in the course outline.
+The quiz page shows the time limit, and every attempt started from now on runs against the
+clock.
 
-To remove the limit, delete the `time_limit_minutes` line, then commit and load again.
+To remove the time limit, remove the setting. The quiz goes back to untimed.
 
 ## What happens next
 
@@ -138,4 +125,5 @@ Learners take the quiz against the clock. See
 - [How to take a timed quiz](../learner/take-a-timed-quiz.md)
 - [About quiz attempt records](../reference/about-quiz-attempt-records.md)
 - [How to require a quiz declaration](require-a-quiz-declaration.md)
+- [About loading course content](../reference/about-loading-course-content.md)
 - [Course author pages](index.md)

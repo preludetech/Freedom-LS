@@ -3,8 +3,8 @@
 Every manual page, `index.md` and audience index follows this file. Every example uses placeholders: replace each with the project's own value.
 
 The manual has two kinds of page. A **task page** walks the reader through a task, and a manual
-flow produces it. A **concept page** explains a subject that task pages rely on, and is written
-from the source. The reader should finish a page able to decide for themselves, wherever the
+flow produces it. A task page for an actor who works outside the browser is a **settings page**.
+A **concept page** explains a subject that task pages rely on, and is written from the source. The reader should finish a page able to decide for themselves, wherever the
 task leaves a decision to them.
 
 ## File location
@@ -15,6 +15,8 @@ task leaves a decision to them.
 - Images: `<Manual directory>/images/<folder>-<page-slug>-NN.png`, where `<folder>` is the
   page's folder (`reference` for a concept page) and `NN` is the zero-padded step number. The compressor may have changed the extension, so link the file name
   that exists.
+- Diagrams: `<Manual directory>/images/<folder>-<page-slug>-<name>.drawio.svg`, where `<name>` is
+  a kebab-case word for what the diagram shows, such as `lifecycle`.
 
 ## Front matter
 
@@ -49,9 +51,8 @@ choice. On a concept page, list each file the explanation was read from.
    screen the reader sees after signing in, through the navigation they would use. In a part
    after the first, the first step opens that screen from where the previous part left the
    reader, or from the navigation when the reader arrives later.
-   A step done outside the browser, such as a file edit or a command, shows the file excerpt
-   or the command in a code block in place of the screenshot. A page with no browser step has
-   `url_paths: []`.
+   An actor who works outside the browser gets a settings page instead: see "Settings page
+   shape".
 7. **Result**: what the reader sees when the task is done.
 8. **Related pages**: three to five links.
 
@@ -74,6 +75,56 @@ and answering one. The title names the broad task. Each task gets its own `##` h
 as the task, with its own numbered steps. Step images still number through the page.
 
 A task with several ways in lists each way, shortest first, and says when each one suits.
+
+## Settings page shape, in order
+
+An actor whose persona never signs in, such as a course author who sets a quiz's options, gets a
+settings page. It says what each setting does, which values it takes and what people see. It
+never says how the setting is entered: no file, file format, command, version control or load.
+That mechanism lives once, in a technical concept page for the audience, linked under **Related
+pages**.
+
+1. The front matter, with `url_paths: []`.
+2. `# How to <task>`, then one line on what the reader achieves.
+3. **Who this is for**: the audience's `<reader-facing name>`.
+4. `## Settings`: one table of every setting the page covers, with the columns **Name**,
+   **Type**, **Description**, **Required** and **Examples**. Name is the setting as the reader
+   writes it, in code formatting. Type is plain: whole number, list of whole numbers, yes or no,
+   text. Description says what the setting does and what happens when it is left out.
+5. One section per behaviour, such as how two settings combine. Each section opens with the rows
+   of the settings table it discusses, repeated, so the reader never scrolls back up.
+6. `## What is checked`: the values a setting must have to be accepted, in plain words, such as
+   "a whole number from 1 to 525600". Never quote a tool's error output.
+7. `## What learners see`, `## What educators see`, as the settings affect them: each change
+   on screen, with a screenshot. Reuse the image a paired browser page in the same flow already
+   shows when it fits; capture a new one when none does.
+8. **Result** and **Related pages**.
+
+## Writing for the audience
+
+- **Plain words for the audience.** Write in the words the reader uses for the task. An audience
+  that is not technical reads what a setting does, its limits and what people see, never the
+  files, formats, commands or ids behind it.
+- **One technical page per audience.** Mechanism the audience needs once in a while, such as how
+  content is loaded or which files are skipped, goes in a single concept page for that audience.
+  Every other page links it instead of repeating it.
+- **Name a term in full.** A word with two readings, such as "cap" or "limit", is named in full
+  or glossed in brackets where it first appears: "the attempt limit (the most attempts a learner
+  can submit)". A short name that only the writer knows is replaced by its full name.
+- **Show what the reader sees.** A sentence about something on screen has a screenshot beside it.
+
+## Diagrams
+
+A process that runs over time, or a rule that branches, gets a diagram beside its explanation: a
+timeline for a sequence of events, a flowchart for a decision. A concept page that explains a
+lifecycle has one. Draw it through the skill named by `Diagram skill`; with that key blank, write
+the steps as a numbered list instead.
+
+- Save it as a `.drawio.svg` under the diagram file name above, and link it like a screenshot,
+  with alt text and an italic caption under a blank line. The caption says what the diagram
+  shows, such as `*How a quiz attempt runs, from start to marking.*`
+- Label boxes in the page's own words. Keep to about eight boxes.
+- The page's text still carries the whole explanation, so nothing depends on the diagram.
 
 ## Explaining a choice
 
@@ -140,8 +191,16 @@ A flow gives each acting audience its own page, in the order things happen.
 
 ## Index rules
 
-- `index.md` holds a heading, a short intro and one link per audience index, using the
-  reader-facing name, then a last link, **Reference**, to `reference/index.md`.
+- `index.md` holds a heading, a short intro, then one `##` section per topic, as the flow map's
+  `Topic` fields name them, in the order a new user needs them. A topic section lists:
+  - each page of a one-actor flow, and each concept page on the topic, as a bullet: the page
+    title as a link, then a one-line summary;
+  - then each flow with more than one actor, as a `####` heading named for the flow's
+    task, then a numbered list of its pages in part order, each the page title as a link, then
+    the acting audience's reader-facing name in brackets.
+
+  A last section, `## By role`, links each audience index by its reader-facing name, then
+  **Reference**, linking `reference/index.md`.
 - Each audience index holds a heading, a short intro and one line per task page: the page title
   as a link, then a one-line summary. Order the lines the way a new user needs them, first tasks
   first. Below them, a `## Reference` section lists, in the same shape, each concept page whose
@@ -149,8 +208,9 @@ A flow gives each acting audience its own page, in the order things happen.
 - `reference/index.md` holds a heading, a short intro and one line per concept page, in the same
   shape.
 - A new `index.md`, audience index or `reference/index.md` starts with the heading and intro only.
-- Every task page must be listed in its audience index, every concept page in
-  `reference/index.md` and in the index of each audience it names, and every index in `index.md`.
+- Every task page must be listed in its audience index and in `index.md`, every concept page in
+  `reference/index.md`, in `index.md` and in the index of each audience it names, and every index
+  in `index.md`.
 
 ## Refresh rule
 

@@ -1,7 +1,8 @@
 ---
-flow: publish-course-content
-audience: author
-url_paths: []
+kind: concept
+audience:
+  - author
+  - admin
 source_files:
   - freedom_ls/content_engine/management/commands/content_save.py
   - freedom_ls/content_engine/management/commands/content_validate.py
@@ -12,23 +13,37 @@ source_files:
   - claude_plugins/fls-content/commands/init.md
   - claude_plugins/fls-content/commands/validate-content.md
   - claude_plugins/fls-content/skills/content-types/resources/file-layout.md
-captured: f8b44dfcd
+captured: 8850e3c85
 ---
 
-# How to publish course content
+# About loading course content
 
-Load your committed content files into the learning system, so learners see your changes.
+Understand how course content gets from your files into the learning system: what the load
+checks, what it changes and how to run it.
 
 ## Who this is for
 
-Course author. You need the content in a git repository, and a terminal on the machine that runs
-the learning system. If someone else runs it, hand them the commands on this page.
+- **Course author**, when you work with the content files yourself, or need to know why a
+  publish was refused.
+- **Administrator**, who runs the load for authors who don't.
 
-## Before you start
+Most course author pages leave all of this out. They describe each setting and what it does.
+This page covers the mechanism behind them.
 
-- Your courses live as Markdown and YAML files in a git repository.
-- You know your site's name, as the learning system knows it. Ask whoever runs your learning
-  system if you don't.
+## How it works
+
+Your courses are Markdown and YAML files in a git repository. Loading reads those files and
+saves them into the learning system's database, where learners see them.
+
+- **Everything loads at once.** A load reads every content folder of the site and saves them as
+  one change. If any check fails, nothing is saved, so learners never see half a change.
+- **The files are the whole site.** Content the site holds that the folders lack is retired, so
+  a folder left out of a load retires everything in it. See
+  [How to retire course content](../author/retire-course-content.md).
+- **Only committed content loads.** The live content always matches a commit, so you can tell
+  which version of a course a learner saw.
+- **Every item keeps an id.** The load uses it to recognise content after you edit, move or
+  rename it. See [About content ids](about-content-ids.md).
 
 ## What the load checks, and what it changes
 
@@ -65,7 +80,7 @@ What the load records:
   version, a typo fix included. An attempt keeps the versions the learner was served, so an edit
   reaches only attempts started after it. Stored scores never change. This is how an attempt
   record can show the exact wording a learner saw. See
-  [About quiz attempt records](../reference/about-quiz-attempt-records.md).
+  [About quiz attempt records](about-quiz-attempt-records.md).
 
 ### Leaving files out
 
@@ -90,11 +105,10 @@ loads.
 A load treats the folders you give it as everything the site has. Content the site holds that
 those folders lack is retired: learners stop seeing it. Nothing is deleted, and learners' records
 stay. Give every folder your site loads from in each run. If you leave one out, its content is
-retired.
-See [How to retire course content](retire-course-content.md) to retire content on purpose, and to
-bring it back.
+retired. [How to retire course content](../author/retire-course-content.md) says what retiring
+does for learners and educators.
 
-## Steps
+## Load content, step by step
 
 1. Edit your content files, then check the content folder. Replace `<content folder>` with the
    folder that holds your courses. The check takes one folder at a time.
@@ -155,7 +169,7 @@ bring it back.
 
    Commit straight away. The next load refuses the files the flag changed until you do.
 
-## Result
+### The load's summary
 
 The load ends with a summary. This example shows one new question and one reworded one:
 
@@ -176,10 +190,58 @@ Images: 2 seen (2 optimised).
 Learners see the new content straight away. A quiz attempt already under way keeps the questions
 it started with.
 
+## Retire and restore content in the files
+
+To retire content, remove its file, folder or YAML section, commit, and load. To retire a
+question, delete its section from the page file, from its `---` line to the line before the next
+`---`. To retire an option, delete its entry from the question's `options:` list.
+
+```bash
+git rm -r "<content folder>/my_course/01. Getting Started/02. what-to-expect"
+git commit -m "Retire the What to expect topic"
+uv run python manage.py content_save <content folder> <site name>
+```
+
+A load that would retire a whole course stops before it changes anything and names the course:
+
+```text
+❌ content_save would retire 1 course, which closes it to every learner.
+
+Courses no source path names:
+  <course title> (<course uuid>)
+
+Restore the course files, or run again with --allow-course-retire.
+```
+
+If you meant it, run the load again with `--allow-course-retire`. If not, check you gave every
+folder the site loads from.
+
+To bring content back, restore its files with their original `uuid`, from the commit before you
+removed them, then load:
+
+```bash
+git checkout <commit before the removal> -- "<content folder>/my_course/01. Getting Started/02. what-to-expect"
+git commit -m "Bring back the What to expect topic"
+uv run python manage.py content_save <content folder> <site name>
+```
+
+A file retyped and given a new id with `--generate-uuids` loads as new content, and the old copy
+stays retired.
+
+The summary's first line counts what was retired and brought back, by kind:
+
+```text
+Retired: 2 (Topic 1, FormQuestion 1). Un-retired: 0.
+```
+
+A course shows as `Course`, a course part as `CoursePart`, a quiz or form as `Form`, a page as
+`FormPage`, a question as `FormQuestion` and an option as `QuestionOption`. A load that fails or
+is refused prints no count and retires nothing.
+
 ## Related pages
 
-- [How to retire course content](retire-course-content.md)
-- [About quiz attempt records](../reference/about-quiz-attempt-records.md)
-- [How to set a quiz time limit](set-a-quiz-time-limit.md)
-- [How to draw quiz questions from a pool](draw-quiz-questions-from-a-pool.md)
-- [Course author pages](index.md)
+- [How to retire course content](../author/retire-course-content.md)
+- [About content ids](about-content-ids.md)
+- [About quiz attempt records](about-quiz-attempt-records.md)
+- [How to set a quiz time limit](../author/set-a-quiz-time-limit.md)
+- [How to draw quiz questions from a pool](../author/draw-quiz-questions-from-a-pool.md)

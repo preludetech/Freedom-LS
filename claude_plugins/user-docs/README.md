@@ -48,7 +48,8 @@ it takes none.
 It ends `no change`, `status: failed`, `status: needs-approval` or a `changed: <paths>` line.
 
 Depends on no other plugin at run time; `init` runs `/plugin-base:init`. Everything it needs from
-the project arrives through `.claude/user-docs/config.md`.
+the project arrives through `.claude/user-docs/config.md`. Diagrams come from the skill its
+`Diagram skill` key names; with that key blank, pages explain processes in numbered lists.
 
 ## A project built on an upstream project
 

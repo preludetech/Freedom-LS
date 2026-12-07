@@ -104,11 +104,14 @@ Take the actors in flow-map order. For each actor, log in as the persona, then r
 persona lands on: that navigation is the page's first step. Then perform the steps. To switch actors, sign out
 through the UI, then sign in as the next persona, in the same browser context.
 
-An actor whose persona has `none` for email and password works outside the browser. Write that
-actor's steps from the source files and the project's authoring docs: each step is a file edit or
-a command, shown as a code block. Check each example by running the project's validator or the
-command itself where it can run without changing shared data. Take no screenshots for that actor,
-and skip the collect script after its part.
+An actor whose persona has `none` for email and password works outside the browser, and gets a
+settings page (`resources/page_standard.md`, "Settings page shape"). Read its settings from the
+source files and the project's authoring docs: for each one, its type, what it does, its default
+when left out, and the values the project's validator accepts. Check each limit against the
+validator's source, or by running the validator where it changes no shared data. List what each
+setting changes on screen for the other actors; while driving their parts, capture each such
+screen that their own steps do not already show, as an extra numbered capture on this actor's
+stem. Skip the collect script after this actor's own part.
 
 For each browser step:
 
@@ -162,7 +165,12 @@ sentence that still matches what this run saw, and rewrite the rest from the run
   way.
 
 Write each choice section from the Step 3 list. Every option a step names has its explanation
-above the steps, and every example value is marked as an example.
+above the steps, and every example value is marked as an example. A settings page writes its
+settings table from the same list.
+
+Where the page standard asks for a diagram, invoke `Skill(<Diagram skill>)` and save the diagram
+under the diagram file name the standard gives. With `Diagram skill` blank, write the process as a
+numbered list instead.
 
 Write or refresh each concept page the flow's `Concepts` line names, from the source files and
 the project's existing documentation on the subject. A subject the page standard sends to a
@@ -173,7 +181,8 @@ page's list.
 
 Create `<Manual directory>/index.md`, `<Manual directory>/reference/index.md` and the `index.md`
 of every audience in `Audiences`, where missing. Then list each page by the index rules: a
-concept page in `reference/index.md` and under `## Reference` in each audience index it names.
+concept page in `reference/index.md` and under `## Reference` in each audience index it names,
+and every page in `index.md` under its flow's `Topic`, a multi-part flow as a numbered sequence.
 
 A bug that stops the flow leaves that page unwritten, or unchanged on a refresh.
 

@@ -39,6 +39,10 @@
 - Idea folder:
 - Idea standard:
 
+## Diagrams
+
+- Diagram skill:
+
 ## Upstream
 
 - Upstream name:

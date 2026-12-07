@@ -153,7 +153,6 @@ EXPECTED_FLOWS = {
         "educator/view-quiz-questions.md",
     ],
     "force-delete-a-user": ["admin/force-delete-a-user.md"],
-    "publish-course-content": ["author/publish-course-content.md"],
     "retire-content": [
         "author/retire-course-content.md",
         "educator/spot-retired-content.md",

@@ -6,3 +6,5 @@ under **Reference** on the pages for the people who use it.
 - [About educator roles](about-educator-roles.md): Understand what each staff role lets a person see and do, so you can choose who gets which role.
 - [About custom roles](about-custom-roles.md): Understand how your site can have roles of its own, what you can decide about each one, and who sets them up.
 - [About quiz attempt records](about-quiz-attempt-records.md): Understand what the learning system keeps about every quiz attempt, and where you can read it, so you can answer an auditor's question about who sat what.
+- [About content ids](about-content-ids.md): Understand why every topic, quiz, question and answer option carries an id, and what happens to learners' records when it changes.
+- [About loading course content](about-loading-course-content.md): Understand how course content gets from your files into the learning system: what the load checks, what it changes and how to run it.
