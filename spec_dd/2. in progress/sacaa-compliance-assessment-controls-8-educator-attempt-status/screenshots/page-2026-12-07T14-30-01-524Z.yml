@@ -1,0 +1,250 @@
+- generic [active] [ref=f19e1]:
+  - banner [ref=f19e2]:
+    - link [ref=f19e3] [cursor=pointer]:
+      - /url: /
+      - img "FirstClass" [ref=f19e4]
+      - heading "FirstClass" [level=1] [ref=f19e5]
+    - navigation [ref=f19e6]:
+      - generic [ref=f19e7]:
+        - generic [ref=f19e8]:
+          - button "Messages" [ref=f19e9]
+          - status:
+            - generic [ref=f19e13]: Messages
+        - generic [ref=f19e14]:
+          - button "Notifications, none new" [ref=f19e15]
+          - status:
+            - generic [ref=f19e19]: Notifications, none new
+        - button "Open user menu for demodev@email.com" [ref=f19e21] [cursor=pointer]:
+          - generic [ref=f19e22]:
+            - generic [ref=f19e23]: Open user menu for demodev@email.com
+            - generic [aria-hidden] [ref=f19e24]: DE
+  - generic:
+    - status
+    - alert
+  - main [ref=f19e25]:
+    - generic [ref=f19e28]:
+      - navigation "Back" [ref=f19e30]:
+        - link "Back to Asha Spent" [ref=f19e31] [cursor=pointer]:
+          - /url: /educator/organisations/demodev/learners/fdf364d6-94ab-4368-80f4-0613ee2d5ffc/__tabs/courses
+      - generic [ref=f19e35]:
+        - generic [ref=f19e39]:
+          - generic [ref=f19e40]:
+            - button "Open navigation panel" [ref=f19e41] [cursor=pointer]
+            - heading "Attempt status QA" [level=1] [ref=f19e45]
+          - paragraph [ref=f19e46]: Asha Spent · via Attempt status QA cohort
+        - generic [ref=f19e48]:
+          - generic [ref=f19e50]:
+            - heading "Progress" [level=2] [ref=f19e53]
+            - generic [ref=f19e55]:
+              - generic [ref=f19e56]:
+                - generic [ref=f19e57]: In progress
+                - generic [ref=f19e58]: Failed most recent quiz
+                - generic [ref=f19e59]: No attempts left
+                - generic [ref=f19e60]: No attempts left at Spent quiz.
+              - generic [ref=f19e61]:
+                - generic [ref=f19e62]:
+                  - term [ref=f19e63]: Progress
+                  - definition [ref=f19e64]: 17%
+                - generic [ref=f19e65]:
+                  - term [ref=f19e66]: Items completed
+                  - definition [ref=f19e67]: 1 of 6
+                - generic [ref=f19e68]:
+                  - term [ref=f19e69]: Quizzes passed
+                  - definition [ref=f19e70]: 1 of 6
+                - generic [ref=f19e71]:
+                  - term [ref=f19e72]: Last completed
+                  - definition [ref=f19e73]:
+                    - time [ref=f19e74]: 7 Dec 2026
+                  - definition [ref=f19e75]: Waiting quiz
+          - generic [ref=f19e77]:
+            - heading "Quiz results" [level=2] [ref=f19e80]
+            - generic [ref=f19e82]:
+              - list [ref=f19e84]:
+                - listitem [ref=f19e85]:
+                  - button "Spent quiz" [ref=f19e87]
+                  - generic [ref=f19e91]:
+                    - generic [ref=f19e92]: Spent quiz
+                    - generic [ref=f19e93]:
+                      - generic [ref=f19e94]:
+                        - term [ref=f19e95]: Attempts
+                        - definition [ref=f19e96]:
+                          - generic [ref=f19e97]:
+                            - generic [ref=f19e98]: 3 of 3 used
+                            - generic [ref=f19e99]: No attempts left
+                      - generic [ref=f19e101]:
+                        - term [ref=f19e102]: Best
+                        - definition [ref=f19e103]: 0%
+                      - generic [ref=f19e104]:
+                        - term [ref=f19e105]: Latest
+                        - definition [ref=f19e106]:
+                          - text: 0% ·
+                          - time [ref=f19e107]: 30 Nov 2026
+                      - generic [ref=f19e108]:
+                        - term [ref=f19e109]: Pass mark
+                        - definition [ref=f19e110]: 50%
+                      - generic [ref=f19e111]:
+                        - term [ref=f19e112]: Result
+                        - definition [ref=f19e113]:
+                          - generic [ref=f19e114]: Failed
+                - listitem [ref=f19e115]:
+                  - button "Waiting quiz" [ref=f19e117]
+                  - generic [ref=f19e121]:
+                    - generic [ref=f19e122]: Waiting quiz
+                    - generic [ref=f19e123]:
+                      - generic [ref=f19e124]:
+                        - term [ref=f19e125]: Attempts
+                        - definition [ref=f19e126]:
+                          - generic [ref=f19e127]:
+                            - generic [ref=f19e128]: 1 of 3 used
+                            - generic [ref=f19e129]: 2 left
+                            - generic [ref=f19e130]:
+                              - text: Next attempt opens
+                              - time [ref=f19e131]:
+                                - generic [ref=f19e132]: 8 Dec 2026,
+                                - generic [ref=f19e133]: 00:21
+                      - generic [ref=f19e134]:
+                        - term [ref=f19e135]: Best
+                        - definition [ref=f19e136]: 0%
+                      - generic [ref=f19e137]:
+                        - term [ref=f19e138]: Latest
+                        - definition [ref=f19e139]:
+                          - text: 0% ·
+                          - time [ref=f19e140]: 7 Dec 2026
+                      - generic [ref=f19e141]:
+                        - term [ref=f19e142]: Pass mark
+                        - definition [ref=f19e143]: 50%
+                      - generic [ref=f19e144]:
+                        - term [ref=f19e145]: Result
+                        - definition [ref=f19e146]:
+                          - generic [ref=f19e147]: Failed
+                - listitem [ref=f19e148]:
+                  - button "Open quiz" [ref=f19e150]
+                  - generic [ref=f19e154]:
+                    - generic [ref=f19e155]: Open quiz
+                    - generic [ref=f19e156]:
+                      - generic [ref=f19e157]:
+                        - term [ref=f19e158]: Attempts
+                        - definition [ref=f19e159]:
+                          - generic [ref=f19e160]:
+                            - generic [ref=f19e161]: 2 of 3 used
+                            - generic [ref=f19e162]: 1 left
+                      - generic [ref=f19e163]:
+                        - term [ref=f19e164]: Best
+                        - definition [ref=f19e165]: 0%
+                      - generic [ref=f19e166]:
+                        - term [ref=f19e167]: Latest
+                        - definition [ref=f19e168]:
+                          - text: 0% ·
+                          - time [ref=f19e169]: 3 Dec 2026
+                      - generic [ref=f19e170]:
+                        - term [ref=f19e171]: Pass mark
+                        - definition [ref=f19e172]: 50%
+                      - generic [ref=f19e173]:
+                        - term [ref=f19e174]: Result
+                        - definition [ref=f19e175]:
+                          - generic [ref=f19e176]: Failed
+                - listitem [ref=f19e177]:
+                  - button "Wait-only quiz" [ref=f19e179]
+                  - generic [ref=f19e183]:
+                    - generic [ref=f19e184]: Wait-only quiz
+                    - generic [ref=f19e185]:
+                      - generic [ref=f19e186]:
+                        - term [ref=f19e187]: Attempts
+                        - definition [ref=f19e188]:
+                          - generic [ref=f19e189]:
+                            - generic [ref=f19e190]: "1"
+                            - generic [ref=f19e191]:
+                              - text: Next attempt opens
+                              - time [ref=f19e192]:
+                                - generic [ref=f19e193]: 8 Dec 2026,
+                                - generic [ref=f19e194]: 00:21
+                      - generic [ref=f19e195]:
+                        - term [ref=f19e196]: Best
+                        - definition [ref=f19e197]: 0%
+                      - generic [ref=f19e198]:
+                        - term [ref=f19e199]: Latest
+                        - definition [ref=f19e200]:
+                          - text: 0% ·
+                          - time [ref=f19e201]: 7 Dec 2026
+                      - generic [ref=f19e202]:
+                        - term [ref=f19e203]: Pass mark
+                        - definition [ref=f19e204]: 50%
+                      - generic [ref=f19e205]:
+                        - term [ref=f19e206]: Result
+                        - definition [ref=f19e207]:
+                          - generic [ref=f19e208]: Failed
+                - listitem [ref=f19e209]:
+                  - button "Unlimited quiz" [ref=f19e211]
+                  - generic [ref=f19e215]:
+                    - generic [ref=f19e216]: Unlimited quiz
+                    - generic [ref=f19e217]:
+                      - generic [ref=f19e218]:
+                        - term [ref=f19e219]: Attempts
+                        - definition [ref=f19e220]:
+                          - generic [ref=f19e221]: "2"
+                      - generic [ref=f19e223]:
+                        - term [ref=f19e224]: Best
+                        - definition [ref=f19e225]: 0%
+                      - generic [ref=f19e226]:
+                        - term [ref=f19e227]: Latest
+                        - definition [ref=f19e228]:
+                          - text: 0% ·
+                          - time [ref=f19e229]: 5 Dec 2026
+                      - generic [ref=f19e230]:
+                        - term [ref=f19e231]: Pass mark
+                        - definition [ref=f19e232]: 50%
+                      - generic [ref=f19e233]:
+                        - term [ref=f19e234]: Result
+                        - definition [ref=f19e235]:
+                          - generic [ref=f19e236]: Failed
+                - listitem [ref=f19e237]:
+                  - button "Passed on last quiz" [ref=f19e239]
+                  - generic [ref=f19e243]:
+                    - generic [ref=f19e244]: Passed on last quiz
+                    - generic [ref=f19e245]:
+                      - generic [ref=f19e246]:
+                        - term [ref=f19e247]: Attempts
+                        - definition [ref=f19e248]:
+                          - generic [ref=f19e249]: 1 of 1 used
+                      - generic [ref=f19e251]:
+                        - term [ref=f19e252]: Best
+                        - definition [ref=f19e253]: 100%
+                      - generic [ref=f19e254]:
+                        - term [ref=f19e255]: Latest
+                        - definition [ref=f19e256]:
+                          - text: 100% ·
+                          - time [ref=f19e257]: 1 Dec 2026
+                      - generic [ref=f19e258]:
+                        - term [ref=f19e259]: Pass mark
+                        - definition [ref=f19e260]: 50%
+                      - generic [ref=f19e261]:
+                        - term [ref=f19e262]: Result
+                        - definition [ref=f19e263]:
+                          - generic [ref=f19e264]: Passed
+              - paragraph [ref=f19e266]: 6 quizzes
+          - generic [ref=f19e268]:
+            - heading "Completed items" [level=2] [ref=f19e271]
+            - generic [ref=f19e273]:
+              - region "Completed items" [ref=f19e275]:
+                - table [ref=f19e276]:
+                  - caption [ref=f19e277]: Completed items
+                  - rowgroup [ref=f19e278]:
+                    - row [ref=f19e279]:
+                      - columnheader "Item" [ref=f19e280]
+                      - columnheader "Completed" [ref=f19e281]
+                  - rowgroup [ref=f19e282]:
+                    - row [ref=f19e283]:
+                      - cell "Passed on last quiz" [ref=f19e284]
+                      - cell [ref=f19e285]:
+                        - time [ref=f19e286]: 1 Dec 2026
+              - paragraph [ref=f19e288]: 1 completed item
+  - contentinfo [ref=f19e291]:
+    - generic [ref=f19e292]:
+      - paragraph [ref=f19e293]: © 2026 FirstClass
+      - navigation "Legal" [ref=f19e294]:
+        - link "Terms and Conditions" [ref=f19e295] [cursor=pointer]:
+          - /url: /accounts/legal/terms/
+        - link "Privacy Policy" [ref=f19e296] [cursor=pointer]:
+          - /url: /accounts/legal/privacy/
+  - generic [ref=f19e297] [cursor=pointer]: sacaa-compliance-assessment-controls-8-educator-attempt-status
+  - generic "Show toolbar" [ref=f19e299]: DJDT

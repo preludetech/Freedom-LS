@@ -1,0 +1,138 @@
+- generic [active] [ref=f25e1]:
+  - banner [ref=f25e2]:
+    - link [ref=f25e3] [cursor=pointer]:
+      - /url: /
+      - img "FirstClass" [ref=f25e4]
+      - heading "FirstClass" [level=1] [ref=f25e5]
+    - navigation [ref=f25e6]:
+      - generic [ref=f25e7]:
+        - generic [ref=f25e8]:
+          - button "Notifications, none new" [ref=f25e9]
+          - status:
+            - generic [ref=f25e13]: Notifications, none new
+        - button "Open user menu for demodev_s20" [ref=f25e15] [cursor=pointer]:
+          - generic [ref=f25e16]:
+            - generic [ref=f25e17]: Open user menu for demodev_s20
+            - generic [aria-hidden] [ref=f25e18]: DE
+  - generic:
+    - status
+    - alert
+  - main [ref=f25e19]:
+    - generic [ref=f25e21]:
+      - dialog "Course outline" [ref=f25e22]:
+        - generic [ref=f25e25]:
+          - generic [ref=f25e26]:
+            - paragraph [ref=f25e27]: Course outline
+            - paragraph [ref=f25e28]: Functionality Demo - show end with Quiz
+            - generic [ref=f25e30]:
+              - progressbar "Progress for Functionality Demo - show end with Quiz" [ref=f25e31]: 0%
+              - generic [ref=f25e32]: 0% complete
+          - navigation "Course outline" [ref=f25e33]:
+            - list [ref=f25e34]:
+              - listitem [ref=f25e35]:
+                - generic [ref=f25e36]:
+                  - generic [ref=f25e37]: "1."
+                  - generic [ref=f25e38]: Not started
+                  - generic [ref=f25e42]: Content title 2 - Before Quiz
+              - listitem [ref=f25e43]:
+                - generic [ref=f25e44]:
+                  - generic [ref=f25e45]: "2."
+                  - generic [ref=f25e46]: Locked
+                  - generic [ref=f25e50]: Mid course Quiz
+              - listitem [ref=f25e51]:
+                - generic [ref=f25e52]:
+                  - generic [ref=f25e53]: "3."
+                  - generic [ref=f25e54]: Locked
+                  - generic [ref=f25e58]: Content title 4 - After quiz
+              - listitem [ref=f25e59]:
+                - generic [ref=f25e60]:
+                  - generic [ref=f25e61]: "4."
+                  - generic [ref=f25e62]: Locked
+                  - generic [ref=f25e66]: End course Quiz
+      - generic [ref=f25e67]:
+        - generic [ref=f25e69]:
+          - navigation "Breadcrumb" [ref=f25e72]:
+            - list [ref=f25e73]:
+              - listitem [ref=f25e74]:
+                - link "Functionality Demo - show end with Quiz" [ref=f25e75] [cursor=pointer]:
+                  - /url: /courses/functionality-demo-show-end-with-quiz/detail/
+              - listitem [ref=f25e76]:
+                - generic [aria-hidden] [ref=f25e77]: ">"
+                - generic "Content title 2 - Before Quiz" [ref=f25e78]
+          - heading "Content title 2 - Before Quiz" [level=1] [ref=f25e81]
+        - generic [ref=f25e83]:
+          - generic [ref=f25e84]:
+            - paragraph [ref=f25e85]: This is perfectly normal markdown content.
+            - heading "H1" [level=2] [ref=f25e86]
+            - heading "H2" [level=3] [ref=f25e87]
+            - heading "H3" [level=4] [ref=f25e88]
+            - list [ref=f25e89]:
+              - listitem [ref=f25e90]: an
+              - listitem [ref=f25e91]: ordered
+              - listitem [ref=f25e92]: list
+            - heading "H4" [level=5] [ref=f25e93]
+            - list [ref=f25e94]:
+              - listitem [ref=f25e95]: a
+              - listitem [ref=f25e96]: numbered
+              - listitem [ref=f25e97]: list
+            - heading "Custom components" [level=2] [ref=f25e98]
+            - paragraph [ref=f25e99]:
+              - text: These are defined using Cotton components. Add it to the
+              - code [ref=f25e100]: MARKDOWN_ALLOWED_TAGS
+              - text: setting.
+            - paragraph [ref=f25e101]: "To make a new component you need to: - make a new cotton component"
+            - figure "Example of a graph Expand" [ref=f25e103]:
+              - img "Graph example" [ref=f25e104]
+              - generic [ref=f25e106]:
+                - paragraph [ref=f25e107]:
+                  - generic [ref=f25e108]: Example of a graph
+                - button "Expand" [ref=f25e109] [cursor=pointer]
+            - paragraph [ref=f25e113]: And a video.
+            - figure [ref=f25e114]:
+              - iframe [ref=f25e116]:
+                - generic [ref=f26e1]:
+                  - generic "YouTube Video Player" [ref=f26e3]
+                  - generic [ref=f26e5]:
+                    - generic:
+                      - generic:
+                        - generic [ref=f26e6] [cursor=pointer]
+                        - button "Play video" [ref=f26e10] [cursor=pointer]
+                        - button "Hide player controls" [ref=f26e12] [cursor=pointer]
+                        - generic [ref=f26e14]:
+                          - generic [ref=f26e21]:
+                            - generic [ref=f26e22]:
+                              - link "Getting Git 02 01 what is a graph" [ref=f26e23] [cursor=pointer]:
+                                - /url: https://www.youtube.com/watch?v=IjfSA3kMQP0
+                              - link "Prelude" [ref=f26e24] [cursor=pointer]:
+                                - /url: /channel/UC88j-XU_h22lqc5Ozftnk4w
+                            - generic [ref=f26e26]:
+                              - button [ref=f26e27] [cursor=pointer]
+                              - generic [ref=f26e29]:
+                                - generic: Prelude
+                                - generic: 26 subscribers
+                          - generic [ref=f26e30]:
+                            - button "Share" [ref=f26e33] [cursor=pointer]
+                            - link "Watch on YouTube" [ref=f26e44] [cursor=pointer]:
+                              - /url: https://www.youtube.com/watch?v=IjfSA3kMQP0
+                              - generic [ref=f26e45]: Watch on
+            - text: last chapter
+            - paragraph [ref=f25e117]: "A link to a form, rather than a topic:"
+            - text: the Mid course Quiz
+            - note "Callout" [ref=f25e118]:
+              - generic [ref=f25e124]:
+                - paragraph [ref=f25e125]: You can put normal markdown content in here.
+                - list [ref=f25e126]:
+                  - listitem [ref=f25e127]: one
+                  - listitem [ref=f25e128]: two
+                  - listitem [ref=f25e129]: three
+          - button "Next" [ref=f25e132] [cursor=pointer]
+  - contentinfo [ref=f25e136]:
+    - generic [ref=f25e137]:
+      - paragraph [ref=f25e138]: © 2026 FirstClass
+      - navigation "Legal" [ref=f25e139]:
+        - link "Terms and Conditions" [ref=f25e140] [cursor=pointer]:
+          - /url: /accounts/legal/terms/
+        - link "Privacy Policy" [ref=f25e141] [cursor=pointer]:
+          - /url: /accounts/legal/privacy/
+  - generic [ref=f25e142] [cursor=pointer]: sacaa-compliance-assessment-controls-8-educator-attempt-status
+  - generic "Show toolbar" [ref=f25e144]: DJDT

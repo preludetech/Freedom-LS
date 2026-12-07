@@ -1,0 +1,228 @@
+- generic [active] [ref=f11e1]:
+  - banner [ref=f11e2]:
+    - link [ref=f11e3] [cursor=pointer]:
+      - /url: /
+      - img "FirstClass" [ref=f11e4]
+      - heading "FirstClass" [level=1] [ref=f11e5]
+    - navigation [ref=f11e6]:
+      - generic [ref=f11e7]:
+        - generic [ref=f11e8]:
+          - button "Messages" [ref=f11e9]
+          - status:
+            - generic [ref=f11e13]: Messages
+        - generic [ref=f11e14]:
+          - button "Notifications, none new" [ref=f11e15]
+          - status:
+            - generic [ref=f11e19]: Notifications, none new
+        - button "Open user menu for demodev@email.com" [ref=f11e21] [cursor=pointer]:
+          - generic [ref=f11e22]:
+            - generic [ref=f11e23]: Open user menu for demodev@email.com
+            - generic [aria-hidden] [ref=f11e24]: DE
+  - generic:
+    - status
+    - alert
+  - main [ref=f11e25]:
+    - generic [ref=f11e27]:
+      - dialog "Navigation" [ref=f11e28]:
+        - generic [ref=f11e30]:
+          - generic [ref=f11e31]:
+            - paragraph [ref=f11e32]: Organisation
+            - button "Switch organisation" [ref=f11e34] [cursor=pointer]:
+              - generic [aria-hidden] [ref=f11e35]: D
+              - generic "DemoDev" [ref=f11e36]
+          - navigation "Sections" [ref=f11e39]:
+            - heading "Teaching" [level=2] [ref=f11e40]
+            - list [ref=f11e41]:
+              - listitem [ref=f11e42]:
+                - link "Dashboard" [ref=f11e43] [cursor=pointer]:
+                  - /url: /educator/organisations/demodev/dashboard
+              - listitem [ref=f11e48]:
+                - link "Cohorts" [ref=f11e49] [cursor=pointer]:
+                  - /url: /educator/organisations/demodev/cohorts
+              - listitem [ref=f11e54]:
+                - link "Learners" [ref=f11e55] [cursor=pointer]:
+                  - /url: /educator/organisations/demodev/learners
+              - listitem [ref=f11e60]:
+                - link "Courses" [ref=f11e61] [cursor=pointer]:
+                  - /url: /educator/organisations/demodev/courses
+            - heading "Administration" [level=2] [ref=f11e66]
+            - list [ref=f11e67]:
+              - listitem [ref=f11e68]:
+                - link "Staff" [ref=f11e69] [cursor=pointer]:
+                  - /url: /educator/organisations/demodev/staff
+              - listitem [ref=f11e74]:
+                - link "Audit log" [ref=f11e75] [cursor=pointer]:
+                  - /url: /educator/organisations/demodev/audit-log
+          - generic [ref=f11e80]:
+            - generic [ref=f11e82]:
+              - generic [aria-hidden] [ref=f11e83]: DE
+              - generic [ref=f11e84]: demodev@email.com
+            - link "Account settings" [ref=f11e86] [cursor=pointer]:
+              - /url: /accounts/profile/
+      - generic [ref=f11e91]:
+        - navigation "Back" [ref=f11e93]:
+          - link "Back to Asha Spent" [ref=f11e94] [cursor=pointer]:
+            - /url: /educator/organisations/demodev/learners/e1525600-8539-44dd-baf8-40c951738907/__tabs/courses
+        - generic [ref=f11e98]:
+          - generic [ref=f11e102]:
+            - heading "Attempt status QA" [level=1] [ref=f11e105]
+            - paragraph [ref=f11e106]: Asha Spent · via Attempt status QA cohort
+          - generic [ref=f11e108]:
+            - generic [ref=f11e110]:
+              - heading "Progress" [level=2] [ref=f11e113]
+              - generic [ref=f11e115]:
+                - generic [ref=f11e116]:
+                  - generic [ref=f11e117]: In progress
+                  - generic [ref=f11e118]: Failed most recent quiz
+                  - generic [ref=f11e119]: No attempts left
+                  - generic [ref=f11e120]: No attempts left at Spent quiz.
+                - generic [ref=f11e121]:
+                  - generic [ref=f11e122]:
+                    - term [ref=f11e123]: Progress
+                    - definition [ref=f11e124]: 17%
+                  - generic [ref=f11e125]:
+                    - term [ref=f11e126]: Items completed
+                    - definition [ref=f11e127]: 1 of 6
+                  - generic [ref=f11e128]:
+                    - term [ref=f11e129]: Quizzes passed
+                    - definition [ref=f11e130]: 1 of 6
+                  - generic [ref=f11e131]:
+                    - term [ref=f11e132]: Last completed
+                    - definition [ref=f11e133]:
+                      - time [ref=f11e134]: 7 Dec 2026
+                    - definition [ref=f11e135]: Waiting quiz
+            - generic [ref=f11e137]:
+              - heading "Quiz results" [level=2] [ref=f11e140]
+              - generic [ref=f11e142]:
+                - region "Quizzes" [ref=f11e144]:
+                  - table [ref=f11e145]:
+                    - caption [ref=f11e146]: Quizzes
+                    - rowgroup [ref=f11e147]:
+                      - row [ref=f11e148]:
+                        - columnheader "Quiz" [ref=f11e149]
+                        - columnheader "Attempts" [ref=f11e150]
+                        - columnheader "Best" [ref=f11e151]
+                        - columnheader "Latest" [ref=f11e152]
+                        - columnheader "Pass mark" [ref=f11e153]
+                        - columnheader "Result" [ref=f11e154]
+                    - rowgroup [ref=f11e155]:
+                      - row [ref=f11e156]:
+                        - cell "Spent quiz Spent quiz" [ref=f11e157]:
+                          - generic [ref=f11e158]:
+                            - button "Spent quiz" [ref=f11e159]
+                            - generic [ref=f11e163]: Spent quiz
+                        - cell "3 of 3 used No attempts left" [ref=f11e164]:
+                          - generic [ref=f11e165]:
+                            - generic [ref=f11e166]: 3 of 3 used
+                            - generic [ref=f11e167]: No attempts left
+                        - cell "0%" [ref=f11e169]
+                        - cell [ref=f11e170]:
+                          - text: 0% ·
+                          - time [ref=f11e171]: 30 Nov 2026
+                        - cell "50%" [ref=f11e172]
+                        - cell "Failed" [ref=f11e173]
+                      - row [ref=f11e175]:
+                        - cell "Waiting quiz Waiting quiz" [ref=f11e176]:
+                          - generic [ref=f11e177]:
+                            - button "Waiting quiz" [ref=f11e178]
+                            - generic [ref=f11e182]: Waiting quiz
+                        - cell "1 of 3 used 2 left Next attempt opens 7 Dec 2026, 18:25" [ref=f11e183]:
+                          - generic [ref=f11e184]:
+                            - generic [ref=f11e185]: 1 of 3 used
+                            - generic [ref=f11e186]: 2 left
+                            - generic [ref=f11e187]:
+                              - text: Next attempt opens
+                              - time [ref=f11e188]:
+                                - generic [ref=f11e189]: 7 Dec 2026,
+                                - generic [ref=f11e190]: 18:25
+                        - cell "0%" [ref=f11e191]
+                        - cell [ref=f11e192]:
+                          - text: 0% ·
+                          - time [ref=f11e193]: 7 Dec 2026
+                        - cell "50%" [ref=f11e194]
+                        - cell "Failed" [ref=f11e195]
+                      - row [ref=f11e197]:
+                        - cell "Open quiz Open quiz" [ref=f11e198]:
+                          - generic [ref=f11e199]:
+                            - button "Open quiz" [ref=f11e200]
+                            - generic [ref=f11e204]: Open quiz
+                        - cell "2 of 3 used 1 left" [ref=f11e205]:
+                          - generic [ref=f11e206]:
+                            - generic [ref=f11e207]: 2 of 3 used
+                            - generic [ref=f11e208]: 1 left
+                        - cell "0%" [ref=f11e209]
+                        - cell [ref=f11e210]:
+                          - text: 0% ·
+                          - time [ref=f11e211]: 3 Dec 2026
+                        - cell "50%" [ref=f11e212]
+                        - cell "Failed" [ref=f11e213]
+                      - row [ref=f11e215]:
+                        - cell "Wait-only quiz Wait-only quiz" [ref=f11e216]:
+                          - generic [ref=f11e217]:
+                            - button "Wait-only quiz" [ref=f11e218]
+                            - generic [ref=f11e222]: Wait-only quiz
+                        - cell "1 Next attempt opens 7 Dec 2026, 18:25" [ref=f11e223]:
+                          - generic [ref=f11e224]:
+                            - generic [ref=f11e225]: "1"
+                            - generic [ref=f11e226]:
+                              - text: Next attempt opens
+                              - time [ref=f11e227]:
+                                - generic [ref=f11e228]: 7 Dec 2026,
+                                - generic [ref=f11e229]: 18:25
+                        - cell "0%" [ref=f11e230]
+                        - cell [ref=f11e231]:
+                          - text: 0% ·
+                          - time [ref=f11e232]: 7 Dec 2026
+                        - cell "50%" [ref=f11e233]
+                        - cell "Failed" [ref=f11e234]
+                      - row [ref=f11e236]:
+                        - cell "Unlimited quiz Unlimited quiz" [ref=f11e237]:
+                          - generic [ref=f11e238]:
+                            - button "Unlimited quiz" [ref=f11e239]
+                            - generic [ref=f11e243]: Unlimited quiz
+                        - cell "2" [ref=f11e244]
+                        - cell "0%" [ref=f11e247]
+                        - cell [ref=f11e248]:
+                          - text: 0% ·
+                          - time [ref=f11e249]: 5 Dec 2026
+                        - cell "50%" [ref=f11e250]
+                        - cell "Failed" [ref=f11e251]
+                      - row [ref=f11e253]:
+                        - cell "Passed on last quiz Passed on last quiz" [ref=f11e254]:
+                          - generic [ref=f11e255]:
+                            - button "Passed on last quiz" [ref=f11e256]
+                            - generic [ref=f11e260]: Passed on last quiz
+                        - cell "1 of 1 used" [ref=f11e261]
+                        - cell "100%" [ref=f11e264]
+                        - cell [ref=f11e265]:
+                          - text: 100% ·
+                          - time [ref=f11e266]: 1 Dec 2026
+                        - cell "50%" [ref=f11e267]
+                        - cell "Passed" [ref=f11e268]
+                - paragraph [ref=f11e271]: 6 quizzes
+            - generic [ref=f11e273]:
+              - heading "Completed items" [level=2] [ref=f11e276]
+              - generic [ref=f11e278]:
+                - region "Completed items" [ref=f11e280]:
+                  - table [ref=f11e281]:
+                    - caption [ref=f11e282]: Completed items
+                    - rowgroup [ref=f11e283]:
+                      - row [ref=f11e284]:
+                        - columnheader "Item" [ref=f11e285]
+                        - columnheader "Completed" [ref=f11e286]
+                    - rowgroup [ref=f11e287]:
+                      - row [ref=f11e288]:
+                        - cell "Passed on last quiz" [ref=f11e289]
+                        - cell [ref=f11e290]:
+                          - time [ref=f11e291]: 1 Dec 2026
+                - paragraph [ref=f11e293]: 1 completed item
+  - contentinfo [ref=f11e296]:
+    - generic [ref=f11e297]:
+      - paragraph [ref=f11e298]: © 2026 FirstClass
+      - navigation "Legal" [ref=f11e299]:
+        - link "Terms and Conditions" [ref=f11e300] [cursor=pointer]:
+          - /url: /accounts/legal/terms/
+        - link "Privacy Policy" [ref=f11e301] [cursor=pointer]:
+          - /url: /accounts/legal/privacy/
+  - generic [ref=f11e302] [cursor=pointer]: sacaa-compliance-assessment-controls-8-educator-attempt-status
+  - generic "Show toolbar" [ref=f11e304]: DJDT

@@ -1,0 +1,97 @@
+- generic [active] [ref=f3e1]:
+  - banner [ref=f3e2]:
+    - link [ref=f3e3] [cursor=pointer]:
+      - /url: /
+      - img "FirstClass" [ref=f3e4]
+      - heading "FirstClass" [level=1] [ref=f3e5]
+    - navigation [ref=f3e6]:
+      - generic [ref=f3e7]:
+        - generic [ref=f3e8]:
+          - button "Messages" [ref=f3e9]
+          - status:
+            - generic [ref=f3e13]: Messages
+        - generic [ref=f3e14]:
+          - button "Notifications, none new" [ref=f3e15]
+          - status:
+            - generic [ref=f3e19]: Notifications, none new
+        - button "Open user menu for demodev@email.com" [ref=f3e21] [cursor=pointer]:
+          - generic [ref=f3e22]:
+            - generic [ref=f3e23]: Open user menu for demodev@email.com
+            - generic [aria-hidden] [ref=f3e24]: DE
+  - generic:
+    - status
+    - alert
+  - main [ref=f3e25]:
+    - generic [ref=f3e27]:
+      - dialog "Navigation" [ref=f3e28]:
+        - generic [ref=f3e30]:
+          - generic [ref=f3e31]:
+            - paragraph [ref=f3e32]: Organisation
+            - button "Switch organisation" [ref=f3e34] [cursor=pointer]:
+              - generic [aria-hidden] [ref=f3e35]: D
+              - generic "DemoDev" [ref=f3e36]
+          - navigation "Sections" [ref=f3e39]:
+            - heading "Teaching" [level=2] [ref=f3e40]
+            - list [ref=f3e41]:
+              - listitem [ref=f3e42]:
+                - link "Dashboard" [ref=f3e43] [cursor=pointer]:
+                  - /url: /educator/organisations/demodev/dashboard
+              - listitem [ref=f3e48]:
+                - link "Cohorts" [ref=f3e49] [cursor=pointer]:
+                  - /url: /educator/organisations/demodev/cohorts
+              - listitem [ref=f3e54]:
+                - link "Learners" [ref=f3e55] [cursor=pointer]:
+                  - /url: /educator/organisations/demodev/learners
+              - listitem [ref=f3e60]:
+                - link "Courses" [ref=f3e61] [cursor=pointer]:
+                  - /url: /educator/organisations/demodev/courses
+            - heading "Administration" [level=2] [ref=f3e66]
+            - list [ref=f3e67]:
+              - listitem [ref=f3e68]:
+                - link "Staff" [ref=f3e69] [cursor=pointer]:
+                  - /url: /educator/organisations/demodev/staff
+              - listitem [ref=f3e74]:
+                - link "Audit log" [ref=f3e75] [cursor=pointer]:
+                  - /url: /educator/organisations/demodev/audit-log
+          - generic [ref=f3e80]:
+            - generic [ref=f3e82]:
+              - generic [aria-hidden] [ref=f3e83]: DE
+              - generic [ref=f3e84]: demodev@email.com
+            - link "Account settings" [ref=f3e86] [cursor=pointer]:
+              - /url: /accounts/profile/
+      - generic [ref=f3e92]:
+        - heading "Dashboard" [level=1] [ref=f3e98]
+        - generic [ref=f3e102]:
+          - generic [ref=f3e103]:
+            - link "53 learners" [ref=f3e104] [cursor=pointer]:
+              - /url: /educator/organisations/demodev/learners
+              - generic [ref=f3e105]:
+                - term [ref=f3e106]: Learners
+                - definition [ref=f3e107]: "53"
+                - definition [ref=f3e108]: Across 3 cohorts
+            - link "3 cohorts" [ref=f3e109] [cursor=pointer]:
+              - /url: /educator/organisations/demodev/cohorts
+              - generic [ref=f3e110]:
+                - term [ref=f3e111]: Cohorts
+                - definition [ref=f3e112]: "3"
+            - generic [ref=f3e113]:
+              - term [ref=f3e114]: Average progress
+              - definition [ref=f3e115]
+            - generic [ref=f3e118]:
+              - term [ref=f3e119]: Learners needing attention
+              - definition [ref=f3e120]
+          - generic [ref=f3e124]:
+            - region [ref=f3e125]:
+              - heading "Needs attention" [level=2] [ref=f3e128]
+            - region [ref=f3e136]:
+              - heading "Cohort progress" [level=2] [ref=f3e139]
+  - contentinfo [ref=f3e149]:
+    - generic [ref=f3e150]:
+      - paragraph [ref=f3e151]: © 2026 FirstClass
+      - navigation "Legal" [ref=f3e152]:
+        - link "Terms and Conditions" [ref=f3e153] [cursor=pointer]:
+          - /url: /accounts/legal/terms/
+        - link "Privacy Policy" [ref=f3e154] [cursor=pointer]:
+          - /url: /accounts/legal/privacy/
+  - generic [ref=f3e155] [cursor=pointer]: sacaa-compliance-assessment-controls-8-educator-attempt-status
+  - generic "Show toolbar" [ref=f3e157]: DJDT

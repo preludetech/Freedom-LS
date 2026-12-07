@@ -1,0 +1,116 @@
+- generic [active] [ref=f18e1]:
+  - banner [ref=f18e2]:
+    - link [ref=f18e3] [cursor=pointer]:
+      - /url: /
+      - img "FirstClass" [ref=f18e4]
+      - heading "FirstClass" [level=1] [ref=f18e5]
+    - navigation [ref=f18e6]:
+      - generic [ref=f18e7]:
+        - generic [ref=f18e8]:
+          - button "Messages" [ref=f18e9]
+          - status:
+            - generic [ref=f18e13]: Messages
+        - generic [ref=f18e14]:
+          - button "Notifications, none new" [ref=f18e15]
+          - status:
+            - generic [ref=f18e19]: Notifications, none new
+        - button "Open user menu for demodev@email.com" [ref=f18e21] [cursor=pointer]:
+          - generic [ref=f18e22]:
+            - generic [ref=f18e23]: Open user menu for demodev@email.com
+            - generic [aria-hidden] [ref=f18e24]: DE
+  - generic:
+    - status
+    - alert
+  - main [ref=f18e25]:
+    - generic [ref=f18e27]:
+      - dialog "Navigation" [ref=f18e28]:
+        - generic [ref=f18e30]:
+          - generic [ref=f18e31]:
+            - paragraph [ref=f18e32]: Organisation
+            - button "Switch organisation" [ref=f18e34] [cursor=pointer]:
+              - generic [aria-hidden] [ref=f18e35]: D
+              - generic "DemoDev" [ref=f18e36]
+          - navigation "Sections" [ref=f18e39]:
+            - heading "Teaching" [level=2] [ref=f18e40]
+            - list [ref=f18e41]:
+              - listitem [ref=f18e42]:
+                - link "Dashboard" [ref=f18e43] [cursor=pointer]:
+                  - /url: /educator/organisations/demodev/dashboard
+              - listitem [ref=f18e48]:
+                - link "Cohorts" [ref=f18e49] [cursor=pointer]:
+                  - /url: /educator/organisations/demodev/cohorts
+              - listitem [ref=f18e54]:
+                - link "Learners" [ref=f18e55] [cursor=pointer]:
+                  - /url: /educator/organisations/demodev/learners
+              - listitem [ref=f18e60]:
+                - link "Courses" [ref=f18e61] [cursor=pointer]:
+                  - /url: /educator/organisations/demodev/courses
+            - heading "Administration" [level=2] [ref=f18e66]
+            - list [ref=f18e67]:
+              - listitem [ref=f18e68]:
+                - link "Staff" [ref=f18e69] [cursor=pointer]:
+                  - /url: /educator/organisations/demodev/staff
+              - listitem [ref=f18e74]:
+                - link "Audit log" [ref=f18e75] [cursor=pointer]:
+                  - /url: /educator/organisations/demodev/audit-log
+          - generic [ref=f18e80]:
+            - generic [ref=f18e82]:
+              - generic [aria-hidden] [ref=f18e83]: DE
+              - generic [ref=f18e84]: demodev@email.com
+            - link "Account settings" [ref=f18e86] [cursor=pointer]:
+              - /url: /accounts/profile/
+      - generic [ref=f18e91]:
+        - navigation "Back" [ref=f18e93]:
+          - link "Back to Attempt status QA" [ref=f18e94] [cursor=pointer]:
+            - /url: /educator/organisations/demodev/learner-courses/258caf16-d57f-490d-a21b-26c50bb6233a
+        - generic [ref=f18e98]:
+          - generic [ref=f18e101]:
+            - generic [ref=f18e102]:
+              - heading "Spent quiz, attempt 1" [level=1] [ref=f18e105]
+              - paragraph [ref=f18e106]: Asha Spent · Attempt status QA
+            - generic [ref=f18e108]:
+              - generic [ref=f18e109]:
+                - term [ref=f18e110]: Score
+                - definition [ref=f18e111]: 0/2
+              - generic [ref=f18e112]:
+                - term [ref=f18e113]: Percentage
+                - definition [ref=f18e114]: 0%
+              - generic [ref=f18e115]:
+                - term [ref=f18e116]: Result
+                - definition [ref=f18e117]: Failed
+          - generic [ref=f18e119]:
+            - generic [ref=f18e121]:
+              - heading "Summary" [level=2] [ref=f18e124]
+              - generic [ref=f18e126]:
+                - generic [ref=f18e127]:
+                  - term [ref=f18e128]: Started
+                  - definition [ref=f18e129]:
+                    - time [ref=f18e130]:
+                      - generic [ref=f18e131]: 28 Nov 2026,
+                      - generic [ref=f18e132]: 06:16
+                - generic [ref=f18e133]:
+                  - term [ref=f18e134]: Completed
+                  - definition [ref=f18e135]:
+                    - time [ref=f18e136]:
+                      - generic [ref=f18e137]: 28 Nov 2026,
+                      - generic [ref=f18e138]: 06:25
+                - generic [ref=f18e139]:
+                  - term [ref=f18e140]: Completion reason
+                  - definition [ref=f18e141]: Learner submitted
+                - generic [ref=f18e142]:
+                  - term [ref=f18e143]: Pass mark (current setting)
+                  - definition [ref=f18e144]: 50%
+                - generic [ref=f18e145]:
+                  - term [ref=f18e146]: Attempts (current standing)
+                  - definition [ref=f18e147]: 3 of 3 used, no attempts left
+            - heading "Paper" [level=2] [ref=f18e152]
+  - contentinfo [ref=f18e167]:
+    - generic [ref=f18e168]:
+      - paragraph [ref=f18e169]: © 2026 FirstClass
+      - navigation "Legal" [ref=f18e170]:
+        - link "Terms and Conditions" [ref=f18e171] [cursor=pointer]:
+          - /url: /accounts/legal/terms/
+        - link "Privacy Policy" [ref=f18e172] [cursor=pointer]:
+          - /url: /accounts/legal/privacy/
+  - generic [ref=f18e173] [cursor=pointer]: sacaa-compliance-assessment-controls-8-educator-attempt-status
+  - generic "Show toolbar" [ref=f18e175]: DJDT

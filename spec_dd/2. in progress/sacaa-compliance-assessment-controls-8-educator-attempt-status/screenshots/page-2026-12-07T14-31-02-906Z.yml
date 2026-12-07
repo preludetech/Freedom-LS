@@ -1,0 +1,82 @@
+- generic [active] [ref=f25e1]:
+  - banner [ref=f25e2]:
+    - link [ref=f25e3] [cursor=pointer]:
+      - /url: /
+      - img "FirstClass" [ref=f25e4]
+      - heading "FirstClass" [level=1] [ref=f25e5]
+    - navigation [ref=f25e6]:
+      - generic [ref=f25e7]:
+        - generic [ref=f25e8]:
+          - button "Notifications, none new" [ref=f25e9]
+          - status:
+            - generic [ref=f25e13]: Notifications, none new
+        - button "Open user menu for demodev_s20" [ref=f25e15] [cursor=pointer]:
+          - generic [ref=f25e16]:
+            - generic [ref=f25e17]: Open user menu for demodev_s20
+            - generic [aria-hidden] [ref=f25e18]: DE
+  - generic:
+    - status
+    - alert
+  - main [ref=f25e19]:
+    - generic [ref=f25e21]:
+      - dialog "Course outline" [ref=f25e22]:
+        - generic [ref=f25e145]:
+          - generic [ref=f25e146]:
+            - paragraph [ref=f25e147]: Course outline
+            - paragraph [ref=f25e148]: Functionality Demo - show end with Quiz
+            - generic [ref=f25e150]:
+              - progressbar "Progress for Functionality Demo - show end with Quiz" [ref=f25e151]: 25%
+              - generic [ref=f25e152]: 25% complete
+          - navigation "Course outline" [ref=f25e153]:
+            - list [ref=f25e154]:
+              - listitem [ref=f25e155]:
+                - generic [ref=f25e156]:
+                  - generic [ref=f25e157]: "1."
+                  - generic [ref=f25e158]: Completed
+                  - link "Content title 2 - Before Quiz" [ref=f25e163] [cursor=pointer]:
+                    - /url: /courses/functionality-demo-show-end-with-quiz/1/
+              - listitem [ref=f25e164]:
+                - generic [ref=f25e165]:
+                  - generic [ref=f25e166]: "2."
+                  - generic [ref=f25e167]: Not started
+                  - generic [ref=f25e171]: Mid course Quiz
+              - listitem [ref=f25e172]:
+                - generic [ref=f25e173]:
+                  - generic [ref=f25e174]: "3."
+                  - generic [ref=f25e175]: Locked
+                  - generic [ref=f25e179]: Content title 4 - After quiz
+              - listitem [ref=f25e180]:
+                - generic [ref=f25e181]:
+                  - generic [ref=f25e182]: "4."
+                  - generic [ref=f25e183]: Locked
+                  - generic [ref=f25e187]: End course Quiz
+      - generic [ref=f25e188]:
+        - navigation "Breadcrumb" [ref=f25e193]:
+          - list [ref=f25e194]:
+            - listitem [ref=f25e195]:
+              - link "Functionality Demo - show end with Quiz" [ref=f25e196] [cursor=pointer]:
+                - /url: /courses/functionality-demo-show-end-with-quiz/detail/
+            - listitem [ref=f25e197]:
+              - generic [aria-hidden] [ref=f25e198]: ">"
+              - generic "Mid course Quiz" [ref=f25e199]
+        - generic [ref=f25e201]:
+          - heading "Mid course Quiz" [level=1] [ref=f25e206]
+          - generic [ref=f25e207]:
+            - generic [ref=f25e208]: 6 questions
+            - generic [ref=f25e211]: 2 pages
+          - paragraph [ref=f25e214]: "Attempts: 0 of 3 used, 3 left."
+          - generic [ref=f25e215]:
+            - link "Previous" [ref=f25e217] [cursor=pointer]:
+              - /url: /courses/functionality-demo-show-end-with-quiz/1/
+            - link "Start Form" [ref=f25e221] [cursor=pointer]:
+              - /url: /courses/functionality-demo-show-end-with-quiz/2/start_form
+  - contentinfo [ref=f25e136]:
+    - generic [ref=f25e137]:
+      - paragraph [ref=f25e138]: © 2026 FirstClass
+      - navigation "Legal" [ref=f25e139]:
+        - link "Terms and Conditions" [ref=f25e140] [cursor=pointer]:
+          - /url: /accounts/legal/terms/
+        - link "Privacy Policy" [ref=f25e141] [cursor=pointer]:
+          - /url: /accounts/legal/privacy/
+  - generic [ref=f25e142] [cursor=pointer]: sacaa-compliance-assessment-controls-8-educator-attempt-status
+  - generic "Show toolbar" [ref=f25e144]: DJDT

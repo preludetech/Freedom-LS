@@ -1,0 +1,368 @@
+- generic [active] [ref=f18e1]:
+  - banner [ref=f18e2]:
+    - link [ref=f18e3] [cursor=pointer]:
+      - /url: /
+      - img "FirstClass" [ref=f18e4]
+    - navigation [ref=f18e5]:
+      - generic [ref=f18e6]:
+        - generic [ref=f18e7]:
+          - button "Messages, none unread" [ref=f18e106]
+          - status:
+            - generic [ref=f18e107]: Messages, none unread
+        - generic [ref=f18e13]:
+          - button "Notifications, none new" [ref=f18e14]
+          - status:
+            - generic [ref=f18e18]: Notifications, none new
+        - button "Open user menu for demodev@email.com" [ref=f18e20] [cursor=pointer]:
+          - generic [ref=f18e21]:
+            - generic [ref=f18e22]: Open user menu for demodev@email.com
+            - generic [aria-hidden] [ref=f18e23]: DE
+  - generic:
+    - status
+    - alert
+  - main [ref=f18e24]:
+    - generic [ref=f18e27]:
+      - navigation "Back" [ref=f18e29]:
+        - link "Cohorts" [ref=f18e30] [cursor=pointer]:
+          - /url: /educator/organisations/demodev/cohorts
+      - generic [ref=f18e34]:
+        - generic [ref=f18e36]:
+          - generic [ref=f18e39]:
+            - button "Open navigation panel" [ref=f18e40] [cursor=pointer]
+            - heading "Attempt status QA cohort" [level=1] [ref=f18e44]
+          - navigation "Cohort sections" [ref=f18e45]:
+            - list [ref=f18e46]:
+              - listitem [ref=f18e47]:
+                - link "Overview" [ref=f18e48] [cursor=pointer]:
+                  - /url: /educator/organisations/demodev/cohorts/3389ec87-1bae-48f1-9518-7c8213f92479/__tabs/overview
+              - listitem [ref=f18e49]:
+                - link "Learners 3" [ref=f18e50] [cursor=pointer]:
+                  - /url: /educator/organisations/demodev/cohorts/3389ec87-1bae-48f1-9518-7c8213f92479/__tabs/learners
+                  - text: Learners
+                  - generic [ref=f18e51]: "3"
+              - listitem [ref=f18e52]:
+                - link "Courses 1" [ref=f18e53] [cursor=pointer]:
+                  - /url: /educator/organisations/demodev/cohorts/3389ec87-1bae-48f1-9518-7c8213f92479/__tabs/courses
+                  - text: Courses
+                  - generic [ref=f18e54]: "1"
+              - listitem [ref=f18e55]:
+                - link "Report" [ref=f18e56] [cursor=pointer]:
+                  - /url: /educator/organisations/demodev/cohorts/3389ec87-1bae-48f1-9518-7c8213f92479/__tabs/report
+              - listitem [ref=f18e57]:
+                - link "Settings" [ref=f18e58] [cursor=pointer]:
+                  - /url: /educator/organisations/demodev/cohorts/3389ec87-1bae-48f1-9518-7c8213f92479/__tabs/settings
+              - listitem [ref=f18e59]:
+                - link "History" [ref=f18e60] [cursor=pointer]:
+                  - /url: /educator/organisations/demodev/cohorts/3389ec87-1bae-48f1-9518-7c8213f92479/__tabs/history
+        - generic [ref=f18e64]:
+          - generic [ref=f18e66]:
+            - generic [ref=f18e67]:
+              - heading "Downloads" [level=2] [ref=f18e69]
+              - button "Generate report" [ref=f18e72] [cursor=pointer]
+            - paragraph [ref=f18e77]: No reports yet.
+          - generic [ref=f18e79]:
+            - heading "Cohort report" [level=2] [ref=f18e82]
+            - generic [ref=f18e109]:
+              - generic [ref=f18e110]:
+                - paragraph [ref=f18e111]:
+                  - text: Figures as of
+                  - time [ref=f18e112]:
+                    - generic [ref=f18e113]: 7 Dec 2026,
+                    - generic [ref=f18e114]: 14:27
+                - button "Refresh" [ref=f18e115] [cursor=pointer]
+              - region [ref=f18e116]:
+                - heading "Cohort at a glance" [level=3] [ref=f18e117]
+                - generic [ref=f18e118]:
+                  - generic [ref=f18e119]:
+                    - term [ref=f18e120]: Learners in cohort
+                    - definition [ref=f18e121]: "3"
+                  - generic [ref=f18e122]:
+                    - term [ref=f18e123]: Median completion
+                    - definition [ref=f18e124]: 17%
+                  - generic [ref=f18e125]:
+                    - term [ref=f18e126]: Not started
+                    - definition [ref=f18e127]: "1"
+                  - generic [ref=f18e128]:
+                    - term [ref=f18e129]: Completed everything
+                    - definition [ref=f18e130]: "0"
+              - region [ref=f18e131]:
+                - heading "Learners needing attention" [level=3] [ref=f18e132]
+                - list [ref=f18e133]:
+                  - listitem [ref=f18e134]:
+                    - generic [ref=f18e135]:
+                      - link "Cara Waiting" [ref=f18e140] [cursor=pointer]:
+                        - /url: /educator/organisations/demodev/learners/035f215a-705b-4b14-a872-e468177feae7
+                        - generic [ref=f18e141]:
+                          - generic [aria-hidden] [ref=f18e142]: CW
+                          - generic [ref=f18e143]: Cara Waiting
+                      - generic [ref=f18e146]:
+                        - generic [ref=f18e147]: Not started
+                        - generic [ref=f18e148]: Failed most recent quiz
+                  - listitem [ref=f18e152]:
+                    - generic [ref=f18e153]:
+                      - link "Asha Spent" [ref=f18e158] [cursor=pointer]:
+                        - /url: /educator/organisations/demodev/learners/fdf364d6-94ab-4368-80f4-0613ee2d5ffc
+                        - generic [ref=f18e159]:
+                          - generic [aria-hidden] [ref=f18e160]: AS
+                          - generic [ref=f18e161]: Asha Spent
+                      - generic [ref=f18e164]:
+                        - generic [ref=f18e165]: In progress
+                        - generic [ref=f18e166]: Failed most recent quiz
+                        - generic [ref=f18e167]: No attempts left
+                        - generic [ref=f18e168]: No attempts left at Spent quiz.
+              - region [ref=f18e172]:
+                - heading "Summary of learner progress" [level=3] [ref=f18e173]
+                - region [ref=f18e175]:
+                  - heading "Attempt status QA" [level=4] [ref=f18e176]
+                  - region "Attempt status QA" [ref=f18e177]:
+                    - table [ref=f18e178]:
+                      - caption [ref=f18e179]: Attempt status QA
+                      - rowgroup [ref=f18e180]:
+                        - row [ref=f18e181]:
+                          - columnheader "Learner" [ref=f18e182]
+                          - columnheader "Status" [ref=f18e183]
+                          - columnheader "Completion" [ref=f18e184]
+                          - columnheader "Last item completed" [ref=f18e185]
+                          - columnheader "When" [ref=f18e186]
+                          - columnheader "SQ" [ref=f18e187]
+                          - columnheader "WQ" [ref=f18e188]
+                          - columnheader "OQ" [ref=f18e189]
+                          - columnheader "POLQ" [ref=f18e190]
+                          - columnheader "WQ-2" [ref=f18e191]
+                          - columnheader "UQ" [ref=f18e192]
+                      - rowgroup [ref=f18e193]:
+                        - row [ref=f18e194]:
+                          - rowheader [ref=f18e195]:
+                            - link "Ben Clear" [ref=f18e198] [cursor=pointer]:
+                              - /url: /educator/organisations/demodev/learners/eb81fe10-f3c9-4612-846b-e6c26b01f894
+                              - generic [ref=f18e199]:
+                                - generic [aria-hidden] [ref=f18e200]: BC
+                                - generic [ref=f18e201]: Ben Clear
+                          - cell "In progress" [ref=f18e203]
+                          - cell "17 17% 1 of 6 items" [ref=f18e205]:
+                            - generic [ref=f18e206]:
+                              - progressbar "Ben Clear completion" [ref=f18e207]: 17%
+                              - generic [ref=f18e208]: 17%
+                            - text: 1 of 6 items
+                          - cell "Open quiz" [ref=f18e209]
+                          - cell [ref=f18e210]:
+                            - time [ref=f18e211]: 6 Dec 2026
+                          - cell "Not attempted" [ref=f18e212]: —
+                          - cell "Not attempted" [ref=f18e214]: —
+                          - cell "100% Passed ×1" [ref=f18e216]:
+                            - text: 100%
+                            - generic [ref=f18e217]: Passed
+                            - text: ×1
+                          - cell "Not attempted" [ref=f18e218]: —
+                          - cell "Not attempted" [ref=f18e220]: —
+                          - cell "Not attempted" [ref=f18e222]: —
+                        - row [ref=f18e224]:
+                          - rowheader [ref=f18e225]:
+                            - link "Asha Spent" [ref=f18e228] [cursor=pointer]:
+                              - /url: /educator/organisations/demodev/learners/fdf364d6-94ab-4368-80f4-0613ee2d5ffc
+                              - generic [ref=f18e229]:
+                                - generic [aria-hidden] [ref=f18e230]: AS
+                                - generic [ref=f18e231]: Asha Spent
+                          - cell "In progress" [ref=f18e233]
+                          - cell "17 17% 1 of 6 items" [ref=f18e235]:
+                            - generic [ref=f18e236]:
+                              - progressbar "Asha Spent completion" [ref=f18e237]: 17%
+                              - generic [ref=f18e238]: 17%
+                            - text: 1 of 6 items
+                          - cell "Waiting quiz" [ref=f18e239]
+                          - cell [ref=f18e240]:
+                            - time [ref=f18e241]: 7 Dec 2026
+                          - cell "0% Failed ×3" [ref=f18e242]:
+                            - text: 0%
+                            - generic [ref=f18e243]: Failed
+                            - text: ×3
+                          - cell "0% Failed ×1" [ref=f18e244]:
+                            - text: 0%
+                            - generic [ref=f18e245]: Failed
+                            - text: ×1
+                          - cell "0% Failed ×2" [ref=f18e246]:
+                            - text: 0%
+                            - generic [ref=f18e247]: Failed
+                            - text: ×2
+                          - cell "100% Passed ×1" [ref=f18e248]:
+                            - text: 100%
+                            - generic [ref=f18e249]: Passed
+                            - text: ×1
+                          - cell "0% Failed ×1" [ref=f18e250]:
+                            - text: 0%
+                            - generic [ref=f18e251]: Failed
+                            - text: ×1
+                          - cell "0% Failed ×2" [ref=f18e252]:
+                            - text: 0%
+                            - generic [ref=f18e253]: Failed
+                            - text: ×2
+                        - row [ref=f18e254]:
+                          - rowheader [ref=f18e255]:
+                            - link "Cara Waiting" [ref=f18e258] [cursor=pointer]:
+                              - /url: /educator/organisations/demodev/learners/035f215a-705b-4b14-a872-e468177feae7
+                              - generic [ref=f18e259]:
+                                - generic [aria-hidden] [ref=f18e260]: CW
+                                - generic [ref=f18e261]: Cara Waiting
+                          - cell "Not started" [ref=f18e263]
+                          - cell "0 0% 0 of 6 items" [ref=f18e265]:
+                            - generic [ref=f18e266]:
+                              - progressbar "Cara Waiting completion" [ref=f18e267]: 0%
+                              - generic [ref=f18e268]: 0%
+                            - text: 0 of 6 items
+                          - cell "Waiting quiz" [ref=f18e269]
+                          - cell [ref=f18e270]:
+                            - time [ref=f18e271]: 7 Dec 2026
+                          - cell "Not attempted" [ref=f18e272]: —
+                          - cell "0% Failed ×1" [ref=f18e274]:
+                            - text: 0%
+                            - generic [ref=f18e275]: Failed
+                            - text: ×1
+                          - cell "Not attempted" [ref=f18e276]: —
+                          - cell "Not attempted" [ref=f18e278]: —
+                          - cell "Not attempted" [ref=f18e280]: —
+                          - cell "Not attempted" [ref=f18e282]: —
+                  - paragraph [ref=f18e284]: SQ = Spent quiz · WQ = Waiting quiz · OQ = Open quiz · POLQ = Passed on last quiz · WQ-2 = Wait-only quiz · UQ = Unlimited quiz
+                  - paragraph [ref=f18e285]: Score is the latest attempt · ×n is the number of attempts · quiz columns follow course order.
+              - region [ref=f18e286]:
+                - heading "Quiz confusions across the cohort" [level=3] [ref=f18e287]
+                - generic [ref=f18e288]:
+                  - region [ref=f18e289]:
+                    - heading "Spent quiz" [level=4] [ref=f18e290]
+                    - region "Spent quiz" [ref=f18e291]:
+                      - table [ref=f18e292]:
+                        - caption [ref=f18e293]: Spent quiz
+                        - rowgroup [ref=f18e294]:
+                          - row [ref=f18e295]:
+                            - columnheader "Q" [ref=f18e296]
+                            - columnheader "Question and correct answer" [ref=f18e297]
+                            - columnheader "Incorrect answers chosen" [ref=f18e298]
+                            - columnheader "Got it wrong" [ref=f18e299]
+                        - rowgroup [ref=f18e300]:
+                          - row [ref=f18e301]:
+                            - cell "Q1" [ref=f18e302]
+                            - cell "Which instrument shows the aircraft's altitude? Altimeter" [ref=f18e303]:
+                              - text: Which instrument shows the aircraft's altitude?
+                              - generic [ref=f18e304]: Altimeter
+                            - cell "Airspeed indicator ×1" [ref=f18e306]
+                            - cell "1 of 1 learner" [ref=f18e309]
+                          - row [ref=f18e310]:
+                            - cell "Q2" [ref=f18e311]
+                            - cell "Which squawk code signals a radio failure? 7600" [ref=f18e312]:
+                              - text: Which squawk code signals a radio failure?
+                              - generic [ref=f18e313]: "7600"
+                            - cell "7700 ×1" [ref=f18e315]
+                            - cell "1 of 1 learner" [ref=f18e318]
+                  - region [ref=f18e319]:
+                    - heading "Waiting quiz" [level=4] [ref=f18e320]
+                    - region "Waiting quiz" [ref=f18e321]:
+                      - table [ref=f18e322]:
+                        - caption [ref=f18e323]: Waiting quiz
+                        - rowgroup [ref=f18e324]:
+                          - row [ref=f18e325]:
+                            - columnheader "Q" [ref=f18e326]
+                            - columnheader "Question and correct answer" [ref=f18e327]
+                            - columnheader "Incorrect answers chosen" [ref=f18e328]
+                            - columnheader "Got it wrong" [ref=f18e329]
+                        - rowgroup [ref=f18e330]:
+                          - row [ref=f18e331]:
+                            - cell "Q1" [ref=f18e332]
+                            - cell "Which instrument shows the aircraft's altitude? Altimeter" [ref=f18e333]:
+                              - text: Which instrument shows the aircraft's altitude?
+                              - generic [ref=f18e334]: Altimeter
+                            - cell "Airspeed indicator ×2" [ref=f18e336]
+                            - cell "2 of 2 learners" [ref=f18e339]
+                          - row [ref=f18e340]:
+                            - cell "Q2" [ref=f18e341]
+                            - cell "Which squawk code signals a radio failure? 7600" [ref=f18e342]:
+                              - text: Which squawk code signals a radio failure?
+                              - generic [ref=f18e343]: "7600"
+                            - cell "7700 ×2" [ref=f18e345]
+                            - cell "2 of 2 learners" [ref=f18e348]
+                  - region [ref=f18e349]:
+                    - heading "Open quiz" [level=4] [ref=f18e350]
+                    - region "Open quiz" [ref=f18e351]:
+                      - table [ref=f18e352]:
+                        - caption [ref=f18e353]: Open quiz
+                        - rowgroup [ref=f18e354]:
+                          - row [ref=f18e355]:
+                            - columnheader "Q" [ref=f18e356]
+                            - columnheader "Question and correct answer" [ref=f18e357]
+                            - columnheader "Incorrect answers chosen" [ref=f18e358]
+                            - columnheader "Got it wrong" [ref=f18e359]
+                        - rowgroup [ref=f18e360]:
+                          - row [ref=f18e361]:
+                            - cell "Q1" [ref=f18e362]
+                            - cell "Which instrument shows the aircraft's altitude? Altimeter" [ref=f18e363]:
+                              - text: Which instrument shows the aircraft's altitude?
+                              - generic [ref=f18e364]: Altimeter
+                            - cell "Airspeed indicator ×1" [ref=f18e366]
+                            - cell "1 of 2 learners" [ref=f18e369]
+                          - row [ref=f18e370]:
+                            - cell "Q2" [ref=f18e371]
+                            - cell "Which squawk code signals a radio failure? 7600" [ref=f18e372]:
+                              - text: Which squawk code signals a radio failure?
+                              - generic [ref=f18e373]: "7600"
+                            - cell "7700 ×1" [ref=f18e375]
+                            - cell "1 of 2 learners" [ref=f18e378]
+                  - region [ref=f18e379]:
+                    - heading "Wait-only quiz" [level=4] [ref=f18e380]
+                    - region "Wait-only quiz" [ref=f18e381]:
+                      - table [ref=f18e382]:
+                        - caption [ref=f18e383]: Wait-only quiz
+                        - rowgroup [ref=f18e384]:
+                          - row [ref=f18e385]:
+                            - columnheader "Q" [ref=f18e386]
+                            - columnheader "Question and correct answer" [ref=f18e387]
+                            - columnheader "Incorrect answers chosen" [ref=f18e388]
+                            - columnheader "Got it wrong" [ref=f18e389]
+                        - rowgroup [ref=f18e390]:
+                          - row [ref=f18e391]:
+                            - cell "Q1" [ref=f18e392]
+                            - cell "Which instrument shows the aircraft's altitude? Altimeter" [ref=f18e393]:
+                              - text: Which instrument shows the aircraft's altitude?
+                              - generic [ref=f18e394]: Altimeter
+                            - cell "Airspeed indicator ×1" [ref=f18e396]
+                            - cell "1 of 1 learner" [ref=f18e399]
+                          - row [ref=f18e400]:
+                            - cell "Q2" [ref=f18e401]
+                            - cell "Which squawk code signals a radio failure? 7600" [ref=f18e402]:
+                              - text: Which squawk code signals a radio failure?
+                              - generic [ref=f18e403]: "7600"
+                            - cell "7700 ×1" [ref=f18e405]
+                            - cell "1 of 1 learner" [ref=f18e408]
+                  - region [ref=f18e409]:
+                    - heading "Unlimited quiz" [level=4] [ref=f18e410]
+                    - region "Unlimited quiz" [ref=f18e411]:
+                      - table [ref=f18e412]:
+                        - caption [ref=f18e413]: Unlimited quiz
+                        - rowgroup [ref=f18e414]:
+                          - row [ref=f18e415]:
+                            - columnheader "Q" [ref=f18e416]
+                            - columnheader "Question and correct answer" [ref=f18e417]
+                            - columnheader "Incorrect answers chosen" [ref=f18e418]
+                            - columnheader "Got it wrong" [ref=f18e419]
+                        - rowgroup [ref=f18e420]:
+                          - row [ref=f18e421]:
+                            - cell "Q1" [ref=f18e422]
+                            - cell "Which instrument shows the aircraft's altitude? Altimeter" [ref=f18e423]:
+                              - text: Which instrument shows the aircraft's altitude?
+                              - generic [ref=f18e424]: Altimeter
+                            - cell "Airspeed indicator ×1" [ref=f18e426]
+                            - cell "1 of 1 learner" [ref=f18e429]
+                          - row [ref=f18e430]:
+                            - cell "Q2" [ref=f18e431]
+                            - cell "Which squawk code signals a radio failure? 7600" [ref=f18e432]:
+                              - text: Which squawk code signals a radio failure?
+                              - generic [ref=f18e433]: "7600"
+                            - cell "7700 ×1" [ref=f18e435]
+                            - cell "1 of 1 learner" [ref=f18e438]
+  - contentinfo [ref=f18e97]:
+    - generic [ref=f18e98]:
+      - paragraph [ref=f18e99]: © 2026 FirstClass
+      - navigation "Legal" [ref=f18e100]:
+        - link "Terms and Conditions" [ref=f18e101] [cursor=pointer]:
+          - /url: /accounts/legal/terms/
+        - link "Privacy Policy" [ref=f18e102] [cursor=pointer]:
+          - /url: /accounts/legal/privacy/
+  - generic [ref=f18e103] [cursor=pointer]: sacaa-compliance-assessment-controls-8-educator-attempt-status
+  - generic "Show toolbar" [ref=f18e105]: DJDT

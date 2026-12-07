@@ -1,0 +1,157 @@
+- generic [active] [ref=f4e1]:
+  - banner [ref=f4e2]:
+    - link [ref=f4e3] [cursor=pointer]:
+      - /url: /
+      - img "FirstClass" [ref=f4e4]
+      - heading "FirstClass" [level=1] [ref=f4e5]
+    - navigation [ref=f4e6]:
+      - generic [ref=f4e7]:
+        - generic [ref=f4e8]:
+          - button "Messages" [ref=f4e9]
+          - status:
+            - generic [ref=f4e13]: Messages
+        - generic [ref=f4e14]:
+          - button "Notifications, none new" [ref=f4e15]
+          - status:
+            - generic [ref=f4e19]: Notifications, none new
+        - button "Open user menu for demodev@email.com" [ref=f4e21] [cursor=pointer]:
+          - generic [ref=f4e22]:
+            - generic [ref=f4e23]: Open user menu for demodev@email.com
+            - generic [aria-hidden] [ref=f4e24]: DE
+  - generic:
+    - status
+    - alert
+  - main [ref=f4e25]:
+    - generic [ref=f4e27]:
+      - dialog "Navigation" [ref=f4e28]:
+        - generic [ref=f4e30]:
+          - generic [ref=f4e31]:
+            - paragraph [ref=f4e32]: Organisation
+            - button "Switch organisation" [ref=f4e34] [cursor=pointer]:
+              - generic [aria-hidden] [ref=f4e35]: D
+              - generic "DemoDev" [ref=f4e36]
+          - navigation "Sections" [ref=f4e39]:
+            - heading "Teaching" [level=2] [ref=f4e40]
+            - list [ref=f4e41]:
+              - listitem [ref=f4e42]:
+                - link "Dashboard" [ref=f4e43] [cursor=pointer]:
+                  - /url: /educator/organisations/demodev/dashboard
+              - listitem [ref=f4e48]:
+                - link "Cohorts" [ref=f4e49] [cursor=pointer]:
+                  - /url: /educator/organisations/demodev/cohorts
+              - listitem [ref=f4e54]:
+                - link "Learners" [ref=f4e55] [cursor=pointer]:
+                  - /url: /educator/organisations/demodev/learners
+              - listitem [ref=f4e60]:
+                - link "Courses" [ref=f4e61] [cursor=pointer]:
+                  - /url: /educator/organisations/demodev/courses
+            - heading "Administration" [level=2] [ref=f4e66]
+            - list [ref=f4e67]:
+              - listitem [ref=f4e68]:
+                - link "Staff" [ref=f4e69] [cursor=pointer]:
+                  - /url: /educator/organisations/demodev/staff
+              - listitem [ref=f4e74]:
+                - link "Audit log" [ref=f4e75] [cursor=pointer]:
+                  - /url: /educator/organisations/demodev/audit-log
+          - generic [ref=f4e80]:
+            - generic [ref=f4e82]:
+              - generic [aria-hidden] [ref=f4e83]: DE
+              - generic [ref=f4e84]: demodev@email.com
+            - link "Account settings" [ref=f4e86] [cursor=pointer]:
+              - /url: /accounts/profile/
+      - generic [ref=f4e92]:
+        - generic [ref=f4e94]:
+          - heading "Cohorts" [level=1] [ref=f4e98]
+          - button "Create cohort" [ref=f4e100] [cursor=pointer]
+        - generic [ref=f4e105]:
+          - generic [ref=f4e106]:
+            - generic [ref=f4e108]:
+              - generic [ref=f4e109]: Search
+              - searchbox "Search" [ref=f4e111]
+            - group [ref=f4e113]:
+              - generic "Add filter" [ref=f4e114]
+          - status [ref=f4e118]
+          - region "Cohorts" [ref=f4e121]:
+            - table [ref=f4e122]:
+              - caption [ref=f4e123]: Cohorts
+              - rowgroup [ref=f4e124]:
+                - row [ref=f4e125]:
+                  - columnheader [ref=f4e126]:
+                    - checkbox "Select all on this page" [ref=f4e127] [cursor=pointer]
+                  - columnheader [ref=f4e128]:
+                    - link "Name" [ref=f4e129] [cursor=pointer]:
+                      - /url: /educator/organisations/demodev/cohorts?cohorts-sort=-name
+                  - columnheader "Status" [ref=f4e133]
+                  - columnheader [ref=f4e134]:
+                    - link "Learners" [ref=f4e135] [cursor=pointer]:
+                      - /url: /educator/organisations/demodev/cohorts?cohorts-sort=learner_count
+                  - columnheader "Courses" [ref=f4e139]
+                  - columnheader [ref=f4e140]:
+                    - link "Created" [ref=f4e141] [cursor=pointer]:
+                      - /url: /educator/organisations/demodev/cohorts?cohorts-sort=created_at
+              - rowgroup [ref=f4e145]:
+                - row [ref=f4e146]:
+                  - cell [ref=f4e147]:
+                    - checkbox "Select Attempt status QA cohort" [ref=f4e148] [cursor=pointer]
+                  - cell [ref=f4e149]:
+                    - generic [ref=f4e150]:
+                      - link "Attempt status QA cohort" [ref=f4e151] [cursor=pointer]:
+                        - /url: /educator/organisations/demodev/cohorts/eeae59bd-46a5-4b92-bd0b-7c31f1eb2aad
+                      - 'link "Quick view: Attempt status QA cohort" [ref=f4e152] [cursor=pointer]':
+                        - /url: /educator/organisations/demodev/cohorts/eeae59bd-46a5-4b92-bd0b-7c31f1eb2aad
+                  - cell "Active" [ref=f4e157]
+                  - cell "3" [ref=f4e159]
+                  - cell [ref=f4e160]:
+                    - list [ref=f4e161]:
+                      - listitem [ref=f4e162]: Attempt status QA
+                  - cell "7 Dec 2026, 08:26" [ref=f4e163]:
+                    - time [ref=f4e164]:
+                      - generic [ref=f4e165]: 7 Dec 2026,
+                      - generic [ref=f4e166]: 08:26
+                - row [ref=f4e167]:
+                  - cell [ref=f4e168]:
+                    - checkbox "Select Cohort 2025.03.04" [ref=f4e169] [cursor=pointer]
+                  - cell [ref=f4e170]:
+                    - generic [ref=f4e171]:
+                      - link "Cohort 2025.03.04" [ref=f4e172] [cursor=pointer]:
+                        - /url: /educator/organisations/demodev/cohorts/75de782b-7eeb-42f3-a0ab-3899f1ce2c04
+                      - 'link "Quick view: Cohort 2025.03.04" [ref=f4e173] [cursor=pointer]':
+                        - /url: /educator/organisations/demodev/cohorts/75de782b-7eeb-42f3-a0ab-3899f1ce2c04
+                  - cell "Active" [ref=f4e178]
+                  - cell "50" [ref=f4e180]
+                  - cell [ref=f4e181]:
+                    - list [ref=f4e182]:
+                      - listitem [ref=f4e183]: Functionality Demo - show end with Quiz
+                  - cell "7 Dec 2026, 07:25" [ref=f4e184]:
+                    - time [ref=f4e185]:
+                      - generic [ref=f4e186]: 7 Dec 2026,
+                      - generic [ref=f4e187]: 07:25
+                - row [ref=f4e188]:
+                  - cell [ref=f4e189]:
+                    - checkbox "Select Cohort 2025.04.06" [ref=f4e190] [cursor=pointer]
+                  - cell [ref=f4e191]:
+                    - generic [ref=f4e192]:
+                      - link "Cohort 2025.04.06" [ref=f4e193] [cursor=pointer]:
+                        - /url: /educator/organisations/demodev/cohorts/a7347145-92c9-49c7-a83e-c4903e677465
+                      - 'link "Quick view: Cohort 2025.04.06" [ref=f4e194] [cursor=pointer]':
+                        - /url: /educator/organisations/demodev/cohorts/a7347145-92c9-49c7-a83e-c4903e677465
+                  - cell "Active" [ref=f4e199]
+                  - cell "0" [ref=f4e201]
+                  - cell [ref=f4e202]:
+                    - list [ref=f4e203]:
+                      - listitem [ref=f4e204]: Functionality Demo - show end with Quiz
+                  - cell "7 Dec 2026, 07:25" [ref=f4e205]:
+                    - time [ref=f4e206]:
+                      - generic [ref=f4e207]: 7 Dec 2026,
+                      - generic [ref=f4e208]: 07:25
+          - paragraph [ref=f4e210]: 3 cohorts
+  - contentinfo [ref=f4e213]:
+    - generic [ref=f4e214]:
+      - paragraph [ref=f4e215]: © 2026 FirstClass
+      - navigation "Legal" [ref=f4e216]:
+        - link "Terms and Conditions" [ref=f4e217] [cursor=pointer]:
+          - /url: /accounts/legal/terms/
+        - link "Privacy Policy" [ref=f4e218] [cursor=pointer]:
+          - /url: /accounts/legal/privacy/
+  - generic [ref=f4e219] [cursor=pointer]: sacaa-compliance-assessment-controls-8-educator-attempt-status
+  - generic "Show toolbar" [ref=f4e221]: DJDT

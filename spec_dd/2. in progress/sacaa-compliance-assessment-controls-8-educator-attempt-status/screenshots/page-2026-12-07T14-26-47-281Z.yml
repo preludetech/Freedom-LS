@@ -1,0 +1,134 @@
+- generic [active] [ref=f8e1]:
+  - banner [ref=f8e2]:
+    - link [ref=f8e3] [cursor=pointer]:
+      - /url: /
+      - img "FirstClass" [ref=f8e4]
+      - heading "FirstClass" [level=1] [ref=f8e5]
+    - navigation [ref=f8e6]:
+      - generic [ref=f8e7]:
+        - generic [ref=f8e8]:
+          - button "Messages" [ref=f8e9]
+          - status:
+            - generic [ref=f8e13]: Messages
+        - generic [ref=f8e14]:
+          - button "Notifications, none new" [ref=f8e15]
+          - status:
+            - generic [ref=f8e19]: Notifications, none new
+        - button "Open user menu for demodev@email.com" [ref=f8e21] [cursor=pointer]:
+          - generic [ref=f8e22]:
+            - generic [ref=f8e23]: Open user menu for demodev@email.com
+            - generic [aria-hidden] [ref=f8e24]: DE
+  - generic:
+    - status
+    - alert
+  - main [ref=f8e25]:
+    - generic [ref=f8e27]:
+      - dialog "Navigation" [ref=f8e28]:
+        - generic [ref=f8e30]:
+          - generic [ref=f8e31]:
+            - paragraph [ref=f8e32]: Organisation
+            - button "Switch organisation" [ref=f8e34] [cursor=pointer]:
+              - generic [aria-hidden] [ref=f8e35]: D
+              - generic "DemoDev" [ref=f8e36]
+          - navigation "Sections" [ref=f8e39]:
+            - heading "Teaching" [level=2] [ref=f8e40]
+            - list [ref=f8e41]:
+              - listitem [ref=f8e42]:
+                - link "Dashboard" [ref=f8e43] [cursor=pointer]:
+                  - /url: /educator/organisations/demodev/dashboard
+              - listitem [ref=f8e48]:
+                - link "Cohorts" [ref=f8e49] [cursor=pointer]:
+                  - /url: /educator/organisations/demodev/cohorts
+              - listitem [ref=f8e54]:
+                - link "Learners" [ref=f8e55] [cursor=pointer]:
+                  - /url: /educator/organisations/demodev/learners
+              - listitem [ref=f8e60]:
+                - link "Courses" [ref=f8e61] [cursor=pointer]:
+                  - /url: /educator/organisations/demodev/courses
+            - heading "Administration" [level=2] [ref=f8e66]
+            - list [ref=f8e67]:
+              - listitem [ref=f8e68]:
+                - link "Staff" [ref=f8e69] [cursor=pointer]:
+                  - /url: /educator/organisations/demodev/staff
+              - listitem [ref=f8e74]:
+                - link "Audit log" [ref=f8e75] [cursor=pointer]:
+                  - /url: /educator/organisations/demodev/audit-log
+          - generic [ref=f8e80]:
+            - generic [ref=f8e82]:
+              - generic [aria-hidden] [ref=f8e83]: DE
+              - generic [ref=f8e84]: demodev@email.com
+            - link "Account settings" [ref=f8e86] [cursor=pointer]:
+              - /url: /accounts/profile/
+      - generic [ref=f8e91]:
+        - navigation "Back" [ref=f8e93]:
+          - link "Cohorts" [ref=f8e94] [cursor=pointer]:
+            - /url: /educator/organisations/demodev/cohorts
+        - generic [ref=f8e98]:
+          - generic [ref=f8e100]:
+            - heading "Attempt status QA cohort" [level=1] [ref=f8e105]
+            - navigation "Cohort sections" [ref=f8e106]:
+              - list [ref=f8e107]:
+                - listitem [ref=f8e108]:
+                  - link "Overview" [ref=f8e109] [cursor=pointer]:
+                    - /url: /educator/organisations/demodev/cohorts/3389ec87-1bae-48f1-9518-7c8213f92479/__tabs/overview
+                - listitem [ref=f8e110]:
+                  - link "Learners 3" [ref=f8e111] [cursor=pointer]:
+                    - /url: /educator/organisations/demodev/cohorts/3389ec87-1bae-48f1-9518-7c8213f92479/__tabs/learners
+                    - text: Learners
+                    - generic [ref=f8e112]: "3"
+                - listitem [ref=f8e113]:
+                  - link "Courses 1" [ref=f8e114] [cursor=pointer]:
+                    - /url: /educator/organisations/demodev/cohorts/3389ec87-1bae-48f1-9518-7c8213f92479/__tabs/courses
+                    - text: Courses
+                    - generic [ref=f8e115]: "1"
+                - listitem [ref=f8e116]:
+                  - link "Report" [ref=f8e117] [cursor=pointer]:
+                    - /url: /educator/organisations/demodev/cohorts/3389ec87-1bae-48f1-9518-7c8213f92479/__tabs/report
+                - listitem [ref=f8e118]:
+                  - link "Settings" [ref=f8e119] [cursor=pointer]:
+                    - /url: /educator/organisations/demodev/cohorts/3389ec87-1bae-48f1-9518-7c8213f92479/__tabs/settings
+                - listitem [ref=f8e120]:
+                  - link "History" [ref=f8e121] [cursor=pointer]:
+                    - /url: /educator/organisations/demodev/cohorts/3389ec87-1bae-48f1-9518-7c8213f92479/__tabs/history
+          - generic [ref=f8e125]:
+            - generic [ref=f8e127]:
+              - heading "Details" [level=2] [ref=f8e130]
+              - generic [ref=f8e132]:
+                - generic [ref=f8e133]:
+                  - term [ref=f8e134]: Name
+                  - definition [ref=f8e135]: Attempt status QA cohort
+                - generic [ref=f8e136]:
+                  - term [ref=f8e137]: Status
+                  - definition [ref=f8e138]:
+                    - generic [ref=f8e139]: Active
+                - generic [ref=f8e140]:
+                  - term [ref=f8e141]: Created
+                  - definition [ref=f8e142]:
+                    - time [ref=f8e143]: 7 Dec 2026
+                - generic [ref=f8e144]:
+                  - term [ref=f8e145]: Learners
+                  - definition [ref=f8e146]: "3"
+                - generic [ref=f8e147]:
+                  - term [ref=f8e148]: Courses
+                  - definition [ref=f8e149]: "1"
+            - generic [ref=f8e151]:
+              - heading "Course completion" [level=2] [ref=f8e154]
+              - list [ref=f8e156]:
+                - listitem [ref=f8e157]:
+                  - generic [ref=f8e158]:
+                    - text: Attempt status QA
+                    - paragraph [ref=f8e159]: 0 of 3 completed
+                  - generic [ref=f8e162]:
+                    - progressbar "Attempt status QA completion" [ref=f8e163]: 0%
+                    - generic [ref=f8e164]: 0%
+            - heading "Needs attention" [level=2] [ref=f8e169]
+  - contentinfo [ref=f8e181]:
+    - generic [ref=f8e182]:
+      - paragraph [ref=f8e183]: © 2026 FirstClass
+      - navigation "Legal" [ref=f8e184]:
+        - link "Terms and Conditions" [ref=f8e185] [cursor=pointer]:
+          - /url: /accounts/legal/terms/
+        - link "Privacy Policy" [ref=f8e186] [cursor=pointer]:
+          - /url: /accounts/legal/privacy/
+  - generic [ref=f8e187] [cursor=pointer]: sacaa-compliance-assessment-controls-8-educator-attempt-status
+  - generic "Show toolbar" [ref=f8e189]: DJDT

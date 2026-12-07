@@ -1,0 +1,86 @@
+- generic [active] [ref=f16e1]:
+  - banner [ref=f16e2]:
+    - link [ref=f16e3] [cursor=pointer]:
+      - /url: /
+      - img "FirstClass" [ref=f16e4]
+    - navigation [ref=f16e5]:
+      - generic [ref=f16e6]:
+        - generic [ref=f16e7]:
+          - button "Messages" [ref=f16e8]
+          - status:
+            - generic [ref=f16e12]: Messages
+        - generic [ref=f16e13]:
+          - button "Notifications, none new" [ref=f16e14]
+          - status:
+            - generic [ref=f16e18]: Notifications, none new
+        - button "Open user menu for demodev@email.com" [ref=f16e20] [cursor=pointer]:
+          - generic [ref=f16e21]:
+            - generic [ref=f16e22]: Open user menu for demodev@email.com
+            - generic [aria-hidden] [ref=f16e23]: DE
+  - generic:
+    - status
+    - alert
+  - main [ref=f16e24]:
+    - generic [ref=f16e27]:
+      - navigation "Back" [ref=f16e29]:
+        - link "Back to Attempt status QA" [ref=f16e30] [cursor=pointer]:
+          - /url: /educator/organisations/demodev/learner-courses/575ee96a-066c-4482-a797-85f67442bc71
+      - generic [ref=f16e34]:
+        - generic [ref=f16e37]:
+          - generic [ref=f16e38]:
+            - generic [ref=f16e39]:
+              - button "Open navigation panel" [ref=f16e40] [cursor=pointer]
+              - heading "Waiting quiz, attempt 1" [level=1] [ref=f16e44]
+            - paragraph [ref=f16e45]: Asha Spent · Attempt status QA
+          - generic [ref=f16e47]:
+            - generic [ref=f16e48]:
+              - term [ref=f16e49]: Score
+              - definition [ref=f16e50]: 0/2
+            - generic [ref=f16e51]:
+              - term [ref=f16e52]: Percentage
+              - definition [ref=f16e53]: 0%
+            - generic [ref=f16e54]:
+              - term [ref=f16e55]: Result
+              - definition [ref=f16e56]: Failed
+        - generic [ref=f16e58]:
+          - generic [ref=f16e60]:
+            - heading "Summary" [level=2] [ref=f16e63]
+            - generic [ref=f16e65]:
+              - generic [ref=f16e66]:
+                - term [ref=f16e67]: Started
+                - definition [ref=f16e68]:
+                  - time [ref=f16e69]:
+                    - generic [ref=f16e70]: 7 Dec 2026,
+                    - generic [ref=f16e71]: 14:14
+              - generic [ref=f16e72]:
+                - term [ref=f16e73]: Completed
+                - definition [ref=f16e74]:
+                  - time [ref=f16e75]:
+                    - generic [ref=f16e76]: 7 Dec 2026,
+                    - generic [ref=f16e77]: 14:21
+              - generic [ref=f16e78]:
+                - term [ref=f16e79]: Completion reason
+                - definition [ref=f16e80]: Learner submitted
+              - generic [ref=f16e81]:
+                - term [ref=f16e82]: Pass mark (current setting)
+                - definition [ref=f16e83]: 50%
+              - generic [ref=f16e84]:
+                - term [ref=f16e85]: Attempts (current standing)
+                - definition [ref=f16e86]: 1 of 3 used, 2 left
+              - generic [ref=f16e87]:
+                - term [ref=f16e88]: Next attempt opens
+                - definition [ref=f16e89]:
+                  - time [ref=f16e90]:
+                    - generic [ref=f16e91]: 8 Dec 2026,
+                    - generic [ref=f16e92]: 00:21
+          - heading "Paper" [level=2] [ref=f16e97]
+  - contentinfo [ref=f16e112]:
+    - generic [ref=f16e113]:
+      - paragraph [ref=f16e114]: © 2026 FirstClass
+      - navigation "Legal" [ref=f16e115]:
+        - link "Terms and Conditions" [ref=f16e116] [cursor=pointer]:
+          - /url: /accounts/legal/terms/
+        - link "Privacy Policy" [ref=f16e117] [cursor=pointer]:
+          - /url: /accounts/legal/privacy/
+  - generic [ref=f16e118] [cursor=pointer]: sacaa-compliance-assessment-controls-8-educator-attempt-status
+  - generic "Show toolbar" [ref=f16e120]: DJDT

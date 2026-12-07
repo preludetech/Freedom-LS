@@ -1,0 +1,73 @@
+- generic [active] [ref=f18e1]:
+  - banner [ref=f18e2]:
+    - link [ref=f18e3] [cursor=pointer]:
+      - /url: /
+      - img "FirstClass" [ref=f18e4]
+    - navigation [ref=f18e5]:
+      - generic [ref=f18e6]:
+        - generic [ref=f18e7]:
+          - button "Messages" [ref=f18e8]
+          - status:
+            - generic [ref=f18e12]: Messages
+        - generic [ref=f18e13]:
+          - button "Notifications, none new" [ref=f18e14]
+          - status:
+            - generic [ref=f18e18]: Notifications, none new
+        - button "Open user menu for demodev@email.com" [ref=f18e20] [cursor=pointer]:
+          - generic [ref=f18e21]:
+            - generic [ref=f18e22]: Open user menu for demodev@email.com
+            - generic [aria-hidden] [ref=f18e23]: DE
+  - generic:
+    - status
+    - alert
+  - main [ref=f18e24]:
+    - generic [ref=f18e27]:
+      - navigation "Back" [ref=f18e29]:
+        - link "Cohorts" [ref=f18e30] [cursor=pointer]:
+          - /url: /educator/organisations/demodev/cohorts
+      - generic [ref=f18e34]:
+        - generic [ref=f18e36]:
+          - generic [ref=f18e39]:
+            - button "Open navigation panel" [ref=f18e40] [cursor=pointer]
+            - heading "Attempt status QA cohort" [level=1] [ref=f18e44]
+          - navigation "Cohort sections" [ref=f18e45]:
+            - list [ref=f18e46]:
+              - listitem [ref=f18e47]:
+                - link "Overview" [ref=f18e48] [cursor=pointer]:
+                  - /url: /educator/organisations/demodev/cohorts/3389ec87-1bae-48f1-9518-7c8213f92479/__tabs/overview
+              - listitem [ref=f18e49]:
+                - link "Learners 3" [ref=f18e50] [cursor=pointer]:
+                  - /url: /educator/organisations/demodev/cohorts/3389ec87-1bae-48f1-9518-7c8213f92479/__tabs/learners
+                  - text: Learners
+                  - generic [ref=f18e51]: "3"
+              - listitem [ref=f18e52]:
+                - link "Courses 1" [ref=f18e53] [cursor=pointer]:
+                  - /url: /educator/organisations/demodev/cohorts/3389ec87-1bae-48f1-9518-7c8213f92479/__tabs/courses
+                  - text: Courses
+                  - generic [ref=f18e54]: "1"
+              - listitem [ref=f18e55]:
+                - link "Report" [ref=f18e56] [cursor=pointer]:
+                  - /url: /educator/organisations/demodev/cohorts/3389ec87-1bae-48f1-9518-7c8213f92479/__tabs/report
+              - listitem [ref=f18e57]:
+                - link "Settings" [ref=f18e58] [cursor=pointer]:
+                  - /url: /educator/organisations/demodev/cohorts/3389ec87-1bae-48f1-9518-7c8213f92479/__tabs/settings
+              - listitem [ref=f18e59]:
+                - link "History" [ref=f18e60] [cursor=pointer]:
+                  - /url: /educator/organisations/demodev/cohorts/3389ec87-1bae-48f1-9518-7c8213f92479/__tabs/history
+        - generic [ref=f18e64]:
+          - generic [ref=f18e66]:
+            - generic [ref=f18e67]:
+              - heading "Downloads" [level=2] [ref=f18e69]
+              - button "Generate report" [ref=f18e72] [cursor=pointer]
+            - paragraph [ref=f18e77]: No reports yet.
+          - heading "Cohort report" [level=2] [ref=f18e82]
+  - contentinfo [ref=f18e97]:
+    - generic [ref=f18e98]:
+      - paragraph [ref=f18e99]: © 2026 FirstClass
+      - navigation "Legal" [ref=f18e100]:
+        - link "Terms and Conditions" [ref=f18e101] [cursor=pointer]:
+          - /url: /accounts/legal/terms/
+        - link "Privacy Policy" [ref=f18e102] [cursor=pointer]:
+          - /url: /accounts/legal/privacy/
+  - generic [ref=f18e103] [cursor=pointer]: sacaa-compliance-assessment-controls-8-educator-attempt-status
+  - generic "Show toolbar" [ref=f18e105]: DJDT

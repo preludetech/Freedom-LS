@@ -1,0 +1,211 @@
+- generic [active] [ref=f15e1]:
+  - banner [ref=f15e2]:
+    - link [ref=f15e3] [cursor=pointer]:
+      - /url: /
+      - img "FirstClass" [ref=f15e4]
+    - navigation [ref=f15e5]:
+      - generic [ref=f15e6]:
+        - generic [ref=f15e7]:
+          - button "Messages" [ref=f15e8]
+          - status:
+            - generic [ref=f15e12]: Messages
+        - generic [ref=f15e13]:
+          - button "Notifications, none new" [ref=f15e14]
+          - status:
+            - generic [ref=f15e18]: Notifications, none new
+        - button "Open user menu for demodev@email.com" [ref=f15e20] [cursor=pointer]:
+          - generic [ref=f15e21]:
+            - generic [ref=f15e22]: Open user menu for demodev@email.com
+            - generic [aria-hidden] [ref=f15e23]: DE
+  - generic:
+    - status
+    - alert
+  - main [ref=f15e24]:
+    - generic [ref=f15e27]:
+      - navigation "Back" [ref=f15e29]:
+        - link "Cohorts" [ref=f15e30] [cursor=pointer]:
+          - /url: /educator/organisations/demodev/cohorts
+      - generic [ref=f15e34]:
+        - generic [ref=f15e36]:
+          - generic [ref=f15e39]:
+            - button "Open navigation panel" [ref=f15e40] [cursor=pointer]
+            - heading "Attempt status QA cohort" [level=1] [ref=f15e44]
+          - navigation "Cohort sections" [ref=f15e45]:
+            - list [ref=f15e46]:
+              - listitem [ref=f15e47]:
+                - link "Overview" [ref=f15e48] [cursor=pointer]:
+                  - /url: /educator/organisations/demodev/cohorts/3389ec87-1bae-48f1-9518-7c8213f92479/__tabs/overview
+              - listitem [ref=f15e49]:
+                - link "Learners 3" [ref=f15e50] [cursor=pointer]:
+                  - /url: /educator/organisations/demodev/cohorts/3389ec87-1bae-48f1-9518-7c8213f92479/__tabs/learners
+                  - text: Learners
+                  - generic [ref=f15e51]: "3"
+              - listitem [ref=f15e52]:
+                - link "Courses 1" [ref=f15e53] [cursor=pointer]:
+                  - /url: /educator/organisations/demodev/cohorts/3389ec87-1bae-48f1-9518-7c8213f92479/__tabs/courses
+                  - text: Courses
+                  - generic [ref=f15e54]: "1"
+              - listitem [ref=f15e55]:
+                - link "Report" [ref=f15e56] [cursor=pointer]:
+                  - /url: /educator/organisations/demodev/cohorts/3389ec87-1bae-48f1-9518-7c8213f92479/__tabs/report
+              - listitem [ref=f15e57]:
+                - link "Settings" [ref=f15e58] [cursor=pointer]:
+                  - /url: /educator/organisations/demodev/cohorts/3389ec87-1bae-48f1-9518-7c8213f92479/__tabs/settings
+              - listitem [ref=f15e59]:
+                - link "History" [ref=f15e60] [cursor=pointer]:
+                  - /url: /educator/organisations/demodev/cohorts/3389ec87-1bae-48f1-9518-7c8213f92479/__tabs/history
+        - generic [ref=f15e65]:
+          - generic [ref=f15e66]:
+            - heading "Learners" [level=2] [ref=f15e68]
+            - generic [ref=f15e70]:
+              - button "Add learner" [ref=f15e71] [cursor=pointer]
+              - link "Import learners" [ref=f15e72] [cursor=pointer]:
+                - /url: /educator/organisations/demodev/learners/import/?cohort=3389ec87-1bae-48f1-9518-7c8213f92479
+          - generic [ref=f15e74]:
+            - generic [ref=f15e75]:
+              - generic [ref=f15e77]:
+                - generic [ref=f15e78]: Search
+                - searchbox "Search" [ref=f15e80]
+              - generic [ref=f15e81]:
+                - generic [ref=f15e82]: "Status: Active, Pending"
+                - generic [ref=f15e83]:
+                  - button "Filter" [ref=f15e84] [cursor=pointer]
+                  - button "Sort" [ref=f15e89] [cursor=pointer]
+                - link "Export CSV" [ref=f15e93] [cursor=pointer]:
+                  - /url: /educator/organisations/demodev/cohorts/3389ec87-1bae-48f1-9518-7c8213f92479/__tabs/learners?learners-export=csv
+            - list [ref=f15e98]:
+              - listitem [ref=f15e99]:
+                - generic [ref=f15e100]:
+                  - generic [ref=f15e103]:
+                    - link "Asha Spent qa_attempt_asha@email.com" [ref=f15e105] [cursor=pointer]:
+                      - /url: /educator/organisations/demodev/learners/fdf364d6-94ab-4368-80f4-0613ee2d5ffc
+                      - generic [ref=f15e106]:
+                        - generic [aria-hidden] [ref=f15e107]: AS
+                        - generic [ref=f15e108]:
+                          - generic [ref=f15e109]: Asha Spent
+                          - generic [ref=f15e110]: qa_attempt_asha@email.com
+                    - 'link "Quick view: Asha Spent" [ref=f15e111] [cursor=pointer]':
+                      - /url: /educator/organisations/demodev/learners/fdf364d6-94ab-4368-80f4-0613ee2d5ffc
+                  - generic [ref=f15e116]:
+                    - generic [ref=f15e117]:
+                      - term [ref=f15e118]: Status
+                      - definition [ref=f15e119]:
+                        - generic [ref=f15e120]: Active
+                    - generic [ref=f15e121]:
+                      - term [ref=f15e122]: Cohorts
+                      - definition [ref=f15e123]:
+                        - link "Attempt status QA cohort" [ref=f15e124] [cursor=pointer]:
+                          - /url: /educator/organisations/demodev/cohorts/3389ec87-1bae-48f1-9518-7c8213f92479
+                    - generic [ref=f15e125]:
+                      - term [ref=f15e126]: Courses
+                      - definition [ref=f15e127]:
+                        - list [ref=f15e128]:
+                          - listitem [ref=f15e129]:
+                            - generic "Attempt status QA" [ref=f15e131]
+                            - generic [ref=f15e132]:
+                              - generic [ref=f15e133]: Failed most recent quiz
+                              - generic [ref=f15e134]: No attempts left
+                            - generic [ref=f15e135]:
+                              - progressbar "Attempt status QA progress" [ref=f15e136]: 17%
+                              - generic [ref=f15e137]: 17%
+                          - listitem [ref=f15e138]:
+                            - generic "Plain QA course" [ref=f15e140]
+                            - generic [ref=f15e141]: No recorded activity
+                            - generic [ref=f15e143]:
+                              - progressbar "Plain QA course progress" [ref=f15e144]: 0%
+                              - generic [ref=f15e145]: 0%
+                    - generic [ref=f15e146]:
+                      - term [ref=f15e147]: Last active
+                      - definition [ref=f15e148]:
+                        - time [ref=f15e149]: 7 Dec 2026
+                  - generic [ref=f15e151]:
+                    - button "Remove Asha Spent from Attempt status QA cohort" [ref=f15e152] [cursor=pointer]: Remove
+                    - button "Move Asha Spent to another cohort" [ref=f15e153] [cursor=pointer]: Move
+              - listitem [ref=f15e154]:
+                - generic [ref=f15e155]:
+                  - generic [ref=f15e158]:
+                    - link "Ben Clear qa_attempt_ben@email.com" [ref=f15e160] [cursor=pointer]:
+                      - /url: /educator/organisations/demodev/learners/eb81fe10-f3c9-4612-846b-e6c26b01f894
+                      - generic [ref=f15e161]:
+                        - generic [aria-hidden] [ref=f15e162]: BC
+                        - generic [ref=f15e163]:
+                          - generic [ref=f15e164]: Ben Clear
+                          - generic [ref=f15e165]: qa_attempt_ben@email.com
+                    - 'link "Quick view: Ben Clear" [ref=f15e166] [cursor=pointer]':
+                      - /url: /educator/organisations/demodev/learners/eb81fe10-f3c9-4612-846b-e6c26b01f894
+                  - generic [ref=f15e171]:
+                    - generic [ref=f15e172]:
+                      - term [ref=f15e173]: Status
+                      - definition [ref=f15e174]:
+                        - generic [ref=f15e175]: Active
+                    - generic [ref=f15e176]:
+                      - term [ref=f15e177]: Cohorts
+                      - definition [ref=f15e178]:
+                        - link "Attempt status QA cohort" [ref=f15e179] [cursor=pointer]:
+                          - /url: /educator/organisations/demodev/cohorts/3389ec87-1bae-48f1-9518-7c8213f92479
+                    - generic [ref=f15e180]:
+                      - term [ref=f15e181]: Courses
+                      - definition [ref=f15e182]:
+                        - list [ref=f15e183]:
+                          - listitem [ref=f15e184]:
+                            - generic "Attempt status QA" [ref=f15e186]
+                            - generic [ref=f15e187]:
+                              - progressbar "Attempt status QA progress" [ref=f15e188]: 17%
+                              - generic [ref=f15e189]: 17%
+                    - generic [ref=f15e190]:
+                      - term [ref=f15e191]: Last active
+                      - definition [ref=f15e192]:
+                        - time [ref=f15e193]: 7 Dec 2026
+                  - generic [ref=f15e195]:
+                    - button "Remove Ben Clear from Attempt status QA cohort" [ref=f15e196] [cursor=pointer]: Remove
+                    - button "Move Ben Clear to another cohort" [ref=f15e197] [cursor=pointer]: Move
+              - listitem [ref=f15e198]:
+                - generic [ref=f15e199]:
+                  - generic [ref=f15e202]:
+                    - link "Cara Waiting qa_attempt_cara@email.com" [ref=f15e204] [cursor=pointer]:
+                      - /url: /educator/organisations/demodev/learners/035f215a-705b-4b14-a872-e468177feae7
+                      - generic [ref=f15e205]:
+                        - generic [aria-hidden] [ref=f15e206]: CW
+                        - generic [ref=f15e207]:
+                          - generic [ref=f15e208]: Cara Waiting
+                          - generic [ref=f15e209]: qa_attempt_cara@email.com
+                    - 'link "Quick view: Cara Waiting" [ref=f15e210] [cursor=pointer]':
+                      - /url: /educator/organisations/demodev/learners/035f215a-705b-4b14-a872-e468177feae7
+                  - generic [ref=f15e215]:
+                    - generic [ref=f15e216]:
+                      - term [ref=f15e217]: Status
+                      - definition [ref=f15e218]:
+                        - generic [ref=f15e219]: Active
+                    - generic [ref=f15e220]:
+                      - term [ref=f15e221]: Cohorts
+                      - definition [ref=f15e222]:
+                        - link "Attempt status QA cohort" [ref=f15e223] [cursor=pointer]:
+                          - /url: /educator/organisations/demodev/cohorts/3389ec87-1bae-48f1-9518-7c8213f92479
+                    - generic [ref=f15e224]:
+                      - term [ref=f15e225]: Courses
+                      - definition [ref=f15e226]:
+                        - list [ref=f15e227]:
+                          - listitem [ref=f15e228]:
+                            - generic "Attempt status QA" [ref=f15e230]
+                            - generic [ref=f15e231]: Failed most recent quiz
+                            - generic [ref=f15e233]:
+                              - progressbar "Attempt status QA progress" [ref=f15e234]: 0%
+                              - generic [ref=f15e235]: 0%
+                    - generic [ref=f15e236]:
+                      - term [ref=f15e237]: Last active
+                      - definition [ref=f15e238]:
+                        - time [ref=f15e239]: 7 Dec 2026
+                  - generic [ref=f15e241]:
+                    - button "Remove Cara Waiting from Attempt status QA cohort" [ref=f15e242] [cursor=pointer]: Remove
+                    - button "Move Cara Waiting to another cohort" [ref=f15e243] [cursor=pointer]: Move
+            - paragraph [ref=f15e245]: 3 learners
+  - contentinfo [ref=f15e248]:
+    - generic [ref=f15e249]:
+      - paragraph [ref=f15e250]: © 2026 FirstClass
+      - navigation "Legal" [ref=f15e251]:
+        - link "Terms and Conditions" [ref=f15e252] [cursor=pointer]:
+          - /url: /accounts/legal/terms/
+        - link "Privacy Policy" [ref=f15e253] [cursor=pointer]:
+          - /url: /accounts/legal/privacy/
+  - generic [ref=f15e254] [cursor=pointer]: sacaa-compliance-assessment-controls-8-educator-attempt-status
+  - generic "Show toolbar" [ref=f15e256]: DJDT

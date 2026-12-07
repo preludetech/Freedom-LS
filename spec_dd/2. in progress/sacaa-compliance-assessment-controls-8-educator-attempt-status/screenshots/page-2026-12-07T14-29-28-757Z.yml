@@ -1,0 +1,123 @@
+- generic [active] [ref=f17e1]:
+  - banner [ref=f17e2]:
+    - link [ref=f17e3] [cursor=pointer]:
+      - /url: /
+      - img "FirstClass" [ref=f17e4]
+    - navigation [ref=f17e5]:
+      - generic [ref=f17e6]:
+        - generic [ref=f17e7]:
+          - button "Messages" [ref=f17e8]
+          - status:
+            - generic [ref=f17e12]: Messages
+        - generic [ref=f17e13]:
+          - button "Notifications, none new" [ref=f17e14]
+          - status:
+            - generic [ref=f17e18]: Notifications, none new
+        - button "Open user menu for demodev@email.com" [ref=f17e20] [cursor=pointer]:
+          - generic [ref=f17e21]:
+            - generic [ref=f17e22]: Open user menu for demodev@email.com
+            - generic [aria-hidden] [ref=f17e23]: DE
+  - generic:
+    - status
+    - alert
+  - main [ref=f17e24]:
+    - generic [ref=f17e27]:
+      - navigation "Back" [ref=f17e29]:
+        - link "Learners" [ref=f17e30] [cursor=pointer]:
+          - /url: /educator/organisations/demodev/learners
+      - generic [ref=f17e34]:
+        - generic [ref=f17e36]:
+          - generic [ref=f17e38]:
+            - generic [ref=f17e39]:
+              - button "Open navigation panel" [ref=f17e40] [cursor=pointer]
+              - heading "Asha Spent" [level=1] [ref=f17e44]
+            - paragraph [ref=f17e45]: qa_attempt_asha@email.com
+          - navigation "Learner sections" [ref=f17e46]:
+            - list [ref=f17e47]:
+              - listitem [ref=f17e48]:
+                - link "Overview" [ref=f17e49] [cursor=pointer]:
+                  - /url: /educator/organisations/demodev/learners/fdf364d6-94ab-4368-80f4-0613ee2d5ffc/__tabs/overview
+              - listitem [ref=f17e50]:
+                - link "Courses" [ref=f17e51] [cursor=pointer]:
+                  - /url: /educator/organisations/demodev/learners/fdf364d6-94ab-4368-80f4-0613ee2d5ffc/__tabs/courses
+              - listitem [ref=f17e52]:
+                - link "Messages" [ref=f17e53] [cursor=pointer]:
+                  - /url: /educator/organisations/demodev/learners/fdf364d6-94ab-4368-80f4-0613ee2d5ffc/__tabs/messages
+              - listitem [ref=f17e54]:
+                - link "Settings" [ref=f17e55] [cursor=pointer]:
+                  - /url: /educator/organisations/demodev/learners/fdf364d6-94ab-4368-80f4-0613ee2d5ffc/__tabs/settings
+              - listitem [ref=f17e56]:
+                - link "History" [ref=f17e57] [cursor=pointer]:
+                  - /url: /educator/organisations/demodev/learners/fdf364d6-94ab-4368-80f4-0613ee2d5ffc/__tabs/history
+        - generic [ref=f17e63]:
+          - generic [ref=f17e64]:
+            - heading "Courses" [level=2] [ref=f17e66]
+            - button "Register for a course" [ref=f17e69] [cursor=pointer]
+          - region "Courses for Asha Spent" [ref=f17e73]:
+            - list [ref=f17e74]:
+              - listitem [ref=f17e75]:
+                - paragraph
+                - generic [ref=f17e76]:
+                  - paragraph [ref=f17e77]:
+                    - link "Attempt status QA" [ref=f17e78] [cursor=pointer]:
+                      - /url: /educator/organisations/demodev/learner-courses/575ee96a-066c-4482-a797-85f67442bc71
+                    - 'link "Quick view: Attempt status QA" [ref=f17e79] [cursor=pointer]':
+                      - /url: /educator/organisations/demodev/learner-courses/575ee96a-066c-4482-a797-85f67442bc71
+                  - paragraph [ref=f17e84]: via Attempt status QA cohort
+                - generic [ref=f17e85]:
+                  - generic [ref=f17e86]:
+                    - term [ref=f17e87]: Status
+                    - definition [ref=f17e88]:
+                      - generic [ref=f17e89]:
+                        - generic [ref=f17e90]: In progress
+                        - generic [ref=f17e91]: Failed most recent quiz
+                        - generic [ref=f17e92]: No attempts left
+                        - generic [ref=f17e93]: No attempts left at Spent quiz.
+                  - generic [ref=f17e94]:
+                    - term [ref=f17e95]: Progress
+                    - definition [ref=f17e96]:
+                      - generic [ref=f17e97]:
+                        - progressbar "Attempt status QA progress" [ref=f17e98]: 17%
+                        - generic [ref=f17e99]: 17%
+                  - generic [ref=f17e100]:
+                    - term [ref=f17e101]: Items
+                    - definition [ref=f17e102]: 1 of 6
+                  - generic [ref=f17e103]:
+                    - term [ref=f17e104]: Last completed
+                    - definition [ref=f17e105]:
+                      - text: Waiting quiz,
+                      - time [ref=f17e106]: 7 Dec 2026
+                - button "Restart Attempt status QA" [ref=f17e110] [cursor=pointer]: Restart course
+              - listitem [ref=f17e111]:
+                - paragraph
+                - generic [ref=f17e112]:
+                  - paragraph [ref=f17e113]: Plain QA course
+                  - paragraph [ref=f17e114]: Individual
+                - generic [ref=f17e115]:
+                  - generic [ref=f17e116]:
+                    - term [ref=f17e117]: Status
+                    - definition [ref=f17e118]:
+                      - generic [ref=f17e119]: Not started
+                  - generic [ref=f17e121]:
+                    - term [ref=f17e122]: Progress
+                    - definition [ref=f17e123]:
+                      - generic [ref=f17e124]:
+                        - progressbar "Plain QA course progress" [ref=f17e125]: 0%
+                        - generic [ref=f17e126]: 0%
+                  - generic [ref=f17e127]:
+                    - term [ref=f17e128]: Items
+                    - definition [ref=f17e129]: 0 of 1
+                  - generic [ref=f17e130]:
+                    - term [ref=f17e131]: Last completed
+                    - definition [ref=f17e132]: Nothing completed yet
+                - button "Restart Plain QA course" [ref=f17e136] [cursor=pointer]: Restart course
+  - contentinfo [ref=f17e139]:
+    - generic [ref=f17e140]:
+      - paragraph [ref=f17e141]: © 2026 FirstClass
+      - navigation "Legal" [ref=f17e142]:
+        - link "Terms and Conditions" [ref=f17e143] [cursor=pointer]:
+          - /url: /accounts/legal/terms/
+        - link "Privacy Policy" [ref=f17e144] [cursor=pointer]:
+          - /url: /accounts/legal/privacy/
+  - generic [ref=f17e145] [cursor=pointer]: sacaa-compliance-assessment-controls-8-educator-attempt-status
+  - generic "Show toolbar" [ref=f17e147]: DJDT
