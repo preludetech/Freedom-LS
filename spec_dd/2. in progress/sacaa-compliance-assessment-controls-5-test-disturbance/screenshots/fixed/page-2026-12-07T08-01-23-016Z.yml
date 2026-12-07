@@ -1,0 +1,182 @@
+- generic [active] [ref=f3e1]:
+  - banner [ref=f3e2]:
+    - heading "Page not found (404)" [level=1] [ref=f3e3]
+    - table [ref=f3e4]:
+      - rowgroup [ref=f3e5]:
+        - row [ref=f3e6]:
+          - rowheader "Request Method:" [ref=f3e7]
+          - cell "GET" [ref=f3e8]
+        - row [ref=f3e9]:
+          - rowheader "Request URL:" [ref=f3e10]
+          - cell "http://127.0.0.1:8484/courses/qa-disturbance-quizzes/1/complete" [ref=f3e11]
+        - row [ref=f3e12]:
+          - rowheader "Raised by:" [ref=f3e13]
+          - cell "freedom_ls.learner_interface.views.course_form_complete" [ref=f3e14]
+  - main [ref=f3e15]:
+    - paragraph [ref=f3e16]:
+      - text: Using the URLconf defined in
+      - code [ref=f3e17]: config.urls
+      - text: ", Django tried these URL patterns, in this order:"
+    - list [ref=f3e18]:
+      - listitem [ref=f3e19]:
+        - code [ref=f3e20]: health/
+      - listitem [ref=f3e21]:
+        - code [ref=f3e22]: admin/
+      - listitem [ref=f3e23]:
+        - code [ref=f3e24]: robots.txt [name='robots_txt']
+      - listitem [ref=f3e25]:
+        - code [ref=f3e26]: sitemap.xml [name='sitemap']
+      - listitem [ref=f3e27]:
+        - code
+        - code [ref=f3e28]: "^[gG][oO]/(?P<code>[A-Za-z0-9-]{1,64})/?$ [name='follow_go']"
+      - listitem [ref=f3e29]:
+        - code
+        - code [ref=f3e30]: "^[dD]/(?P<code>[A-Za-z0-9-]{1,64})/?$ [name='follow_d']"
+      - listitem [ref=f3e31]:
+        - code [ref=f3e32]: educator/
+      - listitem [ref=f3e33]:
+        - code
+        - code [ref=f3e34]: sentry-debug/ [name='trigger_error']
+      - listitem [ref=f3e35]:
+        - code [ref=f3e36]: accounts/
+      - listitem [ref=f3e37]:
+        - code [ref=f3e38]: accounts/
+      - listitem [ref=f3e39]:
+        - code [ref=f3e40]: articles/
+      - listitem [ref=f3e41]:
+        - code [ref=f3e42]: api/v1/
+      - listitem [ref=f3e43]:
+        - code [ref=f3e44]: content/
+      - listitem [ref=f3e45]:
+        - code
+        - code [ref=f3e46]: "[name='dashboard']"
+      - listitem [ref=f3e47]:
+        - code
+        - code [ref=f3e48]: courses/ [name='courses']
+      - listitem [ref=f3e49]:
+        - code
+        - code [ref=f3e50]: courses/<slug:course_slug>/detail/ [name='course_detail']
+      - listitem [ref=f3e51]:
+        - code
+        - code [ref=f3e52]: courses/<slug:course_slug>/ [name='course_home']
+      - listitem [ref=f3e53]:
+        - code
+        - code [ref=f3e54]: courses/<slug:course_slug>/access/ [name='initiate_course_access']
+      - listitem [ref=f3e55]:
+        - code
+        - code [ref=f3e56]: courses/<slug:course_slug>/reference/ [name='course_reference']
+      - listitem [ref=f3e57]:
+        - code
+        - code [ref=f3e58]: courses/<slug:course_slug>/reference/<slug:part_slug>/<slug:topic_slug>/ [name='course_reference_topic']
+      - listitem [ref=f3e59]:
+        - code
+        - code [ref=f3e60]: courses/<slug:course_slug>/revision/ [name='course_revision']
+      - listitem [ref=f3e61]:
+        - code
+        - code [ref=f3e62]: courses/<slug:course_slug>/revision/start/ [name='course_revision_start']
+      - listitem [ref=f3e63]:
+        - code
+        - code [ref=f3e64]: courses/<slug:course_slug>/revision/answer/ [name='course_revision_answer']
+      - listitem [ref=f3e65]:
+        - code
+        - code [ref=f3e66]: courses/<slug:course_slug>/revision/next/ [name='course_revision_next']
+      - listitem [ref=f3e67]:
+        - code
+        - code [ref=f3e68]: courses/<slug:course_slug>/revision/guessed/ [name='course_revision_guessed']
+      - listitem [ref=f3e69]:
+        - code
+        - code [ref=f3e70]: courses/<slug:course_slug>/<int:index>/interaction [name='record_presence_interaction']
+      - listitem [ref=f3e71]:
+        - code
+        - code [ref=f3e72]: courses/<slug:course_slug>/<int:index>/auto-exit [name='presence_auto_exit']
+      - listitem [ref=f3e73]:
+        - code
+        - code [ref=f3e74]: courses/<slug:course_slug>/<int:index>/ [name='view_course_item']
+      - listitem [ref=f3e75]:
+        - code
+        - code [ref=f3e76]: courses/<slug:course_slug>/<int:index>/start_form [name='form_start']
+      - listitem [ref=f3e77]:
+        - code
+        - code [ref=f3e78]: courses/<slug:course_slug>/<int:index>/declaration [name='form_declaration']
+      - listitem [ref=f3e79]:
+        - code
+        - code [ref=f3e80]: courses/<slug:course_slug>/<int:index>/fill_form/<int:page_number> [name='form_fill_page']
+      - listitem [ref=f3e81]:
+        - code
+        - code [ref=f3e82]: courses/<slug:course_slug>/<int:index>/complete [name='course_form_complete']
+    - paragraph [ref=f3e83]:
+      - text: The current path,
+      - code [ref=f3e84]: courses/qa-disturbance-quizzes/1/complete
+      - text: ", matched the last one."
+  - contentinfo [ref=f3e85]:
+    - paragraph [ref=f3e86]:
+      - text: You’re seeing this error because you have
+      - code [ref=f3e87]: DEBUG = True
+      - text: in your Django settings file. Change that to
+      - code [ref=f3e88]: "False"
+      - text: ", and Django will display a standard 404 page."
+  - list [ref=f3e90]:
+    - listitem [ref=f3e91]:
+      - link "Hide »" [ref=f3e92] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f3e93]:
+      - link "Toggle Theme" [ref=f3e94] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f3e97]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f3e98]
+      - link "History /courses/qa-disturbance-quizzes/1/complete" [ref=f3e99] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f3e100]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f3e101]
+      - link "Versions Django 6.0.4" [ref=f3e102] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f3e103]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f3e104]
+      - 'link "Time CPU: 38.26ms (49.73ms)" [ref=f3e105] [cursor=pointer]':
+        - /url: "#"
+    - listitem [ref=f3e106]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f3e107]
+      - link "Settings" [ref=f3e108] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f3e109]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f3e110]
+      - link "Headers" [ref=f3e111] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f3e112]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f3e113]
+      - link "Request course_form_complete" [ref=f3e114] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f3e115]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f3e116]
+      - link "SQL 5 queries in 7.13ms" [ref=f3e117] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f3e118]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f3e119]
+      - link "Static files 2 files used" [ref=f3e120] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f3e121]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f3e122]
+      - link "Templates" [ref=f3e123] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f3e124]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f3e125]
+      - link "Alerts" [ref=f3e126] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f3e127]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f3e128]
+      - link "Cache 0 calls in 0.00ms" [ref=f3e129] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f3e130]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f3e131]
+      - link "Signals 132 receivers of 15 signals" [ref=f3e132] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f3e133]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f3e134]
+      - link "Community" [ref=f3e135] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f3e136]:
+      - checkbox "Enable for next and successive requests" [ref=f3e137]
+      - generic [ref=f3e138]: Intercept redirects
+    - listitem [ref=f3e139]:
+      - checkbox "Enable for next and successive requests" [ref=f3e140]
+      - generic [ref=f3e141]: Profiling

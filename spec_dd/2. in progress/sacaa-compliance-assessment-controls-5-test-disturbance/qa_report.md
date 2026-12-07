@@ -83,7 +83,7 @@ Manifestations:
 
 | Bug | Title | Status |
 |---|---|---|
-| B1 | Disturbance note shows the time in the server zone, not the learner's | **UNRESOLVED** (reason: the spec names `<c-datetime>` for the note, which renders in the server zone, while voice.md wants the viewer's zone and the retry wait beside it uses `{% local_time %}`; which one is right is a product decision) |
+| B1 | Disturbance note shows the time in the server zone, not the learner's | **FIXED** (commit: 9202deccf) — Disturbance note shows the time in the server zone, not the learner's (decision: the note's time renders with `{% local_time %}` in the learner's zone) — after the fix: ![](screenshots/fixed/page-2026-12-07T08-02-50-554Z.png) ![](screenshots/fixed/page-2026-12-07T08-03-00-722Z.png) |
 | B2 | Demo Disturbance quiz marks "No" correct for "Is this the last page?" on its last page | **FIXED** (commit: 68f7ab5ec). Re-verified: after reloading the content, "Yes" on page two scores 2/2 and the quiz passes ![](screenshots/page-2026-12-06T18-33-45-017Z.png) |
 | — | Test run after the fixes | **FIXED** (commit: 68f7ab5ec): targeted tier over 624e1a06c..HEAD, 495 passed, 0 failed |
 
@@ -97,4 +97,4 @@ Manifestations:
 - Test 12.4: the plan says "survey", but the strategy enum has no SURVEY. The check used an unscored form and got the expected "should only be set when strategy is QUIZ" error.
 - The Test 2 sign-out was done via the dashboard account menu, because the quiz fill page has no account menu.
 
-status: ok · reason: 2 bugs — 1 fixed, 1 unresolved; report rendered, screenshots verified
+status: ok · reason: 2 bugs — 2 fixed, 0 unresolved; report rendered, screenshots verified

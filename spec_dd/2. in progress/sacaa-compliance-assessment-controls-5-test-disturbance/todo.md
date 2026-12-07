@@ -24,8 +24,8 @@ Checklist for taking this spec from idea to merged PR. Commands tick their own i
 - [x] (user) Decide whether the quiz item page sends the learner to results once after a disturbance (needs a 'results seen' marker and a migration) or on every visit until a new sitting starts, then fix the quiz item view to match
 - [x] (user) Decide what to do about QA bug: the cohort report's Quiz confusions counts answers from disturbed_fail sittings whose marks are not counted (TDD: failing test first, then fix)
 - [x] (user) Decide whether disturbed_fail sittings feed the cohort report's Quiz confusions statistics, then exclude them in reports/gather.py if not
-- [ ] (user) Decide what to do about QA bug: the disturbance note on the quiz results page shows the sign-out, away or auto-exit time in the server's zone (UTC), while the retry wait beside it shows the learner's own zone (TDD: failing test first, then fix)
-- [ ] (user) Decide whether the disturbance note's time renders with {% local_time %} in the learner's zone (as voice.md and the retry wait do) or stays <c-datetime> in the server zone as the spec says, then update the spec and learner_interface/partials/disturbance_note.html to match
+- [x] (user) Decide what to do about QA bug: the disturbance note on the quiz results page shows the sign-out, away or auto-exit time in the server's zone (UTC), while the retry wait beside it shows the learner's own zone (TDD: failing test first, then fix)
+- [x] (user) Decide whether the disturbance note's time renders with {% local_time %} in the learner's zone (as voice.md and the retry wait do) or stays <c-datetime> in the server zone as the spec says, then update the spec and learner_interface/partials/disturbance_note.html to match
 
 ## 4. Documentation and pull request
 

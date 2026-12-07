@@ -1,0 +1,204 @@
+- generic [active] [ref=f4e1]:
+  - banner [ref=f4e2]:
+    - link [ref=f4e3] [cursor=pointer]:
+      - /url: /
+      - img "FirstClass" [ref=f4e4]
+      - heading "FirstClass" [level=1] [ref=f4e5]
+    - navigation [ref=f4e6]:
+      - generic [ref=f4e7]:
+        - generic [ref=f4e8]:
+          - button "Notifications, 3 new" [ref=f4e9]
+          - status:
+            - generic [ref=f4e13]: Notifications, 3 new
+            - generic [aria-hidden] [ref=f4e14]: "3"
+        - button "Open user menu for demodev@email.com" [ref=f4e16] [cursor=pointer]:
+          - generic [ref=f4e17]:
+            - generic [ref=f4e18]: Open user menu for demodev@email.com
+            - generic [aria-hidden] [ref=f4e19]: DE
+  - generic:
+    - status
+    - alert
+  - main [ref=f4e20]:
+    - generic [ref=f4e22]:
+      - dialog "Course outline" [ref=f4e23]:
+        - generic [ref=f4e26]:
+          - generic [ref=f4e27]:
+            - paragraph [ref=f4e28]: Course outline
+            - paragraph [ref=f4e29]: Functionality Demo - presence rule
+            - generic [ref=f4e31]:
+              - progressbar "Progress for Functionality Demo - presence rule" [ref=f4e32]: 83%
+              - generic [ref=f4e33]: 83% complete
+          - navigation "Course outline" [ref=f4e34]:
+            - list [ref=f4e35]:
+              - listitem [ref=f4e36]:
+                - generic [ref=f4e37]:
+                  - generic [ref=f4e38]: "1."
+                  - generic [ref=f4e39]: Completed
+                  - link "Start here" [ref=f4e44] [cursor=pointer]:
+                    - /url: /courses/functionality-demo-presence-rule/1/
+              - listitem [ref=f4e45]:
+                - button "2. Completed Enforced part" [expanded] [ref=f4e46] [cursor=pointer]:
+                  - generic [ref=f4e47]:
+                    - generic [ref=f4e48]: "2."
+                    - generic [ref=f4e49]: Completed
+                    - generic [ref=f4e53]: Enforced part
+                - list [ref=f4e59]:
+                  - listitem [ref=f4e60]:
+                    - generic [ref=f4e61]:
+                      - generic [ref=f4e62]: "2.1"
+                      - generic [ref=f4e63]: Completed
+                      - link "Inherits the part rule" [ref=f4e68] [cursor=pointer]:
+                        - /url: /courses/functionality-demo-presence-rule/2/
+                  - listitem [ref=f4e69]:
+                    - generic [ref=f4e70]:
+                      - generic [ref=f4e71]: "2.2"
+                      - generic [ref=f4e72]: Completed
+                      - link "Rule switched off" [ref=f4e77] [cursor=pointer]:
+                        - /url: /courses/functionality-demo-presence-rule/3/
+                  - listitem [ref=f4e78]:
+                    - generic [ref=f4e79]:
+                      - generic [ref=f4e80]: "2.3"
+                      - generic [ref=f4e81]: Completed
+                      - link "Presence quiz" [ref=f4e86] [cursor=pointer]:
+                        - /url: /courses/functionality-demo-presence-rule/4/
+                  - listitem [ref=f4e87]:
+                    - generic [ref=f4e88]:
+                      - generic [ref=f4e89]: "2.4"
+                      - generic [ref=f4e90]: Completed
+                      - generic [ref=f4e94]: Disturbance quiz
+              - listitem [ref=f4e95]:
+                - generic [ref=f4e96]:
+                  - generic [ref=f4e97]: "3."
+                  - generic [ref=f4e98]: Not started
+                  - link "No rule here" [ref=f4e103] [cursor=pointer]:
+                    - /url: /courses/functionality-demo-presence-rule/6/
+      - generic [ref=f4e104]:
+        - navigation "Breadcrumb" [ref=f4e109]:
+          - list [ref=f4e110]:
+            - listitem [ref=f4e111]:
+              - link "Functionality Demo - presence rule" [ref=f4e112] [cursor=pointer]:
+                - /url: /courses/functionality-demo-presence-rule/detail/
+            - listitem [ref=f4e113]:
+              - generic [aria-hidden] [ref=f4e114]: ">"
+              - link "Enforced part" [ref=f4e115] [cursor=pointer]:
+                - /url: /courses/functionality-demo-presence-rule/2/
+            - listitem [ref=f4e116]:
+              - generic [aria-hidden] [ref=f4e117]: ">"
+              - generic "Disturbance quiz" [ref=f4e118]
+        - alert [ref=f4e119]
+        - generic [ref=f4e121]:
+          - generic [ref=f4e125]:
+            - heading "Disturbance quiz" [level=1] [ref=f4e126]
+            - paragraph [ref=f4e127]: This page needs some activity at least every 2 minutes 30 seconds.
+          - paragraph [ref=f4e129]: This quiz fails your attempt with a score of 0 if you sign out, or leave it for longer than the part's presence timeout. Start it, answer a question, then sign out or wait to see the results page say why it ended.
+          - generic [ref=f4e130]:
+            - generic [ref=f4e131]: 2 questions
+            - generic [ref=f4e134]: 2 pages
+          - region [ref=f4e137]:
+            - heading "Previous attempts" [level=2] [ref=f4e138]
+            - generic [ref=f4e139]:
+              - generic [ref=f4e140]:
+                - time [ref=f4e142]: 6 Dec 2026
+                - generic [ref=f4e143]:
+                  - generic [ref=f4e144]: 100%
+                  - generic [ref=f4e145]: (2 / 2)
+              - generic [ref=f4e146]:
+                - time [ref=f4e148]: 6 Dec 2026
+                - generic [ref=f4e149]:
+                  - generic [ref=f4e150]: 0%
+                  - generic [ref=f4e151]: (0 / 2)
+              - generic [ref=f4e152]:
+                - time [ref=f4e154]: 6 Dec 2026
+                - generic [ref=f4e155]:
+                  - generic [ref=f4e156]: 0%
+                  - generic [ref=f4e157]: (0 / 2)
+              - generic [ref=f4e158]:
+                - time [ref=f4e160]: 6 Dec 2026
+                - generic [ref=f4e161]:
+                  - generic [ref=f4e162]: 0%
+                  - generic [ref=f4e163]: (0 / 2)
+              - generic [ref=f4e164]:
+                - time [ref=f4e166]: 6 Dec 2026
+                - generic [ref=f4e167]:
+                  - generic [ref=f4e168]: 0%
+                  - generic [ref=f4e169]: (0 / 2)
+          - generic [ref=f4e170]: If you sign out, or leave this quiz for more than 2 minutes 30 seconds, your attempt ends and is failed with a score of 0. Finish and submit before you leave.
+          - generic [ref=f4e175]:
+            - link "Previous" [ref=f4e177] [cursor=pointer]:
+              - /url: /courses/functionality-demo-presence-rule/4/
+            - link "Next" [ref=f4e181] [cursor=pointer]:
+              - /url: /courses/functionality-demo-presence-rule/6/
+  - contentinfo [ref=f4e185]:
+    - generic [ref=f4e186]:
+      - paragraph [ref=f4e187]: © 2026 FirstClass
+      - navigation "Legal" [ref=f4e188]:
+        - link "Terms and Conditions" [ref=f4e189] [cursor=pointer]:
+          - /url: /accounts/legal/terms/
+        - link "Privacy Policy" [ref=f4e190] [cursor=pointer]:
+          - /url: /accounts/legal/privacy/
+  - generic [ref=f4e191] [cursor=pointer]: sacaa-compliance-assessment-controls-5-test-disturbance
+  - list [ref=f4e193]:
+    - listitem [ref=f4e194]:
+      - link "Hide »" [ref=f4e195] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f4e196]:
+      - link "Toggle Theme" [ref=f4e197] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f4e200]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f4e201] [cursor=pointer]
+      - link "History /courses/functionality-demo-presence-rule/5/" [ref=f4e202] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f4e203]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f4e204] [cursor=pointer]
+      - link "Versions Django 6.0.4" [ref=f4e205] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f4e206]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f4e207] [cursor=pointer]
+      - 'link "Time CPU: 360.78ms (433.15ms)" [ref=f4e208] [cursor=pointer]':
+        - /url: "#"
+    - listitem [ref=f4e209]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f4e210] [cursor=pointer]
+      - link "Settings" [ref=f4e211] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f4e212]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f4e213] [cursor=pointer]
+      - link "Headers" [ref=f4e214] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f4e215]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f4e216] [cursor=pointer]
+      - link "Request view_course_item" [ref=f4e217] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f4e218]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f4e219] [cursor=pointer]
+      - link "SQL 94 queries in 84.17ms" [ref=f4e220] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f4e221]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f4e222] [cursor=pointer]
+      - link "Static files 13 files used" [ref=f4e223] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f4e224]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f4e225] [cursor=pointer]
+      - link "Templates learner_interface/course_form.html" [ref=f4e226] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f4e227]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f4e228] [cursor=pointer]
+      - link "Alerts" [ref=f4e229] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f4e230]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f4e231] [cursor=pointer]
+      - link "Cache 0 calls in 0.00ms" [ref=f4e232] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f4e233]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f4e234] [cursor=pointer]
+      - link "Signals 132 receivers of 15 signals" [ref=f4e235] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f4e236]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f4e237] [cursor=pointer]
+      - link "Community" [ref=f4e238] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f4e239]:
+      - checkbox "Enable for next and successive requests" [ref=f4e240] [cursor=pointer]
+      - generic [ref=f4e241]: Intercept redirects
+    - listitem [ref=f4e242]:
+      - checkbox "Enable for next and successive requests" [ref=f4e243] [cursor=pointer]
+      - generic [ref=f4e244]: Profiling
