@@ -21,8 +21,11 @@ from freedom_ls.learner_progress.tests.helpers import course_progress_record
 from freedom_ls.learner_progress.tests.quiz_fixtures import ScoredQuiz, SitQuiz
 
 
+@pytest.mark.django_db
 class TestAttemptNumbers:
-    def test_numbers_start_at_one_in_the_order_given(self) -> None:
+    def test_numbers_start_at_one_in_the_order_given(
+        self, mock_site_context: object
+    ) -> None:
         first, second = FormProgressFactory.build(), FormProgressFactory.build()
 
         assert attempt_numbers([first.pk, second.pk]) == {first.pk: 1, second.pk: 2}

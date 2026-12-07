@@ -1076,6 +1076,8 @@ def test_effective_mark_is_the_system_mark_without_a_moderation() -> None:
     assert effective_mark(False, None) is False
 
 
+@pytest.mark.django_db
+@pytest.mark.usefixtures("mock_site_context")
 class TestModeratedScoresFor:
     SCORES = {"score": 6, "max_score": 10}
 
