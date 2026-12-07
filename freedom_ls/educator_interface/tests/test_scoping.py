@@ -15,27 +15,32 @@ from django.urls import reverse
 
 from freedom_ls.accounts.factories import UserFactory
 from freedom_ls.educator_interface.scoping import (
-    EDUCATOR_SCOPE,
     INTERFACE_URL_NAME,
     resolve_organisation,
 )
-from freedom_ls.learner_management.queries import organisations_accessible_to
 from freedom_ls.organisations.factories import OrganisationFactory
-from freedom_ls.organisations.models import Organisation
 from freedom_ls.role_based_permissions.utils import assign_object_role
 
 
-def test_the_educator_scope_names_the_organisation_model_and_its_url_and_session() -> (
-    None
-):
-    assert EDUCATOR_SCOPE.model is Organisation
-    assert EDUCATOR_SCOPE.accessible_to is organisations_accessible_to
-    assert EDUCATOR_SCOPE.request_attr == "organisation"
-    assert EDUCATOR_SCOPE.url_kwarg == "organisation_slug"
-    assert EDUCATOR_SCOPE.session_key == "educator_interface_last_organisation_slug"
-    assert EDUCATOR_SCOPE.slug_field == "slug"
-    assert EDUCATOR_SCOPE.label_field == "name"
-    assert INTERFACE_URL_NAME == "educator_interface:interface"
+@pytest.mark.django_db
+@pytest.mark.usefixtures("_site_context")
+def test_the_root_redirects_into_the_organisation_an_existing_session_remembers(
+    logged_in_client: Callable[[AbstractBaseUser], Client],
+) -> None:
+    organisation_a = OrganisationFactory(name="Alpha")
+    organisation_b = OrganisationFactory(name="Beta")
+    user = UserFactory(staff=True)
+    assign_object_role(user, organisation_a, "organisation_admin")
+    assign_object_role(user, organisation_b, "organisation_admin")
+    client = logged_in_client(user)
+    session = client.session
+    session["educator_interface_last_organisation_slug"] = organisation_b.slug
+    session.save()
+
+    response = client.get(reverse("educator_interface:root"))
+
+    assert response.status_code == 302
+    assert f"/{organisation_b.slug}/" in response["Location"]
 
 
 @pytest.mark.django_db
