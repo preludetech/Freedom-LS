@@ -71,6 +71,7 @@ Priority: 🔴 High · 🟠 Medium · 🟡 Low · ⚪ Priority not set
 - ⚪ Priority not set · `panel-framework-shell-adoption` (Panel framework)
 - ⚪ Priority not set · `educator-interface-helptext-and-plugin-hygene-2-domain-knowledge-plugin` (Contextual help)
 - ⚪ Priority not set · `panels-framework-add-organisation-switcher` (Panel framework)
+- ⚪ Priority not set · `mutation-testing` (Tooling and operations)
 
 ### Waiting on a collision
 
@@ -101,6 +102,7 @@ Developer tooling, deployment and downstream fixes.
 - `dev-site-bootstrap-command` — **ready** — A development command that creates the forced-name dev Site and a verified dev superuser.
 - `demo-cohorts-seed-command` — **ready** — A development command that fills a site with deterministic demo cohorts and learners for demos.
 - `qa-delete-all-courses-command` — **ready** — A `qa_*` command that deletes every course and its content on every site, for clean-slate QA.
+- `mutation-testing` — **ready** — Spike: run mutmut 3 on form_engine, measure its cost and signal, and report go or no-go.
 
 ![Tooling and operations](roadmap_diagrams/tooling-and-operations.svg)
 
