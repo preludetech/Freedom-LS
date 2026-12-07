@@ -27,7 +27,7 @@ Checklist for taking this spec from idea to merged PR. Commands tick their own i
 - [x] (cmd) Run `/sdd:document` to run the project's documentation hooks
 - [x] (cmd) In `claude_plugins/fls-dev/README.md`, keep the skill count and reword the `panel-framework` skill's entry to "FLS delta over the `panel-framework` plugin" (spec: Documentation and downstream)
 - [ ] (user) Start one session with the `--plugin-dir "$PANEL_FRAMEWORK_PLUGINS/panel-framework"` line, run `/panel-framework:init`, add the `## Rule Files` section to `.claude/sdd/config.local.md` (spec: FLS, Rule Files), then run the checks under "Manual, in an FLS session" in the spec's Testing section
-- [ ] (cmd) Run `/sdd:make_pr_quickly` to open the pull request
+- [x] (cmd) Run `/sdd:make_pr_quickly` to open the pull request
 - [ ] (cmd) When `/sdd:finish_worktree` runs `/xpkg:finish_packages`, release `django-panel-framework` as `v0.6.0`: its `CHANGELOG.md` entry has every flag `false`, and `version` in `claude_plugins/panel-framework/.claude-plugin/plugin.json` is `0.6.0` (spec: Package: release check and `RELEASING.md`)
 
 ## 5. Cleanup
