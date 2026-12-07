@@ -10,6 +10,8 @@ from django.db.models import Model
 from django.db.models.signals import post_delete, post_save
 from django.dispatch import receiver
 
+from freedom_ls.form_engine.models import FormProgress
+from freedom_ls.form_engine.signals import form_attempt_moderated
 from freedom_ls.learner_management.models import (
     CohortCourseRegistration,
     CohortMembership,
@@ -45,3 +47,22 @@ def forget_changed_cohort(
     Progress writes are deliberately not watched: the cache is what keeps
     them off the hot path."""
     forget_cohort(instance.site_id, instance.cohort_id)
+
+
+@receiver(form_attempt_moderated)
+def forget_cohorts_on_form_attempt_moderated(
+    sender: object, attempt: FormProgress, **kwargs: object
+) -> None:
+    """A cached screen report holds each learner's quiz scores, so a mark
+    moderation drops the entry of every cohort the learner belongs to.
+
+    `_base_manager`, not `objects`: the signal is sent from `on_commit`, where
+    no site context is set, and a membership that has gone inactive still sits
+    in a cohort's cached report, so it is included."""
+    if attempt.user_id is None:
+        return
+    cohort_ids = CohortMembership._base_manager.filter(
+        site_id=attempt.site_id, learner__user_id=attempt.user_id
+    ).values_list("cohort_id", flat=True)
+    for cohort_id in cohort_ids:
+        forget_cohort(attempt.site_id, cohort_id)

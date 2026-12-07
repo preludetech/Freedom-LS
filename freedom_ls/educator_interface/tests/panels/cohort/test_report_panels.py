@@ -1041,6 +1041,63 @@ class TestCohortReportBody:
             captions.append(caption.text_content().strip())
         assert captions == ["Astronomy", "Astronomy (continued)", "Orbit Quiz"]
 
+    def test_a_moderated_cell_shows_the_effective_result_and_the_system_score(
+        self, logged_in_client: Callable[[AbstractBaseUser], Client]
+    ) -> None:
+        cohort = CohortFactory()
+        client = logged_in_client(_question_holder(cohort.organisation))
+        quiz = QuizColumn(
+            form_id=uuid4(), title="Orbit Quiz", abbreviation="OQ", pass_percentage=60
+        )
+        cell = QuizResult(
+            form_id=quiz.form_id,
+            title=quiz.title,
+            latest_score=7,
+            latest_max_score=10,
+            latest_percentage=70,
+            passed=True,
+            attempt_count=1,
+            completed_at=GENERATED_AT,
+            pass_percentage=60,
+            attempts=[],
+            moderated=True,
+            system_score=6,
+            system_max_score=10,
+            system_percentage=60,
+            system_passed=False,
+        )
+        row = LearnerRow(
+            learner_id=uuid4(),
+            full_name="Ada Able",
+            completion_percentage=50,
+            completed_item_count=1,
+            total_item_count=2,
+            last_completed_title=None,
+            last_completed_at=None,
+            quiz_cells={quiz.form_id: cell},
+        )
+        section = course_section(
+            title="Astronomy",
+            quizzes=[quiz],
+            learner_rows=[row],
+            summary_tables=[
+                SummaryTable(
+                    quizzes=[quiz], rows=[summary_row(row, [quiz])], continued=False
+                )
+            ],
+        )
+        cache.set(
+            _cache_key(cohort.site_id, cohort.pk, "report"),
+            cohort_report_data(courses=[section]),
+        )
+
+        region = _body_region(client, _body_url(cohort.organisation.slug, cohort.pk))
+
+        text = " ".join(region.text_content().split())
+        assert "70%" in text
+        assert "Moderated" in text
+        assert "7/10 (system 6/10)" in text
+
     def test_a_learner_whose_run_staff_restarted_is_labelled_in_the_summary_table(
         self, logged_in_client: Callable[[AbstractBaseUser], Client]
     ) -> None:

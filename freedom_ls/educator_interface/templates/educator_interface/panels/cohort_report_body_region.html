@@ -97,6 +97,7 @@ question_detail_note (what to show in their place when they may not).
                                                 {% else %}
                                                     <span class="tabular-nums">{% if result.latest_percentage is not None %}{{ result.latest_percentage }}%{% elif result.latest_score is not None and result.latest_max_score is not None %}{{ result.latest_score }}/{{ result.latest_max_score }}{% endif %}</span>
                                                     {% if result.passed is not None %}{% passed_badge result.passed as verdict %}<c-panel-status-badge :badge="verdict" />{% endif %}
+                                                    {% if result.moderated %}<c-panel-status-badge label="Moderated" />{% if result.latest_score is not None and result.latest_max_score is not None and result.system_score is not None and result.system_max_score is not None %} <span class="text-xs text-muted tabular-nums">{{ result.latest_score }}/{{ result.latest_max_score }} (system {{ result.system_score }}/{{ result.system_max_score }})</span>{% endif %}{% endif %}
                                                     <span class="text-muted">×{{ result.attempt_count }}</span>
                                                 {% endif %}
                                             </td>

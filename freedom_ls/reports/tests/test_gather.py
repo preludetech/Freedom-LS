@@ -157,7 +157,7 @@ LONG_COHORT_NAME = "Autumn Intake for Advanced Environmental Fieldwork and Surve
 # Established empirically: the number of queries gather_cohort_report_data
 # issues for one course with one quiz, regardless of how many learners or
 # questions it has. See test_query_count_is_constant_across_learner_and_question_scale.
-GATHER_QUERY_BOUND = 14
+GATHER_QUERY_BOUND = 15
 
 # The instant every quiz result in these tests is judged at.
 DECIDED_AT = datetime(2026, 2, 1, tzinfo=UTC)
@@ -2070,6 +2070,40 @@ class TestQuizResultFor:
         assert result.latest_percentage == result.attempts[-1].percentage
         assert result.passed == result.attempts[-1].passed
         assert result.completed_at == result.attempts[-1].completed_at
+
+    def test_a_moderated_sitting_carries_its_system_figures(self) -> None:
+        quiz = a_quiz(pass_percentage=60)
+        sitting = an_attempt(
+            quiz,
+            completed_time=JAN_1,
+            scores={"score": 6, "max_score": 10},
+            moderated_scores={"score": 7, "max_score": 10},
+        )
+
+        result = _quiz_result_for(LEARNER_ID, quiz, attempted(quiz, [sitting]).forms)
+
+        assert result is not None
+        assert (result.latest_score, result.passed, result.moderated) == (7, True, True)
+        assert (
+            result.system_score,
+            result.system_max_score,
+            result.system_percentage,
+            result.system_passed,
+        ) == (6, 10, 60, True)
+        assert result.attempts[0].moderated is True
+        assert result.attempts[0].system_score == 6
+
+    def test_an_unmoderated_sitting_is_not_flagged(self) -> None:
+        quiz = a_quiz(pass_percentage=60)
+        sitting = an_attempt(
+            quiz, completed_time=JAN_1, scores={"score": 6, "max_score": 10}
+        )
+
+        result = _quiz_result_for(LEARNER_ID, quiz, attempted(quiz, [sitting]).forms)
+
+        assert result is not None
+        assert result.moderated is False
+        assert result.attempts[0].moderated is False
 
     def test_the_attempt_count_matches_the_attempt_list(self) -> None:
         quiz = a_quiz()

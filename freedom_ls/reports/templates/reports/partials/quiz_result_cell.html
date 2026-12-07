@@ -13,6 +13,7 @@ percentage at all. A learner's own section carries the full attempt history.
     {% if result.passed is True %}<span class="status-glyph status-pass">✓</span>{% elif result.passed is False %}<span class="status-glyph status-fail">✗</span>{% else %}<span class="status-glyph status-no-verdict">○</span>{% endif %}
     {% if result.latest_percentage is not None %}<span class="quiz-score">{{ result.latest_percentage }}%</span>{% elif result.latest_score is not None and result.latest_max_score is not None %}<span class="quiz-score">{{ result.latest_score }}/{{ result.latest_max_score }}</span>{% endif %}
   </span>
+  {% if result.moderated %}<span class="quiz-moderated">Moderated{% if result.latest_score is not None and result.latest_max_score is not None %} {{ result.latest_score }}/{{ result.latest_max_score }}{% endif %}{% if result.system_score is not None and result.system_max_score is not None %} (system {{ result.system_score }}/{{ result.system_max_score }}){% endif %}</span>{% endif %}
   <span class="quiz-attempts">×{{ result.attempt_count }}</span>
   {% endif %}
 </span>

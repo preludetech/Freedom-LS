@@ -77,6 +77,14 @@ class QuizAttempt:
     disturbance_kind: str = ""
     disturbed_at: datetime | None = None
 
+    # A mark moderation separates the figures above from the system's own;
+    # the system_* fields hold what the system scored before it.
+    moderated: bool = False
+    system_score: int | None = None
+    system_max_score: int | None = None
+    system_percentage: int | None = None
+    system_passed: bool | None = None
+
 
 @dataclasses.dataclass(frozen=True)
 class QuizResult:
@@ -98,6 +106,14 @@ class QuizResult:
     # The learner's attempt status at this quiz, or None when the quiz is not
     # attempt-limited or the latest sitting's placement was removed.
     attempt_status: AttemptDecision | None = None
+    # The latest attempt's moderation and system figures, as on QuizAttempt.
+    # A mark moderation separates the figures above from the system's own;
+    # the system_* fields hold what the system scored before it.
+    moderated: bool = False
+    system_score: int | None = None
+    system_max_score: int | None = None
+    system_percentage: int | None = None
+    system_passed: bool | None = None
 
     @property
     def best_percentage(self) -> int | None:

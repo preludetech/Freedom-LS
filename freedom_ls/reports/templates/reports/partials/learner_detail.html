@@ -76,6 +76,7 @@ of its warning rule, so the first flag is the most serious one a learner has.
           {% if attempt.passed is True %}<span class="status-glyph status-pass">✓</span>{% elif attempt.passed is False %}<span class="status-glyph status-fail">✗</span>{% else %}<span class="status-glyph status-no-verdict">○</span>{% endif %}
           {% if attempt.percentage is not None %}{{ attempt.percentage }}%{% endif %}
           {% if attempt.score is not None and attempt.max_score is not None %}<span class="attempt-raw">{{ attempt.score }}/{{ attempt.max_score }}</span>{% endif %}
+          {% if attempt.moderated %}<span class="attempt-moderated">Moderated{% if attempt.system_score is not None and attempt.system_max_score is not None %} (system {{ attempt.system_score }}/{{ attempt.system_max_score }}){% endif %}</span>{% endif %}
         </td>
       </tr>
       {% endfor %}

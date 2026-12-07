@@ -38,6 +38,7 @@ from freedom_ls.form_engine.factories import (
     FormFactory,
     FormPageFactory,
     FormQuestionFactory,
+    MarkModerationFactory,
     QuestionAnswerFactory,
     QuestionOptionFactory,
     served_paper_of,
@@ -87,6 +88,7 @@ from freedom_ls.reports.indexes import (
     load_distractor_rows,
     load_first_attempt_ids,
     load_form_progress_rows,
+    load_mark_moderations_by_pair,
     load_organisation_logo_data_uri,
     load_progress_index,
     load_quiz_questions,
@@ -1165,6 +1167,65 @@ class TestLoadSelectedOptionsByPair:
         ]
 
 
+class TestMarkModerationsFollowTheEffectiveMark:
+    def _moderated_wrong_answer(self):
+        course = CourseFactory()
+        quiz = FormFactory(strategy=FormStrategy.QUIZ)
+        _attach(course, quiz)
+        page = FormPageFactory(form=quiz, order=0)
+        question = FormQuestionFactory(form_page=page, order=0)
+        QuestionOptionFactory(question=question, text="Mars", correct=True, order=0)
+        wrong = QuestionOptionFactory(
+            question=question, text="Venus", correct=False, order=1
+        )
+        registration, (record,) = _cohort_registered_for(course)
+        sitting = form_progress(record, quiz, completed_time=timezone.now(), scores={})
+        QuestionAnswerFactory(
+            form_progress=sitting, question=question
+        ).selected_options.add(wrong)
+        return registration.cohort, sitting, question
+
+    def test_the_latest_mark_moderation_per_pair_is_current(self, mock_site_context):
+        _cohort, sitting, question = self._moderated_wrong_answer()
+        MarkModerationFactory(
+            form_progress=sitting, question=question, awarded=True, system_mark=False
+        )
+        MarkModerationFactory(
+            form_progress=sitting, question=question, awarded=False, system_mark=False
+        )
+
+        awarded = load_mark_moderations_by_pair(mock_site_context.pk, [sitting.id])
+
+        assert awarded == {(sitting.id, question.id): False}
+
+    def test_it_issues_one_query(self, mock_site_context, django_assert_num_queries):
+        _cohort, sitting, question = self._moderated_wrong_answer()
+        MarkModerationFactory(form_progress=sitting, question=question)
+
+        with django_assert_num_queries(1):
+            load_mark_moderations_by_pair(mock_site_context.pk, [sitting.id])
+
+    def test_a_moderated_pair_counts_as_correct_and_its_distractor_count_stays(
+        self, mock_site_context
+    ):
+        cohort, sitting, question = self._moderated_wrong_answer()
+        MarkModerationFactory(
+            form_progress=sitting, question=question, awarded=True, system_mark=False
+        )
+
+        loaded = _load_everything(cohort, mock_site_context.pk)
+
+        assert loaded["sat"].correctness[(sitting.id, question.id)] is True
+        assert loaded["distractors"][question.id] == [("Venus", 1, False)]
+
+    def test_an_unmoderated_pair_keeps_the_system_verdict(self, mock_site_context):
+        cohort, sitting, question = self._moderated_wrong_answer()
+
+        loaded = _load_everything(cohort, mock_site_context.pk)
+
+        assert loaded["sat"].correctness[(sitting.id, question.id)] is False
+
+
 class TestLoadDistractorRows:
     def _quiz_with_a_wrong_selection(self, *, correct: bool | None):
         course = CourseFactory()
@@ -1314,6 +1375,7 @@ def _load_everything(cohort, site_id):
         load_selected_options_by_pair(
             site_id, progress.forms.completed_attempt_ids, questions.question_ids
         ),
+        load_mark_moderations_by_pair(site_id, progress.forms.completed_attempt_ids),
     )
     distractors = index_distractors(
         load_distractor_rows(site_id, questions.question_ids, first_attempt_ids),

@@ -67,6 +67,7 @@ from freedom_ls.reports.indexes import (
     load_cohort,
     load_distractor_rows,
     load_first_attempt_ids,
+    load_mark_moderations_by_pair,
     load_organisation_logo_data_uri,
     load_progress_index,
     load_quiz_questions,
@@ -517,7 +518,8 @@ def _quiz_result_for(
         completed_at = attempt_row.completed_time
         if completed_at is None:
             continue
-        effective = score_attempt(attempt_row, form).effective
+        scored = score_attempt(attempt_row, form)
+        effective = scored.effective
         attempts.append(
             QuizAttempt(
                 form_progress_id=attempt_row.pk,
@@ -534,13 +536,19 @@ def _quiz_result_for(
                     else ""
                 ),
                 disturbed_at=attempt_row.disturbed_at,
+                moderated=scored.moderated,
+                system_score=scored.system.score,
+                system_max_score=scored.system.max_score,
+                system_percentage=scored.system.percentage,
+                system_passed=scored.system.passed,
             )
         )
 
     # Safe to index rather than .get(): the attempt list above was non-empty,
     # and every completed sitting also set a latest row for the same key.
     fp = forms.latest_by_learner_form[key]
-    latest = score_attempt(fp, form).effective
+    latest_scored = score_attempt(fp, form)
+    latest = latest_scored.effective
     return QuizResult(
         form_id=form.id,
         title=form.title,
@@ -555,6 +563,11 @@ def _quiz_result_for(
         attempt_status=(
             _attempt_status(form, completed_rows, now) if judge_attempts else None
         ),
+        moderated=latest_scored.moderated,
+        system_score=latest_scored.system.score,
+        system_max_score=latest_scored.system.max_score,
+        system_percentage=latest_scored.system.percentage,
+        system_passed=latest_scored.system.passed,
     )
 
 
@@ -1028,6 +1041,7 @@ def gather_cohort_report_data(
         load_selected_options_by_pair(
             site_id, progress.forms.completed_attempt_ids, questions.question_ids
         ),
+        load_mark_moderations_by_pair(site_id, progress.forms.completed_attempt_ids),
     )
     distractors_by_question = index_distractors(
         load_distractor_rows(site_id, questions.question_ids, first_attempt_ids),

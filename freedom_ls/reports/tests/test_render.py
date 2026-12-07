@@ -802,6 +802,48 @@ class TestQuizResultCell:
         assert "✗" not in html
 
 
+class TestModeratedQuizResultCell:
+    def _result(self, **overrides: object) -> QuizResult:
+        defaults: dict[str, object] = {
+            "form_id": uuid4(),
+            "title": "Quiz",
+            "latest_score": 7,
+            "latest_max_score": 10,
+            "latest_percentage": 70,
+            "passed": True,
+            "attempt_count": 1,
+            "completed_at": GENERATED_AT,
+            "pass_percentage": 60,
+            "attempts": [],
+            "moderated": True,
+            "system_score": 6,
+            "system_max_score": 10,
+            "system_percentage": 60,
+            "system_passed": False,
+        }
+        defaults.update(overrides)
+        return QuizResult(**defaults)
+
+    def test_a_moderated_cell_shows_the_effective_and_the_system_score(self) -> None:
+        html = render_to_string(
+            "reports/partials/quiz_result_cell.html", {"result": self._result()}
+        )
+
+        assert "70%" in html
+        assert "✓" in html
+        assert "Moderated" in html
+        assert "7/10 (system 6/10)" in html
+
+    def test_an_unmoderated_cell_carries_no_moderation_text(self) -> None:
+        html = render_to_string(
+            "reports/partials/quiz_result_cell.html",
+            {"result": self._result(moderated=False)},
+        )
+
+        assert "Moderated" not in html
+        assert "system" not in html
+
+
 class TestCompletionBar:
     def test_renders_percentage_and_counts(self) -> None:
         html = render_to_string(
@@ -1353,6 +1395,48 @@ def _a_quiz_result(attempts: list[QuizAttempt]) -> QuizResult:
         pass_percentage=None,
         attempts=attempts,
     )
+
+
+class TestModeratedAttemptRow:
+    def test_a_moderated_attempt_row_names_the_system_score(self) -> None:
+        attempt = QuizAttempt(
+            form_progress_id=UUID(int=2),
+            attempt_number=1,
+            completed_at=GENERATED_AT,
+            score=7,
+            max_score=10,
+            percentage=70,
+            passed=True,
+            moderated=True,
+            system_score=6,
+            system_max_score=10,
+            system_percentage=60,
+            system_passed=False,
+        )
+        learner = learner_detail(
+            has_any_progress=True,
+            quiz_results=[
+                QuizResult(
+                    form_id=uuid4(),
+                    title="Orbit Quiz",
+                    latest_score=7,
+                    latest_max_score=10,
+                    latest_percentage=70,
+                    passed=True,
+                    attempt_count=1,
+                    completed_at=GENERATED_AT,
+                    pass_percentage=None,
+                    attempts=[attempt],
+                )
+            ],
+        )
+
+        html = render_to_string(
+            "reports/partials/learner_detail.html", {"learner": learner}
+        )
+
+        assert "7/10" in html
+        assert "Moderated (system 6/10)" in html
 
 
 class TestQuizAttemptsTable:

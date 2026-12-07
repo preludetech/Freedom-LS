@@ -38,6 +38,7 @@ from freedom_ls.form_engine.models import (
     FormProgress,
     FormQuestion,
     FormStrategy,
+    MarkModeration,
     QuestionAnswer,
     QuestionOption,
 )
@@ -768,6 +769,24 @@ def load_selected_options_by_pair(
     }
 
 
+def load_mark_moderations_by_pair(
+    site_id: int, completed_attempt_ids: list[UUID]
+) -> dict[tuple[UUID, UUID], bool]:
+    """The current `awarded` of each (sitting, question) pair a mark moderation
+    touched, in one query. A pair absent from the result keeps its system mark."""
+    latest = (
+        MarkModeration.objects.filter(
+            site_id=site_id, form_progress_id__in=completed_attempt_ids
+        )
+        .order_by("form_progress_id", "question_id", "-created_at")
+        .distinct("form_progress_id", "question_id")
+    )
+    return {
+        (moderation.form_progress_id, moderation.question_id): moderation.awarded
+        for moderation in latest
+    }
+
+
 def _offered_options_by_pair(
     pairs: list[tuple[UUID, FormQuestion]],
     questions: QuestionIndex,
@@ -807,6 +826,7 @@ def build_sat_questions(
     questions: QuestionIndex,
     forms: FormProgressIndex,
     selected_options_by_pair: dict[tuple[UUID, UUID], list[QuestionOption]],
+    awarded_by_pair: dict[tuple[UUID, UUID], bool] | None = None,
 ) -> SatQuestions:
     """Every scorable question each completed sitting covered, and its verdict."""
     # A question left blank stores no answer row, so walking the rows alone would
@@ -842,12 +862,20 @@ def build_sat_questions(
         )
         for attempt_id, question in pairs
     ]
+    system_correctness = evaluate_quiz_answers(
+        answer_rows, _offered_options_by_pair(pairs, questions, forms)
+    )
+    moderated = awarded_by_pair or {}
+    # A moderated pair carries its moderated mark, the rule a sitting's own
+    # score follows; the selected options (and so distractor counts) stay as
+    # the learner answered.
     return SatQuestions(
         pairs=pairs,
         selected_options_by_pair=selected_options_by_pair,
-        correctness=evaluate_quiz_answers(
-            answer_rows, _offered_options_by_pair(pairs, questions, forms)
-        ),
+        correctness={
+            pair: moderated.get(pair, system_correct)
+            for pair, system_correct in system_correctness.items()
+        },
     )
 
 
