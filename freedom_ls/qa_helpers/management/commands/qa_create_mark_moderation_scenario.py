@@ -20,6 +20,12 @@ Creates, idempotently, on one site (default: DemoDev):
    - ``qa-question-viewer@example.com``: ``question_bank_viewer`` on the
      organisation and ``cohort_viewer`` on the cohort, so it sees the paper
      and the learners but not the control to change a mark.
+   - ``qa-mm-self@example.com`` (Sam Self): ``mark_moderator`` AND a learner
+     in the cohort with one completed 3/5 Quiz M sitting, to try moderating
+     their own mark.
+   - ``qa-no-questions@example.com`` (Nora NoQuestions): ``cohort_viewer`` on
+     the cohort only, so they open the attempt reviews without
+     ``view_course_questions``.
    - the admin (``demodev@email.com``): ``organisation_admin``.
 
 Passwords equal the email address. A learner who already has sittings on the
@@ -97,6 +103,15 @@ MODERATOR = PersonSpec(
 QUESTION_VIEWER = PersonSpec(
     "Question viewer", "qa-question-viewer@example.com", "Quentin", "Viewer"
 )
+SELF_MODERATOR = PersonSpec(
+    "Self-moderating learner", "qa-mm-self@example.com", "Sam", "Self"
+)
+NO_QUESTIONS_VIEWER = PersonSpec(
+    "Cohort viewer without questions",
+    "qa-no-questions@example.com",
+    "Nora",
+    "NoQuestions",
+)
 
 
 def _mc(slot: str, text: str, correct: str, *wrong: str) -> QuestionSpec:
@@ -155,6 +170,11 @@ LEARNER_PLAN: AnswerPlan = {
     "q5": BRIEFING,
 }
 PASSER_PLAN: AnswerPlan = {**LEARNER_PLAN, "q4": ("Roger",)}
+SITTING_PLANS: tuple[tuple[PersonSpec, AnswerPlan], ...] = (
+    (LEARNER, LEARNER_PLAN),
+    (PASSER, PASSER_PLAN),
+    (SELF_MODERATOR, LEARNER_PLAN),
+)
 
 
 def _get_or_create_course(site: Site) -> Course:
@@ -211,11 +231,18 @@ def _seed_and_report(site: Site) -> None:
     cohort = _ensure_cohort(site, organisation, COHORT_NAME)
     _register_cohort(cohort, course, site)
     users: dict[str, User] = {}
-    for spec in (LEARNER, PASSER, MODERATOR, QUESTION_VIEWER):
+    for spec in (
+        LEARNER,
+        PASSER,
+        MODERATOR,
+        QUESTION_VIEWER,
+        SELF_MODERATOR,
+        NO_QUESTIONS_VIEWER,
+    ):
         users[spec.label], _created = _get_or_create_user(
             site, spec.email, spec.first_name, spec.last_name
         )
-    for spec, plan in ((LEARNER, LEARNER_PLAN), (PASSER, PASSER_PLAN)):
+    for spec, plan in SITTING_PLANS:
         user = users[spec.label]
         _add_member(user, cohort, site)
         _complete_topic(user, course, first_topic, site)
@@ -233,6 +260,12 @@ def _seed_and_report(site: Site) -> None:
     )
     assign_object_role(
         users[QUESTION_VIEWER.label], cohort, "cohort_viewer", assigned_by=admin
+    )
+    assign_object_role(
+        users[SELF_MODERATOR.label], organisation, "mark_moderator", assigned_by=admin
+    )
+    assign_object_role(
+        users[NO_QUESTIONS_VIEWER.label], cohort, "cohort_viewer", assigned_by=admin
     )
 
     _report(site, organisation, course, quiz, users, cohort, next_topic)
@@ -260,7 +293,7 @@ def _report(
     click.echo(f"Cohort: '{cohort.name}' pk={cohort.pk}")
     for label, user in users.items():
         click.secho(f"{label}: {user.email} / {user.email}", fg="green")
-    for spec in (LEARNER, PASSER):
+    for spec, _plan in SITTING_PLANS:
         for sitting in _sittings_of(users[spec.label], course):
             click.echo(
                 f"{spec.label} Quiz M sitting {sitting.pk}: {_verdict(sitting)}\n"

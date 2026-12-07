@@ -24,6 +24,7 @@ pytestmark = [pytest.mark.django_db(transaction=True), pytest.mark.dev_tooling]
 
 LEARNER_EMAIL = "qa-mm-learner@example.com"
 PASSER_EMAIL = "qa-mm-passer@example.com"
+SELF_MODERATOR_EMAIL = "qa-mm-self@example.com"
 
 
 @pytest.fixture
@@ -72,14 +73,14 @@ def test_the_course_places_a_topic_the_quiz_and_a_topic_after_it(
     assert kinds == ["Topic", "Form", "Topic"]
 
 
-def test_both_learners_are_in_the_cohort(seeded: Site) -> None:
+def test_the_three_learners_are_in_the_cohort(seeded: Site) -> None:
     cohort = Cohort.objects.get(name="QA MM Cohort")
 
     emails = set(
         cohort.cohortmembership_set.values_list("learner__user__email", flat=True)
     )
 
-    assert emails == {LEARNER_EMAIL, PASSER_EMAIL}
+    assert emails == {LEARNER_EMAIL, PASSER_EMAIL, SELF_MODERATOR_EMAIL}
 
 
 def test_the_mark_moderator_holds_only_the_mark_moderator_role(seeded: Site) -> None:
@@ -104,6 +105,29 @@ def test_the_question_viewer_cannot_moderate_marks(seeded: Site) -> None:
     )
 
     assert roles == {"question_bank_viewer", "cohort_viewer"}
+
+
+def _active_roles(email: str) -> set[str]:
+    return set(
+        ObjectRoleAssignment.objects.filter(
+            user__email=email, is_active=True
+        ).values_list("role", flat=True)
+    )
+
+
+def test_the_self_moderating_learner_is_a_mark_moderator_with_a_completed_sitting(
+    seeded: Site,
+) -> None:
+    sitting = _sitting(SELF_MODERATOR_EMAIL)
+
+    assert _active_roles(SELF_MODERATOR_EMAIL) == {"mark_moderator"}
+    assert sitting.scores == {"score": 3, "max_score": 5}
+
+
+def test_the_educator_without_question_access_is_only_a_cohort_viewer(
+    seeded: Site,
+) -> None:
+    assert _active_roles("qa-no-questions@example.com") == {"cohort_viewer"}
 
 
 def test_a_second_run_creates_nothing_twice(seeded: Site) -> None:
