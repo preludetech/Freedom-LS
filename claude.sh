@@ -15,7 +15,6 @@ CLAUDE_PLUGINS_LOADED=1 claude \
   --plugin-dir "$SCRIPT_DIR/$PLUGINS_ROOT/claude_plugins/django-stack" \
   --plugin-dir "$SCRIPT_DIR/$PLUGINS_ROOT/claude_plugins/fls-dev" \
   --plugin-dir "$SCRIPT_DIR/$PLUGINS_ROOT/claude_plugins/sdd" \
-  --plugin-dir "$SCRIPT_DIR/$PLUGINS_ROOT/claude_plugins/turn-progress" \
   --plugin-dir "$SCRIPT_DIR/$PLUGINS_ROOT/claude_plugins/productivity" \
   --plugin-dir "$SCRIPT_DIR/$PLUGINS_ROOT/claude_plugins/extracted-packages" \
   --plugin-dir "$SCRIPT_DIR/$PLUGINS_ROOT/claude_plugins/plugin-base" \
