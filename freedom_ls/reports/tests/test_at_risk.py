@@ -5,22 +5,27 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 
+import pytest
 import time_machine
 
 from django.utils import timezone
 
+from freedom_ls.learner_progress.attempts import AttemptDecision, AttemptRefusal
 from freedom_ls.reports.at_risk import (
     AT_RISK_RULES,
     FailedLatestQuizAttemptRule,
     InactiveForDaysRule,
+    NoAttemptsLeftRule,
     NoRecordedActivityRule,
 )
 
 
 @dataclass
 class _QuizResult:
-    completed_at: datetime | None
-    passed: bool | None
+    completed_at: datetime | None = None
+    passed: bool | None = None
+    title: str = "A quiz"
+    attempt_status: AttemptDecision | None = None
 
 
 @dataclass
@@ -188,3 +193,58 @@ class TestAtRiskRules:
         tripped = {rule_id for rule_id, reason in reasons.items() if reason is not None}
 
         assert tripped == {"failed_latest_quiz", "inactive"}
+
+
+_SPENT = AttemptDecision(
+    used=3, max_attempts=3, left=0, refusal=AttemptRefusal.NO_ATTEMPTS_LEFT
+)
+
+
+class TestNoAttemptsLeftRule:
+    def test_flags_a_quiz_with_no_attempts_left_and_names_it(self) -> None:
+        learner = _Learner(
+            quiz_results=[_QuizResult(title="Navigation quiz", attempt_status=_SPENT)]
+        )
+
+        reason = NoAttemptsLeftRule().evaluate(learner)
+
+        assert reason == "No attempts left at Navigation quiz."
+
+    @pytest.mark.parametrize(
+        "status",
+        [
+            # Passed on the last allowed sitting: none left, but not at risk.
+            AttemptDecision(
+                used=3, max_attempts=3, left=0, refusal=AttemptRefusal.PASSED
+            ),
+            AttemptDecision(
+                used=1, max_attempts=3, left=2, refusal=AttemptRefusal.WAITING
+            ),
+            None,
+            AttemptDecision(used=2, max_attempts=0, left=None, refusal=None),
+        ],
+        ids=["passed-on-last", "waiting", "not-attempt-limited", "wait-only"],
+    )
+    def test_silent_unless_the_refusal_is_no_attempts_left(
+        self, status: AttemptDecision | None
+    ) -> None:
+        learner = _Learner(quiz_results=[_QuizResult(attempt_status=status)])
+
+        reason = NoAttemptsLeftRule().evaluate(learner)
+
+        assert reason is None
+
+    def test_names_every_spent_quiz(self) -> None:
+        learner = _Learner(
+            quiz_results=[
+                _QuizResult(title="Navigation quiz", attempt_status=_SPENT),
+                _QuizResult(title="Weather quiz", attempt_status=_SPENT),
+            ]
+        )
+
+        reason = NoAttemptsLeftRule().evaluate(learner)
+
+        assert reason == "No attempts left at Navigation quiz and Weather quiz."
+
+    def test_is_one_of_the_evaluated_rules(self) -> None:
+        assert any(isinstance(rule, NoAttemptsLeftRule) for rule in AT_RISK_RULES)

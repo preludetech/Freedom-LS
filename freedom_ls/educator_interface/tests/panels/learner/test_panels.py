@@ -43,6 +43,7 @@ from freedom_ls.educator_interface.tests.helpers import (
     cohort_with_idle_and_failed_learners,
     organisation_admin_viewer,
 )
+from freedom_ls.form_engine.models import Form
 from freedom_ls.learner_management.factories import (
     CohortCourseRegistrationFactory,
     CohortFactory,
@@ -798,6 +799,20 @@ class TestFlagReasonsOnTheCoursesTab:
 
         assert "Failed most recent quiz" in text
         assert FAILED_QUIZ_REASON not in text
+
+
+@pytest.mark.django_db
+def test_a_learner_with_a_spent_quiz_shows_the_badge_and_a_reason_naming_it(
+    logged_in_client: Callable[[User], Client],
+) -> None:
+    cohort, _idle, failed = cohort_with_idle_and_failed_learners()
+    Form.objects.filter(title="Unit quiz").update(max_attempts=1)
+    client = logged_in_client(_org_admin(cohort.organisation))
+
+    text = _courses_panel(client, cohort.organisation.slug, failed)
+
+    assert "No attempts left" in text
+    assert "No attempts left at Unit quiz." in text
 
 
 def _rows(client: Client, learner: Learner) -> list[lxml.html.HtmlElement]:

@@ -19,7 +19,14 @@ from __future__ import annotations
 
 from collections.abc import Sequence
 from datetime import datetime, timedelta
-from typing import Protocol
+from typing import TYPE_CHECKING, Protocol
+
+from django.utils.text import get_text_list
+
+from freedom_ls.learner_progress.attempts import AttemptRefusal
+
+if TYPE_CHECKING:
+    from freedom_ls.learner_progress.attempts import AttemptDecision
 
 
 class QuizResultLike(Protocol):
@@ -29,6 +36,10 @@ class QuizResultLike(Protocol):
     def completed_at(self) -> datetime | None: ...
     @property
     def passed(self) -> bool | None: ...
+    @property
+    def title(self) -> str: ...
+    @property
+    def attempt_status(self) -> AttemptDecision | None: ...
 
 
 class LearnerDetailLike(Protocol):
@@ -132,8 +143,30 @@ class InactiveForDaysRule:
         return f"No activity recorded in over {self.days} days."
 
 
+class NoAttemptsLeftRule:
+    id = "no_attempts_left"
+    label = "No attempts left"
+    severity = SEVERITY_ERROR
+    # The reason names the quiz, which the badge does not.
+    reason_adds_information = True
+
+    def evaluate(self, learner: LearnerDetailLike) -> str | None:
+        # Asked of the refusal, never of the count: a learner who passed on
+        # their last allowed sitting has none left either and is not at risk.
+        titles = [
+            result.title
+            for result in learner.quiz_results
+            if result.attempt_status is not None
+            and result.attempt_status.refusal is AttemptRefusal.NO_ATTEMPTS_LEFT
+        ]
+        if not titles:
+            return None
+        return f"No attempts left at {get_text_list(titles, 'and')}."
+
+
 AT_RISK_RULES: list[AtRiskRule] = [
     NoRecordedActivityRule(),
     FailedLatestQuizAttemptRule(),
     InactiveForDaysRule(days=7),
+    NoAttemptsLeftRule(),
 ]

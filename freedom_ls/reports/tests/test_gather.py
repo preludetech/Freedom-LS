@@ -3111,6 +3111,29 @@ class TestGatherLearnerCourseDetails:
         assert cohort_summary.completion_percentage == detail.completion_percentage
         assert cohort_summary.flags == detail.flags
 
+    def test_a_spent_quiz_flags_no_attempts_left_beside_the_failed_quiz_flag(
+        self, mock_site_context
+    ) -> None:
+        course, topic, quiz = _quiz_course()
+        Form.objects.filter(pk=quiz.pk).update(max_attempts=1)
+        registration, record = _cohort_member(course)
+        topic_progress(record, topic, complete_time=timezone.now())
+        form_progress(
+            record,
+            quiz,
+            completed_time=timezone.now(),
+            scores={"score": 0, "max_score": 2},
+        )
+
+        (detail,) = gather_learner_course_details(
+            record.learner, [registration], mock_site_context.pk
+        )
+
+        assert [flag.rule_id for flag in detail.flags] == [
+            "failed_latest_quiz",
+            "no_attempts_left",
+        ]
+
     def test_a_registration_with_no_record_is_not_started_with_only_the_no_activity_flag(
         self, mock_site_context
     ) -> None:
