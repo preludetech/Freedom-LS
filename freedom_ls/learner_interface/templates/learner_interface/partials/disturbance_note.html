@@ -1,11 +1,11 @@
-{% comment %}spaceless trims the newline the datetime component ends with, which would otherwise leave a gap before the full stop.{% endcomment %}
+{% load time_tags %}
 <p class="text-muted" data-testid="disturbance-note">
     {% if form_progress.disturbance_kind == "logout" %}
-        You signed out during the quiz at {% spaceless %}<c-datetime :value="form_progress.disturbed_at" />{% endspaceless %}.
+        You signed out during the quiz at {% local_time form_progress.disturbed_at %}.
     {% elif form_progress.disturbance_kind == "auto_exit" %}
-        There was no activity on the quiz{% if disturbance_duration %} for {{ disturbance_duration }}{% endif %}, so it ended at {% spaceless %}<c-datetime :value="form_progress.disturbed_at" />{% endspaceless %}.
+        There was no activity on the quiz{% if disturbance_duration %} for {{ disturbance_duration }}{% endif %}, so it ended at {% local_time form_progress.disturbed_at %}.
     {% elif form_progress.disturbance_kind == "away" %}
-        You were away from the quiz{% if disturbance_duration %} for more than {{ disturbance_duration }}{% endif %}, so it ended at {% spaceless %}<c-datetime :value="form_progress.disturbed_at" />{% endspaceless %}.
+        You were away from the quiz{% if disturbance_duration %} for more than {{ disturbance_duration }}{% endif %}, so it ended at {% local_time form_progress.disturbed_at %}.
     {% endif %}
     {% if form_progress.completion_reason == "disturbed_fail" %}Your attempt was failed with a score of 0.{% else %}Your quiz was marked with the answers you had saved.{% endif %}
 </p>

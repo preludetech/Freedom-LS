@@ -84,6 +84,18 @@ def test_the_results_page_of_a_logout_disturbed_sitting_shows_the_note_and_time(
 
 
 @pytest.mark.django_db
+@time_machine.travel(DISTURBED_AT, tick=False)
+def test_the_note_time_is_a_local_time_element_the_browser_shows_in_the_learners_zone(
+    mock_site_context: object, client: Client
+) -> None:
+    """The note used to print the time in the server zone, so a learner in another zone
+    read a different time here than in the retry wait on the same page."""
+    content = _disturbed_results(client, Disturbance.AUTO_FAIL)
+
+    assert '<time datetime="2026-03-02T10:17:00+00:00" x-data="localTime"' in content
+
+
+@pytest.mark.django_db
 @pytest.mark.parametrize(
     ("outcome", "text"),
     [
