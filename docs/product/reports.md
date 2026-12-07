@@ -1,12 +1,12 @@
 # Cohort Reports
 
-_Last updated: 2026-12-06_
+_Last updated: 2026-12-07_
 
 ## Summary
 
 - FLS generates a single A4 PDF progress report for a cohort, covering every course that cohort is registered for — including courses whose registration has since been deactivated, which are included and marked rather than dropped.
 - The report holds a cover, a cohort-at-a-glance page, a contents and definitions page, a landscape summary table per course, and a detail section per learner. It carries no question-level detail; the cohort's quiz confusions are on screen only.
-- Three at-risk rules — no recorded activity, a failed latest quiz attempt, and inactivity beyond a threshold — flag learners identically on the at-a-glance page and in their own section.
+- Four at-risk rules — no recorded activity, a failed latest quiz attempt, inactivity beyond a threshold, and no attempts left at a quiz — flag learners identically on the at-a-glance page and in their own section.
 - The same report is shown on screen in the cohort's Report tab in the [educator interface](./educator-interface.md#reporting). The PDF is generated on demand from that tab or the Django admin and runs in the background; the finished PDF is downloaded through a permission-checked link, never a public media URL.
 - The report leads with the **organisation's** own name and logo; the platform appears only as a small "Powered by" mark naming the site, which cannot be switched off.
 - **Not built:** scheduled or emailed reports, retention or expiry of stored PDFs, and any per-learner or publicly shareable link. See [Limits](#limits).
@@ -35,7 +35,7 @@ The audience is internal educators and staff, so the report uses learners' real 
 
 ## At-Risk Flags
 
-Three rules run against every learner: **no recorded activity at all**, **failed their latest quiz attempt** (a quiz with no pass mark yields no verdict, so it cannot trigger this), and **inactive for a number of days** since their last completion, a quiz sitting counting whatever its verdict, unless they have finished everything. A learner can trip several and shows every reason.
+Four rules run against every learner: **no recorded activity at all**, **failed their latest quiz attempt** (a quiz with no pass mark yields no verdict, so it cannot trigger this), **inactive for a number of days** since their last completion, a quiz sitting counting whatever its verdict, unless they have finished everything, and **no attempts left** at a [quiz with an attempt limit](./learner-experience.md#quiz-attempt-limits) they have not passed, naming the quiz. A learner can trip several and shows every reason.
 
 Both the at-a-glance attention list and the learner's own section render from one evaluation, so a name spotted on the front page shows identical flags when you turn to their page.
 

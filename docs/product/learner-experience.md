@@ -1,6 +1,6 @@
 # Learner Experience
 
-_Last updated: 2026-12-06_
+_Last updated: 2026-12-07_
 
 ## Summary
 
@@ -323,7 +323,7 @@ An author can cap how many attempts a learner gets at a quiz, and can make a lea
 
 The learner is told how many attempts they have used and have left on the quiz's start page and on their results page. A learner who has used them all sees "No attempts left" and cannot retry. While a wait runs they are told when they can try again and see a countdown, and the retry becomes available when it ends, without reloading the page. On a quiz with a cap or a wait, a learner who passes cannot retake it. The server refuses an attempt that breaks the limit, so typing the quiz's address does not get around it. A quiz with neither behaves as before.
 
-Nobody can grant a learner an extra attempt or reset their count.
+Educators can see a learner's attempts used and left, and when their next attempt opens, in the [educator interface](./educator-interface.md#the-learner-page), and a learner with none left is flagged as at risk. Nobody can grant a learner an extra attempt or reset their count.
 
 ## Quiz Feedback
 
