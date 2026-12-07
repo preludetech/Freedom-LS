@@ -9,10 +9,14 @@
         {% else %}
             {% passed_badge result.passed as badge %}<c-panel-status-badge :badge="badge" />
         {% endif %}
+        {% if result.moderated %}<c-panel-status-badge :badge="moderated_badge" />{% endif %}
     </c-panel-definition-row>
     <c-panel-definition-row label="Score">
         {% if result.score is not None and result.max_score is not None %}{{ result.score }}/{{ result.max_score }}{% else %}&mdash;{% endif %}
     </c-panel-definition-row>
+    {% if result.moderated and result.system_score is not None and result.system_max_score is not None %}
+        <c-panel-definition-row label="System score">{{ result.system_score }}/{{ result.system_max_score }}</c-panel-definition-row>
+    {% endif %}
     <c-panel-definition-row label="Percentage">
         {% if result.percentage is not None %}{{ result.percentage }}%{% else %}&mdash;{% endif %}
     </c-panel-definition-row>

@@ -31,7 +31,13 @@ from freedom_ls.educator_interface.tests.helpers import (
     _interface_url,
     organisation_admin_viewer,
 )
-from freedom_ls.form_engine.models import Form
+from freedom_ls.form_engine.factories import (
+    FormPageFactory,
+    FormQuestionFactory,
+    QuestionAnswerFactory,
+    QuestionOptionFactory,
+)
+from freedom_ls.form_engine.models import Form, FormProgress, FormQuestion
 from freedom_ls.learner_management.factories import (
     CohortCourseRegistrationFactory,
     CohortFactory,
@@ -41,6 +47,7 @@ from freedom_ls.learner_management.factories import (
 from freedom_ls.learner_management.models import Learner
 from freedom_ls.learner_progress.attempts import AttemptDecision
 from freedom_ls.learner_progress.factories import CourseProgressFactory
+from freedom_ls.learner_progress.mark_moderation import moderate_mark
 from freedom_ls.learner_progress.models import CourseProgress
 from freedom_ls.learner_progress.tests.helpers import earlier_run_record
 from freedom_ls.organisations.factories import OrganisationFactory
@@ -901,3 +908,118 @@ def test_a_course_that_records_no_learning_time_shows_none_of_it(
     assert document.cssselect("section[data-panel='learning_time']") == []
     assert "Learning time" not in _text(document)
     assert "Learning time" not in quick_view
+
+
+def _moderated_sitting(record: CourseProgress, quiz: Form) -> FormProgress:
+    """A sitting the system scored 0 of 1, then a moderator awarded the one
+    question, so the effective mark is 1 of 1 and the quiz passes."""
+    page = FormPageFactory(form=quiz, order=1)
+    question = cast(
+        FormQuestion,
+        FormQuestionFactory(
+            form_page=page, question="Q", order=1, type="multiple_choice"
+        ),
+    )
+    QuestionOptionFactory(question=question, text="Right", correct=True, order=0)
+    wrong = QuestionOptionFactory(
+        question=question, text="Wrong", correct=False, order=1
+    )
+    sitting = cast(
+        FormProgress,
+        form_progress(
+            record,
+            quiz,
+            completed_time=timezone.now(),
+            scores={"score": 0, "max_score": 1},
+        ),
+    )
+    QuestionAnswerFactory(
+        form_progress=sitting, question=question
+    ).selected_options.add(wrong)
+    moderate_mark(
+        sitting=sitting,
+        question=question,
+        awarded=True,
+        moderator=cast(User, UserFactory()),
+        reason="The marker overlooked it.",
+        expected_current_id=None,
+    )
+    return sitting
+
+
+def _attempt_quick_view_text(
+    client: Client, organisation: Organisation, sitting: FormProgress
+) -> str:
+    response = _get_quick_view(client, organisation, f"quiz-attempts/{sitting.pk}")
+    return _text(lxml.html.fromstring(response.content.decode()))
+
+
+def test_a_moderated_quiz_and_attempt_show_the_effective_result_and_a_moderated_badge(
+    logged_in_client: Callable[[User], Client],
+) -> None:
+    organisation = OrganisationFactory()
+    record = _record(_learner(organisation))
+    _moderated_sitting(record, _quiz_in(record.course, "Safety quiz", 60))
+
+    document = _page(
+        _admin_client(organisation, logged_in_client), organisation, record
+    )
+
+    quiz_row, attempt_row = _table_rows(
+        _panel(document, "learner_course_quizzes-table")
+    )
+    assert quiz_row[-1] == "Passed"
+    assert attempt_row[-1] == "Passed"
+    assert "100% (1/1)" in attempt_row[-3]
+    assert "Moderated" in attempt_row[-3]
+    assert "system 0/1" in attempt_row[-3]
+    assert "Moderated" in quiz_row[-3]
+    assert "system 0%" in quiz_row[-3]
+
+
+def test_an_unmoderated_quiz_and_attempt_show_no_moderated_badge(
+    logged_in_client: Callable[[User], Client],
+) -> None:
+    organisation = OrganisationFactory()
+    record = _record(_learner(organisation))
+    _sit(record, _quiz_in(record.course, "Safety quiz"), 4)
+
+    document = _page(
+        _admin_client(organisation, logged_in_client), organisation, record
+    )
+
+    region = _panel(document, "learner_course_quizzes-table")
+    assert "Moderated" not in _text(region)
+    assert "system" not in _text(region)
+
+
+def test_the_attempt_quick_view_shows_the_effective_result_and_a_moderated_badge(
+    logged_in_client: Callable[[User], Client],
+) -> None:
+    organisation = OrganisationFactory()
+    record = _record(_learner(organisation))
+    sitting = _moderated_sitting(record, _quiz_in(record.course, "Safety quiz", 60))
+
+    text = _attempt_quick_view_text(
+        _admin_client(organisation, logged_in_client), organisation, sitting
+    )
+
+    assert "Passed" in text
+    assert "1/1" in text
+    assert "Moderated" in text
+    assert "System score 0/1" in text
+
+
+def test_the_attempt_quick_view_of_an_unmoderated_sitting_shows_no_moderated_badge(
+    logged_in_client: Callable[[User], Client],
+) -> None:
+    organisation = OrganisationFactory()
+    record = _record(_learner(organisation))
+    sitting = _sit(record, _quiz_in(record.course, "Safety quiz"), 4)
+
+    text = _attempt_quick_view_text(
+        _admin_client(organisation, logged_in_client), organisation, sitting
+    )
+
+    assert "Moderated" not in text
+    assert "System score" not in text

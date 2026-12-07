@@ -588,7 +588,11 @@ class QuizAttemptQuickView(QuickView):
 
     def get_context_data(self) -> dict[str, object]:
         sitting = cast(FormProgress, self.instance)
-        return {"sitting": sitting, "result": quiz_attempt_result(sitting)}
+        return {
+            "sitting": sitting,
+            "result": quiz_attempt_result(sitting),
+            "moderated_badge": MODERATED_BADGE,
+        }
 
 
 def _history_rows(history: Sequence[MarkModeration]) -> list[dict[str, object]]:

@@ -1,6 +1,7 @@
 {% comment %}
 The Latest cell of the Quiz results table: a percentage (an attempt's with
-its marks) and the date it was completed.
+its marks) and the date it was completed, then a Moderated badge with the
+system's own figure when a mark moderation separates the two.
 Required context: object (QuizResultRow).
 {% endcomment %}
-{% if object.percentage_text %}{{ object.percentage_text }} · {% endif %}{% if object.completed_at %}<c-date :value="object.completed_at" />{% endif %}
+{% if object.percentage_text %}{{ object.percentage_text }} · {% endif %}{% if object.completed_at %}<c-date :value="object.completed_at" />{% endif %}{% if object.moderated_badge %} <c-panel-status-badge :badge="object.moderated_badge" />{% if object.system_text %} <span class="text-xs text-muted">(system {{ object.system_text }})</span>{% endif %}{% endif %}

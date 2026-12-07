@@ -35,6 +35,7 @@ from freedom_ls.educator_interface.panels.learner.quick_view import (
     visible_registrations_with_progress,
 )
 from freedom_ls.educator_interface.panels.learner.quiz_attempt import (
+    MODERATED_BADGE,
     openable_sitting_ids,
 )
 from freedom_ls.educator_interface.paths import interface_path
@@ -47,6 +48,7 @@ from freedom_ls.reports.gather import gather_learner_course_details
 from freedom_ls.reports.report_data import (
     CompletedItem,
     LearnerCourseDetail,
+    QuizAttempt,
     QuizResult,
     TopicLearningTime,
 )
@@ -222,7 +224,15 @@ class QuizResultRow:
     # The attempt review page, empty when the educator may not open it.
     attempt_url: str = ""
     quiz_title: str = ""
+    # Whether a mark moderation separates the figures above from the
+    # system's, and what the system scored before it, as the cell prints it.
+    moderated: bool = False
+    system_text: str = ""
     children: tuple[QuizResultRow, ...] = ()
+
+    @property
+    def moderated_badge(self) -> StatusBadge | None:
+        return MODERATED_BADGE if self.moderated else None
 
     @property
     def percentage_text(self) -> str:
@@ -230,6 +240,12 @@ class QuizResultRow:
         if text and self.score is not None and self.max_score is not None:
             return f"{text} ({self.score}/{self.max_score})"
         return text
+
+
+def _system_marks_text(attempt: QuizAttempt) -> str:
+    if attempt.system_score is None or attempt.system_max_score is None:
+        return ""
+    return f"{attempt.system_score}/{attempt.system_max_score}"
 
 
 def _quiz_row(quiz: QuizResult, attempt_urls: dict[object, str]) -> QuizResultRow:
@@ -242,6 +258,8 @@ def _quiz_row(quiz: QuizResult, attempt_urls: dict[object, str]) -> QuizResultRo
         attempt_status_lines=attempt_status_lines(
             quiz.attempt_status, quiz.attempt_count
         ),
+        moderated=quiz.moderated,
+        system_text=_percentage_text(quiz.system_percentage),
         best=_percentage_text(quiz.best_percentage),
         pass_mark=(
             "None" if quiz.pass_percentage is None else f"{quiz.pass_percentage}%"
@@ -255,6 +273,8 @@ def _quiz_row(quiz: QuizResult, attempt_urls: dict[object, str]) -> QuizResultRo
                 passed=attempt.passed,
                 score=attempt.score,
                 max_score=attempt.max_score,
+                moderated=attempt.moderated,
+                system_text=_system_marks_text(attempt),
                 attempt_url=attempt_urls.get(attempt.form_progress_id, ""),
                 quiz_title=quiz.title,
             )
