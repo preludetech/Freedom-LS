@@ -1,6 +1,6 @@
 """Domain event names the educator interface's panel actions fire.
 
-All four names are declared here, including ones nothing listens for yet, so
+Every name are declared here, including ones nothing listens for yet, so
 every panel fires events from one fixed list instead of inventing names.
 """
 
@@ -10,3 +10,4 @@ LEARNER_CHANGED = "learnerChanged"
 COHORT_CHANGED = "cohortChanged"
 REGISTRATION_CHANGED = "registrationChanged"
 STAFF_CHANGED = "staffChanged"
+MARK_MODERATED = "markModerated"

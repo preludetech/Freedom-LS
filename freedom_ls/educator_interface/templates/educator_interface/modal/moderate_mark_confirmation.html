@@ -1,0 +1,23 @@
+{% extends "panel_framework/modal/confirm.html" %}
+{% comment %}
+The dialog a ModerateMarkAction's GET returns. Context: learner, current_mark,
+current_score, next_score, current_status, next_status, status_changes,
+last_moderated_by and last_moderated_at (None until the question has a mark
+moderation), reason_form, and refusal on a 422 re-render.
+{% endcomment %}
+
+{% block body %}
+    <c-panel-definition-list columns="2">
+        <c-panel-definition-row label="Learner">{{ learner.user.display_name }}</c-panel-definition-row>
+        <c-panel-definition-row label="Current mark">{{ current_mark }}</c-panel-definition-row>
+        <c-panel-definition-row label="Current quiz score">{{ current_score }}</c-panel-definition-row>
+        <c-panel-definition-row label="Next quiz score">{{ next_score }}</c-panel-definition-row>
+        <c-panel-definition-row label="Current quiz status">{{ current_status }}</c-panel-definition-row>
+        <c-panel-definition-row label="Next quiz status">{{ next_status }}</c-panel-definition-row>
+        {% if last_moderated_by %}
+            <c-panel-definition-row label="Last moderated by">{{ last_moderated_by }}</c-panel-definition-row>
+            <c-panel-definition-row label="Last moderated at">{{ last_moderated_at }}</c-panel-definition-row>
+        {% endif %}
+    </c-panel-definition-list>
+    {% if status_changes %}<p>{{ learner.user.display_name }} will be notified.</p>{% endif %}
+{% endblock body %}

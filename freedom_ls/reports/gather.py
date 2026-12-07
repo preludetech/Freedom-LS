@@ -413,7 +413,7 @@ class AttemptScore:
     moderated: bool
 
 
-def _score_summary(pair: Mapping[str, int] | None, form: Form) -> ScoreSummary:
+def score_summary(pair: Mapping[str, int] | None, form: Form) -> ScoreSummary:
     """A `{"score", "max_score"}` pair's figures and verdict.
 
     quiz_percentage_of() raises on anything it cannot read a percentage out of,
@@ -445,8 +445,8 @@ def score_attempt(fp: FormProgress, form: Form) -> AttemptScore:
         empty = ScoreSummary(None, None, None, None)
         return AttemptScore(effective=empty, system=empty, moderated=False)
     return AttemptScore(
-        effective=_score_summary(fp.effective_scores(), form),
-        system=_score_summary(fp.scores, form),
+        effective=score_summary(fp.effective_scores(), form),
+        system=score_summary(fp.scores, form),
         moderated=fp.is_moderated,
     )
 

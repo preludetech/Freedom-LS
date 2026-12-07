@@ -2,7 +2,9 @@
 One question of an attempt: the question, how the system and the effective mark
 read, and the history of mark moderations. Context: question_detail_note (the
 whole body when the viewer may not see question detail), otherwise question,
-mark (a QuestionMark), history (rows, newest first) and moderated_badge.
+mark (a QuestionMark), history (rows, newest first), moderated_badge and,
+when the viewer may change the mark, moderate_url, moderate_label and
+moderate_aria_label.
 {% endcomment %}
 {% if question_detail_note %}
     <p>{{ question_detail_note }}</p>
@@ -11,10 +13,10 @@ mark (a QuestionMark), history (rows, newest first) and moderated_badge.
         <div class="[&>p:first-child]:mt-0 [&>p:last-child]:mb-0" data-testid="question-text">{{ question.rendered_question }}</div>
         <c-panel-definition-list columns="2">
             {% if mark.mark_moderation %}
-                <c-panel-definition-row label="System mark">
+                <c-panel-definition-row label="System mark" class="col-span-2">
                     {% if mark.system_verdict == "correct" %}Marked correct{% else %}Marked incorrect{% endif %}
                 </c-panel-definition-row>
-                <c-panel-definition-row label="Moderated mark">
+                <c-panel-definition-row label="Moderated mark" class="col-span-2">
                     {% if mark.verdict == "correct" %}Marked correct{% else %}Marked incorrect{% endif %}
                     <c-panel-status-badge :badge="moderated_badge" />
                 </c-panel-definition-row>
@@ -24,6 +26,11 @@ mark (a QuestionMark), history (rows, newest first) and moderated_badge.
                 </c-panel-definition-row>
             {% endif %}
         </c-panel-definition-list>
+        {% if moderate_url %}
+            <div>
+                <c-panel-button-footer :url="moderate_url" :label="moderate_label" :aria_label="moderate_aria_label" />
+            </div>
+        {% endif %}
         {% if history %}
             <div class="flex flex-col gap-2">
                 <c-panel-heading>History</c-panel-heading>

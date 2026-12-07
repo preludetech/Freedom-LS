@@ -38,6 +38,7 @@ from freedom_ls.educator_interface.panels.learner.quick_view import (
     visible_registrations_with_progress,
 )
 from freedom_ls.educator_interface.panels.learner.quiz_attempt import (
+    moderate_mark_action_url,
     openable_sitting_ids,
     quiz_attempt_paper_context,
 )
@@ -604,8 +605,10 @@ def test_the_page_stays_under_its_query_bound(
     url = _interface_url(organisation.slug, f"quiz-attempts/{sitting.pk}")
 
     # The attempt's facts are looked up once per request, not once each for
-    # the title, the back link and the subtitle.
-    with django_assert_max_num_queries(48):
+    # the title, the back link and the subtitle. Binding the paper panel asks
+    # whether the viewer may use its moderate-mark action, which costs the
+    # capability lookup.
+    with django_assert_max_num_queries(51):
         response = client.get(url)
 
     assert response.status_code == 200
@@ -1956,3 +1959,72 @@ def test_a_sitting_the_viewer_cannot_open_is_a_404_on_the_question_quick_view(
     )
 
     assert response.status_code == 404
+
+
+def _moderate_triggers(view: lxml.html.HtmlElement) -> list[lxml.html.HtmlElement]:
+    return cast(
+        "list[lxml.html.HtmlElement]",
+        view.cssselect("[hx-get*='__actions/moderate-mark']"),
+    )
+
+
+def test_the_question_quick_view_offers_award_mark_for_a_question_marked_wrong(
+    logged_in_client: Callable[[User], Client],
+) -> None:
+    organisation = OrganisationFactory()
+    sitting, marked, _ = _marked_sitting(organisation)
+
+    view = _question_quick_view(
+        _moderator_client(organisation, logged_in_client), organisation, sitting, marked
+    )
+
+    (trigger,) = _moderate_triggers(view)
+    assert _text(trigger) == "Award mark"
+    assert trigger.get("aria-label") == "Award the mark for question 1"
+    assert trigger.get("hx-get") == (
+        f"{moderate_mark_action_url(organisation, sitting)}?question={marked.id}"
+    )
+
+
+def test_the_question_quick_view_offers_remove_mark_for_a_question_marked_right(
+    logged_in_client: Callable[[User], Client],
+) -> None:
+    organisation = OrganisationFactory()
+    sitting, marked, _ = _marked_sitting(organisation)
+    _moderate(sitting, marked, awarded=True)
+
+    view = _question_quick_view(
+        _moderator_client(organisation, logged_in_client), organisation, sitting, marked
+    )
+
+    (trigger,) = _moderate_triggers(view)
+    assert _text(trigger) == "Remove mark"
+
+
+def test_the_question_quick_view_offers_no_trigger_without_the_moderating_capability(
+    logged_in_client: Callable[[User], Client],
+) -> None:
+    organisation = OrganisationFactory()
+    sitting, marked, _ = _marked_sitting(organisation)
+    viewer = organisation_admin_viewer(organisation)
+    _grant(viewer, "question_bank_viewer", organisation)
+
+    view = _question_quick_view(logged_in_client(viewer), organisation, sitting, marked)
+
+    assert _moderate_triggers(view) == []
+
+
+def test_the_question_quick_view_offers_no_trigger_for_a_question_the_system_does_not_mark(
+    logged_in_client: Callable[[User], Client],
+) -> None:
+    organisation = OrganisationFactory()
+    sitting, _, unmarked = _marked_sitting(organisation)
+
+    view = _question_quick_view(
+        _moderator_client(organisation, logged_in_client),
+        organisation,
+        sitting,
+        unmarked,
+    )
+
+    assert _moderate_triggers(view) == []

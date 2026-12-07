@@ -31,6 +31,7 @@ from django.contrib.sites.models import Site
 from django.db.models import Model
 from django.http import Http404
 from django.test import RequestFactory
+from django.utils import timezone
 
 from freedom_ls.accounts.factories import UserFactory
 from freedom_ls.accounts.models import User
@@ -48,11 +49,17 @@ from freedom_ls.educator_interface.panels.course.actions import (
     RegisterLearnerOnCourseAction,
 )
 from freedom_ls.educator_interface.panels.course.config import CourseConfig
+from freedom_ls.educator_interface.panels.learner.mark_moderation_action import (
+    ModerateMarkAction,
+)
+from freedom_ls.educator_interface.panels.learner.quiz_attempt import QuizAttemptConfig
 from freedom_ls.educator_interface.tests.interface_walk import (
     WalkedAction,
     WalkedBulkAction,
     walk_interface,
 )
+from freedom_ls.form_engine.factories import FormFactory
+from freedom_ls.form_engine.models import FormStrategy
 from freedom_ls.learner_management.capabilities import can
 from freedom_ls.learner_management.factories import (
     CohortCourseRegistrationFactory,
@@ -71,6 +78,10 @@ from freedom_ls.learner_management.models import (
 from freedom_ls.learner_management.queries import (
     cohorts_visible_to,
     learners_visible_to,
+)
+from freedom_ls.learner_progress.factories import (
+    CourseFormAttemptFactory,
+    CourseProgressFactory,
 )
 from freedom_ls.organisations.factories import OrganisationFactory
 from freedom_ls.organisations.models import Organisation
@@ -1147,6 +1158,59 @@ def test_download_cohort_report_is_reachable_from_the_interface(
     }
 
     assert DOWNLOAD_COHORT_REPORT in capabilities
+
+
+@pytest.mark.django_db
+def test_moderate_quiz_marks_is_reachable_from_the_interface(
+    mock_site_context: Site,
+) -> None:
+    organisation = OrganisationFactory()
+    capabilities = _walked_capabilities(organisation)
+
+    assert MODERATE_QUIZ_MARKS in capabilities
+
+
+def _moderate_mark_offered(world: World, user: User) -> bool:
+    """Whether the moderate-mark action's permission check passes for `user`
+    on a sitting of the organisation's learner."""
+    organisation = cast(Organisation, world.scopes[("organisation", OWN)])
+    learner = cast(Learner, world.scopes[("learner", OWN)])
+    sitting = CourseFormAttemptFactory(
+        form=FormFactory(strategy=FormStrategy.QUIZ),
+        course_progress=CourseProgressFactory(learner=learner),
+        form_progress__completed_time=timezone.now(),
+    ).form_progress
+    request = cast(OrganisationScopedRequest, RequestFactory().get("/x"))
+    request.user = user
+    request.organisation = organisation
+    ctx = PanelContext(
+        request=request,
+        instance=sitting,
+        base_url="/x",
+        name="paper",
+        config=QuizAttemptConfig,
+    )
+    return ModerateMarkAction().has_permission(ctx)
+
+
+@pytest.mark.django_db
+def test_the_moderate_mark_action_needs_both_moderating_and_question_detail(
+    mock_site_context: Site,
+) -> None:
+    world = _build_world(mock_site_context)
+    walk = _Walk("the attempt review's moderate-mark action")
+    for role in ROLES:
+        both = ("organisation", OWN) in MATRIX[MODERATE_QUIZ_MARKS][role] and (
+            "organisation",
+            OWN,
+        ) in MATRIX[VIEW_COURSE_QUESTIONS][role]
+        walk.check(
+            lambda both=both: both,
+            partial(_moderate_mark_offered, world, cast(User, world.users[role])),
+            role=role,
+        )
+
+    walk.report()
 
 
 def test_assign_cohort_viewer_is_in_the_matrix() -> None:

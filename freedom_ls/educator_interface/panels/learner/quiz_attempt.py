@@ -11,6 +11,7 @@ from dataclasses import dataclass
 from typing import cast
 from uuid import UUID
 
+from panel_framework.actions import PanelAction
 from panel_framework.lazy_panels import LazyBodyPanel
 from panel_framework.panels import InstanceDetailsPanel, PanelStack
 from panel_framework.quick_view import QuickView
@@ -29,6 +30,7 @@ from django.utils.timezone import localtime
 
 from freedom_ls.accounts.models import User
 from freedom_ls.content_engine.models import ContentCollectionItem, Course
+from freedom_ls.educator_interface.events import MARK_MODERATED
 from freedom_ls.educator_interface.exceptions import OrganisationScopeDenied
 from freedom_ls.educator_interface.panels.common.attempt_status import (
     attempt_status_lines,
@@ -80,6 +82,7 @@ from freedom_ls.learner_progress.queries import (
     LearnerRegistrationProgress,
     is_earlier_run,
 )
+from freedom_ls.organisations.models import Organisation
 from freedom_ls.reports.gather import score_attempt
 
 __all__ = [
@@ -241,7 +244,7 @@ def quiz_attempt_result(sitting: FormProgress) -> QuizAttemptResult:
     )
 
 
-def _verdict_text(passed: bool | None, pass_percentage: int | None) -> str:
+def verdict_text(passed: bool | None, pass_percentage: int | None) -> str:
     if pass_percentage is None:
         return "No pass mark"
     if passed is None:
@@ -294,7 +297,7 @@ class QuizAttemptSummaryPanel(InstanceDetailsPanel):
             rows.append(
                 self.detail_row(
                     "System result",
-                    _verdict_text(result.system_passed, pass_percentage),
+                    verdict_text(result.system_passed, pass_percentage),
                 )
             )
         rows.extend(self._attempt_status_rows(sitting))
@@ -398,7 +401,7 @@ class SittingMarks:
     marks: Mapping[UUID, QuestionMark]
 
 
-def _sitting_marks(sitting: FormProgress) -> SittingMarks:
+def sitting_marks(sitting: FormProgress) -> SittingMarks:
     """The sitting's served path, answers and a mark per question.
 
     The path is the only source of pages, children, option order and
@@ -428,7 +431,7 @@ def quiz_attempt_paper_context(
     `can_moderate` says whether the viewer may change marks, which decides
     whether a question with nothing moderated yet offers its mark details.
     """
-    loaded = _sitting_marks(sitting)
+    loaded = sitting_marks(sitting)
     answers, path = loaded.answers, loaded.path
     return {
         "paper_pages": [
@@ -465,6 +468,15 @@ def quiz_attempt_paper_context(
     }
 
 
+def moderate_mark_action_url(organisation: Organisation, sitting: FormProgress) -> str:
+    """The URL of the paper panel's moderate-mark action for `sitting`; a
+    trigger adds `?question=<question id>`."""
+    return interface_path(
+        organisation,
+        f"quiz-attempts/{sitting.pk}/__panels/paper/__actions/moderate-mark",
+    )
+
+
 class QuizAttemptPaperPanel(LazyBodyPanel):
     """The paper as this sitting was served, with the learner's answers and
     how each question is marked now.
@@ -479,6 +491,14 @@ class QuizAttemptPaperPanel(LazyBodyPanel):
     load_label = "Load the paper"
     region_template_name = "educator_interface/panels/quiz_attempt_paper_region.html"
     skeleton_lines = 8
+
+    def get_actions(self) -> list[PanelAction]:
+        # Imported here because the action module reads this one's helpers.
+        from freedom_ls.educator_interface.panels.learner.mark_moderation_action import (
+            ModerateMarkAction,
+        )
+
+        return [ModerateMarkAction()]
 
     def get_loaded_context(self) -> dict[str, object]:
         sitting = cast(FormProgress, self.instance)
@@ -531,7 +551,7 @@ class QuizAttemptInstanceView(InstanceView):
         if result.percentage is not None:
             stats.append(HeaderStat("Percentage", f"{result.percentage}%"))
         stats.append(
-            HeaderStat("Result", _verdict_text(result.passed, result.pass_percentage))
+            HeaderStat("Result", verdict_text(result.passed, result.pass_percentage))
         )
         if (
             result.moderated
@@ -593,6 +613,7 @@ class QuizAttemptQuestionQuickView(QuizAttemptQuickView):
     question's id as `question`."""
 
     template_name = "educator_interface/quick_views/quiz_attempt_question.html"
+    refresh_events = (MARK_MODERATED,)
 
     def _withheld_note(self) -> str:
         sitting = cast(FormProgress, self.instance)
@@ -604,7 +625,7 @@ class QuizAttemptQuestionQuickView(QuizAttemptQuickView):
         cached = self.__dict__.get("_resolved")
         if cached is not None:
             return cast("tuple[SittingMarks, FormQuestion]", cached)
-        loaded = _sitting_marks(cast(FormProgress, self.instance))
+        loaded = sitting_marks(cast(FormProgress, self.instance))
         asked = self.request.GET.get("question", "")
         question = next(
             (q for q in loaded.path.questions() if str(q.id) == asked), None
@@ -630,11 +651,26 @@ class QuizAttemptQuestionQuickView(QuizAttemptQuickView):
         history = list(
             sitting.mark_moderations.filter(question=question).order_by("-created_at")
         )
+        learner = quiz_attempt_facts(sitting).learner
+        offered = (
+            can_moderate_sitting(self.request, sitting, learner)
+            and mark.system_verdict != "not_marked"
+        )
+        position = loaded.path.question_positions()[question.id]
+        verb = "Remove" if mark.verdict == "correct" else "Award"
         return {
             "question": question,
             "mark": mark,
             "history": _history_rows(history),
             "moderated_badge": MODERATED_BADGE,
+            "moderate_url": (
+                f"{moderate_mark_action_url(learner.organisation, sitting)}"
+                f"?question={question.id}"
+                if offered
+                else ""
+            ),
+            "moderate_label": f"{verb} mark",
+            "moderate_aria_label": f"{verb} the mark for question {position}",
         }
 
 
