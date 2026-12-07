@@ -1,0 +1,124 @@
+"""The mark-moderation seeder builds the course, sittings and staff, once."""
+
+from __future__ import annotations
+
+import pytest
+
+from django.conf import settings
+from django.contrib.sites.models import Site
+from django.core.management import call_command
+
+if "freedom_ls.qa_helpers" not in settings.INSTALLED_APPS:  # pragma: no cover
+    pytest.skip("qa_helpers not installed", allow_module_level=True)
+
+from freedom_ls.accounts.factories import UserFactory
+from freedom_ls.accounts.models import User
+from freedom_ls.content_engine.models import Course
+from freedom_ls.form_engine.models import FormProgress
+from freedom_ls.learner_management.models import Cohort
+from freedom_ls.role_based_permissions.models import ObjectRoleAssignment
+
+# The command reads records that on-commit receivers create mid-run, so the
+# test database must really commit.
+pytestmark = [pytest.mark.django_db(transaction=True), pytest.mark.dev_tooling]
+
+LEARNER_EMAIL = "qa-mm-learner@example.com"
+PASSER_EMAIL = "qa-mm-passer@example.com"
+
+
+@pytest.fixture
+def seeded(mock_site_context: Site) -> Site:
+    site: Site = Site.objects.get_current()
+    site.name = "DemoDev"
+    site.save()
+    UserFactory(email="demodev@email.com", is_superuser=True, site=site)
+    call_command("qa_create_mark_moderation_scenario")
+    return site
+
+
+def _sitting(email: str) -> FormProgress:
+    sitting: FormProgress = FormProgress.objects.get(
+        course_attempt__course_progress__learner__user__email=email
+    )
+    return sitting
+
+
+def test_the_failed_sitting_is_one_question_short_of_the_pass_mark(
+    seeded: Site,
+) -> None:
+    sitting = _sitting(LEARNER_EMAIL)
+
+    assert sitting.scores is not None
+    assert (sitting.scores["score"], sitting.scores["max_score"]) == (3, 5)
+    assert sitting.form.quiz_pass_percentage == 80
+    assert sitting.passed() is False
+
+
+def test_the_passing_sitting_meets_the_pass_mark(seeded: Site) -> None:
+    sitting = _sitting(PASSER_EMAIL)
+
+    assert sitting.scores is not None
+    assert (sitting.scores["score"], sitting.scores["max_score"]) == (4, 5)
+    assert sitting.passed() is True
+
+
+def test_the_course_places_a_topic_the_quiz_and_a_topic_after_it(
+    seeded: Site,
+) -> None:
+    course = Course.objects.get(slug="qa-mark-moderation-course")
+
+    kinds = [type(item).__name__ for item in course.viewable_items()]
+
+    assert kinds == ["Topic", "Form", "Topic"]
+
+
+def test_both_learners_are_in_the_cohort(seeded: Site) -> None:
+    cohort = Cohort.objects.get(name="QA MM Cohort")
+
+    emails = set(
+        cohort.cohortmembership_set.values_list("learner__user__email", flat=True)
+    )
+
+    assert emails == {LEARNER_EMAIL, PASSER_EMAIL}
+
+
+def test_the_mark_moderator_holds_only_the_mark_moderator_role(seeded: Site) -> None:
+    user = User.objects.get(email="qa-mark-moderator@example.com")
+
+    roles = list(
+        ObjectRoleAssignment.objects.filter(user=user, is_active=True).values_list(
+            "role", flat=True
+        )
+    )
+
+    assert roles == ["mark_moderator"]
+
+
+def test_the_question_viewer_cannot_moderate_marks(seeded: Site) -> None:
+    user = User.objects.get(email="qa-question-viewer@example.com")
+
+    roles = set(
+        ObjectRoleAssignment.objects.filter(user=user, is_active=True).values_list(
+            "role", flat=True
+        )
+    )
+
+    assert roles == {"question_bank_viewer", "cohort_viewer"}
+
+
+def test_a_second_run_creates_nothing_twice(seeded: Site) -> None:
+    before = (
+        FormProgress.objects.count(),
+        ObjectRoleAssignment.objects.count(),
+        Course.objects.count(),
+        Cohort.objects.count(),
+    )
+
+    call_command("qa_create_mark_moderation_scenario")
+
+    assert (
+        FormProgress.objects.count(),
+        ObjectRoleAssignment.objects.count(),
+        Course.objects.count(),
+        Cohort.objects.count(),
+    ) == before

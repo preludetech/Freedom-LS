@@ -1,0 +1,268 @@
+"""Seed the browser-QA scenario for moderating a quiz mark.
+
+Creates, idempotently, on one site (default: DemoDev):
+
+1. "QA Mark Moderation Course": a topic, Quiz M, then a topic that stays locked
+   until Quiz M is passed. Quiz M is a QUIZ with pass mark 80 and five
+   questions: four option-backed (one correct option each) and one long-text
+   question with no correct option, which counts toward the maximum score and
+   never scores.
+2. Two learners in the cohort "QA MM Cohort", each with one completed Quiz M
+   sitting made through the product's own attempt, serving and completion code:
+
+   - ``qa-mm-learner@example.com``: 3/5 (60%), failed, one question short of
+     the pass mark, so the topic after the quiz is locked.
+   - ``qa-mm-passer@example.com``: 4/5 (80%), passed.
+
+3. Staff, each holding a role on the default organisation unless noted:
+
+   - ``qa-mark-moderator@example.com``: ``mark_moderator`` only.
+   - ``qa-question-viewer@example.com``: ``question_bank_viewer`` on the
+     organisation and ``cohort_viewer`` on the cohort, so it sees the paper
+     and the learners but not the control to change a mark.
+   - the admin (``demodev@email.com``): ``organisation_admin``.
+
+Passwords equal the email address. A learner who already has sittings on the
+course is left alone, so a re-run creates nothing twice.
+
+Usage:
+    uv run python manage.py qa_create_mark_moderation_scenario
+    uv run python manage.py qa_create_mark_moderation_scenario --site-name DemoDev
+"""
+
+from typing import cast
+
+import djclick as click
+
+from django.contrib.sites.models import Site
+
+from freedom_ls.accounts.models import User
+from freedom_ls.content_engine.factories import CourseFactory
+from freedom_ls.content_engine.models import Course, Topic
+from freedom_ls.form_engine.models import FormStrategy, QuestionType
+from freedom_ls.learner_management.models import Cohort
+from freedom_ls.organisations.models import Organisation
+from freedom_ls.organisations.utils import get_default_organisation
+from freedom_ls.qa_helpers.management.commands.qa_create_attempt_review_scenario import (
+    AnswerPlan,
+    BuiltForm,
+    FormSpec,
+    OptionSpec,
+    PageSpec,
+    PersonSpec,
+    QuestionSpec,
+    _build_form,
+    _ensure_cohort,
+    _has_sittings,
+    _sit,
+    _sittings_of,
+    _verdict,
+)
+from freedom_ls.qa_helpers.management.commands.qa_create_multiselect_quiz_scoring import (
+    _add_member,
+    _get_or_create_user,
+    _get_site,
+    _register_cohort,
+)
+from freedom_ls.qa_helpers.management.commands.qa_create_organisation_scenarios import (
+    _pin_current_site,
+    _site_context,
+)
+from freedom_ls.qa_helpers.management.commands.qa_create_quiz_progression_block import (
+    _complete_topic,
+    _get_or_create_topic,
+    _item_index,
+)
+from freedom_ls.qa_helpers.management.commands.qa_create_report_course import (
+    _lay_out_course,
+)
+from freedom_ls.role_based_permissions.utils import assign_object_role
+
+ADMIN_EMAIL = "demodev@email.com"
+COURSE_TITLE = "QA Mark Moderation Course"
+COURSE_SLUG = "qa-mark-moderation-course"
+COHORT_NAME = "QA MM Cohort"
+FILE_PATH_ROOT = "qa/mark_moderation"
+
+FIRST_TOPIC_TITLE = "QA Mark Moderation: Before The Quiz"
+FIRST_TOPIC_SLUG = "qa-mark-moderation-topic-01"
+NEXT_TOPIC_TITLE = "QA Mark Moderation: After The Quiz"
+NEXT_TOPIC_SLUG = "qa-mark-moderation-topic-02"
+
+LEARNER = PersonSpec("Failing learner", "qa-mm-learner@example.com", "Mara", "Failing")
+PASSER = PersonSpec("Passing learner", "qa-mm-passer@example.com", "Pieter", "Passing")
+MODERATOR = PersonSpec(
+    "Mark moderator", "qa-mark-moderator@example.com", "Mo", "Moderator"
+)
+QUESTION_VIEWER = PersonSpec(
+    "Question viewer", "qa-question-viewer@example.com", "Quentin", "Viewer"
+)
+
+
+def _mc(slot: str, text: str, correct: str, *wrong: str) -> QuestionSpec:
+    return QuestionSpec(
+        slot,
+        text,
+        QuestionType.MULTIPLE_CHOICE,
+        (OptionSpec(correct, True), *(OptionSpec(option) for option in wrong)),
+    )
+
+
+QUIZ_M = FormSpec(
+    title="QA Mark Moderation Quiz M",
+    slug="qa-mark-moderation-quiz-m",
+    strategy=FormStrategy.QUIZ,
+    quiz_pass_percentage=80,
+    file_path_root=FILE_PATH_ROOT,
+    pages=(
+        PageSpec(
+            title="Quiz M questions",
+            questions=(
+                _mc("q1", "Which instrument shows altitude?", "Altimeter", "Compass"),
+                _mc(
+                    "q2",
+                    "What does VFR stand for?",
+                    "Visual Flight Rules",
+                    "Very Fast Rockets",
+                ),
+                _mc(
+                    "q3", "Which cloud brings thunderstorms?", "Cumulonimbus", "Cirrus"
+                ),
+                _mc(
+                    "q4",
+                    "Which word confirms a message was received?",
+                    "Roger",
+                    "Mayday",
+                ),
+                QuestionSpec(
+                    "q5",
+                    "Describe how you would brief a passenger before take-off.",
+                    QuestionType.LONG_TEXT,
+                ),
+            ),
+        ),
+    ),
+)
+
+BRIEFING = "Point out the exits and the seat belt."
+# Three of the four option-backed questions right: 3/5 is 60%, one mark short
+# of the 80% pass mark. The long-text question never scores.
+LEARNER_PLAN: AnswerPlan = {
+    "q1": ("Altimeter",),
+    "q2": ("Visual Flight Rules",),
+    "q3": ("Cumulonimbus",),
+    "q4": ("Mayday",),
+    "q5": BRIEFING,
+}
+PASSER_PLAN: AnswerPlan = {**LEARNER_PLAN, "q4": ("Roger",)}
+
+
+def _get_or_create_course(site: Site) -> Course:
+    existing: Course | None = Course.objects.filter(slug=COURSE_SLUG, site=site).first()
+    if existing is not None:
+        return existing
+    return cast(
+        Course,
+        CourseFactory(
+            title=COURSE_TITLE,
+            slug=COURSE_SLUG,
+            description="QA course for moderating a quiz mark.",
+            file_path=f"{FILE_PATH_ROOT}/courses/{COURSE_SLUG}.md",
+            site=site,
+        ),
+    )
+
+
+@click.command()
+@click.option(
+    "--site-name",
+    default="DemoDev",
+    help="Site name to create the data on (default: 'DemoDev').",
+)
+def command(site_name: str) -> None:
+    """Seed the mark-moderation browser-QA course, learners, sittings and staff."""
+    site = _get_site(site_name)
+    _pin_current_site(site)
+    with _site_context(site):
+        _seed_and_report(site)
+
+
+def _seed_and_report(site: Site) -> None:
+    organisation = get_default_organisation(site)
+    admin = User.objects.get(email=ADMIN_EMAIL)
+    assign_object_role(admin, organisation, "organisation_admin", assigned_by=admin)
+
+    quiz = _build_form(QUIZ_M, site)
+    first_topic = _get_or_create_topic(
+        site, FIRST_TOPIC_TITLE, FIRST_TOPIC_SLUG, "# Before the quiz\n"
+    )
+    next_topic = _get_or_create_topic(
+        site,
+        NEXT_TOPIC_TITLE,
+        NEXT_TOPIC_SLUG,
+        "# After the quiz\n\nVisible only once Quiz M is passed.\n",
+    )
+    course = _get_or_create_course(site)
+    # Every link is written before any viewable_items() read: the course
+    # memoizes its children per instance.
+    _lay_out_course(course, [first_topic, quiz.form, next_topic], site)
+    course = Course.objects.get(pk=course.pk)
+
+    cohort = _ensure_cohort(site, organisation, COHORT_NAME)
+    _register_cohort(cohort, course, site)
+    users: dict[str, User] = {}
+    for spec in (LEARNER, PASSER, MODERATOR, QUESTION_VIEWER):
+        users[spec.label], _created = _get_or_create_user(
+            site, spec.email, spec.first_name, spec.last_name
+        )
+    for spec, plan in ((LEARNER, LEARNER_PLAN), (PASSER, PASSER_PLAN)):
+        user = users[spec.label]
+        _add_member(user, cohort, site)
+        _complete_topic(user, course, first_topic, site)
+        if not _has_sittings(user, course):
+            _sit(user, course, quiz, plan, site, started_days_ago=1)
+
+    assign_object_role(
+        users[MODERATOR.label], organisation, "mark_moderator", assigned_by=admin
+    )
+    assign_object_role(
+        users[QUESTION_VIEWER.label],
+        organisation,
+        "question_bank_viewer",
+        assigned_by=admin,
+    )
+    assign_object_role(
+        users[QUESTION_VIEWER.label], cohort, "cohort_viewer", assigned_by=admin
+    )
+
+    _report(site, organisation, course, quiz, users, cohort, next_topic)
+
+
+def _report(
+    site: Site,
+    organisation: Organisation,
+    course: Course,
+    quiz: BuiltForm,
+    users: dict[str, User],
+    cohort: Cohort,
+    next_topic: Topic,
+) -> None:
+    click.secho("\n--- Mark moderation QA data ---", fg="cyan", bold=True)
+    click.echo(f"Site: {site.name} ({site.domain}) [id {site.pk}]")
+    click.echo(
+        f"Organisation: {organisation.name} /educator/organisations/{organisation.slug}/"
+    )
+    click.echo(f"Course: '{course.title}' /courses/{course.slug}/")
+    click.echo(
+        f"  Quiz M is item {_item_index(course, quiz.form)}; the topic after it is "
+        f"item {_item_index(course, next_topic)} (locked until Quiz M is passed)"
+    )
+    click.echo(f"Cohort: '{cohort.name}' pk={cohort.pk}")
+    for label, user in users.items():
+        click.secho(f"{label}: {user.email} / {user.email}", fg="green")
+    for spec in (LEARNER, PASSER):
+        for sitting in _sittings_of(users[spec.label], course):
+            click.echo(
+                f"{spec.label} Quiz M sitting {sitting.pk}: {_verdict(sitting)}\n"
+                f"  /educator/organisations/{organisation.slug}/quiz-attempts/{sitting.pk}"
+            )
