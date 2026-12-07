@@ -9,7 +9,7 @@ from django.db import migrations, models
 class Migration(migrations.Migration):
 
     dependencies = [
-        ('freedom_ls_form_engine', '0027_alter_formprogress_completion_reason'),
+        ('freedom_ls_form_engine', '0031_form_minimum_course_learning_minutes'),
         ('sites', '0002_alter_domain_unique'),
         migrations.swappable_dependency(settings.AUTH_USER_MODEL),
     ]
