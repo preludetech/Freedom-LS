@@ -60,7 +60,10 @@ from freedom_ls.learner_management.models import Learner
 from freedom_ls.learner_management.queries import learners_visible_to
 from freedom_ls.learner_progress.attempts import attempt_decision
 from freedom_ls.learner_progress.models import CourseFormAttempt, CourseProgress
-from freedom_ls.learner_progress.queries import LearnerRegistrationProgress
+from freedom_ls.learner_progress.queries import (
+    LearnerRegistrationProgress,
+    is_earlier_run,
+)
 from freedom_ls.reports.gather import attempt_number_of, score_attempt
 
 __all__ = [
@@ -211,8 +214,9 @@ def quiz_attempt_result(sitting: FormProgress) -> QuizAttemptResult:
 class QuizAttemptSummaryPanel(InstanceDetailsPanel):
     """When the sitting started and finished, why it finished, the time limit it
     ran under, and the pass mark it is judged against today. For an attempt-limited
-    quiz it also shows the learner's standing now (attempts used, and when the next
-    attempt opens during a wait). The score and verdict are in the page header."""
+    quiz on the learner's current run it also shows the learner's standing now
+    (attempts used, and when the next attempt opens during a wait). The score and
+    verdict are in the page header."""
 
     model = FormProgress
     title = "Summary"
@@ -256,8 +260,9 @@ class QuizAttemptSummaryPanel(InstanceDetailsPanel):
         if not sitting.form.is_attempt_limited():
             return []
         facts = quiz_attempt_facts(sitting)
-        # A sitting whose placement was removed has no placement to judge.
-        if facts.collection_item is None:
+        # A sitting whose placement was removed has no placement to judge, and
+        # one on a run a restart closed can never be followed by another.
+        if facts.collection_item is None or is_earlier_run(facts.course_progress):
             return []
         decision = attempt_decision(
             facts.course_progress, facts.collection_item, sitting.form, timezone.now()

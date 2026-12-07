@@ -230,6 +230,22 @@ def _report_delete(label: str, queryset: QuerySet[Model]) -> None:
         click.echo(f"  -> {label}: {total} rows deleted {per_model}")
 
 
+def _refuse_emails_taken_on_another_site(site: Site) -> None:
+    """Stop before anything changes when a learner's email belongs to a user on
+    another site: email is unique across sites, so seeding could not create the
+    learner, and deleting that user would destroy another site's data."""
+    emails = [person.email for person in PEOPLE]
+    taken = sorted(
+        User._base_manager.filter(email__in=emails)
+        .exclude(site=site)
+        .values_list("email", flat=True)
+    )
+    if taken:
+        raise click.ClickException(
+            f"These emails belong to users on another site: {', '.join(taken)}."
+        )
+
+
 def _teardown(site: Site) -> None:
     """Delete every record a previous run made, children before PROTECTed parents."""
     click.secho("Removing the previous run's records", fg="yellow")
@@ -266,7 +282,7 @@ def _teardown(site: Site) -> None:
     _report_delete("courses", courses)
     _report_delete("quizzes", forms)
     _report_delete("topics", topics)
-    _report_delete("users", User._base_manager.filter(email__in=emails))
+    _report_delete("users", User._base_manager.filter(site=site, email__in=emails))
 
 
 def _create_quiz(spec: QuizSpec, site: Site) -> Form:
@@ -438,6 +454,7 @@ def command(site_name: str) -> None:
     site = _get_site(site_name)
     _pin_current_site(site)
     with _site_context(site), transaction.atomic():
+        _refuse_emails_taken_on_another_site(site)
         _teardown(site)
         _seed_and_report(site)
 

@@ -40,6 +40,8 @@ class QuizResultLike(Protocol):
     def title(self) -> str: ...
     @property
     def attempt_status(self) -> AttemptDecision | None: ...
+    @property
+    def pass_percentage(self) -> int | None: ...
 
 
 class LearnerDetailLike(Protocol):
@@ -153,10 +155,13 @@ class NoAttemptsLeftRule:
     def evaluate(self, learner: LearnerDetailLike) -> str | None:
         # Asked of the refusal, never of the count: a learner who passed on
         # their last allowed sitting has none left either and is not at risk.
+        # A quiz with no pass mark has no sitting that can pass, so using every
+        # attempt there is no sign of trouble: no pass mark, no flag.
         titles = [
             result.title
             for result in learner.quiz_results
-            if result.attempt_status is not None
+            if result.pass_percentage is not None
+            and result.attempt_status is not None
             and result.attempt_status.refusal is AttemptRefusal.NO_ATTEMPTS_LEFT
         ]
         if not titles:

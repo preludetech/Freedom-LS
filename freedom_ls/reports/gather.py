@@ -36,7 +36,11 @@ from freedom_ls.learner_management.models import (
     RunStartReason,
 )
 from freedom_ls.learner_management.queries import run_numbers
-from freedom_ls.learner_progress.attempts import AttemptDecision, decide_attempt
+from freedom_ls.learner_progress.attempts import (
+    AttemptDecision,
+    AttemptRefusal,
+    decide_attempt,
+)
 from freedom_ls.learner_progress.learning_time import (
     is_recording_course,
     quiz_minimum_seconds,
@@ -431,32 +435,55 @@ def attempt_number_of(sitting: FormProgress) -> int | None:
 def _attempt_status(
     form: Form, completed_rows: Sequence[FormProgress], now: datetime
 ) -> AttemptDecision | None:
-    """The attempt decision for the record and placement of the latest sitting.
+    """The attempt decision for the latest sitting's course progress record.
 
     `completed_rows` are one key's completed sittings, oldest first. A learner
-    key mixes course progress records, and a form placed twice mixes
-    placements, so the rows are narrowed to the latest sitting's own record and
-    placement before the rule counts them. None when the form is not
-    attempt-limited, or when the latest sitting's placement was removed and
-    there is no placement left to judge."""
+    key mixes course progress records, so the rows are narrowed to the latest
+    sitting's own record first. A form placed twice is judged at each
+    placement on its own: a placement out of attempts gives its decision, so
+    the learner is flagged whichever placement they used up; otherwise the
+    latest sitting's placement gives it. Sittings at a removed placement are
+    not judged. None when the form is not attempt-limited, or when the latest
+    sitting's placement was removed and there is no placement left to judge."""
     if not form.is_attempt_limited():
         return None
     latest = completed_rows[-1].course_attempt
     if latest.collection_item_id is None:
         return None
-    sittings = [
-        row
-        for row in reversed(completed_rows)
-        if row.course_attempt.course_progress_id == latest.course_progress_id
-        and row.course_attempt.collection_item_id == latest.collection_item_id
-    ]
-    return decide_attempt(form, sittings, now)
+    sittings_by_placement: dict[UUID, list[FormProgress]] = defaultdict(list)
+    for row in reversed(completed_rows):
+        attempt = row.course_attempt
+        if (
+            attempt.course_progress_id == latest.course_progress_id
+            and attempt.collection_item_id is not None
+        ):
+            sittings_by_placement[attempt.collection_item_id].append(row)
+    decisions = {
+        placement_id: decide_attempt(form, sittings, now)
+        for placement_id, sittings in sittings_by_placement.items()
+    }
+    return next(
+        (
+            decision
+            for decision in decisions.values()
+            if decision.refusal is AttemptRefusal.NO_ATTEMPTS_LEFT
+        ),
+        decisions[latest.collection_item_id],
+    )
 
 
 def _quiz_result_for(
-    learner_id: UUID, form: Form, forms: FormProgressIndex, *, now: datetime
+    learner_id: UUID,
+    form: Form,
+    forms: FormProgressIndex,
+    *,
+    now: datetime,
+    judge_attempts: bool = True,
 ) -> QuizResult | None:
-    """The learner's completed attempts at this quiz, or None if never attempted."""
+    """The learner's completed attempts at this quiz, or None if never attempted.
+
+    `judge_attempts` is false where no further sitting can be started, at a
+    closed run or a retired quiz: the result then has no attempt status."""
     key = (learner_id, form.id)
     attempt_rows = forms.completed_attempts_by_learner_form.get(key, [])
     if not attempt_rows:
@@ -506,7 +533,9 @@ def _quiz_result_for(
         completed_at=fp.completed_time,
         pass_percentage=form.quiz_pass_percentage,
         attempts=attempts,
-        attempt_status=_attempt_status(form, completed_rows, now),
+        attempt_status=(
+            _attempt_status(form, completed_rows, now) if judge_attempts else None
+        ),
     )
 
 
@@ -774,7 +803,13 @@ def _build_learner_detail(
     quiz_results = [
         result
         for result in (
-            _quiz_result_for(learner_id, form, progress.forms, now=now)
+            _quiz_result_for(
+                learner_id,
+                form,
+                progress.forms,
+                now=now,
+                judge_attempts=form_id not in catalogue.retired_item_ids,
+            )
             for form_id, form in catalogue.forms_by_id.items()
             if form_id in catalogue.quiz_form_ids
         )
@@ -1430,7 +1465,13 @@ def _build_course_detail(
         quiz_results = [
             result
             for result in (
-                _quiz_result_for(record_id, form, progress.forms, now=now)
+                _quiz_result_for(
+                    record_id,
+                    form,
+                    progress.forms,
+                    now=now,
+                    judge_attempts=run.is_current and form.id not in retired_item_ids,
+                )
                 for form in quiz_forms
             )
             if result is not None

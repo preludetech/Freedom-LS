@@ -3,6 +3,7 @@ run, and its sittings are counted by the attempt rule."""
 
 from __future__ import annotations
 
+import click
 import pytest
 
 from django.conf import settings
@@ -19,6 +20,7 @@ from freedom_ls.content_engine.models import Course
 from freedom_ls.form_engine.models import Form, FormProgress
 from freedom_ls.learner_progress.attempts import AttemptRefusal, attempt_decision
 from freedom_ls.learner_progress.queries import course_progress_for
+from freedom_ls.tests.factories import SiteFactory
 
 pytestmark = pytest.mark.dev_tooling
 
@@ -71,3 +73,15 @@ def test_a_rerun_replaces_every_record_the_previous_run_made(qa_site: Site) -> N
         "Wait-only quiz": (1, AttemptRefusal.WAITING),
         "Unlimited quiz": (2, None),
     }
+
+
+@pytest.mark.django_db
+def test_a_learner_email_taken_on_another_site_stops_the_run_and_keeps_that_user(
+    qa_site: Site,
+) -> None:
+    outsider = UserFactory(email=ASHA_EMAIL, site=SiteFactory())
+
+    with pytest.raises(click.ClickException, match=ASHA_EMAIL):
+        call_command("qa_seed_attempt_status")
+
+    assert User._base_manager.filter(pk=outsider.pk).exists()

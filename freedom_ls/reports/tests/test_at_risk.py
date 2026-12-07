@@ -26,6 +26,7 @@ class _QuizResult:
     passed: bool | None = None
     title: str = "A quiz"
     attempt_status: AttemptDecision | None = None
+    pass_percentage: int | None = 80
 
 
 @dataclass
@@ -229,6 +230,17 @@ class TestNoAttemptsLeftRule:
         self, status: AttemptDecision | None
     ) -> None:
         learner = _Learner(quiz_results=[_QuizResult(attempt_status=status)])
+
+        reason = NoAttemptsLeftRule().evaluate(learner)
+
+        assert reason is None
+
+    def test_silent_for_a_quiz_with_no_pass_mark(self) -> None:
+        # With no pass mark no sitting can pass, so using every attempt is not
+        # a sign of trouble.
+        learner = _Learner(
+            quiz_results=[_QuizResult(attempt_status=_SPENT, pass_percentage=None)]
+        )
 
         reason = NoAttemptsLeftRule().evaluate(learner)
 

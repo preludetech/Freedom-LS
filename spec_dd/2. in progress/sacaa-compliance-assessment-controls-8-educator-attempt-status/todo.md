@@ -19,6 +19,12 @@ Checklist for taking this spec from idea to merged PR. Commands tick their own i
 - [x] (cmd) Run `/sdd:do_qa` to execute the QA plan
 - [x] (cmd) Run `/sdd:qa_fix` to decide and fix what QA left open
 - [ ] (user) Review the code and the QA report
+- [x] (code review) Review page and learner course page show no live attempt status for a closed earlier run
+- [x] (code review) No "No attempts left" flag for a retired quiz (learner course detail and cohort learner detail)
+- [x] (code review) NoAttemptsLeftRule raises no flag for a quiz with no pass mark
+- [x] (code review) A quiz placed twice: the attempt status judges every placement in the record and flags any that is used up
+- [x] (code review) At-risk badges in the learner list Courses cell stack one per line
+- [x] (code review) qa_seed_attempt_status teardown deletes users on its own site only
 
 ## 4. Documentation and pull request
 

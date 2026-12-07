@@ -54,6 +54,7 @@ from freedom_ls.learner_management.models import (
     LearnerCourseRegistration,
 )
 from freedom_ls.learner_management.queries import cohort_counts
+from freedom_ls.learner_progress.attempts import AttemptRefusal
 from freedom_ls.learner_progress.factories import TopicProgressFactory
 from freedom_ls.learner_progress.models import CourseProgress
 from freedom_ls.learner_progress.queries import (
@@ -2126,6 +2127,54 @@ class TestQuizResultAttemptStatus:
         assert result.attempt_status is not None
         assert result.attempt_status.used == 2
 
+    def test_a_form_placed_twice_is_out_of_attempts_when_either_placement_is(
+        self,
+    ) -> None:
+        quiz = self._capped_quiz(2)
+        record = CourseProgress(learner_id=LEARNER_ID)
+        spent_placement = uuid4()
+        failed = {"score": 0, "max_score": 2}
+        attempts = [
+            an_attempt(
+                quiz,
+                completed_time=day,
+                scores=failed,
+                course_progress=record,
+                collection_item_id=spent_placement,
+            )
+            for day in (JAN_1, JAN_2)
+        ] + [
+            an_attempt(
+                quiz, completed_time=JAN_3, scores=failed, course_progress=record
+            )
+        ]
+
+        result = _quiz_result_for(
+            LEARNER_ID, quiz, attempted(quiz, attempts).forms, now=DECIDED_AT
+        )
+
+        assert result is not None
+        assert result.attempt_status is not None
+        assert (result.attempt_status.used, result.attempt_status.refusal) == (
+            2,
+            AttemptRefusal.NO_ATTEMPTS_LEFT,
+        )
+
+    def test_a_result_not_judged_has_no_attempt_status(self) -> None:
+        quiz = self._capped_quiz(3)
+        attempts = [an_attempt(quiz, completed_time=JAN_1)]
+
+        result = _quiz_result_for(
+            LEARNER_ID,
+            quiz,
+            attempted(quiz, attempts).forms,
+            now=DECIDED_AT,
+            judge_attempts=False,
+        )
+
+        assert result is not None
+        assert result.attempt_status is None
+
     def test_keyed_by_learner_sittings_in_an_older_record_are_not_counted(
         self,
     ) -> None:
@@ -3456,6 +3505,34 @@ class TestRetiredContentInTheReport:
         assert result is not None
         assert (result.latest_score, result.latest_max_score) == (1, 2)
 
+    def test_a_spent_quiz_since_retired_raises_no_no_attempts_left_flag(
+        self, mock_site_context: Site
+    ) -> None:
+        course, _live_topic, _gone_topic, _live_quiz, gone_quiz = (
+            _course_with_a_topic_and_quiz_each_to_retire()
+        )
+        Form.objects.filter(pk=gone_quiz.pk).update(
+            max_attempts=1, quiz_pass_percentage=50
+        )
+        gone_quiz.refresh_from_db()
+        cohort, record = _one_learner_cohort(course)
+        form_progress(
+            record,
+            gone_quiz,
+            completed_time=timezone.now(),
+            scores={"score": 0, "max_score": 2},
+        )
+        retired(gone_quiz)
+        registration = CohortCourseRegistration.objects.get(cohort=cohort)
+
+        data = gather_cohort_report_data(str(cohort.id), mock_site_context.pk)
+        (detail,) = gather_learner_course_details(
+            record.learner, [registration], mock_site_context.pk
+        )
+
+        assert "no_attempts_left" not in [f.rule_id for f in data.learners[0].flags]
+        assert "no_attempts_left" not in [f.rule_id for f in detail.flags]
+
     def test_a_retired_topic_and_quiz_are_out_of_the_completion_denominator(
         self, mock_site_context: Site
     ) -> None:
@@ -3804,6 +3881,34 @@ class TestEarlierRunsInLearnerCourseDetails:
 
         (earlier_detail,) = [d for d in details if not d.run.is_current]
         assert earlier_detail.run.closed_at == restart.registered_at
+
+    @pytest.mark.parametrize("cohort", [False, True])
+    def test_an_earlier_runs_quiz_result_has_no_attempt_status(
+        self, mock_site_context: Site, cohort: bool
+    ) -> None:
+        course, _topic, quiz = _quiz_course()
+        Form.objects.filter(pk=quiz.pk).update(max_attempts=1)
+        quiz.refresh_from_db()
+        earlier = earlier_run_record(cohort=cohort, course=course)
+        form_progress(
+            earlier,
+            quiz,
+            completed_time=timezone.now(),
+            scores={"score": 0, "max_score": 2},
+        )
+        learner = earlier.learner
+        current = [
+            entry.registration
+            for entry in registrations_with_progress_for_learner(learner)
+        ]
+        past = [entry.registration for entry in earlier_runs_for_learner(learner)]
+
+        details = gather_learner_course_details(learner, current, learner.site_id, past)
+
+        (earlier_detail,) = [d for d in details if not d.run.is_current]
+        (result,) = earlier_detail.quiz_results
+        assert result.attempt_status is None
+        assert "no_attempts_left" not in [f.rule_id for f in earlier_detail.flags]
 
     def test_the_run_labels_say_how_each_run_started(
         self, mock_site_context: Site

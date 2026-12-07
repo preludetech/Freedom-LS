@@ -77,6 +77,7 @@ from freedom_ls.learner_management.factories import (
     CohortMembershipFactory,
     LearnerFactory,
 )
+from freedom_ls.learner_management.learner_actions import restart_course
 from freedom_ls.learner_management.models import Learner
 from freedom_ls.learner_progress.factories import (
     CourseFormAttemptFactory,
@@ -701,6 +702,26 @@ def test_reviewing_an_earlier_sitting_shows_the_learners_standing_now(
     rows = _summary_rows(organisation, logged_in_client, sittings[0])
 
     assert rows["Attempts (current standing)"] == "3 of 3 used, no attempts left"
+
+
+@time_machine.travel(NOW, tick=False)
+def test_a_sitting_on_a_run_a_restart_closed_has_no_standing_row(
+    logged_in_client: Callable[[User], Client],
+) -> None:
+    organisation = OrganisationFactory()
+    (sitting,) = _limited_sittings(
+        organisation,
+        sittings=1,
+        retry_wait_minutes=[WAIT_MINUTES],
+        last_completed=NOW - timedelta(minutes=10),
+    )
+    record = sitting.course_attempt.course_progress
+    restart_course(record.learner, record.course, actor=UserFactory(), reason="Retake")
+
+    rows = _summary_rows(organisation, logged_in_client, sitting)
+
+    assert "Attempts (current standing)" not in rows
+    assert "Next attempt opens" not in rows
 
 
 def test_a_quiz_that_is_not_attempt_limited_has_no_standing_row(
