@@ -4,7 +4,7 @@
 
 # PLUGIN is the plugin's directory, set during `ds:init`: relative to the project root, or
 # absolute for a plugin outside the project.
-PLUGIN="claude_plugins/django-stack"
+PLUGIN="/home/sheena/workspace/control_plane_plugins/plugins/django-stack"
 SCRIPT_DIR="$(dirname "$(readlink -f "$0")")"
 PROJECT_ROOT="$SCRIPT_DIR/../../.."
 case "$PLUGIN" in

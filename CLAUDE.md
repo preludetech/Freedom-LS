@@ -22,7 +22,7 @@ Commit with plain `git commit`, never `uv run git commit`:
 git commit ...
 ```
 The shared pre-commit hook runs the project's hooks from the committing worktree's own uv
-environment (`claude_plugins/django-stack/scripts/install_pre_commit_hook.sh`, run by the Setup
+environment (`/home/sheena/workspace/control_plane_plugins/plugins/django-stack/scripts/install_pre_commit_hook.sh`, run by the Setup
 script). Claude Code refuses `uv run git …` inside an isolated worktree.
 
 Several processes often work in the same worktree at once, so commits you didn't make, and files changing under you, are normal. Every commit is intentional unless the user says otherwise. Commit your work on top of whatever is there and push the branch as it stands, commits from other processes included. History stays as it is: rewrite, drop, squash or reset a commit only when the user asks for that specific commit. Rebasing a feature branch onto `main` is the one standing exception.
@@ -41,7 +41,9 @@ The user has authorised this in advance for every command, agent and subagent, s
 
 ## Bugs on a worktree
 
-A bug in code that lives on a feature worktree's branch is fixed on that branch, inside that worktree (`git worktree list` shows them). Never write a follow-up idea or spec under `spec_dd/1. next/` for it. This holds when you find the bug from another worktree such as `main`, and when the fix is bigger than the branch's spec planned. Work in that worktree's directory, add the fix to its todo list, and commit on its branch.
+A bug in `ds`, `sdd`, `plugin-base` or `writing` is fixed on control_plane_plugins `main`, never on the FLS branch.
+
+A bug in other code that lives on a feature worktree's branch is fixed on that branch, inside that worktree (`git worktree list` shows them). Never write a follow-up idea or spec under `spec_dd/1. next/` for it. This holds when you find the bug from another worktree such as `main`, and when the fix is bigger than the branch's spec planned. Work in that worktree's directory, add the fix to its todo list, and commit on its branch.
 
 ## IMPORTANT: Use skills whenever possible!
 
@@ -88,15 +90,17 @@ If you are told not to implement a feature immediately then that does not mean t
 
 When creating or editing a plugin, follow `Skill(plugin-base:plugin-writing)`.
 
-All plugins in `claude_plugins/` are generic except `fls-dev`: FLS names, paths and values go in
-`fls-dev` or a plugin's `.claude/<plugin>/config.md`.
+`ds`, `sdd`, `plugin-base` and `writing` live in control_plane_plugins and load from
+`$CONTROL_PLANE_PLUGINS` (`/home/sheena/workspace/control_plane_plugins/plugins`, set in `claude.sh`).
+The plugins left in `claude_plugins/` are generic except `fls-dev`: FLS names, paths and values go
+in `fls-dev` or a plugin's `.claude/<plugin>/config.md`.
 
 - `ds`: Django, HTMX, Tailwind, testing and Playwright work in any project
 - `fls-dev`: the FLS-specific layer over `ds`
 - `sdd`: ideas, specs, plans, implementation, QA and worktrees
 - `xpkg`: code that lives in an extracted package
-- `productivity`: writing prose or agent docs
 - `plugin-base`: initialising or writing a plugin
+- `writing`: prose for people, documents for agents and cutting AI tells
 - `user-docs`: the user manual, written by driving flows in the browser
 
 ## Extracted packages

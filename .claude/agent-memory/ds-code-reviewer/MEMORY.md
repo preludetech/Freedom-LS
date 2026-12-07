@@ -12,7 +12,7 @@
 - freedom_ls/themes/default/static/themes/default/theme.css: every colour, shape and type token. Themes are sparse, so this file is the full contract; freedom_ls/themes/first_class/... shows only the deltas.
 - tailwind.components.css: element base rules + the themable component classes (no tokens, no per-component styling)
 - claude_plugins/fls-dev/resources/frontend_styling.md: the FLS token contract and the stylesheet-vs-template rule
-- claude_plugins/django-stack/resources/frontend_styling.md: the generic layer and placement rules
+- ds plugin resources/frontend_styling.md: the generic layer and placement rules
 - .claude/skills/brand-guidelines/SKILL.md: brand identity and voice (design intent — read the theme for what is actually configured)
 - CLAUDE.md: Project conventions
 

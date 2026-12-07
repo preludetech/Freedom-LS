@@ -113,7 +113,7 @@ npm package specifiers from the asset tags (htmx and csp versions); ignore those
 
 ## The security-guard hook fails with an EMPTY error message
 
-`claude_plugins/django-stack/scripts/hooks/security-guard.sh` scans the *entire* Bash command
+the ds plugin's `scripts/hooks/security-guard.sh` scans the *entire* Bash command
 string against a denylist and exits non-zero with **no stderr**, so it reads as an infrastructure
 fault rather than a policy block. Read the hook the first time a shell call fails with an empty
 error - the denylist is short and plainly listed at the top of the file.

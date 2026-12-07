@@ -12,14 +12,14 @@ from pathlib import Path
 
 import pytest
 
+from tests.plugin_directories import plugin_directory
 from tests.stub_tools import StubTools, run_script, write_stub
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 WRAPPER_DIR = REPO_ROOT / ".claude" / "ds" / "scripts"
-TEMPLATE_DIR = (
-    REPO_ROOT / "claude_plugins" / "django-stack" / "templates" / "wrapper_scripts"
-)
-PLUGIN_SCRIPT_DIR = REPO_ROOT / "claude_plugins" / "django-stack" / "scripts"
+DS_DIRECTORY = plugin_directory("ds directory")
+TEMPLATE_DIR = DS_DIRECTORY / "templates" / "wrapper_scripts"
+PLUGIN_SCRIPT_DIR = DS_DIRECTORY / "scripts"
 
 
 @dataclass(frozen=True)
@@ -97,9 +97,7 @@ def test_template_differs_from_the_generated_wrapper_only_on_the_plugin_line(
     ]
 
     # Assert
-    assert differing == [
-        ('PLUGIN="{{plugin}}"', 'PLUGIN="claude_plugins/django-stack"')
-    ]
+    assert differing == [('PLUGIN="{{plugin}}"', f'PLUGIN="{DS_DIRECTORY}"')]
 
 
 @pytest.mark.parametrize("case", WRAPPER_CASES)

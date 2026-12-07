@@ -28,7 +28,7 @@ Every entry in the doc passes all five.
 
 ## Step 1: Load the voice
 
-Load `brand-guidelines` and `productivity:unslop` with the `Skill` tool.
+Load `brand-guidelines` and `writing:unslop` with the `Skill` tool.
 
 ## Step 2: Read the sources
 

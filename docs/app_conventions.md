@@ -99,7 +99,7 @@ reasoning case by case about which ones need it.
 
 Two rules govern how tests are organised: mirroring decides where a test file lives, and
 dependency direction decides which apps it may import from. See "Test organisation and hygiene"
-in `claude_plugins/django-stack/resources/testing.md` for the rules themselves, and
+in `resources/testing.md` in the ds plugin for the rules themselves, and
 `claude_plugins/fls-dev/skills/testing/SKILL.md` for FLS's instances of them.
 
 Three pre-commit and CI hooks enforce them: `app-map-fresh` checks that `docs/app_structure.md`

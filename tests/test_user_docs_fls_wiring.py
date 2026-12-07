@@ -226,7 +226,7 @@ def test_fls_init_fills_each_audience(audience: str) -> None:
 
 def test_todo_helper_is_the_sdd_update_todo_file() -> None:
     assert (
-        "- Todo helper: claude_plugins/sdd/commands/protected/update_todo.md"
+        "- Todo helper: /home/sheena/workspace/control_plane_plugins/plugins/sdd/commands/protected/update_todo.md"
         in CONFIG.read_text().splitlines()
     )
     assert (

@@ -51,7 +51,7 @@ What to hide before each capture, such as development-only overlays.
 ## Images
 
 Command that shrinks images over the limit in a directory. Use `<KB>` for the limit and `<DIR>` for the directory. It may save a file under a new extension.
-- Image compressor: claude_plugins/sdd/scripts/compress_screenshots.sh --max-kb <KB> <DIR>
+- Image compressor: /home/sheena/workspace/control_plane_plugins/plugins/sdd/scripts/compress_screenshots.sh --max-kb <KB> <DIR>
 
 Hard limit per image, in kilobytes.
 - Image size limit (KB): 1024
@@ -70,16 +70,16 @@ Command that commits the staged paths. Blank: a run stages exact paths and tells
 - Commit command: git commit
 
 Path of the file a run follows to add a line to the todo list it is given. Blank: the run writes the line into that todo list itself.
-- Todo helper: claude_plugins/sdd/commands/protected/update_todo.md
+- Todo helper: /home/sheena/workspace/control_plane_plugins/plugins/sdd/commands/protected/update_todo.md
 
 Path of the file a run follows to fix one small bug it met, test it and commit it on the base branch. Blank: every bug goes into an idea.
-- Hotfix command: claude_plugins/sdd/commands/hotfix.md
+- Hotfix command: /home/sheena/workspace/control_plane_plugins/plugins/sdd/commands/hotfix.md
 
 Directory where bug ideas go.
 - Idea folder: spec_dd/1. next
 
 Path of the file that defines the format of a bug idea.
-- Idea standard: claude_plugins/sdd/resources/idea_standard.md
+- Idea standard: /home/sheena/workspace/control_plane_plugins/plugins/sdd/resources/idea_standard.md
 
 ## Diagrams
 

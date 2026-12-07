@@ -2,7 +2,7 @@
 
 ## Plugin
 
-- Plugin directory: claude_plugins/sdd
+- Plugin directory: /home/sheena/workspace/control_plane_plugins/plugins/sdd
 
 ## Worktree Scripts
 
@@ -15,7 +15,7 @@
 
 ## Rebase Hooks
 
-- Rebase command: claude_plugins/django-stack/commands/rebase_main.md
+- Rebase command: /home/sheena/workspace/control_plane_plugins/plugins/django-stack/commands/rebase_main.md
 - Front-end check: claude_plugins/fls-dev/commands/protected/frontend_check.md
 
 ## Design Hooks
@@ -28,7 +28,7 @@
 
 ## Test Hooks
 
-- Test runner: claude_plugins/django-stack/resources/test_runner.md
+- Test runner: /home/sheena/workspace/control_plane_plugins/plugins/django-stack/resources/test_runner.md
 - Pre-test rebuild: .claude/fls-dev/scripts/prepare_landing.sh
 - Flaky test guide: claude_plugins/fls-dev/resources/flaky_tests.md
 
@@ -44,7 +44,7 @@
 
 ## Review Hooks
 
-- Comment standard: claude_plugins/django-stack/skills/code-comments/SKILL.md
+- Comment standard: /home/sheena/workspace/control_plane_plugins/plugins/django-stack/skills/code-comments/SKILL.md
 - Test standard: claude_plugins/fls-dev/skills/testing/SKILL.md
 
 ## Documentation Hooks
@@ -68,7 +68,7 @@
 - Dev server start: uv run --directory <PROJECT_ROOT> python manage.py runserver <PORT>
 - Dev server stop: .claude/ds/scripts/kill_runserver.sh <PORT>
 - Branch badge: debug-branch-badge
-- Diff scoping: claude_plugins/django-stack/resources/qa_diff_scoping.md
+- Diff scoping: /home/sheena/workspace/control_plane_plugins/plugins/django-stack/resources/qa_diff_scoping.md
 - Data helper guide: claude_plugins/fls-dev/resources/qa_data_helper.md
 - Screenshot prep: if #djDebugToolbar is visible, click #djHideToolBarButton so the Django debug toolbar collapses to its tab
 - Layout regions: {"header": "#interface-main > div:first-of-type", "content": "#interface-main > :not(div:first-of-type)", "sidebar": "dialog.side-panel-dialog"}
