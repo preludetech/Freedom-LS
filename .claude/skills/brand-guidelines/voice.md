@@ -53,7 +53,7 @@ The words FreedomLS uses about itself in UI copy, docs and marketing. For the na
 
 ## Dates and times
 
-One format everywhere a person reads a date: `3 Nov 2026` for a date and `3 Nov 2026, 07:37` for a date-time, in the viewer's time zone, 24-hour clock, no ordinal and no "a.m.". Render a date with `<c-date>` and a date-time with `<c-datetime>`, and a deadline the learner reads in their own zone with `{% local_time %}`; the components hold the format, so a template never writes one. Never leave a date to the locale default (`Nov. 3, 2026, 7:37 a.m.`).
+One format everywhere a person reads a date: `3 Nov 2026` for a date and `3 Nov 2026, 07:37` for a date-time, in the viewer's time zone, 24-hour clock, no ordinal and no "a.m.". Render a date with `<c-date>` and a date-time with `<c-datetime>`. A time on a learner-facing page renders with `{% local_time %}`, a deadline and the moment something happened alike, so the learner reads every time on the page in their own zone. `<c-datetime>` is for staff-facing pages. The components hold the format, so a template never writes one. Never leave a date to the locale default (`Nov. 3, 2026, 7:37 a.m.`).
 
 ## Error messages
 
@@ -164,3 +164,4 @@ opens the add dialog.
 - A failure after an action that may have partly run says some changes may not have been made and
   how to check, never a bare "Try again".
 - A count of revision questions waiting for the learner reads "N due", never "N ready".
+- Every time on a learner-facing page reads in the learner's own zone, the same clock as any other time on that page.
