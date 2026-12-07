@@ -1,6 +1,6 @@
 ---
 description: Document one manual flow by driving it in the browser, writing manual pages with screenshots and turning bugs into ideas
-argument-hint: <flow id or description> | mode: hook <flow id> base-url=<url>
+argument-hint: <flow id or description> | mode: hook <flow id> base-url=<url> [render]
 allowed-tools: Read, Write, Edit, Glob, Grep, Bash, Agent, AskUserQuestion, Skill
 ---
 
@@ -14,6 +14,8 @@ depth 0, because Step 1 spawns an agent.
   `update_user_manual`. It has started the server, and it files the bugs and commits once for its
   whole run. Hook mode skips every part marked *standalone*, and ends with `changed: <paths>` and
   the bugs it recorded.
+- **Render:** hook mode plus `render`, from `render_manual`. Every image the page shows is taken
+  again, even on a screen that did not change.
 
 ## Config
 
@@ -46,7 +48,8 @@ Run every command from the project root, non-interactively.
 
 ## Step 1: Resolve the manual flow
 
-1. Find the flow in the file named by `Flow map`.
+1. Find the flow in the effective flow map, built as the `Layering on an upstream flow map`
+   section of `resources/flow_map.md` says. Note its source and whether it is an inherited flow.
 2. When it is missing, write its entry from the description in the shape
    `resources/flow_map.md` defines. Each persona's audience must be a folder listed in
    `Audiences`. Ask the owner to confirm the entry in one `AskUserQuestion`, and fix it until
@@ -69,6 +72,28 @@ path, and the files that decide what each option on those screens does. List eve
 flow makes: the control, each option, what the option allows or prevents, and where an inherited
 or default value comes from. Add to the list as the run reaches later screens. Step 5 writes the
 choice sections from it.
+
+### An inherited flow
+
+An inherited flow was written for the upstream project. This project may have changed any of its
+screens, so the upstream page tells the run where to look, never what it must find.
+
+1. **Mark the customised screens.** A screen is **customised** when any file the page sources
+   guide lists for it sits outside `Upstream path`: a template the project shadows, its own view,
+   its own URL route, a swapped setting. Styling files never count. Record each customised screen
+   with the project file that makes it so.
+2. **Read the draft.** The draft is `<Upstream manual>/<audience folder>/<page-slug>.md` for each
+   actor, when it exists. Read its choice sections and steps before driving.
+3. **Drive what each screen offers.** On a customised screen, a control, step or label that differs
+   from the draft is this project's design: follow the screen, and note the change for Step 5. On a
+   screen that is not customised, a difference from the draft is a candidate bug.
+4. **A flow that cannot start or finish here is the owner's call.** When the `Start` path is
+   missing, or the screens offer no way through, stop the flow and ask the owner in one
+   `AskUserQuestion`:
+   - **Omit:** write an `Omit:` section for the flow into the file named by `Flow map`. Delete
+     any page this manual already has for the flow, its images and its index lines.
+   - **Replace:** write a `Replaces:` section the owner confirms, then document that flow.
+   - **Bug:** record a candidate bug, and leave the page unwritten.
 
 Then run a Bash-only turn:
 `${CLAUDE_PLUGIN_ROOT}/scripts/collect_images.sh --set-aside <Screenshot directory> earlier-<flow id>`.
@@ -94,7 +119,8 @@ For each browser step:
    card or row is the link, outline the card or row. Note any control inside it that goes
    somewhere else.
 4. Screenshot the ref of the container the step concerns. A page's first step, or a step with no
-   fitting container, gets a viewport screenshot. A step where nothing changes may skip it.
+   fitting container, gets a viewport screenshot. A step where nothing changes may skip it,
+   except under `render` when the page already shows an image for it.
 5. Remove the outline.
 
 Note each visited URL path, with ids written as `<id>`, and the step numbers that have a capture.
@@ -123,6 +149,17 @@ Run `Image compressor` with `<KB>` set to `Image size limit (KB)` and `<DIR>` se
 For each actor, write `<Manual directory>/<audience folder>/<page-slug>.md` by
 `resources/page_standard.md`. Fill `source_files` from `Page sources guide`, and `captured` from
 `git rev-parse --short HEAD`. Follow the refresh rule when the page exists.
+
+For an inherited flow, start from the draft. The refresh rule decides what stays: keep each
+sentence that still matches what this run saw, and rewrite the rest from the run. Then:
+
+- Put this project's `Vocabulary` terms in place of the upstream ones.
+- Link only within this manual. Point a link into `Upstream manual` at this manual's page for the
+  same flow, or drop it.
+- Take every image from this run. An upstream image is never copied.
+- Set `upstream_flow` to the flow id.
+- A concept page the flow names starts from `<Upstream manual>/reference/<page-slug>.md` the same
+  way.
 
 Write each choice section from the Step 3 list. Every option a step names has its explanation
 above the steps, and every example value is marked as an example.

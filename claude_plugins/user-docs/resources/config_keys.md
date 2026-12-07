@@ -56,8 +56,12 @@ that audience's pages and index.
 
 ## Upstream
 
-All three stay blank when the project vendors no upstream project.
+All five stay blank when the project vendors no upstream project.
 
 - **Upstream name**: name of the vendored upstream project.
 - **Upstream path**: path of the vendored upstream project, relative to the project root.
 - **Bug classification**: path of a project file that says which side a bug's fix lands on.
+- **Upstream flow map**: path of the upstream project's flow map. The project's own flow map
+  layers on top of it, as `flow_map.md` beside this file says.
+- **Upstream manual**: path of the upstream project's manual directory. An inherited flow's page
+  starts from the upstream page of the same audience folder and slug.

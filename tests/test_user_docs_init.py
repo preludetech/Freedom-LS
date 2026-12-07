@@ -41,6 +41,8 @@ SINGLE_VALUE_KEYS = [
     "Upstream name",
     "Upstream path",
     "Bug classification",
+    "Upstream flow map",
+    "Upstream manual",
 ]
 SECTIONS = [
     "Manual",
@@ -147,6 +149,12 @@ def test_settings_template_allows_the_skill_and_each_script_in_three_forms() -> 
 
 def test_gitignore_template_lists_the_local_config() -> None:
     assert ".claude/user-docs/config.local.md" in (
+        GITIGNORE_TEMPLATE.read_text().splitlines()
+    )
+
+
+def test_gitignore_template_lists_the_render_progress_file() -> None:
+    assert ".claude/user-docs/render-progress.md" in (
         GITIGNORE_TEMPLATE.read_text().splitlines()
     )
 

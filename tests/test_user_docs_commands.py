@@ -249,3 +249,65 @@ def test_readme_counts_equal_the_files_on_disk() -> None:
     ]:
         count = len([p for p in (PLUGIN / folder).iterdir() if p.is_file()])
         assert f"### {heading} ({count})" in text, heading
+
+
+RENDER_MANUAL = PLUGIN / "commands/render_manual.md"
+FLOW_MAP = PLUGIN / "resources/flow_map.md"
+
+
+def collapsed(path: Path) -> str:
+    return " ".join(path.read_text(encoding="utf-8").split())
+
+
+def test_render_manual_has_the_same_tools_as_document_flow() -> None:
+    assert frontmatter(RENDER_MANUAL).split("allowed-tools:")[1].strip() == (
+        frontmatter(DOCUMENT_FLOW).split("allowed-tools:")[1].strip()
+    )
+
+
+def test_render_manual_runs_document_flow_in_render_mode_and_resumes() -> None:
+    text = collapsed(RENDER_MANUAL)
+    assert "${CLAUDE_PLUGIN_ROOT}/commands/document_flow.md" in text
+    assert "`render`" in text
+    assert "Layering on an upstream flow map" in text
+    assert ".claude/user-docs/render-progress.md" in text
+    for status in ["pending", "done", "failed: <reason>"]:
+        assert status in text, status
+    assert "user-manual-bugs-render-<date>" in text
+    assert "check_manual.sh" in text
+    for ending in ["changed: <paths>", "status: needs-approval"]:
+        assert ending in text, ending
+
+
+def test_flow_map_defines_each_layering_form() -> None:
+    text = collapsed(FLOW_MAP)
+    assert "## Layering on an upstream flow map" in text
+    for form in ["Inherit", "Override", "- Replaces:", "- Omit:", "Project flow"]:
+        assert form in text, form
+    assert "inherited flow" in text
+    assert "`Upstream flow map`" in text
+
+
+def test_document_flow_treats_an_inherited_flow_as_a_hint() -> None:
+    text = command_text()
+    assert "### An inherited flow" in text
+    assert "customised" in text
+    assert "`Upstream manual`" in text
+    assert "`upstream_flow`" in text
+    assert "Omit:" in text
+    assert "Replaces:" in text
+    assert "An upstream image is never copied" in text
+    assert "except under `render`" in text
+
+
+def test_update_user_manual_expands_a_moved_upstream_pointer() -> None:
+    text = hook_text()
+    assert "git -C <Upstream path> diff --name-only <old> <new>" in text
+    assert "prefixed with `<Upstream path>/`" in text
+    assert "Layering on an upstream flow map" in text
+
+
+def test_page_standard_keeps_a_project_manual_standalone() -> None:
+    text = PAGE_STANDARD.read_text(encoding="utf-8")
+    assert "`upstream_flow`" in text
+    assert "Link only pages and images inside the manual directory" in text

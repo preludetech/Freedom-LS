@@ -98,7 +98,13 @@ def test_gitignore_lists_the_local_config() -> None:
 INIT = ROOT / "claude_plugins/fls-dev/resources/init_steps.md"
 SDD_CONFIG = ROOT / ".claude/sdd/config.md"
 FLOW_MAP = ROOT / ".claude/user-docs/flows.md"
-UPSTREAM_KEYS = {"Upstream name", "Upstream path", "Bug classification"}
+UPSTREAM_KEYS = {
+    "Upstream name",
+    "Upstream path",
+    "Bug classification",
+    "Upstream flow map",
+    "Upstream manual",
+}
 PATH_KEYS = (
     "Flow map",
     "Page sources guide",

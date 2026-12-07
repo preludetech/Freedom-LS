@@ -88,3 +88,9 @@ Path of the vendored upstream project, relative to the project root. Blank when 
 
 Path of a project file that says which side a bug's fix lands on. Blank when there is no upstream.
 - Bug classification:
+
+Path of the upstream project's flow map. Blank when there is no upstream.
+- Upstream flow map:
+
+Path of the upstream project's manual directory. Blank when there is no upstream.
+- Upstream manual:

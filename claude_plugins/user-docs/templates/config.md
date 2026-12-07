@@ -44,3 +44,5 @@
 - Upstream name:
 - Upstream path:
 - Bug classification:
+- Upstream flow map:
+- Upstream manual:

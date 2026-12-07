@@ -103,6 +103,41 @@ def test_dangling_link_is_reported(project: Path) -> None:
     ]
 
 
+def test_link_that_leaves_the_manual_is_reported(project: Path) -> None:
+    write_tree(
+        project,
+        {
+            "upstream/manual/learner/page.md": "# Upstream\n",
+            f"{MANUAL}/learner/part-two.md": page(
+                "[Upstream](../../../upstream/manual/learner/page.md)\n"
+            ),
+        },
+    )
+
+    result = check(project)
+
+    assert result.returncode == 1
+    assert lines(result) == [
+        f"{MANUAL}/learner/part-two.md: link leaves the manual: "
+        "../../../upstream/manual/learner/page.md"
+    ]
+
+
+def test_upstream_flow_key_is_accepted(project: Path) -> None:
+    write_tree(
+        project,
+        {
+            f"{MANUAL}/learner/part-two.md": page().replace(
+                "captured: x\n", "captured: x\nupstream_flow: x\n"
+            )
+        },
+    )
+
+    result = check(project)
+
+    assert result.returncode == 0, result.stdout + result.stderr
+
+
 def test_dangling_image_is_reported(project: Path) -> None:
     write_tree(
         project,

@@ -5,7 +5,8 @@ Usage: check_manual.py <project-root> <manual-dir>
 The manual is `index.md`, one folder per audience (each with its own `index.md` and task pages),
 a `reference` folder (its own `index.md` and the concept pages, each listed in the index of every
 audience its front matter names), and an `images` folder. Exit 0 when clean, 1 when problems were printed, 2 when the image size limit
-is blank, missing or not a number. Links and images inside a fenced code block are not checked. Standard library only.
+is blank, missing or not a number. A link or image outside the manual directory is a problem. Links and images
+inside a fenced code block are not checked. Standard library only.
 """
 
 from __future__ import annotations
@@ -222,6 +223,7 @@ def problems(manual_dir: Path, limit_kb: int, project_root: Path) -> list[str]:
     images = sorted(images_dir.rglob("*")) if images_dir.is_dir() else []
     images = [image for image in images if image.is_file()]
 
+    manual_root = manual_dir.resolve()
     linked: set[Path] = set()
     listed_by_index: dict[Path, set[Path]] = {}
     for md_file in [index for index in indexes if index.is_file()] + pages:
@@ -231,8 +233,10 @@ def problems(manual_dir: Path, limit_kb: int, project_root: Path) -> list[str]:
         for is_image, target in link_targets(text):
             resolved = (md_file.parent / target).resolve()
             resolved_targets.add(resolved)
-            if not resolved.exists():
-                kind = "image" if is_image else "link"
+            kind = "image" if is_image else "link"
+            if not resolved.is_relative_to(manual_root):
+                found.append(f"{label}: {kind} leaves the manual: {target}")
+            elif not resolved.exists():
                 found.append(f"{label}: {kind} does not resolve: {target}")
         linked |= resolved_targets
         listed_by_index[md_file] = resolved_targets

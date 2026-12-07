@@ -26,3 +26,40 @@ section per manual flow, in the order the flows should run. A flow id is kebab-c
 - **Concepts** lists each concept page the flow's pages link, with the subject it explains. Concept
   pages live in `reference/`; the audiences that use one are in its own front matter. Leave the
   line out when the flow needs none.
+
+## Layering on an upstream flow map
+
+When `Upstream flow map` is set, the project's flow map holds only what this project changes. The
+**effective flow map** is the upstream flow map with the project's sections applied on top. Every
+command that reads flows reads the effective flow map.
+
+A project section's first bullet sets its form:
+
+```markdown
+## <upstream flow-id>
+- <any field that differs>
+
+## <flow-id>
+- Replaces: <upstream flow-id>
+- Seed: ...
+
+## <upstream flow-id>
+- Omit: <why this project leaves the flow out>
+```
+
+| Form | How to recognise it | Effect |
+| --- | --- | --- |
+| Inherit | An upstream flow with no project section | The upstream flow, unchanged |
+| Override | A section with an upstream flow's id and no `Replaces` or `Omit` | Each field given replaces the upstream field. A list field (`Personas`, `Actors`, `Concepts`) replaces the whole upstream list |
+| Replace | `- Replaces: <upstream flow-id>` | The upstream flow drops out. This flow takes its place in the order, a whole flow in the shape above |
+| Omit | `- Omit: <reason>` | The upstream flow drops out |
+| Project flow | An id the upstream map lacks, with no marker | A whole flow in the shape above |
+
+- **Order:** upstream order, each replacing flow in its target's place, then project flows in
+  project order.
+- **Source:** each effective flow's source is `upstream`, `override`, `replaces` or `project`.
+  An `upstream` or `override` flow is an **inherited flow**.
+- **Audiences:** each persona's audience must be a folder in this project's `Audiences`. A run that
+  meets one that is not asks the owner to add the audience or override the flow's `Personas`.
+
+Without `Upstream flow map`, the effective flow map is the project's flow map.

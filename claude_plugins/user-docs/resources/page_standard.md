@@ -29,6 +29,7 @@ Every page opens with YAML front matter holding these keys, in this order:
 | `url_paths` | Each URL path the page visits, with ids written as `<id>`. Task pages only |
 | `source_files` | The files the page's statements were checked against |
 | `captured` | The short commit hash of the code the run saw |
+| `upstream_flow` | The upstream flow id. Only on a page of an inherited flow, one the project's flow map layers on `Upstream flow map` |
 
 On a task page, `source_files` comes from the file named by `Page sources guide`. Read it, then
 list the files it points to for each path in `url_paths`, and add each file read to explain a
@@ -122,6 +123,8 @@ above.
 - Let the step text carry the whole instruction. Nothing may depend on the image.
 - Write alt text under 155 characters that says what the image shows. Never begin with
   "Image of".
+- Link only pages and images inside the manual directory. A project manual built on an upstream
+  manual stands alone.
 - Link the page written for the reader's own audience. A page for one audience links another
   audience's page only for what that other audience does. Any page may link a concept page in
   `reference/`.

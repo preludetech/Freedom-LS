@@ -26,12 +26,17 @@ file is missing, run `/user-docs:init` first. A step that needs a blank key ends
 ## Step 1: Select the flows
 
 1. Run `git diff <Base branch>...HEAD --name-only`.
-2. Read each manual page under `Manual directory`. A page is affected when its `source_files`
-   shares a path with that list. Group affected pages by flow, using the flow map named by `Flow map`.
-3. A concept page (`kind: concept`, in `reference/`) has no flow. When it is affected, rewrite it
+2. When that list holds `Upstream path` itself, the upstream pointer moved. Expand it: run
+   `git diff <Base branch>...HEAD -- <Upstream path>` to read the old and new commits, then
+   `git -C <Upstream path> diff --name-only <old> <new>`, and add each line to the list prefixed
+   with `<Upstream path>/`.
+3. Read each manual page under `Manual directory`. A page is affected when its `source_files`
+   shares a path with that list. Group affected pages by flow, using the effective flow map, built
+   as the `Layering on an upstream flow map` section of `resources/flow_map.md` says.
+4. A concept page (`kind: concept`, in `reference/`) has no flow. When it is affected, rewrite it
    from its `source_files` under the refresh rule, with no browser run, and set `captured`. Keep
    its `audience` list and the `## Reference` sections of the audience indexes in step.
-4. No affected page ends `no change`.
+5. No affected page and no new upstream flow (Step 6) ends `no change`.
 
 ## Step 2: Confirm the unsure flows
 
@@ -70,6 +75,9 @@ Pool the bugs each flow returned. Follow Step 7 of `document_flow.md` once over 
 For each user-visible screen the diff adds that no manual page lists, add
 `- [ ] Document <flow> with /user-docs:document_flow` to `<todo-path>` the way Step 3 adds its
 lines, or print it with no `todo-path`. The owner documents a new flow with that command.
+
+When the upstream pointer moved, do the same for each flow in the effective flow map that has no
+page in this manual yet: an upstream flow added since the last update.
 
 ## Step 7: End
 

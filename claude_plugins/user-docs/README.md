@@ -8,13 +8,14 @@ Manifest name: `user-docs`. Namespace: `/user-docs:*`.
 
 ## What's inside (counted from disk)
 
-### Commands (3)
+### Commands (4)
 
 | Command | What it does |
 |---|---|
 | `init` | Runs `/plugin-base:init`, which merges `templates/` into the project and creates the flow map |
 | `document_flow` | Drives one flow in the browser and writes its manual pages, screenshots and bug ideas |
 | `update_user_manual` | Refreshes the flows a branch's diff affected. This is the documentation hook command |
+| `render_manual` | Re-runs every flow, or the flows named, retaking every screenshot. It resumes where a stopped run left off |
 
 ### Resources (4)
 
@@ -48,6 +49,17 @@ It ends `no change`, `status: failed`, `status: needs-approval` or a `changed: <
 
 Depends on no other plugin at run time; `init` runs `/plugin-base:init`. Everything it needs from
 the project arrives through `.claude/user-docs/config.md`.
+
+## A project built on an upstream project
+
+A project that vendors an upstream project with its own manual sets `Upstream flow map` and
+`Upstream manual`. It inherits every upstream flow. Its own flow map lists only what it changes:
+it overrides a flow's fields, replaces a flow with its own, omits a flow, or adds new flows
+(`resources/flow_map.md`). Its manual stands alone and links nothing in the upstream manual.
+
+Run `render_manual` to build the manual the first time and after every theme change. An
+inherited flow starts from the upstream page. Every screenshot is retaken. On a screen the
+project customises, a difference from the upstream page is the project's design, not a bug.
 
 ## Setup
 

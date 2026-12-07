@@ -114,7 +114,7 @@ non-blank key stays as it is.
 | `Todo helper` | `<plugins>/sdd/commands/protected/update_todo.md` |
 | `Idea folder` | `spec_dd/1. next` |
 | `Idea standard` | `<plugins>/sdd/resources/idea_standard.md` |
-| `Upstream name`, `Upstream path`, `Bug classification` | A concrete project only, recognised by a `submodules/Freedom-LS` entry in `.gitmodules`: `FreedomLS`, `submodules/Freedom-LS`, `<plugin>/resources/user_manual_bug_classification.md`. Blank in FLS itself. |
+| `Upstream name`, `Upstream path`, `Bug classification`, `Upstream flow map`, `Upstream manual` | A concrete project only, recognised by a `submodules/Freedom-LS` entry in `.gitmodules`: `FreedomLS`, `submodules/Freedom-LS`, `<plugin>/resources/user_manual_bug_classification.md`, `submodules/Freedom-LS/.claude/user-docs/flows.md`, `submodules/Freedom-LS/docs/user_manual`. Blank in FLS itself. |
 
 Report the `User manual` Documentation Hooks bullet and the keys this step filled.
 
