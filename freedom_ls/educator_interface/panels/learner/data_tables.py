@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections import defaultdict
 from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import datetime
@@ -52,7 +53,7 @@ from freedom_ls.reports.gather import (
     active_registrations,
     gather_course_details_for_learners,
 )
-from freedom_ls.reports.report_data import LearnerCourseDetail
+from freedom_ls.reports.report_data import AtRiskFlag, LearnerCourseDetail
 
 __all__ = [
     "CohortLearnerDataTable",
@@ -77,6 +78,8 @@ class LearnerCourseSummary:
 
     course: Course
     progress_percentage: int | None
+    # The fallback has no gather to read flags from.
+    flags: tuple[AtRiskFlag, ...] = ()
 
 
 def _current_run_records(
@@ -119,13 +122,17 @@ def learner_course_summaries(learner: Learner) -> list[LearnerCourseSummary]:
 
 @dataclass(frozen=True)
 class RankedCourseSummary:
-    """One course in a learner's Courses cell: recomputed completion, whether
-    any of its registrations is flagged, and its latest activity."""
+    """One course in a learner's Courses cell: recomputed completion, the
+    at-risk flags its registrations raise and its latest activity."""
 
     course: Course
     progress_percentage: int
-    flagged: bool
+    flags: tuple[AtRiskFlag, ...]
     last_activity: datetime | None
+
+    @property
+    def flagged(self) -> bool:
+        return bool(self.flags)
 
 
 def _rank(summary: RankedCourseSummary) -> tuple[int, bool, float, str]:
@@ -163,19 +170,21 @@ def ranked_course_summaries(
         if accessed is not None and (latest is None or accessed > latest):
             last_activity[record.course_id] = accessed
     percentage: dict[UUID, int] = {}
-    flagged: set[UUID] = set()
+    # A course held through a cohort and individually has two details, and
+    # both may raise the same rule; the cell shows each rule once.
+    flags: dict[UUID, dict[str, AtRiskFlag]] = defaultdict(dict)
     for detail in details:
         percentage[detail.course_id] = max(
             percentage.get(detail.course_id, 0), detail.completion_percentage
         )
-        if detail.flags:
-            flagged.add(detail.course_id)
+        for flag in detail.flags:
+            flags[detail.course_id].setdefault(flag.rule_id, flag)
     return sorted(
         (
             RankedCourseSummary(
                 course,
                 percentage.get(course_id, 0),
-                course_id in flagged,
+                tuple(flags.get(course_id, {}).values()),
                 last_activity.get(course_id),
             )
             for course_id, course in courses.items()

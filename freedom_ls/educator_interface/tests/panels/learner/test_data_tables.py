@@ -33,9 +33,11 @@ from freedom_ls.content_engine.factories import (
 from freedom_ls.content_engine.models import Course, Topic
 from freedom_ls.educator_interface.panels.learner.data_tables import (
     LearnerDataTable,
+    RankedCourseSummary,
     _last_active_cell,
     learner_course_cell,
     learner_course_summaries,
+    ranked_course_summaries,
 )
 from freedom_ls.educator_interface.tests.helpers import (
     RoleHolderClient,
@@ -47,6 +49,7 @@ from freedom_ls.educator_interface.tests.helpers import (
     organisation_admin_viewer,
     page_after_adding_rows,
     profile_picture_sources,
+    register_with_spent_quiz,
 )
 from freedom_ls.learner_management.factories import (
     CohortCourseRegistrationFactory,
@@ -61,6 +64,12 @@ from freedom_ls.learner_progress.factories import CourseProgressFactory
 from freedom_ls.learner_progress.models import CourseProgress
 from freedom_ls.organisations.factories import OrganisationFactory
 from freedom_ls.organisations.models import Organisation
+from freedom_ls.reports.report_data import (
+    AtRiskFlag,
+    LearnerCourseDetail,
+    RunLabel,
+)
+from freedom_ls.reports.statuses import ProgressStatus
 from freedom_ls.reports.tests.helpers import topic_progress
 from freedom_ls.role_based_permissions.utils import assign_object_role
 
@@ -443,6 +452,7 @@ class TestLearnerDataTableQueryCost:
                 learner_registration=registration,
                 progress_percentage=40,
             )
+            register_with_spent_quiz(learner, f"Spent {uuid.uuid4()}")
 
     def _render_query_count(
         self, site_aware_request: RequestFactory, learner_count: int
@@ -1369,3 +1379,110 @@ def test_learners_list_courses_cell_leaves_out_a_course_whose_restart_registrati
 
     (cell,) = _row_cells(response, "Courses")
     assert "Cohort Course" not in cell.text_content()
+
+
+def _flag(rule_id: str, reason: str = "A reason.") -> AtRiskFlag:
+    return AtRiskFlag(rule_id=rule_id, label=rule_id, reason=reason, severity="warning")
+
+
+def _detail(course: Course, flags: list[AtRiskFlag]) -> LearnerCourseDetail:
+    return LearnerCourseDetail(
+        course_id=course.pk,
+        course_title=course.title,
+        cohort_name=None,
+        completion_percentage=10,
+        completed_item_count=0,
+        total_item_count=0,
+        completed_items=[],
+        quiz_results=[],
+        last_completed_title=None,
+        last_completed_at=None,
+        flags=flags,
+        progress_status=ProgressStatus.IN_PROGRESS,
+        run=RunLabel(
+            is_current=True,
+            number=1,
+            course_has_several_runs=False,
+            start_reason="",
+            restart_reason="",
+            started_at=timezone.now(),
+            closed_at=None,
+        ),
+    )
+
+
+@pytest.mark.django_db
+def test_ranked_course_summaries_keep_one_flag_per_rule_across_a_courses_details():
+    organisation = OrganisationFactory()
+    learner = _make_learner(organisation=organisation)
+    registration = LearnerCourseRegistrationFactory(
+        learner=learner, course=CourseFactory(title="Shared"), is_active=True
+    )
+    shared = _flag("no_attempts_left")
+    other = _flag("failed_latest_quiz")
+
+    (summary,) = ranked_course_summaries(
+        learner,
+        [
+            _detail(registration.course, [shared]),
+            _detail(registration.course, [_flag("no_attempts_left"), other]),
+        ],
+    )
+
+    assert [flag.rule_id for flag in summary.flags] == [
+        "no_attempts_left",
+        "failed_latest_quiz",
+    ]
+    assert summary.flags[0] is shared
+    assert summary.flagged
+
+
+@pytest.mark.django_db
+def test_a_ranked_course_summary_without_flags_is_not_flagged():
+    organisation = OrganisationFactory()
+    learner = _make_learner(organisation=organisation)
+    LearnerCourseRegistrationFactory(
+        learner=learner, course=CourseFactory(title="Quiet"), is_active=True
+    )
+
+    (summary,) = ranked_course_summaries(learner, [])
+
+    assert (summary.flags, summary.flagged) == ((), False)
+    assert isinstance(summary, RankedCourseSummary)
+
+
+@pytest.mark.django_db
+def test_learner_course_summaries_carry_no_flags():
+    organisation = OrganisationFactory()
+    learner = _make_learner(organisation=organisation)
+    LearnerCourseRegistrationFactory(
+        learner=learner, course=CourseFactory(title="Plain"), is_active=True
+    )
+    request_learner = Learner.objects.get(pk=learner.pk)
+
+    (summary,) = learner_course_summaries(request_learner)
+
+    assert summary.flags == ()
+
+
+@pytest.mark.django_db
+def test_the_learners_list_badges_only_the_course_with_a_spent_quiz(
+    role_holder_client,
+):
+    organisation = OrganisationFactory()
+    learner = _make_learner(organisation=organisation)
+    register_with_spent_quiz(learner, "Spent course")
+    LearnerCourseRegistrationFactory(
+        learner=learner, course=CourseFactory(title="Other course"), is_active=True
+    )
+
+    response = role_holder_client(organisation).get(_learners_url(organisation.slug))
+
+    document = lxml.html.fromstring(response.content.decode())
+    items = {
+        item.cssselect("span.truncate")[0].text_content(): item.text_content()
+        for item in document.cssselect("td ul li")
+    }
+    assert "No attempts left" in items["Spent course"]
+    assert "No attempts left" not in items["Other course"]
+    assert "No attempts left at" not in response.content.decode()

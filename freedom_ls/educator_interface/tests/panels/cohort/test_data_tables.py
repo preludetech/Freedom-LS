@@ -37,11 +37,13 @@ from freedom_ls.educator_interface.tests.helpers import (
     _shared_and_own_course_world,
     _shared_by_notes_by_row,
     organisation_admin_viewer,
+    register_with_spent_quiz,
 )
 from freedom_ls.learner_management.factories import (
     CohortCourseRegistrationFactory,
     CohortFactory,
     CohortMembershipFactory,
+    LearnerCourseRegistrationFactory,
     LearnerFactory,
 )
 from freedom_ls.learner_management.models import (
@@ -560,3 +562,47 @@ def test_the_courses_tab_marks_a_live_course_with_no_retired_badge(
     )
 
     assert document.cssselect("[data-testid='retired-badge']") == []
+
+
+@pytest.mark.django_db
+def test_the_cohort_learners_tab_badges_the_course_with_a_spent_quiz(
+    staff_client: Client,
+) -> None:
+    organisation = OrganisationFactory()
+    cohort = CohortFactory(organisation=organisation)
+    learner = _add_member(cohort)
+    register_with_spent_quiz(learner, "Spent course")
+    LearnerCourseRegistrationFactory(
+        learner=learner, course=CourseFactory(title="Other course"), is_active=True
+    )
+
+    document = _get_document(
+        staff_client,
+        _interface_url(organisation.slug, f"cohorts/{cohort.pk}/__tabs/learners"),
+    )
+
+    items = {
+        item.cssselect("span.truncate")[0].text_content(): item.text_content()
+        for item in document.cssselect("td ul li")
+    }
+    assert "No attempts left" in items["Spent course"]
+    assert "No attempts left" not in items["Other course"]
+
+
+@pytest.mark.django_db
+def test_the_cohort_learners_tab_query_count_does_not_grow_with_learner_count(
+    staff_client: Client,
+) -> None:
+    def tab_query_count(learner_count: int) -> int:
+        organisation = OrganisationFactory()
+        cohort = CohortFactory(organisation=organisation)
+        for index in range(learner_count):
+            register_with_spent_quiz(
+                _add_member(cohort), f"Spent {learner_count} {index}"
+            )
+        url = _interface_url(organisation.slug, f"cohorts/{cohort.pk}/__tabs/learners")
+        with CaptureQueriesContext(connection) as captured:
+            staff_client.get(url)
+        return len(captured)
+
+    assert tab_query_count(2) == tab_query_count(6)

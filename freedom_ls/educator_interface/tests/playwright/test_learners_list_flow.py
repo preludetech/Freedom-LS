@@ -18,6 +18,7 @@ from django.contrib.auth.base_user import AbstractBaseUser
 
 from freedom_ls.accounts.factories import UserFactory
 from freedom_ls.educator_interface.panels.learner.data_tables import LearnerDataTable
+from freedom_ls.educator_interface.tests.helpers import register_with_spent_quiz
 from freedom_ls.learner_management.factories import CohortFactory, LearnerFactory
 from freedom_ls.learner_management.models import CohortMembership, Learner
 from freedom_ls.learner_management.role_assignment import assign_role
@@ -389,6 +390,12 @@ def test_learners_list_layout_flow(
         user__first_name="Aaron",
         user__last_name="Abercrombie",
     )
+    spent = LearnerFactory(
+        organisation=organisation,
+        user__first_name="Zelda",
+        user__last_name="Spentquiz",
+    )
+    register_with_spent_quiz(spent, "Spent course")
     # Add filter shows only while a hidden filter has a choice to offer.
     CohortFactory(organisation=organisation, name="Evening group")
     url = interface_url(live_server, organisation.slug, "learners")
@@ -435,6 +442,19 @@ def test_learners_list_layout_flow(
         main.get_by_role("button", name="Sort", exact=True),
         "Sort menu shown at 1920px",
     ).to_be_hidden()
+
+    # The course's at-risk badge shows on the learner's visible row or card.
+    for viewport in QA_VIEWPORTS:
+        page.set_viewport_size(viewport)
+        page.goto(url)
+        learner_entry = main.locator("tr:visible, li:visible").filter(
+            has_text="Spentquiz"
+        )
+        expect(
+            learner_entry.get_by_text("No attempts left", exact=True).first,
+            f"No attempts left badge missing at {viewport}",
+        ).to_be_visible()
+        assert_no_horizontal_overflow(page)
 
     # Cleared picker. It opens a dialog, so it runs last.
     modal = page.locator("#app-modal")
