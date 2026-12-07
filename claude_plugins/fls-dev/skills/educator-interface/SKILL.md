@@ -22,6 +22,7 @@ instance pages that puts each action here:
 | A learner's Courses tab | Register for a course (header); Restart course on each current run's row (not on an earlier run's row) |
 | A learner's Courses tab registrations table | The course name opens the learner course page (quick view; full page) |
 | A learner course page's Quiz results table | The attempt number on an attempt row opens the attempt (quick view; full attempt review page) |
+| An attempt review's question (per question) | Award mark or Remove mark, in the question's quick view, for a mark moderator reviewing another learner's attempt, on a question the system has marked; the quick view also holds the mark history |
 | A learner's Course registrations list (Overview tab) | Deactivate / Reactivate a registration |
 | A course's Cohort registrations panel (Overview tab) | Register (header), Deactivate (row) |
 | A course's Direct registrations panel (Overview tab) | Register (header), Deactivate and Reactivate (row) |
