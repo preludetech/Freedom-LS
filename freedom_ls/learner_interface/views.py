@@ -249,9 +249,8 @@ def _annotate_next_up(
 ) -> None:
     """Pick the first IN_PROGRESS child (then READY) and stamp it on the course.
 
-    Walks at most two levels of ``get_course_index`` (top-level children plus
-    their direct children — which matches the depth ``get_course_index``
-    itself produces). Sets empty strings when nothing is actionable so the
+    Walks the item rows of ``get_course_index``, so a part's children are
+    named rather than the part itself. Sets empty strings when nothing is actionable so the
     template never renders ``Next up:`` with a blank tail.
 
     ``can_access_content`` is passed through from the dashboard's per-course
@@ -270,10 +269,7 @@ def _annotate_next_up(
         deadline_policy=deadline_policy,
         now=now,
     )
-    flat = []
-    for c in children:
-        flat.append(c)
-        flat.extend(c.get("children", []))
+    flat = item_rows(children)
     next_item = next(
         (c for c in flat if c["status"] == IN_PROGRESS and c.get("url")),
         None,

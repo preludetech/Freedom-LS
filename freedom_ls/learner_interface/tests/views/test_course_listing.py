@@ -23,7 +23,11 @@ from freedom_ls.accounts.factories import (
     UserFactory,
 )
 from freedom_ls.accounts.models import User
-from freedom_ls.content_engine.factories import CourseFactory, TopicFactory
+from freedom_ls.content_engine.factories import (
+    CourseFactory,
+    CoursePartFactory,
+    TopicFactory,
+)
 from freedom_ls.content_engine.models import Course, CourseAudience, CourseVisibility
 from freedom_ls.course_interest.factories import CourseInterestFactory
 from freedom_ls.course_recommendations.factories import RecommendedCourseFactory
@@ -215,6 +219,27 @@ def test_all_courses_registered_row_links_to_next_up_item_and_names_it(
     )
     assert f'href="{item_url}"' in body
     assert "Next up: Opening topic" in body
+
+
+@pytest.mark.django_db
+def test_all_courses_next_up_names_the_page_inside_a_part_not_the_part(
+    mock_site_context, logged_in_client
+):
+    """A course that opens with a part names the part's first page as "Next up"."""
+    user = UserFactory()
+    course = CourseFactory(title="Course A", slug="course-a")
+    part = CoursePartFactory(title="Opening part")
+    course.items.create(child=part, order=0)
+    part.items.create(
+        child=TopicFactory(title="Page in part", slug="page-in-part", content="x"),
+        order=0,
+    )
+    LearnerCourseRegistrationFactory(learner__user=user, course=course)
+    client = logged_in_client(user)
+
+    response = client.get(reverse("learner_interface:courses"))
+
+    assert "Next up: Page in part" in response.content.decode()
 
 
 @pytest.mark.django_db
