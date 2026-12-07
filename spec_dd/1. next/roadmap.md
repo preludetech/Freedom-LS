@@ -20,7 +20,11 @@ Priority: 🔴 High · 🟠 Medium · 🟡 Low · ⚪ Priority not set
 
 ### Ready to start
 
+- 🔴 High · `move-generic-plugins-to-control-plane` (Tooling and operations)
 - 🔴 High · `deactivated-learner-self-registration` (Educator interface)
+- 🔴 High · `user-manual-bugs-inactivity-auto-exit` (SACAA compliance)
+- 🔴 High · `user-manual-bugs-quiz-time-limit` (SACAA compliance)
+- 🔴 High · `user-manual-bugs-retire-content` (SACAA compliance)
 - 🔴 High · `learner-public-profile-2-profile-and-page` (Learner public profiles)
 - 🔴 High · `multi-step-course-applications-2-reviewers-and-inbox` (Multi-step course applications)
 - 🔴 High · `multi-step-course-applications-4-reopen-form` (Multi-step course applications)
@@ -38,6 +42,7 @@ Priority: 🔴 High · 🟠 Medium · 🟡 Low · ⚪ Priority not set
 - 🟠 Medium · `user-communication-2-notification-email` (User communication)
 - 🟠 Medium · `user-communication-6-moderation` (User communication)
 - 🟠 Medium · `user-communication-help-desk` (User communication)
+- 🟠 Medium · `user-manual-bugs-message-a-learner` (User communication)
 - 🟠 Medium · `referral-tracking-external-referer-first-touch` (Referral tracking and marketing)
 - 🟠 Medium · `server-side-conversion-tracking` (Referral tracking and marketing)
 - 🟠 Medium · `cookie-banner` (Referral tracking and marketing)
@@ -82,6 +87,32 @@ None.
 
 ![Up next](roadmap_diagrams/up-next.svg)
 
+## Tooling and operations
+
+Priority: 🔴 High
+
+Developer tooling, deployment and downstream fixes.
+
+### In progress
+
+- `mutation-testing` — **in progress** — Spike: run mutmut 3 on form_engine, measure its cost and signal, and report go or no-go.
+
+### Ready to start
+
+- `from-address-system-check` — **ready** — A `mail` system check warns when the email backend really delivers but `DEFAULT_FROM_EMAIL` is blank.
+- `housekeeping-sentry-cron-checkin` — **ready** — When a monitor slug is configured, `fls_run_housekeeping` checks in with Sentry Crons.
+- `forced-site-name-for-host-based-site-lookup` — **ready** — `FORCE_SITE_NAME` reaches host-based site lookup in development, so every dev port works.
+- `audit-log-describe-test-flake` — **ready** — Find and fix why the audit-log describe test fails in loaded full runs but passes alone.
+- `dev-site-bootstrap-command` — **ready** — A development command that creates the forced-name dev Site and a verified dev superuser.
+- `demo-cohorts-seed-command` — **ready** — A development command that fills a site with deterministic demo cohorts and learners for demos.
+- `move-generic-plugins-to-control-plane` — **ready** — Move the `ds`, `sdd`, `productivity` and `plugin-base` plugins into `control_plane_plugins`; FLS loads them from there.
+- `qa-delete-all-courses-command` — **ready** — A `qa_*` command that deletes every course and its content on every site, for clean-slate QA.
+
+![Tooling and operations](roadmap_diagrams/tooling-and-operations.svg)
+
+**Notes**
+- `housekeeping-sentry-cron-checkin`, `forced-site-name-for-host-based-site-lookup`, `dev-site-bootstrap-command`, `demo-cohorts-seed-command` and `qa-delete-all-courses-command` are pull-ins from First-Class-LMS.
+
 ## Educator interface
 
 Priority: 🔴 High
@@ -125,6 +156,12 @@ Learner record retention, question versions and access, and assessment controls,
 - `sacaa-compliance-assessment-controls-5-test-disturbance` — **in progress** — Leaving a quiz (logout, session end, auto exit, leave and return) auto-fails or auto-marks the attempt.
 - `sacaa-compliance-assessment-controls-6-minimum-learning-time` — **in progress** — Active learning time is recorded; topics, course parts and quizzes require a minimum before learners move on.
 - `sacaa-compliance-assessment-controls-8-educator-attempt-status` — **in progress** — Educators see a learner's used and remaining quiz attempts and when the next one opens.
+
+### Ready to start
+
+- `user-manual-bugs-inactivity-auto-exit` — **ready** — The dashboard's Next up names the page the card opens; the Auto exits admin shows readable page names.
+- `user-manual-bugs-quiz-time-limit` — **ready** — A timed quiz's time limit note names the Start Form button learners actually see.
+- `user-manual-bugs-retire-content` — **ready** — Retired courses show a Retired badge on the Cohorts page and the cohort Overview and Report tabs.
 
 ### Waiting on a collision
 
@@ -363,6 +400,7 @@ Notifications and direct messaging between learners and educators. Parent: `user
 - `user-communication-6-moderation` — **ready** — Users report messages or block users. Site admins work a report queue and hide messages. Nothing is hard deleted.
 - `messaging-inbox-polish` — **ready** — Recipient search by email and cohort, one New message flow, staff and cohort chips, full educator conversation history.
 - `messaging-drafts` — **ready** — Unsent messages are saved as drafts, marked in the conversation list and refilled into the message box. Collides with `messaging-inbox-polish`.
+- `user-manual-bugs-message-a-learner` — **ready** — The header's Messages panel opens on top of an open learner quick view.
 - `user-communication-help-desk` — **ready** — Learners ask for help on specific content from the course player, into a shared queue educators pick up.
 
 ### Blocked
@@ -407,31 +445,6 @@ Where signups come from, and what visitors are told about tracking.
 **Notes**
 - `referral-tracking-external-referer-first-touch` must agree with the existing attribution touch list.
 - The `referral-tracking-*` specs, `landing-page-component-kit` and `admin-leads-list-and-export` are pull-ins from First-Class-LMS. `landing-page-component-kit` first needs a decision on whether FLS owns marketing pages.
-
-## Tooling and operations
-
-Priority: 🟠 Medium
-
-Developer tooling, deployment and downstream fixes.
-
-### In progress
-
-- `mutation-testing` — **in progress** — Spike: run mutmut 3 on form_engine, measure its cost and signal, and report go or no-go.
-
-### Ready to start
-
-- `from-address-system-check` — **ready** — A `mail` system check warns when the email backend really delivers but `DEFAULT_FROM_EMAIL` is blank.
-- `housekeeping-sentry-cron-checkin` — **ready** — When a monitor slug is configured, `fls_run_housekeeping` checks in with Sentry Crons.
-- `forced-site-name-for-host-based-site-lookup` — **ready** — `FORCE_SITE_NAME` reaches host-based site lookup in development, so every dev port works.
-- `audit-log-describe-test-flake` — **ready** — Find and fix why the audit-log describe test fails in loaded full runs but passes alone.
-- `dev-site-bootstrap-command` — **ready** — A development command that creates the forced-name dev Site and a verified dev superuser.
-- `demo-cohorts-seed-command` — **ready** — A development command that fills a site with deterministic demo cohorts and learners for demos.
-- `qa-delete-all-courses-command` — **ready** — A `qa_*` command that deletes every course and its content on every site, for clean-slate QA.
-
-![Tooling and operations](roadmap_diagrams/tooling-and-operations.svg)
-
-**Notes**
-- `housekeeping-sentry-cron-checkin`, `forced-site-name-for-host-based-site-lookup`, `dev-site-bootstrap-command`, `demo-cohorts-seed-command` and `qa-delete-all-courses-command` are pull-ins from First-Class-LMS.
 
 ## Semantic icons extraction
 
