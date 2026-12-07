@@ -7,7 +7,7 @@ Checklist for taking this spec from idea to merged PR. Commands tick their own i
 
 - [x] (cmd) Run `/sdd:spec_from_idea` to research the idea and write the spec
 - [ ] (user) Review the spec and edit where needed; after substantial hand edits, run `/sdd:spec_review`
-- [ ] (user) Review the five mockups (`mockup_1` … `mockup_5` `.drawio.svg`) and decide the two spec mismatches they flag: the attempts table is on the learner course page, not the Courses tab (mockup 4); the notification says "is now Passed" while the learner results page says "Quiz passed!" (mockup 3)
+- [x] (user) Review the five mockups (`mockup_1` … `mockup_5` `.drawio.svg`) and decide the two spec mismatches they flag: the attempts table is on the learner course page, not the Courses tab (mockup 4); the notification says "is now Passed" while the learner results page says "Quiz passed!" (mockup 3)
 
 ## 2. Plan
 
