@@ -7,7 +7,8 @@ from datetime import datetime
 
 from panel_framework.views import StatusBadge
 
-from freedom_ls.learner_progress.attempts import AttemptDecision
+from freedom_ls.learner_progress.attempts import AttemptDecision, AttemptRefusal
+from freedom_ls.reports.at_risk import NoAttemptsLeftRule
 
 __all__ = ["AttemptStatusLines", "attempt_status_lines"]
 
@@ -38,6 +39,19 @@ def attempt_status_lines(
         if capped
         else str(attempt_count)
     )
+    if decision.refusal is AttemptRefusal.NO_ATTEMPTS_LEFT:
+        # The badge is the at-risk flag's own, so the cell and the flag beside
+        # the learner's name cannot drift apart in wording or tone.
+        return AttemptStatusLines(
+            first_line,
+            badge=StatusBadge(NoAttemptsLeftRule.severity, NoAttemptsLeftRule.label),
+        )
+    if decision.refusal is AttemptRefusal.PASSED:
+        # A passed quiz is finished with: what is left no longer matters.
+        return AttemptStatusLines(first_line)
     return AttemptStatusLines(
-        first_line, left_text=f"{decision.left} left" if capped else None
+        first_line,
+        left_text=f"{decision.left} left" if capped else None,
+        # Set only while a wait runs.
+        opens_at=decision.opens_at,
     )

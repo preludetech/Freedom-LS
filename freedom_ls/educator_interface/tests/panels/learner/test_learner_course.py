@@ -3,12 +3,13 @@
 from __future__ import annotations
 
 from collections.abc import Callable
-from datetime import timedelta
+from datetime import UTC, datetime, timedelta
 from typing import cast
 from uuid import uuid4
 
 import lxml.html
 import pytest
+import time_machine
 from pytest_django.fixtures import DjangoAssertNumQueries
 
 from django.test import Client
@@ -51,6 +52,8 @@ from freedom_ls.role_based_permissions.utils import assign_object_role
 pytestmark = [pytest.mark.django_db, pytest.mark.usefixtures("mock_site_context")]
 
 PAGE_QUERY_BOUND = 60
+NOW = datetime(2026, 3, 1, 12, 0, tzinfo=UTC)
+WAIT_MINUTES = 60
 
 
 def _learner(organisation: Organisation) -> Learner:
@@ -241,6 +244,121 @@ def _capped_quiz_with_two_failed_sittings(
     _sit(record, quiz, 0, days_ago=2)
     _sit(record, quiz, 0, days_ago=1)
     return record
+
+
+def _record_with_a_spent_and_a_waiting_quiz(
+    organisation: Organisation,
+) -> CourseProgress:
+    record = _record(_learner(organisation))
+    spent = _quiz_in(record.course, "Spent quiz", 60)
+    Form.objects.filter(pk=spent.pk).update(max_attempts=3)
+    for days_ago in (3, 2, 1):
+        _sit(record, spent, 0, days_ago=days_ago)
+    waiting = _quiz_in(record.course, "Waiting quiz", 60)
+    Form.objects.filter(pk=waiting.pk).update(
+        max_attempts=3, retry_wait_minutes=[WAIT_MINUTES]
+    )
+    form_progress(
+        record,
+        waiting,
+        completed_time=NOW - timedelta(minutes=10),
+        scores={"score": 0, "max_score": 4},
+    )
+    return record
+
+
+def _quiz_row_cell(region: lxml.html.HtmlElement, title: str) -> lxml.html.HtmlElement:
+    (row,) = [
+        row
+        for row in region.cssselect("table tbody tr")
+        if _text(row.cssselect("td")[-6]) == title
+    ]
+    return row.cssselect("td")[-5]
+
+
+def _card_attempt_values(region: lxml.html.HtmlElement) -> list[str]:
+    return [
+        _text(term.getnext())
+        for term in region.cssselect("dl dt")
+        if _text(term) == "Attempts"
+    ]
+
+
+@time_machine.travel(NOW, tick=False)
+def test_the_attempts_cell_of_a_spent_quiz_shows_the_badge_and_no_left_line(
+    logged_in_client: Callable[[User], Client],
+) -> None:
+    organisation = OrganisationFactory()
+    record = _record_with_a_spent_and_a_waiting_quiz(organisation)
+
+    document = _page(
+        _admin_client(organisation, logged_in_client), organisation, record
+    )
+
+    cell = _quiz_row_cell(
+        _panel(document, "learner_course_quizzes-table"), "Spent quiz"
+    )
+    assert _text(cell) == "3 of 3 used No attempts left"
+
+
+@time_machine.travel(NOW, tick=False)
+def test_the_attempts_cell_of_a_waiting_quiz_shows_left_and_when_the_next_attempt_opens(
+    logged_in_client: Callable[[User], Client],
+) -> None:
+    organisation = OrganisationFactory()
+    record = _record_with_a_spent_and_a_waiting_quiz(organisation)
+
+    document = _page(
+        _admin_client(organisation, logged_in_client), organisation, record
+    )
+
+    cell = _quiz_row_cell(
+        _panel(document, "learner_course_quizzes-table"), "Waiting quiz"
+    )
+    (opens,) = cell.cssselect("time")
+    assert _text(cell).startswith("1 of 3 used 2 left Next attempt opens ")
+    assert (
+        opens.get("datetime")
+        == (NOW + timedelta(minutes=WAIT_MINUTES - 10)).isoformat()
+    )
+
+
+@time_machine.travel(NOW, tick=False)
+def test_the_quiz_cards_show_the_spent_badge_and_the_waiting_line(
+    logged_in_client: Callable[[User], Client],
+) -> None:
+    organisation = OrganisationFactory()
+    record = _record_with_a_spent_and_a_waiting_quiz(organisation)
+
+    document = _page(
+        _admin_client(organisation, logged_in_client), organisation, record
+    )
+
+    region = _panel(document, "learner_course_quizzes-table")
+    values = _card_attempt_values(region)
+    assert [value for value in values if value.startswith("3 of 3 used")] == [
+        "3 of 3 used No attempts left"
+    ]
+    (waiting,) = [value for value in values if value.startswith("1 of 3 used")]
+    assert waiting.startswith("1 of 3 used 2 left Next attempt opens ")
+
+
+@time_machine.travel(NOW, tick=False)
+def test_the_attempts_values_are_never_joined_with_a_dash(
+    logged_in_client: Callable[[User], Client],
+) -> None:
+    organisation = OrganisationFactory()
+    record = _record_with_a_spent_and_a_waiting_quiz(organisation)
+
+    document = _page(
+        _admin_client(organisation, logged_in_client), organisation, record
+    )
+
+    region = _panel(document, "learner_course_quizzes-table")
+    for title in ("Spent quiz", "Waiting quiz"):
+        text = _text(_quiz_row_cell(region, title))
+        assert " - " not in text
+        assert "\u2014" not in text
 
 
 def _quiz_result(attempt_status: AttemptDecision | None) -> QuizResult:

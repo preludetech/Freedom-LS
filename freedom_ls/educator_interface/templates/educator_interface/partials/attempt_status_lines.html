@@ -1,8 +1,11 @@
 {% comment %}
-An attempt status: the count, then how many attempts are left.
+An attempt status: the count, then how many attempts are left, a badge when none
+are, and when the next attempt opens while a wait runs.
 Required context: lines (AttemptStatusLines).
 {% endcomment %}
 <div class="space-y-1">
     <div>{{ lines.first_line }}</div>
     {% if lines.left_text %}<div class="text-sm text-muted">{{ lines.left_text }}</div>{% endif %}
+    {% if lines.badge %}<div><c-panel-status-badge :badge="lines.badge" /></div>{% endif %}
+    {% if lines.opens_at %}<div class="text-sm text-muted">Next attempt opens <c-datetime :value="lines.opens_at" /></div>{% endif %}
 </div>

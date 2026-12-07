@@ -27,7 +27,12 @@ from freedom_ls.form_engine.factories import (
     QuestionOptionFactory,
     served_paper_of,
 )
-from freedom_ls.form_engine.models import FormPage, FormQuestion, QuestionOption
+from freedom_ls.form_engine.models import (
+    Form,
+    FormPage,
+    FormQuestion,
+    QuestionOption,
+)
 from freedom_ls.learner_management.factories import (
     CohortCourseRegistrationFactory,
     CohortFactory,
@@ -156,6 +161,26 @@ def test_the_learner_course_page_fits_every_viewport_with_a_quiz_open(
         completed_time=timezone.now(),
         scores={"score": 1, "max_score": 2},
     )
+    spent = quiz_form("Spent quiz", 50)
+    ContentCollectionItemFactory(collection_object=course, child_object=spent, order=1)
+    Form.objects.filter(pk=spent.pk).update(max_attempts=1)
+    form_progress(
+        record,
+        spent,
+        completed_time=timezone.now(),
+        scores={"score": 0, "max_score": 2},
+    )
+    waiting = quiz_form("Waiting quiz", 50)
+    ContentCollectionItemFactory(
+        collection_object=course, child_object=waiting, order=2
+    )
+    Form.objects.filter(pk=waiting.pk).update(max_attempts=3, retry_wait_minutes=[60])
+    form_progress(
+        record,
+        waiting,
+        completed_time=timezone.now(),
+        scores={"score": 0, "max_score": 2},
+    )
     grantor = LearnerFactory(user__superuser=True).user
     assign_role(grantor, educator_user, "organisation_admin", organisation)
 
@@ -167,6 +192,18 @@ def test_the_learner_course_page_fits_every_viewport_with_a_quiz_open(
             )
         )
         expect(page.locator("#instance-title")).to_have_text("Algebra")
+        # The Figures panel flags the same label, so look inside the Quiz results.
+        quiz_results = page.locator("#learner_course_quizzes-table")
+        expect(
+            quiz_results.get_by_text("No attempts left", exact=True).locator(
+                "visible=true"
+            ),
+            f"the spent quiz's badge at {viewport['width']}px",
+        ).to_have_count(1)
+        expect(
+            quiz_results.get_by_text("Next attempt opens").locator("visible=true"),
+            f"the waiting quiz's opening time at {viewport['width']}px",
+        ).to_have_count(1)
         # The table and the card list both hold the quiz; one is hidden.
         attempt = page.get_by_text("Attempt 1", exact=True).locator("visible=true")
         expect(attempt).to_have_count(0)
