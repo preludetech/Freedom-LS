@@ -1,0 +1,166 @@
+- generic [active] [ref=f152e1]:
+  - banner [ref=f152e2]:
+    - link [ref=f152e3] [cursor=pointer]:
+      - /url: /
+      - img "FirstClass" [ref=f152e4]
+      - heading "FirstClass" [level=1] [ref=f152e5]
+    - navigation [ref=f152e6]:
+      - generic [ref=f152e7]:
+        - generic [ref=f152e8]:
+          - button "Notifications, 5 new" [ref=f152e9]
+          - status:
+            - generic [ref=f152e13]: Notifications, 5 new
+            - generic [aria-hidden] [ref=f152e14]: "5"
+        - button "Open user menu for demodev@email.com" [ref=f152e16] [cursor=pointer]:
+          - generic [ref=f152e17]:
+            - generic [ref=f152e18]: Open user menu for demodev@email.com
+            - generic [aria-hidden] [ref=f152e19]: DE
+  - generic:
+    - status
+    - alert
+  - main [ref=f152e20]:
+    - generic [ref=f152e22]:
+      - dialog "Navigation" [ref=f152e23]:
+        - generic [ref=f152e25]:
+          - generic [ref=f152e26]:
+            - paragraph [ref=f152e27]: Organisation
+            - button "Switch organisation" [ref=f152e29] [cursor=pointer]:
+              - generic [aria-hidden] [ref=f152e30]: D
+              - generic "DemoDev" [ref=f152e31]
+          - navigation "Sections" [ref=f152e34]:
+            - heading "Teaching" [level=2] [ref=f152e35]
+            - list [ref=f152e36]:
+              - listitem [ref=f152e37]:
+                - link "Dashboard" [ref=f152e38] [cursor=pointer]:
+                  - /url: /educator/organisations/demodev/dashboard
+              - listitem [ref=f152e43]:
+                - link "Cohorts" [ref=f152e44] [cursor=pointer]:
+                  - /url: /educator/organisations/demodev/cohorts
+              - listitem [ref=f152e49]:
+                - link "Learners" [ref=f152e50] [cursor=pointer]:
+                  - /url: /educator/organisations/demodev/learners
+              - listitem [ref=f152e55]:
+                - link "Courses" [ref=f152e56] [cursor=pointer]:
+                  - /url: /educator/organisations/demodev/courses
+            - heading "Administration" [level=2] [ref=f152e61]
+            - list [ref=f152e62]:
+              - listitem [ref=f152e63]:
+                - link "Staff" [ref=f152e64] [cursor=pointer]:
+                  - /url: /educator/organisations/demodev/staff
+              - listitem [ref=f152e69]:
+                - link "Audit log" [ref=f152e70] [cursor=pointer]:
+                  - /url: /educator/organisations/demodev/audit-log
+          - generic [ref=f152e75]:
+            - generic [ref=f152e77]:
+              - generic [aria-hidden] [ref=f152e78]: DE
+              - generic [ref=f152e79]: demodev@email.com
+            - link "Account settings" [ref=f152e81] [cursor=pointer]:
+              - /url: /accounts/profile/
+      - generic [ref=f152e86]:
+        - navigation "Back" [ref=f152e88]:
+          - link "Courses" [ref=f152e89] [cursor=pointer]:
+            - /url: /educator/organisations/demodev/courses
+        - generic [ref=f152e93]:
+          - generic [ref=f152e95]:
+            - heading "Functionality Demo - presence rule" [level=1] [ref=f152e100]
+            - navigation "Course sections" [ref=f152e101]:
+              - list [ref=f152e102]:
+                - listitem [ref=f152e103]:
+                  - link "Overview" [ref=f152e104] [cursor=pointer]:
+                    - /url: /educator/organisations/demodev/courses/3b91c2cc-4bc0-474b-ab53-c8eb3ec144e6/__tabs/overview
+                - listitem [ref=f152e105]:
+                  - link "Content" [ref=f152e106] [cursor=pointer]:
+                    - /url: /educator/organisations/demodev/courses/3b91c2cc-4bc0-474b-ab53-c8eb3ec144e6/__tabs/content
+          - generic [ref=f152e110]:
+            - generic [ref=f152e112]:
+              - heading "Details" [level=2] [ref=f152e115]
+              - generic [ref=f152e117]:
+                - generic [ref=f152e118]:
+                  - term [ref=f152e119]: Title
+                  - definition [ref=f152e120]: Functionality Demo - presence rule
+                - generic [ref=f152e121]:
+                  - term [ref=f152e122]: Subtitle
+                  - definition [ref=f152e123]: A course that checks the learner is still there
+                - generic [ref=f152e124]:
+                  - term [ref=f152e125]: Category
+                  - definition [ref=f152e126]: Assessment
+                - generic [ref=f152e127]:
+                  - term [ref=f152e128]: Visibility
+                  - definition [ref=f152e129]: Published
+                - generic [ref=f152e130]:
+                  - term [ref=f152e131]: Lessons
+                  - definition [ref=f152e132]: "4"
+            - generic [ref=f152e134]:
+              - generic [ref=f152e135]:
+                - heading "Cohort registrations" [level=2] [ref=f152e137]
+                - button "Register" [ref=f152e140] [cursor=pointer]
+              - generic [ref=f152e142]:
+                - region "Cohort course registrations" [ref=f152e144]:
+                  - table [ref=f152e145]:
+                    - caption [ref=f152e146]: Cohort course registrations
+                    - rowgroup [ref=f152e147]:
+                      - row [ref=f152e148]:
+                        - columnheader "Cohort" [ref=f152e149]
+                        - columnheader "Cohort status" [ref=f152e150]
+                        - columnheader "Status" [ref=f152e151]
+                        - columnheader "Registered" [ref=f152e152]
+                        - columnheader [ref=f152e153]
+                    - rowgroup [ref=f152e154]:
+                      - row [ref=f152e155]:
+                        - cell [ref=f152e156]:
+                          - link "QA disturbance cohort" [ref=f152e157] [cursor=pointer]:
+                            - /url: /educator/organisations/demodev/cohorts/a840466c-0101-44da-804e-2fc079bd409c
+                        - cell "Active" [ref=f152e158]
+                        - cell "Active" [ref=f152e160]
+                        - cell "5 Dec 2026, 12:51" [ref=f152e162]:
+                          - time [ref=f152e163]:
+                            - generic [ref=f152e164]: 5 Dec 2026,
+                            - generic [ref=f152e165]: 12:51
+                        - cell [ref=f152e166]:
+                          - button "Deactivate QA disturbance cohort" [ref=f152e168] [cursor=pointer]: Deactivate
+                - paragraph [ref=f152e170]: 1 cohort course registration
+            - generic [ref=f152e172]:
+              - generic [ref=f152e173]:
+                - heading "Direct registrations" [level=2] [ref=f152e175]
+                - button "Register" [ref=f152e178] [cursor=pointer]
+              - generic [ref=f152e180]:
+                - region "Learner course registrations" [ref=f152e182]:
+                  - table [ref=f152e183]:
+                    - caption [ref=f152e184]: Learner course registrations
+                    - rowgroup [ref=f152e185]:
+                      - row [ref=f152e186]:
+                        - columnheader [ref=f152e187]:
+                          - link "Learner" [ref=f152e188] [cursor=pointer]:
+                            - /url: /educator/organisations/demodev/courses/3b91c2cc-4bc0-474b-ab53-c8eb3ec144e6/__tabs/overview?learner_registrations-sort=-learner__user__first_name
+                        - columnheader "Status" [ref=f152e192]
+                        - columnheader "Registered" [ref=f152e193]
+                        - columnheader [ref=f152e194]
+                    - rowgroup [ref=f152e195]:
+                      - row [ref=f152e196]:
+                        - cell [ref=f152e197]:
+                          - generic [ref=f152e198]:
+                            - link "demodev@email.com" [ref=f152e200] [cursor=pointer]:
+                              - /url: /educator/organisations/demodev/learners/a620debf-f72f-4d72-aa0f-aba99b7d28cb
+                              - generic [ref=f152e201]:
+                                - generic [aria-hidden] [ref=f152e202]: D
+                                - generic [ref=f152e203]: demodev@email.com
+                            - 'link "Quick view: demodev@email.com" [ref=f152e205] [cursor=pointer]':
+                              - /url: /educator/organisations/demodev/learners/a620debf-f72f-4d72-aa0f-aba99b7d28cb
+                        - cell "Active" [ref=f152e210]
+                        - cell "5 Dec 2026, 12:48" [ref=f152e212]:
+                          - time [ref=f152e213]:
+                            - generic [ref=f152e214]: 5 Dec 2026,
+                            - generic [ref=f152e215]: 12:48
+                        - cell [ref=f152e216]:
+                          - button "Deactivate demodev@email.com" [ref=f152e218] [cursor=pointer]: Deactivate
+                - paragraph [ref=f152e220]: 1 learner course registration
+  - contentinfo [ref=f152e223]:
+    - generic [ref=f152e224]:
+      - paragraph [ref=f152e225]: © 2026 FirstClass
+      - navigation "Legal" [ref=f152e226]:
+        - link "Terms and Conditions" [ref=f152e227] [cursor=pointer]:
+          - /url: /accounts/legal/terms/
+        - link "Privacy Policy" [ref=f152e228] [cursor=pointer]:
+          - /url: /accounts/legal/privacy/
+  - generic [ref=f152e229] [cursor=pointer]: sacaa-compliance-assessment-controls-5-test-disturbance
+  - generic "Show toolbar" [ref=f152e231]: DJDT

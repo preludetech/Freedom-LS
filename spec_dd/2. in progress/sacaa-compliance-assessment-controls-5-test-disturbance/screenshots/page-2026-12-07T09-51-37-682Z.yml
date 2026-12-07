@@ -1,0 +1,189 @@
+- generic [ref=f152e1]:
+  - banner [ref=f152e2]:
+    - link [ref=f152e3] [cursor=pointer]:
+      - /url: /
+      - img "FirstClass" [ref=f152e4]
+      - heading "FirstClass" [level=1] [ref=f152e5]
+    - navigation [ref=f152e6]:
+      - generic [ref=f152e7]:
+        - generic [ref=f152e8]:
+          - button "Notifications, 5 new" [ref=f152e9]
+          - status:
+            - generic [ref=f152e13]: Notifications, 5 new
+            - generic [aria-hidden] [ref=f152e14]: "5"
+        - button "Open user menu for demodev@email.com" [ref=f152e16] [cursor=pointer]:
+          - generic [ref=f152e17]:
+            - generic [ref=f152e18]: Open user menu for demodev@email.com
+            - generic [aria-hidden] [ref=f152e19]: DE
+  - generic:
+    - status
+    - alert
+  - main [ref=f152e20]:
+    - generic [ref=f152e22]:
+      - dialog "Navigation" [ref=f152e23]:
+        - generic [ref=f152e25]:
+          - generic [ref=f152e26]:
+            - paragraph [ref=f152e27]: Organisation
+            - button "Switch organisation" [ref=f152e29] [cursor=pointer]:
+              - generic [aria-hidden] [ref=f152e30]: D
+              - generic "DemoDev" [ref=f152e31]
+          - navigation "Sections" [ref=f152e34]:
+            - heading "Teaching" [level=2] [ref=f152e35]
+            - list [ref=f152e36]:
+              - listitem [ref=f152e37]:
+                - link "Dashboard" [ref=f152e38] [cursor=pointer]:
+                  - /url: /educator/organisations/demodev/dashboard
+              - listitem [ref=f152e43]:
+                - link "Cohorts" [ref=f152e44] [cursor=pointer]:
+                  - /url: /educator/organisations/demodev/cohorts
+              - listitem [ref=f152e49]:
+                - link "Learners" [ref=f152e50] [cursor=pointer]:
+                  - /url: /educator/organisations/demodev/learners
+              - listitem [ref=f152e55]:
+                - link "Courses" [ref=f152e56] [cursor=pointer]:
+                  - /url: /educator/organisations/demodev/courses
+            - heading "Administration" [level=2] [ref=f152e61]
+            - list [ref=f152e62]:
+              - listitem [ref=f152e63]:
+                - link "Staff" [ref=f152e64] [cursor=pointer]:
+                  - /url: /educator/organisations/demodev/staff
+              - listitem [ref=f152e69]:
+                - link "Audit log" [ref=f152e70] [cursor=pointer]:
+                  - /url: /educator/organisations/demodev/audit-log
+          - generic [ref=f152e75]:
+            - generic [ref=f152e77]:
+              - generic [aria-hidden] [ref=f152e78]: DE
+              - generic [ref=f152e79]: demodev@email.com
+            - link "Account settings" [ref=f152e81] [cursor=pointer]:
+              - /url: /accounts/profile/
+      - generic [ref=f152e86]:
+        - navigation "Back" [ref=f152e88]:
+          - link "Courses" [ref=f152e89] [cursor=pointer]:
+            - /url: /educator/organisations/demodev/courses
+        - generic [ref=f152e93]:
+          - generic [ref=f152e95]:
+            - heading "Functionality Demo - presence rule" [level=1] [ref=f152e100]
+            - navigation "Course sections" [ref=f152e101]:
+              - list [ref=f152e102]:
+                - listitem [ref=f152e103]:
+                  - link "Overview" [ref=f152e104] [cursor=pointer]:
+                    - /url: /educator/organisations/demodev/courses/3b91c2cc-4bc0-474b-ab53-c8eb3ec144e6/__tabs/overview
+                - listitem [ref=f152e105]:
+                  - link "Content" [ref=f152e106] [cursor=pointer]:
+                    - /url: /educator/organisations/demodev/courses/3b91c2cc-4bc0-474b-ab53-c8eb3ec144e6/__tabs/content
+          - generic [ref=f152e232]:
+            - generic [ref=f152e234]:
+              - heading "Course content" [level=2] [ref=f152e237]
+              - generic [ref=f152e239]:
+                - region "Course outline items" [ref=f152e241]:
+                  - table [ref=f152e242]:
+                    - caption [ref=f152e243]: Course outline items
+                    - rowgroup [ref=f152e244]:
+                      - row [ref=f152e245]:
+                        - columnheader "#" [ref=f152e246]
+                        - columnheader "Title" [ref=f152e247]
+                        - columnheader "Type" [ref=f152e248]
+                        - columnheader "Actions" [ref=f152e249]
+                    - rowgroup [ref=f152e251]:
+                      - row [ref=f152e252]:
+                        - cell [ref=f152e253]
+                        - cell "Course details" [ref=f152e254]
+                        - cell "Course" [ref=f152e259]
+                        - cell [ref=f152e260]:
+                          - button "Preview course details page" [ref=f152e262] [cursor=pointer]: Preview
+                      - row [ref=f152e263]:
+                        - cell "1." [ref=f152e264]
+                        - cell "Topic Start here" [ref=f152e265]:
+                          - generic [ref=f152e268]:
+                            - generic [ref=f152e269]: Topic
+                            - generic [ref=f152e273]: Start here
+                        - cell "Topic" [ref=f152e274]
+                        - cell [ref=f152e275]:
+                          - button "Preview Start here" [ref=f152e277] [cursor=pointer]: Preview
+                      - row [ref=f152e278]:
+                        - cell "2." [ref=f152e279]
+                        - cell "Enforced part Part Enforced part" [ref=f152e280]:
+                          - generic [ref=f152e281]:
+                            - button "Enforced part" [expanded] [active] [ref=f152e282]
+                            - generic [ref=f152e286]:
+                              - generic [ref=f152e287]: Part
+                              - generic [ref=f152e291]: Enforced part
+                        - cell "Part" [ref=f152e292]
+                        - cell [ref=f152e293]
+                      - row [ref=f152e336]:
+                        - cell "2.1" [ref=f152e337]
+                        - cell "Topic Inherits the part rule" [ref=f152e338]:
+                          - generic [ref=f152e341]:
+                            - generic [ref=f152e342]: Topic
+                            - generic [ref=f152e346]: Inherits the part rule
+                        - cell "Topic" [ref=f152e347]
+                        - cell [ref=f152e348]:
+                          - button "Preview Inherits the part rule" [ref=f152e350] [cursor=pointer]: Preview
+                      - row [ref=f152e351]:
+                        - cell "2.2" [ref=f152e352]
+                        - cell "Topic Rule switched off" [ref=f152e353]:
+                          - generic [ref=f152e356]:
+                            - generic [ref=f152e357]: Topic
+                            - generic [ref=f152e361]: Rule switched off
+                        - cell "Topic" [ref=f152e362]
+                        - cell [ref=f152e363]:
+                          - button "Preview Rule switched off" [ref=f152e365] [cursor=pointer]: Preview
+                      - row [ref=f152e366]:
+                        - cell "2.3" [ref=f152e367]
+                        - cell "Presence quiz Form Presence quiz" [ref=f152e368]:
+                          - generic [ref=f152e369]:
+                            - button "Presence quiz" [ref=f152e370]
+                            - generic [ref=f152e374]:
+                              - generic [ref=f152e375]: Form
+                              - generic [ref=f152e379]: Presence quiz
+                        - cell "Form" [ref=f152e380]
+                        - cell [ref=f152e381]:
+                          - button "Preview Presence quiz" [ref=f152e383] [cursor=pointer]: Preview
+                      - row [ref=f152e384]:
+                        - cell "2.4" [ref=f152e385]
+                        - cell "Disturbance quiz Form Disturbance quiz" [ref=f152e386]:
+                          - generic [ref=f152e387]:
+                            - button "Disturbance quiz" [ref=f152e388]
+                            - generic [ref=f152e392]:
+                              - generic [ref=f152e393]: Form
+                              - generic [ref=f152e397]: Disturbance quiz
+                        - cell "Form" [ref=f152e398]
+                        - cell [ref=f152e399]:
+                          - button "Preview Disturbance quiz" [ref=f152e401] [cursor=pointer]: Preview
+                      - row [ref=f152e294]:
+                        - cell "3." [ref=f152e295]
+                        - cell "Topic No rule here" [ref=f152e296]:
+                          - generic [ref=f152e299]:
+                            - generic [ref=f152e300]: Topic
+                            - generic [ref=f152e304]: No rule here
+                        - cell "Topic" [ref=f152e305]
+                        - cell [ref=f152e306]:
+                          - button "Preview No rule here" [ref=f152e308] [cursor=pointer]: Preview
+                - paragraph [ref=f152e310]: 11 course outline items
+            - generic [ref=f152e312]:
+              - heading "Reference" [level=2] [ref=f152e315]
+              - region "Reference outline items" [ref=f152e319]:
+                - table [ref=f152e320]:
+                  - caption [ref=f152e321]: Reference outline items
+                  - rowgroup [ref=f152e322]:
+                    - row [ref=f152e323]:
+                      - columnheader "#" [ref=f152e324]
+                      - columnheader "Title" [ref=f152e325]
+                      - columnheader "Type" [ref=f152e326]
+                      - columnheader "Actions" [ref=f152e327]
+                  - rowgroup [ref=f152e329]:
+                    - row [ref=f152e330]:
+                      - cell [ref=f152e331]
+                      - cell [ref=f152e332]:
+                        - paragraph [ref=f152e335]: No reference material in this course yet.
+        - generic [ref=f152e221]: Showing Content
+  - contentinfo [ref=f152e223]:
+    - generic [ref=f152e224]:
+      - paragraph [ref=f152e225]: © 2026 FirstClass
+      - navigation "Legal" [ref=f152e226]:
+        - link "Terms and Conditions" [ref=f152e227] [cursor=pointer]:
+          - /url: /accounts/legal/terms/
+        - link "Privacy Policy" [ref=f152e228] [cursor=pointer]:
+          - /url: /accounts/legal/privacy/
+  - generic [ref=f152e229] [cursor=pointer]: sacaa-compliance-assessment-controls-5-test-disturbance
+  - generic "Show toolbar" [ref=f152e231]: DJDT

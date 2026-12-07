@@ -1,0 +1,160 @@
+- generic [active] [ref=f21e1]:
+  - banner [ref=f21e2]:
+    - link [ref=f21e3] [cursor=pointer]:
+      - /url: /
+      - img "FirstClass" [ref=f21e4]
+      - heading "FirstClass" [level=1] [ref=f21e5]
+    - navigation [ref=f21e6]:
+      - generic [ref=f21e7]:
+        - generic [ref=f21e8]:
+          - button "Notifications, 3 new" [ref=f21e9]
+          - status:
+            - generic [ref=f21e13]: Notifications, 3 new
+            - generic [aria-hidden] [ref=f21e14]: "3"
+        - button "Open user menu for demodev@email.com" [ref=f21e16] [cursor=pointer]:
+          - generic [ref=f21e17]:
+            - generic [ref=f21e18]: Open user menu for demodev@email.com
+            - generic [aria-hidden] [ref=f21e19]: DE
+  - generic:
+    - status
+    - alert
+  - main [ref=f21e20]:
+    - generic [ref=f21e22]:
+      - dialog "Course outline" [ref=f21e23]:
+        - generic [ref=f21e26]:
+          - generic [ref=f21e27]:
+            - paragraph [ref=f21e28]: Course outline
+            - paragraph [ref=f21e29]: Functionality Demo - show end with Quiz
+            - generic [ref=f21e31]:
+              - progressbar "Progress for Functionality Demo - show end with Quiz" [ref=f21e32]: 25%
+              - generic [ref=f21e33]: 25% complete
+          - navigation "Course outline" [ref=f21e34]:
+            - list [ref=f21e35]:
+              - listitem [ref=f21e36]:
+                - generic [ref=f21e37]:
+                  - generic [ref=f21e38]: "1."
+                  - generic [ref=f21e39]: Completed
+                  - link "Content title 2 - Before Quiz" [ref=f21e44] [cursor=pointer]:
+                    - /url: /courses/functionality-demo-show-end-with-quiz/1/
+              - listitem [ref=f21e45]:
+                - generic [ref=f21e46]:
+                  - generic [ref=f21e47]: "2."
+                  - generic [ref=f21e48]: Needs retry
+                  - generic [ref=f21e52]: Mid course Quiz
+              - listitem [ref=f21e53]:
+                - generic [ref=f21e54]:
+                  - generic [ref=f21e55]: "3."
+                  - generic [ref=f21e56]: Locked
+                  - generic [ref=f21e60]: Content title 4 - After quiz
+              - listitem [ref=f21e61]:
+                - generic [ref=f21e62]:
+                  - generic [ref=f21e63]: "4."
+                  - generic [ref=f21e64]: Locked
+                  - generic [ref=f21e68]: End course Quiz
+      - generic [ref=f21e69]:
+        - navigation "Breadcrumb" [ref=f21e74]:
+          - list [ref=f21e75]:
+            - listitem [ref=f21e76]:
+              - link "Functionality Demo - show end with Quiz" [ref=f21e77] [cursor=pointer]:
+                - /url: /courses/functionality-demo-show-end-with-quiz/detail/
+            - listitem [ref=f21e78]:
+              - generic [aria-hidden] [ref=f21e79]: ">"
+              - generic "Mid course Quiz" [ref=f21e80]
+        - generic [ref=f21e81]:
+          - generic [ref=f21e84]:
+            - heading "Quiz not passed" [level=1] [ref=f21e87]
+            - paragraph [ref=f21e88]: You need 80% to pass. Review the material before your next attempt.
+          - paragraph [ref=f21e89]: "Attempts: 1 of 3 used, 2 left."
+          - generic [ref=f21e90]:
+            - paragraph [ref=f21e91]:
+              - generic [ref=f21e92]:
+                - text: You can try again at
+                - time [ref=f21e93]: 7 Dec 2026, 11:28
+                - text: (in 1 min 0 s).
+            - status [ref=f21e94]
+          - generic [ref=f21e96]:
+            - generic [ref=f21e97]: 17%
+            - generic [ref=f21e103]:
+              - generic [ref=f21e104]: 1 / 6
+              - generic [ref=f21e105]: correct
+          - generic [ref=f21e106]:
+            - heading "Review incorrect answers" [level=2] [ref=f21e107]
+            - generic [ref=f21e108]:
+              - generic [ref=f21e110]:
+                - generic [ref=f21e111]:
+                  - generic [ref=f21e112]:
+                    - paragraph [ref=f21e113]: Question 2
+                    - paragraph [ref=f21e114]: Marked wrong
+                  - paragraph [ref=f21e117]: Some question blah blah
+                - generic [ref=f21e118]:
+                  - paragraph [ref=f21e119]: Your answer
+                  - generic [ref=f21e121]:
+                    - img "Not marked" [ref=f21e122]
+                    - generic [ref=f21e124]: option 1 text
+                - generic [ref=f21e125]:
+                  - paragraph [ref=f21e126]: Correct answer
+                  - generic [ref=f21e127]: CORRECT
+              - generic [ref=f21e133]:
+                - generic [ref=f21e134]:
+                  - generic [ref=f21e135]:
+                    - paragraph [ref=f21e136]: Question 3
+                    - paragraph [ref=f21e137]: Marked wrong
+                  - paragraph [ref=f21e140]: Some question blah blah
+                - generic [ref=f21e141]:
+                  - paragraph [ref=f21e142]: Your answer
+                  - generic [ref=f21e144]:
+                    - img "Not marked" [ref=f21e145]
+                    - generic [ref=f21e147]: option 1 text
+                - generic [ref=f21e148]:
+                  - paragraph [ref=f21e149]: Correct answer
+                  - generic [ref=f21e150]: CORRECT
+              - generic [ref=f21e156]:
+                - generic [ref=f21e157]:
+                  - generic [ref=f21e158]:
+                    - paragraph [ref=f21e159]: Question 4
+                    - paragraph [ref=f21e160]: Marked wrong
+                  - paragraph [ref=f21e163]: Some question blah blah
+                - generic [ref=f21e164]:
+                  - paragraph [ref=f21e165]: Your answer
+                  - paragraph [ref=f21e167]: You did not answer this question.
+                - generic [ref=f21e168]:
+                  - paragraph [ref=f21e169]: Correct answer
+                  - generic [ref=f21e170]: CORRECT
+              - generic [ref=f21e176]:
+                - generic [ref=f21e177]:
+                  - generic [ref=f21e178]:
+                    - paragraph [ref=f21e179]: Question 5
+                    - paragraph [ref=f21e180]: Marked wrong
+                  - paragraph [ref=f21e183]: Some question blah blah
+                - generic [ref=f21e184]:
+                  - paragraph [ref=f21e185]: Your answer
+                  - paragraph [ref=f21e187]: You did not answer this question.
+                - generic [ref=f21e188]:
+                  - paragraph [ref=f21e189]: Correct answer
+                  - generic [ref=f21e190]: CORRECT
+              - generic [ref=f21e196]:
+                - generic [ref=f21e197]:
+                  - generic [ref=f21e198]:
+                    - paragraph [ref=f21e199]: Question 6
+                    - paragraph [ref=f21e200]: Marked wrong
+                  - paragraph [ref=f21e203]: Some question blah blah
+                - generic [ref=f21e204]:
+                  - paragraph [ref=f21e205]: Your answer
+                  - paragraph [ref=f21e207]: You did not answer this question.
+                - generic [ref=f21e208]:
+                  - paragraph [ref=f21e209]: Correct answer
+                  - generic [ref=f21e210]: CORRECT
+          - generic [ref=f21e215]:
+            - link "Previous" [ref=f21e217] [cursor=pointer]:
+              - /url: /courses/functionality-demo-show-end-with-quiz/1/
+            - button "Retry quiz" [disabled] [ref=f21e222]
+  - contentinfo [ref=f21e226]:
+    - generic [ref=f21e227]:
+      - paragraph [ref=f21e228]: © 2026 FirstClass
+      - navigation "Legal" [ref=f21e229]:
+        - link "Terms and Conditions" [ref=f21e230] [cursor=pointer]:
+          - /url: /accounts/legal/terms/
+        - link "Privacy Policy" [ref=f21e231] [cursor=pointer]:
+          - /url: /accounts/legal/privacy/
+  - generic [ref=f21e232] [cursor=pointer]: sacaa-compliance-assessment-controls-5-test-disturbance
+  - generic "Show toolbar" [ref=f21e234]: DJDT

@@ -1,100 +1,82 @@
-# Frontend QA report: Test disturbance
+# QA report: test disturbance (frontend)
 
 ## Methodology
 
-Run against the test plan `3. frontend_qa.md`. Screenshots were collected into `screenshots/` beside this report, and every image referenced below exists there. Desktop was the main pass; mobile (375px) and tablet (768px) passes covered the start page, exit dialog, results page and attempt review.
+Run against the dev server on port 8312 with the branch badge confirmed. Desktop (1920x1080), mobile (375x812) and tablet (768x1024) were all run. Screenshots were collected into `spec_dd/2. in progress/sacaa-compliance-assessment-controls-5-test-disturbance/screenshots/`. Every image linked below was checked against a directory listing and exists beside this report. Results: every test record passed and there are no bug records.
 
-Run context: the pre-step rebased the branch onto origin/main (3 upstream commits, none front-end; 35 commits replayed, no conflicts, lost-change pass, targeted tier 2721 passed, pushed). The upstream review was unchanged, and this run covers the front-end check.
+Deviations from the plan:
 
-Summary: 2 test records failed (8.tz, 9.demo-content), grouped into bugs B1 and B2. All other tests passed.
+- Sequential unlock has no switch (the data helper reported it impossible). Earlier quizzes were sat in the browser to unlock later ones, as plan section 0 allows.
+- The `content_save` re-load was skipped. The earlier data-helper course "QA disturbance quizzes" has no source path, so saving would retire it. The demo Disturbance quiz was already loaded.
+- Test 8.3 waited out the 5-minute retry wait. It did not use a data-helper shift of `completed_time`.
+- Test 10.3 relied on the plan's ageing script moving the timed quiz's `start_time` back.
+- Test 12 ran on scratch git copies outside `demo_content`. They were deleted afterwards.
+- The Test 9.6 attempts table exists only in the generated PDF. The on-screen report tab has no per-learner table.
 
 ## Diff scoping
 
-Class: **FULL**. Changed files that triggered it: templates under learner_interface, educator_interface and reports; python across form_engine, learner_progress, learner_interface, reports, deployment and content_engine; demo_content.
-
-Nothing was skipped: desktop, mobile and tablet all ran.
+Class: FULL. Changed files: 304, including the learner_interface templates (`course_form*.html`, `partials/disturbance_note.html`), the educator_interface `quiz_attempt_paper_region.html`, the reports `learner_detail.html`, the form_engine models and migrations, `validate.py` and `housekeeping.py`. Nothing was skipped. Everything ran, including the mobile and tablet passes.
 
 ## Smoke gate
 
-Outcome: **pass**. Pages loaded: `/` and `/courses/functionality-demo-presence-rule/5/complete`. No failure URL or reason.
+Pass. Pages loaded: `/` and `/courses/functionality-demo-presence-rule/4/`.
 
 ## Design check
 
-No design states tested.
-
-## Bug B1: Disturbance note shows the time in the server zone, not the learner's
-
-Manifestations:
-
-- 8.tz (desktop)
-- 2 (desktop)
-- 4.6 (desktop)
-- 5.4 (desktop)
-
-![](screenshots/page-2026-12-06T18-16-47-292Z.png)
-
-**Expected:** The sign-out, away or auto-exit time reads in the viewer's own zone (voice.md), the same clock as the retry wait beside it.
-
-**Actual:** The note renders `disturbed_at` with `<c-datetime>` in TIME_ZONE (UTC), so it reads "18:16". The retry wait on the same page uses `{% local_time %}` and reads "20:21" for a UTC+2 browser. A learner outside UTC reads a time hours off their own clock. The spec names `<c-datetime>` for the note, so switching to `{% local_time %}` departs from the spec text and may need a spec decision. It affects every disturbance note (logout, away, auto_exit).
-
-## Bug B2: Demo Disturbance quiz marks "No" correct for "Is this the last page?" on its last page
-
-Manifestations:
-
-- 9.demo-content (desktop)
-
-![](screenshots/page-2026-12-06T18-18-57-381Z.png)
-
-**Expected:** On page 2 of 2, "Is this the last page of the disturbance quiz?" has "Yes" as the correct option.
-
-**Actual:** "No" is marked correct in `demo_content/functionality_demo_presence_rule/02. Enforced part/04. disturbance-quiz/2. second.yaml`, so a learner who answers truthfully is marked wrong.
+No design states tested. The plan has no design-comparison tests.
 
 ## Layout probe
 
-| Test id | Viewport | URL | Screenshot | Result |
+| Test | Viewport | URL | Screenshot | Result |
 |---|---|---|---|---|
-| 1.1 | desktop | /courses/functionality-demo-presence-rule/5/ | ![](screenshots/page-2026-12-06T18-04-39-910Z.png) | clean |
-| 2 | desktop | /courses/functionality-demo-presence-rule/5/complete | ![](screenshots/page-2026-12-06T18-06-02-302Z.png) | clean |
-| 3 | desktop | /courses/qa-disturbance-quizzes/1/complete | ![](screenshots/page-2026-12-06T18-07-00-173Z.png) | clean |
-| 4.6 | desktop | /courses/functionality-demo-presence-rule/5/complete | ![](screenshots/page-2026-12-06T18-08-50-114Z.png) | clean |
-| 5.3 | desktop | / | ![](screenshots/page-2026-12-06T18-13-27-639Z.png) | clean |
-| 9.2 | desktop | /educator/organisations/demodev/quiz-attempts/37b52129-c2db-4d2d-971c-e302a253f4eb | ![](screenshots/page-2026-12-06T18-18-57-381Z.png) | clean |
-| 1.6 | mobile | /courses/functionality-demo-presence-rule/5/ | ![](screenshots/page-2026-12-06T18-27-36-792Z.png) | clean |
-| 4.10 | mobile | /courses/functionality-demo-presence-rule/5/fill_form/2 | ![](screenshots/page-2026-12-06T18-27-45-835Z.png) | clean |
-| 4.6 | mobile | /courses/qa-disturbance-quizzes/3/complete | ![](screenshots/page-2026-12-06T18-27-53-135Z.png) | clean |
-| 9.2 | mobile | /educator/organisations/demodev/quiz-attempts/37b52129-c2db-4d2d-971c-e302a253f4eb | ![](screenshots/page-2026-12-06T18-27-58-800Z.png) | clean |
-| 9.8 | tablet | /educator/organisations/demodev/quiz-attempts/37b52129-c2db-4d2d-971c-e302a253f4eb | ![](screenshots/page-2026-12-06T18-28-13-402Z.png) | clean |
-| 3 | tablet | /courses/qa-disturbance-quizzes/1/complete | ![](screenshots/page-2026-12-06T18-28-19-223Z.png) | clean |
-| 1.6 | tablet | /courses/functionality-demo-presence-rule/5/ | ![](screenshots/page-2026-12-06T18-28-24-353Z.png) | clean |
+| 1.4 | desktop | /courses/functionality-demo-presence-rule/4/ | ![](screenshots/page-2026-12-07T09-24-43-440Z.png) | clean |
+| 1.5 | desktop | /courses/functionality-demo-timed-quiz/2/ | ![](screenshots/page-2026-12-07T09-24-58-530Z.png) | clean |
+| 1.1 | desktop | /courses/functionality-demo-presence-rule/5/ | ![](screenshots/page-2026-12-07T09-29-46-638Z.png) | clean |
+| 1.6 | mobile | /courses/functionality-demo-presence-rule/5/ | ![](screenshots/page-2026-12-07T09-30-01-996Z.png) | clean |
+| 1.6 | tablet | /courses/functionality-demo-presence-rule/5/ | ![](screenshots/page-2026-12-07T09-30-06-255Z.png) | clean |
+| 2 | desktop | /courses/functionality-demo-presence-rule/5/complete | ![](screenshots/page-2026-12-07T09-30-48-077Z.png) | clean |
+| 1.2 | desktop | /courses/qa-disturbance-quizzes/1/ | ![](screenshots/page-2026-12-07T09-30-23-347Z.png) | clean |
+| 3 | desktop | /courses/qa-disturbance-quizzes/1/complete | ![](screenshots/page-2026-12-07T09-32-00-986Z.png) | clean |
+| 4.9 | desktop | /courses/qa-disturbance-quizzes/2/fill_form/1 | ![](screenshots/page-2026-12-07T09-32-43-980Z.png) | clean |
+| 8.1 | desktop | /courses/qa-disturbance-quizzes/3/complete | ![](screenshots/page-2026-12-07T09-34-20-622Z.png) | clean |
+| 4.2 | desktop | /courses/functionality-demo-presence-rule/5/fill_form/2 | ![](screenshots/page-2026-12-07T09-35-12-366Z.png) | clean |
+| 4.10 | mobile | /courses/functionality-demo-presence-rule/5/fill_form/2 | ![](screenshots/page-2026-12-07T09-35-15-271Z.png) | clean |
+| 4.6 | desktop | /courses/functionality-demo-presence-rule/5/complete | ![](screenshots/page-2026-12-07T09-35-45-795Z.png) | clean |
+| 8.3 | desktop | /courses/qa-disturbance-quizzes/3/complete | ![](screenshots/page-2026-12-07T09-38-46-821Z.png) | clean |
+| 5.3 | desktop | / | ![](screenshots/page-2026-12-07T09-42-48-013Z.png) | clean |
+| 9.1 | desktop | /educator/organisations/demodev/courses/3b91c2cc-.../__tabs/content | ![](screenshots/page-2026-12-07T09-51-44-364Z.png) | clean |
+| 9.2 | desktop | /educator/organisations/demodev/quiz-attempts/01169a8d-... | ![](screenshots/page-2026-12-07T09-52-34-353Z.png) | clean |
+| 9.8 | tablet | /educator/organisations/demodev/quiz-attempts/01169a8d-... | ![](screenshots/page-2026-12-07T09-52-39-852Z.png) | clean |
+| results-note | mobile | /courses/qa-disturbance-quizzes/3/complete | ![](screenshots/page-2026-12-07T09-55-03-264Z.png) | clean |
+| results-note | tablet | /courses/qa-disturbance-quizzes/3/complete | ![](screenshots/page-2026-12-07T09-55-08-815Z.png) | clean |
+| 4.2 | tablet | /courses/functionality-demo-presence-rule/5/fill_form/1 | ![](screenshots/page-2026-12-07T09-55-17-888Z.png) | clean |
+
+Other captured images: ![](screenshots/page-2026-12-07T09-29-52-188Z.png) (Test 1.6 mobile full page, with the dev branch badge over the buttons; retaken scrolled) and ![](screenshots/page-2026-12-07T09-55-00-000Z-report-pdf-p6.png) (Tests 9.6 and 9.7, report PDF page 6).
 
 ## Data changes
 
-| What changed | Made by | Files written |
+| What changed | Made by | Files |
 |---|---|---|
-| Cleared demodev's earlier sittings on Disturbance quiz and the three QA disturbance quizzes, then ran `qa_create_disturbance_quizzes` with cohort "QA disturbance cohort" | `qa_clear_form_sittings`, `qa_create_disturbance_quizzes` | none |
-| Shifted the Test 2 Disturbance quiz sitting (37b52129) back one hour (start, completed, disturbed_at), so sittings the ageing script backdates still sort after it | shell update | none |
-| Moved the Limited auto-fail quiz sitting back 10 minutes (start, completed, disturbed_at) to clear the retry wait for Test 8.3 | shell update | none |
-| Cleared demodev sittings on Mid course Quiz (functionality-demo-show-end-with-quiz); 2 of 3 attempts were used and Test 10.1 needs two | `qa_clear_form_sittings` | none |
-| Moved the open Timed quiz sitting `start_time` back 15 minutes (past its 10-minute limit) for Test 10.3 | shell update | none |
-| Created then ended a CoursePause (97c83dfb) on demodev functionality-demo-presence-rule for Test 11 | shell | none |
-| Reloaded `demo_content` with `--allow-course-retire` to pick up the B2 fix. This retired the DB-only QA courses, including "QA disturbance quizzes", which `qa_create_disturbance_quizzes` cannot now bring back ("not a viewable item"). A later run that needs that course must rebuild the dev database from §0 | `content_save` | none |
+| Cleared demodev sittings on the Disturbance, Auto-mark, Alias, Limited auto-fail and Presence quizzes so the run starts fresh. `content_save` re-load skipped (see Methodology). | `qa_clear_form_sittings` | none |
+| Cleared demodev sittings on Mid course Quiz (2 of 3 attempts used) and Course Feedback Survey, for Tests 10.1 and 10.2. | `qa_clear_form_sittings` (plan section 0) | none |
+| Sequential unlock has no switch (impossible), so no DB change. Earlier items were completed in the browser instead. Cohort "QA disturbance cohort" already existed with demodev on the presence-rule course. | `sdd:qa-data-helper` | none |
+| Paused demodev on functionality-demo-presence-rule. CoursePause 11ebd8a8-eac6-4107-87eb-a9cc7cdfad46, plus a `course.paused` audit entry and a notification. | `sdd:qa-data-helper`, `deadlines.actions.pause_course` | none |
+| Ended CoursePause 11ebd8a8, with a `course.resumed` audit entry and a notification. | `sdd:qa-data-helper` resume script, `deadlines.actions.resume_course` | none |
 
 ## Bug status
 
-| Bug | Title | Status |
-|---|---|---|
-| B1 | Disturbance note shows the time in the server zone, not the learner's | **FIXED** (commit: 9202deccf) — Disturbance note shows the time in the server zone, not the learner's (decision: the note's time renders with `{% local_time %}` in the learner's zone) — after the fix: ![](screenshots/fixed/page-2026-12-07T08-02-50-554Z.png) ![](screenshots/fixed/page-2026-12-07T08-03-00-722Z.png) |
-| B2 | Demo Disturbance quiz marks "No" correct for "Is this the last page?" on its last page | **FIXED** (commit: 68f7ab5ec). Re-verified: after reloading the content, "Yes" on page two scores 2/2 and the quiz passes ![](screenshots/page-2026-12-06T18-33-45-017Z.png) |
-| — | Test run after the fixes | **FIXED** (commit: 68f7ab5ec): targeted tier over 624e1a06c..HEAD, 495 passed, 0 failed |
+No bugs found.
 
 ## General notes
 
-- Passed with no screenshot (text checks only): 1.2, 1.3, 1.4, 1.5, 4.7, 6, 7, 5.6, 10.1 to 10.5, 11, 12.1 to 12.4, 8.3, 9.4, 9.5, 9.7a.
-- Ageing artefact: the ageing script backdates a new sitting's start before an older one, so the first 4.5-4.6 try showed the Test 2 note. This is a QA-data artefact, fixed by shifting the older sitting back (see Data changes). It is not a product bug.
-- Test 9.1: clicking the "Enforced part" title in the content preview did not expand it; the chevron did. Possibly worth a look, but out of scope for this spec.
-- Test 9.6-9.7: the learner table appears in the PDF only, not in the on-screen report tab. The PDF cell wraps inside its column with nothing cut off.
-- Test 12: the scratch copy had to be its own committed git repo, since `content_save` loads only committed content. Test 12.3 passed validation, but the save then stopped at the existing "would retire courses missing from the source" guard because the scratch repo holds one course. Nothing was written.
-- Test 12.4: the plan says "survey", but the strategy enum has no SURVEY. The check used an unscored form and got the expected "should only be set when strategy is QUIZ" error.
-- The Test 2 sign-out was done via the dashboard account menu, because the quiz fill page has no account menu.
+All tests passed: 1.1 to 1.6, 2, 3, 4.1 to 4.10, 5.1 to 5.6, 6, 7, 8.1 to 8.3, 9.1 to 9.8 (including 9.7a), 10.1 to 10.5, 11, 12.1 to 12.4, and the results-note checks on mobile and tablet. Nothing was left untested apart from the plan deviations listed in Methodology.
 
-status: ok · reason: 2 bugs — 2 fixed, 0 unresolved; report rendered, screenshots verified
+Observations (not bugs):
+
+- Test 9.7a evidence is weak. The disturbed sittings' only miss was an unanswered question, so the quiz-confusions analysis had no incorrect answers to show.
+- Educator pages and the PDF show times in the server zone (UTC). Learner pages show the learner's own zone (Africa/Johannesburg, UTC+2). This matches the decided design.
+- The PDF attempts table is a fixed 130mm wide by design, from main (`print.css` comment). It is not caused by this branch.
+- The fixed dev branch badge draws over content in some full-page captures. It is dev tooling only.
+- Test 12.3 stopped at the course-retire guard only because the scratch repo holds one course. No DB write happened.
+
+status: ok · reason: report rendered, 0 bugs documented
