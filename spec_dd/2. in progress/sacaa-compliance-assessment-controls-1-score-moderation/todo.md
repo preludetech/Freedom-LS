@@ -26,12 +26,12 @@ Checklist for taking this spec from idea to merged PR. Commands tick their own i
 
 ## 4. Documentation and pull request
 
-- [ ] (cmd) Run `/sdd:document` to run the project's documentation hooks
-- [ ] (cmd) Run `/sdd:document`: in `claude_plugins/fls-dev/skills/domain-glossary/SKILL.md`, add system mark, moderated mark, effective mark, `MarkModeration`, mark moderation and mark moderator (`mark_moderator`); add noun `mark` and verb `moderated` to the Changes section; add bare "moderation" under words already taken (spec "Documentation and downstream")
-- [ ] (cmd) Run `/sdd:document`: in `claude_plugins/fls-dev/skills/notifications/SKILL.md` examples table, add "a mark moderator flips a verdict → yes (`mark.moderated`)" (spec "Documentation and downstream")
-- [ ] (cmd) Run `/sdd:document`: in `claude_plugins/fls-dev/skills/educator-interface/SKILL.md` Placement table, add "moderate a quiz mark → attempt review, per question, in the question's quick view" (spec "Documentation and downstream")
-- [ ] (cmd) Run `/sdd:document`: add the `mark.moderated` row to the code table in `freedom_ls/audit_log/README.md` (code, label "Quiz mark moderated", group Other, target the sitting, subject the learner, `details` keys) (spec "Audit log" and "Documentation and downstream")
-- [ ] (cmd) Run `/sdd:document`: in `freedom_ls/role_based_permissions/README.md`, name the `mark_moderator` role, its four permissions, and that it sees every learner and cohort in its organisation (spec "Decisions" and "Documentation and downstream")
+- [x] (cmd) Run `/sdd:document` to run the project's documentation hooks
+- [x] (cmd) Run `/sdd:document`: in `claude_plugins/fls-dev/skills/domain-glossary/SKILL.md`, add system mark, moderated mark, effective mark, `MarkModeration`, mark moderation and mark moderator (`mark_moderator`); add noun `mark` and verb `moderated` to the Changes section; add bare "moderation" under words already taken (spec "Documentation and downstream")
+- [x] (cmd) Run `/sdd:document`: in `claude_plugins/fls-dev/skills/notifications/SKILL.md` examples table, add "a mark moderator flips a verdict → yes (`mark.moderated`)" (spec "Documentation and downstream")
+- [x] (cmd) Run `/sdd:document`: in `claude_plugins/fls-dev/skills/educator-interface/SKILL.md` Placement table, add "moderate a quiz mark → attempt review, per question, in the question's quick view" (spec "Documentation and downstream")
+- [x] (cmd) Run `/sdd:document`: add the `mark.moderated` row to the code table in `freedom_ls/audit_log/README.md` (code, label "Quiz mark moderated", group Other, target the sitting, subject the learner, `details` keys) (spec "Audit log" and "Documentation and downstream")
+- [x] (cmd) Run `/sdd:document`: in `freedom_ls/role_based_permissions/README.md`, name the `mark_moderator` role, its four permissions, and that it sees every learner and cohort in its organisation (spec "Decisions" and "Documentation and downstream")
 - [ ] (cmd) Run `/sdd:document`: in `spec_dd/2. in progress/sacaa-compliance-assessment-controls-7-course-restart/idea.md`, note that a mark moderation on an earlier run's sitting is allowed and recalculates that run's `CourseProgress` (spec "Documentation and downstream")
 - [ ] (cmd) Run `/sdd:make_pr_quickly` to open the pull request
 - [x] Refresh the manual flow review-a-quiz-attempt (affected by freedom_ls/educator_interface/panels/learner/quiz_attempt.py)
