@@ -153,13 +153,8 @@ def _post(
 
 
 def _moderator(organisation: Organisation) -> User:
-    """A mark moderator who can enter the organisation's interface. The role
-    grants no organisation-level view, so the entry comes from the staff
-    viewer role, which adds nothing to what a mark moderator may do on a
-    sitting."""
-    return _staff_with(
-        "mark_moderator", "organisation_staff_viewer", organisation=organisation
-    )
+    """A user holding exactly the mark moderator role on the organisation."""
+    return _staff_with("mark_moderator", organisation=organisation)
 
 
 def test_the_action_url_is_the_paper_panels_moderate_mark_path() -> None:

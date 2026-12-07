@@ -648,14 +648,17 @@ def _resolved_or_none[ModelT: Model](
 def organisations_accessible_to(user: RequestUser) -> QuerySet[Organisation]:
     """Organisations this user may enter.
 
-    Union of three paths: an organisation-level role granting
+    Union of four paths: an organisation-level role granting
     freedom_ls_organisations.view_organisation, an organisation-level role
     granting view_organisation_staff (which lets its holder see the staff
-    list and nothing else), or a role assignment on any cohort inside the
-    organisation granting view_cohort. The cohort half is load-bearing --
-    without it, an educator holding only per-cohort role assignments would
-    have no way to reach an organisation-scoped interface at all, no matter
-    how many cohorts they hold one on.
+    list and nothing else), an organisation-level role granting view_cohort
+    (cohorts_visible_to already shows its holder every cohort in the
+    organisation), or a role assignment on any cohort inside the organisation
+    granting view_cohort. A site-level role granting view_organisation or
+    view_cohort admits the user to every organisation on the site. The cohort
+    halves are load-bearing -- without them, an educator holding only
+    cohort-scoped grants, or a role whose only reach is view_cohort, would
+    have no way to reach an organisation-scoped interface at all.
     """
     resolved = _resolved_or_none(user, Organisation.objects.all())
     if resolved is not None:
@@ -666,12 +669,12 @@ def organisations_accessible_to(user: RequestUser) -> QuerySet[Organisation]:
     if site is None:
         return Organisation.objects.none()
 
-    organisation_roles = roles_granting(VIEW_ORGANISATION, site)
-    if _site_grants(user, organisation_roles, site).exists():
+    cohort_roles = roles_granting(VIEW_COHORT, site)
+    site_roles = roles_granting(VIEW_ORGANISATION, site) | cohort_roles
+    if _site_grants(user, site_roles, site).exists():
         return Organisation.objects.filter(site=site).order_by("name")
 
-    granted_roles = organisation_roles | roles_granting(VIEW_ORGANISATION_STAFF, site)
-    cohort_roles = roles_granting(VIEW_COHORT, site)
+    granted_roles = site_roles | roles_granting(VIEW_ORGANISATION_STAFF, site)
     return Organisation.objects.filter(
         Q(pk__in=_granted_organisations(user, granted_roles).values("pk"))
         | Q(pk__in=_granted_cohorts(user, cohort_roles).values("organisation_id"))

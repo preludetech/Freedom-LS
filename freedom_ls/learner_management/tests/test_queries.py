@@ -362,6 +362,16 @@ class TestOrganisationsAccessibleTo:
 
         assert list(organisations_accessible_to(user)) == [organisation]
 
+    def test_organisation_level_view_cohort_role_sees_that_organisation_only(
+        self, mock_site_context
+    ):
+        organisation = OrganisationFactory()
+        OrganisationFactory()  # decoy: held by nobody
+        user = UserFactory()
+        assign_object_role(user, organisation, "mark_moderator")
+
+        assert list(organisations_accessible_to(user)) == [organisation]
+
     def test_organisations_are_returned_in_name_order(self, mock_site_context):
         """The switcher renders them in the order this helper returns."""
         zebra = OrganisationFactory(name="Zebra Academy")
