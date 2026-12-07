@@ -2642,3 +2642,26 @@ def test_quiz_percentage_of_raises_on_a_pair_with_no_percentage(
 
 def test_quiz_percentage_of_rounds_the_share_of_the_maximum() -> None:
     assert quiz_percentage_of({"score": 2, "max_score": 3}) == 67
+
+
+@pytest.mark.django_db
+def test_incorrect_answers_flag_only_the_questions_a_mark_moderation_changed(
+    mock_site_context: object,
+) -> None:
+    """A removed-mark question used to carry no sign that its mark was changed."""
+    progress, (first, second, _third) = _three_question_quiz()
+    right = first.options.get(correct=True)
+    QuestionAnswerFactory(form_progress=progress, question=first).selected_options.add(
+        right
+    )
+    MarkModerationFactory(
+        form_progress=progress, question=first, awarded=False, system_mark=True
+    )
+
+    flags = {
+        item["question"]: item["mark_moderated"]
+        for item in progress.get_incorrect_quiz_answers()
+    }
+
+    assert flags[first] is True
+    assert flags[second] is False

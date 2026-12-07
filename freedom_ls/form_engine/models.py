@@ -1497,6 +1497,7 @@ class FormProgress(SiteAwareModel):
         - number: the question number the learner was shown
         - learner_selected: list of QuestionOption instances the learner selected
         - correct_options: list of QuestionOption instances that are correct
+        - mark_moderated: whether a mark moderator changed this question's mark
 
         Only returns results if:
         - form.strategy is QUIZ
@@ -1582,6 +1583,7 @@ class FormProgress(SiteAwareModel):
                         "number": positions[question.id],
                         "learner_selected": selected_options,
                         "correct_options": correct_options,
+                        "mark_moderated": question.id in moderations,
                     }
                 )
 

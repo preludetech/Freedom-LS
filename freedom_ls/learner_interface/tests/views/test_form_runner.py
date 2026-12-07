@@ -5697,3 +5697,42 @@ def test_previous_attempts_list_of_an_unmoderated_sitting_has_no_moderated_badge
     content = client.get(_landing_url(course)).content.decode()
 
     assert 'data-testid="moderated-badge"' not in content
+
+
+CHANGED_MARK_NOTE = "Your mark for this question was changed on review."
+
+
+@pytest.mark.django_db
+def test_results_page_notes_a_removed_mark_question_only_without_reason_or_moderator(
+    mock_site_context: object, client: Client
+) -> None:
+    """A question whose mark was removed used to show "Marked wrong" with no explanation."""
+    user = UserFactory()
+    form, questions = _math_quiz()
+    course = course_with_form(form)
+    register_user_for_course(course, user)
+    sitting = _sit_math_quiz(course, user, form, questions, ["8", "7", "12"])
+    MarkModerationFactory(
+        form_progress=sitting,
+        question=questions[0],
+        awarded=False,
+        system_mark=True,
+        reason=MODERATION_REASON,
+        moderator=UserFactory(first_name="Quentin", last_name="Moderator"),
+        moderator_label=MARK_MODERATOR_NAME,
+    )
+    client.force_login(user)
+
+    content = client.get(_complete_url(course)).content.decode()
+
+    removed = content.split(f'data-testid="incorrect-question-{questions[0].id}"')[
+        1
+    ].split('data-testid="incorrect-question-')[0]
+    unmoderated = content.split(f'data-testid="incorrect-question-{questions[1].id}"')[
+        1
+    ]
+    assert CHANGED_MARK_NOTE in removed
+    assert CHANGED_MARK_NOTE not in unmoderated
+    assert content.count(CHANGED_MARK_NOTE) == 1
+    assert MODERATION_REASON not in content
+    assert MARK_MODERATOR_NAME not in content

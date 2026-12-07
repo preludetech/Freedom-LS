@@ -128,6 +128,12 @@
                                         <p class="font-semibold text-on-surface">
                                             {{ item.question.question }}
                                         </p>
+                                        {% if item.mark_moderated %}
+                                            <p class="text-xs text-muted mt-1"
+                                               data-testid="changed-mark-note-{{ item.question.id }}">
+                                                Your mark for this question was changed on review.
+                                            </p>
+                                        {% endif %}
                                     </div>
 
                                     {% comment %}
