@@ -6,7 +6,7 @@ from django.db import migrations, models
 class Migration(migrations.Migration):
 
     dependencies = [
-        ('freedom_ls_learner_progress', '0007_rename_interval_seconds_autoexit_timeout_seconds_and_more'),
+        ('freedom_ls_learner_progress', '0008_course_form_attempt_last_interaction'),
     ]
 
     operations = [
