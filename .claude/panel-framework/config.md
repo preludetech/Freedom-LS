@@ -5,7 +5,7 @@
 - Manage command: uv run python manage.py
 
 <!-- The command that runs the host's tests. The update command reads it. -->
-- Test command: uv run pytest freedom_ls/educator_interface freedom_ls/base/tests/invariants freedom_ls/accounts/tests/test_allauth_pages.py -m "not playwright"
+- Test command: uv run pytest freedom_ls/educator_interface freedom_ls/base/tests/invariants freedom_ls/accounts/tests/test_allauth_pages.py -m "not playwright and not ci_only and not weasyprint and not dev_tooling"
 
 <!-- The command that rebuilds the host's stylesheet. The components-and-templates skill and the
      update command read it. -->

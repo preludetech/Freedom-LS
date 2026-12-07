@@ -7,7 +7,8 @@ allowed-tools: Read, Grep, Glob
 # Educator interface
 
 `freedom_ls/educator_interface` is built from the panel framework. How a table, action, filter,
-dialog or quick view looks and behaves is `Skill(fls-dev:panel-framework)`; this skill holds what
+dialog or quick view looks and behaves is `Skill(panel-framework:panel-framework)`, with FLS's
+wrappers, shells and examples in `Skill(fls-dev:panel-framework)`; this skill holds what
 is particular to the educator pages built from it.
 
 ## Placement

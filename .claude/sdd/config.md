@@ -91,6 +91,13 @@
 
 ## Rule Files
 
+<!-- Generic panel-framework rules (how any panel-framework page looks and behaves) live in the
+     django-panel-framework package, at a path that differs per machine. Each developer's
+     config.local.md replaces this section with these lines plus "Panel-framework pages, generic look
+     and behaviour: <package checkout>/claude_plugins/panel-framework/resources/visual_checklist.md".
+     A rule captured there is a package change: make it in the paired package worktree, as
+     Skill(xpkg:extracted-packages) says, never in the FLS skill below. -->
+
 - Brand visual system: .claude/skills/brand-guidelines/visual.md
 - Panel-framework pages, FLS specifics: claude_plugins/fls-dev/skills/panel-framework/SKILL.md
 - Brand voice and copy: .claude/skills/brand-guidelines/voice.md

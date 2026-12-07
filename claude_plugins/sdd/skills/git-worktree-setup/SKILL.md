@@ -16,10 +16,13 @@ To create a new worktree, from inside the current worktree:
 ```bash
 parent="$(dirname "$(git rev-parse --show-toplevel)")"   # the bare repo
 git worktree add -b <branch-name> "$parent/<branch-name>" HEAD
-"${CLAUDE_PLUGIN_ROOT}/scripts/copy_local_config.sh" "$(git rev-parse --show-toplevel)" "$parent/<branch-name>"
+"<sdd>/scripts/copy_local_config.sh" "$(git rev-parse --show-toplevel)" "$parent/<branch-name>"
 cd "$parent/<branch-name>"
 # then run the configured Setup script, if any (dependency install, DB creation, migrations, seed data)
 ```
+
+`<sdd>` is the `Plugin directory` value under `## Plugin` in `.claude/sdd/config.md`, written as
+that value gives it with no `./` prefix, so the command matches the project's allow entry.
 
 The absolute path keeps the new worktree a sibling, never nested inside the current one, and
 `HEAD` makes the current branch its base. From the bare repo itself, `git worktree add <name>`

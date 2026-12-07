@@ -6,7 +6,8 @@ allowed-tools: Read, Grep, Glob, Skill
 
 # Panel framework in FreedomLS
 
-Read `Skill(panel-framework:panel-framework)` first. It holds every rule about how a
+Read `Skill(panel-framework:panel-framework)` first, unless it is what sent you here: then do not
+invoke it again. It holds every rule about how a
 panel-framework page looks and behaves, and it routes to the skill for the work in hand. This skill
 holds only what is specific to FLS: its wrappers, shells, resolver, examples and tests. Each example
 below sits under a pointer to the plugin skill that states its rule.

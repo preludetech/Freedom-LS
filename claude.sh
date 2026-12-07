@@ -9,17 +9,26 @@ PLUGINS_ROOT="."
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
 CONTROL_PLANE_PLUGINS=/home/sheena/workspace/control_plane_plugins/plugins
-PANEL_FRAMEWORK_PLUGINS=/home/sheena/workspace/software_factory/django-panel-framework.git/main/claude_plugins
+# The panel-framework plugin ships in the package repo. Set PANEL_FRAMEWORK_PLUGINS to another
+# checkout's claude_plugins folder (such as the paired package worktree) to load that copy.
+PANEL_FRAMEWORK_PLUGINS="${PANEL_FRAMEWORK_PLUGINS:-/home/sheena/workspace/software_factory/django-panel-framework.git/main/claude_plugins}"
 
-CLAUDE_PLUGINS_LOADED=1 claude \
-  --plugin-dir "$CONTROL_PLANE_PLUGINS/writing" \
-  --plugin-dir "$CONTROL_PLANE_PLUGINS/drawio" \
-  --plugin-dir "$SCRIPT_DIR/$PLUGINS_ROOT/claude_plugins/django-stack" \
-  --plugin-dir "$SCRIPT_DIR/$PLUGINS_ROOT/claude_plugins/fls-dev" \
-  --plugin-dir "$SCRIPT_DIR/$PLUGINS_ROOT/claude_plugins/sdd" \
-  --plugin-dir "$SCRIPT_DIR/$PLUGINS_ROOT/claude_plugins/productivity" \
-  --plugin-dir "$SCRIPT_DIR/$PLUGINS_ROOT/claude_plugins/extracted-packages" \
-  --plugin-dir "$SCRIPT_DIR/$PLUGINS_ROOT/claude_plugins/plugin-base" \
-  --plugin-dir "$SCRIPT_DIR/$PLUGINS_ROOT/claude_plugins/user-docs" \
-  --plugin-dir "$PANEL_FRAMEWORK_PLUGINS/panel-framework" \
-  "$@"
+plugin_dirs=(
+  --plugin-dir "$CONTROL_PLANE_PLUGINS/writing"
+  --plugin-dir "$CONTROL_PLANE_PLUGINS/drawio"
+  --plugin-dir "$SCRIPT_DIR/$PLUGINS_ROOT/claude_plugins/django-stack"
+  --plugin-dir "$SCRIPT_DIR/$PLUGINS_ROOT/claude_plugins/fls-dev"
+  --plugin-dir "$SCRIPT_DIR/$PLUGINS_ROOT/claude_plugins/sdd"
+  --plugin-dir "$SCRIPT_DIR/$PLUGINS_ROOT/claude_plugins/productivity"
+  --plugin-dir "$SCRIPT_DIR/$PLUGINS_ROOT/claude_plugins/extracted-packages"
+  --plugin-dir "$SCRIPT_DIR/$PLUGINS_ROOT/claude_plugins/plugin-base"
+  --plugin-dir "$SCRIPT_DIR/$PLUGINS_ROOT/claude_plugins/user-docs"
+)
+
+if [ -d "$PANEL_FRAMEWORK_PLUGINS/panel-framework" ]; then
+  plugin_dirs+=(--plugin-dir "$PANEL_FRAMEWORK_PLUGINS/panel-framework")
+else
+  echo "claude.sh: no panel-framework plugin at $PANEL_FRAMEWORK_PLUGINS/panel-framework; set PANEL_FRAMEWORK_PLUGINS to a package checkout's claude_plugins folder" >&2
+fi
+
+CLAUDE_PLUGINS_LOADED=1 claude "${plugin_dirs[@]}" "$@"

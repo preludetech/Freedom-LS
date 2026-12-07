@@ -43,8 +43,12 @@ The gitignored local settings (`.claude/settings.local.json` and each `.claude/<
 never reach a new worktree through git. Copy them from the current worktree, so the setup script in the
 next step runs with them in place.
 
+The script path is `<sdd>/scripts/copy_local_config.sh`, where `<sdd>` is the `Plugin directory`
+value under `## Plugin` in `.claude/sdd/config.md`. Write it as that value gives it, with no `./`
+prefix, so it matches the project's allow entry.
+
 ```bash
-${CLAUDE_PLUGIN_ROOT}/scripts/copy_local_config.sh "$(git rev-parse --show-toplevel)" "$parent/<spec-folder-name>"
+"<script-path>" "$(git rev-parse --show-toplevel)" "$parent/<spec-folder-name>"
 ```
 
 A file the new worktree already has is left as it is.
