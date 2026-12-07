@@ -5,6 +5,7 @@ from __future__ import annotations
 
 from collections.abc import Callable
 from dataclasses import dataclass
+from unittest.mock import patch
 from uuid import uuid4
 
 import pytest
@@ -24,6 +25,7 @@ from freedom_ls.form_engine.models import (
     MarkModeration,
 )
 from freedom_ls.form_engine.queries import quiz_verdict
+from freedom_ls.form_engine.signals import form_attempt_moderated
 from freedom_ls.learner_progress.mark_moderation import (
     MarkModerationError,
     moderate_mark,
@@ -302,3 +304,52 @@ class TestModerateMarkRecords:
 
         quiz.sitting.refresh_from_db()
         assert quiz.sitting.moderated_scores == {"score": 2, "max_score": 3}
+
+
+@pytest.mark.django_db
+class TestFormAttemptModeratedSignal:
+    def test_it_fires_once_on_commit_with_the_sitting_and_the_row(
+        self, quiz: ModeratedQuiz, django_capture_on_commit_callbacks: Callable
+    ) -> None:
+        received: list[dict[str, object]] = []
+
+        def receiver(sender: object, **kwargs: object) -> None:
+            received.append({"sender": sender, **kwargs})
+
+        form_attempt_moderated.connect(receiver, weak=False)
+        try:
+            with django_capture_on_commit_callbacks(execute=True) as callbacks:
+                row = _moderate(quiz, quiz.wrong)
+                assert received == []
+        finally:
+            form_attempt_moderated.disconnect(receiver)
+
+        assert len(callbacks) == 1
+        assert len(received) == 1
+        assert received[0]["sender"] is FormProgress
+        assert received[0]["attempt"] == quiz.sitting
+        assert received[0]["mark_moderation"] == row
+
+    def test_it_does_not_fire_on_a_refusal(
+        self, quiz: ModeratedQuiz, django_capture_on_commit_callbacks: Callable
+    ) -> None:
+        with (
+            patch.object(form_attempt_moderated, "send") as send,
+            django_capture_on_commit_callbacks(execute=True),
+            pytest.raises(MarkModerationError),
+        ):
+            _moderate(quiz, quiz.wrong, reason=" ")
+
+        send.assert_not_called()
+
+    def test_it_does_not_fire_when_the_surrounding_transaction_rolls_back(
+        self, quiz: ModeratedQuiz, django_capture_on_commit_callbacks: Callable
+    ) -> None:
+        # Captured but never executed, as when the transaction rolls back.
+        with (
+            patch.object(form_attempt_moderated, "send") as send,
+            django_capture_on_commit_callbacks(execute=False),
+        ):
+            _moderate(quiz, quiz.wrong)
+
+        send.assert_not_called()

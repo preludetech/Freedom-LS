@@ -30,6 +30,7 @@ from freedom_ls.form_engine.scoring import (
     moderated_scores_for,
     question_system_verdict,
 )
+from freedom_ls.form_engine.signals import form_attempt_moderated
 from freedom_ls.learner_progress.attempt_numbers import attempt_number_of
 from freedom_ls.learner_progress.models import CourseFormAttempt
 from freedom_ls.markdown_rendering.markdown_utils import render_markdown
@@ -162,5 +163,12 @@ def moderate_mark(
                 "new_score": sitting.moderated_scores["score"],
                 "max_score": sitting.moderated_scores["max_score"],
             },
+        )
+        # After commit: a receiver must read the committed marks, and a mark
+        # moderation that rolls back must announce nothing.
+        transaction.on_commit(
+            lambda: form_attempt_moderated.send(
+                sender=FormProgress, attempt=sitting, mark_moderation=row
+            )
         )
         return row

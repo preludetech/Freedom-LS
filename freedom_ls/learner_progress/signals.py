@@ -32,7 +32,10 @@ from freedom_ls.content_engine.signals import (
 )
 from freedom_ls.form_engine.enums import CompletionReason
 from freedom_ls.form_engine.models import FormProgress
-from freedom_ls.form_engine.signals import form_attempt_completed
+from freedom_ls.form_engine.signals import (
+    form_attempt_completed,
+    form_attempt_moderated,
+)
 from freedom_ls.learner_management.learner_actions import restart_payload
 from freedom_ls.learner_management.models import (
     Cohort,
@@ -70,7 +73,9 @@ from freedom_ls.learner_progress.utils import (
 )
 
 
-def recalculate_progress_percentage(record: CourseProgress) -> None:
+def recalculate_progress_percentage(
+    record: CourseProgress, *, include_earlier_run: bool = False
+) -> None:
     """Rewrite one record's stored percentage from its own completion rows.
 
     The escape hatch for code that writes completions without a transition to
@@ -79,10 +84,13 @@ def recalculate_progress_percentage(record: CourseProgress) -> None:
     One conditional update, not a save: `last_accessed_time` is written by the
     player, so a background recalculation must not look like a visit, and no
     receiver listens on CourseProgress saves.
+
+    `include_earlier_run` recalculates a run a restart has closed too, for a
+    change to what the learner achieved in that run.
     """
     # A run a restart has closed keeps the percentage it ended on: it records
     # what the learner achieved, and a content change must not move it.
-    if is_earlier_run(record):
+    if not include_earlier_run and is_earlier_run(record):
         return
     new_percentage = calculate_course_progress_percentage(
         record.course, completed_collection_item_ids(record)
@@ -197,17 +205,47 @@ def recalculate_course_progress_on_form_attempt(
     move. That is the whole reason the attempt layer lives in `form_engine`:
     completing one costs a single indexed lookup here and touches nothing else.
     """
-    # _base_manager: housekeeping completes sittings with no request, so there is no
-    # site for the site-aware manager to filter by.
-    course_attempt = (
-        CourseFormAttempt._base_manager.filter(form_progress=attempt)
-        .select_related("course_progress__course")
-        .first()
-    )
+    course_attempt = _course_attempt_of(attempt)
     if course_attempt is None:
         return
 
     recalculate_progress_percentage(course_attempt.course_progress)
+
+
+@receiver(
+    form_attempt_moderated, dispatch_uid="learner_progress.form_attempt_moderated"
+)
+def recalculate_course_progress_on_form_attempt_moderated(
+    sender: type[FormProgress],
+    attempt: FormProgress,
+    **kwargs: object,
+) -> None:
+    """Recalculate the percentage of the run a moderated sitting belongs to.
+
+    The sitting's own `CourseFormAttempt` names its record, so a sitting from a
+    run a restart has closed recalculates that run and never the current one.
+    A mark moderation changes what the learner achieved in that run, so the
+    closed run is recalculated too.
+    """
+    course_attempt = _course_attempt_of(attempt)
+    if course_attempt is None:
+        return
+
+    recalculate_progress_percentage(
+        course_attempt.course_progress, include_earlier_run=True
+    )
+
+
+def _course_attempt_of(attempt: FormProgress) -> CourseFormAttempt | None:
+    """The `CourseFormAttempt` placing a sitting in a course, with its record loaded."""
+    # _base_manager: housekeeping completes sittings, and `on_commit` receivers
+    # run with no request, so there is no site for the site-aware manager to
+    # filter by. Filtering on the sitting already pins the site.
+    return (
+        CourseFormAttempt._base_manager.filter(form_progress=attempt)
+        .select_related("course_progress__course")
+        .first()
+    )
 
 
 def _recalculate_course_records(site: Site, course: Course) -> None:

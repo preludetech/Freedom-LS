@@ -3,6 +3,7 @@ from __future__ import annotations
 from collections.abc import Callable
 from typing import cast
 from unittest.mock import patch
+from uuid import UUID
 
 import pytest
 
@@ -21,7 +22,7 @@ from freedom_ls.content_engine.factories import (
 from freedom_ls.content_engine.models import ContentCollectionItem, Course, Topic
 from freedom_ls.content_engine.signals import course_retirement_changed
 from freedom_ls.form_engine.factories import FormFactory
-from freedom_ls.form_engine.models import FormProgress
+from freedom_ls.form_engine.models import FormProgress, FormQuestion
 from freedom_ls.learner_management.factories import (
     CohortCourseRegistrationFactory,
     CohortFactory,
@@ -50,15 +51,25 @@ from freedom_ls.learner_progress.factories import (
     CourseProgressFactory,
     TopicProgressFactory,
 )
-from freedom_ls.learner_progress.models import CourseProgress, TopicProgress
-from freedom_ls.learner_progress.queries import course_progress_for
+from freedom_ls.learner_progress.mark_moderation import moderate_mark
+from freedom_ls.learner_progress.models import (
+    CourseFormAttempt,
+    CourseProgress,
+    TopicProgress,
+)
+from freedom_ls.learner_progress.queries import (
+    completed_form_item_ids,
+    course_progress_for,
+)
 from freedom_ls.learner_progress.signals import _ensure_and_announce
 from freedom_ls.learner_progress.tests.helpers import (
     age_updated_at,
     cohort_record,
     cohort_registration,
+    course_progress_record,
     make_move_world,
 )
+from freedom_ls.learner_progress.tests.quiz_fixtures import ScoredQuiz, SitQuiz
 from freedom_ls.tests.retire import retire
 
 
@@ -1608,3 +1619,117 @@ def test_a_content_change_recalculates_the_current_run_and_leaves_the_earlier_ru
     current.refresh_from_db()
     assert current.progress_percentage == 100
     assert CourseProgress._base_manager.filter(pk=earlier.pk).values().get() == before
+
+
+@pytest.fixture
+def failed_quiz_before_a_topic(
+    course_with_scored_quiz: Callable[..., ScoredQuiz], sit_quiz: SitQuiz
+) -> tuple[CourseProgress, FormProgress, FormQuestion, ContentCollectionItem]:
+    """A course of a quiz then a topic, with the learner's failed sitting of the quiz."""
+    course, form, question, _right, wrong = course_with_scored_quiz(pass_percentage=60)
+    topic_item = cast(
+        "ContentCollectionItem",
+        ContentCollectionItemFactory(
+            collection_object=course, child_object=TopicFactory(), order=1
+        ),
+    )
+    record = course_progress_record(course, UserFactory())
+    sitting = sit_quiz(record, form, question, wrong)
+    return record, sitting, question, topic_item
+
+
+def _moderate_the_question(
+    sitting: FormProgress, question: FormQuestion, *, awarded: bool
+) -> None:
+    current = sitting.current_mark_moderations().get(question.id)
+    moderate_mark(
+        sitting=sitting,
+        question=question,
+        awarded=awarded,
+        moderator=UserFactory(),
+        reason="The marker overlooked a correct answer.",
+        expected_current_id=current.pk if current else None,
+    )
+
+
+def _finished_item_ids(record: CourseProgress) -> set[UUID]:
+    return completed_form_item_ids(
+        CourseFormAttempt.objects.filter(course_progress=record).select_related(
+            "form_progress__form"
+        )
+    )
+
+
+@pytest.mark.django_db
+class TestCourseProgressFollowsAMarkModeration:
+    def test_a_fail_moderated_to_a_pass_completes_the_item_and_raises_the_percentage(
+        self,
+        failed_quiz_before_a_topic: tuple[
+            CourseProgress, FormProgress, FormQuestion, ContentCollectionItem
+        ],
+        django_capture_on_commit_callbacks: Callable,
+    ) -> None:
+        record, sitting, question, _topic_item = failed_quiz_before_a_topic
+        quiz_item_id = CourseFormAttempt.objects.get(
+            form_progress=sitting
+        ).collection_item_id
+        record.refresh_from_db()
+        assert quiz_item_id not in _finished_item_ids(record)
+        assert record.progress_percentage == 0
+
+        with django_capture_on_commit_callbacks(execute=True):
+            _moderate_the_question(sitting, question, awarded=True)
+
+        record.refresh_from_db()
+        assert quiz_item_id in _finished_item_ids(record)
+        assert record.progress_percentage == 50
+
+    def test_a_pass_moderated_to_a_fail_reverses_both_and_keeps_the_completed_time(
+        self,
+        failed_quiz_before_a_topic: tuple[
+            CourseProgress, FormProgress, FormQuestion, ContentCollectionItem
+        ],
+        django_capture_on_commit_callbacks: Callable,
+    ) -> None:
+        record, sitting, question, _topic_item = failed_quiz_before_a_topic
+        with django_capture_on_commit_callbacks(execute=True):
+            _moderate_the_question(sitting, question, awarded=True)
+        completed_time = timezone.now()
+        CourseProgress.objects.filter(pk=record.pk).update(
+            completed_time=completed_time
+        )
+
+        with django_capture_on_commit_callbacks(execute=True):
+            _moderate_the_question(sitting, question, awarded=False)
+
+        record.refresh_from_db()
+        assert _finished_item_ids(record) == set()
+        assert record.progress_percentage == 0
+        assert record.completed_time == completed_time
+
+    def test_a_mark_moderation_on_an_earlier_runs_sitting_recalculates_that_run_only(
+        self,
+        failed_quiz_before_a_topic: tuple[
+            CourseProgress, FormProgress, FormQuestion, ContentCollectionItem
+        ],
+        django_capture_on_commit_callbacks: Callable,
+    ) -> None:
+        earlier_record, sitting, question, _topic_item = failed_quiz_before_a_topic
+        registration = restart_course(
+            earlier_record.learner,
+            earlier_record.course,
+            actor=UserFactory(),
+            reason="Fresh start",
+        )
+        current_record = CourseProgress.objects.get(learner_registration=registration)
+        CourseProgress.objects.filter(pk=current_record.pk).update(
+            progress_percentage=30
+        )
+
+        with django_capture_on_commit_callbacks(execute=True):
+            _moderate_the_question(sitting, question, awarded=True)
+
+        earlier_record.refresh_from_db()
+        current_record.refresh_from_db()
+        assert earlier_record.progress_percentage == 50
+        assert current_record.progress_percentage == 30

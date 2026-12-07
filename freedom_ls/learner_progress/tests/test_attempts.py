@@ -70,6 +70,7 @@ from freedom_ls.learner_progress.factories import (
     CourseProgressFactory,
     TopicProgressFactory,
 )
+from freedom_ls.learner_progress.mark_moderation import moderate_mark
 from freedom_ls.learner_progress.models import (
     CourseFormAttempt,
     CourseProgress,
@@ -1553,3 +1554,53 @@ def test_finalise_stale_incomplete_leaves_a_ruled_sitting_open(
     sitting.refresh_from_db()
     assert result is None
     assert sitting.completed_time is None
+
+
+@pytest.mark.django_db
+def test_a_moderated_pass_on_the_latest_sitting_reports_passed(
+    capped_placement: CappedPlacement, sit_quiz: SitQuiz
+) -> None:
+    record, collection_item, form, question, _right = capped_placement
+    sitting = sit_quiz(record, form, question, question.options.get(correct=False))
+    assert attempt_decision(record, collection_item, form, DECIDED_AT).refusal is None
+
+    moderate_mark(
+        sitting=sitting,
+        question=question,
+        awarded=True,
+        moderator=UserFactory(),
+        reason="The marker overlooked a correct answer.",
+        expected_current_id=None,
+    )
+
+    decision = attempt_decision(record, collection_item, form, DECIDED_AT)
+    assert decision.refusal == AttemptRefusal.PASSED
+
+
+@pytest.mark.django_db
+def test_a_mark_moderation_on_an_older_sitting_changes_the_wait_tier(
+    waiting_placement: CappedPlacement, sit_quiz: SitQuiz
+) -> None:
+    record, collection_item, form, question, _right = waiting_placement
+    last_completed = DECIDED_AT - timedelta(minutes=1)
+    older = _sit_at(
+        sit_quiz,
+        waiting_placement,
+        passed=False,
+        completed=last_completed - timedelta(days=1),
+    )
+    _sit_at(sit_quiz, waiting_placement, passed=False, completed=last_completed)
+    before = attempt_decision(record, collection_item, form, DECIDED_AT)
+    assert before.opens_at == last_completed + timedelta(minutes=WAITS[1])
+
+    moderate_mark(
+        sitting=older,
+        question=question,
+        awarded=True,
+        moderator=UserFactory(),
+        reason="The marker overlooked a correct answer.",
+        expected_current_id=None,
+    )
+
+    after = attempt_decision(record, collection_item, form, DECIDED_AT)
+    assert after.opens_at == last_completed + timedelta(minutes=WAITS[0])
