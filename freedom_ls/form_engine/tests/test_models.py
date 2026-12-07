@@ -30,6 +30,7 @@ from freedom_ls.form_engine.factories import (
     FormPageFactory,
     FormProgressFactory,
     FormQuestionFactory,
+    MarkModerationFactory,
     QuestionAnswerFactory,
     QuestionAnswerFileFactory,
     QuestionOptionFactory,
@@ -46,6 +47,7 @@ from freedom_ls.form_engine.models import (
     FormQuestion,
     FormQuestionVersion,
     FormStrategy,
+    MarkModeration,
     QuestionAnswer,
     QuestionAnswerFile,
     QuestionOption,
@@ -54,9 +56,10 @@ from freedom_ls.form_engine.models import (
     latest_versions,
     marking_options,
     question_answer_file_upload_to,
+    quiz_percentage_of,
     save_question_version,
 )
-from freedom_ls.form_engine.queries import quiz_verdict
+from freedom_ls.form_engine.queries import attempt_completes_form, quiz_verdict
 from freedom_ls.form_engine.signals import form_attempt_completed
 from freedom_ls.form_engine.tests.helpers import (
     VersionedQuiz,
@@ -2423,3 +2426,147 @@ def test_a_disturbed_mark_scores_the_saved_answers_only(
 
     progress.refresh_from_db()
     assert progress.scores == {"score": 1, "max_score": 2}
+
+
+def _moderate(
+    quiz: TwoQuestionQuiz, question: FormQuestion, **fields: object
+) -> MarkModeration:
+    moderation: MarkModeration = MarkModerationFactory(
+        form_progress=quiz.progress, question=question, **fields
+    )
+    return moderation
+
+
+@pytest.mark.django_db
+def test_saving_a_stored_mark_moderation_again_raises(
+    two_question_quiz: TwoQuestionQuiz,
+) -> None:
+    moderation = _moderate(two_question_quiz, two_question_quiz.second)
+    moderation.reason = "Changed"
+
+    with pytest.raises(ValueError, match="append-only"):
+        moderation.save()
+
+
+@pytest.mark.django_db
+def test_queryset_update_of_mark_moderations_raises(
+    two_question_quiz: TwoQuestionQuiz,
+) -> None:
+    _moderate(two_question_quiz, two_question_quiz.second)
+
+    with pytest.raises(ValueError, match="append-only"):
+        MarkModeration.objects.update(reason="Changed")
+
+
+@pytest.mark.django_db
+def test_bulk_update_of_mark_moderations_raises(
+    two_question_quiz: TwoQuestionQuiz,
+) -> None:
+    moderation = _moderate(two_question_quiz, two_question_quiz.second)
+    moderation.reason = "Changed"
+
+    with pytest.raises(ValueError, match="append-only"):
+        MarkModeration.objects.bulk_update([moderation], ["reason"])
+
+
+@pytest.mark.django_db
+def test_deleting_the_sitting_removes_its_mark_moderations(
+    two_question_quiz: TwoQuestionQuiz,
+) -> None:
+    _moderate(two_question_quiz, two_question_quiz.second)
+
+    two_question_quiz.progress.delete()
+
+    assert MarkModeration.objects.count() == 0
+
+
+@pytest.mark.django_db
+def test_deleting_a_moderated_question_is_blocked(
+    two_question_quiz: TwoQuestionQuiz,
+) -> None:
+    _moderate(two_question_quiz, two_question_quiz.second)
+
+    with pytest.raises(ProtectedError), transaction.atomic():
+        two_question_quiz.second.delete()
+
+
+@pytest.mark.django_db
+def test_mark_moderations_of_another_site_are_not_listed(
+    two_question_quiz: TwoQuestionQuiz,
+) -> None:
+    _moderate(two_question_quiz, two_question_quiz.second)
+    with site_context(SiteFactory(domain="other.example.com", name="Other")):
+        assert MarkModeration.objects.count() == 0
+
+
+@pytest.mark.django_db
+def test_effective_scores_are_the_system_scores_until_a_mark_is_moderated(
+    two_question_quiz: TwoQuestionQuiz,
+) -> None:
+    progress = two_question_quiz.progress
+    progress.complete()
+
+    assert progress.effective_scores() == {"score": 1, "max_score": 2}
+    assert progress.is_moderated is False
+
+
+@pytest.mark.django_db
+def test_effective_scores_are_the_moderated_scores_once_set(
+    two_question_quiz: TwoQuestionQuiz,
+) -> None:
+    progress = two_question_quiz.progress
+    progress.complete()
+    progress.moderated_scores = {"score": 2, "max_score": 2}
+
+    assert progress.effective_scores() == {"score": 2, "max_score": 2}
+    assert progress.is_moderated is True
+
+
+@pytest.mark.django_db
+def test_quiz_percentage_passed_and_verdict_follow_the_moderated_scores(
+    two_question_quiz: TwoQuestionQuiz,
+) -> None:
+    progress = two_question_quiz.progress
+    progress.complete()
+    assert progress.passed() is False
+
+    progress.moderated_scores = {"score": 2, "max_score": 2}
+
+    assert progress.quiz_percentage() == 100
+    assert progress.passed() is True
+    assert quiz_verdict(two_question_quiz.form, progress) is True
+    assert attempt_completes_form(progress) is True
+
+
+@pytest.mark.django_db
+def test_current_mark_moderations_holds_the_newest_row_per_question_in_one_query(
+    two_question_quiz: TwoQuestionQuiz,
+    django_assert_max_num_queries: DjangoAssertNumQueries,
+) -> None:
+    _moderate(two_question_quiz, two_question_quiz.first, awarded=False)
+    newest_first = _moderate(two_question_quiz, two_question_quiz.first, awarded=True)
+    only_second = _moderate(two_question_quiz, two_question_quiz.second)
+
+    with django_assert_max_num_queries(1):
+        current = two_question_quiz.progress.current_mark_moderations()
+
+    assert current == {
+        two_question_quiz.first.id: newest_first,
+        two_question_quiz.second.id: only_second,
+    }
+
+
+@pytest.mark.parametrize(
+    "pair",
+    [None, {}, {"score": 1}, {"max_score": 1}, {"score": 0, "max_score": 0}],
+    ids=["none", "empty", "no-max", "no-score", "zero-max"],
+)
+def test_quiz_percentage_of_raises_on_a_pair_with_no_percentage(
+    pair: dict[str, int] | None,
+) -> None:
+    with pytest.raises(ValueError, match=r"score|quiz|questions"):
+        quiz_percentage_of(pair)
+
+
+def test_quiz_percentage_of_rounds_the_share_of_the_maximum() -> None:
+    assert quiz_percentage_of({"score": 2, "max_score": 3}) == 67

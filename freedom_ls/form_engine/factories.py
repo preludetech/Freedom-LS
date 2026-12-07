@@ -6,6 +6,7 @@ from unittest import mock
 import factory
 
 from django.core.files.base import ContentFile
+from django.utils import timezone
 from django.utils.text import slugify
 
 from freedom_ls.accounts.factories import UserFactory
@@ -19,6 +20,7 @@ from freedom_ls.form_engine.models import (
     FormProgress,
     FormQuestion,
     FormStrategy,
+    MarkModeration,
     QuestionAnswer,
     QuestionAnswerFile,
     QuestionOption,
@@ -109,6 +111,28 @@ class FormDeclarationFactory(SiteAwareFactory):
     form_progress = factory.SubFactory(FormProgressFactory)
     declaration_text = "I declare that I am completing this quiz myself."
     typed_name = factory.Sequence(lambda n: f"Learner Name {n}")
+
+
+class MarkModerationFactory(SiteAwareFactory):
+    """Factory for creating MarkModeration instances."""
+
+    class Meta:
+        model = MarkModeration
+
+    form_progress = factory.SubFactory(
+        FormProgressFactory,
+        form__strategy=FormStrategy.QUIZ,
+        completed_time=factory.LazyFunction(timezone.now),
+    )
+    question = factory.SubFactory(
+        FormQuestionFactory,
+        form_page__form=factory.SelfAttribute("...form_progress.form"),
+    )
+    awarded = True
+    system_mark = False
+    moderator = factory.SubFactory(UserFactory)
+    moderator_label = factory.LazyAttribute(lambda o: o.moderator.display_name)
+    reason = "The marker overlooked a correct answer."
 
 
 class QuestionAnswerFactory(SiteAwareFactory):

@@ -11,6 +11,7 @@ from freedom_ls.form_engine.factories import (
     FormPageFactory,
     FormProgressFactory,
     FormQuestionFactory,
+    MarkModerationFactory,
     QuestionAnswerFactory,
     QuestionOptionFactory,
 )
@@ -23,7 +24,12 @@ from freedom_ls.form_engine.models import (
     QuestionAnswer,
     QuestionOption,
 )
-from freedom_ls.form_engine.scoring import evaluate_quiz_answers
+from freedom_ls.form_engine.scoring import (
+    effective_mark,
+    evaluate_quiz_answers,
+    moderated_scores_for,
+    question_system_verdict,
+)
 
 # Tests for the bulk correctness helper.
 #
@@ -1001,3 +1007,110 @@ def test_evaluate_quiz_answers_scores_each_pair_on_the_options_it_was_offered(
         (served_attempt, question.id): True,
         (unserved_attempt, question.id): False,
     }
+
+
+def _quiz_question(
+    *, correct: list[bool | None]
+) -> tuple[FormQuestion, list[QuestionOption]]:
+    question: FormQuestion = FormQuestionFactory(type="checkboxes")
+    options: list[QuestionOption] = [
+        QuestionOptionFactory(question=question, correct=flag, order=index)
+        for index, flag in enumerate(correct)
+    ]
+    return question, options
+
+
+@pytest.mark.django_db
+class TestQuestionSystemVerdict:
+    def _path(self, question: FormQuestion):
+        progress = FormProgressFactory(form=question.form_page.form)
+        return progress, sitting_path(progress, {})
+
+    def test_the_exact_correct_selection_is_correct(
+        self, mock_site_context: object
+    ) -> None:
+        question, (right, _wrong) = _quiz_question(correct=[True, False])
+        progress, path = self._path(question)
+        answer: QuestionAnswer = QuestionAnswerFactory(
+            form_progress=progress, question=question
+        )
+        answer.selected_options.add(right)
+
+        verdict = question_system_verdict(question, {question.id: answer}, path)
+
+        assert verdict == "correct"
+
+    def test_an_unanswered_question_is_incorrect(
+        self, mock_site_context: object
+    ) -> None:
+        question, _options = _quiz_question(correct=[True, False])
+        _progress, path = self._path(question)
+
+        assert question_system_verdict(question, {}, path) == "incorrect"
+
+    def test_a_question_with_no_correct_option_is_not_marked(
+        self, mock_site_context: object
+    ) -> None:
+        question, _options = _quiz_question(correct=[None, None])
+        _progress, path = self._path(question)
+
+        assert question_system_verdict(question, {}, path) == "not_marked"
+
+
+@pytest.mark.parametrize(
+    ("system_correct", "awarded", "expected"),
+    [(False, True, True), (True, False, False), (False, False, False)],
+    ids=["awarded", "removed", "back-to-system"],
+)
+@pytest.mark.django_db
+def test_effective_mark_is_the_current_moderation_when_there_is_one(
+    mock_site_context: object, system_correct: bool, awarded: bool, expected: bool
+) -> None:
+    current = MarkModerationFactory.build(awarded=awarded, system_mark=system_correct)
+
+    assert effective_mark(system_correct, current) is expected
+
+
+def test_effective_mark_is_the_system_mark_without_a_moderation() -> None:
+    assert effective_mark(True, None) is True
+    assert effective_mark(False, None) is False
+
+
+class TestModeratedScoresFor:
+    SCORES = {"score": 6, "max_score": 10}
+
+    def _row(self, *, awarded: bool, system_mark: bool):
+        return MarkModerationFactory.build(awarded=awarded, system_mark=system_mark)
+
+    def test_an_awarded_mark_adds_one(self) -> None:
+        rows = [self._row(awarded=True, system_mark=False)]
+
+        assert moderated_scores_for(self.SCORES, rows) == {
+            "score": 7,
+            "max_score": 10,
+        }
+
+    def test_a_removed_mark_takes_one_off(self) -> None:
+        rows = [self._row(awarded=False, system_mark=True)]
+
+        assert moderated_scores_for(self.SCORES, rows) == {
+            "score": 5,
+            "max_score": 10,
+        }
+
+    def test_a_mark_set_back_to_the_system_mark_changes_nothing(self) -> None:
+        rows = [self._row(awarded=False, system_mark=False)]
+
+        assert moderated_scores_for(self.SCORES, rows) == self.SCORES
+
+    def test_several_questions_add_up(self) -> None:
+        rows = [
+            self._row(awarded=True, system_mark=False),
+            self._row(awarded=True, system_mark=False),
+            self._row(awarded=False, system_mark=True),
+        ]
+
+        assert moderated_scores_for(self.SCORES, rows)["score"] == 7
+
+    def test_no_moderations_give_a_pair_equal_to_the_scores(self) -> None:
+        assert moderated_scores_for(self.SCORES, []) == self.SCORES

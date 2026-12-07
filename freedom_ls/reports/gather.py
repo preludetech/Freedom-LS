@@ -36,6 +36,7 @@ from freedom_ls.learner_management.models import (
     RunStartReason,
 )
 from freedom_ls.learner_management.queries import run_numbers
+from freedom_ls.learner_progress.attempt_numbers import attempt_numbers
 from freedom_ls.learner_progress.attempts import (
     AttemptDecision,
     AttemptRefusal,
@@ -61,7 +62,6 @@ from freedom_ls.reports.indexes import (
     build_course_catalogue,
     build_question_index,
     build_sat_questions,
-    completed_sitting_ids_of,
     index_distractors,
     load_cohort,
     load_distractor_rows,
@@ -408,28 +408,16 @@ def score_attempt(
     max_score: int | None = None
     percentage: int | None = None
     passed: bool | None = None
-    if fp.completed_time and fp.scores:
+    effective = fp.effective_scores()
+    if fp.completed_time and effective:
         try:
-            score = fp.scores.get("score")
-            max_score = fp.scores.get("max_score")
+            score = effective.get("score")
+            max_score = effective.get("max_score")
             percentage = fp.quiz_percentage()
             passed = fp.passed() if form.quiz_pass_percentage is not None else None
         except ValueError:
             percentage = passed = None
     return score, max_score, percentage, passed
-
-
-def attempt_numbers(chronological_ids: Sequence[UUID]) -> dict[UUID, int]:
-    """Each sitting's attempt number: its 1-based place among the completed
-    sittings of one form under one course progress record, given oldest
-    first."""
-    return {pk: number for number, pk in enumerate(chronological_ids, start=1)}
-
-
-def attempt_number_of(sitting: FormProgress) -> int | None:
-    """The number the Courses tab shows for this sitting, or None when it
-    has no course form attempt or is not completed."""
-    return attempt_numbers(completed_sitting_ids_of(sitting)).get(sitting.pk)
 
 
 def _attempt_status(

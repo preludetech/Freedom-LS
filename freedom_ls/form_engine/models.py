@@ -858,6 +858,31 @@ TIME_UP_LEAD = timedelta(seconds=5)
 EXPIRY_GRACE = timedelta(seconds=10)
 
 
+def quiz_percentage_of(pair: Mapping | None) -> int:
+    """The percentage a `{"score", "max_score"}` pair stands for.
+
+    Raises ValueError for a pair with no percentage to read.
+    """
+    if not pair:
+        raise ValueError("Need to score the quiz before calling this method")
+    # An attempt whose scores were written under another strategy — a form
+    # switched to QUIZ after it was sat, or a row written by hand — carries
+    # no quiz score to read. ValueError, not the natural KeyError, because
+    # that is what every caller's guard already catches.
+    if "score" not in pair or "max_score" not in pair:
+        raise ValueError("This attempt was not scored as a quiz")
+
+    score: int = pair["score"]
+    max_score: int = pair["max_score"]
+    # A quiz whose questions were added after a learner sat it scores
+    # max_score 0. ValueError, not the natural ZeroDivisionError, because
+    # that is what every caller's guard already catches.
+    if not max_score:
+        raise ValueError("A quiz with no questions has no percentage to report")
+
+    return round((score / max_score) * 100)
+
+
 class FormProgress(SiteAwareModel):
     """Tracks a learner's progress through a form.
 
@@ -882,6 +907,14 @@ class FormProgress(SiteAwareModel):
     completed_time = models.DateTimeField(blank=True, null=True)
     scores = models.JSONField(
         blank=True, null=True, help_text="Calculated scores by category"
+    )
+    moderated_scores = models.JSONField(
+        blank=True,
+        null=True,
+        help_text=_(
+            "The effective quiz score once any mark has been moderated; "
+            "written only by the mark moderation service."
+        ),
     )
     # A page with only optional questions leaves no answer rows behind, so the
     # answers alone cannot say how far a sitting got. The page itself, not its
@@ -937,31 +970,34 @@ class FormProgress(SiteAwareModel):
 
     class Meta:
         verbose_name_plural = "Form progress records"
+        permissions = [("moderate_quiz_marks", "Can moderate quiz marks")]
 
     def __str__(self):
         return f"{self.user or 'Anonymous'} - {self.form.title}"
 
+    def effective_scores(self) -> dict | None:
+        """The moderated pair once any mark moderation exists, else the system pair."""
+        return (
+            self.moderated_scores if self.moderated_scores is not None else self.scores
+        )
+
+    @property
+    def is_moderated(self) -> bool:
+        return self.moderated_scores is not None
+
+    def current_mark_moderations(self) -> dict[UUID, MarkModeration]:
+        """The latest mark moderation per question, in one query."""
+        latest = (
+            MarkModeration.objects.filter(form_progress=self)
+            .order_by("question_id", "-created_at")
+            .distinct("question_id")
+        )
+        return {moderation.question_id: moderation for moderation in latest}
+
     def quiz_percentage(self) -> int:
         if self.form.strategy != FormStrategy.QUIZ:
             raise ValueError("This method should only work for quiz models")
-        if not self.scores:
-            raise ValueError("Need to score the quiz before calling this method")
-        # An attempt whose scores were written under another strategy — a form
-        # switched to QUIZ after it was sat, or a row written by hand — carries
-        # no quiz score to read. ValueError, not the natural KeyError, because
-        # that is what every caller's guard already catches.
-        if "score" not in self.scores or "max_score" not in self.scores:
-            raise ValueError("This attempt was not scored as a quiz")
-
-        score: int = self.scores["score"]
-        max_score: int = self.scores["max_score"]
-        # A quiz whose questions were added after a learner sat it scores
-        # max_score 0. ValueError, not the natural ZeroDivisionError, because
-        # that is what every caller's guard already catches.
-        if not max_score:
-            raise ValueError("A quiz with no questions has no percentage to report")
-
-        return round((score / max_score) * 100)
+        return quiz_percentage_of(self.effective_scores())
 
     def passed(self) -> bool:
         if self.form.quiz_pass_percentage is None:
@@ -1583,6 +1619,67 @@ class FormDeclaration(SiteAwareModel):
 
     def __str__(self) -> str:
         return f"{self.typed_name} - {self.form_progress}"
+
+
+_MARK_MODERATION_APPEND_ONLY_MESSAGE = (
+    "MarkModeration is append-only: a mark moderation cannot be changed"
+)
+
+#: Equal to the audit log's reason limit; form_engine has no runtime edge to
+#: audit_log, so the value is repeated and a test pins the two together.
+MARK_MODERATION_REASON_LENGTH = 500
+
+
+class MarkModerationQuerySet(models.QuerySet["MarkModeration"]):
+    """`delete()` stays so the cascade from the form progress works; every call
+    that would change a stored row raises."""
+
+    def update(self, **kwargs: object) -> int:
+        raise ValueError(_MARK_MODERATION_APPEND_ONLY_MESSAGE)
+
+    def bulk_update(self, *args: object, **kwargs: object) -> int:
+        raise ValueError(_MARK_MODERATION_APPEND_ONLY_MESSAGE)
+
+
+class MarkModeration(SiteAwareModel):
+    """One change to one question's mark in one sitting.
+
+    The latest row per (sitting, question) is the current one; earlier rows are
+    history. Reversing a change is a new row back to the system mark.
+    """
+
+    form_progress = models.ForeignKey(
+        FormProgress, on_delete=models.CASCADE, related_name="mark_moderations"
+    )
+    question = models.ForeignKey(FormQuestion, on_delete=models.PROTECT)
+    # True is one point, False none.
+    awarded = models.BooleanField()
+    # The system mark when this row was written, so the row says what it changed.
+    system_mark = models.BooleanField()
+    moderator = models.ForeignKey(
+        User, on_delete=models.SET_NULL, null=True, related_name="+"
+    )
+    # Stored at write time so the record still names the moderator after the
+    # account is gone.
+    moderator_label = models.CharField(max_length=255)
+    reason = models.CharField(max_length=MARK_MODERATION_REASON_LENGTH)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    objects = SiteAwareManager.from_queryset(MarkModerationQuerySet)()
+
+    class Meta:
+        ordering = ["-created_at"]
+        indexes = [models.Index(fields=["form_progress", "question", "-created_at"])]
+
+    def save(self, *args: object, **kwargs: object) -> None:
+        # The UUID pk is set before the first save, so `_state.adding` is what
+        # tells a first save from a second.
+        if self.pk is not None and self._state.adding is False:
+            raise ValueError(_MARK_MODERATION_APPEND_ONLY_MESSAGE)
+        super().save(*args, **kwargs)
+
+    def __str__(self) -> str:
+        return f"{self.form_progress} - {self.question}"
 
 
 class QuestionAnswer(SiteAwareModel, TimestampedModel):

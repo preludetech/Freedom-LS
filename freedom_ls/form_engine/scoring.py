@@ -1,11 +1,14 @@
 from __future__ import annotations
 
 from collections.abc import Iterable, Mapping
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Literal
 from uuid import UUID
 
 if TYPE_CHECKING:
-    from .models import QuestionOption
+    from .conditions import SittingPath
+    from .models import FormQuestion, MarkModeration, QuestionAnswer, QuestionOption
+
+QuestionVerdict = Literal["correct", "incorrect", "not_marked"]
 
 
 def is_quiz_answer_correct(
@@ -37,4 +40,49 @@ def evaluate_quiz_answers(
             options_by_pair.get((form_progress_id, question_id), []),
         )
         for form_progress_id, question_id, selected_option_ids in answer_rows
+    }
+
+
+def question_system_verdict(
+    question: FormQuestion,
+    answers: Mapping[UUID, QuestionAnswer],
+    path: SittingPath,
+) -> QuestionVerdict:
+    """How the sitting's answer to `question` is marked by the system today.
+
+    Judged against the options the recomputed score uses, so the verdict agrees
+    with what `stored_score_outdated` compares against: an option added since
+    the sitting counts, and a retired option it was never served does not.
+    A question with no correct option is "not_marked". Reads only the
+    prefetched answers and options.
+    """
+    # Local import: models imports this module.
+    from .models import marking_options
+
+    options = marking_options(question, path)
+    answer = answers.get(question.id)
+    selected_ids = (
+        {option.id for option in answer.selected_options.all()} if answer else set()
+    )
+    if not any(option.correct is True for option in options):
+        return "not_marked"
+    if is_quiz_answer_correct(selected_ids, options):
+        return "correct"
+    return "incorrect"
+
+
+def effective_mark(system_correct: bool, current: MarkModeration | None) -> bool:
+    """The mark a question carries: the current mark moderation's, else the system's."""
+    return current.awarded if current is not None else system_correct
+
+
+def moderated_scores_for(
+    scores: Mapping[str, int], moderations: Iterable[MarkModeration]
+) -> dict[str, int]:
+    """The effective pair: `scores` adjusted by each question's current mark
+    moderation. A question moderated back to its system mark adds nothing."""
+    return {
+        "score": scores["score"]
+        + sum(int(m.awarded) - int(m.system_mark) for m in moderations),
+        "max_score": scores["max_score"],
     }

@@ -81,7 +81,6 @@ from freedom_ls.reports.indexes import (
     build_course_catalogue,
     build_question_index,
     build_sat_questions,
-    completed_sitting_ids_of,
     index_distractors,
     learner_sort_key,
     load_active_memberships,
@@ -732,7 +731,6 @@ class TestLoadFormProgressRows:
         )
 
         assert [row.id for row in rows] == by_pk[::-1]
-        assert completed_sitting_ids_of(sittings[0]) == by_pk
 
     def test_an_incomplete_sitting_sorts_after_every_completed_one(
         self, mock_site_context

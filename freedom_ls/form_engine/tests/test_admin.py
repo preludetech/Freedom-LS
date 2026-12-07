@@ -848,3 +848,14 @@ def test_the_answer_changelists_load_with_the_form_filter_and_a_search(
     response = staff_client.get(_answer_url(model_name, "changelist"), params)
 
     assert response.status_code == 200
+
+
+@pytest.mark.django_db
+def test_the_moderated_scores_are_read_only_on_the_change_page(
+    staff_client: Client,
+) -> None:
+    progress = FormProgressFactory(moderated_scores={"score": 1, "max_score": 2})
+
+    response = staff_client.get(reverse(CHANGE_URL_NAME, args=[progress.pk]))
+
+    assert "moderated_scores" in response.context["adminform"].readonly_fields

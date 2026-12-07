@@ -8,7 +8,7 @@ from __future__ import annotations
 
 from collections.abc import Collection, Mapping, Sequence
 from dataclasses import dataclass
-from typing import Literal, cast
+from typing import cast
 from uuid import UUID
 
 from panel_framework.lazy_panels import LazyBodyPanel
@@ -51,24 +51,23 @@ from freedom_ls.form_engine.models import (
     FormQuestion,
     FormStrategy,
     QuestionAnswer,
-    marking_options,
 )
 from freedom_ls.form_engine.queries import format_quiz_time_limit, stored_score_outdated
-from freedom_ls.form_engine.scoring import is_quiz_answer_correct
+from freedom_ls.form_engine.scoring import QuestionVerdict, question_system_verdict
 from freedom_ls.learner_management.capabilities import record_question_view
 from freedom_ls.learner_management.models import Learner
 from freedom_ls.learner_management.queries import learners_visible_to
+from freedom_ls.learner_progress.attempt_numbers import attempt_number_of
 from freedom_ls.learner_progress.attempts import attempt_decision
 from freedom_ls.learner_progress.models import CourseFormAttempt, CourseProgress
 from freedom_ls.learner_progress.queries import (
     LearnerRegistrationProgress,
     is_earlier_run,
 )
-from freedom_ls.reports.gather import attempt_number_of, score_attempt
+from freedom_ls.reports.gather import score_attempt
 
 __all__ = [
     "QuestionMark",
-    "QuestionVerdict",
     "QuizAttemptConfig",
     "QuizAttemptFacts",
     "QuizAttemptInstanceView",
@@ -278,9 +277,6 @@ class QuizAttemptSummaryPanel(InstanceDetailsPanel):
         return rows
 
 
-QuestionVerdict = Literal["correct", "incorrect", "not_marked"]
-
-
 @dataclass(frozen=True)
 class QuestionMark:
     verdict: QuestionVerdict
@@ -298,7 +294,6 @@ def _mark(
     Judged against the options the recomputed score uses, so the mark agrees
     with what `stored_score_outdated` compares against: an option added since
     the sitting counts, and a retired option it was never served does not."""
-    options = marking_options(question, path)
     answer = answers.get(question.id)
     selected_ids = (
         {option.id for option in answer.selected_options.all()} if answer else set()
@@ -306,12 +301,7 @@ def _mark(
     answered = answer is not None and bool(
         selected_ids or answer.text_answer or hasattr(answer, "answer_file")
     )
-    if not any(option.correct is True for option in options):
-        verdict: QuestionVerdict = "not_marked"
-    elif is_quiz_answer_correct(selected_ids, options):
-        verdict = "correct"
-    else:
-        verdict = "incorrect"
+    verdict = question_system_verdict(question, answers, path)
     return QuestionMark(verdict=verdict, answered=answered)
 
 

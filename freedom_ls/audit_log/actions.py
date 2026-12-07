@@ -67,6 +67,21 @@ def _describe_question_view(entry: AuditLogEntry) -> str:
     return ": ".join(part for part in (surface, titles) if part)
 
 
+def _mark_word(value: object) -> str:
+    return "correct" if value else "incorrect"
+
+
+def _describe_mark_moderation(entry: AuditLogEntry) -> str:
+    """The question, its new mark and the system mark it departs from."""
+    details = entry.details
+    return (
+        f"Question {details.get('question_number')} of {details.get('form_title')}, "
+        f"attempt {details.get('attempt_number')}: "
+        f"marked {_mark_word(details.get('new_mark'))} "
+        f"(system: {_mark_word(details.get('system_mark'))})"
+    )
+
+
 _ADDED_OUTCOMES = {
     "created": "Account created and setup email sent",
     "joined": "Joined the organisation",
@@ -310,6 +325,12 @@ FLS_AUDIT_ACTIONS: tuple[AuditAction, ...] = (
     AuditAction("import.committed", "Import committed", _describe_run_summary),
     AuditAction("conversation.viewed", "Conversation viewed"),
     AuditAction("question.viewed", "Question detail viewed", _describe_question_view),
+    AuditAction(
+        "mark.moderated",
+        "Quiz mark moderated",
+        _describe_mark_moderation,
+        group="Other",
+    ),
     AuditAction("api_key.issued", "API key issued"),
     AuditAction("api_key.revoked", "API key revoked"),
     AuditAction("audit_log.exported", "Audit log exported", _describe_export),

@@ -3149,7 +3149,7 @@ def course_form_complete(request, course_slug, index):
         "form": form,
         "form_progress": form_progress,
         "show_scores": True,
-        "scores": form_progress.scores,
+        "scores": form_progress.effective_scores(),
         "incorrect_answers": incorrect_answers,
         "stored_score_outdated": score_outdated,
         "quiz_verdict": quiz_verdict,

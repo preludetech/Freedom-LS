@@ -269,3 +269,27 @@ def test_question_viewed_describes_its_surface_and_form_titles(
     entry = AuditLogEntryFactory.build(action="question.viewed", details=details)
 
     assert get_audit_action("question.viewed").describe(entry) == expected
+
+
+def test_mark_moderated_is_registered_under_other() -> None:
+    action = get_audit_action("mark.moderated")
+
+    assert (action.label, action.group) == ("Quiz mark moderated", "Other")
+
+
+@pytest.mark.django_db
+def test_mark_moderated_describes_the_question_and_both_marks() -> None:
+    entry = AuditLogEntryFactory.build(
+        action="mark.moderated",
+        details={
+            "question_number": 3,
+            "form_title": "Quiz X",
+            "attempt_number": 2,
+            "new_mark": True,
+            "system_mark": False,
+        },
+    )
+
+    assert get_audit_action("mark.moderated").describe(entry) == (
+        "Question 3 of Quiz X, attempt 2: marked correct (system: incorrect)"
+    )

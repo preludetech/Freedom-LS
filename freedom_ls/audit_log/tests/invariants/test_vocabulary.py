@@ -22,6 +22,7 @@ NOUNS = frozenset(
         "course",
         "deadline",
         "question",
+        "mark",
         "bulk_action",
         "import",
         "conversation",
@@ -56,6 +57,7 @@ VERBS = frozenset(
         "exported",
         "approved",
         "rejected",
+        "moderated",
     }
 )
 

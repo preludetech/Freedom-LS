@@ -27,7 +27,6 @@ from freedom_ls.content_engine.models import Course, Topic
 from freedom_ls.form_engine.factories import (
     FormFactory,
     FormPageFactory,
-    FormProgressFactory,
     FormQuestionFactory,
     QuestionAnswerFactory,
     QuestionOptionFactory,
@@ -93,7 +92,6 @@ from freedom_ls.reports.gather import (
     _unique_abbreviations,
     _wordmark_size_class,
     active_registrations,
-    attempt_number_of,
     build_confusion_block,
     build_progress_data,
     cohort_figures,
@@ -1989,6 +1987,17 @@ class TestScoreAttempt:
 
         assert score_attempt(attempt, quiz) == (3, 4, 75, True)
 
+    def test_a_moderated_sitting_reports_the_moderated_score_and_verdict(self) -> None:
+        quiz = a_quiz(pass_percentage=50)
+        attempt = an_attempt(
+            quiz,
+            completed_time=JAN_1,
+            scores={"score": 1, "max_score": 4},
+            moderated_scores={"score": 3, "max_score": 4},
+        )
+
+        assert score_attempt(attempt, quiz) == (3, 4, 75, True)
+
     def test_a_failing_sitting_reports_a_false_verdict(self) -> None:
         quiz = a_quiz(pass_percentage=80)
         attempt = an_attempt(
@@ -3403,27 +3412,7 @@ class TestGatherLearnerCourseDetails:
 
 
 @pytest.mark.django_db
-class TestAttemptNumberOf:
-    @pytest.mark.parametrize(
-        ("sitting_index", "expected"),
-        [(0, 1), (1, 2), (2, 3), (3, None)],
-        ids=["first", "second", "third", "in-progress"],
-    )
-    def test_a_sitting_is_numbered_by_its_place_among_the_completed_ones(
-        self, mock_site_context: Site, sitting_index: int, expected: int | None
-    ) -> None:
-        course, _topic, quiz = _quiz_course()
-        _registration, record = _cohort_member(course)
-        now = timezone.now()
-        sittings = [
-            form_progress(record, quiz, completed_time=now - timedelta(days=3)),
-            form_progress(record, quiz, completed_time=now - timedelta(days=2)),
-            form_progress(record, quiz, completed_time=now - timedelta(days=1)),
-            form_progress(record, quiz, completed_time=None),
-        ]
-
-        assert attempt_number_of(sittings[sitting_index]) == expected
-
+class TestCoursesTabAttemptNumbers:
     def test_the_courses_tab_rows_are_numbered_one_two_three(
         self, mock_site_context: Site
     ) -> None:
@@ -3440,14 +3429,6 @@ class TestAttemptNumberOf:
 
         (result,) = detail.quiz_results
         assert [a.attempt_number for a in result.attempts] == [1, 2, 3]
-
-    def test_a_sitting_with_no_course_form_attempt_has_no_number(
-        self, mock_site_context: Site
-    ) -> None:
-        quiz = FormFactory(strategy=FormStrategy.QUIZ)
-        sitting = FormProgressFactory(form=quiz, completed_time=timezone.now())
-
-        assert attempt_number_of(sitting) is None
 
 
 def _course_with_a_topic_and_quiz_each_to_retire() -> tuple[

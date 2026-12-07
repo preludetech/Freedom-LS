@@ -1040,7 +1040,7 @@ def test_course_form_complete_renders_incorrect_checkbox_answer_with_every_selec
     assert b'data-testid="incorrect-answers-section"' in response.content
 
 
-def _completed_quiz_results_page(client, *, score, max_score):
+def _completed_quiz_results_page(client, *, score, max_score, moderated_scores=None):
     """Complete a quiz that HAS a pass mark of 70% and return the results page."""
     user = UserFactory()
     form = _make_quiz_form()
@@ -1052,6 +1052,7 @@ def _completed_quiz_results_page(client, *, score, max_score):
         form,
         completed_time=timezone.now(),
         scores={"score": score, "max_score": max_score},
+        moderated_scores=moderated_scores,
     )
     client.force_login(user)
     return client.get(
@@ -5500,3 +5501,19 @@ def test_results_page_query_count_has_the_same_bound_for_two_and_six_questions(
         six_response = client.get(_results_url(six))
 
     assert (two_response.status_code, six_response.status_code) == (200, 200)
+
+
+@pytest.mark.django_db
+def test_results_page_shows_the_moderated_score_and_its_verdict(
+    mock_site_context, client
+):
+    response = _completed_quiz_results_page(
+        client,
+        score=1,
+        max_score=2,
+        moderated_scores={"score": 2, "max_score": 2},
+    )
+
+    assert response.context["scores"] == {"score": 2, "max_score": 2}
+    assert response.context["percentage"] == 100
+    assert response.context["quiz_verdict"] == "passed"
