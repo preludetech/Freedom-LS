@@ -1846,9 +1846,14 @@ def record_presence_interaction(
     if course_progress is None or (rule is None and not recording):
         return JsonResponse({"seconds_left": None, "learning_seconds_left": None})
     snapshot = (course_progress, collection_item, rule)
-    record_interaction(
-        user, now, snapshot, skip_within=PING_WRITE_GAP, credit=recording
-    )
+    # A check asks how much learning time is left without being an interaction:
+    # the page sends one when its count reaches zero, and a learner who has gone
+    # idle must not be credited a new window for it.
+    checking = "check" in request.GET
+    if not checking:
+        record_interaction(
+            user, now, snapshot, skip_within=PING_WRITE_GAP, credit=recording
+        )
     learning_seconds_left = (
         completion_seconds_left(course, course_progress, collection_item)
         if recording
@@ -1857,9 +1862,9 @@ def record_presence_interaction(
     if (
         learning_seconds_left is not None
         and record is not None
-        and now - record.last_interaction_at < PING_WRITE_GAP
+        and (checking or now - record.last_interaction_at < PING_WRITE_GAP)
     ):
-        # The write was skipped, so the stored total leaves out the gap since the
+        # Nothing was written, so the stored total leaves out the gap since the
         # stamp. The Next gate credits it, so the countdown counts it too.
         learning_seconds_left = max(
             0, learning_seconds_left - uncredited_seconds(record, now, snapshot)

@@ -780,9 +780,10 @@ document.addEventListener("alpine:init", () => {
             }
             this._refreshLearningTexts();
             // The server decides, so a count that reaches zero asks it once.
+            // The ask is a check, not an interaction, so it opens no new window.
             if (this._learningLeft <= 0 && !this._learningConfirming) {
                 this._learningConfirming = true;
-                this._ping();
+                this._ping(true);
             }
         },
         _refreshLearningTexts() {
@@ -974,8 +975,8 @@ document.addEventListener("alpine:init", () => {
                 }
             }, this._windowMs);
         },
-        _ping() {
-            postJson(this._pingUrl)
+        _ping(check = false) {
+            postJson(check ? `${this._pingUrl}?check=1` : this._pingUrl)
                 .then((response) => response.json())
                 .then((body) => {
                     if (body.redirect) {

@@ -348,6 +348,26 @@ def test_a_skipped_ping_reports_the_time_left_less_the_uncredited_gap(
 
 
 @pytest.mark.django_db
+def test_a_check_when_the_count_reaches_zero_is_not_an_interaction(
+    mock_site_context,
+) -> None:
+    course, _, _, _, row, client = _recording_setup()
+    with time_machine.travel(NOW, tick=False):
+        client.post(_url(course))
+
+    with time_machine.travel(NOW + timedelta(seconds=120), tick=False):
+        check = client.post(f"{_url(course)}?check=1")
+
+    with time_machine.travel(NOW + timedelta(seconds=400), tick=False):
+        client.post(_url(course))
+
+    row.refresh_from_db()
+    assert check.json()["learning_seconds_left"] == 480
+    # An idle learner earns one capped gap, not a second window opened by the check.
+    assert row.learning_seconds == 150
+
+
+@pytest.mark.django_db
 def test_a_ping_on_a_non_recording_page_reports_both_null(mock_site_context) -> None:
     course, *_, client = _setup()
 
