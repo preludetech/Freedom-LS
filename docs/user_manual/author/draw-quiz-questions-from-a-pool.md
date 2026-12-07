@@ -67,7 +67,7 @@ slightly larger than the draw repeats most questions.
 | Name | Type | Description |
 | --- | --- | --- |
 | `draw` | Whole number | How many units of the page each attempt gets |
-| `shuffle_questions` | Yes or no | A quiz setting. Puts the questions on each page in a new order |
+| `shuffle_questions` | `true` or `false` | A quiz setting. Puts the questions on each page in a new order |
 
 The draw comes first, then any shuffle. See [How to shuffle a quiz](shuffle-a-quiz.md).
 

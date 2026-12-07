@@ -34,19 +34,19 @@ unless you set it to `true`, and each works on its own, so you can use any mix. 
 
 | Name | Type | Description | Required | Examples |
 | --- | --- | --- | --- | --- |
-| `shuffle_pages` | Yes or no | A quiz setting. Puts the quiz's pages in a new order. Use it when any page can come first. Left out, pages keep the order you wrote | No | `true` |
-| `shuffle_questions` | Yes or no | A quiz setting. Puts the questions and text blocks on each page in a new order. A question never moves to another page. Left out, they keep the order you wrote | No | `true` |
-| `shuffle_options` | Yes or no | A quiz setting. Puts the answer options of each question in a new order. Left out, options keep the order you wrote | No | `true` |
-| `locked` | Yes or no | A setting of one answer option. Keeps that option where you wrote it while the others move. Use it for "All of the above" and "None of these". Left out, the option moves | No | `true` |
+| `shuffle_pages` | `true` or `false` | A quiz setting. Puts the quiz's pages in a new order. Use it when any page can come first. Left out, pages keep the order you wrote | No | `true` |
+| `shuffle_questions` | `true` or `false` | A quiz setting. Puts the questions and text blocks on each page in a new order. A question never moves to another page. Left out, they keep the order you wrote | No | `true` |
+| `shuffle_options` | `true` or `false` | A quiz setting. Puts the answer options of each question in a new order. Left out, options keep the order you wrote | No | `true` |
+| `locked` | `true` or `false` | A setting of one answer option. Keeps that option where you wrote it while the others move. Use it for "All of the above" and "None of these". Left out, the option moves | No | `true` |
 | `group` | Text | A setting of one question or text block. Items on a page with the same group name stay in the order you wrote them and move as one block. Use it to keep a picture or passage with the questions about it. Left out, the item moves on its own | No | `sky-picture` |
 
 ## How the order is decided
 
 | Name | Type | Description |
 | --- | --- | --- |
-| `shuffle_pages` | Yes or no | Puts the quiz's pages in a new order |
-| `shuffle_questions` | Yes or no | Puts the questions and text blocks on each page in a new order |
-| `shuffle_options` | Yes or no | Puts the answer options of each question in a new order |
+| `shuffle_pages` | `true` or `false` | Puts the quiz's pages in a new order |
+| `shuffle_questions` | `true` or `false` | Puts the questions and text blocks on each page in a new order |
+| `shuffle_options` | `true` or `false` | Puts the answer options of each question in a new order |
 
 - The order is fixed when the learner starts the attempt. A learner who leaves and comes back
   sees the same order. A re-sit gets a new one.
@@ -65,7 +65,7 @@ unless you set it to `true`, and each works on its own, so you can use any mix. 
 
 | Name | Type | Description |
 | --- | --- | --- |
-| `locked` | Yes or no | Keeps one answer option where you wrote it while the others move |
+| `locked` | `true` or `false` | Keeps one answer option where you wrote it while the others move |
 
 A lock works only when the quiz sets `shuffle_options` to `true`. A lock keeps a position, not a
 meaning. Reword options such as "Both A and B" or "the first two", because the letters and

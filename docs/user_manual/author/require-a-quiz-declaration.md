@@ -34,7 +34,7 @@ Both are quiz settings. Surveys and other forms can't ask for a declaration.
 
 | Name | Type | Description | Required | Examples |
 | --- | --- | --- | --- | --- |
-| `requires_declaration` | Yes or no | `true` makes the learner sign before every attempt. Use it on an assessment where you need evidence that the learner said they did the attempt themselves. Left out, there is no declaration | No | `true` |
+| `requires_declaration` | `true` or `false` | `true` makes the learner sign before every attempt. Use it on an assessment where you need evidence that the learner said they did the attempt themselves. Left out, there is no declaration | No | `true` |
 | `declaration_text` | Text | The words the learner reads and signs. A blank line starts a new paragraph. Left out, the learner sees the site's default declaration | No | `I declare that I am the person named below and that the answers I give are my own work.` |
 
 ## Choosing the wording
@@ -60,7 +60,7 @@ own `declaration_text` keeps its own wording either way.
 
 | Name | Type | Description |
 | --- | --- | --- |
-| `requires_declaration` | Yes or no | `true` makes the learner sign before every attempt |
+| `requires_declaration` | `true` or `false` | `true` makes the learner sign before every attempt |
 
 - The learner signs before every attempt, a re-sit included. A learner who leaves an attempt and
   comes back to it does not sign again.

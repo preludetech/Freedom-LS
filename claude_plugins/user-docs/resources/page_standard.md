@@ -89,8 +89,11 @@ pages**.
 3. **Who this is for**: the audience's `<reader-facing name>`.
 4. `## Settings`: one table of every setting the page covers, with the columns **Name**,
    **Type**, **Description**, **Required** and **Examples**. Name is the setting as the reader
-   writes it, in code formatting. Type is plain: whole number, list of whole numbers, yes or no,
-   text. Description says what the setting does and what happens when it is left out.
+   writes it, in code formatting. Type names what the reader writes: a kind of value in plain
+   words, such as whole number, list of whole numbers or text, or, for a setting with a fixed set
+   of values, each exact value in code formatting, such as `true` or `false`, or `dashboard` or
+   `logout`. A word that paraphrases a value, such as "yes or no" for `true` or `false`, is wrong:
+   a reader who writes it gets an error. Description says what the setting does and what happens when it is left out.
 5. One section per behaviour, such as how two settings combine. Each section opens with the rows
    of the settings table it discusses, repeated, so the reader never scrolls back up.
 6. `## What is checked`: the values a setting must have to be accepted, in plain words, such as
