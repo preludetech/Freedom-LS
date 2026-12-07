@@ -1,0 +1,413 @@
+- generic [active] [ref=f6e1]:
+  - banner [ref=f6e2]:
+    - link [ref=f6e3] [cursor=pointer]:
+      - /url: /
+      - img "FirstClass" [ref=f6e4]
+      - heading "FirstClass" [level=1] [ref=f6e5]
+    - navigation [ref=f6e6]:
+      - generic [ref=f6e7]:
+        - generic [ref=f6e8]:
+          - button "Notifications, 5 new" [ref=f6e9]
+          - status:
+            - generic [ref=f6e13]: Notifications, 5 new
+            - generic [aria-hidden] [ref=f6e14]: "5"
+        - button "Open user menu for demodev@email.com" [ref=f6e16] [cursor=pointer]:
+          - generic [ref=f6e17]:
+            - generic [ref=f6e18]: Open user menu for demodev@email.com
+            - generic [aria-hidden] [ref=f6e19]: DE
+  - generic:
+    - status
+    - alert
+  - main [ref=f6e20]:
+    - generic [ref=f6e22]:
+      - dialog "Navigation" [ref=f6e23]:
+        - generic [ref=f6e25]:
+          - generic [ref=f6e26]:
+            - paragraph [ref=f6e27]: Organisation
+            - button "Switch organisation" [ref=f6e29] [cursor=pointer]:
+              - generic [aria-hidden] [ref=f6e30]: D
+              - generic "DemoDev" [ref=f6e31]
+          - navigation "Sections" [ref=f6e34]:
+            - heading "Teaching" [level=2] [ref=f6e35]
+            - list [ref=f6e36]:
+              - listitem [ref=f6e37]:
+                - link "Dashboard" [ref=f6e38] [cursor=pointer]:
+                  - /url: /educator/organisations/demodev/dashboard
+              - listitem [ref=f6e43]:
+                - link "Cohorts" [ref=f6e44] [cursor=pointer]:
+                  - /url: /educator/organisations/demodev/cohorts
+              - listitem [ref=f6e49]:
+                - link "Learners" [ref=f6e50] [cursor=pointer]:
+                  - /url: /educator/organisations/demodev/learners
+              - listitem [ref=f6e55]:
+                - link "Courses" [ref=f6e56] [cursor=pointer]:
+                  - /url: /educator/organisations/demodev/courses
+            - heading "Administration" [level=2] [ref=f6e61]
+            - list [ref=f6e62]:
+              - listitem [ref=f6e63]:
+                - link "Staff" [ref=f6e64] [cursor=pointer]:
+                  - /url: /educator/organisations/demodev/staff
+              - listitem [ref=f6e69]:
+                - link "Audit log" [ref=f6e70] [cursor=pointer]:
+                  - /url: /educator/organisations/demodev/audit-log
+          - generic [ref=f6e75]:
+            - generic [ref=f6e77]:
+              - generic [aria-hidden] [ref=f6e78]: DE
+              - generic [ref=f6e79]: demodev@email.com
+            - link "Account settings" [ref=f6e81] [cursor=pointer]:
+              - /url: /accounts/profile/
+      - generic [ref=f6e87]:
+        - generic [ref=f6e89]:
+          - heading "Learners" [level=1] [ref=f6e93]
+          - generic [ref=f6e94]:
+            - button "Add learner" [ref=f6e95] [cursor=pointer]
+            - link "Import learners" [ref=f6e96] [cursor=pointer]:
+              - /url: /educator/organisations/demodev/learners/import/
+        - generic [ref=f6e101]:
+          - generic [ref=f6e102]:
+            - generic [ref=f6e104]:
+              - generic [ref=f6e105]: Search
+              - searchbox "Search" [ref=f6e107]
+            - generic [ref=f6e108]:
+              - group [ref=f6e109]:
+                - 'generic "Status: Active, Pending" [ref=f6e110]'
+              - group [ref=f6e114]:
+                - generic "Add filter" [ref=f6e115]
+              - link "Export CSV" [ref=f6e119] [cursor=pointer]:
+                - /url: /educator/organisations/demodev/learners?learners-export=csv
+          - status [ref=f6e123]
+          - region "Learners" [ref=f6e126]:
+            - table [ref=f6e127]:
+              - caption [ref=f6e128]: Learners
+              - rowgroup [ref=f6e129]:
+                - row [ref=f6e130]:
+                  - columnheader [ref=f6e131]:
+                    - checkbox "Select all on this page" [ref=f6e132] [cursor=pointer]
+                  - columnheader [ref=f6e133]:
+                    - link "Learner" [ref=f6e134] [cursor=pointer]:
+                      - /url: /educator/organisations/demodev/learners?learners-sort=-user__first_name
+                  - columnheader "Status" [ref=f6e138]
+                  - columnheader "Cohorts" [ref=f6e139]
+                  - columnheader "Courses" [ref=f6e140]
+                  - columnheader [ref=f6e141]:
+                    - link "Last active" [ref=f6e142] [cursor=pointer]:
+                      - /url: /educator/organisations/demodev/learners?learners-sort=user__last_active
+              - rowgroup [ref=f6e146]:
+                - row [ref=f6e147]:
+                  - cell [ref=f6e148]:
+                    - checkbox "Select demodev@email.com" [ref=f6e149] [cursor=pointer]
+                  - cell [ref=f6e150]:
+                    - generic [ref=f6e151]:
+                      - link "demodev@email.com" [ref=f6e153] [cursor=pointer]:
+                        - /url: /educator/organisations/demodev/learners/8942da28-5ebf-4ad6-b5ac-df8f3fc0fc87
+                        - generic [ref=f6e154]:
+                          - generic [aria-hidden] [ref=f6e155]: D
+                          - generic [ref=f6e156]: demodev@email.com
+                      - 'link "Quick view: demodev@email.com" [ref=f6e158] [cursor=pointer]':
+                        - /url: /educator/organisations/demodev/learners/8942da28-5ebf-4ad6-b5ac-df8f3fc0fc87
+                  - cell "Active" [ref=f6e163]
+                  - cell [ref=f6e165]:
+                    - img "None" [ref=f6e166]: —
+                  - cell "Functionality Demo - minimum learning time 17 17% Functionality Demo - Reference Material 0 0% Functionality Demo - timed quiz 0 0% +2 more courses for demodev@email.com" [ref=f6e167]:
+                    - list [ref=f6e168]:
+                      - listitem [ref=f6e169]:
+                        - generic "Functionality Demo - minimum learning time" [ref=f6e171]
+                        - generic [ref=f6e172]:
+                          - progressbar "Functionality Demo - minimum learning time progress" [ref=f6e173]: 17%
+                          - generic [ref=f6e174]: 17%
+                      - listitem [ref=f6e175]:
+                        - generic "Functionality Demo - Reference Material" [ref=f6e177]
+                        - generic [ref=f6e178]:
+                          - progressbar "Functionality Demo - Reference Material progress" [ref=f6e179]: 0%
+                          - generic [ref=f6e180]: 0%
+                      - listitem [ref=f6e181]:
+                        - generic "Functionality Demo - timed quiz" [ref=f6e183]
+                        - generic [ref=f6e184]:
+                          - progressbar "Functionality Demo - timed quiz progress" [ref=f6e185]: 0%
+                          - generic [ref=f6e186]: 0%
+                    - link "+2 more courses for demodev@email.com" [ref=f6e187] [cursor=pointer]:
+                      - /url: /educator/organisations/demodev/learners/8942da28-5ebf-4ad6-b5ac-df8f3fc0fc87/__tabs/courses
+                      - text: +2 more
+                  - cell [ref=f6e188]:
+                    - time [ref=f6e189]: 6 Dec 2026
+                - row [ref=f6e190]:
+                  - cell [ref=f6e191]:
+                    - checkbox "Select demodev_s1" [ref=f6e192] [cursor=pointer]
+                  - cell [ref=f6e193]:
+                    - generic [ref=f6e194]:
+                      - link "demodev_s1 demodev_s1@email.com" [ref=f6e196] [cursor=pointer]:
+                        - /url: /educator/organisations/demodev/learners/4a0d5607-3461-4828-ac59-fc4e426ce17b
+                        - generic [ref=f6e197]:
+                          - generic [aria-hidden] [ref=f6e198]: D
+                          - generic [ref=f6e199]:
+                            - generic [ref=f6e200]: demodev_s1
+                            - generic [ref=f6e201]: demodev_s1@email.com
+                      - 'link "Quick view: demodev_s1" [ref=f6e202] [cursor=pointer]':
+                        - /url: /educator/organisations/demodev/learners/4a0d5607-3461-4828-ac59-fc4e426ce17b
+                  - cell "Active" [ref=f6e207]
+                  - cell [ref=f6e209]:
+                    - link "Cohort 2025.03.04" [ref=f6e210] [cursor=pointer]:
+                      - /url: /educator/organisations/demodev/cohorts/ead8d9bc-e833-4a93-a4d9-d684ef8af9c0
+                  - cell [ref=f6e211]:
+                    - img "None" [ref=f6e212]: —
+                  - cell "Never" [ref=f6e213]
+                - row [ref=f6e214]:
+                  - cell [ref=f6e215]:
+                    - checkbox "Select demodev_s10" [ref=f6e216] [cursor=pointer]
+                  - cell [ref=f6e217]:
+                    - generic [ref=f6e218]:
+                      - link "demodev_s10 demodev_s10@email.com" [ref=f6e220] [cursor=pointer]:
+                        - /url: /educator/organisations/demodev/learners/6d45296d-40b0-4cbe-9602-a1c4bb2b99cc
+                        - generic [ref=f6e221]:
+                          - generic [aria-hidden] [ref=f6e222]: D
+                          - generic [ref=f6e223]:
+                            - generic [ref=f6e224]: demodev_s10
+                            - generic [ref=f6e225]: demodev_s10@email.com
+                      - 'link "Quick view: demodev_s10" [ref=f6e226] [cursor=pointer]':
+                        - /url: /educator/organisations/demodev/learners/6d45296d-40b0-4cbe-9602-a1c4bb2b99cc
+                  - cell "Active" [ref=f6e231]
+                  - cell [ref=f6e233]:
+                    - link "Cohort 2025.03.04" [ref=f6e234] [cursor=pointer]:
+                      - /url: /educator/organisations/demodev/cohorts/ead8d9bc-e833-4a93-a4d9-d684ef8af9c0
+                  - cell [ref=f6e235]:
+                    - img "None" [ref=f6e236]: —
+                  - cell "Never" [ref=f6e237]
+                - row [ref=f6e238]:
+                  - cell [ref=f6e239]:
+                    - checkbox "Select demodev_s11" [ref=f6e240] [cursor=pointer]
+                  - cell [ref=f6e241]:
+                    - generic [ref=f6e242]:
+                      - link "demodev_s11 demodev_s11@email.com" [ref=f6e244] [cursor=pointer]:
+                        - /url: /educator/organisations/demodev/learners/82ea8cae-5155-4923-a6cb-fb4b0432e5ab
+                        - generic [ref=f6e245]:
+                          - generic [aria-hidden] [ref=f6e246]: D
+                          - generic [ref=f6e247]:
+                            - generic [ref=f6e248]: demodev_s11
+                            - generic [ref=f6e249]: demodev_s11@email.com
+                      - 'link "Quick view: demodev_s11" [ref=f6e250] [cursor=pointer]':
+                        - /url: /educator/organisations/demodev/learners/82ea8cae-5155-4923-a6cb-fb4b0432e5ab
+                  - cell "Active" [ref=f6e255]
+                  - cell [ref=f6e257]:
+                    - link "Cohort 2025.03.04" [ref=f6e258] [cursor=pointer]:
+                      - /url: /educator/organisations/demodev/cohorts/ead8d9bc-e833-4a93-a4d9-d684ef8af9c0
+                  - cell [ref=f6e259]:
+                    - img "None" [ref=f6e260]: —
+                  - cell "Never" [ref=f6e261]
+                - row [ref=f6e262]:
+                  - cell [ref=f6e263]:
+                    - checkbox "Select demodev_s12" [ref=f6e264] [cursor=pointer]
+                  - cell [ref=f6e265]:
+                    - generic [ref=f6e266]:
+                      - link "demodev_s12 demodev_s12@email.com" [ref=f6e268] [cursor=pointer]:
+                        - /url: /educator/organisations/demodev/learners/d24a18fc-3d9e-44a4-8c9f-ef222abc8c2f
+                        - generic [ref=f6e269]:
+                          - generic [aria-hidden] [ref=f6e270]: D
+                          - generic [ref=f6e271]:
+                            - generic [ref=f6e272]: demodev_s12
+                            - generic [ref=f6e273]: demodev_s12@email.com
+                      - 'link "Quick view: demodev_s12" [ref=f6e274] [cursor=pointer]':
+                        - /url: /educator/organisations/demodev/learners/d24a18fc-3d9e-44a4-8c9f-ef222abc8c2f
+                  - cell "Active" [ref=f6e279]
+                  - cell [ref=f6e281]:
+                    - link "Cohort 2025.03.04" [ref=f6e282] [cursor=pointer]:
+                      - /url: /educator/organisations/demodev/cohorts/ead8d9bc-e833-4a93-a4d9-d684ef8af9c0
+                  - cell [ref=f6e283]:
+                    - img "None" [ref=f6e284]: —
+                  - cell "Never" [ref=f6e285]
+                - row [ref=f6e286]:
+                  - cell [ref=f6e287]:
+                    - checkbox "Select demodev_s13" [ref=f6e288] [cursor=pointer]
+                  - cell [ref=f6e289]:
+                    - generic [ref=f6e290]:
+                      - link "demodev_s13 demodev_s13@email.com" [ref=f6e292] [cursor=pointer]:
+                        - /url: /educator/organisations/demodev/learners/a3129743-f70a-49f2-925c-6a606173b104
+                        - generic [ref=f6e293]:
+                          - generic [aria-hidden] [ref=f6e294]: D
+                          - generic [ref=f6e295]:
+                            - generic [ref=f6e296]: demodev_s13
+                            - generic [ref=f6e297]: demodev_s13@email.com
+                      - 'link "Quick view: demodev_s13" [ref=f6e298] [cursor=pointer]':
+                        - /url: /educator/organisations/demodev/learners/a3129743-f70a-49f2-925c-6a606173b104
+                  - cell "Active" [ref=f6e303]
+                  - cell [ref=f6e305]:
+                    - link "Cohort 2025.03.04" [ref=f6e306] [cursor=pointer]:
+                      - /url: /educator/organisations/demodev/cohorts/ead8d9bc-e833-4a93-a4d9-d684ef8af9c0
+                  - cell [ref=f6e307]:
+                    - img "None" [ref=f6e308]: —
+                  - cell "Never" [ref=f6e309]
+                - row [ref=f6e310]:
+                  - cell [ref=f6e311]:
+                    - checkbox "Select demodev_s14" [ref=f6e312] [cursor=pointer]
+                  - cell [ref=f6e313]:
+                    - generic [ref=f6e314]:
+                      - link "demodev_s14 demodev_s14@email.com" [ref=f6e316] [cursor=pointer]:
+                        - /url: /educator/organisations/demodev/learners/f460e4ae-10aa-4883-8e49-824282c7a9a5
+                        - generic [ref=f6e317]:
+                          - generic [aria-hidden] [ref=f6e318]: D
+                          - generic [ref=f6e319]:
+                            - generic [ref=f6e320]: demodev_s14
+                            - generic [ref=f6e321]: demodev_s14@email.com
+                      - 'link "Quick view: demodev_s14" [ref=f6e322] [cursor=pointer]':
+                        - /url: /educator/organisations/demodev/learners/f460e4ae-10aa-4883-8e49-824282c7a9a5
+                  - cell "Active" [ref=f6e327]
+                  - cell [ref=f6e329]:
+                    - link "Cohort 2025.03.04" [ref=f6e330] [cursor=pointer]:
+                      - /url: /educator/organisations/demodev/cohorts/ead8d9bc-e833-4a93-a4d9-d684ef8af9c0
+                  - cell [ref=f6e331]:
+                    - img "None" [ref=f6e332]: —
+                  - cell "Never" [ref=f6e333]
+                - row [ref=f6e334]:
+                  - cell [ref=f6e335]:
+                    - checkbox "Select demodev_s15" [ref=f6e336] [cursor=pointer]
+                  - cell [ref=f6e337]:
+                    - generic [ref=f6e338]:
+                      - link "demodev_s15 demodev_s15@email.com" [ref=f6e340] [cursor=pointer]:
+                        - /url: /educator/organisations/demodev/learners/78b5c175-c2bc-464c-a082-ca1576019bf7
+                        - generic [ref=f6e341]:
+                          - generic [aria-hidden] [ref=f6e342]: D
+                          - generic [ref=f6e343]:
+                            - generic [ref=f6e344]: demodev_s15
+                            - generic [ref=f6e345]: demodev_s15@email.com
+                      - 'link "Quick view: demodev_s15" [ref=f6e346] [cursor=pointer]':
+                        - /url: /educator/organisations/demodev/learners/78b5c175-c2bc-464c-a082-ca1576019bf7
+                  - cell "Active" [ref=f6e351]
+                  - cell [ref=f6e353]:
+                    - link "Cohort 2025.03.04" [ref=f6e354] [cursor=pointer]:
+                      - /url: /educator/organisations/demodev/cohorts/ead8d9bc-e833-4a93-a4d9-d684ef8af9c0
+                  - cell [ref=f6e355]:
+                    - img "None" [ref=f6e356]: —
+                  - cell "Never" [ref=f6e357]
+                - row [ref=f6e358]:
+                  - cell [ref=f6e359]:
+                    - checkbox "Select demodev_s16" [ref=f6e360] [cursor=pointer]
+                  - cell [ref=f6e361]:
+                    - generic [ref=f6e362]:
+                      - link "demodev_s16 demodev_s16@email.com" [ref=f6e364] [cursor=pointer]:
+                        - /url: /educator/organisations/demodev/learners/6888d192-bc3f-4510-9e8f-7a47a2bf1810
+                        - generic [ref=f6e365]:
+                          - generic [aria-hidden] [ref=f6e366]: D
+                          - generic [ref=f6e367]:
+                            - generic [ref=f6e368]: demodev_s16
+                            - generic [ref=f6e369]: demodev_s16@email.com
+                      - 'link "Quick view: demodev_s16" [ref=f6e370] [cursor=pointer]':
+                        - /url: /educator/organisations/demodev/learners/6888d192-bc3f-4510-9e8f-7a47a2bf1810
+                  - cell "Active" [ref=f6e375]
+                  - cell [ref=f6e377]:
+                    - link "Cohort 2025.03.04" [ref=f6e378] [cursor=pointer]:
+                      - /url: /educator/organisations/demodev/cohorts/ead8d9bc-e833-4a93-a4d9-d684ef8af9c0
+                  - cell [ref=f6e379]:
+                    - img "None" [ref=f6e380]: —
+                  - cell "Never" [ref=f6e381]
+                - row [ref=f6e382]:
+                  - cell [ref=f6e383]:
+                    - checkbox "Select demodev_s17" [ref=f6e384] [cursor=pointer]
+                  - cell [ref=f6e385]:
+                    - generic [ref=f6e386]:
+                      - link "demodev_s17 demodev_s17@email.com" [ref=f6e388] [cursor=pointer]:
+                        - /url: /educator/organisations/demodev/learners/9baea0a6-7052-455c-b1fc-cfbcce5339e1
+                        - generic [ref=f6e389]:
+                          - generic [aria-hidden] [ref=f6e390]: D
+                          - generic [ref=f6e391]:
+                            - generic [ref=f6e392]: demodev_s17
+                            - generic [ref=f6e393]: demodev_s17@email.com
+                      - 'link "Quick view: demodev_s17" [ref=f6e394] [cursor=pointer]':
+                        - /url: /educator/organisations/demodev/learners/9baea0a6-7052-455c-b1fc-cfbcce5339e1
+                  - cell "Active" [ref=f6e399]
+                  - cell [ref=f6e401]:
+                    - link "Cohort 2025.03.04" [ref=f6e402] [cursor=pointer]:
+                      - /url: /educator/organisations/demodev/cohorts/ead8d9bc-e833-4a93-a4d9-d684ef8af9c0
+                  - cell [ref=f6e403]:
+                    - img "None" [ref=f6e404]: —
+                  - cell "Never" [ref=f6e405]
+          - generic [ref=f6e406]:
+            - paragraph [ref=f6e407]: Showing 1–10 of 51 learners
+            - generic [ref=f6e408]:
+              - generic [ref=f6e409]: Page 1 of 6
+              - generic [ref=f6e410]:
+                - generic [ref=f6e411] [cursor=pointer]: "1"
+                - link "2" [ref=f6e412] [cursor=pointer]:
+                  - /url: /educator/organisations/demodev/learners?learners-page=2
+                - link "3" [ref=f6e413] [cursor=pointer]:
+                  - /url: /educator/organisations/demodev/learners?learners-page=3
+                - link "4" [ref=f6e414] [cursor=pointer]:
+                  - /url: /educator/organisations/demodev/learners?learners-page=4
+                - link "5" [ref=f6e415] [cursor=pointer]:
+                  - /url: /educator/organisations/demodev/learners?learners-page=5
+                - link "6" [ref=f6e416] [cursor=pointer]:
+                  - /url: /educator/organisations/demodev/learners?learners-page=6
+                - link "Next" [ref=f6e417] [cursor=pointer]:
+                  - /url: /educator/organisations/demodev/learners?learners-page=2
+  - contentinfo [ref=f6e420]:
+    - generic [ref=f6e421]:
+      - paragraph [ref=f6e422]: © 2026 FirstClass
+      - navigation "Legal" [ref=f6e423]:
+        - link "Terms and Conditions" [ref=f6e424] [cursor=pointer]:
+          - /url: /accounts/legal/terms/
+        - link "Privacy Policy" [ref=f6e425] [cursor=pointer]:
+          - /url: /accounts/legal/privacy/
+  - generic [ref=f6e426] [cursor=pointer]: sacaa-compliance-assessment-controls-6-minimum-learning-time
+  - list [ref=f6e428]:
+    - listitem [ref=f6e429]:
+      - link "Hide »" [ref=f6e430] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f6e431]:
+      - link "Toggle Theme" [ref=f6e432] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f6e435]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f6e436] [cursor=pointer]
+      - link "History /educator/organisations/demodev/learners" [ref=f6e437] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f6e438]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f6e439] [cursor=pointer]
+      - link "Versions Django 6.0.4" [ref=f6e440] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f6e441]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f6e442] [cursor=pointer]
+      - 'link "Time CPU: 630.53ms (664.58ms)" [ref=f6e443] [cursor=pointer]':
+        - /url: "#"
+    - listitem [ref=f6e444]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f6e445] [cursor=pointer]
+      - link "Settings" [ref=f6e446] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f6e447]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f6e448] [cursor=pointer]
+      - link "Headers" [ref=f6e449] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f6e450]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f6e451] [cursor=pointer]
+      - link "Request interface" [ref=f6e452] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f6e453]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f6e454] [cursor=pointer]
+      - link "SQL 33 queries in 37.02ms" [ref=f6e455] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f6e456]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f6e457] [cursor=pointer]
+      - link "Static files 14 files used" [ref=f6e458] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f6e459]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f6e460] [cursor=pointer]
+      - link "Templates educator_interface/interface.html" [ref=f6e461] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f6e462]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f6e463] [cursor=pointer]
+      - link "Alerts" [ref=f6e464] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f6e465]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f6e466] [cursor=pointer]
+      - link "Cache 0 calls in 0.00ms" [ref=f6e467] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f6e468]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f6e469] [cursor=pointer]
+      - link "Signals 132 receivers of 15 signals" [ref=f6e470] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f6e471]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f6e472] [cursor=pointer]
+      - link "Community" [ref=f6e473] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f6e474]:
+      - checkbox "Enable for next and successive requests" [ref=f6e475] [cursor=pointer]
+      - generic [ref=f6e476]: Intercept redirects
+    - listitem [ref=f6e477]:
+      - checkbox "Enable for next and successive requests" [ref=f6e478] [cursor=pointer]
+      - generic [ref=f6e479]: Profiling

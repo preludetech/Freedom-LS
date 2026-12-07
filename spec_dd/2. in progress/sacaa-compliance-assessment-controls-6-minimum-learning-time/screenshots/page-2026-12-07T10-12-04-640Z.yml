@@ -1,0 +1,56 @@
+- generic [active] [ref=f61e1]:
+  - banner [ref=f61e2]:
+    - link [ref=f61e3] [cursor=pointer]:
+      - /url: /
+      - img "FirstClass" [ref=f61e4]
+      - heading "FirstClass" [level=1] [ref=f61e5]
+    - navigation [ref=f61e6]:
+      - generic [ref=f61e7]:
+        - generic [ref=f61e8]:
+          - button "Notifications, 6 new" [ref=f61e9]
+          - status:
+            - generic [ref=f61e13]: Notifications, 6 new
+            - generic [aria-hidden] [ref=f61e14]: "6"
+        - button "Open user menu for demodev@email.com" [ref=f61e16] [cursor=pointer]:
+          - generic [ref=f61e17]:
+            - generic [ref=f61e18]: Open user menu for demodev@email.com
+            - generic [aria-hidden] [ref=f61e19]: DE
+  - generic:
+    - status
+    - alert
+  - main [ref=f61e20]:
+    - generic [ref=f61e23]:
+      - generic [ref=f61e25]:
+        - generic [ref=f61e26]:
+          - button "Open course outline" [ref=f61e27] [cursor=pointer]
+          - navigation "Breadcrumb" [ref=f61e31]:
+            - list [ref=f61e32]:
+              - listitem [ref=f61e33]:
+                - link "QA one-topic minimum" [ref=f61e34] [cursor=pointer]:
+                  - /url: /courses/qa-one-topic-minimum-2/detail/
+              - listitem [ref=f61e35]:
+                - generic [aria-hidden] [ref=f61e36]: ">"
+                - generic "Only topic" [ref=f61e37]
+        - generic [ref=f61e39]:
+          - progressbar "Progress for QA one-topic minimum" [ref=f61e40]: 0%
+          - generic [ref=f61e41]: 0%
+        - heading "Only topic" [level=1] [ref=f61e44]
+      - generic [ref=f61e46]:
+        - paragraph [ref=f61e48]:
+          - text: This is the only topic in the course. It sets
+          - code [ref=f61e49]: "minimum_learning_minutes: 5"
+          - text: ", so Next stays closed until five minutes of active learning time have passed."
+        - generic [ref=f61e50]:
+          - paragraph [ref=f61e52]: Finish Course opens after 5 minutes more learning time on this page. You have 0 seconds of 5 minutes.
+          - status [ref=f61e53]
+        - button "Finish Course" [disabled] [ref=f61e56]
+  - contentinfo [ref=f61e60]:
+    - generic [ref=f61e61]:
+      - paragraph [ref=f61e62]: © 2026 FirstClass
+      - navigation "Legal" [ref=f61e63]:
+        - link "Terms and Conditions" [ref=f61e64] [cursor=pointer]:
+          - /url: /accounts/legal/terms/
+        - link "Privacy Policy" [ref=f61e65] [cursor=pointer]:
+          - /url: /accounts/legal/privacy/
+  - generic [ref=f61e66] [cursor=pointer]: sacaa-compliance-assessment-controls-6-minimum-learning-time
+  - generic "Show toolbar" [ref=f61e68]: DJDT

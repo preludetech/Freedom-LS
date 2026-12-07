@@ -1,0 +1,308 @@
+- generic [active] [ref=f4e1]:
+  - banner [ref=f4e2]:
+    - link [ref=f4e3] [cursor=pointer]:
+      - /url: /
+      - img "FirstClass" [ref=f4e4]
+      - heading "FirstClass" [level=1] [ref=f4e5]
+    - navigation [ref=f4e6]:
+      - generic [ref=f4e7]:
+        - generic [ref=f4e8]:
+          - button "Notifications, 5 new" [ref=f4e9]
+          - status:
+            - generic [ref=f4e13]: Notifications, 5 new
+            - generic [aria-hidden] [ref=f4e14]: "5"
+        - button "Open user menu for demodev@email.com" [ref=f4e16] [cursor=pointer]:
+          - generic [ref=f4e17]:
+            - generic [ref=f4e18]: Open user menu for demodev@email.com
+            - generic [aria-hidden] [ref=f4e19]: DE
+  - generic:
+    - status
+    - alert
+  - main [ref=f4e20]:
+    - generic [ref=f4e21]:
+      - heading "All Courses" [level=1] [ref=f4e22]
+      - list [ref=f4e23]:
+        - listitem [ref=f4e24]:
+          - article [ref=f4e25]:
+            - generic [ref=f4e29]:
+              - generic [ref=f4e30]: Coming soon
+              - heading [level=3] [ref=f4e36]:
+                - link "Content Widgets - Demo Reference" [ref=f4e37] [cursor=pointer]:
+                  - /url: /courses/content-widgets-demo-reference/detail/
+              - link "Details for Content Widgets - Demo Reference" [ref=f4e41] [cursor=pointer]:
+                - /url: /courses/content-widgets-demo-reference/detail/
+                - text: Details
+                - generic [ref=f4e42]: for Content Widgets - Demo Reference
+        - listitem [ref=f4e46]:
+          - article [ref=f4e47]:
+            - generic [ref=f4e51]:
+              - paragraph [ref=f4e54]:
+                - generic [aria-hidden] [ref=f4e56]: NL
+                - generic "Northwind Logistics" [ref=f4e57]
+              - heading [level=3] [ref=f4e58]:
+                - link "Forklift Safety Basics" [ref=f4e59] [cursor=pointer]:
+                  - /url: /courses/forklift-safety-basics/detail/
+              - link "Details for Forklift Safety Basics" [ref=f4e63] [cursor=pointer]:
+                - /url: /courses/forklift-safety-basics/detail/
+                - text: Details
+                - generic [ref=f4e64]: for Forklift Safety Basics
+        - listitem [ref=f4e68]:
+          - article [ref=f4e69]:
+            - generic [ref=f4e73]:
+              - generic [ref=f4e77]:
+                - generic [ref=f4e78]: "Original price:"
+                - text: ZAR1,499.00
+                - generic [ref=f4e79]: "Now:"
+                - text: ZAR999.00
+              - heading [level=3] [ref=f4e80]:
+                - link "Functionality Demo - Application gated course" [ref=f4e81] [cursor=pointer]:
+                  - /url: /courses/functionality-demo-application-gated-course/detail/
+              - link "Details for Functionality Demo - Application gated course" [ref=f4e85] [cursor=pointer]:
+                - /url: /courses/functionality-demo-application-gated-course/detail/
+                - text: Details
+                - generic [ref=f4e86]: for Functionality Demo - Application gated course
+        - listitem [ref=f4e90]:
+          - article [ref=f4e91]:
+            - generic [ref=f4e95]:
+              - heading [level=3] [ref=f4e96]:
+                - link "Functionality Demo - Course Parts" [ref=f4e97] [cursor=pointer]:
+                  - /url: /courses/functionality-demo-course-parts/detail/
+              - link "Details for Functionality Demo - Course Parts" [ref=f4e101] [cursor=pointer]:
+                - /url: /courses/functionality-demo-course-parts/detail/
+                - text: Details
+                - generic [ref=f4e102]: for Functionality Demo - Course Parts
+        - listitem [ref=f4e106]:
+          - article [ref=f4e107]:
+            - generic [ref=f4e111]:
+              - generic [ref=f4e112]: In progress
+              - heading [level=3] [ref=f4e118]:
+                - link "Functionality Demo - minimum learning time" [ref=f4e119] [cursor=pointer]:
+                  - /url: /courses/functionality-demo-minimum-learning-time/2/
+              - paragraph [ref=f4e120]: "Next up: Estimated minimum"
+              - generic [ref=f4e121]:
+                - progressbar "Progress for Functionality Demo - minimum learning time" [ref=f4e122]: 17%
+                - generic [ref=f4e123]: 17%
+              - link "Details for Functionality Demo - minimum learning time" [ref=f4e127] [cursor=pointer]:
+                - /url: /courses/functionality-demo-minimum-learning-time/detail/
+                - text: Details
+                - generic [ref=f4e128]: for Functionality Demo - minimum learning time
+        - listitem [ref=f4e132]:
+          - article [ref=f4e133]:
+            - generic [ref=f4e137]:
+              - heading [level=3] [ref=f4e138]:
+                - link "Functionality Demo - Per-placement Due Dates" [ref=f4e139] [cursor=pointer]:
+                  - /url: /courses/functionality-demo-per-placement-due-dates/detail/
+              - link "Details for Functionality Demo - Per-placement Due Dates" [ref=f4e143] [cursor=pointer]:
+                - /url: /courses/functionality-demo-per-placement-due-dates/detail/
+                - text: Details
+                - generic [ref=f4e144]: for Functionality Demo - Per-placement Due Dates
+        - listitem [ref=f4e148]:
+          - article [ref=f4e149]:
+            - generic [ref=f4e153]:
+              - generic [ref=f4e154]: Registered
+              - heading [level=3] [ref=f4e160]:
+                - link "Functionality Demo - presence rule" [ref=f4e161] [cursor=pointer]:
+                  - /url: /courses/functionality-demo-presence-rule/1/
+              - paragraph [ref=f4e162]: "Next up: Start here"
+              - generic [ref=f4e163]:
+                - progressbar "Progress for Functionality Demo - presence rule" [ref=f4e164]: 0%
+                - generic [ref=f4e165]: 0%
+              - link "Details for Functionality Demo - presence rule" [ref=f4e169] [cursor=pointer]:
+                - /url: /courses/functionality-demo-presence-rule/detail/
+                - text: Details
+                - generic [ref=f4e170]: for Functionality Demo - presence rule
+        - listitem [ref=f4e174]:
+          - article [ref=f4e175]:
+            - generic [ref=f4e179]:
+              - generic [ref=f4e180]: ¥15,000
+              - heading [level=3] [ref=f4e184]:
+                - 'link "Functionality Demo - Price: currency without cents" [ref=f4e185] [cursor=pointer]':
+                  - /url: /courses/functionality-demo-price-currency-without-cents/detail/
+              - 'link "Details for Functionality Demo - Price: currency without cents" [ref=f4e189] [cursor=pointer]':
+                - /url: /courses/functionality-demo-price-currency-without-cents/detail/
+                - text: Details
+                - generic [ref=f4e190]: "for Functionality Demo - Price: currency without cents"
+        - listitem [ref=f4e194]:
+          - article [ref=f4e195]:
+            - generic [ref=f4e199]:
+              - generic [ref=f4e200]: ZAR800.00
+              - heading [level=3] [ref=f4e204]:
+                - 'link "Functionality Demo - Price: expired sale" [ref=f4e205] [cursor=pointer]':
+                  - /url: /courses/functionality-demo-price-expired-sale/detail/
+              - 'link "Details for Functionality Demo - Price: expired sale" [ref=f4e209] [cursor=pointer]':
+                - /url: /courses/functionality-demo-price-expired-sale/detail/
+                - text: Details
+                - generic [ref=f4e210]: "for Functionality Demo - Price: expired sale"
+        - listitem [ref=f4e214]:
+          - article [ref=f4e215]:
+            - generic [ref=f4e219]:
+              - generic [ref=f4e220]: $250.00
+              - heading [level=3] [ref=f4e224]:
+                - 'link "Functionality Demo - Price: fixed" [ref=f4e225] [cursor=pointer]':
+                  - /url: /courses/functionality-demo-price-fixed/detail/
+              - 'link "Details for Functionality Demo - Price: fixed" [ref=f4e229] [cursor=pointer]':
+                - /url: /courses/functionality-demo-price-fixed/detail/
+                - text: Details
+                - generic [ref=f4e230]: "for Functionality Demo - Price: fixed"
+        - listitem [ref=f4e234]:
+          - article [ref=f4e235]:
+            - generic [ref=f4e239]:
+              - generic [ref=f4e240]: From ZAR500.00
+              - heading [level=3] [ref=f4e244]:
+                - 'link "Functionality Demo - Price: from" [ref=f4e245] [cursor=pointer]':
+                  - /url: /courses/functionality-demo-price-from/detail/
+              - 'link "Details for Functionality Demo - Price: from" [ref=f4e249] [cursor=pointer]':
+                - /url: /courses/functionality-demo-price-from/detail/
+                - text: Details
+                - generic [ref=f4e250]: "for Functionality Demo - Price: from"
+        - listitem [ref=f4e254]:
+          - article [ref=f4e255]:
+            - generic [ref=f4e259]:
+              - generic [ref=f4e260]: Price on request
+              - heading [level=3] [ref=f4e264]:
+                - 'link "Functionality Demo - Price: on request" [ref=f4e265] [cursor=pointer]':
+                  - /url: /courses/functionality-demo-price-on-request/detail/
+              - 'link "Details for Functionality Demo - Price: on request" [ref=f4e269] [cursor=pointer]':
+                - /url: /courses/functionality-demo-price-on-request/detail/
+                - text: Details
+                - generic [ref=f4e270]: "for Functionality Demo - Price: on request"
+        - listitem [ref=f4e274]:
+          - article [ref=f4e275]:
+            - generic [ref=f4e279]:
+              - generic [ref=f4e280]: From ZAR1,200.00
+              - heading [level=3] [ref=f4e284]:
+                - 'link "Functionality Demo - Price: range" [ref=f4e285] [cursor=pointer]':
+                  - /url: /courses/functionality-demo-price-range/detail/
+              - 'link "Details for Functionality Demo - Price: range" [ref=f4e289] [cursor=pointer]':
+                - /url: /courses/functionality-demo-price-range/detail/
+                - text: Details
+                - generic [ref=f4e290]: "for Functionality Demo - Price: range"
+        - listitem [ref=f4e294]:
+          - article [ref=f4e295]:
+            - generic [ref=f4e299]:
+              - generic [ref=f4e303]:
+                - generic [ref=f4e304]: "Original price:"
+                - text: €400.00
+                - generic [ref=f4e305]: "Now:"
+                - text: €300.00
+              - heading [level=3] [ref=f4e306]:
+                - 'link "Functionality Demo - Price: sale with an end date" [ref=f4e307] [cursor=pointer]':
+                  - /url: /courses/functionality-demo-price-sale-with-an-end-date/detail/
+              - 'link "Details for Functionality Demo - Price: sale with an end date" [ref=f4e311] [cursor=pointer]':
+                - /url: /courses/functionality-demo-price-sale-with-an-end-date/detail/
+                - text: Details
+                - generic [ref=f4e312]: "for Functionality Demo - Price: sale with an end date"
+        - listitem [ref=f4e316]:
+          - article [ref=f4e317]:
+            - generic [ref=f4e321]:
+              - heading [level=3] [ref=f4e322]:
+                - link "Functionality Demo - question pools" [ref=f4e323] [cursor=pointer]:
+                  - /url: /courses/functionality-demo-question-pools/detail/
+              - link "Details for Functionality Demo - question pools" [ref=f4e327] [cursor=pointer]:
+                - /url: /courses/functionality-demo-question-pools/detail/
+                - text: Details
+                - generic [ref=f4e328]: for Functionality Demo - question pools
+        - listitem [ref=f4e332]:
+          - article [ref=f4e333]:
+            - generic [ref=f4e337]:
+              - heading [level=3] [ref=f4e338]:
+                - link "Functionality Demo - quiz declaration" [ref=f4e339] [cursor=pointer]:
+                  - /url: /courses/functionality-demo-quiz-declaration/detail/
+              - link "Details for Functionality Demo - quiz declaration" [ref=f4e343] [cursor=pointer]:
+                - /url: /courses/functionality-demo-quiz-declaration/detail/
+                - text: Details
+                - generic [ref=f4e344]: for Functionality Demo - quiz declaration
+        - listitem [ref=f4e348]:
+          - article [ref=f4e349]:
+            - generic [ref=f4e353]:
+              - generic [ref=f4e354]: Registered
+              - heading [level=3] [ref=f4e360]:
+                - link "Functionality Demo - Reference Material" [ref=f4e361] [cursor=pointer]:
+                  - /url: /courses/functionality-demo-reference-material/1/
+              - paragraph [ref=f4e362]: "Next up: Flying Basics"
+              - generic [ref=f4e363]:
+                - progressbar "Progress for Functionality Demo - Reference Material" [ref=f4e364]: 0%
+                - generic [ref=f4e365]: 0%
+              - link "Details for Functionality Demo - Reference Material" [ref=f4e369] [cursor=pointer]:
+                - /url: /courses/functionality-demo-reference-material/detail/
+                - text: Details
+                - generic [ref=f4e370]: for Functionality Demo - Reference Material
+        - listitem [ref=f4e374]:
+          - article [ref=f4e375]:
+            - generic [ref=f4e379]:
+              - heading [level=3] [ref=f4e380]:
+                - link "Functionality Demo - show end with Quiz" [ref=f4e381] [cursor=pointer]:
+                  - /url: /courses/functionality-demo-show-end-with-quiz/detail/
+              - link "Details for Functionality Demo - show end with Quiz" [ref=f4e385] [cursor=pointer]:
+                - /url: /courses/functionality-demo-show-end-with-quiz/detail/
+                - text: Details
+                - generic [ref=f4e386]: for Functionality Demo - show end with Quiz
+        - listitem [ref=f4e390]:
+          - article [ref=f4e391]:
+            - generic [ref=f4e395]:
+              - heading [level=3] [ref=f4e396]:
+                - link "Functionality Demo - show end with Topic" [ref=f4e397] [cursor=pointer]:
+                  - /url: /courses/functionality-demo-show-end-with-topic/detail/
+              - link "Details for Functionality Demo - show end with Topic" [ref=f4e401] [cursor=pointer]:
+                - /url: /courses/functionality-demo-show-end-with-topic/detail/
+                - text: Details
+                - generic [ref=f4e402]: for Functionality Demo - show end with Topic
+        - listitem [ref=f4e406]:
+          - article [ref=f4e407]:
+            - generic [ref=f4e411]:
+              - heading [level=3] [ref=f4e412]:
+                - link "Functionality Demo - shuffled quiz" [ref=f4e413] [cursor=pointer]:
+                  - /url: /courses/functionality-demo-shuffled-quiz/detail/
+              - link "Details for Functionality Demo - shuffled quiz" [ref=f4e417] [cursor=pointer]:
+                - /url: /courses/functionality-demo-shuffled-quiz/detail/
+                - text: Details
+                - generic [ref=f4e418]: for Functionality Demo - shuffled quiz
+        - listitem [ref=f4e422]:
+          - article [ref=f4e423]:
+            - generic [ref=f4e427]:
+              - generic [ref=f4e428]: Registered
+              - heading [level=3] [ref=f4e434]:
+                - link "Functionality Demo - timed quiz" [ref=f4e435] [cursor=pointer]:
+                  - /url: /courses/functionality-demo-timed-quiz/1/
+              - paragraph [ref=f4e436]: "Next up: Light and sound"
+              - generic [ref=f4e437]:
+                - progressbar "Progress for Functionality Demo - timed quiz" [ref=f4e438]: 0%
+                - generic [ref=f4e439]: 0%
+              - link "Details for Functionality Demo - timed quiz" [ref=f4e443] [cursor=pointer]:
+                - /url: /courses/functionality-demo-timed-quiz/detail/
+                - text: Details
+                - generic [ref=f4e444]: for Functionality Demo - timed quiz
+        - listitem [ref=f4e448]:
+          - article [ref=f4e449]:
+            - generic [ref=f4e453]:
+              - generic [ref=f4e454]: Beginner
+              - heading [level=3] [ref=f4e457]:
+                - link "Standard Markdown - Demo Finance" [ref=f4e458] [cursor=pointer]:
+                  - /url: /courses/standard-markdown-demo-finance/detail/
+              - link "Details for Standard Markdown - Demo Finance" [ref=f4e462] [cursor=pointer]:
+                - /url: /courses/standard-markdown-demo-finance/detail/
+                - text: Details
+                - generic [ref=f4e463]: for Standard Markdown - Demo Finance
+        - listitem [ref=f4e467]:
+          - article [ref=f4e468]:
+            - generic [ref=f4e472]:
+              - paragraph [ref=f4e475]:
+                - generic [aria-hidden] [ref=f4e477]: NL
+                - generic "Northwind Logistics" [ref=f4e478]
+              - heading [level=3] [ref=f4e479]:
+                - link "Workplace Safety Essentials" [ref=f4e480] [cursor=pointer]:
+                  - /url: /courses/workplace-safety-essentials-2/detail/
+              - link "Details for Workplace Safety Essentials" [ref=f4e484] [cursor=pointer]:
+                - /url: /courses/workplace-safety-essentials-2/detail/
+                - text: Details
+                - generic [ref=f4e485]: for Workplace Safety Essentials
+  - contentinfo [ref=f4e489]:
+    - generic [ref=f4e490]:
+      - paragraph [ref=f4e491]: © 2026 FirstClass
+      - navigation "Legal" [ref=f4e492]:
+        - link "Terms and Conditions" [ref=f4e493] [cursor=pointer]:
+          - /url: /accounts/legal/terms/
+        - link "Privacy Policy" [ref=f4e494] [cursor=pointer]:
+          - /url: /accounts/legal/privacy/
+  - generic [ref=f4e495] [cursor=pointer]: sacaa-compliance-assessment-controls-6-minimum-learning-time
+  - generic "Show toolbar" [ref=f4e497]: DJDT

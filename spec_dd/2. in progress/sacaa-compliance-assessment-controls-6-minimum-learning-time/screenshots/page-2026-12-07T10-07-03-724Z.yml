@@ -1,0 +1,166 @@
+- generic [active] [ref=f53e1]:
+  - banner [ref=f53e2]:
+    - link [ref=f53e3] [cursor=pointer]:
+      - /url: /
+      - img "FirstClass" [ref=f53e4]
+    - navigation [ref=f53e5]:
+      - generic [ref=f53e6]:
+        - generic [ref=f53e7]:
+          - button "Notifications, 5 new" [ref=f53e8]
+          - status:
+            - generic [ref=f53e12]: Notifications, 5 new
+            - generic [aria-hidden] [ref=f53e13]: "5"
+        - button "Open user menu for demodev@email.com" [ref=f53e15] [cursor=pointer]:
+          - generic [ref=f53e16]:
+            - generic [ref=f53e17]: Open user menu for demodev@email.com
+            - generic [aria-hidden] [ref=f53e18]: DE
+  - generic:
+    - status
+    - alert
+  - main [ref=f53e19]:
+    - generic [ref=f53e22]:
+      - navigation "Back" [ref=f53e24]:
+        - link "Back to demodev@email.com" [ref=f53e25] [cursor=pointer]:
+          - /url: /educator/organisations/demodev/learners/8942da28-5ebf-4ad6-b5ac-df8f3fc0fc87/__tabs/courses
+      - generic [ref=f53e29]:
+        - generic [ref=f53e33]:
+          - generic [ref=f53e34]:
+            - button "Open navigation panel" [ref=f53e35] [cursor=pointer]
+            - heading "Functionality Demo - minimum learning time" [level=1] [ref=f53e39]
+          - paragraph [ref=f53e40]: demodev@email.com · Individual registration
+        - generic [ref=f53e42]:
+          - generic [ref=f53e44]:
+            - heading "Progress" [level=2] [ref=f53e47]
+            - generic [ref=f53e49]:
+              - generic [ref=f53e50]: In progress
+              - generic [ref=f53e52]:
+                - generic [ref=f53e53]:
+                  - term [ref=f53e54]: Progress
+                  - definition [ref=f53e55]: 83%
+                - generic [ref=f53e56]:
+                  - term [ref=f53e57]: Items completed
+                  - definition [ref=f53e58]: 5 of 6
+                - generic [ref=f53e59]:
+                  - term [ref=f53e60]: Quizzes passed
+                  - definition [ref=f53e61]: 0 of 1
+                - generic [ref=f53e62]:
+                  - term [ref=f53e63]: Learning time
+                  - definition [ref=f53e64]: 6 minutes 3 seconds
+                  - definition [ref=f53e65]: Quiz minimum 4 minutes
+                - generic [ref=f53e66]:
+                  - term [ref=f53e67]: Last completed
+                  - definition [ref=f53e68]:
+                    - time [ref=f53e69]: 7 Dec 2026
+                  - definition [ref=f53e70]: Read
+          - generic [ref=f53e72]:
+            - heading "Learning time" [level=2] [ref=f53e75]
+            - generic [ref=f53e76]:
+              - paragraph [ref=f53e77]: Learning time counts active time on topics only. Idle time, paused time and time on quizzes are not counted.
+              - generic [ref=f53e78]:
+                - list [ref=f53e80]:
+                  - listitem [ref=f53e81]:
+                    - generic [ref=f53e82]:
+                      - generic [ref=f53e83]: Explicit minimum
+                      - generic [ref=f53e85]:
+                        - generic [ref=f53e86]:
+                          - term [ref=f53e87]: Learning time
+                          - definition [ref=f53e88]: 5 minutes 23 seconds
+                        - generic [ref=f53e89]:
+                          - term [ref=f53e90]: Minimum
+                          - definition [ref=f53e91]: 1 minute
+                  - listitem [ref=f53e92]:
+                    - generic [ref=f53e93]:
+                      - generic [ref=f53e94]: Estimated minimum
+                      - generic [ref=f53e96]:
+                        - generic [ref=f53e97]:
+                          - term [ref=f53e98]: Learning time
+                          - definition [ref=f53e99]: 40 seconds
+                        - generic [ref=f53e100]:
+                          - term [ref=f53e101]: Minimum
+                          - definition [ref=f53e102]: 1 minute 28 seconds
+                  - listitem [ref=f53e103]:
+                    - generic [ref=f53e104]:
+                      - generic [ref=f53e105]: First
+                      - generic [ref=f53e107]:
+                        - generic [ref=f53e108]:
+                          - term [ref=f53e109]: Learning time
+                          - definition [ref=f53e110]: 0 seconds
+                        - generic [ref=f53e111]:
+                          - term [ref=f53e112]: Minimum
+                          - definition [ref=f53e113]: None
+                  - listitem [ref=f53e114]:
+                    - generic [ref=f53e115]:
+                      - generic [ref=f53e116]: Last
+                      - generic [ref=f53e118]:
+                        - generic [ref=f53e119]:
+                          - term [ref=f53e120]: Learning time
+                          - definition [ref=f53e121]: 0 seconds
+                        - generic [ref=f53e122]:
+                          - term [ref=f53e123]: Minimum
+                          - definition [ref=f53e124]: None
+                  - listitem [ref=f53e125]:
+                    - generic [ref=f53e126]:
+                      - generic [ref=f53e127]: Read
+                      - generic [ref=f53e129]:
+                        - generic [ref=f53e130]:
+                          - term [ref=f53e131]: Learning time
+                          - definition [ref=f53e132]: Not recorded
+                        - generic [ref=f53e133]:
+                          - term [ref=f53e134]: Minimum
+                          - definition [ref=f53e135]: None
+                - paragraph [ref=f53e137]: 5 topics
+          - generic [ref=f53e139]:
+            - heading "Quiz results" [level=2] [ref=f53e142]
+            - list [ref=f53e146]:
+              - listitem [ref=f53e147]:
+                - paragraph [ref=f53e149]: No quiz attempts yet.
+          - generic [ref=f53e151]:
+            - heading "Completed items" [level=2] [ref=f53e154]
+            - generic [ref=f53e156]:
+              - list [ref=f53e158]:
+                - listitem [ref=f53e159]:
+                  - generic [ref=f53e160]:
+                    - generic [ref=f53e161]: Read
+                    - generic [ref=f53e164]:
+                      - term [ref=f53e165]: Completed
+                      - definition [ref=f53e166]:
+                        - time [ref=f53e167]: 7 Dec 2026
+                - listitem [ref=f53e168]:
+                  - generic [ref=f53e169]:
+                    - generic [ref=f53e170]: Last
+                    - generic [ref=f53e173]:
+                      - term [ref=f53e174]: Completed
+                      - definition [ref=f53e175]:
+                        - time [ref=f53e176]: 7 Dec 2026
+                - listitem [ref=f53e177]:
+                  - generic [ref=f53e178]:
+                    - generic [ref=f53e179]: First
+                    - generic [ref=f53e182]:
+                      - term [ref=f53e183]: Completed
+                      - definition [ref=f53e184]:
+                        - time [ref=f53e185]: 7 Dec 2026
+                - listitem [ref=f53e186]:
+                  - generic [ref=f53e187]:
+                    - generic [ref=f53e188]: Estimated minimum
+                    - generic [ref=f53e191]:
+                      - term [ref=f53e192]: Completed
+                      - definition [ref=f53e193]:
+                        - time [ref=f53e194]: 7 Dec 2026
+                - listitem [ref=f53e195]:
+                  - generic [ref=f53e196]:
+                    - generic [ref=f53e197]: Explicit minimum
+                    - generic [ref=f53e200]:
+                      - term [ref=f53e201]: Completed
+                      - definition [ref=f53e202]:
+                        - time [ref=f53e203]: 7 Dec 2026
+              - paragraph [ref=f53e205]: 5 completed items
+  - contentinfo [ref=f53e208]:
+    - generic [ref=f53e209]:
+      - paragraph [ref=f53e210]: © 2026 FirstClass
+      - navigation "Legal" [ref=f53e211]:
+        - link "Terms and Conditions" [ref=f53e212] [cursor=pointer]:
+          - /url: /accounts/legal/terms/
+        - link "Privacy Policy" [ref=f53e213] [cursor=pointer]:
+          - /url: /accounts/legal/privacy/
+  - generic [ref=f53e214] [cursor=pointer]: sacaa-compliance-assessment-controls-6-minimum-learning-time
+  - generic "Show toolbar" [ref=f53e216]: DJDT

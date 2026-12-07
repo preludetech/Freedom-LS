@@ -1,0 +1,90 @@
+- generic [active] [ref=f16e1]:
+  - banner [ref=f16e2]:
+    - link [ref=f16e3] [cursor=pointer]:
+      - /url: /
+      - img "FirstClass" [ref=f16e4]
+      - heading "FirstClass" [level=1] [ref=f16e5]
+    - navigation [ref=f16e6]:
+      - generic [ref=f16e7]:
+        - generic [ref=f16e8]:
+          - button "Notifications, 5 new" [ref=f16e9]
+          - status:
+            - generic [ref=f16e13]: Notifications, 5 new
+            - generic [aria-hidden] [ref=f16e14]: "5"
+        - button "Open user menu for demodev@email.com" [ref=f16e16] [cursor=pointer]:
+          - generic [ref=f16e17]:
+            - generic [ref=f16e18]: Open user menu for demodev@email.com
+            - generic [aria-hidden] [ref=f16e19]: DE
+  - generic:
+    - status
+    - alert
+  - main [ref=f16e20]:
+    - generic [ref=f16e22]:
+      - link "Back" [ref=f16e23] [cursor=pointer]:
+        - /url: /
+      - generic [ref=f16e28]:
+        - generic [ref=f16e29]: Assessment
+        - heading "Functionality Demo - minimum learning time" [level=1] [ref=f16e30]
+        - paragraph [ref=f16e31]: A course that counts the time a learner spends
+        - generic [ref=f16e33]:
+          - generic [ref=f16e37]:
+            - paragraph [ref=f16e38]: Lessons
+            - paragraph [ref=f16e39]: 5 lessons
+          - generic [ref=f16e43]:
+            - paragraph [ref=f16e44]: Enrolment
+            - paragraph [ref=f16e45]: Free · open
+      - generic [ref=f16e46]:
+        - complementary [ref=f16e47]:
+          - generic [ref=f16e49]:
+            - generic [ref=f16e50]:
+              - paragraph [ref=f16e51]: Free · open to everyone
+              - paragraph [ref=f16e52]: One click. No credit card.
+            - link "Continue" [ref=f16e53] [cursor=pointer]:
+              - /url: /courses/functionality-demo-minimum-learning-time/1/
+            - generic [ref=f16e54]:
+              - heading "This course includes" [level=3] [ref=f16e55]
+              - list [ref=f16e56]:
+                - listitem [ref=f16e57]: 5 lessons
+                - listitem [ref=f16e58]: Includes assessments
+        - generic [ref=f16e59]:
+          - generic [ref=f16e60]:
+            - heading "About this course" [level=2] [ref=f16e61]
+            - paragraph [ref=f16e63]: Work through each page and watch the clock. Next opens only once you have spent the minimum time, and learning time only counts while you're active on the page. No page here signs you out or shows a presence dialog.
+          - generic [ref=f16e64]:
+            - heading "Course content" [level=2] [ref=f16e65]
+            - navigation "Course outline" [ref=f16e67]:
+              - list [ref=f16e68]:
+                - listitem [ref=f16e69]:
+                  - generic [ref=f16e70]:
+                    - generic [ref=f16e71]: "1."
+                    - generic [ref=f16e72]: Completed
+                    - link "Explicit minimum" [ref=f16e77] [cursor=pointer]:
+                      - /url: /courses/functionality-demo-minimum-learning-time/1/
+                - listitem [ref=f16e78]:
+                  - generic [ref=f16e79]:
+                    - generic [ref=f16e80]: "2."
+                    - generic [ref=f16e81]: Completed
+                    - link "Estimated minimum" [ref=f16e86] [cursor=pointer]:
+                      - /url: /courses/functionality-demo-minimum-learning-time/2/
+                - listitem [ref=f16e87]:
+                  - button "3. In progress Part with a total" [ref=f16e88] [cursor=pointer]:
+                    - generic [ref=f16e89]:
+                      - generic [ref=f16e90]: "3."
+                      - generic [ref=f16e91]: In progress
+                      - generic [ref=f16e95]: Part with a total
+                - listitem [ref=f16e101]:
+                  - button "4. Locked Part ending in a quiz" [ref=f16e102] [cursor=pointer]:
+                    - generic [ref=f16e103]:
+                      - generic [ref=f16e104]: "4."
+                      - generic [ref=f16e105]: Locked
+                      - generic [ref=f16e109]: Part ending in a quiz
+  - contentinfo [ref=f16e115]:
+    - generic [ref=f16e116]:
+      - paragraph [ref=f16e117]: © 2026 FirstClass
+      - navigation "Legal" [ref=f16e118]:
+        - link "Terms and Conditions" [ref=f16e119] [cursor=pointer]:
+          - /url: /accounts/legal/terms/
+        - link "Privacy Policy" [ref=f16e120] [cursor=pointer]:
+          - /url: /accounts/legal/privacy/
+  - generic [ref=f16e121] [cursor=pointer]: sacaa-compliance-assessment-controls-6-minimum-learning-time
+  - generic "Show toolbar" [ref=f16e123]: DJDT

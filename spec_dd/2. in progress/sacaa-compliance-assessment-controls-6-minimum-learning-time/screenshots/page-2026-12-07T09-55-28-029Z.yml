@@ -1,0 +1,101 @@
+- generic [active] [ref=f18e1]:
+  - banner [ref=f18e2]:
+    - link [ref=f18e3] [cursor=pointer]:
+      - /url: /
+      - img "FirstClass" [ref=f18e4]
+      - heading "FirstClass" [level=1] [ref=f18e5]
+    - navigation [ref=f18e6]:
+      - generic [ref=f18e7]:
+        - generic [ref=f18e8]:
+          - button "Notifications, 5 new" [ref=f18e9]
+          - status:
+            - generic [ref=f18e13]: Notifications, 5 new
+            - generic [aria-hidden] [ref=f18e14]: "5"
+        - button "Open user menu for demodev@email.com" [ref=f18e16] [cursor=pointer]:
+          - generic [ref=f18e17]:
+            - generic [ref=f18e18]: Open user menu for demodev@email.com
+            - generic [aria-hidden] [ref=f18e19]: DE
+  - generic:
+    - status
+    - alert
+  - main [ref=f18e20]:
+    - generic [ref=f18e22]:
+      - dialog "Course outline" [ref=f18e23]:
+        - generic [ref=f18e26]:
+          - generic [ref=f18e27]:
+            - paragraph [ref=f18e28]: Course outline
+            - paragraph [ref=f18e29]: Functionality Demo - minimum learning time
+            - generic [ref=f18e31]:
+              - progressbar "Progress for Functionality Demo - minimum learning time" [ref=f18e32]: 50%
+              - generic [ref=f18e33]: 50% complete
+          - navigation "Course outline" [ref=f18e34]:
+            - list [ref=f18e35]:
+              - listitem [ref=f18e36]:
+                - generic [ref=f18e37]:
+                  - generic [ref=f18e38]: "1."
+                  - generic [ref=f18e39]: Completed
+                  - link "Explicit minimum" [ref=f18e44] [cursor=pointer]:
+                    - /url: /courses/functionality-demo-minimum-learning-time/1/
+              - listitem [ref=f18e45]:
+                - generic [ref=f18e46]:
+                  - generic [ref=f18e47]: "2."
+                  - generic [ref=f18e48]: Completed
+                  - link "Estimated minimum" [ref=f18e53] [cursor=pointer]:
+                    - /url: /courses/functionality-demo-minimum-learning-time/2/
+              - listitem [ref=f18e54]:
+                - button "3. In progress Part with a total" [expanded] [ref=f18e55] [cursor=pointer]:
+                  - generic [ref=f18e56]:
+                    - generic [ref=f18e57]: "3."
+                    - generic [ref=f18e58]: In progress
+                    - generic [ref=f18e62]: Part with a total
+                - list [ref=f18e68]:
+                  - listitem [ref=f18e69]:
+                    - generic [ref=f18e70]:
+                      - generic [ref=f18e71]: "3.1"
+                      - generic [ref=f18e72]: Completed
+                      - link "First" [ref=f18e77] [cursor=pointer]:
+                        - /url: /courses/functionality-demo-minimum-learning-time/3/
+                  - listitem [ref=f18e78]:
+                    - generic [ref=f18e79]:
+                      - generic [ref=f18e80]: "3.2"
+                      - generic [ref=f18e81]: In progress
+                      - generic [ref=f18e85]: Last
+              - listitem [ref=f18e86]:
+                - button "4. Locked Part ending in a quiz" [ref=f18e87] [cursor=pointer]:
+                  - generic [ref=f18e88]:
+                    - generic [ref=f18e89]: "4."
+                    - generic [ref=f18e90]: Locked
+                    - generic [ref=f18e94]: Part ending in a quiz
+      - generic [ref=f18e100]:
+        - generic [ref=f18e102]:
+          - navigation "Breadcrumb" [ref=f18e105]:
+            - list [ref=f18e106]:
+              - listitem [ref=f18e107]:
+                - link "Functionality Demo - minimum learning time" [ref=f18e108] [cursor=pointer]:
+                  - /url: /courses/functionality-demo-minimum-learning-time/detail/
+              - listitem [ref=f18e109]:
+                - generic [aria-hidden] [ref=f18e110]: ">"
+                - link "Part with a total" [ref=f18e111] [cursor=pointer]:
+                  - /url: /courses/functionality-demo-minimum-learning-time/3/
+              - listitem [ref=f18e112]:
+                - generic [aria-hidden] [ref=f18e113]: ">"
+                - generic "Last" [ref=f18e114]
+          - heading "Last" [level=1] [ref=f18e117]
+        - generic [ref=f18e119]:
+          - generic [ref=f18e120]:
+            - paragraph [ref=f18e121]: This is the last topic of the part, so the part total is checked here. If you passed through the first topic quickly, Next is closed and counts down the time still missing from the two minutes.
+            - paragraph [ref=f18e122]: If you spent two minutes or more across both topics, Next is already open.
+          - generic [ref=f18e123]:
+            - link "Previous" [ref=f18e125] [cursor=pointer]:
+              - /url: /courses/functionality-demo-minimum-learning-time/3/
+            - button "Next" [ref=f18e130] [cursor=pointer]
+  - contentinfo [ref=f18e134]:
+    - generic [ref=f18e135]:
+      - paragraph [ref=f18e136]: © 2026 FirstClass
+      - navigation "Legal" [ref=f18e137]:
+        - link "Terms and Conditions" [ref=f18e138] [cursor=pointer]:
+          - /url: /accounts/legal/terms/
+        - link "Privacy Policy" [ref=f18e139] [cursor=pointer]:
+          - /url: /accounts/legal/privacy/
+  - generic [ref=f18e140] [cursor=pointer]: sacaa-compliance-assessment-controls-6-minimum-learning-time
+  - generic "Show toolbar" [ref=f18e142]: DJDT

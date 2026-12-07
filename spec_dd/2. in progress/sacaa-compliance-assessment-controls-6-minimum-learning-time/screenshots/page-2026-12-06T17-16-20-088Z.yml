@@ -1,0 +1,173 @@
+- generic [active] [ref=f7e1]:
+  - banner [ref=f7e2]:
+    - link [ref=f7e3] [cursor=pointer]:
+      - /url: /
+      - img "FirstClass" [ref=f7e4]
+      - heading "FirstClass" [level=1] [ref=f7e5]
+    - navigation [ref=f7e6]:
+      - generic [ref=f7e7]:
+        - generic [ref=f7e8]:
+          - button "Notifications, 5 new" [ref=f7e9]
+          - status:
+            - generic [ref=f7e13]: Notifications, 5 new
+            - generic [aria-hidden] [ref=f7e14]: "5"
+        - button "Open user menu for demodev@email.com" [ref=f7e16] [cursor=pointer]:
+          - generic [ref=f7e17]:
+            - generic [ref=f7e18]: Open user menu for demodev@email.com
+            - generic [aria-hidden] [ref=f7e19]: DE
+  - generic:
+    - status
+    - alert
+  - main [ref=f7e20]:
+    - generic [ref=f7e23]:
+      - navigation "Back" [ref=f7e25]:
+        - link "Back to demodev@email.com" [ref=f7e26] [cursor=pointer]:
+          - /url: /educator/organisations/demodev/learners/8942da28-5ebf-4ad6-b5ac-df8f3fc0fc87/__tabs/courses
+      - generic [ref=f7e30]:
+        - generic [ref=f7e34]:
+          - generic [ref=f7e35]:
+            - button "Open navigation panel" [ref=f7e36] [cursor=pointer]
+            - heading "Functionality Demo - minimum learning time" [level=1] [ref=f7e40]
+          - paragraph [ref=f7e41]: demodev@email.com · Individual registration
+        - generic [ref=f7e43]:
+          - generic [ref=f7e45]:
+            - heading "Progress" [level=2] [ref=f7e48]
+            - generic [ref=f7e50]:
+              - generic [ref=f7e51]: In progress
+              - generic [ref=f7e53]:
+                - generic [ref=f7e54]:
+                  - term [ref=f7e55]: Progress
+                  - definition [ref=f7e56]: 17%
+                - generic [ref=f7e57]:
+                  - term [ref=f7e58]: Items completed
+                  - definition [ref=f7e59]: 1 of 6
+                - generic [ref=f7e60]:
+                  - term [ref=f7e61]: Quizzes passed
+                  - definition [ref=f7e62]: 0 of 1
+                - generic [ref=f7e63]:
+                  - term [ref=f7e64]: Learning time
+                  - definition [ref=f7e65]: 2 minutes 17 seconds
+                  - definition [ref=f7e66]: Quiz minimum 4 minutes
+                - generic [ref=f7e67]:
+                  - term [ref=f7e68]: Last completed
+                  - definition [ref=f7e69]:
+                    - time [ref=f7e70]: 6 Dec 2026
+                  - definition [ref=f7e71]: Explicit minimum
+          - generic [ref=f7e73]:
+            - heading "Learning time" [level=2] [ref=f7e76]
+            - generic [ref=f7e77]:
+              - paragraph [ref=f7e78]: Learning time counts active time on topics only. Idle time, paused time and time on quizzes are not counted.
+              - generic [ref=f7e79]:
+                - region "Topics" [ref=f7e81]:
+                  - table [ref=f7e82]:
+                    - caption [ref=f7e83]: Topics
+                    - rowgroup [ref=f7e84]:
+                      - row [ref=f7e85]:
+                        - columnheader "Topic" [ref=f7e86]
+                        - columnheader "Learning time" [ref=f7e87]
+                        - columnheader "Minimum" [ref=f7e88]
+                    - rowgroup [ref=f7e89]:
+                      - row [ref=f7e90]:
+                        - cell "Explicit minimum" [ref=f7e91]
+                        - cell "1 minute 1 second" [ref=f7e92]
+                        - cell "1 minute" [ref=f7e93]
+                      - row [ref=f7e94]:
+                        - cell "Estimated minimum" [ref=f7e95]
+                        - cell "1 minute 16 seconds" [ref=f7e96]
+                        - cell "1 minute 28 seconds" [ref=f7e97]
+                - paragraph [ref=f7e99]: 2 topics
+          - generic [ref=f7e101]:
+            - heading "Quiz results" [level=2] [ref=f7e104]
+            - list [ref=f7e108]:
+              - listitem [ref=f7e109]:
+                - paragraph [ref=f7e111]: No quiz attempts yet.
+          - generic [ref=f7e113]:
+            - heading "Completed items" [level=2] [ref=f7e116]
+            - generic [ref=f7e118]:
+              - region "Completed items" [ref=f7e120]:
+                - table [ref=f7e121]:
+                  - caption [ref=f7e122]: Completed items
+                  - rowgroup [ref=f7e123]:
+                    - row [ref=f7e124]:
+                      - columnheader "Item" [ref=f7e125]
+                      - columnheader "Completed" [ref=f7e126]
+                  - rowgroup [ref=f7e127]:
+                    - row [ref=f7e128]:
+                      - cell "Explicit minimum" [ref=f7e129]
+                      - cell [ref=f7e130]:
+                        - time [ref=f7e131]: 6 Dec 2026
+              - paragraph [ref=f7e133]: 1 completed item
+  - contentinfo [ref=f7e136]:
+    - generic [ref=f7e137]:
+      - paragraph [ref=f7e138]: © 2026 FirstClass
+      - navigation "Legal" [ref=f7e139]:
+        - link "Terms and Conditions" [ref=f7e140] [cursor=pointer]:
+          - /url: /accounts/legal/terms/
+        - link "Privacy Policy" [ref=f7e141] [cursor=pointer]:
+          - /url: /accounts/legal/privacy/
+  - generic [ref=f7e142] [cursor=pointer]: sacaa-compliance-assessment-controls-6-minimum-learning-time
+  - list [ref=f7e144]:
+    - listitem [ref=f7e145]:
+      - link "Hide »" [ref=f7e146] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f7e147]:
+      - link "Toggle Theme" [ref=f7e148] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f7e151]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f7e152] [cursor=pointer]
+      - link "History /educator/organisations/demodev/learner-courses/176a7fd1-874c-4b76-88bd-400b8899ee3e" [ref=f7e153] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f7e154]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f7e155] [cursor=pointer]
+      - link "Versions Django 6.0.4" [ref=f7e156] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f7e157]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f7e158] [cursor=pointer]
+      - 'link "Time CPU: 203.27ms (247.07ms)" [ref=f7e159] [cursor=pointer]':
+        - /url: "#"
+    - listitem [ref=f7e160]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f7e161] [cursor=pointer]
+      - link "Settings" [ref=f7e162] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f7e163]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f7e164] [cursor=pointer]
+      - link "Headers" [ref=f7e165] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f7e166]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f7e167] [cursor=pointer]
+      - link "Request interface" [ref=f7e168] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f7e169]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f7e170] [cursor=pointer]
+      - link "SQL 32 queries in 43.82ms" [ref=f7e171] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f7e172]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f7e173] [cursor=pointer]
+      - link "Static files 14 files used" [ref=f7e174] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f7e175]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f7e176] [cursor=pointer]
+      - link "Templates educator_interface/interface.html" [ref=f7e177] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f7e178]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f7e179] [cursor=pointer]
+      - link "Alerts" [ref=f7e180] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f7e181]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f7e182] [cursor=pointer]
+      - link "Cache 0 calls in 0.00ms" [ref=f7e183] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f7e184]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f7e185] [cursor=pointer]
+      - link "Signals 132 receivers of 15 signals" [ref=f7e186] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f7e187]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f7e188] [cursor=pointer]
+      - link "Community" [ref=f7e189] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f7e190]:
+      - checkbox "Enable for next and successive requests" [ref=f7e191] [cursor=pointer]
+      - generic [ref=f7e192]: Intercept redirects
+    - listitem [ref=f7e193]:
+      - checkbox "Enable for next and successive requests" [ref=f7e194] [cursor=pointer]
+      - generic [ref=f7e195]: Profiling

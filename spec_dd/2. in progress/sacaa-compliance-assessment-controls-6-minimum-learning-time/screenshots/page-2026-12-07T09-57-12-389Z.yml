@@ -1,0 +1,206 @@
+- generic [ref=f25e1]:
+  - banner [ref=f25e2]:
+    - link [ref=f25e3] [cursor=pointer]:
+      - /url: /
+      - img "FirstClass" [ref=f25e4]
+      - heading "FirstClass" [level=1] [ref=f25e5]
+    - navigation [ref=f25e6]:
+      - generic [ref=f25e7]:
+        - generic [ref=f25e8]:
+          - button "Notifications, 5 new" [ref=f25e9]
+          - status:
+            - generic [ref=f25e13]: Notifications, 5 new
+            - generic [aria-hidden] [ref=f25e14]: "5"
+        - button "Open user menu for demodev@email.com" [ref=f25e16] [cursor=pointer]:
+          - generic [ref=f25e17]:
+            - generic [ref=f25e18]: Open user menu for demodev@email.com
+            - generic [aria-hidden] [ref=f25e19]: DE
+  - generic:
+    - status
+    - alert
+  - main [ref=f25e20]:
+    - generic [ref=f25e22]:
+      - dialog "Navigation" [ref=f25e23]:
+        - generic [ref=f25e25]:
+          - generic [ref=f25e26]:
+            - paragraph [ref=f25e27]: Organisation
+            - button "Switch organisation" [ref=f25e29] [cursor=pointer]:
+              - generic [aria-hidden] [ref=f25e30]: D
+              - generic "DemoDev" [ref=f25e31]
+          - navigation "Sections" [ref=f25e34]:
+            - heading "Teaching" [level=2] [ref=f25e35]
+            - list [ref=f25e36]:
+              - listitem [ref=f25e37]:
+                - link "Dashboard" [ref=f25e38] [cursor=pointer]:
+                  - /url: /educator/organisations/demodev/dashboard
+              - listitem [ref=f25e43]:
+                - link "Cohorts" [ref=f25e44] [cursor=pointer]:
+                  - /url: /educator/organisations/demodev/cohorts
+              - listitem [ref=f25e49]:
+                - link "Learners" [ref=f25e50] [cursor=pointer]:
+                  - /url: /educator/organisations/demodev/learners
+              - listitem [ref=f25e55]:
+                - link "Courses" [ref=f25e56] [cursor=pointer]:
+                  - /url: /educator/organisations/demodev/courses
+            - heading "Administration" [level=2] [ref=f25e61]
+            - list [ref=f25e62]:
+              - listitem [ref=f25e63]:
+                - link "Staff" [ref=f25e64] [cursor=pointer]:
+                  - /url: /educator/organisations/demodev/staff
+              - listitem [ref=f25e69]:
+                - link "Audit log" [ref=f25e70] [cursor=pointer]:
+                  - /url: /educator/organisations/demodev/audit-log
+          - generic [ref=f25e75]:
+            - generic [ref=f25e77]:
+              - generic [aria-hidden] [ref=f25e78]: DE
+              - generic [ref=f25e79]: demodev@email.com
+            - link "Account settings" [ref=f25e81] [cursor=pointer]:
+              - /url: /accounts/profile/
+      - generic [ref=f25e86]:
+        - navigation "Back" [ref=f25e88]:
+          - link "Learners" [ref=f25e89] [cursor=pointer]:
+            - /url: /educator/organisations/demodev/learners
+        - generic [ref=f25e93]:
+          - generic [ref=f25e95]:
+            - generic [ref=f25e97]:
+              - heading "demodev@email.com" [level=1] [ref=f25e100]
+              - paragraph [ref=f25e101]: demodev@email.com
+            - navigation "Learner sections" [ref=f25e102]:
+              - list [ref=f25e103]:
+                - listitem [ref=f25e104]:
+                  - link "Overview" [ref=f25e105] [cursor=pointer]:
+                    - /url: /educator/organisations/demodev/learners/8942da28-5ebf-4ad6-b5ac-df8f3fc0fc87/__tabs/overview
+                - listitem [ref=f25e106]:
+                  - link "Courses" [active] [ref=f25e107] [cursor=pointer]:
+                    - /url: /educator/organisations/demodev/learners/8942da28-5ebf-4ad6-b5ac-df8f3fc0fc87/__tabs/courses
+                - listitem [ref=f25e108]:
+                  - link "Messages" [ref=f25e109] [cursor=pointer]:
+                    - /url: /educator/organisations/demodev/learners/8942da28-5ebf-4ad6-b5ac-df8f3fc0fc87/__tabs/messages
+                - listitem [ref=f25e110]:
+                  - link "Settings" [ref=f25e111] [cursor=pointer]:
+                    - /url: /educator/organisations/demodev/learners/8942da28-5ebf-4ad6-b5ac-df8f3fc0fc87/__tabs/settings
+                - listitem [ref=f25e112]:
+                  - link "History" [ref=f25e113] [cursor=pointer]:
+                    - /url: /educator/organisations/demodev/learners/8942da28-5ebf-4ad6-b5ac-df8f3fc0fc87/__tabs/history
+          - generic [ref=f25e261]:
+            - generic [ref=f25e262]:
+              - heading "Courses" [level=2] [ref=f25e264]
+              - button "Register for a course" [ref=f25e267] [cursor=pointer]
+            - region "Courses for demodev@email.com" [ref=f25e271]:
+              - table [ref=f25e272]:
+                - caption [ref=f25e273]: Courses for demodev@email.com
+                - rowgroup [ref=f25e274]:
+                  - row [ref=f25e275]:
+                    - columnheader "Course" [ref=f25e276]
+                    - columnheader "Status" [ref=f25e277]
+                    - columnheader "Progress" [ref=f25e278]
+                    - columnheader "Items" [ref=f25e279]
+                    - columnheader "Learning time" [ref=f25e280]
+                    - columnheader "Last completed" [ref=f25e281]
+                    - columnheader "Actions" [ref=f25e282]
+                - rowgroup [ref=f25e284]:
+                  - row [ref=f25e285]:
+                    - cell [ref=f25e286]:
+                      - paragraph [ref=f25e287]: Functionality Demo - Reference Material
+                      - paragraph [ref=f25e288]: Individual
+                    - cell "Not started" [ref=f25e289]
+                    - cell "0 0%" [ref=f25e292]:
+                      - generic [ref=f25e294]:
+                        - progressbar "Functionality Demo - Reference Material progress" [ref=f25e295]: 0%
+                        - generic [ref=f25e296]: 0%
+                    - cell "0 of 1" [ref=f25e297]
+                    - cell [ref=f25e298]
+                    - cell "Nothing completed yet" [ref=f25e299]
+                    - cell [ref=f25e300]:
+                      - button "Restart Functionality Demo - Reference Material" [ref=f25e302] [cursor=pointer]: Restart course
+                  - row [ref=f25e303]:
+                    - cell [ref=f25e304]:
+                      - paragraph [ref=f25e305]:
+                        - link "Functionality Demo - minimum learning time" [ref=f25e306] [cursor=pointer]:
+                          - /url: /educator/organisations/demodev/learner-courses/040d5032-14d2-410b-95f6-6302797b403d
+                        - 'link "Quick view: Functionality Demo - minimum learning time" [ref=f25e307] [cursor=pointer]':
+                          - /url: /educator/organisations/demodev/learner-courses/040d5032-14d2-410b-95f6-6302797b403d
+                      - paragraph [ref=f25e312]: Individual
+                    - cell "In progress" [ref=f25e313]
+                    - cell "83 83%" [ref=f25e316]:
+                      - generic [ref=f25e318]:
+                        - progressbar "Functionality Demo - minimum learning time progress" [ref=f25e319]: 83%
+                        - generic [ref=f25e320]: 83%
+                    - cell "5 of 6" [ref=f25e321]
+                    - cell "1 minute 30 seconds of 4 minutes" [ref=f25e322]
+                    - cell [ref=f25e323]:
+                      - text: Read,
+                      - time [ref=f25e324]: 7 Dec 2026
+                    - cell [ref=f25e325]:
+                      - button "Restart Functionality Demo - minimum learning time" [ref=f25e327] [cursor=pointer]: Restart course
+                  - row [ref=f25e328]:
+                    - cell [ref=f25e329]:
+                      - paragraph [ref=f25e330]: Functionality Demo - presence rule
+                      - paragraph [ref=f25e331]: Individual
+                    - cell "Not started" [ref=f25e332]
+                    - cell "0 0%" [ref=f25e335]:
+                      - generic [ref=f25e337]:
+                        - progressbar "Functionality Demo - presence rule progress" [ref=f25e338]: 0%
+                        - generic [ref=f25e339]: 0%
+                    - cell "0 of 5" [ref=f25e340]
+                    - cell [ref=f25e341]
+                    - cell "Nothing completed yet" [ref=f25e342]
+                    - cell [ref=f25e343]:
+                      - button "Restart Functionality Demo - presence rule" [ref=f25e345] [cursor=pointer]: Restart course
+                  - row [ref=f25e346]:
+                    - cell [ref=f25e347]:
+                      - paragraph [ref=f25e348]: Functionality Demo - timed quiz
+                      - paragraph [ref=f25e349]: Individual
+                    - cell "Not started" [ref=f25e350]
+                    - cell "0 0%" [ref=f25e353]:
+                      - generic [ref=f25e355]:
+                        - progressbar "Functionality Demo - timed quiz progress" [ref=f25e356]: 0%
+                        - generic [ref=f25e357]: 0%
+                    - cell "0 of 2" [ref=f25e358]
+                    - cell [ref=f25e359]
+                    - cell "Nothing completed yet" [ref=f25e360]
+                    - cell [ref=f25e361]:
+                      - button "Restart Functionality Demo - timed quiz" [ref=f25e363] [cursor=pointer]: Restart course
+                  - row [ref=f25e364]:
+                    - cell [ref=f25e365]:
+                      - paragraph [ref=f25e366]:
+                        - link "QA one-topic minimum" [ref=f25e367] [cursor=pointer]:
+                          - /url: /educator/organisations/demodev/learner-courses/86f5ca7f-47cc-4711-9f8b-c288ed2b29ef
+                        - 'link "Quick view: QA one-topic minimum" [ref=f25e368] [cursor=pointer]':
+                          - /url: /educator/organisations/demodev/learner-courses/86f5ca7f-47cc-4711-9f8b-c288ed2b29ef
+                      - paragraph [ref=f25e373]: Individual
+                    - cell "Not started" [ref=f25e374]
+                    - cell "0 0%" [ref=f25e377]:
+                      - generic [ref=f25e379]:
+                        - progressbar "QA one-topic minimum progress" [ref=f25e380]: 0%
+                        - generic [ref=f25e381]: 0%
+                    - cell "0 of 1" [ref=f25e382]
+                    - cell "5 minutes 14 seconds" [ref=f25e383]
+                    - cell "Nothing completed yet" [ref=f25e384]
+                    - cell [ref=f25e385]:
+                      - button "Restart QA one-topic minimum" [ref=f25e387] [cursor=pointer]: Restart course
+                  - row [ref=f25e388]:
+                    - cell [ref=f25e389]:
+                      - paragraph [ref=f25e390]: QA one-topic minimum
+                      - paragraph [ref=f25e391]: Individual
+                    - cell "Not started" [ref=f25e392]
+                    - cell "0 0%" [ref=f25e395]:
+                      - generic [ref=f25e397]:
+                        - progressbar "QA one-topic minimum progress" [ref=f25e398]: 0%
+                        - generic [ref=f25e399]: 0%
+                    - cell "0 of 0" [ref=f25e400]
+                    - cell [ref=f25e401]
+                    - cell "Nothing completed yet" [ref=f25e402]
+                    - cell [ref=f25e403]:
+                      - button "Restart QA one-topic minimum" [ref=f25e405] [cursor=pointer]: Restart course
+        - generic [ref=f25e248]: Showing Courses
+  - contentinfo [ref=f25e250]:
+    - generic [ref=f25e251]:
+      - paragraph [ref=f25e252]: © 2026 FirstClass
+      - navigation "Legal" [ref=f25e253]:
+        - link "Terms and Conditions" [ref=f25e254] [cursor=pointer]:
+          - /url: /accounts/legal/terms/
+        - link "Privacy Policy" [ref=f25e255] [cursor=pointer]:
+          - /url: /accounts/legal/privacy/
+  - generic [ref=f25e256] [cursor=pointer]: sacaa-compliance-assessment-controls-6-minimum-learning-time
+  - generic "Show toolbar" [ref=f25e258]: DJDT

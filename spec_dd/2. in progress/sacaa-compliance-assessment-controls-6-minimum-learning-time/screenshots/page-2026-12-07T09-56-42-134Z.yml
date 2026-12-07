@@ -1,0 +1,33 @@
+- generic [ref=f22e1]:
+  - generic:
+    - status
+    - alert
+  - main [ref=f22e2]:
+    - generic [ref=f22e3]:
+      - generic [ref=f22e4]:
+        - generic [ref=f22e5]:
+          - button "Exit test" [ref=f22e7]
+          - heading "Quiz" [level=2] [ref=f22e10]
+          - generic [ref=f22e11]: 0 of 1 answered
+        - generic [ref=f22e13]: Page 1 of 1
+      - generic [ref=f22e19]:
+        - generic [ref=f22e20]:
+          - heading "Quiz — Page 1 of 1" [level=1] [ref=f22e21]
+          - generic [ref=f22e22]: Page 1 of 1
+          - heading "Question" [active] [level=2] [ref=f22e24]
+        - group "1. Did the quiz wait for the course minimum? (required)" [ref=f22e26]:
+          - generic [ref=f22e27]:
+            - generic [ref=f22e28]: "1."
+            - paragraph [ref=f22e29]: Did the quiz wait for the course minimum?
+            - text: "*"
+            - generic [ref=f22e30]: (required)
+          - generic [ref=f22e31]:
+            - generic [ref=f22e32] [cursor=pointer]:
+              - radio "Yes" [ref=f22e33]
+              - generic [ref=f22e36]: "Yes"
+            - generic [ref=f22e37] [cursor=pointer]:
+              - radio "No" [ref=f22e38]
+              - generic [ref=f22e41]: "No"
+      - button "Next" [ref=f22e46] [cursor=pointer]
+  - generic [ref=f22e49] [cursor=pointer]: sacaa-compliance-assessment-controls-6-minimum-learning-time
+  - generic "Show toolbar" [ref=f22e51]: DJDT

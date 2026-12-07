@@ -1,0 +1,83 @@
+- generic [active] [ref=f6e1]:
+  - banner [ref=f6e2]:
+    - link [ref=f6e3] [cursor=pointer]:
+      - /url: /
+      - img "FirstClass" [ref=f6e4]
+      - heading "FirstClass" [level=1] [ref=f6e5]
+    - navigation [ref=f6e6]:
+      - generic [ref=f6e7]:
+        - generic [ref=f6e8]:
+          - button "Notifications, 5 new" [ref=f6e9]
+          - status:
+            - generic [ref=f6e13]: Notifications, 5 new
+            - generic [aria-hidden] [ref=f6e14]: "5"
+        - button "Open user menu for demodev@email.com" [ref=f6e16] [cursor=pointer]:
+          - generic [ref=f6e17]:
+            - generic [ref=f6e18]: Open user menu for demodev@email.com
+            - generic [aria-hidden] [ref=f6e19]: DE
+  - generic:
+    - status
+    - alert
+  - main [ref=f6e20]:
+    - generic [ref=f6e22]:
+      - dialog "Course outline" [ref=f6e23]:
+        - generic [ref=f6e26]:
+          - generic [ref=f6e27]:
+            - paragraph [ref=f6e28]: Course outline
+            - paragraph [ref=f6e29]: Functionality Demo - Reference Material
+            - generic [ref=f6e31]:
+              - progressbar "Progress for Functionality Demo - Reference Material" [ref=f6e32]: 0%
+              - generic [ref=f6e33]: 0% complete
+          - navigation "Course outline" [ref=f6e34]:
+            - list [ref=f6e35]:
+              - listitem [ref=f6e36]:
+                - button "1. In progress Flying Basics" [expanded] [ref=f6e37] [cursor=pointer]:
+                  - generic [ref=f6e38]:
+                    - generic [ref=f6e39]: "1."
+                    - generic [ref=f6e40]: In progress
+                    - generic [ref=f6e44]: Flying Basics
+                - list [ref=f6e50]:
+                  - listitem [ref=f6e51]:
+                    - generic [ref=f6e52]:
+                      - generic [ref=f6e53]: "1.1"
+                      - generic [ref=f6e54]: In progress
+                      - generic [ref=f6e58]: Pre-flight Checks
+          - generic [ref=f6e59]:
+            - link "Reference" [ref=f6e60] [cursor=pointer]:
+              - /url: /courses/functionality-demo-reference-material/reference/
+            - navigation "Reference" [ref=f6e62]:
+              - list [ref=f6e63]:
+                - listitem [ref=f6e64]:
+                  - button "Airspace Rules" [ref=f6e65] [cursor=pointer]
+                - listitem [ref=f6e77]:
+                  - button "Glossary" [ref=f6e78] [cursor=pointer]
+      - generic [ref=f6e90]:
+        - generic [ref=f6e92]:
+          - navigation "Breadcrumb" [ref=f6e95]:
+            - list [ref=f6e96]:
+              - listitem [ref=f6e97]:
+                - link "Functionality Demo - Reference Material" [ref=f6e98] [cursor=pointer]:
+                  - /url: /courses/functionality-demo-reference-material/detail/
+              - listitem [ref=f6e99]:
+                - generic [aria-hidden] [ref=f6e100]: ">"
+                - link "Flying Basics" [ref=f6e101] [cursor=pointer]:
+                  - /url: /courses/functionality-demo-reference-material/1/
+              - listitem [ref=f6e102]:
+                - generic [aria-hidden] [ref=f6e103]: ">"
+                - generic "Pre-flight Checks" [ref=f6e104]
+          - heading "Pre-flight Checks" [level=1] [ref=f6e107]
+        - generic [ref=f6e109]:
+          - generic [ref=f6e110]:
+            - paragraph [ref=f6e111]: Before every flight, a pilot walks around the aircraft and checks it with their own eyes. Look at the control surfaces, the tyres, the fuel level and the fuel quality. Confirm that the weather and the route suit the flight, and that the paperwork is on board.
+            - paragraph [ref=f6e112]: A checklist keeps this routine reliable. Work through it in the same order every time, so a missed step stands out.
+          - button "Finish Course" [ref=f6e115] [cursor=pointer]
+  - contentinfo [ref=f6e119]:
+    - generic [ref=f6e120]:
+      - paragraph [ref=f6e121]: © 2026 FirstClass
+      - navigation "Legal" [ref=f6e122]:
+        - link "Terms and Conditions" [ref=f6e123] [cursor=pointer]:
+          - /url: /accounts/legal/terms/
+        - link "Privacy Policy" [ref=f6e124] [cursor=pointer]:
+          - /url: /accounts/legal/privacy/
+  - generic [ref=f6e125] [cursor=pointer]: sacaa-compliance-assessment-controls-6-minimum-learning-time
+  - generic "Show toolbar" [ref=f6e127]: DJDT

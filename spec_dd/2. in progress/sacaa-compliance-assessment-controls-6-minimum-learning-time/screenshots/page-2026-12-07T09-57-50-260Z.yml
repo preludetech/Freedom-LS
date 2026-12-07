@@ -1,0 +1,184 @@
+- generic [active] [ref=f27e1]:
+  - banner [ref=f27e2]:
+    - link [ref=f27e3] [cursor=pointer]:
+      - /url: /
+      - img "FirstClass" [ref=f27e4]
+      - heading "FirstClass" [level=1] [ref=f27e5]
+    - navigation [ref=f27e6]:
+      - generic [ref=f27e7]:
+        - generic [ref=f27e8]:
+          - button "Notifications, 5 new" [ref=f27e9]
+          - status:
+            - generic [ref=f27e13]: Notifications, 5 new
+            - generic [aria-hidden] [ref=f27e14]: "5"
+        - button "Open user menu for demodev@email.com" [ref=f27e16] [cursor=pointer]:
+          - generic [ref=f27e17]:
+            - generic [ref=f27e18]: Open user menu for demodev@email.com
+            - generic [aria-hidden] [ref=f27e19]: DE
+  - generic:
+    - status
+    - alert
+  - main [ref=f27e20]:
+    - generic [ref=f27e22]:
+      - dialog "Navigation" [ref=f27e23]:
+        - generic [ref=f27e25]:
+          - generic [ref=f27e26]:
+            - paragraph [ref=f27e27]: Organisation
+            - button "Switch organisation" [ref=f27e29] [cursor=pointer]:
+              - generic [aria-hidden] [ref=f27e30]: D
+              - generic "DemoDev" [ref=f27e31]
+          - navigation "Sections" [ref=f27e34]:
+            - heading "Teaching" [level=2] [ref=f27e35]
+            - list [ref=f27e36]:
+              - listitem [ref=f27e37]:
+                - link "Dashboard" [ref=f27e38] [cursor=pointer]:
+                  - /url: /educator/organisations/demodev/dashboard
+              - listitem [ref=f27e43]:
+                - link "Cohorts" [ref=f27e44] [cursor=pointer]:
+                  - /url: /educator/organisations/demodev/cohorts
+              - listitem [ref=f27e49]:
+                - link "Learners" [ref=f27e50] [cursor=pointer]:
+                  - /url: /educator/organisations/demodev/learners
+              - listitem [ref=f27e55]:
+                - link "Courses" [ref=f27e56] [cursor=pointer]:
+                  - /url: /educator/organisations/demodev/courses
+            - heading "Administration" [level=2] [ref=f27e61]
+            - list [ref=f27e62]:
+              - listitem [ref=f27e63]:
+                - link "Staff" [ref=f27e64] [cursor=pointer]:
+                  - /url: /educator/organisations/demodev/staff
+              - listitem [ref=f27e69]:
+                - link "Audit log" [ref=f27e70] [cursor=pointer]:
+                  - /url: /educator/organisations/demodev/audit-log
+          - generic [ref=f27e75]:
+            - generic [ref=f27e77]:
+              - generic [aria-hidden] [ref=f27e78]: DE
+              - generic [ref=f27e79]: demodev@email.com
+            - link "Account settings" [ref=f27e81] [cursor=pointer]:
+              - /url: /accounts/profile/
+      - generic [ref=f27e86]:
+        - navigation "Back" [ref=f27e88]:
+          - link "Back to demodev@email.com" [ref=f27e89] [cursor=pointer]:
+            - /url: /educator/organisations/demodev/learners/8942da28-5ebf-4ad6-b5ac-df8f3fc0fc87/__tabs/courses
+        - generic [ref=f27e93]:
+          - generic [ref=f27e97]:
+            - heading "Functionality Demo - minimum learning time" [level=1] [ref=f27e100]
+            - paragraph [ref=f27e101]: demodev@email.com · Individual registration
+          - generic [ref=f27e103]:
+            - generic [ref=f27e105]:
+              - heading "Progress" [level=2] [ref=f27e108]
+              - generic [ref=f27e110]:
+                - generic [ref=f27e111]: In progress
+                - generic [ref=f27e113]:
+                  - generic [ref=f27e114]:
+                    - term [ref=f27e115]: Progress
+                    - definition [ref=f27e116]: 83%
+                  - generic [ref=f27e117]:
+                    - term [ref=f27e118]: Items completed
+                    - definition [ref=f27e119]: 5 of 6
+                  - generic [ref=f27e120]:
+                    - term [ref=f27e121]: Quizzes passed
+                    - definition [ref=f27e122]: 0 of 1
+                  - generic [ref=f27e123]:
+                    - term [ref=f27e124]: Learning time
+                    - definition [ref=f27e125]: 5 minutes 30 seconds
+                    - definition [ref=f27e126]: Quiz minimum 4 minutes
+                  - generic [ref=f27e127]:
+                    - term [ref=f27e128]: Last completed
+                    - definition [ref=f27e129]:
+                      - time [ref=f27e130]: 7 Dec 2026
+                    - definition [ref=f27e131]: Read
+            - generic [ref=f27e133]:
+              - heading "Learning time" [level=2] [ref=f27e136]
+              - generic [ref=f27e137]:
+                - paragraph [ref=f27e138]: Learning time counts active time on topics only. Idle time, paused time and time on quizzes are not counted.
+                - generic [ref=f27e139]:
+                  - region "Topics" [ref=f27e141]:
+                    - table [ref=f27e142]:
+                      - caption [ref=f27e143]: Topics
+                      - rowgroup [ref=f27e144]:
+                        - row [ref=f27e145]:
+                          - columnheader "Topic" [ref=f27e146]
+                          - columnheader "Learning time" [ref=f27e147]
+                          - columnheader "Minimum" [ref=f27e148]
+                      - rowgroup [ref=f27e149]:
+                        - row [ref=f27e150]:
+                          - cell "Explicit minimum" [ref=f27e151]
+                          - cell "5 minutes" [ref=f27e152]
+                          - cell "1 minute" [ref=f27e153]
+                        - row [ref=f27e154]:
+                          - cell "Estimated minimum" [ref=f27e155]
+                          - cell "30 seconds" [ref=f27e156]
+                          - cell "1 minute 28 seconds" [ref=f27e157]
+                        - row [ref=f27e158]:
+                          - cell "First" [ref=f27e159]
+                          - cell "0 seconds" [ref=f27e160]
+                          - cell "None" [ref=f27e161]
+                        - row [ref=f27e162]:
+                          - cell "Last" [ref=f27e163]
+                          - cell "0 seconds" [ref=f27e164]
+                          - cell "None" [ref=f27e165]
+                        - row [ref=f27e166]:
+                          - cell "Read" [ref=f27e167]
+                          - cell "Not recorded" [ref=f27e168]
+                          - cell "None" [ref=f27e169]
+                  - paragraph [ref=f27e171]: 5 topics
+            - generic [ref=f27e173]:
+              - heading "Quiz results" [level=2] [ref=f27e176]
+              - region "Quizzes" [ref=f27e180]:
+                - table [ref=f27e181]:
+                  - caption [ref=f27e182]: Quizzes
+                  - rowgroup [ref=f27e183]:
+                    - row [ref=f27e184]:
+                      - columnheader "Quiz" [ref=f27e185]
+                      - columnheader "Attempts" [ref=f27e186]
+                      - columnheader "Best" [ref=f27e187]
+                      - columnheader "Latest" [ref=f27e188]
+                      - columnheader "Pass mark" [ref=f27e189]
+                      - columnheader "Result" [ref=f27e190]
+                  - rowgroup [ref=f27e191]:
+                    - row [ref=f27e192]:
+                      - cell [ref=f27e193]:
+                        - paragraph [ref=f27e195]: No quiz attempts yet.
+            - generic [ref=f27e197]:
+              - heading "Completed items" [level=2] [ref=f27e200]
+              - generic [ref=f27e202]:
+                - region "Completed items" [ref=f27e204]:
+                  - table [ref=f27e205]:
+                    - caption [ref=f27e206]: Completed items
+                    - rowgroup [ref=f27e207]:
+                      - row [ref=f27e208]:
+                        - columnheader "Item" [ref=f27e209]
+                        - columnheader "Completed" [ref=f27e210]
+                    - rowgroup [ref=f27e211]:
+                      - row [ref=f27e212]:
+                        - cell "Read" [ref=f27e213]
+                        - cell [ref=f27e214]:
+                          - time [ref=f27e215]: 7 Dec 2026
+                      - row [ref=f27e216]:
+                        - cell "Last" [ref=f27e217]
+                        - cell [ref=f27e218]:
+                          - time [ref=f27e219]: 7 Dec 2026
+                      - row [ref=f27e220]:
+                        - cell "First" [ref=f27e221]
+                        - cell [ref=f27e222]:
+                          - time [ref=f27e223]: 7 Dec 2026
+                      - row [ref=f27e224]:
+                        - cell "Estimated minimum" [ref=f27e225]
+                        - cell [ref=f27e226]:
+                          - time [ref=f27e227]: 7 Dec 2026
+                      - row [ref=f27e228]:
+                        - cell "Explicit minimum" [ref=f27e229]
+                        - cell [ref=f27e230]:
+                          - time [ref=f27e231]: 7 Dec 2026
+                - paragraph [ref=f27e233]: 5 completed items
+  - contentinfo [ref=f27e236]:
+    - generic [ref=f27e237]:
+      - paragraph [ref=f27e238]: © 2026 FirstClass
+      - navigation "Legal" [ref=f27e239]:
+        - link "Terms and Conditions" [ref=f27e240] [cursor=pointer]:
+          - /url: /accounts/legal/terms/
+        - link "Privacy Policy" [ref=f27e241] [cursor=pointer]:
+          - /url: /accounts/legal/privacy/
+  - generic [ref=f27e242] [cursor=pointer]: sacaa-compliance-assessment-controls-6-minimum-learning-time
+  - generic "Show toolbar" [ref=f27e244]: DJDT

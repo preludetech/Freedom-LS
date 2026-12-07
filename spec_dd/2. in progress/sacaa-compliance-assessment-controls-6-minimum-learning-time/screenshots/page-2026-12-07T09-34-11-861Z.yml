@@ -1,0 +1,106 @@
+- generic [active] [ref=f7e1]:
+  - banner [ref=f7e2]:
+    - link [ref=f7e3] [cursor=pointer]:
+      - /url: /
+      - img "FirstClass" [ref=f7e4]
+      - heading "FirstClass" [level=1] [ref=f7e5]
+    - navigation [ref=f7e6]:
+      - generic [ref=f7e7]:
+        - generic [ref=f7e8]:
+          - button "Notifications, 5 new" [ref=f7e9]
+          - status:
+            - generic [ref=f7e120]: Notifications, 5 new
+            - generic [aria-hidden] [ref=f7e121]: "5"
+        - button "Open user menu for demodev@email.com" [ref=f7e16] [cursor=pointer]:
+          - generic [ref=f7e17]:
+            - generic [ref=f7e18]: Open user menu for demodev@email.com
+            - generic [aria-hidden] [ref=f7e19]: DE
+  - generic:
+    - status
+    - alert
+  - main [ref=f7e20]:
+    - generic [ref=f7e22]:
+      - dialog "Course outline" [ref=f7e23]:
+        - generic [ref=f7e122]:
+          - generic [ref=f7e123]:
+            - paragraph [ref=f7e124]: Course outline
+            - paragraph [ref=f7e125]: Functionality Demo - minimum learning time
+            - generic [ref=f7e127]:
+              - progressbar "Progress for Functionality Demo - minimum learning time" [ref=f7e128]: 17%
+              - generic [ref=f7e129]: 17% complete
+          - navigation "Course outline" [ref=f7e130]:
+            - list [ref=f7e131]:
+              - listitem [ref=f7e132]:
+                - generic [ref=f7e133]:
+                  - generic [ref=f7e134]: "1."
+                  - generic [ref=f7e135]: Completed
+                  - link "Explicit minimum" [ref=f7e140] [cursor=pointer]:
+                    - /url: /courses/functionality-demo-minimum-learning-time/1/
+              - listitem [ref=f7e141]:
+                - generic [ref=f7e142]:
+                  - generic [ref=f7e143]: "2."
+                  - generic [ref=f7e144]: Not started
+                  - generic [ref=f7e148]: Estimated minimum
+              - listitem [ref=f7e149]:
+                - button "3. Locked Part with a total" [ref=f7e150] [cursor=pointer]:
+                  - generic [ref=f7e151]:
+                    - generic [ref=f7e152]: "3."
+                    - generic [ref=f7e153]: Locked
+                    - generic [ref=f7e157]: Part with a total
+              - listitem [ref=f7e163]:
+                - button "4. Locked Part ending in a quiz" [ref=f7e164] [cursor=pointer]:
+                  - generic [ref=f7e165]:
+                    - generic [ref=f7e166]: "4."
+                    - generic [ref=f7e167]: Locked
+                    - generic [ref=f7e171]: Part ending in a quiz
+      - generic [ref=f7e177]:
+        - generic [ref=f7e179]:
+          - navigation "Breadcrumb" [ref=f7e182]:
+            - list [ref=f7e183]:
+              - listitem [ref=f7e184]:
+                - link "Functionality Demo - minimum learning time" [ref=f7e185] [cursor=pointer]:
+                  - /url: /courses/functionality-demo-minimum-learning-time/detail/
+              - listitem [ref=f7e186]:
+                - generic [aria-hidden] [ref=f7e187]: ">"
+                - generic "Estimated minimum" [ref=f7e188]
+          - heading "Estimated minimum" [level=1] [ref=f7e191]
+        - generic [ref=f7e193]:
+          - generic [ref=f7e194]:
+            - paragraph [ref=f7e195]:
+              - text: This topic sets
+              - code [ref=f7e196]: "minimum_learning_estimated: true"
+              - text: ". The minimum is not typed in. It is worked out when the content is saved: the words on the page at 200 words a minute, plus the full length of every audio clip."
+            - paragraph [ref=f7e197]: Because the estimate comes from the content, it changes when you edit the text. Add a paragraph, save the content again, and the countdown grows with it.
+            - paragraph [ref=f7e198]: A learner who reads at a steady pace should find the countdown about the same as the time they need. A fast reader waits a little. A slow reader finds Next already open.
+            - paragraph [ref=f7e199]: Learning takes time, and time spent well is rarely wasted. A page that asks you to stop and think is asking for the minutes that thinking takes. When a course leaves out the pause, the learner supplies it anyway, or skips the idea. A minimum gives the pause a floor.
+            - paragraph [ref=f7e200]: Some pages teach by showing and some by telling. Telling is quick to write and quick to skim. A learner can scroll through a long page in seconds without taking in a sentence of it. The estimate cannot tell reading from scrolling. It only tells how long a careful reader needs, and it holds the page open for that long.
+            - paragraph [ref=f7e201]: That is a blunt tool and it is meant to be. It does not check understanding. A quiz does that. What the minimum does is make sure the learner was present for at least as long as the material takes to go through, which is the thing an auditor asks about when they ask for evidence of time on task.
+            - paragraph [ref=f7e202]: Press play on the clip below. Its length is added to the estimate in full.
+            - generic [ref=f7e203]:
+              - generic [ref=f7e204]:
+                - generic [aria-hidden] [ref=f7e205]: R
+                - generic [ref=f7e206]:
+                  - generic [ref=f7e207]: Romeo
+                  - generic [ref=f7e208]:
+                    - strong [ref=f7e209]: ROW
+                    - text: "-me-oh"
+                - button "Play pronunciation of Romeo" [ref=f7e210] [cursor=pointer]
+              - status
+            - paragraph [ref=f7e214]: When the countdown ends, Next opens.
+          - generic [ref=f7e215]:
+            - paragraph [ref=f7e217]: Next opens after 1 minute 28 seconds more learning time on this page. You have 0 seconds of 1 minute 28 seconds.
+            - status [ref=f7e218]
+          - generic [ref=f7e219]:
+            - link "Previous" [ref=f7e221] [cursor=pointer]:
+              - /url: /courses/functionality-demo-minimum-learning-time/1/
+            - button "Next" [disabled] [ref=f7e226]
+  - contentinfo [ref=f7e111]:
+    - generic [ref=f7e112]:
+      - paragraph [ref=f7e113]: © 2026 FirstClass
+      - navigation "Legal" [ref=f7e114]:
+        - link "Terms and Conditions" [ref=f7e115] [cursor=pointer]:
+          - /url: /accounts/legal/terms/
+        - link "Privacy Policy" [ref=f7e116] [cursor=pointer]:
+          - /url: /accounts/legal/privacy/
+  - generic [ref=f7e117] [cursor=pointer]: sacaa-compliance-assessment-controls-6-minimum-learning-time
+  - generic "Show toolbar" [ref=f7e119]: DJDT

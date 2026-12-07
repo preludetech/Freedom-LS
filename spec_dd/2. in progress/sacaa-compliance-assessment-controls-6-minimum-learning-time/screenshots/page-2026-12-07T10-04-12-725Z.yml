@@ -1,0 +1,75 @@
+- generic [active] [ref=f45e1]:
+  - banner [ref=f45e2]:
+    - link [ref=f45e3] [cursor=pointer]:
+      - /url: /
+      - img "FirstClass" [ref=f45e4]
+      - heading "FirstClass" [level=1] [ref=f45e5]
+    - navigation [ref=f45e6]:
+      - generic [ref=f45e7]:
+        - generic [ref=f45e8]:
+          - button "Notifications, 5 new" [ref=f45e9]
+          - status:
+            - generic [ref=f45e13]: Notifications, 5 new
+            - generic [aria-hidden] [ref=f45e14]: "5"
+        - button "Open user menu for demodev@email.com" [ref=f45e16] [cursor=pointer]:
+          - generic [ref=f45e17]:
+            - generic [ref=f45e18]: Open user menu for demodev@email.com
+            - generic [aria-hidden] [ref=f45e19]: DE
+  - generic:
+    - status
+    - alert
+  - main [ref=f45e20]:
+    - generic [ref=f45e22]:
+      - dialog "Course outline" [ref=f45e23]:
+        - generic [ref=f45e26]:
+          - generic [ref=f45e27]:
+            - paragraph [ref=f45e28]: Course outline
+            - paragraph [ref=f45e29]: Functionality Demo - presence rule
+            - generic [ref=f45e31]:
+              - progressbar "Progress for Functionality Demo - presence rule" [ref=f45e32]: 0%
+              - generic [ref=f45e33]: 0% complete
+          - navigation "Course outline" [ref=f45e34]:
+            - list [ref=f45e35]:
+              - listitem [ref=f45e36]:
+                - generic [ref=f45e37]:
+                  - generic [ref=f45e38]: "1."
+                  - generic [ref=f45e39]: In progress
+                  - generic [ref=f45e43]: Start here
+              - listitem [ref=f45e44]:
+                - button "2. Locked Enforced part" [ref=f45e45] [cursor=pointer]:
+                  - generic [ref=f45e46]:
+                    - generic [ref=f45e47]: "2."
+                    - generic [ref=f45e48]: Locked
+                    - generic [ref=f45e52]: Enforced part
+              - listitem [ref=f45e58]:
+                - generic [ref=f45e59]:
+                  - generic [ref=f45e60]: "3."
+                  - generic [ref=f45e61]: Locked
+                  - generic [ref=f45e65]: No rule here
+      - generic [ref=f45e66]:
+        - generic [ref=f45e68]:
+          - navigation "Breadcrumb" [ref=f45e71]:
+            - list [ref=f45e72]:
+              - listitem [ref=f45e73]:
+                - link "Functionality Demo - presence rule" [ref=f45e74] [cursor=pointer]:
+                  - /url: /courses/functionality-demo-presence-rule/detail/
+              - listitem [ref=f45e75]:
+                - generic [aria-hidden] [ref=f45e76]: ">"
+                - generic "Start here" [ref=f45e77]
+          - generic [ref=f45e78]:
+            - heading "Start here" [level=1] [ref=f45e80]
+            - paragraph [ref=f45e81]: This page needs some activity at least every 45 seconds.
+        - generic [ref=f45e83]:
+          - paragraph [ref=f45e85]: This page signs you out after 45 seconds without interaction, with a warning 20 seconds before. Leave it alone to see the warning dialog and the sign-out.
+          - alert [ref=f45e87]
+          - button "Next" [ref=f45e90] [cursor=pointer]
+  - contentinfo [ref=f45e94]:
+    - generic [ref=f45e95]:
+      - paragraph [ref=f45e96]: © 2026 FirstClass
+      - navigation "Legal" [ref=f45e97]:
+        - link "Terms and Conditions" [ref=f45e98] [cursor=pointer]:
+          - /url: /accounts/legal/terms/
+        - link "Privacy Policy" [ref=f45e99] [cursor=pointer]:
+          - /url: /accounts/legal/privacy/
+  - generic [ref=f45e100] [cursor=pointer]: sacaa-compliance-assessment-controls-6-minimum-learning-time
+  - generic "Show toolbar" [ref=f45e102]: DJDT

@@ -1,0 +1,85 @@
+- generic [active] [ref=f36e1]:
+  - banner [ref=f36e2]:
+    - link [ref=f36e3] [cursor=pointer]:
+      - /url: /
+      - img "FirstClass" [ref=f36e4]
+      - heading "FirstClass" [level=1] [ref=f36e5]
+    - navigation [ref=f36e6]:
+      - generic [ref=f36e7]:
+        - generic [ref=f36e8]:
+          - button "Notifications, 5 new" [ref=f36e9]
+          - status:
+            - generic [ref=f36e13]: Notifications, 5 new
+            - generic [aria-hidden] [ref=f36e14]: "5"
+        - button "Open user menu for demodev@email.com" [ref=f36e16] [cursor=pointer]:
+          - generic [ref=f36e17]:
+            - generic [ref=f36e18]: Open user menu for demodev@email.com
+            - generic [aria-hidden] [ref=f36e19]: DE
+  - generic:
+    - status
+    - alert
+  - main [ref=f36e20]:
+    - generic [ref=f36e22]:
+      - dialog "Course outline" [ref=f36e23]:
+        - generic [ref=f36e26]:
+          - generic [ref=f36e27]:
+            - paragraph [ref=f36e28]: Course outline
+            - paragraph [ref=f36e29]: Functionality Demo - minimum learning time
+            - generic [ref=f36e31]:
+              - progressbar "Progress for Functionality Demo - minimum learning time" [ref=f36e32]: 83%
+              - generic [ref=f36e33]: 83% complete
+          - navigation "Course outline" [ref=f36e34]:
+            - list [ref=f36e35]:
+              - listitem [ref=f36e36]:
+                - generic [ref=f36e37]:
+                  - generic [ref=f36e38]: "1."
+                  - generic [ref=f36e39]: Completed
+                  - generic [ref=f36e43]: Explicit minimum
+              - listitem [ref=f36e44]:
+                - generic [ref=f36e45]:
+                  - generic [ref=f36e46]: "2."
+                  - generic [ref=f36e47]: Completed
+                  - link "Estimated minimum" [ref=f36e52] [cursor=pointer]:
+                    - /url: /courses/functionality-demo-minimum-learning-time/2/
+              - listitem [ref=f36e53]:
+                - button "3. Completed Part with a total" [ref=f36e54] [cursor=pointer]:
+                  - generic [ref=f36e55]:
+                    - generic [ref=f36e56]: "3."
+                    - generic [ref=f36e57]: Completed
+                    - generic [ref=f36e61]: Part with a total
+              - listitem [ref=f36e67]:
+                - button "4. In progress Part ending in a quiz" [ref=f36e68] [cursor=pointer]:
+                  - generic [ref=f36e69]:
+                    - generic [ref=f36e70]: "4."
+                    - generic [ref=f36e71]: In progress
+                    - generic [ref=f36e75]: Part ending in a quiz
+      - generic [ref=f36e81]:
+        - generic [ref=f36e83]:
+          - navigation "Breadcrumb" [ref=f36e86]:
+            - list [ref=f36e87]:
+              - listitem [ref=f36e88]:
+                - link "Functionality Demo - minimum learning time" [ref=f36e89] [cursor=pointer]:
+                  - /url: /courses/functionality-demo-minimum-learning-time/detail/
+              - listitem [ref=f36e90]:
+                - generic [aria-hidden] [ref=f36e91]: ">"
+                - generic "Explicit minimum" [ref=f36e92]
+          - heading "Explicit minimum" [level=1] [ref=f36e95]
+        - generic [ref=f36e97]:
+          - generic [ref=f36e98]:
+            - paragraph [ref=f36e99]:
+              - text: This topic sets
+              - code [ref=f36e100]: "minimum_learning_minutes: 1"
+              - text: . Next stays closed and counts down from one minute. When the clock reaches zero, Next opens.
+            - paragraph [ref=f36e101]: Reload the page part way through. The time you already spent is kept, so the countdown carries on from where it was.
+          - link "Next" [ref=f36e103] [cursor=pointer]:
+            - /url: /courses/functionality-demo-minimum-learning-time/2/
+  - contentinfo [ref=f36e107]:
+    - generic [ref=f36e108]:
+      - paragraph [ref=f36e109]: © 2026 FirstClass
+      - navigation "Legal" [ref=f36e110]:
+        - link "Terms and Conditions" [ref=f36e111] [cursor=pointer]:
+          - /url: /accounts/legal/terms/
+        - link "Privacy Policy" [ref=f36e112] [cursor=pointer]:
+          - /url: /accounts/legal/privacy/
+  - generic [ref=f36e113] [cursor=pointer]: sacaa-compliance-assessment-controls-6-minimum-learning-time
+  - generic "Show toolbar" [ref=f36e115]: DJDT

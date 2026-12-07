@@ -1,0 +1,224 @@
+- generic [active] [ref=f52e1]:
+  - banner [ref=f52e2]:
+    - link [ref=f52e3] [cursor=pointer]:
+      - /url: /
+      - img "FirstClass" [ref=f52e4]
+    - navigation [ref=f52e5]:
+      - generic [ref=f52e6]:
+        - generic [ref=f52e7]:
+          - button "Notifications, 5 new" [ref=f52e8]
+          - status:
+            - generic [ref=f52e12]: Notifications, 5 new
+            - generic [aria-hidden] [ref=f52e13]: "5"
+        - button "Open user menu for demodev@email.com" [ref=f52e15] [cursor=pointer]:
+          - generic [ref=f52e16]:
+            - generic [ref=f52e17]: Open user menu for demodev@email.com
+            - generic [aria-hidden] [ref=f52e18]: DE
+  - generic:
+    - status
+    - alert
+  - main [ref=f52e19]:
+    - generic [ref=f52e22]:
+      - navigation "Back" [ref=f52e24]:
+        - link "Learners" [ref=f52e25] [cursor=pointer]:
+          - /url: /educator/organisations/demodev/learners
+      - generic [ref=f52e29]:
+        - generic [ref=f52e31]:
+          - generic [ref=f52e33]:
+            - generic [ref=f52e34]:
+              - button "Open navigation panel" [ref=f52e35] [cursor=pointer]
+              - heading "demodev@email.com" [level=1] [ref=f52e39]
+            - paragraph [ref=f52e40]: demodev@email.com
+          - navigation "Learner sections" [ref=f52e41]:
+            - list [ref=f52e42]:
+              - listitem [ref=f52e43]:
+                - link "Overview" [ref=f52e44] [cursor=pointer]:
+                  - /url: /educator/organisations/demodev/learners/8942da28-5ebf-4ad6-b5ac-df8f3fc0fc87/__tabs/overview
+              - listitem [ref=f52e45]:
+                - link "Courses" [ref=f52e46] [cursor=pointer]:
+                  - /url: /educator/organisations/demodev/learners/8942da28-5ebf-4ad6-b5ac-df8f3fc0fc87/__tabs/courses
+              - listitem [ref=f52e47]:
+                - link "Messages" [ref=f52e48] [cursor=pointer]:
+                  - /url: /educator/organisations/demodev/learners/8942da28-5ebf-4ad6-b5ac-df8f3fc0fc87/__tabs/messages
+              - listitem [ref=f52e49]:
+                - link "Settings" [ref=f52e50] [cursor=pointer]:
+                  - /url: /educator/organisations/demodev/learners/8942da28-5ebf-4ad6-b5ac-df8f3fc0fc87/__tabs/settings
+              - listitem [ref=f52e51]:
+                - link "History" [ref=f52e52] [cursor=pointer]:
+                  - /url: /educator/organisations/demodev/learners/8942da28-5ebf-4ad6-b5ac-df8f3fc0fc87/__tabs/history
+        - generic [ref=f52e58]:
+          - generic [ref=f52e59]:
+            - heading "Courses" [level=2] [ref=f52e61]
+            - button "Register for a course" [ref=f52e64] [cursor=pointer]
+          - region "Courses for demodev@email.com" [ref=f52e68]:
+            - list [ref=f52e69]:
+              - listitem [ref=f52e70]:
+                - paragraph
+                - generic [ref=f52e71]:
+                  - paragraph [ref=f52e72]: Functionality Demo - Reference Material
+                  - paragraph [ref=f52e73]: Individual
+                - generic [ref=f52e74]:
+                  - generic [ref=f52e75]:
+                    - term [ref=f52e76]: Status
+                    - definition [ref=f52e77]:
+                      - generic [ref=f52e78]: Not started
+                  - generic [ref=f52e80]:
+                    - term [ref=f52e81]: Progress
+                    - definition [ref=f52e82]:
+                      - generic [ref=f52e83]:
+                        - progressbar "Functionality Demo - Reference Material progress" [ref=f52e84]: 0%
+                        - generic [ref=f52e85]: 0%
+                  - generic [ref=f52e86]:
+                    - term [ref=f52e87]: Items
+                    - definition [ref=f52e88]: 0 of 1
+                  - generic [ref=f52e89]:
+                    - term [ref=f52e90]: Last completed
+                    - definition [ref=f52e91]: Nothing completed yet
+                - button "Restart Functionality Demo - Reference Material" [ref=f52e95] [cursor=pointer]: Restart course
+              - listitem [ref=f52e96]:
+                - paragraph
+                - generic [ref=f52e97]:
+                  - paragraph [ref=f52e98]:
+                    - link "Functionality Demo - minimum learning time" [ref=f52e99] [cursor=pointer]:
+                      - /url: /educator/organisations/demodev/learner-courses/040d5032-14d2-410b-95f6-6302797b403d
+                    - 'link "Quick view: Functionality Demo - minimum learning time" [ref=f52e100] [cursor=pointer]':
+                      - /url: /educator/organisations/demodev/learner-courses/040d5032-14d2-410b-95f6-6302797b403d
+                  - paragraph [ref=f52e105]: Individual
+                - generic [ref=f52e106]:
+                  - generic [ref=f52e107]:
+                    - term [ref=f52e108]: Status
+                    - definition [ref=f52e109]:
+                      - generic [ref=f52e110]: In progress
+                  - generic [ref=f52e112]:
+                    - term [ref=f52e113]: Progress
+                    - definition [ref=f52e114]:
+                      - generic [ref=f52e115]:
+                        - progressbar "Functionality Demo - minimum learning time progress" [ref=f52e116]: 83%
+                        - generic [ref=f52e117]: 83%
+                  - generic [ref=f52e118]:
+                    - term [ref=f52e119]: Items
+                    - definition [ref=f52e120]: 5 of 6
+                  - generic [ref=f52e121]:
+                    - term [ref=f52e122]: Learning time
+                    - definition [ref=f52e123]: 6 minutes 3 seconds of 4 minutes
+                  - generic [ref=f52e124]:
+                    - term [ref=f52e125]: Last completed
+                    - definition [ref=f52e126]:
+                      - text: Read,
+                      - time [ref=f52e127]: 7 Dec 2026
+                - button "Restart Functionality Demo - minimum learning time" [ref=f52e131] [cursor=pointer]: Restart course
+              - listitem [ref=f52e132]:
+                - paragraph
+                - generic [ref=f52e133]:
+                  - paragraph [ref=f52e134]:
+                    - link "Functionality Demo - presence rule" [ref=f52e135] [cursor=pointer]:
+                      - /url: /educator/organisations/demodev/learner-courses/49f71e6c-da25-433d-8794-88a845099a87
+                    - 'link "Quick view: Functionality Demo - presence rule" [ref=f52e136] [cursor=pointer]':
+                      - /url: /educator/organisations/demodev/learner-courses/49f71e6c-da25-433d-8794-88a845099a87
+                  - paragraph [ref=f52e141]: Individual
+                - generic [ref=f52e142]:
+                  - generic [ref=f52e143]:
+                    - term [ref=f52e144]: Status
+                    - definition [ref=f52e145]:
+                      - generic [ref=f52e146]: In progress
+                  - generic [ref=f52e148]:
+                    - term [ref=f52e149]: Progress
+                    - definition [ref=f52e150]:
+                      - generic [ref=f52e151]:
+                        - progressbar "Functionality Demo - presence rule progress" [ref=f52e152]: 60%
+                        - generic [ref=f52e153]: 60%
+                  - generic [ref=f52e154]:
+                    - term [ref=f52e155]: Items
+                    - definition [ref=f52e156]: 3 of 5
+                  - generic [ref=f52e157]:
+                    - term [ref=f52e158]: Last completed
+                    - definition [ref=f52e159]:
+                      - text: Rule switched off,
+                      - time [ref=f52e160]: 7 Dec 2026
+                - button "Restart Functionality Demo - presence rule" [ref=f52e164] [cursor=pointer]: Restart course
+              - listitem [ref=f52e165]:
+                - paragraph
+                - generic [ref=f52e166]:
+                  - paragraph [ref=f52e167]: Functionality Demo - timed quiz
+                  - paragraph [ref=f52e168]: Individual
+                - generic [ref=f52e169]:
+                  - generic [ref=f52e170]:
+                    - term [ref=f52e171]: Status
+                    - definition [ref=f52e172]:
+                      - generic [ref=f52e173]: Not started
+                  - generic [ref=f52e175]:
+                    - term [ref=f52e176]: Progress
+                    - definition [ref=f52e177]:
+                      - generic [ref=f52e178]:
+                        - progressbar "Functionality Demo - timed quiz progress" [ref=f52e179]: 0%
+                        - generic [ref=f52e180]: 0%
+                  - generic [ref=f52e181]:
+                    - term [ref=f52e182]: Items
+                    - definition [ref=f52e183]: 0 of 2
+                  - generic [ref=f52e184]:
+                    - term [ref=f52e185]: Last completed
+                    - definition [ref=f52e186]: Nothing completed yet
+                - button "Restart Functionality Demo - timed quiz" [ref=f52e190] [cursor=pointer]: Restart course
+              - listitem [ref=f52e191]:
+                - paragraph
+                - generic [ref=f52e192]:
+                  - paragraph [ref=f52e193]:
+                    - link "QA one-topic minimum" [ref=f52e194] [cursor=pointer]:
+                      - /url: /educator/organisations/demodev/learner-courses/86f5ca7f-47cc-4711-9f8b-c288ed2b29ef
+                    - 'link "Quick view: QA one-topic minimum" [ref=f52e195] [cursor=pointer]':
+                      - /url: /educator/organisations/demodev/learner-courses/86f5ca7f-47cc-4711-9f8b-c288ed2b29ef
+                  - paragraph [ref=f52e200]: Individual
+                - generic [ref=f52e201]:
+                  - generic [ref=f52e202]:
+                    - term [ref=f52e203]: Status
+                    - definition [ref=f52e204]:
+                      - generic [ref=f52e205]: Not started
+                  - generic [ref=f52e207]:
+                    - term [ref=f52e208]: Progress
+                    - definition [ref=f52e209]:
+                      - generic [ref=f52e210]:
+                        - progressbar "QA one-topic minimum progress" [ref=f52e211]: 0%
+                        - generic [ref=f52e212]: 0%
+                  - generic [ref=f52e213]:
+                    - term [ref=f52e214]: Items
+                    - definition [ref=f52e215]: 0 of 1
+                  - generic [ref=f52e216]:
+                    - term [ref=f52e217]: Learning time
+                    - definition [ref=f52e218]: 5 minutes 14 seconds
+                  - generic [ref=f52e219]:
+                    - term [ref=f52e220]: Last completed
+                    - definition [ref=f52e221]: Nothing completed yet
+                - button "Restart QA one-topic minimum" [ref=f52e225] [cursor=pointer]: Restart course
+              - listitem [ref=f52e226]:
+                - paragraph
+                - generic [ref=f52e227]:
+                  - paragraph [ref=f52e228]: QA one-topic minimum
+                  - paragraph [ref=f52e229]: Individual
+                - generic [ref=f52e230]:
+                  - generic [ref=f52e231]:
+                    - term [ref=f52e232]: Status
+                    - definition [ref=f52e233]:
+                      - generic [ref=f52e234]: Not started
+                  - generic [ref=f52e236]:
+                    - term [ref=f52e237]: Progress
+                    - definition [ref=f52e238]:
+                      - generic [ref=f52e239]:
+                        - progressbar "QA one-topic minimum progress" [ref=f52e240]: 0%
+                        - generic [ref=f52e241]: 0%
+                  - generic [ref=f52e242]:
+                    - term [ref=f52e243]: Items
+                    - definition [ref=f52e244]: 0 of 0
+                  - generic [ref=f52e245]:
+                    - term [ref=f52e246]: Last completed
+                    - definition [ref=f52e247]: Nothing completed yet
+                - button "Restart QA one-topic minimum" [ref=f52e251] [cursor=pointer]: Restart course
+  - contentinfo [ref=f52e254]:
+    - generic [ref=f52e255]:
+      - paragraph [ref=f52e256]: © 2026 FirstClass
+      - navigation "Legal" [ref=f52e257]:
+        - link "Terms and Conditions" [ref=f52e258] [cursor=pointer]:
+          - /url: /accounts/legal/terms/
+        - link "Privacy Policy" [ref=f52e259] [cursor=pointer]:
+          - /url: /accounts/legal/privacy/
+  - generic [ref=f52e260] [cursor=pointer]: sacaa-compliance-assessment-controls-6-minimum-learning-time
+  - generic "Show toolbar" [ref=f52e262]: DJDT

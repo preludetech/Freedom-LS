@@ -1,0 +1,123 @@
+- generic [active] [ref=f32e1]:
+  - banner [ref=f32e2]:
+    - link [ref=f32e3] [cursor=pointer]:
+      - /url: /
+      - img "FirstClass" [ref=f32e4]
+      - heading "FirstClass" [level=1] [ref=f32e5]
+    - navigation [ref=f32e6]:
+      - generic [ref=f32e7]:
+        - generic [ref=f32e8]:
+          - button "Notifications, 5 new" [ref=f32e9]
+          - status:
+            - generic [ref=f32e13]: Notifications, 5 new
+            - generic [aria-hidden] [ref=f32e14]: "5"
+        - button "Open user menu for demodev@email.com" [ref=f32e16] [cursor=pointer]:
+          - generic [ref=f32e17]:
+            - generic [ref=f32e18]: Open user menu for demodev@email.com
+            - generic [aria-hidden] [ref=f32e19]: DE
+  - generic:
+    - status
+    - alert
+  - main [ref=f32e20]:
+    - generic [ref=f32e22]:
+      - dialog "Navigation" [ref=f32e23]:
+        - generic [ref=f32e25]:
+          - generic [ref=f32e26]:
+            - paragraph [ref=f32e27]: Organisation
+            - button "Switch organisation" [ref=f32e29] [cursor=pointer]:
+              - generic [aria-hidden] [ref=f32e30]: D
+              - generic "DemoDev" [ref=f32e31]
+          - navigation "Sections" [ref=f32e34]:
+            - heading "Teaching" [level=2] [ref=f32e35]
+            - list [ref=f32e36]:
+              - listitem [ref=f32e37]:
+                - link "Dashboard" [ref=f32e38] [cursor=pointer]:
+                  - /url: /educator/organisations/demodev/dashboard
+              - listitem [ref=f32e43]:
+                - link "Cohorts" [ref=f32e44] [cursor=pointer]:
+                  - /url: /educator/organisations/demodev/cohorts
+              - listitem [ref=f32e49]:
+                - link "Learners" [ref=f32e50] [cursor=pointer]:
+                  - /url: /educator/organisations/demodev/learners
+              - listitem [ref=f32e55]:
+                - link "Courses" [ref=f32e56] [cursor=pointer]:
+                  - /url: /educator/organisations/demodev/courses
+            - heading "Administration" [level=2] [ref=f32e61]
+            - list [ref=f32e62]:
+              - listitem [ref=f32e63]:
+                - link "Staff" [ref=f32e64] [cursor=pointer]:
+                  - /url: /educator/organisations/demodev/staff
+              - listitem [ref=f32e69]:
+                - link "Audit log" [ref=f32e70] [cursor=pointer]:
+                  - /url: /educator/organisations/demodev/audit-log
+          - generic [ref=f32e75]:
+            - generic [ref=f32e77]:
+              - generic [aria-hidden] [ref=f32e78]: DE
+              - generic [ref=f32e79]: demodev@email.com
+            - link "Account settings" [ref=f32e81] [cursor=pointer]:
+              - /url: /accounts/profile/
+      - generic [ref=f32e86]:
+        - navigation "Back" [ref=f32e88]:
+          - link "Learners" [ref=f32e89] [cursor=pointer]:
+            - /url: /educator/organisations/demodev/learners
+        - generic [ref=f32e93]:
+          - generic [ref=f32e95]:
+            - generic [ref=f32e97]:
+              - heading "demodev_s26" [level=1] [ref=f32e100]
+              - paragraph [ref=f32e101]: demodev_s26@email.com
+            - navigation "Learner sections" [ref=f32e102]:
+              - list [ref=f32e103]:
+                - listitem [ref=f32e104]:
+                  - link "Overview" [ref=f32e105] [cursor=pointer]:
+                    - /url: /educator/organisations/demodev/learners/02f36978-04d0-4e36-a4b7-c84a82128c13/__tabs/overview
+                - listitem [ref=f32e106]:
+                  - link "Courses" [ref=f32e107] [cursor=pointer]:
+                    - /url: /educator/organisations/demodev/learners/02f36978-04d0-4e36-a4b7-c84a82128c13/__tabs/courses
+                - listitem [ref=f32e108]:
+                  - link "Messages" [ref=f32e109] [cursor=pointer]:
+                    - /url: /educator/organisations/demodev/learners/02f36978-04d0-4e36-a4b7-c84a82128c13/__tabs/messages
+                - listitem [ref=f32e110]:
+                  - link "Settings" [ref=f32e111] [cursor=pointer]:
+                    - /url: /educator/organisations/demodev/learners/02f36978-04d0-4e36-a4b7-c84a82128c13/__tabs/settings
+                - listitem [ref=f32e112]:
+                  - link "History" [ref=f32e113] [cursor=pointer]:
+                    - /url: /educator/organisations/demodev/learners/02f36978-04d0-4e36-a4b7-c84a82128c13/__tabs/history
+          - generic [ref=f32e119]:
+            - generic [ref=f32e120]:
+              - heading "Courses" [level=2] [ref=f32e122]
+              - button "Register for a course" [ref=f32e125] [cursor=pointer]
+            - region "Courses for demodev_s26" [ref=f32e129]:
+              - table [ref=f32e130]:
+                - caption [ref=f32e131]: Courses for demodev_s26
+                - rowgroup [ref=f32e132]:
+                  - row [ref=f32e133]:
+                    - columnheader "Course" [ref=f32e134]
+                    - columnheader "Status" [ref=f32e135]
+                    - columnheader "Progress" [ref=f32e136]
+                    - columnheader "Items" [ref=f32e137]
+                    - columnheader "Last completed" [ref=f32e138]
+                    - columnheader "Actions" [ref=f32e139]
+                - rowgroup [ref=f32e141]:
+                  - row [ref=f32e142]:
+                    - cell [ref=f32e143]:
+                      - paragraph [ref=f32e144]: Functionality Demo - timed quiz
+                      - paragraph [ref=f32e145]: Individual
+                    - cell "Not started" [ref=f32e146]
+                    - cell "0 0%" [ref=f32e149]:
+                      - generic [ref=f32e151]:
+                        - progressbar "Functionality Demo - timed quiz progress" [ref=f32e152]: 0%
+                        - generic [ref=f32e153]: 0%
+                    - cell "0 of 2" [ref=f32e154]
+                    - cell "Nothing completed yet" [ref=f32e155]
+                    - cell [ref=f32e156]:
+                      - button "Restart Functionality Demo - timed quiz" [ref=f32e158] [cursor=pointer]: Restart course
+  - contentinfo [ref=f32e161]:
+    - generic [ref=f32e162]:
+      - paragraph [ref=f32e163]: © 2026 FirstClass
+      - navigation "Legal" [ref=f32e164]:
+        - link "Terms and Conditions" [ref=f32e165] [cursor=pointer]:
+          - /url: /accounts/legal/terms/
+        - link "Privacy Policy" [ref=f32e166] [cursor=pointer]:
+          - /url: /accounts/legal/privacy/
+  - generic [ref=f32e167] [cursor=pointer]: sacaa-compliance-assessment-controls-6-minimum-learning-time
+  - generic "Show toolbar" [ref=f32e169]: DJDT

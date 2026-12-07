@@ -1,0 +1,141 @@
+- generic [active] [ref=f5e1]:
+  - banner [ref=f5e2]:
+    - heading "Page not found (404)" [level=1] [ref=f5e3]
+    - generic [ref=f5e4]: "'13' is not a valid identifier"
+    - table [ref=f5e5]:
+      - rowgroup [ref=f5e6]:
+        - row [ref=f5e7]:
+          - rowheader "Request Method:" [ref=f5e8]
+          - cell "GET" [ref=f5e9]
+        - row [ref=f5e10]:
+          - rowheader "Request URL:" [ref=f5e11]
+          - cell "http://127.0.0.1:8599/educator/organisations/demodev/learners/13/courses" [ref=f5e12]
+        - row [ref=f5e13]:
+          - rowheader "Raised by:" [ref=f5e14]
+          - cell "freedom_ls.educator_interface.views.interface" [ref=f5e15]
+  - main [ref=f5e16]:
+    - paragraph [ref=f5e17]:
+      - text: Using the URLconf defined in
+      - code [ref=f5e18]: config.urls
+      - text: ", Django tried these URL patterns, in this order:"
+    - list [ref=f5e19]:
+      - listitem [ref=f5e20]:
+        - code [ref=f5e21]: health/
+      - listitem [ref=f5e22]:
+        - code [ref=f5e23]: admin/
+      - listitem [ref=f5e24]:
+        - code [ref=f5e25]: robots.txt [name='robots_txt']
+      - listitem [ref=f5e26]:
+        - code [ref=f5e27]: sitemap.xml [name='sitemap']
+      - listitem [ref=f5e28]:
+        - code
+        - code [ref=f5e29]: "^[gG][oO]/(?P<code>[A-Za-z0-9-]{1,64})/?$ [name='follow_go']"
+      - listitem [ref=f5e30]:
+        - code
+        - code [ref=f5e31]: "^[dD]/(?P<code>[A-Za-z0-9-]{1,64})/?$ [name='follow_d']"
+      - listitem [ref=f5e32]:
+        - code [ref=f5e33]: educator/
+        - code [ref=f5e34]: ^$ [name='root']
+      - listitem [ref=f5e35]:
+        - code [ref=f5e36]: educator/
+        - code [ref=f5e37]: "^organisations/(?P<organisation_slug>[-\\w]+)/cohorts/(?P<cohort_pk>[0-9a-f-]{36})/reports/(?P<report_pk>[0-9a-f-]{36})/download/$ [name='cohort_report_download']"
+      - listitem [ref=f5e38]:
+        - code [ref=f5e39]: educator/
+        - code [ref=f5e40]: "^organisations/(?P<organisation_slug>[-\\w]+)/learners/(?P<learner_pk>[0-9a-f-]{36})/conversations/(?P<conversation_pk>[0-9a-f-]{36})/older/$ [name='oversight_thread_older']"
+      - listitem [ref=f5e41]:
+        - code [ref=f5e42]: educator/
+        - code [ref=f5e43]: ^organisations/(?P<organisation_slug>[-\w]+)/learners/import/$ [name='learner_import']
+      - listitem [ref=f5e44]:
+        - code [ref=f5e45]: educator/
+        - code [ref=f5e46]: "^organisations/(?P<organisation_slug>[-\\w]+)/learners/import/(?P<import_id>[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})/$ [name='learner_import_preview']"
+      - listitem [ref=f5e47]:
+        - code [ref=f5e48]: educator/
+        - code [ref=f5e49]: ^organisations/(?P<organisation_slug>[-\w]+)/learners/import/template\.csv$ [name='learner_import_template']
+      - listitem [ref=f5e50]:
+        - code [ref=f5e51]: educator/
+        - code [ref=f5e52]: "^organisations/(?P<organisation_slug>[-\\w]+)/learners/import/(?P<import_id>[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})/errors\\.csv$ [name='learner_import_errors']"
+      - listitem [ref=f5e53]:
+        - code [ref=f5e54]: educator/
+        - code [ref=f5e55]: "^organisations/(?P<organisation_slug>[-\\w]+)/learners/import/(?P<import_id>[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})/result/$ [name='learner_import_result']"
+      - listitem [ref=f5e56]:
+        - code [ref=f5e57]: educator/
+        - code [ref=f5e58]: "^organisations/(?P<organisation_slug>[-\\w]+)/learners/import/(?P<import_id>[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})/status/$ [name='learner_import_status']"
+      - listitem [ref=f5e59]:
+        - code [ref=f5e60]: educator/
+        - code [ref=f5e61]: ^organisations/(?P<organisation_slug>[-\w]+)/(?P<path_string>.*)$ [name='interface']
+    - paragraph [ref=f5e62]:
+      - text: The current path,
+      - code [ref=f5e63]: educator/organisations/demodev/learners/13/courses
+      - text: ", matched the last one."
+  - contentinfo [ref=f5e64]:
+    - paragraph [ref=f5e65]:
+      - text: You’re seeing this error because you have
+      - code [ref=f5e66]: DEBUG = True
+      - text: in your Django settings file. Change that to
+      - code [ref=f5e67]: "False"
+      - text: ", and Django will display a standard 404 page."
+  - list [ref=f5e69]:
+    - listitem [ref=f5e70]:
+      - link "Hide »" [ref=f5e71] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f5e72]:
+      - link "Toggle Theme" [ref=f5e73] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f5e76]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f5e77]
+      - link "History /educator/organisations/demodev/learners/13/courses" [ref=f5e78] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f5e79]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f5e80]
+      - link "Versions Django 6.0.4" [ref=f5e81] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f5e82]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f5e83]
+      - 'link "Time CPU: 26.83ms (36.06ms)" [ref=f5e84] [cursor=pointer]':
+        - /url: "#"
+    - listitem [ref=f5e85]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f5e86]
+      - link "Settings" [ref=f5e87] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f5e88]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f5e89]
+      - link "Headers" [ref=f5e90] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f5e91]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f5e92]
+      - link "Request interface" [ref=f5e93] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f5e94]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f5e95]
+      - link "SQL 6 queries in 5.32ms" [ref=f5e96] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f5e97]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f5e98]
+      - link "Static files 2 files used" [ref=f5e99] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f5e100]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f5e101]
+      - link "Templates" [ref=f5e102] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f5e103]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f5e104]
+      - link "Alerts" [ref=f5e105] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f5e106]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f5e107]
+      - link "Cache 0 calls in 0.00ms" [ref=f5e108] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f5e109]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f5e110]
+      - link "Signals 132 receivers of 15 signals" [ref=f5e111] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f5e112]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f5e113]
+      - link "Community" [ref=f5e114] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f5e115]:
+      - checkbox "Enable for next and successive requests" [ref=f5e116]
+      - generic [ref=f5e117]: Intercept redirects
+    - listitem [ref=f5e118]:
+      - checkbox "Enable for next and successive requests" [ref=f5e119]
+      - generic [ref=f5e120]: Profiling

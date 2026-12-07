@@ -1,0 +1,67 @@
+- generic [active] [ref=f12e1]:
+  - banner [ref=f12e2]:
+    - link [ref=f12e3] [cursor=pointer]:
+      - /url: /
+      - img "FirstClass" [ref=f12e4]
+      - heading "FirstClass" [level=1] [ref=f12e5]
+    - navigation [ref=f12e6]:
+      - generic [ref=f12e7]:
+        - generic [ref=f12e8]:
+          - button "Notifications, 5 new" [ref=f12e9]
+          - status:
+            - generic [ref=f12e13]: Notifications, 5 new
+            - generic [aria-hidden] [ref=f12e14]: "5"
+        - button "Open user menu for demodev@email.com" [ref=f12e16] [cursor=pointer]:
+          - generic [ref=f12e17]:
+            - generic [ref=f12e18]: Open user menu for demodev@email.com
+            - generic [aria-hidden] [ref=f12e19]: DE
+  - generic:
+    - status
+    - alert
+  - main [ref=f12e20]:
+    - generic [ref=f12e22]:
+      - dialog "Course outline" [ref=f12e23]:
+        - generic [ref=f12e26]:
+          - generic [ref=f12e27]:
+            - paragraph [ref=f12e28]: Course outline
+            - paragraph [ref=f12e29]: QA one-topic minimum
+            - generic [ref=f12e31]:
+              - progressbar "Progress for QA one-topic minimum" [ref=f12e32]: 0%
+              - generic [ref=f12e33]: 0% complete
+          - navigation "Course outline" [ref=f12e34]:
+            - list [ref=f12e35]:
+              - listitem [ref=f12e36]:
+                - generic [ref=f12e37]:
+                  - generic [ref=f12e38]: "1."
+                  - generic [ref=f12e39]: Not started
+                  - generic [ref=f12e43]: Only topic
+      - generic [ref=f12e44]:
+        - generic [ref=f12e46]:
+          - navigation "Breadcrumb" [ref=f12e49]:
+            - list [ref=f12e50]:
+              - listitem [ref=f12e51]:
+                - link "QA one-topic minimum" [ref=f12e52] [cursor=pointer]:
+                  - /url: /courses/qa-one-topic-minimum-2/detail/
+              - listitem [ref=f12e53]:
+                - generic [aria-hidden] [ref=f12e54]: ">"
+                - generic "Only topic" [ref=f12e55]
+          - heading "Only topic" [level=1] [ref=f12e58]
+        - generic [ref=f12e60]:
+          - paragraph [ref=f12e62]:
+            - text: This is the only topic in the course. It sets
+            - code [ref=f12e63]: "minimum_learning_minutes: 5"
+            - text: ", so Next stays closed until five minutes of active learning time have passed."
+          - generic [ref=f12e64]:
+            - paragraph [ref=f12e66]: Finish Course opens after 5 minutes more learning time on this page. You have 0 seconds of 5 minutes.
+            - status [ref=f12e67]
+          - button "Finish Course" [disabled] [ref=f12e70]
+  - contentinfo [ref=f12e74]:
+    - generic [ref=f12e75]:
+      - paragraph [ref=f12e76]: © 2026 FirstClass
+      - navigation "Legal" [ref=f12e77]:
+        - link "Terms and Conditions" [ref=f12e78] [cursor=pointer]:
+          - /url: /accounts/legal/terms/
+        - link "Privacy Policy" [ref=f12e79] [cursor=pointer]:
+          - /url: /accounts/legal/privacy/
+  - generic [ref=f12e80] [cursor=pointer]: sacaa-compliance-assessment-controls-6-minimum-learning-time
+  - generic "Show toolbar" [ref=f12e82]: DJDT

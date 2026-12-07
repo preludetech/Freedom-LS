@@ -1,0 +1,283 @@
+- generic [active] [ref=f8e1]:
+  - banner [ref=f8e2]:
+    - link [ref=f8e3] [cursor=pointer]:
+      - /url: /
+      - img "FirstClass" [ref=f8e4]
+      - heading "FirstClass" [level=1] [ref=f8e5]
+    - navigation [ref=f8e6]:
+      - generic [ref=f8e7]:
+        - generic [ref=f8e8]:
+          - button "Notifications, 5 new" [ref=f8e9]
+          - status:
+            - generic [ref=f8e13]: Notifications, 5 new
+            - generic [aria-hidden] [ref=f8e14]: "5"
+        - button "Open user menu for demodev@email.com" [ref=f8e16] [cursor=pointer]:
+          - generic [ref=f8e17]:
+            - generic [ref=f8e18]: Open user menu for demodev@email.com
+            - generic [aria-hidden] [ref=f8e19]: DE
+  - generic:
+    - status
+    - alert
+  - main [ref=f8e20]:
+    - generic [ref=f8e22]:
+      - dialog "Navigation" [ref=f8e23]:
+        - generic [ref=f8e25]:
+          - generic [ref=f8e26]:
+            - paragraph [ref=f8e27]: Organisation
+            - button "Switch organisation" [ref=f8e29] [cursor=pointer]:
+              - generic [aria-hidden] [ref=f8e30]: D
+              - generic "DemoDev" [ref=f8e31]
+          - navigation "Sections" [ref=f8e34]:
+            - heading "Teaching" [level=2] [ref=f8e35]
+            - list [ref=f8e36]:
+              - listitem [ref=f8e37]:
+                - link "Dashboard" [ref=f8e38] [cursor=pointer]:
+                  - /url: /educator/organisations/demodev/dashboard
+              - listitem [ref=f8e43]:
+                - link "Cohorts" [ref=f8e44] [cursor=pointer]:
+                  - /url: /educator/organisations/demodev/cohorts
+              - listitem [ref=f8e49]:
+                - link "Learners" [ref=f8e50] [cursor=pointer]:
+                  - /url: /educator/organisations/demodev/learners
+              - listitem [ref=f8e55]:
+                - link "Courses" [ref=f8e56] [cursor=pointer]:
+                  - /url: /educator/organisations/demodev/courses
+            - heading "Administration" [level=2] [ref=f8e61]
+            - list [ref=f8e62]:
+              - listitem [ref=f8e63]:
+                - link "Staff" [ref=f8e64] [cursor=pointer]:
+                  - /url: /educator/organisations/demodev/staff
+              - listitem [ref=f8e69]:
+                - link "Audit log" [ref=f8e70] [cursor=pointer]:
+                  - /url: /educator/organisations/demodev/audit-log
+          - generic [ref=f8e75]:
+            - generic [ref=f8e77]:
+              - generic [aria-hidden] [ref=f8e78]: DE
+              - generic [ref=f8e79]: demodev@email.com
+            - link "Account settings" [ref=f8e81] [cursor=pointer]:
+              - /url: /accounts/profile/
+      - generic [ref=f8e86]:
+        - navigation "Back" [ref=f8e88]:
+          - link "Learners" [ref=f8e89] [cursor=pointer]:
+            - /url: /educator/organisations/demodev/learners
+        - generic [ref=f8e93]:
+          - generic [ref=f8e95]:
+            - generic [ref=f8e97]:
+              - heading "demodev@email.com" [level=1] [ref=f8e100]
+              - paragraph [ref=f8e101]: demodev@email.com
+            - navigation "Learner sections" [ref=f8e102]:
+              - list [ref=f8e103]:
+                - listitem [ref=f8e104]:
+                  - link "Overview" [ref=f8e105] [cursor=pointer]:
+                    - /url: /educator/organisations/demodev/learners/8942da28-5ebf-4ad6-b5ac-df8f3fc0fc87/__tabs/overview
+                - listitem [ref=f8e106]:
+                  - link "Courses" [ref=f8e107] [cursor=pointer]:
+                    - /url: /educator/organisations/demodev/learners/8942da28-5ebf-4ad6-b5ac-df8f3fc0fc87/__tabs/courses
+                - listitem [ref=f8e108]:
+                  - link "Messages" [ref=f8e109] [cursor=pointer]:
+                    - /url: /educator/organisations/demodev/learners/8942da28-5ebf-4ad6-b5ac-df8f3fc0fc87/__tabs/messages
+                - listitem [ref=f8e110]:
+                  - link "Settings" [ref=f8e111] [cursor=pointer]:
+                    - /url: /educator/organisations/demodev/learners/8942da28-5ebf-4ad6-b5ac-df8f3fc0fc87/__tabs/settings
+                - listitem [ref=f8e112]:
+                  - link "History" [ref=f8e113] [cursor=pointer]:
+                    - /url: /educator/organisations/demodev/learners/8942da28-5ebf-4ad6-b5ac-df8f3fc0fc87/__tabs/history
+          - generic [ref=f8e119]:
+            - generic [ref=f8e120]:
+              - heading "Courses" [level=2] [ref=f8e122]
+              - button "Register for a course" [ref=f8e125] [cursor=pointer]
+            - region "Courses for demodev@email.com" [ref=f8e129]:
+              - list [ref=f8e130]:
+                - listitem [ref=f8e131]:
+                  - paragraph
+                  - generic [ref=f8e132]:
+                    - paragraph [ref=f8e133]: Functionality Demo - Reference Material
+                    - paragraph [ref=f8e134]: Individual
+                  - generic [ref=f8e135]:
+                    - generic [ref=f8e136]:
+                      - term [ref=f8e137]: Status
+                      - definition [ref=f8e138]:
+                        - generic [ref=f8e139]: Not started
+                    - generic [ref=f8e141]:
+                      - term [ref=f8e142]: Progress
+                      - definition [ref=f8e143]:
+                        - generic [ref=f8e144]:
+                          - progressbar "Functionality Demo - Reference Material progress" [ref=f8e145]: 0%
+                          - generic [ref=f8e146]: 0%
+                    - generic [ref=f8e147]:
+                      - term [ref=f8e148]: Items
+                      - definition [ref=f8e149]: 0 of 1
+                    - generic [ref=f8e150]:
+                      - term [ref=f8e151]: Last completed
+                      - definition [ref=f8e152]: Nothing completed yet
+                - listitem [ref=f8e153]:
+                  - paragraph
+                  - generic [ref=f8e154]:
+                    - paragraph [ref=f8e155]:
+                      - link "Functionality Demo - minimum learning time" [ref=f8e156] [cursor=pointer]:
+                        - /url: /educator/organisations/demodev/learner-courses/176a7fd1-874c-4b76-88bd-400b8899ee3e
+                      - 'link "Quick view: Functionality Demo - minimum learning time" [ref=f8e157] [cursor=pointer]':
+                        - /url: /educator/organisations/demodev/learner-courses/176a7fd1-874c-4b76-88bd-400b8899ee3e
+                    - paragraph [ref=f8e162]: Individual
+                  - generic [ref=f8e163]:
+                    - generic [ref=f8e164]:
+                      - term [ref=f8e165]: Status
+                      - definition [ref=f8e166]:
+                        - generic [ref=f8e167]: In progress
+                    - generic [ref=f8e169]:
+                      - term [ref=f8e170]: Progress
+                      - definition [ref=f8e171]:
+                        - generic [ref=f8e172]:
+                          - progressbar "Functionality Demo - minimum learning time progress" [ref=f8e173]: 17%
+                          - generic [ref=f8e174]: 17%
+                    - generic [ref=f8e175]:
+                      - term [ref=f8e176]: Items
+                      - definition [ref=f8e177]: 1 of 6
+                    - generic [ref=f8e178]:
+                      - term [ref=f8e179]: Learning time
+                      - definition [ref=f8e180]: 2 minutes 17 seconds of 4 minutes
+                    - generic [ref=f8e181]:
+                      - term [ref=f8e182]: Last completed
+                      - definition [ref=f8e183]:
+                        - text: Explicit minimum,
+                        - time [ref=f8e184]: 6 Dec 2026
+                - listitem [ref=f8e185]:
+                  - paragraph
+                  - generic [ref=f8e186]:
+                    - paragraph [ref=f8e187]: Functionality Demo - presence rule
+                    - paragraph [ref=f8e188]: Individual
+                  - generic [ref=f8e189]:
+                    - generic [ref=f8e190]:
+                      - term [ref=f8e191]: Status
+                      - definition [ref=f8e192]:
+                        - generic [ref=f8e193]: Not started
+                    - generic [ref=f8e195]:
+                      - term [ref=f8e196]: Progress
+                      - definition [ref=f8e197]:
+                        - generic [ref=f8e198]:
+                          - progressbar "Functionality Demo - presence rule progress" [ref=f8e199]: 0%
+                          - generic [ref=f8e200]: 0%
+                    - generic [ref=f8e201]:
+                      - term [ref=f8e202]: Items
+                      - definition [ref=f8e203]: 0 of 5
+                    - generic [ref=f8e204]:
+                      - term [ref=f8e205]: Last completed
+                      - definition [ref=f8e206]: Nothing completed yet
+                - listitem [ref=f8e207]:
+                  - paragraph
+                  - generic [ref=f8e208]:
+                    - paragraph [ref=f8e209]: Functionality Demo - timed quiz
+                    - paragraph [ref=f8e210]: Individual
+                  - generic [ref=f8e211]:
+                    - generic [ref=f8e212]:
+                      - term [ref=f8e213]: Status
+                      - definition [ref=f8e214]:
+                        - generic [ref=f8e215]: Not started
+                    - generic [ref=f8e217]:
+                      - term [ref=f8e218]: Progress
+                      - definition [ref=f8e219]:
+                        - generic [ref=f8e220]:
+                          - progressbar "Functionality Demo - timed quiz progress" [ref=f8e221]: 0%
+                          - generic [ref=f8e222]: 0%
+                    - generic [ref=f8e223]:
+                      - term [ref=f8e224]: Items
+                      - definition [ref=f8e225]: 0 of 2
+                    - generic [ref=f8e226]:
+                      - term [ref=f8e227]: Last completed
+                      - definition [ref=f8e228]: Nothing completed yet
+                - listitem [ref=f8e229]:
+                  - paragraph
+                  - generic [ref=f8e230]:
+                    - paragraph [ref=f8e231]: QA one-topic minimum
+                    - paragraph [ref=f8e232]: Individual
+                  - generic [ref=f8e233]:
+                    - generic [ref=f8e234]:
+                      - term [ref=f8e235]: Status
+                      - definition [ref=f8e236]:
+                        - generic [ref=f8e237]: Not started
+                    - generic [ref=f8e239]:
+                      - term [ref=f8e240]: Progress
+                      - definition [ref=f8e241]:
+                        - generic [ref=f8e242]:
+                          - progressbar "QA one-topic minimum progress" [ref=f8e243]: 0%
+                          - generic [ref=f8e244]: 0%
+                    - generic [ref=f8e245]:
+                      - term [ref=f8e246]: Items
+                      - definition [ref=f8e247]: 0 of 0
+                    - generic [ref=f8e248]:
+                      - term [ref=f8e249]: Last completed
+                      - definition [ref=f8e250]: Nothing completed yet
+  - contentinfo [ref=f8e253]:
+    - generic [ref=f8e254]:
+      - paragraph [ref=f8e255]: © 2026 FirstClass
+      - navigation "Legal" [ref=f8e256]:
+        - link "Terms and Conditions" [ref=f8e257] [cursor=pointer]:
+          - /url: /accounts/legal/terms/
+        - link "Privacy Policy" [ref=f8e258] [cursor=pointer]:
+          - /url: /accounts/legal/privacy/
+  - generic [ref=f8e259] [cursor=pointer]: sacaa-compliance-assessment-controls-6-minimum-learning-time
+  - list [ref=f8e261]:
+    - listitem [ref=f8e262]:
+      - link "Hide »" [ref=f8e263] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f8e264]:
+      - link "Toggle Theme" [ref=f8e265] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f8e268]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f8e269] [cursor=pointer]
+      - link "History /educator/organisations/demodev/learners/8942da28-5ebf-4ad6-b5ac-df8f3fc0fc87/__tabs/courses" [ref=f8e270] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f8e271]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f8e272] [cursor=pointer]
+      - link "Versions Django 6.0.4" [ref=f8e273] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f8e274]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f8e275] [cursor=pointer]
+      - 'link "Time CPU: 186.33ms (225.47ms)" [ref=f8e276] [cursor=pointer]':
+        - /url: "#"
+    - listitem [ref=f8e277]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f8e278] [cursor=pointer]
+      - link "Settings" [ref=f8e279] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f8e280]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f8e281] [cursor=pointer]
+      - link "Headers" [ref=f8e282] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f8e283]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f8e284] [cursor=pointer]
+      - link "Request interface" [ref=f8e285] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f8e286]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f8e287] [cursor=pointer]
+      - link "SQL 34 queries in 41.16ms" [ref=f8e288] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f8e289]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f8e290] [cursor=pointer]
+      - link "Static files 14 files used" [ref=f8e291] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f8e292]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f8e293] [cursor=pointer]
+      - link "Templates educator_interface/interface.html" [ref=f8e294] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f8e295]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f8e296] [cursor=pointer]
+      - link "Alerts" [ref=f8e297] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f8e298]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f8e299] [cursor=pointer]
+      - link "Cache 0 calls in 0.00ms" [ref=f8e300] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f8e301]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f8e302] [cursor=pointer]
+      - link "Signals 132 receivers of 15 signals" [ref=f8e303] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f8e304]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f8e305] [cursor=pointer]
+      - link "Community" [ref=f8e306] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f8e307]:
+      - checkbox "Enable for next and successive requests" [ref=f8e308] [cursor=pointer]
+      - generic [ref=f8e309]: Intercept redirects
+    - listitem [ref=f8e310]:
+      - checkbox "Enable for next and successive requests" [ref=f8e311] [cursor=pointer]
+      - generic [ref=f8e312]: Profiling

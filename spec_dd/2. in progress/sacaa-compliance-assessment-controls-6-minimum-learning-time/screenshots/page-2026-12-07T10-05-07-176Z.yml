@@ -1,0 +1,49 @@
+- generic [active] [ref=f46e1]:
+  - banner [ref=f46e2]:
+    - link [ref=f46e3] [cursor=pointer]:
+      - /url: /
+      - img "FirstClass" [ref=f46e4]
+      - heading "FirstClass" [level=1] [ref=f46e5]
+    - navigation [ref=f46e6]:
+      - generic [ref=f46e7]:
+        - link "Login" [ref=f46e8] [cursor=pointer]:
+          - /url: /accounts/login/?next=%2Fcourses%2Ffunctionality-demo-presence-rule%2F
+        - link "Sign up" [ref=f46e9] [cursor=pointer]:
+          - /url: /accounts/signup/?next=%2Fcourses%2Ffunctionality-demo-presence-rule%2F
+  - generic:
+    - status
+    - alert
+  - main [ref=f46e10]:
+    - generic [ref=f46e11]:
+      - generic [ref=f46e12]: You were signed out because there was no activity on Start here for 45 seconds. Sign in to carry on.
+      - heading "Log in" [level=1] [ref=f46e17]
+      - generic [ref=f46e18]:
+        - paragraph [ref=f46e19]:
+          - generic [ref=f46e20]: "Email:"
+          - textbox "Email:" [ref=f46e21]:
+            - /placeholder: Email address
+        - paragraph [ref=f46e22]:
+          - generic [ref=f46e23]: "Password:"
+          - textbox "Password:" [ref=f46e24]:
+            - /placeholder: Password
+        - link "Forgot your password?" [ref=f46e26] [cursor=pointer]:
+          - /url: /accounts/password/reset/
+        - paragraph [ref=f46e27]:
+          - generic [ref=f46e28]: "Remember Me:"
+          - checkbox "Remember Me:" [ref=f46e29] [cursor=pointer]
+        - generic [ref=f46e30]:
+          - button "Log in" [ref=f46e31] [cursor=pointer]
+          - generic [ref=f46e32]:
+            - paragraph [ref=f46e33]: New here?
+            - link "Create an account" [ref=f46e34] [cursor=pointer]:
+              - /url: /accounts/signup/?next=%2Fcourses%2Ffunctionality-demo-presence-rule%2F
+  - contentinfo [ref=f46e35]:
+    - generic [ref=f46e36]:
+      - paragraph [ref=f46e37]: © 2026 FirstClass
+      - navigation "Legal" [ref=f46e38]:
+        - link "Terms and Conditions" [ref=f46e39] [cursor=pointer]:
+          - /url: /accounts/legal/terms/
+        - link "Privacy Policy" [ref=f46e40] [cursor=pointer]:
+          - /url: /accounts/legal/privacy/
+  - generic [ref=f46e41] [cursor=pointer]: sacaa-compliance-assessment-controls-6-minimum-learning-time
+  - generic "Show toolbar" [ref=f46e43]: DJDT
