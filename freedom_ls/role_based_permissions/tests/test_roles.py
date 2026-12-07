@@ -194,7 +194,7 @@ def test_the_mark_moderator_role_has_its_display_name_and_description() -> None:
 
     assert (role.display_name, role.description) == (
         "Mark moderator",
-        "May adjust the marks of quiz attempts, with a reason that is recorded and shown to the learner. Sees every learner and cohort in the organisation, and each question's correct answer.",
+        "May adjust the marks of quiz attempts, giving a reason that is kept in the audit log. Sees every learner and cohort in the organisation, and each question's correct answer.",
     )
 
 
