@@ -2081,7 +2081,9 @@ class TestQuizResultFor:
             moderated_scores={"score": 7, "max_score": 10},
         )
 
-        result = _quiz_result_for(LEARNER_ID, quiz, attempted(quiz, [sitting]).forms)
+        result = _quiz_result_for(
+            LEARNER_ID, quiz, attempted(quiz, [sitting]).forms, now=DECIDED_AT
+        )
 
         assert result is not None
         assert (result.latest_score, result.passed, result.moderated) == (7, True, True)
@@ -2100,7 +2102,9 @@ class TestQuizResultFor:
             quiz, completed_time=JAN_1, scores={"score": 6, "max_score": 10}
         )
 
-        result = _quiz_result_for(LEARNER_ID, quiz, attempted(quiz, [sitting]).forms)
+        result = _quiz_result_for(
+            LEARNER_ID, quiz, attempted(quiz, [sitting]).forms, now=DECIDED_AT
+        )
 
         assert result is not None
         assert result.moderated is False
