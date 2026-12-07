@@ -1898,6 +1898,26 @@ def test_a_reason_is_escaped_in_the_question_quick_view(
     assert "<script>alert(1)</script>" in _text(view)
 
 
+def test_an_unbroken_reason_wraps_inside_the_question_quick_view_history(
+    logged_in_client: Callable[[User], Client],
+) -> None:
+    """A reason with no spaces used to run off the quick view's right edge."""
+    organisation = OrganisationFactory()
+    sitting, marked, _ = _marked_sitting(organisation)
+    _moderate(sitting, marked, awarded=True, reason="x" * 500)
+
+    view = _question_quick_view(
+        _moderator_client(organisation, logged_in_client), organisation, sitting, marked
+    )
+
+    reason = next(
+        p
+        for p in view.cssselect("[data-testid='mark-history-row'] p")
+        if "x" * 500 in _text(p)
+    )
+    assert "wrap-anywhere" in reason.get("class", "").split()
+
+
 def test_the_question_quick_view_withholds_everything_without_question_detail(
     logged_in_client: Callable[[User], Client],
 ) -> None:
