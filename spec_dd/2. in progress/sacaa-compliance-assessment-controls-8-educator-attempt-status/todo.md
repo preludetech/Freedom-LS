@@ -22,9 +22,15 @@ Checklist for taking this spec from idea to merged PR. Commands tick their own i
 
 ## 4. Documentation and pull request
 
-- [ ] (cmd) Run `/sdd:document` to run the project's documentation hooks
-- [ ] (cmd) In `claude_plugins/fls-dev/skills/educator-interface/SKILL.md`, "Learner course page": describe what the Attempts column of the Quiz results table shows, and say that the learner lists show at-risk badges in the Courses cell (spec section "Documentation and downstream")
-- [ ] (cmd) Add the collisions listed in `collisions.md` to the roadmap `spec_dd/1. next/roadmap.md` (spec section "Documentation and downstream")
+- [x] (cmd) Run `/sdd:document` to run the project's documentation hooks
+- [x] (cmd) Refresh the manual flow review-a-quiz-attempt (affected by freedom_ls/educator_interface/panels/learner/quiz_attempt.py)
+- [ ] (user) Decide whether `docs/user_manual/educator/message-a-learner.md` and `docs/user_manual/educator/read-a-learners-conversations.md` need /user-docs:document_flow (they show the Learners list, whose Courses cell now has at-risk badges)
+- [x] (cmd) Refresh the manual flow retire-content (affected by freedom_ls/educator_interface/templates/educator_interface/data-table-cells/learner_courses.html)
+- [x] (cmd) Refresh the manual flow quiz-attempt-limits (affected by freedom_ls/learner_progress/attempts.py)
+- [x] (cmd) Refresh the manual flow quiz-declaration (affected by freedom_ls/learner_progress/attempts.py)
+- [x] (cmd) Refresh the manual flow quiz-time-limit (affected by freedom_ls/educator_interface/panels/learner/quiz_attempt.py)
+- [x] (cmd) In `claude_plugins/fls-dev/skills/educator-interface/SKILL.md`, "Learner course page": describe what the Attempts column of the Quiz results table shows, and say that the learner lists show at-risk badges in the Courses cell (spec section "Documentation and downstream")
+- [x] (cmd) Add the collisions listed in `collisions.md` to the roadmap `spec_dd/1. next/roadmap.md` (spec section "Documentation and downstream")
 - [ ] (cmd) Run `/sdd:make_pr_quickly` to open the pull request
 
 ## 5. Cleanup
