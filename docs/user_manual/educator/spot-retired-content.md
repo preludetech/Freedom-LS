@@ -98,7 +98,7 @@ course headings in the report show a retired course without it.
 
    ![The Cohorts page listing seven cohorts. The name QA Retire Cohort is outlined.](../images/educator-spot-retired-content-04.png)
 
-   *As Educator: each row lists the cohort's courses. A retired course has no badge here.*
+   *As Educator: each row lists the cohort's courses. A retired course has a **Retired** badge.*
 
 5. On the cohort's page, select the **Report** tab.
 
