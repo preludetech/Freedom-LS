@@ -75,11 +75,18 @@ learner's Courses tab and is not in the menu.
   - **Quiz results**: one row per quiz (Quiz, Attempts, Best, Latest, Pass mark, Result), a quiz
     whose latest attempt failed first. A quiz's attempts are child rows, collapsed when the page
     opens. The footer counts quizzes.
+    - The Attempts cell is on the quiz row only; an attempt row leaves it empty. A capped quiz
+      reads "N of M used", then "K left" and, while a wait runs, "Next attempt opens <time>". A
+      quiz with no cap shows the attempt count alone. When none are left it shows the at-risk
+      flag's own "no attempts left" badge in place of "K left". A passed quiz shows the count only.
+      `attempt_status_lines` (`panels/common/attempt_status.py`) is the one source of this wording.
   - **Completed items**: Item and Completed, newest first, with its footer count.
 - The quick view shows the same course figures and each quiz's latest result, with a Learning time
   row (same "of" wording as the Courses tab) between Quizzes passed and Last completed, only on a
   course that records time.
 - An attempt review page opened from here has a back link that returns here.
+- The learner lists show a course's at-risk flags as badges in the Courses cell, one per line under
+  the course title, without the reason text.
 
 ## Dashboard
 
