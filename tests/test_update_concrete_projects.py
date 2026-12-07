@@ -366,9 +366,10 @@ def test_classification_file_holds_the_fls_fix_and_project_fix_rows() -> None:
     text = BUG_CLASSIFICATION.read_text()
     rows = [line for line in text.splitlines() if line.startswith("| ")]
 
-    assert [row.count("FLS fix") for row in rows[2:4]] == [1, 1]
-    assert "project fix" in rows[4]
-    assert len(rows) == 5
+    assert "not a bug" in rows[2]
+    assert [row.count("FLS fix") for row in rows[3:5]] == [1, 1]
+    assert "project fix" in rows[5]
+    assert len(rows) == 6
     assert "baseline" not in text.lower()
     assert "environment" not in text.lower()
 
