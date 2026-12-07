@@ -11,7 +11,6 @@ Priority: 🔴 High · 🟠 Medium · 🟡 Low · ⚪ Priority not set
 
 ### In progress
 
-- 🔴 High · `new-plugin-user-docs` (Tooling and operations)
 - 🔴 High · `sacaa-compliance-assessment-controls-1-score-moderation` (SACAA compliance)
 - 🔴 High · `sacaa-compliance-assessment-controls-5-test-disturbance` (SACAA compliance)
 - 🔴 High · `sacaa-compliance-assessment-controls-6-minimum-learning-time` (SACAA compliance)
@@ -91,7 +90,6 @@ Developer tooling, deployment and downstream fixes.
 
 ### In progress
 
-- `new-plugin-user-docs` — **in progress** — A generic plugin runs each user flow in Playwright and writes plain-language user-manual pages with screenshots, filing bug-fix ideas.
 
 ### Ready to start
 
