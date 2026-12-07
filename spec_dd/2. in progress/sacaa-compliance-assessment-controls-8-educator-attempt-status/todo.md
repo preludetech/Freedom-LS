@@ -31,7 +31,7 @@ Checklist for taking this spec from idea to merged PR. Commands tick their own i
 - [x] (cmd) Refresh the manual flow quiz-time-limit (affected by freedom_ls/educator_interface/panels/learner/quiz_attempt.py)
 - [x] (cmd) In `claude_plugins/fls-dev/skills/educator-interface/SKILL.md`, "Learner course page": describe what the Attempts column of the Quiz results table shows, and say that the learner lists show at-risk badges in the Courses cell (spec section "Documentation and downstream")
 - [x] (cmd) Add the collisions listed in `collisions.md` to the roadmap `spec_dd/1. next/roadmap.md` (spec section "Documentation and downstream")
-- [ ] (cmd) Run `/sdd:make_pr_quickly` to open the pull request
+- [x] (cmd) Run `/sdd:make_pr_quickly` to open the pull request
 
 ## 5. Cleanup
 
