@@ -52,7 +52,7 @@ question_detail_note (what to show in their place when they may not).
             <div class="space-y-8">
             {% for section in data.courses %}
                 <section aria-labelledby="report-course-{{ forloop.counter }}-title" class="space-y-3">
-                    <c-panel-heading tag="h4" id="report-course-{{ forloop.counter }}-title">{{ section.title }}</c-panel-heading>
+                    <c-panel-heading tag="h4" id="report-course-{{ forloop.counter }}-title">{{ section.title }}{% if section.retired %} <c-panel-status-badge label="Retired" data-testid="retired-badge" />{% endif %}</c-panel-heading>
                     {% if not section.is_active %}<p class="mb-2 text-sm text-muted">(inactive registration)</p>{% endif %}
                     {% if not section.learner_rows %}
                         <c-panel-empty-state message="This cohort has no learners." />

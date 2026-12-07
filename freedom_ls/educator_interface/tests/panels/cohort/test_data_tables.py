@@ -548,6 +548,26 @@ def test_the_courses_tab_marks_a_retired_course_beside_its_title(
 
 
 @pytest.mark.django_db
+def test_cohorts_list_marks_a_retired_course_in_the_courses_column(
+    staff_client: Client,
+) -> None:
+    """The Courses column of the cohorts list named a retired course with no
+    Retired badge."""
+    cohort = CohortFactory(organisation=OrganisationFactory(), name="Retire cohort")
+    CohortCourseRegistrationFactory(
+        cohort=cohort, course=retire(cast(Course, CourseFactory(title="Algebra")))
+    )
+
+    document = _get_document(
+        staff_client, _interface_url(cohort.organisation.slug, "cohorts")
+    )
+
+    (row,) = document.xpath("//tr[contains(., 'Retire cohort')]")
+    badges = row.cssselect("[data-testid='retired-badge']")
+    assert [badge.text_content().strip() for badge in badges] == ["Retired"]
+
+
+@pytest.mark.django_db
 def test_the_courses_tab_marks_a_live_course_with_no_retired_badge(
     staff_client: Client,
 ) -> None:

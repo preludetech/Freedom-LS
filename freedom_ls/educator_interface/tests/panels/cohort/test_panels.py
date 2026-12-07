@@ -20,6 +20,7 @@ from freedom_ls.accounts.models import User
 from freedom_ls.content_engine.factories import (
     CourseFactory,
 )
+from freedom_ls.content_engine.models import Course
 from freedom_ls.educator_interface.tests.helpers import (
     _add_member,
     _cohort_page,
@@ -46,6 +47,7 @@ from freedom_ls.learner_progress.models import CourseProgress
 from freedom_ls.learner_progress.utils import ensure_course_progress_record
 from freedom_ls.organisations.factories import OrganisationFactory
 from freedom_ls.organisations.models import Organisation
+from freedom_ls.tests.retire import retire
 
 
 @pytest.mark.django_db
@@ -564,3 +566,26 @@ def test_cohort_course_completion_names_the_owner_of_a_shared_course_only(
     text = " ".join(document.text_content().split())
     assert text.count("Shared by Northwind Logistics") == 1
     assert "Shared by Northwind Logistics · 0 of 0 completed" in text
+
+
+@pytest.mark.django_db
+def test_cohort_course_completion_marks_a_retired_course(
+    staff_client: Client,
+) -> None:
+    """The cohort overview's course completion listed a retired course with no
+    Retired badge."""
+    cohort = CohortFactory(organisation=OrganisationFactory())
+    CohortCourseRegistrationFactory(
+        cohort=cohort, course=retire(cast(Course, CourseFactory(title="Algebra")))
+    )
+    CohortCourseRegistrationFactory(cohort=cohort, course=CourseFactory(title="Botany"))
+
+    document = _get_document(
+        staff_client,
+        _interface_url(
+            cohort.organisation.slug, f"cohorts/{cohort.pk}/__tabs/overview"
+        ),
+    )
+
+    badges = _completion_card(document).cssselect("[data-testid='retired-badge']")
+    assert [badge.text_content().strip() for badge in badges] == ["Retired"]

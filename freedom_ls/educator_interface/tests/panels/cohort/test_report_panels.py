@@ -1256,6 +1256,26 @@ class TestCohortReportBody:
             False,
         ]
 
+    def test_a_retired_course_heading_carries_a_retired_badge(
+        self, logged_in_client: Callable[[AbstractBaseUser], Client]
+    ) -> None:
+        """The summary heading named a retired course with no Retired badge."""
+        cohort = CohortFactory()
+        client = logged_in_client(_org_admin(cohort.organisation))
+        cache.set(
+            _cache_key(cohort.site_id, cohort.pk, "report"),
+            cohort_report_data(
+                courses=[course_section(title="Astronomy", retired=True)]
+            ),
+        )
+
+        region = _body_region(client, _body_url(cohort.organisation.slug, cohort.pk))
+
+        (badge,) = region.cssselect(
+            "section[aria-labelledby='report-summary-title'] h4 [data-testid='retired-badge']"
+        )
+        assert badge.text_content().strip() == "Retired"
+
     def test_a_live_quiz_column_carries_no_retired_badge(
         self, logged_in_client: Callable[[AbstractBaseUser], Client]
     ) -> None:

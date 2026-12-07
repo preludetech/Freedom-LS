@@ -1,10 +1,12 @@
 {% extends "panel_framework/panels/panel.html" %}
+{% load educator_tags %}
 
 {% block panel_body %}
     {% if completions %}
         <c-panel-list>
             {% for entry in completions %}
                 <c-panel-list-row :title="entry.course.title" :detail="entry.detail">
+                    {% course_retired_badge entry.course as retired %}{% if retired %}<c-panel-status-badge :badge="retired" data-testid="retired-badge" />{% endif %}
                     <div class="w-32"><c-panel-progress-bar percentage="{{ entry.percentage }}" label="{{ entry.course.title }} completion" /></div>
                 </c-panel-list-row>
             {% endfor %}

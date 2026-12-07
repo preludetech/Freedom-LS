@@ -1,7 +1,8 @@
 {% load educator_tags %}
 {% comment %}
-The "Shared by" line under a course registration in a related list: `item` is
-the registration.
+After a course registration in a related list, `item` being the registration:
+the Retired badge of a retired course, then the "Shared by" line.
 {% endcomment %}
+{% course_retired_badge item.course as retired %}{% if retired %} <c-panel-status-badge :badge="retired" data-testid="retired-badge" />{% endif %}
 {% course_shared_by item.course as sharers %}
 {% include "educator_interface/partials/course_shared_by.html" %}

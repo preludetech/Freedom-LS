@@ -3486,6 +3486,17 @@ class TestRetiredContentInTheReport:
             ("Gone Quiz", True),
         ]
 
+    def test_a_retired_course_section_is_flagged_retired(
+        self, mock_site_context: Site
+    ) -> None:
+        course, *_ = _course_with_a_topic_and_quiz_each_to_retire()
+        cohort, _record = _one_learner_cohort(course)
+        retired(course)
+
+        data = gather_cohort_report_data(str(cohort.id), mock_site_context.pk)
+
+        assert [section.retired for section in data.courses] == [True]
+
     def test_a_retired_quiz_column_still_shows_the_recorded_result(
         self, mock_site_context: Site
     ) -> None:

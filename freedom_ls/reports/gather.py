@@ -744,6 +744,7 @@ def _build_course_section(
         course_id=course.id,
         title=course.title,
         is_active=reg.is_active,
+        retired=course.is_retired,
         item_count=len(_live_items(items, retired_item_ids)),
         quizzes=quiz_columns,
         learner_rows=learner_rows,

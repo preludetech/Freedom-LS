@@ -369,6 +369,9 @@ class CourseSection:
     # Always at least one table, even for a course with no quizzes at all.
     summary_tables: list[SummaryTable]
     confusions_by_quiz: dict[UUID, ConfusionBlock]
+    # The course is one a content save retired. Its section stays so recorded
+    # progress is still readable.
+    retired: bool = False
 
 
 @dataclasses.dataclass(frozen=True)
