@@ -54,7 +54,6 @@ Priority: 🔴 High · 🟠 Medium · 🟡 Low · ⚪ Priority not set
 - 🟡 Low · `admin-dashboard-signal-cards` (Educator interface)
 - 🟡 Low · `audit-log-coverage-gaps` (Educator interface)
 - 🟡 Low · `bulk-run-audit-summary` (Educator interface)
-- 🟡 Low · `educator-interface-contextual-help` (Educator interface)
 - 🟡 Low · `educator-interface-data-table-columns-and-filters` (Educator interface)
 - 🟡 Low · `educator-interface-staff-invitations-and-cohort-staff` (Educator interface)
 - 🟡 Low · `staff-person-profile-by-email` (Educator interface)
@@ -70,6 +69,8 @@ Priority: 🔴 High · 🟠 Medium · 🟡 Low · ⚪ Priority not set
 - ⚪ Priority not set · `demo-cohorts-seed-command` (Tooling and operations)
 - ⚪ Priority not set · `qa-delete-all-courses-command` (Tooling and operations)
 - ⚪ Priority not set · `panel-framework-shell-adoption` (Panel framework)
+- ⚪ Priority not set · `educator-interface-helptext-and-plugin-hygene-2-domain-knowledge-plugin` (Contextual help)
+- ⚪ Priority not set · `panels-framework-add-organisation-switcher` (Panel framework)
 
 ### Waiting on a collision
 
@@ -121,7 +122,6 @@ Org admins manage learners, cohorts, registrations and staff. Parent: `educator-
 - `deactivated-learner-self-registration` — **ready** — A deactivated learner stays deactivated when they sign up for an open course; only staff reactivate them.
 - `staff-person-profile-by-email` — **ready** — Staff look up one person by email and see account, attribution, applications, interests, recommendations and registrations with progress.
 - `educator-interface-data-table-columns-and-filters` — **ready** — Data tables get a show and hide Columns control saved per user, and faster filter controls.
-- `educator-interface-contextual-help` — **ready** — A click, tap and keyboard help icon on panels, fields and buttons, with help text for educators.
 
 ### Blocked
 
@@ -133,9 +133,9 @@ Org admins manage learners, cohorts, registrations and staff. Parent: `educator-
 - Decided: deactivate, never delete. Admins grant only their own level and below, inside their own scope. Only `site_admin` grants `site_admin`.
 - `admin-dashboard-signal-cards` and `staff-person-profile-by-email` are pull-ins from First-Class-LMS; `staff-person-profile-by-email` must settle its app and access first.
 - Access rules: anything outside the user's scope returns 404. An action the user has lost permission for returns 403 with a message. Controls the user can't use are hidden. No new dependencies.
-- `educator-interface-page-polish` and `educator-interface-staff-invitations-and-cohort-staff` run in parallel now; `educator-interface-data-table-columns-and-filters` and `educator-interface-contextual-help` wait for the panel framework package and land in it.
+- `educator-interface-page-polish` and `educator-interface-staff-invitations-and-cohort-staff` run in parallel now; `educator-interface-data-table-columns-and-filters` waits for the panel framework package and lands in it.
 - Collision shares code: both change the learner quick view and learner page.
-- Designs needed before `/sdd:spec_from_idea`: every polish, columns, help, staff and message spec names its screens under Resources.
+- Designs needed before `/sdd:spec_from_idea`: every polish, columns, staff and message spec names its screens under Resources.
 - References: the mockups in `educator-interface-full-polish/Educator LMS Interface Design/` (layout only, not scope), and `brand-guidelines` and `fls-dev:panel-framework`. Polish research: `educator-interface-page-polish/research_comparable_systems.md`.
 
 ## SACAA compliance
@@ -275,6 +275,7 @@ Gaps in the panel framework's dialogs and responses.
 
 - `panel-framework-close-and-toast-response` — **ready** — Panel actions get a built-in response that closes the dialog and shows a toast without swapping content.
 - `panel-framework-dialogs-without-javascript` — **ready** — Single-record dialog triggers work with JavaScript off, opening the dialog server-side over its page.
+- `panels-framework-add-organisation-switcher` — **ready** — An optional organisation switcher in the panel framework, host-defined organisation model, with a create option for permitted users.
 - `panel-framework-shell-adoption` — **ready** — FLS's educator, account and learner course layouts extend the package's page shell instead of keeping their own copy, once the package shell has class hooks and header and footer slots.
 
 ![Panel framework](roadmap_diagrams/panel-framework.svg)
@@ -531,3 +532,32 @@ Reference parts, such as regulations, that learners consult at any time beside a
 - Assumed: a topic may sit in both a learning-path part and a reference part; only a whole part is barred from both lists of one course.
 - Out of scope: nesting deeper than part, then topics (planned later), PDFs and files, search, forms in reference.
 - References: `research_learner_player.md` and `research_educator_content.md` in the parent.
+
+## Contextual help
+
+Priority: ⚪ Priority not set
+
+Help icons that explain confusing parts of a page, and the plugins for writing help text in the project's words. Parent: `educator-interface-helptext-and-plugin-hygene`.
+
+### Ready to start
+
+- `educator-interface-helptext-and-plugin-hygene-2-domain-knowledge-plugin` — **ready** — A `domain-knowledge` plugin in the control plane lists each project's vocabulary sources, layered across repos.
+
+### Blocked
+
+- `educator-interface-helptext-and-plugin-hygene-1-help-widget` — **blocked** by `extract_panels_framework-6-claude-plugin` — The panel framework gets an optional help widget on panel headings, column headers, details rows and action buttons. Collides with `educator-interface-data-table-columns-and-filters`.
+- `educator-interface-helptext-and-plugin-hygene-3-sdd-uses-domain-knowledge` — **blocked** by `educator-interface-helptext-and-plugin-hygene-2-domain-knowledge-plugin` — `sdd` looks words up through `domain-knowledge`; FLS registers its glossary and the panel framework's vocabulary.
+- `educator-interface-helptext-and-plugin-hygene-4-helptext-authoring-plugin` — **blocked** by `educator-interface-helptext-and-plugin-hygene-2-domain-knowledge-plugin` — A generic `helptext-authoring` plugin in the control plane with rules for writing help text in the project's words.
+- `educator-interface-helptext-and-plugin-hygene-5-educator-help-text` — **blocked** by `educator-interface-helptext-and-plugin-hygene-1-help-widget`, `educator-interface-helptext-and-plugin-hygene-3-sdd-uses-domain-knowledge`, `educator-interface-helptext-and-plugin-hygene-4-helptext-authoring-plugin` — Educators see help on staff roles, staff and learner deactivation, course restart and other educator conversations. Collides with `educator-interface-staff-invitations-and-cohort-staff`.
+
+![Contextual help](roadmap_diagrams/contextual-help.svg)
+
+**Notes**
+- Build order: `educator-interface-helptext-and-plugin-hygene-1-help-widget` and `educator-interface-helptext-and-plugin-hygene-2-domain-knowledge-plugin` run in parallel; `educator-interface-helptext-and-plugin-hygene-3-sdd-uses-domain-knowledge` and `educator-interface-helptext-and-plugin-hygene-4-helptext-authoring-plugin` follow `educator-interface-helptext-and-plugin-hygene-2-domain-knowledge-plugin` in parallel; `educator-interface-helptext-and-plugin-hygene-5-educator-help-text` comes last.
+- Decided: `domain-knowledge` and `helptext-authoring` are generic control-plane plugins. Each repo keeps its own vocabulary, and a downstream project layers on its upstream's. The panel-framework plugin documents only where help goes and names `helptext-authoring` by skill name.
+- Decided: help opens on click, tap and Enter; on a wide screen hover also previews it (WCAG 1.4.13). A button's help in a single column goes once in that column's header.
+- Decided: help never holds the only copy of a consequence; that stays in the confirm dialog or hint text.
+- Assumed: the help icon sits beside a button, never inside it. Help content is a template slot, plain text for now; buttons shown in help are inert copies.
+- Open: how a control-plane spec runs from an FLS worktree, and how a control-plane plugin gets `plugin-base` outside FLS (both owned by `educator-interface-helptext-and-plugin-hygene-2-domain-knowledge-plugin`).
+- Out of scope: animations and diagrams in help, a help centre, guided tours, learner interface help.
+- References: `design_brief.md`, `research_plugins_and_vocabulary.md` and `research_help_patterns.md` in the parent.

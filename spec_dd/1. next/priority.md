@@ -53,3 +53,5 @@ adds anything missing under "Priority not set"; move it from there to the level 
 - `demo-cohorts-seed-command`
 - `qa-delete-all-courses-command`
 - `panel-framework-shell-adoption`
+- `educator-interface-helptext-and-plugin-hygene`
+- `panels-framework-add-organisation-switcher`
