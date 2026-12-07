@@ -34,6 +34,19 @@ Checklist for taking this spec from idea to merged PR. Commands tick their own i
 - [ ] (cmd) Run `/sdd:document`: in `freedom_ls/role_based_permissions/README.md`, name the `mark_moderator` role, its four permissions, and that it sees every learner and cohort in its organisation (spec "Decisions" and "Documentation and downstream")
 - [ ] (cmd) Run `/sdd:document`: in `spec_dd/2. in progress/sacaa-compliance-assessment-controls-7-course-restart/idea.md`, note that a mark moderation on an earlier run's sitting is allowed and recalculates that run's `CourseProgress` (spec "Documentation and downstream")
 - [ ] (cmd) Run `/sdd:make_pr_quickly` to open the pull request
+- [x] Refresh the manual flow review-a-quiz-attempt (affected by freedom_ls/educator_interface/panels/learner/quiz_attempt.py)
+- [x] Refresh the manual flow quiz-attempt-limits (affected by freedom_ls/learner_interface/templates/learner_interface/partials/exam_previous_attempts.html)
+- [x] Refresh the manual flow question-bank-access (affected by freedom_ls/role_based_permissions/roles.py)
+- [ ] (user) Decide whether quiz-time-limit needs /user-docs:document_flow (shares freedom_ls/form_engine/models.py)
+- [ ] (user) Decide whether draw-quiz-questions needs /user-docs:document_flow (shares freedom_ls/form_engine/models.py)
+- [ ] (user) Decide whether shuffle-a-quiz needs /user-docs:document_flow (shares freedom_ls/form_engine/models.py)
+- [ ] (user) Decide whether quiz-declaration needs /user-docs:document_flow (shares freedom_ls/form_engine/models.py)
+- [ ] (user) Decide whether retire-content needs /user-docs:document_flow (shares freedom_ls/reports/gather.py)
+- [ ] (user) Decide whether inactivity-auto-exit needs /user-docs:document_flow (shares freedom_ls/learner_progress/admin.py)
+- [ ] (user) Decide whether force-delete-a-user needs /user-docs:document_flow (shares freedom_ls/audit_log/actions.py)
+- [ ] (user) Decide whether continue-a-course needs /user-docs:document_flow (shares freedom_ls/learner_interface/views.py)
+- [ ] (user) Decide whether read-a-learners-conversations needs /user-docs:document_flow (shares freedom_ls/role_based_permissions/roles.py)
+- [ ] (user) Document moderate-a-quiz-mark (a mark moderator awards or removes one question's mark from the attempt review) with /user-docs:document_flow
 
 ## 5. Cleanup
 
