@@ -10,7 +10,7 @@ from panel_framework.views import StatusBadge
 from freedom_ls.learner_progress.attempts import AttemptDecision, AttemptRefusal
 from freedom_ls.reports.at_risk import NoAttemptsLeftRule
 
-__all__ = ["AttemptStatusLines", "attempt_status_lines"]
+__all__ = ["AttemptStatusLines", "attempt_status_lines", "attempt_status_text"]
 
 
 @dataclass(frozen=True)
@@ -55,3 +55,13 @@ def attempt_status_lines(
         # Set only while a wait runs.
         opens_at=decision.opens_at,
     )
+
+
+def attempt_status_text(lines: AttemptStatusLines) -> str:
+    """The status on one line, for a details row, which has room for neither a
+    badge nor a second line."""
+    if lines.badge is not None:
+        return f"{lines.first_line}, {lines.badge.label.lower()}"
+    if lines.left_text:
+        return f"{lines.first_line}, {lines.left_text}"
+    return lines.first_line

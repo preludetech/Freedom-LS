@@ -10,6 +10,7 @@ from panel_framework.views import StatusBadge
 from freedom_ls.educator_interface.panels.common.attempt_status import (
     AttemptStatusLines,
     attempt_status_lines,
+    attempt_status_text,
 )
 from freedom_ls.learner_progress.attempts import AttemptDecision, AttemptRefusal
 
@@ -99,3 +100,27 @@ def test_attempt_status_lines(
     expected: AttemptStatusLines,
 ) -> None:
     assert attempt_status_lines(decision, attempt_count) == expected
+
+
+@pytest.mark.parametrize(
+    ("lines", "expected"),
+    [
+        pytest.param(
+            AttemptStatusLines("2 of 3 used", left_text="1 left"),
+            "2 of 3 used, 1 left",
+            id="attempts-left",
+        ),
+        pytest.param(
+            AttemptStatusLines(
+                "3 of 3 used",
+                badge=StatusBadge("error", "No attempts left"),
+            ),
+            "3 of 3 used, no attempts left",
+            id="spent",
+        ),
+        pytest.param(AttemptStatusLines("3 of 3 used"), "3 of 3 used", id="passed"),
+        pytest.param(AttemptStatusLines("2"), "2", id="wait-only-quiz"),
+    ],
+)
+def test_attempt_status_text(lines: AttemptStatusLines, expected: str) -> None:
+    assert attempt_status_text(lines) == expected

@@ -18,10 +18,15 @@ from panel_framework.views import HeaderStat, InstanceView, ListViewConfig
 
 from django.db.models import F, Model, prefetch_related_objects
 from django.http import HttpRequest
+from django.utils import timezone
 
 from freedom_ls.accounts.models import User
-from freedom_ls.content_engine.models import Course
+from freedom_ls.content_engine.models import ContentCollectionItem, Course
 from freedom_ls.educator_interface.exceptions import OrganisationScopeDenied
+from freedom_ls.educator_interface.panels.common.attempt_status import (
+    attempt_status_lines,
+    attempt_status_text,
+)
 from freedom_ls.educator_interface.panels.common.question_detail import (
     question_detail_withheld_note,
 )
@@ -53,7 +58,8 @@ from freedom_ls.form_engine.scoring import is_quiz_answer_correct
 from freedom_ls.learner_management.capabilities import record_question_view
 from freedom_ls.learner_management.models import Learner
 from freedom_ls.learner_management.queries import learners_visible_to
-from freedom_ls.learner_progress.models import CourseFormAttempt
+from freedom_ls.learner_progress.attempts import attempt_decision
+from freedom_ls.learner_progress.models import CourseFormAttempt, CourseProgress
 from freedom_ls.learner_progress.queries import LearnerRegistrationProgress
 from freedom_ls.reports.gather import attempt_number_of, score_attempt
 
@@ -141,6 +147,9 @@ class QuizAttemptFacts:
     # The course progress record the sitting counts toward: the learner
     # course page the attempt is opened from.
     course_progress_id: UUID
+    course_progress: CourseProgress
+    # None when the placement the sitting was sat at has since been removed.
+    collection_item: ContentCollectionItem | None
 
 
 _FACTS_CACHE_ATTR = "_quiz_attempt_facts_cache"
@@ -160,6 +169,7 @@ def quiz_attempt_facts(sitting: FormProgress) -> QuizAttemptFacts:
         "course_progress__learner__user",
         "course_progress__learner__organisation",
         "course_progress__course",
+        "collection_item",
     ).get(form_progress=sitting)
     number = attempt_number_of(sitting)
     if number is None:
@@ -170,6 +180,8 @@ def quiz_attempt_facts(sitting: FormProgress) -> QuizAttemptFacts:
         course=attempt.course_progress.course,
         attempt_number=number,
         course_progress_id=attempt.course_progress_id,
+        course_progress=attempt.course_progress,
+        collection_item=attempt.collection_item,
     )
     sitting.__dict__[_FACTS_CACHE_ATTR] = facts
     return facts
@@ -198,8 +210,9 @@ def quiz_attempt_result(sitting: FormProgress) -> QuizAttemptResult:
 
 class QuizAttemptSummaryPanel(InstanceDetailsPanel):
     """When the sitting started and finished, why it finished, the time limit it
-    ran under, and the pass mark it is judged against today. The score and verdict
-    are in the page header."""
+    ran under, and the pass mark it is judged against today. For an attempt-limited
+    quiz it also shows the learner's standing now (attempts used, and when the next
+    attempt opens during a wait). The score and verdict are in the page header."""
 
     model = FormProgress
     title = "Summary"
@@ -234,6 +247,29 @@ class QuizAttemptSummaryPanel(InstanceDetailsPanel):
                 "No pass mark" if pass_percentage is None else f"{pass_percentage}%",
             )
         )
+        rows.extend(self._attempt_status_rows(sitting))
+        return rows
+
+    def _attempt_status_rows(self, sitting: FormProgress) -> list[dict[str, object]]:
+        """The learner's standing at this quiz now, not as of this sitting: an
+        educator opening attempt 1 is asking whether the learner can sit again."""
+        if not sitting.form.is_attempt_limited():
+            return []
+        facts = quiz_attempt_facts(sitting)
+        # A sitting whose placement was removed has no placement to judge.
+        if facts.collection_item is None:
+            return []
+        decision = attempt_decision(
+            facts.course_progress, facts.collection_item, sitting.form, timezone.now()
+        )
+        lines = attempt_status_lines(decision, decision.used)
+        rows = [
+            self.detail_row("Attempts (current standing)", attempt_status_text(lines))
+        ]
+        if lines.opens_at is not None:
+            rows.append(
+                self.detail_row("Next attempt opens", lines.opens_at, "datetime")
+            )
         return rows
 
 

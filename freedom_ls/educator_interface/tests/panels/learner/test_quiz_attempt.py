@@ -3,10 +3,12 @@
 from __future__ import annotations
 
 from collections.abc import Callable
+from datetime import UTC, datetime, timedelta
 from typing import cast
 
 import lxml.html
 import pytest
+import time_machine
 from pytest_django.fixtures import DjangoAssertNumQueries
 
 from django.db import connection
@@ -19,7 +21,11 @@ from freedom_ls.accounts.factories import UserFactory
 from freedom_ls.accounts.models import User
 from freedom_ls.audit_log.models import AuditLogEntry
 from freedom_ls.audit_log.writer import subject_key
-from freedom_ls.content_engine.factories import CourseFactory
+from freedom_ls.content_engine.factories import (
+    ContentCollectionItemFactory,
+    CourseFactory,
+)
+from freedom_ls.content_engine.models import ContentCollectionItem
 from freedom_ls.educator_interface.panels.common.question_detail import (
     QUESTION_DETAIL_HIDDEN_NOTE,
 )
@@ -80,6 +86,7 @@ from freedom_ls.learner_progress.models import CourseProgress
 from freedom_ls.learner_progress.tests.helpers import earlier_run_record
 from freedom_ls.organisations.factories import OrganisationFactory
 from freedom_ls.organisations.models import Organisation
+from freedom_ls.reports.tests.helpers import form_progress, quiz_form
 from freedom_ls.role_based_permissions.utils import assign_object_role
 from freedom_ls.tests.retire import retire
 
@@ -615,6 +622,171 @@ def test_the_quick_view_stays_under_its_query_bound(
         response = _get_quick_view(client, organisation, f"quiz-attempts/{sitting.pk}")
 
     assert response.status_code == 200
+
+
+NOW = datetime(2026, 3, 1, 12, 0, tzinfo=UTC)
+WAIT_MINUTES = 60
+
+
+def _limited_sittings(
+    organisation: Organisation,
+    *,
+    sittings: int,
+    max_attempts: int = 3,
+    retry_wait_minutes: list[int] | None = None,
+    last_completed: datetime = NOW - timedelta(days=1),
+) -> list[FormProgress]:
+    """`sittings` failed sittings of an attempt-limited quiz, oldest first,
+    the last completed at `last_completed`."""
+    record = CourseProgressFactory(
+        learner=LearnerFactory(organisation=organisation),
+        course=CourseFactory(title="Aviation basics"),
+    )
+    quiz = quiz_form("Safety quiz", 60)
+    ContentCollectionItemFactory(
+        collection_object=record.course, child_object=quiz, order=0
+    )
+    Form.objects.filter(pk=quiz.pk).update(
+        max_attempts=max_attempts, retry_wait_minutes=retry_wait_minutes or []
+    )
+    return [
+        form_progress(
+            record,
+            quiz,
+            completed_time=last_completed - timedelta(days=sittings - 1 - index),
+            scores={"score": 0, "max_score": 4},
+        )
+        for index in range(sittings)
+    ]
+
+
+@time_machine.travel(NOW, tick=False)
+def test_a_waiting_learner_shows_the_standing_and_when_the_next_attempt_opens(
+    logged_in_client: Callable[[User], Client],
+) -> None:
+    organisation = OrganisationFactory()
+    (sitting,) = _limited_sittings(
+        organisation,
+        sittings=1,
+        retry_wait_minutes=[WAIT_MINUTES],
+        last_completed=NOW - timedelta(minutes=10),
+    )
+
+    rows = _summary_rows(organisation, logged_in_client, sitting)
+
+    assert rows["Attempts (current standing)"] == "1 of 3 used, 2 left"
+    assert "Next attempt opens" in rows
+
+
+@time_machine.travel(NOW, tick=False)
+def test_a_learner_with_no_attempts_left_shows_the_standing_and_no_opening_time(
+    logged_in_client: Callable[[User], Client],
+) -> None:
+    organisation = OrganisationFactory()
+    sittings = _limited_sittings(organisation, sittings=3)
+
+    rows = _summary_rows(organisation, logged_in_client, sittings[-1])
+
+    assert rows["Attempts (current standing)"] == "3 of 3 used, no attempts left"
+    assert "Next attempt opens" not in rows
+
+
+@time_machine.travel(NOW, tick=False)
+def test_reviewing_an_earlier_sitting_shows_the_learners_standing_now(
+    logged_in_client: Callable[[User], Client],
+) -> None:
+    organisation = OrganisationFactory()
+    sittings = _limited_sittings(organisation, sittings=3)
+
+    rows = _summary_rows(organisation, logged_in_client, sittings[0])
+
+    assert rows["Attempts (current standing)"] == "3 of 3 used, no attempts left"
+
+
+def test_a_quiz_that_is_not_attempt_limited_has_no_standing_row(
+    logged_in_client: Callable[[User], Client],
+) -> None:
+    organisation = OrganisationFactory()
+    sitting = _sitting(LearnerFactory(organisation=organisation))
+
+    rows = _summary_rows(organisation, logged_in_client, sitting)
+
+    assert "Attempts (current standing)" not in rows
+    assert "Next attempt opens" not in rows
+
+
+def test_a_sitting_whose_placement_was_removed_has_no_standing_row(
+    logged_in_client: Callable[[User], Client],
+) -> None:
+    organisation = OrganisationFactory()
+    (sitting,) = _limited_sittings(organisation, sittings=1)
+    ContentCollectionItem.objects.filter(form_attempts__form_progress=sitting).delete()
+
+    rows = _summary_rows(organisation, logged_in_client, sitting)
+
+    assert "Attempts (current standing)" not in rows
+
+
+def test_an_attempt_limit_adds_at_most_one_query_to_the_page(
+    logged_in_client: Callable[[User], Client],
+    django_assert_max_num_queries: DjangoAssertNumQueries,
+) -> None:
+    organisation = OrganisationFactory()
+    (sitting,) = _limited_sittings(
+        organisation, sittings=1, retry_wait_minutes=[WAIT_MINUTES]
+    )
+    client = _admin_client(organisation, logged_in_client)
+    url = _interface_url(organisation.slug, f"quiz-attempts/{sitting.pk}")
+    Form.objects.filter(pk=sitting.form_id).update(
+        max_attempts=0, retry_wait_minutes=[]
+    )
+    with CaptureQueriesContext(connection) as unlimited:
+        assert client.get(url).status_code == 200
+    Form.objects.filter(pk=sitting.form_id).update(
+        max_attempts=3, retry_wait_minutes=[WAIT_MINUTES]
+    )
+
+    with django_assert_max_num_queries(len(unlimited) + 1):
+        response = client.get(url)
+
+    assert response.status_code == 200
+
+
+@time_machine.travel(NOW, tick=False)
+def test_the_next_attempt_time_reads_the_same_on_the_review_page_and_the_course_page(
+    logged_in_client: Callable[[User], Client],
+) -> None:
+    organisation = OrganisationFactory()
+    (sitting,) = _limited_sittings(
+        organisation,
+        sittings=1,
+        retry_wait_minutes=[WAIT_MINUTES],
+        last_completed=NOW - timedelta(minutes=10),
+    )
+    client = _admin_client(organisation, logged_in_client)
+
+    review = _page(client, organisation, sitting)
+    (review_row,) = [
+        row
+        for row in review.cssselect("section[data-panel='summary'] dl > div")
+        if _text(row.cssselect("dt")[0]) == "Next attempt opens"
+    ]
+    course_page = _get_document(
+        client,
+        _interface_url(
+            organisation.slug,
+            f"learner-courses/{sitting.course_attempt.course_progress_id}",
+        ),
+    )
+    (course_cell,) = [
+        cell
+        for cell in course_page.cssselect("#learner_course_quizzes-table td")
+        if "Next attempt opens" in _text(cell)
+    ]
+
+    assert _text(review_row.cssselect("time")[0]) == _text(
+        course_cell.cssselect("time")[0]
+    )
 
 
 def _form_page(**kwargs: object) -> FormPage:
