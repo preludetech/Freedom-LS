@@ -22,10 +22,12 @@ from django.utils import timezone
 
 from freedom_ls.accounts.factories import UserFactory
 from freedom_ls.accounts.models import User
+from freedom_ls.content_engine.factories import CourseFactory, TopicFactory
 from freedom_ls.form_engine.factories import FormProgressFactory
 from freedom_ls.learner_management.factories import LearnerFactory
 from freedom_ls.learner_management.models import Learner
 from freedom_ls.learner_progress.admin import (
+    AutoExitAdmin,
     CourseProgressFormAttemptInline,
     CourseProgressItemInline,
     CourseProgressTopicInline,
@@ -537,3 +539,17 @@ def test_auto_exit_admin_lists_rows_and_offers_no_add_change_or_delete(
     assert delete.status_code == 403
     assert change.status_code == 403
     assert AutoExit.objects.get(pk=auto_exit.pk).exit == auto_exit.exit
+
+
+def test_auto_exit_admin_names_the_page_without_its_internal_order(
+    mock_site_context,
+) -> None:
+    auto_exit = AutoExitFactory(
+        course_progress__course=CourseFactory(title="Safety course"),
+        collection_item__child_object=TopicFactory(title="Start here"),
+        collection_item__order=3,
+    )
+
+    page = AutoExitAdmin(AutoExit, admin.site).page(auto_exit)
+
+    assert page == "Safety course - Start here"

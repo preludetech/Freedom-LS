@@ -460,7 +460,7 @@ class AutoExitAdmin(ReadOnlyAdminMixin, SiteAwareModelAdmin):
     list_display = [
         "learner",
         "course",
-        "collection_item",
+        "page",
         "exited_at",
         "exit",
         "trigger",
@@ -475,7 +475,7 @@ class AutoExitAdmin(ReadOnlyAdminMixin, SiteAwareModelAdmin):
     ordering = ("-exited_at",)
     fields = [
         "course_progress",
-        "collection_item",
+        "page",
         "last_interaction_at",
         "exited_at",
         "observed_at",
@@ -495,3 +495,11 @@ class AutoExitAdmin(ReadOnlyAdminMixin, SiteAwareModelAdmin):
     @admin.display(description="Course", ordering="course_progress__course__title")
     def course(self, obj: AutoExit) -> str:
         return obj.course_progress.course.title
+
+    @admin.display(description="Page")
+    def page(self, obj: AutoExit) -> str | None:
+        """The page's title after the course or part it sits in."""
+        item = obj.collection_item
+        if item is None or item.collection is None:
+            return None
+        return f"{item.collection.title} - {item.child}"
