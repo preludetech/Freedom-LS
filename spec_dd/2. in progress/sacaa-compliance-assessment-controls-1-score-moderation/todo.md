@@ -16,10 +16,12 @@ Checklist for taking this spec from idea to merged PR. Commands tick their own i
 
 ## 3. Implementation and QA
 
-- [ ] (cmd) Run `/sdd:implement_plan` to execute the implementation plan
+- [x] (cmd) Run `/sdd:implement_plan` to execute the implementation plan
 - [ ] (cmd) Run `/sdd:do_qa` to execute the QA plan
 - [ ] (cmd) Run `/sdd:qa_fix` to decide and fix what QA left open
 - [ ] (user) Review the code and the QA report
+- [ ] (user) Decide whether any role granting view_cohort at organisation or site level should admit its holder to the organisation (now true for every such role, added so a holder of only Mark moderator can open the attempt review; see `organisations_accessible_to` in freedom_ls/learner_management/queries.py), or narrow it to mark_moderator; then tell Claude which
+- [ ] (user) Decide whether to keep the new learner_progress → markdown_rendering import edge (mark_moderation.py renders the question text to strip markup for the audit entry's question label) or switch to plain strip_tags and drop the edge; then tell Claude which
 
 ## 4. Documentation and pull request
 
