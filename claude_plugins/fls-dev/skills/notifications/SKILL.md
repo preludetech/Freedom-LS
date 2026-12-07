@@ -54,6 +54,7 @@ When the user's action worked and they need to know, show it where they are:
 | A direct message arrives, in any direction (educator to learner, learner to educator, peer to peer) | No | The Messages badge in the header already shows unread conversations, so a bell row would say the same thing twice. |
 | Deadline approaching on a course not yet complete | Yes, if built | A time-sensitive reminder with a real cost. |
 | Coming-soon course the learner expressed interest in launches | Yes, if built | The system did something they asked to hear about. |
+| A mark moderator flips a verdict (`mark.moderated`) | Yes (`mark.moderated`) | Someone else acted and the learner's pass or fail changed, which they would not otherwise see. A moderation that leaves the verdict unchanged raises nothing. |
 | Progress recalculated, record minted, sync finished | No | Background work that needs nothing from anyone. |
 
 ## How to apply it in code
