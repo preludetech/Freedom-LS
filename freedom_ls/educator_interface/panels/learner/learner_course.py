@@ -22,6 +22,10 @@ from django.http import HttpRequest
 
 from freedom_ls.content_engine.models import Course
 from freedom_ls.educator_interface.exceptions import OrganisationScopeDenied
+from freedom_ls.educator_interface.panels.common.attempt_status import (
+    AttemptStatusLines,
+    attempt_status_lines,
+)
 from freedom_ls.educator_interface.panels.common.request import (
     OrganisationScopedRequest,
     OrganisationSectionConfig,
@@ -209,7 +213,7 @@ class QuizResultRow:
     percentage: int | None
     completed_at: datetime | None
     passed: bool | None
-    attempt_count: str = ""
+    attempt_status_lines: AttemptStatusLines | None = None
     best: str = ""
     pass_mark: str = ""
     # An attempt's marks, shown beside its percentage.
@@ -235,7 +239,9 @@ def _quiz_row(quiz: QuizResult, attempt_urls: dict[object, str]) -> QuizResultRo
         percentage=quiz.latest_percentage,
         completed_at=quiz.completed_at,
         passed=quiz.passed,
-        attempt_count=str(quiz.attempt_count),
+        attempt_status_lines=attempt_status_lines(
+            quiz.attempt_status, quiz.attempt_count
+        ),
         best=_percentage_text(quiz.best_percentage),
         pass_mark=(
             "None" if quiz.pass_percentage is None else f"{quiz.pass_percentage}%"
@@ -321,8 +327,7 @@ class LearnerCourseQuizTable(DataTable):
             ),
             Column(
                 header="Attempts",
-                template_name=text,
-                attr="attempt_count",
+                template_name="educator_interface/partials/learner_course_quiz_attempts.html",
                 cell_class="tabular-nums",
             ),
             Column(

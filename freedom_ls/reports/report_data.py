@@ -12,13 +12,16 @@ from __future__ import annotations
 import dataclasses
 from collections.abc import Sequence
 from datetime import datetime
-from typing import Protocol
+from typing import TYPE_CHECKING, Protocol
 from uuid import UUID
 
 from panel_framework.errors import PanelBodyTooLargeError
 
 from freedom_ls.form_engine.models import CompletionReason
 from freedom_ls.reports.statuses import ProgressStatus
+
+if TYPE_CHECKING:
+    from freedom_ls.learner_progress.attempts import AttemptDecision
 
 ATTENTION_LIST_MAX = 12
 CONFUSIONS_PER_QUIZ_MAX = 10
@@ -92,6 +95,9 @@ class QuizResult:
     # retries improved on the first sitting. Built from the same rows the
     # latest_* fields above are read from, so the two cannot disagree.
     attempts: list[QuizAttempt]
+    # The learner's attempt status at this quiz, or None when the quiz is not
+    # attempt-limited or the latest sitting's placement was removed.
+    attempt_status: AttemptDecision | None = None
 
     @property
     def best_percentage(self) -> int | None:

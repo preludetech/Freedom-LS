@@ -1,0 +1,8 @@
+{% comment %}
+An attempt status: the count, then how many attempts are left.
+Required context: lines (AttemptStatusLines).
+{% endcomment %}
+<div class="space-y-1">
+    <div>{{ lines.first_line }}</div>
+    {% if lines.left_text %}<div class="text-sm text-muted">{{ lines.left_text }}</div>{% endif %}
+</div>

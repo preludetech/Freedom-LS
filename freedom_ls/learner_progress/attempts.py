@@ -16,6 +16,7 @@ apart, and it cannot tell a course attempt from a standalone one.
 from __future__ import annotations
 
 import math
+from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 from enum import StrEnum
@@ -263,7 +264,7 @@ class AttemptRefused(Exception):  # noqa: N818
         self.decision = decision
 
 
-def _wait_ends(form: Form, sittings: list[FormProgress]) -> datetime | None:
+def _wait_ends(form: Form, sittings: Sequence[FormProgress]) -> datetime | None:
     """When the wait after the latest failed sitting ends. None when the form
     has no waits or the latest sitting did not fail."""
     waits = form.retry_wait_minutes
@@ -276,16 +277,16 @@ def _wait_ends(form: Form, sittings: list[FormProgress]) -> datetime | None:
     return cast("datetime", sittings[0].completed_time) + timedelta(minutes=wait)
 
 
-def attempt_decision(
-    course_progress: CourseProgress,
-    collection_item: ContentCollectionItem,
-    form: Form,
-    now: datetime,
+def decide_attempt(
+    form: Form, sittings: Sequence[FormProgress], now: datetime
 ) -> AttemptDecision:
-    """The one place the attempt limit is decided. `now` is passed in so the
-    caller under the lock and the page that explains the refusal can be tested
-    against a fixed instant."""
-    sittings = list(completed_attempts(course_progress, collection_item))
+    """The one place the attempt limit is decided, over sittings already loaded.
+
+    `sittings` are the completed sittings at one placement in one course
+    progress record, newest first by `completed_time`. Runs no query, so a
+    report holding a page of learners' sittings can ask per learner. `now` is
+    passed in so the caller under the lock and the page that explains the
+    refusal can be tested against a fixed instant."""
     used = len(sittings)
     if not form.is_attempt_limited():
         return AttemptDecision(used=used, max_attempts=0, left=None)
@@ -313,6 +314,18 @@ def attempt_decision(
         opens_at=opens_at,
         remaining_seconds=remaining_seconds,
         refusal=refusal,
+    )
+
+
+def attempt_decision(
+    course_progress: CourseProgress,
+    collection_item: ContentCollectionItem,
+    form: Form,
+    now: datetime,
+) -> AttemptDecision:
+    """`decide_attempt` for the sittings this record holds at this placement."""
+    return decide_attempt(
+        form, list(completed_attempts(course_progress, collection_item)), now
     )
 
 

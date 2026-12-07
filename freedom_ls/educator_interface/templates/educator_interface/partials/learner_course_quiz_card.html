@@ -8,7 +8,7 @@ Required context: object (QuizResultRow).
 <div data-card-title>{% include "educator_interface/partials/learner_course_quiz_title.html" %}</div>
 <c-panel-definition-list layout="inline" class="mt-3">
     {% if object.kind == "quiz" %}
-        <c-panel-definition-row label="Attempts">{{ object.attempt_count }}</c-panel-definition-row>
+        <c-panel-definition-row label="Attempts">{% include "educator_interface/partials/attempt_status_lines.html" with lines=object.attempt_status_lines %}</c-panel-definition-row>
         {% if object.best %}<c-panel-definition-row label="Best">{{ object.best }}</c-panel-definition-row>{% endif %}
     {% endif %}
     <c-panel-definition-row label="{% if object.kind == 'quiz' %}Latest{% else %}Score{% endif %}">{% include "educator_interface/partials/learner_course_quiz_latest.html" %}</c-panel-definition-row>

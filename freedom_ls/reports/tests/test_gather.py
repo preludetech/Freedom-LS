@@ -2,9 +2,9 @@
 
 from __future__ import annotations
 
-from datetime import datetime, timedelta
+from datetime import UTC, datetime, timedelta
 from unittest.mock import patch
-from uuid import UUID
+from uuid import UUID, uuid4
 
 import pytest
 import time_machine
@@ -158,6 +158,9 @@ LONG_COHORT_NAME = "Autumn Intake for Advanced Environmental Fieldwork and Surve
 # issues for one course with one quiz, regardless of how many learners or
 # questions it has. See test_query_count_is_constant_across_learner_and_question_scale.
 GATHER_QUERY_BOUND = 14
+
+# The instant every quiz result in these tests is judged at.
+DECIDED_AT = datetime(2026, 2, 1, tzinfo=UTC)
 
 # The most queries gather_learner_course_details issues for one course with one
 # quiz, however many attempts or registrations the learner has.
@@ -2014,7 +2017,10 @@ class TestQuizResultFor:
     def test_a_quiz_never_attempted_returns_none(self) -> None:
         quiz = a_quiz()
 
-        assert _quiz_result_for(LEARNER_ID, quiz, a_progress_index().forms) is None
+        assert (
+            _quiz_result_for(LEARNER_ID, quiz, a_progress_index().forms, now=DECIDED_AT)
+            is None
+        )
 
     def test_attempts_are_numbered_from_one_in_list_order(self) -> None:
         quiz = a_quiz(pass_percentage=50)
@@ -2025,7 +2031,7 @@ class TestQuizResultFor:
         ]
         progress = attempted(quiz, attempts)
 
-        result = _quiz_result_for(LEARNER_ID, quiz, progress.forms)
+        result = _quiz_result_for(LEARNER_ID, quiz, progress.forms, now=DECIDED_AT)
 
         assert result is not None
         assert [attempt.attempt_number for attempt in result.attempts] == [1, 2, 3]
@@ -2039,7 +2045,7 @@ class TestQuizResultFor:
         ]
         progress = attempted(quiz, attempts)
 
-        result = _quiz_result_for(LEARNER_ID, quiz, progress.forms)
+        result = _quiz_result_for(LEARNER_ID, quiz, progress.forms, now=DECIDED_AT)
 
         assert result is not None
         assert result.latest_percentage == result.attempts[-1].percentage
@@ -2053,10 +2059,143 @@ class TestQuizResultFor:
             an_attempt(quiz, completed_time=JAN_2, scores={"score": 1, "max_score": 1}),
         ]
 
-        result = _quiz_result_for(LEARNER_ID, quiz, attempted(quiz, attempts).forms)
+        result = _quiz_result_for(
+            LEARNER_ID, quiz, attempted(quiz, attempts).forms, now=DECIDED_AT
+        )
 
         assert result is not None
         assert result.attempt_count == len(result.attempts) == 2
+
+
+class TestQuizResultAttemptStatus:
+    @staticmethod
+    def _capped_quiz(max_attempts: int = 3) -> Form:
+        quiz = a_quiz()
+        quiz.max_attempts = max_attempts
+        return quiz
+
+    def test_an_attempt_limited_quiz_carries_the_used_and_left_counts(self) -> None:
+        quiz = self._capped_quiz(3)
+        record = CourseProgress(learner_id=LEARNER_ID)
+        attempts = [
+            an_attempt(quiz, completed_time=JAN_1, course_progress=record),
+            an_attempt(quiz, completed_time=JAN_2, course_progress=record),
+        ]
+
+        result = _quiz_result_for(
+            LEARNER_ID, quiz, attempted(quiz, attempts).forms, now=DECIDED_AT
+        )
+
+        assert result is not None
+        assert result.attempt_status is not None
+        assert (result.attempt_status.used, result.attempt_status.left) == (2, 1)
+
+    def test_a_quiz_that_is_not_attempt_limited_has_no_attempt_status(self) -> None:
+        quiz = a_quiz()
+        attempts = [an_attempt(quiz, completed_time=JAN_1, scores={"score": 0})]
+
+        result = _quiz_result_for(
+            LEARNER_ID, quiz, attempted(quiz, attempts).forms, now=DECIDED_AT
+        )
+
+        assert result is not None
+        assert result.attempt_status is None
+
+    def test_a_form_placed_twice_counts_only_the_latest_sittings_placement(
+        self,
+    ) -> None:
+        quiz = self._capped_quiz(5)
+        record = CourseProgress(learner_id=LEARNER_ID)
+        other_placement = uuid4()
+        attempts = [
+            an_attempt(
+                quiz,
+                completed_time=JAN_1,
+                course_progress=record,
+                collection_item_id=other_placement,
+            ),
+            an_attempt(quiz, completed_time=JAN_2, course_progress=record),
+            an_attempt(quiz, completed_time=JAN_3, course_progress=record),
+        ]
+
+        result = _quiz_result_for(
+            LEARNER_ID, quiz, attempted(quiz, attempts).forms, now=DECIDED_AT
+        )
+
+        assert result is not None
+        assert result.attempt_status is not None
+        assert result.attempt_status.used == 2
+
+    def test_keyed_by_learner_sittings_in_an_older_record_are_not_counted(
+        self,
+    ) -> None:
+        quiz = self._capped_quiz(5)
+        older = CourseProgress(learner_id=LEARNER_ID)
+        newer = CourseProgress(learner_id=LEARNER_ID)
+        forms = fold_form_progress_rows(
+            [
+                an_attempt(quiz, completed_time=JAN_3, course_progress=newer),
+                an_attempt(quiz, completed_time=JAN_2, course_progress=older),
+                an_attempt(quiz, completed_time=JAN_1, course_progress=older),
+            ]
+        )
+
+        result = _quiz_result_for(LEARNER_ID, quiz, forms, now=DECIDED_AT)
+
+        assert result is not None
+        assert result.attempt_status is not None
+        assert result.attempt_status.used == 1
+
+    def test_keyed_by_course_progress_two_registrations_give_two_statuses(
+        self,
+    ) -> None:
+        quiz = self._capped_quiz(5)
+        first = CourseProgress(learner_id=LEARNER_ID)
+        second = CourseProgress(learner_id=LEARNER_ID)
+        forms = fold_form_progress_rows(
+            [
+                an_attempt(quiz, completed_time=JAN_3, course_progress=second),
+                an_attempt(quiz, completed_time=JAN_2, course_progress=first),
+                an_attempt(quiz, completed_time=JAN_1, course_progress=first),
+            ],
+            keyed_by="course_progress",
+        )
+
+        results = [
+            _quiz_result_for(record.pk, quiz, forms, now=DECIDED_AT)
+            for record in (first, second)
+        ]
+
+        assert [
+            result.attempt_status.used if result and result.attempt_status else None
+            for result in results
+        ] == [2, 1]
+
+    def test_a_latest_sitting_at_a_removed_placement_has_no_attempt_status(
+        self,
+    ) -> None:
+        quiz = self._capped_quiz(3)
+        attempts = [
+            an_attempt(quiz, completed_time=JAN_1, collection_item_id=None),
+        ]
+
+        result = _quiz_result_for(
+            LEARNER_ID, quiz, attempted(quiz, attempts).forms, now=DECIDED_AT
+        )
+
+        assert result is not None
+        assert result.attempt_status is None
+
+    @pytest.mark.django_db
+    def test_building_the_result_from_an_index_already_built_runs_no_query(
+        self, django_assert_num_queries: DjangoAssertNumQueries
+    ) -> None:
+        quiz = self._capped_quiz(3)
+        attempts = [an_attempt(quiz, completed_time=JAN_1)]
+        forms = attempted(quiz, attempts).forms
+
+        with django_assert_num_queries(0):
+            _quiz_result_for(LEARNER_ID, quiz, forms, now=DECIDED_AT)
 
 
 class TestQuizAttemptCompletionReason:
@@ -2074,7 +2213,7 @@ class TestQuizAttemptCompletionReason:
         progress = attempted(quiz, [expired])
 
         with django_assert_max_num_queries(0):
-            result = _quiz_result_for(LEARNER_ID, quiz, progress.forms)
+            result = _quiz_result_for(LEARNER_ID, quiz, progress.forms, now=DECIDED_AT)
 
         assert result is not None
         assert result.attempts[0].completion_reason == "Time ran out"
@@ -2085,7 +2224,9 @@ class TestQuizAttemptCompletionReason:
             quiz, completed_time=JAN_1, scores={"score": 1, "max_score": 1}
         )
 
-        result = _quiz_result_for(LEARNER_ID, quiz, attempted(quiz, [submitted]).forms)
+        result = _quiz_result_for(
+            LEARNER_ID, quiz, attempted(quiz, [submitted]).forms, now=DECIDED_AT
+        )
 
         assert result is not None
         assert result.attempts[0].completion_reason == "Learner submitted"
@@ -2561,6 +2702,7 @@ class TestBuildLearnerRow:
             a_catalogue(course_items={a_quiz().id: [topic, quiz]}),
             progress,
             frozenset(),
+            DECIDED_AT,
         )
 
         assert row.full_name == "Ada Lovelace"
@@ -2583,6 +2725,7 @@ class TestBuildLearnerRow:
             a_catalogue(course_items={a_quiz().id: [quiz]}),
             a_progress_index(),
             frozenset(),
+            DECIDED_AT,
         )
 
         assert row.quiz_cells == {quiz.id: None}

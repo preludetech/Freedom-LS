@@ -5,6 +5,7 @@ from __future__ import annotations
 from collections.abc import Callable
 from datetime import timedelta
 from typing import cast
+from uuid import uuid4
 
 import lxml.html
 import pytest
@@ -21,6 +22,7 @@ from freedom_ls.content_engine.factories import (
     TopicFactory,
 )
 from freedom_ls.content_engine.models import Course
+from freedom_ls.educator_interface.panels.learner.learner_course import _quiz_row
 from freedom_ls.educator_interface.tests.helpers import (
     _get_document,
     _get_quick_view,
@@ -36,11 +38,13 @@ from freedom_ls.learner_management.factories import (
     LearnerFactory,
 )
 from freedom_ls.learner_management.models import Learner
+from freedom_ls.learner_progress.attempts import AttemptDecision
 from freedom_ls.learner_progress.factories import CourseProgressFactory
 from freedom_ls.learner_progress.models import CourseProgress
 from freedom_ls.learner_progress.tests.helpers import earlier_run_record
 from freedom_ls.organisations.factories import OrganisationFactory
 from freedom_ls.organisations.models import Organisation
+from freedom_ls.reports.report_data import QuizResult
 from freedom_ls.reports.tests.helpers import form_progress, quiz_form, topic_progress
 from freedom_ls.role_based_permissions.utils import assign_object_role
 
@@ -225,6 +229,117 @@ def test_a_quiz_row_shows_attempts_best_latest_pass_mark_and_result(
     assert quiz_row[-5:-3] == ["2", "75%"]
     assert quiz_row[-3].startswith("50% · ")
     assert quiz_row[-2:] == ["60%", "Failed"]
+
+
+def _capped_quiz_with_two_failed_sittings(
+    organisation: Organisation, max_attempts: int | None
+) -> CourseProgress:
+    record = _record(_learner(organisation))
+    quiz = _quiz_in(record.course, "Safety quiz", 60)
+    if max_attempts is not None:
+        Form.objects.filter(pk=quiz.pk).update(max_attempts=max_attempts)
+    _sit(record, quiz, 0, days_ago=2)
+    _sit(record, quiz, 0, days_ago=1)
+    return record
+
+
+def _quiz_result(attempt_status: AttemptDecision | None) -> QuizResult:
+    return QuizResult(
+        form_id=uuid4(),
+        title="Safety quiz",
+        latest_score=0,
+        latest_max_score=4,
+        latest_percentage=0,
+        passed=False,
+        attempt_count=2,
+        completed_at=None,
+        pass_percentage=60,
+        attempts=[],
+        attempt_status=attempt_status,
+    )
+
+
+def test_a_capped_quiz_row_reads_used_of_the_cap_and_how_many_are_left() -> None:
+    row = _quiz_row(_quiz_result(AttemptDecision(used=2, max_attempts=3, left=1)), {})
+
+    assert row.attempt_status_lines is not None
+    assert (
+        row.attempt_status_lines.first_line,
+        row.attempt_status_lines.left_text,
+    ) == (
+        "2 of 3 used",
+        "1 left",
+    )
+
+
+def test_a_quiz_that_is_not_attempt_limited_row_reads_the_plain_count() -> None:
+    row = _quiz_row(_quiz_result(None), {})
+
+    assert row.attempt_status_lines is not None
+    assert (
+        row.attempt_status_lines.first_line,
+        row.attempt_status_lines.left_text,
+    ) == (
+        "2",
+        None,
+    )
+
+
+def test_the_attempts_cell_of_a_capped_quiz_shows_used_and_left(
+    logged_in_client: Callable[[User], Client],
+) -> None:
+    organisation = OrganisationFactory()
+    record = _capped_quiz_with_two_failed_sittings(organisation, 3)
+
+    document = _page(
+        _admin_client(organisation, logged_in_client), organisation, record
+    )
+
+    quiz_row = _table_rows(_panel(document, "learner_course_quizzes-table"))[0]
+    assert quiz_row[-5] == "2 of 3 used 1 left"
+
+
+def test_the_attempts_cell_of_a_quiz_with_no_cap_shows_the_plain_count(
+    logged_in_client: Callable[[User], Client],
+) -> None:
+    organisation = OrganisationFactory()
+    record = _capped_quiz_with_two_failed_sittings(organisation, None)
+
+    document = _page(
+        _admin_client(organisation, logged_in_client), organisation, record
+    )
+
+    quiz_row = _table_rows(_panel(document, "learner_course_quizzes-table"))[0]
+    assert quiz_row[-5] == "2"
+
+
+def test_the_quiz_card_labels_the_attempts_with_used_of_the_cap(
+    logged_in_client: Callable[[User], Client],
+) -> None:
+    organisation = OrganisationFactory()
+    record = _capped_quiz_with_two_failed_sittings(organisation, 3)
+
+    document = _page(
+        _admin_client(organisation, logged_in_client), organisation, record
+    )
+
+    region = _panel(document, "learner_course_quizzes-table")
+    (term,) = [dt for dt in region.cssselect("dl dt") if _text(dt) == "Attempts"]
+    assert "2 of 3 used" in _text(term.getnext())
+
+
+def test_an_attempt_rows_attempts_cell_is_empty(
+    logged_in_client: Callable[[User], Client],
+) -> None:
+    organisation = OrganisationFactory()
+    record = _capped_quiz_with_two_failed_sittings(organisation, 3)
+
+    document = _page(
+        _admin_client(organisation, logged_in_client), organisation, record
+    )
+
+    attempt_row = _table_rows(_panel(document, "learner_course_quizzes-table"))[1]
+    assert attempt_row[-5] == ""
 
 
 def test_a_quizs_attempts_are_child_rows_oldest_first_with_their_marks(

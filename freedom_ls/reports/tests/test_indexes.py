@@ -1364,6 +1364,7 @@ class TestTheAssemblyStageIssuesNoQueriesOnRealRows:
                     loaded["progress"],
                     confusions,
                     10,
+                    timezone.now(),
                 )
                 for reg in loaded["registrations"]
             ]

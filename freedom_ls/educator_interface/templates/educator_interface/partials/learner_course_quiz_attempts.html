@@ -1,0 +1,6 @@
+{% comment %}
+The Attempts cell of the Quiz results table. An attempt row has no attempt
+status, so its cell is left empty, with no dash.
+Required context: object (QuizResultRow).
+{% endcomment %}
+{% if object.kind == "quiz" %}{% include "educator_interface/partials/attempt_status_lines.html" with lines=object.attempt_status_lines %}{% endif %}

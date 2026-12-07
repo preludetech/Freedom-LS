@@ -15,6 +15,7 @@ from unittest.mock import patch
 
 import pytest
 import time_machine
+from pytest_django.fixtures import DjangoAssertNumQueries
 
 from django.db import DatabaseError
 from django.db.models import Model
@@ -56,6 +57,7 @@ from freedom_ls.learner_progress.attempts import (
     AttemptRefused,
     attempt_decision,
     close_left_signed_sitting,
+    decide_attempt,
     finalise_stale_incomplete,
     get_open_course_form_attempt,
     get_or_create_incomplete,
@@ -863,6 +865,120 @@ def test_attempt_decision_counts_completed_sittings_against_the_cap(
         left,
         refusal,
     )
+
+
+def _decision_table_sittings(
+    record: CourseProgress,
+    form: Form,
+    question: FormQuestion,
+    right: QuestionOption,
+    outcomes: list[tuple[bool, int]],
+    sit_quiz: SitQuiz,
+) -> list[FormProgress]:
+    """Sittings finished `minutes` before DECIDED_AT, answered right or wrong,
+    reloaded newest first with their form, as the rule reads them."""
+    wrong = question.options.get(correct=False)
+    sittings = []
+    for passed, minutes in outcomes:
+        sitting = sit_quiz(record, form, question, right if passed else wrong)
+        FormProgress.objects.filter(pk=sitting.pk).update(
+            completed_time=DECIDED_AT - timedelta(minutes=minutes)
+        )
+        sittings.append(sitting.pk)
+    return list(
+        FormProgress.objects.filter(pk__in=sittings)
+        .select_related("form")
+        .order_by("-completed_time")
+    )
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize(
+    ("max_attempts", "waits", "outcomes", "expected"),
+    [
+        pytest.param(0, [], [(False, 5)], (1, None, None, None), id="not-limited"),
+        pytest.param(2, [], [(False, 5)], (1, 1, None, None), id="under-the-cap"),
+        pytest.param(
+            2,
+            [],
+            [(False, 60), (True, 5)],
+            (2, 0, AttemptRefusal.PASSED, None),
+            id="passed-on-the-last-allowed-sitting",
+        ),
+        pytest.param(
+            2,
+            [],
+            [(False, 60), (False, 5)],
+            (2, 0, AttemptRefusal.NO_ATTEMPTS_LEFT, None),
+            id="cap-reached",
+        ),
+        pytest.param(
+            0,
+            [10],
+            [(False, 5)],
+            (1, None, AttemptRefusal.WAITING, DECIDED_AT + timedelta(minutes=5)),
+            id="waiting",
+        ),
+        pytest.param(0, [10], [(False, 20)], (1, None, None, None), id="wait-over"),
+        pytest.param(
+            3,
+            [10],
+            [(False, 5)],
+            (1, 2, AttemptRefusal.WAITING, DECIDED_AT + timedelta(minutes=5)),
+            id="cap-and-wait",
+        ),
+    ],
+)
+def test_the_decision_over_loaded_sittings_matches_the_decision_over_the_record(
+    course_with_scored_quiz: Callable[..., ScoredQuiz],
+    sit_quiz: SitQuiz,
+    max_attempts: int,
+    waits: list[int],
+    outcomes: list[tuple[bool, int]],
+    expected: tuple[int, int | None, AttemptRefusal | None, datetime | None],
+) -> None:
+    course, form, question, right, _wrong = course_with_scored_quiz()
+    Form.objects.filter(pk=form.pk).update(
+        max_attempts=max_attempts, retry_wait_minutes=waits
+    )
+    form.refresh_from_db()
+    record: CourseProgress = CourseProgressFactory(course=course)
+    collection_item = ContentCollectionItem.objects.get(
+        collection_id=course.id, child_id=form.id
+    )
+    sittings = _decision_table_sittings(
+        record, form, question, right, outcomes, sit_quiz
+    )
+
+    from_sittings = decide_attempt(form, sittings, DECIDED_AT)
+    from_record = attempt_decision(record, collection_item, form, DECIDED_AT)
+
+    for decision in (from_sittings, from_record):
+        assert (
+            decision.used,
+            decision.left,
+            decision.refusal,
+            decision.opens_at,
+        ) == expected
+
+
+@pytest.mark.django_db
+def test_deciding_over_loaded_sittings_runs_no_query(
+    capped_placement: CappedPlacement,
+    sit_quiz: SitQuiz,
+    django_assert_num_queries: DjangoAssertNumQueries,
+) -> None:
+    record, _collection_item, form, question, _right = capped_placement
+    wrong = question.options.get(correct=False)
+    sit_quiz(record, form, question, wrong)
+    sittings = list(
+        FormProgress.objects.filter(course_attempt__course_progress=record)
+        .select_related("form")
+        .order_by("-completed_time")
+    )
+
+    with django_assert_num_queries(0):
+        decide_attempt(form, sittings, DECIDED_AT)
 
 
 @pytest.mark.django_db

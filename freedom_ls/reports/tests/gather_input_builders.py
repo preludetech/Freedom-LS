@@ -58,6 +58,9 @@ JAN_1 = datetime(2026, 1, 1, tzinfo=UTC)
 JAN_2 = datetime(2026, 1, 2, tzinfo=UTC)
 JAN_3 = datetime(2026, 1, 3, tzinfo=UTC)
 
+# The placement `an_attempt` puts a sitting at unless the test names another.
+PLACEMENT_ID = uuid4()
+
 
 def a_topic(title: str = "A Topic") -> Topic:
     return Topic(title=title)
@@ -82,6 +85,8 @@ def an_attempt(
     completion_reason: CompletionReason = CompletionReason.LEARNER_SUBMITTED,
     disturbance_kind: DisturbanceKind | None = None,
     disturbed_at: datetime | None = None,
+    course_progress: CourseProgress | None = None,
+    collection_item_id: UUID | None = PLACEMENT_ID,
 ) -> FormProgress:
     """One sitting of `form`, with the form cached so scoring issues no query.
 
@@ -91,6 +96,8 @@ def an_attempt(
     `fp.course_attempt.course_progress` resolves without a query. Two sittings
     built for the same learner get a record each; the fold keys on the learner
     id inside them, so that is indistinguishable from one record holding both.
+    Pass `course_progress` to put sittings in one record, and `collection_item_id`
+    to put them at another placement, or `None` for a placement that was removed.
     """
     attempt = FormProgress(
         form=form,
@@ -101,7 +108,13 @@ def an_attempt(
         disturbed_at=disturbed_at,
     )
     attempt.course_attempt = CourseFormAttempt(
-        course_progress=CourseProgress(learner_id=learner_id), form_progress=attempt
+        course_progress=(
+            course_progress
+            if course_progress is not None
+            else CourseProgress(learner_id=learner_id)
+        ),
+        collection_item_id=collection_item_id,
+        form_progress=attempt,
     )
     return attempt
 

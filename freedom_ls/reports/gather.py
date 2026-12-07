@@ -36,6 +36,7 @@ from freedom_ls.learner_management.models import (
     RunStartReason,
 )
 from freedom_ls.learner_management.queries import run_numbers
+from freedom_ls.learner_progress.attempts import AttemptDecision, decide_attempt
 from freedom_ls.learner_progress.learning_time import (
     is_recording_course,
     quiz_minimum_seconds,
@@ -427,8 +428,33 @@ def attempt_number_of(sitting: FormProgress) -> int | None:
     return attempt_numbers(completed_sitting_ids_of(sitting)).get(sitting.pk)
 
 
+def _attempt_status(
+    form: Form, completed_rows: Sequence[FormProgress], now: datetime
+) -> AttemptDecision | None:
+    """The attempt decision for the record and placement of the latest sitting.
+
+    `completed_rows` are one key's completed sittings, oldest first. A learner
+    key mixes course progress records, and a form placed twice mixes
+    placements, so the rows are narrowed to the latest sitting's own record and
+    placement before the rule counts them. None when the form is not
+    attempt-limited, or when the latest sitting's placement was removed and
+    there is no placement left to judge."""
+    if not form.is_attempt_limited():
+        return None
+    latest = completed_rows[-1].course_attempt
+    if latest.collection_item_id is None:
+        return None
+    sittings = [
+        row
+        for row in reversed(completed_rows)
+        if row.course_attempt.course_progress_id == latest.course_progress_id
+        and row.course_attempt.collection_item_id == latest.collection_item_id
+    ]
+    return decide_attempt(form, sittings, now)
+
+
 def _quiz_result_for(
-    learner_id: UUID, form: Form, forms: FormProgressIndex
+    learner_id: UUID, form: Form, forms: FormProgressIndex, *, now: datetime
 ) -> QuizResult | None:
     """The learner's completed attempts at this quiz, or None if never attempted."""
     key = (learner_id, form.id)
@@ -480,6 +506,7 @@ def _quiz_result_for(
         completed_at=fp.completed_time,
         pass_percentage=form.quiz_pass_percentage,
         attempts=attempts,
+        attempt_status=_attempt_status(form, completed_rows, now),
     )
 
 
@@ -595,6 +622,7 @@ def _build_learner_row(
     catalogue: CourseCatalogue,
     progress: ProgressIndex,
     retired_item_ids: frozenset[UUID],
+    now: datetime,
     restarted: bool = False,
 ) -> LearnerRow:
     completed_count, total_count = _completion_counts(
@@ -605,7 +633,10 @@ def _build_learner_row(
     )
     quiz_cells: dict[UUID, QuizResult | None] = {
         column.form_id: _quiz_result_for(
-            learner_id, catalogue.forms_by_id[column.form_id], progress.forms
+            learner_id,
+            catalogue.forms_by_id[column.form_id],
+            progress.forms,
+            now=now,
         )
         for column in quiz_columns
     }
@@ -658,6 +689,7 @@ def _build_course_section(
     progress: ProgressIndex,
     confusions_by_quiz: dict[UUID, ConfusionBlock],
     max_quiz_columns: int,
+    now: datetime,
     restarted_course_ids: Mapping[UUID, frozenset[UUID]] | None = None,
 ) -> CourseSection:
     course = reg.course
@@ -674,6 +706,7 @@ def _build_course_section(
             catalogue,
             progress,
             retired_item_ids,
+            now,
             restarted=reg.course_id in restarted_course_ids.get(learner_id, ()),
         )
         for learner_id in roster.learner_ids
@@ -741,7 +774,7 @@ def _build_learner_detail(
     quiz_results = [
         result
         for result in (
-            _quiz_result_for(learner_id, form, progress.forms)
+            _quiz_result_for(learner_id, form, progress.forms, now=now)
             for form_id, form in catalogue.forms_by_id.items()
             if form_id in catalogue.quiz_form_ids
         )
@@ -959,6 +992,7 @@ def gather_cohort_report_data(
             progress,
             confusions_by_quiz,
             config.REPORTS_MAX_QUIZ_COLUMNS,
+            now,
             core.restarted_course_ids,
         )
         for reg in registrations
@@ -1396,7 +1430,8 @@ def _build_course_detail(
         quiz_results = [
             result
             for result in (
-                _quiz_result_for(record_id, form, progress.forms) for form in quiz_forms
+                _quiz_result_for(record_id, form, progress.forms, now=now)
+                for form in quiz_forms
             )
             if result is not None
         ]
