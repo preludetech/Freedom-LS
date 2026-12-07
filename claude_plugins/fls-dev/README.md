@@ -27,11 +27,12 @@ the first two values.
 ### Skills (18)
 
 FLS-specific: `domain-glossary`, `educator-interface`, `file-storage`, `icon-usage` (+2 resources), `markdown-content`,
-`multi-tenant`, `notifications`, `panel-framework`, `registration`.
+`multi-tenant`, `notifications`, `registration`.
 
 Thin overlays (reference the `ds`/`sdd` skill, add only the FLS delta): `admin-interface`, `alpine-js`,
 `app-settings`, `frontend-styling`, `playwright-tests`, `template`, `testing`, `use-playwright`
-(all → `ds:*`), and `git-worktree-setup` (→ `sdd:git-worktree-setup`).
+(all → `ds:*`), `git-worktree-setup` (→ `sdd:git-worktree-setup`), and `panel-framework`
+(FLS delta over the `panel-framework` plugin).
 
 ### Commands (9 files)
 
