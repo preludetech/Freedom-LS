@@ -301,9 +301,9 @@ def record_interaction(
                 TopicProgress.objects.filter(
                     course_progress=course_progress, collection_item=collection_item
                 ).update(learning_seconds=Coalesce(F("learning_seconds"), 0) + seconds)
-    if snapshot is not None and rule is not None:
+    if snapshot is not None and snapshot[2] is not None:
         stamp_course_form_attempt(
-            course_progress, collection_item, now, rule.timeout_seconds
+            snapshot[0], snapshot[1], now, snapshot[2].timeout_seconds
         )
     return (
         None
