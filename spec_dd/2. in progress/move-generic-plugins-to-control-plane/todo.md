@@ -16,11 +16,11 @@ Checklist for taking this spec from idea to merged PR. Commands tick their own i
 ## 3. Implementation and QA
 
 - [x] (cmd) Run `/sdd:implement_plan` to execute the implementation plan
-- [ ] (user) Smoke-start: `./claude.sh` in FLS and First-Class-LMS lists `ds`, `sdd`, `plugin-base` and `writing` under `/plugin` with no "path escapes" or "dependency not installed" error; `/writing:answer`, `/writing:unslop` and `/writing:writing-for-agents` load and `/productivity:answer` is gone; in a fresh FLS worktree `/sdd:start` reaches worktree creation, `.claude/ds/scripts/run_tests.sh` runs a test file and `.claude/fls-dev/scripts/install_dev.sh` installs the pre-commit hook (spec section "Testing")
+- [x] (user) Smoke-start: `./claude.sh` in FLS and First-Class-LMS lists `ds`, `sdd`, `plugin-base` and `writing` under `/plugin` with no "path escapes" or "dependency not installed" error; `/writing:answer`, `/writing:unslop` and `/writing:writing-for-agents` load and `/productivity:answer` is gone; in a fresh FLS worktree `/sdd:start` reaches worktree creation, `.claude/ds/scripts/run_tests.sh` runs a test file and `.claude/fls-dev/scripts/install_dev.sh` installs the pre-commit hook (spec section "Testing")
 - [ ] (cmd) Run `/sdd:do_qa` to execute the QA plan
 - [ ] (cmd) Run `/sdd:qa_fix` to decide and fix what QA left open
 - [ ] (user) Review the code and the QA report
-- [ ] (user) Before the First-Class-LMS smoke-start, run its setup (`install_dev.sh`, `uv sync`, `npm i`) in /home/sheena/workspace/first_class/First-Class-LMS.git/move-generic-plugins-to-control-plane, which was skipped; its `submodules/Freedom-LS` was cloned with `--reference` to the `main` worktree's objects, so run `git -C submodules/Freedom-LS repack -a -d` and delete its `objects/info/alternates` if that worktree may be pruned
+- [x] (user) Before the First-Class-LMS smoke-start, run its setup (`install_dev.sh`, `uv sync`, `npm i`) in /home/sheena/workspace/first_class/First-Class-LMS.git/move-generic-plugins-to-control-plane, which was skipped; its `submodules/Freedom-LS` was cloned with `--reference` to the `main` worktree's objects, so run `git -C submodules/Freedom-LS repack -a -d` and delete its `objects/info/alternates` if that worktree may be pruned
 
 ## 4. Documentation and pull request
 
