@@ -11,7 +11,7 @@ source_files:
   - freedom_ls/learner_management/role_assignment.py
   - freedom_ls/learner_management/capabilities.py
   - freedom_ls/messaging_policy/policy.py
-captured: 09bdb7205
+captured: 2946e9cb7
 ---
 
 # About custom roles
@@ -71,13 +71,16 @@ cohort it covers that cohort's learners, on an organisation it covers every coho
 | Accounts | Change user accounts. |
 | History | See the history of changes. |
 | Messaging | Read learners' conversations with other educators, for oversight. |
-| Quiz questions | See quiz questions, their options and correct answers. |
+| Quiz questions | See quiz questions, their options and correct answers. Change the mark for one question in a learner's completed quiz attempt. |
 | Giving roles | Give or remove each standard role. |
 
 ## What a custom role can and cannot do
 
 - **It counts as an educator role when it can see learners.** People who hold it are then the
   educators of the learners it covers, and can message them.
+- **It opens the organisation when it can see cohorts.** Given on an organisation, a role that
+  can see cohorts lets its holder into that organisation in the educator interface, even without
+  the ability to see the organisation. Given on the whole site, it opens every organisation.
 - **It can be offered to learners.** A custom role that can see learners appears under
   **Offered educator roles**, and you can tick it like any other.
 - **It is not offered on the staff pages.** When staff are added or their roles changed, only the

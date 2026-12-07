@@ -12,7 +12,8 @@ source_files:
   - freedom_ls/learner_management/role_assignment.py
   - freedom_ls/educator_interface/panels/common/question_detail.py
   - docs/product/security-and-data-handling.md
-captured: 03011d606
+  - freedom_ls/learner_management/queries.py
+captured: 2946e9cb7
 ---
 
 # About educator roles
@@ -52,6 +53,7 @@ Staff with one of these roles are the educators of the learners the role covers.
 | **Cohort viewer** | One cohort | See the cohort's learners and their progress, and download the cohort report. Changes nothing. |
 | **Cohort admin** | One cohort | Everything a cohort viewer can. Also add and remove learners, manage course registrations, see the cohort's history, and give the two cohort roles to others. |
 | **Organisation admin** | One organisation | Manage the organisation's learners, cohorts and staff. |
+| **Mark moderator** | One organisation | See every learner and cohort in the organisation, and each question's correct answer. Award or remove the mark for one question in a learner's completed quiz attempt, giving a reason. Changes nothing else. |
 | **Site admin** | The whole site | Full access to every organisation. |
 
 ## Roles that do not work with learners
@@ -64,8 +66,9 @@ Staff with one of these roles are the educators of the learners the role covers.
 
 ## Who can see quiz questions
 
-Quiz questions, options and correct answers show only to staff with **Question bank viewer** on
-the organisation. **Organisation admin** and **Site admin** do not show them. A superuser sees
+Quiz questions, options and correct answers show only to staff with **Question bank viewer** or
+**Mark moderator** on the organisation. **Organisation admin** and **Site admin** do not show
+them. A superuser sees
 them without the role.
 
 | Question bank viewer | Detail |
@@ -79,6 +82,14 @@ them without the role.
 Cohort report PDFs never include questions or answers, whoever downloads them. Read the
 **Question detail viewed** entries in the organisation's **Audit log**.
 
+## Who can change marks
+
+Only **Mark moderator** can change a mark. No other role can, **Organisation admin** included,
+so an organisation admin who moderates marks is given **Mark moderator** too. **Organisation
+admin** and **Site admin** give it; **Cohort admin** cannot. Each mark change is recorded in the
+**Audit log** with the moderator's reason. See
+[How to review a quiz attempt](../educator/review-a-quiz-attempt.md).
+
 ## What each role means for messaging
 
 | Role | Can message the learners it covers | Can be offered to learners as someone to message | Can read a learner's conversations with other educators |
@@ -86,6 +97,7 @@ Cohort report PDFs never include questions or answers, whoever downloads them. R
 | **Cohort viewer** | Yes | Yes, when ticked | No |
 | **Cohort admin** | Yes | Yes, when ticked | No |
 | **Organisation admin** | Yes | Yes, when ticked | Yes |
+| **Mark moderator** | Yes | Yes, when ticked | No |
 | **Site admin** | Yes | Yes, when ticked | Yes |
 | The other roles | No | No | No |
 
@@ -105,4 +117,5 @@ Cohort report PDFs never include questions or answers, whoever downloads them. R
 - [How to read a learner's conversations](../educator/read-a-learners-conversations.md)
 - [How to give access to quiz questions](../educator/give-access-to-quiz-questions.md)
 - [How to view quiz questions](../educator/view-quiz-questions.md)
+- [How to review a quiz attempt](../educator/review-a-quiz-attempt.md)
 - [Reference](index.md)

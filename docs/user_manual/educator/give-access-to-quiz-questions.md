@@ -22,7 +22,7 @@ source_files:
   - freedom_ls/learner_management/capabilities.py
   - freedom_ls/role_based_permissions/roles.py
   - docs/product/security-and-data-handling.md
-captured: 03011d606
+captured: 2946e9cb7
 ---
 
 # How to give access to quiz questions
@@ -52,8 +52,8 @@ Quiz questions, options and correct answers decide whether an assessment is fair
 - On a learner's quiz attempt, the **Paper** reads the same sentence.
 
 When you add the role, the dialog lists every role you can give. This page covers **Question
-bank viewer**. For the other roles, see
-[About educator roles](../reference/about-educator-roles.md).
+bank viewer**. **Mark moderator** shows question detail too, alongside changing marks. For the
+other roles, see [About educator roles](../reference/about-educator-roles.md).
 
 | What the role does | Detail |
 | --- | --- |

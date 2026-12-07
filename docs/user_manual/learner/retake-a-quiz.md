@@ -24,10 +24,11 @@ source_files:
   - freedom_ls/learner_interface/templates/cotton/player-footer.html
   - freedom_ls/learner_interface/static/learner_interface/js/alpine-components.js
   - freedom_ls/learner_progress/attempts.py
+  - freedom_ls/learner_progress/mark_moderation.py
   - freedom_ls/base/templatetags/time_tags.py
   - freedom_ls/form_engine/templates/form_engine/partials/form_facts.html
   - freedom_ls/form_engine/templates/form_engine/question.html
-captured: e7c521331
+captured: 2946e9cb7
 ---
 
 # How to retake a quiz
@@ -140,6 +141,23 @@ You don't need to keep the page open during a wait.
 
    You can't get another attempt from inside the course. Ask your course provider what to do
    next.
+
+## When your result is moderated
+
+After you submit, a mark moderator can change the mark for a question, such as one marked wrong
+by mistake. Your score and result then follow the new mark. If that turns a fail into a pass, the
+course moves on as if you had passed, and a pass turned into a fail locks the content after the
+quiz again. You get a notification when your result changes between passed and failed.
+
+10. Open the quiz from your course. Under **Previous attempts**, a changed attempt reads
+    **Moderated** beside its score.
+
+    ![The Previous attempts list with one attempt on 6 Dec 2026, labelled Moderated, at 80% (4/5).](../images/learner-retake-a-quiz-10.png)
+
+    *As Learner: the score shown is the moderated one.*
+
+    The result page also says **Moderated** by the score, and a question whose mark was changed
+    says so under the incorrect answers. You are not told who changed the mark or why.
 
 ## Result
 

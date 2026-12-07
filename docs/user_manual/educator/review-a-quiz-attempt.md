@@ -26,6 +26,8 @@ source_files:
   - freedom_ls/educator_interface/templates/educator_interface/quick_views/quiz_attempt.html
   - freedom_ls/educator_interface/templates/educator_interface/panels/quiz_attempt_paper_region.html
   - freedom_ls/educator_interface/templates/educator_interface/partials/quiz_attempt_verdict.html
+  - freedom_ls/educator_interface/templates/educator_interface/quick_views/quiz_attempt_question.html
+  - freedom_ls/learner_progress/mark_moderation.py
   - freedom_ls/form_engine/templates/form_engine/answers/question.html
   - freedom_ls/form_engine/templates/form_engine/answers/options.html
   - freedom_ls/form_engine/enums.py
@@ -37,7 +39,7 @@ source_files:
   - freedom_ls/learner_management/capabilities.py
   - freedom_ls/role_based_permissions/roles.py
   - freedom_ls/base/templates/partials/header_bar_user_menu.html
-captured: 5c54d2db7
+captured: 2946e9cb7
 ---
 
 # How to review a quiz attempt
@@ -48,7 +50,8 @@ the learner was served with their answers.
 ## Who this is for
 
 Educator. You can review the attempts of any learner you can see in the educator interface. The
-review is read-only. Nothing on it changes the attempt or its score.
+review is read-only for most staff. Only a mark moderator can change a mark, one question at a
+time, and the attempt then shows both the moderated result and the system's.
 
 The questions, options and correct answers show only to staff with the **Question bank
 viewer** role. Without it you still see the score, the result and the **Summary**, but the
@@ -62,12 +65,14 @@ A superuser sees the paper without the role. An organisation admin gives the rol
 
 | Part | What it tells you |
 | --- | --- |
-| **Score**, **Percentage** | The score recorded when the attempt ended. It is never recalculated. |
+| **Score**, **Percentage** | The score recorded when the attempt ended. It is never recalculated, but a mark moderator can change a question's mark. The score then follows the moderated marks. |
+| **System score** | The score the system recorded, before any mark moderator changed a mark. It shows only on a moderated attempt, which carries a **Moderated** label beside its title. |
 | **Result** | **Passed** or **Failed**, comparing the recorded percentage with the quiz's pass mark today. **No pass mark** when the quiz has none. |
 | **Started**, **Completed** | When the learner started the attempt and when it ended. |
 | **Completion reason** | **Learner submitted** when the learner selected **Submit**. **Time ran out** when the quiz's time limit ended the attempt. |
 | **Time limit** | The time limit that applied to this attempt. It shows only when the attempt had one. |
 | **Pass mark (current setting)** | The quiz's pass mark as it is set now, which may differ from when the learner sat it. |
+| **System result** | **Passed** or **Failed** on the system score. It shows only on a moderated attempt. |
 | **Attempts (current standing)** | How many attempts the learner has used and how many are left now, not when they sat this attempt. It shows only on a quiz with an attempt limit. |
 | **Next attempt opens** | When the learner can start their next attempt, while a retry wait after a failed attempt runs. |
 | **Paper** | Every page in the order this learner was served it, with their answers and a mark per question. |
@@ -81,6 +86,10 @@ Each question in the **Paper** ends with one of these marks:
   correct answers as they are today.
 - **Not marked**. The question has no correct answer, such as a written answer.
 - **Did not answer**. The learner left the question blank.
+
+A mark with **Moderated** beside it was changed by a mark moderator. The eye icon beside a
+mark opens the question's mark details: the system mark, the moderated mark and the history of
+changes.
 
 An option marked **Added after this attempt** was not on the learner's paper, but today's
 marking counts it. A note at the top of the **Paper** says when the quiz has changed since the
@@ -164,7 +173,8 @@ For everything an attempt keeps, see
     *As Educator with the Question bank viewer role: each option the learner chose is labelled Learner's answer.*
 
     Each question shows its number, its wording as the learner read it, and its ID in small grey
-    type. Quote the ID when you ask a course author about a question.
+    type. Quote the ID when you ask a course author about a question. The eye icon beside a mark
+    opens the question's mark details.
 
 ## Check how many attempts a learner has left
 
@@ -207,11 +217,40 @@ at-risk badges, such as **Failed most recent quiz** and **No recorded activity**
 
 Nobody can give a learner an extra attempt or reset their count yet.
 
+## Read a moderated attempt
+
+A mark moderator can award or remove the mark for one question, giving a reason. The learner is
+notified when that turns a pass into a fail or a fail into a pass.
+
+15. Open the moderated attempt as in steps 7 to 9. At the top, read the **Score**, **Result** and
+    **System score**. In the **Summary**, read **System result**.
+
+    ![A moderated attempt with a Moderated label, Score 4/5, Result Passed and the System score 3/5 outlined. The Summary shows System result Failed.](../images/educator-review-a-quiz-attempt-15.png)
+
+    *As Educator: the moderated result counts; the system's stays beside it.*
+
+16. Under **Paper**, find a mark with **Moderated** beside it, and select the eye icon after it.
+
+    ![Question 4 of the paper, Marked correct with a Moderated label. The eye icon after the mark is outlined.](../images/educator-review-a-quiz-attempt-16.png)
+
+    *As Educator: the learner chose Mayday, and the mark was changed to correct.*
+
+17. In the quick view, read the **System mark**, the **Moderated mark** and the **History**. Each
+    change lists who made it, when, and their reason.
+
+    ![The Question 4 quick view: System mark Marked incorrect, Moderated mark Marked correct, and a History of changes with names, times and reasons.](../images/educator-review-a-quiz-attempt-17.png)
+
+    *As Educator with the Mark moderator role: a Remove mark button changes the mark again.*
+
+    A later change replaces an earlier one, which the history keeps as **Superseded**. Each
+    change is recorded in the **Audit log** and on the learner's **History** tab.
+
 ## Result
 
 You see the attempt's recorded score, its result against today's pass mark, why it ended, and,
 with the **Question bank viewer** role, the paper as the learner was served it. On a quiz with an
 attempt limit, you also see how many attempts the learner has left, and when the next one opens.
+On a moderated attempt, you see the moderated result, the system's result and every mark change.
 
 Each time you open the paper, the **Audit log** records it, and the learner's **History** tab
 shows that you reviewed their attempt. Select **Back to** and the course name at the top of the

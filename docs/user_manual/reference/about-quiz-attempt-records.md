@@ -29,7 +29,8 @@ source_files:
   - docs/product/content-editing-workflow.md
   - freedom_ls/educator_interface/templates/educator_interface/panels/quiz_attempt_paper_region.html
   - docs/product/security-and-data-handling.md
-captured: 8850e3c85
+  - freedom_ls/learner_progress/mark_moderation.py
+captured: 2946e9cb7
 ---
 
 # About quiz attempt records
@@ -81,6 +82,7 @@ account, which erases their attempts and records who did it in the audit log; se
 | The paper | The pages, the questions on each page and the order of each question's options, as this learner saw them. Made when the attempt starts, and never changed | The attempt, in the educator interface |
 | Question versions | The wording, options and correct answers of each question when the paper was made | The attempt, in the educator interface |
 | Answers and score | Each answer, the score, and whether the attempt passed | The attempt, the learner's course page and the cohort report |
+| Mark moderations | Each change a mark moderator made to one question's mark: the new mark, who made it, when and why. The system's own mark is kept unchanged beside it | The attempt, in each question's mark details, and the cohort report PDF's moderation record |
 | Start and finish | When the attempt started and when it was completed | The attempt, and the Django admin |
 | Why it ended | **Learner submitted** or **Time ran out**, with the time limit that applied | The attempt, and the cohort report |
 | Declaration | When the quiz asks for one: the declaration text shown, the name the learner typed, the time they signed and their IP address | The Django admin, on the attempt's record |
@@ -102,6 +104,15 @@ version the learner was given. An attempt already under way keeps its versions w
 is edited, so an edit reaches only attempts started after it. Stored scores are never
 recalculated. A cohort report is the exception: it counts answers against the question as it
 reads now.
+
+### Mark moderations
+
+A mark moderator can award or remove the mark for one question, giving a reason. The moderated
+mark then counts wherever the attempt's score or result shows, for the learner and for staff.
+The system's own mark and score are never overwritten, and the attempt shows them beside the
+moderated ones. A later change replaces an earlier one, which stays in the question's history.
+Each change is recorded in the **Audit log**. See
+[How to review a quiz attempt](../educator/review-a-quiz-attempt.md).
 
 ### Why the attempt ended
 
@@ -136,8 +147,8 @@ not yet saved on the page are lost.
 
 ### Question detail views
 
-Only staff with the **Question bank viewer** role see quiz questions, options and correct
-answers. That covers course previews, a cohort's Report tab and a learner's attempt. A
+Only staff with the **Question bank viewer** or **Mark moderator** role see quiz questions,
+options and correct answers. That covers course previews, a cohort's Report tab and a learner's attempt. A
 superuser sees them too, without the role. An organisation admin gives the role; see
 [How to give access to quiz questions](../educator/give-access-to-quiz-questions.md). Every view
 writes an entry in the viewer's organisation's **Audit log**, superusers included. The log covers
