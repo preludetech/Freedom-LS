@@ -7,6 +7,7 @@ Checklist for taking this spec from idea to merged PR. Commands tick their own i
 
 - [x] (cmd) Run `/sdd:spec_from_idea` to research the idea and write the spec
 - [x] (user) Decide what to change after reading upstream_change_review.md, then edit the idea, spec or plan it names
+- [ ] (user) Keep or discard the uncommitted `author.name` change ("Prelude Technologies" → "Sheena O'Connell") in the package worktree's `claude_plugins/panel-framework/.claude-plugin/plugin.json`: commit it there and run `/xpkg:sync_pin`, or revert it. Until then `check_package_pins.py` reports the package as dirty
 - [ ] (user) Review the spec and edit where needed; after substantial hand edits, run `/sdd:spec_review`
 
 ## 2. Plan
