@@ -43,6 +43,7 @@ Checklist for taking this spec from idea to merged PR. Commands tick their own i
 - [ ] (user) Pilot `/user-docs:render_manual` in First-Class-LMS once this branch is in its submodule: `/fls-dev:init` fills the two Upstream keys, then render `continue-a-course`
 - [ ] (user) Install the drawio plugin from the control-plane marketplace (`/plugin install drawio@control-plane-plugins`) so user-docs runs can call `drawio:drawio-diagrams`
 - [ ] (cmd) Capture educator screenshots for the author settings pages' "What educators see" sections (the course-outline quiz preview: attempts allowed, time limit, draw lines) on the next render of those flows
+- [x] (cmd) Fix the landing-run failures: the bug-classification table test after its new not-a-bug row, and the flaky personal-details focus test (django-panel-framework appModal refocuses the trigger on closeModal)
 
 
 ## 4. Documentation and pull request
