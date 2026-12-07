@@ -113,8 +113,7 @@ Rule: `Skill(panel-framework:dialogs-and-quick-view)`.
 - A bulk confirm titled "Deactivate 2 cohorts?" opens its body with the skip lines and
   consequences. A Deactivate confirm says what deactivating changes and that it can be undone, and
   says nothing about deleting.
-- Restart course is irreversible without deleting a row, so its confirm takes the `error` tone, as
-  Delete and Remove do; Deactivate and Reactivate take `primary`.
+- Restart course cannot be undone, so its confirm is `error`.
 - A confirm that would change nothing shows "Nothing to change: all 3 selected learners will be
   skipped." in a warning callout.
 - The shell side panel (`side-panel-dialog` in `_base_interface.html`: the educator navigation, the
