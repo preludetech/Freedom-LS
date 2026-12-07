@@ -10,6 +10,8 @@ entirely when current_part is None. The `>` separators are aria-hidden <span>s
 so screen readers never announce them. The <li> m-0/p-0
 neutralise the global `ol { space-y-2 }` / `li { py-1 }` base rules that would
 otherwise give the crumbs unequal box heights under `align-items: center`. The
+current-item <li> is shrink-0 (capped at 60% of the row) so a short title stays
+readable on a phone while the longer ancestor crumbs truncate first. The
 mobile expand button and the progress bar are supplied by the shared content
 header in _base_interface.html, not here.
 {% endcomment %}
@@ -32,7 +34,7 @@ header in _base_interface.html, not here.
             </li>
         {% endif %}
         {% if item_title %}
-            <li class="m-0 p-0 flex items-center gap-2 min-w-0">
+            <li class="m-0 p-0 flex items-center gap-2 shrink-0 max-w-[60%]">
                 <span aria-hidden="true" class="shrink-0">&gt;</span>
                 <span class="text-on-surface font-medium truncate max-w-[20rem]"
                       aria-current="page"

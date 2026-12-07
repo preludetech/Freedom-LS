@@ -893,6 +893,41 @@ def test_learner_reads_reference_topics_from_the_mobile_outline(
     expect(page).to_have_url(_item_url(live_server, course, 1))
 
 
+def test_player_breadcrumb_keeps_the_current_page_readable_on_a_phone(
+    live_server: LiveServer,
+    logged_in_page: Page,
+    logged_in_user: User,
+    live_server_site: Site,
+) -> None:
+    """The current-page crumb keeps its full text at 375px and the longer
+    ancestor crumbs truncate instead. It used to be squeezed down to one letter."""
+    page = logged_in_page
+    course = CourseFactory(
+        title="Functionality Demo - minimum learning time", slug="long-crumb-course"
+    )
+    LearnerCourseRegistrationFactory(
+        learner__user=logged_in_user, course=course, is_active=True
+    )
+    part = CoursePartFactory(title="Part ending in a quiz", slug="quiz-part")
+    ContentCollectionItemFactory(collection_object=course, child_object=part, order=0)
+    ContentCollectionItemFactory(
+        collection_object=part,
+        child_object=TopicFactory(title="Quiz", slug="quiz-topic"),
+        order=0,
+    )
+
+    page.set_viewport_size({"width": 375, "height": 812})
+    page.goto(_item_url(live_server, course, 1))
+
+    crumbs = page.get_by_role("navigation", name="Breadcrumb")
+    current = crumbs.locator("[aria-current=page]")
+    expect(current).to_have_text("Quiz")
+    assert current.evaluate("el => el.scrollWidth <= el.clientWidth")
+    assert crumbs.get_by_role("link").first.evaluate(
+        "el => el.scrollWidth > el.clientWidth"
+    )
+
+
 def test_reference_listing_separates_parts_more_than_topics(
     live_server: LiveServer,
     logged_in_page: Page,
