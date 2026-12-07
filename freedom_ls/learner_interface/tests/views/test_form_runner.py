@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import html
 import re
+from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import UTC, date, datetime, timedelta
 from typing import TYPE_CHECKING, cast
@@ -47,6 +48,7 @@ from freedom_ls.form_engine.models import (
     FormProgress,
     FormQuestion,
     FormStrategy,
+    MarkModeration,
     QuestionAnswer,
     QuestionOption,
     save_question_version,
@@ -73,6 +75,7 @@ from freedom_ls.learner_progress.attempts import (
     get_latest_incomplete,
     get_or_create_incomplete,
 )
+from freedom_ls.learner_progress.mark_moderation import moderate_mark
 from freedom_ls.learner_progress.models import CourseFormAttempt
 from freedom_ls.learner_progress.tests.helpers import course_progress_record
 from freedom_ls.tests.retire import retire
@@ -5611,6 +5614,33 @@ def test_results_page_of_a_moderated_sitting_drops_the_awarded_question_from_the
     response = client.get(_complete_url(moderated_math_quiz.course))
 
     assert response.context["incorrect_answers"] == []
+
+
+@pytest.mark.django_db
+def test_opening_the_results_page_marks_the_verdict_flip_notification_read(
+    moderated_math_quiz: ModeratedMathQuiz,
+    client: Client,
+    django_capture_on_commit_callbacks: Callable,
+) -> None:
+    sitting = moderated_math_quiz.sitting
+    current = MarkModeration.objects.get(form_progress=sitting)
+    with django_capture_on_commit_callbacks(execute=True):
+        moderate_mark(
+            sitting=sitting,
+            question=current.question,
+            awarded=False,
+            moderator=UserFactory(),
+            reason=MODERATION_REASON,
+            expected_current_id=current.pk,
+        )
+    notification = moderated_math_quiz.user.notifications.get(category="mark.moderated")
+    assert notification.read_at is None
+    client.force_login(moderated_math_quiz.user)
+
+    client.get(_complete_url(moderated_math_quiz.course))
+
+    notification.refresh_from_db()
+    assert notification.read_at is not None
 
 
 @pytest.mark.django_db

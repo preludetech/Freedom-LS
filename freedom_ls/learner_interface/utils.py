@@ -1135,6 +1135,25 @@ def get_collection_item_for_index(
     return viewable_collection_items[index - 1]
 
 
+def index_for_collection_item(
+    course: Course,
+    collection_item: ContentCollectionItem,
+    viewable_collection_items: list[ContentCollectionItem] | None = None,
+) -> int | None:
+    """The 1-based index of `collection_item` in the course, or None when it is
+    not among the course's viewable items.
+
+    The reverse of `get_collection_item_for_index`, numbering placements the way
+    the learner views do.
+    """
+    if viewable_collection_items is None:
+        viewable_collection_items = course.viewable_collection_items()
+    for index, item in enumerate(viewable_collection_items, start=1):
+        if item.pk == collection_item.pk:
+            return index
+    return None
+
+
 def get_form_collection_item_for_index(
     course: Course,
     index: int,

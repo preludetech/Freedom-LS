@@ -14,6 +14,7 @@ from django.utils.html import strip_tags
 from freedom_ls.accounts.models import User
 from freedom_ls.audit_log.models import REASON_LENGTH
 from freedom_ls.audit_log.writer import record_entry
+from freedom_ls.comms.notify import mark_notifications_read, raise_notification
 from freedom_ls.form_engine.conditions import (
     SERVED_TREE_LOOKUPS,
     answers_by_question,
@@ -25,14 +26,19 @@ from freedom_ls.form_engine.models import (
     FormStrategy,
     MarkModeration,
 )
+from freedom_ls.form_engine.queries import quiz_verdict
 from freedom_ls.form_engine.scoring import (
     effective_mark,
     moderated_scores_for,
     question_system_verdict,
 )
 from freedom_ls.form_engine.signals import form_attempt_moderated
-from freedom_ls.learner_progress.attempt_numbers import attempt_number_of
+from freedom_ls.learner_progress.attempt_numbers import (
+    attempt_numbers,
+    completed_sitting_ids,
+)
 from freedom_ls.learner_progress.models import CourseFormAttempt
+from freedom_ls.learner_progress.queries import is_earlier_run
 from freedom_ls.markdown_rendering.markdown_utils import render_markdown
 
 QUESTION_LABEL_LENGTH = 80
@@ -49,6 +55,31 @@ def question_label(question: FormQuestion) -> str:
     if len(text) <= QUESTION_LABEL_LENGTH:
         return text
     return text[: QUESTION_LABEL_LENGTH - 1].rstrip() + "…"
+
+
+def _verdict_flip_summary(
+    sitting: FormProgress, passed: bool, attempt_number: int | None
+) -> str:
+    """The learner-facing line for a flipped verdict.
+
+    Names the attempt, its verdict and its score only when `attempt_number` is
+    given: the learner's results page shows the latest sitting, so an older
+    sitting's verdict would not match what they open.
+    """
+    summary = f"Your result for {sitting.form.title} has changed."
+    if attempt_number is None or sitting.moderated_scores is None:
+        return summary
+    scores = sitting.moderated_scores
+    return (
+        f"{summary} Attempt {attempt_number} is now "
+        f"{'passed' if passed else 'not passed'}, with a score of "
+        f"{scores['score']}/{scores['max_score']}."
+    )
+
+
+def mark_quiz_result_notifications_read(user: User, sitting: FormProgress) -> None:
+    """Mark the user's unread quiz-result notifications about `sitting` read."""
+    mark_notifications_read(user=user, target=sitting, site_id=sitting.site_id)
 
 
 def moderate_mark(
@@ -121,6 +152,7 @@ def moderate_mark(
             "course_progress__learner__organisation"
         ).get(form_progress=sitting)
         learner = course_attempt.course_progress.learner
+        verdict_before = quiz_verdict(sitting.form, sitting)
 
         row = MarkModeration.objects.create(
             form_progress=sitting,
@@ -141,7 +173,8 @@ def moderate_mark(
             if sitting.served_paper is not None
             else {q.id: n for n, q in enumerate(questions, start=1)}
         )
-        attempt_number = attempt_number_of(sitting)
+        sitting_ids = completed_sitting_ids(sitting, course_attempt.course_progress_id)
+        attempt_number = attempt_numbers(sitting_ids)[sitting.pk]
         record_entry(
             action="mark.moderated",
             actor=moderator,
@@ -164,6 +197,29 @@ def moderate_mark(
                 "max_score": sitting.moderated_scores["max_score"],
             },
         )
+        verdict_after = quiz_verdict(sitting.form, sitting)
+        if (
+            sitting.user is not None
+            and verdict_before is not None
+            and verdict_after is not None
+            and verdict_before != verdict_after
+        ):
+            is_latest_of_current_run = sitting_ids[-1] == sitting.pk and (
+                not is_earlier_run(course_attempt.course_progress)
+            )
+            raise_notification(
+                user=sitting.user,
+                category="mark.moderated",
+                target=sitting,
+                site_id=sitting.site_id,
+                data={
+                    "summary": _verdict_flip_summary(
+                        sitting,
+                        verdict_after,
+                        attempt_number if is_latest_of_current_run else None,
+                    )
+                },
+            )
         # After commit: a receiver must read the committed marks, and a mark
         # moderation that rolls back must announce nothing.
         transaction.on_commit(

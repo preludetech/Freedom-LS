@@ -137,6 +137,9 @@ from freedom_ls.learner_progress.learning_time import (
     completion_shortfall,
     start_shortfall,
 )
+from freedom_ls.learner_progress.mark_moderation import (
+    mark_quiz_result_notifications_read,
+)
 from freedom_ls.learner_progress.models import (
     AutoExitTrigger,
     CourseFormAttempt,
@@ -3048,6 +3051,9 @@ def course_form_complete(request, course_slug, index):
             course_slug=course_slug,
             index=index,
         )
+
+    # Opening the results is how the learner reads a verdict-flip notification.
+    mark_quiz_result_notifications_read(cast("User", request.user), form_progress)
 
     # Get incorrect answers if this is a quiz with show_incorrect enabled
     # Only a quiz sitting with a served paper is marked from a path; building

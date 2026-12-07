@@ -61,6 +61,7 @@ from freedom_ls.learner_interface.utils import (
     deadline_tier,
     derive_part_status,
     get_all_courses,
+    get_collection_item_for_index,
     get_completed_courses,
     get_content_status,
     get_course_index,
@@ -68,6 +69,7 @@ from freedom_ls.learner_interface.utils import (
     get_current_courses,
     get_item_part,
     get_resume_index,
+    index_for_collection_item,
     next_deadline_card,
     next_entry,
     outstanding_items,
@@ -1320,3 +1322,29 @@ def test_course_reference_topics_drops_a_retired_part(mock_site_context: Site) -
     retire(part)
 
     assert course_reference_topics(course) == []
+
+
+@pytest.mark.django_db
+def test_index_for_collection_item_is_the_reverse_of_get_collection_item_for_index(
+    mock_site_context: Site,
+) -> None:
+    course = CourseFactory()
+    for order in range(3):
+        course.items.create(child=TopicFactory(), order=order)
+    placements = course.viewable_collection_items()
+
+    indexes = [index_for_collection_item(course, item) for item in placements]
+
+    assert indexes == [1, 2, 3]
+    assert [get_collection_item_for_index(course, i) for i in indexes] == placements
+
+
+@pytest.mark.django_db
+def test_index_for_collection_item_is_none_for_a_placement_outside_the_course(
+    mock_site_context: Site,
+) -> None:
+    course = CourseFactory()
+    other = CourseFactory()
+    placement = other.items.create(child=TopicFactory(), order=0)
+
+    assert index_for_collection_item(course, placement) is None

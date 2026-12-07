@@ -13,6 +13,7 @@ import pytest
 from freedom_ls.accounts.factories import UserFactory
 from freedom_ls.accounts.models import User
 from freedom_ls.audit_log.models import REASON_LENGTH, AuditLogEntry
+from freedom_ls.comms.models import Notification
 from freedom_ls.form_engine.factories import (
     FormQuestionFactory,
     QuestionOptionFactory,
@@ -319,7 +320,7 @@ class TestFormAttemptModeratedSignal:
         form_attempt_moderated.connect(receiver, weak=False)
         try:
             with django_capture_on_commit_callbacks(execute=True) as callbacks:
-                row = _moderate(quiz, quiz.wrong)
+                row = _moderate(quiz, quiz.right, awarded=False)
                 assert received == []
         finally:
             form_attempt_moderated.disconnect(receiver)
@@ -353,3 +354,97 @@ class TestFormAttemptModeratedSignal:
             _moderate(quiz, quiz.wrong)
 
         send.assert_not_called()
+
+
+def _notifications(quiz: ModeratedQuiz) -> list[Notification]:
+    return list(
+        Notification.objects.filter(user=quiz.learner, category="mark.moderated")
+    )
+
+
+@pytest.mark.django_db
+class TestMarkModerationNotification:
+    def test_a_fail_to_pass_flip_notifies_the_learner_once(
+        self, quiz: ModeratedQuiz, django_capture_on_commit_callbacks: Callable
+    ) -> None:
+        with django_capture_on_commit_callbacks(execute=True):
+            _moderate(quiz, quiz.wrong)
+
+        (notification,) = _notifications(quiz)
+        assert notification.target == quiz.sitting
+        assert notification.site_id == quiz.sitting.site_id
+        assert notification.data["summary"] == (
+            f"Your result for {quiz.sitting.form.title} has changed. "
+            "Attempt 1 is now passed, with a score of 2/3."
+        )
+
+    def test_a_pass_to_fail_flip_notifies_the_learner_once(
+        self, quiz: ModeratedQuiz, django_capture_on_commit_callbacks: Callable
+    ) -> None:
+        with django_capture_on_commit_callbacks(execute=True):
+            first = _moderate(quiz, quiz.wrong)
+        Notification.objects.all().delete()
+
+        with django_capture_on_commit_callbacks(execute=True):
+            _moderate(quiz, quiz.wrong, awarded=False, expected_current_id=first.pk)
+
+        (notification,) = _notifications(quiz)
+        assert notification.data["summary"].endswith(
+            "Attempt 1 is now not passed, with a score of 1/3."
+        )
+
+    def test_a_mark_moderation_that_leaves_the_verdict_notifies_no_one(
+        self, quiz: ModeratedQuiz, django_capture_on_commit_callbacks: Callable
+    ) -> None:
+        with django_capture_on_commit_callbacks(execute=True):
+            _moderate(quiz, quiz.right, awarded=False)
+
+        assert _notifications(quiz) == []
+
+    def test_a_quiz_with_no_pass_mark_notifies_no_one(
+        self, quiz: ModeratedQuiz, django_capture_on_commit_callbacks: Callable
+    ) -> None:
+        form = quiz.sitting.form
+        form.quiz_pass_percentage = None
+        form.save()
+
+        with django_capture_on_commit_callbacks(execute=True):
+            _moderate(quiz, quiz.wrong)
+
+        assert _notifications(quiz) == []
+
+    def test_a_rolled_back_flip_notifies_no_one(
+        self, quiz: ModeratedQuiz, django_capture_on_commit_callbacks: Callable
+    ) -> None:
+        with django_capture_on_commit_callbacks(execute=False):
+            _moderate(quiz, quiz.wrong)
+
+        assert _notifications(quiz) == []
+
+    def test_a_second_flip_while_the_first_is_unread_updates_that_row(
+        self, quiz: ModeratedQuiz, django_capture_on_commit_callbacks: Callable
+    ) -> None:
+        with django_capture_on_commit_callbacks(execute=True):
+            first = _moderate(quiz, quiz.wrong)
+        with django_capture_on_commit_callbacks(execute=True):
+            _moderate(quiz, quiz.wrong, awarded=False, expected_current_id=first.pk)
+
+        (notification,) = _notifications(quiz)
+        assert "is now not passed" in notification.data["summary"]
+
+    def test_an_earlier_sitting_gets_no_attempt_sentence(
+        self,
+        quiz: ModeratedQuiz,
+        sit_quiz: SitQuiz,
+        django_capture_on_commit_callbacks: Callable,
+    ) -> None:
+        record = quiz.sitting.course_attempt.course_progress
+        sit_quiz(record, quiz.sitting.form, quiz.right, quiz.right.options.first())
+
+        with django_capture_on_commit_callbacks(execute=True):
+            _moderate(quiz, quiz.wrong)
+
+        (notification,) = _notifications(quiz)
+        assert notification.data["summary"] == (
+            f"Your result for {quiz.sitting.form.title} has changed."
+        )

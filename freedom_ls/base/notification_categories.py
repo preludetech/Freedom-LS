@@ -83,6 +83,14 @@ FLS_NOTIFICATION_CATEGORIES: list[NotificationCategory] = [
         rollup=False,
     ),
     NotificationCategory(
+        key="mark.moderated",
+        label=_("Quiz result changed"),
+        icon="form",
+        message=_("%(summary)s"),
+        url_builder="freedom_ls.learner_interface.notification_urls.quiz_result_url",
+        rollup=True,
+    ),
+    NotificationCategory(
         key="bulk_action.finished",
         label=_("Bulk action"),
         icon="check_all",
