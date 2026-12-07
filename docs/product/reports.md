@@ -5,7 +5,7 @@ _Last updated: 2026-12-07_
 ## Summary
 
 - FLS generates a single A4 PDF progress report for a cohort, covering every course that cohort is registered for — including courses whose registration has since been deactivated, which are included and marked rather than dropped.
-- The report holds a cover, a cohort-at-a-glance page, a contents and definitions page, a landscape summary table per course, and a detail section per learner. It carries no question-level detail; the cohort's quiz confusions are on screen only.
+- The report holds a cover, a cohort-at-a-glance page, a contents and definitions page, a landscape summary table per course, and a detail section per learner. Quiz scores follow any [mark moderation](./educator-interface.md), with the system's own result shown alongside, and a moderation record lists every current change. Beyond that record it carries no question-level detail; the cohort's quiz confusions are on screen only.
 - Four at-risk rules — no recorded activity, a failed latest quiz attempt, inactivity beyond a threshold, and no attempts left at a quiz — flag learners identically on the at-a-glance page and in their own section.
 - The same report is shown on screen in the cohort's Report tab in the [educator interface](./educator-interface.md#reporting). The PDF is generated on demand from that tab or the Django admin and runs in the background; the finished PDF is downloaded through a permission-checked link, never a public media URL.
 - The report leads with the **organisation's** own name and logo; the platform appears only as a small "Powered by" mark naming the site, which cannot be switched off.
@@ -33,6 +33,8 @@ The audience is internal educators and staff, so the report uses learners' real 
 
 **Details per learner** — one section per learner, alphabetical by surname, starting on a fresh page and carrying their name in the running header. It shows every at-risk flag they tripped, every item they completed and when, and every quiz attempt with its score and whether the learner submitted it, [time ran out](./learner-experience.md#quiz-time-limit), or a [disturbance rule](./learner-experience.md#presence-rule) ended it, with how the learner left and when. The PDF does not list which questions or options a learner got wrong. A learner with nothing recorded gets an explicit "No activity recorded" line, and a learner with no flags is told so — silent omission reads as a data bug.
 
+**Moderation record** — where a mark moderator has changed a quiz mark, the report, on screen and in the PDF, uses the moderated mark and shows the system's own result beside it. The PDF then adds a moderation record listing each current change: the learner, quiz, attempt and question, the system's and the moderated mark, who changed it, when, and why. A cohort with no moderated mark has no such section.
+
 ## At-Risk Flags
 
 Four rules run against every learner: **no recorded activity at all**, **failed their latest quiz attempt** (a quiz with no pass mark yields no verdict, so it cannot trigger this), **inactive for a number of days** since their last completion, a quiz sitting counting whatever its verdict, unless they have finished everything, and **no attempts left** at a [quiz with an attempt limit](./learner-experience.md#quiz-attempt-limits) they have not passed, naming the quiz. A learner can trip several and shows every reason.
@@ -43,7 +45,7 @@ The rules are a fixed list in code. There is no setting to add, remove, or retun
 
 ## Quiz Confusions
 
-The Report tab's quiz confusions ask, cohort-wide, which questions people got wrong — using each learner's **first** completed attempt only. An attempt a [disturbance rule](./learner-experience.md#presence-rule) failed is left out, since its marks are not counted. Retakes let a learner remember an answer they have already seen, which would make a genuinely hard question look easy.
+The Report tab's quiz confusions ask, cohort-wide, which questions people got wrong — using each learner's **first** completed attempt only. An attempt a [disturbance rule](./learner-experience.md#presence-rule) failed is left out, since its marks are not counted. A question whose mark a moderator changed counts as moderated. Retakes let a learner remember an answer they have already seen, which would make a genuinely hard question look easy.
 
 Questions are ranked worst-first and the list is capped per quiz with the cap disclosed ("showing worst 10 of 23 questions with at least one incorrect answer"). The correct option is always shown beside the incorrect ones the question attracted, so a table stands on its own without turning back to the course. Below a small-group threshold the report gives a plain count — "7 of 9 learners got this wrong" — rather than a percentage, which would imply a precision that is not there. The analysis carries a standing caution that a high error rate can mean a hard-but-fair question rather than a broken one.
 
