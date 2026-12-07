@@ -51,6 +51,9 @@ that audience's pages and index.
   tells the owner to commit.
 - **Todo helper**: path of the file a run follows to add a line to the todo list it is given.
   Blank: the run writes the line into that todo list itself.
+- **Hotfix command**: path of the file a run follows to fix one small bug it met, test it and
+  commit it on `Base branch`. The run passes the bug's observed result, expected result and
+  reproduction steps. Blank: every bug goes into an idea.
 - **Idea folder**: directory where bug ideas go.
 - **Idea standard**: path of the file that defines the format of a bug idea.
 

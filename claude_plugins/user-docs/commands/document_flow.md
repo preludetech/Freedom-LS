@@ -1,5 +1,5 @@
 ---
-description: Document one manual flow by driving it in the browser, writing manual pages with screenshots and turning bugs into ideas
+description: Document one manual flow by driving it in the browser, writing manual pages with screenshots, fixing the small bugs it meets and turning the rest into ideas
 argument-hint: <flow id or description> | mode: hook <flow id> base-url=<url> [render]
 allowed-tools: Read, Write, Edit, Glob, Grep, Bash, Agent, AskUserQuestion, Skill
 ---
@@ -191,11 +191,29 @@ A bug that stops the flow leaves that page unwritten, or unchanged on a refresh.
 For each other manual page whose `url_paths` lists a path this run visited, compare its steps and
 images for that screen with what the run saw. Refresh what is out of date under the refresh rule.
 
-## Step 7: Write up the bugs (*standalone*)
+## Step 7: Fix the small bugs and write up the rest (*standalone*)
 
 1. Read `Bug classification`, when it is set. Ask the owner in a single `AskUserQuestion` batch
    about each bug whose classification or expected behaviour the code cannot settle.
-2. Write every recorded bug into an idea, whether or not it stopped the flow:
+2. Fix each small bug now. A bug is small when all of these hold:
+   - its fix lands on this project's side, never under `Upstream path`
+   - it has one cause, and its fix can be stated in one sentence
+   - the fix touches a handful of files, needs no migration and no new dependency, and asks for
+     no decision about how the product should behave
+
+   On `Base branch`, follow the file `Hotfix command` names once per small bug, with the bug's
+   observed result, expected result and reproduction steps as its argument. A bug that command
+   stops on without a commit stays open.
+
+   On any other branch, the branch's own work fixes it. With a `todo-path` from the caller, add
+   `- [ ] Fix the manual bug: <observed result> (<flow id>)` to it by following the file
+   `Todo helper` names; a blank `Todo helper` writes the line into `<todo-path>` directly. With
+   no `todo-path`, the bug stays open.
+
+   When a fixed bug stopped the flow, its page is unwritten: tell the owner to run
+   `/user-docs:document_flow <flow id>` again. A blank `Hotfix command` fixes nothing, and every
+   bug stays open.
+3. Write every bug still open into an idea, whether or not it stopped the flow:
    - **No `Upstream path`:** one idea, `<Idea folder>/user-manual-bugs-<flow id>-<date>/idea.md`.
    - **With `Upstream path`:** at most two ideas, one per side as `Bug classification` decides:
      `<Idea folder>/user-manual-bugs-<flow id>-<date>-upstream/idea.md` and

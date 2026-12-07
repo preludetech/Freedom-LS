@@ -32,6 +32,8 @@ KEYS_READ_BY_DOCUMENT_FLOW = [
     "Image size limit (KB)",
     "Data helper",
     "Commit command",
+    "Todo helper",
+    "Hotfix command",
     "Idea folder",
     "Idea standard",
     "Upstream name",
@@ -104,6 +106,8 @@ def test_document_flow_handles_hook_mode_and_bugs() -> None:
     assert "Fix in: upstream" in text
     assert "KEY|SECRET|TOKEN|PASSWORD|DATABASE_URL" in text
     assert "never writes under `Upstream path`" in text
+    assert "`Hotfix command`" in text
+    assert "A blank `Hotfix command`" in text
 
 
 def test_page_standard_names_every_front_matter_key_the_check_requires() -> None:

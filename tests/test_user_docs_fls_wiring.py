@@ -110,6 +110,7 @@ PATH_KEYS = (
     "Page sources guide",
     "Vocabulary",
     "Idea standard",
+    "Hotfix command",
 )
 EXPECTED_FLOWS = {
     "continue-a-course": ["learner/continue-a-course.md"],

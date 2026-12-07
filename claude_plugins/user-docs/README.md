@@ -1,7 +1,8 @@
 # user-docs plugin
 
 Writes a task-based user manual by driving the app in a browser. It records each flow as manual
-pages with screenshots, files the bugs it meets as ideas, and refreshes the pages a change affected.
+pages with screenshots, fixes the small bugs it meets, files the rest as ideas, and refreshes the
+pages a change affected.
 It carries nothing specific to a project.
 
 Manifest name: `user-docs`. Namespace: `/user-docs:*`.
@@ -13,7 +14,7 @@ Manifest name: `user-docs`. Namespace: `/user-docs:*`.
 | Command | What it does |
 |---|---|
 | `init` | Runs `/plugin-base:init`, which merges `templates/` into the project and creates the flow map |
-| `document_flow` | Drives one flow in the browser and writes its manual pages, screenshots and bug ideas |
+| `document_flow` | Drives one flow in the browser, writes its manual pages and screenshots, hotfixes the small bugs and files the rest as ideas |
 | `update_user_manual` | Refreshes the flows a branch's diff affected. This is the documentation hook command |
 | `render_manual` | Re-runs every flow, or the flows named, retaking every screenshot. It resumes where a stopped run left off |
 

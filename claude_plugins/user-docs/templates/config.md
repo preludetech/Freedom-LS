@@ -36,6 +36,7 @@
 
 - Commit command:
 - Todo helper:
+- Hotfix command:
 - Idea folder:
 - Idea standard:
 

@@ -36,6 +36,7 @@ SINGLE_VALUE_KEYS = [
     "Data helper",
     "Page sources guide",
     "Commit command",
+    "Hotfix command",
     "Idea folder",
     "Idea standard",
     "Diagram skill",

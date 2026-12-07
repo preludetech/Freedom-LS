@@ -112,6 +112,7 @@ non-blank key stays as it is.
 | `Vocabulary` | `<plugin>/skills/domain-glossary/SKILL.md` |
 | `Commit command` | `git commit` |
 | `Todo helper` | `<plugins>/sdd/commands/protected/update_todo.md` |
+| `Hotfix command` | `<plugins>/sdd/commands/hotfix.md` |
 | `Idea folder` | `spec_dd/1. next` |
 | `Idea standard` | `<plugins>/sdd/resources/idea_standard.md` |
 | `Diagram skill` | `drawio:drawio-diagrams`, the skill of the `drawio` plugin from the control-plane marketplace. Its theme lives in `.claude/drawio/config.md` |
