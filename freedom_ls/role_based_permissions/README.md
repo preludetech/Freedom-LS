@@ -74,9 +74,12 @@ Defined in `roles.py` as `BASE_ROLES`:
 | `site_admin` | Site Administrator | Full CRUD on cohorts |
 | `cohort_admin` | Instructor | View cohorts |
 | `cohort_viewer` | Teaching Assistant | View cohorts |
+| `mark_moderator` | Mark moderator | Adjusts quiz attempt marks, with a reason kept in the audit log; sees every learner and cohort in its organisation |
 | `system_admin` | System Administrator | Placeholder (no permissions yet) |
 | `learner` | Learner | Placeholder (no permissions yet) |
 | `observer` | Observer | Placeholder (no permissions yet) |
+
+`mark_moderator` is held on an organisation, not on a cohort. It carries four permissions: `freedom_ls_form_engine.moderate_quiz_marks`, `freedom_ls_content_engine.view_course_questions`, `freedom_ls_learner_management.view_cohort` and `freedom_ls_learner_management.view_learner`. Because an organisation-level role granting `view_cohort` shows its holder every cohort in the organisation, a mark moderator sees every learner and cohort there, and `organisations_accessible_to` admits it to the organisation. `site_admin` and `organisation_admin` carry `assign_mark_moderator`, so they can give the role to others.
 
 ## Customizing roles per site
 
