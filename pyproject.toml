@@ -194,13 +194,7 @@ tests = [
     "tests/test_test_tiers.py",
     "tests/test_concrete_spec_integration.py",
     "tests/test_update_concrete_projects.py",
-    "tests/test_check_diagrams.py",
 ]
-
-# A diagram shows its command's steps; the check keeps the two in step.
-[[tool.test_tiers.tooling]]
-glob = "claude_plugins/**/*.drawio.svg"
-tests = ["tests/test_check_diagrams.py"]
 
 [tool.coverage.run]
 branch = true
@@ -336,10 +330,6 @@ fixable = ["ALL"]
 "docs/build_product_docx.py" = ["T20"]
 # dev_db CLI tools — allow print() calls (they are CLI tools)
 "dev_db/*.py" = ["T20"]
-# sdd QA script — allow print() calls (it is a CLI tool)
-"claude_plugins/sdd/scripts/compress_screenshots.py" = ["T20"]
-# sdd roadmap script — allow print() calls (it is a CLI tool)
-"claude_plugins/sdd/scripts/roadmap.py" = ["T20"]
 "scripts/generate_icon_subset.py" = ["T20"]
 # The ranking script prints and runs a subprocess built from sys.executable.
 "scripts/rank_test_costs.py" = ["T20", "S603"]

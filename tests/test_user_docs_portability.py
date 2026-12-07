@@ -50,7 +50,7 @@ EXCEPTIONS: dict[str, str] = {}
 GENERIC_PLUGINS = [
     "claude_plugins/sdd",
     "claude_plugins/django-stack",
-    "claude_plugins/productivity",
+    "claude_plugins/writing",
 ]
 
 
