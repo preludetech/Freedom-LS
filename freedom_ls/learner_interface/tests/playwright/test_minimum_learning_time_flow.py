@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from datetime import timedelta
 
 import pytest
@@ -130,6 +131,9 @@ def test_the_page_counts_down_idles_and_opens_next_when_the_server_confirms(
 
     expect(next_button).to_be_enabled()
     expect(status).to_have_text("Next is now available.")
+    # The hidden shortfall sentence no longer describes the enabled button: its
+    # stale text used to stay as the button's accessible description.
+    expect(next_button).not_to_have_attribute("aria-describedby", re.compile(r".*"))
 
     next_button.click()
     expect(page).to_have_url(_item_url(live_server, course, 2))

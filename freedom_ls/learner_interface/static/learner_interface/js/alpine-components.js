@@ -807,7 +807,11 @@ document.addEventListener("alpine:init", () => {
             clearInterval(this._learningTimer);
             this._learningTimer = null;
             const button = document.getElementById(this.$el.dataset.buttonId);
-            if (button) button.removeAttribute("disabled");
+            if (button) {
+                button.removeAttribute("disabled");
+                // The sentence is hidden now, so it must stop describing the button.
+                button.removeAttribute("aria-describedby");
+            }
             this.learningAnnouncement = `${this.$el.dataset.buttonLabel} is now available.`;
         },
         // Matches the server's learning_duration_text filter: seconds below a
