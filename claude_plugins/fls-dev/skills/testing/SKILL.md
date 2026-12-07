@@ -114,7 +114,9 @@ What runs where:
   - Each group takes its share of the tests with `pytest-split`, from `.test_durations`, and a random seed set from the run ID.
   - `standalone-icons` runs the standalone command below, with its own `standalone_pytest.ini`.
   - `coverage` combines the unit groups' coverage data and fails under 92%.
-  - `test-verdict` fails unless every test job and `coverage` succeeded, and checks that the groups' reports together hold each collected test exactly once.
+  - Each test job runs plain `uv run pytest`, loading `scripts/run_record.py` with `-p run_record` to write and upload its group report; `remote_full_run.py` reads the reports.
+  - `test-verdict` fails unless every test job and `coverage` succeeded. It does not check the partition.
+  - `claude_plugins/fls-dev/scripts/check_test_partition.py` is an on-demand tool: run it to check that the groups' reports together hold each collected test exactly once.
 - The panel framework's own tests live in the package repo (`github.com/preludetech/django-panel-framework`) and run there with `uv run pytest`. FLS's tests of its panels run in the normal tiers. For how to test a panel, see `Skill(panel-framework:testing-panels)`.
 - The icons app's tests run with no FLS around them, in CI's `standalone-icons` job. This is a documented command, not a `[tool.test_tiers]` tier:
 
