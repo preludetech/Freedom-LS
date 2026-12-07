@@ -13,6 +13,7 @@ Priority: 🔴 High · 🟠 Medium · 🟡 Low · ⚪ Priority not set
 
 - 🔴 High · `move-generic-plugins-to-control-plane` (Tooling and operations)
 - 🔴 High · `sacaa-compliance-assessment-controls-1-score-moderation` (SACAA compliance)
+- ⚪ Priority not set · `panels-framework-add-organisation-switcher` (Panel framework)
 - ⚪ Priority not set · `mutation-testing` (Tooling and operations)
 
 ### Ready to start
@@ -70,7 +71,6 @@ Priority: 🔴 High · 🟠 Medium · 🟡 Low · ⚪ Priority not set
 - ⚪ Priority not set · `panel-framework-shell-adoption` (Panel framework)
 - ⚪ Priority not set · `educator-interface-helptext-and-plugin-hygene-1-help-widget` (Contextual help)
 - ⚪ Priority not set · `educator-interface-helptext-and-plugin-hygene-2-domain-knowledge-plugin` (Contextual help)
-- ⚪ Priority not set · `panels-framework-add-organisation-switcher` (Panel framework)
 - ⚪ Priority not set · `social-icon-component` (Tooling and operations)
 - ⚪ Priority not set · `settings-defaults-tests-assert-against-the-downstream-config-package` (Tooling and operations)
 
@@ -250,11 +250,14 @@ Priority: 🟠 Medium
 
 Gaps in the panel framework's dialogs and responses.
 
+### In progress
+
+- `panels-framework-add-organisation-switcher` — **in progress** — An optional organisation switcher in the panel framework, host-defined organisation model, with a create option for permitted users.
+
 ### Ready to start
 
 - `panel-framework-close-and-toast-response` — **ready** — Panel actions get a built-in response that closes the dialog and shows a toast without swapping content.
 - `panel-framework-dialogs-without-javascript` — **ready** — Single-record dialog triggers work with JavaScript off, opening the dialog server-side over its page.
-- `panels-framework-add-organisation-switcher` — **ready** — An optional organisation switcher in the panel framework, host-defined organisation model, with a create option for permitted users.
 - `panel-framework-shell-adoption` — **ready** — FLS's educator, account and learner course layouts extend the package's page shell instead of keeping their own copy, once the package shell has class hooks and header and footer slots.
 
 ![Panel framework](roadmap_diagrams/panel-framework.svg)
