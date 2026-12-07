@@ -197,6 +197,7 @@ from .presence import (
     record_interaction,
     records_learning_time,
     stamp_course_form_attempt,
+    uncredited_seconds,
 )
 from .utils import (
     BLOCKED,
@@ -1780,8 +1781,9 @@ def _stamp_presence(
             cast("User", request.user),
             timezone.now(),
             (course_progress, collection_item, rule),
-            # A POST stamps without crediting, so the Next gate judges time already earned.
-            credit=recording and request.method == "GET",
+            # A POST credits too: the Next gate then counts the same capped gap a
+            # ping would, and the time before a Next press is not lost.
+            credit=recording,
         )
     return rule
 
@@ -1809,8 +1811,8 @@ def record_presence_interaction(
 ) -> HttpResponse:
     """The page's ping: the learner is still interacting. The endpoint builds no
     course index, so it does not know a locked placement. It refuses to credit
-    learning time when access has ended or the placement has closed, and reads
-    the course's memoized placements and one total."""
+    learning time when access has ended or the placement has closed, and checks
+    those only on a page that could otherwise record."""
     user = cast("User", request.user)
     course = get_object_or_404(Course, slug=course_slug)
     decision = _course_access_decision(user, course)
@@ -1834,30 +1836,42 @@ def record_presence_interaction(
     )
     # The ping credits the record that opens Next and the quiz, so it honours the
     # gates that need no course index. A locked placement is not checked: that
-    # needs the index, which this endpoint exists to avoid building.
-    closed = _course_access_redirect(
-        decision, course, route=PlayerRoute.ITEM, collection_item=collection_item
-    ) is not None or _is_closed_for_learner(course_progress, collection_item, now)
+    # needs the index, which this endpoint exists to avoid building. The cheap
+    # checks run first, so a page that cannot record resolves no deadlines.
     recording = records_learning_time(
-        course, collection_item, course_progress, paused=paused, closed=closed
+        course, collection_item, course_progress, paused=paused
+    ) and not (
+        _course_access_redirect(
+            decision, course, route=PlayerRoute.ITEM, collection_item=collection_item
+        )
+        is not None
+        or _is_closed_for_learner(course_progress, collection_item, now)
     )
     if course_progress is None or (rule is None and not recording):
         return JsonResponse({"seconds_left": None, "learning_seconds_left": None})
+    snapshot = (course_progress, collection_item, rule)
     record_interaction(
-        user,
-        now,
-        (course_progress, collection_item, rule),
-        skip_within=PING_WRITE_GAP,
-        credit=recording,
+        user, now, snapshot, skip_within=PING_WRITE_GAP, credit=recording
     )
+    learning_seconds_left = (
+        completion_seconds_left(course, course_progress, collection_item)
+        if recording
+        else None
+    )
+    if (
+        learning_seconds_left is not None
+        and record is not None
+        and now - record.last_interaction_at < PING_WRITE_GAP
+    ):
+        # The write was skipped, so the stored total leaves out the gap since the
+        # stamp. The Next gate credits it, so the countdown counts it too.
+        learning_seconds_left = max(
+            0, learning_seconds_left - uncredited_seconds(record, now, snapshot)
+        )
     return JsonResponse(
         {
             "seconds_left": rule.timeout_seconds if rule else None,
-            "learning_seconds_left": (
-                completion_seconds_left(course, course_progress, collection_item)
-                if recording
-                else None
-            ),
+            "learning_seconds_left": learning_seconds_left,
         }
     )
 
@@ -2436,13 +2450,6 @@ def view_form(
         )
 
     decision = _page_attempt_decision(course_progress, collection_item, form)
-    # The open-sitting rule lives in start_shortfall, so this page and the start
-    # gate agree on who waits.
-    learning_time_shortfall = (
-        start_shortfall(course, course_progress, collection_item)
-        if course_progress is not None and not paused
-        else None
-    )
 
     # Determine which buttons to show
     buttons = (
@@ -2456,6 +2463,16 @@ def view_form(
             decision=decision,
         )
     )
+    # The open-sitting rule lives in start_shortfall, so this page and the start
+    # gate agree on who waits. Only a button that starts a new sitting waits, so a
+    # page without one names no shortfall. Its own key: the presence clock counts
+    # down learning_time_shortfall, and a form page credits no learning time.
+    start_learning_shortfall = (
+        start_shortfall(course, course_progress, collection_item)
+        if course_progress is not None
+        and any(button["action"] in ("start", "try_again") for button in buttons)
+        else None
+    )
 
     context = {
         "course": course,
@@ -2463,7 +2480,7 @@ def view_form(
         "attempt_decision": decision,
         **presence_clock_context(course, index, presence_rule, form_page=False),
         **_rule_context(disturbance_rule_for(course, collection_item, form)),
-        "learning_time_shortfall": learning_time_shortfall,
+        "start_learning_shortfall": start_learning_shortfall,
         "incomplete_form_progress": incomplete_form_progress,
         "completed_form_progress": completed_form_progress,
         "index": index,

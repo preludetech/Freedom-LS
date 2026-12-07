@@ -549,7 +549,7 @@ def test_a_topic_in_a_non_recording_course_stamps_nothing(mock_site_context) -> 
 
 
 @pytest.mark.django_db
-def test_a_next_post_stamps_and_credits_nothing(mock_site_context) -> None:
+def test_a_next_post_credits_the_gap(mock_site_context) -> None:
     course, first, user, record, client = _recording_learner()
     row = TopicProgressFactory(
         course_progress=record,
@@ -567,7 +567,7 @@ def test_a_next_post_stamps_and_credits_nothing(mock_site_context) -> None:
     stamp = _stamp(user)
     assert stamp is not None
     assert (row.learning_seconds, stamp.last_interaction_at) == (
-        None,
+        60,
         datetime(2026, 5, 4, 10, 1, tzinfo=UTC),
     )
 

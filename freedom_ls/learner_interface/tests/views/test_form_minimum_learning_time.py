@@ -327,3 +327,41 @@ def test_a_ping_on_a_form_page_credits_no_learning_time(
         response.json(),
         list(TopicProgress.objects.values_list("learning_seconds", flat=True)),
     ) == ({"seconds_left": 150, "learning_seconds_left": None}, [60])
+
+
+@pytest.mark.django_db
+def test_a_quiz_with_a_presence_rule_shows_one_static_reason(
+    mock_site_context: object,
+) -> None:
+    scene = Scene(presence_timeout_seconds=150)
+    scene.spend(60)
+
+    response = scene.client.get(scene.url("view_course_item"))
+
+    tree = lxml.html.fromstring(response.content)
+    assert (
+        len(tree.xpath("//*[@data-testid='learning-time-reason']")),
+        tree.xpath("//*[@data-learning-seconds-left]"),
+    ) == (1, [])
+
+
+@pytest.mark.django_db
+def test_a_passed_quiz_with_no_attempt_left_shows_no_reason(
+    mock_site_context: object,
+) -> None:
+    scene = Scene(max_attempts=1)
+    scene.spend(60)
+    form_attempt(
+        scene.course,
+        scene.user,
+        scene.form,
+        completed_time="2030-01-01T00:00:00Z",
+        scores={"score": 1, "max_score": 1},
+    )
+
+    testids = _testids(scene.client.get(scene.url("view_course_item")))
+
+    assert (
+        "start-form-button" in testids or "try-again-button" in testids,
+        "learning-time-reason" in testids,
+    ) == (False, False)

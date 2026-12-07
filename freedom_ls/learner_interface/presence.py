@@ -240,6 +240,15 @@ def _creditable_seconds(
     return round(min(now - previous.last_interaction_at, cap).total_seconds())
 
 
+def uncredited_seconds(
+    previous: LastInteraction | None,
+    now: datetime,
+    snapshot: tuple[CourseProgress, ContentCollectionItem, PresenceRule | None],
+) -> int:
+    """The learning seconds the gap since `previous` would earn, not yet credited."""
+    return _creditable_seconds(previous, now, snapshot)
+
+
 def record_interaction(
     user: User,
     now: datetime,

@@ -1561,7 +1561,7 @@ def test_a_prefetched_course_with_no_items_has_an_empty_list(
 
 
 @pytest.mark.django_db
-def test_part_holding_finds_each_placements_own_part(mock_site_context):
+def test_part_holding_finds_each_placements_own_part(mock_site_context: object) -> None:
     course = CourseFactory()
     first_part = CoursePartFactory()
     second_part = CoursePartFactory()
@@ -1579,7 +1579,9 @@ def test_part_holding_finds_each_placements_own_part(mock_site_context):
 
 
 @pytest.mark.django_db
-def test_part_holding_a_course_level_placement_is_none(mock_site_context):
+def test_part_holding_a_course_level_placement_is_none(
+    mock_site_context: object,
+) -> None:
     course = CourseFactory()
     placement = course.items.create(child=TopicFactory(), order=0)
 

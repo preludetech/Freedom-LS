@@ -3,8 +3,10 @@
 from __future__ import annotations
 
 import re
+from datetime import UTC, datetime
 
 import pytest
+import time_machine
 
 from django.test import Client
 from django.urls import reverse
@@ -295,3 +297,22 @@ def test_the_page_names_the_part_and_counts_time_on_its_earlier_topics(
 
     assert "more learning time in Safety basics" in content
     assert ">1 minute 40 seconds</span> of 10 minutes" in content
+
+
+@pytest.mark.django_db
+def test_next_whose_gap_covers_the_last_of_the_minimum_completes_the_topic(
+    mock_site_context: object,
+) -> None:
+    course, _, row, client = _learner_on_timed_topic(spent=20)
+    with time_machine.travel(datetime(2026, 5, 4, 10, 0, tzinfo=UTC), tick=False):
+        client.get(_item_url(course, 1))
+
+    with time_machine.travel(datetime(2026, 5, 4, 10, 0, 45, tzinfo=UTC), tick=False):
+        response = client.post(_item_url(course, 1), {"mark_complete": ""})
+
+    row.refresh_from_db()
+    assert (response.url, row.learning_seconds, row.complete_time is not None) == (
+        _item_url(course, 2),
+        65,
+        True,
+    )

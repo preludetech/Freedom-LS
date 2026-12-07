@@ -29,6 +29,7 @@ from freedom_ls.content_engine.factories import (
     CoursePartFactory,
     TopicFactory,
 )
+from freedom_ls.content_engine.models import Topic
 from freedom_ls.educator_interface.tests.helpers import (
     FAILED_QUIZ_REASON,
     IDLE_REASON,
@@ -511,9 +512,11 @@ class TestLearnerCoursesPanel:
 
         assert tab_queries(4) <= tab_queries(1)
 
-    def _recording_course_record(self, *, minimum_minutes: int | None = 10):
+    def _recording_course_record(
+        self, *, minimum_minutes: int | None = 10
+    ) -> tuple[CourseProgress, Topic]:
         course = CourseFactory(title="Timed course")
-        timed = TopicFactory(title="Timed topic", minimum_learning_minutes=10)
+        timed: Topic = TopicFactory(title="Timed topic", minimum_learning_minutes=10)
         ContentCollectionItemFactory(
             collection_object=course, child_object=timed, order=0
         )

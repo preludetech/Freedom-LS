@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from datetime import UTC, date, datetime, timedelta
+from unittest.mock import patch
 
 import pytest
 import time_machine
@@ -329,17 +330,21 @@ def test_a_ping_on_a_recording_topic_without_a_minimum_credits_and_reports_null(
 
 
 @pytest.mark.django_db
-def test_a_skipped_ping_still_reports_the_learning_time_left(
+def test_a_skipped_ping_reports_the_time_left_less_the_uncredited_gap(
     mock_site_context,
 ) -> None:
-    course, _, _, _, _, client = _recording_setup()
+    course, _, _, _, row, client = _recording_setup()
     with time_machine.travel(NOW, tick=False):
         client.post(_url(course))
 
     with time_machine.travel(NOW + timedelta(seconds=4), tick=False):
         response = client.post(_url(course))
 
-    assert response.json()["learning_seconds_left"] == 600
+    row.refresh_from_db()
+    assert (response.json()["learning_seconds_left"], row.learning_seconds) == (
+        596,
+        None,
+    )
 
 
 @pytest.mark.django_db
@@ -406,3 +411,17 @@ def test_a_ping_costs_a_bounded_number_of_queries(
 
     with django_assert_max_num_queries(45):
         client.post(_url(course))
+
+
+@pytest.mark.django_db
+def test_a_ping_on_a_page_that_records_nothing_resolves_no_deadlines(
+    mock_site_context: object,
+) -> None:
+    course, *_, client = _setup(presence_timeout_seconds=150)
+
+    with patch(
+        "freedom_ls.learner_interface.views.course_deadlines"
+    ) as course_deadlines:
+        client.post(_url(course))
+
+    course_deadlines.assert_not_called()
