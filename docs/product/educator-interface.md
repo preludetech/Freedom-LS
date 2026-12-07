@@ -1,6 +1,6 @@
 # Educator Interface
 
-_Last updated: 2026-12-06_
+_Last updated: 2026-12-07_
 
 ## Summary
 
@@ -205,6 +205,8 @@ A person holding several roles gets all of them. Question detail needs the quest
 Listings and detail pages are limited to what the educator's roles cover, and an educator who opens a page outside their access gets the same "not found" as for a record that does not exist. Every write is checked before it runs, and a control the role does not allow is hidden rather than shown disabled. The one exception is Preview on a quiz in a course outline: an educator without the question bank viewer role sees a disabled "Needs permission" button in its place, so they can tell why the quiz cannot be previewed. If an educator acts from a page that was open when their access was removed, or the record has left their access, a dialog says the action can no longer be used there and names who to ask: the organisation's admins by name where the educator may see them, otherwise "an administrator".
 
 All queries stay scoped to the current site, so nothing here crosses a tenant boundary. See [multi-tenancy and isolation](./multi-tenancy-and-isolation.md).
+
+The interface is built on the open-source panel framework, whose [reference](https://github.com/preludetech/django-panel-framework/blob/main/docs/reference.md) covers the settings and building blocks a project uses to add or change pages like these.
 
 ## Accessibility and small screens
 
