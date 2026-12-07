@@ -183,7 +183,7 @@ document.addEventListener("alpine:init", () => {
                     const gap = 8;
                     panel.style.maxHeight = "";
                     panel.style.overflowY = "";
-                    // A panel laid out in flow (the organisation switcher inside
+                    // A panel laid out in flow (the framework's scope switcher inside
                     // the phone navigation sheet) is placed by the page, not here.
                     if (getComputedStyle(panel).position !== "fixed") return;
                     const menuWidth = panel.offsetWidth || 160;
@@ -227,7 +227,7 @@ document.addEventListener("alpine:init", () => {
                 this.$nextTick(() => this.positionMenu());
             });
             // Options that hx-get into a target outside this dropdown (e.g.
-            // the organisation switcher, whose options swap #main-content
+            // the framework's scope switcher, whose options swap #main-content
             // while the dropdown itself lives in the sidebar) leave the
             // panel visually open after the swap — nothing else closes it.
             // Every other dropdown option navigates away or reloads the

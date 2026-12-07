@@ -62,12 +62,9 @@ from freedom_ls.educator_interface.panels.common.request import (
     OrganisationScopedRequest,
 )
 from freedom_ls.educator_interface.panels.learner.config import LearnerConfig
+from freedom_ls.educator_interface.scoping import resolve_organisation
 from freedom_ls.educator_interface.tasks import _run_learner_import_task
-from freedom_ls.educator_interface.views import (
-    _attach_organisation,
-    scope_request,
-    standalone_page_context,
-)
+from freedom_ls.educator_interface.views import standalone_page_context
 from freedom_ls.learner_management.capabilities import can
 from freedom_ls.learner_management.config import config as learner_management_config
 from freedom_ls.learner_management.models import (
@@ -120,7 +117,7 @@ def partial_oversight_thread_older(
     records nothing, since the open that reached this page already did."""
     if not comms_config.MESSAGING_ENABLED:
         raise Http404
-    _attach_organisation(request, organisation_slug)
+    resolve_organisation(request, organisation_slug)
     learner = cast(
         Learner, LearnerConfig.get_instance_view(request, learner_pk).instance
     )
@@ -314,7 +311,7 @@ def learner_import(request: HttpRequest, organisation_slug: str) -> HttpResponse
     """The upload page of a learner import; a valid file becomes a previewed
     import and the reader is sent to its preview. With `?cohort=<id>` the
     learners are added to that cohort."""
-    scoped = scope_request(request, organisation_slug)
+    scoped = resolve_organisation(request, organisation_slug)
     organisation = scoped.organisation
     user = cast(User, request.user)
     cohort = _import_cohort_or_404(request, organisation)
@@ -358,7 +355,7 @@ def learner_import_preview(
     request: HttpRequest, organisation_slug: str, import_id: str
 ) -> HttpResponse:
     """What confirming an import will do (GET), and the confirmation (POST)."""
-    scoped = scope_request(request, organisation_slug)
+    scoped = resolve_organisation(request, organisation_slug)
     learner_import = _requested_import_or_404(request, scoped, import_id)
     user = cast(User, request.user)
     if not check_import_gate(user, learner_import.organisation, learner_import.cohort):
@@ -443,7 +440,7 @@ def learner_import_template(
 ) -> HttpResponse | StreamingHttpResponse:
     """A CSV with the accepted headers and two example rows. Gated like the
     upload page that links to it, so `?cohort=` names the same cohort."""
-    scoped = scope_request(request, organisation_slug)
+    scoped = resolve_organisation(request, organisation_slug)
     cohort = _import_cohort_or_404(request, scoped.organisation)
     if not check_import_gate(cast(User, request.user), scoped.organisation, cohort):
         return _import_denied(request, scoped)
@@ -458,7 +455,7 @@ def learner_import_errors(
 ) -> HttpResponse | StreamingHttpResponse:
     """The rows of an import that were not added because of an error, with
     the reason for each, in the shape the import accepts plus a reason."""
-    scoped = scope_request(request, organisation_slug)
+    scoped = resolve_organisation(request, organisation_slug)
     learner_import = _requested_import_or_404(request, scoped, import_id)
     if not check_import_gate(
         cast(User, request.user), learner_import.organisation, learner_import.cohort
@@ -543,7 +540,7 @@ def learner_import_result(
     request: HttpRequest, organisation_slug: str, import_id: str
 ) -> HttpResponse:
     """What an import did, or how far it got."""
-    scoped = scope_request(request, organisation_slug)
+    scoped = resolve_organisation(request, organisation_slug)
     learner_import = _requested_import_or_404(request, scoped, import_id)
     user = cast(User, request.user)
     if not check_import_gate(user, learner_import.organisation, learner_import.cohort):
@@ -565,7 +562,7 @@ def partial_learner_import_status(
     request: HttpRequest, organisation_slug: str, import_id: str
 ) -> HttpResponse:
     """The polled fragment of `learner_import_result`."""
-    scoped = scope_request(request, organisation_slug)
+    scoped = resolve_organisation(request, organisation_slug)
     learner_import = _requested_import_or_404(request, scoped, import_id)
     user = cast(User, request.user)
     if not check_import_gate(user, learner_import.organisation, learner_import.cohort):

@@ -14,6 +14,7 @@ from typing import Literal, cast
 
 from panel_framework.panels import DataTablePanel, Panel, PanelStack
 from panel_framework.quick_view import QuickView
+from panel_framework.scoping import ScopeDenied
 from panel_framework.tables import BadgeColumn, Column, DataTable
 from panel_framework.views import InstanceView, ListViewConfig, StatusBadge
 
@@ -21,7 +22,6 @@ from django.db.models import Model
 from django.http import HttpRequest
 
 from freedom_ls.content_engine.models import Course
-from freedom_ls.educator_interface.exceptions import OrganisationScopeDenied
 from freedom_ls.educator_interface.panels.common.attempt_status import (
     AttemptStatusLines,
     attempt_status_lines,
@@ -185,7 +185,7 @@ def _facts(instance: Model | None, request: HttpRequest) -> LearnerCourseFacts:
         cast(CourseProgress, instance), cast(OrganisationScopedRequest, request)
     )
     if facts is None:
-        raise OrganisationScopeDenied
+        raise ScopeDenied
     return facts
 
 

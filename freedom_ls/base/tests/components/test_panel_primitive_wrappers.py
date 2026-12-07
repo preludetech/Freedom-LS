@@ -156,6 +156,11 @@ DROPDOWN_PAIRS = [
         id="dropdown-menu-variant-without-size",
     ),
     pytest.param(
+        f'<c-panel-dropdown-menu trigger_class="flex w-full" trigger_variant="ghost">{ITEMS}</c-panel-dropdown-menu>',
+        f'<c-dropdown-menu trigger_class="flex w-full">{ORIGINAL_ITEMS}</c-dropdown-menu>',
+        id="dropdown-menu-trigger-class-wins-over-variant",
+    ),
+    pytest.param(
         f'<c-panel-dropdown-menu trigger="Options" menu_label="Sort by" class="ms-2">{ITEMS}</c-panel-dropdown-menu>',
         f'<c-dropdown-menu trigger="Options" menu_label="Sort by" class="ms-2">{ORIGINAL_ITEMS}</c-dropdown-menu>',
         id="dropdown-menu-trigger-prop",

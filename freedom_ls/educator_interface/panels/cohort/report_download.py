@@ -12,7 +12,7 @@ from freedom_ls.educator_interface.panels.cohort.config import CohortConfig
 from freedom_ls.educator_interface.panels.cohort.report_panels import (
     DOWNLOAD_COHORT_REPORT,
 )
-from freedom_ls.educator_interface.views import _attach_organisation
+from freedom_ls.educator_interface.scoping import resolve_organisation
 from freedom_ls.learner_management.capabilities import can
 from freedom_ls.learner_management.models import Cohort
 from freedom_ls.reports.models import GeneratedReport
@@ -25,7 +25,7 @@ def _scoped_cohort(
     request: HttpRequest, organisation_slug: str, cohort_pk: str
 ) -> Cohort:
     """The cohort named in a file URL, after the organisation and cohort checks a page runs."""
-    _attach_organisation(request, organisation_slug)
+    resolve_organisation(request, organisation_slug)
     return cast(Cohort, CohortConfig.get_instance_view(request, cohort_pk).instance)
 
 

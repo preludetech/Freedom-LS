@@ -719,7 +719,7 @@ def _empty_picker_text(client: Client, url: str) -> str:
 
 
 def _scoped_request(user: User, organisation: Organisation) -> HttpRequest:
-    """A request as `scope_request` leaves it: the user and the organisation
+    """A request as `resolve_organisation` leaves it: the user and the organisation
     the table's rows belong to."""
     request = cast(OrganisationScopedRequest, RequestFactory().post("/"))
     request.user = user

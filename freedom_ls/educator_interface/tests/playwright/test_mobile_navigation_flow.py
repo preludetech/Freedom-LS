@@ -129,7 +129,7 @@ def test_mobile_navigation_flow(
     page.go_back()
     expect(page).to_have_url(cohorts_url)
     expect(sheet).to_be_hidden()
-    expect(page.locator("#organisation-switcher")).to_contain_text("Org A")
+    expect(page.locator("#scope-switcher")).to_contain_text("Org A")
     expect(alpha_link).to_be_visible()
 
     # Widening past the sidebar breakpoint with the sheet open docks it.

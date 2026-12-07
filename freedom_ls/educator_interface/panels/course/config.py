@@ -4,13 +4,13 @@ from __future__ import annotations
 
 from typing import cast
 
+from panel_framework.scoping import ScopeDenied
 from panel_framework.views import ListViewConfig
 
 from django.db.models import Model
 from django.http import HttpRequest
 
 from freedom_ls.content_engine.models import Course
-from freedom_ls.educator_interface.exceptions import OrganisationScopeDenied
 from freedom_ls.educator_interface.panels.common.request import (
     OrganisationScopedRequest,
     OrganisationSectionConfig,
@@ -41,4 +41,4 @@ class CourseConfig(OrganisationSectionConfig, ListViewConfig):
             .filter(pk=instance.pk)
             .exists()
         ):
-            raise OrganisationScopeDenied
+            raise ScopeDenied

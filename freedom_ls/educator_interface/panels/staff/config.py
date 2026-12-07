@@ -5,6 +5,7 @@ from __future__ import annotations
 from typing import cast
 
 from panel_framework.actions import PanelAction
+from panel_framework.scoping import ScopeDenied
 from panel_framework.views import ListViewConfig
 
 from django.db.models import Model
@@ -12,7 +13,6 @@ from django.http import HttpRequest
 
 from freedom_ls.accounts.models import User
 from freedom_ls.educator_interface.events import STAFF_CHANGED
-from freedom_ls.educator_interface.exceptions import OrganisationScopeDenied
 from freedom_ls.educator_interface.panels.common.request import (
     OrganisationScopedRequest,
     OrganisationSectionConfig,
@@ -69,7 +69,7 @@ class StaffConfig(OrganisationSectionConfig, ListViewConfig):
             not may_see_staff_roles(request)
             or not staff_of(organisation).filter(pk=instance.pk).exists()
         ):
-            raise OrganisationScopeDenied
+            raise ScopeDenied
 
     @classmethod
     def get_cell_context(cls, request: HttpRequest) -> dict[str, object]:

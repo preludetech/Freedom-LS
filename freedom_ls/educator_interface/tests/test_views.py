@@ -16,13 +16,11 @@ from django.contrib.sessions.backends.db import SessionStore
 from django.contrib.sites.models import Site
 from django.core.handlers.wsgi import WSGIRequest
 from django.test import Client, RequestFactory
-from django.urls import NoReverseMatch, reverse
+from django.urls import NoReverseMatch, resolve, reverse
 
 from freedom_ls.accounts.factories import UserFactory
 from freedom_ls.accounts.models import User
-from freedom_ls.educator_interface.panels.common.request import (
-    LAST_ORGANISATION_SESSION_KEY,
-)
+from freedom_ls.educator_interface.scoping import EDUCATOR_SCOPE
 from freedom_ls.educator_interface.tests.helpers import (
     _get_document,
     _interface_url,
@@ -272,7 +270,7 @@ def test_instance_page_title_names_the_cohort(
 
 def _remember(client: Client, organisation_slug: str) -> None:
     session = client.session
-    session[LAST_ORGANISATION_SESSION_KEY] = organisation_slug
+    session[EDUCATOR_SCOPE.session_key] = organisation_slug
     session.save()
 
 
@@ -404,6 +402,8 @@ class TestSessionWrite:
         )
         request.user = user
         request.session = SessionStore()
+        # The view reads the slug off the match the URL resolver sets.
+        request.resolver_match = resolve(request.path)
         return request
 
     def test_session_write_is_skipped_when_the_value_is_unchanged(self) -> None:
@@ -413,7 +413,7 @@ class TestSessionWrite:
         user = UserFactory(staff=True)
         assign_object_role(user, organisation, "organisation_admin")
         request = self._request(user, organisation.slug)
-        request.session[LAST_ORGANISATION_SESSION_KEY] = organisation.slug
+        request.session[EDUCATOR_SCOPE.session_key] = organisation.slug
         request.session.save()
         request.session.modified = False
 
@@ -429,7 +429,7 @@ class TestSessionWrite:
 
         interface(request, organisation_slug=organisation.slug, path_string="cohorts")
 
-        assert request.session[LAST_ORGANISATION_SESSION_KEY] == organisation.slug
+        assert request.session[EDUCATOR_SCOPE.session_key] == organisation.slug
 
 
 @pytest.mark.django_db
@@ -484,20 +484,20 @@ def _switch(client: Client, url: str) -> _MonkeyPatchedWSGIResponse:
         url,
         HTTP_HX_REQUEST="true",
         HTTP_HX_TARGET="main-content",
-        HTTP_X_ORGANISATION_SWITCH="true",
+        HTTP_X_SCOPE_SWITCH="true",
     )
 
 
 def _switcher(response: _MonkeyPatchedWSGIResponse) -> str:
-    """The rendered #organisation-switcher element.
+    """The rendered #scope-switcher element.
 
     Selected from the parsed document rather than sliced out of the raw
     response, so the assertions do not depend on what happens to render
     after the switcher.
     """
     document = lxml.html.fromstring(response.content)
-    elements = document.cssselect("#organisation-switcher")
-    assert elements, "no #organisation-switcher in the response"
+    elements = document.cssselect("#scope-switcher")
+    assert elements, "no #scope-switcher in the response"
     return str(lxml.html.tostring(elements[0], encoding="unicode"))
 
 
@@ -675,7 +675,7 @@ class TestSwitchOnAForeignDetailPage:
     def test_switch_to_a_genuinely_nonexistent_path_segment_still_404s(
         self, logged_in_client: Callable[[AbstractBaseUser], Client]
     ) -> None:
-        """Pins the narrow OrganisationScopeDenied catch: an unknown path
+        """Pins the narrow wrong-organisation catch: an unknown path
         segment is a different failure than "wrong organisation" and must
         not be relabelled into the softened redirect, switch header or not.
         """
@@ -764,12 +764,12 @@ class TestSwitcherRendering:
 
         switcher = lxml.html.fromstring(_switcher(response))
         (trigger,) = switcher.cssselect("button[aria-haspopup='menu']")
-        (trigger_tile,) = trigger.cssselect("[data-organisation-initials]")
+        (trigger_tile,) = trigger.cssselect("[data-scope-initials]")
         assert trigger_tile.text_content().strip() == "OA"
         assert trigger_tile.get("aria-hidden") == "true"
         options = switcher.cssselect("[role='menuitemradio']")
         assert [
-            option.cssselect("[data-organisation-initials]")[0].text_content().strip()
+            option.cssselect("[data-scope-initials]")[0].text_content().strip()
             for option in options
         ] == ["OA", "OB"]
 
@@ -784,7 +784,7 @@ class TestSwitcherRendering:
         response = client.get(_interface_url(organisation.slug, "cohorts"))
 
         switcher = lxml.html.fromstring(_switcher(response))
-        (tile,) = switcher.cssselect("[data-organisation-initials]")
+        (tile,) = switcher.cssselect("[data-scope-initials]")
         assert tile.text_content().strip() == "SO"
         assert not switcher.cssselect("button")
         assert not switcher.cssselect("svg")

@@ -7,6 +7,7 @@ from typing import cast
 from panel_framework.actions import CreateInstanceAction, PanelAction
 from panel_framework.bulk_actions import BulkAction, bulk_actions_for_table
 from panel_framework.context import PanelContext
+from panel_framework.scoping import ScopeDenied
 from panel_framework.views import ListViewConfig
 
 from django import forms
@@ -16,7 +17,6 @@ from django.http import HttpRequest, HttpResponse
 
 from freedom_ls.accounts.models import User
 from freedom_ls.educator_interface.events import COHORT_CHANGED
-from freedom_ls.educator_interface.exceptions import OrganisationScopeDenied
 from freedom_ls.educator_interface.forms import CohortForm
 
 # Importing the module registers the cohorts table's bulk actions.
@@ -102,4 +102,4 @@ class CohortConfig(OrganisationSectionConfig, ListViewConfig):
             .filter(pk=instance.pk)
             .exists()
         ):
-            raise OrganisationScopeDenied
+            raise ScopeDenied

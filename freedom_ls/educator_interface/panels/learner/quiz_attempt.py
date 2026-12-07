@@ -16,6 +16,7 @@ from panel_framework.actions import PanelAction
 from panel_framework.lazy_panels import LazyBodyPanel
 from panel_framework.panels import InstanceDetailsPanel, PanelStack
 from panel_framework.quick_view import QuickView
+from panel_framework.scoping import ScopeDenied
 from panel_framework.views import (
     HeaderStat,
     InstanceView,
@@ -32,7 +33,6 @@ from django.utils.timezone import localtime
 from freedom_ls.accounts.models import User
 from freedom_ls.content_engine.models import ContentCollectionItem, Course
 from freedom_ls.educator_interface.events import MARK_MODERATED
-from freedom_ls.educator_interface.exceptions import OrganisationScopeDenied
 from freedom_ls.educator_interface.panels.common.attempt_status import (
     attempt_status_lines,
     attempt_status_text,
@@ -763,7 +763,7 @@ class QuizAttemptConfig(OrganisationSectionConfig, ListViewConfig):
     def authorise_instance(cls, request: HttpRequest, instance: Model) -> None:
         scoped = cast(OrganisationScopedRequest, request)
         if instance.pk not in openable_sitting_ids(scoped, [instance.pk]):
-            raise OrganisationScopeDenied
+            raise ScopeDenied
 
     @classmethod
     def get_instance_label(cls, instance: Model) -> str:

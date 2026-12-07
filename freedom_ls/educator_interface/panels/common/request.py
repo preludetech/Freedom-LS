@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from typing import cast
 
+from panel_framework.scoping import ScopeConfig
 from panel_framework.views import SectionConfigBase
 
 from django.db.models import Model
@@ -21,32 +22,29 @@ from freedom_ls.learner_management.role_assignment import GrantableRole
 from freedom_ls.organisations.models import Organisation
 
 __all__ = [
-    "LAST_ORGANISATION_SESSION_KEY",
     "OrganisationScopedRequest",
     "OrganisationSectionConfig",
 ]
 
-#: Session key remembering the educator's last-visited organisation, used
-#: only to pick a default for the bare /educator/ redirect. Re-authorised on
-#: every use — the session value is never trusted on its own.
-LAST_ORGANISATION_SESSION_KEY = "educator_interface_last_organisation_slug"
-
 
 class OrganisationScopedRequest(HttpRequest):
-    """Typing-only view of a request after interface() has resolved and
+    """Typing-only view of a request after the framework has resolved and
     authorised an organisation onto it.
 
-    panel_framework names none of these: the scope it enforces is whatever a
-    config lists in required_request_attrs, and the title segment reads
-    panel_scope_name. So this class exists purely so the educator modules can
-    type-check the attribute access without a type: ignore. Never
-    instantiated; only used with cast().
+    The framework sets `organisation` (the scope's `request_attr`),
+    `panel_scope_name`, `panel_url_kwargs`, `panel_accessible_scopes`,
+    `panel_scope_config` and `panel_url_name`; the scope it enforces is
+    whatever a config lists in required_request_attrs. So this class exists
+    purely so the educator modules can type-check the attribute access
+    without a type: ignore. Never instantiated; only used with cast().
     """
 
     organisation: Organisation
     panel_scope_name: str
     panel_url_kwargs: dict[str, str]
-    accessible_organisations: list[Organisation]
+    panel_accessible_scopes: list[Organisation]
+    panel_scope_config: ScopeConfig
+    panel_url_name: str
     path_string: str
     panel_announcement: str
     panel_extra_oob: list[str]

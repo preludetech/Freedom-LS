@@ -35,7 +35,7 @@ the last card.
 {% block main_class %}panel-canvas flex flex-col{% endblock main_class %}
 
 {% block sidebar_content %}
-    {% include "educator_interface/partials/organisation_switcher.html" %}
+    {% if request.panel_scope_config %}{% include "panel_framework/partials/scope_switcher.html" %}{% endif %}
     {% include "panel_framework/partials/sidebar_nav.html" with menu_groups=menu_groups request=request only %}
     {% comment %}
     Pinned to the bottom of the column. The negative margins cancel the
