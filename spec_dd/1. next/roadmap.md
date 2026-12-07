@@ -69,11 +69,14 @@ Priority: 🔴 High · 🟠 Medium · 🟡 Low · ⚪ Priority not set
 - ⚪ Priority not set · `learner-interface-features-2-test-out` (Learner interface features)
 - ⚪ Priority not set · `learner-interface-features-5-protected-video` (Learner interface features)
 - ⚪ Priority not set · `learner-interface-features-6-revision-dashboard` (Learner interface features)
+- ⚪ Priority not set · `learner-quiz-ux` (Learner interface features)
 - ⚪ Priority not set · `demo-cohorts-seed-command` (Tooling and operations)
 - ⚪ Priority not set · `qa-delete-all-courses-command` (Tooling and operations)
 - ⚪ Priority not set · `panel-framework-shell-adoption` (Panel framework)
 - ⚪ Priority not set · `educator-interface-helptext-and-plugin-hygene-2-domain-knowledge-plugin` (Contextual help)
 - ⚪ Priority not set · `panels-framework-add-organisation-switcher` (Panel framework)
+- ⚪ Priority not set · `social-icon-component` (Tooling and operations)
+- ⚪ Priority not set · `settings-defaults-tests-assert-against-the-downstream-config-package` (Tooling and operations)
 
 ### Waiting on a collision
 
@@ -105,11 +108,13 @@ Developer tooling, deployment and downstream fixes.
 - `dev-site-bootstrap-command` — **ready** — A development command that creates the forced-name dev Site and a verified dev superuser.
 - `demo-cohorts-seed-command` — **ready** — A development command that fills a site with deterministic demo cohorts and learners for demos.
 - `qa-delete-all-courses-command` — **ready** — A `qa_*` command that deletes every course and its content on every site, for clean-slate QA.
+- `social-icon-component` — **ready** — A shared `social-icon` cotton component draws social platform logos for footer and header link rows.
+- `settings-defaults-tests-assert-against-the-downstream-config-package` — **ready** — Settings-defaults tests check FLS's production settings template, not a concrete project's own `config.settings_prod`.
 
 ![Tooling and operations](roadmap_diagrams/tooling-and-operations.svg)
 
 **Notes**
-- `housekeeping-sentry-cron-checkin`, `forced-site-name-for-host-based-site-lookup`, `dev-site-bootstrap-command`, `demo-cohorts-seed-command` and `qa-delete-all-courses-command` are pull-ins from First-Class-LMS.
+- `housekeeping-sentry-cron-checkin`, `forced-site-name-for-host-based-site-lookup`, `dev-site-bootstrap-command`, `demo-cohorts-seed-command`, `qa-delete-all-courses-command` and `social-icon-component` are pull-ins from First-Class-LMS.
 
 ## Educator interface
 
@@ -300,6 +305,7 @@ Test out of sections, revise with spaced repetition and flashcards, and watch ac
 - `learner-interface-features-4-flashcards` — **ready** — Authors add flashcards to sections; learners rate their confidence and the revision schedule brings them back.
 - `learner-interface-features-5-protected-video` — **ready** — Course content embeds video that only learners with access to the course can play; shared links stop working.
 - `learner-interface-features-6-revision-dashboard` — **ready** — Learners open a revision dashboard: per-course cards with due counts, weak and strong sections, and section sessions.
+- `learner-quiz-ux` — **ready** — Learners see standard callouts, key-value facts on quiz start pages and clearer messages across quiz and learner pages.
 - `educator-revision-analytics` — **ready** — Educators see the revision questions learners miss most, per-option answer counts and each learner's weak sections.
 
 ![Learner interface features](roadmap_diagrams/learner-interface-features.svg)
