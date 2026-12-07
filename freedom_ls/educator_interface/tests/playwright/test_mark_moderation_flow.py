@@ -1,15 +1,18 @@
 """A mark moderator awards a mark from a question's quick view on the attempt
-review, and the review then shows the moderated result at every viewport."""
+review, the review then shows the moderated result at every viewport, and the
+learner's results page and previous-attempts list show the same result."""
 
 from __future__ import annotations
 
 from typing import cast
 
 import pytest
+from allauth.account.models import EmailAddress
 from playwright.sync_api import Locator, Page, expect
 from pytest_django.live_server_helper import LiveServer
 
 from django.contrib.auth.base_user import AbstractBaseUser
+from django.urls import reverse
 from django.utils import timezone
 
 from freedom_ls.content_engine.factories import CourseFactory
@@ -27,9 +30,10 @@ from freedom_ls.learner_management.factories import (
 )
 from freedom_ls.learner_management.role_assignment import assign_role
 from freedom_ls.learner_progress.factories import CourseFormAttemptFactory
-from freedom_ls.learner_progress.models import CourseProgress
+from freedom_ls.learner_progress.models import CourseFormAttempt, CourseProgress
 from freedom_ls.organisations.factories import OrganisationFactory
 from freedom_ls.organisations.models import Organisation
+from freedom_ls.tests.playwright_fixtures import sign_in
 from freedom_ls.tests.playwright_helpers import (
     QA_VIEWPORTS,
     assert_canvas_holds_only_boxes,
@@ -45,7 +49,7 @@ pytestmark = [pytest.mark.playwright, pytest.mark.django_db(transaction=True)]
 PHONE_WIDTH = 375
 
 
-def _sitting_marked_wrong(organisation: Organisation) -> FormProgress:
+def _sitting_marked_wrong(organisation: Organisation) -> CourseFormAttempt:
     """A completed one-question quiz the learner answered wrongly: 0 of 1,
     failed against a 100% pass mark."""
     form = FormFactory(strategy=FormStrategy.QUIZ, quiz_pass_percentage=100)
@@ -71,11 +75,16 @@ def _sitting_marked_wrong(organisation: Organisation) -> FormProgress:
         course_progress=CourseProgress.objects.get(learner=learner, course=course),
         form_progress__completed_time=timezone.now(),
         form_progress__scores={"score": 0, "max_score": 1},
+        collection_item__order=0,
     )
-    sitting = cast(FormProgress, attempt.form_progress)
-    answer = QuestionAnswerFactory(form_progress=sitting, question=question)
+    answer = QuestionAnswerFactory(
+        form_progress=attempt.form_progress, question=question
+    )
     answer.selected_options.add(wrong)
-    return sitting
+    EmailAddress.objects.create(
+        user=learner.user, email=learner.user.email, verified=True, primary=True
+    )
+    return cast(CourseFormAttempt, attempt)
 
 
 def _centre_y(locator: Locator) -> float:
@@ -98,7 +107,8 @@ def test_a_mark_moderator_awards_a_mark_from_the_question_quick_view(
 ) -> None:
     page = educator_logged_in_page
     organisation = OrganisationFactory(name="Org A")
-    sitting = _sitting_marked_wrong(organisation)
+    attempt = _sitting_marked_wrong(organisation)
+    sitting = cast(FormProgress, attempt.form_progress)
     grantor = LearnerFactory(user__superuser=True).user
     assign_role(grantor, educator_user, "organisation_admin", organisation)
     assign_role(grantor, educator_user, "mark_moderator", organisation)
@@ -170,3 +180,36 @@ def test_a_mark_moderator_awards_a_mark_from_the_question_quick_view(
                 ),
             ]
             assert max(tops) - min(tops) < 12
+
+    browser = page.context.browser
+    assert browser is not None
+    learner_page = browser.new_context().new_page()
+    sign_in(learner_page, live_server, attempt.course_progress.learner.user)
+    course_slug = attempt.course_progress.course.slug
+    results = learner_page.goto(
+        live_server.url
+        + reverse(
+            "learner_interface:course_form_complete",
+            kwargs={"course_slug": course_slug, "index": 1},
+        )
+    )
+    assert results is not None
+    assert results.ok
+    expect(learner_page.get_by_test_id("quiz-score")).to_have_text("1 / 1")
+    expect(learner_page.get_by_text("Quiz passed!")).to_be_visible()
+    expect(learner_page.get_by_test_id("moderated-badge")).to_have_text("Moderated")
+    expect(learner_page.get_by_text("The marker overlooked it.")).to_have_count(0)
+    expect(learner_page.get_by_text("System")).to_have_count(0)
+
+    learner_page.goto(
+        live_server.url
+        + reverse(
+            "learner_interface:view_course_item",
+            kwargs={"course_slug": course_slug, "index": 1},
+        )
+    )
+    attempts = learner_page.get_by_test_id("previous-submission-score")
+    expect(attempts).to_contain_text("100%")
+    expect(attempts).to_contain_text("1 / 1")
+    expect(attempts.get_by_test_id("moderated-badge")).to_have_text("Moderated")
+    learner_page.context.close()

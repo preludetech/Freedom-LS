@@ -154,6 +154,18 @@ def test_quiz_result_reports_a_pass_a_fail_and_neither(
     assert quiz_result(unscored) is None
 
 
+def test_quiz_result_reports_the_moderated_pair_once_a_mark_moderation_exists(
+    mock_site_context, course_with_scored_quiz, sit_quiz
+):
+    course, form, question, _right, wrong = course_with_scored_quiz()
+    record = CourseProgressFactory(course=course)
+    attempt = sit_quiz(record, form, question, wrong)
+    attempt.moderated_scores = {"score": 1, "max_score": 1}
+    attempt.save()
+
+    assert quiz_result(attempt) == "100% passed"
+
+
 def test_form_progress_changelist_says_which_course_an_attempt_was_sat_in(
     superuser_client,
 ):

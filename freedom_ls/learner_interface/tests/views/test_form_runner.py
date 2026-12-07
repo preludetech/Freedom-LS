@@ -34,6 +34,7 @@ from freedom_ls.form_engine.factories import (
     FormPageFactory,
     FormProgressFactory,
     FormQuestionFactory,
+    MarkModerationFactory,
     QuestionAnswerFactory,
     QuestionOptionFactory,
     seed_serving,
@@ -5517,3 +5518,152 @@ def test_results_page_shows_the_moderated_score_and_its_verdict(
     assert response.context["scores"] == {"score": 2, "max_score": 2}
     assert response.context["percentage"] == 100
     assert response.context["quiz_verdict"] == "passed"
+
+
+MODERATION_REASON = "The marker overlooked a correct answer."
+MARK_MODERATOR_NAME = "Quentin Moderator"
+
+
+@dataclass
+class ModeratedMathQuiz:
+    """A math quiz sat with one wrong answer that a mark moderation then awarded."""
+
+    course: Course
+    user: User
+    sitting: FormProgress
+
+
+@pytest.fixture
+def moderated_math_quiz(mock_site_context: object) -> ModeratedMathQuiz:
+    """System mark 2/3 (not passed); effective mark 3/3 (passed)."""
+    user = UserFactory()
+    form, questions = _math_quiz()
+    course = course_with_form(form)
+    register_user_for_course(course, user)
+    sitting = _sit_math_quiz(course, user, form, questions, ["7", "6", "12"])
+    MarkModerationFactory(
+        form_progress=sitting,
+        question=questions[0],
+        awarded=True,
+        system_mark=False,
+        reason=MODERATION_REASON,
+        moderator=UserFactory(first_name="Quentin", last_name="Moderator"),
+        moderator_label=MARK_MODERATOR_NAME,
+    )
+    sitting.moderated_scores = {"score": 3, "max_score": 3}
+    sitting.save()
+    return ModeratedMathQuiz(course, user, sitting)
+
+
+@pytest.mark.django_db
+def test_results_page_of_a_moderated_sitting_carries_the_moderated_flag(
+    moderated_math_quiz: ModeratedMathQuiz, client: Client
+) -> None:
+    client.force_login(moderated_math_quiz.user)
+
+    response = client.get(_complete_url(moderated_math_quiz.course))
+
+    assert response.context["is_moderated"] is True
+
+
+@pytest.mark.django_db
+def test_results_page_of_a_moderated_sitting_shows_the_moderated_badge_once_beside_the_score(
+    moderated_math_quiz: ModeratedMathQuiz, client: Client
+) -> None:
+    client.force_login(moderated_math_quiz.user)
+
+    content = client.get(_complete_url(moderated_math_quiz.course)).content.decode()
+
+    assert content.count('data-testid="moderated-badge"') == 1
+
+
+@pytest.mark.django_db
+def test_results_page_of_a_moderated_sitting_shows_the_effective_result(
+    moderated_math_quiz: ModeratedMathQuiz, client: Client
+) -> None:
+    client.force_login(moderated_math_quiz.user)
+
+    content = client.get(_complete_url(moderated_math_quiz.course)).content.decode()
+
+    assert "Quiz passed!" in content
+    assert _testid_text(content, "quiz-score") == "3 / 3"
+
+
+@pytest.mark.django_db
+def test_results_page_of_a_moderated_sitting_hides_the_system_mark_reason_and_moderator(
+    moderated_math_quiz: ModeratedMathQuiz, client: Client
+) -> None:
+    client.force_login(moderated_math_quiz.user)
+
+    content = client.get(_complete_url(moderated_math_quiz.course)).content.decode()
+
+    assert "2 / 3" not in html.unescape(content).replace("\u2009", " ")
+    assert MODERATION_REASON not in content
+    assert MARK_MODERATOR_NAME not in content
+
+
+@pytest.mark.django_db
+def test_results_page_of_a_moderated_sitting_drops_the_awarded_question_from_the_review(
+    moderated_math_quiz: ModeratedMathQuiz, client: Client
+) -> None:
+    client.force_login(moderated_math_quiz.user)
+
+    response = client.get(_complete_url(moderated_math_quiz.course))
+
+    assert response.context["incorrect_answers"] == []
+
+
+@pytest.mark.django_db
+def test_results_page_of_an_unmoderated_sitting_shows_no_moderated_badge(
+    mock_site_context: object, client: Client
+) -> None:
+    response = _completed_quiz_results_page(client, score=1, max_score=2)
+
+    assert b'data-testid="moderated-badge"' not in response.content
+
+
+@pytest.mark.django_db
+def test_results_page_of_a_moderation_that_removed_a_pass_offers_a_retry(
+    mock_site_context: object, client: Client
+) -> None:
+    response = _completed_quiz_results_page(
+        client, score=2, max_score=2, moderated_scores={"score": 1, "max_score": 2}
+    )
+
+    assert response.context["quiz_verdict"] == "failed"
+    assert "Retry quiz" in response.content.decode()
+
+
+@pytest.mark.django_db
+def test_previous_attempts_list_shows_the_effective_score_with_the_moderated_badge(
+    moderated_math_quiz: ModeratedMathQuiz, client: Client
+) -> None:
+    client.force_login(moderated_math_quiz.user)
+
+    content = client.get(_landing_url(moderated_math_quiz.course)).content.decode()
+
+    attempts = content.split('data-testid="previous-submission-score"')[1].split(
+        "</section>"
+    )[0]
+    attempts_text = " ".join(html.unescape(attempts).split())
+    assert "100%" in attempts_text
+    assert "(3 / 3)" in attempts_text
+    assert 'data-testid="moderated-badge"' in attempts
+    assert MODERATION_REASON not in content
+    assert MARK_MODERATOR_NAME not in content
+
+
+@pytest.mark.django_db
+def test_previous_attempts_list_of_an_unmoderated_sitting_has_no_moderated_badge(
+    mock_site_context: object, client: Client
+) -> None:
+    user = UserFactory()
+    form, questions = _math_quiz()
+    course = course_with_form(form)
+    register_user_for_course(course, user)
+    _sit_math_quiz(course, user, form, questions, ["8", "6", "12"])
+    client.force_login(user)
+
+    content = client.get(_landing_url(course)).content.decode()
+
+    assert 'data-testid="moderated-badge"' not in content

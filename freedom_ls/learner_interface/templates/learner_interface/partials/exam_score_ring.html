@@ -3,7 +3,8 @@ Exam score ring partial — results screen (QUIZ only).
 SVG circle with stroke-dasharray/dashoffset computed from `percentage` (int, 0–100).
 Uses stroke="currentColor" under a token text colour wrapper.
 Context vars: percentage (int), quiz_verdict ("passed"/"failed"/empty when the quiz
-has no pass mark), scores (dict with .score/.max_score).
+has no pass mark), scores (dict with .score/.max_score), is_moderated (bool: badges the
+score when a mark moderation changed it).
 
 SVG geometry:
   radius = 54, circumference = 2 * pi * 54 ≈ 339.292
@@ -60,6 +61,9 @@ SVG geometry:
                 {{ scores.score }}&thinsp;/&thinsp;{{ scores.max_score }}
             </div>
             <div class="text-sm text-muted mt-1">correct</div>
+            {% if is_moderated %}
+                <c-panel-status-badge tone="info" label="Moderated" class="mt-2" data-testid="moderated-badge" />
+            {% endif %}
         </div>
     {% endif %}
 

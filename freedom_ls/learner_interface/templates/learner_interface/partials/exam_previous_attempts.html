@@ -22,14 +22,17 @@ No "View all" link.
                 </div>
 
                 {% comment %}Score (QUIZ only) or completion indicator{% endcomment %}
-                {% if form.strategy == "QUIZ" and progress.scores %}
+                {% if form.strategy == "QUIZ" and progress.effective_scores %}
                     <div class="flex items-center gap-2">
+                        {% if progress.is_moderated %}
+                            <c-panel-status-badge tone="info" label="Moderated" data-testid="moderated-badge" />
+                        {% endif %}
                         <span class="text-sm font-mono font-semibold text-on-surface">
-                            {% widthratio progress.scores.score progress.scores.max_score 100 as attempt_pct %}
+                            {% widthratio progress.effective_scores.score progress.effective_scores.max_score 100 as attempt_pct %}
                             {{ attempt_pct }}%
                         </span>
                         <span class="text-xs text-muted">
-                            ({{ progress.scores.score }}&thinsp;/&thinsp;{{ progress.scores.max_score }})
+                            ({{ progress.effective_scores.score }}&thinsp;/&thinsp;{{ progress.effective_scores.max_score }})
                         </span>
                     </div>
                 {% else %}

@@ -154,7 +154,7 @@ def quiz_result(attempt: FormProgress) -> str | None:
     form = attempt.form
     if form.strategy != FormStrategy.QUIZ or form.quiz_pass_percentage is None:
         return None
-    scores = attempt.scores or {}
+    scores = attempt.effective_scores() or {}
     if "score" not in scores or not scores.get("max_score"):
         return None
     verdict = gettext("passed") if attempt.passed() else gettext("failed")

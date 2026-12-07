@@ -50,7 +50,7 @@ from .enums import (
 )
 from .live_tree import live_pages
 from .phone_numbers import e164_phone_answer
-from .scoring import is_quiz_answer_correct, moderated_scores_for
+from .scoring import effective_mark, is_quiz_answer_correct, moderated_scores_for
 from .signals import form_attempt_completed
 from .submissions import (
     has_submitted_answer,
@@ -1526,6 +1526,7 @@ class FormProgress(SiteAwareModel):
 
         # Loaded once, so the cost does not grow with the number of questions.
         answers = answers_by_question(self)
+        moderations = self.current_mark_moderations()
         for question in questions:
             # A free-text question has no options, so there is nothing to
             # show as either the selected or the correct answer — it would
@@ -1550,7 +1551,12 @@ class FormProgress(SiteAwareModel):
             # The same options the score is computed against, so the list
             # explains every mark the score takes off.
             marking = marking_options(question, served)
-            is_correct = is_quiz_answer_correct(selected_option_ids, marking)
+            # A mark moderation overrides the system mark, so the list agrees
+            # with the effective score.
+            is_correct = effective_mark(
+                is_quiz_answer_correct(selected_option_ids, marking),
+                moderations.get(question.id),
+            )
 
             if not is_correct:
                 correct_options = [option for option in marking if option.correct]

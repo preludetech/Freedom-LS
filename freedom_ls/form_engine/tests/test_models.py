@@ -780,6 +780,54 @@ def test_incorrect_answers_carry_the_number_the_learner_was_shown(
 
 
 @pytest.mark.django_db
+def test_incorrect_answers_drop_a_question_a_mark_moderation_awarded(
+    mock_site_context: object,
+) -> None:
+    progress, (first, second, third) = _three_question_quiz()
+    MarkModerationFactory(form_progress=progress, question=second, awarded=True)
+
+    incorrect = progress.get_incorrect_quiz_answers()
+
+    assert [item["question"] for item in incorrect] == [first, third]
+
+
+@pytest.mark.django_db
+def test_incorrect_answers_add_a_question_a_mark_moderation_removed(
+    mock_site_context: object,
+) -> None:
+    progress, (first, _second, _third) = _three_question_quiz()
+    right = first.options.get(correct=True)
+    QuestionAnswerFactory(form_progress=progress, question=first).selected_options.add(
+        right
+    )
+    MarkModerationFactory(
+        form_progress=progress,
+        question=first,
+        awarded=False,
+        system_mark=True,
+    )
+
+    incorrect = progress.get_incorrect_quiz_answers()
+
+    assert first in [item["question"] for item in incorrect]
+
+
+@pytest.mark.django_db
+def test_incorrect_answers_follow_only_the_latest_mark_moderation_of_a_question(
+    mock_site_context: object,
+) -> None:
+    progress, (_first, second, _third) = _three_question_quiz()
+    MarkModerationFactory(
+        form_progress=progress, question=second, awarded=False, system_mark=False
+    )
+    MarkModerationFactory(form_progress=progress, question=second, awarded=True)
+
+    incorrect = progress.get_incorrect_quiz_answers()
+
+    assert second not in [item["question"] for item in incorrect]
+
+
+@pytest.mark.django_db
 def test_incorrect_answers_without_a_served_paper_carry_the_authored_number(
     mock_site_context: object,
 ) -> None:
