@@ -12,6 +12,7 @@ from pathlib import Path
 
 import pytest
 
+from tests.plugin_directories import plugin_directory
 from tests.portability_helpers import (
     assert_every_exception_still_names_one,
     assert_no_file_names_a_banned_name,
@@ -47,11 +48,7 @@ BANNED = {
 # A file that still names something banned, and why. An entry whose file is clean fails the test.
 EXCEPTIONS: dict[str, str] = {}
 
-GENERIC_PLUGINS = [
-    "claude_plugins/sdd",
-    "claude_plugins/django-stack",
-    "claude_plugins/writing",
-]
+GENERIC_PLUGIN_KEYS = ["sdd directory", "ds directory"]
 
 
 def test_no_user_docs_file_names_a_banned_name() -> None:
@@ -62,11 +59,12 @@ def test_every_exception_still_names_a_banned_name() -> None:
     assert_every_exception_still_names_one(USER_DOCS, BANNED, EXCEPTIONS)
 
 
-@pytest.mark.parametrize("plugin", GENERIC_PLUGINS)
-def test_no_generic_plugin_names_user_docs(plugin: str) -> None:
+@pytest.mark.parametrize("key", GENERIC_PLUGIN_KEYS)
+def test_no_generic_plugin_names_user_docs(key: str) -> None:
+    plugin = plugin_directory(key)
     naming_it = [
-        path.relative_to(REPO_ROOT).as_posix()
-        for path in text_files(REPO_ROOT / plugin)
+        path.relative_to(plugin).as_posix()
+        for path in text_files(plugin)
         if "user-docs" in path.read_text(encoding="utf-8")
     ]
 
