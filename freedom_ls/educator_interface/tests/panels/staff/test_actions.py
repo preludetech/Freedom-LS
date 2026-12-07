@@ -442,6 +442,7 @@ def test_the_role_step_offers_every_staff_role_with_its_description(
         "organisation_staff_viewer",
         "organisation_staff_roles_viewer",
         "question_bank_viewer",
+        "mark_moderator",
         "cohort_admin",
         "cohort_viewer",
     ]
@@ -450,7 +451,7 @@ def test_the_role_step_offers_every_staff_role_with_its_description(
 
 
 @pytest.mark.django_db
-def test_a_site_admin_is_offered_six_roles(
+def test_a_site_admin_is_offered_seven_roles(
     mock_site_context, logged_in_client, organisation
 ):
     CohortFactory(organisation=organisation)
@@ -463,7 +464,7 @@ def test_a_site_admin_is_offered_six_roles(
     response = _lookup(logged_in_client(site_admin), organisation, "ada@example.com")
 
     document = lxml.html.fromstring(response.content.decode())
-    assert len(document.cssselect("input[name='role']:not([value=''])")) == 6
+    assert len(document.cssselect("input[name='role']:not([value=''])")) == 7
 
 
 @pytest.mark.django_db
@@ -483,6 +484,7 @@ def test_with_no_active_cohort_only_the_organisation_roles_are_offered(
         "organisation_staff_viewer",
         "organisation_staff_roles_viewer",
         "question_bank_viewer",
+        "mark_moderator",
     ]
     assert "This organisation has no active cohorts yet." in _text(response)
 
@@ -1096,6 +1098,18 @@ def test_the_add_dialog_gives_the_question_bank_viewer_role_on_the_organisation(
 
     assert response.status_code == 204
     assert _active_roles(user) == {("question_bank_viewer", str(organisation.pk))}
+
+
+@pytest.mark.django_db
+def test_an_organisation_admin_assigns_the_mark_moderator_role_on_the_organisation(
+    admin_client, organisation
+):
+    user = UserFactory(email="ada@example.com")
+
+    response = _confirm(admin_client, organisation, "ada@example.com", "mark_moderator")
+
+    assert response.status_code == 204
+    assert _active_roles(user) == {("mark_moderator", str(organisation.pk))}
 
 
 @pytest.mark.django_db

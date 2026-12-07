@@ -136,6 +136,7 @@ class ObjectRoleAssignment(SiteAwareModel):
                 "assign_question_bank_viewer",
                 "Can grant or remove the question_bank_viewer role",
             ),
+            ("assign_mark_moderator", "Can assign the mark moderator role"),
         ]
 
     def __str__(self) -> str:

@@ -255,6 +255,7 @@ def test_the_staff_page_lists_only_the_roles_the_site_defines(
             "organisation_staff_viewer",
             "organisation_staff_roles_viewer",
             "question_bank_viewer",
+            "mark_moderator",
         }
     )
     with custom_role_config(mock_site_context, settings, without=without):
@@ -807,3 +808,15 @@ def test_a_staff_members_quick_view_trigger_says_it_has_no_full_page(
     )
     assert triggers
     assert all(t.get("data-no-full-page") is not None for t in triggers)
+
+
+@pytest.mark.django_db
+def test_a_mark_moderator_is_listed_with_its_role_name(role_holder_client):
+    organisation = OrganisationFactory()
+    _hold(UserFactory(email="moderator@x.org"), "mark_moderator", organisation)
+    client = role_holder_client(organisation, "organisation_admin")
+
+    document = _staff_document(client, organisation)
+    row = _staff_member_row(document, "moderator@x.org")
+
+    assert "Mark moderator" in row.text_content()

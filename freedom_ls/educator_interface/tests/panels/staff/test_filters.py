@@ -151,6 +151,7 @@ def test_the_role_filter_offers_every_staff_role_to_a_roles_viewer(
         "organisation_staff_viewer",
         "organisation_staff_roles_viewer",
         "question_bank_viewer",
+        "mark_moderator",
         "cohort_admin",
         "cohort_viewer",
     ]
@@ -237,6 +238,7 @@ def test_the_role_choices_carry_the_display_names(staff_request):
         ("organisation_staff_viewer", "Organisation staff viewer"),
         ("organisation_staff_roles_viewer", "Organisation staff and roles viewer"),
         ("question_bank_viewer", "Question bank viewer"),
+        ("mark_moderator", "Mark moderator"),
         ("cohort_admin", "Cohort admin"),
         ("cohort_viewer", "Cohort viewer"),
     ]

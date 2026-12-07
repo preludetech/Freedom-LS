@@ -85,6 +85,7 @@ class TestRoleEntryScope:
             "organisation_staff_viewer",
             "organisation_staff_roles_viewer",
             "question_bank_viewer",
+            "mark_moderator",
         ],
     )
     def test_a_viewer_role_targets_the_organisation_and_reads_whole_organisation(

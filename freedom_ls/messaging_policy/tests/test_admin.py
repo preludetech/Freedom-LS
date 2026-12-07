@@ -138,6 +138,7 @@ OFFERED_ROLE_KEYS = {
     "organisation_admin",
     "cohort_admin",
     "cohort_viewer",
+    "mark_moderator",
 }
 
 

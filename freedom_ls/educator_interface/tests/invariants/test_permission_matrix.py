@@ -11,7 +11,7 @@ action asks about.
 The world: site A has organisation O1 (cohorts C1 granted and C2, learners L1
 in C1 and L2 in C2) and O2 (C3, L3). Site B has O3 (C4, L4). Grants:
 site_admin on site A, organisation_admin, organisation_staff_viewer and
-organisation_staff_roles_viewer and question_bank_viewer on O1, cohort_admin and cohort_viewer on C1.
+organisation_staff_roles_viewer, question_bank_viewer and mark_moderator on O1, cohort_admin and cohort_viewer on C1.
 """
 
 from __future__ import annotations
@@ -86,6 +86,7 @@ GATED_ROLES = (
     "organisation_staff_viewer",
     "organisation_staff_roles_viewer",
     "question_bank_viewer",
+    "mark_moderator",
     "cohort_admin",
     "cohort_viewer",
 )
@@ -96,6 +97,7 @@ ROLES = (
     "organisation_staff_viewer",
     "organisation_staff_roles_viewer",
     "question_bank_viewer",
+    "mark_moderator",
     "cohort_admin",
     "cohort_viewer",
 )
@@ -165,6 +167,8 @@ VIEW_COURSE_QUESTIONS = "freedom_ls_content_engine.view_course_questions"
 ASSIGN_QUESTION_BANK_VIEWER = (
     "freedom_ls_role_based_permissions.assign_question_bank_viewer"
 )
+MODERATE_QUIZ_MARKS = "freedom_ls_form_engine.moderate_quiz_marks"
+ASSIGN_MARK_MODERATOR = "freedom_ls_role_based_permissions.assign_mark_moderator"
 
 # capability -> role -> the (scope kind, relation) pairs where can() is True.
 MATRIX: dict[str, dict[str, set[tuple[str, str]]]] = {
@@ -174,6 +178,7 @@ MATRIX: dict[str, dict[str, set[tuple[str, str]]]] = {
         "organisation_staff_viewer": set(),
         "organisation_staff_roles_viewer": set(),
         "question_bank_viewer": set(),
+        "mark_moderator": set(),
         "cohort_admin": set(),
         "cohort_viewer": set(),
     },
@@ -187,6 +192,7 @@ MATRIX: dict[str, dict[str, set[tuple[str, str]]]] = {
         "organisation_staff_viewer": set(),
         "organisation_staff_roles_viewer": set(),
         "question_bank_viewer": set(),
+        "mark_moderator": {("cohort", OWN), ("cohort", OTHER_COHORT)},
         "cohort_admin": {("cohort", OWN)},
         "cohort_viewer": {("cohort", OWN)},
     },
@@ -200,6 +206,7 @@ MATRIX: dict[str, dict[str, set[tuple[str, str]]]] = {
         "organisation_staff_viewer": set(),
         "organisation_staff_roles_viewer": set(),
         "question_bank_viewer": set(),
+        "mark_moderator": {("learner", OWN), ("learner", OTHER_COHORT)},
         "cohort_admin": {("learner", OWN)},
         "cohort_viewer": {("learner", OWN)},
     },
@@ -213,6 +220,7 @@ MATRIX: dict[str, dict[str, set[tuple[str, str]]]] = {
         "organisation_staff_viewer": set(),
         "organisation_staff_roles_viewer": set(),
         "question_bank_viewer": set(),
+        "mark_moderator": set(),
         "cohort_admin": set(),
         "cohort_viewer": set(),
     },
@@ -237,6 +245,7 @@ MATRIX: dict[str, dict[str, set[tuple[str, str]]]] = {
         "organisation_staff_viewer": set(),
         "organisation_staff_roles_viewer": set(),
         "question_bank_viewer": set(),
+        "mark_moderator": set(),
         # A cohort grant covers the cohort and, as every cohort grant does,
         # the learners in it. The learner page's History panel asks for the
         # organisation instead, so a cohort admin opens cohort History only.
@@ -249,6 +258,7 @@ MATRIX: dict[str, dict[str, set[tuple[str, str]]]] = {
         "organisation_staff_viewer": set(),
         "organisation_staff_roles_viewer": set(),
         "question_bank_viewer": set(),
+        "mark_moderator": set(),
         "cohort_admin": set(),
         "cohort_viewer": set(),
     },
@@ -262,6 +272,7 @@ MATRIX: dict[str, dict[str, set[tuple[str, str]]]] = {
         "organisation_staff_viewer": set(),
         "organisation_staff_roles_viewer": set(),
         "question_bank_viewer": set(),
+        "mark_moderator": set(),
         "cohort_admin": set(),
         "cohort_viewer": set(),
     },
@@ -275,6 +286,7 @@ MATRIX: dict[str, dict[str, set[tuple[str, str]]]] = {
         "organisation_staff_viewer": set(),
         "organisation_staff_roles_viewer": set(),
         "question_bank_viewer": set(),
+        "mark_moderator": set(),
         "cohort_admin": set(),
         "cohort_viewer": set(),
     },
@@ -284,6 +296,7 @@ MATRIX: dict[str, dict[str, set[tuple[str, str]]]] = {
         "organisation_staff_viewer": set(),
         "organisation_staff_roles_viewer": set(),
         "question_bank_viewer": set(),
+        "mark_moderator": set(),
         "cohort_admin": set(),
         "cohort_viewer": set(),
     },
@@ -297,6 +310,7 @@ MATRIX: dict[str, dict[str, set[tuple[str, str]]]] = {
         "organisation_staff_viewer": set(),
         "organisation_staff_roles_viewer": set(),
         "question_bank_viewer": set(),
+        "mark_moderator": set(),
         "cohort_admin": set(),
         "cohort_viewer": set(),
     },
@@ -310,6 +324,7 @@ MATRIX: dict[str, dict[str, set[tuple[str, str]]]] = {
         "organisation_staff_viewer": set(),
         "organisation_staff_roles_viewer": set(),
         "question_bank_viewer": set(),
+        "mark_moderator": set(),
         "cohort_admin": set(),
         "cohort_viewer": set(),
     },
@@ -323,6 +338,7 @@ MATRIX: dict[str, dict[str, set[tuple[str, str]]]] = {
         "organisation_staff_viewer": set(),
         "organisation_staff_roles_viewer": set(),
         "question_bank_viewer": set(),
+        "mark_moderator": set(),
         "cohort_admin": {("cohort", OWN)},
         "cohort_viewer": set(),
     },
@@ -336,6 +352,7 @@ MATRIX: dict[str, dict[str, set[tuple[str, str]]]] = {
         "organisation_staff_viewer": set(),
         "organisation_staff_roles_viewer": set(),
         "question_bank_viewer": set(),
+        "mark_moderator": set(),
         "cohort_admin": {("cohort", OWN)},
         "cohort_viewer": set(),
     },
@@ -349,6 +366,7 @@ MATRIX: dict[str, dict[str, set[tuple[str, str]]]] = {
         "organisation_staff_viewer": set(),
         "organisation_staff_roles_viewer": set(),
         "question_bank_viewer": set(),
+        "mark_moderator": set(),
         "cohort_admin": {("cohort", OWN)},
         "cohort_viewer": set(),
     },
@@ -362,6 +380,7 @@ MATRIX: dict[str, dict[str, set[tuple[str, str]]]] = {
         "organisation_staff_viewer": set(),
         "organisation_staff_roles_viewer": set(),
         "question_bank_viewer": set(),
+        "mark_moderator": set(),
         "cohort_admin": {("cohort", OWN)},
         "cohort_viewer": set(),
     },
@@ -375,6 +394,7 @@ MATRIX: dict[str, dict[str, set[tuple[str, str]]]] = {
         "organisation_staff_viewer": set(),
         "organisation_staff_roles_viewer": set(),
         "question_bank_viewer": set(),
+        "mark_moderator": set(),
         "cohort_admin": {("learner", OWN)},
         "cohort_viewer": set(),
     },
@@ -388,6 +408,7 @@ MATRIX: dict[str, dict[str, set[tuple[str, str]]]] = {
         "organisation_staff_viewer": set(),
         "organisation_staff_roles_viewer": set(),
         "question_bank_viewer": set(),
+        "mark_moderator": set(),
         "cohort_admin": {("learner", OWN)},
         "cohort_viewer": set(),
     },
@@ -397,6 +418,7 @@ MATRIX: dict[str, dict[str, set[tuple[str, str]]]] = {
         "organisation_staff_viewer": set(),
         "organisation_staff_roles_viewer": set(),
         "question_bank_viewer": set(),
+        "mark_moderator": set(),
         "cohort_admin": set(),
         "cohort_viewer": set(),
     },
@@ -410,6 +432,7 @@ MATRIX: dict[str, dict[str, set[tuple[str, str]]]] = {
         "organisation_staff_viewer": set(),
         "organisation_staff_roles_viewer": set(),
         "question_bank_viewer": set(),
+        "mark_moderator": set(),
         "cohort_admin": {("cohort", OWN)},
         "cohort_viewer": set(),
     },
@@ -423,6 +446,7 @@ MATRIX: dict[str, dict[str, set[tuple[str, str]]]] = {
         "organisation_staff_viewer": set(),
         "organisation_staff_roles_viewer": set(),
         "question_bank_viewer": set(),
+        "mark_moderator": set(),
         "cohort_admin": {("cohort", OWN)},
         "cohort_viewer": set(),
     },
@@ -432,6 +456,7 @@ MATRIX: dict[str, dict[str, set[tuple[str, str]]]] = {
         "organisation_staff_viewer": set(),
         "organisation_staff_roles_viewer": set(),
         "question_bank_viewer": set(),
+        "mark_moderator": set(),
         "cohort_admin": set(),
         "cohort_viewer": set(),
     },
@@ -441,6 +466,7 @@ MATRIX: dict[str, dict[str, set[tuple[str, str]]]] = {
         "organisation_staff_viewer": set(),
         "organisation_staff_roles_viewer": set(),
         "question_bank_viewer": set(),
+        "mark_moderator": set(),
         "cohort_admin": set(),
         "cohort_viewer": set(),
     },
@@ -450,6 +476,7 @@ MATRIX: dict[str, dict[str, set[tuple[str, str]]]] = {
         "organisation_staff_viewer": set(),
         "organisation_staff_roles_viewer": set(),
         "question_bank_viewer": set(),
+        "mark_moderator": set(),
         "cohort_admin": set(),
         "cohort_viewer": set(),
     },
@@ -459,6 +486,7 @@ MATRIX: dict[str, dict[str, set[tuple[str, str]]]] = {
         "organisation_staff_viewer": set(),
         "organisation_staff_roles_viewer": set(),
         "question_bank_viewer": set(),
+        "mark_moderator": set(),
         "cohort_admin": set(),
         "cohort_viewer": set(),
     },
@@ -468,6 +496,7 @@ MATRIX: dict[str, dict[str, set[tuple[str, str]]]] = {
         "organisation_staff_viewer": set(),
         "organisation_staff_roles_viewer": set(),
         "question_bank_viewer": set(),
+        "mark_moderator": set(),
         "cohort_admin": set(),
         "cohort_viewer": set(),
     },
@@ -487,6 +516,7 @@ MATRIX: dict[str, dict[str, set[tuple[str, str]]]] = {
         "organisation_staff_viewer": set(),
         "organisation_staff_roles_viewer": set(),
         "question_bank_viewer": set(),
+        "mark_moderator": set(),
         "cohort_admin": {("cohort", OWN)},
         "cohort_viewer": {("cohort", OWN)},
     },
@@ -496,6 +526,7 @@ MATRIX: dict[str, dict[str, set[tuple[str, str]]]] = {
         "organisation_staff_viewer": {("organisation", OWN)},
         "organisation_staff_roles_viewer": {("organisation", OWN)},
         "question_bank_viewer": set(),
+        "mark_moderator": set(),
         "cohort_admin": set(),
         "cohort_viewer": set(),
     },
@@ -505,6 +536,7 @@ MATRIX: dict[str, dict[str, set[tuple[str, str]]]] = {
         "organisation_staff_viewer": set(),
         "organisation_staff_roles_viewer": {("organisation", OWN)},
         "question_bank_viewer": set(),
+        "mark_moderator": set(),
         "cohort_admin": set(),
         "cohort_viewer": set(),
     },
@@ -514,6 +546,7 @@ MATRIX: dict[str, dict[str, set[tuple[str, str]]]] = {
         "organisation_staff_viewer": set(),
         "organisation_staff_roles_viewer": set(),
         "question_bank_viewer": set(),
+        "mark_moderator": set(),
         "cohort_admin": set(),
         "cohort_viewer": set(),
     },
@@ -523,6 +556,7 @@ MATRIX: dict[str, dict[str, set[tuple[str, str]]]] = {
         "organisation_staff_viewer": set(),
         "organisation_staff_roles_viewer": set(),
         "question_bank_viewer": set(),
+        "mark_moderator": set(),
         "cohort_admin": set(),
         "cohort_viewer": set(),
     },
@@ -532,6 +566,7 @@ MATRIX: dict[str, dict[str, set[tuple[str, str]]]] = {
         "organisation_staff_viewer": set(),
         "organisation_staff_roles_viewer": set(),
         "question_bank_viewer": {("organisation", OWN)},
+        "mark_moderator": {("organisation", OWN)},
         "cohort_admin": set(),
         "cohort_viewer": set(),
     },
@@ -541,6 +576,27 @@ MATRIX: dict[str, dict[str, set[tuple[str, str]]]] = {
         "organisation_staff_viewer": set(),
         "organisation_staff_roles_viewer": set(),
         "question_bank_viewer": set(),
+        "mark_moderator": set(),
+        "cohort_admin": set(),
+        "cohort_viewer": set(),
+    },
+    ASSIGN_MARK_MODERATOR: {
+        "site_admin": {("organisation", OWN), ("organisation", OTHER_ORGANISATION)},
+        "organisation_admin": {("organisation", OWN)},
+        "organisation_staff_viewer": set(),
+        "organisation_staff_roles_viewer": set(),
+        "question_bank_viewer": set(),
+        "mark_moderator": set(),
+        "cohort_admin": set(),
+        "cohort_viewer": set(),
+    },
+    MODERATE_QUIZ_MARKS: {
+        "site_admin": set(),
+        "organisation_admin": set(),
+        "organisation_staff_viewer": set(),
+        "organisation_staff_roles_viewer": set(),
+        "question_bank_viewer": set(),
+        "mark_moderator": {("organisation", OWN)},
         "cohort_admin": set(),
         "cohort_viewer": set(),
     },
@@ -580,6 +636,8 @@ CAPABILITY_SCOPE_KINDS: dict[str, tuple[str, ...]] = {
     ASSIGN_ORGANISATION_STAFF_ROLES_VIEWER: ("organisation",),
     VIEW_COURSE_QUESTIONS: ("organisation",),
     ASSIGN_QUESTION_BANK_VIEWER: ("organisation",),
+    ASSIGN_MARK_MODERATOR: ("organisation",),
+    MODERATE_QUIZ_MARKS: ("organisation",),
 }
 
 
@@ -629,6 +687,9 @@ def _build_world(site_a: Site) -> World:
     question_bank_viewer_user = UserFactory()
     assign_object_role(question_bank_viewer_user, o1, "question_bank_viewer")
 
+    mark_moderator_user = UserFactory()
+    assign_object_role(mark_moderator_user, o1, "mark_moderator")
+
     cohort_admin_user = UserFactory()
     assign_object_role(cohort_admin_user, c1, "cohort_admin")
 
@@ -650,6 +711,7 @@ def _build_world(site_a: Site) -> World:
                 AbstractBaseUser, organisation_staff_roles_viewer_user
             ),
             "question_bank_viewer": cast(AbstractBaseUser, question_bank_viewer_user),
+            "mark_moderator": cast(AbstractBaseUser, mark_moderator_user),
             "cohort_admin": cast(AbstractBaseUser, cohort_admin_user),
             "cohort_viewer": cast(AbstractBaseUser, cohort_viewer_user),
         },

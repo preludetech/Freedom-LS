@@ -53,6 +53,7 @@ BASE_ROLES = SiteRolesConfig(
                     "freedom_ls_role_based_permissions.assign_organisation_staff_viewer",
                     "freedom_ls_role_based_permissions.assign_organisation_staff_roles_viewer",
                     "freedom_ls_role_based_permissions.assign_question_bank_viewer",
+                    "freedom_ls_role_based_permissions.assign_mark_moderator",
                     # FUTURE: add freedom_ls_role_based_permissions.* custom permissions as site admin features are built
                 }
             ),
@@ -137,6 +138,7 @@ BASE_ROLES = SiteRolesConfig(
                     "freedom_ls_role_based_permissions.assign_organisation_staff_viewer",
                     "freedom_ls_role_based_permissions.assign_organisation_staff_roles_viewer",
                     "freedom_ls_role_based_permissions.assign_question_bank_viewer",
+                    "freedom_ls_role_based_permissions.assign_mark_moderator",
                 }
             ),
         ),
@@ -167,6 +169,20 @@ BASE_ROLES = SiteRolesConfig(
             lti_role=None,
             description="May view a course's quiz questions, options and correct answers, in course previews, cohort reports and attempt reviews. Each view is logged.",
             permissions=frozenset({"freedom_ls_content_engine.view_course_questions"}),
+        ),
+        "mark_moderator": Role(
+            display_name="Mark moderator",
+            assignment_scope=SCOPE_OBJECT,
+            lti_role=None,
+            description="May adjust the marks of quiz attempts, with a reason that is recorded and shown to the learner. Sees every learner and cohort in the organisation, and each question's correct answer.",
+            permissions=frozenset(
+                {
+                    "freedom_ls_form_engine.moderate_quiz_marks",
+                    "freedom_ls_content_engine.view_course_questions",
+                    "freedom_ls_learner_management.view_cohort",
+                    "freedom_ls_learner_management.view_learner",
+                }
+            ),
         ),
         # --- Placeholder roles (no permissions exist yet) ---
         # These roles are defined for completeness but have empty permission

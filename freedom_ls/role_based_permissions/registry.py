@@ -90,12 +90,14 @@ PERMISSIONS: dict[str, str] = {
     "freedom_ls_role_based_permissions.assign_organisation_staff_viewer": "Can grant or remove the organisation_staff_viewer role",
     "freedom_ls_role_based_permissions.assign_organisation_staff_roles_viewer": "Can grant or remove the organisation_staff_roles_viewer role",
     "freedom_ls_role_based_permissions.assign_question_bank_viewer": "Can grant or remove the question_bank_viewer role",
+    "freedom_ls_role_based_permissions.assign_mark_moderator": "Can assign the mark moderator role",
     # --- course_recommendations app (label: freedom_ls_course_recommendations) ---
     # "freedom_ls_course_recommendations.view_recommendedcourse": "Can view recommended course",
     # "freedom_ls_course_recommendations.add_recommendedcourse": "Can add recommended course",
     # "freedom_ls_course_recommendations.change_recommendedcourse": "Can change recommended course",
     # "freedom_ls_course_recommendations.delete_recommendedcourse": "Can delete recommended course",
     # --- learner_progress app (label: freedom_ls_learner_progress) ---
+    "freedom_ls_form_engine.moderate_quiz_marks": "Can moderate the marks of a quiz attempt",
     # "freedom_ls_form_engine.view_formprogress": "Can view form progress",
     # "freedom_ls_form_engine.add_formprogress": "Can add form progress",
     # "freedom_ls_form_engine.change_formprogress": "Can change form progress",

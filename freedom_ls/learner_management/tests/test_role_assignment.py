@@ -226,6 +226,10 @@ def test_the_question_bank_viewer_role_is_held_on_the_organisation() -> None:
     assert role_target("question_bank_viewer") == "organisation"
 
 
+def test_the_mark_moderator_role_is_held_on_the_organisation() -> None:
+    assert role_target("mark_moderator") == "organisation"
+
+
 @pytest.mark.django_db
 def test_a_cohort_admin_may_grant_cohort_admin_on_their_own_cohorts(
     mock_site_context: Site,
@@ -515,6 +519,7 @@ def test_a_superuser_may_grant_every_role_on_every_active_cohort(
         ("organisation_staff_viewer", None),
         ("organisation_staff_roles_viewer", None),
         ("question_bank_viewer", None),
+        ("mark_moderator", None),
         ("cohort_admin", [cohort_a.name, cohort_b.name]),
         ("cohort_viewer", [cohort_a.name, cohort_b.name]),
     ]
@@ -536,6 +541,7 @@ def test_a_site_admin_may_grant_every_role_on_every_active_cohort(
         ("organisation_staff_viewer", None),
         ("organisation_staff_roles_viewer", None),
         ("question_bank_viewer", None),
+        ("mark_moderator", None),
         ("cohort_admin", [cohort.name]),
         ("cohort_viewer", [cohort.name]),
     ]
@@ -557,6 +563,7 @@ def test_an_organisation_admin_may_grant_every_role_on_every_active_cohort(
         ("organisation_staff_viewer", None),
         ("organisation_staff_roles_viewer", None),
         ("question_bank_viewer", None),
+        ("mark_moderator", None),
         ("cohort_admin", [cohort.name]),
         ("cohort_viewer", [cohort.name]),
     ]
@@ -590,7 +597,7 @@ def test_an_inactive_cohort_is_not_grantable(mock_site_context: Site) -> None:
 
     result = _grantable(grantor, organisation)
 
-    assert result[4:] == [
+    assert result[5:] == [
         ("cohort_admin", [active.name]),
         ("cohort_viewer", [active.name]),
     ]

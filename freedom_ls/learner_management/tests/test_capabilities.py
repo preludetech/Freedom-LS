@@ -14,13 +14,18 @@ from django.contrib.sites.models import Site
 from freedom_ls.accounts.factories import UserFactory
 from freedom_ls.audit_log.models import AuditLogEntry
 from freedom_ls.learner_management.capabilities import (
+    MODERATE_QUIZ_MARKS,
     VIEW_COURSE_QUESTIONS,
     can,
+    can_moderate_quiz_marks,
     can_view_course_questions,
     record_question_view,
 )
 from freedom_ls.learner_management.factories import CohortFactory
 from freedom_ls.learner_management.models import Cohort, StaffMember
+from freedom_ls.learner_management.queries import (
+    MODERATE_QUIZ_MARKS as QUERIES_MODERATE_QUIZ_MARKS,
+)
 from freedom_ls.learner_management.queries import (
     VIEW_COURSE_QUESTIONS as QUERIES_VIEW_COURSE_QUESTIONS,
 )
@@ -277,3 +282,88 @@ def test_record_question_view_writes_one_entry_with_what_it_was_given(
     )
     assert f"freedom_ls_learner_management.cohort:{subject.pk}" in entry.subjects
     assert entry.target_object_id == str(organisation.pk)
+
+
+@pytest.mark.django_db
+def test_a_mark_moderator_may_moderate_quiz_marks_in_its_organisation(
+    mock_site_context: Site,
+) -> None:
+    organisation = OrganisationFactory()
+    user = UserFactory()
+    assign_object_role(user, organisation, "mark_moderator")
+
+    assert can_moderate_quiz_marks(user, organisation) is True
+
+
+@pytest.mark.django_db
+def test_a_mark_moderator_may_not_moderate_quiz_marks_in_another_organisation(
+    mock_site_context: Site,
+) -> None:
+    organisation = OrganisationFactory()
+    other_organisation = OrganisationFactory()
+    user = UserFactory()
+    assign_object_role(user, other_organisation, "mark_moderator")
+
+    assert can_moderate_quiz_marks(user, organisation) is False
+
+
+@pytest.mark.django_db
+def test_an_organisation_admin_may_not_moderate_quiz_marks(
+    mock_site_context: Site,
+) -> None:
+    organisation = OrganisationFactory()
+    user = UserFactory()
+    assign_object_role(user, organisation, "organisation_admin")
+
+    assert can_moderate_quiz_marks(user, organisation) is False
+
+
+@pytest.mark.django_db
+def test_a_user_with_no_grant_may_not_moderate_quiz_marks(
+    mock_site_context: Site,
+) -> None:
+    assert can_moderate_quiz_marks(UserFactory(), OrganisationFactory()) is False
+
+
+@pytest.mark.django_db
+def test_a_superuser_may_moderate_quiz_marks(mock_site_context: Site) -> None:
+    assert (
+        can_moderate_quiz_marks(UserFactory(superuser=True), OrganisationFactory())
+        is True
+    )
+
+
+@pytest.mark.django_db
+def test_a_cohort_grant_of_the_moderate_permission_does_not_pass_the_organisation_check(
+    mock_site_context: Site, settings
+) -> None:
+    organisation = OrganisationFactory()
+    cohort = CohortFactory(organisation=organisation)
+    user = UserFactory()
+    assign_object_role(user, cohort, "cohort_viewer")
+    module_path = "fake_permissions_module_for_cohort_moderate_grant"
+    fake_module = ModuleType(module_path)
+    fake_module.ROLES = SiteRolesConfig(
+        {
+            "cohort_viewer": Role(
+                display_name="Cohort viewer",
+                permissions=frozenset({MODERATE_QUIZ_MARKS}),
+                assignment_scope=SCOPE_OBJECT,
+            ),
+        }
+    )
+    settings.FREEDOMLS_PERMISSIONS_MODULES = {mock_site_context.name: module_path}
+
+    with patch(
+        "freedom_ls.role_based_permissions.loader.import_module",
+        return_value=fake_module,
+    ):
+        clear_caches()
+        cohort_check = can(user, MODERATE_QUIZ_MARKS, cohort)
+        organisation_check = can_moderate_quiz_marks(user, organisation)
+
+    assert (cohort_check, organisation_check) == (True, False)
+
+
+def test_the_queries_module_re_exports_the_moderate_quiz_marks_constant() -> None:
+    assert QUERIES_MODERATE_QUIZ_MARKS == MODERATE_QUIZ_MARKS

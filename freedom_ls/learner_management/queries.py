@@ -20,6 +20,9 @@ from django.db.models.functions import Cast
 from freedom_ls.accounts.account_setup import is_pending, pending_user_q
 from freedom_ls.content_engine.models import Course, CourseAudience, CourseVisibility
 from freedom_ls.learner_management.capabilities import (
+    MODERATE_QUIZ_MARKS as MODERATE_QUIZ_MARKS,
+)
+from freedom_ls.learner_management.capabilities import (
     VIEW_COURSE_QUESTIONS as VIEW_COURSE_QUESTIONS,
 )
 from freedom_ls.learner_management.capabilities import (
@@ -68,6 +71,7 @@ STAFF_ROLES: tuple[str, ...] = (
     "organisation_staff_viewer",
     "organisation_staff_roles_viewer",
     "question_bank_viewer",
+    "mark_moderator",
     "cohort_admin",
     "cohort_viewer",
 )
@@ -77,6 +81,7 @@ ORGANISATION_ROLES: tuple[str, ...] = (
     "organisation_staff_viewer",
     "organisation_staff_roles_viewer",
     "question_bank_viewer",
+    "mark_moderator",
 )
 
 type RoleTarget = Literal["organisation", "cohort"]

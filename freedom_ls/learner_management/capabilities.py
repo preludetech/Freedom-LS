@@ -49,6 +49,7 @@ if TYPE_CHECKING:
 
 
 VIEW_COURSE_QUESTIONS = "freedom_ls_content_engine.view_course_questions"
+MODERATE_QUIZ_MARKS = "freedom_ls_form_engine.moderate_quiz_marks"
 
 
 def roles_granting(capability: str, site: Site) -> frozenset[str]:
@@ -207,13 +208,25 @@ def can(user: RequestUser, capability: str, scope: Model) -> bool:
     return False
 
 
-def can_view_course_questions(user: RequestUser, organisation: Organisation) -> bool:
-    """Whether `user` may see question detail in `organisation`.
+def _can_on_organisation(
+    user: RequestUser, capability: str, organisation: Organisation
+) -> bool:
+    """Whether `user` holds `capability` on `organisation` itself.
 
     Always asked of the organisation, never of a cohort or learner inside
-    it, so a cohort-level grant of the permission can never pass.
+    it, so a cohort-level grant of the capability can never pass.
     """
-    return can(user, VIEW_COURSE_QUESTIONS, organisation)
+    return can(user, capability, organisation)
+
+
+def can_view_course_questions(user: RequestUser, organisation: Organisation) -> bool:
+    """Whether `user` may see question detail in `organisation`."""
+    return _can_on_organisation(user, VIEW_COURSE_QUESTIONS, organisation)
+
+
+def can_moderate_quiz_marks(user: RequestUser, organisation: Organisation) -> bool:
+    """Whether `user` may moderate quiz marks in `organisation`."""
+    return _can_on_organisation(user, MODERATE_QUIZ_MARKS, organisation)
 
 
 def record_question_view(

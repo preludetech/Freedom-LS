@@ -4,6 +4,7 @@ import pytest
 
 from freedom_ls.role_based_permissions.registry import PERMISSIONS
 from freedom_ls.role_based_permissions.roles import BASE_ROLES
+from freedom_ls.role_based_permissions.types import SCOPE_OBJECT
 
 
 class TestBaseRoles:
@@ -25,6 +26,7 @@ class TestBaseRoles:
             "organisation_staff_viewer",
             "organisation_staff_roles_viewer",
             "question_bank_viewer",
+            "mark_moderator",
             "system_admin",
             "learner",
             "observer",
@@ -175,7 +177,7 @@ def test_the_question_bank_viewer_role_has_its_display_name_and_description() ->
     )
 
 
-def test_only_the_question_bank_viewer_holds_the_view_course_questions_permission() -> (
+def test_only_the_question_bank_viewer_and_mark_moderator_hold_the_view_course_questions_permission() -> (
     None
 ):
     holders = {
@@ -184,7 +186,51 @@ def test_only_the_question_bank_viewer_holds_the_view_course_questions_permissio
         if "freedom_ls_content_engine.view_course_questions" in role.permissions
     }
 
-    assert holders == {"question_bank_viewer"}
+    assert holders == {"question_bank_viewer", "mark_moderator"}
+
+
+def test_the_mark_moderator_role_has_its_display_name_and_description() -> None:
+    role = BASE_ROLES["mark_moderator"]
+
+    assert (role.display_name, role.description) == (
+        "Mark moderator",
+        "May adjust the marks of quiz attempts, with a reason that is recorded and shown to the learner. Sees every learner and cohort in the organisation, and each question's correct answer.",
+    )
+
+
+def test_the_mark_moderator_role_is_held_on_an_object_and_has_four_permissions() -> (
+    None
+):
+    role = BASE_ROLES["mark_moderator"]
+
+    assert (role.assignment_scope, role.permissions) == (
+        SCOPE_OBJECT,
+        frozenset(
+            {
+                "freedom_ls_form_engine.moderate_quiz_marks",
+                "freedom_ls_content_engine.view_course_questions",
+                "freedom_ls_learner_management.view_cohort",
+                "freedom_ls_learner_management.view_learner",
+            }
+        ),
+    )
+
+
+def test_only_the_mark_moderator_holds_the_moderate_quiz_marks_permission() -> None:
+    holders = {
+        key
+        for key, role in BASE_ROLES.items()
+        if "freedom_ls_form_engine.moderate_quiz_marks" in role.permissions
+    }
+
+    assert holders == {"mark_moderator"}
+
+
+@pytest.mark.parametrize("role", ["site_admin", "organisation_admin"])
+def test_admins_may_assign_the_mark_moderator_role(role: str) -> None:
+    held = BASE_ROLES[role].permissions
+
+    assert "freedom_ls_role_based_permissions.assign_mark_moderator" in held
 
 
 @pytest.mark.parametrize("role", ["site_admin", "organisation_admin"])
