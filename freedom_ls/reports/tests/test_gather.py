@@ -2298,7 +2298,7 @@ class TestQuizAttemptDisturbance:
         progress = attempted(quiz, [disturbed])
 
         with django_assert_max_num_queries(0):
-            result = _quiz_result_for(LEARNER_ID, quiz, progress.forms)
+            result = _quiz_result_for(LEARNER_ID, quiz, progress.forms, now=DECIDED_AT)
 
         assert result is not None
         assert result.attempts[0].disturbance_kind == "Signed out"
@@ -2310,7 +2310,9 @@ class TestQuizAttemptDisturbance:
             quiz, completed_time=JAN_1, scores={"score": 1, "max_score": 1}
         )
 
-        result = _quiz_result_for(LEARNER_ID, quiz, attempted(quiz, [submitted]).forms)
+        result = _quiz_result_for(
+            LEARNER_ID, quiz, attempted(quiz, [submitted]).forms, now=DECIDED_AT
+        )
 
         assert result is not None
         assert result.attempts[0].disturbance_kind == ""
