@@ -76,6 +76,7 @@ from freedom_ls.reports.gather import (
     WORDMARK_FULL_MAX_CHARS,
     CohortFigures,
     QuizTallies,
+    ScoreSummary,
     _abbreviate_quiz_title,
     _build_attention_list,
     _build_learner_row,
@@ -1972,12 +1973,10 @@ class TestScoreAttempt:
     def test_an_incomplete_sitting_scores_nothing(self) -> None:
         quiz = a_quiz()
 
-        assert score_attempt(an_attempt(quiz, completed_time=None), quiz) == (
-            None,
-            None,
-            None,
-            None,
-        )
+        result = score_attempt(an_attempt(quiz, completed_time=None), quiz)
+
+        assert result.effective == ScoreSummary(None, None, None, None)
+        assert result.system == ScoreSummary(None, None, None, None)
 
     def test_a_passing_sitting_reports_its_score_and_verdict(self) -> None:
         quiz = a_quiz(pass_percentage=50)
@@ -1985,9 +1984,15 @@ class TestScoreAttempt:
             quiz, completed_time=JAN_1, scores={"score": 3, "max_score": 4}
         )
 
-        assert score_attempt(attempt, quiz) == (3, 4, 75, True)
+        result = score_attempt(attempt, quiz)
 
-    def test_a_moderated_sitting_reports_the_moderated_score_and_verdict(self) -> None:
+        assert result.effective == ScoreSummary(3, 4, 75, True)
+        assert result.system == result.effective
+        assert result.moderated is False
+
+    def test_a_moderated_sitting_reports_both_the_effective_and_the_system_result(
+        self,
+    ) -> None:
         quiz = a_quiz(pass_percentage=50)
         attempt = an_attempt(
             quiz,
@@ -1996,7 +2001,11 @@ class TestScoreAttempt:
             moderated_scores={"score": 3, "max_score": 4},
         )
 
-        assert score_attempt(attempt, quiz) == (3, 4, 75, True)
+        result = score_attempt(attempt, quiz)
+
+        assert result.effective == ScoreSummary(3, 4, 75, True)
+        assert result.system == ScoreSummary(1, 4, 25, False)
+        assert result.moderated is True
 
     def test_a_failing_sitting_reports_a_false_verdict(self) -> None:
         quiz = a_quiz(pass_percentage=80)
@@ -2004,7 +2013,7 @@ class TestScoreAttempt:
             quiz, completed_time=JAN_1, scores={"score": 1, "max_score": 4}
         )
 
-        assert score_attempt(attempt, quiz) == (1, 4, 25, False)
+        assert score_attempt(attempt, quiz).effective == ScoreSummary(1, 4, 25, False)
 
     def test_a_quiz_with_no_pass_mark_has_no_verdict(self) -> None:
         quiz = a_quiz(pass_percentage=None)
@@ -2012,7 +2021,7 @@ class TestScoreAttempt:
             quiz, completed_time=JAN_1, scores={"score": 2, "max_score": 4}
         )
 
-        assert score_attempt(attempt, quiz) == (2, 4, 50, None)
+        assert score_attempt(attempt, quiz).effective == ScoreSummary(2, 4, 50, None)
 
     def test_a_quiz_with_no_questions_reports_no_percentage(self) -> None:
         quiz = a_quiz(pass_percentage=50)
@@ -2020,7 +2029,7 @@ class TestScoreAttempt:
             quiz, completed_time=JAN_1, scores={"score": 0, "max_score": 0}
         )
 
-        assert score_attempt(attempt, quiz) == (0, 0, None, None)
+        assert score_attempt(attempt, quiz).effective == ScoreSummary(0, 0, None, None)
 
 
 class TestQuizResultFor:

@@ -1,19 +1,33 @@
 {% load fls_base_filters %}
 {% comment %}
 One question's verdict line, drawn after the question. Reads: question,
-question_marks (a QuestionMark per question id).
+question_marks (a QuestionMark per question id), question_positions, can_moderate, moderated_badge
+and sitting_url (the attempt's page, which the mark details button opens a
+quick view of).
 {% endcomment %}
 {% with mark=question_marks|get_dict_item:question.id %}
     <div class="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm" data-testid="question-verdict">
         {% if not mark.answered %}
             <span class="text-on-surface">Did not answer</span>
         {% endif %}
-        {% if mark.verdict == "correct" %}
-            <span class="flex items-center gap-1 text-on-surface"><c-icon name="success" class="size-4 flex-none text-success" />Marked correct</span>
-        {% elif mark.verdict == "incorrect" %}
-            <span class="flex items-center gap-1 text-on-surface"><c-icon name="error" class="size-4 flex-none text-error" />Marked incorrect</span>
-        {% else %}
-            <span class="flex items-center gap-1 text-muted"><c-icon name="unknown" class="size-4 flex-none text-muted" />Not marked</span>
-        {% endif %}
+        <span class="flex items-center gap-2">
+            {% if mark.verdict == "correct" %}
+                <span class="flex items-center gap-1 text-on-surface"><c-icon name="success" class="size-4 flex-none text-success" />Marked correct</span>
+            {% elif mark.verdict == "incorrect" %}
+                <span class="flex items-center gap-1 text-on-surface"><c-icon name="error" class="size-4 flex-none text-error" />Marked incorrect</span>
+            {% else %}
+                <span class="flex items-center gap-1 text-muted"><c-icon name="unknown" class="size-4 flex-none text-muted" />Not marked</span>
+            {% endif %}
+            {% if mark.mark_moderation %}
+                <span class="flex-none whitespace-nowrap"><c-panel-status-badge :badge="moderated_badge" /></span>
+            {% endif %}
+            {% if mark.system_verdict != "not_marked" %}
+                {% if can_moderate or mark.mark_moderation %}
+                    {% with question_id=question.id|stringformat:"s" position=question_positions|get_dict_item:question.id|stringformat:"s" %}
+                        {% include "panel_framework/partials/quick_view_button.html" with href=sitting_url|add:"#question-"|add:question_id url=sitting_url|add:"/__quick-view?question="|add:question_id label="Mark details for question "|add:position extra_class="flex-none" %}
+                    {% endwith %}
+                {% endif %}
+            {% endif %}
+        </span>
     </div>
 {% endwith %}

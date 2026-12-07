@@ -27,6 +27,7 @@ from freedom_ls.form_engine.factories import (
     FormPageFactory,
     FormProgressFactory,
     FormQuestionFactory,
+    MarkModerationFactory,
     QuestionAnswerFactory,
     QuestionAnswerFileFactory,
     QuestionOptionFactory,
@@ -599,6 +600,45 @@ def test_stored_score_outdated_is_true_when_a_question_was_added(
     QuestionOptionFactory(question=added, correct=True, order=0)
 
     outdated = stored_score_outdated(progress, None)
+
+    assert outdated is True
+
+
+def _moderated_sat_quiz() -> tuple[FormProgress, QuestionOption]:
+    """A sat quiz whose one question the system marked correct and a mark
+    moderation took away."""
+    progress, right = _sat_quiz({"score": 1, "max_score": 1})
+    MarkModerationFactory(
+        form_progress=progress,
+        question=right.question,
+        awarded=False,
+        system_mark=True,
+    )
+    progress.moderated_scores = {"score": 0, "max_score": 1}
+    progress.save()
+    return FormProgress.objects.get(pk=progress.pk), right
+
+
+@pytest.mark.django_db
+def test_stored_score_outdated_is_false_on_a_moderated_sitting_with_unchanged_questions(
+    mock_site_context: Site,
+) -> None:
+    progress, _right = _moderated_sat_quiz()
+
+    outdated = stored_score_outdated(progress, sitting_path(progress))
+
+    assert outdated is False
+
+
+@pytest.mark.django_db
+def test_stored_score_outdated_is_true_on_a_moderated_sitting_whose_question_changed(
+    mock_site_context: Site,
+) -> None:
+    progress, right = _moderated_sat_quiz()
+    right.correct = False
+    right.save()
+
+    outdated = stored_score_outdated(progress, sitting_path(progress))
 
     assert outdated is True
 

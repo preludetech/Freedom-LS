@@ -5,6 +5,7 @@ from __future__ import annotations
 from collections.abc import Callable
 from datetime import UTC, datetime, timedelta
 from typing import cast
+from uuid import UUID
 
 import lxml.html
 import pytest
@@ -47,6 +48,7 @@ from freedom_ls.educator_interface.tests.helpers import (
     _header_of,
     _interface_url,
     _learner_page,
+    _quick_view_url,
     assert_plain_sentence,
     organisation_admin_viewer,
 )
@@ -83,6 +85,7 @@ from freedom_ls.learner_progress.factories import (
     CourseFormAttemptFactory,
     CourseProgressFactory,
 )
+from freedom_ls.learner_progress.mark_moderation import moderate_mark
 from freedom_ls.learner_progress.models import CourseProgress
 from freedom_ls.learner_progress.tests.helpers import earlier_run_record
 from freedom_ls.organisations.factories import OrganisationFactory
@@ -1611,3 +1614,345 @@ def test_a_sitting_of_an_earlier_run_opens_when_the_earlier_runs_are_shown(
     )
 
     assert (without, with_earlier) == (set(), {sitting.pk})
+
+
+def _moderator_client(
+    organisation: Organisation, logged_in_client: Callable[[User], Client]
+) -> Client:
+    """A client for an organisation admin who may moderate marks and see
+    question detail."""
+    viewer = organisation_admin_viewer(organisation)
+    _grant(viewer, "question_bank_viewer", organisation)
+    _grant(viewer, "mark_moderator", organisation)
+    return logged_in_client(viewer)
+
+
+def _marked_sitting(
+    organisation: Organisation,
+) -> tuple[FormProgress, FormQuestion, FormQuestion]:
+    """A sitting with one question marked wrong and one the system does not
+    mark, stored as 0 of 2."""
+    form = _quiz()
+    page = _form_page(form=form, order=1)
+    marked, (_right, wrong) = _question(
+        page, "Marked question", 1, [("Right", True), ("Wrong", False)]
+    )
+    unmarked, _ = _question(page, "Unmarked question", 2, [("Only", False)])
+    sitting = _paper_sitting(organisation, form, scores={"score": 0, "max_score": 2})
+    _answer(sitting, marked, wrong)
+    return sitting, marked, unmarked
+
+
+def _moderate(
+    sitting: FormProgress,
+    question: FormQuestion,
+    *,
+    awarded: bool,
+    reason: str = "The marker overlooked it.",
+    expected_current_id: UUID | None = None,
+) -> None:
+    moderate_mark(
+        sitting=sitting,
+        question=question,
+        awarded=awarded,
+        moderator=cast(User, UserFactory()),
+        reason=reason,
+        expected_current_id=expected_current_id,
+    )
+
+
+def _question_quick_view(
+    client: Client,
+    organisation: Organisation,
+    sitting: FormProgress,
+    question: FormQuestion | str,
+) -> lxml.html.HtmlElement:
+    response = client.get(
+        _quick_view_url(organisation.slug, f"quiz-attempts/{sitting.pk}"),
+        {"question": str(getattr(question, "id", question))},
+        HTTP_HX_REQUEST="true",
+    )
+    assert response.status_code == 200
+    return lxml.html.fromstring(response.content.decode())
+
+
+def test_a_moderated_sitting_shows_the_system_score_and_a_moderated_badge_in_the_header(
+    logged_in_client: Callable[[User], Client],
+) -> None:
+    organisation = OrganisationFactory()
+    sitting, marked, _ = _marked_sitting(organisation)
+    _moderate(sitting, marked, awarded=True)
+
+    header = _text(
+        _header_of(
+            _page(_admin_client(organisation, logged_in_client), organisation, sitting)
+        )
+    )
+
+    assert "Moderated" in header
+    assert "System score 0/2" in header
+    assert "Score 1/2" in header
+
+
+def test_an_unmoderated_sitting_has_no_system_score_or_moderated_badge(
+    logged_in_client: Callable[[User], Client],
+) -> None:
+    organisation = OrganisationFactory()
+    sitting, _, _ = _marked_sitting(organisation)
+
+    header = _text(
+        _header_of(
+            _page(_admin_client(organisation, logged_in_client), organisation, sitting)
+        )
+    )
+
+    assert "Moderated" not in header
+    assert "System score" not in header
+
+
+def test_the_summary_lists_the_system_result_of_a_moderated_sitting_only(
+    logged_in_client: Callable[[User], Client],
+) -> None:
+    organisation = OrganisationFactory()
+    sitting, marked, _ = _marked_sitting(organisation)
+    client = _admin_client(organisation, logged_in_client)
+    before = _page(client, organisation, sitting)
+    _moderate(sitting, marked, awarded=True)
+
+    after = _page(client, organisation, sitting)
+
+    labels_before = [
+        _text(dt) for dt in before.cssselect("section[data-panel='summary'] dt")
+    ]
+    (panel,) = after.cssselect("section[data-panel='summary']")
+    values = dict(
+        zip(
+            [_text(dt) for dt in panel.cssselect("dt")],
+            [_text(dd) for dd in panel.cssselect("dd")],
+            strict=True,
+        )
+    )
+    assert "System result" not in labels_before
+    assert values["System result"] == "Failed"
+
+
+def test_each_question_carries_its_effective_and_its_system_verdict(
+    mock_site_context: object,
+) -> None:
+    organisation = OrganisationFactory()
+    sitting, marked, unmarked = _marked_sitting(organisation)
+    _moderate(sitting, marked, awarded=True)
+
+    marks = quiz_attempt_paper_context(sitting)["question_marks"]
+
+    assert isinstance(marks, dict)
+    assert (marks[marked.id].verdict, marks[marked.id].system_verdict) == (
+        "correct",
+        "incorrect",
+    )
+    assert marks[marked.id].mark_moderation is not None
+    assert (marks[unmarked.id].verdict, marks[unmarked.id].system_verdict) == (
+        "not_marked",
+        "not_marked",
+    )
+    assert marks[unmarked.id].mark_moderation is None
+
+
+def _verdict_lines(region: lxml.html.HtmlElement) -> dict[str, lxml.html.HtmlElement]:
+    return {
+        line.xpath("ancestor::div[starts-with(@id, 'question-')]")[0].get("id"): line
+        for line in region.cssselect("[data-testid='question-verdict']")
+    }
+
+
+def test_a_marked_question_offers_its_mark_details_to_a_moderator_and_never_an_unmarked_one(
+    logged_in_client: Callable[[User], Client],
+) -> None:
+    organisation = OrganisationFactory()
+    sitting, marked, unmarked = _marked_sitting(organisation)
+
+    lines = _verdict_lines(
+        _paper_region(
+            _moderator_client(organisation, logged_in_client), organisation, sitting
+        )
+    )
+
+    marked_buttons = lines[f"question-{marked.id}"].cssselect(
+        "a[aria-label^='Quick view']"
+    )
+    assert [b.get("aria-label") for b in marked_buttons] == [
+        "Quick view: Mark details for question 1"
+    ]
+    assert marked_buttons[0].get("href").endswith(f"#question-{marked.id}")
+    assert lines[f"question-{unmarked.id}"].cssselect("a") == []
+
+
+def test_a_viewer_who_cannot_moderate_sees_no_button_on_an_unmoderated_question(
+    logged_in_client: Callable[[User], Client],
+) -> None:
+    organisation = OrganisationFactory()
+    sitting, marked, _ = _marked_sitting(organisation)
+
+    lines = _verdict_lines(
+        _paper_region(
+            _holder_client(organisation, logged_in_client), organisation, sitting
+        )
+    )
+
+    assert lines[f"question-{marked.id}"].cssselect("a") == []
+
+
+def test_a_moderated_question_shows_its_badge_and_button_to_a_viewer_who_cannot_moderate(
+    logged_in_client: Callable[[User], Client],
+) -> None:
+    organisation = OrganisationFactory()
+    sitting, marked, _ = _marked_sitting(organisation)
+    _moderate(sitting, marked, awarded=True)
+
+    line = _verdict_lines(
+        _paper_region(
+            _holder_client(organisation, logged_in_client), organisation, sitting
+        )
+    )[f"question-{marked.id}"]
+
+    assert "Marked correct" in _text(line)
+    assert "Moderated" in _text(line)
+    assert len(line.cssselect("a[aria-label^='Quick view']")) == 1
+
+
+def test_a_moderation_alone_does_not_raise_the_outdated_note(
+    logged_in_client: Callable[[User], Client],
+) -> None:
+    organisation = OrganisationFactory()
+    sitting, marked, _ = _marked_sitting(organisation)
+    _moderate(sitting, marked, awarded=True)
+
+    text = _paper_text(
+        _holder_client(organisation, logged_in_client), organisation, sitting
+    )
+
+    assert "has changed since the attempt was marked" not in text
+
+
+def test_the_question_quick_view_shows_one_mark_when_unmoderated(
+    logged_in_client: Callable[[User], Client],
+) -> None:
+    organisation = OrganisationFactory()
+    sitting, marked, _ = _marked_sitting(organisation)
+
+    view = _question_quick_view(
+        _moderator_client(organisation, logged_in_client), organisation, sitting, marked
+    )
+
+    assert [_text(dt) for dt in view.cssselect("dt")] == ["Mark"]
+    assert _text(view.cssselect("dd")[0]) == "Marked incorrect"
+    assert "Marked question" in _text(view)
+    assert view.cssselect("[data-testid='mark-history-row']") == []
+
+
+def test_the_question_quick_view_shows_the_system_and_moderated_marks_and_the_history(
+    logged_in_client: Callable[[User], Client],
+) -> None:
+    organisation = OrganisationFactory()
+    sitting, marked, _ = _marked_sitting(organisation)
+    _moderate(sitting, marked, awarded=True, reason="First reason")
+    first = sitting.mark_moderations.get()
+    _moderate(
+        sitting,
+        marked,
+        awarded=False,
+        reason="Second reason",
+        expected_current_id=first.pk,
+    )
+
+    view = _question_quick_view(
+        _moderator_client(organisation, logged_in_client), organisation, sitting, marked
+    )
+
+    assert [_text(dt) for dt in view.cssselect("dt")] == [
+        "System mark",
+        "Moderated mark",
+    ]
+    rows = [_text(row) for row in view.cssselect("[data-testid='mark-history-row']")]
+    assert rows[0].startswith("Current: Set back to the system mark")
+    assert "Second reason" in rows[0]
+    assert rows[1].startswith("Superseded: Marked correct")
+    assert "First reason" in rows[1]
+
+
+def test_a_reason_is_escaped_in_the_question_quick_view(
+    logged_in_client: Callable[[User], Client],
+) -> None:
+    organisation = OrganisationFactory()
+    sitting, marked, _ = _marked_sitting(organisation)
+    _moderate(sitting, marked, awarded=True, reason="<script>alert(1)</script>")
+
+    view = _question_quick_view(
+        _moderator_client(organisation, logged_in_client), organisation, sitting, marked
+    )
+
+    assert view.cssselect("script") == []
+    assert "<script>alert(1)</script>" in _text(view)
+
+
+def test_the_question_quick_view_withholds_everything_without_question_detail(
+    logged_in_client: Callable[[User], Client],
+) -> None:
+    organisation = OrganisationFactory()
+    sitting, marked, _ = _marked_sitting(organisation)
+    _moderate(sitting, marked, awarded=True, reason="Secret reason")
+
+    view = _question_quick_view(
+        _admin_client(organisation, logged_in_client), organisation, sitting, marked
+    )
+
+    assert _text(view) == QUESTION_DETAIL_HIDDEN_NOTE
+
+
+@pytest.mark.parametrize(
+    "question", ["not-a-uuid", "00000000-0000-0000-0000-000000000000"]
+)
+def test_an_unknown_question_is_a_404_on_the_question_quick_view(
+    logged_in_client: Callable[[User], Client], question: str
+) -> None:
+    organisation = OrganisationFactory()
+    sitting, _, _ = _marked_sitting(organisation)
+
+    response = _moderator_client(organisation, logged_in_client).get(
+        _quick_view_url(organisation.slug, f"quiz-attempts/{sitting.pk}"),
+        {"question": question},
+        HTTP_HX_REQUEST="true",
+    )
+
+    assert response.status_code == 404
+
+
+def test_a_question_of_another_sitting_is_a_404_on_the_question_quick_view(
+    logged_in_client: Callable[[User], Client],
+) -> None:
+    organisation = OrganisationFactory()
+    sitting, _, _ = _marked_sitting(organisation)
+    _, foreign, _ = _marked_sitting(organisation)
+
+    response = _moderator_client(organisation, logged_in_client).get(
+        _quick_view_url(organisation.slug, f"quiz-attempts/{sitting.pk}"),
+        {"question": str(foreign.id)},
+        HTTP_HX_REQUEST="true",
+    )
+
+    assert response.status_code == 404
+
+
+def test_a_sitting_the_viewer_cannot_open_is_a_404_on_the_question_quick_view(
+    logged_in_client: Callable[[User], Client],
+) -> None:
+    organisation = OrganisationFactory()
+    sitting, marked, _ = _marked_sitting(OrganisationFactory())
+
+    response = _moderator_client(organisation, logged_in_client).get(
+        _quick_view_url(organisation.slug, f"quiz-attempts/{sitting.pk}"),
+        {"question": str(marked.id)},
+        HTTP_HX_REQUEST="true",
+    )
+
+    assert response.status_code == 404

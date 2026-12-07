@@ -27,6 +27,7 @@ from freedom_ls.form_engine.models import (
     FormProgress,
     FormQuestion,
     FormStrategy,
+    quiz_percentage_of,
 )
 from freedom_ls.learner_management.models import (
     Cohort,
@@ -394,30 +395,60 @@ def _completed_items(
     return completed
 
 
-def score_attempt(
-    fp: FormProgress, form: Form
-) -> tuple[int | None, int | None, int | None, bool | None]:
-    """One sitting's score, max score, percentage and verdict.
+@dataclasses.dataclass(frozen=True)
+class ScoreSummary:
+    score: int | None
+    max_score: int | None
+    percentage: int | None
+    passed: bool | None
 
-    quiz_percentage() raises on anything it cannot read a percentage out of,
-    passed() raises when quiz_pass_percentage is unset, and
-    quiz_pass_percentage is genuinely nullable. One implementation, so a
-    sitting reads the same in the attempts table as in the summary cell.
+
+@dataclasses.dataclass(frozen=True)
+class AttemptScore:
+    """One sitting's effective result, the system result it started from, and
+    whether a mark moderation separates the two."""
+
+    effective: ScoreSummary
+    system: ScoreSummary
+    moderated: bool
+
+
+def _score_summary(pair: Mapping[str, int] | None, form: Form) -> ScoreSummary:
+    """A `{"score", "max_score"}` pair's figures and verdict.
+
+    quiz_percentage_of() raises on anything it cannot read a percentage out of,
+    and quiz_pass_percentage is genuinely nullable, so each is guarded here
+    once for both sides.
     """
-    score: int | None = None
-    max_score: int | None = None
-    percentage: int | None = None
-    passed: bool | None = None
-    effective = fp.effective_scores()
-    if fp.completed_time and effective:
-        try:
-            score = effective.get("score")
-            max_score = effective.get("max_score")
-            percentage = fp.quiz_percentage()
-            passed = fp.passed() if form.quiz_pass_percentage is not None else None
-        except ValueError:
-            percentage = passed = None
-    return score, max_score, percentage, passed
+    if not pair:
+        return ScoreSummary(None, None, None, None)
+    score = pair.get("score")
+    max_score = pair.get("max_score")
+    try:
+        if form.strategy != FormStrategy.QUIZ:
+            raise ValueError("Only a quiz has a percentage")
+        percentage = quiz_percentage_of(pair)
+    except ValueError:
+        return ScoreSummary(score, max_score, None, None)
+    pass_percentage = form.quiz_pass_percentage
+    passed = None if pass_percentage is None else percentage >= pass_percentage
+    return ScoreSummary(score, max_score, percentage, passed)
+
+
+def score_attempt(fp: FormProgress, form: Form) -> AttemptScore:
+    """One sitting's effective and system score, percentage and verdict.
+
+    One implementation, so a sitting reads the same in the attempts table as
+    in the summary cell. A sitting that is not completed scores nothing.
+    """
+    if not fp.completed_time:
+        empty = ScoreSummary(None, None, None, None)
+        return AttemptScore(effective=empty, system=empty, moderated=False)
+    return AttemptScore(
+        effective=_score_summary(fp.effective_scores(), form),
+        system=_score_summary(fp.scores, form),
+        moderated=fp.is_moderated,
+    )
 
 
 def _attempt_status(
@@ -486,16 +517,16 @@ def _quiz_result_for(
         completed_at = attempt_row.completed_time
         if completed_at is None:
             continue
-        score, max_score, percentage, passed = score_attempt(attempt_row, form)
+        effective = score_attempt(attempt_row, form).effective
         attempts.append(
             QuizAttempt(
                 form_progress_id=attempt_row.pk,
                 attempt_number=numbers[attempt_row.pk],
                 completed_at=completed_at,
-                score=score,
-                max_score=max_score,
-                percentage=percentage,
-                passed=passed,
+                score=effective.score,
+                max_score=effective.max_score,
+                percentage=effective.percentage,
+                passed=effective.passed,
                 completion_reason=attempt_row.get_completion_reason_display(),
                 disturbance_kind=(
                     attempt_row.get_disturbance_kind_display()
@@ -509,14 +540,14 @@ def _quiz_result_for(
     # Safe to index rather than .get(): the attempt list above was non-empty,
     # and every completed sitting also set a latest row for the same key.
     fp = forms.latest_by_learner_form[key]
-    latest_score, latest_max_score, percentage, passed = score_attempt(fp, form)
+    latest = score_attempt(fp, form).effective
     return QuizResult(
         form_id=form.id,
         title=form.title,
-        latest_score=latest_score,
-        latest_max_score=latest_max_score,
-        latest_percentage=percentage,
-        passed=passed,
+        latest_score=latest.score,
+        latest_max_score=latest.max_score,
+        latest_percentage=latest.percentage,
+        passed=latest.passed,
         attempt_count=len(attempts),
         completed_at=fp.completed_time,
         pass_percentage=form.quiz_pass_percentage,

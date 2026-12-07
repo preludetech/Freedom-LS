@@ -14,11 +14,18 @@ from uuid import UUID
 from panel_framework.lazy_panels import LazyBodyPanel
 from panel_framework.panels import InstanceDetailsPanel, PanelStack
 from panel_framework.quick_view import QuickView
-from panel_framework.views import HeaderStat, InstanceView, ListViewConfig
+from panel_framework.views import (
+    HeaderStat,
+    InstanceView,
+    ListViewConfig,
+    StatusBadge,
+)
 
 from django.db.models import F, Model, prefetch_related_objects
-from django.http import HttpRequest
+from django.http import Http404, HttpRequest
 from django.utils import timezone
+from django.utils.dateformat import format as format_date
+from django.utils.timezone import localtime
 
 from freedom_ls.accounts.models import User
 from freedom_ls.content_engine.models import ContentCollectionItem, Course
@@ -50,11 +57,20 @@ from freedom_ls.form_engine.models import (
     FormProgress,
     FormQuestion,
     FormStrategy,
+    MarkModeration,
     QuestionAnswer,
 )
 from freedom_ls.form_engine.queries import format_quiz_time_limit, stored_score_outdated
-from freedom_ls.form_engine.scoring import QuestionVerdict, question_system_verdict
-from freedom_ls.learner_management.capabilities import record_question_view
+from freedom_ls.form_engine.scoring import (
+    QuestionVerdict,
+    effective_mark,
+    question_system_verdict,
+)
+from freedom_ls.learner_management.capabilities import (
+    can_moderate_quiz_marks,
+    can_view_course_questions,
+    record_question_view,
+)
 from freedom_ls.learner_management.models import Learner
 from freedom_ls.learner_management.queries import learners_visible_to
 from freedom_ls.learner_progress.attempt_numbers import attempt_number_of
@@ -72,10 +88,12 @@ __all__ = [
     "QuizAttemptFacts",
     "QuizAttemptInstanceView",
     "QuizAttemptPaperPanel",
+    "QuizAttemptQuestionQuickView",
     "QuizAttemptQuickView",
     "QuizAttemptResult",
     "QuizAttemptStack",
     "QuizAttemptSummaryPanel",
+    "can_moderate_sitting",
     "openable_sitting_ids",
     "quiz_attempt_facts",
     "quiz_attempt_paper_context",
@@ -189,6 +207,9 @@ def quiz_attempt_facts(sitting: FormProgress) -> QuizAttemptFacts:
     return facts
 
 
+MODERATED_BADGE = StatusBadge("info", "Moderated")
+
+
 @dataclass(frozen=True)
 class QuizAttemptResult:
     score: int | None
@@ -196,18 +217,36 @@ class QuizAttemptResult:
     percentage: int | None
     passed: bool | None
     pass_percentage: int | None
+    moderated: bool
+    system_score: int | None
+    system_max_score: int | None
+    system_passed: bool | None
 
 
 def quiz_attempt_result(sitting: FormProgress) -> QuizAttemptResult:
-    """The stored score and the verdict against the quiz's current pass mark."""
-    score, max_score, percentage, passed = score_attempt(sitting, sitting.form)
+    """The effective score and the verdict against the quiz's current pass
+    mark, with the system score beside it when a mark moderation separates
+    the two."""
+    attempt_score = score_attempt(sitting, sitting.form)
     return QuizAttemptResult(
-        score=score,
-        max_score=max_score,
-        percentage=percentage,
-        passed=passed,
+        score=attempt_score.effective.score,
+        max_score=attempt_score.effective.max_score,
+        percentage=attempt_score.effective.percentage,
+        passed=attempt_score.effective.passed,
         pass_percentage=sitting.form.quiz_pass_percentage,
+        moderated=attempt_score.moderated,
+        system_score=attempt_score.system.score,
+        system_max_score=attempt_score.system.max_score,
+        system_passed=attempt_score.system.passed,
     )
+
+
+def _verdict_text(passed: bool | None, pass_percentage: int | None) -> str:
+    if pass_percentage is None:
+        return "No pass mark"
+    if passed is None:
+        return "Not scored"
+    return "Passed" if passed else "Failed"
 
 
 class QuizAttemptSummaryPanel(InstanceDetailsPanel):
@@ -250,6 +289,14 @@ class QuizAttemptSummaryPanel(InstanceDetailsPanel):
                 "No pass mark" if pass_percentage is None else f"{pass_percentage}%",
             )
         )
+        result = quiz_attempt_result(sitting)
+        if result.moderated:
+            rows.append(
+                self.detail_row(
+                    "System result",
+                    _verdict_text(result.system_passed, pass_percentage),
+                )
+            )
         rows.extend(self._attempt_status_rows(sitting))
         return rows
 
@@ -279,21 +326,30 @@ class QuizAttemptSummaryPanel(InstanceDetailsPanel):
 
 @dataclass(frozen=True)
 class QuestionMark:
+    """How one question is marked: `verdict` is the effective mark,
+    `system_verdict` the system's, and `mark_moderation` the current change
+    between them, if any."""
+
     verdict: QuestionVerdict
+    system_verdict: QuestionVerdict
     answered: bool
+    mark_moderation: MarkModeration | None
 
 
 def _mark(
     question: FormQuestion,
     answers: Mapping[UUID, QuestionAnswer],
     path: SittingPath,
+    moderations: Mapping[UUID, MarkModeration],
 ) -> QuestionMark:
     """How the sitting's answer to `question` is marked today, and whether
     there is an answer at all. Reads only the prefetched answers and options.
 
     Judged against the options the recomputed score uses, so the mark agrees
     with what `stored_score_outdated` compares against: an option added since
-    the sitting counts, and a retired option it was never served does not."""
+    the sitting counts, and a retired option it was never served does not.
+    A question the system does not mark stays unmarked whatever a stale mark
+    moderation says."""
     answer = answers.get(question.id)
     selected_ids = (
         {option.id for option in answer.selected_options.all()} if answer else set()
@@ -301,13 +357,49 @@ def _mark(
     answered = answer is not None and bool(
         selected_ids or answer.text_answer or hasattr(answer, "answer_file")
     )
-    verdict = question_system_verdict(question, answers, path)
-    return QuestionMark(verdict=verdict, answered=answered)
+    system_verdict = question_system_verdict(question, answers, path)
+    current = moderations.get(question.id)
+    verdict = system_verdict
+    if system_verdict != "not_marked":
+        verdict = (
+            "correct"
+            if effective_mark(system_verdict == "correct", current)
+            else "incorrect"
+        )
+    return QuestionMark(
+        verdict=verdict,
+        system_verdict=system_verdict,
+        answered=answered,
+        mark_moderation=current,
+    )
 
 
-def quiz_attempt_paper_context(sitting: FormProgress) -> dict[str, object]:
-    """Every page of the sitting's path with its children, the learner's
-    answers and a mark per question.
+def can_moderate_sitting(
+    request: HttpRequest, sitting: FormProgress, learner: Learner
+) -> bool:
+    """Whether the viewer may change marks on `sitting`: it is a completed
+    quiz sitting that is not the viewer's own, and they may both moderate
+    quiz marks and see question detail in the learner's organisation."""
+    user = request.user
+    return (
+        sitting.completed_time is not None
+        and sitting.form.strategy == FormStrategy.QUIZ
+        and learner.user_id != user.pk
+        and can_moderate_quiz_marks(user, learner.organisation)
+        and can_view_course_questions(user, learner.organisation)
+    )
+
+
+@dataclass(frozen=True)
+class SittingMarks:
+    answers: Mapping[UUID, QuestionAnswer]
+    path: SittingPath
+    moderations: Mapping[UUID, MarkModeration]
+    marks: Mapping[UUID, QuestionMark]
+
+
+def _sitting_marks(sitting: FormProgress) -> SittingMarks:
+    """The sitting's served path, answers and a mark per question.
 
     The path is the only source of pages, children, option order and
     numbering, so the review stays right when what a path holds changes.
@@ -318,6 +410,26 @@ def quiz_attempt_paper_context(sitting: FormProgress) -> dict[str, object]:
     answers = answers_by_question(sitting)
     prefetch_related_objects(list(answers.values()), "answer_file")
     path = sitting_path(sitting, answers)
+    moderations = sitting.current_mark_moderations()
+    return SittingMarks(
+        answers=answers,
+        path=path,
+        moderations=moderations,
+        marks={q.id: _mark(q, answers, path, moderations) for q in path.questions()},
+    )
+
+
+def quiz_attempt_paper_context(
+    sitting: FormProgress, *, can_moderate: bool = False
+) -> dict[str, object]:
+    """Every page of the sitting's path with its children, the learner's
+    answers and a mark per question.
+
+    `can_moderate` says whether the viewer may change marks, which decides
+    whether a question with nothing moderated yet offers its mark details.
+    """
+    loaded = _sitting_marks(sitting)
+    answers, path = loaded.answers, loaded.path
     return {
         "paper_pages": [
             {
@@ -332,7 +444,13 @@ def quiz_attempt_paper_context(sitting: FormProgress) -> dict[str, object]:
         "question_positions": path.question_positions(),
         "existing_answers": answers,
         "show_answer_key": True,
-        "question_marks": {q.id: _mark(q, answers, path) for q in path.questions()},
+        "question_marks": loaded.marks,
+        "can_moderate": can_moderate,
+        "moderated_badge": MODERATED_BADGE,
+        "sitting_url": interface_path(
+            quiz_attempt_facts(sitting).learner.organisation,
+            f"quiz-attempts/{sitting.pk}",
+        ),
         # Marks read every current option, so an option added since the
         # sitting is listed too, or a changed mark would have no visible cause.
         "options_added_since": {
@@ -379,7 +497,9 @@ class QuizAttemptPaperPanel(LazyBodyPanel):
                 "forms": [{"id": str(sitting.form.pk), "title": sitting.form.title}],
             },
         )
-        return quiz_attempt_paper_context(sitting)
+        return quiz_attempt_paper_context(
+            sitting, can_moderate=can_moderate_sitting(self.request, sitting, learner)
+        )
 
 
 class QuizAttemptStack(PanelStack):
@@ -400,6 +520,9 @@ class QuizAttemptInstanceView(InstanceView):
         shared_by = self.facts.course.shared_by(learner.organisation)
         return f"{subtitle} · Shared by {shared_by}" if shared_by else subtitle
 
+    def get_status_badge(self) -> StatusBadge | None:
+        return MODERATED_BADGE if self.facts.sitting.is_moderated else None
+
     def get_stats(self) -> list[HeaderStat]:
         result = quiz_attempt_result(self.facts.sitting)
         stats: list[HeaderStat] = []
@@ -407,13 +530,19 @@ class QuizAttemptInstanceView(InstanceView):
             stats.append(HeaderStat("Score", f"{result.score}/{result.max_score}"))
         if result.percentage is not None:
             stats.append(HeaderStat("Percentage", f"{result.percentage}%"))
-        if result.pass_percentage is None:
-            verdict = "No pass mark"
-        elif result.passed is None:
-            verdict = "Not scored"
-        else:
-            verdict = "Passed" if result.passed else "Failed"
-        stats.append(HeaderStat("Result", verdict))
+        stats.append(
+            HeaderStat("Result", _verdict_text(result.passed, result.pass_percentage))
+        )
+        if (
+            result.moderated
+            and result.system_score is not None
+            and result.system_max_score is not None
+        ):
+            stats.append(
+                HeaderStat(
+                    "System score", f"{result.system_score}/{result.system_max_score}"
+                )
+            )
         return stats
 
 
@@ -421,6 +550,13 @@ class QuizAttemptQuickView(QuickView):
     """The attempt's result at a glance. The header's "Open full page" icon is its one link to the review."""
 
     template_name = "educator_interface/quick_views/quiz_attempt.html"
+
+    def __new__(cls, request: HttpRequest, instance: Model) -> QuizAttemptQuickView:
+        """A request that names a `question` gets that question's quick view,
+        so each class keeps one template and one job."""
+        if cls is QuizAttemptQuickView and "question" in request.GET:
+            return super().__new__(QuizAttemptQuestionQuickView)
+        return super().__new__(cls)
 
     def get_title(self) -> str:
         return QuizAttemptConfig.get_instance_label(self.instance)
@@ -433,6 +569,73 @@ class QuizAttemptQuickView(QuickView):
     def get_context_data(self) -> dict[str, object]:
         sitting = cast(FormProgress, self.instance)
         return {"sitting": sitting, "result": quiz_attempt_result(sitting)}
+
+
+def _history_rows(history: Sequence[MarkModeration]) -> list[dict[str, object]]:
+    """The question's mark moderations, newest first: the first is current,
+    the rest superseded."""
+    return [
+        {
+            "status": "Current" if index == 0 else "Superseded",
+            "outcome": "Marked correct" if moderation.awarded else "Marked incorrect",
+            "set_back": moderation.awarded == moderation.system_mark,
+            "moderator_label": moderation.moderator_label,
+            "reason": moderation.reason,
+            "when": format_date(localtime(moderation.created_at), "j M Y, H:i"),
+        }
+        for index, moderation in enumerate(history)
+    ]
+
+
+class QuizAttemptQuestionQuickView(QuizAttemptQuickView):
+    """One question of the sitting: the system mark, the moderated mark and the
+    history of changes. Served by the attempt's quick view URL with the
+    question's id as `question`."""
+
+    template_name = "educator_interface/quick_views/quiz_attempt_question.html"
+
+    def _withheld_note(self) -> str:
+        sitting = cast(FormProgress, self.instance)
+        return question_detail_withheld_note(
+            self.request, quiz_attempt_facts(sitting).learner.organisation
+        )
+
+    def _resolve(self) -> tuple[SittingMarks, FormQuestion]:
+        cached = self.__dict__.get("_resolved")
+        if cached is not None:
+            return cast("tuple[SittingMarks, FormQuestion]", cached)
+        loaded = _sitting_marks(cast(FormProgress, self.instance))
+        asked = self.request.GET.get("question", "")
+        question = next(
+            (q for q in loaded.path.questions() if str(q.id) == asked), None
+        )
+        if question is None:
+            raise Http404("This sitting has no such question")
+        self.__dict__["_resolved"] = (loaded, question)
+        return loaded, question
+
+    def get_title(self) -> str:
+        if self._withheld_note():
+            return "Question"
+        loaded, question = self._resolve()
+        return f"Question {loaded.path.question_positions()[question.id]}"
+
+    def get_context_data(self) -> dict[str, object]:
+        note = self._withheld_note()
+        if note:
+            return {"question_detail_note": note}
+        sitting = cast(FormProgress, self.instance)
+        loaded, question = self._resolve()
+        mark = loaded.marks[question.id]
+        history = list(
+            sitting.mark_moderations.filter(question=question).order_by("-created_at")
+        )
+        return {
+            "question": question,
+            "mark": mark,
+            "history": _history_rows(history),
+            "moderated_badge": MODERATED_BADGE,
+        }
 
 
 class QuizAttemptConfig(OrganisationSectionConfig, ListViewConfig):

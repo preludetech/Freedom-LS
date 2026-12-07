@@ -30,8 +30,10 @@ paper when it may not render), otherwise quiz_attempt_paper_context().
                         {% for child in entry.page_children %}
                             {% if child.content_type == "FORM_QUESTION" %}
                                 {% with question=child %}
-                                    {% include "form_engine/answers/question.html" %}
-                                    {% include "educator_interface/partials/quiz_attempt_verdict.html" %}
+                                    <div id="question-{{ question.id }}" class="flex flex-col gap-6">
+                                        {% include "form_engine/answers/question.html" %}
+                                        {% include "educator_interface/partials/quiz_attempt_verdict.html" %}
+                                    </div>
                                 {% endwith %}
                             {% elif child.content_type == "FORM_CONTENT" %}
                                 <c-markdown-container width="full">

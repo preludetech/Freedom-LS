@@ -327,7 +327,9 @@ def stored_score_outdated(
     compared too: a quiz that gained or lost a question shows a stale
     percentage the score alone cannot catch. A served item missing from
     the form shrinks the recomputed score although marking is unchanged,
-    so such a sitting is never reported as outdated.
+    so such a sitting is never reported as outdated. A moderated sitting's
+    moderated pair is compared too, so a mark moderation alone never raises
+    the note: only a change in the questions does.
     """
     if form_progress.form.strategy != FormStrategy.QUIZ or not form_progress.scores:
         return False
@@ -337,6 +339,16 @@ def stored_score_outdated(
     if path is not None and path.has_missing_served_items:
         return False
     current = form_progress.compute_quiz_scores(path, answers)
-    return any(
-        form_progress.scores.get(key) != current[key] for key in ("score", "max_score")
+    if _pair_differs(form_progress.scores, current):
+        return True
+    moderated = form_progress.moderated_scores
+    if moderated is None:
+        return False
+    return _pair_differs(
+        moderated,
+        form_progress.compute_quiz_scores(path, answers, apply_moderation=True),
     )
+
+
+def _pair_differs(stored: Mapping[str, int], current: Mapping[str, int]) -> bool:
+    return any(stored.get(key) != current[key] for key in ("score", "max_score"))

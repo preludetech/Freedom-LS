@@ -997,6 +997,30 @@ def test_compute_quiz_scores_counts_the_rightly_answered_questions(
 
 
 @pytest.mark.django_db
+def test_compute_quiz_scores_applies_the_current_mark_moderations_on_request(
+    mock_site_context: Site,
+) -> None:
+    progress = _quiz_with_questions(question_count=3, answered_rightly=2)
+    answered_rightly = {
+        answer.question_id
+        for answer in progress.answers.all()
+        if answer.selected_options.filter(correct=True).exists()
+    }
+    (wrong,) = progress.form.pages.get().questions.exclude(pk__in=answered_rightly)
+    MarkModerationFactory(
+        form_progress=progress, question=wrong, awarded=True, system_mark=False
+    )
+
+    default = progress.compute_quiz_scores()
+    moderated = progress.compute_quiz_scores(apply_moderation=True)
+
+    assert (default, moderated) == (
+        {"score": 2, "max_score": 3},
+        {"score": 3, "max_score": 3},
+    )
+
+
+@pytest.mark.django_db
 def test_compute_quiz_scores_reads_the_answers_it_is_given(
     mock_site_context: Site,
 ) -> None:

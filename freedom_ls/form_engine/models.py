@@ -50,7 +50,7 @@ from .enums import (
 )
 from .live_tree import live_pages
 from .phone_numbers import e164_phone_answer
-from .scoring import is_quiz_answer_correct
+from .scoring import is_quiz_answer_correct, moderated_scores_for
 from .signals import form_attempt_completed
 from .submissions import (
     has_submitted_answer,
@@ -1419,6 +1419,8 @@ class FormProgress(SiteAwareModel):
         self,
         path: SittingPath | None = None,
         answers: Mapping[UUID, QuestionAnswer] | None = None,
+        *,
+        apply_moderation: bool = False,
     ) -> dict[str, int]:
         """Score this attempt against the current marking rules, storing nothing.
 
@@ -1429,7 +1431,8 @@ class FormProgress(SiteAwareModel):
         `path` is read only when the sitting has a served paper; pass one the
         caller already built to save rebuilding it. `answers` maps question id to
         the sitting's answer with selected options loaded; it is read once when
-        not given.
+        not given. With `apply_moderation`, the pair is adjusted by each
+        question's current mark moderation, as `moderated_scores` is.
         """
         if answers is None:
             # Local import: conditions imports this module.
@@ -1454,7 +1457,12 @@ class FormProgress(SiteAwareModel):
             ):
                 score += 1
 
-        return {"score": score, "max_score": max_score}
+        scores = {"score": score, "max_score": max_score}
+        if apply_moderation:
+            return moderated_scores_for(
+                scores, self.current_mark_moderations().values()
+            )
+        return scores
 
     def score_quiz(self, path: SittingPath | None = None) -> None:
         """
