@@ -24,11 +24,11 @@ Checklist for taking this spec from idea to merged PR. Commands tick their own i
 
 ## 4. Documentation and pull request
 
-- [ ] (cmd) Run `/sdd:document` to run the project's documentation hooks
-- [ ] (cmd) In `docs/app_conventions.md`, rewrite "Three pre-commit and CI hooks enforce them": `lint-imports` still runs in pre-commit and CI, while `app-map-fresh` and `test-mirroring` now run only on demand through the ds plugin (`/ds:app_map`, `check_test_mirroring.py`) (spec section "Requirements › FLS")
-- [ ] (cmd) In `claude_plugins/fls-dev/skills/testing/SKILL.md`, update the CI paragraph: test jobs run plain `uv run pytest` with `scripts/run_record.py` writing the group reports, `test-verdict` no longer checks the partition, and `check_test_partition.py` is an on-demand tool (spec section "Requirements › FLS")
-- [ ] (cmd) In control_plane_plugins `README.md`, say how to run its tests (`uv sync`, `uv run pytest`, `uv run playwright install chromium` then `uv run pytest -m playwright`), and that FLS and First-Class-LMS load the checkout in place through `--plugin-dir`, so an edit needs `/reload-plugins` and no `version` bump; commit and push on control_plane_plugins `main` (spec section "Documentation and downstream")
-- [ ] (cmd) In `spec_dd/1. next/roadmap.md`, make the bullets for `educator-interface-helptext-and-plugin-hygene-2` and `-4` say `move-generic-plugins-to-control-plane` delivers the control-plane plugin loading and the `plugin-base` location they assume (spec section "Documentation and downstream")
+- [x] (cmd) Run `/sdd:document` to run the project's documentation hooks
+- [x] (cmd) In `docs/app_conventions.md`, rewrite "Three pre-commit and CI hooks enforce them": `lint-imports` still runs in pre-commit and CI, while `app-map-fresh` and `test-mirroring` now run only on demand through the ds plugin (`/ds:app_map`, `check_test_mirroring.py`) (spec section "Requirements › FLS")
+- [x] (cmd) In `claude_plugins/fls-dev/skills/testing/SKILL.md`, update the CI paragraph: test jobs run plain `uv run pytest` with `scripts/run_record.py` writing the group reports, `test-verdict` no longer checks the partition, and `check_test_partition.py` is an on-demand tool (spec section "Requirements › FLS")
+- [x] (cmd) In control_plane_plugins `README.md`, say how to run its tests (`uv sync`, `uv run pytest`, `uv run playwright install chromium` then `uv run pytest -m playwright`), and that FLS and First-Class-LMS load the checkout in place through `--plugin-dir`, so an edit needs `/reload-plugins` and no `version` bump; commit and push on control_plane_plugins `main` (spec section "Documentation and downstream")
+- [x] (cmd) In `spec_dd/1. next/roadmap.md`, make the bullets for `educator-interface-helptext-and-plugin-hygene-2` and `-4` say `move-generic-plugins-to-control-plane` delivers the control-plane plugin loading and the `plugin-base` location they assume (spec section "Documentation and downstream")
 - [ ] (cmd) Run `/sdd:make_pr_quickly` to open the pull request
 - [ ] (user) Before finishing: port any FLS `main` commit that touched `claude_plugins/{django-stack,sdd,productivity,plugin-base}/` after the graft into control_plane_plugins `main` (`git format-patch --stdout --relative=claude_plugins/<dir>` piped to `git am --directory=plugins/<dir>`), keeping the directories deleted in FLS
 
