@@ -3,8 +3,9 @@ Required context: data (CohortReportData), theme_tokens (str), font_css (str),
 print_css (str), site_logo_url (str|None), site_logo_on_dark_url (str|None).
 
 This is the document shell only — doctype, head, the page furniture every page
-shares, and one {% include %} per section in reading order. No loop, no
-{% if %}, no markup belonging to a section: adding, removing or reordering a
+shares, and one {% include %} per section in reading order. No loop and no markup
+belonging to a section; the one condition gates the moderation record, which
+only a report holding a mark moderation carries: adding, removing or reordering a
 section is an edit to this file alone, and changing what a section says never
 touches it.
 
@@ -76,5 +77,8 @@ primary colour, and it is the reversed mark's only consumer.{% endcomment %}
 {% include "reports/partials/contents.html" with data=data only %}
 {% include "reports/partials/summary_tables.html" with courses=data.courses only %}
 {% include "reports/partials/learner_details.html" with learners=data.learners only %}
+{% if data.mark_moderation_records %}
+{% include "reports/partials/mark_moderation_record.html" with records=data.mark_moderation_records only %}
+{% endif %}
 </body>
 </html>

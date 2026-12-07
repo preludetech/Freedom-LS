@@ -409,6 +409,22 @@ class OrganisationBrand:
 
 
 @dataclasses.dataclass(frozen=True)
+class MarkModerationRecord:
+    """One question's current mark moderation, as the PDF's record prints it."""
+
+    learner_name: str
+    quiz_title: str
+    attempt_number: int
+    question_number: int
+    # True is one point, False none.
+    system_mark: bool
+    moderated_mark: bool
+    moderator_label: str
+    moderated_at: datetime
+    reason: str
+
+
+@dataclasses.dataclass(frozen=True)
 class CohortReportData:
     cohort_name: str
     # The same name at the length the footer identity line's second line can
@@ -434,6 +450,8 @@ class CohortReportData:
     median_completion: int
     not_started_count: int
     complete_count: int
+    # Only the PDF prints these, so the screen gather leaves it empty.
+    mark_moderation_records: tuple[MarkModerationRecord, ...] = ()
 
 
 @dataclasses.dataclass(frozen=True)

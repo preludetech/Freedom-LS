@@ -1068,3 +1068,45 @@ h3.learner-heading {
   color: var(--color-muted);
   margin-left: 3pt;
 }
+
+/* ==== mark_moderation_record.html ==== */
+/* The learner running header is inherited from the bare `@page` rule and holds
+   the last learner's name, so it is cleared here: no learner owns this page. */
+@page moderation-record {
+  @top-right {
+    content: none;
+  }
+}
+.moderation-record {
+  page: moderation-record;
+  break-before: page;
+}
+/* Fixed widths: nine columns in portrait, so the reason takes what the rest
+   leave and wraps rather than widening the table past the page. */
+.moderation-record .moderation-table {
+  table-layout: fixed;
+  font-size: 7.4pt;
+}
+.moderation-record .col-mod-learner {
+  width: 20mm;
+}
+.moderation-record .col-mod-quiz {
+  width: 20mm;
+}
+.moderation-record .col-mod-attempt,
+.moderation-record .col-mod-question {
+  width: 13mm;
+}
+.moderation-record .col-mod-mark {
+  width: 15mm;
+}
+.moderation-record .col-mod-moderator {
+  width: 20mm;
+}
+.moderation-record .col-mod-date {
+  width: 18mm;
+}
+.moderation-record td {
+  overflow-wrap: anywhere;
+  vertical-align: top;
+}

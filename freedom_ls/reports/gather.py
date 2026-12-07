@@ -27,6 +27,7 @@ from freedom_ls.form_engine.models import (
     FormProgress,
     FormQuestion,
     FormStrategy,
+    MarkModeration,
     quiz_percentage_of,
 )
 from freedom_ls.learner_management.models import (
@@ -60,14 +61,15 @@ from freedom_ls.reports.indexes import (
     SatQuestions,
     _registration_filter,
     _registration_ids,
+    awarded_by_pair,
     build_course_catalogue,
     build_question_index,
     build_sat_questions,
     index_distractors,
     load_cohort,
+    load_current_mark_moderations,
     load_distractor_rows,
     load_first_attempt_ids,
-    load_mark_moderations_by_pair,
     load_organisation_logo_data_uri,
     load_progress_index,
     load_quiz_questions,
@@ -94,6 +96,7 @@ from freedom_ls.reports.report_data import (
     LearnerDetail,
     LearnerRow,
     LearnerSummary,
+    MarkModerationRecord,
     OrganisationBrand,
     QuizAttempt,
     QuizColumn,
@@ -126,6 +129,7 @@ __all__ = [
     "LearnerDetail",
     "LearnerRow",
     "LearnerSummary",
+    "MarkModerationRecord",
     "OrganisationBrand",
     "QuizAttempt",
     "QuizColumn",
@@ -1004,6 +1008,58 @@ def build_progress_data(
     )
 
 
+def build_mark_moderation_records(
+    moderations: list[MarkModeration],
+    roster: CohortRoster,
+    catalogue: CourseCatalogue,
+    forms: FormProgressIndex,
+    questions: QuestionIndex,
+) -> tuple[MarkModerationRecord, ...]:
+    """One record per current mark moderation of a sitting in the report, ordered
+    by learner, quiz, attempt and question number.
+
+    A sitting whose learner is no longer on the roster has no row in the report,
+    so its mark moderation has none either.
+    """
+    numbers_by_pair = {
+        key: attempt_numbers([row.pk for row in rows])
+        for key, rows in forms.completed_attempts_by_learner_form.items()
+    }
+    keyed: list[tuple[tuple[tuple[str, str], str, int, int], MarkModerationRecord]] = []
+    for moderation in moderations:
+        learner_id, form_id = forms.learner_form_by_attempt_id[
+            moderation.form_progress_id
+        ]
+        learner = roster.learners_by_id.get(learner_id)
+        if learner is None:
+            continue
+        record = MarkModerationRecord(
+            learner_name=learner.display_name,
+            quiz_title=catalogue.forms_by_id[form_id].title,
+            attempt_number=numbers_by_pair[(learner_id, form_id)][
+                moderation.form_progress_id
+            ],
+            question_number=questions.number_by_id[moderation.question_id],
+            system_mark=moderation.system_mark,
+            moderated_mark=moderation.awarded,
+            moderator_label=moderation.moderator_label,
+            moderated_at=moderation.created_at,
+            reason=moderation.reason,
+        )
+        keyed.append(
+            (
+                (
+                    roster.sort_key_by_id[learner_id],
+                    record.quiz_title,
+                    record.attempt_number,
+                    record.question_number,
+                ),
+                record,
+            )
+        )
+    return tuple(record for _key, record in sorted(keyed, key=lambda pair: pair[0]))
+
+
 def gather_cohort_report_data(
     cohort_id: str,
     site_id: int,
@@ -1035,13 +1091,16 @@ def gather_cohort_report_data(
     questions = build_question_index(
         *load_quiz_questions(site_id, catalogue.quiz_form_ids)
     )
+    mark_moderations = load_current_mark_moderations(
+        site_id, progress.forms.completed_attempt_ids
+    )
     sat = build_sat_questions(
         questions,
         progress.forms,
         load_selected_options_by_pair(
             site_id, progress.forms.completed_attempt_ids, questions.question_ids
         ),
-        load_mark_moderations_by_pair(site_id, progress.forms.completed_attempt_ids),
+        awarded_by_pair(mark_moderations),
     )
     distractors_by_question = index_distractors(
         load_distractor_rows(site_id, questions.question_ids, first_attempt_ids),
@@ -1106,6 +1165,13 @@ def gather_cohort_report_data(
         median_completion=figures.median_completion,
         not_started_count=figures.not_started_count,
         complete_count=figures.complete_count,
+        mark_moderation_records=(
+            build_mark_moderation_records(
+                mark_moderations, roster, catalogue, progress.forms, questions
+            )
+            if pdf_detail
+            else ()
+        ),
     )
 
 

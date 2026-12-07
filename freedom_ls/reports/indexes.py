@@ -769,22 +769,38 @@ def load_selected_options_by_pair(
     }
 
 
-def load_mark_moderations_by_pair(
+def load_current_mark_moderations(
     site_id: int, completed_attempt_ids: list[UUID]
-) -> dict[tuple[UUID, UUID], bool]:
-    """The current `awarded` of each (sitting, question) pair a mark moderation
-    touched, in one query. A pair absent from the result keeps its system mark."""
-    latest = (
+) -> list[MarkModeration]:
+    """The current mark moderation of each (sitting, question) pair one touched,
+    in one query. A pair with no row keeps its system mark."""
+    return list(
         MarkModeration.objects.filter(
             site_id=site_id, form_progress_id__in=completed_attempt_ids
         )
         .order_by("form_progress_id", "question_id", "-created_at")
         .distinct("form_progress_id", "question_id")
     )
+
+
+def awarded_by_pair(
+    moderations: list[MarkModeration],
+) -> dict[tuple[UUID, UUID], bool]:
+    """The current `awarded` of each (sitting, question) pair in `moderations`."""
     return {
         (moderation.form_progress_id, moderation.question_id): moderation.awarded
-        for moderation in latest
+        for moderation in moderations
     }
+
+
+def load_mark_moderations_by_pair(
+    site_id: int, completed_attempt_ids: list[UUID]
+) -> dict[tuple[UUID, UUID], bool]:
+    """The current `awarded` of each (sitting, question) pair a mark moderation
+    touched, in one query. A pair absent from the result keeps its system mark."""
+    return awarded_by_pair(
+        load_current_mark_moderations(site_id, completed_attempt_ids)
+    )
 
 
 def _offered_options_by_pair(

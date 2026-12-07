@@ -1,0 +1,40 @@
+{% comment %}Required context: records (tuple[MarkModerationRecord]), non-empty.
+
+One row per current mark moderation. Every value, the reason above all, is
+typed by a person, so each prints with autoescape and none is marked safe.
+{% endcomment %}
+<section class="moderation-record report-section" id="moderation-record">
+  <p class="kicker">Section 3</p>
+  <h1>Moderation record</h1>
+  <p class="lede">Moderated marks replace system marks in this report. System marks are never changed.</p>
+  <table class="moderation-table">
+    <thead>
+      <tr>
+        <th class="col-mod-learner">Learner</th>
+        <th class="col-mod-quiz">Quiz</th>
+        <th class="col-mod-attempt numeric">Attempt</th>
+        <th class="col-mod-question numeric">Question</th>
+        <th class="col-mod-mark">System mark</th>
+        <th class="col-mod-mark">Moderated mark</th>
+        <th class="col-mod-moderator">Moderator</th>
+        <th class="col-mod-date">Date</th>
+        <th class="col-mod-reason">Reason</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for record in records %}
+      <tr data-mark-moderation>
+        <td>{{ record.learner_name }}</td>
+        <td>{{ record.quiz_title }}</td>
+        <td class="numeric">{{ record.attempt_number }}</td>
+        <td class="numeric">{{ record.question_number }}</td>
+        <td>{% if record.system_mark %}Correct{% else %}Incorrect{% endif %}</td>
+        <td>{% if record.moderated_mark %}Correct{% else %}Incorrect{% endif %}</td>
+        <td>{{ record.moderator_label }}</td>
+        <td><c-date :value="record.moderated_at" /></td>
+        <td>{{ record.reason }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</section>

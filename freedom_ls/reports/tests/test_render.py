@@ -65,7 +65,7 @@ from freedom_ls.reports.render import (
     extract_theme_tokens,
     render_report_pdf,
 )
-from freedom_ls.reports.report_data import CorrectOption
+from freedom_ls.reports.report_data import CorrectOption, MarkModerationRecord
 from freedom_ls.reports.tests.helpers import requires_tailwind_bundle
 from freedom_ls.reports.tests.report_data_builders import (
     GENERATED_AT,
@@ -2550,3 +2550,96 @@ class TestThePlatformMarkInThePdf:
             reader = self._rendered(mock_site_context, OrganisationFactory())
 
         assert not _any_page_has_image_xobject(reader)
+
+
+def _mark_moderation_record(**overrides: object) -> MarkModerationRecord:
+    defaults: dict[str, object] = {
+        "learner_name": "Ada Lovelace",
+        "quiz_title": "Orbit Quiz",
+        "attempt_number": 2,
+        "question_number": 3,
+        "system_mark": False,
+        "moderated_mark": True,
+        "moderator_label": "Mo Moderator",
+        "moderated_at": GENERATED_AT,
+        "reason": "The answer was correct.",
+    }
+    defaults.update(overrides)
+    return MarkModerationRecord(**defaults)
+
+
+@requires_tailwind_bundle
+class TestModerationRecordSection:
+    def _html(self, *records: MarkModerationRecord) -> str:
+        data = dataclasses.replace(
+            full_report_data(), mark_moderation_records=tuple(records)
+        )
+        return build_report_html(data)
+
+    def test_a_report_with_a_mark_moderation_prints_the_section(self) -> None:
+        html = self._html(_mark_moderation_record())
+
+        assert "Moderation record" in html
+        assert "Moderated marks replace system marks in this report." in html
+        assert "System marks are never changed." in html
+
+    def test_the_row_names_the_learner_quiz_attempt_question_and_both_marks(
+        self,
+    ) -> None:
+        html = self._html(_mark_moderation_record())
+
+        row = re.search(r"<tr[^>]*data-mark-moderation[^>]*>.*?</tr>", html, re.S)
+        assert row is not None
+        text = " ".join(re.sub(r"<[^>]+>", " ", row.group(0)).split())
+        assert text.startswith(
+            "Ada Lovelace Orbit Quiz 2 3 Incorrect Correct Mo Moderator"
+        )
+        assert text.endswith("The answer was correct.")
+
+    def test_a_report_with_no_mark_moderation_prints_no_section(self) -> None:
+        html = self._html()
+
+        assert "Moderation record" not in html
+        assert "#moderation-record" not in html
+
+    def test_every_anchor_still_resolves_with_the_section_present(self) -> None:
+        html = self._html(_mark_moderation_record())
+
+        assert _dangling_anchor_links(html) == []
+
+    def test_each_current_mark_moderation_is_one_row(self) -> None:
+        html = self._html(
+            _mark_moderation_record(question_number=1, reason="Reversed."),
+            _mark_moderation_record(question_number=2),
+        )
+
+        assert html.count("data-mark-moderation") == 2
+
+    def test_a_reason_holding_markup_prints_escaped(self) -> None:
+        html = self._html(_mark_moderation_record(reason="<script>alert(1)</script>"))
+
+        assert "<script>alert(1)</script>" not in html
+        assert "&lt;script&gt;alert(1)&lt;/script&gt;" in html
+
+
+@requires_tailwind_bundle
+@pytest.mark.weasyprint
+class TestModerationRecordInThePdf:
+    def test_a_moderated_report_prints_the_record_and_an_unmoderated_one_does_not(
+        self,
+    ) -> None:
+        moderated = dataclasses.replace(
+            full_report_data(), mark_moderation_records=(_mark_moderation_record(),)
+        )
+
+        with_record = " ".join(
+            _joined_text(PdfReader(io.BytesIO(render_report_pdf(moderated)))).split()
+        )
+        without_record = _joined_text(
+            PdfReader(io.BytesIO(render_report_pdf(full_report_data())))
+        )
+
+        assert "Moderation record" in with_record
+        assert "The answer was correct." in with_record
+        assert "MODERATION RECORD Bo Kim" not in with_record
+        assert "Moderation record" not in without_record

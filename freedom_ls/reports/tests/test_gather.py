@@ -28,6 +28,7 @@ from freedom_ls.form_engine.factories import (
     FormFactory,
     FormPageFactory,
     FormQuestionFactory,
+    MarkModerationFactory,
     QuestionAnswerFactory,
     QuestionOptionFactory,
 )
@@ -4281,3 +4282,127 @@ class TestGatherCourseDetailsForLearnersLearningTime:
 
         with django_assert_max_num_queries(DETAIL_QUERY_BOUND):
             gather_course_details_for_learners(learners, mock_site_context.pk)
+
+
+@pytest.mark.django_db
+class TestMarkModerationRecords:
+    def _moderated_cohort(self):
+        """One learner, two sittings of a two-question quiz; the second sitting's
+        first question has two mark moderations, the latter being current."""
+        course = CourseFactory()
+        quiz = FormFactory(title="Orbit Quiz", strategy=FormStrategy.QUIZ)
+        _attach(course, quiz)
+        page = FormPageFactory(form=quiz, order=0)
+        first = FormQuestionFactory(form_page=page, order=0)
+        second = FormQuestionFactory(form_page=page, order=1)
+        user = UserFactory(first_name="Ada", last_name="Lovelace")
+        cohort, record = _one_learner_cohort(course, user=user)
+        earlier = form_progress(
+            record,
+            quiz,
+            completed_time=timezone.now() - timedelta(days=2),
+            scores={"score": 1, "max_score": 2},
+        )
+        later = form_progress(
+            record,
+            quiz,
+            completed_time=timezone.now() - timedelta(days=1),
+            scores={"score": 1, "max_score": 2},
+        )
+        return cohort, earlier, later, first, second
+
+    def test_each_current_mark_moderation_is_one_record(self, mock_site_context):
+        cohort, earlier, later, first, second = self._moderated_cohort()
+        MarkModerationFactory(
+            form_progress=later,
+            question=second,
+            awarded=True,
+            system_mark=False,
+            moderator_label="Mo Moderator",
+            reason="Answer was correct.",
+        )
+        MarkModerationFactory(
+            form_progress=earlier,
+            question=first,
+            awarded=False,
+            system_mark=True,
+            moderator_label="Ola Reviewer",
+            reason="Typo in the key.",
+        )
+
+        data = gather_cohort_report_data(str(cohort.id), mock_site_context.pk)
+
+        assert [
+            (
+                r.learner_name,
+                r.quiz_title,
+                r.attempt_number,
+                r.question_number,
+                r.system_mark,
+                r.moderated_mark,
+                r.moderator_label,
+                r.reason,
+            )
+            for r in data.mark_moderation_records
+        ] == [
+            (
+                "Ada Lovelace",
+                "Orbit Quiz",
+                1,
+                1,
+                True,
+                False,
+                "Ola Reviewer",
+                "Typo in the key.",
+            ),
+            (
+                "Ada Lovelace",
+                "Orbit Quiz",
+                2,
+                2,
+                False,
+                True,
+                "Mo Moderator",
+                "Answer was correct.",
+            ),
+        ]
+
+    def test_a_reversed_mark_moderation_is_its_current_row(self, mock_site_context):
+        cohort, _earlier, later, first, _second = self._moderated_cohort()
+        MarkModerationFactory(
+            form_progress=later,
+            question=first,
+            awarded=True,
+            system_mark=False,
+            reason="First call.",
+        )
+        MarkModerationFactory(
+            form_progress=later,
+            question=first,
+            awarded=False,
+            system_mark=False,
+            reason="Reversed.",
+        )
+
+        data = gather_cohort_report_data(str(cohort.id), mock_site_context.pk)
+
+        assert [(r.moderated_mark, r.reason) for r in data.mark_moderation_records] == [
+            (False, "Reversed.")
+        ]
+
+    def test_a_cohort_with_no_mark_moderation_has_no_records(self, mock_site_context):
+        cohort, *_ = self._moderated_cohort()
+
+        data = gather_cohort_report_data(str(cohort.id), mock_site_context.pk)
+
+        assert data.mark_moderation_records == ()
+
+    def test_the_screen_gather_leaves_the_records_out(self, mock_site_context):
+        cohort, earlier, _later, first, _second = self._moderated_cohort()
+        MarkModerationFactory(form_progress=earlier, question=first)
+
+        data = gather_cohort_report_data(
+            str(cohort.id), mock_site_context.pk, pdf_detail=False
+        )
+
+        assert data.mark_moderation_records == ()
