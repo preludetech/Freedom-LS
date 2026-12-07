@@ -29,6 +29,9 @@ Checklist for taking this spec from idea to merged PR. Commands tick their own i
 - [ ] (user) Start one session with the `--plugin-dir "$PANEL_FRAMEWORK_PLUGINS/panel-framework"` line, run `/panel-framework:init`, add the `## Rule Files` section to `.claude/sdd/config.local.md` (spec: FLS, Rule Files), then run the checks under "Manual, in an FLS session" in the spec's Testing section
 - [x] (cmd) Run `/sdd:make_pr_quickly` to open the pull request
 - [ ] (cmd) When `/sdd:finish_worktree` runs `/xpkg:finish_packages`, release `django-panel-framework` as `v0.6.0`: its `CHANGELOG.md` entry has every flag `false`, and `version` in `claude_plugins/panel-framework/.claude-plugin/plugin.json` is `0.6.0` (spec: Package: release check and `RELEASING.md`)
+- [ ] (cmd) After `/xpkg:finish_packages` releases v0.6.0, confirm that package `main` holds `claude_plugins/` and `docs/reference.md`, so `claude.sh` loads the panel-framework plugin and the reference link in `docs/product/educator-interface.md:8` resolves
+- [ ] (cmd) After `/xpkg:finish_packages`, confirm that `pyproject.toml` and `uv.lock` pin the `v0.6.0` tag, not a branch commit
+- [ ] (user) Commit or revert the uncommitted `resources/visual_checklist.md` and `skills/panel-framework/SKILL.md` changes in the package worktree (made by another process), then run `/xpkg:sync_pin`
 
 ## 5. Cleanup
 
