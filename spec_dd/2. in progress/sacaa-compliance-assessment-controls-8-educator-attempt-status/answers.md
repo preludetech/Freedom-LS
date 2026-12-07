@@ -12,3 +12,4 @@ Asked by `/sdd:start` before the spec was written.
 - Q: The quiz attempts table is on the learner course page, not the Courses tab; where do the numbers go? → A: The Quiz results table on the learner course page (asked at the end of the spec review)
 - Q: The cohort report and dashboard key sittings per learner, mixing course runs; how does the flag behave there? → A: Judge the record and placement of the learner's latest sitting (asked at the end of the spec review)
 - Q: Which at-risk flags show in the learner lists' Courses cell? → A: All of that course's flags, on their own line under the title (asked at the end of the spec review)
+- Q: `{% local_time %}` shows the viewer's zone and the `datetime` detail kind the site zone, so the two "Next attempt opens" times cannot match; how do both render? → A: `<c-datetime>` in both, in the site zone (asked while the plan was written)
