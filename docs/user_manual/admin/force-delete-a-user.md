@@ -60,20 +60,22 @@ Force delete can't be undone.
 
 A user force delete erases the account and everything that points at it. That covers each
 learner record in every organisation, with its cohort memberships, course registrations and
-course progress. It also covers topic progress, quiz attempts, answers and uploaded files, email
-addresses and legal consents.
+course progress. It also covers topic progress, quiz attempts with their answers and mark
+moderations, uploaded files, email addresses and legal consents.
 
 It also erases records that match only the person's email address. An application someone made
 before they had an account is one. The confirmation page lists these under **Also erased, found
 by email address**.
 
-A learner force delete erases that one learner record and its progress, quiz attempts and
-answers in that organisation. A quiz answered outside any course stays with the account.
+A learner force delete erases that one learner record and its progress, quiz attempts,
+answers and mark moderations in that organisation. A quiz answered outside any course stays with the account.
 
 ### What stays
 
 - The audit log. Every entry stays, including the new ones that record the force delete.
 - The person's name and email address in those entries, as their label.
+- Mark moderations the person made as a mark moderator, on other learners' attempts. Each
+  still names them.
 - For a learner force delete: the user account and their learner records in other
   organisations.
 
