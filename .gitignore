@@ -9,6 +9,9 @@ dist/
 wheels/
 *.egg-info
 
+# mutmut working copy
+mutants/
+
 db.sqlite3
 
 # Rendered product documentation (built by docs/build_product_docx.py)

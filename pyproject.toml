@@ -79,6 +79,7 @@ dev = [
     "lxml>=6.1.0",
     "cssselect>=1.4.0",
     "pytest-split>=0.11.0",
+    "mutmut==3.10.0",
 ]
 
 [tool.setuptools.packages.find]
@@ -268,6 +269,7 @@ dev = [
     "lxml>=6.1.0",
     "cssselect>=1.4.0",
     "pytest-split>=0.11.0",
+    "mutmut==3.10.0",
 ]
 
 
@@ -407,6 +409,7 @@ exclude = [
     "manage\\.py",
     "claude_plugins/(?!fls-content/validate)",
     "spec_dd/",
+    "mutants/",
 ]
 
 [[tool.mypy.overrides]]
@@ -443,3 +446,32 @@ django_settings_module = "config.settings_dev"
 [tool.bandit]
 exclude_dirs = ["tests", "*/tests/*", "*/migrations/*"]
 skips = []
+
+[tool.mutmut]
+# The whole package is copied because a narrower source path breaks the package's own imports
+# under mutants/. Which modules get mutated is chosen on the command line.
+source_paths = ["freedom_ls/"]
+# factories.py is test support code, so it is left unmutated.
+do_not_mutate = [
+    "freedom_ls/*/migrations/*",
+    "freedom_ls/*/tests/*",
+    "freedom_ls/conftest.py",
+    "freedom_ls/*/factories.py",
+]
+# The test session reads these from BASE_DIR, which is mutants/ during a run. .git is the
+# worktree's gitdir pointer file, so the branch test database name resolves inside mutants/.
+# pytest-django walks up from the test paths to the first manage.py and puts that directory at
+# the front of sys.path; without a copy in mutants/ it finds the worktree root and the tests
+# import the unmutated freedom_ls.
+also_copy = ["conftest.py", "config/", "pyproject.toml", ".git", "manage.py"]
+pytest_add_cli_args = [
+    "-o", "addopts=",
+    "--strict-markers",
+    "--disable-socket",
+    "--allow-hosts=127.0.0.1,::1",
+    "-m", "not ci_only and not weasyprint and not dev_tooling and not playwright",
+    "-p", "no:randomly",
+    "--ignore=freedom_ls/form_engine/tests/migrations",
+    "--ignore=freedom_ls/form_engine/tests/invariants",
+]
+pytest_add_cli_args_test_selection = ["freedom_ls/form_engine/tests"]
