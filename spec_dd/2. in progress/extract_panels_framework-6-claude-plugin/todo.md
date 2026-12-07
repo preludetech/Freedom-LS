@@ -7,7 +7,7 @@ Checklist for taking this spec from idea to merged PR. Commands tick their own i
 
 - [x] (cmd) Run `/sdd:spec_from_idea` to research the idea and write the spec
 - [x] (user) Decide what to change after reading upstream_change_review.md, then edit the idea, spec or plan it names
-- [ ] (user) Keep or discard the uncommitted `author.name` change ("Prelude Technologies" → "Sheena O'Connell") in the package worktree's `claude_plugins/panel-framework/.claude-plugin/plugin.json`: commit it there and run `/xpkg:sync_pin`, or revert it. Until then `check_package_pins.py` reports the package as dirty
+- [x] (user) Keep or discard the uncommitted `author.name` change ("Prelude Technologies" → "Sheena O'Connell") in the package worktree's `claude_plugins/panel-framework/.claude-plugin/plugin.json`: commit it there and run `/xpkg:sync_pin`, or revert it. Until then `check_package_pins.py` reports the package as dirty
 - [ ] (user) Review the spec and edit where needed; after substantial hand edits, run `/sdd:spec_review`
 
 ## 2. Plan
@@ -31,7 +31,7 @@ Checklist for taking this spec from idea to merged PR. Commands tick their own i
 - [ ] (cmd) When `/sdd:finish_worktree` runs `/xpkg:finish_packages`, release `django-panel-framework` as `v0.6.0`: its `CHANGELOG.md` entry has every flag `false`, and `version` in `claude_plugins/panel-framework/.claude-plugin/plugin.json` is `0.6.0` (spec: Package: release check and `RELEASING.md`)
 - [ ] (cmd) After `/xpkg:finish_packages` releases v0.6.0, confirm that package `main` holds `claude_plugins/` and `docs/reference.md`, so `claude.sh` loads the panel-framework plugin and the reference link in `docs/product/educator-interface.md:8` resolves
 - [ ] (cmd) After `/xpkg:finish_packages`, confirm that `pyproject.toml` and `uv.lock` pin the `v0.6.0` tag, not a branch commit
-- [ ] (user) Commit or revert the uncommitted `resources/visual_checklist.md` and `skills/panel-framework/SKILL.md` changes in the package worktree (made by another process), then run `/xpkg:sync_pin`
+- [x] (user) Commit or revert the uncommitted `resources/visual_checklist.md` and `skills/panel-framework/SKILL.md` changes in the package worktree (made by another process), then run `/xpkg:sync_pin`
 
 ## 5. Cleanup
 
