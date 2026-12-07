@@ -29,7 +29,7 @@ Checklist for taking this spec from idea to merged PR. Commands tick their own i
 - [x] (cmd) In `claude_plugins/fls-dev/skills/testing/SKILL.md`, update the CI paragraph: test jobs run plain `uv run pytest` with `scripts/run_record.py` writing the group reports, `test-verdict` no longer checks the partition, and `check_test_partition.py` is an on-demand tool (spec section "Requirements › FLS")
 - [x] (cmd) In control_plane_plugins `README.md`, say how to run its tests (`uv sync`, `uv run pytest`, `uv run playwright install chromium` then `uv run pytest -m playwright`), and that FLS and First-Class-LMS load the checkout in place through `--plugin-dir`, so an edit needs `/reload-plugins` and no `version` bump; commit and push on control_plane_plugins `main` (spec section "Documentation and downstream")
 - [x] (cmd) In `spec_dd/1. next/roadmap.md`, make the bullets for `educator-interface-helptext-and-plugin-hygene-2` and `-4` say `move-generic-plugins-to-control-plane` delivers the control-plane plugin loading and the `plugin-base` location they assume (spec section "Documentation and downstream")
-- [ ] (cmd) Run `/sdd:make_pr_quickly` to open the pull request
+- [x] (cmd) Run `/sdd:make_pr_quickly` to open the pull request
 - [ ] (user) Before finishing: port any FLS `main` commit that touched `claude_plugins/{django-stack,sdd,productivity,plugin-base}/` after the graft into control_plane_plugins `main` (`git format-patch --stdout --relative=claude_plugins/<dir>` piped to `git am --directory=plugins/<dir>`), keeping the directories deleted in FLS
 
 ## 5. Cleanup
