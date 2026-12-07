@@ -30,6 +30,7 @@ source_files:
   - freedom_ls/educator_interface/templates/educator_interface/panels/quiz_attempt_paper_region.html
   - docs/product/security-and-data-handling.md
   - freedom_ls/learner_progress/mark_moderation.py
+  - freedom_ls/learner_progress/disturbance.py
 captured: 2946e9cb7
 ---
 
@@ -112,6 +113,7 @@ mark then counts wherever the attempt's score or result shows, for the learner a
 The system's own mark and score are never overwritten, and the attempt shows them beside the
 moderated ones. A later change replaces an earlier one, which stays in the question's history.
 Each change is recorded in the **Audit log**. See
+[How to moderate a quiz mark](../educator/moderate-a-quiz-mark.md) and
 [How to review a quiz attempt](../educator/review-a-quiz-attempt.md).
 
 ### Why the attempt ended
@@ -142,8 +144,8 @@ them with it.
 
 A course author can require learners to keep interacting with a topic or quiz. When the
 learner stops, a warning counts down, then the system sends them to their dashboard or signs
-them out. Each exit is kept and can't be changed. The quiz attempt itself stays open, and answers
-not yet saved on the page are lost.
+them out. Each exit is kept and can't be changed. The quiz attempt itself stays open, unless the
+quiz is set to end it then, and answers not yet saved on the page are lost.
 
 ### Question detail views
 
@@ -163,6 +165,7 @@ not the learner's latest course activity.
 ## Related pages
 
 - [How to review a quiz attempt](../educator/review-a-quiz-attempt.md)
+- [How to moderate a quiz mark](../educator/moderate-a-quiz-mark.md)
 - [How to shuffle a quiz](../author/shuffle-a-quiz.md)
 - [How to draw quiz questions from a pool](../author/draw-quiz-questions-from-a-pool.md)
 - [How to require a quiz declaration](../author/require-a-quiz-declaration.md)

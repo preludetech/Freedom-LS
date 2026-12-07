@@ -32,7 +32,7 @@ source_files:
   - freedom_ls/base/templates/partials/page_title.html
   - freedom_ls/base/templates/_base.html
   - freedom_ls/base/templates/_base_interface.html
-captured: f76f80974
+captured: 4e75d4857
 ---
 
 # How to continue a course

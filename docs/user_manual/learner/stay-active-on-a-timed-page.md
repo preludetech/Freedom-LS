@@ -11,6 +11,7 @@ source_files:
   - freedom_ls/learner_interface/views.py
   - freedom_ls/learner_interface/presence.py
   - freedom_ls/learner_interface/middleware.py
+  - freedom_ls/learner_progress/disturbance.py
   - freedom_ls/learner_interface/templates/learner_interface/dashboard.html
   - freedom_ls/learner_interface/templates/learner_interface/partials/course_card.html
   - freedom_ls/learner_interface/templates/learner_interface/_course_base.html
@@ -23,7 +24,7 @@ source_files:
   - freedom_ls/learner_interface/static/learner_interface/js/alpine-components.js
   - freedom_ls/base/templates/account/login.html
   - freedom_ls/base/templates/partials/auto_exit_callout.html
-captured: a4079deae
+captured: 4e75d4857
 ---
 
 # How to stay active on a timed page
@@ -57,15 +58,17 @@ The course author decides which topics and quizzes need your activity, and how o
 - If you close the tab, the clock keeps running. If you come back after the time is up, you are
   taken to your dashboard or signed out at that point.
 
-On a quiz, your attempt stays open, and you carry on where you left off. Answers you have chosen
-on the page but not yet saved with **Next** are lost. A time limit on the quiz keeps running.
+On most quizzes, your attempt stays open, and you carry on where you left off. Answers you have
+chosen on the page but not yet saved with **Next** are lost. A time limit on the quiz keeps
+running. Some quizzes end your attempt when you are taken off them: it is marked as a fail, or
+marked on the answers you saved.
 
 ## Steps
 
 1. On the **Dashboard** page, under **In progress**, find your course card. If you have more
    courses than fit, select the right arrow beside **In progress** to see the next ones.
 
-   ![Dashboard In progress section with the right arrow outlined beside 1 to 3 of 6.](../images/learner-stay-active-on-a-timed-page-01.png)
+   ![Dashboard In progress section with the right arrow outlined beside 1 to 3 of 5.](../images/learner-stay-active-on-a-timed-page-01.png)
 
    *As Learner: the right arrow shows more of your courses in progress.*
 
@@ -112,7 +115,7 @@ on the page but not yet saved with **Next** are lost. A time limit on the quiz k
 ## Result
 
 You carry on with the course. Signing in again takes you back to it. Your progress on the page
-is kept, and a quiz attempt is still open with the answers you saved.
+is kept. A quiz attempt is still open with the answers you saved, unless the quiz ended it.
 
 ## What happens next
 

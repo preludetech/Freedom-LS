@@ -16,7 +16,7 @@ source_files:
   - freedom_ls/content_engine/validate.py
   - freedom_ls/educator_interface/panels/course/content_preview.py
   - freedom_ls/educator_interface/templates/educator_interface/modal/content_preview.html
-captured: 8850e3c85
+captured: 4e75d4857
 ---
 
 # How to draw quiz questions from a pool
@@ -110,13 +110,13 @@ how many questions the pool holds.
 
 Each passage drawn comes with its own questions.
 
-![Second quiz page, Short passages, with a passage about a solar eclipse and its two questions outlined.](../images/learner-take-a-quiz-with-a-question-pool-04.png)
+![Second quiz page, Short passages, with a passage about Earth's seasons and its two questions outlined.](../images/learner-take-a-quiz-with-a-question-pool-04.png)
 
 *As Learner: each passage comes with its own questions.*
 
 A re-sit can ask questions the first attempt did not.
 
-![First quiz page of the new attempt, with a question about Saturn's rings that the first attempt did not ask outlined.](../images/learner-take-a-quiz-with-a-question-pool-08.png)
+![First quiz page of the new attempt, with a question about the planet closest to the Sun, which the first attempt did not ask, outlined.](../images/learner-take-a-quiz-with-a-question-pool-08.png)
 
 *As Learner: the new attempt asks a question the first one did not.*
 

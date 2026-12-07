@@ -30,7 +30,7 @@ source_files:
   - freedom_ls/reports/templates/reports/partials/course_summary_table.html
   - freedom_ls/reports/templates/reports/partials/learner_detail.html
   - freedom_ls/base/templates/partials/header_bar_user_menu.html
-captured: 5c54d2db7
+captured: 4e75d4857
 ---
 
 # How to spot retired content
@@ -55,7 +55,7 @@ Where the badge appears:
 
 | Where | What it marks |
 | --- | --- |
-| The cohort **Report** tab | A topic or quiz in **Last item completed**, a quiz column, a question in **Quiz confusions**, and an option a learner chose |
+| The cohort **Report** tab | A topic or quiz in **Last item completed**, a quiz column, a question in **Quiz confusions**, and its options |
 | The **Learners** page | A course in a learner's list of courses |
 | A learner's **Registrations** panel | A registered course |
 | A cohort's **Courses** tab | A registered course |
@@ -77,7 +77,7 @@ course headings in the report show a retired course without it.
 
 1. On any page, select your initials at the top right. The user menu opens.
 
-   ![The learner dashboard. The circle with the initials DA at the top right of the header is outlined.](../images/educator-spot-retired-content-01.png)
+   ![The learner dashboard. The circle with the initials DE at the top right of the header is outlined.](../images/educator-spot-retired-content-01.png)
 
    *As Educator: your initials sit beside the speech bubble and bell icons.*
 
@@ -96,7 +96,7 @@ course headings in the report show a retired course without it.
 4. On the **Cohorts** page, select the cohort's name. This example selects **QA Retire Cohort**.
    The eye icon beside the name opens a quick view instead.
 
-   ![The Cohorts page listing seven cohorts. The name QA Retire Cohort is outlined.](../images/educator-spot-retired-content-04.png)
+   ![The Cohorts page listing ten cohorts. The name QA Retire Cohort is outlined.](../images/educator-spot-retired-content-04.png)
 
    *As Educator: each row lists the cohort's courses. A retired course has a **Retired** badge.*
 
@@ -109,16 +109,17 @@ course headings in the report show a retired course without it.
 6. Under **Summary of learner progress**, find each course's table. Read **Last item completed**
    for a **Retired** badge.
 
-   ![The Course Parts summary table. The last item completed for Cohort 1 and Retire A, What to Expect, is outlined with a Retired badge.](../images/educator-spot-retired-content-06.png)
+   ![The Course Parts summary table. The last item completed for Cohort 1, What to Expect, is outlined with a Retired badge.](../images/educator-spot-retired-content-06.png)
 
-   *As Educator: the retired topic What to Expect is out of the item count, so Retire A shows 6 of 6 items.*
+   *As Educator: the retired topic What to Expect is out of the item count, so Cohort 1 shows 1 of 6 items.*
 
 7. Scroll to **Quiz confusions across the cohort**. A retired question has a **Retired** badge
-   after its wording. A retired option has one inside its chip under **Incorrect answers chosen**.
+   after its wording. A retired option has one inside its chip, under the question or under
+   **Incorrect answers chosen**.
 
-   ![The Shuffled quiz confusions table. The Retired badge after What colour is the sky at midday? and the one on the option Jupiter are outlined.](../images/educator-spot-retired-content-07.png)
+   ![The Shuffled quiz confusions table. The Retired badges on What colour is the sky at midday?, its answer Blue and the chosen option Green are outlined.](../images/educator-spot-retired-content-07.png)
 
-   *As Educator: Green ×2 means two learners chose Green on the retired question.*
+   *As Educator: Green ×1 means one learner chose Green on the retired question.*
 
 ## Check a learner's courses
 
@@ -130,7 +131,8 @@ course headings in the report show a retired course without it.
 
 9. On the **Learners** page, find the **Retired** badge beside a course in the courses column.
    Then select the learner's name. This example searches for **qa-cohort** and selects **Cohort
-   1**. The eye icon beside the name opens the learner's quick view instead.
+   1**. The eye icon beside the name opens the learner's quick view instead, and the cohort's
+   name opens the cohort's page.
 
    ![The Learners page searched for qa-cohort. Cohort 1 and Cohort 2 each list Functionality Demo - show end with Topic with a Retired badge. The name Cohort 1 is outlined.](../images/educator-spot-retired-content-09.png)
 

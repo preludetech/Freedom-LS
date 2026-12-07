@@ -13,7 +13,7 @@ source_files:
   - freedom_ls/form_engine/models.py
   - freedom_ls/form_engine/served_paper.py
   - freedom_ls/content_engine/validate.py
-captured: 8850e3c85
+captured: 4e75d4857
 ---
 
 # How to shuffle a quiz
@@ -106,13 +106,13 @@ The quiz page shows the introduction text before the learner starts.
 
 The learner's first page can be any page of the quiz.
 
-![First quiz page, The sky, with question 1 outlined and Blue chosen, and a picture below it.](../images/learner-take-a-shuffled-quiz-03.png)
+![First quiz page, Mixed questions, with question 1 outlined and Venus and Mars chosen.](../images/learner-take-a-shuffled-quiz-03.png)
 
-*As Learner: the first page of this attempt is The sky.*
+*As Learner: the first page of this attempt is Mixed questions.*
 
 Questions in a group come straight after their picture or passage.
 
-![The end of the first page with three answered questions about the picture and the Moon, and Next outlined.](../images/learner-take-a-shuffled-quiz-04.png)
+![Last quiz page, The sky, with the picture and the two questions about it outlined together.](../images/learner-take-a-shuffled-quiz-06.png)
 
 *As Learner: the two questions about the picture come straight after it.*
 

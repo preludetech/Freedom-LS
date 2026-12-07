@@ -220,7 +220,8 @@ Nobody can give a learner an extra attempt or reset their count yet.
 ## Read a moderated attempt
 
 A mark moderator can award or remove the mark for one question, giving a reason. The learner is
-notified when that turns a pass into a fail or a fail into a pass.
+notified when that turns a pass into a fail or a fail into a pass. To change a mark yourself, see
+[How to moderate a quiz mark](moderate-a-quiz-mark.md).
 
 15. Open the moderated attempt as in steps 7 to 9. At the top, read the **Score**, **Result** and
     **System score**. In the **Summary**, read **System result**.
@@ -263,6 +264,6 @@ admin.
 
 - [About quiz attempt records](../reference/about-quiz-attempt-records.md)
 - [About educator roles](../reference/about-educator-roles.md)
+- [How to moderate a quiz mark](moderate-a-quiz-mark.md)
 - [How to view quiz questions](view-quiz-questions.md)
-- [How to message a learner](message-a-learner.md)
 - [Educator pages](index.md)

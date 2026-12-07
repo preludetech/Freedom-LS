@@ -25,7 +25,7 @@ source_files:
   - freedom_ls/form_engine/templates/form_engine/partials/page_children.html
   - freedom_ls/form_engine/templates/form_engine/question.html
   - freedom_ls/form_engine/models.py
-captured: 67e3db2c4
+captured: 4e75d4857
 ---
 
 # How to take a timed quiz
@@ -82,7 +82,7 @@ on the open page is saved when time runs out, but not if you leave the quiz firs
 4. On each page, answer the questions, then select **Next**. The countdown at the top right shows
    the time left.
 
-   ![First quiz page with two answered questions and the countdown at 9:41 outlined in the top bar.](../images/learner-take-a-timed-quiz-04.png)
+   ![First quiz page with two answered questions and the countdown at 9:40 outlined in the top bar.](../images/learner-take-a-timed-quiz-04.png)
 
    *As Learner: the countdown sits beside the number of questions you have answered.*
 

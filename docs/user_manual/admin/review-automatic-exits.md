@@ -14,8 +14,9 @@ source_files:
   - freedom_ls/content_base/enums.py
   - freedom_ls/learner_interface/presence.py
   - freedom_ls/learner_interface/middleware.py
+  - freedom_ls/learner_progress/disturbance.py
   - freedom_ls/site_aware_models/admin.py
-captured: a4079deae
+captured: 4e75d4857
 ---
 
 # How to review automatic exits
@@ -53,14 +54,14 @@ The trigger tells you whether the learner was there when the time ran out:
   the exit on the learner's next visit. **Exited at** is still when the rule ran out, and
   **Observed at** is the later visit.
 
-A learner's quiz attempt stays open after an automatic exit. For what the attempt itself keeps,
+A learner's quiz attempt stays open after an automatic exit, unless the quiz is set to end it. For what the attempt itself keeps,
 see [About quiz attempt records](../reference/about-quiz-attempt-records.md).
 
 ## Steps
 
 1. On any page, select your initials at the top right. The user menu opens.
 
-   ![The Dashboard page. The circle with the initials DA at the top right of the header is outlined.](../images/admin-review-automatic-exits-01.png)
+   ![The Dashboard page. The circle with the initials DE at the top right of the header is outlined.](../images/admin-review-automatic-exits-01.png)
 
    *As Administrator: your initials sit at the right of the header.*
 

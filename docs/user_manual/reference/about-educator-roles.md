@@ -88,6 +88,7 @@ Only **Mark moderator** can change a mark. No other role can, **Organisation adm
 so an organisation admin who moderates marks is given **Mark moderator** too. **Organisation
 admin** and **Site admin** give it; **Cohort admin** cannot. Each mark change is recorded in the
 **Audit log** with the moderator's reason. See
+[How to moderate a quiz mark](../educator/moderate-a-quiz-mark.md) and
 [How to review a quiz attempt](../educator/review-a-quiz-attempt.md).
 
 ## What each role means for messaging
@@ -118,4 +119,5 @@ admin** and **Site admin** give it; **Cohort admin** cannot. Each mark change is
 - [How to give access to quiz questions](../educator/give-access-to-quiz-questions.md)
 - [How to view quiz questions](../educator/view-quiz-questions.md)
 - [How to review a quiz attempt](../educator/review-a-quiz-attempt.md)
+- [How to moderate a quiz mark](../educator/moderate-a-quiz-mark.md)
 - [Reference](index.md)

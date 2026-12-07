@@ -29,7 +29,8 @@ source_files:
   - freedom_ls/educator_interface/panels/audit_log/config.py
   - freedom_ls/educator_interface/panels/audit_log/data_tables.py
   - freedom_ls/site_aware_models/admin.py
-captured: 9c374e9f1
+  - freedom_ls/form_engine/models.py
+captured: 4e75d4857
 ---
 
 # How to force delete a user
@@ -223,7 +224,7 @@ If your own account is among those selected, the page warns you. You are signed 
     person. They have one row for each organisation. Select the email address in the row for the
     organisation whose records must go.
 
-    ![The Learners list with two rows for one email address, one for Harbour College and one for DemoDev. The DemoDev email is outlined.](../images/admin-force-delete-a-user-15.png)
+    ![The Learners list with two rows for one email address, one for DemoDev and one for Harbour College. The DemoDev email is outlined.](../images/admin-force-delete-a-user-15.png)
 
     *As Administrator: each row is one person in one organisation.*
 

@@ -71,7 +71,7 @@ For learners, retired content is gone:
 Educators still see retired content, marked **Retired**, in cohort reports and on each
 learner's page.
 
-![The Course Parts summary table. The last item completed for Cohort 1 and Retire A, What to Expect, is outlined with a Retired badge.](../images/educator-spot-retired-content-06.png)
+![The Course Parts summary table. The last item completed for Cohort 1, What to Expect, is outlined with a Retired badge.](../images/educator-spot-retired-content-06.png)
 
 *As Educator: a retired topic keeps its place in the cohort report, with a Retired badge.*
 

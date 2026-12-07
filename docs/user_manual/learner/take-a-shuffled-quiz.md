@@ -26,7 +26,7 @@ source_files:
   - freedom_ls/form_engine/templates/form_engine/question.html
   - freedom_ls/form_engine/served_paper.py
   - freedom_ls/form_engine/models.py
-captured: 5a3762305
+captured: 4e75d4857
 ---
 
 # How to take a shuffled quiz
@@ -70,15 +70,15 @@ The course author decides whether a quiz shuffles. You take it the same way as a
 
 3. On the first page, answer each question.
 
-   ![First quiz page, The sky, with question 1 outlined and Blue chosen, and a picture below it.](../images/learner-take-a-shuffled-quiz-03.png)
+   ![First quiz page, Mixed questions, with question 1 outlined and Venus and Mars chosen.](../images/learner-take-a-shuffled-quiz-03.png)
 
-   *As Learner: your first page can be any page of the quiz. Here it is The sky.*
+   *As Learner: your first page can be any page of the quiz. Here it is Mixed questions.*
 
 4. At the bottom of the page, select **Next**.
 
-   ![The end of the first page with three answered questions about the picture and the Moon, and Next outlined.](../images/learner-take-a-shuffled-quiz-04.png)
+   ![The first page with both questions answered and the Next button outlined.](../images/learner-take-a-shuffled-quiz-04.png)
 
-   *As Learner: the two questions about the picture come straight after it.*
+   *As Learner: the counter at the top shows 2 of 9 answered.*
 
 5. On each page after it, answer the questions, then select **Next**.
 
@@ -86,17 +86,23 @@ The course author decides whether a quiz shuffles. You take it the same way as a
 
    *As Learner: the options are shuffled, but All of the above stays last.*
 
-6. On the last page, select **Next**. In the **Ready to submit?** dialog, check that every
-   question is answered, then select **Submit**. To change an answer first, select **Go back and
-   review**.
+6. On the last page, answer the questions. Here the questions about the picture come straight
+   after it.
 
-   ![Ready to submit dialog showing 9 answered of 9 total questions, with the Submit button outlined.](../images/learner-take-a-shuffled-quiz-06.png)
+   ![Last quiz page, The sky, with the picture and the two questions about it outlined together.](../images/learner-take-a-shuffled-quiz-06.png)
+
+   *As Learner: the two questions about the picture come straight after it.*
+
+7. Select **Next**. In the **Ready to submit?** dialog, check that every question is answered,
+   then select **Submit**. To change an answer first, select **Go back and review**.
+
+   ![Ready to submit dialog showing 9 answered of 9 total questions, with the Submit button outlined.](../images/learner-take-a-shuffled-quiz-07.png)
 
    *As Learner: the dialog counts your answered questions before you submit.*
 
-7. On the result page, read your score, then select **Continue** to carry on with the course.
+8. On the result page, read your score, then select **Continue** to carry on with the course.
 
-   ![Result page reading Quiz passed! with a score of 100% and 9 of 9 correct, and a Continue button.](../images/learner-take-a-shuffled-quiz-07.png)
+   ![Result page reading Quiz passed! with a score of 100% and 9 of 9 correct, and a Continue button.](../images/learner-take-a-shuffled-quiz-08.png)
 
    *As Learner: the result page shows your score and whether you passed.*
 

@@ -27,7 +27,7 @@ source_files:
   - freedom_ls/form_engine/served_paper.py
   - freedom_ls/form_engine/queries.py
   - freedom_ls/form_engine/models.py
-captured: cb38d81a3
+captured: 4e75d4857
 ---
 
 # How to take a quiz with a question pool
@@ -78,7 +78,7 @@ way as any other quiz.
 
 4. On each page after it, answer the questions, then select **Next**.
 
-   ![Second quiz page, Short passages, with a passage about a solar eclipse and its two questions outlined.](../images/learner-take-a-quiz-with-a-question-pool-04.png)
+   ![Second quiz page, Short passages, with a passage about Earth's seasons and its two questions outlined.](../images/learner-take-a-quiz-with-a-question-pool-04.png)
 
    *As Learner: each passage comes with its own questions.*
 
@@ -110,7 +110,7 @@ all your attempts. A quiz you passed can't be taken again.
 8. Answer the questions on each page, then submit as before. The new attempt draws its own
    questions.
 
-   ![First quiz page of the new attempt, with a question about Saturn's rings that the first attempt did not ask outlined.](../images/learner-take-a-quiz-with-a-question-pool-08.png)
+   ![First quiz page of the new attempt, with a question about the planet closest to the Sun, which the first attempt did not ask, outlined.](../images/learner-take-a-quiz-with-a-question-pool-08.png)
 
    *As Learner: the new attempt asks a question the first one did not.*
 

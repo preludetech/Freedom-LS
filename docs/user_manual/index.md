@@ -33,6 +33,7 @@ explanations the task pages rely on.
 ## Quizzes
 
 - [How to review a quiz attempt](educator/review-a-quiz-attempt.md): Open a learner's completed quiz attempt and read its score, why it ended and the paper they were given.
+- [How to moderate a quiz mark](educator/moderate-a-quiz-mark.md): Award or remove the mark for one question in a learner's quiz attempt, with a reason, and see the moderated result.
 - [About quiz attempt records](reference/about-quiz-attempt-records.md): What the learning system keeps about every quiz attempt, and where you can read it.
 
 #### Shuffle a quiz

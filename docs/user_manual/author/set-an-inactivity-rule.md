@@ -13,12 +13,13 @@ source_files:
   - freedom_ls/content_engine/management/commands/content_save.py
   - freedom_ls/learner_interface/presence.py
   - freedom_ls/learner_interface/middleware.py
+  - freedom_ls/learner_progress/disturbance.py
   - freedom_ls/learner_interface/templates/learner_interface/partials/presence_notice.html
   - freedom_ls/learner_interface/templates/learner_interface/partials/presence_clock.html
   - demo_content/functionality_demo_presence_rule/01. start-here/content.md
   - demo_content/functionality_demo_presence_rule/02. Enforced part/part.yaml
   - demo_content/functionality_demo_presence_rule/02. Enforced part/02. rule-off/content.md
-captured: 8850e3c85
+captured: 4e75d4857
 ---
 
 # How to set an inactivity rule
@@ -99,7 +100,8 @@ part treats `0` the same as no rule.
   JavaScript is taken off the page on their next visit, once the time has passed.
 - Leaving the page for another page of the course, or signing out, stops its clock. Only a
   learner who stays on a page, or leaves without signing out, is taken off.
-- A quiz attempt stays open after the learner is taken off it. Answers not yet saved on the page
+- A quiz attempt stays open after the learner is taken off it, unless the quiz is set to end
+  the attempt then, as a fail or marked on the saved answers. Answers not yet saved on the page
   are lost, so give a quiz enough time to finish a page. A time limit on the quiz keeps running.
 - The rule does not apply while the course is paused for the learner, or on a page they can't
   open any more.

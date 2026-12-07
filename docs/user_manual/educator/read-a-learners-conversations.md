@@ -19,7 +19,7 @@ source_files:
   - freedom_ls/comms/templates/comms/partials/thread.html
   - freedom_ls/comms/templates/comms/partials/message_entry.html
   - freedom_ls/role_based_permissions/roles.py
-captured: 5a3762305
+captured: 4e75d4857
 ---
 
 # How to read a learner's conversations

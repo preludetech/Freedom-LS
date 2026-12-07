@@ -155,6 +155,19 @@
   - reference/about-educator-roles.md | educator roles | Users and roles
   - reference/about-quiz-attempt-records.md | what a quiz attempt keeps
 
+## moderate-a-quiz-mark
+
+- Topic: Quizzes
+- Seed: uv run python manage.py qa_create_mark_moderation_scenario
+- Start: /educator/learners
+- Personas:
+  - mo | educator | qa-mark-moderator@example.com | qa-mark-moderator@example.com | Mo Moderator  # pragma: allowlist secret
+- Actors:
+  1. mo -> educator/moderate-a-quiz-mark.md
+- Concepts:
+  - reference/about-educator-roles.md | educator roles | Users and roles
+  - reference/about-quiz-attempt-records.md | what a quiz attempt keeps
+
 ## force-delete-a-user
 
 - Topic: Users and roles
