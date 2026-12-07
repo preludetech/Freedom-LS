@@ -521,13 +521,13 @@ Help icons that explain confusing parts of a page, and the plugins for writing h
 
 ### Ready to start
 
-- `educator-interface-helptext-and-plugin-hygene-2-domain-knowledge-plugin` — **ready** — A `domain-knowledge` plugin in the control plane lists each project's vocabulary sources, layered across repos.
+- `educator-interface-helptext-and-plugin-hygene-2-domain-knowledge-plugin` — **ready** — A `domain-knowledge` plugin in the control plane lists each project's vocabulary sources, layered across repos. `move-generic-plugins-to-control-plane` delivers the control-plane plugin loading and the `plugin-base` location this assumes.
 - `educator-interface-helptext-and-plugin-hygene-1-help-widget` — **ready** — The panel framework gets an optional help widget on panel headings, column headers, details rows and action buttons. Collides with `educator-interface-data-table-columns-and-filters`.
 
 ### Blocked
 
 - `educator-interface-helptext-and-plugin-hygene-3-sdd-uses-domain-knowledge` — **blocked** by `educator-interface-helptext-and-plugin-hygene-2-domain-knowledge-plugin` — `sdd` looks words up through `domain-knowledge`; FLS registers its glossary and the panel framework's vocabulary.
-- `educator-interface-helptext-and-plugin-hygene-4-helptext-authoring-plugin` — **blocked** by `educator-interface-helptext-and-plugin-hygene-2-domain-knowledge-plugin` — A generic `helptext-authoring` plugin in the control plane with rules for writing help text in the project's words.
+- `educator-interface-helptext-and-plugin-hygene-4-helptext-authoring-plugin` — **blocked** by `educator-interface-helptext-and-plugin-hygene-2-domain-knowledge-plugin` — A generic `helptext-authoring` plugin in the control plane with rules for writing help text in the project's words. `move-generic-plugins-to-control-plane` delivers the control-plane plugin loading and the `plugin-base` location this assumes.
 - `educator-interface-helptext-and-plugin-hygene-5-educator-help-text` — **blocked** by `educator-interface-helptext-and-plugin-hygene-1-help-widget`, `educator-interface-helptext-and-plugin-hygene-3-sdd-uses-domain-knowledge`, `educator-interface-helptext-and-plugin-hygene-4-helptext-authoring-plugin` — Educators see help on staff roles, staff and learner deactivation, course restart and other educator conversations. Collides with `educator-interface-staff-invitations-and-cohort-staff`.
 
 ![Contextual help](roadmap_diagrams/contextual-help.svg)
