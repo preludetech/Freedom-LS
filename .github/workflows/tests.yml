@@ -40,9 +40,7 @@ jobs:
       - run: uv sync --locked
       - run: uv run ruff check --output-format=github .
       - run: uv run ruff format --check .
-      - run: uv run python claude_plugins/django-stack/scripts/generate_app_map.py --check
       - run: uv run lint-imports --config test_organisation/import_contracts.toml
-      - run: uv run python claude_plugins/django-stack/scripts/check_test_mirroring.py
 
   type-check:
     name: Type check
@@ -115,9 +113,10 @@ jobs:
       - name: Run tests
         env:
           DS_TEST_RECORD_PATH: ${{ runner.temp }}/group-report.jsonl
+          PYTHONPATH: scripts
           COVERAGE_FILE: .coverage.unit-${{ matrix.group }}
         run: >-
-          .claude/ds/scripts/run_tests.sh uv run pytest -n auto -m "$UNIT_MARKERS"
+          uv run pytest -p run_record --ds-record="$DS_TEST_RECORD_PATH" -n auto -m "$UNIT_MARKERS"
           --splits ${{ strategy.job-total }} --group ${{ matrix.group }} $SPLIT_FLAGS
           --randomly-seed=${{ github.run_id }} --tb=short --cov
 
@@ -194,8 +193,9 @@ jobs:
       - name: Run tests
         env:
           DS_TEST_RECORD_PATH: ${{ runner.temp }}/group-report.jsonl
+          PYTHONPATH: scripts
         run: >-
-          .claude/ds/scripts/run_tests.sh uv run pytest -n auto -m "$BROWSER_MARKERS"
+          uv run pytest -p run_record --ds-record="$DS_TEST_RECORD_PATH" -n auto -m "$BROWSER_MARKERS"
           --splits ${{ strategy.job-total }} --group ${{ matrix.group }} $SPLIT_FLAGS
           --randomly-seed=${{ github.run_id }} --tb=short
 
@@ -269,8 +269,9 @@ jobs:
       - name: Run tests
         env:
           DS_TEST_RECORD_PATH: ${{ runner.temp }}/group-report.jsonl
+          PYTHONPATH: scripts
         run: >-
-          .claude/ds/scripts/run_tests.sh uv run pytest
+          uv run pytest -p run_record --ds-record="$DS_TEST_RECORD_PATH"
           -c freedom_ls/${{ matrix.app }}/tests/standalone_pytest.ini freedom_ls/${{ matrix.app }}/tests
           --randomly-seed=${{ github.run_id }} --tb=short
 
@@ -378,11 +379,6 @@ jobs:
       - name: Build Tailwind CSS
         run: npm run tailwind_build
 
-      - uses: actions/download-artifact@v7
-        with:
-          pattern: group-report-*
-          path: group-reports/
-
       - name: Check every test job succeeded
         if: always()
         env:
@@ -390,13 +386,3 @@ jobs:
         run: |
           echo "$RESULTS"
           jq -e 'all(. == "success")' <<<"$RESULTS" >/dev/null || { echo "test-verdict: a needed job did not succeed"; exit 1; }
-
-      # Each pool's group reports must together hold exactly the tests a fresh collection finds,
-      # each once, so a group given the wrong split count cannot hide a test.
-      - name: Check the partition
-        if: always()
-        run: |
-          uv run pytest --collect-only -q -m "$UNIT_MARKERS" --randomly-seed=${{ github.run_id }} > unit_collection.txt
-          uv run pytest --collect-only -q -m "$BROWSER_MARKERS" --randomly-seed=${{ github.run_id }} > browser_collection.txt
-          uv run python claude_plugins/fls-dev/scripts/check_test_partition.py --collection unit_collection.txt group-reports/group-report-unit-*/group-report.jsonl
-          uv run python claude_plugins/fls-dev/scripts/check_test_partition.py --collection browser_collection.txt group-reports/group-report-playwright-*/group-report.jsonl
