@@ -32,7 +32,6 @@ Priority: 🔴 High · 🟠 Medium · 🟡 Low · ⚪ Priority not set
 - 🟠 Medium · `deadlines-4-learner-self-pause` (Deadlines)
 - 🟠 Medium · `deadlines-5-reminders` (Deadlines)
 - 🟠 Medium · `deadlines-6-educator-management` (Deadlines)
-- 🟠 Medium · `deadlines-7-educator-at-risk` (Deadlines)
 - 🟠 Medium · `form-engine-branch-logic-2-and-conditions` (Forms and applications)
 - 🟠 Medium · `messaging-drafts` (User communication)
 - 🟠 Medium · `messaging-inbox-polish` (User communication)
@@ -81,6 +80,7 @@ Priority: 🔴 High · 🟠 Medium · 🟡 Low · ⚪ Priority not set
 ### Waiting on a collision
 
 - 🔴 High · `sacaa-compliance-content-versions-and-access-5-answered-version-review` (SACAA compliance): collides with in-progress `sacaa-compliance-assessment-controls-1-score-moderation`
+- 🟠 Medium · `deadlines-7-educator-at-risk` (Deadlines): collides with in-progress `sacaa-compliance-assessment-controls-8-educator-attempt-status`
 
 ### Needs work on main first
 
@@ -156,7 +156,7 @@ Learner record retention, question versions and access, and assessment controls,
 ### In progress
 
 - `sacaa-compliance-assessment-controls-1-score-moderation` — **in progress** — A moderator overrides a learner's mark on one quiz question with a reason; the system mark is kept. Collides with `sacaa-compliance-content-versions-and-access-5-answered-version-review`.
-- `sacaa-compliance-assessment-controls-8-educator-attempt-status` — **in progress** — Educators see a learner's used and remaining quiz attempts and when the next one opens.
+- `sacaa-compliance-assessment-controls-8-educator-attempt-status` — **in progress** — Educators see a learner's used and remaining quiz attempts and when the next one opens. Collides with `sacaa-compliance-assessment-controls-1-score-moderation`, `deadlines-7-educator-at-risk`.
 
 ### Ready to start
 
@@ -173,7 +173,7 @@ Learner record retention, question versions and access, and assessment controls,
 **Notes**
 - Build order: `sacaa-compliance-content-versions-and-access-3-question-versions` follows `sacaa-compliance-content-versions-and-access-2-retire-removed-content`; `sacaa-compliance-content-versions-and-access-5-answered-version-review` follows it and `sacaa-compliance-content-versions-and-access-4-question-access`.
 - Build order: `sacaa-compliance-assessment-controls-2-attempt-limits`, `sacaa-compliance-assessment-controls-3-test-time-limit`, `sacaa-compliance-assessment-controls-4-inactivity-auto-exit` and `sacaa-compliance-assessment-controls-7-course-restart` can start now; `sacaa-compliance-assessment-controls-1-score-moderation` follows `sacaa-compliance-content-versions-and-access-4-question-access`; `sacaa-compliance-assessment-controls-5-test-disturbance` follows `sacaa-compliance-assessment-controls-3-test-time-limit` and `sacaa-compliance-assessment-controls-4-inactivity-auto-exit`; `sacaa-compliance-assessment-controls-6-minimum-learning-time` follows `sacaa-compliance-assessment-controls-4-inactivity-auto-exit`.
-- Collisions share code: `sacaa-compliance-assessment-controls-2-attempt-limits`, `sacaa-compliance-assessment-controls-3-test-time-limit` and `sacaa-compliance-assessment-controls-5-test-disturbance` all edit `start_attempt`, `_form_start_gate` and the `Form` schema; `sacaa-compliance-assessment-controls-1-score-moderation` shares `compute_quiz_scores` and the attempt review panel with its partners.
+- Collisions share code: `sacaa-compliance-assessment-controls-2-attempt-limits`, `sacaa-compliance-assessment-controls-3-test-time-limit` and `sacaa-compliance-assessment-controls-5-test-disturbance` all edit `start_attempt`, `_form_start_gate` and the `Form` schema; `sacaa-compliance-assessment-controls-1-score-moderation` shares `compute_quiz_scores` and the attempt review panel with its partners. `sacaa-compliance-assessment-controls-8-educator-attempt-status` shares `QuizAttemptSummaryPanel` with `sacaa-compliance-assessment-controls-1-score-moderation` and `sacaa-compliance-assessment-controls-5-test-disturbance`, and `reports/at_risk.py` with `deadlines-7-educator-at-risk`; any of them may bump `SCHEMA_VERSION` in `reports/screen_cache.py`.
 - Decided, retention: only superusers force delete, at any time, with a required reason in the audit log. It replaces the User admin's delete button and "delete selected" action. No retention-window gate, no automatic cleanup.
 - Decided, content: each source path is a git repo with a clean tree before `content_save`, and the commit hash is recorded. Retired content is served to no one and never deleted. Each `FormQuestion` change makes an immutable version; an attempt pins its versions at start.
 - Decided, access: a new organisation-scoped role views questions and answers in the educator interface, every view audited, superusers' included. The Django admin loses its question and option pages and QUIZ answer views. `sacaa-compliance-content-versions-and-access-4-question-access` gates and logs the attempt review; `sacaa-compliance-content-versions-and-access-5-answered-version-review` reuses `can_view_course_questions`, `record_question_view` and the Paper panel gate, and adds only the answered-version display.
@@ -336,6 +336,9 @@ Due dates and course time limits, with consequences, pause, reminders and at-ris
 - `deadlines-4-learner-self-pause` — **ready** — Learners pause and resume their own course within the policy's limits, giving a reason.
 - `deadlines-5-reminders` — **ready** — A housekeeping sweep sends learners reminders, educators rolled-up overdue notices, and fires a `deadline.missed` webhook.
 - `deadlines-6-educator-management` — **ready** — Staff set and extend deadlines (also in bulk) and pause or resume courses in the educator interface, all audit-logged.
+
+### Waiting on a collision
+
 - `deadlines-7-educator-at-risk` — **ready** — Overdue and due-soon learners appear in Needs attention and on the dashboard, and the cohort report gets an at-risk rule.
 
 ![Deadlines](roadmap_diagrams/deadlines.svg)
