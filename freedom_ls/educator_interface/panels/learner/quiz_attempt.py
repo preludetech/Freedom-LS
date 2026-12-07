@@ -173,7 +173,7 @@ def quiz_attempt_facts(sitting: FormProgress) -> QuizAttemptFacts:
         "course_progress__course",
         "collection_item",
     ).get(form_progress=sitting)
-    number = attempt_number_of(sitting)
+    number = attempt_number_of(sitting, attempt.course_progress_id)
     if number is None:
         raise ValueError(f"Sitting {sitting.pk} has no attempt number")
     facts = QuizAttemptFacts(
