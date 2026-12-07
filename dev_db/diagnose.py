@@ -21,13 +21,7 @@ from pathlib import Path
 from dev_db import server, stale_dbs
 
 _REPO_ROOT = Path(__file__).resolve().parent.parent
-_REAPER_SCRIPT = (
-    _REPO_ROOT
-    / "claude_plugins"
-    / "django-stack"
-    / "scripts"
-    / "reap_playwright_mcp.sh"
-)
+_REAPER_SCRIPT = _REPO_ROOT / ".claude" / "ds" / "scripts" / "reap_playwright_mcp.sh"
 _PGDATA_VOLUME = "fls_dev_db_pgdata"
 
 
@@ -493,7 +487,7 @@ def _check_postgres_activity() -> list[Finding]:
 def is_orphan(ppid: int, subreaper_pid: int | None) -> bool:
     """A process is orphaned when its parent is PID 1 or the user's own `systemd --user`.
 
-    The same rule lives in `claude_plugins/django-stack/scripts/reap_playwright_mcp.sh`.
+    The same rule lives in the ds plugin's `scripts/reap_playwright_mcp.sh`.
     """
     return ppid == 1 or (subreaper_pid is not None and ppid == subreaper_pid)
 

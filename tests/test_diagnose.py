@@ -16,6 +16,7 @@ from dev_db.diagnose import (
     POSTGRES_SIGNATURES,
     Finding,
     Verdict,
+    _reaper_candidate_count,
     format_finding,
     main,
     match_signature,
@@ -243,3 +244,14 @@ def test_main_skips_later_checks_when_engine_is_unreachable() -> None:
     assert postgres_logs.called is False
     assert postgres_activity.called is False
     assert orphaned_processes.called is False
+
+
+def test_reaper_candidate_count_runs_the_project_wrapper() -> None:
+    completed = mock.Mock(stdout="No orphaned processes.\n")
+
+    with mock.patch("dev_db.diagnose.subprocess.run", return_value=completed) as run:
+        count = _reaper_candidate_count()
+
+    assert count == 0
+    command = run.call_args.args[0]
+    assert command[0].endswith("/.claude/ds/scripts/reap_playwright_mcp.sh")
