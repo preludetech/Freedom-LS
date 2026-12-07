@@ -5300,7 +5300,7 @@ def test_form_start_page_shows_the_time_limit_and_notice_for_a_timed_quiz(
 
     assert "1 hour 30 minutes" in content
     assert "This quiz has a time limit of 1 hour 30 minutes." in content
-    assert "The clock starts when you press Start" in content
+    assert "The clock starts when you press Start Form" in content
 
 
 @pytest.mark.django_db

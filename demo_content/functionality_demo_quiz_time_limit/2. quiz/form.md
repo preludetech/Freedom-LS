@@ -10,4 +10,4 @@ title: Timed quiz
 uuid: 9f8cdace-1463-4dbc-91d5-0275a792b0b5
 ---
 
-You have ten minutes. The clock starts when you press Start and keeps running if you leave. When time runs out, your quiz is submitted with the answers you have saved.
+You have ten minutes. The clock starts when you press Start Form and keeps running if you leave. When time runs out, your quiz is submitted with the answers you have saved.

@@ -58,7 +58,7 @@
             {% if not paused %}
             {% if form.time_limit_minutes %}
                 <c-callout tone="info" class="text-left">
-                    This quiz has a time limit of {{ form.time_limit_minutes|quiz_time_limit_text }}. The clock starts when you press Start and does not stop if you leave. When time runs out, your quiz is submitted with the answers you have saved.
+                    This quiz has a time limit of {{ form.time_limit_minutes|quiz_time_limit_text }}. The clock starts when you press Start Form and does not stop if you leave. When time runs out, your quiz is submitted with the answers you have saved.
                 </c-callout>
             {% endif %}
             {% if disturbance_rule %}

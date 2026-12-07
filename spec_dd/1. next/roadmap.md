@@ -18,7 +18,6 @@ Priority: 🔴 High · 🟠 Medium · 🟡 Low · ⚪ Priority not set
 ### Ready to start
 
 - 🔴 High · `deactivated-learner-self-registration` (Educator interface)
-- 🔴 High · `user-manual-bugs-quiz-time-limit` (SACAA compliance)
 - 🔴 High · `user-manual-bugs-retire-content` (SACAA compliance)
 - 🔴 High · `learner-public-profile-2-profile-and-page` (Learner public profiles)
 - 🔴 High · `multi-step-course-applications-2-reviewers-and-inbox` (Multi-step course applications)
@@ -157,7 +156,6 @@ Learner record retention, question versions and access, and assessment controls,
 
 ### Ready to start
 
-- `user-manual-bugs-quiz-time-limit` — **ready** — A timed quiz's time limit note names the Start Form button learners actually see.
 - `user-manual-bugs-retire-content` — **ready** — Retired courses show a Retired badge on the Cohorts page and the cohort Overview and Report tabs.
 
 ### Waiting on a collision

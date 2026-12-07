@@ -8,4 +8,4 @@ title: Functionality Demo - timed quiz
 uuid: 87f0c463-8648-4a15-b224-b27eb86e6022
 ---
 
-Read the topic, then take the quiz. You have ten minutes from the moment you press Start.
+Read the topic, then take the quiz. You have ten minutes from the moment you press Start Form.
