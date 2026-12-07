@@ -149,7 +149,9 @@ def test_an_append_does_not_reset_the_expiry_to_the_full_window(
     mock_site_context,
 ) -> None:
     client = Client()
-    with time_machine.travel(datetime.datetime(2026, 3, 1, tzinfo=datetime.UTC)):
+    with time_machine.travel(
+        datetime.datetime(2026, 3, 1, tzinfo=datetime.UTC), tick=False
+    ):
         client.get(ROBOTS_TXT, {"utm_source": "x"})
     ten_days_later = datetime.datetime(2026, 3, 11, tzinfo=datetime.UTC)
 
