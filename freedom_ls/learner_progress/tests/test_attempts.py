@@ -9,6 +9,7 @@ from __future__ import annotations
 
 from collections.abc import Callable
 from datetime import UTC, datetime, timedelta
+from functools import partial
 from typing import cast
 from unittest.mock import patch
 
@@ -1305,7 +1306,12 @@ def test_start_attempt_during_a_wait_raises_and_writes_nothing(
 @pytest.mark.parametrize("cohort", [False, True])
 @pytest.mark.parametrize(
     "write",
-    [get_or_create_incomplete, start_attempt, close_left_signed_sitting],
+    [
+        get_or_create_incomplete,
+        partial(start_attempt, disturbance=None),
+        partial(close_left_signed_sitting, disturbance=None),
+    ],
+    ids=["get_or_create_incomplete", "start_attempt", "close_left_signed_sitting"],
 )
 def test_an_attempt_write_to_an_earlier_run_raises_and_writes_nothing(
     mock_site_context: object,
