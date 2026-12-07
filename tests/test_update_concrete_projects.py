@@ -8,22 +8,36 @@ from pathlib import Path
 
 import pytest
 
+from tests.plugin_directories import plugin_directory
 from tests.plugin_markdown import code_fragments
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 FLS_DEV = REPO_ROOT / "claude_plugins/fls-dev"
 COMMAND = FLS_DEV / "commands/update_concrete_projects.md"
-DO_QA = REPO_ROOT / "claude_plugins/sdd/commands/do_qa.md"
-ROADMAP = REPO_ROOT / "claude_plugins/sdd/commands/roadmap.md"
+
+
+def do_qa() -> Path:
+    return plugin_directory("sdd directory") / "commands/do_qa.md"
+
+
+def roadmap() -> Path:
+    return plugin_directory("sdd directory") / "commands/roadmap.md"
+
+
 CONFIG_TEMPLATE = FLS_DEV / "templates/config.local.md"
 SETTINGS = REPO_ROOT / ".claude/settings.json"
-COMMAND_FORM_SOURCES = [
-    COMMAND,
-    FLS_DEV / "resources/concrete_spec_integration.md",
-    DO_QA,
-    FLS_DEV / "resources/init_steps.md",
-    FLS_DEV / "commands/concrete/update_fls.md",
-]
+
+
+def command_form_sources() -> list[Path]:
+    return [
+        COMMAND,
+        FLS_DEV / "resources/concrete_spec_integration.md",
+        do_qa(),
+        FLS_DEV / "resources/init_steps.md",
+        FLS_DEV / "commands/concrete/update_fls.md",
+    ]
+
+
 PROJECT_FORM_PREFIXES = (
     "git -C ",
     "uv run --directory ",
@@ -57,7 +71,7 @@ def allow_pattern_to_regex(pattern: str) -> re.Pattern[str]:
 def first_lines_of_command_forms() -> list[str]:
     return [
         fragment.splitlines()[0]
-        for path in COMMAND_FORM_SOURCES
+        for path in command_form_sources()
         for fragment in code_fragments(path.read_text())
         if fragment.strip()
     ]
@@ -225,7 +239,7 @@ def test_small_fix_never_moves_the_main_worktree_off_main() -> None:
 
 
 def project_root_section() -> str:
-    text = DO_QA.read_text()
+    text = do_qa().read_text()
     start = text.index("## Project-root mode")
     ends = [m.start() for m in re.finditer(r"^(## |---)", text[start + 1 :], re.M)]
     return text[start : start + 1 + ends[0]] if ends else text[start:]
@@ -236,7 +250,7 @@ def project_root_section() -> str:
     ["Inputs from the caller: `project-root:", "## Project-root mode"],
 )
 def test_do_qa_declares_the_project_root_inputs_and_section(heading: str) -> None:
-    assert heading in DO_QA.read_text()
+    assert heading in do_qa().read_text()
 
 
 def test_project_root_bullets_never_change_directory() -> None:
@@ -323,7 +337,7 @@ def test_roadmap_sync_applies_without_asking() -> None:
     end_of_run = section(COMMAND.read_text(), "## End of run")
 
     assert "`Skill(sdd:roadmap)` with args `apply`" in end_of_run
-    assert "With the `apply` argument, continue to S6" in ROADMAP.read_text()
+    assert "With the `apply` argument, continue to S6" in roadmap().read_text()
 
 
 def test_scans_start_before_the_steps_that_do_not_feed_them() -> None:

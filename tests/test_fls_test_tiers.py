@@ -13,12 +13,12 @@ from pathlib import Path
 import pytest
 
 from tests._script_trees import run_command, run_script
+from tests.plugin_directories import plugin_directory
 
 pytestmark = [pytest.mark.dev_tooling, pytest.mark.fls_internal]
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 THIS_FILE = Path(__file__).resolve().relative_to(REPO_ROOT).as_posix()
-SELECTOR = Path("claude_plugins") / "django-stack" / "scripts" / "select_tests.py"
 
 DEMO_CONTENT_TARGETS = (
     "freedom_ls/content_engine/tests/demo_content",
@@ -29,6 +29,10 @@ DEMO_CONTENT_TARGETS = (
 )
 RECENT_COMMIT_COUNT = 5
 NARROW_SETTING = "narrow = true\n"
+
+
+def selector() -> Path:
+    return plugin_directory("ds directory") / "scripts" / "select_tests.py"
 
 
 def git_output(*args: str) -> str:
@@ -72,7 +76,7 @@ def recent_commit(project: Path, index: int) -> str:
 
 def selection(project: Path, *args: str) -> tuple[str, str]:
     """The `tier:` and `command:` lines the selector prints."""
-    result = run_script(project / SELECTOR, project, *args)
+    result = run_script(selector(), project, *args)
     result.check_returncode()
     printed = result.stdout.splitlines()
     return (
@@ -98,7 +102,7 @@ def test_demo_content_path_selects_exactly_the_five_targets() -> None:
     path = tracked_demo_content_file()
 
     # Act
-    result = run_script(REPO_ROOT / SELECTOR, REPO_ROOT, path)
+    result = run_script(selector(), REPO_ROOT, path)
 
     # Assert
     result.check_returncode()

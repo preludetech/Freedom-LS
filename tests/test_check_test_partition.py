@@ -13,10 +13,15 @@ from pathlib import Path
 
 import pytest
 
+from tests.plugin_directories import plugin_directory
+
 pytest_plugins = ["pytester"]
 
 pytestmark = pytest.mark.dev_tooling
 
+plugin_directory(
+    "ds directory"
+)  # skips the module when ds is missing, before the script loads
 SCRIPT = (
     Path(__file__).resolve().parents[1]
     / "claude_plugins"
