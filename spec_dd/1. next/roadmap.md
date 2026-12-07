@@ -11,6 +11,7 @@ Priority: 🔴 High · 🟠 Medium · 🟡 Low · ⚪ Priority not set
 
 ### In progress
 
+- 🔴 High · `move-generic-plugins-to-control-plane` (Tooling and operations)
 - 🔴 High · `sacaa-compliance-assessment-controls-1-score-moderation` (SACAA compliance)
 - 🔴 High · `sacaa-compliance-assessment-controls-6-minimum-learning-time` (SACAA compliance)
 - 🔴 High · `sacaa-compliance-assessment-controls-8-educator-attempt-status` (SACAA compliance)
@@ -19,7 +20,6 @@ Priority: 🔴 High · 🟠 Medium · 🟡 Low · ⚪ Priority not set
 
 ### Ready to start
 
-- 🔴 High · `move-generic-plugins-to-control-plane` (Tooling and operations)
 - 🔴 High · `deactivated-learner-self-registration` (Educator interface)
 - 🔴 High · `user-manual-bugs-inactivity-auto-exit` (SACAA compliance)
 - 🔴 High · `user-manual-bugs-quiz-time-limit` (SACAA compliance)
@@ -95,6 +95,7 @@ Developer tooling, deployment and downstream fixes.
 ### In progress
 
 - `mutation-testing` — **in progress** — Spike: run mutmut 3 on form_engine, measure its cost and signal, and report go or no-go.
+- `move-generic-plugins-to-control-plane` — **in progress** — Move the `ds`, `sdd`, `productivity` and `plugin-base` plugins into `control_plane_plugins`; FLS loads them from there.
 
 ### Ready to start
 
@@ -104,7 +105,6 @@ Developer tooling, deployment and downstream fixes.
 - `audit-log-describe-test-flake` — **ready** — Find and fix why the audit-log describe test fails in loaded full runs but passes alone.
 - `dev-site-bootstrap-command` — **ready** — A development command that creates the forced-name dev Site and a verified dev superuser.
 - `demo-cohorts-seed-command` — **ready** — A development command that fills a site with deterministic demo cohorts and learners for demos.
-- `move-generic-plugins-to-control-plane` — **ready** — Move the `ds`, `sdd`, `productivity` and `plugin-base` plugins into `control_plane_plugins`; FLS loads them from there.
 - `qa-delete-all-courses-command` — **ready** — A `qa_*` command that deletes every course and its content on every site, for clean-slate QA.
 
 ![Tooling and operations](roadmap_diagrams/tooling-and-operations.svg)
