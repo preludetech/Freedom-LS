@@ -22,7 +22,7 @@ Checklist for taking this spec from idea to merged PR. Commands tick their own i
 
 ## 4. Documentation and pull request
 
-- [ ] (cmd) Run `/sdd:document` to run the project's documentation hooks
+- [x] (cmd) Run `/sdd:document` to run the project's documentation hooks
 - [x] (cmd) Refresh the manual flow review-a-quiz-attempt (affected by freedom_ls/educator_interface/templates/educator_interface/panels/quiz_attempt_paper_region.html)
 - [x] (cmd) Refresh the manual flow moderate-a-quiz-mark (affected by freedom_ls/educator_interface/templates/educator_interface/panels/quiz_attempt_paper_region.html)
 - [x] (cmd) Refresh the manual flow quiz-disturbance (affected by freedom_ls/educator_interface/templates/educator_interface/panels/quiz_attempt_paper_region.html)
