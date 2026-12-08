@@ -4,6 +4,7 @@ Pages for staff who run cohorts: following learners' progress, sending messages 
 
 - [How to navigate to the educator interface](navigate-to-the-educator-interface.md): Open the educator interface from the user menu after you sign in.
 - [How to open a cohort report](open-a-cohort-report.md): Open a cohort's **Report** tab, where you see how its learners are getting on.
+- [How to view course content](view-course-content.md): Open a course's **Content** tab, where you see every part, topic and quiz in the course.
 - [How to message a learner](message-a-learner.md): Start a conversation with a learner you look after, and reply when a learner writes to you.
 - [How to read a learner's conversations](read-a-learners-conversations.md): Read the messages a learner and their other educators have sent each other.
 - [How to give access to quiz questions](give-access-to-quiz-questions.md): Give a staff member the **Question bank viewer** role, so they can read quiz questions, options and correct answers in the educator interface.

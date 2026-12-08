@@ -15,6 +15,7 @@ explanations the task pages rely on.
 ## Courses and content
 
 - [How to continue a course](learner/continue-a-course.md): Pick up a course where you left off and work through its topics in order.
+- [How to view course content](educator/view-course-content.md): Open a course's **Content** tab, where you see every part, topic and quiz in the course.
 - [About content ids](reference/about-content-ids.md): Why every topic, quiz, question and option carries an id, and what happens to learners' records when it changes.
 - [About loading course content](reference/about-loading-course-content.md): The technical detail of getting course files into the learning system: checks, ignored files and the load command.
 

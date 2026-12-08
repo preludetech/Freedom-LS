@@ -1,0 +1,87 @@
+---
+flow: view-course-content
+audience: educator
+url_paths:
+  - /educator/organisations/<id>/dashboard
+  - /educator/organisations/<id>/courses
+  - /educator/organisations/<id>/courses/<id>
+  - /educator/organisations/<id>/courses/<id>/__tabs/content
+source_files:
+  - freedom_ls/educator_interface/panels/course/config.py
+  - freedom_ls/educator_interface/panels/course/data_tables.py
+  - freedom_ls/educator_interface/panels/course/instance_view.py
+  - freedom_ls/educator_interface/panels/course/content_preview.py
+  - freedom_ls/educator_interface/templates/educator_interface/partials/course_outline_actions.html
+  - freedom_ls/educator_interface/panels/common/question_detail.py
+  - freedom_ls/educator_interface/panels/common/request.py
+  - freedom_ls/role_based_permissions/roles.py
+  - freedom_ls/learner_management/capabilities.py
+  - freedom_ls/learner_management/queries.py
+captured: 7cde8a5a6
+ends_on: Content
+---
+
+# How to view course content
+
+Open a course's **Content** tab, where you see every part, topic and quiz in the course.
+
+## Who this is for
+
+Educator.
+
+## Who can do this
+
+| Role | Can do this |
+| --- | --- |
+| Site admin | Yes |
+| Organisation admin | Yes |
+| Cohort admin | Yes, and hidden courses only through cohorts they hold |
+| Cohort viewer | Yes, and hidden courses only through cohorts they hold |
+| Organisation staff viewer | No |
+| Organisation staff and roles viewer | No |
+| Question bank viewer | Yes, with another role that opens the course content |
+| Mark moderator | Yes |
+
+The table shows the standard roles. [About educator roles](../reference/about-educator-roles.md)
+says what each role covers.
+
+## Steps
+
+1. Open the educator **Dashboard** (see [How to navigate to the educator interface](navigate-to-the-educator-interface.md)).
+
+2. In the sidebar, select **Courses**. The **Courses** page lists the courses you can open, with each course's visibility, learners and cohorts.
+
+   ![The educator Dashboard. Courses in the sidebar under Teaching is outlined.](../images/educator-view-course-content-02.png)
+
+   *As Nolan Nonholder (Educator): Courses sits under Learners, above Staff and Audit log.*
+
+3. On the **Courses** page, select the course's name. Use the page numbers below the list if the course is not on the first page. The cohort names in the row open each cohort instead. The course's page opens with tabs under its name.
+
+   ![The Courses list. The course name QA Preview Course is outlined.](../images/educator-view-course-content-03.png)
+
+   *As Nolan Nonholder (Educator): each row shows the course's visibility, learners and cohorts.*
+
+4. On the course's page, select the **Content** tab. The **Content** tab lists the course's parts, topics and quizzes in order, each with a **Preview** button.
+
+   ![The QA Preview Course page on its Content tab, with the Course content table below the tabs. The Content tab is outlined.](../images/educator-view-course-content-04.png)
+
+   *As Nolan Nonholder (Educator): the tabs sit under the course name.*
+
+5. Under **Course content**, read the quiz rows. Each one shows a greyed-out **Needs permission** button where other rows show **Preview**. Select the arrow beside a part to see the rows inside it.
+
+   The quiz rows show **Needs permission** until someone gives you the **Question bank viewer** role. A holder sees **Preview** there instead. To get the role, ask an organisation admin to follow [How to give a staff role](give-a-staff-role.md).
+
+   ![The Course content table. Topics and a survey have Preview buttons. The greyed-out Needs permission button on QA Multi-page quiz is outlined.](../images/educator-view-course-content-05.png)
+
+   *As Nolan Nonholder (Educator): topics and surveys still preview, quizzes do not.*
+
+## Result
+
+You are on the course's **Content** tab and can see every item in the course.
+
+## Related pages
+
+- [How to navigate to the educator interface](navigate-to-the-educator-interface.md)
+- [How to give a staff role](give-a-staff-role.md)
+- [How to view quiz questions](view-quiz-questions.md)
+- [About educator roles](../reference/about-educator-roles.md)
