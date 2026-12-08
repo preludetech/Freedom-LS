@@ -194,9 +194,11 @@ On-screen figures, here and on the dashboard, are recalculated every few minutes
 
 ## Organisation scope
 
-The educator interface is scoped to one **organisation** at a time. See [multi-tenancy and isolation](./multi-tenancy-and-isolation.md#organisations) for what an organisation is and where the isolation boundary sits, and [admin interface](./admin-interface.md#organisation-management) for how organisations are created.
+The educator interface is scoped to one **organisation** at a time. See [multi-tenancy and isolation](./multi-tenancy-and-isolation.md#organisations) for what an organisation is and where the isolation boundary sits. Organisations are created in the [Django admin](./admin-interface.md#organisation-management), or by a superuser from the switcher.
 
-The current organisation is part of every page's address, so two browser tabs can sit on two organisations at once and any page can be linked to directly. A switcher at the top of the sidebar names the current organisation; where an educator can reach more than one, it opens a list to switch between them. Switching while viewing a cohort or learner that does not belong to the new organisation returns to the equivalent list with a notice.
+The current organisation is part of every page's address, so two browser tabs can sit on two organisations at once and any page can be linked to directly. A switcher at the top of the sidebar names the current organisation. It opens a list to switch between organisations where an educator can reach more than one, and always for a superuser. Switching while viewing a cohort or learner that does not belong to the new organisation returns to the equivalent list with a notice.
+
+A superuser's list ends with **Create organisation**, which asks for a name and, on saving, opens the new organisation. No role grants this, so an organisation admin does not see it. On a site with no organisations yet, a superuser is offered the same dialog; anyone else gets "not found".
 
 ![Organisation switcher open in the educator sidebar](screenshots/educator_organisation_switcher.png)
 
