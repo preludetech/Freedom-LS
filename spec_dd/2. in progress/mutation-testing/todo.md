@@ -30,7 +30,7 @@ Checklist for taking this spec from idea to merged PR. Commands tick their own i
 
 - [x] (cmd) Run `/sdd:document` to run the project's documentation hooks
 - [ ] (cmd) On a go verdict only: write `docs/how tos/mutation-testing.md` (about a page: the commands to run one app, reading and fixing a survivor in `mutmut browse`, the child cap, and the known gotchas from `findings.md`), per the spec's Deliverables and Documentation sections; on no-go, skip it
-- [ ] (cmd) Run `/sdd:make_pr_quickly` to open the pull request
+- [x] (cmd) Run `/sdd:make_pr_quickly` to open the pull request
 
 ## 5. Cleanup
 
