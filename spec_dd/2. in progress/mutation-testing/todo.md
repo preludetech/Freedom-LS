@@ -18,6 +18,7 @@ Checklist for taking this spec from idea to merged PR. Commands tick their own i
 - [ ] (cmd) Run `/sdd:implement_plan` to execute the implementation plan
 - [ ] (cmd) Run `/sdd:do_qa` to execute the QA plan
 - [ ] (cmd) Run `/sdd:qa_fix` to decide and fix what QA left open
+- [x] (cmd) Test `_number_shape`: a non-number answer to a whole-number question is told to enter a whole number
 - [ ] (user) Review the code and the QA report
 
 ## 4. Documentation and pull request
