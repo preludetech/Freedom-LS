@@ -1,5 +1,23 @@
 # Findings: mutmut 3 on form_engine
 
+## Summary
+
+Verdict: go. mutmut 3.10.0 runs on form_engine at one child, a full run takes about 4 hours, a
+re-run takes 1 to 2 minutes, and 13 of the 14 survivors were real test gaps, now closed.
+
+1. **Does it run?** Yes, once `manage.py` is in `also_copy`. Without it the tests silently import
+   the unmutated code.
+2. **Is the database safe?** Only at one child. At 8 and 16 children, 153 to 482 mutants that one
+   child kills time out instead, and which ones changes from run to run. Survivors never change.
+3. **What does it cost?** 4:10:54 for a cold full run at one child, 1:12 for a no-change re-run,
+   2:12 after a one-function change. Re-runs are incremental only with `only_mutate` scoping and no
+   mutant argument.
+4. **Is the signal useful?** Yes. 13 of 14 survivors were real gaps, almost all error messages
+   checked by fragment rather than in full. The five logic modules had no survivors.
+5. **What gets in the way?** The child-count timeouts (upstream #545), the `manage.py` import
+   trap, test edits resetting unrelated verdicts, and cached verdicts that ignore changed callees
+   (#597, #657).
+
 ## Question 1: does it run
 
 Yes, with one config addition the plan did not list: `"manage.py"` in `also_copy`. No
@@ -610,3 +628,35 @@ Editing a test file makes mutmut 3.10.0 reset the verdicts of every function tha
 reset 295 verdicts: `typed_answers` 148, `phone_numbers` 120, `schema` 19, `models` 8. One
 no-argument `mutmut run --max-children 1` re-tested them and changed none. A triage that adds
 several tests should make its test edits first and finish with one no-argument re-run.
+
+## Verdict
+
+Go. All three go-bar conditions hold.
+
+| Condition | Bar | Measured | Run | Holds |
+| --- | --- | --- | --- | --- |
+| First full run of form_engine at the 8-child cap | 8 hours or less | 4.18 hours (4:10:54) at one child | `first_full_run.txt` | yes |
+| No-change incremental run | minutes | 1.2 minutes (1:11.53) | `no_change.txt` | yes |
+| One-function-change run | minutes | 2.2 minutes (2:11.80) | `one_function_change.txt` | yes |
+| Real gaps among triaged survivors | at least one third | 13 of 14 (93%) | triage table | yes |
+
+The full run was measured at one child, which is inside the 8-child cap. No 8-child figure is
+usable, because 8 children change verdicts (question 2). Only 14 survivors existed, short of the
+20 the spec asked to triage, so all 14 were triaged.
+
+The final config was confirmed by one more no-change re-run with `[tool.mutmut]` as committed: it
+took 1:02.04, re-tested nothing and reported 2,941 killed, 1 survived, 20 no tests.
+
+`[tool.mutmut]` keeps its current entries. Question 4 proposed no `disable_mutation_types` or
+`do_not_mutate_patterns` entries, so none were added.
+
+## Recommendation
+
+- Keep mutmut and the `[tool.mutmut]` config. Run it at `--max-children 1`, under `nice` and
+  `ionice`, overnight for a full run and without a mutant argument for re-runs.
+- Write the how-to note for running one app, reading a survivor and the gotchas above.
+- Add tests for `page_flow.render_form_page`, the largest untested block (19 no-tests mutants).
+- Extend to a second app only after deciding how to scope it: `only_mutate` takes one app's path,
+  and a whole-package full run at one child would take many times longer.
+- Revisit the child count when upstream #545 is fixed, or with a per-child database, which 3.10.0
+  has no hook for.
