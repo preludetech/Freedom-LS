@@ -24,16 +24,11 @@ Usage:
 
 from __future__ import annotations
 
-from typing import cast
-
 import djclick as click
-from allauth.account.models import EmailAddress
 
 from django.contrib.sites.models import Site
 from django.db import transaction
 
-from freedom_ls.accounts.factories import UserFactory
-from freedom_ls.accounts.models import User
 from freedom_ls.organisations.models import Organisation
 from freedom_ls.qa_helpers.management.commands.qa_create_organisation_scenarios import (
     _pin_current_site,
@@ -42,39 +37,10 @@ from freedom_ls.qa_helpers.management.commands.qa_create_organisation_scenarios 
 from freedom_ls.qa_helpers.management.commands.qa_create_single_org_educator import (
     PASSWORD,
     _ensure_consents,
+    _ensure_user,
 )
 
 SITE_NAME = "QAEmptySite"
-
-
-def _ensure_superuser(
-    site: Site, email: str, first: str, last: str, password: str
-) -> User:
-    user: User | None = User.objects.filter(email=email).first()
-    if user is None:
-        user = cast(
-            User,
-            UserFactory(
-                email=email,
-                first_name=first,
-                last_name=last,
-                password=password,
-                site=site,
-                is_staff=True,
-                is_superuser=True,
-            ),
-        )
-    else:
-        user.first_name, user.last_name = first, last
-        user.is_active = True
-        user.is_staff = True
-        user.is_superuser = True
-        user.set_password(password)
-        user.save()
-    EmailAddress.objects.update_or_create(
-        user=user, email=email, defaults={"verified": True, "primary": True}
-    )
-    return user
 
 
 @click.command()
@@ -94,7 +60,9 @@ def command(
     _pin_current_site(site)
     with _site_context(site), transaction.atomic():
         deleted, _ = Organisation.objects.all().delete()
-        user = _ensure_superuser(site, email, first_name, last_name, password)
+        user = _ensure_user(
+            site, email, first_name, last_name, password, superuser=True
+        )
         consents = _ensure_consents(site, user)
 
     click.echo(f"Site: {site.name} ({site.domain})")

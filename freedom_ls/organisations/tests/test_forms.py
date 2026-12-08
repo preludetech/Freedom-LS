@@ -32,6 +32,29 @@ class TestOrganisationCreateForm:
 
         assert form.save().slug == "acme-academy-2"
 
+    def test_a_long_name_that_collides_saves_with_a_slug_that_fits(
+        self, mock_site_context: Site
+    ) -> None:
+        name = "a" * 150
+        OrganisationFactory(name="taken", slug=name)
+        form = OrganisationCreateForm({"name": name})
+
+        assert form.is_valid(), form.errors
+        organisation = form.save()
+
+        assert organisation.slug == "a" * 148 + "-2"
+
+    def test_a_name_that_slugifies_longer_than_itself_saves(
+        self, mock_site_context: Site
+    ) -> None:
+        # NFKC turns each ligature into three letters.
+        form = OrganisationCreateForm({"name": "\ufb03" * 150})
+
+        assert form.is_valid(), form.errors
+        organisation = form.save()
+
+        assert organisation.slug == "ffi" * 50
+
     def test_a_duplicate_name_is_an_error_on_name(
         self, mock_site_context: Site
     ) -> None:

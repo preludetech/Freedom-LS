@@ -1204,12 +1204,28 @@ class TestScopeCreate:
         assert response.status_code == 403
         assert not Organisation.objects.filter(name="Sneaky").exists()
 
-    def test_an_anonymous_request_is_sent_to_login(self) -> None:
+    def test_an_anonymous_htmx_post_reloads_into_login(self) -> None:
+        response = Client().post(
+            reverse(self.url_name), {"name": "Sneaky"}, HTTP_HX_REQUEST="true"
+        )
+
+        assert response.status_code == 204
+        assert "login" in response["HX-Redirect"]
+        assert not Organisation.objects.filter(name="Sneaky").exists()
+
+    def test_an_anonymous_htmx_get_reloads_into_login(self) -> None:
+        response = Client().get(reverse(self.url_name), HTTP_HX_REQUEST="true")
+
+        assert response.status_code == 204
+        assert "login" in response["HX-Redirect"]
+
+    def test_after_login_an_anonymous_post_returns_to_the_interface(self) -> None:
         response = Client().post(reverse(self.url_name), {"name": "Sneaky"})
 
         assert response.status_code == 302
-        assert "login" in response["Location"]
-        assert not Organisation.objects.filter(name="Sneaky").exists()
+        assert response["Location"].endswith(
+            f"?next={reverse('educator_interface:root')}"
+        )
 
     def test_a_superuser_gets_the_dialog_form(
         self, logged_in_client: Callable[[AbstractBaseUser], Client]

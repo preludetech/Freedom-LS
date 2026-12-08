@@ -9,7 +9,7 @@ requires_settings_change: false
 changed_settings: []
 requires_package_upgrade: true
 changed_packages:
-  - django-panel-framework @ git+https://github.com/preludetech/django-panel-framework.git@1cda89a19eb2ba19ff4e6d74e9c279a9c26ff1bd
+  - django-panel-framework @ git+https://github.com/preludetech/django-panel-framework.git@750ca18aa0c28390be9dce6f2c6716fbc276cde9
 requires_npm_install: false
 changed_npm_packages: []
 requires_tailwind_rebuild: true

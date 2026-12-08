@@ -2,10 +2,19 @@
 
 import pytest
 
+from django.db.models import SlugField
+
 from freedom_ls.content_engine.factories import TopicFactory
 from freedom_ls.content_engine.models import Topic
 from freedom_ls.site_aware_models.slugs import get_unique_slug
 from freedom_ls.tests.factories import SiteFactory
+
+
+def _topic_slug_length() -> int:
+    field = Topic._meta.get_field("slug")
+    assert isinstance(field, SlugField)
+    assert field.max_length is not None
+    return field.max_length
 
 
 @pytest.mark.django_db
@@ -66,3 +75,30 @@ class TestGetUniqueSlug:
         result = get_unique_slug(Topic, other_site, "shared-slug")
 
         assert result == "shared-slug-2"
+
+    def test_a_long_base_is_cut_to_the_slug_field_length(
+        self, mock_site_context
+    ) -> None:
+        max_length = _topic_slug_length()
+
+        result = get_unique_slug(Topic, mock_site_context, "a" * (max_length + 50))
+
+        assert result == "a" * max_length
+
+    def test_a_numbered_slug_fits_the_slug_field_length(
+        self, mock_site_context
+    ) -> None:
+        max_length = _topic_slug_length()
+        TopicFactory(slug="a" * max_length)
+
+        result = get_unique_slug(Topic, mock_site_context, "a" * max_length)
+
+        assert result == "a" * (max_length - 2) + "-2"
+
+    def test_a_cut_does_not_leave_a_trailing_hyphen(self, mock_site_context) -> None:
+        max_length = _topic_slug_length()
+        base = "a" * (max_length - 1) + "-b"
+
+        result = get_unique_slug(Topic, mock_site_context, base)
+
+        assert result == "a" * (max_length - 1)

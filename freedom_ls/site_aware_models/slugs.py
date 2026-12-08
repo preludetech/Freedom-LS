@@ -6,7 +6,7 @@ import contextlib
 import uuid
 
 from django.contrib.sites.models import Site
-from django.db.models import Model
+from django.db.models import Field, Model
 from django.utils.text import slugify
 
 # What a name is called when nothing in it can be slugified. A name of nothing
@@ -37,6 +37,10 @@ def get_unique_slug(
 ) -> str:
     """Generate a unique slug for ``model_class`` on ``site``, appending -2, -3, etc. if needed.
 
+    The slug is cut to fit the model's ``slug`` field, suffix included, because
+    a name of any length, or one that slugifies longer than itself, would
+    otherwise fail on save.
+
     Args:
         model_class: The model class (must have ``site`` and ``slug`` fields).
         site: The site to scope the uniqueness check to.
@@ -46,7 +50,9 @@ def get_unique_slug(
     Returns:
         A unique slug for the given site and model.
     """
-    slug = base_slug
+    slug_field = model_class._meta.get_field("slug")
+    max_length = slug_field.max_length if isinstance(slug_field, Field) else None
+    slug = _fit(base_slug, max_length)
     counter = 2
 
     while True:
@@ -63,5 +69,17 @@ def get_unique_slug(
         if not queryset.exists():
             return slug
 
-        slug = f"{base_slug}-{counter}"
+        suffix = f"-{counter}"
+        slug = f"{_fit(base_slug, _shorter(max_length, len(suffix)))}{suffix}"
         counter += 1
+
+
+def _shorter(max_length: int | None, by: int) -> int | None:
+    return None if max_length is None else max_length - by
+
+
+def _fit(slug: str, max_length: int | None) -> str:
+    """``slug`` cut to ``max_length``, without a hyphen left at the end."""
+    if max_length is None or len(slug) <= max_length:
+        return slug
+    return slug[:max_length].rstrip("-")

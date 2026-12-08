@@ -17,6 +17,7 @@ from django.http import (
 )
 from django.urls import reverse
 
+from freedom_ls.comms.views import login_required_htmx_to
 from freedom_ls.educator_interface.panels.audit_log.config import AuditLogConfig
 from freedom_ls.educator_interface.panels.cohort.config import CohortConfig
 from freedom_ls.educator_interface.panels.common.request import (
@@ -81,7 +82,9 @@ def interface_root(request: HttpRequest) -> HttpResponse:
     )
 
 
-@login_required
+# Reached only by htmx, so an expired session must reload the page into login
+# rather than swap the login page into the dialog.
+@login_required_htmx_to("educator_interface:root")
 def scope_create(request: HttpRequest) -> HttpResponse:
     """The dialog that creates an organisation, and the POST that saves it."""
     return scope_create_view(

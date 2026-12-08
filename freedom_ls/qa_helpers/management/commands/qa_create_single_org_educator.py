@@ -57,7 +57,17 @@ COHORT_ROLE = "cohort_admin"
 PASSWORD = "testpass123"  # noqa: S105  # pragma: allowlist secret  # dev-only QA credential
 
 
-def _ensure_user(site: Site, email: str, first: str, last: str, password: str) -> User:
+def _ensure_user(
+    site: Site,
+    email: str,
+    first: str,
+    last: str,
+    password: str,
+    *,
+    superuser: bool = False,
+) -> User:
+    """Get or reset a login-ready user. A superuser is staff too; anyone else
+    loses every staff flag and direct permission."""
     user: User | None = User.objects.filter(email=email).first()
     if user is None:
         user = cast(
@@ -68,18 +78,19 @@ def _ensure_user(site: Site, email: str, first: str, last: str, password: str) -
                 last_name=last,
                 password=password,
                 site=site,
-                is_staff=False,
-                is_superuser=False,
+                is_staff=superuser,
+                is_superuser=superuser,
             ),
         )
     else:
         user.first_name, user.last_name = first, last
         user.is_active = True
-        user.is_staff = False
-        user.is_superuser = False
+        user.is_staff = superuser
+        user.is_superuser = superuser
         user.set_password(password)
         user.save()
-        user.user_permissions.clear()
+        if not superuser:
+            user.user_permissions.clear()
     EmailAddress.objects.update_or_create(
         user=user, email=email, defaults={"verified": True, "primary": True}
     )

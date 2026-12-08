@@ -14,6 +14,7 @@ from typing import cast
 
 import pytest
 from playwright.sync_api import Page, ViewportSize, expect
+from pytest_django.live_server_helper import LiveServer
 
 from django.contrib.auth.base_user import AbstractBaseUser
 from django.urls import reverse
@@ -57,7 +58,7 @@ def _open_create_dialog(page: Page, viewport: ViewportSize) -> None:
 
 
 def test_a_long_organisation_list_opens_inside_the_viewport(
-    live_server,
+    live_server: LiveServer,
     educator_logged_in_page: Page,
     educator_user: AbstractBaseUser,
 ) -> None:
@@ -93,7 +94,7 @@ def test_a_long_organisation_list_opens_inside_the_viewport(
 
 
 def test_a_superuser_creates_an_organisation_from_the_switcher(
-    live_server,
+    live_server: LiveServer,
     superuser_logged_in_page: Page,
 ) -> None:
     """The dialog opens from the last switcher item, Escape closes it and puts
@@ -143,7 +144,7 @@ def test_a_superuser_creates_an_organisation_from_the_switcher(
     ids=[f"{viewport['width']}px" for viewport in _FLOW_WIDTHS],
 )
 def test_a_superuser_on_a_site_with_no_organisations_creates_the_first(
-    live_server,
+    live_server: LiveServer,
     superuser_logged_in_page: Page,
     viewport: ViewportSize,
 ) -> None:
