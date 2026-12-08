@@ -14,6 +14,7 @@ from uuid import UUID
 from django.db import transaction
 from django.dispatch import Signal
 from django.utils import timezone
+from django.utils.translation import ngettext
 
 from freedom_ls.accounts.models import User
 from freedom_ls.audit_log.models import REASON_LENGTH
@@ -237,7 +238,12 @@ def revoke_extra_attempts(
         if not 1 <= count <= standing.unused:
             name = course_progress.learner.user.display_name
             raise ExtraAttemptsError(
-                f"{name} has only {standing.unused} unused extra attempts left."
+                ngettext(
+                    "%(name)s has only %(count)d unused extra attempt left.",
+                    "%(name)s has only %(count)d unused extra attempts left.",
+                    standing.unused,
+                )
+                % {"name": name, "count": standing.unused}
             )
         entry: ExtraAttemptEntry = ExtraAttemptEntry.objects.create(
             site_id=course_progress.site_id,

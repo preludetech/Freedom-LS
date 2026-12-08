@@ -473,6 +473,16 @@ def test_a_revoke_of_more_than_the_unused_number_is_refused(capped: Capped) -> N
     assert _written() == written
 
 
+def test_a_refused_revoke_says_attempt_in_the_singular_for_one_unused(
+    capped: Capped,
+) -> None:
+    """The refusal read "only 1 unused extra attempts left" with a count of one."""
+    capped.give(count=1)
+
+    with pytest.raises(ExtraAttemptsError, match=r"only 1 unused extra attempt left\."):
+        capped.revoke(count=2)
+
+
 def test_a_revoke_after_the_learner_started_a_sitting_counts_it_as_taken(
     capped: Capped,
 ) -> None:
@@ -603,7 +613,9 @@ def test_a_revoke_completes_an_expired_open_sitting_before_counting(
     ).update(start_time=timezone.now() - timedelta(minutes=30))
 
     # The expired sitting is now used, so one of the two is spent.
-    with pytest.raises(ExtraAttemptsError, match="has only 1 unused extra attempts"):
+    with pytest.raises(
+        ExtraAttemptsError, match="has only 1 unused extra attempt left"
+    ):
         capped.revoke(count=2)
 
 
