@@ -8,6 +8,9 @@ the organisation (a cohort-scoped staff member). Any other active
 role grant this user holds is deactivated, so the educator interface's
 organisation switcher offers that organisation alone.
 
+The user is never a superuser: a superuser with one organisation gets the
+switcher dropdown, which defeats the single-organisation state this seeds.
+
 Idempotent. Only the named user's own rows are touched.
 
 Usage:
@@ -65,6 +68,8 @@ def _ensure_user(site: Site, email: str, first: str, last: str, password: str) -
                 last_name=last,
                 password=password,
                 site=site,
+                is_staff=False,
+                is_superuser=False,
             ),
         )
     else:

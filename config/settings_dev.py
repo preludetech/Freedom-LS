@@ -155,7 +155,7 @@ FREEDOMLS_PERMISSIONS_MODULES = {
     "DemoDev": "config.role_based_permissions.demodev",
 }
 
-FORCE_SITE_NAME = "DemoDev"
+FORCE_SITE_NAME = os.environ.get("FORCE_SITE_NAME", "DemoDev")
 
 
 REQUIRE_TERMS_ACCEPTANCE = True
