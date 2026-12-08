@@ -20,15 +20,20 @@ Manifest name: `user-docs`. Namespace: `/user-docs:*`.
 
 ### Resources (4)
 
-`page_standard` defines the manual page shape and writing rules. `flow_map` defines the flow map
-shape. `config_keys` says what each config key means. `init_steps` is what `init` does after the
-template merge.
+`page_standard` defines the manual page shape and writing rules, including shared pages (a route
+many tasks start with, linked from a step in each), linked steps and the roles table. `flow_map`
+defines the flow map shape. `config_keys` says what each config key means, among them
+`Role table audiences` (the audiences whose task pages carry a roles table) and
+`Permission sources guide` (the project file the tables are read from). `init_steps` is what
+`init` does after the template merge.
 
 ### Scripts (3)
 
 `collect_images.sh` moves a flow's screenshots into the manual, and with `--set-aside` moves
 earlier screenshots out of its way. `check_manual.sh` and
-`check_manual.py` check the manual's front matter, links and images.
+`check_manual.py` check the manual's front matter, links and images, and that linked steps match
+the shared pages they link. Pass `--role-table-audience <folder>` once per audience folder
+to also require the roles table on that audience's task pages.
 
 ### Templates (4)
 
