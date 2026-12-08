@@ -252,6 +252,23 @@ def test_the_start_now_box_shows_only_while_a_wait_runs() -> None:
     assert "Their next attempt opens" in with_wait.text_content()
 
 
+def test_the_start_now_box_sits_inside_its_label_with_a_phone_sized_target() -> None:
+    """The box used to render on its own line under its label, a 16px target.
+    It now shares one label with its text, which is 44px tall below md."""
+    review = _review()
+    _with_a_running_wait(review)
+
+    dialog = lxml.html.fromstring(review.open(_admin(review)).content.decode())
+
+    (box,) = dialog.cssselect("input[name=start_now]")
+    label = box.getparent()
+    assert label.tag == "label"
+    assert "Let them start now" in label.text_content()
+    assert "flex" in label.get("class", "").split()
+    assert "min-h-11" in label.get("class", "").split()
+    assert dialog.cssselect("label[for=id_start_now]") == []
+
+
 def test_a_give_with_start_now_ends_the_wait() -> None:
     review = _review()
     _with_a_running_wait(review)
