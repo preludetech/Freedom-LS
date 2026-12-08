@@ -15,7 +15,8 @@ Checklist for taking this spec from idea to merged PR. Commands tick their own i
 
 ## 3. Implementation and QA
 
-- [ ] (cmd) Run `/sdd:implement_plan` to execute the implementation plan
+- [x] (cmd) Run `/sdd:implement_plan` to execute the implementation plan
+- [ ] (user) Decide whether the go verdict in `findings.md` stands on two readings the run made: the go bar's "full run at the 8-child cap" was met by a one-child run (4:10:54), because 8 children change verdicts; and only 14 survivors existed, so 14 were triaged where the spec asks for at least 20. Accept both, or say what to measure instead, before writing the how-to note
 - [ ] (cmd) Run `/sdd:do_qa` to execute the QA plan
 - [ ] (cmd) Run `/sdd:qa_fix` to decide and fix what QA left open
 - [x] (cmd) Test `_number_shape`: a non-number answer to a whole-number question is told to enter a whole number
