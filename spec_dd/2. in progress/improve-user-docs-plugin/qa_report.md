@@ -76,7 +76,7 @@ No data changes were recorded. One change happened outside the records. In Test 
 
 | Bug | Title | Status |
 | --- | --- | --- |
-| B1 | Rebuilt manual screenshots show the collapsed debug toolbar tab | UNRESOLVED |
+| B1 | Rebuilt manual screenshots show the collapsed debug toolbar tab | **FIXED** (commit: 2a53af5ae) — Rebuilt manual screenshots show the collapsed debug toolbar tab. Screenshot prep now hides the whole toolbar. The 95 existing images keep the tab until their flows are re-rendered for a feature change, as the owner decided. |
 
 ## General notes
 
@@ -86,4 +86,4 @@ No data changes were recorded. One change happened outside the records. In Test 
 - Test 9, phone: at 375px the educator sidebar sits behind a menu button beside the page title. The initials button and user menu work. The page is written for the 1280px layout, so this is a note for the owner, not a failure. The learner's In progress card opens the course page with breadcrumb and Next, and the page has no horizontal overflow.
 - Test 7: one table row labelled "Who can give it" remains on `about-educator-roles`. It points at the staff role page where the rows used to stand. This fits the plan.
 
-status: ok · reason: report rendered, 1 bug documented
+status: ok · reason: report rendered, 1 bug documented, 1 fixed, 0 unresolved

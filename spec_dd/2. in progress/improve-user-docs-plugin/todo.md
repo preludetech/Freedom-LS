@@ -17,11 +17,11 @@ Checklist for taking this spec from idea to merged PR. Commands tick their own i
 
 - [x] (cmd) Run `/sdd:implement_plan` to execute the implementation plan
 - [x] (cmd) Run `/sdd:do_qa` to execute the QA plan
-- [ ] (cmd) Run `/sdd:qa_fix` to decide and fix what QA left open
+- [x] (cmd) Run `/sdd:qa_fix` to decide and fix what QA left open
 - [ ] (user) Review the code and the QA report
-- [ ] (user) Check the role claims a run took from code without trying them in the browser: the two Organisation staff viewer rows on `docs/user_manual/educator/navigate-to-the-educator-interface.md` ("Yes, and only the **Staff** page has anything to show", from the `organisations_accessible_to` docstring) and the Site admin and Organisation admin `No` rows on `educator/view-quiz-questions.md`; correct the guide and pages if one is wrong
-- [ ] (user) Decide whether to file an idea for `qa_create_quiz_declaration_scenario`, which printed a `LearnerCourseRegistration.DoesNotExist` traceback on its first run and completed on a second; then file it under `spec_dd/1. next/` or drop this item
-- [ ] (user) Decide whether manual screenshots may show the debug toolbar's collapsed DjDT tab (92 images this branch retook show it, because `Screenshot prep` in `.claude/user-docs/config.md` collapses the toolbar to its tab, while the QA plan says no debug toolbar); if not, change that value to hide the toolbar entirely and re-run `/user-docs:render_manual` for the affected flows (QA bug B1 in qa_report.md)
+- [x] (user) Check the role claims a run took from code without trying them in the browser: the two Organisation staff viewer rows on `docs/user_manual/educator/navigate-to-the-educator-interface.md` ("Yes, and only the **Staff** page has anything to show", from the `organisations_accessible_to` docstring) and the Site admin and Organisation admin `No` rows on `educator/view-quiz-questions.md`; correct the guide and pages if one is wrong
+- [x] (user) Decide whether to file an idea for `qa_create_quiz_declaration_scenario`, which printed a `LearnerCourseRegistration.DoesNotExist` traceback on its first run and completed on a second; then file it under `spec_dd/1. next/` or drop this item
+- [x] (user) Decide whether manual screenshots may show the debug toolbar's collapsed DjDT tab (92 images this branch retook show it, because `Screenshot prep` in `.claude/user-docs/config.md` collapses the toolbar to its tab, while the QA plan says no debug toolbar); if not, change that value to hide the toolbar entirely and re-run `/user-docs:render_manual` for the affected flows (QA bug B1 in qa_report.md)
 
 ## 4. Documentation and pull request
 
