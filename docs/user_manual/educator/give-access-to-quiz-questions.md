@@ -3,26 +3,22 @@ flow: question-bank-access
 audience: educator
 part: 1 of 2
 url_paths:
-  - /
   - /educator/organisations/<id>/dashboard
-  - /educator/organisations/<id>/courses
-  - /educator/organisations/<id>/courses/<id>
-  - /educator/organisations/<id>/courses/<id>/__tabs/content
   - /educator/organisations/<id>/staff
 source_files:
-  - freedom_ls/base/templates/partials/header_bar_user_menu.html
-  - freedom_ls/educator_interface/panels/course/data_tables.py
-  - freedom_ls/educator_interface/panels/course/instance_view.py
-  - freedom_ls/educator_interface/panels/course/content_preview.py
-  - freedom_ls/educator_interface/templates/educator_interface/partials/course_outline_actions.html
+  - freedom_ls/educator_interface/panels/staff/config.py
   - freedom_ls/educator_interface/panels/staff/data_tables.py
   - freedom_ls/educator_interface/panels/staff/actions.py
   - freedom_ls/educator_interface/templates/educator_interface/modal/add_staff_member.html
+  - freedom_ls/educator_interface/panels/course/data_tables.py
+  - freedom_ls/educator_interface/panels/course/content_preview.py
+  - freedom_ls/educator_interface/templates/educator_interface/partials/course_outline_actions.html
   - freedom_ls/learner_management/role_assignment.py
   - freedom_ls/learner_management/capabilities.py
+  - freedom_ls/learner_management/queries.py
   - freedom_ls/role_based_permissions/roles.py
   - docs/product/security-and-data-handling.md
-captured: 2946e9cb7
+captured: 0e3d24e5b
 ---
 
 # How to give access to quiz questions
@@ -34,8 +30,23 @@ Part 1 of 2. Next: [How to view quiz questions](view-quiz-questions.md).
 
 ## Who this is for
 
-Educator with the **Organisation admin** role on the organisation, or **Site admin**. A cohort
-admin cannot give this role.
+Educator.
+
+## Who can do this
+
+| Role | Can do this |
+| --- | --- |
+| Site admin | Yes |
+| Organisation admin | Yes |
+| Cohort admin | No, they cannot open the **Staff** page |
+| Cohort viewer | No |
+| Organisation staff viewer | No |
+| Organisation staff and roles viewer | No |
+| Question bank viewer | No |
+| Mark moderator | No |
+
+The table shows the standard roles. [About educator roles](../reference/about-educator-roles.md)
+says what each role covers.
 
 Holding **Organisation admin** does not show you the questions. You see them only if someone
 gives you **Question bank viewer** too.
@@ -46,14 +57,15 @@ Quiz questions, options and correct answers decide whether an assessment is fair
 **Question bank viewer** still see scores and results, but not the questions behind them:
 
 - In a course's content, each quiz row shows a greyed-out **Needs permission** button in place
-  of **Preview**. Selecting it does nothing.
+  of **Preview**. Selecting it does nothing. See
+  [How to view course content](view-course-content.md).
 - On a cohort's **Report** tab, the quiz confusions read "Question detail is hidden: you do not
   have permission to view questions."
 - On a learner's quiz attempt, the **Paper** reads the same sentence.
 
 When you add the role, the dialog lists every role you can give. This page covers **Question
-bank viewer**. **Mark moderator** shows question detail too, alongside changing marks. For the
-other roles, see [About educator roles](../reference/about-educator-roles.md).
+bank viewer**. **Mark moderator** shows question detail too, alongside changing marks. To give
+any other role, see [How to give a staff role](give-a-staff-role.md).
 
 | What the role does | Detail |
 | --- | --- |
@@ -65,80 +77,39 @@ other roles, see [About educator roles](../reference/about-educator-roles.md).
 Whatever you choose, cohort report PDFs never include questions or answers. A superuser sees
 question detail without the role, and their views are logged the same way.
 
-## Check what you can see now
+## Steps
 
-1. On any page, select your initials at the top right. The user menu opens.
+1. Open the educator **Dashboard** (see [How to navigate to the educator interface](navigate-to-the-educator-interface.md)).
 
-   ![The learner dashboard. The circle with the initials NN at the top right of the header is outlined.](../images/educator-give-access-to-quiz-questions-01.png)
+2. In the sidebar, select **Staff**. The **Staff** page lists each staff member with their roles, where each role applies and the buttons to change them.
 
-   *As Educator: your initials sit beside the speech bubble and bell icons.*
+   ![The educator Dashboard. Staff in the sidebar under Administration is outlined.](../images/educator-give-access-to-quiz-questions-02.png)
 
-2. In the user menu, select **Educator Interface**. The educator **Dashboard** opens.
+   *As Nolan Nonholder (Educator): Staff and Audit log sit under Administration.*
 
-   ![The user menu with Account, Educator Interface and Sign Out. Educator Interface is outlined.](../images/educator-give-access-to-quiz-questions-02.png)
+3. On the **Staff** page, find the staff member's row and select **Add role**. The eye icon beside their name opens a quick view instead. The **Add a role** dialog opens.
 
-   *As Educator: the menu shows Educator Interface only to staff with an educator role.*
+   ![The Staff list with a row per staff member. Add role on Hana Holder's row is outlined.](../images/educator-give-access-to-quiz-questions-03.png)
 
-3. In the sidebar, select **Courses**.
+   *As Nolan Nonholder (Educator): each row lists the person's roles and the buttons to change them.*
 
-   ![The educator Dashboard. Courses in the sidebar under Teaching is outlined.](../images/educator-give-access-to-quiz-questions-03.png)
+4. In the dialog, under **Role**, choose **Question bank viewer**. Then select **Next**.
 
-   *As Educator: Courses sits under Learners, above Staff and Audit log.*
+   ![The Add a role for Hana Holder dialog. The Question bank viewer option, with its description, is chosen and outlined.](../images/educator-give-access-to-quiz-questions-04.png)
 
-4. On the **Courses** page, select the course's name. Use the page numbers below the list if the
-   course is not on the first page. The cohort names in the row open each cohort instead.
+   *As Nolan Nonholder (Educator): a role the person already holds shows Already held and cannot be chosen.*
 
-   ![The Courses list. The course name QA Preview Course is outlined.](../images/educator-give-access-to-quiz-questions-04.png)
+5. Check the **Now** and **After** lists, then select **Confirm**.
 
-   *As Educator: each row shows the course's visibility, learners and cohorts.*
+   ![The confirmation dialog. After lists Organisation admin and Question bank viewer, both on the whole organisation. Confirm is outlined.](../images/educator-give-access-to-quiz-questions-05.png)
 
-5. On the course's page, select the **Content** tab.
+   *As Nolan Nonholder (Educator): the dialog repeats the role's description and its scope.*
 
-   ![The QA Preview Course page with the tabs Overview and Content. The Content tab is outlined.](../images/educator-give-access-to-quiz-questions-05.png)
+6. On the **Staff** page, find the staff member's row again. It now lists **Question bank viewer**.
 
-   *As Educator: the tabs sit under the course name.*
+   ![Hana Holder's row lists Organisation admin and Question bank viewer, each on the whole organisation, with a Deactivate role button beside each.](../images/educator-give-access-to-quiz-questions-06.png)
 
-6. Under **Course content**, look at the quiz rows. Each one shows **Needs permission** where
-   other rows show **Preview**.
-
-   ![The Course content table. Topics and a survey have Preview buttons. The greyed-out Needs permission button on QA Multi-page quiz is outlined.](../images/educator-give-access-to-quiz-questions-06.png)
-
-   *As Educator without Question bank viewer: topics and surveys still preview, quizzes do not.*
-
-## Give the role
-
-7. In the sidebar, select **Staff**.
-
-   ![The course page. Staff in the sidebar under Administration is outlined.](../images/educator-give-access-to-quiz-questions-07.png)
-
-   *As Educator: Staff and Audit log sit under Administration.*
-
-8. On the **Staff** page, find the staff member's row and select **Add role**. The eye icon beside
-   their name opens a quick view instead.
-
-   ![The Staff list with a row per staff member. Add role on Hana Holder's row is outlined.](../images/educator-give-access-to-quiz-questions-08.png)
-
-   *As Educator: each row lists the person's roles and the buttons to change them.*
-
-9. In the **Add a role** dialog, under **Role**, choose **Question bank viewer**. Then select
-   **Next**.
-
-   ![The Add a role for Hana Holder dialog. The Question bank viewer option, with its description, is chosen and outlined.](../images/educator-give-access-to-quiz-questions-09.png)
-
-   *As Educator: a role the person already holds shows Already held and cannot be chosen.*
-
-10. Check the **Now** and **After** lists, then select **Confirm**.
-
-    ![The confirmation dialog. After lists Organisation admin and Question bank viewer, both on the whole organisation. Confirm is outlined.](../images/educator-give-access-to-quiz-questions-10.png)
-
-    *As Educator: the dialog repeats the role's description and its scope.*
-
-11. On the **Staff** page, find the staff member's row again. It now lists **Question bank
-    viewer**.
-
-    ![Hana Holder's row lists Organisation admin and Question bank viewer, each on the whole organisation, with a Deactivate role button.](../images/educator-give-access-to-quiz-questions-11.png)
-
-    *As Educator: each role has its own Deactivate role button.*
+   *As Nolan Nonholder (Educator): each role has its own Deactivate role button.*
 
 ## Result
 
@@ -153,8 +124,8 @@ What happens next: the staff member reads the questions. See
 
 ## Related pages
 
+- [How to give a staff role](give-a-staff-role.md)
+- [How to view course content](view-course-content.md)
 - [How to view quiz questions](view-quiz-questions.md)
 - [About educator roles](../reference/about-educator-roles.md)
-- [How to review a quiz attempt](review-a-quiz-attempt.md)
-- [About quiz attempt records](../reference/about-quiz-attempt-records.md)
 - [Educator pages](index.md)
