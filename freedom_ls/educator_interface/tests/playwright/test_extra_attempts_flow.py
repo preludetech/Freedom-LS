@@ -1,5 +1,6 @@
-"""Staff give a learner an extra attempt from the attempt review page, and the
-Summary panel then reads the raised allowance at every viewport."""
+"""Staff give a learner an extra attempt from the attempt review page and from
+the learner course page, and the page then reads the raised allowance at every
+viewport."""
 
 from __future__ import annotations
 
@@ -153,3 +154,40 @@ def test_staff_end_a_running_retry_wait_while_giving_an_extra_attempt(
         "2 of 3 used, 1 left"
     )
     assert ExtraAttemptEntry.objects.get().waives_wait_after == MAX_ATTEMPTS
+
+
+def test_staff_give_an_extra_attempt_from_the_learner_course_page_at_every_viewport(
+    live_server: LiveServer,
+    educator_logged_in_page: Page,
+    educator_user: AbstractBaseUser,
+) -> None:
+    page = educator_logged_in_page
+    organisation = OrganisationFactory(name="Org A")
+    sitting = _last_sitting_at_the_cap(organisation)
+    record = sitting.course_attempt.course_progress
+    grantor = LearnerFactory(user__superuser=True).user
+    assign_role(grantor, educator_user, "organisation_admin", organisation)
+    page.goto(
+        interface_url(live_server, organisation.slug, f"learner-courses/{record.pk}")
+    )
+    modal = page.locator("#app-modal")
+
+    for given, viewport in enumerate(QA_VIEWPORTS, start=1):
+        page.set_viewport_size(viewport)
+        # A table shows the row's button and cards show the card's; the
+        # hidden layout's button is not in the accessibility tree.
+        trigger = page.get_by_role("button", name="Give extra attempts at Safety quiz")
+        expect(trigger).to_have_count(1)
+        trigger.click()
+        modal.get_by_label("Extra attempts").fill("1")
+        modal.get_by_label("Reason").fill("Power cut during the second attempt.")
+        modal.get_by_role("button", name="Give extra attempts").click()
+        expect(modal).to_be_hidden()
+
+        expect(
+            page.get_by_text(f"2 of {MAX_ATTEMPTS + given} used").locator(
+                "visible=true"
+            )
+        ).to_have_count(1)
+        assert_no_horizontal_overflow(page)
+    assert ExtraAttemptEntry.objects.count() == len(QA_VIEWPORTS)

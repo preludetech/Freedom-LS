@@ -16,14 +16,18 @@ from panel_framework.context import PanelContext
 from panel_framework.events import build_hx_trigger
 from panel_framework.forms import ReasonForm
 
-from django.db.models import Model
+from django.db.models import Model, QuerySet
 from django.http import HttpResponse
+from django.utils import timezone
 
 from freedom_ls.accounts.models import User
 from freedom_ls.content_engine.models import ContentCollectionItem
 from freedom_ls.educator_interface.events import EXTRA_ATTEMPTS_CHANGED
 from freedom_ls.educator_interface.forms import ExtraAttemptsReasonForm
-from freedom_ls.educator_interface.panels.common.actions import EducatorReasonMixin
+from freedom_ls.educator_interface.panels.common.actions import (
+    EducatorReasonMixin,
+    _action_params,
+)
 from freedom_ls.educator_interface.panels.common.registration_actions import (
     CHANGE_LEARNER_REGISTRATION,
 )
@@ -33,7 +37,12 @@ from freedom_ls.educator_interface.panels.learner.quiz_attempt import (
 )
 from freedom_ls.form_engine.models import Form, FormProgress
 from freedom_ls.learner_management.models import Learner
-from freedom_ls.learner_progress.attempts import AttemptDecision, AttemptRefusal
+from freedom_ls.learner_progress.attempts import (
+    AttemptDecision,
+    AttemptRefusal,
+    AttemptStanding,
+    load_attempt_standings,
+)
 from freedom_ls.learner_progress.extra_attempts import (
     MAX_EXTRA_ATTEMPTS_PER_GIVE,
     ExtraAttemptsError,
@@ -42,7 +51,13 @@ from freedom_ls.learner_progress.extra_attempts import (
 from freedom_ls.learner_progress.models import CourseProgress
 from freedom_ls.learner_progress.queries import is_earlier_run
 
-__all__ = ["GiveExtraAttempts", "GiveExtraAttemptsFromReview"]
+__all__ = [
+    "GiveExtraAttempts",
+    "GiveExtraAttemptsFromReview",
+    "GiveExtraAttemptsOnCourse",
+    "offered_at_standing",
+    "run_standings",
+]
 
 
 class ExtraAttemptsActionMixin(EducatorReasonMixin):
@@ -217,3 +232,72 @@ class GiveExtraAttemptsFromReview(GiveExtraAttempts):
         if not self._sitting(ctx).form.max_attempts:
             return None
         return current_attempt_decision(self._sitting(ctx))
+
+
+def run_standings(
+    ctx: PanelContext, course_progress: CourseProgress
+) -> dict[UUID, AttemptStanding]:
+    """The run's standings at every placement that holds a sitting or an extra
+    attempts entry, read once per request whoever asks: the table's cells, the
+    cards and the action share it."""
+    return ctx.once(
+        ("attempt_standings", course_progress.pk),
+        lambda: load_attempt_standings(course_progress, timezone.now()),
+    )
+
+
+def offered_at_standing(
+    standing: AttemptStanding | None, viewer: User, learner: Learner
+) -> bool:
+    """Whether extra attempts can be given at the placement `standing`
+    describes. The caller has already established that the run is current."""
+    return (
+        standing is not None
+        and bool(standing.form.max_attempts)
+        and _offered(standing.decision, viewer, learner)
+    )
+
+
+class GiveExtraAttemptsOnCourse(GiveExtraAttempts):
+    """The give action on the learner course page: a row of the Quiz results
+    table names the placement, and the run is the page's own."""
+
+    renders_in_footer = False
+    row_param = "placement"
+
+    def course_progress(self, ctx: PanelContext) -> CourseProgress:
+        return cast(CourseProgress, ctx.instance)
+
+    def _standing(self, ctx: PanelContext) -> AttemptStanding:
+        placement = cast(ContentCollectionItem, self.get_row_object(ctx))
+        return run_standings(ctx, self.course_progress(ctx))[placement.pk]
+
+    def _is_earlier_run(self, ctx: PanelContext) -> bool:
+        record = self.course_progress(ctx)
+        return ctx.once(("earlier_run", record.pk), lambda: is_earlier_run(record))
+
+    def get_row_queryset(self, ctx: PanelContext) -> QuerySet[ContentCollectionItem]:
+        return ContentCollectionItem.objects.filter(
+            pk__in=run_standings(ctx, self.course_progress(ctx)).keys()
+        )
+
+    def collection_item(self, ctx: PanelContext) -> ContentCollectionItem | None:
+        return cast(ContentCollectionItem, self.get_row_object(ctx))
+
+    def quiz_title(self, ctx: PanelContext) -> str:
+        return self._standing(ctx).form.title
+
+    def decision(self, ctx: PanelContext) -> AttemptDecision | None:
+        if self._is_earlier_run(ctx):
+            return None
+        standing = self._standing(ctx)
+        return standing.decision if standing.form.max_attempts else None
+
+    def is_offered(self, ctx: PanelContext) -> bool:
+        if "placement" in _action_params(ctx.request):
+            return super().is_offered(ctx)
+        # The table-level check, asked before any row: whether any row could
+        # offer the action at all.
+        return not self._is_earlier_run(ctx) and (
+            cast(User, ctx.request.user).pk != self.learner(ctx).user_id
+        )

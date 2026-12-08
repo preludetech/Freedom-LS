@@ -1,0 +1,14 @@
+{% comment %}
+The Give extra attempts trigger of a Quiz results row. row_action_urls comes
+from the panel's own actions; only a quiz row the viewer may give extra
+attempts at carries a placement, so an attempt row's cell is empty.
+Required context: object (QuizResultRow).
+{% endcomment %}
+{% if object.give_placement_id and row_action_urls.give_extra_attempts %}
+    <c-data-table-actions>
+        <c-panel-button-table-cell class="md:-my-1"
+                         url="{{ row_action_urls.give_extra_attempts }}?placement={{ object.give_placement_id }}"
+                         label="Give extra attempts"
+                         aria_label="Give extra attempts at {{ object.title }}" />
+    </c-data-table-actions>
+{% endif %}

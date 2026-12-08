@@ -24,6 +24,7 @@ from enum import StrEnum
 from typing import cast
 from uuid import UUID
 
+from django.contrib.contenttypes.models import ContentType
 from django.db import transaction
 from django.db.models import QuerySet
 from django.utils import timezone
@@ -582,3 +583,71 @@ def completed_attempts(
         .select_related("form")
         .order_by("-completed_time")
     )
+
+
+@dataclass(frozen=True)
+class AttemptStanding:
+    """What one run holds at one placement now."""
+
+    collection_item_id: UUID
+    form: Form
+    decision: AttemptDecision
+    extra: ExtraAttempts
+    has_open: bool
+
+
+def load_attempt_standings(
+    course_progress: CourseProgress, now: datetime
+) -> dict[UUID, AttemptStanding]:
+    """Every placement of this run that holds a sitting or an extra attempts
+    entry, in a fixed number of queries whatever the quiz count."""
+    attempts = list(
+        CourseFormAttempt.objects.filter(
+            course_progress=course_progress, collection_item__isnull=False
+        )
+        .select_related("form_progress__form")
+        .order_by("-form_progress__completed_time")
+    )
+    completed: defaultdict[UUID, list[FormProgress]] = defaultdict(list)
+    forms: dict[UUID, Form] = {}
+    open_placements: set[UUID] = set()
+    for attempt in attempts:
+        placement_id = cast("UUID", attempt.collection_item_id)
+        forms[placement_id] = attempt.form_progress.form
+        if attempt.form_progress.completed_time is None:
+            open_placements.add(placement_id)
+        else:
+            completed[placement_id].append(attempt.form_progress)
+    extras = load_extra_attempts_for([course_progress.pk]).get(course_progress.pk, {})
+    # A placement that holds entries and no sitting has no form loaded yet.
+    unloaded = [placement_id for placement_id in extras if placement_id not in forms]
+    if unloaded:
+        form_ids = dict(
+            ContentCollectionItem.objects.filter(
+                pk__in=unloaded,
+                child_type=ContentType.objects.get_for_model(Form),
+            ).values_list("pk", "child_id")
+        )
+        loaded = Form.objects.in_bulk(form_ids.values())
+        forms.update(
+            {
+                placement_id: loaded[child_id]
+                for placement_id, child_id in form_ids.items()
+                if child_id in loaded
+            }
+        )
+    return {
+        placement_id: AttemptStanding(
+            collection_item_id=placement_id,
+            form=form,
+            decision=decide_attempt(
+                form,
+                completed[placement_id],
+                now,
+                extras.get(placement_id, NO_EXTRA_ATTEMPTS),
+            ),
+            extra=extras.get(placement_id, NO_EXTRA_ATTEMPTS),
+            has_open=placement_id in open_placements,
+        )
+        for placement_id, form in forms.items()
+    }

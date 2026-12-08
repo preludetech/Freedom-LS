@@ -239,10 +239,10 @@ def test_a_quiz_row_shows_attempts_best_latest_pass_mark_and_result(
     )
 
     quiz_row = _table_rows(_panel(document, "learner_course_quizzes-table"))[0]
-    assert quiz_row[-6] == "Safety quiz"
-    assert quiz_row[-5:-3] == ["2", "75%"]
-    assert quiz_row[-3].startswith("50% · ")
-    assert quiz_row[-2:] == ["60%", "Failed"]
+    assert quiz_row[-7] == "Safety quiz"
+    assert quiz_row[-6:-4] == ["2", "75%"]
+    assert quiz_row[-4].startswith("50% · ")
+    assert quiz_row[-3:-1] == ["60%", "Failed"]
 
 
 def _capped_quiz_with_two_failed_sittings(
@@ -282,9 +282,9 @@ def _quiz_row_cell(region: lxml.html.HtmlElement, title: str) -> lxml.html.HtmlE
     (row,) = [
         row
         for row in region.cssselect("table tbody tr")
-        if _text(row.cssselect("td")[-6]) == title
+        if _text(row.cssselect("td")[-7]) == title
     ]
-    return row.cssselect("td")[-5]
+    return row.cssselect("td")[-6]
 
 
 def _card_attempt_values(region: lxml.html.HtmlElement) -> list[str]:
@@ -425,7 +425,7 @@ def test_the_attempts_cell_of_a_capped_quiz_shows_used_and_left(
     )
 
     quiz_row = _table_rows(_panel(document, "learner_course_quizzes-table"))[0]
-    assert quiz_row[-5] == "2 of 3 used 1 left"
+    assert quiz_row[-6] == "2 of 3 used 1 left"
 
 
 def test_the_attempts_cell_reads_the_raised_count_after_an_extra_attempt(
@@ -446,7 +446,7 @@ def test_the_attempts_cell_reads_the_raised_count_after_an_extra_attempt(
     )
 
     quiz_row = _table_rows(_panel(document, "learner_course_quizzes-table"))[0]
-    assert quiz_row[-5] == "2 of 3 used 1 left"
+    assert quiz_row[-6] == "2 of 3 used 1 left"
 
 
 def test_the_attempts_cell_of_a_quiz_with_no_cap_shows_the_plain_count(
@@ -460,7 +460,7 @@ def test_the_attempts_cell_of_a_quiz_with_no_cap_shows_the_plain_count(
     )
 
     quiz_row = _table_rows(_panel(document, "learner_course_quizzes-table"))[0]
-    assert quiz_row[-5] == "2"
+    assert quiz_row[-6] == "2"
 
 
 def test_the_quiz_card_labels_the_attempts_with_used_of_the_cap(
@@ -489,7 +489,7 @@ def test_an_attempt_rows_attempts_cell_is_empty(
     )
 
     attempt_row = _table_rows(_panel(document, "learner_course_quizzes-table"))[1]
-    assert attempt_row[-5] == ""
+    assert attempt_row[-6] == ""
 
 
 def test_a_quizs_attempts_are_child_rows_oldest_first_with_their_marks(
@@ -506,7 +506,7 @@ def test_a_quizs_attempts_are_child_rows_oldest_first_with_their_marks(
     )
 
     rows = _table_rows(_panel(document, "learner_course_quizzes-table"))[1:]
-    assert [(row[-6], row[-3].split(" · ")[0], row[-1]) for row in rows] == [
+    assert [(row[-7], row[-4].split(" · ")[0], row[-2]) for row in rows] == [
         ("Attempt 1", "75% (3/4)", "Passed"),
         ("Attempt 2", "50% (2/4)", "Failed"),
     ]
@@ -579,7 +579,7 @@ def test_a_quiz_without_a_pass_mark_reads_none_and_shows_no_result(
     )
 
     quiz_row = _table_rows(_panel(document, "learner_course_quizzes-table"))[0]
-    assert quiz_row[-2:] == ["None", ""]
+    assert quiz_row[-3:-1] == ["None", ""]
 
 
 def test_the_quiz_table_footer_counts_quizzes_not_attempts(
@@ -993,13 +993,13 @@ def test_a_moderated_quiz_and_attempt_show_the_effective_result_and_a_moderated_
     quiz_row, attempt_row = _table_rows(
         _panel(document, "learner_course_quizzes-table")
     )
-    assert quiz_row[-1] == "Passed"
-    assert attempt_row[-1] == "Passed"
-    assert "100% (1/1)" in attempt_row[-3]
-    assert "Moderated" in attempt_row[-3]
-    assert "system 0/1" in attempt_row[-3]
-    assert "Moderated" in quiz_row[-3]
-    assert "system 0%" in quiz_row[-3]
+    assert quiz_row[-2] == "Passed"
+    assert attempt_row[-2] == "Passed"
+    assert "100% (1/1)" in attempt_row[-4]
+    assert "Moderated" in attempt_row[-4]
+    assert "system 0/1" in attempt_row[-4]
+    assert "Moderated" in quiz_row[-4]
+    assert "system 0%" in quiz_row[-4]
 
 
 def test_an_unmoderated_quiz_and_attempt_show_no_moderated_badge(
@@ -1048,3 +1048,186 @@ def test_the_attempt_quick_view_of_an_unmoderated_sitting_shows_no_moderated_bad
 
     assert "Moderated" not in text
     assert "System score" not in text
+
+
+GIVE_BUTTON = "button[hx-get*='__actions/give_extra_attempts']"
+
+
+def _give_buttons(document: lxml.html.HtmlElement) -> list[lxml.html.HtmlElement]:
+    """The table's Give extra attempts buttons."""
+    return cast(
+        list[lxml.html.HtmlElement],
+        document.cssselect(f"#learner_course_quizzes-table table {GIVE_BUTTON}"),
+    )
+
+
+def _card_give_buttons(document: lxml.html.HtmlElement) -> list[lxml.html.HtmlElement]:
+    return cast(
+        list[lxml.html.HtmlElement],
+        document.cssselect(
+            f"#learner_course_quizzes-table [data-item-footer] {GIVE_BUTTON}"
+        ),
+    )
+
+
+def test_a_failed_capped_quiz_row_offers_extra_attempts_named_for_the_quiz(
+    logged_in_client: Callable[[User], Client],
+) -> None:
+    organisation = OrganisationFactory()
+    record = _capped_quiz_with_two_failed_sittings(organisation, 2)
+    placement = collection_item_for(
+        record.course, Form.objects.get(title="Safety quiz")
+    )
+
+    document = _page(
+        _admin_client(organisation, logged_in_client), organisation, record
+    )
+
+    (button,) = _give_buttons(document)
+    assert button.get("aria-label") == "Give extra attempts at Safety quiz"
+    assert (button.get("hx-get") or "").endswith(f"?placement={placement.pk}")
+    assert [card.get("aria-label") for card in _card_give_buttons(document)] == [
+        "Give extra attempts at Safety quiz"
+    ]
+
+
+def test_an_attempt_row_offers_no_extra_attempts() -> None:
+    row = _quiz_row(_quiz_result(None), {})
+
+    assert [child.give_placement_id for child in row.children] == []
+    assert row.give_placement_id is None
+
+
+def test_a_quiz_that_does_not_limit_attempts_offers_no_extra_attempts(
+    logged_in_client: Callable[[User], Client],
+) -> None:
+    organisation = OrganisationFactory()
+    record = _capped_quiz_with_two_failed_sittings(organisation, None)
+
+    document = _page(
+        _admin_client(organisation, logged_in_client), organisation, record
+    )
+
+    assert _give_buttons(document) == []
+
+
+def test_a_passed_quiz_offers_no_extra_attempts(
+    logged_in_client: Callable[[User], Client],
+) -> None:
+    organisation = OrganisationFactory()
+    record = _record(_learner(organisation))
+    quiz = _quiz_in(record.course, "Safety quiz", 60)
+    Form.objects.filter(pk=quiz.pk).update(max_attempts=2)
+    _sit(record, quiz, 4)
+
+    document = _page(
+        _admin_client(organisation, logged_in_client), organisation, record
+    )
+
+    assert _give_buttons(document) == []
+
+
+def test_an_earlier_run_offers_no_extra_attempts(
+    logged_in_client: Callable[[User], Client],
+) -> None:
+    course = CourseFactory(title="Algebra")
+    quiz = _quiz_in(course, "Unit quiz")
+    Form.objects.filter(pk=quiz.pk).update(max_attempts=2)
+    earlier = earlier_run_record(cohort=False, course=course)
+    _sit(earlier, quiz, 0)
+    _sit(earlier, quiz, 0)
+    organisation = earlier.learner.organisation
+
+    document = _page(
+        _admin_client(organisation, logged_in_client), organisation, earlier
+    )
+
+    assert _table_rows(_panel(document, "learner_course_quizzes-table")) != []
+    assert _give_buttons(document) == []
+
+
+def test_the_learners_own_run_offers_no_extra_attempts(
+    logged_in_client: Callable[[User], Client],
+) -> None:
+    organisation = OrganisationFactory()
+    viewer = organisation_admin_viewer(organisation)
+    record = _record(
+        cast(Learner, LearnerFactory(organisation=organisation, user=viewer))
+    )
+    quiz = _quiz_in(record.course, "Safety quiz", 60)
+    Form.objects.filter(pk=quiz.pk).update(max_attempts=2)
+    _sit(record, quiz, 0)
+    _sit(record, quiz, 0)
+
+    document = _page(logged_in_client(viewer), organisation, record)
+
+    assert _give_buttons(document) == []
+
+
+def test_a_viewer_without_the_capability_sees_no_extra_attempts_button(
+    logged_in_client: Callable[[User], Client],
+) -> None:
+    organisation = OrganisationFactory()
+    record = _capped_quiz_with_two_failed_sittings(organisation, 2)
+    viewer = cast(User, UserFactory(staff=True))
+    assign_object_role(viewer, organisation, "mark_moderator")
+
+    document = _page(logged_in_client(viewer), organisation, record)
+
+    assert _give_buttons(document) == []
+
+
+def test_a_give_from_a_row_reloads_the_page_with_the_raised_count(
+    logged_in_client: Callable[[User], Client],
+) -> None:
+    organisation = OrganisationFactory()
+    record = _capped_quiz_with_two_failed_sittings(organisation, 2)
+    placement = collection_item_for(
+        record.course, Form.objects.get(title="Safety quiz")
+    )
+    client = _admin_client(organisation, logged_in_client)
+
+    response = client.post(
+        _url(organisation, record, "/__panels/quizzes/__actions/give_extra_attempts"),
+        {
+            "placement": str(placement.pk),
+            "course_progress": str(record.pk),
+            "count": "1",
+            "reason": "Power cut",
+        },
+        HTTP_HX_REQUEST="true",
+    )
+
+    document = _page(client, organisation, record)
+    quiz_row = _table_rows(_panel(document, "learner_course_quizzes-table"))[0]
+    assert response.status_code == 204
+    assert quiz_row[-6] == "2 of 3 used 1 left"
+
+
+def _quiz_page_with_failed_quizzes(
+    organisation: Organisation, quiz_count: int
+) -> CourseProgress:
+    record = _record(_learner(organisation))
+    for number in range(quiz_count):
+        quiz = _quiz_in(record.course, f"Quiz {number}", 60)
+        Form.objects.filter(pk=quiz.pk).update(max_attempts=2)
+        _sit(record, quiz, 0, days_ago=2)
+        _sit(record, quiz, 0, days_ago=1)
+    return record
+
+
+@pytest.mark.parametrize("quiz_count", [2, 10])
+def test_the_page_with_extra_attempts_buttons_holds_one_query_bound_for_any_quiz_count(
+    logged_in_client: Callable[[User], Client],
+    django_assert_max_num_queries: DjangoAssertNumQueries,
+    quiz_count: int,
+) -> None:
+    organisation = OrganisationFactory()
+    record = _quiz_page_with_failed_quizzes(organisation, quiz_count)
+    client = _admin_client(organisation, logged_in_client)
+
+    with django_assert_max_num_queries(PAGE_QUERY_BOUND):
+        response = client.get(_url(organisation, record))
+
+    assert response.status_code == 200
+    assert len(_give_buttons(lxml.html.fromstring(response.content))) == quiz_count

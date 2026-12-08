@@ -432,3 +432,132 @@ def test_a_give_shows_in_the_learners_history_with_the_reason() -> None:
     assert len(given) == 1
     assert "Power cut during the quiz" in document.text_content()
     assert AuditLogEntry.objects.filter(action="extra_attempts.given").count() == 1
+
+
+def _course_url(review: Review) -> str:
+    return _interface_url(
+        review.organisation.slug,
+        f"learner-courses/{review.record.pk}/__panels/quizzes/__actions/give_extra_attempts",
+    )
+
+
+def _placement(review: Review) -> ContentCollectionItem:
+    return cast(
+        ContentCollectionItem,
+        ContentCollectionItem.objects.get(
+            collection_id=review.record.course_id, child_id=review.form.pk
+        ),
+    )
+
+
+def test_the_course_page_dialog_names_the_learner_and_quiz_and_shows_the_standing() -> (
+    None
+):
+    review = _review()
+    name = review.record.learner.user.display_name
+
+    response = _admin(review).get(
+        _course_url(review),
+        {"placement": str(_placement(review).pk)},
+        HTTP_HX_REQUEST="true",
+    )
+
+    dialog = lxml.html.fromstring(response.content.decode())
+    assert response.status_code == 200
+    assert f"Give {name} extra attempts at Safety quiz?" in dialog.text_content()
+    (hidden,) = dialog.cssselect("input[type=hidden][name=placement]")
+    assert hidden.get("value") == str(_placement(review).pk)
+
+
+def test_a_course_page_give_writes_the_entry_at_the_placement() -> None:
+    review = _review()
+
+    response = _admin(review).post(
+        _course_url(review),
+        {
+            "placement": str(_placement(review).pk),
+            "course_progress": str(review.record.pk),
+            "count": "2",
+            "reason": "Power cut",
+        },
+        HTTP_HX_REQUEST="true",
+    )
+
+    entry = ExtraAttemptEntry.objects.get()
+    assert response.status_code == 204
+    assert (entry.count, entry.collection_item, entry.course_progress) == (
+        2,
+        _placement(review),
+        review.record,
+    )
+
+
+def test_a_placement_from_another_course_is_refused_and_writes_nothing() -> None:
+    review = _review()
+    other_placement = ContentCollectionItemFactory(
+        collection_object=CourseFactory(), child_object=quiz_form("Other quiz", 50)
+    )
+
+    response = _admin(review).post(
+        _course_url(review),
+        {
+            "placement": str(other_placement.pk),
+            "course_progress": str(review.record.pk),
+            "count": "1",
+            "reason": "Power cut",
+        },
+        HTTP_HX_REQUEST="true",
+    )
+
+    assert response.status_code == 404
+    assert ExtraAttemptEntry.objects.count() == 0
+
+
+def test_a_course_page_dialog_with_no_placement_is_a_404() -> None:
+    review = _review()
+
+    response = _admin(review).get(_course_url(review), HTTP_HX_REQUEST="true")
+
+    assert response.status_code == 404
+
+
+def test_a_course_page_viewer_without_the_capability_gets_a_403(
+    logged_in_client: Callable[[User], Client],
+) -> None:
+    review = _review()
+    viewer = cast(User, UserFactory(staff=True))
+    _grant(viewer, "mark_moderator", review.organisation)
+
+    response = logged_in_client(viewer).post(
+        _course_url(review),
+        {
+            "placement": str(_placement(review).pk),
+            "course_progress": str(review.record.pk),
+            "count": "1",
+            "reason": "Power cut",
+        },
+        HTTP_HX_REQUEST="true",
+    )
+
+    assert response.status_code in (403, 404)
+    assert ExtraAttemptEntry.objects.count() == 0
+
+
+def test_a_course_page_dialog_opened_on_a_run_a_restart_closed_is_refused() -> None:
+    review = _review()
+    placement = _placement(review)
+    restart_course(
+        review.record.learner,
+        review.record.course,
+        actor=organisation_admin_viewer(review.organisation),
+        reason="Retake",
+    )
+
+    response = _admin(review).get(
+        _course_url(review),
+        {"placement": str(placement.pk)},
+        HTTP_HX_REQUEST="true",
+    )
+
+    assert response.status_code == 422
+    assert "was restarted" in response.content.decode()

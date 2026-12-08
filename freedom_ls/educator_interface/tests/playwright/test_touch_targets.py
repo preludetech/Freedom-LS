@@ -25,6 +25,7 @@ from freedom_ls.tests.playwright_helpers import (
 )
 
 from .helpers import interface_url
+from .test_extra_attempts_flow import _last_sitting_at_the_cap
 
 pytestmark = [pytest.mark.playwright, pytest.mark.django_db(transaction=True)]
 
@@ -72,7 +73,8 @@ def test_touch_targets_flow(
     """On a phone no header, tab, search or dialog control is under 44px to
     the touch, a small button keeps its desktop look (under 40px tall) and a
     dialog footer's buttons are small too, with 44px hit areas that do not
-    overlap, on a phone and unchanged above md."""
+    overlap, on a phone and unchanged above md. The quiz card's Give extra
+    attempts button on the learner course page is no smaller a target."""
     page = educator_logged_in_page
     organisation = OrganisationFactory(name="Org A")
     cohort = CohortFactory(organisation=organisation, name="Alpha Cohort")
@@ -107,6 +109,16 @@ def test_touch_targets_flow(
     desktop_height = _desktop_footer_button_height(page, dialog)
     assert round(desktop_height) >= 40, "dialog footer button shrank above md"
     page.set_viewport_size(_PHONE)
+
+    record = _last_sitting_at_the_cap(organisation).course_attempt.course_progress
+    page.goto(
+        interface_url(live_server, organisation.slug, f"learner-courses/{record.pk}")
+    )
+    give = page.get_by_role("button", name="Give extra attempts at Safety quiz")
+    give.wait_for()
+    assert page.evaluate(_SMALLEST_CONTROL) == [], (
+        "quiz card Give extra attempts button is a small touch target"
+    )
 
     page.goto(interface_url(live_server, organisation.slug, "learners"))
     filter_button = page.get_by_role("button", name="Filter", exact=True)

@@ -17,6 +17,7 @@ import pytest
 import time_machine
 from pytest_django.fixtures import DjangoAssertNumQueries
 
+from django.contrib.sites.models import Site
 from django.db import DatabaseError
 from django.db.models import Model
 from django.utils import timezone
@@ -64,6 +65,7 @@ from freedom_ls.learner_progress.attempts import (
     finalise_stale_incomplete,
     get_open_course_form_attempt,
     get_or_create_incomplete,
+    load_attempt_standings,
     load_extra_attempts,
     sittings_at_placement,
     start_attempt,
@@ -1797,3 +1799,103 @@ def test_the_decision_over_the_record_costs_one_query_more_for_extra_attempts(
 
     with django_assert_num_queries(2):
         attempt_decision(record, collection_item, form, DECIDED_AT)
+
+
+def _capped_quiz_in(course: Course, order: int) -> Form:
+    form: Form = FormFactory(strategy=FormStrategy.QUIZ, max_attempts=2)
+    ContentCollectionItemFactory(
+        collection_object=course, child_object=form, order=order
+    )
+    return form
+
+
+def _course_with_sat_quizzes(quiz_count: int) -> CourseProgress:
+    course: Course = CourseFactory()
+    record: CourseProgress = CourseProgressFactory(course=course)
+    for order in range(quiz_count):
+        form = _capped_quiz_in(course, order)
+        CourseFormAttemptFactory(
+            course_progress=record,
+            form=form,
+            collection_item=ContentCollectionItem.objects.get(
+                collection_id=course.pk, child_id=form.pk
+            ),
+            form_progress__completed_time=DECIDED_AT - timedelta(hours=1),
+            form_progress__scores={"score": 0, "max_score": 1},
+        )
+    return record
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("quiz_count", [2, 10])
+def test_load_attempt_standings_costs_the_same_queries_for_any_quiz_count(
+    mock_site_context: Site,
+    django_assert_max_num_queries: DjangoAssertNumQueries,
+    quiz_count: int,
+) -> None:
+    record = _course_with_sat_quizzes(quiz_count)
+
+    with django_assert_max_num_queries(3):
+        standings = load_attempt_standings(record, DECIDED_AT)
+
+    assert len(standings) == quiz_count
+
+
+@pytest.mark.django_db
+def test_a_standing_reads_the_sittings_and_extra_attempts_at_its_placement(
+    mock_site_context: Site,
+) -> None:
+    record = _course_with_sat_quizzes(1)
+    placement = ContentCollectionItem.objects.get(collection_id=record.course_id)
+    ExtraAttemptEntryFactory(course_progress=record, collection_item=placement, count=2)
+
+    standing = load_attempt_standings(record, DECIDED_AT)[placement.pk]
+
+    assert (standing.decision.used, standing.decision.max_attempts) == (1, 4)
+    assert (standing.extra.count, standing.has_open) == (2, False)
+
+
+@pytest.mark.django_db
+def test_a_standing_has_open_while_a_sitting_is_unfinished(
+    mock_site_context: Site,
+) -> None:
+    record = _course_with_sat_quizzes(1)
+    placement = ContentCollectionItem.objects.get(collection_id=record.course_id)
+    CourseFormAttemptFactory(
+        course_progress=record,
+        form=placement.child,
+        collection_item=placement,
+        form_progress__completed_time=None,
+    )
+
+    standing = load_attempt_standings(record, DECIDED_AT)[placement.pk]
+
+    assert (standing.has_open, standing.decision.used) == (True, 1)
+
+
+@pytest.mark.django_db
+def test_a_placement_with_extra_attempts_and_no_sitting_has_a_standing(
+    mock_site_context: Site,
+) -> None:
+    course: Course = CourseFactory()
+    record: CourseProgress = CourseProgressFactory(course=course)
+    form = _capped_quiz_in(course, 0)
+    placement = ContentCollectionItem.objects.get(collection_id=course.pk)
+    ExtraAttemptEntryFactory(course_progress=record, collection_item=placement, count=1)
+
+    standing = load_attempt_standings(record, DECIDED_AT)[placement.pk]
+
+    assert standing.form == form
+    assert (standing.decision.used, standing.decision.max_attempts) == (0, 3)
+    assert standing.has_open is False
+
+
+@pytest.mark.django_db
+def test_a_placement_with_no_sitting_and_no_entry_has_no_standing(
+    mock_site_context: Site,
+) -> None:
+    course: Course = CourseFactory()
+    record: CourseProgress = CourseProgressFactory(course=course)
+    _capped_quiz_in(course, 0)
+
+    assert load_attempt_standings(record, DECIDED_AT) == {}

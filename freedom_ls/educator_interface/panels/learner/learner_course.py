@@ -11,7 +11,9 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import datetime
 from typing import Literal, cast
+from uuid import UUID
 
+from panel_framework.actions import PanelAction
 from panel_framework.panels import DataTablePanel, Panel, PanelStack
 from panel_framework.quick_view import QuickView
 from panel_framework.scoping import ScopeDenied
@@ -21,6 +23,7 @@ from panel_framework.views import InstanceView, ListViewConfig, StatusBadge
 from django.db.models import Model
 from django.http import HttpRequest
 
+from freedom_ls.accounts.models import User
 from freedom_ls.content_engine.models import Course
 from freedom_ls.educator_interface.panels.common.attempt_status import (
     AttemptStatusLines,
@@ -29,6 +32,11 @@ from freedom_ls.educator_interface.panels.common.attempt_status import (
 from freedom_ls.educator_interface.panels.common.request import (
     OrganisationScopedRequest,
     OrganisationSectionConfig,
+)
+from freedom_ls.educator_interface.panels.learner.extra_attempts_actions import (
+    GiveExtraAttemptsOnCourse,
+    offered_at_standing,
+    run_standings,
 )
 from freedom_ls.educator_interface.panels.learner.quick_view import (
     visible_earlier_runs,
@@ -41,6 +49,7 @@ from freedom_ls.educator_interface.panels.learner.quiz_attempt import (
 from freedom_ls.educator_interface.paths import interface_path
 from freedom_ls.learner_management.models import Learner
 from freedom_ls.learner_management.queries import learners_visible_to
+from freedom_ls.learner_progress.attempts import AttemptStanding
 from freedom_ls.learner_progress.learning_time import learning_duration_text
 from freedom_ls.learner_progress.models import CourseProgress
 from freedom_ls.learner_progress.queries import LearnerRegistrationProgress
@@ -229,6 +238,9 @@ class QuizResultRow:
     moderated: bool = False
     system_text: str = ""
     children: tuple[QuizResultRow, ...] = ()
+    # The placement the Give extra attempts button acts on, empty when the
+    # viewer may not give extra attempts at this quiz.
+    give_placement_id: UUID | None = None
 
     @property
     def moderated_badge(self) -> StatusBadge | None:
@@ -248,8 +260,13 @@ def _system_marks_text(attempt: QuizAttempt) -> str:
     return f"{attempt.system_score}/{attempt.system_max_score}"
 
 
-def _quiz_row(quiz: QuizResult, attempt_urls: dict[object, str]) -> QuizResultRow:
+def _quiz_row(
+    quiz: QuizResult,
+    attempt_urls: dict[object, str],
+    give_placement_id: UUID | None = None,
+) -> QuizResultRow:
     return QuizResultRow(
+        give_placement_id=give_placement_id,
         kind="quiz",
         title=quiz.title,
         percentage=quiz.latest_percentage,
@@ -283,11 +300,32 @@ def _quiz_row(quiz: QuizResult, attempt_urls: dict[object, str]) -> QuizResultRo
     )
 
 
+def _give_placement_id(
+    quiz: QuizResult,
+    facts: LearnerCourseFacts,
+    request: OrganisationScopedRequest,
+    standings: dict[UUID, AttemptStanding],
+) -> UUID | None:
+    """The quiz's placement when the viewer may give extra attempts there: the
+    run is current and the offer rule passes for the placement's standing."""
+    placement_id = quiz.collection_item_id
+    if placement_id is None or not facts.detail.run.is_current:
+        return None
+    if offered_at_standing(
+        standings.get(placement_id), cast(User, request.user), facts.learner
+    ):
+        return placement_id
+    return None
+
+
 def quiz_result_rows(
-    facts: LearnerCourseFacts, request: OrganisationScopedRequest
+    facts: LearnerCourseFacts,
+    request: OrganisationScopedRequest,
+    standings: dict[UUID, AttemptStanding],
 ) -> list[QuizResultRow]:
     """One row per quiz the learner has attempted, a quiz whose latest
-    attempt failed first, each holding its attempts."""
+    attempt failed first, each holding its attempts. `standings` are the
+    run's, which say where extra attempts can be given."""
     quizzes = facts.detail.quiz_results
     openable = openable_sitting_ids(
         request,
@@ -300,7 +338,12 @@ def quiz_result_rows(
     }
     # A stable sort: quizzes keep the course's order within each group.
     ordered = sorted(quizzes, key=lambda quiz: quiz.passed is not False)
-    return [_quiz_row(quiz, attempt_urls) for quiz in ordered]
+    return [
+        _quiz_row(
+            quiz, attempt_urls, _give_placement_id(quiz, facts, request, standings)
+        )
+        for quiz in ordered
+    ]
 
 
 def _result_badge(row: object) -> StatusBadge | None:
@@ -372,6 +415,10 @@ class LearnerCourseQuizTable(DataTable):
                 template_name="cotton/data-table-cells/badge.html",
                 badge=_result_badge,
             ),
+            Column(
+                header="Actions",
+                template_name="educator_interface/partials/learner_course_quiz_actions.html",
+            ),
         ]
 
     @staticmethod
@@ -391,9 +438,15 @@ class LearnerCourseQuizResultsPanel(DataTablePanel):
     data_table = LearnerCourseQuizTable
     table_key = "learner_course_quizzes"
 
+    def get_actions(self) -> list[PanelAction]:
+        return [GiveExtraAttemptsOnCourse()]
+
     def get_row_sequence(self, request: HttpRequest) -> Sequence[object]:
+        record = cast(CourseProgress, self.instance)
         return quiz_result_rows(
-            _facts(self.instance, request), cast(OrganisationScopedRequest, request)
+            _facts(record, request),
+            cast(OrganisationScopedRequest, request),
+            run_standings(self.ctx, record),
         )
 
 
