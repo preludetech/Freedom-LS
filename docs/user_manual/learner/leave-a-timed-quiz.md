@@ -21,7 +21,7 @@ source_files:
   - freedom_ls/learner_interface/templates/learner_interface/partials/disturbance_note.html
   - freedom_ls/base/templates/partials/header_bar_user_menu.html
   - freedom_ls/base/templatetags/time_tags.py
-captured: eca12f993
+captured: 03ce0df93
 ---
 
 # How to leave a timed quiz
@@ -103,7 +103,7 @@ when you leave.
 7. On the quiz's results page, read the note under the result. It says how you left, when the
    attempt ended in your own time, and how it was scored.
 
-   ![Quiz passed. An outlined note reads: You signed out during the quiz at 8 Dec 2026, 16:33. Your quiz was marked with the answers you had saved.](../images/learner-leave-a-timed-quiz-07.png)
+   ![Quiz passed. An outlined note reads: You signed out during the quiz at 8 Dec 2026, 20:51. Your quiz was marked with the answers you had saved.](../images/learner-leave-a-timed-quiz-07.png)
 
    *As Learner: the score counts only the saved answers, here 1 of 2.*
 

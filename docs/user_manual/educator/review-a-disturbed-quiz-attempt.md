@@ -25,7 +25,7 @@ source_files:
   - freedom_ls/role_based_permissions/roles.py
   - freedom_ls/learner_management/capabilities.py
   - freedom_ls/learner_management/queries.py
-captured: eca12f993
+captured: 03ce0df93
 ---
 
 # How to review a disturbed quiz attempt
@@ -94,7 +94,7 @@ their own time zone, so the two can read differently.
 3. On the attempt's page, read **Completion reason**, **Triggered by** and **Disturbed at** in
    the **Summary**.
 
-   ![The Summary, outlined: Completion reason Disturbance: failed, Triggered by Away from the quiz, Disturbed at 8 Dec 2026, 14:27, and the attempt standing.](../images/educator-review-a-disturbed-quiz-attempt-03.png)
+   ![The Summary, outlined: Completion reason Disturbance: failed, Triggered by Away from the quiz, Disturbed at 8 Dec 2026, 18:55, and the attempt standing.](../images/educator-review-a-disturbed-quiz-attempt-03.png)
 
    *As Educator: this learner stayed away from the quiz past the timeout, and the attempt failed.*
 
@@ -115,7 +115,7 @@ their own time zone, so the two can read differently.
 
 5. Open an attempt that was marked, the same way (see [How to open a learner's quiz attempt](open-a-quiz-attempt.md)). Its **Summary** shows **Disturbance: marked**.
 
-   ![The Summary of Auto-mark quiz, attempt 1, outlined: Completion reason Disturbance: marked, Triggered by Signed out, Disturbed at 8 Dec 2026, 14:33.](../images/educator-review-a-disturbed-quiz-attempt-05.png)
+   ![The Summary of Auto-mark quiz, attempt 1, outlined: Completion reason Disturbance: marked, Triggered by Signed out, Disturbed at 8 Dec 2026, 18:51.](../images/educator-review-a-disturbed-quiz-attempt-05.png)
 
    *As Educator: this learner signed out, and their saved answers were marked.*
 
