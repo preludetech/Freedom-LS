@@ -85,6 +85,7 @@ def _record(
     collection_item: ContentCollectionItem,
     before: AttemptDecision,
     after: AttemptDecision,
+    start_now: bool,
 ) -> None:
     course_progress = entry.course_progress
     learner = course_progress.learner
@@ -104,6 +105,10 @@ def _record(
             "allowance_before": before.max_attempts,
             "allowance_after": after.max_attempts,
             "attempts_used": before.used,
+            "start_now": start_now,
+            "replaced_wait_ends": (
+                before.wait_ends.isoformat() if before.wait_ends else None
+            ),
         },
     )
 
@@ -115,9 +120,14 @@ def give_extra_attempts(
     actor: User,
     count: int,
     reason: str,
+    start_now: bool,
     expected_course_progress_id: UUID,
 ) -> ExtraAttemptEntry:
     """Give the learner `count` extra attempts at this placement in this run.
+
+    With `start_now`, the retry wait running after their latest sitting ends
+    too, for the next attempt only: the wait after a later failure applies as
+    usual.
 
     Runs under a lock on the course progress row, so a give and a start for one
     run serialise. `expected_course_progress_id` is the run the dialog opened
@@ -148,6 +158,11 @@ def give_extra_attempts(
         if before.refusal is AttemptRefusal.PASSED:
             name = course_progress.learner.user.display_name
             raise ExtraAttemptsError(f"{name} has passed this quiz.")
+        if start_now and before.wait_ends is None:
+            name = course_progress.learner.user.display_name
+            raise ExtraAttemptsError(
+                f"The wait before {name}'s next attempt has already ended."
+            )
         entry: ExtraAttemptEntry = ExtraAttemptEntry.objects.create(
             course_progress=course_progress,
             collection_item=placement,
@@ -156,6 +171,7 @@ def give_extra_attempts(
             reason=reason,
             actor=actor,
             actor_label=actor.display_name,
+            waives_wait_after=before.used if start_now else None,
         )
         after = attempt_decision(course_progress, placement, form, timezone.now())
         _record(
@@ -165,6 +181,7 @@ def give_extra_attempts(
             collection_item=placement,
             before=before,
             after=after,
+            start_now=start_now,
         )
         transaction.on_commit(
             lambda: extra_attempts_changed.send(

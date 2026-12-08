@@ -309,3 +309,17 @@ def test_extra_attempts_given_describes_the_count_and_the_quiz(
     )
 
     assert get_audit_action("extra_attempts.given").describe(entry) == expected
+
+
+@pytest.mark.django_db
+def test_extra_attempts_given_mentions_an_ended_wait(
+    mock_site_context: object,
+) -> None:
+    entry = AuditLogEntryFactory.build(
+        action="extra_attempts.given",
+        details={"count": 1, "quiz_title": "Quiz X", "start_now": True},
+    )
+
+    assert get_audit_action("extra_attempts.given").describe(entry) == (
+        "1 extra attempt at Quiz X, ending the wait before the next attempt"
+    )

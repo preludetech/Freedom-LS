@@ -26,7 +26,7 @@ from freedom_ls.learner_management.factories import (
 )
 from freedom_ls.learner_management.role_assignment import assign_role
 from freedom_ls.learner_progress.factories import CourseFormAttemptFactory
-from freedom_ls.learner_progress.models import CourseProgress
+from freedom_ls.learner_progress.models import CourseProgress, ExtraAttemptEntry
 from freedom_ls.organisations.factories import OrganisationFactory
 from freedom_ls.organisations.models import Organisation
 from freedom_ls.tests.playwright_helpers import (
@@ -43,13 +43,16 @@ pytestmark = [pytest.mark.playwright, pytest.mark.django_db(transaction=True)]
 MAX_ATTEMPTS = 2
 
 
-def _last_sitting_at_the_cap(organisation: Organisation) -> FormProgress:
+def _last_sitting_at_the_cap(
+    organisation: Organisation, retry_wait_minutes: list[int] | None = None
+) -> FormProgress:
     """A learner who failed a two-attempt quiz twice."""
     form: Form = FormFactory(
         title="Safety quiz",
         strategy=FormStrategy.QUIZ,
         quiz_pass_percentage=100,
         max_attempts=MAX_ATTEMPTS,
+        retry_wait_minutes=retry_wait_minutes or [],
     )
     learner = LearnerFactory(
         organisation=organisation, user__first_name="Ada", user__last_name="Lovelace"
@@ -116,3 +119,37 @@ def test_staff_give_an_extra_attempt_and_the_summary_reads_the_raised_allowance(
     for viewport in QA_VIEWPORTS:
         page.set_viewport_size(viewport)
         assert_no_horizontal_overflow(page)
+
+
+def test_staff_end_a_running_retry_wait_while_giving_an_extra_attempt(
+    live_server: LiveServer,
+    educator_logged_in_page: Page,
+    educator_user: AbstractBaseUser,
+) -> None:
+    page = educator_logged_in_page
+    organisation = OrganisationFactory(name="Org A")
+    sitting = _last_sitting_at_the_cap(organisation, retry_wait_minutes=[60])
+    grantor = LearnerFactory(user__superuser=True).user
+    assign_role(grantor, educator_user, "organisation_admin", organisation)
+    page.goto(
+        interface_url(live_server, organisation.slug, f"quiz-attempts/{sitting.pk}")
+    )
+    modal = page.locator("#app-modal")
+    summary = page.locator("section[data-panel='summary']")
+
+    summary.get_by_role("button", name="Give extra attempts").click()
+    start_now = modal.get_by_label("Let them start now")
+    expect(start_now).to_be_visible()
+    start_now.check()
+    modal.get_by_label("Reason").fill("Power cut during the second attempt.")
+    for viewport in QA_VIEWPORTS:
+        page.set_viewport_size(viewport)
+        assert_no_horizontal_overflow(page)
+    modal.get_by_role("button", name="Give extra attempts").click()
+    expect(modal).to_be_hidden()
+
+    standing = summary.locator("dt", has_text="Attempts (current standing)")
+    expect(standing.locator("xpath=following-sibling::dd")).to_have_text(
+        "2 of 3 used, 1 left"
+    )
+    assert ExtraAttemptEntry.objects.get().waives_wait_after == MAX_ATTEMPTS

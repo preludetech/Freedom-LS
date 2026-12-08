@@ -141,7 +141,10 @@ def _describe_extra_attempts_given(entry: AuditLogEntry) -> str:
     details = entry.details
     count = int(str(details.get("count", 0)))
     noun = "extra attempt" if count == 1 else "extra attempts"
-    return f"{count} {noun} at {details.get('quiz_title', '')}"
+    text = f"{count} {noun} at {details.get('quiz_title', '')}"
+    if details.get("start_now"):
+        text += ", ending the wait before the next attempt"
+    return text
 
 
 def _describe_move(entry: AuditLogEntry) -> str:

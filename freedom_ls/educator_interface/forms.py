@@ -417,6 +417,7 @@ class ExtraAttemptsReasonForm(EducatorReasonForm):
         max_count: int,
         initial_count: int,
         bound_message: str,
+        offer_start_now: bool = False,
     ) -> None:
         super().__init__(data, required=required, choices=choices)
         self.fields["count"] = forms.IntegerField(
@@ -430,4 +431,8 @@ class ExtraAttemptsReasonForm(EducatorReasonForm):
                 ("required", "invalid", "min_value", "max_value"), bound_message
             ),
         )
-        self.order_fields(["count", "reason"])
+        if offer_start_now:
+            self.fields["start_now"] = forms.BooleanField(
+                required=False, label="Let them start now"
+            )
+        self.order_fields(["count", "start_now", "reason"])

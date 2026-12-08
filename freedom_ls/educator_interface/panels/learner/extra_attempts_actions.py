@@ -148,7 +148,12 @@ class GiveExtraAttempts(ExtraAttemptsActionMixin, ConfirmAction):
             max_count=MAX_EXTRA_ATTEMPTS_PER_GIVE,
             initial_count=1,
             bound_message=f"Give between 1 and {MAX_EXTRA_ATTEMPTS_PER_GIVE} extra attempts.",
+            offer_start_now=self.has_running_wait(ctx),
         )
+
+    def has_running_wait(self, ctx: PanelContext) -> bool:
+        decision = self.decision(ctx)
+        return decision is not None and decision.wait_ends is not None
 
     def get_title(self, ctx: PanelContext) -> str:
         name = self.learner(ctx).user.display_name
@@ -169,6 +174,7 @@ class GiveExtraAttempts(ExtraAttemptsActionMixin, ConfirmAction):
             "used": decision.used,
             "max_attempts": decision.max_attempts,
             "left": decision.left,
+            "wait_ends": decision.wait_ends,
         }
 
     def handle_confirmed_submit(self, ctx: PanelContext) -> HttpResponse:
@@ -184,6 +190,7 @@ class GiveExtraAttempts(ExtraAttemptsActionMixin, ConfirmAction):
                 actor=cast(User, ctx.request.user),
                 count=int(form.cleaned_data["count"]),
                 reason=ctx.reason,
+                start_now=bool(form.cleaned_data.get("start_now", False)),
                 expected_course_progress_id=expected,
             )
         except ExtraAttemptsError as error:

@@ -58,6 +58,7 @@ from freedom_ls.learner_progress.attempts import (
     ExtraAttempts,
     attempt_decision,
     close_left_signed_sitting,
+    completed_attempts,
     decide_attempt,
     extra_attempts_from,
     finalise_stale_incomplete,
@@ -1290,6 +1291,71 @@ def test_a_wait_with_no_time_left_is_open(
     decision = attempt_decision(record, collection_item, form, DECIDED_AT)
 
     assert (decision.refusal, decision.opens_at) == (None, None)
+
+
+@pytest.mark.django_db
+def test_a_waiver_skips_the_wait_only_while_the_completed_count_matches(
+    waiting_placement: CappedPlacement, sit_quiz: SitQuiz
+) -> None:
+    record, collection_item, form, *_ = waiting_placement
+    _sit_at(sit_quiz, waiting_placement, passed=False, completed=DECIDED_AT)
+    waived = ExtraAttempts(waives_wait_after=frozenset({1}))
+
+    sittings = list(completed_attempts(record, collection_item))
+    before = decide_attempt(form, sittings, DECIDED_AT, waived)
+    _sit_at(sit_quiz, waiting_placement, passed=False, completed=DECIDED_AT)
+    sittings = list(completed_attempts(record, collection_item))
+    after = decide_attempt(form, sittings, DECIDED_AT, waived)
+
+    assert (before.refusal, before.wait_ends) == (None, None)
+    assert after.refusal is AttemptRefusal.WAITING
+    assert after.opens_at == DECIDED_AT + timedelta(minutes=WAITS[1])
+
+
+@pytest.mark.django_db
+def test_wait_ends_is_kept_under_no_attempts_left_while_a_wait_runs(
+    waiting_placement: CappedPlacement, sit_quiz: SitQuiz
+) -> None:
+    record, collection_item, form, *_ = waiting_placement
+    Form.objects.filter(pk=form.pk).update(max_attempts=1)
+    form.refresh_from_db()
+    _sit_at(sit_quiz, waiting_placement, passed=False, completed=DECIDED_AT)
+
+    decision = attempt_decision(record, collection_item, form, DECIDED_AT)
+
+    assert decision.refusal is AttemptRefusal.NO_ATTEMPTS_LEFT
+    assert decision.wait_ends == DECIDED_AT + timedelta(minutes=WAITS[0])
+
+
+@pytest.mark.django_db
+def test_wait_ends_is_none_once_the_wait_has_passed(
+    waiting_placement: CappedPlacement, sit_quiz: SitQuiz
+) -> None:
+    record, collection_item, form, *_ = waiting_placement
+    _sit_at(
+        sit_quiz,
+        waiting_placement,
+        passed=False,
+        completed=DECIDED_AT - timedelta(minutes=WAITS[0]),
+    )
+
+    decision = attempt_decision(record, collection_item, form, DECIDED_AT)
+
+    assert decision.wait_ends is None
+
+
+@pytest.mark.django_db
+def test_deciding_with_a_running_wait_and_a_waiver_runs_no_query(
+    waiting_placement: CappedPlacement,
+    sit_quiz: SitQuiz,
+    django_assert_num_queries: DjangoAssertNumQueries,
+) -> None:
+    record, collection_item, form, *_ = waiting_placement
+    _sit_at(sit_quiz, waiting_placement, passed=False, completed=DECIDED_AT)
+    sittings = list(completed_attempts(record, collection_item))
+
+    with django_assert_num_queries(0):
+        decide_attempt(form, sittings, DECIDED_AT, ExtraAttempts())
 
 
 @pytest.mark.django_db

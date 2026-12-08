@@ -232,6 +232,59 @@ def test_the_dialog_names_the_learner_and_quiz_and_shows_the_standing() -> None:
     assert count.get("value") == "1"
 
 
+def _with_a_running_wait(review: Review) -> None:
+    Form.objects.filter(pk=review.form.pk).update(retry_wait_minutes=[60])
+
+
+def test_the_start_now_box_shows_only_while_a_wait_runs() -> None:
+    review = _review()
+    client = _admin(review)
+
+    without_wait = lxml.html.fromstring(review.open(client).content.decode())
+    _with_a_running_wait(review)
+    with_wait = lxml.html.fromstring(review.open(client).content.decode())
+
+    assert without_wait.cssselect("input[name=start_now]") == []
+    assert len(with_wait.cssselect("input[name=start_now]")) == 1
+    assert "Their next attempt opens" in with_wait.text_content()
+
+
+def test_a_give_with_start_now_ends_the_wait() -> None:
+    review = _review()
+    _with_a_running_wait(review)
+
+    response = review.post(_admin(review), reason="Power cut", start_now="on")
+
+    entry = ExtraAttemptEntry.objects.get()
+    assert response.status_code == 204
+    assert entry.waives_wait_after == MAX_ATTEMPTS
+
+
+def test_a_give_without_the_box_ticked_leaves_the_wait_running() -> None:
+    review = _review()
+    _with_a_running_wait(review)
+
+    review.post(_admin(review), reason="Power cut")
+
+    assert ExtraAttemptEntry.objects.get().waives_wait_after is None
+
+
+def test_a_field_error_keeps_the_start_now_tick_and_the_reason() -> None:
+    review = _review()
+    _with_a_running_wait(review)
+
+    response = review.post(
+        _admin(review), count="0", reason="Power cut", start_now="on"
+    )
+
+    dialog = lxml.html.fromstring(response.content.decode())
+    (box,) = dialog.cssselect("input[name=start_now]")
+    (reason,) = dialog.cssselect("input[name=reason]")
+    assert response.status_code == 422
+    assert box.get("checked") is not None
+    assert reason.get("value") == "Power cut"
+
+
 def test_the_dialog_carries_the_run_it_opened_on() -> None:
     review = _review()
 

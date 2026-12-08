@@ -55,6 +55,7 @@ class Capped:
             "actor": self.actor,
             "count": 1,
             "reason": "Lost power mid-quiz",
+            "start_now": False,
             "expected_course_progress_id": self.record.pk,
         }
         return give_extra_attempts(
@@ -157,6 +158,8 @@ def test_a_give_writes_one_audit_entry_with_the_allowance_before_and_after(
             "allowance_before": 2,
             "allowance_after": 4,
             "attempts_used": 2,
+            "start_now": False,
+            "replaced_wait_ends": None,
         },
     )
     assert f"freedom_ls_learner_management.learner:{learner.pk}" in audit.subjects
@@ -171,6 +174,45 @@ def test_after_a_give_the_learner_can_start_and_the_sitting_is_created(
     sitting = start_attempt(capped.record, capped.collection_item, disturbance=None)
 
     assert (sitting.completed_time, sitting.form) == (None, capped.form)
+
+
+def _with_a_running_wait(capped: Capped) -> None:
+    Form.objects.filter(pk=capped.form.pk).update(retry_wait_minutes=[60])
+    capped.form.refresh_from_db()
+
+
+def test_start_now_with_no_running_wait_is_refused_and_writes_nothing(
+    capped: Capped,
+) -> None:
+    with pytest.raises(ExtraAttemptsError, match="has already ended"):
+        capped.give(start_now=True)
+
+    assert _written() == (0, 0)
+
+
+def test_start_now_ends_the_running_wait_and_records_it(capped: Capped) -> None:
+    _with_a_running_wait(capped)
+    wait_ends = capped.decision().wait_ends
+    assert wait_ends is not None
+
+    entry = capped.give(start_now=True)
+
+    assert entry.waives_wait_after == 2
+    assert start_refusal(capped.record, capped.collection_item, timezone.now()) is None
+    audit = AuditLogEntry.objects.get(action="extra_attempts.given")
+    assert audit.details["start_now"] is True
+    assert audit.details["replaced_wait_ends"] == wait_ends.isoformat()
+
+
+def test_a_give_without_start_now_leaves_the_wait_running(capped: Capped) -> None:
+    _with_a_running_wait(capped)
+
+    entry = capped.give()
+
+    assert entry.waives_wait_after is None
+    refusal = start_refusal(capped.record, capped.collection_item, timezone.now())
+    assert refusal is not None
+    assert refusal.wait_ends is not None
 
 
 def test_the_allowance_is_spent_again_after_the_given_attempts_are_used(
@@ -229,6 +271,7 @@ def test_a_give_with_no_placement_is_refused(capped: Capped) -> None:
             actor=capped.actor,
             count=1,
             reason="Power cut",
+            start_now=False,
             expected_course_progress_id=capped.record.pk,
         )
 

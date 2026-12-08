@@ -309,10 +309,36 @@ def test_the_educator_reason_form_shows_the_history_help_text() -> None:
 BOUND = "Give between 1 and 5 extra attempts."
 
 
-def _extra_attempts_form(data: dict[str, str] | None) -> ExtraAttemptsReasonForm:
+def _extra_attempts_form(
+    data: dict[str, str] | None, *, offer_start_now: bool = False
+) -> ExtraAttemptsReasonForm:
     return ExtraAttemptsReasonForm(
-        data, required=True, max_count=5, initial_count=1, bound_message=BOUND
+        data,
+        required=True,
+        max_count=5,
+        initial_count=1,
+        bound_message=BOUND,
+        offer_start_now=offer_start_now,
     )
+
+
+def test_the_extra_attempts_form_offers_start_now_between_the_number_and_the_reason() -> (
+    None
+):
+    form = _extra_attempts_form(None, offer_start_now=True)
+
+    assert list(form.fields) == ["count", "start_now", "reason"]
+    assert form.fields["start_now"].label == "Let them start now"
+    assert not form.fields["start_now"].required
+
+
+def test_the_extra_attempts_form_reads_a_ticked_start_now() -> None:
+    form = _extra_attempts_form(
+        {"count": "1", "start_now": "on", "reason": "Power cut"}, offer_start_now=True
+    )
+
+    assert form.is_valid()
+    assert form.cleaned_data["start_now"] is True
 
 
 def test_the_extra_attempts_form_lists_the_number_above_the_reason() -> None:
