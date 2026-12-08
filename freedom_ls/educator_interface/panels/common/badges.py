@@ -61,11 +61,18 @@ def question_version_badge(
 ) -> StatusBadge:
     """The badge for the version of `question` a sitting answered.
     `latest_number` is the number of the question's newest version, or None
-    when it has no version."""
+    when it has no version.
+
+    Retired is checked first: a withdrawn question is withdrawn whichever
+    version was answered. Every tone is neutral or a warning, because none
+    of these states is a fault.
+    """
     version = question.pinned_version
+    name = "Version not recorded" if version is None else f"Version {version.number}"
+    if question.is_retired:
+        return StatusBadge("muted", f"{name} · Retired")
     if version is None:
-        return StatusBadge("muted", "Version not recorded")
-    name = f"Version {version.number}"
+        return StatusBadge("muted", name)
     if latest_number is not None and version.number < latest_number:
         return StatusBadge(
             "warning", f"{name} · Superseded (latest is {latest_number})"

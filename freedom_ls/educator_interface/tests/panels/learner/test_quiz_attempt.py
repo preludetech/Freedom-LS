@@ -1653,6 +1653,57 @@ def test_a_non_holder_sees_no_version_line(
     assert not any(word in text for word in ("Version", "Current", "Superseded"))
 
 
+def test_a_retired_question_with_a_newer_version_reads_retired_and_keeps_its_paper(
+    logged_in_client: Callable[[User], Client],
+) -> None:
+    organisation = OrganisationFactory()
+    quiz, sitting = _sitting_on_version_one(organisation)
+    revise_to_version_two(quiz)
+    retire(quiz.question)
+
+    region = _paper_region(
+        _holder_client(organisation, logged_in_client), organisation, sitting
+    )
+
+    assert _version_rows(region) == ["Version 1 · Retired"]
+    text = _text(region)
+    assert "Original wording" in text
+    assert "Original right" in text
+    assert "Marked correct" in text
+
+
+def test_a_retired_question_with_no_served_paper_reads_version_not_recorded_retired(
+    logged_in_client: Callable[[User], Client],
+) -> None:
+    organisation = OrganisationFactory()
+    form = _quiz()
+    page = _form_page(form=form, order=1)
+    question, _ = _question(page, "Question A", 1, [("A one", True)])
+    sitting = _paper_sitting(organisation, form)
+    retire(question)
+
+    region = _paper_region(
+        _holder_client(organisation, logged_in_client), organisation, sitting
+    )
+
+    assert _version_rows(region) == ["Version not recorded · Retired"]
+
+
+def test_a_non_holder_sees_no_retired_text_on_a_retired_question(
+    logged_in_client: Callable[[User], Client],
+) -> None:
+    organisation = OrganisationFactory()
+    quiz, sitting = _sitting_on_version_one(organisation)
+    retire(quiz.question)
+
+    region = _paper_region(
+        _admin_client(organisation, logged_in_client), organisation, sitting
+    )
+
+    assert region.cssselect('[data-testid="question-version"]') == []
+    assert "Retired" not in _text(region)
+
+
 def test_a_holders_load_of_a_versioned_sitting_logs_one_question_view(
     logged_in_client: Callable[[User], Client],
 ) -> None:

@@ -73,19 +73,25 @@ def test_retired_badge_for_a_live_row_is_none() -> None:
 
 
 @pytest.mark.parametrize(
-    ("pinned", "latest", "label", "tone"),
+    ("pinned", "latest", "retired", "label", "tone"),
     [
-        (None, None, "Version not recorded", "muted"),
-        (1, 1, "Version 1 · Current", "success"),
-        (1, None, "Version 1 · Current", "success"),
-        (1, 2, "Version 1 · Superseded (latest is 2)", "warning"),
-        (2, 1, "Version 2 · Current", "success"),
+        (None, None, False, "Version not recorded", "muted"),
+        (None, None, True, "Version not recorded · Retired", "muted"),
+        (1, 1, True, "Version 1 · Retired", "muted"),
+        (1, 2, True, "Version 1 · Retired", "muted"),
+        (1, 1, False, "Version 1 · Current", "success"),
+        (1, None, False, "Version 1 · Current", "success"),
+        (1, 2, False, "Version 1 · Superseded (latest is 2)", "warning"),
+        (2, 1, False, "Version 2 · Current", "success"),
     ],
 )
 def test_question_version_badge_has_one_label_and_tone_per_state(
-    pinned: int | None, latest: int | None, label: str, tone: str
+    pinned: int | None, latest: int | None, retired: bool, label: str, tone: str
 ) -> None:
-    question = cast(FormQuestion, FormQuestionFactory.build())
+    question = cast(
+        FormQuestion,
+        FormQuestionFactory.build(retired_at=timezone.now() if retired else None),
+    )
     if pinned is not None:
         question.pinned_version = FormQuestionVersion(number=pinned)
 
