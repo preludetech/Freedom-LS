@@ -29,7 +29,7 @@ source_files:
   - freedom_ls/base/templatetags/time_tags.py
   - freedom_ls/form_engine/templates/form_engine/partials/form_facts.html
   - freedom_ls/form_engine/templates/form_engine/question.html
-captured: 2fded642a
+captured: a459e9e15
 ---
 
 # How to retake a quiz
@@ -71,13 +71,7 @@ it. Your educators can see each attempt you make.
 
 ## Take the quiz
 
-1. On the **Dashboard** page, under **In progress**, select your course card. Selecting anywhere
-   on the card opens the course where you left off. **Details** opens the course overview
-   instead.
-
-   ![Dashboard with the course card outlined, showing Next up: Mid course Quiz and 25% progress.](../images/learner-retake-a-quiz-01.png)
-
-   *As Learner: the course card shows the quiz as your next item.*
+1. Open your course at its course page (see [How to open a course](open-a-course.md)).
 
 2. On the quiz page, read how many attempts you have, then select **Start Form**.
 
@@ -97,7 +91,7 @@ it. Your educators can see each attempt you make.
 4. If you didn't pass, the result page reads **Quiz not passed**. Below it, read your attempts
    used and left, and when you can try again. The time left counts down while you watch.
 
-   ![Result page reading Attempts: 1 of 3 used, 2 left, and You can try again at 8 Dec 2026, 07:44 (in 47 s), outlined.](../images/learner-retake-a-quiz-04.png)
+   ![Result page reading Attempts: 1 of 3 used, 2 left, and You can try again at 17:03 (in 52 s), outlined.](../images/learner-retake-a-quiz-04.png)
 
    *As Learner: the result page says when your next attempt opens.*
 
@@ -171,7 +165,7 @@ quiz again. You get a notification when your result changes between passed and f
 11. Open the quiz from your course. Under **Previous attempts**, a changed attempt reads
     **Moderated** beside its score.
 
-    ![The Previous attempts list with one attempt on 6 Dec 2026, labelled Moderated, at 80% (4/5).](../images/learner-retake-a-quiz-11.png)
+    ![The Previous attempts list with one attempt on 7 Dec 2026, labelled Moderated, at 80% (4/5).](../images/learner-retake-a-quiz-11.png)
 
     *As Learner: the score shown is the moderated one.*
 
