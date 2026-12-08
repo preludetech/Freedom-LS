@@ -12,6 +12,7 @@ Priority: 🔴 High · 🟠 Medium · 🟡 Low · ⚪ Priority not set
 ### In progress
 
 - 🔴 High · `move-generic-plugins-to-control-plane` (Tooling and operations)
+- 🔴 High · `sacaa-compliance-assessment-controls-9-extra-quiz-attempts` (SACAA compliance)
 - 🔴 High · `sacaa-compliance-content-versions-and-access-5-answered-version-review` (SACAA compliance)
 - ⚪ Priority not set · `panels-framework-add-organisation-switcher` (Panel framework)
 - ⚪ Priority not set · `mutation-testing` (Tooling and operations)
@@ -19,7 +20,6 @@ Priority: 🔴 High · 🟠 Medium · 🟡 Low · ⚪ Priority not set
 ### Ready to start
 
 - 🔴 High · `deactivated-learner-self-registration` (Educator interface)
-- 🔴 High · `sacaa-compliance-assessment-controls-9-extra-quiz-attempts` (SACAA compliance)
 - 🔴 High · `learner-public-profile-2-profile-and-page` (Learner public profiles)
 - 🔴 High · `multi-step-course-applications-2-reviewers-and-inbox` (Multi-step course applications)
 - 🔴 High · `multi-step-course-applications-4-reopen-form` (Multi-step course applications)
@@ -154,11 +154,11 @@ Learner record retention, question versions and access, and assessment controls,
 ### In progress
 
 - `sacaa-compliance-content-versions-and-access-5-answered-version-review` — **in progress** — Educators reviewing an attempt see the question version answered, when it changed, and whether it is still served.
+- `sacaa-compliance-assessment-controls-9-extra-quiz-attempts` — **in progress** — Educators give one learner extra attempts at an attempt-limited quiz, with a required reason and an audit entry.
 
 ### Ready to start
 
 - `user-manual-quiz-disturbance` — **ready** — User manual pages for authors, learners and educators on quizzes that end an attempt when the learner leaves.
-- `sacaa-compliance-assessment-controls-9-extra-quiz-attempts` — **ready** — Educators give one learner extra attempts at an attempt-limited quiz, with a required reason and an audit entry.
 
 ![SACAA compliance](roadmap_diagrams/sacaa-compliance.svg)
 

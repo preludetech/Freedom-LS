@@ -2,18 +2,18 @@
 <defs><marker id="arrow" viewBox="0 0 10 10" refX="10" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#4b5563"/></marker></defs>
 <rect width="958" height="209" fill="#ffffff"/>
 <text x="24" y="38" font-size="15" font-weight="bold" fill="#111827">SACAA compliance</text>
-<rect x="24.0" y="58.0" width="250" height="35" rx="6" fill="#dcfce7" stroke="#16a34a" stroke-width="1.5"/>
-<path d="M32.0,58.0 H30.0 A6,6 0 0 0 24.0,64.0 V87.0 A6,6 0 0 0 30.0,93.0 H32.0 Z" fill="#fb923c"/>
-<text x="40.0" y="80.0" fill="#111827">user-manual-quiz-disturbance</text>
-<rect x="354.0" y="58.0" width="250" height="50" rx="6" fill="#dcfce7" stroke="#16a34a" stroke-width="1.5"/>
-<path d="M362.0,58.0 H360.0 A6,6 0 0 0 354.0,64.0 V102.0 A6,6 0 0 0 360.0,108.0 H362.0 Z" fill="#991b1b"/>
-<text x="370.0" y="80.0" fill="#111827">sacaa-compliance-assessment-</text>
-<text x="370.0" y="95.0" fill="#111827">controls-9-extra-quiz-attempts</text>
-<rect x="684.0" y="58.0" width="250" height="65" rx="6" fill="#dbeafe" stroke="#2563eb" stroke-width="1.5"/>
-<path d="M692.0,58.0 H690.0 A6,6 0 0 0 684.0,64.0 V117.0 A6,6 0 0 0 690.0,123.0 H692.0 Z" fill="#991b1b"/>
-<text x="700.0" y="80.0" fill="#111827">sacaa-compliance-content-</text>
-<text x="700.0" y="95.0" fill="#111827">versions-and-access-5-</text>
-<text x="700.0" y="110.0" fill="#111827">answered-version-review</text>
+<rect x="24.0" y="58.0" width="250" height="65" rx="6" fill="#dbeafe" stroke="#2563eb" stroke-width="1.5"/>
+<path d="M32.0,58.0 H30.0 A6,6 0 0 0 24.0,64.0 V117.0 A6,6 0 0 0 30.0,123.0 H32.0 Z" fill="#991b1b"/>
+<text x="40.0" y="80.0" fill="#111827">sacaa-compliance-content-</text>
+<text x="40.0" y="95.0" fill="#111827">versions-and-access-5-</text>
+<text x="40.0" y="110.0" fill="#111827">answered-version-review</text>
+<rect x="354.0" y="58.0" width="250" height="35" rx="6" fill="#dcfce7" stroke="#16a34a" stroke-width="1.5"/>
+<path d="M362.0,58.0 H360.0 A6,6 0 0 0 354.0,64.0 V87.0 A6,6 0 0 0 360.0,93.0 H362.0 Z" fill="#fb923c"/>
+<text x="370.0" y="80.0" fill="#111827">user-manual-quiz-disturbance</text>
+<rect x="684.0" y="58.0" width="250" height="50" rx="6" fill="#dbeafe" stroke="#2563eb" stroke-width="1.5"/>
+<path d="M692.0,58.0 H690.0 A6,6 0 0 0 684.0,64.0 V102.0 A6,6 0 0 0 690.0,108.0 H692.0 Z" fill="#991b1b"/>
+<text x="700.0" y="80.0" fill="#111827">sacaa-compliance-assessment-</text>
+<text x="700.0" y="95.0" fill="#111827">controls-9-extra-quiz-attempts</text>
 <rect x="24.0" y="147" width="16" height="12" rx="3" fill="#dbeafe" stroke="#2563eb" stroke-width="1.5"/>
 <text x="46.0" y="157" fill="#374151">in progress</text>
 <rect x="154.3" y="147" width="16" height="12" rx="3" fill="#dcfce7" stroke="#16a34a" stroke-width="1.5"/>
