@@ -97,7 +97,7 @@ when that version was saved and the commit it came from. Its label reads:
 | **Version 1 · Current** | The learner answered the question as it reads now. |
 | **Version 1 · Superseded (latest is 2)** | The question has been revised since. The paper still shows the wording the learner answered. |
 | **Version 1 · Retired** | The question has been withdrawn from the course, whichever version the learner answered. |
-| **Version not recorded** | The attempt does not record which version the learner answered. |
+| **Version not recorded** | Nothing records which version the learner was given, such as a question left blank on an attempt made before the learning system kept papers. |
 
 A mark with **Moderated** beside it was changed by a mark moderator. The eye icon beside a
 mark opens the question's mark details: the system mark, the moderated mark and the history of

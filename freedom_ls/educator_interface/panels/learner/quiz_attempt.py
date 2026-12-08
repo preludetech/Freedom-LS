@@ -7,7 +7,7 @@ section has no list and stays out of the menu.
 from __future__ import annotations
 
 from collections.abc import Collection, Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import datetime
 from typing import cast
 from uuid import UUID
@@ -52,6 +52,7 @@ from freedom_ls.educator_interface.panels.learner.quick_view import (
 from freedom_ls.educator_interface.paths import interface_path
 from freedom_ls.form_engine.conditions import (
     SERVED_TREE_LOOKUPS,
+    FormChild,
     SittingPath,
     answers_by_question,
     sitting_path,
@@ -60,6 +61,7 @@ from freedom_ls.form_engine.models import (
     CompletionReason,
     FormProgress,
     FormQuestion,
+    FormQuestionVersion,
     FormStrategy,
     MarkModeration,
     QuestionAnswer,
@@ -404,6 +406,39 @@ class SittingMarks:
     marks: Mapping[UUID, QuestionMark]
 
 
+def _read_as_answered(
+    path: SittingPath, answers: Mapping[UUID, QuestionAnswer]
+) -> SittingPath:
+    """`path` with each answered question read as the version its answer
+    records, as a served paper would pin it.
+
+    A sitting with no served paper is built over the live questions, though its
+    answers still record the version they were given on. An unanswered question
+    stays live.
+    """
+    version_ids = {
+        a.question_version_id for a in answers.values() if a.question_version_id
+    }
+    if not version_ids:
+        return path
+    versions = FormQuestionVersion.unfiltered.in_bulk(version_ids)
+
+    def answered(child: FormChild) -> FormChild:
+        answer = answers.get(child.id)
+        if not isinstance(child, FormQuestion) or answer is None:
+            return child
+        version = versions.get(answer.question_version_id)
+        return child if version is None else version.as_question(child)
+
+    return replace(
+        path,
+        children_by_page={
+            page_id: tuple(answered(child) for child in children)
+            for page_id, children in path.children_by_page.items()
+        },
+    )
+
+
 def sitting_marks(sitting: FormProgress) -> SittingMarks:
     """The sitting's served path, answers and a mark per question.
 
@@ -416,6 +451,8 @@ def sitting_marks(sitting: FormProgress) -> SittingMarks:
     answers = answers_by_question(sitting)
     prefetch_related_objects(list(answers.values()), "answer_file")
     path = sitting_path(sitting, answers)
+    if sitting.served_paper is None:
+        path = _read_as_answered(path, answers)
     moderations = sitting.current_mark_moderations()
     return SittingMarks(
         answers=answers,

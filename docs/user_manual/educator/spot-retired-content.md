@@ -12,6 +12,8 @@ url_paths:
   - /educator/organisations/<id>/learners/<id>
 source_files:
   - freedom_ls/educator_interface/panels/common/badges.py
+  - freedom_ls/educator_interface/panels/learner/quiz_attempt.py
+  - freedom_ls/educator_interface/templates/educator_interface/partials/quiz_attempt_version.html
   - freedom_ls/educator_interface/templatetags/educator_tags.py
   - freedom_ls/educator_interface/panels/cohort/instance_view.py
   - freedom_ls/educator_interface/panels/cohort/report_panels.py
@@ -59,6 +61,7 @@ Where the badge appears:
 | The **Learners** page | A course in a learner's list of courses |
 | A learner's **Registrations** panel | A registered course |
 | A cohort's **Courses** tab | A registered course |
+| A quiz attempt's **Paper** | A question, in its version line: **Version 1 · Retired**. The paper still shows the wording the learner answered |
 | The **Courses** page and a course's page | The course, and its retired parts, topics, quizzes, questions and options in the content preview |
 
 What retiring changes in the numbers:

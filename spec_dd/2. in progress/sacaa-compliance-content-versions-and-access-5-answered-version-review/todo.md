@@ -30,6 +30,10 @@ Checklist for taking this spec from idea to merged PR. Commands tick their own i
 - [x] (cmd) Refresh the manual flow quiz-time-limit (affected by freedom_ls/educator_interface/panels/learner/quiz_attempt.py)
 - [x] (cmd) Refresh the manual flow retire-content (affected by freedom_ls/educator_interface/panels/common/badges.py)
 - [x] (cmd) Run `/sdd:make_pr_quickly` to open the pull request
+- [x] (cmd) Review fix: older attempts without a served paper read each question as the version the answer records (badge, wording, marks)
+- [x] (cmd) Review fix: version line Saved date uses `<c-datetime>`
+- [x] (cmd) Review fix: spot-retired-content page covers a retired question on an attempt's Paper
+- [x] (cmd) Review fix: `versioned_quiz(from_migration=True)` copies every versioned field
 
 ## 5. Cleanup
 

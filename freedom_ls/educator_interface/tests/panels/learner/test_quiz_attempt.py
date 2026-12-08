@@ -1638,6 +1638,71 @@ def test_a_served_question_with_no_pinned_version_reads_version_not_recorded(
     assert _version_rows(region) == ["Version not recorded"]
 
 
+def _sitting_without_paper_answered_on_version_one(
+    organisation: Organisation,
+) -> tuple[VersionedQuiz, FormProgress]:
+    """A sitting with no served paper whose answer records version 1, the way
+    the version backfill left older sittings."""
+    quiz = versioned_quiz()
+    sitting = _paper_sitting(
+        organisation, quiz.form, scores={"score": 1, "max_score": 1}
+    )
+    answer = _answer(sitting, quiz.question, quiz.right)
+    answer.question_version = FormQuestionVersion.objects.get(question=quiz.question)
+    answer.save()
+    return quiz, sitting
+
+
+def test_a_sitting_without_a_served_paper_reads_the_version_its_answer_records(
+    logged_in_client: Callable[[User], Client],
+) -> None:
+    organisation = OrganisationFactory()
+    quiz, sitting = _sitting_without_paper_answered_on_version_one(organisation)
+    revise_to_version_two(quiz)
+
+    region = _paper_region(
+        _holder_client(organisation, logged_in_client), organisation, sitting
+    )
+
+    assert _version_rows(region) == ["Version 1 · Superseded (latest is 2)"]
+    text = _text(region)
+    assert "Original wording" in text
+    assert "Revised wording" not in text
+    assert "Original right" in text
+    assert "Marked correct" in text
+    (row,) = region.cssselect('[data-testid="question-version"]')
+    assert row.cssselect("time")
+    assert row.cssselect("code")[0].text_content() == "c1"
+
+
+def test_an_unanswered_question_on_a_sitting_without_a_served_paper_reads_version_not_recorded(
+    logged_in_client: Callable[[User], Client],
+) -> None:
+    organisation = OrganisationFactory()
+    quiz, sitting = _sitting_without_paper_answered_on_version_one(organisation)
+    _question(quiz.question.form_page, "Unanswered", 1, [("U one", True)])
+
+    region = _paper_region(
+        _holder_client(organisation, logged_in_client), organisation, sitting
+    )
+
+    assert _version_rows(region) == ["Version 1 · Current", "Version not recorded"]
+
+
+def test_a_retired_question_on_a_sitting_without_a_served_paper_reads_its_answered_version(
+    logged_in_client: Callable[[User], Client],
+) -> None:
+    organisation = OrganisationFactory()
+    quiz, sitting = _sitting_without_paper_answered_on_version_one(organisation)
+    retire(quiz.question)
+
+    region = _paper_region(
+        _holder_client(organisation, logged_in_client), organisation, sitting
+    )
+
+    assert _version_rows(region) == ["Version 1 · Retired"]
+
+
 def test_a_non_holder_sees_no_version_line(
     logged_in_client: Callable[[User], Client],
 ) -> None:

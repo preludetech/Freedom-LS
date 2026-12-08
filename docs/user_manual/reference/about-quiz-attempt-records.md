@@ -111,8 +111,9 @@ is edited, so an edit reaches only attempts started after it.
 
 Each question on the attempt's paper names the version the learner answered, when it was saved
 and the commit it came from. It also says whether that version is **Current**, has been
-**Superseded** by a later one, or whether the question is **Retired**. An attempt that does not
-record a version reads **Version not recorded**. See
+**Superseded** by a later one, or whether the question is **Retired**. An attempt made before
+the learning system kept papers takes the version from each answer, and shows the question as
+that version read. A question with no recorded version reads **Version not recorded**. See
 [How to review a quiz attempt](../educator/review-a-quiz-attempt.md). Stored scores are never
 recalculated. A cohort report is the exception: it counts answers against the question as it
 reads now.
