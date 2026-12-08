@@ -449,8 +449,12 @@ skips = []
 
 [tool.mutmut]
 # The whole package is copied because a narrower source path breaks the package's own imports
-# under mutants/. Which modules get mutated is chosen on the command line.
+# under mutants/. only_mutate chooses which modules get mutated.
 source_paths = ["freedom_ls/"]
+# Only form_engine is mutated, so a run without a mutant argument tests only form_engine mutants
+# and skips those that already have a verdict. A mutant argument, even a glob, always re-tests
+# every mutant it names, so incremental re-runs are started without one.
+only_mutate = ["freedom_ls/form_engine/*"]
 # factories.py is test support code, so it is left unmutated.
 do_not_mutate = [
     "freedom_ls/*/migrations/*",
