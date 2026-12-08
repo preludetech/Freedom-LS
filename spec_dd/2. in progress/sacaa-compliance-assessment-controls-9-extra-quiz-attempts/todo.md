@@ -22,7 +22,7 @@ Checklist for taking this spec from idea to merged PR. Commands tick their own i
 
 ## 4. Documentation and pull request
 
-- [ ] (cmd) Run `/sdd:document` to run the project's documentation hooks
+- [x] (cmd) Run `/sdd:document` to run the project's documentation hooks
 - [x] Refresh the manual flow quiz-attempt-limits (affected by freedom_ls/learner_progress/attempts.py)
 - [x] Refresh the manual flow review-a-quiz-attempt (affected by freedom_ls/educator_interface/panels/learner/learner_course.py)
 - [x] Refresh the manual flow moderate-a-quiz-mark (affected by freedom_ls/educator_interface/panels/learner/quiz_attempt.py)
@@ -34,8 +34,8 @@ Checklist for taking this spec from idea to merged PR. Commands tick their own i
 - [x] Refresh the manual flow inactivity-auto-exit (affected by freedom_ls/learner_progress/models.py)
 - [x] Refresh the manual flow retire-content (affected by freedom_ls/reports/gather.py)
 - [ ] Document give-extra-attempts with /user-docs:document_flow
-- [ ] (cmd) In `claude_plugins/fls-dev/skills/domain-glossary/SKILL.md`, add rows for extra attempts, extra attempts entry, allowance, unused extra attempts, attempt standing and `ExtraAttemptEntry`; add the noun `extra_attempts`; add the verb `given` and widen `revoked` from API keys to extra attempts (spec: Terminology, Documentation and downstream)
-- [ ] (cmd) In `claude_plugins/fls-dev/skills/educator-interface/SKILL.md`, record where Give and Revoke extra attempts sit, and the Extra attempts panel and the Quiz results Actions column on the learner course page (spec: Documentation and downstream)
+- [x] (cmd) In `claude_plugins/fls-dev/skills/domain-glossary/SKILL.md`, add rows for extra attempts, extra attempts entry, allowance, unused extra attempts, attempt standing and `ExtraAttemptEntry`; add the noun `extra_attempts`; add the verb `given` and widen `revoked` from API keys to extra attempts (spec: Terminology, Documentation and downstream)
+- [x] (cmd) In `claude_plugins/fls-dev/skills/educator-interface/SKILL.md`, record where Give and Revoke extra attempts sit, and the Extra attempts panel and the Quiz results Actions column on the learner course page (spec: Documentation and downstream)
 - [ ] (cmd) Run `/sdd:make_pr_quickly` to open the pull request
 
 ## 5. Cleanup
