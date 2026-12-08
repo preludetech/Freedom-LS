@@ -15,6 +15,8 @@ from freedom_ls.learner_management.factories import (
     CohortMembershipFactory,
 )
 from freedom_ls.learner_management.models import Cohort
+from freedom_ls.learner_progress.extra_attempts import extra_attempts_changed
+from freedom_ls.learner_progress.factories import CourseProgressFactory
 from freedom_ls.reports.screen_cache import _cache_key
 from freedom_ls.tests.factories import SiteFactory
 
@@ -85,3 +87,36 @@ class TestForgetCohortsOnFormAttemptModerated:
         _send_moderated(FormProgressFactory(user=None))
 
         assert cache.get(key) == "cached"
+
+
+class TestForgetCohortsOnExtraAttemptsChanged:
+    def test_every_cohort_of_the_learner_is_forgotten_inactive_memberships_included(
+        self, mock_site_context
+    ):
+        course_progress = CourseProgressFactory()
+        learner = course_progress.learner
+        active, inactive = CohortFactory(), CohortFactory()
+        CohortMembershipFactory(cohort=active, learner=learner)
+        CohortMembershipFactory(cohort=inactive, learner=learner)
+        learner.is_active = False
+        learner.save()
+        keys = [_warm(active), _warm(inactive)]
+
+        extra_attempts_changed.send(
+            sender=type(course_progress), course_progress=course_progress
+        )
+
+        assert [cache.get(key) for key in keys] == [None, None]
+
+    def test_a_cohort_the_learner_is_not_in_is_kept(self, mock_site_context):
+        course_progress = CourseProgressFactory()
+        CohortMembershipFactory(cohort=CohortFactory(), learner=course_progress.learner)
+        other_cohort = CohortFactory()
+        CohortMembershipFactory(cohort=other_cohort)
+        other_key = _warm(other_cohort)
+
+        extra_attempts_changed.send(
+            sender=type(course_progress), course_progress=course_progress
+        )
+
+        assert cache.get(other_key) == "cached"

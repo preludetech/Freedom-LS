@@ -56,6 +56,10 @@ from freedom_ls.learner_management.queries import (
     closed_for_learner_expression,
     replaced_cohort_registration_pairs,
 )
+from freedom_ls.learner_progress.attempts import (
+    ExtraAttempts,
+    load_extra_attempts_for,
+)
 from freedom_ls.learner_progress.models import TopicProgress
 from freedom_ls.organisations.models import Organisation
 from freedom_ls.organisations.validators import MAX_BYTES, check_logo_safety
@@ -157,6 +161,11 @@ class FormProgressIndex:
     # The options each served question was offered, for the same sittings. A
     # question the paper has no entry for was served with no options.
     served_option_ids_by_attempt_id: dict[UUID, dict[UUID, frozenset[UUID]]] = (
+        dataclasses.field(default_factory=dict)
+    )
+    # The extra attempts each loaded sitting's course progress record holds, per
+    # placement. A record with none has no entry.
+    extra_attempts_by_course_progress: dict[UUID, dict[UUID, ExtraAttempts]] = (
         dataclasses.field(default_factory=dict)
     )
 
@@ -533,8 +542,12 @@ def load_form_progress_rows(
 def fold_form_progress_rows(
     form_progress_rows: list[FormProgress],
     keyed_by: ProgressKey = "learner",
+    extra_attempts_by_course_progress: dict[UUID, dict[UUID, ExtraAttempts]]
+    | None = None,
 ) -> FormProgressIndex:
-    """Index the loaded sittings, which must arrive newest-completed first."""
+    """Index the loaded sittings, which must arrive newest-completed first.
+
+    Runs no query: the extra attempts are loaded by the caller and passed in."""
     learner_ids_seen: set[UUID] = set()
     latest_by_learner_form: dict[tuple[UUID, UUID], FormProgress] = {}
     completed_attempts_by_learner_form: dict[tuple[UUID, UUID], list[FormProgress]] = (
@@ -591,6 +604,7 @@ def fold_form_progress_rows(
         learner_form_by_attempt_id=learner_form_by_attempt_id,
         served_child_ids_by_attempt_id=served_child_ids_by_attempt_id,
         served_option_ids_by_attempt_id=served_option_ids_by_attempt_id,
+        extra_attempts_by_course_progress=extra_attempts_by_course_progress or {},
     )
 
 
@@ -616,6 +630,12 @@ def load_progress_index(
     The two are merged rather than sharing one accumulator so neither builder
     depends on the other having run first.
     """
+    form_progress_rows = load_form_progress_rows(
+        site_id, registrations, learner_ids, catalogue.form_ids, keyed_by
+    )
+    course_progress_ids = {
+        fp.course_attempt.course_progress_id for fp in form_progress_rows
+    }
     return merge_progress_indexes(
         fold_topic_progress_rows(
             load_topic_progress_rows(
@@ -623,10 +643,9 @@ def load_progress_index(
             )
         ),
         fold_form_progress_rows(
-            load_form_progress_rows(
-                site_id, registrations, learner_ids, catalogue.form_ids, keyed_by
-            ),
+            form_progress_rows,
             keyed_by,
+            load_extra_attempts_for(course_progress_ids),
         ),
     )
 

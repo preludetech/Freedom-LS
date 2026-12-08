@@ -40,8 +40,10 @@ from freedom_ls.learner_management.models import (
 from freedom_ls.learner_management.queries import run_numbers
 from freedom_ls.learner_progress.attempt_numbers import attempt_numbers
 from freedom_ls.learner_progress.attempts import (
+    NO_EXTRA_ATTEMPTS,
     AttemptDecision,
     AttemptRefusal,
+    ExtraAttempts,
     decide_attempt,
 )
 from freedom_ls.learner_progress.learning_time import (
@@ -457,9 +459,16 @@ def score_attempt(fp: FormProgress, form: Form) -> AttemptScore:
 
 
 def _attempt_status(
-    form: Form, completed_rows: Sequence[FormProgress], now: datetime
-) -> AttemptDecision | None:
-    """The attempt decision for the latest sitting's course progress record.
+    form: Form,
+    completed_rows: Sequence[FormProgress],
+    now: datetime,
+    extra_by_placement: dict[UUID, ExtraAttempts],
+) -> tuple[AttemptDecision, UUID] | None:
+    """The attempt decision for the latest sitting's course progress record, with
+    the id of the placement it judged.
+
+    `extra_by_placement` is that record's extra attempts per placement; each
+    placement is judged with its own.
 
     `completed_rows` are one key's completed sittings, oldest first. A learner
     key mixes course progress records, so the rows are narrowed to the latest
@@ -483,17 +492,20 @@ def _attempt_status(
         ):
             sittings_by_placement[attempt.collection_item_id].append(row)
     decisions = {
-        placement_id: decide_attempt(form, sittings, now)
+        placement_id: decide_attempt(
+            form, sittings, now, extra_by_placement.get(placement_id, NO_EXTRA_ATTEMPTS)
+        )
         for placement_id, sittings in sittings_by_placement.items()
     }
-    return next(
+    placement_id = next(
         (
-            decision
-            for decision in decisions.values()
+            placement_id
+            for placement_id, decision in decisions.items()
             if decision.refusal is AttemptRefusal.NO_ATTEMPTS_LEFT
         ),
-        decisions[latest.collection_item_id],
+        latest.collection_item_id,
     )
+    return decisions[placement_id], placement_id
 
 
 def _quiz_result_for(
@@ -553,6 +565,18 @@ def _quiz_result_for(
     fp = forms.latest_by_learner_form[key]
     latest_scored = score_attempt(fp, form)
     latest = latest_scored.effective
+    status = (
+        _attempt_status(
+            form,
+            completed_rows,
+            now,
+            forms.extra_attempts_by_course_progress.get(
+                completed_rows[-1].course_attempt.course_progress_id, {}
+            ),
+        )
+        if judge_attempts
+        else None
+    )
     return QuizResult(
         form_id=form.id,
         title=form.title,
@@ -564,9 +588,8 @@ def _quiz_result_for(
         completed_at=fp.completed_time,
         pass_percentage=form.quiz_pass_percentage,
         attempts=attempts,
-        attempt_status=(
-            _attempt_status(form, completed_rows, now) if judge_attempts else None
-        ),
+        attempt_status=status[0] if status else None,
+        collection_item_id=status[1] if status else None,
         moderated=latest_scored.moderated,
         system_score=latest_scored.system.score,
         system_max_score=latest_scored.system.max_score,

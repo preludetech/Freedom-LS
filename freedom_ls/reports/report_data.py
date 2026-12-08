@@ -106,6 +106,9 @@ class QuizResult:
     # The learner's attempt status at this quiz, or None when the quiz is not
     # attempt-limited or the latest sitting's placement was removed.
     attempt_status: AttemptDecision | None = None
+    # The placement `attempt_status` was judged at, so an action on the result
+    # targets the quiz placement the status describes. None when it has no status.
+    collection_item_id: UUID | None = None
     # The latest attempt's moderation and system figures, as on QuizAttempt.
     # A mark moderation separates the figures above from the system's own;
     # the system_* fields hold what the system scored before it.

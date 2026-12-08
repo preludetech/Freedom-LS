@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import dataclasses
+from collections.abc import Callable
 from datetime import UTC, datetime, timedelta
 from unittest.mock import patch
 from uuid import UUID, uuid4
@@ -11,8 +13,10 @@ import time_machine
 from pytest_django.fixtures import DjangoAssertNumQueries
 
 from django.contrib.sites.models import Site
+from django.db import connection
 from django.db.models import Prefetch
 from django.test import override_settings
+from django.test.utils import CaptureQueriesContext
 from django.utils import timezone
 
 from freedom_ls.accounts.factories import UserFactory
@@ -24,6 +28,7 @@ from freedom_ls.content_engine.factories import (
     TopicFactory,
 )
 from freedom_ls.content_engine.models import Course, Topic
+from freedom_ls.content_engine.tests.helpers import collection_item_for
 from freedom_ls.form_engine.factories import (
     FormFactory,
     FormPageFactory,
@@ -54,8 +59,11 @@ from freedom_ls.learner_management.models import (
     LearnerCourseRegistration,
 )
 from freedom_ls.learner_management.queries import cohort_counts
-from freedom_ls.learner_progress.attempts import AttemptRefusal
-from freedom_ls.learner_progress.factories import TopicProgressFactory
+from freedom_ls.learner_progress.attempts import AttemptRefusal, ExtraAttempts
+from freedom_ls.learner_progress.factories import (
+    ExtraAttemptEntryFactory,
+    TopicProgressFactory,
+)
 from freedom_ls.learner_progress.models import CourseProgress
 from freedom_ls.learner_progress.queries import (
     earlier_runs_for_learner,
@@ -105,6 +113,7 @@ from freedom_ls.reports.gather import (
     tally_quiz_answers,
 )
 from freedom_ls.reports.indexes import (
+    FormProgressIndex,
     QuestionIndex,
     SatQuestions,
     build_question_index,
@@ -129,6 +138,7 @@ from freedom_ls.reports.tests.gather_input_builders import (
     JAN_3,
     LEARNER_ID,
     OTHER_LEARNER_ID,
+    PLACEMENT_ID,
     a_catalogue,
     a_learner,
     a_page,
@@ -158,7 +168,7 @@ LONG_COHORT_NAME = "Autumn Intake for Advanced Environmental Fieldwork and Surve
 # Established empirically: the number of queries gather_cohort_report_data
 # issues for one course with one quiz, regardless of how many learners or
 # questions it has. See test_query_count_is_constant_across_learner_and_question_scale.
-GATHER_QUERY_BOUND = 15
+GATHER_QUERY_BOUND = 16
 
 # The instant every quiz result in these tests is judged at.
 DECIDED_AT = datetime(2026, 2, 1, tzinfo=UTC)
@@ -924,6 +934,76 @@ def test_query_count_is_constant_across_learner_and_question_scale(
     large_cohort_id = _build_cohort_with_quiz(learner_count=6, question_count=6)
     with django_assert_max_num_queries(GATHER_QUERY_BOUND):
         gather_cohort_report_data(large_cohort_id, mock_site_context.pk)
+
+
+def _cohort_out_of_attempts(*, extra_given: bool) -> tuple[str, Callable[[int], None]]:
+    """A cohort and a function that adds learners to it. Each added learner has
+    failed a one-attempt quiz once and, when `extra_given`, been given one
+    extra attempt at it."""
+    course, _topic, quiz = _quiz_course()
+    Form.objects.filter(pk=quiz.pk).update(max_attempts=1)
+    cohort = CohortFactory()
+    CohortCourseRegistrationFactory(cohort=cohort, course=course)
+    placement = collection_item_for(course, quiz)
+
+    def add_learners(count: int) -> None:
+        for _ in range(count):
+            user = UserFactory()
+            CohortMembershipFactory(cohort=cohort, learner__user=user)
+            record = course_progress_record(course, user)
+            form_progress(
+                record,
+                quiz,
+                completed_time=timezone.now(),
+                scores={"score": 0, "max_score": 2},
+            )
+            if extra_given:
+                ExtraAttemptEntryFactory(
+                    course_progress=record, collection_item=placement, count=1
+                )
+
+    return str(cohort.id), add_learners
+
+
+@pytest.mark.django_db
+class TestExtraAttemptsInTheReport:
+    def test_a_learner_out_of_attempts_is_flagged(self, mock_site_context):
+        cohort_id, add_learners = _cohort_out_of_attempts(extra_given=False)
+        add_learners(1)
+
+        data = gather_cohort_report_data(cohort_id, mock_site_context.pk)
+
+        (learner,) = data.learners
+        assert "no_attempts_left" in [flag.rule_id for flag in learner.flags]
+
+    def test_a_learner_given_an_extra_attempt_is_not_flagged_and_shows_the_raised_count(
+        self, mock_site_context
+    ):
+        cohort_id, add_learners = _cohort_out_of_attempts(extra_given=True)
+        add_learners(1)
+
+        data = gather_cohort_report_data(cohort_id, mock_site_context.pk)
+
+        (learner,) = data.learners
+        (result,) = learner.quiz_results
+        assert "no_attempts_left" not in [flag.rule_id for flag in learner.flags]
+        assert result.attempt_status is not None
+        assert (result.attempt_status.max_attempts, result.attempt_status.left) == (
+            2,
+            1,
+        )
+
+    def test_the_query_count_is_the_same_for_two_learners_and_six(
+        self, mock_site_context, django_assert_max_num_queries
+    ):
+        cohort_id, add_learners = _cohort_out_of_attempts(extra_given=True)
+        add_learners(2)
+        with CaptureQueriesContext(connection) as small_run:
+            gather_cohort_report_data(cohort_id, mock_site_context.pk)
+        add_learners(4)
+
+        with django_assert_max_num_queries(len(small_run.captured_queries)):
+            gather_cohort_report_data(cohort_id, mock_site_context.pk)
 
 
 @pytest.mark.django_db
@@ -2291,6 +2371,103 @@ class TestQuizResultAttemptStatus:
 
         assert result is not None
         assert result.attempt_status is None
+
+    @staticmethod
+    def _with_extra(
+        forms: FormProgressIndex,
+        record: CourseProgress,
+        extra_by_placement: dict[UUID, ExtraAttempts],
+    ) -> FormProgressIndex:
+        return dataclasses.replace(
+            forms, extra_attempts_by_course_progress={record.pk: extra_by_placement}
+        )
+
+    def test_a_placement_at_its_cap_with_an_extra_attempt_is_not_out_of_attempts(
+        self,
+    ) -> None:
+        quiz = self._capped_quiz(2)
+        record = CourseProgress(learner_id=LEARNER_ID)
+        failed = {"score": 0, "max_score": 2}
+        attempts = [
+            an_attempt(quiz, completed_time=day, scores=failed, course_progress=record)
+            for day in (JAN_1, JAN_2)
+        ]
+        forms = self._with_extra(
+            attempted(quiz, attempts).forms, record, {PLACEMENT_ID: ExtraAttempts(1)}
+        )
+
+        result = _quiz_result_for(LEARNER_ID, quiz, forms, now=DECIDED_AT)
+
+        assert result is not None
+        assert result.attempt_status is not None
+        assert (
+            result.attempt_status.max_attempts,
+            result.attempt_status.left,
+            result.attempt_status.refusal,
+        ) == (3, 1, None)
+
+    def test_the_result_names_the_placement_its_status_was_judged_at(self) -> None:
+        quiz = self._capped_quiz(3)
+        attempts = [an_attempt(quiz, completed_time=JAN_1)]
+
+        result = _quiz_result_for(
+            LEARNER_ID, quiz, attempted(quiz, attempts).forms, now=DECIDED_AT
+        )
+
+        assert result is not None
+        assert result.collection_item_id == PLACEMENT_ID
+
+    def test_a_form_placed_twice_is_judged_with_each_placements_own_extra_attempts(
+        self,
+    ) -> None:
+        quiz = self._capped_quiz(2)
+        record = CourseProgress(learner_id=LEARNER_ID)
+        spent_placement = uuid4()
+        failed = {"score": 0, "max_score": 2}
+        attempts = [
+            an_attempt(
+                quiz,
+                completed_time=day,
+                scores=failed,
+                course_progress=record,
+                collection_item_id=spent_placement,
+            )
+            for day in (JAN_1, JAN_2)
+        ] + [
+            an_attempt(
+                quiz, completed_time=JAN_3, scores=failed, course_progress=record
+            )
+        ]
+        forms = attempted(quiz, attempts).forms
+
+        unraised = _quiz_result_for(LEARNER_ID, quiz, forms, now=DECIDED_AT)
+        raised = _quiz_result_for(
+            LEARNER_ID,
+            quiz,
+            self._with_extra(forms, record, {PLACEMENT_ID: ExtraAttempts(2)}),
+            now=DECIDED_AT,
+        )
+        both_raised = _quiz_result_for(
+            LEARNER_ID,
+            quiz,
+            self._with_extra(
+                forms,
+                record,
+                {PLACEMENT_ID: ExtraAttempts(2), spent_placement: ExtraAttempts(1)},
+            ),
+            now=DECIDED_AT,
+        )
+
+        assert unraised is not None
+        assert raised is not None
+        assert both_raised is not None
+        assert unraised.collection_item_id == spent_placement
+        assert raised.collection_item_id == spent_placement
+        assert raised.attempt_status is not None
+        assert raised.attempt_status.refusal is AttemptRefusal.NO_ATTEMPTS_LEFT
+        assert both_raised.collection_item_id == PLACEMENT_ID
+        assert both_raised.attempt_status is not None
+        assert both_raised.attempt_status.refusal is None
 
     @pytest.mark.django_db
     def test_building_the_result_from_an_index_already_built_runs_no_query(

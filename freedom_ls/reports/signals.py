@@ -16,6 +16,8 @@ from freedom_ls.learner_management.models import (
     CohortCourseRegistration,
     CohortMembership,
 )
+from freedom_ls.learner_progress.extra_attempts import extra_attempts_changed
+from freedom_ls.learner_progress.models import CourseProgress
 from freedom_ls.reports.models import GeneratedReport
 from freedom_ls.reports.screen_cache import forget_cohort
 
@@ -49,20 +51,34 @@ def forget_changed_cohort(
     forget_cohort(instance.site_id, instance.cohort_id)
 
 
+def _forget_cohorts_of_user(site_id: int, user_id: int) -> None:
+    """Drop the cached screen report of every cohort the user belongs to.
+
+    `_base_manager`, not `objects`: the callers run from `on_commit`, where no
+    site context is set, and a membership that has gone inactive still sits in
+    a cohort's cached report, so it is included."""
+    cohort_ids = CohortMembership._base_manager.filter(
+        site_id=site_id, learner__user_id=user_id
+    ).values_list("cohort_id", flat=True)
+    for cohort_id in cohort_ids:
+        forget_cohort(site_id, cohort_id)
+
+
 @receiver(form_attempt_moderated)
 def forget_cohorts_on_form_attempt_moderated(
     sender: object, attempt: FormProgress, **kwargs: object
 ) -> None:
     """A cached screen report holds each learner's quiz scores, so a mark
-    moderation drops the entry of every cohort the learner belongs to.
-
-    `_base_manager`, not `objects`: the signal is sent from `on_commit`, where
-    no site context is set, and a membership that has gone inactive still sits
-    in a cohort's cached report, so it is included."""
+    moderation drops the entry of every cohort the learner belongs to."""
     if attempt.user_id is None:
         return
-    cohort_ids = CohortMembership._base_manager.filter(
-        site_id=attempt.site_id, learner__user_id=attempt.user_id
-    ).values_list("cohort_id", flat=True)
-    for cohort_id in cohort_ids:
-        forget_cohort(attempt.site_id, cohort_id)
+    _forget_cohorts_of_user(attempt.site_id, attempt.user_id)
+
+
+@receiver(extra_attempts_changed)
+def forget_cohorts_on_extra_attempts_changed(
+    sender: object, course_progress: CourseProgress, **kwargs: object
+) -> None:
+    """A cached screen report holds each learner's attempt status, so a give or
+    a revoke drops the entry of every cohort the learner is in."""
+    _forget_cohorts_of_user(course_progress.site_id, course_progress.learner.user_id)
