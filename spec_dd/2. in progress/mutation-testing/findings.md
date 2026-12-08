@@ -512,3 +512,101 @@ Looked up with `gh api` on boxed/mutmut. States are as of the lookup.
 Two behaviours that are not upstream bugs: a mutant argument, even a glob, re-tests every mutant
 it names (recorded in question 3), and a background mutmut run ignores SIGINT because
 non-interactive background jobs inherit SIGINT as ignored. Stop one with SIGTERM.
+
+## Question 4: are the survivors real gaps
+
+Of the 14 survivors in the one-child full run (`first_full_run.txt`), 13 were real test gaps and 1
+was an equivalent mutant. None was noise. Five new tests kill all 13, each confirmed by re-running
+the named mutant. Afterwards `mutants/` holds 2,941 killed (the full run's 2,928 plus the 13), 1
+survived and 20 with no tests.
+
+### Sample
+
+The plan asked for 20 to 30 survivors drawn at random. The run has only 14, so all 14 were
+triaged, with no random draw and no seed. They fall in 3 modules: `schema` 11, `typed_answers` 2,
+`declarations` 1. None is in the five logic modules (`scoring`, `conditions`, `served_paper`,
+`paging`, `page_flow`), which have no survivors at all. 12 of the 14 change the text of an error
+message; the other 2 change a key lookup in `FormPage.derive_content_type`.
+
+### Triage table
+
+Mutant ids are `freedom_ls.form_engine.<module>.<id>`. "Killed on re-run" means
+`nice -n 19 ionice -c3 uv run mutmut run --max-children 1 "<name>"` reported the mutant killed
+with the new test in place, and the test passes on the original code.
+
+| Mutant id | File and function | Mutation type | Diff | Bin | Reason | Action |
+| --- | --- | --- | --- | --- | --- | --- |
+| `typed_answers.x__number_shape__mutmut_3` | `typed_answers.py` `_number_shape` | string.wrap | `"Enter a whole number."` to `"XXEnter a whole number.XX"` | real gap | Tests only checked that "whole number" appeared in a message built from a decimal-places question. None checked the zero-decimal-places text. | `test_non_numeric_text_for_a_whole_number_question_is_told_to_enter_a_whole_number`; killed on re-run |
+| `typed_answers.x__number_shape__mutmut_4` | `typed_answers.py` `_number_shape` | string.lower | `"Enter a whole number."` to `"enter a whole number."` | real gap | Same. | Same test; killed on re-run |
+| `schema.x__reject_bare_sections__mutmut_3` | `schema.py` `_reject_bare_sections` | string.wrap | first half of the message wrapped in `XX` | real gap | Tests matched only the start, `sections: has no entries`. The fix instruction for the author was unchecked. | `test_a_bare_sections_key_error_says_how_to_fix_it`; killed on re-run |
+| `schema.x__reject_bare_sections__mutmut_4` | same | string.lower | `Write` to `write` | real gap | Same. | Same test; killed on re-run |
+| `schema.x__reject_bare_sections__mutmut_6` | same | string.wrap | second half wrapped in `XX` | real gap | Same. | Same test; killed on re-run |
+| `schema.x__reject_bare_sections__mutmut_7` | same | string.upper | second half upper-cased | real gap | Same. | Same test; killed on re-run |
+| `schema.x__check_group__mutmut_3` | `schema.py` `_check_group` | argument.removal | `ValueError("group is empty...")` to `ValueError(None)` | real gap | The group tests used `pytest.raises(ValidationError)` with no message check. | `test_a_blank_group_error_says_how_to_fix_it`; killed on re-run |
+| `schema.x__check_group__mutmut_4` | same | string.wrap | empty-group message wrapped in `XX` | real gap | Same. | Same test; killed on re-run |
+| `schema.x__check_group__mutmut_5` | same | string.lower | `Give` to `give` | real gap | Same. | Same test; killed on re-run |
+| `schema.x__check_group__mutmut_6` | same | string.upper | empty-group message upper-cased | real gap | Same. | Same test; killed on re-run |
+| `schema.x__check_group__mutmut_8` | same | argument.removal | padded-group `ValueError(f'group "{value}" ...')` to `ValueError(None)` | real gap | Padded groups were rejected, but the message naming the group was unchecked. | `test_a_padded_group_error_names_the_group`; killed on re-run |
+| `schema.xǁFormPageǁderive_content_type__mutmut_1` | `schema.py` `FormPage.derive_content_type` | string.wrap | `"content" in data` to `"XXcontentXX" in data` | real gap | The only test passed a `question` key, so the `content` branch was never classified in a test. | `test_a_page_entry_with_a_content_key_is_form_content`; killed on re-run |
+| `schema.xǁFormPageǁderive_content_type__mutmut_2` | same | string.upper | `"content"` to `"CONTENT"` | real gap | Same. | Same test; killed on re-run |
+| `declarations.x_declaration_text_hash__mutmut_4` | `declarations.py` `declaration_text_hash` | string.upper | `.encode("utf-8")` to `.encode("UTF-8")` | equivalent | Python treats codec names case-insensitively, so both give the same bytes and the same hash. | No test. Left as survived. |
+
+### Counts by mutation type and bin
+
+| Mutation type | Real gap | Equivalent | Noise | Total |
+| --- | --- | --- | --- | --- |
+| string.wrap | 5 | 0 | 0 | 5 |
+| string.lower | 3 | 0 | 0 | 3 |
+| string.upper | 3 | 1 | 0 | 4 |
+| argument.removal | 2 | 0 | 0 | 2 |
+| Total | 13 | 1 | 0 | 14 |
+
+### Proposed config
+
+Nothing is applied. The keys were checked against `_load_config` in mutmut 3.10.0's
+`configuration.py`.
+
+- **`disable_mutation_types`**: not proposed. Values are mutator names (`string.wrap`,
+  `string.lower`, `string.upper`, `argument.removal`, and so on), matched exactly or as a dotted
+  prefix, and an unknown name raises `ValueError`. These types found 13 real gaps out of 14
+  survivors; disabling `string` would hide all of them.
+- **`do_not_mutate`**: no change. The existing file globs already cover migrations, tests,
+  conftest and factories.
+- **`do_not_mutate_patterns`**: regexes matched against source lines. A pattern for
+  `.encode("utf-8")` would skip the one equivalent but also every other such line in the
+  package; a `# pragma: no mutate` on that one line is narrower. One equivalent in 2,962 mutants
+  (0.03%) justifies neither, so it stays a known survivor.
+
+### Untested code
+
+The 20 no-tests mutants are the same in every run. No test reaches these functions:
+
+| Function | File | Mutants with no tests |
+| --- | --- | --- |
+| `render_form_page` | `page_flow.py` | 19 |
+| `FormContent.__str__` | `models.py` | 1 |
+
+`render_form_page` is the largest block of untested code in form_engine.
+
+### Gap tests
+
+All five pass on the original code and kill their mutants.
+
+| Test | File | Kills |
+| --- | --- | --- |
+| `test_non_numeric_text_for_a_whole_number_question_is_told_to_enter_a_whole_number` | `test_typed_answers.py` | `_number_shape` mutants 3, 4 |
+| `test_a_bare_sections_key_error_says_how_to_fix_it` | `test_schema.py` | `_reject_bare_sections` mutants 3, 4, 6, 7 |
+| `test_a_blank_group_error_says_how_to_fix_it` | `test_schema.py` | `_check_group` mutants 3, 4, 5, 6 |
+| `test_a_padded_group_error_names_the_group` | `test_schema.py` | `_check_group` mutant 8 |
+| `test_a_page_entry_with_a_content_key_is_form_content` | `test_schema.py` | `FormPage.derive_content_type` mutants 1, 2 |
+
+Most of the gaps had one cause: tests matched a fragment of an error message rather than the
+whole message.
+
+### A cost of adding tests
+
+Editing a test file makes mutmut 3.10.0 reset the verdicts of every function that file covers to
+"not checked", even on a named-mutant run. Editing `test_typed_answers.py` and `test_schema.py`
+reset 295 verdicts: `typed_answers` 148, `phone_numbers` 120, `schema` 19, `models` 8. One
+no-argument `mutmut run --max-children 1` re-tested them and changed none. A triage that adds
+several tests should make its test edits first and finish with one no-argument re-run.
