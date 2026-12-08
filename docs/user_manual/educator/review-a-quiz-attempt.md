@@ -170,16 +170,17 @@ at-risk badges, such as **Failed most recent quiz** and **No recorded activity**
    *As Educator: the badges sit under the course they belong to.*
 
 6. Open the attempt's quick view for one of that learner's quizzes (see [How to open a learner's quiz attempt](open-a-quiz-attempt.md)).
-   Beside it, under **Quiz results**, read the **Attempts** column.
 
-   ![Quiz results, outlined, beside the quick view of Spent quiz, attempt 3: Spent quiz 3 of 3 used, No attempts left; Waiting quiz 2 left, next attempt time.](../images/educator-review-a-quiz-attempt-06.png)
+7. Beside the quick view, under **Quiz results**, read the **Attempts** column.
+
+   ![Quiz results, outlined, beside the quick view of Spent quiz, attempt 3: Spent quiz 3 of 3 used, No attempts left; Waiting quiz 2 left, next attempt time.](../images/educator-review-a-quiz-attempt-07.png)
 
    *As Educator: each quiz with an attempt limit shows its attempts used and left, and a Give extra attempts button.*
 
-7. Select the **Open full page** icon in the quick view of a quiz with an attempt limit. In the
+8. Select the **Open full page** icon in the quick view of a quiz with an attempt limit. In the
    **Summary**, read **Attempts (current standing)** and **Next attempt opens**.
 
-   ![The Summary of Spent quiz, attempt 3, outlined: Attempts (current standing) 3 of 3 used, no attempts left, and a Give extra attempts button.](../images/educator-review-a-quiz-attempt-07.png)
+   ![The Summary of Spent quiz, attempt 3, outlined: Attempts (current standing) 3 of 3 used, no attempts left, and a Give extra attempts button.](../images/educator-review-a-quiz-attempt-08.png)
 
    *As Educator: the standing is the learner's now, whichever attempt you open.*
 
@@ -195,24 +196,25 @@ A mark moderator can award or remove the mark for one question, giving a reason.
 notified when that turns a pass into a fail or a fail into a pass. To change a mark yourself, see
 [How to moderate a quiz mark](moderate-a-quiz-mark.md).
 
-8. Open the moderated attempt's quick view (see [How to open a learner's quiz attempt](open-a-quiz-attempt.md)),
-   then its full page. At the top, read the **Score**, **Result** and **System score**. In the
-   **Summary**, read **System result**.
+9. Open the moderated attempt's quick view (see [How to open a learner's quiz attempt](open-a-quiz-attempt.md)).
 
-   ![A moderated attempt with a Moderated label. Score 4/5, Percentage 80%, Result Passed and System score 3/5 are outlined.](../images/educator-review-a-quiz-attempt-08.png)
+10. In the quick view, select the **Open full page** icon. At the top, read the **Score**,
+    **Result** and **System score**. In the **Summary**, read **System result**.
 
-   *As Educator: the moderated result counts; the system's stays beside it.*
+    ![A moderated attempt with a Moderated label. Score 4/5, Percentage 80%, Result Passed and System score 3/5 are outlined.](../images/educator-review-a-quiz-attempt-10.png)
 
-9. Under **Paper**, find a mark with **Moderated** beside it, and select the eye icon after it.
+    *As Educator: the moderated result counts; the system's stays beside it.*
 
-   ![Question 4 of the paper, Marked correct with a Moderated label. The eye icon after the mark is outlined.](../images/educator-review-a-quiz-attempt-09.png)
+11. Under **Paper**, find a mark with **Moderated** beside it, and select the eye icon after it.
 
-   *As Educator: the learner chose Mayday, and the mark was changed to correct.*
+    ![Question 4 of the paper, Marked correct with a Moderated label. The eye icon after the mark is outlined.](../images/educator-review-a-quiz-attempt-11.png)
 
-10. In the quick view, read the **System mark**, the **Moderated mark** and the **History**. Each
+    *As Educator: the learner chose Mayday, and the mark was changed to correct.*
+
+12. In the quick view, read the **System mark**, the **Moderated mark** and the **History**. Each
     change lists who made it, when, and their reason.
 
-    ![The Question 4 quick view: System mark Marked incorrect, Moderated mark Marked correct, and a History entry with a name, time and reason.](../images/educator-review-a-quiz-attempt-10.png)
+    ![The Question 4 quick view: System mark Marked incorrect, Moderated mark Marked correct, and a History entry with a name, time and reason.](../images/educator-review-a-quiz-attempt-12.png)
 
     *As Educator with the Mark moderator role: a Remove mark button changes the mark again.*
 

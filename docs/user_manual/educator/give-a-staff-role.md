@@ -30,7 +30,7 @@ Educator.
 | --- | --- |
 | Site admin | Yes |
 | Organisation admin | Yes |
-| Cohort admin | No, they cannot open the **Staff** page |
+| Cohort admin | No |
 | Cohort viewer | No |
 | Organisation staff viewer | No |
 | Organisation staff and roles viewer | No |

@@ -19,7 +19,7 @@ if [ -z "${CLAUDE_PROJECT_DIR:-}" ]; then
   }
 fi
 
-if [ "$#" -lt 1 ]; then
+if [ "$#" -lt 1 ] || [[ "$1" == -* ]]; then
   echo "Usage: check_manual.sh <manual-dir> [--role-table-audience <folder>]..." >&2
   exit 2
 fi

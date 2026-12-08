@@ -328,19 +328,27 @@ def test_flow_map_holds_the_fls_flows_once_it_has_any() -> None:
     ]
 
 
-def _flow_field_lines(flow: str, field: str) -> list[str]:
-    """Return the indented list lines under `- <field>:` in one flow section."""
+def _flow_section_lines(flow: str) -> list[str]:
+    """Return the lines of one flow's section in the flow map, without its heading."""
     lines: list[str] = []
     in_flow = False
-    in_field = False
     for line in FLOW_MAP.read_text().splitlines():
         heading = re.match(r"^## (\S+)\s*$", line)
         if heading:
             in_flow = heading.group(1) == flow
-            in_field = False
-        elif in_flow and re.match(r"^- ", line):
+        elif in_flow:
+            lines.append(line)
+    return lines
+
+
+def _flow_field_lines(flow: str, field: str) -> list[str]:
+    """Return the indented list lines under `- <field>:` in one flow section."""
+    lines: list[str] = []
+    in_field = False
+    for line in _flow_section_lines(flow):
+        if re.match(r"^- ", line):
             in_field = line.startswith(f"- {field}:")
-        elif in_flow and in_field and line.startswith("  - "):
+        elif in_field and line.startswith("  - "):
             lines.append(line.removeprefix("  - ").strip())
     return lines
 
@@ -368,15 +376,11 @@ def _flow_actor_personas(flow: str) -> set[str]:
 
 
 def _flow_field_lines_numbered(flow: str) -> list[str]:
-    lines: list[str] = []
-    in_flow = False
-    for line in FLOW_MAP.read_text().splitlines():
-        heading = re.match(r"^## (\S+)\s*$", line)
-        if heading:
-            in_flow = heading.group(1) == flow
-        elif in_flow and re.match(r"^\s+\d+\. .+->", line):
-            lines.append(line.strip())
-    return lines
+    return [
+        line.strip()
+        for line in _flow_section_lines(flow)
+        if re.match(r"^\s+\d+\. .+->", line)
+    ]
 
 
 def test_first_flow_topic_is_getting_around() -> None:
@@ -386,12 +390,8 @@ def test_first_flow_topic_is_getting_around() -> None:
 
 
 def _flow_field_value(flow: str, field: str) -> str:
-    in_flow = False
-    for line in FLOW_MAP.read_text().splitlines():
-        heading = re.match(r"^## (\S+)\s*$", line)
-        if heading:
-            in_flow = heading.group(1) == flow
-        elif in_flow and line.startswith(f"- {field}:"):
+    for line in _flow_section_lines(flow):
+        if line.startswith(f"- {field}:"):
             return line.split(":", 1)[1].strip()
     raise AssertionError(f"{flow} has no {field} line")
 

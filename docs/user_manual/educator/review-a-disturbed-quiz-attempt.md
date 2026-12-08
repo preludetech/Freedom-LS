@@ -81,7 +81,9 @@ their own time zone, so the two can read differently.
 
 ## Open the attempt
 
-1. Open the quick view of an attempt the learner left (see [How to open a learner's quiz attempt](open-a-quiz-attempt.md)). A disturbed attempt is listed like any other, with its score and result.
+A disturbed attempt is listed like any other, with its score and result.
+
+1. Open the attempt's quick view for an attempt the learner left (see [How to open a learner's quiz attempt](open-a-quiz-attempt.md)).
 
 2. In the quick view, select the **Open full page** icon at the top.
 
@@ -113,9 +115,12 @@ their own time zone, so the two can read differently.
 
    *As Educator with the Question bank viewer role: question 1 is marked correct, but the score stays 0.*
 
-5. Open an attempt that was marked, the same way (see [How to open a learner's quiz attempt](open-a-quiz-attempt.md)). Its **Summary** shows **Disturbance: marked**.
+5. Open the attempt's quick view for an attempt that was marked (see [How to open a learner's quiz attempt](open-a-quiz-attempt.md)).
 
-   ![The Summary of Auto-mark quiz, attempt 1, outlined: Completion reason Disturbance: marked, Triggered by Signed out, Disturbed at 8 Dec 2026, 18:51.](../images/educator-review-a-disturbed-quiz-attempt-05.png)
+6. In the quick view, select the **Open full page** icon. The attempt's **Summary** shows
+   **Disturbance: marked**.
+
+   ![The Summary of Auto-mark quiz, attempt 1, outlined: Completion reason Disturbance: marked, Triggered by Signed out, Disturbed at 8 Dec 2026, 18:51.](../images/educator-review-a-disturbed-quiz-attempt-06.png)
 
    *As Educator: this learner signed out, and their saved answers were marked.*
 

@@ -38,7 +38,7 @@ Educator.
 | --- | --- |
 | Site admin | Yes |
 | Organisation admin | Yes |
-| Cohort admin | No, they cannot open the **Staff** page |
+| Cohort admin | No |
 | Cohort viewer | No |
 | Organisation staff viewer | No |
 | Organisation staff and roles viewer | No |
@@ -47,6 +47,8 @@ Educator.
 
 The table shows the standard roles. [About educator roles](../reference/about-educator-roles.md)
 says what each role covers.
+
+A **Cohort admin** cannot open the **Staff** page, where roles are given.
 
 Holding **Organisation admin** does not show you the questions. You see them only if someone
 gives you **Question bank viewer** too.

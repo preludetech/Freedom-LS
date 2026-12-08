@@ -45,8 +45,10 @@ choice. On a concept page, list each file the explanation was read from.
 
 1. The front matter.
 2. `# How to <task>`, then one line on what the reader achieves.
-3. **Who this is for**: names the audience by its `<reader-facing name>`, and nothing else. On a
-   page that carries a roles table, the table says which roles can do the task.
+3. **Who this is for**: names the audience by its `<reader-facing name>`. On a page that carries
+   a roles table, the table says which roles can do the task. On any other page, when only some of
+   the audience can do the task, a sentence after the audience names the role or permission it
+   needs.
 4. The roles table, on a page whose audience is in `Role table audiences`. See "The roles table".
 5. **Before you start**: one link to each prerequisite page. Leave the section out when there
    are none.

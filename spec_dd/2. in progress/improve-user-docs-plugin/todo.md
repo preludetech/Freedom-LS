@@ -29,6 +29,15 @@ Checklist for taking this spec from idea to merged PR. Commands tick their own i
 - [x] (cmd) Update `claude_plugins/user-docs/README.md` so its resource and script descriptions cover shared pages, linked steps, roles tables, the `--role-table-audience` flag and the two new config keys `Role table audiences` and `Permission sources guide` (spec section "Documentation and downstream")
 - [x] (cmd) Add `user_manual_permission_sources` to the resources list in `claude_plugins/fls-dev/README.md`, beside `user_manual_page_sources` (spec requirement 25)
 - [x] (cmd) Run `/sdd:make_pr_quickly` to open the pull request
+- [x] (review) check_manual.py reports "has no ends_on" only for bare linked steps to task pages
+- [x] (review) page_standard "Who this is for" keeps a requirement sentence on pages with no roles table
+- [x] (review) The permission guide gives roles that can't do the task a `No` row
+- [x] (review) flows.md give-a-staff-role gets a Uses line
+- [x] (review) Linked steps in review-a-disturbed-quiz-attempt and review-a-quiz-attempt become bare linked steps, and the checker flags a shared-page link that isn't one
+- [x] (review) Roles-table cells use the four allowed forms
+- [x] (review) The ends_on match strips quotes and compares casefolded whole words
+- [x] (review) check_manual.sh rejects a flag as the first argument
+- [x] (review) Test helpers stop repeating the flow-section and index-append loops
 
 ## 5. Cleanup
 

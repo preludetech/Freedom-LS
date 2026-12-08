@@ -32,16 +32,16 @@ page's roles table. Paths are from the project root.
    - A cohort grant is `Yes, on cohorts they hold`.
    - A role that only adds detail, such as Question bank viewer, is
      `Yes, with another role that opens <screen>`.
-   - A role whose permissions do not hold the capability gets no row.
+   - A role whose permissions do not hold the capability is `No`.
 4. **Messaging.** Who can message a learner, who is offered to learners and who can read a
    learner's conversations come from `freedom_ls/messaging_policy/policy.py` and the messaging
    table of `reference/about-educator-roles.md`. `offered_roles_for` keeps only the roles that
    hold `view_learner`. Reading other people's conversations is the `view_conversation`
    permission.
-5. **Rows, in order.** The table lists the roles that can use the screen, in this order and
-   with these names: **Site admin**, **Organisation admin**, **Cohort admin**, **Cohort viewer**,
-   **Organisation staff viewer**, **Organisation staff and roles viewer**, **Question bank
-   viewer**, **Mark moderator**. Leave out a role that has no entry for the page.
+5. **Rows, in order.** The table lists every role, in this order and with these names: **Site
+   admin**, **Organisation admin**, **Cohort admin**, **Cohort viewer**, **Organisation staff
+   viewer**, **Organisation staff and roles viewer**, **Question bank viewer**, **Mark
+   moderator**.
 6. **Pages.** The concept page that explains the roles is `reference/about-educator-roles.md`,
    which links `reference/about-custom-roles.md`. The page that gives a role is
    `educator/give-a-staff-role.md`. A page's roles table links the concept page, and a page

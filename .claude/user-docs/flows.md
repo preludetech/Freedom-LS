@@ -257,6 +257,8 @@
   - nina | educator | qa.nonholder@qa.test | testpass123 | QA Non-holder  # pragma: allowlist secret
 - Actors:
   1. nina -> educator/give-a-staff-role.md
+- Uses:
+  - nina | navigate-to-educator-interface
 - Concepts:
   - reference/about-educator-roles.md | educator roles | Users and roles
 

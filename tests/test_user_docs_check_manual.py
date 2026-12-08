@@ -468,14 +468,19 @@ def shared_page(ends_on: str | None = "Save") -> str:
     )
 
 
-def with_shared_page(project: Path, shared: str, linking_body: str) -> None:
-    """Add a listed learner page `shared.md` and make `part-two.md` hold `linking_body`."""
+def list_page(project: Path, audience: str, stem: str) -> None:
+    """List `<audience>/<stem>.md` in the top index and in its audience index."""
     for index, target in (
-        (f"{MANUAL}/index.md", "learner/shared.md"),
-        (f"{MANUAL}/learner/index.md", "shared.md"),
+        (f"{MANUAL}/index.md", f"{audience}/{stem}.md"),
+        (f"{MANUAL}/{audience}/index.md", f"{stem}.md"),
     ):
         path = project / index
-        path.write_text(path.read_text() + f"- [Shared]({target})\n")
+        path.write_text(path.read_text() + f"- [{stem}]({target})\n")
+
+
+def with_shared_page(project: Path, shared: str, linking_body: str) -> None:
+    """Add a listed learner page `shared.md` and make `part-two.md` hold `linking_body`."""
+    list_page(project, "learner", "shared")
     write_tree(project, {SHARED: shared, LINKING: page(linking_body)})
 
 
@@ -568,15 +573,120 @@ def test_a_two_digit_step_marker_is_named_in_full(project: Path) -> None:
     ]
 
 
+def test_missing_permission_note_linking_a_page_without_ends_on_is_clean(
+    project: Path,
+) -> None:
+    body = (
+        "1. Open it.\n\n2. Select **Award**. Without the role you see no **Award**. "
+        "Ask an admin to give you the role (see [Shared](shared.md)).\n"
+    )
+    with_shared_page(project, shared_page(None), body)
+
+    result = check(project)
+
+    assert result.returncode == 0, result.stdout
+
+
+def test_later_one_sentence_step_linking_a_page_without_ends_on_is_reported(
+    project: Path,
+) -> None:
+    body = "1. Open it.\n\n2. Click Save (see [Shared](shared.md)).\n"
+    with_shared_page(project, shared_page(None), body)
+
+    result = check(project)
+
+    assert lines(result) == [f"{LINKING}: step 2 links shared.md, which has no ends_on"]
+
+
+def test_linked_step_to_a_reference_page_is_clean(project: Path) -> None:
+    body = "1. Read the roles (see [About it](../reference/about-it.md)).\n"
+    write_tree(project, {LINKING: page(body)})
+
+    result = check(project)
+
+    assert result.returncode == 0, result.stdout
+
+
+def test_linked_step_that_leaves_the_manual_reports_only_that(project: Path) -> None:
+    target = "../../../upstream/manual/learner/page.md"
+    write_tree(
+        project,
+        {
+            "upstream/manual/learner/page.md": "# Upstream\n",
+            LINKING: page(f"1. Open it (see [Upstream]({target})).\n"),
+        },
+    )
+
+    result = check(project)
+
+    assert lines(result) == [f"{LINKING}: link leaves the manual: {target}"]
+
+
+NOT_LINKED = (
+    "links shared page shared.md but is not a linked step; end the step at the link"
+)
+
+
+@pytest.mark.parametrize(
+    "body",
+    [
+        "1. Click Save (see [Shared](shared.md)). The page lists every save.\n",
+        "1. Click Save (see [Shared](shared.md)).\n\n"
+        "   ![Save](../images/a.png)\n\n   *As Learner: saved*\n",
+    ],
+    ids=["sentence-after-link", "screenshot"],
+)
+def test_step_linking_a_shared_page_that_is_not_a_linked_step_is_reported(
+    project: Path, body: str
+) -> None:
+    with_shared_page(project, shared_page(), body)
+
+    result = check(project)
+
+    assert lines(result) == [f"{LINKING}: step 1 {NOT_LINKED}"]
+
+
+@pytest.mark.parametrize("ends_on", ['"Save"', "'Save'"])
+def test_quoted_ends_on_is_matched_without_its_quotes(
+    project: Path, ends_on: str
+) -> None:
+    with_shared_page(
+        project, shared_page(ends_on), "1. Click Save (see [Shared](shared.md)).\n"
+    )
+
+    result = check(project)
+
+    assert result.returncode == 0, result.stdout
+
+
+def test_ends_on_capitalised_in_the_step_is_matched(project: Path) -> None:
+    with_shared_page(
+        project,
+        shared_page("quick view"),
+        "1. Quick view the attempt (see [Shared](shared.md)).\n",
+    )
+
+    result = check(project)
+
+    assert result.returncode == 0, result.stdout
+
+
+def test_ends_on_inside_a_longer_word_does_not_count(project: Path) -> None:
+    with_shared_page(
+        project, shared_page("Report"), "1. Open Reports (see [Shared](shared.md)).\n"
+    )
+
+    result = check(project)
+
+    assert lines(result) == [
+        f"{LINKING}: step 1 links shared.md but does not name Report"
+    ]
+
+
 def add_shared_pages(project: Path, pages: dict[str, str]) -> None:
     """Add listed learner pages named by file stem, each holding the given body."""
     for stem, body in pages.items():
-        for index, target in (
-            (f"{MANUAL}/index.md", f"learner/{stem}.md"),
-            (f"{MANUAL}/learner/index.md", f"{stem}.md"),
-        ):
-            path = project / index
-            path.write_text(path.read_text() + f"- [{stem}]({target})\n")
+        list_page(project, "learner", stem)
         write_tree(
             project,
             {
@@ -717,12 +827,7 @@ ROLES_PROBLEM = "lacks the roles table"
 
 def add_task_page(project: Path, audience: str, stem: str, body: str) -> str:
     """Add a listed task page to an audience folder and return its path from the project root."""
-    for index, target in (
-        (f"{MANUAL}/index.md", f"{audience}/{stem}.md"),
-        (f"{MANUAL}/{audience}/index.md", f"{stem}.md"),
-    ):
-        path = project / index
-        path.write_text(path.read_text() + f"- [{stem}]({target})\n")
+    list_page(project, audience, stem)
     name = f"{MANUAL}/{audience}/{stem}.md"
     write_tree(project, {name: page(body)})
     return name
@@ -815,3 +920,12 @@ def test_value_that_is_not_an_audience_folder_exits_two(
     assert result.stderr.strip() == (
         f"Error: {ROLES_FLAG} {value} is not an audience folder"
     )
+
+
+def test_flag_given_before_the_manual_directory_exits_two_with_usage(
+    project: Path,
+) -> None:
+    result = check(project, ROLES_FLAG, "educator", MANUAL)
+
+    assert result.returncode == 2
+    assert result.stderr.startswith("Usage: check_manual.sh <manual-dir>")

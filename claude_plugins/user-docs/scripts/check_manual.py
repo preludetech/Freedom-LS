@@ -32,7 +32,10 @@ CAPTION_PATTERN = re.compile(r"^\*[^*].*\*$")
 FENCE_PATTERN = re.compile(r"^\s*(```|~~~)")
 EXTERNAL_PATTERN = re.compile(r"^(?:[a-zA-Z][a-zA-Z0-9+.-]*:|#)")
 STEP_PATTERN = re.compile(r"^(\d+)\. (.*)$")
-LINKED_STEP_PATTERN = re.compile(r"\(see \[[^\]]*\]\(\s*<?([^)\s>#]+)[^)]*\)\)\.$")
+SEE_LINK = r"\(see \[[^\]]*\]\(\s*<?([^)\s>#]+)[^)]*\)\)"
+SEE_LINK_PATTERN = re.compile(SEE_LINK)
+LINKED_STEP_PATTERN = re.compile(SEE_LINK + r"\.$")
+QUOTES = "\"'"
 SHARED_PAGE_KEY = "ends_on"
 MAX_SHARED_DEPTH = 2
 ROLES_HEADING = "## Who can do this"
@@ -90,8 +93,21 @@ def front_matter(text: str) -> dict[str, str]:
     for line in front_matter_lines(text):
         key, separator, value = line.partition(":")
         if separator and line and not line[0].isspace():
-            values[key.strip()] = value.strip()
+            values[key.strip()] = unquoted(value.strip())
     return values
+
+
+def unquoted(value: str) -> str:
+    """Return `value` without one pair of matching YAML quotes around it."""
+    if len(value) >= 2 and value[0] == value[-1] and value[0] in QUOTES:
+        return value[1:-1]
+    return value
+
+
+def names_screen(screen: str, action: str) -> bool:
+    """Return whether `action` names `screen` as whole words, ignoring case."""
+    pattern = rf"(?<!\w){re.escape(screen.casefold())}(?!\w)"
+    return re.search(pattern, action.casefold()) is not None
 
 
 def front_matter_list(text: str, wanted: str) -> list[str]:
@@ -164,6 +180,13 @@ class Step:
     text: str  # the step's first paragraph, whitespace collapsed
     action: str  # `text` before the "(see [..](..))." tail; equal to `text` when there is none
     target: str | None  # the link a linked step sends the reader through, as written
+    see_targets: tuple[
+        str, ...
+    ]  # every "(see [..](..))" link anywhere in the step, as written
+
+    @property
+    def is_one_sentence(self) -> bool:
+        return ". " not in self.action
 
 
 def build_step(number: str, lines: list[str]) -> Step:
@@ -175,10 +198,11 @@ def build_step(number: str, lines: list[str]) -> Step:
     text = " ".join(" ".join(first_paragraph).split())
     # A screenshot under the step means the step is written out in full, so it is never a link.
     has_image = any(IMAGE_LINE_PATTERN.search(line) for line in lines)
+    see_targets = tuple(SEE_LINK_PATTERN.findall(" ".join(" ".join(lines).split())))
     tail = None if has_image else LINKED_STEP_PATTERN.search(text)
     if tail is None:
-        return Step(number, text, text, None)
-    return Step(number, text, text[: tail.start()].rstrip(), tail.group(1))
+        return Step(number, text, text, None, see_targets)
+    return Step(number, text, text[: tail.start()].rstrip(), tail.group(1), see_targets)
 
 
 def steps(text: str) -> list[Step]:
@@ -251,18 +275,29 @@ def linked_step_problems(
     targeted: set[Path] = set()
     for resolved, page in by_resolved.items():
         label = relative_to_root(page, project_root)
-        for step in page_steps[resolved]:
+        for position, step in enumerate(page_steps[resolved]):
             if step.target is None:
+                for see_target in step.see_targets:
+                    if (page.parent / see_target).resolve() in ends_on:
+                        targeted.add((page.parent / see_target).resolve())
+                        found.append(
+                            f"{label}: step {step.number} links shared page {see_target} "
+                            "but is not a linked step; end the step at the link"
+                        )
                 continue
             target = (page.parent / step.target).resolve()
-            if not target.exists():
-                continue  # the link check already reports a link that does not resolve
+            if target not in by_resolved:
+                # A concept page or a missing page: the link check reports a dangling one.
+                continue
             targeted.add(target)
             if target not in ends_on:
-                found.append(
-                    f"{label}: step {step.number} links {step.target}, which has no ends_on"
-                )
-            elif ends_on[target] not in step.action:
+                # Only a bare linked step needs a shared page. A longer step that ends with a
+                # link, such as a missing-permission note, is a cross-reference.
+                if position == 0 or step.is_one_sentence:
+                    found.append(
+                        f"{label}: step {step.number} links {step.target}, which has no ends_on"
+                    )
+            elif not names_screen(ends_on[target], step.action):
                 found.append(
                     f"{label}: step {step.number} links {step.target} "
                     f"but does not name {ends_on[target]}"

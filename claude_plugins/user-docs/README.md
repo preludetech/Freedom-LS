@@ -32,7 +32,7 @@ defines the flow map shape. `config_keys` says what each config key means, among
 `collect_images.sh` moves a flow's screenshots into the manual, and with `--set-aside` moves
 earlier screenshots out of its way. `check_manual.sh` and
 `check_manual.py` check the manual's front matter, links and images, and that linked steps match
-the shared pages they link. Pass `--role-table-audience <folder>` once per audience folder
+the shared pages they link and end at the link. Pass `--role-table-audience <folder>` once per audience folder
 to also require the roles table on that audience's task pages.
 
 ### Templates (4)
