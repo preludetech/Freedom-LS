@@ -79,7 +79,6 @@ dev = [
     "lxml>=6.1.0",
     "cssselect>=1.4.0",
     "pytest-split>=0.11.0",
-    "mutmut==3.10.0",
 ]
 
 [tool.setuptools.packages.find]
@@ -462,22 +461,20 @@ do_not_mutate = [
     "freedom_ls/conftest.py",
     "freedom_ls/*/factories.py",
 ]
-# The test session reads these from BASE_DIR, which is mutants/ during a run. .git is the
-# worktree's gitdir pointer file, so the branch test database name resolves inside mutants/.
+# The test session reads these from BASE_DIR, which is mutants/ during a run. settings_dev
+# reads the branch from the checkout above mutants/ and gives the run its own test database.
 # pytest-django walks up from the test paths to the first manage.py and puts that directory at
 # the front of sys.path; without a copy in mutants/ it finds the worktree root and the tests
 # import the unmutated freedom_ls.
-also_copy = ["conftest.py", "config/", "pyproject.toml", ".git", "manage.py"]
-# Run with --max-children 1. With 8 children about 400 mutants that one child kills time out
-# instead, and which ones time out changes from run to run.
+also_copy = ["conftest.py", "config/", "pyproject.toml", "manage.py"]
+# Start runs with scripts/mutation_test.sh, which caps mutmut at one child. With 8 children
+# about 400 mutants that one child kills time out instead, and which ones time out changes
+# from run to run.
+# These are added to [tool.pytest.ini_options].addopts, which still applies.
 pytest_add_cli_args = [
-    "-o", "addopts=",
-    "--strict-markers",
-    "--disable-socket",
-    "--allow-hosts=127.0.0.1,::1",
-    "-m", "not ci_only and not weasyprint and not dev_tooling and not playwright",
     "-p", "no:randomly",
     "--ignore=freedom_ls/form_engine/tests/migrations",
     "--ignore=freedom_ls/form_engine/tests/invariants",
+    "--ignore=freedom_ls/form_engine/tests/playwright",
 ]
 pytest_add_cli_args_test_selection = ["freedom_ls/form_engine/tests"]

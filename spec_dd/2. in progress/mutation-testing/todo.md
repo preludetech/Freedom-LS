@@ -25,6 +25,11 @@ Checklist for taking this spec from idea to merged PR. Commands tick their own i
 - [x] (cmd) Test `_check_group`: a group name with leading or trailing spaces is rejected naming the group
 - [x] (cmd) Test `FormPage.derive_content_type`: a page entry with a `content` key is a form content item
 - [ ] (user) Review the code and the QA report
+- [x] (cmd) Give a mutmut run its own test database and read the branch from the parent of mutants/ instead of copying .git
+- [x] (cmd) Remove mutmut from the published [dev] extra and note the click 8.5.1 lock bump in the upgrade notes
+- [x] (cmd) Add scripts/mutation_test.sh so every run uses one child
+- [x] (cmd) Stop restating addopts in the mutmut pytest args
+- [x] (cmd) Add -> None to the two new form_engine tests
 
 ## 4. Documentation and pull request
 

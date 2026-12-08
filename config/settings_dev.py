@@ -105,12 +105,24 @@ EMAIL_PORT = 1025
 # dev_db_init.sh and dev_db_delete.sh scripts read the same prefix from DB_PREFIX.
 DB_PREFIX = "fls"
 
-_branch = get_current_branch(base_dir=BASE_DIR)  # noqa: F405
+# mutmut sets MUTANT_UNDER_TEST in every test run it starts, and runs the tests from a copy of
+# the project in mutants/, so the branch is read from the checkout that holds that copy.
+_under_mutmut = "MUTANT_UNDER_TEST" in os.environ
+_branch = get_current_branch(
+    base_dir=BASE_DIR.parent if _under_mutmut else BASE_DIR  # noqa: F405
+)
 # DEV_DB_NAME points a run at its own database, away from the branch database another
 # checkout may share.
 _db_name = os.environ.get("DEV_DB_NAME") or (
     branch_to_db_name(f"{DB_PREFIX}_{_branch}") if _branch else f"db_{DB_PREFIX}"
 )
+
+
+def build_test_db_name(*, db_name: str, under_mutmut: bool) -> str:
+    # A mutation run lasts hours, so it gets a test database that an ordinary pytest run on
+    # the same branch never creates or drops.
+    suffix = "_mutmut" if under_mutmut else ""
+    return f"test_{db_name}{suffix}"
 
 
 def build_application_name(
@@ -142,7 +154,10 @@ DATABASES = {
         "PASSWORD": "password",  # pragma: allowlist secret
         "HOST": "127.0.0.1",
         "PORT": "6543",
-        "TEST": {"NAME": f"test_{_db_name}", "TEMPLATE": "template0"},
+        "TEST": {
+            "NAME": build_test_db_name(db_name=_db_name, under_mutmut=_under_mutmut),
+            "TEMPLATE": "template0",
+        },
         "OPTIONS": {"application_name": _application_name},
     },
 }
