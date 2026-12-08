@@ -30,7 +30,7 @@ source_files:
   - freedom_ls/reports/templates/reports/partials/course_summary_table.html
   - freedom_ls/reports/templates/reports/partials/learner_detail.html
   - freedom_ls/base/templates/partials/header_bar_user_menu.html
-captured: 4e75d4857
+captured: 7d2dd5997
 ---
 
 # How to spot retired content

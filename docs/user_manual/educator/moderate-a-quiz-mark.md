@@ -22,6 +22,7 @@ source_files:
   - freedom_ls/educator_interface/templates/educator_interface/modal/moderate_mark_confirmation.html
   - freedom_ls/educator_interface/templates/educator_interface/panels/quiz_attempt_paper_region.html
   - freedom_ls/educator_interface/templates/educator_interface/partials/quiz_attempt_verdict.html
+  - freedom_ls/educator_interface/templates/educator_interface/partials/quiz_attempt_version.html
   - freedom_ls/learner_progress/mark_moderation.py
   - freedom_ls/form_engine/scoring.py
   - freedom_ls/form_engine/models.py
@@ -29,7 +30,7 @@ source_files:
   - freedom_ls/learner_management/capabilities.py
   - freedom_ls/role_based_permissions/roles.py
   - freedom_ls/base/templates/partials/header_bar_user_menu.html
-captured: 4e75d4857
+captured: 7d2dd5997
 ---
 
 # How to moderate a quiz mark
@@ -144,8 +145,10 @@ What stays the same, whichever button you choose:
 ## Award a mark
 
 11. Scroll to **Paper** and find the question to change. Select the eye icon after its mark.
+    The line above each question names the version the learner answered; see
+    [Check which version of a question the learner answered](review-a-quiz-attempt.md#check-which-version-of-a-question-the-learner-answered).
 
-    ![Question 4, where the learner chose Mayday and Roger is the correct answer. Marked incorrect, with the eye icon outlined.](../images/educator-moderate-a-quiz-mark-11.png)
+    ![Question 4 under a Version not recorded label. The learner chose Mayday; Roger is correct. Marked incorrect, eye icon outlined.](../images/educator-moderate-a-quiz-mark-11.png)
 
     *As Educator with the Mark moderator role: the eye icon opens the question's mark details.*
 

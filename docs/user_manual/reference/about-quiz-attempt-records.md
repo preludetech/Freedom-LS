@@ -32,7 +32,9 @@ source_files:
   - freedom_ls/learner_progress/mark_moderation.py
   - freedom_ls/learner_progress/disturbance.py
   - freedom_ls/learner_progress/signals.py
-captured: 5a52728e3
+  - freedom_ls/educator_interface/panels/common/badges.py
+  - freedom_ls/educator_interface/templates/educator_interface/partials/quiz_attempt_version.html
+captured: 7d2dd5997
 ---
 
 # About quiz attempt records
@@ -84,7 +86,7 @@ account, which erases their attempts and records who did it in the audit log; se
 | Record | What it holds | Where you see it |
 | --- | --- | --- |
 | The paper | The pages, the questions on each page and the order of each question's options, as this learner saw them. Made when the attempt starts, and never changed | The attempt, in the educator interface |
-| Question versions | The wording, options and correct answers of each question when the paper was made | The attempt, in the educator interface |
+| Question versions | The wording, options and correct answers of each question when the paper was made, with when each version was saved and the commit it came from | The attempt, in the educator interface, on each question of the paper |
 | Answers and score | Each answer, the score, and whether the attempt passed | The attempt, the learner's course page and the cohort report |
 | Mark moderations | Each change a mark moderator made to one question's mark: the new mark, who made it, when and why. The system's own mark is kept unchanged beside it | The attempt, in each question's mark details, and the cohort report PDF's moderation record |
 | Start and finish | When the attempt started and when it was completed | The attempt, and the Django admin |
@@ -105,7 +107,13 @@ quiz in its written order.
 
 Every change to a question makes a new version, a typo fix included. The paper records the
 version the learner was given. An attempt already under way keeps its versions when the quiz
-is edited, so an edit reaches only attempts started after it. Stored scores are never
+is edited, so an edit reaches only attempts started after it.
+
+Each question on the attempt's paper names the version the learner answered, when it was saved
+and the commit it came from. It also says whether that version is **Current**, has been
+**Superseded** by a later one, or whether the question is **Retired**. An attempt that does not
+record a version reads **Version not recorded**. See
+[How to review a quiz attempt](../educator/review-a-quiz-attempt.md). Stored scores are never
 recalculated. A cohort report is the exception: it counts answers against the question as it
 reads now.
 

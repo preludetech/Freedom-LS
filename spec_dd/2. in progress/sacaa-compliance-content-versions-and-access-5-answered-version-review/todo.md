@@ -23,6 +23,12 @@ Checklist for taking this spec from idea to merged PR. Commands tick their own i
 ## 4. Documentation and pull request
 
 - [ ] (cmd) Run `/sdd:document` to run the project's documentation hooks
+- [x] (cmd) Refresh the manual flow review-a-quiz-attempt (affected by freedom_ls/educator_interface/templates/educator_interface/panels/quiz_attempt_paper_region.html)
+- [x] (cmd) Refresh the manual flow moderate-a-quiz-mark (affected by freedom_ls/educator_interface/templates/educator_interface/panels/quiz_attempt_paper_region.html)
+- [x] (cmd) Refresh the manual flow quiz-disturbance (affected by freedom_ls/educator_interface/templates/educator_interface/panels/quiz_attempt_paper_region.html)
+- [x] (cmd) Refresh the manual flow quiz-attempt-limits (affected by freedom_ls/educator_interface/panels/learner/quiz_attempt.py)
+- [x] (cmd) Refresh the manual flow quiz-time-limit (affected by freedom_ls/educator_interface/panels/learner/quiz_attempt.py)
+- [x] (cmd) Refresh the manual flow retire-content (affected by freedom_ls/educator_interface/panels/common/badges.py)
 - [ ] (cmd) Run `/sdd:make_pr_quickly` to open the pull request
 
 ## 5. Cleanup

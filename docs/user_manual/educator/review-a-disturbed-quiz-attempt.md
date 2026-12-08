@@ -14,10 +14,11 @@ source_files:
   - freedom_ls/educator_interface/templates/educator_interface/partials/attempt_status_lines.html
   - freedom_ls/educator_interface/templates/educator_interface/quick_views/quiz_attempt.html
   - freedom_ls/educator_interface/templates/educator_interface/panels/quiz_attempt_paper_region.html
+  - freedom_ls/educator_interface/templates/educator_interface/partials/quiz_attempt_version.html
   - freedom_ls/base/templates/cotton/datetime.html
   - freedom_ls/form_engine/enums.py
   - freedom_ls/learner_progress/disturbance.py
-captured: 7b686b608
+captured: 7d2dd5997
 ---
 
 # How to review a disturbed quiz attempt
@@ -81,7 +82,9 @@ their own time zone, so the two can read differently.
 
    *As Educator: this learner stayed away from the quiz past the timeout, and the attempt failed.*
 
-4. Scroll to **Paper**. On a failed attempt, read the note at the top before the marks.
+4. Scroll to **Paper**. On a failed attempt, read the note at the top before the marks. The
+   line above each question names the version the learner answered; see
+   [Check which version of a question the learner answered](review-a-quiz-attempt.md#check-which-version-of-a-question-the-learner-answered).
 
    ![The Paper section with the note Failed because of a disturbance. These marks are not counted. outlined, above question 1 marked correct.](../images/educator-review-a-disturbed-quiz-attempt-04.png)
 

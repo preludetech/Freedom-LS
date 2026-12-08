@@ -19,7 +19,7 @@ source_files:
   - freedom_ls/educator_interface/panels/learner/quiz_attempt.py
   - freedom_ls/educator_interface/templates/educator_interface/partials/attempt_status_lines.html
   - freedom_ls/reports/at_risk.py
-captured: 5c54d2db7
+captured: 7d2dd5997
 ---
 
 # How to limit quiz attempts

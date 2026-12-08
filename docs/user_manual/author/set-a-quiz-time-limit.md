@@ -17,7 +17,7 @@ source_files:
   - freedom_ls/educator_interface/panels/course/content_preview.py
   - freedom_ls/educator_interface/panels/learner/quiz_attempt.py
   - freedom_ls/reports/templates/reports/partials/learner_detail.html
-captured: 4e75d4857
+captured: 7d2dd5997
 ---
 
 # How to set a quiz time limit

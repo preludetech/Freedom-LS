@@ -26,6 +26,8 @@ source_files:
   - freedom_ls/educator_interface/templates/educator_interface/quick_views/quiz_attempt.html
   - freedom_ls/educator_interface/templates/educator_interface/panels/quiz_attempt_paper_region.html
   - freedom_ls/educator_interface/templates/educator_interface/partials/quiz_attempt_verdict.html
+  - freedom_ls/educator_interface/templates/educator_interface/partials/quiz_attempt_version.html
+  - freedom_ls/educator_interface/panels/common/badges.py
   - freedom_ls/educator_interface/templates/educator_interface/quick_views/quiz_attempt_question.html
   - freedom_ls/learner_progress/mark_moderation.py
   - freedom_ls/form_engine/templates/form_engine/answers/question.html
@@ -39,7 +41,7 @@ source_files:
   - freedom_ls/learner_management/capabilities.py
   - freedom_ls/role_based_permissions/roles.py
   - freedom_ls/base/templates/partials/header_bar_user_menu.html
-captured: 2946e9cb7
+captured: 7d2dd5997
 ---
 
 # How to review a quiz attempt
@@ -86,6 +88,16 @@ Each question in the **Paper** ends with one of these marks:
   correct answers as they are today.
 - **Not marked**. The question has no correct answer, such as a written answer.
 - **Did not answer**. The learner left the question blank.
+
+Above each question, a version line says which version of the question the learner answered,
+when that version was saved and the commit it came from. Its label reads:
+
+| Label | What it means |
+| --- | --- |
+| **Version 1 · Current** | The learner answered the question as it reads now. |
+| **Version 1 · Superseded (latest is 2)** | The question has been revised since. The paper still shows the wording the learner answered. |
+| **Version 1 · Retired** | The question has been withdrawn from the course, whichever version the learner answered. |
+| **Version not recorded** | The attempt does not record which version the learner answered. |
 
 A mark with **Moderated** beside it was changed by a mark moderator. The eye icon beside a
 mark opens the question's mark details: the system mark, the moderated mark and the history of
@@ -168,12 +180,12 @@ For everything an attempt keeps, see
 
 11. Scroll to **Paper** and read each page in the order the learner was served it.
 
-    ![The Paper section over two pages. Each question shows the learner's answer, the correct answer and a mark such as Marked correct.](../images/educator-review-a-quiz-attempt-11.png)
+    ![The Paper section over two pages. Each question has a version line, the learner's answer, the correct answer and a mark such as Marked correct.](../images/educator-review-a-quiz-attempt-11.png)
 
     *As Educator with the Question bank viewer role: each option the learner chose is labelled Learner's answer.*
 
-    Each question shows its number, its wording as the learner read it, and its ID in small grey
-    type. Quote the ID when you ask a course author about a question. The eye icon beside a mark
+    Each question shows its version line, its number, its wording as the learner read it, and its
+    ID in small grey type. Quote the ID when you ask a course author about a question. The eye icon beside a mark
     opens the question's mark details.
 
 ## Check how many attempts a learner has left
@@ -246,10 +258,26 @@ notified when that turns a pass into a fail or a fail into a pass. To change a m
     A later change replaces an earlier one, which the history keeps as **Superseded**. Each
     change is recorded in the **Audit log** and on the learner's **History** tab.
 
+## Check which version of a question the learner answered
+
+When a course author edits a question, the attempt keeps the version the learner answered. The
+version line tells you whether the question has changed since. See the labels under
+[What the attempt shows](#what-the-attempt-shows).
+
+18. Open the attempt as in steps 4 to 9. Under **Paper**, read the version line above each
+    question.
+
+    ![Three questions on the Paper. Question 2's version line, reading Version 1 · Retired with its saved date and commit, is outlined.](../images/educator-review-a-quiz-attempt-18.png)
+
+    *As Educator with the Question bank viewer role: questions 1 and 3 are Current, and question 2 has been retired.*
+
+    Quote the commit when you ask a course author which edit a version came from.
+
 ## Result
 
 You see the attempt's recorded score, its result against today's pass mark, why it ended, and,
-with the **Question bank viewer** role, the paper as the learner was served it. On a quiz with an
+with the **Question bank viewer** role, the paper as the learner was served it, with the version
+of each question they answered. On a quiz with an
 attempt limit, you also see how many attempts the learner has left, and when the next one opens.
 On a moderated attempt, you see the moderated result, the system's result and every mark change.
 
