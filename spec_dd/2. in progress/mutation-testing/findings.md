@@ -387,3 +387,128 @@ That is an estimate from the figures above, not a measurement.
 - A re-run with nothing changed costs about 1 minute, and with one function changed about 2
   minutes, provided mutation is scoped with `only_mutate` and the run has no mutant argument.
 - 16 children are far faster (7:49) but give 153 timeouts that one child does not.
+
+## Question 5: timeouts, invariant tests and mutmut bugs
+
+Running several children at once causes the timeouts, not machine load. All 719 mutants that
+timed out in any multi-child run were killed when re-run at one child on a loaded machine, and
+none timed out again (`idle_timeouts.txt`). The invariant tests do not fail on mutmut's generated
+names. They fail because `mutants/` lacks built and static files, and none of them would kill a
+mutant. Three open upstream mutmut issues touch the results or the setup.
+
+### Timeouts
+
+The union of mutants that timed out in any multi-child run is 719 names, from
+`eight_children_a.txt` (482 timeouts), `eight_children_b.txt` (404),
+`eight_children_with_transactional.txt` (372), `sixteen_children.txt` (153) and the stopped
+`first_run.txt` (407, read from its progress lines since it has no results dump). The one-child
+runs had 0 timeouts.
+
+| Set | Distinct mutants |
+| --- | --- |
+| Timed out in at least one completed 8-child run | 670 |
+| Timed out in all three completed 8-child runs | 193 |
+| Timed out in `first_run.txt` | 407, of which 36 are in no completed 8-child run |
+| Timed out in `sixteen_children.txt` | 153, of which 13 appear only there |
+| Union of all five | 719 |
+
+All 719 were re-run in one invocation of `nice -n 19 ionice -c3 uv run mutmut run --max-children 1`
+with the names as arguments (`idle_timeouts.txt`):
+
+| Figure | Value |
+| --- | --- |
+| Wall time | 1:03:39 |
+| User + system CPU | 185.10 s + 35.84 s |
+| Speed | 0.19 mutations per second |
+| Load before | 5.80 3.66 3.67 |
+| Load after | 8.36 5.85 4.59 |
+| Killed | 719 |
+| Timeout | 0 |
+
+The machine was never idle (load 3.7 to 8.4), yet one child gave 0 timeouts. A fresh
+`mutmut results --all true` afterwards matched `first_full_run.txt` exactly.
+
+By child count: 372 to 482 timeouts over three 8-child runs, 153 in one 16-child run. More
+children did not give more timeouts. The 16-child run ran without `nice` and `ionice` and
+finished in 7:48.93 against 53:18 to 1:13:30, so priority and run length differ too, and these
+runs cannot separate the causes.
+
+### How mutmut 3.10.0 sets the limit
+
+From `__main__.py`, `configuration.py` and `workers/isolation.py` (the default `ForkRunner`):
+
+- Defaults are `timeout_multiplier = 15.0` and `timeout_constant = 1.0`. `[tool.mutmut]` sets
+  neither.
+- The estimate is the sum of the recorded durations of the tests that reach the mutated function.
+- Wall limit: `(estimate + 1) * 15` seconds. At expiry the parent sends SIGXCPU to the child.
+- CPU limit: `ceil((estimate + 1) * 15 * 2)` seconds, set as `RLIMIT_CPU` in the child, with
+  SIGKILL a second later.
+- SIGXCPU and its exit codes (24, -24, 152) map to "timeout".
+- The limit does not scale with the number of children (upstream issue #545).
+- `pytest-timeout`'s `timeout = 300` in `pyproject.toml` applies per test.
+
+For a mutant whose tests take about 5 s, the wall limit is 90 s and the CPU limit 180 s. A single
+test would have to run 300 s before `pytest-timeout` fired, so mutmut's wall limit always fires
+first, and a `pytest-timeout` failure would count as killed. The wall limit counts time blocked on
+the shared test database as well as CPU, so a mutant can time out while using little CPU, which
+fits the low CPU use of the 8-child runs.
+
+### Invariant tests against mutants/
+
+Command: `(cd mutants && MUTANT_UNDER_TEST=none ../.venv/bin/python -m pytest -o addopts="" -p no:randomly freedom_ls/*/tests/invariants -q -rf)`
+(`invariants.txt`). The trampoline in 3.10.0 (`mutation/trampoline.py`) reads
+`MUTANT_UNDER_TEST` once at import, defaulting to `""`. A value that names no mutant runs every
+original body; unset would also have worked.
+
+| Figure | Value |
+| --- | --- |
+| Result | 1,602 passed, 33 failed, 5 errors, 2 skipped |
+| Wall time | 1:26.09 |
+| User + system CPU | 71.36 s + 4.03 s |
+| Load before | 5.06 5.33 4.47 |
+| Load after | 6.79 5.65 4.64 |
+
+None of the failures comes from mutmut's generated names. Every one is a file the tests read from
+the project root that `also_copy` does not bring into `mutants/`:
+
+- `tailwind.components.css` and `tailwind.input.css` (19 and 4 `FileNotFoundError`s).
+- `static/vendor/tailwind.output.css`, a build output (9 assertions that it is missing, 1
+  `FileNotFoundError`).
+- `docs/api.md` (`test_api_docs_python_example_compiles`).
+- `node_modules/@iconify-json` and `static/` (`test_call_command_check_passes_under_the_project_urlconf`,
+  system checks `icons.E008` and `staticfiles.W004`).
+- `git check-ignore` run from `mutants/` (`test_a_generated_stylesheet_is_gitignored`).
+- `npx @tailwindcss/cli` builds in a temporary directory (the 5 errors).
+
+They sit in `base` (28 failures, 5 errors), `api` (1) and `educator_interface` (1). The form_engine
+invariant test, `test_import_independence`, passes and is excluded from mutant runs by config.
+
+None would kill a mutant. A second pass in mutmut's stats mode showed the whole invariant set
+reaches 4 form_engine functions: `QuestionAnswerFileAdmin.get_urls`,
+`models.get_user_uploads_storage`, `session_access.forget_all_anonymous_form_progress` and
+`sitting_locks.register_sitting_lock`. All 26 of their mutants were already killed in
+`first_full_run.txt`. The 14 survivors and 20 no-tests mutants are in functions the invariants
+never reach. The invariant tests stay out of mutant runs, and nothing needs `themes/`, `static/`
+or `node_modules/` linked in.
+
+### mutmut bugs that touched results
+
+Looked up with `gh api` on boxed/mutmut. States are as of the lookup.
+
+1. **The timeout budget ignores parallelism (#545, open).** It matches the 8-child runs: the same
+   code and tests, with killed turning into timeout depending on the child count. The issue also
+   notes cached timeout verdicts replay as final after a config or child-count change. The
+   workaround is one child, and a cold `mutants/` for any re-score.
+2. **Django layout and import path (#456, open; recipe in #504, open).** The `manage.py` and
+   `sys.path` problem from question 1 comes from pytest-django's project discovery. No upstream
+   issue names it; these two are the closest. The workaround stays `"manage.py"` in `also_copy`.
+3. **Cached results are not invalidated when callees change (#597 and #657, both open).** The
+   one-function change re-tested only that function's 12 mutants. A changed callee would not
+   re-test its callers' mutants. No wrong verdict came from this here, but it limits how far
+   incremental runs can be trusted.
+4. **False survivors credited to calls at import time (#641, open).** It could apply to some of
+   the 14 survivors. Not tested here.
+
+Two behaviours that are not upstream bugs: a mutant argument, even a glob, re-tests every mutant
+it names (recorded in question 3), and a background mutmut run ignores SIGINT because
+non-interactive background jobs inherit SIGINT as ignored. Stop one with SIGTERM.
