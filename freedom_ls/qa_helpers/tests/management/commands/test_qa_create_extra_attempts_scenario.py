@@ -90,14 +90,17 @@ def test_the_course_holds_four_quizzes_with_an_80_percent_pass_mark(
 
 
 @pytest.mark.django_db
-def test_a_rerun_leaves_one_of_each_user_and_the_learners_in_their_states(
-    qa_site: Site,
-) -> None:
+def test_a_rerun_leaves_one_of_each_user_and_course(qa_site: Site) -> None:
     call_command(COMMAND)
     call_command(COMMAND)
 
     assert User.objects.filter(email__in=EMAILS).count() == len(EMAILS)
     assert Course.objects.filter(title="Extra attempts QA course").count() == 1
+
+
+@pytest.mark.django_db
+def test_the_learners_hold_the_standings_the_scenario_names(qa_site: Site) -> None:
+    call_command(COMMAND)
 
     spent = _standings("extra-spent@example.com")["Capped quiz"]
     assert (spent.used, spent.max_attempts) == (2, 2)
@@ -134,13 +137,18 @@ def test_the_restarted_learner_holds_a_new_run_with_no_attempts_used(
 
 
 @pytest.mark.django_db
-def test_only_the_staff_learner_and_not_the_viewer_may_change_registrations(
-    qa_site: Site,
-) -> None:
+def test_the_staff_learner_may_change_registrations(qa_site: Site) -> None:
     call_command(COMMAND)
 
     organisation = get_default_organisation(qa_site)
     staff = User.objects.get(email="extra-staff@example.com")
-    viewer = User.objects.get(email="extra-viewer@example.com")
     assert can(staff, CHANGE_LEARNER_REGISTRATION, organisation)
+
+
+@pytest.mark.django_db
+def test_the_viewer_may_not_change_registrations(qa_site: Site) -> None:
+    call_command(COMMAND)
+
+    organisation = get_default_organisation(qa_site)
+    viewer = User.objects.get(email="extra-viewer@example.com")
     assert not can(viewer, CHANGE_LEARNER_REGISTRATION, organisation)
