@@ -18,8 +18,10 @@ EMAIL = "qa.empty.site.superuser@example.com"
 
 
 @pytest.mark.django_db
-def test_empty_site_holds_no_organisation_and_other_sites_keep_theirs(site):
-    other = OrganisationFactory(site=site, name="Elsewhere")
+def test_empty_site_holds_no_organisation_and_other_sites_keep_theirs(
+    mock_site_context,
+):
+    other = OrganisationFactory(name="Elsewhere")
 
     call_command("qa_create_superuser_without_organisations")
 
@@ -29,9 +31,9 @@ def test_empty_site_holds_no_organisation_and_other_sites_keep_theirs(site):
 
 
 @pytest.mark.django_db
-def test_rerun_resets_a_superuser_on_the_empty_site():
+def test_rerun_resets_a_superuser_on_the_empty_site(mock_site_context):
     call_command("qa_create_superuser_without_organisations")
-    user = User.objects.get(email=EMAIL)
+    user = User._base_manager.get(email=EMAIL)
     user.is_superuser = False
     user.save()
 
