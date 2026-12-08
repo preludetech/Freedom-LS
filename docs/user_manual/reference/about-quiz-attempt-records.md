@@ -31,7 +31,8 @@ source_files:
   - docs/product/security-and-data-handling.md
   - freedom_ls/learner_progress/mark_moderation.py
   - freedom_ls/learner_progress/disturbance.py
-captured: 2946e9cb7
+  - freedom_ls/learner_progress/signals.py
+captured: 5a52728e3
 ---
 
 # About quiz attempt records
@@ -63,7 +64,9 @@ the questions this learner was given, in the order they were given them.
    every learner the same paper, in the order it was written.
 3. **The learner answers the questions on that paper.** Each answer belongs to this paper. A
    learner who leaves and comes back finds the same paper, in the same order.
-4. **The learner submits, or the time runs out.**
+4. **The learner submits, or something else ends the attempt.** The time limit can run out, or
+   the learner can leave a quiz that ends attempts on a disturbance. See
+   [Why the attempt ended](#why-the-attempt-ended).
 5. **The answers are marked against that paper.** The score counts the questions on the paper,
    with the wording the learner saw, even if the quiz has been edited since.
 
@@ -85,7 +88,7 @@ account, which erases their attempts and records who did it in the audit log; se
 | Answers and score | Each answer, the score, and whether the attempt passed | The attempt, the learner's course page and the cohort report |
 | Mark moderations | Each change a mark moderator made to one question's mark: the new mark, who made it, when and why. The system's own mark is kept unchanged beside it | The attempt, in each question's mark details, and the cohort report PDF's moderation record |
 | Start and finish | When the attempt started and when it was completed | The attempt, and the Django admin |
-| Why it ended | **Learner submitted** or **Time ran out**, with the time limit that applied | The attempt, and the cohort report |
+| Why it ended | **Learner submitted**, **Time ran out**, **Course restarted**, **Disturbance: failed** or **Disturbance: marked**. With the time limit that applied, and for a disturbance, how and when the learner left | The attempt, and the cohort report |
 | Declaration | When the quiz asks for one: the declaration text shown, the name the learner typed, the time they signed and their IP address | The Django admin, on the attempt's record |
 
 ### The paper
@@ -118,9 +121,24 @@ Each change is recorded in the **Audit log**. See
 
 ### Why the attempt ended
 
-**Learner submitted** means the learner selected **Submit**. **Time ran out** means the quiz's
-time limit ended the attempt, and the answers saved by then were marked. A learner who submits
-after the time is up is recorded as **Time ran out**.
+The attempt's **Summary** shows the reason as **Completion reason**.
+
+- **Learner submitted**: the learner selected **Submit**.
+- **Time ran out**: the quiz's time limit ended the attempt, and the answers saved by then were
+  marked. A learner who submits after the time is up is recorded as **Time ran out**.
+- **Course restarted**: the learner's course was restarted while the attempt was still open. The
+  attempt was marked with the answers saved by then, and stays with the earlier run of the
+  course.
+- **Disturbance: failed**: the quiz is set to fail an attempt the learner leaves, and they left.
+  The attempt scores 0. Its question marks still show, with a note that they are not counted.
+- **Disturbance: marked**: the quiz is set to mark an attempt the learner leaves, and they left.
+  The answers saved by then were marked.
+
+A disturbance applies only to a quiz under an [inactivity rule](../author/set-an-inactivity-rule.md).
+The learner leaves by signing out, by being exited for inactivity, or by staying away from the
+quiz past the rule's timeout. For a disturbance the **Summary** also shows **Triggered by**
+(**Signed out**, **No activity (auto exit)** or **Away from the quiz**) and **Disturbed at**, the
+time the learner left. The attempt ends even if the learner never comes back.
 
 ### The declaration
 
@@ -145,7 +163,8 @@ them with it.
 A course author can require learners to keep interacting with a topic or quiz. When the
 learner stops, a warning counts down, then the system sends them to their dashboard or signs
 them out. Each exit is kept and can't be changed. The quiz attempt itself stays open, unless the
-quiz is set to end it then, and answers not yet saved on the page are lost.
+quiz is set to end it then (see [Why the attempt ended](#why-the-attempt-ended)), and answers not
+yet saved on the page are lost.
 
 ### Question detail views
 

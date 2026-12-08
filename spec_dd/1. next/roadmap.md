@@ -42,6 +42,7 @@ Priority: 🔴 High · 🟠 Medium · 🟡 Low · ⚪ Priority not set
 - 🟠 Medium · `cookie-banner` (Referral tracking and marketing)
 - 🟠 Medium · `audit-log-describe-test-flake` (Tooling and operations)
 - 🟠 Medium · `extract-semantic-icons-app-2-host-icons` (Semantic icons extraction)
+- 🟠 Medium · `user-manual-quiz-disturbance` (SACAA compliance)
 - 🟡 Low · `housekeeping-sentry-cron-checkin` (Tooling and operations)
 - 🟡 Low · `corporate-job-course-recommendations-4-educator-interface-screens` (Registration rules)
 - 🟡 Low · `corporate-job-course-recommendations-5-attribute-csv-import` (Registration rules)
@@ -153,6 +154,10 @@ Learner record retention, question versions and access, and assessment controls,
 ### In progress
 
 - `sacaa-compliance-assessment-controls-1-score-moderation` — **in progress** — A moderator overrides a learner's mark on one quiz question with a reason; the system mark is kept. Collides with `sacaa-compliance-content-versions-and-access-5-answered-version-review`.
+
+### Ready to start
+
+- `user-manual-quiz-disturbance` — **ready** — User manual pages for authors, learners and educators on quizzes that end an attempt when the learner leaves.
 
 ### Waiting on a collision
 

@@ -48,8 +48,8 @@ Checklist for taking this spec from idea to merged PR. Commands tick their own i
 - [x] (user) Decide whether read-a-learners-conversations needs /user-docs:document_flow (shares freedom_ls/role_based_permissions/roles.py)
 - [x] (user) Document moderate-a-quiz-mark (a mark moderator awards or removes one question's mark from the attempt review) with /user-docs:document_flow
 - [x] Refresh the manual flows continue-a-course, read-a-learners-conversations, shuffle-a-quiz, draw-quiz-questions, quiz-declaration, quiz-time-limit, inactivity-auto-exit, force-delete-a-user and retire-content (re-run at the owner's request)
-- [ ] (user) Decide whether qa_create_mark_moderation_scenario should create a fresh unmoderated sitting on each run: its own learners were already moderated by QA, so the moderate-a-quiz-mark page was driven on an extra learner, qa-mm-fresh@example.com, that the seed does not create
-- [ ] (user) Decide whether the quiz `disturbance` setting (auto_fail / auto_mark) needs its own manual flow: no page explains it, and the "Why it ended" row in reference/about-quiz-attempt-records.md lists only Learner submitted and Time ran out
+- [x] (user) Decide whether qa_create_mark_moderation_scenario should create a fresh unmoderated sitting on each run: its own learners were already moderated by QA, so the moderate-a-quiz-mark page was driven on an extra learner, qa-mm-fresh@example.com, that the seed does not create
+- [x] (user) Decide whether the quiz `disturbance` setting (auto_fail / auto_mark) needs its own manual flow: no page explains it, and the "Why it ended" row in reference/about-quiz-attempt-records.md lists only Learner submitted and Time ran out
 
 ## 5. Cleanup
 

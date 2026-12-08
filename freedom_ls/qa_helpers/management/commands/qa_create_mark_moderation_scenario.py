@@ -7,12 +7,16 @@ Creates, idempotently, on one site (default: DemoDev):
    questions: four option-backed (one correct option each) and one long-text
    question with no correct option, which counts toward the maximum score and
    never scores.
-2. Two learners in the cohort "QA MM Cohort", each with one completed Quiz M
+2. Three learners in the cohort "QA MM Cohort", each with one completed Quiz M
    sitting made through the product's own attempt, serving and completion code:
 
    - ``qa-mm-learner@example.com``: 3/5 (60%), failed, one question short of
      the pass mark, so the topic after the quiz is locked.
    - ``qa-mm-passer@example.com``: 4/5 (80%), passed.
+   - ``qa-mm-fresh@example.com`` (Fiona Fresh): 3/5 (60%), failed, the learner
+     the user manual moderates. Every run clears her sitting's mark
+     moderations, so it is unmoderated again and keeps its pk. The audit log
+     entries and notifications a moderation wrote stay as history.
 
 3. Staff, each holding a role on the default organisation unless noted:
 
@@ -29,7 +33,7 @@ Creates, idempotently, on one site (default: DemoDev):
    - the admin (``demodev@email.com``): ``organisation_admin``.
 
 Passwords equal the email address. A learner who already has sittings on the
-course is left alone, so a re-run creates nothing twice.
+course gets no new one, so a re-run creates nothing twice.
 
 Usage:
     uv run python manage.py qa_create_mark_moderation_scenario
@@ -45,8 +49,14 @@ from django.contrib.sites.models import Site
 from freedom_ls.accounts.models import User
 from freedom_ls.content_engine.factories import CourseFactory
 from freedom_ls.content_engine.models import Course, Topic
-from freedom_ls.form_engine.models import FormStrategy, QuestionType
+from freedom_ls.form_engine.models import (
+    FormStrategy,
+    MarkModeration,
+    QuestionType,
+)
 from freedom_ls.learner_management.models import Cohort
+from freedom_ls.learner_progress.models import CourseProgress
+from freedom_ls.learner_progress.signals import recalculate_progress_percentage
 from freedom_ls.organisations.models import Organisation
 from freedom_ls.organisations.utils import get_default_organisation
 from freedom_ls.qa_helpers.management.commands.qa_create_attempt_review_scenario import (
@@ -82,6 +92,7 @@ from freedom_ls.qa_helpers.management.commands.qa_create_quiz_progression_block 
 from freedom_ls.qa_helpers.management.commands.qa_create_report_course import (
     _lay_out_course,
 )
+from freedom_ls.reports.screen_cache import forget_cohort
 from freedom_ls.role_based_permissions.utils import assign_object_role
 
 ADMIN_EMAIL = "demodev@email.com"
@@ -103,6 +114,7 @@ MODERATOR = PersonSpec(
 QUESTION_VIEWER = PersonSpec(
     "Question viewer", "qa-question-viewer@example.com", "Quentin", "Viewer"
 )
+FRESH = PersonSpec("Fresh learner", "qa-mm-fresh@example.com", "Fiona", "Fresh")
 SELF_MODERATOR = PersonSpec(
     "Self-moderating learner", "qa-mm-self@example.com", "Sam", "Self"
 )
@@ -174,6 +186,7 @@ SITTING_PLANS: tuple[tuple[PersonSpec, AnswerPlan], ...] = (
     (LEARNER, LEARNER_PLAN),
     (PASSER, PASSER_PLAN),
     (SELF_MODERATOR, LEARNER_PLAN),
+    (FRESH, LEARNER_PLAN),
 )
 
 
@@ -238,6 +251,7 @@ def _seed_and_report(site: Site) -> None:
         QUESTION_VIEWER,
         SELF_MODERATOR,
         NO_QUESTIONS_VIEWER,
+        FRESH,
     ):
         users[spec.label], _created = _get_or_create_user(
             site, spec.email, spec.first_name, spec.last_name
@@ -248,6 +262,7 @@ def _seed_and_report(site: Site) -> None:
         _complete_topic(user, course, first_topic, site)
         if not _has_sittings(user, course):
             _sit(user, course, quiz, plan, site, started_days_ago=1)
+    _clear_mark_moderations(users[FRESH.label], course, cohort, site)
 
     assign_object_role(
         users[MODERATOR.label], organisation, "mark_moderator", assigned_by=admin
@@ -269,6 +284,26 @@ def _seed_and_report(site: Site) -> None:
     )
 
     _report(site, organisation, course, quiz, users, cohort, next_topic)
+
+
+def _clear_mark_moderations(
+    user: User, course: Course, cohort: Cohort, site: Site
+) -> None:
+    """Put the learner's sittings back to the system's marks, in place."""
+    moderated = [
+        sitting
+        for sitting in _sittings_of(user, course)
+        if MarkModeration.objects.filter(form_progress=sitting).exists()
+    ]
+    if not moderated:
+        return
+    for sitting in moderated:
+        MarkModeration.objects.filter(form_progress=sitting).delete()
+        sitting.moderated_scores = None
+        sitting.save(update_fields=["moderated_scores"])
+    for record in CourseProgress.objects.filter(learner__user=user, course=course):
+        recalculate_progress_percentage(record, include_earlier_run=True)
+    forget_cohort(site.pk, cohort.pk)
 
 
 def _report(

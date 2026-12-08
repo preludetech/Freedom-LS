@@ -14,8 +14,10 @@ if "freedom_ls.qa_helpers" not in settings.INSTALLED_APPS:  # pragma: no cover
 from freedom_ls.accounts.factories import UserFactory
 from freedom_ls.accounts.models import User
 from freedom_ls.content_engine.models import Course
-from freedom_ls.form_engine.models import FormProgress
+from freedom_ls.form_engine.models import FormProgress, FormQuestion, MarkModeration
+from freedom_ls.form_engine.queries import quiz_verdict
 from freedom_ls.learner_management.models import Cohort
+from freedom_ls.learner_progress.mark_moderation import moderate_mark
 from freedom_ls.role_based_permissions.models import ObjectRoleAssignment
 
 # The command reads records that on-commit receivers create mid-run, so the
@@ -25,6 +27,7 @@ pytestmark = [pytest.mark.django_db(transaction=True), pytest.mark.dev_tooling]
 LEARNER_EMAIL = "qa-mm-learner@example.com"
 PASSER_EMAIL = "qa-mm-passer@example.com"
 SELF_MODERATOR_EMAIL = "qa-mm-self@example.com"
+FRESH_EMAIL = "qa-mm-fresh@example.com"
 
 
 @pytest.fixture
@@ -73,14 +76,14 @@ def test_the_course_places_a_topic_the_quiz_and_a_topic_after_it(
     assert kinds == ["Topic", "Form", "Topic"]
 
 
-def test_the_three_learners_are_in_the_cohort(seeded: Site) -> None:
+def test_the_four_learners_are_in_the_cohort(seeded: Site) -> None:
     cohort = Cohort.objects.get(name="QA MM Cohort")
 
     emails = set(
         cohort.cohortmembership_set.values_list("learner__user__email", flat=True)
     )
 
-    assert emails == {LEARNER_EMAIL, PASSER_EMAIL, SELF_MODERATOR_EMAIL}
+    assert emails == {LEARNER_EMAIL, PASSER_EMAIL, SELF_MODERATOR_EMAIL, FRESH_EMAIL}
 
 
 def test_the_mark_moderator_holds_only_the_mark_moderator_role(seeded: Site) -> None:
@@ -146,3 +149,36 @@ def test_a_second_run_creates_nothing_twice(seeded: Site) -> None:
         Course.objects.count(),
         Cohort.objects.count(),
     ) == before
+
+
+def test_the_fresh_learner_has_one_unmoderated_failed_sitting(seeded: Site) -> None:
+    sitting = _sitting(FRESH_EMAIL)
+
+    assert sitting.scores == {"score": 3, "max_score": 5}
+    assert sitting.moderated_scores is None
+    assert sitting.passed() is False
+
+
+def test_a_rerun_clears_the_fresh_learners_mark_moderations_in_place(
+    seeded: Site,
+) -> None:
+    sitting = _sitting(FRESH_EMAIL)
+    question = FormQuestion.objects.get(
+        form_page__form=sitting.form, question__startswith="Which word confirms"
+    )
+    moderate_mark(
+        sitting=sitting,
+        question=question,
+        awarded=True,
+        moderator=User.objects.get(email="qa-mark-moderator@example.com"),
+        reason="Accepted as correct",
+        expected_current_id=None,
+    )
+
+    call_command("qa_create_mark_moderation_scenario")
+
+    reset = _sitting(FRESH_EMAIL)
+    assert reset.pk == sitting.pk
+    assert not MarkModeration.objects.filter(form_progress=reset).exists()
+    assert reset.moderated_scores is None
+    assert quiz_verdict(reset.form, reset) is False

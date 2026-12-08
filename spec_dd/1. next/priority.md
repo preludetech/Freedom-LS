@@ -29,6 +29,7 @@ adds anything missing under "Priority not set"; move it from there to the level 
 - `cookie-banner`
 - `audit-log-describe-test-flake`
 - `extract-semantic-icons-app`
+- `user-manual-quiz-disturbance`
 
 ## Low
 
