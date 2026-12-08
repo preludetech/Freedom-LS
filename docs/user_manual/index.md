@@ -8,6 +8,7 @@ explanations the task pages rely on.
 ## Getting around
 
 - [How to navigate to the educator interface](educator/navigate-to-the-educator-interface.md): Open the educator interface from the user menu after you sign in.
+- [How to open a cohort report](educator/open-a-cohort-report.md): Open a cohort's **Report** tab, where you see how its learners are getting on.
 - [How to open the Admin Panel](admin/open-the-admin-panel.md): Open the Admin Panel from the user menu after you sign in.
 - [How to open a course](learner/open-a-course.md): Open a course you are registered on from your dashboard.
 
