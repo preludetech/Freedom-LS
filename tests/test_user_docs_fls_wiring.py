@@ -164,6 +164,7 @@ EXPECTED_FLOWS = {
         "learner/leave-a-timed-quiz.md",
         "educator/review-a-disturbed-quiz-attempt.md",
     ],
+    "give-extra-attempts": ["educator/give-extra-quiz-attempts.md"],
 }
 
 
