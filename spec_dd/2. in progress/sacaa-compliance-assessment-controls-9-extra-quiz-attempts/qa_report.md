@@ -1,123 +1,128 @@
-# QA report: extra quiz attempts
+# QA report: educators give a learner extra quiz attempts
 
-Six bugs were found. Two are visible to anyone using the feature on a phone (B1, B4). One breaks a validation message (B2), one shows a confusing error on a stale dialog (B3), one is a copy typo (B5), and one is a QA seed problem (B6). Everything else in the plan passed.
+Test plan: `3. frontend_qa.md`. Result: 3 bugs (B1, B2, B3); every other test passed.
 
 ## Methodology
 
-I drove the plan in `3. frontend_qa.md` in the browser at desktop, tablet (768px) and mobile (375px) widths. Screenshots were collected into `screenshots/` beside this report, and every image linked below exists there. Tests marked "no screenshot" were checked by reading the page and the console.
+Screenshots were collected into `screenshots/` beside this report, and every image referenced here exists there. The run was driven in the browser at 1920x1080 (desktop), 375x812 (mobile) and 768x1024 (tablet) against the seeded `qa_create_extra_attempts_scenario` data. Tests 1, 4 and 6 ran at all three viewports, and test 12 ran at all three. The rest ran on desktop.
 
 ## Diff scoping
 
-Class: **FULL**. The change touched templates under `educator_interface/templates/educator_interface/{modal,partials}`, plus Python in `learner_progress`, `reports`, `audit_log`, `educator_interface` and `qa_helpers`. Nothing was skipped: all viewports and all sections ran.
+Class: FULL. The changed files that triggered it:
+
+- `freedom_ls/educator_interface/templates/...`
+- `freedom_ls/educator_interface/panels/learner/*.py`
+- `freedom_ls/learner_progress/*.py`
+- `freedom_ls/reports/*.py`
+- `docs/...`
+
+Nothing was skipped. Everything ran.
 
 ## Smoke gate
 
-**Pass.** Loaded `/` and `/educator/organisations/demodev/learner-courses/42baa2df-30c5-4df7-ad91-a566f12e056c`. The run was not aborted.
+Outcome: pass. Pages loaded: `/` and `/educator/organisations/demodev/learner-courses/<extra-spent>`.
 
 ## Design check
 
 No design states tested.
 
-## Per-bug sections
+## Bug B1: Quiz results shows attempt rows with a collapsed chevron after a give or revoke refreshes the page
 
-### B1: Extra attempts panel cards show empty Details and Actions rows on a phone
+Manifestations:
 
-Manifestations: `12.cards` (mobile), `6.7` (mobile).
+- `1.5-toggle` (desktop)
+- `1.6-toggle` (mobile)
+- `4.3-4.4` (desktop)
+- `6.4-6.6` (desktop)
 
-![](screenshots/page-2026-12-08T09-36-40-027Z.png)
-![](screenshots/page-2026-12-08T09-41-46-153Z.png)
+![](screenshots/page-2026-12-08T13-48-35-125Z.png)
+![](screenshots/page-2026-12-08T13-49-56-411Z.png)
+![](screenshots/page-2026-12-08T13-53-02-906Z.png)
 
-- **Expected:** The cards behave like the Quiz results cards. An empty cell gets no label row. The Revoke button sits in the card footer, hidden when empty. The actor email wraps at a sensible point.
-- **Actual:** The quiz card has an empty "Details" row and a labelled "Actions" row holding Revoke. Each entry card shows "-" for Extra attempts and Unused, plus an empty "Actions" row. The actor email breaks mid-word ("demodev@email.co / m").
+Expected: after the action's refresh, each Quiz results quiz row is collapsed (`child_rows_collapsed = True`). The attempt rows are hidden, the chevron points down and `aria-expanded=false`. If a row stays open, its chevron points up and `aria-expanded=true`.
 
-### B2: The number field's min/max attributes pre-empt the dialog's bound message
+Actual: after the refresh the Attempt 1 and Attempt 2 child rows (child cards on a phone) are visible, while the row toggle has `aria-expanded=false` and the chevron points down. This happens even when the row was never expanded. A fresh navigation shows the rows collapsed correctly. The Extra attempts panel, which is not collapsed by default, is unaffected.
 
-Manifestations: `3.2` (desktop), `6.4` (desktop).
+## Bug B2: Extra attempts panel stays a cramped table at 768px while Quiz results above it switches to cards
 
-![](screenshots/page-2026-12-08T09-39-21-658Z.png)
+Manifestations:
 
-- **Expected:** Entering 6 (give) or 3 with 2 unused (revoke) re-renders the dialog with "Give between 1 and 5 extra attempts." or "Revoke between 1 and 2 extra attempts.", and keeps the reason.
-- **Actual:** The input carries min and max. The browser blocks the submit with its own bubble ("Value must be less than or equal to 5.") and the server copy never shows. The dialog stays open and the reason is kept. 6.4 had no screenshot.
+- `1.tablet-siblings` (tablet)
+- `6.7` (tablet)
 
-### B3: A stale revoke dialog shows "Revoke between 1 and 1 extra attempts."
+![](screenshots/page-2026-12-08T13-50-17-864Z.png)
+![](screenshots/page-t6-panel-768.png)
 
-Manifestation: `9.1-9.3` (desktop).
+Expected: sibling panels on the learner course page switch to cards at the same width. The Extra attempts panel uses its card template at 768px, like Quiz results.
 
-![](screenshots/page-2026-12-08T09-43-56-970Z.png)
+Actual: `LearnerCourseExtraAttemptsTable` (`freedom_ls/educator_interface/panels/learner/learner_course.py`) has `card_template_name` but not `cards_when_narrow = True`. At 768px it renders a 5-column table under a Quiz results panel already drawn as cards. "Capped quiz" and the "Extra attempts" header wrap, the reason wraps leaving a lone "2", and the Actions header sits far from the Quiz column. There is no horizontal overflow.
 
-- **Expected:** If the learner used an extra attempt after the dialog opened, confirming the old number is refused with "{learner} has only {n} unused extra attempts left." Nothing is revoked.
-- **Actual:** Nothing is revoked, which is safe. But the form's bound is rebuilt from the fresh unused count, so the field error "Revoke between 1 and 1 extra attempts." shows. The service refusal is never reached.
+## Bug B3: Revoke refusal says "1 unused extra attempts" (plural with a count of one)
 
-### B4: "Let them start now" checkbox is a 16px target on its own line on a phone
+Manifestation: `9.3-copy` (desktop).
 
-Manifestation: `4.2` (mobile).
+![](screenshots/page-t9-stale-revoke.png)
 
-![](screenshots/page-2026-12-08T09-40-28-818Z.png)
-![](screenshots/page-2026-12-08T09-39-49-423Z.png)
+Expected: "Gail Extra has only 1 unused extra attempt left." Singular for 1, plural otherwise, as the plan's test 9.3 words it.
 
-- **Expected:** The checkbox sits beside its label like other FLS checkboxes, with a 44px touch target below md.
-- **Actual:** The label line "Let them start now:" is followed by a bare 16x16 checkbox on the next line.
-
-### B5: Stray space before the full stop in the "Let them start now" hint
-
-Manifestation: `4.2-copy` (desktop).
-
-![](screenshots/page-2026-12-08T09-39-49-423Z.png)
-
-- **Expected:** "Their next attempt opens 8 Dec 2026, 10:38. Tick this to open it now, for the next attempt only."
-- **Actual:** "... 10:38 . Tick this ..." The `<c-datetime>` output is followed by whitespace before the full stop.
-
-### B6: QA scenario gives extra-viewer a role that cannot view learners
-
-Manifestation: `8.1` (desktop). No screenshot.
-
-- **Expected:** extra-viewer can open the learner course pages of the cohort's learners and sees no Give or Revoke button.
-- **Actual:** `qa_create_extra_attempts_scenario` assigns `organisation_staff_viewer`, which has no `view_learner`, so the pages return 404. The check "no Give / no Revoke without the capability" could not run. Suggested fix from the tester: give a role that can view the cohort's learners but lacks `change_learnercourseregistration` (`cohort_viewer` on the Extra attempts QA cohort).
+Actual: "Gail Extra has only 1 unused extra attempts left." The text comes from `freedom_ls/learner_progress/extra_attempts.py:240`, which formats `{n} unused extra attempts` with no pluralisation. The spec's copy table also has no singular form, so the fix may need the spec copy amended.
 
 ## Layout probe
 
-| Test | Viewport | URL | Screenshot | Result |
+| Test id | Viewport | URL | Screenshot | Result |
 |---|---|---|---|---|
-| 1.2 | desktop | `/educator/organisations/demodev/learner-courses/42baa2df-30c5-4df7-ad91-a566f12e056c` | [shot](screenshots/page-2026-12-08T09-35-53-538Z.png) | clean |
-| 1.5 | desktop | same | [shot](screenshots/page-2026-12-08T09-36-19-930Z.png) | clean |
-| 1.6 | mobile | same | [shot](screenshots/page-2026-12-08T09-36-40-027Z.png) | clean |
-| 1.6 | tablet | same | [shot](screenshots/page-2026-12-08T09-37-19-920Z.png) | clean |
-| 6.7 | mobile | `/educator/organisations/demodev/learner-courses/6cc1b5d7-a66b-4fcd-951f-d5773e62ab35` | [shot](screenshots/page-2026-12-08T09-41-46-153Z.png) | clean (the probe flags nothing; B1 is a content and layout-quality issue it does not catch) |
-| 6.7 | tablet | same | [shot](screenshots/page-2026-12-08T09-41-55-208Z.png) | clean |
-| 12.4 | desktop | `/educator/organisations/demodev/cohorts/7dc71fb0-26ef-462a-817a-c782d74c12a3/__tabs/report` | [shot](screenshots/page-2026-12-08T09-47-56-408Z.png) | clean |
-| 12.4 | desktop | `/educator/organisations/demodev/learners` | [shot](screenshots/page-2026-12-08T09-46-53-867Z.png) | clean |
+| 1.1 | desktop | /educator/organisations/demodev/learner-courses/&lt;extra-spent&gt; | ![](screenshots/page-2026-12-08T13-48-10-803Z.png) | clean |
+| 1.3 | desktop | .../learner-courses/&lt;extra-spent&gt; (give dialog) | ![](screenshots/page-2026-12-08T13-48-23-579Z.png) | clean |
+| 1.5 | desktop | .../learner-courses/&lt;extra-spent&gt; | ![](screenshots/page-2026-12-08T13-48-35-125Z.png) | clean |
+| 1.6 | mobile | .../learner-courses/&lt;extra-spent&gt; | ![](screenshots/page-2026-12-08T13-49-16-456Z.png) | clean |
+| 1.6 | mobile | .../learner-courses/&lt;extra-spent&gt; (give sheet) | ![](screenshots/page-2026-12-08T13-49-29-404Z.png) | clean |
+| 1.tablet | tablet | .../learner-courses/&lt;extra-spent&gt; | ![](screenshots/page-2026-12-08T13-50-17-864Z.png) | clean (the Extra attempts panel table is recorded under B2) |
+| 2.2 | desktop | /courses/extra-attempts-qa-course/1/ | ![](screenshots/page-2026-12-08T13-50-48-636Z.png) | clean |
+| 2.3 | desktop | /courses/extra-attempts-qa-course/1/complete | ![](screenshots/page-2026-12-08T13-51-42-529Z.png) | clean |
+| 3.2 | desktop | .../learner-courses/&lt;extra-given&gt; (give dialog, error) | ![](screenshots/page-2026-12-08T13-52-13-742Z.png) | clean |
+| 4.2 | desktop | .../learner-courses/&lt;extra-waiting&gt; (give dialog) | ![](screenshots/page-2026-12-08T13-52-47-060Z.png) | clean |
+| 4.4 | desktop | .../learner-courses/&lt;extra-waiting&gt; | ![](screenshots/page-2026-12-08T13-53-02-906Z.png) | clean |
+| 4.mobile | mobile | .../learner-courses/&lt;extra-waiting&gt; (give sheet) | ![](screenshots/page-2026-12-08T13-53-26-821Z.png) | clean |
+| 4.tablet | tablet | .../learner-courses/&lt;extra-waiting&gt; (give dialog) | ![](screenshots/page-t4-dialog-768.png) | clean |
+| 4.5 | desktop | /courses/extra-attempts-qa-course/2/ | ![](screenshots/page-2026-12-08T13-53-51-932Z.png) | clean |
+| 5.2 | desktop | /educator/organisations/demodev/quiz-attempts/&lt;extra-spent latest&gt; | ![](screenshots/page-2026-12-08T13-54-17-019Z.png) | clean |
+| 6.3 | desktop | .../learner-courses/&lt;extra-given&gt; (revoke dialog) | ![](screenshots/page-2026-12-08T13-54-47-436Z.png) | clean |
+| 6.6 | desktop | .../learner-courses/&lt;extra-given&gt; | ![](screenshots/page-2026-12-08T13-55-09-776Z.png) | clean |
+| 6.7 | mobile | .../learner-courses/&lt;extra-given&gt; | ![](screenshots/page-t6-panel-375.png) | clean |
+| 6.7 | tablet | .../learner-courses/&lt;extra-given&gt; | ![](screenshots/page-t6-panel-768.png) | clean (cramped panel recorded under B2) |
+| 6.8 | desktop | .../learner-courses/&lt;extra-passed&gt; | ![](screenshots/page-2026-12-08T13-55-24-285Z.png) | clean |
+| 7.2 | desktop | .../learner-courses/&lt;extra-restarted run 1&gt; | ![](screenshots/page-2026-12-08T13-55-59-720Z.png) | clean |
+| 10.1 | desktop | /educator/organisations/demodev/cohorts/&lt;qa cohort&gt;/__tabs/learners | ![](screenshots/page-2026-12-08T13-58-12-020Z.png) | clean |
+| 10.4 | desktop | /educator/organisations/demodev/learners/&lt;extra-spent&gt;/__tabs/history | ![](screenshots/page-2026-12-08T13-58-26-129Z.png) | clean |
+| 12 | desktop | learner course, review, learners list, cohort report | ![](screenshots/page-t12-12.2-1920.png) | clean |
+| 12 | mobile | learner course, review, learners list, cohort report | ![](screenshots/page-t12-12.2-375.png) | clean |
+| 12 | tablet | learner course, review, learners list, cohort report | ![](screenshots/page-t12-12.2-768.png) | clean |
 
 ## Data changes
 
-| What changed | Made by | Files written |
+| What changed | Call or command | Files written |
 |---|---|---|
-| Ran `create_demo_data --yes` (DemoDev site, demodev admin) and `qa_create_extra_attempts_scenario` | `sdd:qa-data-helper` | none |
-| Loaded `demo_content` into DemoDev (additive `save_content_to_db`) and ran `qa_create_rich_dashboard_learner DemoDev` for demodev_s1 | `sdd:qa-data-helper` | none |
+| Test 9.4 restarted extra-spent's course, so the scenario was reseeded before Test 10 (the plan's own seed command). Earlier entries went with the reseed. | `qa_create_extra_attempts_scenario` | none |
 
 ## Bug status
 
-- **FIXED** (commit: b4b6ecd7f) — B1: Extra attempts panel cards show empty Details and Actions rows on a phone. Re-checked at 375px: [after](screenshots/page-b1-reverify-375.png)
-- **FIXED** (commit: aacd0cbea) — B2: Number field min/max attributes pre-empt the dialog's bound message. Giving 6 now shows "Give between 1 and 5 extra attempts." with the reason kept: [after](screenshots/page-b2-reverify.png)
-- **FIXED** (commit: 3532bcb66) — B3: Stale revoke dialog shows "Revoke between 1 and 1 extra attempts." Now refused with "Gail Extra has only 1 unused extra attempts left." and nothing revoked: [after](screenshots/page-b3-reverify.png). The copy says "attempts" for 1, as the spec's copy table does.
-- **FIXED** (commit: 9d505bb7e) — B4: "Let them start now" checkbox is a 16px target on its own line on a phone. It now sits beside its label in a 44px label: [after](screenshots/page-b4-reverify-375.png)
-- **FIXED** (commit: b36dcd454) — B5: Stray space before the full stop in the "Let them start now" hint: [after](screenshots/page-b5-reverify.png)
-- **FIXED** (commit: c2e5457d7) — B6: QA scenario gives extra-viewer a role that cannot view learners. With `cohort_viewer` on the QA cohort, 8.1 now passes: both pages open, no Give or Revoke button: [after](screenshots/page-b6-reverify.png)
+| Bug | Title | Status |
+|---|---|---|
+| B1 | Quiz results shows attempt rows with a collapsed chevron after a give or revoke refreshes the page | **FIXED** (commit: d4db6a9fb). htmx's attribute settle copied `style` from the new markup and wiped Alpine's `display:none` on the `<tr id>` child rows; `_base.html` now settles only class, width and height. Re-verified at 1920 and 375 (rows hidden, `aria-expanded=false`), and search, expand/collapse and tab switches still work (`page-reverify-b1-1920.png`, `page-reverify-b1-375.png`, `page-reverify-spotcheck.png`). The package's own `shell/scripts.html` has the same htmx-config, so other hosts of django-panel-framework have the same bug: a follow-up for the package. |
+| B2 | Extra attempts panel stays a cramped table at 768px while Quiz results above it switches to cards | **FIXED** (commit: 909168d9c). `cards_when_narrow = True` on `LearnerCourseExtraAttemptsTable`. Re-verified: cards at 768, table at 1920, no overflow (`page-reverify-b2-768.png`). |
+| B3 | Revoke refusal says "1 unused extra attempts" (plural with a count of one) | **FIXED** (commit: fffc0fd53). Pluralised with ngettext. Re-verified: "Gail Extra has only 1 unused extra attempt left." (`page-reverify-b3.png`). |
 
 ## General notes
 
-Everything else in the plan passed. Highlights:
+Everything in the plan was tested. The notes below are observations with no bug attached.
 
-- **Educator give flow (1.x):** the table and card layouts, the give dialog, the Extra attempts panel and the mobile bottom sheet all behaved as planned. Screenshots: [1.3](screenshots/page-2026-12-08T09-36-08-326Z.png), [1.6 dialog](screenshots/page-2026-12-08T09-37-08-108Z.png).
-- **Learner view (2.x):** the learner sees only "Attempts: n of m used, k left" and no mention of extra attempts. Learner screenshots also exist: [start](screenshots/page-learner-start-1796722701070.png), [results](screenshots/page-learner-results-1796722728771.png).
-- **Wait and "start now" (4.x):** the unticked and ticked paths and the wait-only row all behaved. Tablet check: [4.2 tablet](screenshots/page-2026-12-08T09-40-41-410Z.png).
-- **Review page (5.x, 12.3):** [5.2](screenshots/page-2026-12-08T09-40-59-494Z.png), [12.3](screenshots/page-2026-12-08T09-47-29-531Z.png).
-- **Revoke (6.x):** [6.6](screenshots/page-2026-12-08T09-41-42-172Z.png). When no capped quiz applies there is no panel or button: [6.8 / 12.1](screenshots/page-2026-12-08T09-42-00-306Z.png).
-- **Restarted runs (7.x, 9.4):** [7.2](screenshots/page-2026-12-08T09-42-33-676Z.png), [9.4](screenshots/page-2026-12-08T09-45-47-159Z.png).
-- **Cohort, history, admin (10.x, 11):** [10.4](screenshots/page-2026-12-08T09-46-19-441Z.png), [11](screenshots/page-2026-12-08T09-46-42-962Z.png). The console shows only Django admin's own RelatedObjectLookups unload-policy warning.
-- **Demo course with no capped quiz (12.2):** [1920](screenshots/page-demo-course-1920-1796723339211.png), [375](screenshots/page-demo-course-375-1796723340665.png), [768](screenshots/page-demo-course-768-1796723342150.png). At 375 the quiz cards hide their empty footer, which is the behaviour B1 asks the Extra attempts panel to match.
+- After a give refreshes the page on desktop, the page sits at scrollY 40, so the Back link is under the sticky top bar (test 1.5).
+- After a give from a card on mobile, the viewport lands at scrollY 1200 (the Extra attempts panel), away from the card acted on (test 1.6).
+- The Quiz results and Extra attempts tables keep an Actions header over an empty column when no row offers an action (tests 6.8, 7.2, 12.2). The spec adds the column unconditionally (Rule 5), so this matches the spec.
+- The Extra attempts child rows put the count under Details and "-" under Extra attempts and Unused. This is the plan's design (Rule 5).
+- Test 11: the admin list is titled "Extra attempts entries", the glossary's noun, where the plan wrote "Extra attempt entries". The only console error was the pre-existing `/favicon.ico` 404.
+- The 422 responses in the console during tests 3.2 and 3.3 are the HTMX validation convention, not errors.
+- Tests 4.6, 8.2 and 8.3 have no screenshot and were verified by inspection.
+- Screenshots `page-t4-dialog-375.png`, `page-t6-revoke-error.png` and other supporting images sit in `screenshots/` and are not linked above.
 
-8.1 was blocked by B6 during the run and passed after the seed fix.
-
-Two unlinked screenshots exist in the folder (`page-2026-12-08T09-44-44-752Z.png`, `page-2026-12-08T09-45-31-413Z.png`) with no matching record.
-
-status: ok · reason: 6 bugs — 6 fixed, 0 unresolved; report rendered, screenshots verified
+status: ok · reason: 3 bugs — 3 fixed, 0 unresolved; report rendered, screenshots verified
