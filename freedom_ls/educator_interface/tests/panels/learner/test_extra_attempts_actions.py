@@ -731,6 +731,33 @@ def test_a_revoke_after_the_learner_started_a_sitting_is_refused_with_422() -> N
     )
 
 
+def test_a_revoke_dialog_gone_stale_is_refused_with_the_unused_count_not_a_field_error() -> (
+    None
+):
+    """A revoke confirmed after the learner used an extra attempt used to show
+    "Revoke between 1 and 1 extra attempts." because the form's bound was
+    rebuilt from the current unused count, so the refusal never showed."""
+    review = _review()
+    placement = _given(review, 2)
+    client = _admin(review)
+    dialog = lxml.html.fromstring(_open_revoke(client, review, placement).content)
+    (shown,) = dialog.cssselect("input[type=hidden][name=unused_shown]")
+    form_progress(review.record, review.form, completed_time=None)
+
+    response = _revoke(
+        client, review, placement, count="2", unused_shown=shown.get("value")
+    )
+
+    text = response.content.decode()
+    assert response.status_code == 422
+    assert "only 1 unused extra attempt" in text
+    assert "Revoke between 1 and" not in text
+    assert (
+        ExtraAttemptEntry.objects.filter(kind=ExtraAttemptEntry.Kind.REVOKED).count()
+        == 0
+    )
+
+
 def test_a_revoke_shows_in_the_learners_history_with_the_reason() -> None:
     review = _review()
     placement = _given(review, 3)

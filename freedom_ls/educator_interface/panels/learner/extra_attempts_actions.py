@@ -352,13 +352,31 @@ class RevokeExtraAttempts(CourseRowExtraAttemptsMixin):
         self, ctx: PanelContext, data: Mapping[str, str] | None = None
     ) -> ReasonForm:
         unused = self.standing(ctx).unused
+        # A submit is bounded by the number the dialog opened with, so a count
+        # that was fine then but exceeds what is unused now reaches the
+        # service and is refused with the current number.
+        bound = self.shown_unused(ctx) if data is not None else unused
         return ExtraAttemptsReasonForm(
             data,
             required=True,
-            max_count=unused,
+            max_count=bound,
             initial_count=unused,
-            bound_message=f"Revoke between 1 and {unused} extra attempts.",
+            bound_message=f"Revoke between 1 and {bound} extra attempts.",
         )
+
+    def shown_unused(self, ctx: PanelContext) -> int:
+        """The unused number the dialog opened with, or the current one when
+        the submit does not carry it."""
+        try:
+            return int(ctx.request.POST["unused_shown"])
+        except (KeyError, ValueError):
+            return self.standing(ctx).unused
+
+    def get_hidden_fields(self, ctx: PanelContext) -> dict[str, str]:
+        return {
+            **super().get_hidden_fields(ctx),
+            "unused_shown": str(self.shown_unused(ctx)),
+        }
 
     def get_title(self, ctx: PanelContext) -> str:
         name = self.learner(ctx).user.display_name
