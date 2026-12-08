@@ -11,7 +11,6 @@ Priority: 🔴 High · 🟠 Medium · 🟡 Low · ⚪ Priority not set
 
 ### In progress
 
-- 🔴 High · `sacaa-compliance-assessment-controls-9-extra-quiz-attempts` (SACAA compliance)
 - ⚪ Priority not set · `mutation-testing` (Tooling and operations)
 - ⚪ Priority not set · `improve-user-docs-plugin` (Tooling and operations)
 
@@ -114,28 +113,6 @@ Org admins manage learners, cohorts, registrations and staff. Parent: `educator-
 - Collision shares code: both change the learner quick view and learner page.
 - Designs needed before `/sdd:spec_from_idea`: every polish, columns, staff and message spec names its screens under Resources.
 - References: the mockups in `educator-interface-full-polish/Educator LMS Interface Design/` (layout only, not scope), and `brand-guidelines` and `fls-dev:panel-framework`. Polish research: `educator-interface-page-polish/research_comparable_systems.md`.
-
-## SACAA compliance
-
-Priority: 🔴 High
-
-Learner record retention, question versions and access, and assessment controls, for training organisations audited by SACAA. Parents: `sacaa-complianc-deletion-and-declaration`, `sacaa-compliance-content-versions-and-access`, `sacaa-compliance-assessment-controls`.
-
-### In progress
-
-- `sacaa-compliance-assessment-controls-9-extra-quiz-attempts` — **in progress** — Educators give one learner extra attempts at an attempt-limited quiz, with a required reason and an audit entry.
-
-![SACAA compliance](roadmap_diagrams/sacaa-compliance.svg)
-
-**Notes**
-- Build order: `sacaa-compliance-content-versions-and-access-5-answered-version-review` and `sacaa-compliance-assessment-controls-9-extra-quiz-attempts` run in parallel.
-- Collisions share code: both edit the attempt review page; `sacaa-compliance-assessment-controls-9-extra-quiz-attempts` also changes `QuizAttemptSummaryPanel` and `decide_attempt`.
-- Decided, content: retired content is served to no one and never deleted. Each `FormQuestion` change makes an immutable version; an attempt pins its versions at start.
-- Decided, access: `sacaa-compliance-content-versions-and-access-5-answered-version-review` reuses `can_view_course_questions`, `record_question_view` and the Paper panel gate, and adds only the answered-version display.
-- Decided, assessment: every control is off by default and set in content front matter. A moderated mark sits beside the system mark. Attempts count per `CourseProgress`; a course restart starts a new count.
-- Assumptions: a question version covers text, type, required, bounds and options.
-- Out of scope: regrading, versioning topics or courses, per-cohort overrides, bulk extra-attempt grants.
-- References: the `research_*.md` files in `sacaa-compliance-content-versions-and-access` and `sacaa-compliance-assessment-controls`.
 
 ## Learner public profiles
 
