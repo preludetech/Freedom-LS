@@ -140,10 +140,12 @@ class QuizSpec:
     title: str
     max_attempts: int
     retry_wait_minutes: tuple[int, ...] = ()
+    pass_mark: int = PASS_MARK
+    slug_prefix: str = "attempt-status-qa"
 
     @property
     def slug(self) -> str:
-        return f"attempt-status-qa-{self.label}-quiz"
+        return f"{self.slug_prefix}-{self.label}-quiz"
 
 
 SPENT = QuizSpec("spent", "Spent quiz", 3)
@@ -216,12 +218,12 @@ SITTINGS = (
 )
 
 
-def _file_path(*parts: str) -> str:
+def file_path_for(*parts: str) -> str:
     """A plausible source-file path; the admin requires one to save a row."""
     return "/".join([FILE_PATH_ROOT, *parts])
 
 
-def _report_delete(label: str, queryset: QuerySet[Model]) -> None:
+def report_delete(label: str, queryset: QuerySet[Model]) -> None:
     rows = list(queryset)
     for row in rows:
         click.echo(f"  removing {label} pk={row.pk} '{row}'")
@@ -257,43 +259,43 @@ def _teardown(site: Site) -> None:
     )
     topics = Topic._base_manager.filter(site=site, slug=PLAIN_TOPIC_SLUG)
     emails = [person.email for person in PEOPLE]
-    _report_delete("sittings", FormProgress._base_manager.filter(form__in=forms))
-    _report_delete(
+    report_delete("sittings", FormProgress._base_manager.filter(form__in=forms))
+    report_delete(
         "course progress", CourseProgress._base_manager.filter(course__in=courses)
     )
-    _report_delete(
+    report_delete(
         "topic progress", TopicProgress._base_manager.filter(topic__in=topics)
     )
-    _report_delete(
+    report_delete(
         "learner registrations",
         LearnerCourseRegistration._base_manager.filter(course__in=courses),
     )
-    _report_delete(
+    report_delete(
         "cohort registrations",
         CohortCourseRegistration._base_manager.filter(course__in=courses),
     )
-    _report_delete("cohorts", Cohort._base_manager.filter(site=site, name=COHORT_NAME))
-    _report_delete(
+    report_delete("cohorts", Cohort._base_manager.filter(site=site, name=COHORT_NAME))
+    report_delete(
         "course items",
         ContentCollectionItem._base_manager.filter(
             collection_id__in=list(courses.values_list("pk", flat=True))
         ),
     )
-    _report_delete("courses", courses)
-    _report_delete("quizzes", forms)
-    _report_delete("topics", topics)
-    _report_delete("users", User._base_manager.filter(site=site, email__in=emails))
+    report_delete("courses", courses)
+    report_delete("quizzes", forms)
+    report_delete("topics", topics)
+    report_delete("users", User._base_manager.filter(site=site, email__in=emails))
 
 
-def _create_quiz(spec: QuizSpec, site: Site) -> Form:
+def create_quiz(spec: QuizSpec, site: Site) -> Form:
     form = cast(
         Form,
         FormFactory(
             title=spec.title,
             slug=spec.slug,
             strategy=FormStrategy.QUIZ,
-            file_path=_file_path(spec.slug, "form.md"),
-            quiz_pass_percentage=PASS_MARK,
+            file_path=file_path_for(spec.slug, "form.md"),
+            quiz_pass_percentage=spec.pass_mark,
             quiz_show_incorrect=True,
             max_attempts=spec.max_attempts,
             retry_wait_minutes=list(spec.retry_wait_minutes),
@@ -307,7 +309,7 @@ def _create_quiz(spec: QuizSpec, site: Site) -> Form:
             form=form,
             title="Instruments and radio",
             slug=page_slug,
-            file_path=_file_path(spec.slug, f"{page_slug}.md"),
+            file_path=file_path_for(spec.slug, f"{page_slug}.md"),
             order=1,
             site=site,
         ),
@@ -320,7 +322,7 @@ def _create_quiz(spec: QuizSpec, site: Site) -> Form:
                 question=text,
                 type=QuestionType.MULTIPLE_CHOICE,
                 required=True,
-                file_path=_file_path(spec.slug, page_slug, f"q{order}.md"),
+                file_path=file_path_for(spec.slug, page_slug, f"q{order}.md"),
                 order=order,
                 site=site,
             ),
@@ -344,13 +346,13 @@ def _create_courses(site: Site) -> tuple[Course, dict[str, Form], Course, Topic]
             title=ATTEMPT_COURSE_TITLE,
             slug=ATTEMPT_COURSE_SLUG,
             description="QA course for the attempt status of attempt-limited quizzes.",
-            file_path=_file_path("courses", f"{ATTEMPT_COURSE_SLUG}.md"),
+            file_path=file_path_for("courses", f"{ATTEMPT_COURSE_SLUG}.md"),
             site=site,
         ),
     )
     forms: dict[str, Form] = {}
     for order, spec in enumerate(QUIZZES):
-        forms[spec.label] = _create_quiz(spec, site)
+        forms[spec.label] = create_quiz(spec, site)
         ContentCollectionItemFactory(
             collection_object=attempt_course,
             child_object=forms[spec.label],
@@ -363,7 +365,7 @@ def _create_courses(site: Site) -> tuple[Course, dict[str, Form], Course, Topic]
             title=PLAIN_COURSE_TITLE,
             slug=PLAIN_COURSE_SLUG,
             description="A QA course with one topic and no quiz.",
-            file_path=_file_path("courses", f"{PLAIN_COURSE_SLUG}.md"),
+            file_path=file_path_for("courses", f"{PLAIN_COURSE_SLUG}.md"),
             site=site,
         ),
     )
@@ -373,7 +375,7 @@ def _create_courses(site: Site) -> tuple[Course, dict[str, Form], Course, Topic]
             title=PLAIN_TOPIC_TITLE,
             slug=PLAIN_TOPIC_SLUG,
             content="A short topic so the course has something to read.",
-            file_path=_file_path("topics", f"{PLAIN_TOPIC_SLUG}.md"),
+            file_path=file_path_for("topics", f"{PLAIN_TOPIC_SLUG}.md"),
             site=site,
         ),
     )
@@ -383,14 +385,14 @@ def _create_courses(site: Site) -> tuple[Course, dict[str, Form], Course, Topic]
     return attempt_course, forms, plain_course, topic
 
 
-def _create_user(person: PersonSpec, site: Site) -> User:
+def create_user(person: PersonSpec, site: Site, password: str = PASSWORD) -> User:
     user = cast(
         User,
         UserFactory(
             email=person.email,
             first_name=person.first_name,
             last_name=person.last_name,
-            password=PASSWORD,
+            password=password,
             site=site,
         ),
     )
@@ -410,7 +412,7 @@ def _answer_all(sitting: FormProgress, *, correctly: bool, site: Site) -> None:
         answer.selected_options.set(options)
 
 
-def _sit(
+def sit(
     spec: SittingSpec,
     user: User,
     course: Course,
@@ -465,7 +467,7 @@ def _seed_and_report(site: Site) -> None:
     assign_object_role(admin, organisation, "organisation_admin", assigned_by=admin)
 
     attempt_course, forms, plain_course, _topic = _create_courses(site)
-    users = {person.email: _create_user(person, site) for person in PEOPLE}
+    users = {person.email: create_user(person, site) for person in PEOPLE}
     learners = {
         email: cast(
             Learner, LearnerFactory(user=user, organisation=organisation, site=site)
@@ -496,7 +498,7 @@ def _seed_and_report(site: Site) -> None:
 
     recent = timezone.now().replace(microsecond=0) - timedelta(minutes=1)
     for spec in SITTINGS:
-        _sit(
+        sit(
             spec,
             users[spec.person.email],
             attempt_course,
