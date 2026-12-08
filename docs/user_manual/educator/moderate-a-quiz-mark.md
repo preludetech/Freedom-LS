@@ -2,8 +2,6 @@
 flow: moderate-a-quiz-mark
 audience: educator
 url_paths:
-  - /
-  - /educator/organisations/<id>/dashboard
   - /educator/organisations/<id>/learners
   - /educator/organisations/<id>/learners/<id>
   - /educator/organisations/<id>/learners/<id>/__tabs/courses
@@ -29,10 +27,11 @@ source_files:
   - freedom_ls/form_engine/scoring.py
   - freedom_ls/form_engine/models.py
   - freedom_ls/audit_log/models.py
-  - freedom_ls/learner_management/capabilities.py
   - freedom_ls/role_based_permissions/roles.py
-  - freedom_ls/base/templates/partials/header_bar_user_menu.html
-captured: 2fded642a
+  - freedom_ls/learner_management/capabilities.py
+  - freedom_ls/learner_management/queries.py
+  - freedom_ls/learner_management/role_assignment.py
+captured: 50474a34b
 ---
 
 # How to moderate a quiz mark
@@ -42,10 +41,25 @@ reason, and see the moderated result beside the system's.
 
 ## Who this is for
 
-Educator with the **Mark moderator** role on the learner's organisation. The role lets you see
-every learner and cohort in the organisation, and each question's correct answer. No other role
-can change a mark, **Organisation admin** included. See
-[About educator roles](../reference/about-educator-roles.md).
+Educator.
+
+## Who can do this
+
+| Role | Can do this |
+| --- | --- |
+| Site admin | No |
+| Organisation admin | No |
+| Cohort admin | No |
+| Cohort viewer | No |
+| Organisation staff viewer | No |
+| Organisation staff and roles viewer | No |
+| Question bank viewer | No |
+| Mark moderator | Yes |
+
+The table shows the standard roles. [About educator roles](../reference/about-educator-roles.md)
+says what each role covers. Only **Mark moderator** changes a mark, on every learner and cohort in
+its organisation, and it includes the **Question bank viewer** role so you can read the questions.
+**Organisation admin** can open the attempt but not change a mark.
 
 ## Before you start
 
@@ -82,132 +96,86 @@ What stays the same, whichever button you choose:
 
 ## Open the attempt
 
-1. On any page, select your initials at the top right. The user menu opens.
+1. Open the attempt's quick view (see [How to open a learner's quiz attempt](open-a-quiz-attempt.md)).
 
-   ![The Dashboard page. The circle with the initials MM at the top right of the header is outlined.](../images/educator-moderate-a-quiz-mark-01.png)
+2. In the quick view, select the **Open full page** icon at the top.
 
-   *As Educator with the Mark moderator role: your initials sit beside the speech bubble and bell icons.*
-
-2. In the user menu, select **Educator Interface**. The educator **Dashboard** opens.
-
-   ![The user menu with Account, Educator Interface and Sign Out. Educator Interface is outlined.](../images/educator-moderate-a-quiz-mark-02.png)
-
-   *As Educator with the Mark moderator role: the menu shows Educator Interface to staff with an educator role.*
-
-3. In the sidebar, select **Learners**.
-
-   ![The educator Dashboard. Learners in the sidebar under Teaching is outlined.](../images/educator-moderate-a-quiz-mark-03.png)
-
-   *As Educator with the Mark moderator role: the Dashboard lists learners needing attention, such as a failed most recent quiz.*
-
-4. On the **Learners** page, type the learner's name in **Search**, then select their name. The
-   eye icon beside the name opens the learner's quick view instead.
-
-   ![The Learners table filtered by the search Fiona. The name Fiona Fresh is outlined.](../images/educator-moderate-a-quiz-mark-04.png)
-
-   *As Educator with the Mark moderator role: the learner's course shows a Failed most recent quiz badge.*
-
-5. On the learner's page, select the **Courses** tab.
-
-   ![Fiona Fresh's page with the tabs Overview, Courses and Messages. The Courses tab is outlined.](../images/educator-moderate-a-quiz-mark-05.png)
-
-   *As Educator with the Mark moderator role: the tabs sit under the learner's name.*
-
-6. On the **Courses** tab, select the course name. The eye icon beside it opens a quick view
-   instead.
-
-   ![The Courses tab with one course, QA Mark Moderation Course. The course name is outlined.](../images/educator-moderate-a-quiz-mark-06.png)
-
-   *As Educator with the Mark moderator role: the course shows its status, progress and the last item completed.*
-
-7. Under **Quiz results**, select the arrow beside the quiz's name. Its attempts open beneath it.
-
-   ![The Quiz results table with QA Mark Moderation Quiz M, 1 attempt, 60%, pass mark 80%, Failed. The arrow is outlined.](../images/educator-moderate-a-quiz-mark-07.png)
-
-   *As Educator with the Mark moderator role: the latest attempt scored 60% against a pass mark of 80%.*
-
-8. Select the attempt you want, such as **Attempt 1**. A quick view opens beside the table.
-
-   ![The quiz opened to show Attempt 1 at 60% (3/5), Failed. Attempt 1 is outlined.](../images/educator-moderate-a-quiz-mark-08.png)
-
-   *As Educator with the Mark moderator role: each attempt row shows its percentage, score, date and result.*
-
-9. In the quick view, select the **Open full page** icon at the top.
-
-   ![The quick view for QA Mark Moderation Quiz M, attempt 1: Failed, 3/5, 60%. The Open full page icon is outlined.](../images/educator-moderate-a-quiz-mark-09.png)
+   ![The quick view for QA Mark Moderation Quiz M, attempt 1: Failed, 3/5, 60%. The Open full page icon is outlined.](../images/educator-moderate-a-quiz-mark-02.png)
 
    *As Educator with the Mark moderator role: the quick view shows the result and times, but not the paper.*
 
-10. On the attempt's page, read the **Score**, **Percentage** and **Result** at the top.
+3. On the attempt's page, read the **Score**, **Percentage** and **Result** at the top.
 
-    ![The attempt page for Fiona Fresh: Score 3/5, Percentage 60%, Result Failed, and a Summary with Pass mark (current setting) 80%.](../images/educator-moderate-a-quiz-mark-10.png)
+   ![The attempt page for Fiona Fresh: Score 3/5, Percentage 60% and Result Failed are outlined, above a Summary with Pass mark (current setting) 80%.](../images/educator-moderate-a-quiz-mark-03.png)
 
-    *As Educator with the Mark moderator role: this attempt is one question short of the pass mark.*
+   *As Educator with the Mark moderator role: this attempt is one question short of the pass mark.*
 
 ## Award a mark
 
-11. Scroll to **Paper** and find the question to change. Select the eye icon after its mark.
-    The line above each question names the version the learner answered; see
-    [Check which version of a question the learner answered](review-a-quiz-attempt.md#check-which-version-of-a-question-the-learner-answered).
+4. Scroll to **Paper** and find the question to change. Select the eye icon after its mark.
+   The line above each question names the version the learner answered; see
+   [Check which version of a question the learner answered](review-a-quiz-attempt.md#check-which-version-of-a-question-the-learner-answered).
 
-    ![Question 4 under a Version not recorded label. The learner chose Mayday; Roger is correct. Marked incorrect, eye icon outlined.](../images/educator-moderate-a-quiz-mark-11.png)
+   ![Question 4 of the paper, with Mayday as the learner's answer and Marked incorrect. The eye icon after the mark is outlined.](../images/educator-moderate-a-quiz-mark-04.png)
 
-    *As Educator with the Mark moderator role: the eye icon opens the question's mark details.*
+   *As Educator with the Mark moderator role: the eye icon opens the question's mark details.*
 
-12. In the question's quick view, select **Award mark**.
+5. In the question's quick view, select **Award mark**. Without the **Mark moderator** role, the
+   quick view shows the mark and no **Award mark** button. Ask an organisation admin to give you
+   the role (see [How to give a staff role](give-a-staff-role.md)).
 
-    ![The Question 4 quick view: the question, Mark Marked incorrect, and the Award mark button outlined.](../images/educator-moderate-a-quiz-mark-12.png)
+   ![The Question 4 quick view: the question, Mark Marked incorrect, and the Award mark button outlined.](../images/educator-moderate-a-quiz-mark-05.png)
 
-    *As Educator with the Mark moderator role: a question nobody has changed shows one mark.*
+   *As Educator with the Mark moderator role: a question nobody has changed shows one mark.*
 
-13. In the **Award the mark for question 4?** dialog, check the next quiz score and status. Type
-    your reason in **Reason**, then select **Award mark**. This example gives the reason "The
-    course notes accept Mayday here; the answer was marked in error."
+6. In the **Award the mark for question 4?** dialog, check the next quiz score and status. Type
+   your reason in **Reason**, then select **Award mark**. This example gives the reason "The
+   course notes accept Mayday here; the answer was marked in error."
 
-    ![The Award the mark dialog: score 3/5 to 4/5, status Failed to Passed, Fiona Fresh will be notified, and the Reason field outlined.](../images/educator-moderate-a-quiz-mark-13.png)
+   ![The Award the mark dialog with the Reason field outlined and filled in, under the score change 3/5 to 4/5 and the status change Failed to Passed.](../images/educator-moderate-a-quiz-mark-06.png)
 
-    *As Educator with the Mark moderator role: the dialog says the learner will be notified, because the result changes.*
+   *As Educator with the Mark moderator role: the dialog says the learner will be notified, because the result changes.*
 
-    Selecting **Award mark** with an empty **Reason** shows "This field is required." and changes
-    nothing.
+   Selecting **Award mark** with an empty **Reason** shows "This field is required." and changes
+   nothing.
 
-14. The attempt's page reloads. Read the new **Score** and **Result**, with the **System score**
-    beside them. In the **Summary**, read **System result**.
+7. The attempt's page reloads. Read the new **Score** and **Result**, with the **System score**
+   beside them. In the **Summary**, read **System result**.
 
-    ![The attempt with a Moderated label: Score 4/5, 80%, Result Passed, System score 3/5. The Summary shows System result Failed.](../images/educator-moderate-a-quiz-mark-14.png)
+   ![The attempt with a Moderated label: Score 4/5, Percentage 80%, Result Passed and System score 3/5 outlined. The Summary shows System result Failed.](../images/educator-moderate-a-quiz-mark-07.png)
 
-    *As Educator with the Mark moderator role: the moderated result counts; the system's stays beside it.*
+   *As Educator with the Mark moderator role: the moderated result counts; the system's stays beside it.*
 
 ## Remove a mark or reverse a change
 
 Removing a mark works the same way. Here it reverses the change made above.
 
-15. Under **Paper**, find the question. Its mark now has **Moderated** beside it. Select the eye
-    icon after the mark.
+8. Under **Paper**, find the question. Its mark now has **Moderated** beside it. Select the eye
+   icon after the mark.
 
-    ![Question 4, now Marked correct with a Moderated label. The eye icon after the mark is outlined.](../images/educator-moderate-a-quiz-mark-15.png)
+   ![Question 4, now Marked correct with a Moderated label. The eye icon after the mark is outlined.](../images/educator-moderate-a-quiz-mark-08.png)
 
-    *As Educator with the Mark moderator role: the Moderated label shows the mark was changed.*
+   *As Educator with the Mark moderator role: the Moderated label shows the mark was changed.*
 
-16. In the quick view, select **Remove mark**.
+9. In the quick view, select **Remove mark**.
 
-    ![The Question 4 quick view: System mark Marked incorrect, Moderated mark Marked correct, a Remove mark button outlined, and a History entry.](../images/educator-moderate-a-quiz-mark-16.png)
+   ![The Question 4 quick view: System mark Marked incorrect, Moderated mark Marked correct, a Remove mark button outlined, and a History entry.](../images/educator-moderate-a-quiz-mark-09.png)
 
-    *As Educator with the Mark moderator role: a changed question shows both marks and its history.*
+   *As Educator with the Mark moderator role: a changed question shows both marks and its history.*
 
-17. In the **Remove the mark for question 4?** dialog, type your reason in **Reason**, then
+10. In the **Remove the mark for question 4?** dialog, type your reason in **Reason**, then
     select **Remove mark**. This example gives the reason "Awarded on the wrong attempt; setting
     it back to the system mark."
 
-    ![The Remove the mark dialog: score 4/5 to 3/5, Passed to Failed, Last moderated by Mo Moderator, and the Reason field outlined.](../images/educator-moderate-a-quiz-mark-17.png)
+    ![The Remove the mark dialog with the Reason field outlined and filled in, under the score change 4/5 to 3/5 and Last moderated by Mo Moderator.](../images/educator-moderate-a-quiz-mark-10.png)
 
     *As Educator with the Mark moderator role: the dialog names who changed the mark last, and when.*
 
 ## Read a question's mark history
 
-18. Open the question's mark details as in step 15. Read the **History**, newest first.
+11. Open the question's mark details as in step 8. Read the **History**, newest first.
 
-    ![The Question 4 history: Current, Set back to the system mark, and Superseded, Marked correct, each with a name, time and reason.](../images/educator-moderate-a-quiz-mark-18.png)
+    ![The Question 4 quick view with its History outlined: Current, Set back to the system mark, and Superseded, Marked correct, each with a name, time and reason.](../images/educator-moderate-a-quiz-mark-11.png)
 
     *As Educator with the Mark moderator role: the latest change is Current; each earlier one is Superseded.*
 
@@ -215,8 +183,8 @@ Removing a mark works the same way. Here it reverses the change made above.
     system mark reads **Set back to the system mark**.
 
 If another mark moderator changes the same question while your dialog is open, your change is
-refused with "This mark was changed since you opened it. Reload and try again." Reload the page
-and check the history before you try again.
+refused with "This mark was changed since you opened it. Reload and try again." Reload the page and
+check the history before you try again.
 
 ## Result
 
@@ -230,5 +198,5 @@ learner is notified when their result changes between passed and failed.
 - [How to review a quiz attempt](review-a-quiz-attempt.md)
 - [About quiz attempt records](../reference/about-quiz-attempt-records.md)
 - [About educator roles](../reference/about-educator-roles.md)
+- [How to open a learner's quiz attempt](open-a-quiz-attempt.md)
 - [How to view quiz questions](view-quiz-questions.md)
-- [Educator pages](index.md)
