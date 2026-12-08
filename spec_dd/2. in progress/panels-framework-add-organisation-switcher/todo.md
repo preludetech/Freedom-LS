@@ -15,10 +15,11 @@ Checklist for taking this spec from idea to merged PR. Commands tick their own i
 
 ## 3. Implementation and QA
 
-- [ ] (cmd) Run `/sdd:implement_plan` to execute the implementation plan
+- [x] (cmd) Run `/sdd:implement_plan` to execute the implementation plan
 - [ ] (cmd) Run `/sdd:do_qa` to execute the QA plan
 - [ ] (cmd) Run `/sdd:qa_fix` to decide and fix what QA left open
 - [ ] (user) Review the code and the QA report
+- [ ] (user) Decide where focus goes when the create dialog opened from the switcher closes below 1024px: it now lands on the "Open navigation panel" button, because the navigation sheet has already closed and hidden the switcher, while the spec says it returns to the switcher trigger. Accept it (and update the spec), or ask for the sheet to reopen on close so focus can reach the trigger
 
 ## 4. Documentation and pull request
 
