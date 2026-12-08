@@ -246,7 +246,8 @@ class FormPage(TitledContent):
         validators=[MinValueValidator(1)],
         help_text=_(
             "If set, each sitting of a quiz serves this many of the page's questions or "
-            "groups, drawn at random. If empty (default), every one is served."
+            "groups, preferring those the learner has been served least and drawing at "
+            "random among equals. If empty (default), every one is served."
         ),
     )
 
