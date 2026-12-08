@@ -49,7 +49,7 @@ Address the browser opens, with `<PORT>` as the placeholder for the free port.
 - Base URL: http://127.0.0.1:<PORT>
 
 What to hide before each capture, such as development-only overlays.
-- Screenshot prep: if #djDebugToolbar is visible, click #djHideToolBarButton so the Django debug toolbar collapses to its tab; hide `#debug-branch-badge`
+- Screenshot prep: hide `#djDebug` (set its `display` to `none`), so neither the Django debug toolbar nor its collapsed DjDT tab shows; hide `#debug-branch-badge`
 
 ## Images
 
