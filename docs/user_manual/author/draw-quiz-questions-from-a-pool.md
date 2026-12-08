@@ -16,7 +16,7 @@ source_files:
   - freedom_ls/content_engine/validate.py
   - freedom_ls/educator_interface/panels/course/content_preview.py
   - freedom_ls/educator_interface/templates/educator_interface/modal/content_preview.html
-captured: 4e75d4857
+captured: 23dc57dac
 ---
 
 # How to draw quiz questions from a pool
@@ -110,7 +110,7 @@ how many questions the pool holds.
 
 Each passage drawn comes with its own questions.
 
-![Second quiz page, Short passages, with a passage about Earth's seasons and its two questions outlined.](../images/learner-take-a-quiz-with-a-question-pool-04.png)
+![Second quiz page, Short passages, with a passage about solar eclipses and its two questions outlined.](../images/learner-take-a-quiz-with-a-question-pool-04.png)
 
 *As Learner: each passage comes with its own questions.*
 

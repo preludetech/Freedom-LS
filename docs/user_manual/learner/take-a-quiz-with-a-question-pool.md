@@ -27,7 +27,7 @@ source_files:
   - freedom_ls/form_engine/served_paper.py
   - freedom_ls/form_engine/queries.py
   - freedom_ls/form_engine/models.py
-captured: 4e75d4857
+captured: 23dc57dac
 ---
 
 # How to take a quiz with a question pool
@@ -56,13 +56,7 @@ way as any other quiz.
 
 ## Steps
 
-1. On the **Dashboard** page, under **In progress**, select your course card. Selecting anywhere
-   on the card opens the course where you left off. **Details** opens the course overview
-   instead.
-
-   ![Dashboard with the question pools course card outlined under In progress, showing Next up: Question pool quiz.](../images/learner-take-a-quiz-with-a-question-pool-01.png)
-
-   *As Learner: the course card shows the quiz as your next item.*
+1. Open your course at its course page (see [How to open a course](open-a-course.md)).
 
 2. On the quiz page, check how many questions your attempt has, then select **Start Form**.
 
@@ -78,7 +72,7 @@ way as any other quiz.
 
 4. On each page after it, answer the questions, then select **Next**.
 
-   ![Second quiz page, Short passages, with a passage about Earth's seasons and its two questions outlined.](../images/learner-take-a-quiz-with-a-question-pool-04.png)
+   ![Second quiz page, Short passages, with a passage about solar eclipses and its two questions outlined.](../images/learner-take-a-quiz-with-a-question-pool-04.png)
 
    *As Learner: each passage comes with its own questions.*
 
