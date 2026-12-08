@@ -10,6 +10,7 @@ url_paths:
   - /educator/organisations/<id>/learner-courses/<id>
   - /educator/organisations/<id>/quiz-attempts/<id>
 source_files:
+  - freedom_ls/educator_interface/scoping.py
   - freedom_ls/educator_interface/panels/learner/instance_view.py
   - freedom_ls/educator_interface/panels/learner/panels.py
   - freedom_ls/educator_interface/panels/learner/data_tables.py
@@ -115,7 +116,7 @@ For everything an attempt keeps, see
 
 1. On any page, select your initials at the top right. The user menu opens.
 
-   ![The Dashboard page. The circle with the initials DA at the top right of the header is outlined.](../images/educator-review-a-quiz-attempt-01.png)
+   ![The Dashboard page. The circle with the initials DE at the top right of the header is outlined.](../images/educator-review-a-quiz-attempt-01.png)
 
    *As Educator: your initials sit beside the speech bubble and bell icons.*
 
@@ -125,62 +126,70 @@ For everything an attempt keeps, see
 
    *As Educator: the menu shows Educator Interface only to staff with an educator role.*
 
-3. In the sidebar, select **Learners**.
+3. In the sidebar, under **Organisation**, check that your learner's organisation is shown. If
+   it isn't, select the organisation name and choose your learner's organisation from the list.
+   The educator interface remembers the last organisation you opened while you stay signed in.
 
-   ![The educator Dashboard. Learners in the sidebar under Teaching is outlined.](../images/educator-review-a-quiz-attempt-03.png)
+   ![The educator Dashboard with the Organisation list open under Coastal Flight School. DemoDev is outlined.](../images/educator-review-a-quiz-attempt-03.png)
+
+   *As Educator: the list shows every organisation you can open.*
+
+4. In the sidebar, select **Learners**.
+
+   ![The educator Dashboard. Learners in the sidebar under Teaching is outlined.](../images/educator-review-a-quiz-attempt-04.png)
 
    *As Educator: Learners sits between Cohorts and Courses.*
 
-4. On the **Learners** page, select the learner's name. To find them in a long list, type their
+5. On the **Learners** page, select the learner's name. To find them in a long list, type their
    name in **Search** first. The eye icon beside the name opens the learner's quick view instead.
 
-   ![The Learners page filtered by the search Lerato. The name Lerato Mokoena is outlined.](../images/educator-review-a-quiz-attempt-04.png)
+   ![The Learners page filtered by the search Lerato. The name Lerato Mokoena is outlined.](../images/educator-review-a-quiz-attempt-05.png)
 
    *As Educator: each row shows the learner's courses, their progress and any at-risk badges.*
 
-5. On the learner's page, select the **Courses** tab.
+6. On the learner's page, select the **Courses** tab.
 
-   ![Lerato Mokoena's page with the tabs Overview, Courses, Messages, Settings and History. The Courses tab is outlined.](../images/educator-review-a-quiz-attempt-05.png)
+   ![Lerato Mokoena's page with the tabs Overview, Courses, Messages, Settings and History. The Courses tab is outlined.](../images/educator-review-a-quiz-attempt-06.png)
 
    *As Educator: the tabs sit under the learner's name.*
 
-6. On the **Courses** tab, select the course name. The eye icon beside it opens a quick view
+7. On the **Courses** tab, select the course name. The eye icon beside it opens a quick view
    instead.
 
-   ![The Courses tab with one course, QA Attempt Review Course. The course name is outlined.](../images/educator-review-a-quiz-attempt-06.png)
+   ![The Courses tab with one course, QA Attempt Review Course. The course name is outlined.](../images/educator-review-a-quiz-attempt-07.png)
 
    *As Educator: the course shows its status, progress and the last item completed.*
 
-7. Under **Quiz results**, select the arrow beside the quiz's name. Its attempts open beneath it.
+8. Under **Quiz results**, select the arrow beside the quiz's name. Its attempts open beneath it.
 
-   ![The Quiz results table listing four quizzes. The arrow beside QA Attempt Review Quiz A is outlined.](../images/educator-review-a-quiz-attempt-07.png)
+   ![The Quiz results table listing four quizzes. The arrow beside QA Attempt Review Quiz A is outlined.](../images/educator-review-a-quiz-attempt-08.png)
 
    *As Educator: each quiz shows its number of attempts, best and latest scores, pass mark and result.*
 
-8. Select the attempt you want, such as **Attempt 2**. A quick view opens beside the table.
+9. Select the attempt you want, such as **Attempt 2**. A quick view opens beside the table.
 
-   ![Quiz A opened to show Attempt 1, Attempt 2 and Attempt 3 with their scores and results. Attempt 2 is outlined.](../images/educator-review-a-quiz-attempt-08.png)
+   ![Quiz A opened to show Attempt 1, Attempt 2 and Attempt 3 with their scores and results. Attempt 2 is outlined.](../images/educator-review-a-quiz-attempt-09.png)
 
    *As Educator: each attempt row shows its percentage, score, date and result.*
 
 ## Read the attempt
 
-9. In the quick view, read the result, score, percentage and pass mark. To see the paper, select
-   the **Open full page** icon at the top of the quick view.
+10. In the quick view, read the result, score, percentage and pass mark. To see the paper, select
+    the **Open full page** icon at the top of the quick view.
 
-   ![The quick view for QA Attempt Review Quiz A, attempt 2, showing Passed, 3/4 and 75%. The Open full page icon is outlined.](../images/educator-review-a-quiz-attempt-09.png)
+    ![The quick view for QA Attempt Review Quiz A, attempt 2, showing Passed, 3/4 and 75%. The Open full page icon is outlined.](../images/educator-review-a-quiz-attempt-10.png)
 
-   *As Educator: the quick view shows the result and times, but not the paper.*
+    *As Educator: the quick view shows the result and times, but not the paper.*
 
-10. On the attempt's page, read the score and result at the top and the **Summary** below.
+11. On the attempt's page, read the score and result at the top and the **Summary** below.
 
-    ![The attempt page. Its Summary, outlined, shows Started, Completed, Completion reason Learner submitted and Pass mark (current setting) 60%.](../images/educator-review-a-quiz-attempt-10.png)
+    ![The attempt page. Its Summary, outlined, shows Started, Completed, Completion reason Learner submitted and Pass mark (current setting) 60%.](../images/educator-review-a-quiz-attempt-11.png)
 
     *As Educator: this attempt had no time limit, so the Summary has no Time limit row.*
 
-11. Scroll to **Paper** and read each page in the order the learner was served it.
+12. Scroll to **Paper** and read each page in the order the learner was served it.
 
-    ![The Paper section over two pages. Each question has a version line, the learner's answer, the correct answer and a mark such as Marked correct.](../images/educator-review-a-quiz-attempt-11.png)
+    ![The Paper section over two pages. Each question shows the learner's answer, the correct answer and a mark such as Marked correct.](../images/educator-review-a-quiz-attempt-12.png)
 
     *As Educator with the Question bank viewer role: each option the learner chose is labelled Learner's answer.*
 
@@ -206,24 +215,24 @@ A learner with no attempts left at any quiz in a course also gets a **No attempt
 badge under that course, on the **Learners** page and on a cohort's **Learners** tab. The other
 at-risk badges, such as **Failed most recent quiz** and **No recorded activity**, show there too.
 
-12. In the sidebar, select **Learners**. On the **Learners** page, find the learner with a **No
+13. In the sidebar, select **Learners**. On the **Learners** page, find the learner with a **No
     attempts left** badge under a course, and select their name.
 
-    ![The Learners page searched for Asha. Asha Spent's name is outlined; her course shows Failed most recent quiz and No attempts left badges.](../images/educator-review-a-quiz-attempt-12.png)
+    ![The Learners page searched for Asha. Asha Spent's name is outlined; her course shows Failed most recent quiz and No attempts left badges.](../images/educator-review-a-quiz-attempt-13.png)
 
     *As Educator: the badges sit under the course they belong to.*
 
-13. Open the learner's course as in steps 5 and 6. Under **Quiz results**, read the **Attempts**
+14. Open the learner's course as in steps 6 and 7. Under **Quiz results**, read the **Attempts**
     column.
 
-    ![The Quiz results table with the Attempts column outlined, showing 3 of 3 used with No attempts left, 2 left, and Next attempt opens times.](../images/educator-review-a-quiz-attempt-13.png)
+    ![The Quiz results table with the Attempts column outlined, showing 3 of 3 used with No attempts left, 2 left, and Next attempt opens times.](../images/educator-review-a-quiz-attempt-14.png)
 
     *As Educator: each quiz shows its attempts used and left, and when the next attempt opens during a wait.*
 
-14. Open an attempt at a quiz with an attempt limit, as in steps 7 to 9. In the **Summary**, read
+15. Open an attempt at a quiz with an attempt limit, as in steps 8 to 10. In the **Summary**, read
     **Attempts (current standing)** and **Next attempt opens**.
 
-    ![The Summary of Waiting quiz, attempt 1. Attempts (current standing) 1 of 3 used, 2 left, and Next attempt opens 7 Dec 2026, 21:25 are outlined.](../images/educator-review-a-quiz-attempt-14.png)
+    ![The Summary of Waiting quiz, attempt 1. Attempts (current standing) 1 of 3 used, 2 left, and Next attempt opens 8 Dec 2026, 15:58 are outlined.](../images/educator-review-a-quiz-attempt-15.png)
 
     *As Educator: the standing is the learner's now, whichever attempt you open.*
 

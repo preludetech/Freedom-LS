@@ -62,7 +62,7 @@ on the open page is saved when time runs out, but not if you leave the quiz firs
 1. On the **Dashboard** page, under **In progress**, find your course card. If you have more
    courses than fit, select the right arrow beside **In progress** to see the next ones.
 
-   ![Dashboard In progress section with the right arrow outlined beside 1 to 3 of 4.](../images/learner-take-a-timed-quiz-01.png)
+   ![Dashboard In progress section with the right arrow outlined beside 1 to 2 of 2.](../images/learner-take-a-timed-quiz-01.png)
 
    *As Learner: the right arrow shows more of your courses in progress.*
 

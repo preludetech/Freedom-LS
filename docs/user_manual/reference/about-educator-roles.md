@@ -39,6 +39,9 @@ that:
 A person with several roles gets everything each role allows. A role with nothing after it in
 the tables below gives no access to learners.
 
+No role lets a person create an organisation. Only a superuser can, from the organisation
+switcher.
+
 The roles below are the standard ones every site starts with. Your site can also have custom
 roles of its own, and can change what a standard role allows. A custom role appears in lists
 such as **Offered educator roles** but not on this page. See

@@ -93,7 +93,7 @@ it. Your educators can see each attempt you make.
 4. If you didn't pass, the result page reads **Quiz not passed**. Below it, read your attempts
    used and left, and when you can try again. The time left counts down while you watch.
 
-   ![Result page reading Attempts: 1 of 3 used, 2 left, and You can try again at 19:30 (in 55 s), outlined.](../images/learner-retake-a-quiz-04.png)
+   ![Result page reading Attempts: 1 of 3 used, 2 left, and You can try again at 8 Dec 2026, 07:44 (in 47 s), outlined.](../images/learner-retake-a-quiz-04.png)
 
    *As Learner: the result page says when your next attempt opens.*
 
