@@ -29,7 +29,7 @@ source_files:
   - freedom_ls/base/templatetags/time_tags.py
   - freedom_ls/form_engine/templates/form_engine/partials/form_facts.html
   - freedom_ls/form_engine/templates/form_engine/question.html
-captured: a459e9e15
+captured: 03ce0df93
 ---
 
 # How to retake a quiz
@@ -82,7 +82,7 @@ it. Your educators can see each attempt you make.
 3. On each page, answer the questions, then select **Next**. On the last page, select **Next**,
    then **Submit**.
 
-   ![First quiz page with an answer chosen for question 1 and the Next button outlined.](../images/learner-retake-a-quiz-03.png)
+   ![The first quiz page with answers chosen for questions 2 and 3 and the Next button outlined.](../images/learner-retake-a-quiz-03.png)
 
    *As Learner: Next saves the page and moves on.*
 
@@ -91,7 +91,7 @@ it. Your educators can see each attempt you make.
 4. If you didn't pass, the result page reads **Quiz not passed**. Below it, read your attempts
    used and left, and when you can try again. The time left counts down while you watch.
 
-   ![Result page reading Attempts: 1 of 3 used, 2 left, and You can try again at 17:03 (in 52 s), outlined.](../images/learner-retake-a-quiz-04.png)
+   ![Result page reading Attempts: 1 of 3 used, 2 left, and You can try again at 20:44 (in 48 s), outlined.](../images/learner-retake-a-quiz-04.png)
 
    *As Learner: the result page says when your next attempt opens.*
 
