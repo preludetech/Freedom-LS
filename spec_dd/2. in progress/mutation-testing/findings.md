@@ -226,3 +226,164 @@ The 8-child runs were 3.5 to 4.3 times faster than one child, but their timeouts
 numbers unusable until the cause is found. The go bar's "full run at 8 children" condition is
 read against the one-child time of 4:15:45, which is inside 8 hours, and is a one-child measure.
 Mutant generation takes about 4 minutes on every cold start.
+
+## Question 3: what a run costs, in full and incrementally
+
+A full form_engine run takes 4 hours 10 minutes 54 seconds at one child (`first_full_run.txt`). A
+re-run with nothing changed takes 1 minute 12 seconds (`no_change.txt`), and a re-run after
+changing one function takes 2 minutes 12 seconds (`one_function_change.txt`). Both re-runs depend
+on scoping mutation to form_engine in config. Without that, a re-run is not incremental.
+
+### Two corrections to the plan's assumptions
+
+1. **A mutant argument forces a re-run.** In mutmut 3.10.0, `_run` skips a mutant that already has
+   a verdict only when no mutant name was given
+   (`if not mutant_names and result is not None: continue`). Any name on the command line,
+   including a glob such as `"freedom_ls.form_engine*"`, re-tests every mutant it matches.
+   Re-running with that argument re-tests all 2,962 mutants (about 4 hours) whatever the cache
+   holds. The earlier runs used the glob and were correct as cold runs. Incremental runs must be
+   started with no argument.
+2. **Without scoping, a no-argument run tests other apps.** Before scoping, `mutants/` held 81,851
+   mutants outside form_engine with no verdict. 2,641 of them have tests, because form_engine
+   tests reach functions in other apps. A plain `mutmut run` would have tested those too.
+
+The fix is `only_mutate = ["freedom_ls/form_engine/*"]` in `[tool.mutmut]`. `do_not_mutate` could
+not do it: it is matched with `fnmatch`, where `*` also matches `/` and there is no negation, so
+it would need one pattern per other app and would break when an app is added. mutmut combines
+`only_mutate` with the `do_not_mutate` entries ("included and not ignored"). After generation only
+form_engine had mutants (31 files mutated, 1,719 ignored, 2,962 mutants), and generation took
+7.4 s instead of 243.5 s (`first_full_run.txt`, `stats.txt`).
+
+### Cost table
+
+All runs use `nice -n 19 ionice -c3 uv run mutmut run --max-children 1` with no mutant argument,
+except the 16-child row, which ran without `nice` or `ionice`. CPU is user plus system from
+`/usr/bin/time -v`.
+
+| Phase | Run file | Children | Wall time | CPU | Load at start | Load at end | Mutants tested |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Stats phase (243.5 s of it generation) | `stats.txt` | 1 | 5:41.70 | 317.96 s + 7.97 s | 3.30 4.04 4.35 | 2.57 3.12 3.85 | 1 |
+| First full run, cold | `first_full_run.txt` | 1 | 4:10:54 | 561.37 s + 143.35 s | 1.46 1.26 1.18 | 5.87 5.53 6.03 | 2,962 |
+| No change | `no_change.txt` | 1 | 1:11.53 | 54.64 s + 4.27 s | 5.57 5.48 6.00 | 5.09 5.41 5.94 | 0 |
+| One function changed | `one_function_change.txt` | 1 | 2:11.80 | 55.75 s + 4.62 s | 6.29 5.65 6.02 | 6.96 6.09 6.13 | 12 |
+| 16 children, cold | `sixteen_children.txt` | 16 | 7:48.93 | 685.41 s + 143.28 s | 5.67 3.71 4.02 | 3.04 5.45 4.97 | 2,962 |
+
+- **Stats phase.** `stats.txt` comes from an earlier cold start, with generation done before the
+  `only_mutate` scoping. The new full run's output does not separate the stats phase. mutmut's
+  own CPU figure for stats collection is 43.4 s over 2,824 tests (`stats_time` in
+  `mutants/mutmut-stats.json`, recorded in `tests_per_mutant.txt`).
+- **Reproducibility.** The scoped first full run reproduced the unscoped `one_child.txt` run
+  exactly: `verdict_diff.py one_child.txt first_full_run.txt` reports 0 of 2,962 differ (2,928
+  killed, 14 survived, 20 no tests).
+- **Incremental re-runs.** Both print "Warning: 1 dependency file(s) changed since the last full
+  run: pyproject.toml". mutmut keeps cached results in that case by default, so the warning did
+  not change what was re-tested. The one-function change renamed a local (`forbidden` to
+  `disallowed`) in `is_quiz_answer_correct`. The run re-tested that function's 12 mutants and
+  the counts stayed the same. `scoring.py` was restored with `git checkout`.
+- **Fixed cost of a re-run.** Generation takes under 1 s on an unchanged tree. mutmut then lists
+  all tests and runs the clean tests, about a minute of fixed cost. The changed function's
+  mutants add about a minute.
+- **Wall time depends on load.** Other work kept the load between 1.2 and 7 during every phase.
+  The first full run used 704.7 s of CPU over 15,054 s of wall time, 4% of one core under `nice`.
+  It was waiting on other work on the machine, not on its own CPU.
+
+### Sixteen children against one and eight
+
+- The machine never got quiet. The run waited the full 2 hours (08:40 to 10:40) without the load
+  going under 2 on all three figures, and started at 5.67 3.71 4.02. Treat it as a caveat run.
+- It finished in 7:48.93, 32 times faster than one child, at 8.81 mutations per second against
+  0.20. It ran without `nice` or `ionice` and the one-child run with them, so part of the gap is
+  priority.
+- It gave 2,775 killed, 153 timeout, 14 survived, 20 no tests. All 153 differences from the
+  one-child run are "killed" to "timeout" (`verdict_diff.py first_full_run.txt
+  sixteen_children.txt`): 53 in `phone_numbers`, 45 in `models`, 17 in `paging`, 12 in
+  `typed_answers`, 9 in `declarations`, 6 in `queries`, 3 in `conditions`, 2 in `sitting_locks`.
+  No survivor or no-tests verdict changed.
+- The 8-child runs under `nice` gave 372 to 482 timeouts. The 16-child run without `nice` gave
+  153. That fits CPU priority being part of the cause, but the runs differ in other ways too, so
+  it is not proof.
+- The 153 timed-out mutants were then re-run at one child, so `mutants/` again matches
+  `first_full_run.txt`. That restore run was not measured.
+
+### Tests per mutant
+
+From `mutants/mutmut-stats.json` after the first full run (`tests_per_mutant.txt`). Selection is
+per function, so every mutant of a function gets the same tests.
+
+| Module | Mutants | Killed | Survived | No tests | Median tests | p95 tests | Max tests | Selected-test seconds |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| `scoring` | 20 | 20 | 0 | 0 | 56 | 56 | 56 | 11 |
+| `conditions` | 397 | 397 | 0 | 0 | 111 | 301 | 301 | 1,024 |
+| `served_paper` | 145 | 145 | 0 | 0 | 176 | 1,433 | 1,433 | 509 |
+| `paging` | 151 | 151 | 0 | 0 | 18 | 35 | 39 | 28 |
+| `page_flow` | 160 | 141 | 0 | 19 | 12 | 29 | 29 | 17 |
+| other modules | 2,089 | 2,074 | 14 | 1 | 27 | 193 | 724 | 1,460 |
+| all form_engine | 2,962 | 2,928 | 14 | 20 | 28 | 268 | 1,433 | 3,049 |
+
+Over the 2,942 mutants that have tests, the median is 28 and the p95 272.
+
+Time per mutant barely follows test count. From the per-mutant durations of the one-child run
+(read from the `.meta` files before the 16-child run replaced them):
+
+| Module | Mutants timed | Seconds | Share of mutant time |
+| --- | --- | --- | --- |
+| `scoring` | 20 | 104 | 0.7% |
+| `conditions` | 397 | 2,089 | 14.0% |
+| `served_paper` | 145 | 780 | 5.2% |
+| `paging` | 151 | 778 | 5.2% |
+| `page_flow` | 141 | 725 | 4.9% |
+| other modules | 2,088 | 10,444 | 70.0% |
+| total | 2,942 | 14,921 | 100% |
+
+The median mutant takes 5.17 s whether it selects 3 tests or 1,433, so about 5 s per mutant is a
+fixed cost rather than test time.
+
+### Test-database setup
+
+One `test_scoring.py` test in this worktree, `pytest -n0 --no-cov`, load about 6:
+
+- `--create-db`: 16.24 s setup, 18.55 s wall.
+- `--reuse-db`: 15.62 s setup, 17.74 s wall.
+
+Setup is about 16 s either way. mutmut pays it in its stats run and its clean-test run. It does
+not explain the 5 s per mutant, because mutants run in forked children of a process that has
+already set up the database.
+
+### The shuffle parametrisation
+
+`shuffle_with_locks` has 16 mutants, each selecting 1,433 tests: the 1,400
+`test_shuffle_with_locks_keeps_locked_items_at_their_index` cases plus 33 others. A mutant stops
+at the first failing test, so it does not run them all. The 16 mutants took 5.55 to 5.76 s each,
+90.4 s in total, 0.61% of the 14,921 s of mutant time. The 1,400 cases cost almost nothing here.
+
+### Effect on other worktrees
+
+From `other_worktree.txt`, run in `move-generic-plugins-to-control-plane` with
+`.claude/ds/scripts/run_tests.sh uv run pytest -n auto --no-cov freedom_ls/form_engine/tests/test_scoring.py`
+(47 tests, all passing):
+
+| mutmut state | Wall time | CPU | Load at start |
+| --- | --- | --- | --- |
+| not running | 23.75 s | 26.29 s + 0.98 s | 4.00 5.36 5.87 |
+| one child, nice and ionice, listing tests | 23.99 s | 25.79 s + 0.98 s | 2.74 4.47 5.48 |
+| one child, nice and ionice, testing mutants | 24.68 s | 26.87 s + 0.94 s | 3.07 3.32 4.51 |
+
+A capped one-child run slowed the other worktree's test file by 0.93 s (3.9%), within the noise
+of the load already on the machine. The mutmut run used for this was stopped after the third test
+run and is not a measured phase.
+
+### Unreleased line-level test selection
+
+mutmut's repository and changelog were not checked. In the installed 3.10.0,
+`mutate_only_covered_lines` stops mutating lines no test executes (the 19 `render_form_page`
+mutants with no tests would go), but test selection stays per function. Since time per mutant is
+mostly a fixed 5 s, line-level test selection would probably change the full-run time little.
+That is an estimate from the figures above, not a measurement.
+
+### Cost summary
+
+- A full form_engine run at one child costs about 4 hours 11 minutes, inside the go bar, but its
+  wall time depends on machine load.
+- A re-run with nothing changed costs about 1 minute, and with one function changed about 2
+  minutes, provided mutation is scoped with `only_mutate` and the run has no mutant argument.
+- 16 children are far faster (7:49) but give 153 timeouts that one child does not.
