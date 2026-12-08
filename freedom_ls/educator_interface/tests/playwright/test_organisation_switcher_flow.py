@@ -114,10 +114,9 @@ def test_a_superuser_creates_an_organisation_from_the_switcher(
         page.keyboard.press("Escape")
         expect(modal).to_be_hidden()
         if viewport["width"] >= _DOCKED_MIN_WIDTH:
-            # FLS's dropdown menu is not the framework's, so the framework
-            # cannot find the menu's button to return focus to; all that holds
-            # is that focus has left the closed dialog.
-            expect(modal.locator(":focus")).to_have_count(0)
+            expect(
+                page.get_by_role("button", name="Switch organisation")
+            ).to_be_focused()
         else:
             expect(
                 page.get_by_role("button", name="Open navigation panel")
