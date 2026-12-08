@@ -32,7 +32,7 @@ class TestOrganisationCreateForm:
 
         assert form.save().slug == "acme-academy-2"
 
-    def test_a_duplicate_name_is_an_error_on_name_and_saves_nothing(
+    def test_a_duplicate_name_is_an_error_on_name(
         self, mock_site_context: Site
     ) -> None:
         OrganisationFactory(name="Acme Academy")
@@ -41,6 +41,15 @@ class TestOrganisationCreateForm:
         assert not form.is_valid()
 
         assert list(form.errors) == ["name"]
+
+    def test_a_duplicate_name_creates_no_second_organisation(
+        self, mock_site_context: Site
+    ) -> None:
+        OrganisationFactory(name="Acme Academy")
+        form = OrganisationCreateForm({"name": "Acme Academy"})
+
+        form.is_valid()
+
         assert Organisation.objects.filter(name="Acme Academy").count() == 1
 
     def test_the_organisation_is_saved_on_the_current_site(

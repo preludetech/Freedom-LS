@@ -1147,7 +1147,7 @@ class TestCreateOrganisationInTheSwitcher:
             "hx-get"
         ) == reverse("educator_interface:scope_create")
 
-    def test_an_organisation_admin_is_offered_no_create_item_and_no_separator(
+    def test_an_organisation_admin_is_offered_no_create_item(
         self, logged_in_client: Callable[[AbstractBaseUser], Client]
     ) -> None:
         organisation_a, _organisation_b, _cohort_a, educator = (
@@ -1159,6 +1159,18 @@ class TestCreateOrganisationInTheSwitcher:
 
         document = lxml.html.fromstring(_switcher(response))
         assert document.cssselect("[role='menuitem']") == []
+
+    def test_an_organisation_admin_is_offered_no_separator(
+        self, logged_in_client: Callable[[AbstractBaseUser], Client]
+    ) -> None:
+        organisation_a, _organisation_b, _cohort_a, educator = (
+            _two_organisation_educator()
+        )
+        client = logged_in_client(educator)
+
+        response = client.get(_interface_url(organisation_a.slug, "cohorts"))
+
+        document = lxml.html.fromstring(_switcher(response))
         assert document.cssselect("[role='separator']") == []
 
 
@@ -1167,7 +1179,7 @@ class TestCreateOrganisationInTheSwitcher:
 class TestScopeCreate:
     url_name = "educator_interface:scope_create"
 
-    def test_an_organisation_admin_is_refused_a_get_and_a_post(
+    def test_an_organisation_admin_is_refused_a_get(
         self, logged_in_client: Callable[[AbstractBaseUser], Client]
     ) -> None:
         organisation = OrganisationFactory()
@@ -1175,11 +1187,21 @@ class TestScopeCreate:
         assign_object_role(user, organisation, "organisation_admin")
         client = logged_in_client(user)
 
-        get_response = client.get(reverse(self.url_name))
-        post_response = client.post(reverse(self.url_name), {"name": "Sneaky"})
+        response = client.get(reverse(self.url_name))
 
-        assert get_response.status_code == 403
-        assert post_response.status_code == 403
+        assert response.status_code == 403
+
+    def test_an_organisation_admin_is_refused_a_post(
+        self, logged_in_client: Callable[[AbstractBaseUser], Client]
+    ) -> None:
+        organisation = OrganisationFactory()
+        user = UserFactory(staff=True)
+        assign_object_role(user, organisation, "organisation_admin")
+        client = logged_in_client(user)
+
+        response = client.post(reverse(self.url_name), {"name": "Sneaky"})
+
+        assert response.status_code == 403
         assert not Organisation.objects.filter(name="Sneaky").exists()
 
     def test_an_anonymous_request_is_sent_to_login(self) -> None:
@@ -1199,7 +1221,18 @@ class TestScopeCreate:
         assert response.status_code == 200
         assert 'name="name"' in response.content.decode()
 
-    def test_a_valid_post_creates_the_organisation_and_navigates_into_it(
+    def test_a_valid_post_creates_the_organisation(
+        self, logged_in_client: Callable[[AbstractBaseUser], Client]
+    ) -> None:
+        OrganisationFactory()
+        client = logged_in_client(UserFactory(superuser=True))
+
+        response = client.post(reverse(self.url_name), {"name": "Brand New"})
+
+        assert response.status_code == 204
+        assert Organisation.objects.filter(name="Brand New").count() == 1
+
+    def test_a_valid_post_navigates_into_the_new_organisation(
         self, logged_in_client: Callable[[AbstractBaseUser], Client]
     ) -> None:
         OrganisationFactory()
@@ -1208,7 +1241,6 @@ class TestScopeCreate:
         response = client.post(reverse(self.url_name), {"name": "Brand New"})
 
         organisation = Organisation.objects.get(name="Brand New")
-        assert response.status_code == 204
         assert json.loads(response["HX-Location"]) == {
             "path": _interface_url(organisation.slug, "dashboard"),
             "target": "#main-content",
@@ -1242,7 +1274,7 @@ def _no_organisations(mock_site_context: Site) -> None:
 @pytest.mark.django_db
 @pytest.mark.usefixtures("_no_organisations")
 class TestLandingWithNoOrganisations:
-    def test_a_superuser_sees_the_landing_with_a_create_button_and_no_switcher(
+    def test_a_superuser_sees_the_landing_with_a_create_button(
         self, logged_in_client: Callable[[AbstractBaseUser], Client]
     ) -> None:
         client = logged_in_client(UserFactory(superuser=True))
@@ -1254,6 +1286,15 @@ class TestLandingWithNoOrganisations:
         headings = [h.text_content().strip() for h in document.cssselect("h1")]
         assert "No organisations yet" in headings
         assert "Create organisation" in document.text_content()
+
+    def test_a_superuser_sees_no_switcher_on_the_landing(
+        self, logged_in_client: Callable[[AbstractBaseUser], Client]
+    ) -> None:
+        client = logged_in_client(UserFactory(superuser=True))
+
+        response = client.get(reverse("educator_interface:root"))
+
+        document = lxml.html.fromstring(response.content)
         assert document.cssselect("#scope-switcher") == []
 
     def test_a_staff_user_gets_a_404(
