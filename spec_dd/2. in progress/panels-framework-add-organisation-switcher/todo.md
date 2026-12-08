@@ -25,7 +25,7 @@ Checklist for taking this spec from idea to merged PR. Commands tick their own i
 - [x] (cmd) Code review: set the upgrade notes' `django-panel-framework` pin to the `pyproject.toml` pin
 - [x] (cmd) Code review: add the missing type hints to the new qa_helpers and organisation switcher Playwright tests
 - [x] (cmd) Code review: fold `_ensure_superuser` into `_ensure_user`
-- [ ] (cmd) Code review: in the paired package worktree, make `resolve_scope` authorise with one query and load `panel_accessible_scopes` only when read, then `/xpkg:sync_pin`
+- [x] (cmd) Code review: in the paired package worktree, make `resolve_scope` authorise with one query and load `panel_accessible_scopes` only when read, then `/xpkg:sync_pin`
 - [x] (user) Decide where focus goes when the create dialog opened from the switcher closes below 1024px: it now lands on the "Open navigation panel" button, because the navigation sheet has already closed and hidden the switcher, while the spec says it returns to the switcher trigger. Accept it (and update the spec), or ask for the sheet to reopen on close so focus can reach the trigger
 
 ## 4. Documentation and pull request
