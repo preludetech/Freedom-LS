@@ -1,0 +1,104 @@
+- generic [active] [ref=f18e1]:
+  - banner [ref=f18e2]:
+    - link [ref=f18e3] [cursor=pointer]:
+      - /url: /
+      - img "FirstClass" [ref=f18e4]
+      - heading "FirstClass" [level=1] [ref=f18e5]
+    - navigation [ref=f18e6]:
+      - generic [ref=f18e7]:
+        - generic [ref=f18e8]:
+          - button "Notifications, 2 new" [ref=f18e9]
+          - status:
+            - generic [ref=f18e13]: Notifications, 2 new
+            - generic [aria-hidden] [ref=f18e14]: "2"
+        - button "Open user menu for demodev_s1" [ref=f18e16] [cursor=pointer]:
+          - generic [ref=f18e17]:
+            - generic [ref=f18e18]: Open user menu for demodev_s1
+            - generic [aria-hidden] [ref=f18e19]: DE
+  - generic:
+    - status
+    - alert
+  - main [ref=f18e20]:
+    - generic [ref=f18e22]:
+      - dialog "Course outline" [ref=f18e23]:
+        - generic [ref=f18e26]:
+          - generic [ref=f18e27]:
+            - paragraph [ref=f18e28]: Course outline
+            - paragraph [ref=f18e29]: Functionality Demo - Course Parts
+            - generic [ref=f18e31]:
+              - progressbar "Progress for Functionality Demo - Course Parts" [ref=f18e32]: 0%
+              - generic [ref=f18e33]: 0% complete
+            - generic [ref=f18e39]:
+              - generic [ref=f18e40]: Missed deadline
+              - generic [ref=f18e41]: Welcome
+              - time [ref=f18e44]: 1 Feb 2024, 01:59
+          - navigation "Course outline" [ref=f18e45]:
+            - list [ref=f18e46]:
+              - listitem [ref=f18e47]:
+                - button "1. Not started Getting Started" [expanded] [ref=f18e48] [cursor=pointer]:
+                  - generic [ref=f18e49]:
+                    - generic [ref=f18e50]: "1."
+                    - generic [ref=f18e51]: Not started
+                    - generic [ref=f18e55]: Getting Started
+                - list [ref=f18e61]:
+                  - listitem [ref=f18e62]:
+                    - generic [ref=f18e63]:
+                      - generic [ref=f18e64]: "1.1"
+                      - generic [ref=f18e65]: Not started
+                      - generic [ref=f18e69]: Welcome
+                      - generic [ref=f18e71]:
+                        - generic [ref=f18e75]: Missed deadline
+                        - time [ref=f18e77]: 1 Feb 2024
+                  - listitem [ref=f18e78]:
+                    - generic [ref=f18e79]:
+                      - generic [ref=f18e80]: "1.2"
+                      - generic [ref=f18e81]: Locked
+                      - generic [ref=f18e85]: What to Expect
+                      - generic [ref=f18e87]:
+                        - generic [ref=f18e91]: Deadline
+                        - time [ref=f18e93]: 16 Dec
+              - listitem [ref=f18e94]:
+                - button "2. Locked Core Concepts" [ref=f18e95] [cursor=pointer]:
+                  - generic [ref=f18e96]:
+                    - generic [ref=f18e97]: "2."
+                    - generic [ref=f18e98]: Locked
+                    - generic [ref=f18e102]: Core Concepts
+              - listitem [ref=f18e108]:
+                - button "3. Locked Wrapping Up" [ref=f18e109] [cursor=pointer]:
+                  - generic [ref=f18e110]:
+                    - generic [ref=f18e111]: "3."
+                    - generic [ref=f18e112]: Locked
+                    - generic [ref=f18e116]: Wrapping Up
+      - generic [ref=f18e122]:
+        - generic [ref=f18e124]:
+          - navigation "Breadcrumb" [ref=f18e127]:
+            - list [ref=f18e128]:
+              - listitem [ref=f18e129]:
+                - link "Functionality Demo - Course Parts" [ref=f18e130] [cursor=pointer]:
+                  - /url: /courses/functionality-demo-course-parts/detail/
+              - listitem [ref=f18e131]:
+                - generic [aria-hidden] [ref=f18e132]: ">"
+                - link "Getting Started" [ref=f18e133] [cursor=pointer]:
+                  - /url: /courses/functionality-demo-course-parts/1/
+              - listitem [ref=f18e134]:
+                - generic [aria-hidden] [ref=f18e135]: ">"
+                - generic "Welcome" [ref=f18e136]
+          - paragraph [ref=f18e138]:
+            - text: Missed deadline
+            - time [ref=f18e144]: 1 Feb 2024, 01:59
+          - heading "Welcome" [level=1] [ref=f18e147]
+        - generic [ref=f18e149]:
+          - generic [ref=f18e150]:
+            - paragraph [ref=f18e151]: "Welcome to the Course Parts demo course. This topic is inside Part 1: \"Getting Started\"."
+            - paragraph [ref=f18e152]: This course demonstrates how content can be organised into parts, which act as chapters or modules within a course. Each part groups related topics and forms together.
+          - button "Next" [ref=f18e155] [cursor=pointer]
+  - contentinfo [ref=f18e159]:
+    - generic [ref=f18e160]:
+      - paragraph [ref=f18e161]: © 2026 FirstClass
+      - navigation "Legal" [ref=f18e162]:
+        - link "Terms and Conditions" [ref=f18e163] [cursor=pointer]:
+          - /url: /accounts/legal/terms/
+        - link "Privacy Policy" [ref=f18e164] [cursor=pointer]:
+          - /url: /accounts/legal/privacy/
+  - generic [ref=f18e165] [cursor=pointer]: improve-user-docs-plugin
+  - generic "Show toolbar" [ref=f18e167]: DJDT

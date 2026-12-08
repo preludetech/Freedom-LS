@@ -1,0 +1,91 @@
+- generic [active] [ref=f3e1]:
+  - banner [ref=f3e2]:
+    - link [ref=f3e3] [cursor=pointer]:
+      - /url: /
+      - img "FirstClass" [ref=f3e4]
+      - heading "FirstClass" [level=1] [ref=f3e5]
+    - navigation [ref=f3e6]:
+      - generic [ref=f3e7]:
+        - generic [ref=f3e8]:
+          - button "Messages" [ref=f3e9]
+          - status:
+            - generic [ref=f3e13]: Messages
+        - generic [ref=f3e14]:
+          - button "Notifications, none new" [ref=f3e15]
+          - status:
+            - generic [ref=f3e19]: Notifications, none new
+        - button "Open user menu for Eve Educator" [ref=f3e21] [cursor=pointer]:
+          - generic [ref=f3e22]:
+            - generic [ref=f3e23]: Open user menu for Eve Educator
+            - generic [aria-hidden] [ref=f3e24]: EE
+  - generic:
+    - status
+    - alert
+  - main [ref=f3e25]:
+    - generic [ref=f3e27]:
+      - dialog "Navigation" [ref=f3e28]:
+        - generic [ref=f3e30]:
+          - generic [ref=f3e31]:
+            - paragraph [ref=f3e32]: Organisation
+            - generic [ref=f3e33]:
+              - generic [aria-hidden] [ref=f3e34]: "N"
+              - generic "Northside" [ref=f3e35]
+          - navigation "Sections" [ref=f3e36]:
+            - heading "Teaching" [level=2] [ref=f3e37]
+            - list [ref=f3e38]:
+              - listitem [ref=f3e39]:
+                - link "Dashboard" [ref=f3e40] [cursor=pointer]:
+                  - /url: /educator/organisations/northside/dashboard
+              - listitem [ref=f3e45]:
+                - link "Cohorts" [ref=f3e46] [cursor=pointer]:
+                  - /url: /educator/organisations/northside/cohorts
+              - listitem [ref=f3e51]:
+                - link "Learners" [ref=f3e52] [cursor=pointer]:
+                  - /url: /educator/organisations/northside/learners
+              - listitem [ref=f3e57]:
+                - link "Courses" [ref=f3e58] [cursor=pointer]:
+                  - /url: /educator/organisations/northside/courses
+          - generic [ref=f3e63]:
+            - generic [ref=f3e65]:
+              - generic [aria-hidden] [ref=f3e66]: EE
+              - generic [ref=f3e67]:
+                - generic [ref=f3e68]: Eve Educator
+                - generic [ref=f3e69]: edu@qa.test
+            - link "Account settings" [ref=f3e70] [cursor=pointer]:
+              - /url: /accounts/profile/
+      - generic [ref=f3e76]:
+        - heading "Dashboard" [level=1] [ref=f3e82]
+        - generic [ref=f3e86]:
+          - generic [ref=f3e87]:
+            - link "3 learners" [ref=f3e88] [cursor=pointer]:
+              - /url: /educator/organisations/northside/learners
+              - generic [ref=f3e89]:
+                - term [ref=f3e90]: Learners
+                - definition [ref=f3e91]: "3"
+                - definition [ref=f3e92]: Across 1 cohort
+            - link "1 cohort" [ref=f3e93] [cursor=pointer]:
+              - /url: /educator/organisations/northside/cohorts
+              - generic [ref=f3e94]:
+                - term [ref=f3e95]: Cohorts
+                - definition [ref=f3e96]: "1"
+            - generic [ref=f3e97]:
+              - term [ref=f3e98]: Average progress
+              - definition [ref=f3e99]
+            - generic [ref=f3e102]:
+              - term [ref=f3e103]: Learners needing attention
+              - definition [ref=f3e104]
+          - generic [ref=f3e108]:
+            - region [ref=f3e109]:
+              - heading "Needs attention" [level=2] [ref=f3e112]
+            - region [ref=f3e120]:
+              - heading "Cohort progress" [level=2] [ref=f3e123]
+  - contentinfo [ref=f3e133]:
+    - generic [ref=f3e134]:
+      - paragraph [ref=f3e135]: © 2026 FirstClass
+      - navigation "Legal" [ref=f3e136]:
+        - link "Terms and Conditions" [ref=f3e137] [cursor=pointer]:
+          - /url: /accounts/legal/terms/
+        - link "Privacy Policy" [ref=f3e138] [cursor=pointer]:
+          - /url: /accounts/legal/privacy/
+  - generic [ref=f3e139] [cursor=pointer]: improve-user-docs-plugin
+  - generic "Show toolbar" [ref=f3e141]: DJDT

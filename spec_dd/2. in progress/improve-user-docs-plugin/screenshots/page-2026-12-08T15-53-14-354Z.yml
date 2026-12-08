@@ -1,0 +1,138 @@
+- generic [ref=f13e1]:
+  - banner [ref=f13e2]:
+    - link [ref=f13e3] [cursor=pointer]:
+      - /url: /
+      - img "FirstClass" [ref=f13e4]
+      - heading "FirstClass" [level=1] [ref=f13e5]
+    - navigation [ref=f13e6]:
+      - generic [ref=f13e7]:
+        - generic [ref=f13e8]:
+          - button "Messages, none unread" [ref=f13e9]
+          - status:
+            - generic [ref=f13e13]: Messages, none unread
+        - generic [ref=f13e14]:
+          - button "Notifications, none new" [ref=f13e15]
+          - status:
+            - generic [ref=f13e19]: Notifications, none new
+        - button "Open user menu for Nolan Nonholder" [ref=f13e21] [cursor=pointer]:
+          - generic [ref=f13e22]:
+            - generic [ref=f13e23]: Open user menu for Nolan Nonholder
+            - generic [aria-hidden] [ref=f13e24]: NN
+  - generic:
+    - status
+    - alert
+  - main [ref=f13e25]:
+    - generic [ref=f13e27]:
+      - dialog "Navigation" [ref=f13e28]:
+        - generic [ref=f13e30]:
+          - generic [ref=f13e372]:
+            - paragraph [ref=f13e373]: Organisation
+            - generic [ref=f13e374]:
+              - generic [aria-hidden] [ref=f13e375]: D
+              - generic "DemoDev" [ref=f13e376]
+          - navigation "Sections" [ref=f13e377]:
+            - heading "Teaching" [level=2] [ref=f13e378]
+            - list [ref=f13e379]:
+              - listitem [ref=f13e380]:
+                - link "Dashboard" [ref=f13e381] [cursor=pointer]:
+                  - /url: /educator/organisations/demodev/dashboard
+              - listitem [ref=f13e386]:
+                - link "Cohorts" [ref=f13e387] [cursor=pointer]:
+                  - /url: /educator/organisations/demodev/cohorts
+              - listitem [ref=f13e392]:
+                - link "Learners" [ref=f13e393] [cursor=pointer]:
+                  - /url: /educator/organisations/demodev/learners
+              - listitem [ref=f13e398]:
+                - link "Courses" [ref=f13e399] [cursor=pointer]:
+                  - /url: /educator/organisations/demodev/courses
+            - heading "Administration" [level=2] [ref=f13e404]
+            - list [ref=f13e405]:
+              - listitem [ref=f13e406]:
+                - link "Staff" [ref=f13e407] [cursor=pointer]:
+                  - /url: /educator/organisations/demodev/staff
+              - listitem [ref=f13e412]:
+                - link "Audit log" [ref=f13e413] [cursor=pointer]:
+                  - /url: /educator/organisations/demodev/audit-log
+          - generic [ref=f13e77]:
+            - generic [ref=f13e79]:
+              - generic [aria-hidden] [ref=f13e80]: NN
+              - generic [ref=f13e81]:
+                - generic [ref=f13e82]: Nolan Nonholder
+                - generic [ref=f13e83]: qa.nonholder@qa.test
+            - link "Account settings" [ref=f13e84] [cursor=pointer]:
+              - /url: /accounts/profile/
+      - generic [ref=f13e89]:
+        - navigation "Back" [ref=f13e419]:
+          - link "Cohorts" [ref=f13e420] [cursor=pointer]:
+            - /url: /educator/organisations/demodev/cohorts
+        - generic [active] [ref=f13e424]:
+          - generic [ref=f13e426]:
+            - heading "QA Report Cohort" [level=1] [ref=f13e431]
+            - navigation "Cohort sections" [ref=f13e432]:
+              - list [ref=f13e433]:
+                - listitem [ref=f13e434]:
+                  - link "Overview" [ref=f13e435] [cursor=pointer]:
+                    - /url: /educator/organisations/demodev/cohorts/15c8542e-66b6-437e-b802-56296e769afa/__tabs/overview
+                - listitem [ref=f13e436]:
+                  - link "Learners 6" [ref=f13e437] [cursor=pointer]:
+                    - /url: /educator/organisations/demodev/cohorts/15c8542e-66b6-437e-b802-56296e769afa/__tabs/learners
+                    - text: Learners
+                    - generic [ref=f13e438]: "6"
+                - listitem [ref=f13e439]:
+                  - link "Courses 1" [ref=f13e440] [cursor=pointer]:
+                    - /url: /educator/organisations/demodev/cohorts/15c8542e-66b6-437e-b802-56296e769afa/__tabs/courses
+                    - text: Courses
+                    - generic [ref=f13e441]: "1"
+                - listitem [ref=f13e442]:
+                  - link "Report" [ref=f13e443] [cursor=pointer]:
+                    - /url: /educator/organisations/demodev/cohorts/15c8542e-66b6-437e-b802-56296e769afa/__tabs/report
+                - listitem [ref=f13e444]:
+                  - link "Settings" [ref=f13e445] [cursor=pointer]:
+                    - /url: /educator/organisations/demodev/cohorts/15c8542e-66b6-437e-b802-56296e769afa/__tabs/settings
+                - listitem [ref=f13e446]:
+                  - link "History" [ref=f13e447] [cursor=pointer]:
+                    - /url: /educator/organisations/demodev/cohorts/15c8542e-66b6-437e-b802-56296e769afa/__tabs/history
+          - generic [ref=f13e451]:
+            - generic [ref=f13e453]:
+              - heading "Details" [level=2] [ref=f13e456]
+              - generic [ref=f13e458]:
+                - generic [ref=f13e459]:
+                  - term [ref=f13e460]: Name
+                  - definition [ref=f13e461]: QA Report Cohort
+                - generic [ref=f13e462]:
+                  - term [ref=f13e463]: Status
+                  - definition [ref=f13e464]:
+                    - generic [ref=f13e465]: Active
+                - generic [ref=f13e466]:
+                  - term [ref=f13e467]: Created
+                  - definition [ref=f13e468]:
+                    - time [ref=f13e469]: 8 Dec 2026
+                - generic [ref=f13e470]:
+                  - term [ref=f13e471]: Learners
+                  - definition [ref=f13e472]: "6"
+                - generic [ref=f13e473]:
+                  - term [ref=f13e474]: Courses
+                  - definition [ref=f13e475]: "1"
+            - generic [ref=f13e477]:
+              - heading "Course completion" [level=2] [ref=f13e480]
+              - list [ref=f13e482]:
+                - listitem [ref=f13e483]:
+                  - generic [ref=f13e484]:
+                    - text: QA Preview Course
+                    - paragraph [ref=f13e485]: 1 of 6 completed
+                  - generic [ref=f13e488]:
+                    - progressbar "QA Preview Course completion" [ref=f13e489]: 16%
+                    - generic [ref=f13e490]: 16%
+            - generic [ref=f13e492]:
+              - heading "Needs attention" [level=2] [ref=f13e495]
+              - paragraph [ref=f13e499]: Nobody needs attention right now.
+  - contentinfo [ref=f13e363]:
+    - generic [ref=f13e364]:
+      - paragraph [ref=f13e365]: © 2026 FirstClass
+      - navigation "Legal" [ref=f13e366]:
+        - link "Terms and Conditions" [ref=f13e367] [cursor=pointer]:
+          - /url: /accounts/legal/terms/
+        - link "Privacy Policy" [ref=f13e368] [cursor=pointer]:
+          - /url: /accounts/legal/privacy/
+  - generic [ref=f13e369] [cursor=pointer]: improve-user-docs-plugin
+  - generic "Show toolbar" [ref=f13e371]: DJDT

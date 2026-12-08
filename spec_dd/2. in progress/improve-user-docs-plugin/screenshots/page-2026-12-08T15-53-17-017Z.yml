@@ -1,0 +1,280 @@
+- generic [ref=f13e1]:
+  - banner [ref=f13e2]:
+    - link [ref=f13e3] [cursor=pointer]:
+      - /url: /
+      - img "FirstClass" [ref=f13e4]
+      - heading "FirstClass" [level=1] [ref=f13e5]
+    - navigation [ref=f13e6]:
+      - generic [ref=f13e7]:
+        - generic [ref=f13e8]:
+          - button "Messages, none unread" [ref=f13e9]
+          - status:
+            - generic [ref=f13e13]: Messages, none unread
+        - generic [ref=f13e14]:
+          - button "Notifications, none new" [ref=f13e15]
+          - status:
+            - generic [ref=f13e19]: Notifications, none new
+        - button "Open user menu for Nolan Nonholder" [ref=f13e21] [cursor=pointer]:
+          - generic [ref=f13e22]:
+            - generic [ref=f13e23]: Open user menu for Nolan Nonholder
+            - generic [aria-hidden] [ref=f13e24]: NN
+  - generic:
+    - status
+    - alert
+  - main [ref=f13e25]:
+    - generic [ref=f13e27]:
+      - dialog "Navigation" [ref=f13e28]:
+        - generic [ref=f13e30]:
+          - generic [ref=f13e372]:
+            - paragraph [ref=f13e373]: Organisation
+            - generic [ref=f13e374]:
+              - generic [aria-hidden] [ref=f13e375]: D
+              - generic "DemoDev" [ref=f13e376]
+          - navigation "Sections" [ref=f13e377]:
+            - heading "Teaching" [level=2] [ref=f13e378]
+            - list [ref=f13e379]:
+              - listitem [ref=f13e380]:
+                - link "Dashboard" [ref=f13e381] [cursor=pointer]:
+                  - /url: /educator/organisations/demodev/dashboard
+              - listitem [ref=f13e386]:
+                - link "Cohorts" [ref=f13e387] [cursor=pointer]:
+                  - /url: /educator/organisations/demodev/cohorts
+              - listitem [ref=f13e392]:
+                - link "Learners" [ref=f13e393] [cursor=pointer]:
+                  - /url: /educator/organisations/demodev/learners
+              - listitem [ref=f13e398]:
+                - link "Courses" [ref=f13e399] [cursor=pointer]:
+                  - /url: /educator/organisations/demodev/courses
+            - heading "Administration" [level=2] [ref=f13e404]
+            - list [ref=f13e405]:
+              - listitem [ref=f13e406]:
+                - link "Staff" [ref=f13e407] [cursor=pointer]:
+                  - /url: /educator/organisations/demodev/staff
+              - listitem [ref=f13e412]:
+                - link "Audit log" [ref=f13e413] [cursor=pointer]:
+                  - /url: /educator/organisations/demodev/audit-log
+          - generic [ref=f13e77]:
+            - generic [ref=f13e79]:
+              - generic [aria-hidden] [ref=f13e80]: NN
+              - generic [ref=f13e81]:
+                - generic [ref=f13e82]: Nolan Nonholder
+                - generic [ref=f13e83]: qa.nonholder@qa.test
+            - link "Account settings" [ref=f13e84] [cursor=pointer]:
+              - /url: /accounts/profile/
+      - generic [ref=f13e89]:
+        - navigation "Back" [ref=f13e419]:
+          - link "Cohorts" [ref=f13e420] [cursor=pointer]:
+            - /url: /educator/organisations/demodev/cohorts
+        - generic [ref=f13e424]:
+          - generic [ref=f13e426]:
+            - heading "QA Report Cohort" [level=1] [ref=f13e431]
+            - navigation "Cohort sections" [ref=f13e432]:
+              - list [ref=f13e433]:
+                - listitem [ref=f13e434]:
+                  - link "Overview" [ref=f13e435] [cursor=pointer]:
+                    - /url: /educator/organisations/demodev/cohorts/15c8542e-66b6-437e-b802-56296e769afa/__tabs/overview
+                - listitem [ref=f13e436]:
+                  - link "Learners 6" [ref=f13e437] [cursor=pointer]:
+                    - /url: /educator/organisations/demodev/cohorts/15c8542e-66b6-437e-b802-56296e769afa/__tabs/learners
+                    - text: Learners
+                    - generic [ref=f13e438]: "6"
+                - listitem [ref=f13e439]:
+                  - link "Courses 1" [ref=f13e440] [cursor=pointer]:
+                    - /url: /educator/organisations/demodev/cohorts/15c8542e-66b6-437e-b802-56296e769afa/__tabs/courses
+                    - text: Courses
+                    - generic [ref=f13e441]: "1"
+                - listitem [ref=f13e442]:
+                  - link "Report" [active] [ref=f13e443] [cursor=pointer]:
+                    - /url: /educator/organisations/demodev/cohorts/15c8542e-66b6-437e-b802-56296e769afa/__tabs/report
+                - listitem [ref=f13e444]:
+                  - link "Settings" [ref=f13e445] [cursor=pointer]:
+                    - /url: /educator/organisations/demodev/cohorts/15c8542e-66b6-437e-b802-56296e769afa/__tabs/settings
+                - listitem [ref=f13e446]:
+                  - link "History" [ref=f13e447] [cursor=pointer]:
+                    - /url: /educator/organisations/demodev/cohorts/15c8542e-66b6-437e-b802-56296e769afa/__tabs/history
+          - generic [ref=f13e500]:
+            - generic [ref=f13e502]:
+              - generic [ref=f13e503]:
+                - heading "Downloads" [level=2] [ref=f13e505]
+                - button "Generate report" [ref=f13e508] [cursor=pointer]
+              - paragraph [ref=f13e513]: No reports yet.
+            - generic [ref=f13e515]:
+              - heading "Cohort report" [level=2] [ref=f13e518]
+              - generic [ref=f13e521]:
+                - generic [ref=f13e522]:
+                  - paragraph [ref=f13e523]:
+                    - text: Figures as of
+                    - time [ref=f13e524]:
+                      - generic [ref=f13e525]: 8 Dec 2026,
+                      - generic [ref=f13e526]: 15:53
+                  - button "Refresh" [ref=f13e527] [cursor=pointer]
+                - region [ref=f13e528]:
+                  - heading "Cohort at a glance" [level=3] [ref=f13e529]
+                  - generic [ref=f13e530]:
+                    - generic [ref=f13e531]:
+                      - term [ref=f13e532]: Learners in cohort
+                      - definition [ref=f13e533]: "6"
+                    - generic [ref=f13e534]:
+                      - term [ref=f13e535]: Median completion
+                      - definition [ref=f13e536]: 50%
+                    - generic [ref=f13e537]:
+                      - term [ref=f13e538]: Not started
+                      - definition [ref=f13e539]: "1"
+                    - generic [ref=f13e540]:
+                      - term [ref=f13e541]: Completed everything
+                      - definition [ref=f13e542]: "1"
+                - region [ref=f13e543]:
+                  - heading "Learners needing attention" [level=3] [ref=f13e544]
+                  - paragraph [ref=f13e546]: No learners currently flagged.
+                - region [ref=f13e547]:
+                  - heading "Summary of learner progress" [level=3] [ref=f13e548]
+                  - region [ref=f13e550]:
+                    - heading "QA Preview Course" [level=4] [ref=f13e551]
+                    - region "QA Preview Course" [ref=f13e552]:
+                      - table [ref=f13e553]:
+                        - caption [ref=f13e554]: QA Preview Course
+                        - rowgroup [ref=f13e555]:
+                          - row [ref=f13e556]:
+                            - columnheader "Learner" [ref=f13e557]
+                            - columnheader "Status" [ref=f13e558]
+                            - columnheader "Completion" [ref=f13e559]
+                            - columnheader "Last item completed" [ref=f13e560]
+                            - columnheader "When" [ref=f13e561]
+                            - columnheader "MQ" [ref=f13e562]
+                            - columnheader "QMQ" [ref=f13e563]
+                        - rowgroup [ref=f13e564]:
+                          - row [ref=f13e565]:
+                            - rowheader [ref=f13e566]:
+                              - link "Chidi Abara" [ref=f13e569] [cursor=pointer]:
+                                - /url: /educator/organisations/demodev/learners/44e7de6c-d0af-480c-b887-946922dc6dc7
+                                - generic [ref=f13e570]:
+                                  - generic [aria-hidden] [ref=f13e571]: CA
+                                  - generic [ref=f13e572]: Chidi Abara
+                            - cell "Complete" [ref=f13e574]
+                            - cell "100 100% 6 of 6 items" [ref=f13e576]:
+                              - generic [ref=f13e577]:
+                                - progressbar "Chidi Abara completion" [ref=f13e578]: 100%
+                                - generic [ref=f13e579]: 100%
+                              - text: 6 of 6 items
+                            - cell "QA Multi-page quiz" [ref=f13e580]
+                            - cell [ref=f13e581]:
+                              - time [ref=f13e582]: 6 Dec 2026
+                            - cell "50% Passed ×3" [ref=f13e583]:
+                              - text: 50%
+                              - generic [ref=f13e584]: Passed
+                              - text: ×3
+                            - cell "67% Passed ×1" [ref=f13e585]:
+                              - text: 67%
+                              - generic [ref=f13e586]: Passed
+                              - text: ×1
+                          - row [ref=f13e587]:
+                            - rowheader [ref=f13e588]:
+                              - link "Sanne Bergström" [ref=f13e591] [cursor=pointer]:
+                                - /url: /educator/organisations/demodev/learners/b5eb3ea3-5fe9-48e5-841a-3557e24bc654
+                                - generic [ref=f13e592]:
+                                  - generic [aria-hidden] [ref=f13e593]: SB
+                                  - generic [ref=f13e594]: Sanne Bergström
+                            - cell "In progress" [ref=f13e596]
+                            - cell "33 33% 2 of 6 items" [ref=f13e598]:
+                              - generic [ref=f13e599]:
+                                - progressbar "Sanne Bergström completion" [ref=f13e600]: 33%
+                                - generic [ref=f13e601]: 33%
+                              - text: 2 of 6 items
+                            - cell "Reading" [ref=f13e602]
+                            - cell [ref=f13e603]:
+                              - time [ref=f13e604]: 6 Dec 2026
+                            - cell "Not attempted" [ref=f13e605]: —
+                            - cell "Not attempted" [ref=f13e607]: —
+                          - row [ref=f13e609]:
+                            - rowheader [ref=f13e610]:
+                              - link "Theo Delacroix" [ref=f13e613] [cursor=pointer]:
+                                - /url: /educator/organisations/demodev/learners/5727bc4c-d06d-479a-92c4-d478a8429855
+                                - generic [ref=f13e614]:
+                                  - generic [aria-hidden] [ref=f13e615]: TD
+                                  - generic [ref=f13e616]: Theo Delacroix
+                            - cell "In progress" [ref=f13e618]
+                            - cell "17 17% 1 of 6 items" [ref=f13e620]:
+                              - generic [ref=f13e621]:
+                                - progressbar "Theo Delacroix completion" [ref=f13e622]: 17%
+                                - generic [ref=f13e623]: 17%
+                              - text: 1 of 6 items
+                            - cell "Welcome" [ref=f13e624]
+                            - cell [ref=f13e625]:
+                              - time [ref=f13e626]: 6 Dec 2026
+                            - cell "Not attempted" [ref=f13e627]: —
+                            - cell "Not attempted" [ref=f13e629]: —
+                          - row [ref=f13e631]:
+                            - rowheader [ref=f13e632]:
+                              - link "Giulia Marchetti" [ref=f13e635] [cursor=pointer]:
+                                - /url: /educator/organisations/demodev/learners/a3cb5e8e-e385-4f65-9546-a2a46edf85c1
+                                - generic [ref=f13e636]:
+                                  - generic [aria-hidden] [ref=f13e637]: GM
+                                  - generic [ref=f13e638]: Giulia Marchetti
+                            - cell "In progress" [ref=f13e640]
+                            - cell "83 83% 5 of 6 items" [ref=f13e642]:
+                              - generic [ref=f13e643]:
+                                - progressbar "Giulia Marchetti completion" [ref=f13e644]: 83%
+                                - generic [ref=f13e645]: 83%
+                              - text: 5 of 6 items
+                            - cell "Feedback survey" [ref=f13e646]
+                            - cell [ref=f13e647]:
+                              - time [ref=f13e648]: 6 Dec 2026
+                            - cell "50% Passed ×1" [ref=f13e649]:
+                              - text: 50%
+                              - generic [ref=f13e650]: Passed
+                              - text: ×1
+                            - cell "Not attempted" [ref=f13e651]: —
+                          - row [ref=f13e653]:
+                            - rowheader [ref=f13e654]:
+                              - link "Amara Okonkwo" [ref=f13e657] [cursor=pointer]:
+                                - /url: /educator/organisations/demodev/learners/a5c1b795-355d-43ff-a530-2708473f5ae6
+                                - generic [ref=f13e658]:
+                                  - generic [aria-hidden] [ref=f13e659]: AO
+                                  - generic [ref=f13e660]: Amara Okonkwo
+                            - cell "Not started" [ref=f13e662]
+                            - cell "0 0% 0 of 6 items" [ref=f13e664]:
+                              - generic [ref=f13e665]:
+                                - progressbar "Amara Okonkwo completion" [ref=f13e666]: 0%
+                                - generic [ref=f13e667]: 0%
+                              - text: 0 of 6 items
+                            - cell "—" [ref=f13e668]
+                            - cell "—" [ref=f13e669]
+                            - cell "Not attempted" [ref=f13e670]: —
+                            - cell "Not attempted" [ref=f13e672]: —
+                          - row [ref=f13e674]:
+                            - rowheader [ref=f13e675]:
+                              - link "Rustam Yusupova" [ref=f13e678] [cursor=pointer]:
+                                - /url: /educator/organisations/demodev/learners/944e8008-8f5a-48bd-aee6-c49ff435adbc
+                                - generic [ref=f13e679]:
+                                  - generic [aria-hidden] [ref=f13e680]: RY
+                                  - generic [ref=f13e681]: Rustam Yusupova
+                            - cell "In progress" [ref=f13e683]
+                            - cell "67 67% 4 of 6 items" [ref=f13e685]:
+                              - generic [ref=f13e686]:
+                                - progressbar "Rustam Yusupova completion" [ref=f13e687]: 67%
+                                - generic [ref=f13e688]: 67%
+                              - text: 4 of 6 items
+                            - cell "Module quiz" [ref=f13e689]
+                            - cell [ref=f13e690]:
+                              - time [ref=f13e691]: 6 Dec 2026
+                            - cell "75% Passed ×1" [ref=f13e692]:
+                              - text: 75%
+                              - generic [ref=f13e693]: Passed
+                              - text: ×1
+                            - cell "Not attempted" [ref=f13e694]: —
+                    - paragraph [ref=f13e696]: MQ = Module quiz · QMQ = QA Multi-page quiz
+                    - paragraph [ref=f13e697]: Score is the latest attempt · ×n is the number of attempts · quiz columns follow course order.
+                - region [ref=f13e698]:
+                  - heading "Quiz confusions across the cohort" [level=3] [ref=f13e699]
+                  - paragraph [ref=f13e700]: "Question detail is hidden: you do not have permission to view questions."
+        - generic [ref=f13e361]: Showing Report
+  - contentinfo [ref=f13e363]:
+    - generic [ref=f13e364]:
+      - paragraph [ref=f13e365]: © 2026 FirstClass
+      - navigation "Legal" [ref=f13e366]:
+        - link "Terms and Conditions" [ref=f13e367] [cursor=pointer]:
+          - /url: /accounts/legal/terms/
+        - link "Privacy Policy" [ref=f13e368] [cursor=pointer]:
+          - /url: /accounts/legal/privacy/
+  - generic [ref=f13e369] [cursor=pointer]: improve-user-docs-plugin
+  - generic "Show toolbar" [ref=f13e371]: DJDT

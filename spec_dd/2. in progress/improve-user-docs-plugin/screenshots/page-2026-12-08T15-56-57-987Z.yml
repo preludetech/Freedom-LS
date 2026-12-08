@@ -1,0 +1,407 @@
+- generic [ref=f61e1]:
+  - banner [ref=f61e2]:
+    - link [ref=f61e3] [cursor=pointer]:
+      - /url: /
+      - img "FirstClass" [ref=f61e4]
+      - heading "FirstClass" [level=1] [ref=f61e5]
+    - navigation [ref=f61e6]:
+      - generic [ref=f61e7]:
+        - generic [ref=f61e8]:
+          - button "Messages, none unread" [ref=f61e9]
+          - status:
+            - generic [ref=f61e13]: Messages, none unread
+        - generic [ref=f61e14]:
+          - button "Notifications, none new" [ref=f61e15]
+          - status:
+            - generic [ref=f61e19]: Notifications, none new
+        - button "Open user menu for Nolan Nonholder" [ref=f61e21] [cursor=pointer]:
+          - generic [ref=f61e22]:
+            - generic [ref=f61e23]: Open user menu for Nolan Nonholder
+            - generic [aria-hidden] [ref=f61e24]: NN
+  - generic:
+    - status
+    - alert
+  - main [ref=f61e25]:
+    - generic [ref=f61e26]:
+      - generic [ref=f61e27]:
+        - dialog "Navigation" [ref=f61e28]:
+          - generic [ref=f61e30]:
+            - generic [ref=f61e31]:
+              - paragraph [ref=f61e32]: Organisation
+              - generic [ref=f61e33]:
+                - generic [aria-hidden] [ref=f61e34]: D
+                - generic "DemoDev" [ref=f61e35]
+            - navigation "Sections" [ref=f61e36]:
+              - heading "Teaching" [level=2] [ref=f61e37]
+              - list [ref=f61e38]:
+                - listitem [ref=f61e39]:
+                  - link "Dashboard" [ref=f61e40] [cursor=pointer]:
+                    - /url: /educator/organisations/demodev/dashboard
+                - listitem [ref=f61e45]:
+                  - link "Cohorts" [ref=f61e46] [cursor=pointer]:
+                    - /url: /educator/organisations/demodev/cohorts
+                - listitem [ref=f61e51]:
+                  - link "Learners" [ref=f61e52] [cursor=pointer]:
+                    - /url: /educator/organisations/demodev/learners
+                - listitem [ref=f61e57]:
+                  - link "Courses" [ref=f61e58] [cursor=pointer]:
+                    - /url: /educator/organisations/demodev/courses
+              - heading "Administration" [level=2] [ref=f61e63]
+              - list [ref=f61e64]:
+                - listitem [ref=f61e65]:
+                  - link "Staff" [ref=f61e66] [cursor=pointer]:
+                    - /url: /educator/organisations/demodev/staff
+                - listitem [ref=f61e71]:
+                  - link "Audit log" [ref=f61e72] [cursor=pointer]:
+                    - /url: /educator/organisations/demodev/audit-log
+            - generic [ref=f61e77]:
+              - generic [ref=f61e79]:
+                - generic [aria-hidden] [ref=f61e80]: NN
+                - generic [ref=f61e81]:
+                  - generic [ref=f61e82]: Nolan Nonholder
+                  - generic [ref=f61e83]: qa.nonholder@qa.test
+              - link "Account settings" [ref=f61e84] [cursor=pointer]:
+                - /url: /accounts/profile/
+        - generic [ref=f61e90]:
+          - generic [ref=f61e92]:
+            - heading "Staff" [level=1] [ref=f61e96]
+            - button "Add staff member" [ref=f61e98] [cursor=pointer]
+          - generic [ref=f61e103]:
+            - generic [ref=f61e104]:
+              - generic [ref=f61e106]:
+                - generic [ref=f61e107]: Search
+                - searchbox "Search" [ref=f61e109]
+              - group [ref=f61e111]:
+                - 'generic "Role: All roles" [ref=f61e112]'
+            - region "Staff members" [ref=f61e117]:
+              - table [ref=f61e118]:
+                - caption [ref=f61e119]: Staff members
+                - rowgroup [ref=f61e120]:
+                  - row [ref=f61e121]:
+                    - columnheader [ref=f61e122]:
+                      - link "Staff member" [ref=f61e123] [cursor=pointer]:
+                        - /url: /educator/organisations/demodev/staff?staff-sort=-first_name
+                    - columnheader "Roles" [ref=f61e127]
+                    - columnheader "Role actions" [ref=f61e128]
+                    - columnheader "Staff member actions" [ref=f61e129]
+                - rowgroup [ref=f61e130]:
+                  - row [ref=f61e131]:
+                    - 'cell "demodev@email.com Also a learner Quick view: demodev@email.com" [ref=f61e132]':
+                      - generic [ref=f61e133]:
+                        - generic [ref=f61e134]:
+                          - generic [ref=f61e136]:
+                            - generic [aria-hidden] [ref=f61e137]: D
+                            - generic [ref=f61e138]: demodev@email.com
+                          - generic [ref=f61e140]: Also a learner
+                        - 'link "Quick view: demodev@email.com" [ref=f61e142] [cursor=pointer]':
+                          - /url: /educator/organisations/demodev/staff/10/__quick-view
+                    - cell "Organisation admin Whole organisation" [ref=f61e147]:
+                      - list [ref=f61e148]:
+                        - listitem [ref=f61e149]:
+                          - generic [ref=f61e150]: Organisation admin
+                          - generic "Whole organisation" [ref=f61e151]
+                    - cell [ref=f61e152]:
+                      - list [ref=f61e153]:
+                        - listitem [ref=f61e154]:
+                          - button "Deactivate Organisation admin for demodev@email.com" [ref=f61e156] [cursor=pointer]: Deactivate role
+                    - cell [ref=f61e157]:
+                      - button "Add role for demodev@email.com" [ref=f61e159] [cursor=pointer]: Add role
+                  - row [ref=f61e160]:
+                    - 'cell "Colin Cohortadmin qa.cohortadmin@qa.test Quick view: Colin Cohortadmin" [ref=f61e161]':
+                      - generic [ref=f61e162]:
+                        - generic [ref=f61e165]:
+                          - generic [aria-hidden] [ref=f61e166]: CC
+                          - generic [ref=f61e167]:
+                            - generic [ref=f61e168]: Colin Cohortadmin
+                            - generic [ref=f61e169]: qa.cohortadmin@qa.test
+                        - 'link "Quick view: Colin Cohortadmin" [ref=f61e170] [cursor=pointer]':
+                          - /url: /educator/organisations/demodev/staff/91/__quick-view
+                    - cell "Cohort admin QA Preview Cohort" [ref=f61e175]:
+                      - list [ref=f61e176]:
+                        - listitem [ref=f61e177]:
+                          - generic [ref=f61e178]: Cohort admin
+                          - generic "QA Preview Cohort" [ref=f61e179]
+                    - cell [ref=f61e180]:
+                      - list [ref=f61e181]:
+                        - listitem [ref=f61e182]:
+                          - generic [ref=f61e183]:
+                            - button "Deactivate Cohort admin for Colin Cohortadmin" [ref=f61e184] [cursor=pointer]: Deactivate role
+                            - button "Change Cohort admin cohorts for Colin Cohortadmin" [ref=f61e185] [cursor=pointer]: Change cohorts
+                    - cell [ref=f61e186]:
+                      - generic [ref=f61e187]:
+                        - button "Add role for Colin Cohortadmin" [ref=f61e188] [cursor=pointer]: Add role
+                        - button "Deactivate Colin Cohortadmin" [ref=f61e189] [cursor=pointer]: Deactivate staff member
+                  - row [ref=f61e190]:
+                    - 'cell "Esi Mensah qa_review_educator@email.com Quick view: Esi Mensah" [ref=f61e191]':
+                      - generic [ref=f61e192]:
+                        - generic [ref=f61e195]:
+                          - generic [aria-hidden] [ref=f61e196]: EM
+                          - generic [ref=f61e197]:
+                            - generic [ref=f61e198]: Esi Mensah
+                            - generic [ref=f61e199]: qa_review_educator@email.com
+                        - 'link "Quick view: Esi Mensah" [ref=f61e200] [cursor=pointer]':
+                          - /url: /educator/organisations/demodev/staff/104/__quick-view
+                    - cell "Cohort viewer QA Attempt Review C1" [ref=f61e205]:
+                      - list [ref=f61e206]:
+                        - listitem [ref=f61e207]:
+                          - generic [ref=f61e208]: Cohort viewer
+                          - generic "QA Attempt Review C1" [ref=f61e209]
+                    - cell [ref=f61e210]:
+                      - list [ref=f61e211]:
+                        - listitem [ref=f61e212]:
+                          - generic [ref=f61e213]:
+                            - button "Deactivate Cohort viewer for Esi Mensah" [ref=f61e214] [cursor=pointer]: Deactivate role
+                            - button "Change Cohort viewer cohorts for Esi Mensah" [ref=f61e215] [cursor=pointer]: Change cohorts
+                    - cell [ref=f61e216]:
+                      - generic [ref=f61e217]:
+                        - button "Add role for Esi Mensah" [ref=f61e218] [cursor=pointer]: Add role
+                        - button "Deactivate Esi Mensah" [ref=f61e219] [cursor=pointer]: Deactivate staff member
+                  - row [ref=f61e220]:
+                    - 'cell "Hana Holder qa.holder@qa.test Quick view: Hana Holder" [ref=f61e221]':
+                      - generic [ref=f61e222]:
+                        - generic [ref=f61e225]:
+                          - generic [aria-hidden] [ref=f61e226]: HH
+                          - generic [ref=f61e227]:
+                            - generic [ref=f61e228]: Hana Holder
+                            - generic [ref=f61e229]: qa.holder@qa.test
+                        - 'link "Quick view: Hana Holder" [ref=f61e230] [cursor=pointer]':
+                          - /url: /educator/organisations/demodev/staff/89/__quick-view
+                    - cell "Organisation admin Whole organisation" [ref=f61e235]:
+                      - list [ref=f61e236]:
+                        - listitem [ref=f61e237]:
+                          - generic [ref=f61e238]: Organisation admin
+                          - generic "Whole organisation" [ref=f61e239]
+                    - cell [ref=f61e240]:
+                      - list [ref=f61e241]:
+                        - listitem [ref=f61e242]:
+                          - button "Deactivate Organisation admin for Hana Holder" [ref=f61e244] [cursor=pointer]: Deactivate role
+                    - cell [ref=f61e245]:
+                      - generic [ref=f61e246]:
+                        - button "Add role for Hana Holder" [ref=f61e247] [cursor=pointer]: Add role
+                        - button "Deactivate Hana Holder" [ref=f61e248] [cursor=pointer]: Deactivate staff member
+                  - row [ref=f61e249]:
+                    - 'cell "Mo Moderator qa-mark-moderator@example.com Quick view: Mo Moderator" [ref=f61e250]':
+                      - generic [ref=f61e251]:
+                        - generic [ref=f61e254]:
+                          - generic [aria-hidden] [ref=f61e255]: MM
+                          - generic [ref=f61e256]:
+                            - generic [ref=f61e257]: Mo Moderator
+                            - generic [ref=f61e258]: qa-mark-moderator@example.com
+                        - 'link "Quick view: Mo Moderator" [ref=f61e259] [cursor=pointer]':
+                          - /url: /educator/organisations/demodev/staff/107/__quick-view
+                    - cell "Mark moderator Whole organisation" [ref=f61e264]:
+                      - list [ref=f61e265]:
+                        - listitem [ref=f61e266]:
+                          - generic [ref=f61e267]: Mark moderator
+                          - generic "Whole organisation" [ref=f61e268]
+                    - cell [ref=f61e269]:
+                      - list [ref=f61e270]:
+                        - listitem [ref=f61e271]:
+                          - button "Deactivate Mark moderator for Mo Moderator" [ref=f61e273] [cursor=pointer]: Deactivate role
+                    - cell [ref=f61e274]:
+                      - generic [ref=f61e275]:
+                        - button "Add role for Mo Moderator" [ref=f61e276] [cursor=pointer]: Add role
+                        - button "Deactivate Mo Moderator" [ref=f61e277] [cursor=pointer]: Deactivate staff member
+                  - row [ref=f61e278]:
+                    - 'cell "Nolan Nonholder qa.nonholder@qa.test You Quick view: Nolan Nonholder" [ref=f61e279]':
+                      - generic [ref=f61e280]:
+                        - generic [ref=f61e281]:
+                          - generic [ref=f61e283]:
+                            - generic [aria-hidden] [ref=f61e284]: NN
+                            - generic [ref=f61e285]:
+                              - generic [ref=f61e286]: Nolan Nonholder
+                              - generic [ref=f61e287]: qa.nonholder@qa.test
+                          - generic [ref=f61e288]: You
+                        - 'link "Quick view: Nolan Nonholder" [ref=f61e290] [cursor=pointer]':
+                          - /url: /educator/organisations/demodev/staff/88/__quick-view
+                    - cell "Organisation admin Whole organisation" [ref=f61e295]:
+                      - list [ref=f61e296]:
+                        - listitem [ref=f61e297]:
+                          - generic [ref=f61e298]: Organisation admin
+                          - generic "Whole organisation" [ref=f61e299]
+                    - cell [ref=f61e300]:
+                      - list [ref=f61e301]:
+                        - listitem [ref=f61e302]:
+                          - button "Deactivate Organisation admin for Nolan Nonholder" [ref=f61e304] [cursor=pointer]: Deactivate role
+                    - cell [ref=f61e305]:
+                      - button "Add role for Nolan Nonholder" [ref=f61e307] [cursor=pointer]: Add role
+                  - row [ref=f61e308]:
+                    - 'cell "Nora NoQuestions qa-no-questions@example.com Quick view: Nora NoQuestions" [ref=f61e309]':
+                      - generic [ref=f61e310]:
+                        - generic [ref=f61e313]:
+                          - generic [aria-hidden] [ref=f61e314]: NN
+                          - generic [ref=f61e315]:
+                            - generic [ref=f61e316]: Nora NoQuestions
+                            - generic [ref=f61e317]: qa-no-questions@example.com
+                        - 'link "Quick view: Nora NoQuestions" [ref=f61e318] [cursor=pointer]':
+                          - /url: /educator/organisations/demodev/staff/110/__quick-view
+                    - cell "Cohort viewer QA MM Cohort" [ref=f61e323]:
+                      - list [ref=f61e324]:
+                        - listitem [ref=f61e325]:
+                          - generic [ref=f61e326]: Cohort viewer
+                          - generic "QA MM Cohort" [ref=f61e327]
+                    - cell [ref=f61e328]:
+                      - list [ref=f61e329]:
+                        - listitem [ref=f61e330]:
+                          - generic [ref=f61e331]:
+                            - button "Deactivate Cohort viewer for Nora NoQuestions" [ref=f61e332] [cursor=pointer]: Deactivate role
+                            - button "Change Cohort viewer cohorts for Nora NoQuestions" [ref=f61e333] [cursor=pointer]: Change cohorts
+                    - cell [ref=f61e334]:
+                      - generic [ref=f61e335]:
+                        - button "Add role for Nora NoQuestions" [ref=f61e336] [cursor=pointer]: Add role
+                        - button "Deactivate Nora NoQuestions" [ref=f61e337] [cursor=pointer]: Deactivate staff member
+                  - row [ref=f61e338]:
+                    - 'cell "Quentin Viewer qa-question-viewer@example.com Quick view: Quentin Viewer" [ref=f61e339]':
+                      - generic [ref=f61e340]:
+                        - generic [ref=f61e343]:
+                          - generic [aria-hidden] [ref=f61e344]: QV
+                          - generic [ref=f61e345]:
+                            - generic [ref=f61e346]: Quentin Viewer
+                            - generic [ref=f61e347]: qa-question-viewer@example.com
+                        - 'link "Quick view: Quentin Viewer" [ref=f61e348] [cursor=pointer]':
+                          - /url: /educator/organisations/demodev/staff/108/__quick-view
+                    - cell "Question bank viewer Whole organisation Cohort viewer QA MM Cohort" [ref=f61e353]:
+                      - list [ref=f61e354]:
+                        - listitem [ref=f61e355]:
+                          - generic [ref=f61e356]: Question bank viewer
+                          - generic "Whole organisation" [ref=f61e357]
+                        - listitem [ref=f61e358]:
+                          - generic [ref=f61e359]: Cohort viewer
+                          - generic "QA MM Cohort" [ref=f61e360]
+                    - cell [ref=f61e361]:
+                      - list [ref=f61e362]:
+                        - listitem [ref=f61e363]:
+                          - button "Deactivate Question bank viewer for Quentin Viewer" [ref=f61e365] [cursor=pointer]: Deactivate role
+                        - listitem [ref=f61e366]:
+                          - generic [ref=f61e367]:
+                            - button "Deactivate Cohort viewer for Quentin Viewer" [ref=f61e368] [cursor=pointer]: Deactivate role
+                            - button "Change Cohort viewer cohorts for Quentin Viewer" [ref=f61e369] [cursor=pointer]: Change cohorts
+                    - cell [ref=f61e370]:
+                      - generic [ref=f61e371]:
+                        - button "Add role for Quentin Viewer" [ref=f61e372] [cursor=pointer]: Add role
+                        - button "Deactivate Quentin Viewer" [ref=f61e373] [cursor=pointer]: Deactivate staff member
+                  - row [ref=f61e374]:
+                    - 'cell "Quinton Qbvonly qa.qbvonly@qa.test Quick view: Quinton Qbvonly" [ref=f61e375]':
+                      - generic [ref=f61e376]:
+                        - generic [ref=f61e379]:
+                          - generic [aria-hidden] [ref=f61e380]: QQ
+                          - generic [ref=f61e381]:
+                            - generic [ref=f61e382]: Quinton Qbvonly
+                            - generic [ref=f61e383]: qa.qbvonly@qa.test
+                        - 'link "Quick view: Quinton Qbvonly" [ref=f61e384] [cursor=pointer]':
+                          - /url: /educator/organisations/demodev/staff/92/__quick-view
+                    - cell "Question bank viewer Whole organisation" [ref=f61e389]:
+                      - list [ref=f61e390]:
+                        - listitem [ref=f61e391]:
+                          - generic [ref=f61e392]: Question bank viewer
+                          - generic "Whole organisation" [ref=f61e393]
+                    - cell [ref=f61e394]:
+                      - list [ref=f61e395]:
+                        - listitem [ref=f61e396]:
+                          - button "Deactivate Question bank viewer for Quinton Qbvonly" [ref=f61e398] [cursor=pointer]: Deactivate role
+                    - cell [ref=f61e399]:
+                      - generic [ref=f61e400]:
+                        - button "Add role for Quinton Qbvonly" [ref=f61e401] [cursor=pointer]: Add role
+                        - button "Deactivate Quinton Qbvonly" [ref=f61e402] [cursor=pointer]: Deactivate staff member
+                  - row [ref=f61e403]:
+                    - 'cell "Sam Self qa-mm-self@example.com Also a learner Quick view: Sam Self" [ref=f61e404]':
+                      - generic [ref=f61e405]:
+                        - generic [ref=f61e406]:
+                          - generic [ref=f61e408]:
+                            - generic [aria-hidden] [ref=f61e409]: SS
+                            - generic [ref=f61e410]:
+                              - generic [ref=f61e411]: Sam Self
+                              - generic [ref=f61e412]: qa-mm-self@example.com
+                          - generic [ref=f61e413]: Also a learner
+                        - 'link "Quick view: Sam Self" [ref=f61e415] [cursor=pointer]':
+                          - /url: /educator/organisations/demodev/staff/109/__quick-view
+                    - cell "Mark moderator Whole organisation" [ref=f61e420]:
+                      - list [ref=f61e421]:
+                        - listitem [ref=f61e422]:
+                          - generic [ref=f61e423]: Mark moderator
+                          - generic "Whole organisation" [ref=f61e424]
+                    - cell [ref=f61e425]:
+                      - list [ref=f61e426]:
+                        - listitem [ref=f61e427]:
+                          - button "Deactivate Mark moderator for Sam Self" [ref=f61e429] [cursor=pointer]: Deactivate role
+                    - cell [ref=f61e430]:
+                      - generic [ref=f61e431]:
+                        - button "Add role for Sam Self" [ref=f61e432] [cursor=pointer]: Add role
+                        - button "Deactivate Sam Self" [ref=f61e433] [cursor=pointer]: Deactivate staff member
+            - generic [ref=f61e434]:
+              - paragraph [ref=f61e435]: Showing 1–10 of 11 staff members
+              - generic [ref=f61e436]:
+                - generic [ref=f61e437]: Page 1 of 2
+                - generic [ref=f61e438]:
+                  - generic [ref=f61e439] [cursor=pointer]: "1"
+                  - link "2" [ref=f61e440] [cursor=pointer]:
+                    - /url: /educator/organisations/demodev/staff?staff-page=2
+                  - link "Next" [ref=f61e441] [cursor=pointer]:
+                    - /url: /educator/organisations/demodev/staff?staff-page=2
+      - dialog [ref=f61e453]:
+        - status [ref=f61e454]
+        - generic [ref=f61e455]:
+          - generic [ref=f61e456]:
+            - heading "Add a role for Hana Holder" [level=2] [ref=f61e457]
+            - button "Close" [active] [ref=f61e458] [cursor=pointer]
+          - generic [ref=f61e461]:
+            - generic [ref=f61e462]:
+              - generic [ref=f61e463]:
+                - generic [aria-hidden] [ref=f61e464]: HH
+                - generic [ref=f61e465]:
+                  - generic [ref=f61e466]: Hana Holder
+                  - generic [ref=f61e467]: qa.holder@qa.test
+              - generic [ref=f61e468]:
+                - paragraph [ref=f61e469]: Now
+                - list [ref=f61e470]:
+                  - listitem [ref=f61e471]: "Organisation admin: Whole organisation"
+              - group "Role" [ref=f61e473]:
+                - generic [ref=f61e475]:
+                  - radio "Organisation admin Manages learners, cohorts and members in this organisation. Already held" [disabled] [ref=f61e476]
+                  - generic [ref=f61e477]:
+                    - generic [ref=f61e478]: Organisation admin
+                    - generic [ref=f61e479]: Manages learners, cohorts and members in this organisation.
+                    - generic [ref=f61e480]: Already held
+                - generic [ref=f61e481] [cursor=pointer]:
+                  - radio "Organisation staff viewer Sees who is on the organisation's staff, and changes nothing." [ref=f61e482]
+                  - generic [ref=f61e483]:
+                    - generic [ref=f61e484]: Organisation staff viewer
+                    - generic [ref=f61e485]: Sees who is on the organisation's staff, and changes nothing.
+                - generic [ref=f61e486] [cursor=pointer]:
+                  - radio "Organisation staff and roles viewer Sees who is on the organisation's staff and the roles they hold, and changes nothing." [ref=f61e487]
+                  - generic [ref=f61e488]:
+                    - generic [ref=f61e489]: Organisation staff and roles viewer
+                    - generic [ref=f61e490]: Sees who is on the organisation's staff and the roles they hold, and changes nothing.
+                - generic [ref=f61e491] [cursor=pointer]:
+                  - radio "Question bank viewer May view a course's quiz questions, options and correct answers, in course previews, cohort reports and attempt reviews. Each view is logged." [ref=f61e492]
+                  - generic [ref=f61e493]:
+                    - generic [ref=f61e494]: Question bank viewer
+                    - generic [ref=f61e495]: May view a course's quiz questions, options and correct answers, in course previews, cohort reports and attempt reviews. Each view is logged.
+                - generic [ref=f61e496] [cursor=pointer]:
+                  - radio "Mark moderator May adjust the marks of quiz attempts, giving a reason that is kept in the audit log. Sees every learner and cohort in the organisation, and each question's correct answer." [ref=f61e497]
+                  - generic [ref=f61e498]:
+                    - generic [ref=f61e499]: Mark moderator
+                    - generic [ref=f61e500]: May adjust the marks of quiz attempts, giving a reason that is kept in the audit log. Sees every learner and cohort in the organisation, and each question's correct answer.
+                - generic [ref=f61e501] [cursor=pointer]:
+                  - radio "Cohort admin Manages the learners and course registrations in their cohorts." [ref=f61e502]
+                  - generic [ref=f61e503]:
+                    - generic [ref=f61e504]: Cohort admin
+                    - generic [ref=f61e505]: Manages the learners and course registrations in their cohorts.
+                - generic [ref=f61e506] [cursor=pointer]:
+                  - radio "Cohort viewer Sees the learners and progress in their cohorts, and changes nothing." [ref=f61e507]
+                  - generic [ref=f61e508]:
+                    - generic [ref=f61e509]: Cohort viewer
+                    - generic [ref=f61e510]: Sees the learners and progress in their cohorts, and changes nothing.
+            - generic [ref=f61e511]:
+              - button "Cancel" [ref=f61e513] [cursor=pointer]
+              - button "Next" [ref=f61e515] [cursor=pointer]
+  - contentinfo [ref=f61e444]:
+    - generic [ref=f61e445]:
+      - paragraph [ref=f61e446]: © 2026 FirstClass
+      - navigation "Legal" [ref=f61e447]:
+        - link "Terms and Conditions" [ref=f61e448] [cursor=pointer]:
+          - /url: /accounts/legal/terms/
+        - link "Privacy Policy" [ref=f61e449] [cursor=pointer]:
+          - /url: /accounts/legal/privacy/
+  - generic [ref=f61e450] [cursor=pointer]: improve-user-docs-plugin
+  - generic "Show toolbar" [ref=f61e452]: DJDT

@@ -1,0 +1,264 @@
+- generic [ref=f10e1]:
+  - banner [ref=f10e2]:
+    - link [ref=f10e3] [cursor=pointer]:
+      - /url: /
+      - img "FirstClass" [ref=f10e4]
+      - heading "FirstClass" [level=1] [ref=f10e5]
+    - navigation [ref=f10e6]:
+      - generic [ref=f10e7]:
+        - generic [ref=f10e8]:
+          - button "Messages, none unread" [ref=f10e9]
+          - status:
+            - generic [ref=f10e13]: Messages, none unread
+        - generic [ref=f10e14]:
+          - button "Notifications, 1 new" [ref=f10e15]
+          - status:
+            - generic [ref=f10e19]: Notifications, 1 new
+            - generic [aria-hidden] [ref=f10e20]: "1"
+        - button "Open user menu for demodev@email.com" [ref=f10e22] [cursor=pointer]:
+          - generic [ref=f10e23]:
+            - generic [ref=f10e24]: Open user menu for demodev@email.com
+            - generic [aria-hidden] [ref=f10e25]: DE
+  - generic:
+    - status
+    - alert
+  - main [ref=f10e26]:
+    - generic [ref=f10e27]:
+      - generic [ref=f10e28]:
+        - dialog "Navigation" [ref=f10e29]:
+          - generic [ref=f10e31]:
+            - generic [ref=f10e32]:
+              - paragraph [ref=f10e33]: Organisation
+              - button "Switch organisation" [ref=f10e35] [cursor=pointer]:
+                - generic [aria-hidden] [ref=f10e36]: D
+                - generic "DemoDev" [ref=f10e37]
+            - navigation "Sections" [ref=f10e40]:
+              - heading "Teaching" [level=2] [ref=f10e41]
+              - list [ref=f10e42]:
+                - listitem [ref=f10e43]:
+                  - link "Dashboard" [ref=f10e44] [cursor=pointer]:
+                    - /url: /educator/organisations/demodev/dashboard
+                - listitem [ref=f10e49]:
+                  - link "Cohorts" [ref=f10e50] [cursor=pointer]:
+                    - /url: /educator/organisations/demodev/cohorts
+                - listitem [ref=f10e55]:
+                  - link "Learners" [ref=f10e56] [cursor=pointer]:
+                    - /url: /educator/organisations/demodev/learners
+                - listitem [ref=f10e61]:
+                  - link "Courses" [ref=f10e62] [cursor=pointer]:
+                    - /url: /educator/organisations/demodev/courses
+              - heading "Administration" [level=2] [ref=f10e67]
+              - list [ref=f10e68]:
+                - listitem [ref=f10e69]:
+                  - link "Staff" [ref=f10e70] [cursor=pointer]:
+                    - /url: /educator/organisations/demodev/staff
+                - listitem [ref=f10e75]:
+                  - link "Audit log" [ref=f10e76] [cursor=pointer]:
+                    - /url: /educator/organisations/demodev/audit-log
+            - generic [ref=f10e81]:
+              - generic [ref=f10e83]:
+                - generic [aria-hidden] [ref=f10e84]: DE
+                - generic [ref=f10e85]: demodev@email.com
+              - link "Account settings" [ref=f10e87] [cursor=pointer]:
+                - /url: /accounts/profile/
+        - generic [ref=f10e92]:
+          - navigation "Back" [ref=f10e94]:
+            - link "Back to Lerato Mokoena" [ref=f10e95] [cursor=pointer]:
+              - /url: /educator/organisations/demodev/learners/caef8d3d-d60b-42c1-a870-3b414f0170bd/__tabs/courses
+          - generic [ref=f10e99]:
+            - generic [ref=f10e103]:
+              - heading "QA Attempt Review Course" [level=1] [ref=f10e106]
+              - paragraph [ref=f10e107]: Lerato Mokoena · Individual registration
+            - generic [ref=f10e109]:
+              - generic [ref=f10e111]:
+                - heading "Progress" [level=2] [ref=f10e114]
+                - generic [ref=f10e116]:
+                  - generic [ref=f10e117]:
+                    - generic [ref=f10e118]: In progress
+                    - generic [ref=f10e119]: Failed most recent quiz
+                  - generic [ref=f10e120]:
+                    - generic [ref=f10e121]:
+                      - term [ref=f10e122]: Progress
+                      - definition [ref=f10e123]: 80%
+                    - generic [ref=f10e124]:
+                      - term [ref=f10e125]: Items completed
+                      - definition [ref=f10e126]: 4 of 5
+                    - generic [ref=f10e127]:
+                      - term [ref=f10e128]: Quizzes passed
+                      - definition [ref=f10e129]: 2 of 3
+                    - generic [ref=f10e130]:
+                      - term [ref=f10e131]: Last completed
+                      - definition [ref=f10e132]:
+                        - time [ref=f10e133]: 6 Dec 2026
+                      - definition [ref=f10e134]: QA Attempt Review Survey
+              - generic [ref=f10e136]:
+                - heading "Quiz results" [level=2] [ref=f10e139]
+                - generic [ref=f10e141]:
+                  - list [ref=f10e305]:
+                    - listitem [ref=f10e306]:
+                      - button "QA Attempt Review Quiz A" [ref=f10e308]
+                      - generic [ref=f10e312]:
+                        - generic [ref=f10e313]: QA Attempt Review Quiz A
+                        - generic [ref=f10e314]:
+                          - generic [ref=f10e315]:
+                            - term [ref=f10e316]: Attempts
+                            - definition [ref=f10e317]:
+                              - generic [ref=f10e318]: "3"
+                          - generic [ref=f10e320]:
+                            - term [ref=f10e321]: Best
+                            - definition [ref=f10e322]: 75%
+                          - generic [ref=f10e323]:
+                            - term [ref=f10e324]: Latest
+                            - definition [ref=f10e325]:
+                              - text: 50% ·
+                              - time [ref=f10e326]: 5 Dec 2026
+                          - generic [ref=f10e327]:
+                            - term [ref=f10e328]: Pass mark
+                            - definition [ref=f10e329]: 60%
+                          - generic [ref=f10e330]:
+                            - term [ref=f10e331]: Result
+                            - definition [ref=f10e332]:
+                              - generic [ref=f10e333]: Failed
+                    - listitem [ref=f10e334]:
+                      - button "QA Attempt Review Quiz B (legacy)" [ref=f10e336]
+                      - generic [ref=f10e340]:
+                        - generic [ref=f10e341]: QA Attempt Review Quiz B (legacy)
+                        - generic [ref=f10e342]:
+                          - generic [ref=f10e343]:
+                            - term [ref=f10e344]: Attempts
+                            - definition [ref=f10e345]:
+                              - generic [ref=f10e346]: "1"
+                          - generic [ref=f10e348]:
+                            - term [ref=f10e349]: Best
+                            - definition [ref=f10e350]: 50%
+                          - generic [ref=f10e351]:
+                            - term [ref=f10e352]: Latest
+                            - definition [ref=f10e353]:
+                              - text: 50% ·
+                              - time [ref=f10e354]: 8 Nov 2026
+                          - generic [ref=f10e355]:
+                            - term [ref=f10e356]: Pass mark
+                            - definition [ref=f10e357]: None
+                    - listitem [ref=f10e358]:
+                      - button "QA Attempt Review Quiz C (changed)" [ref=f10e360]
+                      - generic [ref=f10e364]:
+                        - generic [ref=f10e365]: QA Attempt Review Quiz C (changed)
+                        - generic [ref=f10e366]:
+                          - generic [ref=f10e367]:
+                            - term [ref=f10e368]: Attempts
+                            - definition [ref=f10e369]:
+                              - generic [ref=f10e370]: "1"
+                          - generic [ref=f10e372]:
+                            - term [ref=f10e373]: Best
+                            - definition [ref=f10e374]: 100%
+                          - generic [ref=f10e375]:
+                            - term [ref=f10e376]: Latest
+                            - definition [ref=f10e377]:
+                              - text: 100% ·
+                              - time [ref=f10e378]: 3 Dec 2026
+                          - generic [ref=f10e379]:
+                            - term [ref=f10e380]: Pass mark
+                            - definition [ref=f10e381]: 50%
+                          - generic [ref=f10e382]:
+                            - term [ref=f10e383]: Result
+                            - definition [ref=f10e384]:
+                              - generic [ref=f10e385]: Passed
+                    - listitem [ref=f10e386]:
+                      - button "QA Attempt Review Quiz D (deleted item)" [ref=f10e388]
+                      - generic [ref=f10e392]:
+                        - generic [ref=f10e393]: QA Attempt Review Quiz D (deleted item)
+                        - generic [ref=f10e394]:
+                          - generic [ref=f10e395]:
+                            - term [ref=f10e396]: Attempts
+                            - definition [ref=f10e397]:
+                              - generic [ref=f10e398]: "1"
+                          - generic [ref=f10e400]:
+                            - term [ref=f10e401]: Best
+                            - definition [ref=f10e402]: 67%
+                          - generic [ref=f10e403]:
+                            - term [ref=f10e404]: Latest
+                            - definition [ref=f10e405]:
+                              - text: 67% ·
+                              - time [ref=f10e406]: 4 Dec 2026
+                          - generic [ref=f10e407]:
+                            - term [ref=f10e408]: Pass mark
+                            - definition [ref=f10e409]: 50%
+                          - generic [ref=f10e410]:
+                            - term [ref=f10e411]: Result
+                            - definition [ref=f10e412]:
+                              - generic [ref=f10e413]: Passed
+                  - paragraph [ref=f10e223]: 4 quizzes
+              - generic [ref=f10e225]:
+                - heading "Completed items" [level=2] [ref=f10e228]
+                - generic [ref=f10e230]:
+                  - region "Completed items" [ref=f10e232]:
+                    - table [ref=f10e233]:
+                      - caption [ref=f10e234]: Completed items
+                      - rowgroup [ref=f10e235]:
+                        - row [ref=f10e236]:
+                          - columnheader "Item" [ref=f10e237]
+                          - columnheader "Completed" [ref=f10e238]
+                      - rowgroup [ref=f10e239]:
+                        - row [ref=f10e240]:
+                          - cell "QA Attempt Review Survey" [ref=f10e241]
+                          - cell [ref=f10e242]:
+                            - time [ref=f10e243]: 6 Dec 2026
+                        - row [ref=f10e244]:
+                          - cell "QA Attempt Review Quiz D (deleted item)" [ref=f10e245]
+                          - cell [ref=f10e246]:
+                            - time [ref=f10e247]: 4 Dec 2026
+                        - row [ref=f10e248]:
+                          - cell "QA Attempt Review Quiz C (changed)" [ref=f10e249]
+                          - cell [ref=f10e250]:
+                            - time [ref=f10e251]: 3 Dec 2026
+                        - row [ref=f10e252]:
+                          - cell "QA Attempt Review Quiz B (legacy)" [ref=f10e253]
+                          - cell [ref=f10e254]:
+                            - time [ref=f10e255]: 8 Nov 2026
+                  - paragraph [ref=f10e257]: 4 completed items
+      - dialog [ref=f10e414]:
+        - generic [ref=f10e415]:
+          - paragraph [ref=f10e416]: Quick view
+          - link "Open full page" [ref=f10e417] [cursor=pointer]:
+            - /url: http://127.0.0.1:8358/educator/organisations/demodev/quiz-attempts/36d19a61-d983-4e93-9b04-099bfc75bd6c
+          - button "Close" [ref=f10e420] [cursor=pointer]
+        - generic [ref=f10e423]:
+          - heading "QA Attempt Review Quiz A, attempt 2" [active] [level=2] [ref=f10e424]
+          - paragraph [ref=f10e425]: Lerato Mokoena
+          - generic [ref=f10e428]:
+            - generic [ref=f10e429]:
+              - term [ref=f10e430]: Result
+              - definition [ref=f10e431]:
+                - generic [ref=f10e432]: Passed
+            - generic [ref=f10e433]:
+              - term [ref=f10e434]: Score
+              - definition [ref=f10e435]: 3/4
+            - generic [ref=f10e436]:
+              - term [ref=f10e437]: Percentage
+              - definition [ref=f10e438]: 75%
+            - generic [ref=f10e439]:
+              - term [ref=f10e440]: Pass mark (current setting)
+              - definition [ref=f10e441]: 60%
+            - generic [ref=f10e442]:
+              - term [ref=f10e443]: Started
+              - definition [ref=f10e444]:
+                - time [ref=f10e445]:
+                  - generic [ref=f10e446]: 1 Dec 2026,
+                  - generic [ref=f10e447]: 13:54
+            - generic [ref=f10e448]:
+              - term [ref=f10e449]: Completed
+              - definition [ref=f10e450]:
+                - time [ref=f10e451]:
+                  - generic [ref=f10e452]: 1 Dec 2026,
+                  - generic [ref=f10e453]: 14:06
+      - generic [ref=f10e259]: Showing QA Attempt Review Quiz A, attempt 2
+  - contentinfo [ref=f10e260]:
+    - generic [ref=f10e261]:
+      - paragraph [ref=f10e262]: © 2026 FirstClass
+      - navigation "Legal" [ref=f10e263]:
+        - link "Terms and Conditions" [ref=f10e264] [cursor=pointer]:
+          - /url: /accounts/legal/terms/
+        - link "Privacy Policy" [ref=f10e265] [cursor=pointer]:
+          - /url: /accounts/legal/privacy/
+  - generic [ref=f10e266] [cursor=pointer]: improve-user-docs-plugin
+  - generic "Show toolbar" [ref=f10e268]: DJDT

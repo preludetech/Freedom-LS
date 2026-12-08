@@ -1,0 +1,224 @@
+- generic [ref=f55e1]:
+  - banner [ref=f55e2]:
+    - link [ref=f55e3] [cursor=pointer]:
+      - /url: /
+      - img "FirstClass" [ref=f55e4]
+      - heading "FirstClass" [level=1] [ref=f55e5]
+    - navigation [ref=f55e6]:
+      - generic [ref=f55e7]:
+        - generic [ref=f55e8]:
+          - button "Messages, none unread" [ref=f55e9]
+          - status:
+            - generic [ref=f55e13]: Messages, none unread
+        - generic [ref=f55e14]:
+          - button "Notifications, none new" [ref=f55e15]
+          - status:
+            - generic [ref=f55e19]: Notifications, none new
+        - button "Open user menu for Mo Moderator" [ref=f55e21] [cursor=pointer]:
+          - generic [ref=f55e22]:
+            - generic [ref=f55e23]: Open user menu for Mo Moderator
+            - generic [aria-hidden] [ref=f55e24]: MM
+  - generic:
+    - status
+    - alert
+  - main [ref=f55e25]:
+    - generic [ref=f55e26]:
+      - generic [ref=f55e27]:
+        - dialog "Navigation" [ref=f55e28]:
+          - generic [ref=f55e30]:
+            - generic [ref=f55e31]:
+              - paragraph [ref=f55e32]: Organisation
+              - generic [ref=f55e33]:
+                - generic [aria-hidden] [ref=f55e34]: D
+                - generic "DemoDev" [ref=f55e35]
+            - navigation "Sections" [ref=f55e36]:
+              - heading "Teaching" [level=2] [ref=f55e37]
+              - list [ref=f55e38]:
+                - listitem [ref=f55e39]:
+                  - link "Dashboard" [ref=f55e40] [cursor=pointer]:
+                    - /url: /educator/organisations/demodev/dashboard
+                - listitem [ref=f55e45]:
+                  - link "Cohorts" [ref=f55e46] [cursor=pointer]:
+                    - /url: /educator/organisations/demodev/cohorts
+                - listitem [ref=f55e51]:
+                  - link "Learners" [ref=f55e52] [cursor=pointer]:
+                    - /url: /educator/organisations/demodev/learners
+                - listitem [ref=f55e57]:
+                  - link "Courses" [ref=f55e58] [cursor=pointer]:
+                    - /url: /educator/organisations/demodev/courses
+            - generic [ref=f55e63]:
+              - generic [ref=f55e65]:
+                - generic [aria-hidden] [ref=f55e66]: MM
+                - generic [ref=f55e67]:
+                  - generic [ref=f55e68]: Mo Moderator
+                  - generic [ref=f55e69]: qa-mark-moderator@example.com
+              - link "Account settings" [ref=f55e70] [cursor=pointer]:
+                - /url: /accounts/profile/
+        - generic [ref=f55e75]:
+          - navigation "Back" [ref=f55e77]:
+            - link "Back to QA Mark Moderation Course" [ref=f55e78] [cursor=pointer]:
+              - /url: /educator/organisations/demodev/learner-courses/425fc80c-5106-4458-8c63-23b1bb8d6dd2
+          - generic [ref=f55e82]:
+            - generic [ref=f55e85]:
+              - generic [ref=f55e86]:
+                - heading "QA Mark Moderation Quiz M, attempt 1" [level=1] [ref=f55e89]
+                - paragraph [ref=f55e90]: Fiona Fresh · QA Mark Moderation Course
+              - generic [ref=f55e92]:
+                - generic [ref=f55e93]:
+                  - term [ref=f55e94]: Score
+                  - definition [ref=f55e95]: 3/5
+                - generic [ref=f55e96]:
+                  - term [ref=f55e97]: Percentage
+                  - definition [ref=f55e98]: 60%
+                - generic [ref=f55e99]:
+                  - term [ref=f55e100]: Result
+                  - definition [ref=f55e101]: Failed
+            - generic [ref=f55e103]:
+              - generic [ref=f55e105]:
+                - heading "Summary" [level=2] [ref=f55e108]
+                - generic [ref=f55e110]:
+                  - generic [ref=f55e111]:
+                    - term [ref=f55e112]: Started
+                    - definition [ref=f55e113]:
+                      - time [ref=f55e114]:
+                        - generic [ref=f55e115]: 7 Dec 2026,
+                        - generic [ref=f55e116]: 14:22
+                  - generic [ref=f55e117]:
+                    - term [ref=f55e118]: Completed
+                    - definition [ref=f55e119]:
+                      - time [ref=f55e120]:
+                        - generic [ref=f55e121]: 7 Dec 2026,
+                        - generic [ref=f55e122]: 14:34
+                  - generic [ref=f55e123]:
+                    - term [ref=f55e124]: Completion reason
+                    - definition [ref=f55e125]: Learner submitted
+                  - generic [ref=f55e126]:
+                    - term [ref=f55e127]: Pass mark (current setting)
+                    - definition [ref=f55e128]: 80%
+              - generic [ref=f55e130]:
+                - heading "Paper" [level=2] [ref=f55e133]
+                - generic [ref=f55e137]:
+                  - 'heading "Page 1 of 1: Quiz M questions" [level=3] [ref=f55e138]'
+                  - generic [ref=f55e139]:
+                    - generic [ref=f55e140]:
+                      - generic [ref=f55e141]: Version not recorded
+                      - generic [ref=f55e144]:
+                        - generic [ref=f55e145]:
+                          - generic [ref=f55e146]: "1."
+                          - generic [ref=f55e147]:
+                            - paragraph [ref=f55e149]: Which instrument shows altitude?
+                            - code [ref=f55e150]: 1abdb3ad-1aa4-47a8-9d58-94437fceca6c
+                        - list [ref=f55e151]:
+                          - listitem [ref=f55e152]:
+                            - generic [ref=f55e155]:
+                              - generic [ref=f55e156]: Altimeter
+                              - generic [ref=f55e157]:
+                                - generic [ref=f55e158]: Learner's answer
+                                - generic [ref=f55e161]: Correct answer
+                          - listitem [ref=f55e165]:
+                            - generic [ref=f55e167]: Compass
+                      - generic [ref=f55e170]:
+                        - generic [ref=f55e171]: Marked correct
+                        - 'link "Quick view: Mark details for question 1" [ref=f55e174] [cursor=pointer]':
+                          - /url: /educator/organisations/demodev/quiz-attempts/6d8f6550-00b5-402e-84af-823d3bce3c1c#question-1abdb3ad-1aa4-47a8-9d58-94437fceca6c
+                    - generic [ref=f55e179]:
+                      - generic [ref=f55e180]: Version not recorded
+                      - generic [ref=f55e183]:
+                        - generic [ref=f55e184]:
+                          - generic [ref=f55e185]: "2."
+                          - generic [ref=f55e186]:
+                            - paragraph [ref=f55e188]: What does VFR stand for?
+                            - code [ref=f55e189]: 40f45087-ae7a-40a0-b3b7-83ebb082acdd
+                        - list [ref=f55e190]:
+                          - listitem [ref=f55e191]:
+                            - generic [ref=f55e194]:
+                              - generic [ref=f55e195]: Visual Flight Rules
+                              - generic [ref=f55e196]:
+                                - generic [ref=f55e197]: Learner's answer
+                                - generic [ref=f55e200]: Correct answer
+                          - listitem [ref=f55e204]:
+                            - generic [ref=f55e206]: Very Fast Rockets
+                      - generic [ref=f55e209]:
+                        - generic [ref=f55e210]: Marked correct
+                        - 'link "Quick view: Mark details for question 2" [ref=f55e213] [cursor=pointer]':
+                          - /url: /educator/organisations/demodev/quiz-attempts/6d8f6550-00b5-402e-84af-823d3bce3c1c#question-40f45087-ae7a-40a0-b3b7-83ebb082acdd
+                    - generic [ref=f55e218]:
+                      - generic [ref=f55e219]: Version not recorded
+                      - generic [ref=f55e222]:
+                        - generic [ref=f55e223]:
+                          - generic [ref=f55e224]: "3."
+                          - generic [ref=f55e225]:
+                            - paragraph [ref=f55e227]: Which cloud brings thunderstorms?
+                            - code [ref=f55e228]: e124e9a3-2199-48c6-891a-211a2b87c75d
+                        - list [ref=f55e229]:
+                          - listitem [ref=f55e230]:
+                            - generic [ref=f55e233]:
+                              - generic [ref=f55e234]: Cumulonimbus
+                              - generic [ref=f55e235]:
+                                - generic [ref=f55e236]: Learner's answer
+                                - generic [ref=f55e239]: Correct answer
+                          - listitem [ref=f55e243]:
+                            - generic [ref=f55e245]: Cirrus
+                      - generic [ref=f55e248]:
+                        - generic [ref=f55e249]: Marked correct
+                        - 'link "Quick view: Mark details for question 3" [ref=f55e252] [cursor=pointer]':
+                          - /url: /educator/organisations/demodev/quiz-attempts/6d8f6550-00b5-402e-84af-823d3bce3c1c#question-e124e9a3-2199-48c6-891a-211a2b87c75d
+                    - generic [ref=f55e257]:
+                      - generic [ref=f55e258]: Version not recorded
+                      - generic [ref=f55e261]:
+                        - generic [ref=f55e262]:
+                          - generic [ref=f55e263]: "4."
+                          - generic [ref=f55e264]:
+                            - paragraph [ref=f55e266]: Which word confirms a message was received?
+                            - code [ref=f55e267]: b752e837-1b6d-489d-ad65-390d122d8190
+                        - list [ref=f55e268]:
+                          - listitem [ref=f55e269]:
+                            - generic [ref=f55e271]:
+                              - generic [ref=f55e272]: Roger
+                              - generic [ref=f55e273]: Correct answer
+                          - listitem [ref=f55e278]:
+                            - generic [ref=f55e281]:
+                              - generic [ref=f55e282]: Mayday
+                              - generic [ref=f55e283]: Learner's answer
+                      - generic [ref=f55e288]:
+                        - generic [ref=f55e289]: Marked incorrect
+                        - 'link "Quick view: Mark details for question 4" [expanded] [ref=f55e292] [cursor=pointer]':
+                          - /url: /educator/organisations/demodev/quiz-attempts/6d8f6550-00b5-402e-84af-823d3bce3c1c#question-b752e837-1b6d-489d-ad65-390d122d8190
+                    - generic [ref=f55e297]:
+                      - generic [ref=f55e298]: Version not recorded
+                      - generic [ref=f55e301]:
+                        - generic [ref=f55e302]:
+                          - generic [ref=f55e303]: "5."
+                          - generic [ref=f55e304]:
+                            - paragraph [ref=f55e306]: Describe how you would brief a passenger before take-off.
+                            - code [ref=f55e307]: b86a7ee4-4250-4172-8a69-fdf762b5a62f
+                        - generic [ref=f55e308]:
+                          - generic [ref=f55e309]: Learner's answer
+                          - paragraph [ref=f55e312]: Point out the exits and the seat belt.
+                      - generic [ref=f55e313]: Not marked
+      - dialog [ref=f55e329]:
+        - generic [ref=f55e330]:
+          - paragraph [ref=f55e331]: Quick view
+          - link "Open full page" [ref=f55e332] [cursor=pointer]:
+            - /url: http://127.0.0.1:8358/educator/organisations/demodev/quiz-attempts/6d8f6550-00b5-402e-84af-823d3bce3c1c#question-b752e837-1b6d-489d-ad65-390d122d8190
+          - button "Close" [ref=f55e335] [cursor=pointer]
+        - generic [ref=f55e338]:
+          - heading "Question 4" [active] [level=2] [ref=f55e339]
+          - paragraph [ref=f55e340]: Fiona Fresh
+          - generic [ref=f55e343]:
+            - paragraph [ref=f55e345]: Which word confirms a message was received?
+            - generic [ref=f55e347]:
+              - term [ref=f55e348]: Mark
+              - definition [ref=f55e349]: Marked incorrect
+            - button "Award the mark for question 4" [ref=f55e351] [cursor=pointer]: Award mark
+      - generic [ref=f55e319]: Showing Question 4
+  - contentinfo [ref=f55e320]:
+    - generic [ref=f55e321]:
+      - paragraph [ref=f55e322]: © 2026 FirstClass
+      - navigation "Legal" [ref=f55e323]:
+        - link "Terms and Conditions" [ref=f55e324] [cursor=pointer]:
+          - /url: /accounts/legal/terms/
+        - link "Privacy Policy" [ref=f55e325] [cursor=pointer]:
+          - /url: /accounts/legal/privacy/
+  - generic [ref=f55e326] [cursor=pointer]: improve-user-docs-plugin
+  - generic "Show toolbar" [ref=f55e328]: DJDT

@@ -1,0 +1,194 @@
+- generic [ref=f15e1]:
+  - banner [ref=f15e2]:
+    - link [ref=f15e3] [cursor=pointer]:
+      - /url: /
+      - img "FirstClass" [ref=f15e4]
+      - heading "FirstClass" [level=1] [ref=f15e5]
+    - navigation [ref=f15e6]:
+      - generic [ref=f15e7]:
+        - generic [ref=f15e8]:
+          - button "Messages, none unread" [ref=f15e236]
+          - status:
+            - generic [ref=f15e237]: Messages, none unread
+        - generic [ref=f15e14]:
+          - button "Notifications, none new" [ref=f15e15]
+          - status:
+            - generic [ref=f15e19]: Notifications, none new
+        - button "Open user menu for Nolan Nonholder" [ref=f15e21] [cursor=pointer]:
+          - generic [ref=f15e22]:
+            - generic [ref=f15e23]: Open user menu for Nolan Nonholder
+            - generic [aria-hidden] [ref=f15e24]: NN
+  - generic:
+    - status
+    - alert
+  - main [ref=f15e25]:
+    - generic [ref=f15e27]:
+      - dialog "Navigation" [ref=f15e28]:
+        - generic [ref=f15e30]:
+          - generic [ref=f15e345]:
+            - paragraph [ref=f15e346]: Organisation
+            - generic [ref=f15e347]:
+              - generic [aria-hidden] [ref=f15e348]: D
+              - generic "DemoDev" [ref=f15e349]
+          - navigation "Sections" [ref=f15e350]:
+            - heading "Teaching" [level=2] [ref=f15e351]
+            - list [ref=f15e352]:
+              - listitem [ref=f15e353]:
+                - link "Dashboard" [ref=f15e354] [cursor=pointer]:
+                  - /url: /educator/organisations/demodev/dashboard
+              - listitem [ref=f15e359]:
+                - link "Cohorts" [ref=f15e360] [cursor=pointer]:
+                  - /url: /educator/organisations/demodev/cohorts
+              - listitem [ref=f15e365]:
+                - link "Learners" [ref=f15e366] [cursor=pointer]:
+                  - /url: /educator/organisations/demodev/learners
+              - listitem [ref=f15e371]:
+                - link "Courses" [ref=f15e372] [cursor=pointer]:
+                  - /url: /educator/organisations/demodev/courses
+            - heading "Administration" [level=2] [ref=f15e377]
+            - list [ref=f15e378]:
+              - listitem [ref=f15e379]:
+                - link "Staff" [ref=f15e380] [cursor=pointer]:
+                  - /url: /educator/organisations/demodev/staff
+              - listitem [ref=f15e385]:
+                - link "Audit log" [ref=f15e386] [cursor=pointer]:
+                  - /url: /educator/organisations/demodev/audit-log
+          - generic [ref=f15e77]:
+            - generic [ref=f15e79]:
+              - generic [aria-hidden] [ref=f15e80]: NN
+              - generic [ref=f15e81]:
+                - generic [ref=f15e82]: Nolan Nonholder
+                - generic [ref=f15e83]: qa.nonholder@qa.test
+            - link "Account settings" [ref=f15e84] [cursor=pointer]:
+              - /url: /accounts/profile/
+      - generic [ref=f15e89]:
+        - navigation "Back" [ref=f15e392]:
+          - link "Courses" [ref=f15e393] [cursor=pointer]:
+            - /url: /educator/organisations/demodev/courses
+        - generic [ref=f15e397]:
+          - generic [ref=f15e399]:
+            - heading "QA Preview Course" [level=1] [ref=f15e404]
+            - navigation "Course sections" [ref=f15e405]:
+              - list [ref=f15e406]:
+                - listitem [ref=f15e407]:
+                  - link "Overview" [ref=f15e408] [cursor=pointer]:
+                    - /url: /educator/organisations/demodev/courses/ce3b7ef4-a1c3-4e1d-85a6-e6ad7194b9bd/__tabs/overview
+                - listitem [ref=f15e409]:
+                  - link "Content" [active] [ref=f15e410] [cursor=pointer]:
+                    - /url: /educator/organisations/demodev/courses/ce3b7ef4-a1c3-4e1d-85a6-e6ad7194b9bd/__tabs/content
+          - generic [ref=f15e551]:
+            - generic [ref=f15e553]:
+              - heading "Course content" [level=2] [ref=f15e556]
+              - generic [ref=f15e558]:
+                - region "Course outline items" [ref=f15e560]:
+                  - table [ref=f15e561]:
+                    - caption [ref=f15e562]: Course outline items
+                    - rowgroup [ref=f15e563]:
+                      - row [ref=f15e564]:
+                        - columnheader "#" [ref=f15e565]
+                        - columnheader "Title" [ref=f15e566]
+                        - columnheader "Type" [ref=f15e567]
+                        - columnheader "Actions" [ref=f15e568]
+                    - rowgroup [ref=f15e570]:
+                      - row [ref=f15e571]:
+                        - cell [ref=f15e572]
+                        - cell "Course details" [ref=f15e573]
+                        - cell "Course" [ref=f15e578]
+                        - cell [ref=f15e579]:
+                          - button "Preview course details page" [ref=f15e581] [cursor=pointer]: Preview
+                      - row [ref=f15e582]:
+                        - cell "1." [ref=f15e583]
+                        - cell "Topic Welcome" [ref=f15e584]:
+                          - generic [ref=f15e587]:
+                            - generic [ref=f15e588]: Topic
+                            - generic [ref=f15e592]: Welcome
+                        - cell "Topic" [ref=f15e593]
+                        - cell [ref=f15e594]:
+                          - button "Preview Welcome" [ref=f15e596] [cursor=pointer]: Preview
+                      - row [ref=f15e597]:
+                        - cell "2." [ref=f15e598]
+                        - cell "Topic Reading" [ref=f15e599]:
+                          - generic [ref=f15e602]:
+                            - generic [ref=f15e603]: Topic
+                            - generic [ref=f15e607]: Reading
+                        - cell "Topic" [ref=f15e608]
+                        - cell [ref=f15e609]:
+                          - button "Preview Reading" [ref=f15e611] [cursor=pointer]: Preview
+                      - row [ref=f15e612]:
+                        - cell "3." [ref=f15e613]
+                        - cell "Module one Part Module one" [ref=f15e614]:
+                          - generic [ref=f15e615]:
+                            - button "Module one" [ref=f15e616]
+                            - generic [ref=f15e620]:
+                              - generic [ref=f15e621]: Part
+                              - generic [ref=f15e625]: Module one
+                        - cell "Part" [ref=f15e626]
+                        - cell [ref=f15e627]
+                      - row [ref=f15e628]:
+                        - cell "4." [ref=f15e629]
+                        - cell "Empty module Part Empty module" [ref=f15e630]:
+                          - generic [ref=f15e631]:
+                            - button "Empty module" [ref=f15e632]
+                            - generic [ref=f15e636]:
+                              - generic [ref=f15e637]: Part
+                              - generic [ref=f15e641]: Empty module
+                        - cell "Part" [ref=f15e642]
+                        - cell [ref=f15e643]
+                      - row [ref=f15e644]:
+                        - cell "5." [ref=f15e645]
+                        - cell "Feedback survey Form Feedback survey" [ref=f15e646]:
+                          - generic [ref=f15e647]:
+                            - button "Feedback survey" [ref=f15e648]
+                            - generic [ref=f15e652]:
+                              - generic [ref=f15e653]: Form
+                              - generic [ref=f15e657]: Feedback survey
+                        - cell "Form" [ref=f15e658]
+                        - cell [ref=f15e659]:
+                          - button "Preview Feedback survey" [ref=f15e661] [cursor=pointer]: Preview
+                      - row [ref=f15e662]:
+                        - cell "6." [ref=f15e663]
+                        - cell "QA Multi-page quiz Form QA Multi-page quiz" [ref=f15e664]:
+                          - generic [ref=f15e665]:
+                            - button "QA Multi-page quiz" [ref=f15e666]
+                            - generic [ref=f15e670]:
+                              - generic [ref=f15e671]: Form
+                              - generic [ref=f15e675]: QA Multi-page quiz
+                        - cell "Form" [ref=f15e676]
+                        - cell [ref=f15e677]:
+                          - button "Needs permission to preview QA Multi-page quiz" [disabled] [ref=f15e679]: Needs permission
+                - paragraph [ref=f15e681]: 13 course outline items
+            - generic [ref=f15e683]:
+              - heading "Reference" [level=2] [ref=f15e686]
+              - generic [ref=f15e688]:
+                - region "Reference outline items" [ref=f15e690]:
+                  - table [ref=f15e691]:
+                    - caption [ref=f15e692]: Reference outline items
+                    - rowgroup [ref=f15e693]:
+                      - row [ref=f15e694]:
+                        - columnheader "#" [ref=f15e695]
+                        - columnheader "Title" [ref=f15e696]
+                        - columnheader "Type" [ref=f15e697]
+                        - columnheader "Actions" [ref=f15e698]
+                    - rowgroup [ref=f15e700]:
+                      - row [ref=f15e701]:
+                        - cell "1." [ref=f15e702]
+                        - cell "QA Reference material Part QA Reference material" [ref=f15e703]:
+                          - generic [ref=f15e704]:
+                            - button "QA Reference material" [ref=f15e705]
+                            - generic [ref=f15e709]:
+                              - generic [ref=f15e710]: Part
+                              - generic [ref=f15e714]: QA Reference material
+                        - cell "Part" [ref=f15e715]
+                        - cell [ref=f15e716]
+                - paragraph [ref=f15e718]: 2 reference outline items
+        - generic [ref=f15e225]: Showing Content
+  - contentinfo [ref=f15e227]:
+    - generic [ref=f15e228]:
+      - paragraph [ref=f15e229]: © 2026 FirstClass
+      - navigation "Legal" [ref=f15e230]:
+        - link "Terms and Conditions" [ref=f15e231] [cursor=pointer]:
+          - /url: /accounts/legal/terms/
+        - link "Privacy Policy" [ref=f15e232] [cursor=pointer]:
+          - /url: /accounts/legal/privacy/
+  - generic [ref=f15e233] [cursor=pointer]: improve-user-docs-plugin
+  - generic "Show toolbar" [ref=f15e235]: DJDT

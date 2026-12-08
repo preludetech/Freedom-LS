@@ -1,0 +1,199 @@
+- generic [ref=f15e1]:
+  - banner [ref=f15e2]:
+    - link [ref=f15e3] [cursor=pointer]:
+      - /url: /
+      - img "FirstClass" [ref=f15e4]
+      - heading "FirstClass" [level=1] [ref=f15e5]
+    - navigation [ref=f15e6]:
+      - generic [ref=f15e7]:
+        - generic [ref=f15e8]:
+          - button "Messages, none unread" [ref=f15e236]
+          - status:
+            - generic [ref=f15e237]: Messages, none unread
+        - generic [ref=f15e14]:
+          - button "Notifications, none new" [ref=f15e15]
+          - status:
+            - generic [ref=f15e19]: Notifications, none new
+        - button "Open user menu for Nolan Nonholder" [ref=f15e21] [cursor=pointer]:
+          - generic [ref=f15e22]:
+            - generic [ref=f15e23]: Open user menu for Nolan Nonholder
+            - generic [aria-hidden] [ref=f15e24]: NN
+  - generic:
+    - status
+    - alert
+  - main [ref=f15e25]:
+    - generic [ref=f15e27]:
+      - dialog "Navigation" [ref=f15e28]:
+        - generic [ref=f15e30]:
+          - generic [ref=f15e345]:
+            - paragraph [ref=f15e346]: Organisation
+            - generic [ref=f15e347]:
+              - generic [aria-hidden] [ref=f15e348]: D
+              - generic "DemoDev" [ref=f15e349]
+          - navigation "Sections" [ref=f15e350]:
+            - heading "Teaching" [level=2] [ref=f15e351]
+            - list [ref=f15e352]:
+              - listitem [ref=f15e353]:
+                - link "Dashboard" [ref=f15e354] [cursor=pointer]:
+                  - /url: /educator/organisations/demodev/dashboard
+              - listitem [ref=f15e359]:
+                - link "Cohorts" [ref=f15e360] [cursor=pointer]:
+                  - /url: /educator/organisations/demodev/cohorts
+              - listitem [ref=f15e365]:
+                - link "Learners" [ref=f15e366] [cursor=pointer]:
+                  - /url: /educator/organisations/demodev/learners
+              - listitem [ref=f15e371]:
+                - link "Courses" [ref=f15e372] [cursor=pointer]:
+                  - /url: /educator/organisations/demodev/courses
+            - heading "Administration" [level=2] [ref=f15e377]
+            - list [ref=f15e378]:
+              - listitem [ref=f15e379]:
+                - link "Staff" [ref=f15e380] [cursor=pointer]:
+                  - /url: /educator/organisations/demodev/staff
+              - listitem [ref=f15e385]:
+                - link "Audit log" [ref=f15e386] [cursor=pointer]:
+                  - /url: /educator/organisations/demodev/audit-log
+          - generic [ref=f15e77]:
+            - generic [ref=f15e79]:
+              - generic [aria-hidden] [ref=f15e80]: NN
+              - generic [ref=f15e81]:
+                - generic [ref=f15e82]: Nolan Nonholder
+                - generic [ref=f15e83]: qa.nonholder@qa.test
+            - link "Account settings" [ref=f15e84] [cursor=pointer]:
+              - /url: /accounts/profile/
+      - generic [ref=f15e89]:
+        - navigation "Back" [ref=f15e392]:
+          - link "Courses" [ref=f15e393] [cursor=pointer]:
+            - /url: /educator/organisations/demodev/courses
+        - generic [active] [ref=f15e397]:
+          - generic [ref=f15e399]:
+            - heading "QA Preview Course" [level=1] [ref=f15e404]
+            - navigation "Course sections" [ref=f15e405]:
+              - list [ref=f15e406]:
+                - listitem [ref=f15e407]:
+                  - link "Overview" [ref=f15e408] [cursor=pointer]:
+                    - /url: /educator/organisations/demodev/courses/ce3b7ef4-a1c3-4e1d-85a6-e6ad7194b9bd/__tabs/overview
+                - listitem [ref=f15e409]:
+                  - link "Content" [ref=f15e410] [cursor=pointer]:
+                    - /url: /educator/organisations/demodev/courses/ce3b7ef4-a1c3-4e1d-85a6-e6ad7194b9bd/__tabs/content
+          - generic [ref=f15e414]:
+            - generic [ref=f15e416]:
+              - heading "Details" [level=2] [ref=f15e419]
+              - generic [ref=f15e421]:
+                - generic [ref=f15e422]:
+                  - term [ref=f15e423]: Title
+                  - definition [ref=f15e424]: QA Preview Course
+                - generic [ref=f15e425]:
+                  - term [ref=f15e426]: Subtitle
+                  - definition [ref=f15e427]: Checking the content preview
+                - generic [ref=f15e428]:
+                  - term [ref=f15e429]: Category
+                  - definition [ref=f15e430]: QA Preview Category
+                - generic [ref=f15e431]:
+                  - term [ref=f15e432]: Visibility
+                  - definition [ref=f15e433]: Published
+                - generic [ref=f15e434]:
+                  - term [ref=f15e435]: Level
+                  - definition [ref=f15e436]: Intermediate
+                - generic [ref=f15e437]:
+                  - term [ref=f15e438]: Duration
+                  - definition [ref=f15e439]: ~1 hour 30 min
+                - generic [ref=f15e440]:
+                  - term [ref=f15e441]: Time limit
+                  - definition [ref=f15e442]: 90 days
+                - generic [ref=f15e443]:
+                  - term [ref=f15e444]: Learning outcomes
+                  - definition [ref=f15e445]:
+                    - list [ref=f15e446]:
+                      - listitem [ref=f15e447]:
+                        - generic [aria-hidden] [ref=f15e448]: •
+                        - generic [ref=f15e449]: Read a course outline in the educator interface
+                      - listitem [ref=f15e450]:
+                        - generic [aria-hidden] [ref=f15e451]: •
+                        - generic [ref=f15e452]: Preview a topic, a quiz and a survey without saving anything
+                - generic [ref=f15e453]:
+                  - term [ref=f15e454]: Lessons
+                  - definition [ref=f15e455]: "3"
+            - generic [ref=f15e457]:
+              - generic [ref=f15e458]:
+                - heading "Cohort registrations" [level=2] [ref=f15e460]
+                - button "Register" [ref=f15e463] [cursor=pointer]
+              - generic [ref=f15e465]:
+                - region "Cohort course registrations" [ref=f15e467]:
+                  - table [ref=f15e468]:
+                    - caption [ref=f15e469]: Cohort course registrations
+                    - rowgroup [ref=f15e470]:
+                      - row [ref=f15e471]:
+                        - columnheader "Cohort" [ref=f15e472]
+                        - columnheader "Cohort status" [ref=f15e473]
+                        - columnheader "Status" [ref=f15e474]
+                        - columnheader "Registered" [ref=f15e475]
+                        - columnheader [ref=f15e476]
+                    - rowgroup [ref=f15e477]:
+                      - row [ref=f15e478]:
+                        - cell [ref=f15e479]:
+                          - link "QA Preview Cohort" [ref=f15e480] [cursor=pointer]:
+                            - /url: /educator/organisations/demodev/cohorts/62fb44b3-3401-440b-a7f0-366183ece453
+                        - cell "Active" [ref=f15e481]
+                        - cell "Active" [ref=f15e483]
+                        - cell "8 Dec 2026, 15:50" [ref=f15e485]:
+                          - time [ref=f15e486]:
+                            - generic [ref=f15e487]: 8 Dec 2026,
+                            - generic [ref=f15e488]: 15:50
+                        - cell [ref=f15e489]:
+                          - button "Deactivate QA Preview Cohort" [ref=f15e491] [cursor=pointer]: Deactivate
+                      - row [ref=f15e492]:
+                        - cell [ref=f15e493]:
+                          - link "QA Report Clean Cohort" [ref=f15e494] [cursor=pointer]:
+                            - /url: /educator/organisations/demodev/cohorts/b0bc6c3b-b92e-40c8-bcf6-97acc7f65406
+                        - cell "Active" [ref=f15e495]
+                        - cell "Active" [ref=f15e497]
+                        - cell "8 Dec 2026, 15:50" [ref=f15e499]:
+                          - time [ref=f15e500]:
+                            - generic [ref=f15e501]: 8 Dec 2026,
+                            - generic [ref=f15e502]: 15:50
+                        - cell [ref=f15e503]:
+                          - button "Deactivate QA Report Clean Cohort" [ref=f15e505] [cursor=pointer]: Deactivate
+                      - row [ref=f15e506]:
+                        - cell [ref=f15e507]:
+                          - link "QA Report Cohort" [ref=f15e508] [cursor=pointer]:
+                            - /url: /educator/organisations/demodev/cohorts/15c8542e-66b6-437e-b802-56296e769afa
+                        - cell "Active" [ref=f15e509]
+                        - cell "Active" [ref=f15e511]
+                        - cell "8 Dec 2026, 15:50" [ref=f15e513]:
+                          - time [ref=f15e514]:
+                            - generic [ref=f15e515]: 8 Dec 2026,
+                            - generic [ref=f15e516]: 15:50
+                        - cell [ref=f15e517]:
+                          - button "Deactivate QA Report Cohort" [ref=f15e519] [cursor=pointer]: Deactivate
+                - paragraph [ref=f15e521]: 3 cohort course registrations
+            - generic [ref=f15e523]:
+              - generic [ref=f15e524]:
+                - heading "Direct registrations" [level=2] [ref=f15e526]
+                - button "Register" [ref=f15e529] [cursor=pointer]
+              - region "Learner course registrations" [ref=f15e533]:
+                - table [ref=f15e534]:
+                  - caption [ref=f15e535]: Learner course registrations
+                  - rowgroup [ref=f15e536]:
+                    - row [ref=f15e537]:
+                      - columnheader [ref=f15e538]:
+                        - link "Learner" [ref=f15e539] [cursor=pointer]:
+                          - /url: /educator/organisations/demodev/courses/ce3b7ef4-a1c3-4e1d-85a6-e6ad7194b9bd/__tabs/overview?learner_registrations-sort=-learner__user__first_name
+                      - columnheader "Status" [ref=f15e543]
+                      - columnheader "Registered" [ref=f15e544]
+                      - columnheader [ref=f15e545]
+                  - rowgroup [ref=f15e546]:
+                    - row [ref=f15e547]:
+                      - cell [ref=f15e548]:
+                        - paragraph [ref=f15e550]: No learners are registered for this course yet. Learner registrations will appear here.
+        - generic [ref=f15e225]: Showing 21–28 of 28
+  - contentinfo [ref=f15e227]:
+    - generic [ref=f15e228]:
+      - paragraph [ref=f15e229]: © 2026 FirstClass
+      - navigation "Legal" [ref=f15e230]:
+        - link "Terms and Conditions" [ref=f15e231] [cursor=pointer]:
+          - /url: /accounts/legal/terms/
+        - link "Privacy Policy" [ref=f15e232] [cursor=pointer]:
+          - /url: /accounts/legal/privacy/
+  - generic [ref=f15e233] [cursor=pointer]: improve-user-docs-plugin
+  - generic "Show toolbar" [ref=f15e235]: DJDT
