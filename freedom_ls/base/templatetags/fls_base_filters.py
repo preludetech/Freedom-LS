@@ -57,6 +57,17 @@ def duration(value: object) -> str:
     return timesince(now, now + value)
 
 
+@register.filter(is_safe=True)
+def trim(value: str) -> str:
+    """
+    Strip leading and trailing whitespace from rendered markup, such as the
+    newline a component file ends with, so text can sit flush against it.
+
+    Usage: {% filter trim %}<c-datetime :value="when" />{% endfilter %}.
+    """
+    return str(value).strip()
+
+
 @register.filter
 def get_dict_item(dictionary, key):
     """

@@ -1,4 +1,5 @@
 {% extends "panel_framework/modal/confirm.html" %}
+{% load fls_base_filters %}
 {% comment %}
 The dialog a GiveExtraAttempts GET returns. Context: used, max_attempts and
 left (the learner's attempts at the quiz now), wait_ends (when a running
@@ -28,7 +29,8 @@ re-render. The title already names the learner and the quiz.
                     {{ field }}
                 {% endif %}
                 {% if field.name == "start_now" %}
-                    <p class="text-muted mt-1">Their next attempt opens <c-datetime :value="wait_ends" />. Tick this to open it now, for the next attempt only.</p>
+                    {% comment %}The datetime component ends with a newline, so it is trimmed to keep the full stop against the time.{% endcomment %}
+                    <p class="text-muted mt-1">Their next attempt opens {% filter trim %}<c-datetime :value="wait_ends" />{% endfilter %}. Tick this to open it now, for the next attempt only.</p>
                 {% endif %}
                 {% include "panel_framework/partials/field_error.html" with field=field extra_class="mt-1" only %}
             </div>

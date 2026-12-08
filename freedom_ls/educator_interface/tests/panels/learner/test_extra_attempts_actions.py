@@ -269,6 +269,24 @@ def test_the_start_now_box_sits_inside_its_label_with_a_phone_sized_target() -> 
     assert dialog.cssselect("label[for=id_start_now]") == []
 
 
+def test_the_start_now_hint_puts_the_full_stop_straight_after_the_time() -> None:
+    """The hint used to render a space between the time and the full stop."""
+    review = _review()
+    _with_a_running_wait(review)
+
+    dialog = lxml.html.fromstring(review.open(_admin(review)).content.decode())
+
+    (hint,) = [
+        p
+        for p in dialog.cssselect("p")
+        if "Their next attempt opens" in p.text_content()
+    ]
+    (time_el,) = hint.cssselect("time")
+    text = " ".join(hint.text_content().split())
+    shown_time = " ".join(time_el.text_content().split())
+    assert f"{shown_time}. Tick this to open it now" in text
+
+
 def test_a_give_with_start_now_ends_the_wait() -> None:
     review = _review()
     _with_a_running_wait(review)
