@@ -292,7 +292,7 @@
         - /url: "#"
     - listitem [ref=f1e461]:
       - checkbox "Disable for next and successive requests" [checked] [ref=f1e462] [cursor=pointer]
-      - 'link "Time CPU: 710.64ms (747.82ms)" [ref=f1e463] [cursor=pointer]':
+      - 'link "Time CPU: 776.47ms (788.62ms)" [ref=f1e463] [cursor=pointer]':
         - /url: "#"
     - listitem [ref=f1e464]:
       - checkbox "Disable for next and successive requests" [checked] [ref=f1e465] [cursor=pointer]
@@ -308,7 +308,7 @@
         - /url: "#"
     - listitem [ref=f1e473]:
       - checkbox "Disable for next and successive requests" [checked] [ref=f1e474] [cursor=pointer]
-      - link "SQL 82 queries in 187.58ms" [ref=f1e475] [cursor=pointer]:
+      - link "SQL 82 queries in 182.13ms" [ref=f1e475] [cursor=pointer]:
         - /url: "#"
     - listitem [ref=f1e476]:
       - checkbox "Disable for next and successive requests" [checked] [ref=f1e477] [cursor=pointer]

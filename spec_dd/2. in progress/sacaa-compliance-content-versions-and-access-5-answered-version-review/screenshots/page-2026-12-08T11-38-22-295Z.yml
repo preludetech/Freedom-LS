@@ -1,0 +1,79 @@
+- generic [active] [ref=f23e1]:
+  - banner [ref=f23e2]:
+    - link [ref=f23e3] [cursor=pointer]:
+      - /url: /
+      - img "FirstClass" [ref=f23e4]
+      - heading "FirstClass" [level=1] [ref=f23e5]
+    - navigation [ref=f23e6]:
+      - generic [ref=f23e7]:
+        - generic [ref=f23e8]:
+          - button "Messages" [ref=f23e9]
+          - status:
+            - generic [ref=f23e13]: Messages
+        - generic [ref=f23e14]:
+          - button "Notifications, 1 new" [ref=f23e15]
+          - status:
+            - generic [ref=f23e19]: Notifications, 1 new
+            - generic [aria-hidden] [ref=f23e20]: "1"
+        - button "Open user menu for demodev@email.com" [ref=f23e22] [cursor=pointer]:
+          - generic [ref=f23e23]:
+            - generic [ref=f23e24]: Open user menu for demodev@email.com
+            - generic [aria-hidden] [ref=f23e25]: DE
+  - generic:
+    - status
+    - alert
+  - main [ref=f23e26]:
+    - generic [ref=f23e29]:
+      - navigation "Back" [ref=f23e31]:
+        - link "Back to QA Versioned Course" [ref=f23e32] [cursor=pointer]:
+          - /url: /educator/organisations/demodev/learner-courses/3a21544b-3b4d-4bc6-a93d-7b108450fdb1
+      - generic [ref=f23e36]:
+        - generic [ref=f23e39]:
+          - generic [ref=f23e40]:
+            - generic [ref=f23e41]:
+              - button "Open navigation panel" [ref=f23e42] [cursor=pointer]
+              - heading "QA Version Line Quiz, attempt 1" [level=1] [ref=f23e46]
+            - paragraph [ref=f23e47]: Vince Versions · QA Versioned Course
+          - generic [ref=f23e49]:
+            - generic [ref=f23e50]:
+              - term [ref=f23e51]: Score
+              - definition [ref=f23e52]: 3/3
+            - generic [ref=f23e53]:
+              - term [ref=f23e54]: Percentage
+              - definition [ref=f23e55]: 100%
+            - generic [ref=f23e56]:
+              - term [ref=f23e57]: Result
+              - definition [ref=f23e58]: Passed
+        - generic [ref=f23e60]:
+          - generic [ref=f23e62]:
+            - heading "Summary" [level=2] [ref=f23e65]
+            - generic [ref=f23e67]:
+              - generic [ref=f23e68]:
+                - term [ref=f23e69]: Started
+                - definition [ref=f23e70]:
+                  - time [ref=f23e71]:
+                    - generic [ref=f23e72]: 8 Dec 2026,
+                    - generic [ref=f23e73]: 07:23
+              - generic [ref=f23e74]:
+                - term [ref=f23e75]: Completed
+                - definition [ref=f23e76]:
+                  - time [ref=f23e77]:
+                    - generic [ref=f23e78]: 8 Dec 2026,
+                    - generic [ref=f23e79]: 07:23
+              - generic [ref=f23e80]:
+                - term [ref=f23e81]: Completion reason
+                - definition [ref=f23e82]: Learner submitted
+              - generic [ref=f23e83]:
+                - term [ref=f23e84]: Pass mark (current setting)
+                - definition [ref=f23e85]: 50%
+          - heading "Paper" [level=2] [ref=f23e90]
+  - contentinfo [ref=f23e105]:
+    - generic [ref=f23e106]:
+      - paragraph [ref=f23e107]: © 2026 FirstClass
+      - navigation "Legal" [ref=f23e108]:
+        - link "Terms and Conditions" [ref=f23e109] [cursor=pointer]:
+          - /url: /accounts/legal/terms/
+        - link "Privacy Policy" [ref=f23e110] [cursor=pointer]:
+          - /url: /accounts/legal/privacy/
+  - generic [ref=f23e111] [cursor=pointer]: sacaa-compliance-content-versions-and-access-5-answered-version-review
+  - generic "Show toolbar" [ref=f23e113]: DJDT

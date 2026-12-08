@@ -1,0 +1,210 @@
+- generic [active] [ref=f7e1]:
+  - banner [ref=f7e2]:
+    - link [ref=f7e3] [cursor=pointer]:
+      - /url: /
+      - img "FirstClass" [ref=f7e4]
+      - heading "FirstClass" [level=1] [ref=f7e5]
+    - navigation [ref=f7e6]:
+      - generic [ref=f7e7]:
+        - generic [ref=f7e8]:
+          - button "Messages, none unread" [ref=f7e174]
+          - status:
+            - generic [ref=f7e175]: Messages, none unread
+        - generic [ref=f7e14]:
+          - button "Notifications, 1 new" [ref=f7e15]
+          - status:
+            - generic [ref=f7e19]: Notifications, 1 new
+            - generic [aria-hidden] [ref=f7e20]: "1"
+        - button "Open user menu for demodev@email.com" [ref=f7e22] [cursor=pointer]:
+          - generic [ref=f7e23]:
+            - generic [ref=f7e24]: Open user menu for demodev@email.com
+            - generic [aria-hidden] [ref=f7e25]: DE
+  - generic:
+    - status
+    - alert
+  - main [ref=f7e26]:
+    - generic [ref=f7e28]:
+      - dialog "Navigation" [ref=f7e29]:
+        - generic [ref=f7e31]:
+          - generic [ref=f7e736]:
+            - paragraph [ref=f7e737]: Organisation
+            - button "Switch organisation" [ref=f7e739] [cursor=pointer]:
+              - generic [aria-hidden] [ref=f7e740]: D
+              - generic "DemoDev" [ref=f7e741]
+          - navigation "Sections" [ref=f7e744]:
+            - heading "Teaching" [level=2] [ref=f7e745]
+            - list [ref=f7e746]:
+              - listitem [ref=f7e747]:
+                - link "Dashboard" [ref=f7e748] [cursor=pointer]:
+                  - /url: /educator/organisations/demodev/dashboard
+              - listitem [ref=f7e753]:
+                - link "Cohorts" [ref=f7e754] [cursor=pointer]:
+                  - /url: /educator/organisations/demodev/cohorts
+              - listitem [ref=f7e759]:
+                - link "Learners" [ref=f7e760] [cursor=pointer]:
+                  - /url: /educator/organisations/demodev/learners
+              - listitem [ref=f7e765]:
+                - link "Courses" [ref=f7e766] [cursor=pointer]:
+                  - /url: /educator/organisations/demodev/courses
+            - heading "Administration" [level=2] [ref=f7e771]
+            - list [ref=f7e772]:
+              - listitem [ref=f7e773]:
+                - link "Staff" [ref=f7e774] [cursor=pointer]:
+                  - /url: /educator/organisations/demodev/staff
+              - listitem [ref=f7e779]:
+                - link "Audit log" [ref=f7e780] [cursor=pointer]:
+                  - /url: /educator/organisations/demodev/audit-log
+          - generic [ref=f7e81]:
+            - generic [ref=f7e83]:
+              - generic [aria-hidden] [ref=f7e84]: DE
+              - generic [ref=f7e85]: demodev@email.com
+            - link "Account settings" [ref=f7e87] [cursor=pointer]:
+              - /url: /accounts/profile/
+      - generic [ref=f7e785]:
+        - heading "Courses" [level=1] [ref=f7e791]
+        - generic [ref=f7e796]:
+          - region "Courses" [ref=f7e798]:
+            - table [ref=f7e799]:
+              - caption [ref=f7e800]: Courses
+              - rowgroup [ref=f7e801]:
+                - row [ref=f7e802]:
+                  - columnheader "Title" [ref=f7e803]
+                  - columnheader "Status" [ref=f7e804]
+                  - columnheader "Visibility" [ref=f7e805]
+                  - columnheader "Interest" [ref=f7e806]
+                  - columnheader "Active Learners" [ref=f7e807]
+                  - columnheader "Active Cohorts" [ref=f7e808]
+                  - columnheader "Cohorts" [ref=f7e809]
+              - rowgroup [ref=f7e810]:
+                - row [ref=f7e811]:
+                  - cell [ref=f7e812]:
+                    - link "Content Widgets - Demo Reference" [ref=f7e813] [cursor=pointer]:
+                      - /url: /educator/organisations/demodev/courses/8bc127c1-edf1-4997-b7fc-35fdf8604f30
+                  - cell [ref=f7e814]
+                  - cell "Coming soon" [ref=f7e815]
+                  - cell "0" [ref=f7e816]
+                  - cell "0" [ref=f7e817]
+                  - cell "0" [ref=f7e818]
+                  - cell [ref=f7e819]:
+                    - img "None" [ref=f7e820]: —
+                - row [ref=f7e821]:
+                  - cell [ref=f7e822]:
+                    - link "Functionality Demo - Application gated course" [ref=f7e823] [cursor=pointer]:
+                      - /url: /educator/organisations/demodev/courses/271eeb30-94db-4261-b409-19888b0ead7d
+                  - cell [ref=f7e824]
+                  - cell "Published" [ref=f7e825]
+                  - cell "0" [ref=f7e826]
+                  - cell "0" [ref=f7e827]
+                  - cell "0" [ref=f7e828]
+                  - cell [ref=f7e829]:
+                    - img "None" [ref=f7e830]: —
+                - row [ref=f7e831]:
+                  - cell [ref=f7e832]:
+                    - link "Functionality Demo - Course Parts" [ref=f7e833] [cursor=pointer]:
+                      - /url: /educator/organisations/demodev/courses/531adc02-f240-4c7b-87f7-956a804c1e22
+                  - cell [ref=f7e834]
+                  - cell "Published" [ref=f7e835]
+                  - cell "0" [ref=f7e836]
+                  - cell "0" [ref=f7e837]
+                  - cell "0" [ref=f7e838]
+                  - cell [ref=f7e839]:
+                    - img "None" [ref=f7e840]: —
+                - row [ref=f7e841]:
+                  - cell [ref=f7e842]:
+                    - link "Functionality Demo - minimum learning time" [ref=f7e843] [cursor=pointer]:
+                      - /url: /educator/organisations/demodev/courses/ee4db1cc-6322-465f-9598-7c64e417482a
+                  - cell [ref=f7e844]
+                  - cell "Published" [ref=f7e845]
+                  - cell "0" [ref=f7e846]
+                  - cell "0" [ref=f7e847]
+                  - cell "0" [ref=f7e848]
+                  - cell [ref=f7e849]:
+                    - img "None" [ref=f7e850]: —
+                - row [ref=f7e851]:
+                  - cell [ref=f7e852]:
+                    - link "Functionality Demo - Per-placement Due Dates" [ref=f7e853] [cursor=pointer]:
+                      - /url: /educator/organisations/demodev/courses/4d63a96b-feff-4a38-8aac-44742a5da6bd
+                  - cell [ref=f7e854]
+                  - cell "Published" [ref=f7e855]
+                  - cell "0" [ref=f7e856]
+                  - cell "0" [ref=f7e857]
+                  - cell "0" [ref=f7e858]
+                  - cell [ref=f7e859]:
+                    - img "None" [ref=f7e860]: —
+                - row [ref=f7e861]:
+                  - cell [ref=f7e862]:
+                    - link "Functionality Demo - presence rule" [ref=f7e863] [cursor=pointer]:
+                      - /url: /educator/organisations/demodev/courses/3b91c2cc-4bc0-474b-ab53-c8eb3ec144e6
+                  - cell [ref=f7e864]
+                  - cell "Published" [ref=f7e865]
+                  - cell "0" [ref=f7e866]
+                  - cell "0" [ref=f7e867]
+                  - cell "0" [ref=f7e868]
+                  - cell [ref=f7e869]:
+                    - img "None" [ref=f7e870]: —
+                - row [ref=f7e871]:
+                  - cell [ref=f7e872]:
+                    - 'link "Functionality Demo - Price: currency without cents" [ref=f7e873] [cursor=pointer]':
+                      - /url: /educator/organisations/demodev/courses/32da7dad-8f10-4eeb-8cf3-c4abcbe1d6c1
+                  - cell [ref=f7e874]
+                  - cell "Published" [ref=f7e875]
+                  - cell "0" [ref=f7e876]
+                  - cell "0" [ref=f7e877]
+                  - cell "0" [ref=f7e878]
+                  - cell [ref=f7e879]:
+                    - img "None" [ref=f7e880]: —
+                - row [ref=f7e881]:
+                  - cell [ref=f7e882]:
+                    - 'link "Functionality Demo - Price: expired sale" [ref=f7e883] [cursor=pointer]':
+                      - /url: /educator/organisations/demodev/courses/5bf97798-9176-427a-97b7-6acec9ad650f
+                  - cell [ref=f7e884]
+                  - cell "Published" [ref=f7e885]
+                  - cell "0" [ref=f7e886]
+                  - cell "0" [ref=f7e887]
+                  - cell "0" [ref=f7e888]
+                  - cell [ref=f7e889]:
+                    - img "None" [ref=f7e890]: —
+                - row [ref=f7e891]:
+                  - cell [ref=f7e892]:
+                    - 'link "Functionality Demo - Price: fixed" [ref=f7e893] [cursor=pointer]':
+                      - /url: /educator/organisations/demodev/courses/f5ce0728-70d2-4eaf-b4c4-bba906895941
+                  - cell [ref=f7e894]
+                  - cell "Published" [ref=f7e895]
+                  - cell "0" [ref=f7e896]
+                  - cell "0" [ref=f7e897]
+                  - cell "0" [ref=f7e898]
+                  - cell [ref=f7e899]:
+                    - img "None" [ref=f7e900]: —
+                - row [ref=f7e901]:
+                  - cell [ref=f7e902]:
+                    - 'link "Functionality Demo - Price: from" [ref=f7e903] [cursor=pointer]':
+                      - /url: /educator/organisations/demodev/courses/ff6ecf0f-9885-4646-bb1c-c3727964cca4
+                  - cell [ref=f7e904]
+                  - cell "Published" [ref=f7e905]
+                  - cell "0" [ref=f7e906]
+                  - cell "0" [ref=f7e907]
+                  - cell "0" [ref=f7e908]
+                  - cell [ref=f7e909]:
+                    - img "None" [ref=f7e910]: —
+          - generic [ref=f7e911]:
+            - paragraph [ref=f7e912]: Showing 1–10 of 26 courses
+            - generic [ref=f7e913]:
+              - generic [ref=f7e914]: Page 1 of 3
+              - generic [ref=f7e915]:
+                - generic [ref=f7e916] [cursor=pointer]: "1"
+                - link "2" [ref=f7e917] [cursor=pointer]:
+                  - /url: /educator/organisations/demodev/courses?courses-page=2
+                - link "3" [ref=f7e918] [cursor=pointer]:
+                  - /url: /educator/organisations/demodev/courses?courses-page=3
+                - link "Next" [ref=f7e919] [cursor=pointer]:
+                  - /url: /educator/organisations/demodev/courses?courses-page=2
+  - contentinfo [ref=f7e165]:
+    - generic [ref=f7e166]:
+      - paragraph [ref=f7e167]: © 2026 FirstClass
+      - navigation "Legal" [ref=f7e168]:
+        - link "Terms and Conditions" [ref=f7e169] [cursor=pointer]:
+          - /url: /accounts/legal/terms/
+        - link "Privacy Policy" [ref=f7e170] [cursor=pointer]:
+          - /url: /accounts/legal/privacy/
+  - generic [ref=f7e171] [cursor=pointer]: sacaa-compliance-content-versions-and-access-5-answered-version-review
+  - generic "Show toolbar" [ref=f7e173]: DJDT

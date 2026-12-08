@@ -1,97 +1,86 @@
-# QA report: sacaa-compliance-content-versions-and-access-5-answered-version-review
-
-Result: 1 bug documented (B1, UNRESOLVED, red lane). Tests 1, 2, 3, 5 and 6 passed; Test 4 failed on desktop, mobile and tablet.
+# Frontend QA report: the version line on the Paper panel
 
 ## Methodology
 
-Test plan: `3. frontend_qa.md` in this directory. Server on port 8482, branch badge matched. Screenshots were collected into `screenshots/` beside this report, and every image referenced here exists in that folder. Test 4 was run at desktop, mobile (375) and tablet (768); Test 3 was run at all three; Test 1 at desktop and mobile.
-
-Seed data: the commands `qa_create_question_versions_scenario` and `qa_create_version_line_scenario` were run. The scenario already existed, so they created nothing new.
+Screenshots were collected into `screenshots/` beside this report, and every image linked below exists there. Tests ran against this branch's server as the admin, the non-holder viewer and the learner, at desktop (1920x1080), tablet (768x1024) and mobile (375x812) as the plan lists. The seed data came from `qa_create_question_versions_scenario` and `qa_create_version_line_scenario`.
 
 ## Diff scoping
 
-Class: FULL. Changed files that triggered it:
+Class: **FULL**. Skipped: nothing. Every viewport and every test ran.
 
+The changed files that triggered it include:
+- `freedom_ls/educator_interface/panels/common/badges.py`
+- `freedom_ls/educator_interface/panels/learner/quiz_attempt.py`
 - `freedom_ls/educator_interface/templates/educator_interface/panels/quiz_attempt_paper_region.html`
 - `freedom_ls/educator_interface/templates/educator_interface/partials/quiz_attempt_version.html`
-- `freedom_ls/educator_interface/panels/learner/quiz_attempt.py`
-- `freedom_ls/educator_interface/panels/common/badges.py`
-- `freedom_ls/qa_helpers/management/commands/qa_create_version_line_scenario.py`
-- docs and spec files
-
-Nothing was skipped. Everything ran.
+- the matching tests, `freedom_ls/form_engine/tests/helpers.py` and `freedom_ls/qa_helpers/management/commands/qa_create_version_line_scenario.py`
+- the user manual pages and images under `docs/user_manual/`
+- `docs/product/educator-interface.md`
+- the spec directory files
 
 ## Smoke gate
 
-Pass. Pages loaded: `/` and `/educator/organisations/demodev/quiz-attempts/0ab2072c-da72-48b5-958c-00452f1b6c2c`.
-
-## Design check
-
-No design-comparison tests are in this plan. None were run (no design states tested).
-
-## Bug B1: Attempt with no served paper: version labels follow the review fix, not the spec, and the predates callout now misstates the wording shown
-
-Manifestations:
-
-- Test 4, desktop
-- Test 4, mobile
-- Test 4, tablet (no screenshot taken; rows were one line at 768 and the content failure was the same)
-
-![](screenshots/page-2026-12-08T11-09-42-320Z.png)
-
-![](screenshots/page-2026-12-08T11-12-31-325Z.png)
-
-Expected: per the spec (Decisions and Tests) and this QA plan's Test 4, on S4 (served_paper None) every question reads "Version not recorded" (QB reads "Version not recorded · Retired"), with no date or commit, under the unchanged predates callout.
-
-Actual: commit 05817bf4b (PR review fix) reads each answered question as the version its answer records. S4 therefore shows "Version 1 · Current", "Version 1 · Retired" and "Version 1 · Current", with date and commit. QB shows its v1 wording "What does QNH set the altimeter to read?", while the live wording is "What does setting QNH make the altimeter read?". The product docs and manual were updated to match the code, but the spec and the QA plan were not. The predates callout still ends "Question and option wording and the answer key are the quiz's current ones", which is no longer true for answered questions.
-
-Red lane: the spec documents and the code disagree on the intended behaviour, so which is right is a product decision. If the review-fix behaviour stays, the callout wording is a copy decision as well.
-
-## Layout probe
-
-| Test id | Viewport | URL | Screenshot | Result |
-|---|---|---|---|---|
-| 1 | desktop | /educator/organisations/demodev/quiz-attempts/0ab2072c-da72-48b5-958c-00452f1b6c2c | ![](screenshots/page-2026-12-08T11-08-23-320Z.png) | clean |
-| 3 | desktop | /educator/organisations/demodev/quiz-attempts/f2950812-966a-4d21-be93-09f85d3e7537 | ![](screenshots/page-2026-12-08T11-08-51-713Z.png) | clean |
-| 4 | desktop | /educator/organisations/demodev/quiz-attempts/57e69b00-198b-4ccc-9e1c-e409d7f08b03 | ![](screenshots/page-2026-12-08T11-09-42-320Z.png) | clean |
-| 6 | desktop | /educator/organisations/demodev/quiz-attempts/0ab2072c-da72-48b5-958c-00452f1b6c2c (quick view open) | ![](screenshots/page-2026-12-08T11-10-08-333Z.png) | clean |
-| 6 | desktop | /educator/organisations/demodev/courses/1cd73511-fba8-47a8-b938-ae82e0cca461/__tabs/content (preview dialog) | ![](screenshots/page-2026-12-08T11-11-17-564Z.png) | clean |
-| 5 | desktop | /educator/organisations/demodev/quiz-attempts/0ab2072c-da72-48b5-958c-00452f1b6c2c (non-holder) | ![](screenshots/page-2026-12-08T11-11-43-823Z.png) | clean |
-| 6 | desktop | /courses/qa-versioned-course/1/complete (learner) | ![](screenshots/page-2026-12-08T11-11-55-902Z.png) | clean |
-| 3 | mobile | /educator/organisations/demodev/quiz-attempts/f2950812-966a-4d21-be93-09f85d3e7537 | ![](screenshots/page-2026-12-08T11-12-17-914Z.png) | clean |
-| 4 | mobile | /educator/organisations/demodev/quiz-attempts/57e69b00-198b-4ccc-9e1c-e409d7f08b03 | ![](screenshots/page-2026-12-08T11-12-31-325Z.png) | clean |
-| 3 | tablet | /educator/organisations/demodev/quiz-attempts/f2950812-966a-4d21-be93-09f85d3e7537 | ![](screenshots/page-2026-12-08T11-12-46-637Z.png) | clean |
-
-## Data changes
-
-None. No data was changed by hand, and there are no data_change records.
-
-## Bug status
-
-| Bug | Status |
-|---|---|
-| B1 | **UNRESOLVED** — Attempt with no served paper: version labels follow the review fix, not the spec, and the predates callout now misstates the wording shown (reason: spec and QA plan say a sitting with no served paper reads "Version not recorded"; commit 05817bf4b reads answered questions as their recorded version. Pick one; if the review-fix behaviour stays, the predates callout wording and the spec and QA plan need updating) |
+**Pass.** Pages loaded: `/` and `/educator/organisations/demodev/quiz-attempts/0ab2072c-da72-48b5-958c-00452f1b6c2c`.
 
 ## Test results
 
-| Test | Viewport | Result | Notes |
-|---|---|---|---|
-| 1 | desktop | pass | QA and QC read "Version 1 · Current" (success chip), muted "Saved 8 Dec 2026, 07:23" (site TIME_ZONE is UTC, matches the stored 07:23+00:00), and mono "0123456" with the full 40-char commit as its title. The row is the first child of each question block, above the number and wording. Options, answer key, verdict and mark details button are unchanged. No console errors. |
-| 1 | mobile | pass | S3 at 375: chips on one line, date and commit wrap beneath, scrollWidth 375. |
-| 2 | desktop | pass | QB reads "Version 1 · Retired" (chip-muted, data-tone=muted), not Superseded. It is second of three, with v1 wording "What does QNH set the altimeter to read?", options and verdict. |
-| 3 | desktop | pass | Q1 "Version 1 · Superseded (latest is 4)" (warning/amber chip) with v1 wording; Q2 "Version 1 · Current" (green). Rows 21px tall, one line, no links. S1 versions have no commit, so no code element shows. |
-| 3 | mobile | pass | Superseded chip on one line (20px); the date wraps beneath (row 45px); the question uses the full 309px card width; scrollWidth 375, no sideways scroll. |
-| 3 | tablet | pass | Every version row is one line (21px) on S1, S3 and S4 at 768; scrollWidth 768. |
-| 4 | desktop | fail | See B1. |
-| 4 | mobile | fail | Badges fit one line at 375 (20px chips, no overflow). Same content failure as desktop. See B1. |
-| 4 | tablet | fail | Rows are one line on S4 at 768. Same content failure. See B1. |
-| 5 | desktop | pass | As the non-holder, S1 and S3 Paper shows only "Question detail is hidden: you do not have permission to view questions." There are 0 question-version elements, and none of "Version 1", "Superseded", "Retired" or "Version not recorded" in the page text. Header stats and Summary match the admin's. A direct GET of the paper panel (`?loaded=1`) for S1 and S3 returned 200, the hidden note, no version row and no leaked labels. |
-| 6 | desktop | pass | The Mark details quick view for S3 Q1 opens with "Marked correct" and "Remove mark" and no version row. `question.viewed` audit entries went 36 to 37 for one Paper load (one entry, not one per question; counted in the DB). A reload gives the same three rows. The learner results page shows no version row, badge, date or commit. The content preview of "QA Version Line Quiz" has no version row. |
+All tests passed on every viewport run.
+
+| Test | Viewport | Result | Screenshot | Notes |
+|---|---|---|---|---|
+| 1 Current, date, commit (S3) | desktop | pass | ![](screenshots/page-2026-12-08T11-35-07-498Z.png) | QA and QC: one row above the heading, green `Version 1 · Current`, muted `Saved 8 Dec 2026, 07:23` (site TZ is UTC; matches saved_at 07:23:28Z), `0123456` in 12px monospace with the full 40-char commit as title. The row precedes number and wording. Options, answer key, `Marked correct` and the mark-details button follow in order. 0 console errors. An earlier shot, ![](screenshots/page-2026-12-08T11-35-00-151Z.png), has the debug toolbar open (a prep slip, superseded). |
+| 1 | mobile | pass | ![](screenshots/page-2026-12-08T11-38-06-951Z.png) | S3 at 375x812: hamburger menu, header stats stack, cards fit. Three rows, chips one line (20px), Current / Retired / Current. scrollWidth 375. |
+| 2 Retired wins (S3, QB) | desktop | pass | ![](screenshots/page-2026-12-08T11-35-07-498Z.png) | QB badge `Version 1 · Retired` (not Superseded despite v2), second of three, v1 wording "What does QNH set the altimeter to read?", options and verdict present. Badge is chip-muted, the same tone `retired_badge()` uses for retired content. |
+| 3 Superseded one line (S1) | desktop | pass | ![](screenshots/page-2026-12-08T11-35-22-841Z.png) | Q1 `Version 1 · Superseded (latest is 4)` in the yellow warning chip, wording "What is the reserve fuel for a VFR day flight?". Q2 `Version 1 · Current` green. Row one line (21px). No links in either row. S1's versions carry no commit, so the row ends at the date. |
+| 3 | mobile | pass | ![](screenshots/page-2026-12-08T11-37-48-969Z.png) | Superseded chip one line (20px tall, 208px wide). `Saved …` wraps beneath it. Q2 Current row stays on one line. Question block and wording keep the full card width (309px both). scrollWidth 375 = viewport. |
+| 3 | tablet | pass | ![](screenshots/page-2026-12-08T11-38-15-481Z.png) | Both rows one line (21px), Superseded warning chip distinct from Current. scrollWidth 768. |
+| 4 No served paper (S4) | desktop | pass | ![](screenshots/page-2026-12-08T11-35-32-882Z.png) | Callout "This attempt predates the record of the served order… Answered questions show the version they were answered on; others show the current version." QA `Version 1 · Current` + date + 0123456. QB `Version 1 · Retired` with v1 wording. QC `Version not recorded`, no date or commit. The "quiz has changed since marked" warning also shows, because QC's answer was removed after marking to match the plan (see Data changes). That is correct product behaviour for the edited data. |
+| 4 | mobile | pass | ![](screenshots/page-2026-12-08T11-37-58-889Z.png) | All three chips one line (20px). For QA and QB the date then the commit wrap beneath. `Version not recorded` alone. No sideways scroll. |
+| 4 | tablet | pass | ![](screenshots/page-2026-12-08T11-38-23-894Z.png) | Callout full text, three rows each one line (21px) including date and commit. `Version not recorded` alone. |
+| 5 Non-holder | desktop | pass | ![](screenshots/page-2026-12-08T11-37-11-626Z.png) | As `qa-version-nonholder@example.com`, S1 and S3: Paper shows only "Question detail is hidden: you do not have permission to view questions." 0 question-version elements. No `Version N`, Superseded, Retired or `Version not recorded` text in `#interface-main`. Header stats and Summary as for admin (S1 1/2 50% Passed; S3 3/3 100% Passed). Direct GET `<url>/__panels/paper?loaded=1` returns 200 with the hidden note and no version row, for both. |
+| 5 | mobile | pass | ![](screenshots/page-2026-12-08T11-38-35-154Z.png) | Non-holder on S3 at 375x812: only the hidden note once the lazy panel loads. No version rows or text. No sideways scroll. |
+| 6 Side effects | desktop | pass | ![](screenshots/page-2026-12-08T11-35-53-720Z.png) | The mark details quick view for S3 Q1 opens with `Marked correct` + `Remove mark` and 0 version rows. `question.viewed` entries went 50 -> 51 for one S3 Paper load (one per load, not per question); opening the quick view added none. The audit log shows one "Question detail viewed" row per load: ![](screenshots/page-2026-12-08T11-36-21-020Z.png). Reload gives the same three rows. Learner results `/courses/qa-versioned-course/1/complete` as versions-learner shows no version row, chip, date or commit: ![](screenshots/page-2026-12-08T11-37-25-893Z.png). Content preview of "QA Version Line Quiz" shows no version row: ![](screenshots/page-2026-12-08T11-36-57-255Z.png). |
+
+## Design check
+
+No design states tested. The run has no `design` records.
+
+## Layout probe
+
+| Test | Viewport | URL | Screenshot | Result |
+|---|---|---|---|---|
+| 1 | desktop | `/educator/organisations/demodev/quiz-attempts/0ab2072c-da72-48b5-958c-00452f1b6c2c` | ![](screenshots/page-2026-12-08T11-35-07-498Z.png) | clean |
+| 3 | desktop | `/educator/organisations/demodev/quiz-attempts/f2950812-966a-4d21-be93-09f85d3e7537` | ![](screenshots/page-2026-12-08T11-35-22-841Z.png) | clean |
+| 4 | desktop | `/educator/organisations/demodev/quiz-attempts/57e69b00-198b-4ccc-9e1c-e409d7f08b03` | ![](screenshots/page-2026-12-08T11-35-32-882Z.png) | clean |
+| 5 | desktop | `/educator/organisations/demodev/quiz-attempts/f2950812-966a-4d21-be93-09f85d3e7537` | ![](screenshots/page-2026-12-08T11-37-11-626Z.png) | clean |
+| 6 | desktop | `/educator/organisations/demodev/quiz-attempts/0ab2072c-da72-48b5-958c-00452f1b6c2c` (quick view) | ![](screenshots/page-2026-12-08T11-35-53-720Z.png) | clean |
+| 6 | desktop | `/educator/organisations/demodev/audit-log` | ![](screenshots/page-2026-12-08T11-36-21-020Z.png) | clean |
+| 6 | desktop | `/educator/organisations/demodev/courses/1cd73511-fba8-47a8-b938-ae82e0cca461/__tabs/content` (preview dialog) | ![](screenshots/page-2026-12-08T11-36-57-255Z.png) | clean |
+| 6 | desktop | `/courses/qa-versioned-course/1/complete` | ![](screenshots/page-2026-12-08T11-37-25-893Z.png) | clean |
+| 3 | mobile | `/educator/organisations/demodev/quiz-attempts/f2950812-966a-4d21-be93-09f85d3e7537` | ![](screenshots/page-2026-12-08T11-37-48-969Z.png) | clean |
+| 4 | mobile | `/educator/organisations/demodev/quiz-attempts/57e69b00-198b-4ccc-9e1c-e409d7f08b03` | ![](screenshots/page-2026-12-08T11-37-58-889Z.png) | clean |
+| 1 | mobile | `/educator/organisations/demodev/quiz-attempts/0ab2072c-da72-48b5-958c-00452f1b6c2c` | ![](screenshots/page-2026-12-08T11-38-06-951Z.png) | clean |
+| 5 | mobile | `/educator/organisations/demodev/quiz-attempts/0ab2072c-da72-48b5-958c-00452f1b6c2c` | ![](screenshots/page-2026-12-08T11-38-35-154Z.png) | clean |
+| 3 | tablet | `/educator/organisations/demodev/quiz-attempts/f2950812-966a-4d21-be93-09f85d3e7537` | ![](screenshots/page-2026-12-08T11-38-15-481Z.png) | clean |
+| 4 | tablet | `/educator/organisations/demodev/quiz-attempts/57e69b00-198b-4ccc-9e1c-e409d7f08b03` | ![](screenshots/page-2026-12-08T11-38-23-894Z.png) | clean |
+
+## Data changes
+
+| What changed | Made by | Files written |
+|---|---|---|
+| Deleted QuestionAnswer `8a1fb947-0608-4e05-a96f-60275eb329f0` (S4, QC) in the dev DB. Reason: plan S4 needs QC unanswered, and `qa_create_version_line_scenario` answers all three. | Direct dev DB deletion | none |
+
+## Bug status
+
+No bugs. No `bug` records were written and no test failed.
 
 ## General notes
 
-- The first screenshot (`page-2026-12-08T11-08-14-197Z.png`) shows the debug toolbar opened by a prep misclick. It is not a page fault.
-- Observation, outside the plan: the content preview's stats say "Questions 2" while listing three questions (retired QB is left out of the count). This predates the branch.
-- Nothing was left untested.
+Observations:
+- **Pre-step rebase.** The branch was rebased onto origin/main (16 commits, no conflicts, lost-change check pass). Main moved the ds/sdd/productivity/plugin-base plugins to control_plane_plugins; the upstream-change review found the direction unchanged. The remote full test run gave 20485 passed and 1 failed: `tests/test_user_docs_fls_wiring.py::test_flow_map_holds_the_fls_flows_once_it_has_any`, because main's quiz-disturbance manual flow was missing from `EXPECTED_FLOWS`. This was fixed in c5b43caf7 and pushed. Pre-commit is clean.
+- **Stale docstring, outside the plan, not a failure.** The docstring of `question_version_badge` in `freedom_ls/educator_interface/panels/common/badges.py` says "Every tone is neutral or a warning", but Current renders as success (green), as the spec's Status table requires. The comment is stale; behaviour matches the spec.
+- **Pre-existing, not from this branch.** The content preview's stats read "Questions 2" while listing three questions (retired QB is left out of the count). It was noted in the previous run too.
 
-status: ok · reason: report rendered, 1 bug documented
+Nothing was left untested.
+
+status: ok · reason: report rendered, 0 bugs documented

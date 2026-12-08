@@ -1,0 +1,152 @@
+- generic [ref=f9e1]:
+  - banner [ref=f9e2]:
+    - link [ref=f9e3] [cursor=pointer]:
+      - /url: /
+      - img "FirstClass" [ref=f9e4]
+      - heading "FirstClass" [level=1] [ref=f9e5]
+    - navigation [ref=f9e6]:
+      - generic [ref=f9e7]:
+        - generic [ref=f9e8]:
+          - button "Messages, none unread" [ref=f9e269]
+          - status:
+            - generic [ref=f9e270]: Messages, none unread
+        - generic [ref=f9e14]:
+          - button "Notifications, 1 new" [ref=f9e15]
+          - status:
+            - generic [ref=f9e19]: Notifications, 1 new
+            - generic [aria-hidden] [ref=f9e20]: "1"
+        - button "Open user menu for demodev@email.com" [ref=f9e22] [cursor=pointer]:
+          - generic [ref=f9e23]:
+            - generic [ref=f9e24]: Open user menu for demodev@email.com
+            - generic [aria-hidden] [ref=f9e25]: DE
+  - generic:
+    - status
+    - alert
+  - main [ref=f9e26]:
+    - generic [ref=f9e28]:
+      - dialog "Navigation" [ref=f9e29]:
+        - generic [ref=f9e31]:
+          - generic [ref=f9e32]:
+            - paragraph [ref=f9e33]: Organisation
+            - button "Switch organisation" [ref=f9e35] [cursor=pointer]:
+              - generic [aria-hidden] [ref=f9e36]: D
+              - generic "DemoDev" [ref=f9e37]
+          - navigation "Sections" [ref=f9e40]:
+            - heading "Teaching" [level=2] [ref=f9e41]
+            - list [ref=f9e42]:
+              - listitem [ref=f9e43]:
+                - link "Dashboard" [ref=f9e44] [cursor=pointer]:
+                  - /url: /educator/organisations/demodev/dashboard
+              - listitem [ref=f9e49]:
+                - link "Cohorts" [ref=f9e50] [cursor=pointer]:
+                  - /url: /educator/organisations/demodev/cohorts
+              - listitem [ref=f9e55]:
+                - link "Learners" [ref=f9e56] [cursor=pointer]:
+                  - /url: /educator/organisations/demodev/learners
+              - listitem [ref=f9e61]:
+                - link "Courses" [ref=f9e62] [cursor=pointer]:
+                  - /url: /educator/organisations/demodev/courses
+            - heading "Administration" [level=2] [ref=f9e67]
+            - list [ref=f9e68]:
+              - listitem [ref=f9e69]:
+                - link "Staff" [ref=f9e70] [cursor=pointer]:
+                  - /url: /educator/organisations/demodev/staff
+              - listitem [ref=f9e75]:
+                - link "Audit log" [ref=f9e76] [cursor=pointer]:
+                  - /url: /educator/organisations/demodev/audit-log
+          - generic [ref=f9e81]:
+            - generic [ref=f9e83]:
+              - generic [aria-hidden] [ref=f9e84]: DE
+              - generic [ref=f9e85]: demodev@email.com
+            - link "Account settings" [ref=f9e87] [cursor=pointer]:
+              - /url: /accounts/profile/
+      - generic [ref=f9e92]:
+        - navigation "Back" [ref=f9e94]:
+          - link "Courses" [ref=f9e95] [cursor=pointer]:
+            - /url: /educator/organisations/demodev/courses
+        - generic [ref=f9e99]:
+          - generic [ref=f9e101]:
+            - heading "QA Versioned Course" [level=1] [ref=f9e106]
+            - navigation "Course sections" [ref=f9e107]:
+              - list [ref=f9e108]:
+                - listitem [ref=f9e109]:
+                  - link "Overview" [ref=f9e110] [cursor=pointer]:
+                    - /url: /educator/organisations/demodev/courses/1cd73511-fba8-47a8-b938-ae82e0cca461/__tabs/overview
+                - listitem [ref=f9e111]:
+                  - link "Content" [active] [ref=f9e112] [cursor=pointer]:
+                    - /url: /educator/organisations/demodev/courses/1cd73511-fba8-47a8-b938-ae82e0cca461/__tabs/content
+          - generic [ref=f9e271]:
+            - generic [ref=f9e273]:
+              - heading "Course content" [level=2] [ref=f9e276]
+              - generic [ref=f9e278]:
+                - region "Course outline items" [ref=f9e280]:
+                  - table [ref=f9e281]:
+                    - caption [ref=f9e282]: Course outline items
+                    - rowgroup [ref=f9e283]:
+                      - row [ref=f9e284]:
+                        - columnheader "#" [ref=f9e285]
+                        - columnheader "Title" [ref=f9e286]
+                        - columnheader "Type" [ref=f9e287]
+                        - columnheader "Actions" [ref=f9e288]
+                    - rowgroup [ref=f9e290]:
+                      - row [ref=f9e291]:
+                        - cell [ref=f9e292]
+                        - cell "Course details" [ref=f9e293]
+                        - cell "Course" [ref=f9e298]
+                        - cell [ref=f9e299]:
+                          - button "Preview course details page" [ref=f9e301] [cursor=pointer]: Preview
+                      - row [ref=f9e302]:
+                        - cell "1." [ref=f9e303]
+                        - cell "Form QA Versioned Quiz" [ref=f9e304]:
+                          - generic [ref=f9e307]:
+                            - generic [ref=f9e308]: Form
+                            - generic [ref=f9e312]: QA Versioned Quiz
+                        - cell "Form" [ref=f9e313]
+                        - cell [ref=f9e314]:
+                          - button "Preview QA Versioned Quiz" [ref=f9e316] [cursor=pointer]: Preview
+                      - row [ref=f9e317]:
+                        - cell "2." [ref=f9e318]
+                        - cell "Form QA Versioned Survey" [ref=f9e319]:
+                          - generic [ref=f9e322]:
+                            - generic [ref=f9e323]: Form
+                            - generic [ref=f9e327]: QA Versioned Survey
+                        - cell "Form" [ref=f9e328]
+                        - cell [ref=f9e329]:
+                          - button "Preview QA Versioned Survey" [ref=f9e331] [cursor=pointer]: Preview
+                      - row [ref=f9e332]:
+                        - cell "3." [ref=f9e333]
+                        - cell "Form QA Version Line Quiz" [ref=f9e334]:
+                          - generic [ref=f9e337]:
+                            - generic [ref=f9e338]: Form
+                            - generic [ref=f9e342]: QA Version Line Quiz
+                        - cell "Form" [ref=f9e343]
+                        - cell [ref=f9e344]:
+                          - button "Preview QA Version Line Quiz" [ref=f9e346] [cursor=pointer]: Preview
+                - paragraph [ref=f9e348]: 3 course outline items
+            - generic [ref=f9e350]:
+              - heading "Reference" [level=2] [ref=f9e353]
+              - region "Reference outline items" [ref=f9e357]:
+                - table [ref=f9e358]:
+                  - caption [ref=f9e359]: Reference outline items
+                  - rowgroup [ref=f9e360]:
+                    - row [ref=f9e361]:
+                      - columnheader "#" [ref=f9e362]
+                      - columnheader "Title" [ref=f9e363]
+                      - columnheader "Type" [ref=f9e364]
+                      - columnheader "Actions" [ref=f9e365]
+                  - rowgroup [ref=f9e367]:
+                    - row [ref=f9e368]:
+                      - cell [ref=f9e369]
+                      - cell [ref=f9e370]:
+                        - paragraph [ref=f9e373]: No reference material in this course yet.
+        - generic [ref=f9e258]: Showing Content
+  - contentinfo [ref=f9e260]:
+    - generic [ref=f9e261]:
+      - paragraph [ref=f9e262]: © 2026 FirstClass
+      - navigation "Legal" [ref=f9e263]:
+        - link "Terms and Conditions" [ref=f9e264] [cursor=pointer]:
+          - /url: /accounts/legal/terms/
+        - link "Privacy Policy" [ref=f9e265] [cursor=pointer]:
+          - /url: /accounts/legal/privacy/
+  - generic [ref=f9e266] [cursor=pointer]: sacaa-compliance-content-versions-and-access-5-answered-version-review
+  - generic "Show toolbar" [ref=f9e268]: DJDT

@@ -7,9 +7,9 @@
     - navigation [ref=e6]:
       - generic [ref=e7]:
         - link "Login" [ref=e8] [cursor=pointer]:
-          - /url: /accounts/login/?next=%2Feducator%2Forganisations%2Fdemodev%2Fquiz-attempts%2F3c773572-d41d-41e0-86a8-a761b0907d1c
+          - /url: /accounts/login/
         - link "Sign up" [ref=e9] [cursor=pointer]:
-          - /url: /accounts/signup/?next=%2Feducator%2Forganisations%2Fdemodev%2Fquiz-attempts%2F3c773572-d41d-41e0-86a8-a761b0907d1c
+          - /url: /accounts/signup/
   - generic:
     - status
     - alert
@@ -35,7 +35,7 @@
           - generic [ref=e27]:
             - paragraph [ref=e28]: New here?
             - link "Create an account" [ref=e29] [cursor=pointer]:
-              - /url: /accounts/signup/?next=%2Feducator%2Forganisations%2Fdemodev%2Fquiz-attempts%2F3c773572-d41d-41e0-86a8-a761b0907d1c
+              - /url: /accounts/signup/
   - contentinfo [ref=e30]:
     - generic [ref=e31]:
       - paragraph [ref=e32]: © 2026 FirstClass
@@ -54,7 +54,7 @@
         - /url: "#"
     - listitem [ref=e45]:
       - checkbox "Disable for next and successive requests" [checked] [ref=e46] [cursor=pointer]
-      - link "History /accounts/login/?next=/educator/organisations/demodev/quiz-attempts/3c773572-d41d-41e0-86a8-a761b0907d1c" [ref=e47] [cursor=pointer]:
+      - link "History /accounts/login/" [ref=e47] [cursor=pointer]:
         - /url: "#"
     - listitem [ref=e48]:
       - checkbox "Disable for next and successive requests" [checked] [ref=e49] [cursor=pointer]
@@ -62,7 +62,7 @@
         - /url: "#"
     - listitem [ref=e51]:
       - checkbox "Disable for next and successive requests" [checked] [ref=e52] [cursor=pointer]
-      - 'link "Time CPU: 138.78ms (150.22ms)" [ref=e53] [cursor=pointer]':
+      - 'link "Time CPU: 192.86ms (187.92ms)" [ref=e53] [cursor=pointer]':
         - /url: "#"
     - listitem [ref=e54]:
       - checkbox "Disable for next and successive requests" [checked] [ref=e55] [cursor=pointer]
@@ -78,7 +78,7 @@
         - /url: "#"
     - listitem [ref=e63]:
       - checkbox "Disable for next and successive requests" [checked] [ref=e64] [cursor=pointer]
-      - link "SQL 4 queries in 2.52ms" [ref=e65] [cursor=pointer]:
+      - link "SQL 4 queries in 5.02ms" [ref=e65] [cursor=pointer]:
         - /url: "#"
     - listitem [ref=e66]:
       - checkbox "Disable for next and successive requests" [checked] [ref=e67] [cursor=pointer]

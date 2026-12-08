@@ -195,7 +195,7 @@
         - generic [ref=f6e314]:
           - paragraph [ref=f6e315]: Quick view
           - link "Open full page" [ref=f6e316] [cursor=pointer]:
-            - /url: http://127.0.0.1:8482/educator/organisations/demodev/quiz-attempts/0ab2072c-da72-48b5-958c-00452f1b6c2c#question-3fabe656-5bdd-45aa-9fe9-f2946b08d4bf
+            - /url: http://127.0.0.1:8280/educator/organisations/demodev/quiz-attempts/0ab2072c-da72-48b5-958c-00452f1b6c2c#question-3fabe656-5bdd-45aa-9fe9-f2946b08d4bf
           - button "Close" [ref=f6e319] [cursor=pointer]
         - generic [ref=f6e322]:
           - heading "Question 1" [active] [level=2] [ref=f6e323]

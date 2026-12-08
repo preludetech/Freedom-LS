@@ -1,0 +1,247 @@
+- generic [ref=f9e1]:
+  - banner [ref=f9e2]:
+    - link [ref=f9e3] [cursor=pointer]:
+      - /url: /
+      - img "FirstClass" [ref=f9e4]
+      - heading "FirstClass" [level=1] [ref=f9e5]
+    - navigation [ref=f9e6]:
+      - generic [ref=f9e7]:
+        - generic [ref=f9e8]:
+          - button "Messages, none unread" [ref=f9e269]
+          - status:
+            - generic [ref=f9e270]: Messages, none unread
+        - generic [ref=f9e14]:
+          - button "Notifications, 1 new" [ref=f9e15]
+          - status:
+            - generic [ref=f9e19]: Notifications, 1 new
+            - generic [aria-hidden] [ref=f9e20]: "1"
+        - button "Open user menu for demodev@email.com" [ref=f9e22] [cursor=pointer]:
+          - generic [ref=f9e23]:
+            - generic [ref=f9e24]: Open user menu for demodev@email.com
+            - generic [aria-hidden] [ref=f9e25]: DE
+  - generic:
+    - status
+    - alert
+  - main [ref=f9e26]:
+    - generic [ref=f9e27]:
+      - generic [ref=f9e28]:
+        - dialog "Navigation" [ref=f9e29]:
+          - generic [ref=f9e31]:
+            - generic [ref=f9e32]:
+              - paragraph [ref=f9e33]: Organisation
+              - button "Switch organisation" [ref=f9e35] [cursor=pointer]:
+                - generic [aria-hidden] [ref=f9e36]: D
+                - generic "DemoDev" [ref=f9e37]
+            - navigation "Sections" [ref=f9e40]:
+              - heading "Teaching" [level=2] [ref=f9e41]
+              - list [ref=f9e42]:
+                - listitem [ref=f9e43]:
+                  - link "Dashboard" [ref=f9e44] [cursor=pointer]:
+                    - /url: /educator/organisations/demodev/dashboard
+                - listitem [ref=f9e49]:
+                  - link "Cohorts" [ref=f9e50] [cursor=pointer]:
+                    - /url: /educator/organisations/demodev/cohorts
+                - listitem [ref=f9e55]:
+                  - link "Learners" [ref=f9e56] [cursor=pointer]:
+                    - /url: /educator/organisations/demodev/learners
+                - listitem [ref=f9e61]:
+                  - link "Courses" [ref=f9e62] [cursor=pointer]:
+                    - /url: /educator/organisations/demodev/courses
+              - heading "Administration" [level=2] [ref=f9e67]
+              - list [ref=f9e68]:
+                - listitem [ref=f9e69]:
+                  - link "Staff" [ref=f9e70] [cursor=pointer]:
+                    - /url: /educator/organisations/demodev/staff
+                - listitem [ref=f9e75]:
+                  - link "Audit log" [ref=f9e76] [cursor=pointer]:
+                    - /url: /educator/organisations/demodev/audit-log
+            - generic [ref=f9e81]:
+              - generic [ref=f9e83]:
+                - generic [aria-hidden] [ref=f9e84]: DE
+                - generic [ref=f9e85]: demodev@email.com
+              - link "Account settings" [ref=f9e87] [cursor=pointer]:
+                - /url: /accounts/profile/
+        - generic [ref=f9e92]:
+          - navigation "Back" [ref=f9e94]:
+            - link "Courses" [ref=f9e95] [cursor=pointer]:
+              - /url: /educator/organisations/demodev/courses
+          - generic [ref=f9e99]:
+            - generic [ref=f9e101]:
+              - heading "QA Versioned Course" [level=1] [ref=f9e106]
+              - navigation "Course sections" [ref=f9e107]:
+                - list [ref=f9e108]:
+                  - listitem [ref=f9e109]:
+                    - link "Overview" [ref=f9e110] [cursor=pointer]:
+                      - /url: /educator/organisations/demodev/courses/1cd73511-fba8-47a8-b938-ae82e0cca461/__tabs/overview
+                  - listitem [ref=f9e111]:
+                    - link "Content" [ref=f9e112] [cursor=pointer]:
+                      - /url: /educator/organisations/demodev/courses/1cd73511-fba8-47a8-b938-ae82e0cca461/__tabs/content
+            - generic [ref=f9e271]:
+              - generic [ref=f9e273]:
+                - heading "Course content" [level=2] [ref=f9e276]
+                - generic [ref=f9e278]:
+                  - region "Course outline items" [ref=f9e280]:
+                    - table [ref=f9e281]:
+                      - caption [ref=f9e282]: Course outline items
+                      - rowgroup [ref=f9e283]:
+                        - row [ref=f9e284]:
+                          - columnheader "#" [ref=f9e285]
+                          - columnheader "Title" [ref=f9e286]
+                          - columnheader "Type" [ref=f9e287]
+                          - columnheader "Actions" [ref=f9e288]
+                      - rowgroup [ref=f9e290]:
+                        - row [ref=f9e291]:
+                          - cell [ref=f9e292]
+                          - cell "Course details" [ref=f9e293]
+                          - cell "Course" [ref=f9e298]
+                          - cell [ref=f9e299]:
+                            - button "Preview course details page" [ref=f9e301] [cursor=pointer]: Preview
+                        - row [ref=f9e302]:
+                          - cell "1." [ref=f9e303]
+                          - cell "Form QA Versioned Quiz" [ref=f9e304]:
+                            - generic [ref=f9e307]:
+                              - generic [ref=f9e308]: Form
+                              - generic [ref=f9e312]: QA Versioned Quiz
+                          - cell "Form" [ref=f9e313]
+                          - cell [ref=f9e314]:
+                            - button "Preview QA Versioned Quiz" [ref=f9e316] [cursor=pointer]: Preview
+                        - row [ref=f9e317]:
+                          - cell "2." [ref=f9e318]
+                          - cell "Form QA Versioned Survey" [ref=f9e319]:
+                            - generic [ref=f9e322]:
+                              - generic [ref=f9e323]: Form
+                              - generic [ref=f9e327]: QA Versioned Survey
+                          - cell "Form" [ref=f9e328]
+                          - cell [ref=f9e329]:
+                            - button "Preview QA Versioned Survey" [ref=f9e331] [cursor=pointer]: Preview
+                        - row [ref=f9e332]:
+                          - cell "3." [ref=f9e333]
+                          - cell "Form QA Version Line Quiz" [ref=f9e334]:
+                            - generic [ref=f9e337]:
+                              - generic [ref=f9e338]: Form
+                              - generic [ref=f9e342]: QA Version Line Quiz
+                          - cell "Form" [ref=f9e343]
+                          - cell [ref=f9e344]:
+                            - button "Preview QA Version Line Quiz" [ref=f9e346] [cursor=pointer]: Preview
+                  - paragraph [ref=f9e348]: 3 course outline items
+              - generic [ref=f9e350]:
+                - heading "Reference" [level=2] [ref=f9e353]
+                - region "Reference outline items" [ref=f9e357]:
+                  - table [ref=f9e358]:
+                    - caption [ref=f9e359]: Reference outline items
+                    - rowgroup [ref=f9e360]:
+                      - row [ref=f9e361]:
+                        - columnheader "#" [ref=f9e362]
+                        - columnheader "Title" [ref=f9e363]
+                        - columnheader "Type" [ref=f9e364]
+                        - columnheader "Actions" [ref=f9e365]
+                    - rowgroup [ref=f9e367]:
+                      - row [ref=f9e368]:
+                        - cell [ref=f9e369]
+                        - cell [ref=f9e370]:
+                          - paragraph [ref=f9e373]: No reference material in this course yet.
+          - generic [ref=f9e258]: Showing Content
+      - dialog [ref=f9e374]:
+        - status [ref=f9e375]
+        - generic [ref=f9e377]:
+          - generic [ref=f9e378]:
+            - heading "QA Version Line Quiz (Preview) Form" [active] [level=2] [ref=f9e379]:
+              - text: QA Version Line Quiz (Preview)
+              - generic [ref=f9e380]: Form
+            - button "Close" [ref=f9e381] [cursor=pointer]
+          - generic [ref=f9e385]:
+            - generic [ref=f9e386]:
+              - generic [ref=f9e387]:
+                - term [ref=f9e388]: Pages
+                - definition [ref=f9e389]: "1"
+              - generic [ref=f9e390]:
+                - term [ref=f9e391]: Questions
+                - definition [ref=f9e392]: "2"
+              - generic [ref=f9e393]:
+                - term [ref=f9e394]: Pass mark
+                - definition [ref=f9e395]: 50%
+              - generic [ref=f9e396]:
+                - term [ref=f9e397]: Time limit
+                - definition [ref=f9e398]: None set
+              - generic [ref=f9e399]:
+                - term [ref=f9e400]: Attempts allowed
+                - definition [ref=f9e401]: No limit
+              - generic [ref=f9e402]:
+                - term [ref=f9e403]: Waits after a failed attempt
+                - definition [ref=f9e404]: None
+              - generic [ref=f9e405]:
+                - term [ref=f9e406]: Shows incorrect answers
+                - definition [ref=f9e407]: "Yes"
+              - generic [ref=f9e408]:
+                - term [ref=f9e409]: Submits on exit
+                - definition [ref=f9e410]: "No"
+              - generic [ref=f9e411]:
+                - term [ref=f9e412]: Disturbance
+                - definition [ref=f9e413]: None
+              - generic [ref=f9e414]:
+                - term [ref=f9e415]: Shuffle pages
+                - definition [ref=f9e416]: "No"
+              - generic [ref=f9e417]:
+                - term [ref=f9e418]: Shuffle questions
+                - definition [ref=f9e419]: "No"
+              - generic [ref=f9e420]:
+                - term [ref=f9e421]: Shuffle options
+                - definition [ref=f9e422]: "No"
+            - generic [ref=f9e423]:
+              - heading "Lights, altimetry and codes" [level=3] [ref=f9e424]
+              - group "1. Which side is the green navigation light on? (required)" [ref=f9e425]:
+                - generic [ref=f9e426]:
+                  - generic [ref=f9e427]: "1."
+                  - paragraph [ref=f9e428]: Which side is the green navigation light on?
+                  - text: "*"
+                  - generic [ref=f9e429]: (required)
+                - generic [ref=f9e430]:
+                  - generic [ref=f9e431] [cursor=pointer]:
+                    - radio "Right Correct answer" [disabled] [ref=f9e432]
+                    - generic [ref=f9e435]: Right
+                    - generic [ref=f9e436]: Correct answer
+                  - generic [ref=f9e440] [cursor=pointer]:
+                    - radio "Left" [disabled] [ref=f9e441]
+                    - generic [ref=f9e444]: Left
+              - group "2. What does setting QNH make the altimeter read? (required) Retired" [ref=f9e445]:
+                - generic [ref=f9e446]:
+                  - generic [ref=f9e447]: "2."
+                  - paragraph [ref=f9e448]: What does setting QNH make the altimeter read?
+                  - text: "*"
+                  - generic [ref=f9e449]: (required)
+                  - generic [ref=f9e450]: Retired
+                - generic [ref=f9e451]:
+                  - generic [ref=f9e452] [cursor=pointer]:
+                    - radio "Altitude Correct answer" [disabled] [ref=f9e453]
+                    - generic [ref=f9e456]: Altitude
+                    - generic [ref=f9e457]: Correct answer
+                  - generic [ref=f9e461] [cursor=pointer]:
+                    - radio "Height" [disabled] [ref=f9e462]
+                    - generic [ref=f9e465]: Height
+              - group "3. What is the transponder code for radio failure? (required)" [ref=f9e466]:
+                - generic [ref=f9e467]:
+                  - generic [ref=f9e468]: "3."
+                  - paragraph [ref=f9e469]: What is the transponder code for radio failure?
+                  - text: "*"
+                  - generic [ref=f9e470]: (required)
+                - generic [ref=f9e471]:
+                  - generic [ref=f9e472] [cursor=pointer]:
+                    - radio "7600 Correct answer" [disabled] [ref=f9e473]
+                    - generic [ref=f9e476]: "7600"
+                    - generic [ref=f9e477]: Correct answer
+                  - generic [ref=f9e481] [cursor=pointer]:
+                    - radio "7700" [disabled] [ref=f9e482]
+                    - generic [ref=f9e485]: "7700"
+          - generic [ref=f9e486]:
+            - button "Previous" [ref=f9e488] [cursor=pointer]
+            - button "Next" [disabled] [ref=f9e490]
+  - contentinfo [ref=f9e260]:
+    - generic [ref=f9e261]:
+      - paragraph [ref=f9e262]: © 2026 FirstClass
+      - navigation "Legal" [ref=f9e263]:
+        - link "Terms and Conditions" [ref=f9e264] [cursor=pointer]:
+          - /url: /accounts/legal/terms/
+        - link "Privacy Policy" [ref=f9e265] [cursor=pointer]:
+          - /url: /accounts/legal/privacy/
+  - generic [ref=f9e266] [cursor=pointer]: sacaa-compliance-content-versions-and-access-5-answered-version-review
+  - generic "Show toolbar" [ref=f9e268]: DJDT

@@ -1,0 +1,178 @@
+- generic [active] [ref=f2e1]:
+  - banner [ref=f2e2]:
+    - link [ref=f2e3] [cursor=pointer]:
+      - /url: /
+      - img "FirstClass" [ref=f2e4]
+      - heading "FirstClass" [level=1] [ref=f2e5]
+    - navigation [ref=f2e6]:
+      - generic [ref=f2e7]:
+        - generic [ref=f2e8]:
+          - button "Messages" [ref=f2e9]
+          - status:
+            - generic [ref=f2e13]: Messages
+        - generic [ref=f2e14]:
+          - button "Notifications, 1 new" [ref=f2e15]
+          - status:
+            - generic [ref=f2e19]: Notifications, 1 new
+            - generic [aria-hidden] [ref=f2e20]: "1"
+        - button "Open user menu for demodev@email.com" [ref=f2e22] [cursor=pointer]:
+          - generic [ref=f2e23]:
+            - generic [ref=f2e24]: Open user menu for demodev@email.com
+            - generic [aria-hidden] [ref=f2e25]: DE
+  - generic:
+    - status
+    - alert
+  - main [ref=f2e26]:
+    - generic [ref=f2e28]:
+      - dialog "Navigation" [ref=f2e29]:
+        - generic [ref=f2e31]:
+          - generic [ref=f2e32]:
+            - paragraph [ref=f2e33]: Organisation
+            - button "Switch organisation" [ref=f2e35] [cursor=pointer]:
+              - generic [aria-hidden] [ref=f2e36]: D
+              - generic "DemoDev" [ref=f2e37]
+          - navigation "Sections" [ref=f2e40]:
+            - heading "Teaching" [level=2] [ref=f2e41]
+            - list [ref=f2e42]:
+              - listitem [ref=f2e43]:
+                - link "Dashboard" [ref=f2e44] [cursor=pointer]:
+                  - /url: /educator/organisations/demodev/dashboard
+              - listitem [ref=f2e49]:
+                - link "Cohorts" [ref=f2e50] [cursor=pointer]:
+                  - /url: /educator/organisations/demodev/cohorts
+              - listitem [ref=f2e55]:
+                - link "Learners" [ref=f2e56] [cursor=pointer]:
+                  - /url: /educator/organisations/demodev/learners
+              - listitem [ref=f2e61]:
+                - link "Courses" [ref=f2e62] [cursor=pointer]:
+                  - /url: /educator/organisations/demodev/courses
+            - heading "Administration" [level=2] [ref=f2e67]
+            - list [ref=f2e68]:
+              - listitem [ref=f2e69]:
+                - link "Staff" [ref=f2e70] [cursor=pointer]:
+                  - /url: /educator/organisations/demodev/staff
+              - listitem [ref=f2e75]:
+                - link "Audit log" [ref=f2e76] [cursor=pointer]:
+                  - /url: /educator/organisations/demodev/audit-log
+          - generic [ref=f2e81]:
+            - generic [ref=f2e83]:
+              - generic [aria-hidden] [ref=f2e84]: DE
+              - generic [ref=f2e85]: demodev@email.com
+            - link "Account settings" [ref=f2e87] [cursor=pointer]:
+              - /url: /accounts/profile/
+      - generic [ref=f2e92]:
+        - navigation "Back" [ref=f2e94]:
+          - link "Back to QA Versioned Course" [ref=f2e95] [cursor=pointer]:
+            - /url: /educator/organisations/demodev/learner-courses/ac46ed82-c717-4106-aa23-92c41f187ccf
+        - generic [ref=f2e99]:
+          - generic [ref=f2e102]:
+            - generic [ref=f2e103]:
+              - heading "QA Version Line Quiz, attempt 1" [level=1] [ref=f2e106]
+              - paragraph [ref=f2e107]: Vera Versions · QA Versioned Course
+            - generic [ref=f2e109]:
+              - generic [ref=f2e110]:
+                - term [ref=f2e111]: Score
+                - definition [ref=f2e112]: 3/3
+              - generic [ref=f2e113]:
+                - term [ref=f2e114]: Percentage
+                - definition [ref=f2e115]: 100%
+              - generic [ref=f2e116]:
+                - term [ref=f2e117]: Result
+                - definition [ref=f2e118]: Passed
+          - generic [ref=f2e120]:
+            - generic [ref=f2e122]:
+              - heading "Summary" [level=2] [ref=f2e125]
+              - generic [ref=f2e127]:
+                - generic [ref=f2e128]:
+                  - term [ref=f2e129]: Started
+                  - definition [ref=f2e130]:
+                    - time [ref=f2e131]:
+                      - generic [ref=f2e132]: 8 Dec 2026,
+                      - generic [ref=f2e133]: 07:23
+                - generic [ref=f2e134]:
+                  - term [ref=f2e135]: Completed
+                  - definition [ref=f2e136]:
+                    - time [ref=f2e137]:
+                      - generic [ref=f2e138]: 8 Dec 2026,
+                      - generic [ref=f2e139]: 07:23
+                - generic [ref=f2e140]:
+                  - term [ref=f2e141]: Completion reason
+                  - definition [ref=f2e142]: Learner submitted
+                - generic [ref=f2e143]:
+                  - term [ref=f2e144]: Pass mark (current setting)
+                  - definition [ref=f2e145]: 50%
+            - heading "Paper" [level=2] [ref=f2e150]
+  - contentinfo [ref=f2e165]:
+    - generic [ref=f2e166]:
+      - paragraph [ref=f2e167]: © 2026 FirstClass
+      - navigation "Legal" [ref=f2e168]:
+        - link "Terms and Conditions" [ref=f2e169] [cursor=pointer]:
+          - /url: /accounts/legal/terms/
+        - link "Privacy Policy" [ref=f2e170] [cursor=pointer]:
+          - /url: /accounts/legal/privacy/
+  - generic [ref=f2e171] [cursor=pointer]: sacaa-compliance-content-versions-and-access-5-answered-version-review
+  - list [ref=f2e173]:
+    - listitem [ref=f2e174]:
+      - link "Hide »" [ref=f2e175] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f2e176]:
+      - link "Toggle Theme" [ref=f2e177] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f2e180]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f2e181] [cursor=pointer]
+      - link "History /educator/organisations/demodev/quiz-attempts/0ab2072c-da72-48b5-958c-00452f1b6c2c" [ref=f2e182] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f2e183]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f2e184] [cursor=pointer]
+      - link "Versions Django 6.0.4" [ref=f2e185] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f2e186]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f2e187] [cursor=pointer]
+      - 'link "Time CPU: 158.88ms (198.72ms)" [ref=f2e188] [cursor=pointer]':
+        - /url: "#"
+    - listitem [ref=f2e189]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f2e190] [cursor=pointer]
+      - link "Settings" [ref=f2e191] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f2e192]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f2e193] [cursor=pointer]
+      - link "Headers" [ref=f2e194] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f2e195]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f2e196] [cursor=pointer]
+      - link "Request interface" [ref=f2e197] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f2e198]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f2e199] [cursor=pointer]
+      - link "SQL 31 queries in 39.23ms" [ref=f2e200] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f2e201]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f2e202] [cursor=pointer]
+      - link "Static files 14 files used" [ref=f2e203] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f2e204]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f2e205] [cursor=pointer]
+      - link "Templates educator_interface/interface.html" [ref=f2e206] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f2e207]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f2e208] [cursor=pointer]
+      - link "Alerts" [ref=f2e209] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f2e210]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f2e211] [cursor=pointer]
+      - link "Cache 0 calls in 0.00ms" [ref=f2e212] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f2e213]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f2e214] [cursor=pointer]
+      - link "Signals 132 receivers of 15 signals" [ref=f2e215] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f2e216]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f2e217] [cursor=pointer]
+      - link "Community" [ref=f2e218] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f2e219]:
+      - checkbox "Enable for next and successive requests" [ref=f2e220] [cursor=pointer]
+      - generic [ref=f2e221]: Intercept redirects
+    - listitem [ref=f2e222]:
+      - checkbox "Enable for next and successive requests" [ref=f2e223] [cursor=pointer]
+      - generic [ref=f2e224]: Profiling
