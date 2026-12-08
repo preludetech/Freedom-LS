@@ -302,7 +302,10 @@
   - ada | educator | demodev@email.com | demodev@email.com | DemoDev Admin  # pragma: allowlist secret
 - Actors:
   1. ada -> educator/give-extra-quiz-attempts.md
+- Uses:
+  - ada | open-a-quiz-attempt
 - Concepts:
+  - reference/about-educator-roles.md | educator roles | Users and roles
   - reference/about-quiz-attempt-records.md | what a quiz attempt keeps
 
 ## force-delete-a-user
