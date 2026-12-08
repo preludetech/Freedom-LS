@@ -53,4 +53,3 @@ adds anything missing under "Priority not set"; move it from there to the level 
 - `social-icon-component`
 - `settings-defaults-tests-assert-against-the-downstream-config-package`
 - `user-manual-bugs-render-2026-12-08-upstream`
-- `improve-user-docs-plugin`

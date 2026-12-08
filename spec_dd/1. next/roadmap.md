@@ -12,7 +12,6 @@ Priority: 🔴 High · 🟠 Medium · 🟡 Low · ⚪ Priority not set
 ### In progress
 
 - ⚪ Priority not set · `mutation-testing` (Tooling and operations)
-- ⚪ Priority not set · `improve-user-docs-plugin` (Tooling and operations)
 
 ### Ready to start
 
@@ -365,7 +364,6 @@ Developer tooling, deployment and downstream fixes.
 ### In progress
 
 - `mutation-testing` — **in progress** — Spike: run mutmut 3 on form_engine, measure its cost and signal, and report go or no-go.
-- `improve-user-docs-plugin` — **in progress** — The user manual explains each page, shares repeated steps as their own flows and shows role access tables.
 
 ### Ready to start
 
