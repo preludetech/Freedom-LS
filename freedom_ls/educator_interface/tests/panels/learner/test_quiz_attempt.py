@@ -985,7 +985,7 @@ def test_a_sitting_without_a_served_paper_says_it_predates_the_record(
     assert ("Question B" in text) is left_out_shown
 
 
-def test_a_sitting_without_a_served_paper_says_its_wording_is_the_current_one(
+def test_a_sitting_without_a_served_paper_says_answered_questions_show_their_answered_version(
     logged_in_client: Callable[[User], Client],
 ) -> None:
     organisation = OrganisationFactory()
@@ -998,7 +998,11 @@ def test_a_sitting_without_a_served_paper_says_its_wording_is_the_current_one(
         _holder_client(organisation, logged_in_client), organisation, sitting
     )
 
-    assert "wording and the answer key are the quiz's current ones" in text
+    assert (
+        "Answered questions show the version they were answered on; others show "
+        "the current version." in text
+    )
+    assert "wording and the answer key are the quiz's current ones" not in text
 
 
 def test_a_served_item_deleted_since_shows_the_missing_note_and_no_stale_score_note(
