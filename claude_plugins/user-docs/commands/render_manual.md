@@ -6,7 +6,7 @@ allowed-tools: Read, Write, Edit, Glob, Grep, Bash, Agent, AskUserQuestion, Skil
 
 Run every flow in the effective flow map again, or each flow named in `$ARGUMENTS`, by following
 `${CLAUDE_PLUGIN_ROOT}/commands/document_flow.md` in render mode. Every image is retaken. Text
-changes only where the screen did. The run is **resumable**: a re-run picks up at the first flow
+follows the page standard's refresh rule, so a page that breaks the standard is rewritten. The run is **resumable**: a re-run picks up at the first flow
 not yet done.
 
 ## Config
@@ -53,8 +53,9 @@ Pool the bugs each flow returned. Follow Step 7 of `document_flow.md` once over 
 
 ## Step 5: Check the manual
 
-Run `${CLAUDE_PLUGIN_ROOT}/scripts/check_manual.sh` with `<Manual directory>`. Fix every line it
-prints, and run it again until it prints nothing. An image no page links is deleted by name.
+Run `${CLAUDE_PLUGIN_ROOT}/scripts/check_manual.sh <Manual directory>` followed by one
+`--role-table-audience "<folder>"` per `Role table audiences` entry, and none when the key is
+blank. Fix every line it prints, and run it again until it prints nothing. An image no page links is deleted by name.
 Commit the fixes through `Commit command`.
 
 ## Step 6: End

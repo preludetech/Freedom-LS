@@ -43,6 +43,12 @@ BANNED = {
     "uv": re.compile(r"uv run"),
     "django": re.compile(r"django", re.IGNORECASE),
     "pytest": re.compile(r"pytest"),
+    "project role or screen name": re.compile(
+        r"roles\.py|site admin|organisation admin|cohort admin|cohort viewer"
+        r"|staff viewer|question bank|mark moderator|needs permission"
+        r"|educator interface",
+        re.IGNORECASE,
+    ),
 }
 
 # A file that still names something banned, and why. An entry whose file is clean fails the test.
@@ -87,6 +93,10 @@ def test_no_generic_plugin_names_user_docs(key: str) -> None:
         ("uv", "start it with uv run"),
         ("django", "a Django project"),
         ("pytest", "the pytest summary line"),
+        ("project role or screen name", "the Question bank viewer role"),
+        ("project role or screen name", "a row shows Needs permission"),
+        ("project role or screen name", "open the Educator interface"),
+        ("project role or screen name", "read roles.py"),
     ],
 )
 def test_banned_names_catches_each_label(label: str, text: str) -> None:

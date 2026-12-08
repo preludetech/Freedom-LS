@@ -33,10 +33,15 @@ file is missing, run `/user-docs:init` first. A step that needs a blank key ends
 3. Read each manual page under `Manual directory`. A page is affected when its `source_files`
    shares a path with that list. Group affected pages by flow, using the effective flow map, built
    as the `Layering on an upstream flow map` section of `resources/flow_map.md` says.
-4. A concept page (`kind: concept`, in `reference/`) has no flow. When it is affected, rewrite it
+4. A diff that matches a shared page's `source_files` re-runs that page's flow only. A page that
+   links it is selected only when its own `source_files` match.
+5. A page whose only match is a file the `Permission sources guide` names as a permission source
+   has its roles table refreshed by text, with no browser run, the way item 6 treats a concept
+   page. Set `captured`.
+6. A concept page (`kind: concept`, in `reference/`) has no flow. When it is affected, rewrite it
    from its `source_files` under the refresh rule, with no browser run, and set `captured`. Keep
    its `audience` list and the `## Reference` sections of the audience indexes in step.
-5. No affected page and no new upstream flow (Step 6) ends `no change`.
+7. No affected page and no new upstream flow (Step 6) ends `no change`.
 
 ## Step 2: Confirm the unsure flows
 

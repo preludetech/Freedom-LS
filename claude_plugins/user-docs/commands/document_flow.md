@@ -54,7 +54,9 @@ Run every command from the project root, non-interactively.
    `resources/flow_map.md` defines. Each persona's audience must be a folder listed in
    `Audiences`. Ask the owner to confirm the entry in one `AskUserQuestion`, and fix it until
    confirmed.
-3. Spawn the `Data helper` agent, with the guide path from that key in its prompt, asking it to
+3. For each `Uses` line of the flow, the used flow must sit earlier in the effective flow map and
+   be neither omitted nor replaced. Otherwise end `status: needs-approval`, naming the used flow.
+4. Spawn the `Data helper` agent, with the guide path from that key in its prompt, asking it to
    create the data the flow's seed does not.
 
 ## Step 2: Start the server (*standalone*)
@@ -101,7 +103,10 @@ It moves captures an earlier run left into that subfolder, so this run collects 
 
 Take the actors in flow-map order. For each actor, log in as the persona, then reach the flow's
 `Start` path, or the screen the previous actor left, through the navigation from the screen the
-persona lands on: that navigation is the page's first step. Then perform the steps. To switch actors, sign out
+persona lands on: that navigation is the page's first step. An actor with a `Uses` entry instead
+reaches the used flow's `ends_on` screen by that flow's route, capturing nothing on the way. That
+route is the page's first step, a linked step, and the run goes on from that screen. When the used
+flow has no page yet, end `status: blocked`, naming it. Then perform the steps. To switch actors, sign out
 through the UI, then sign in as the next persona, in the same browser context.
 
 An actor whose persona has `none` for email and password works outside the browser, and gets a
@@ -168,6 +173,13 @@ Write each choice section from the Step 3 list. Every option a step names has it
 above the steps, and every example value is marked as an example. A settings page writes its
 settings table from the same list.
 
+Write an orientation sentence in the step that first brings the reader to each screen. On a page
+whose audience folder is in `Role table audiences`, write the roles table from the file
+`Permission sources guide` names, and add each file it was read from to `source_files`. A blank
+`Permission sources guide` ends `status: blocked · needs: Permission sources guide`. Set `ends_on`
+on a page other flows name under `Uses`. Apply the repeat-or-link rule: a route the run is about
+to write that a shared page holds becomes a linked step, wherever it sits in the steps.
+
 Where the page standard asks for a diagram, invoke `Skill(<Diagram skill>)` and save the diagram
 under the diagram file name the standard gives. With `Diagram skill` blank, write the process as a
 numbered list instead.
@@ -190,6 +202,9 @@ A bug that stops the flow leaves that page unwritten, or unchanged on a refresh.
 
 For each other manual page whose `url_paths` lists a path this run visited, compare its steps and
 images for that screen with what the run saw. Refresh what is out of date under the refresh rule.
+
+When this run changed a shared page's `ends_on`, edit the linked step on each page that links it
+so it names the new value. Those pages are not re-run.
 
 ## Step 7: Fix the small bugs and write up the rest (*standalone*)
 
@@ -233,8 +248,11 @@ Each idea follows the file named by `Idea standard`:
 
 ## Step 8: Check the manual and commit
 
-1. Run `${CLAUDE_PLUGIN_ROOT}/scripts/check_manual.sh` with `<Manual directory>`. Fix every line
-   it prints, and run it again until it prints nothing. An image no page links is deleted by name.
+1. Run `${CLAUDE_PLUGIN_ROOT}/scripts/check_manual.sh <Manual directory>` followed by one
+   `--role-table-audience "<folder>"` per `Role table audiences` entry, and none when the key is
+   blank. Fix every line it prints, and run it again until it prints nothing. An image no page
+   links is deleted by name. In `render` mode, fix only the lines that name a page or image this
+   flow wrote; `render_manual` Step 5 fixes the rest.
 
 The rest is *standalone*:
 

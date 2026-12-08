@@ -40,6 +40,8 @@ KEYS_READ_BY_DOCUMENT_FLOW = [
     "Upstream path",
     "Bug classification",
     "Page sources guide",
+    "Role table audiences",
+    "Permission sources guide",
 ]
 
 
@@ -326,3 +328,32 @@ def test_page_standard_keeps_a_project_manual_standalone() -> None:
     text = PAGE_STANDARD.read_text(encoding="utf-8")
     assert "`upstream_flow`" in text
     assert "Link only pages and images inside the manual directory" in text
+
+
+def test_document_flow_writes_linked_steps_orientation_and_roles_tables() -> None:
+    text = command_text()
+    for phrase in [
+        "linked step",
+        "`Uses`",
+        "orientation sentence",
+        "roles table",
+        "`ends_on`",
+        "--role-table-audience",
+        "repeat-or-link",
+        "status: blocked · needs: Permission sources guide",
+    ]:
+        assert phrase in text, phrase
+    assert "## Who can do this" not in text
+
+
+def test_update_user_manual_selects_shared_pages_and_refreshes_roles_by_text() -> None:
+    text = hook_text()
+    for phrase in ["shared page", "Permission sources guide", "no browser run"]:
+        assert phrase in text, phrase
+
+
+def test_render_manual_checks_roles_tables_and_follows_the_refresh_rule() -> None:
+    text = collapsed(RENDER_MANUAL)
+    assert "--role-table-audience" in text
+    assert "refresh rule" in text
+    assert "Text changes only where the screen did" not in text
