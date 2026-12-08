@@ -32,7 +32,7 @@ source_files:
   - freedom_ls/base/templates/partials/page_title.html
   - freedom_ls/base/templates/_base.html
   - freedom_ls/base/templates/_base_interface.html
-captured: 4e75d4857
+captured: 9209d46a0
 ---
 
 # How to continue a course
@@ -45,12 +45,7 @@ Learner
 
 ## Steps
 
-1. On the **Dashboard** page, under **In progress**, select your course card. Selecting anywhere on
-   the card opens the course where you left off. **Details** opens the course overview instead.
-
-   ![Dashboard with two course cards under In progress. The whole card of one course is outlined.](../images/learner-continue-a-course-01.png)
-
-   *As Learner: your courses are listed under In progress, each with its progress and next item.*
+1. Open your course at its course page (see [How to open a course](open-a-course.md)).
 
 2. On the course page, read the topic, then select **Next**.
 
