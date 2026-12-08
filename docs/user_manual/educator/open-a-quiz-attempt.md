@@ -18,11 +18,12 @@ source_files:
   - freedom_ls/educator_interface/templates/educator_interface/panels/learner_courses.html
   - freedom_ls/educator_interface/templates/educator_interface/partials/learner_course_quiz_title.html
   - freedom_ls/educator_interface/templates/educator_interface/partials/learner_course_quiz_attempts.html
+  - freedom_ls/educator_interface/templates/educator_interface/partials/learner_course_quiz_actions.html
   - freedom_ls/educator_interface/templates/educator_interface/quick_views/quiz_attempt.html
   - freedom_ls/role_based_permissions/roles.py
   - freedom_ls/learner_management/capabilities.py
   - freedom_ls/learner_management/queries.py
-captured: 3e44c189e
+captured: 03ce0df93
 ends_on: attempt's quick view
 ---
 
@@ -56,7 +57,7 @@ says what each role covers.
 
 2. In the sidebar, under **Organisation**, check that your learner's organisation is shown. If it isn't, select the organisation name and choose your learner's organisation from the list. The educator interface remembers the last organisation you opened while you stay signed in.
 
-   ![The educator Dashboard with the Organisation list open under Coastal Flight School. DemoDev is outlined.](../images/educator-open-a-quiz-attempt-02.png)
+   ![The educator Dashboard with the Organisation list open under DemoDev. DemoDev, ticked as the organisation shown, is outlined.](../images/educator-open-a-quiz-attempt-02.png)
 
    *As DemoDev Admin (Educator): the list shows every organisation you can open.*
 
@@ -68,7 +69,7 @@ says what each role covers.
 
 4. On the **Learners** page, select the learner's name. To find them in a long list, type their name in **Search** first. The eye icon beside the name opens the learner's quick view instead. The learner's page opens with tabs under their name.
 
-   ![The Learners page searched for Lerato. The row for Lerato Mokoena is outlined.](../images/educator-open-a-quiz-attempt-04.png)
+   ![The Learners page searched for Lerato. Lerato Mokoena's name is outlined.](../images/educator-open-a-quiz-attempt-04.png)
 
    *As DemoDev Admin (Educator): each row shows the learner's courses, their progress and any at-risk badges.*
 
@@ -86,13 +87,13 @@ says what each role covers.
 
 7. Under **Quiz results**, select the arrow beside the quiz's name. Its attempts open beneath it.
 
-   ![The Quiz results table listing the course's quizzes. The arrow beside QA Attempt Review Quiz A is outlined.](../images/educator-open-a-quiz-attempt-07.png)
+   ![The Quiz results table listing four quizzes, with an Actions column. The arrow beside QA Attempt Review Quiz A is outlined.](../images/educator-open-a-quiz-attempt-07.png)
 
-   *As DemoDev Admin (Educator): each quiz shows its number of attempts, best and latest scores, pass mark and result.*
+   *As DemoDev Admin (Educator): each quiz shows its number of attempts, best and latest scores, pass mark, result and any actions.*
 
 8. Select the attempt you want, such as **Attempt 2**. The attempt's quick view opens beside the table. It shows the attempt's result, score, percentage, pass mark and when it started and ended.
 
-   ![The quick view for QA Attempt Review Quiz A, attempt 2, showing Passed, 3/4 and 75%, beside the Quiz results table.](../images/educator-open-a-quiz-attempt-08.png)
+   ![The quick view for QA Attempt Review Quiz A, attempt 2, showing Passed, 3/4 and 75%, beside the Quiz results, now shown as cards.](../images/educator-open-a-quiz-attempt-08.png)
 
    *As DemoDev Admin (Educator): the quick view shows the result and times, but not the paper.*
 
