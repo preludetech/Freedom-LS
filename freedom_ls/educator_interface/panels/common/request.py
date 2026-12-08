@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from typing import cast
 
 from panel_framework.scoping import ScopeConfig
@@ -42,7 +43,7 @@ class OrganisationScopedRequest(HttpRequest):
     organisation: Organisation
     panel_scope_name: str
     panel_url_kwargs: dict[str, str]
-    panel_accessible_scopes: list[Organisation]
+    panel_accessible_scopes: Sequence[Organisation]
     panel_scope_config: ScopeConfig
     panel_url_name: str
     path_string: str

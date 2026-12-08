@@ -8,7 +8,9 @@ import pytest
 
 from django.contrib.auth.base_user import AbstractBaseUser
 from django.contrib.sites.models import Site
+from django.db import connection
 from django.test import Client
+from django.test.utils import CaptureQueriesContext
 
 from freedom_ls.accounts.factories import UserFactory
 from freedom_ls.educator_interface.tests.helpers import (
@@ -18,6 +20,7 @@ from freedom_ls.educator_interface.tests.helpers import (
 )
 from freedom_ls.learner_management.factories import CohortFactory
 from freedom_ls.organisations.factories import OrganisationFactory
+from freedom_ls.organisations.models import Organisation
 from freedom_ls.reports.factories import GeneratedReportFactory
 from freedom_ls.reports.models import GeneratedReport
 from freedom_ls.reports.tests.test_views import (
@@ -48,6 +51,30 @@ class TestCohortReportDownload:
             "acme-school-year-9-progress-report.pdf" in response["Content-Disposition"]
         )
         assert b"".join(response.streaming_content) == b"%PDF-1.4 bytes"
+
+    def test_a_download_loads_no_organisation_but_the_one_named(
+        self, logged_in_client: Callable[[AbstractBaseUser], Client]
+    ) -> None:
+        organisation = OrganisationFactory(name="Acme School")
+        OrganisationFactory(name="Other School")
+        cohort = CohortFactory(organisation=organisation, name="Year 9")
+        report = _ready_report(cohort)
+        client = logged_in_client(_org_admin(organisation))
+        table = Organisation._meta.db_table
+
+        with CaptureQueriesContext(connection) as queries:
+            response = client.get(_pdf_url(organisation.slug, cohort.pk, report.pk))
+
+        assert response.status_code == 200
+        row_loads = [
+            query["sql"]
+            for query in queries.captured_queries
+            if query["sql"].startswith(f'SELECT "{table}".')
+        ]
+        assert row_loads
+        for sql in row_loads:
+            where = sql.split(" WHERE ", 1)[1]
+            assert f'"{table}"."slug" =' in where or f'"{table}"."id" =' in where
 
     def test_an_organisation_the_user_cannot_access_answers_404(
         self, logged_in_client: Callable[[AbstractBaseUser], Client]

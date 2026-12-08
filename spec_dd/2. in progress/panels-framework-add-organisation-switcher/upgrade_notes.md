@@ -9,7 +9,7 @@ requires_settings_change: false
 changed_settings: []
 requires_package_upgrade: true
 changed_packages:
-  - django-panel-framework @ git+https://github.com/preludetech/django-panel-framework.git@750ca18aa0c28390be9dce6f2c6716fbc276cde9
+  - django-panel-framework @ git+https://github.com/preludetech/django-panel-framework.git@cea0fe62ede7c5e68ff6eab7a9bda28f52ce6371
 requires_npm_install: false
 changed_npm_packages: []
 requires_tailwind_rebuild: true
@@ -27,7 +27,7 @@ These names are gone. Code in a downstream project that uses them must move to t
 - `freedom_ls.educator_interface.exceptions` is deleted, and `OrganisationScopeDenied` with it. Catch `panel_framework.scoping.ScopeDenied` instead. It is still an `Http404`.
 - `freedom_ls.educator_interface.views.scope_request` and `_attach_organisation` are deleted. A view outside the panel interface that needs the organisation from its URL calls `freedom_ls.educator_interface.scoping.resolve_organisation(request, organisation_slug)` instead. It returns the same `OrganisationScopedRequest`.
 - `LAST_ORGANISATION_SESSION_KEY` is removed from `freedom_ls.educator_interface.panels.common.request`. The session key itself is unchanged (`educator_interface_last_organisation_slug`), so signed-in educators keep their remembered organisation.
-- On `OrganisationScopedRequest`, `accessible_organisations` is renamed `panel_accessible_scopes`.
+- On `OrganisationScopedRequest`, `accessible_organisations` is renamed `panel_accessible_scopes`. It is now a `Sequence`, not a `list`, fetched the first time it is read. Code that only iterates it, indexes it or takes its length keeps working. Code that calls a `list` method on it must call `list()` on it first.
 - The switch request header `X-Organisation-Switch` is now `X-Scope-Switch`. A template or script that sends the old header gets a plain navigation instead of a switch.
 
 ## Manual steps
