@@ -35,6 +35,7 @@ from freedom_ls.educator_interface.panels.common.request import (
 )
 from freedom_ls.educator_interface.panels.learner.extra_attempts_actions import (
     GiveExtraAttemptsOnCourse,
+    RevokeExtraAttempts,
     offered_at_standing,
     run_extra_attempts_entries,
     run_standings,
@@ -464,6 +465,10 @@ class ExtraAttemptsRow:
     # The quiz title, or "Given" / "Revoked" on an entry.
     title: str
     extra_attempts: int | None = None
+    # The extra attempts the learner has not used, and the placement the Revoke
+    # button acts on: set only while some are unused in the current run.
+    unused: int | None = None
+    revoke_placement_id: UUID | None = None
     count: int | None = None
     actor_label: str = ""
     created_at: datetime | None = None
@@ -485,11 +490,15 @@ def _entry_row(entry: ExtraAttemptEntry) -> ExtraAttemptsRow:
 
 
 def extra_attempts_rows(
-    entries: Sequence[ExtraAttemptEntry], standings: dict[UUID, AttemptStanding]
+    entries: Sequence[ExtraAttemptEntry],
+    standings: dict[UUID, AttemptStanding],
+    *,
+    is_current_run: bool,
 ) -> list[ExtraAttemptsRow]:
     """One row per placement the entries sit at, in the order of its newest
     entry, holding its entries newest first. `entries` are newest first. A
-    placement with no standing is not a quiz and gets no row."""
+    placement with no standing is not a quiz and gets no row. Extra attempts
+    can be revoked only in the current run."""
     by_placement: dict[UUID, list[ExtraAttemptEntry]] = {}
     for entry in entries:
         by_placement.setdefault(cast(UUID, entry.collection_item_id), []).append(entry)
@@ -498,6 +507,12 @@ def extra_attempts_rows(
             kind="quiz",
             title=standings[placement_id].form.title,
             extra_attempts=standings[placement_id].extra.count,
+            unused=standings[placement_id].unused,
+            revoke_placement_id=(
+                placement_id
+                if is_current_run and standings[placement_id].unused > 0
+                else None
+            ),
             children=tuple(_entry_row(entry) for entry in placement_entries),
         )
         for placement_id, placement_entries in by_placement.items()
@@ -527,8 +542,18 @@ class LearnerCourseExtraAttemptsTable(DataTable):
                 cell_class="tabular-nums",
             ),
             Column(
+                header="Unused",
+                template_name="cotton/data-table-cells/text.html",
+                attr="unused",
+                cell_class="tabular-nums",
+            ),
+            Column(
                 header="Details",
                 template_name="educator_interface/partials/learner_course_extra_attempts_detail.html",
+            ),
+            Column(
+                header="Actions",
+                template_name="educator_interface/partials/learner_course_extra_attempts_actions.html",
             ),
         ]
 
@@ -555,11 +580,15 @@ class LearnerCourseExtraAttemptsPanel(DataTablePanel):
             run_extra_attempts_entries(self.ctx, cast(CourseProgress, self.instance))
         )
 
+    def get_actions(self) -> list[PanelAction]:
+        return [RevokeExtraAttempts()]
+
     def get_row_sequence(self, request: HttpRequest) -> Sequence[object]:
         record = cast(CourseProgress, self.instance)
         return extra_attempts_rows(
             run_extra_attempts_entries(self.ctx, record),
             run_standings(self.ctx, record),
+            is_current_run=_facts(record, request).detail.run.is_current,
         )
 
 

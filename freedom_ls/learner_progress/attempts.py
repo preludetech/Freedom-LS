@@ -585,6 +585,16 @@ def completed_attempts(
     )
 
 
+def unused_extra_attempts(
+    decision: AttemptDecision, extra: ExtraAttempts, has_open: bool
+) -> int:
+    """How many of the extra attempts the learner has not used, so how many
+    staff may still revoke."""
+    # An open sitting has not been counted as used yet, but it has taken one of
+    # the attempts left.
+    return max(0, min(extra.count, (decision.left or 0) - int(has_open)))
+
+
 @dataclass(frozen=True)
 class AttemptStanding:
     """What one run holds at one placement now."""
@@ -595,18 +605,27 @@ class AttemptStanding:
     extra: ExtraAttempts
     has_open: bool
 
+    @property
+    def unused(self) -> int:
+        return unused_extra_attempts(self.decision, self.extra, self.has_open)
 
-def load_attempt_standings(
-    course_progress: CourseProgress, now: datetime
+
+def _build_standings(
+    course_progress: CourseProgress,
+    now: datetime,
+    placement: ContentCollectionItem | None,
 ) -> dict[UUID, AttemptStanding]:
-    """Every placement of this run that holds a sitting or an extra attempts
-    entry, in a fixed number of queries whatever the quiz count."""
+    """The standings of every placement of this run that holds a sitting or an
+    extra attempts entry, or of `placement` alone, which is always included."""
+    sittings = CourseFormAttempt.objects.filter(
+        course_progress=course_progress, collection_item__isnull=False
+    )
+    if placement is not None:
+        sittings = sittings.filter(collection_item=placement)
     attempts = list(
-        CourseFormAttempt.objects.filter(
-            course_progress=course_progress, collection_item__isnull=False
+        sittings.select_related("form_progress__form").order_by(
+            "-form_progress__completed_time"
         )
-        .select_related("form_progress__form")
-        .order_by("-form_progress__completed_time")
     )
     completed: defaultdict[UUID, list[FormProgress]] = defaultdict(list)
     forms: dict[UUID, Form] = {}
@@ -619,6 +638,9 @@ def load_attempt_standings(
         else:
             completed[placement_id].append(attempt.form_progress)
     extras = load_extra_attempts_for([course_progress.pk]).get(course_progress.pk, {})
+    if placement is not None:
+        extras = {pk: held for pk, held in extras.items() if pk == placement.pk}
+        forms.setdefault(placement.pk, cast("Form", placement.child))
     # A placement that holds entries and no sitting has no form loaded yet.
     unloaded = [placement_id for placement_id in extras if placement_id not in forms]
     if unloaded:
@@ -651,3 +673,21 @@ def load_attempt_standings(
         )
         for placement_id, form in forms.items()
     }
+
+
+def load_attempt_standings(
+    course_progress: CourseProgress, now: datetime
+) -> dict[UUID, AttemptStanding]:
+    """Every placement of this run that holds a sitting or an extra attempts
+    entry, in a fixed number of queries whatever the quiz count."""
+    return _build_standings(course_progress, now, None)
+
+
+def attempt_standing(
+    course_progress: CourseProgress,
+    collection_item: ContentCollectionItem,
+    now: datetime,
+) -> AttemptStanding:
+    """What this run holds at one placement now, whether or not it holds a
+    sitting or an extra attempts entry there."""
+    return _build_standings(course_progress, now, collection_item)[collection_item.pk]

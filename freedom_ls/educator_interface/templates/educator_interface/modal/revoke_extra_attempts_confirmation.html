@@ -1,0 +1,29 @@
+{% extends "panel_framework/modal/confirm.html" %}
+{% comment %}
+The dialog a RevokeExtraAttempts GET returns. Context: extra_attempts (the
+learner's extra attempts at the quiz now), unused (how many of them are not
+used yet), reason_form (the number to revoke, then the reason), and refusal on
+a 422 re-render. The title already names the learner and the quiz.
+{% endcomment %}
+
+{% block body %}
+    <c-panel-definition-list columns="2">
+        <c-panel-definition-row label="Extra attempts">{{ extra_attempts }}</c-panel-definition-row>
+        <c-panel-definition-row label="Unused">{{ unused }}</c-panel-definition-row>
+    </c-panel-definition-list>
+{% endblock body %}
+
+{% block reason %}
+    <div class="space-y-4 text-left">
+        {% for field in reason_form %}
+            <div class="form-field">
+                {{ field.label_tag }}
+                {{ field }}
+                {% include "panel_framework/partials/field_error.html" with field=field extra_class="mt-1" only %}
+            </div>
+        {% endfor %}
+        {% if reason_form.non_field_errors %}
+            <c-panel-callout tone="error">{{ reason_form.non_field_errors }}</c-panel-callout>
+        {% endif %}
+    </div>
+{% endblock reason %}

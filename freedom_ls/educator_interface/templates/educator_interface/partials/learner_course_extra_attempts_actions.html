@@ -1,0 +1,14 @@
+{% comment %}
+The Revoke extra attempts trigger of an Extra attempts row. row_action_urls
+comes from the panel's own actions; only a quiz row of a current run with
+unused extra attempts carries a placement, so an entry row's cell is empty.
+Required context: object (ExtraAttemptsRow).
+{% endcomment %}
+{% if object.revoke_placement_id and row_action_urls.revoke_extra_attempts %}
+    <c-data-table-actions>
+        <c-panel-button-table-cell class="md:-my-1"
+                         url="{{ row_action_urls.revoke_extra_attempts }}?placement={{ object.revoke_placement_id }}"
+                         label="Revoke extra attempts"
+                         aria_label="Revoke extra attempts at {{ object.title }}" />
+    </c-data-table-actions>
+{% endif %}

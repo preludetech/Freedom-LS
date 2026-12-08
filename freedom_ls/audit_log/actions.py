@@ -136,8 +136,8 @@ def _describe_extended(entry: AuditLogEntry) -> str:
     return f"{target} +{days_text(days)}"
 
 
-def _describe_extra_attempts_given(entry: AuditLogEntry) -> str:
-    """How many extra attempts were given, at which quiz."""
+def _describe_extra_attempts(entry: AuditLogEntry) -> str:
+    """How many extra attempts were given or revoked, at which quiz."""
     details = entry.details
     count = int(str(details.get("count", 0)))
     noun = "extra attempt" if count == 1 else "extra attempts"
@@ -282,7 +282,13 @@ FLS_AUDIT_ACTIONS: tuple[AuditAction, ...] = (
     AuditAction(
         "extra_attempts.given",
         "Extra quiz attempts given",
-        _describe_extra_attempts_given,
+        _describe_extra_attempts,
+        group="Course progress",
+    ),
+    AuditAction(
+        "extra_attempts.revoked",
+        "Extra quiz attempts revoked",
+        _describe_extra_attempts,
         group="Course progress",
     ),
     AuditAction("cohort.created", "Cohort created", group="Cohorts"),

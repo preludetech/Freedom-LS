@@ -47,6 +47,7 @@ from freedom_ls.learner_progress.extra_attempts import (
     MAX_EXTRA_ATTEMPTS_PER_GIVE,
     ExtraAttemptsError,
     give_extra_attempts,
+    revoke_extra_attempts,
 )
 from freedom_ls.learner_progress.models import CourseProgress, ExtraAttemptEntry
 from freedom_ls.learner_progress.queries import is_earlier_run
@@ -55,6 +56,7 @@ __all__ = [
     "GiveExtraAttempts",
     "GiveExtraAttemptsFromReview",
     "GiveExtraAttemptsOnCourse",
+    "RevokeExtraAttempts",
     "offered_at_standing",
     "run_extra_attempts_entries",
     "run_standings",
@@ -274,9 +276,10 @@ def offered_at_standing(
     )
 
 
-class GiveExtraAttemptsOnCourse(GiveExtraAttempts):
-    """The give action on the learner course page: a row of the Quiz results
-    table names the placement, and the run is the page's own."""
+class CourseRowExtraAttemptsMixin(ExtraAttemptsActionMixin, ConfirmAction):
+    """What the row actions of the learner course page share: the run is the
+    page's own and a row of a table names the placement, so the quiz, the run
+    check and the standing all come from the run's standings."""
 
     renders_in_footer = False
     row_param = "placement"
@@ -284,11 +287,11 @@ class GiveExtraAttemptsOnCourse(GiveExtraAttempts):
     def course_progress(self, ctx: PanelContext) -> CourseProgress:
         return cast(CourseProgress, ctx.instance)
 
-    def _standing(self, ctx: PanelContext) -> AttemptStanding:
+    def standing(self, ctx: PanelContext) -> AttemptStanding:
         placement = cast(ContentCollectionItem, self.get_row_object(ctx))
         return run_standings(ctx, self.course_progress(ctx))[placement.pk]
 
-    def _is_earlier_run(self, ctx: PanelContext) -> bool:
+    def is_earlier_run(self, ctx: PanelContext) -> bool:
         record = self.course_progress(ctx)
         return ctx.once(("earlier_run", record.pk), lambda: is_earlier_run(record))
 
@@ -301,19 +304,96 @@ class GiveExtraAttemptsOnCourse(GiveExtraAttempts):
         return cast(ContentCollectionItem, self.get_row_object(ctx))
 
     def quiz_title(self, ctx: PanelContext) -> str:
-        return self._standing(ctx).form.title
+        return self.standing(ctx).form.title
 
     def decision(self, ctx: PanelContext) -> AttemptDecision | None:
-        if self._is_earlier_run(ctx):
+        if self.is_earlier_run(ctx):
             return None
-        standing = self._standing(ctx)
+        standing = self.standing(ctx)
         return standing.decision if standing.form.max_attempts else None
 
-    def is_offered(self, ctx: PanelContext) -> bool:
-        if "placement" in _action_params(ctx.request):
-            return super().is_offered(ctx)
-        # The table-level check, asked before any row: whether any row could
-        # offer the action at all.
-        return not self._is_earlier_run(ctx) and (
-            cast(User, ctx.request.user).pk != self.learner(ctx).user_id
+    def row_is_named(self, ctx: PanelContext) -> bool:
+        return "placement" in _action_params(ctx.request)
+
+    def run_offers_rows(self, ctx: PanelContext) -> bool:
+        """The table-level check, asked before any row: whether any row could
+        offer the action at all."""
+        return not self.is_earlier_run(ctx) and (
+            cast(User, ctx.request.user).pk != self.course_progress(ctx).learner.user_id
         )
+
+
+class GiveExtraAttemptsOnCourse(CourseRowExtraAttemptsMixin, GiveExtraAttempts):
+    """The give action on the learner course page: a row of the Quiz results
+    table names the placement, and the run is the page's own."""
+
+    def is_offered(self, ctx: PanelContext) -> bool:
+        if self.row_is_named(ctx):
+            return super().is_offered(ctx)
+        return self.run_offers_rows(ctx)
+
+
+class RevokeExtraAttempts(CourseRowExtraAttemptsMixin):
+    """Revokes extra attempts the learner has not used at one quiz in one run,
+    after a number and a reason. A row of the Extra attempts table names the
+    placement."""
+
+    label = confirm_label = "Revoke extra attempts"
+    action_name = "revoke_extra_attempts"
+    confirm_variant = "error"
+    template_name = "educator_interface/modal/revoke_extra_attempts_confirmation.html"
+
+    def is_offered(self, ctx: PanelContext) -> bool:
+        if not self.row_is_named(ctx):
+            return self.run_offers_rows(ctx)
+        return self.run_offers_rows(ctx) and self.standing(ctx).unused > 0
+
+    def get_reason_form(
+        self, ctx: PanelContext, data: Mapping[str, str] | None = None
+    ) -> ReasonForm:
+        unused = self.standing(ctx).unused
+        return ExtraAttemptsReasonForm(
+            data,
+            required=True,
+            max_count=unused,
+            initial_count=unused,
+            bound_message=f"Revoke between 1 and {unused} extra attempts.",
+        )
+
+    def get_title(self, ctx: PanelContext) -> str:
+        name = self.learner(ctx).user.display_name
+        return f"Revoke extra attempts for {name} at {self.quiz_title(ctx)}?"
+
+    def render_fragment(self, ctx: PanelContext) -> HttpResponse:
+        if self.decision(ctx) is None:
+            return refusal_response(
+                ctx,
+                title="Extra attempts not revoked",
+                message=self.unavailable_message(ctx),
+            )
+        return super().render_fragment(ctx)
+
+    def get_confirm_context(self, ctx: PanelContext) -> dict[str, object]:
+        standing = self.standing(ctx)
+        return {"extra_attempts": standing.extra.count, "unused": standing.unused}
+
+    def handle_confirmed_submit(self, ctx: PanelContext) -> HttpResponse:
+        form = self.get_reason_form(ctx, ctx.request.POST)
+        form.is_valid()
+        expected = self.expected_course_progress_id(ctx)
+        try:
+            if expected is None:
+                raise ExtraAttemptsError(self.restarted_message(ctx))
+            revoke_extra_attempts(
+                self.course_progress(ctx),
+                self.collection_item(ctx),
+                actor=cast(User, ctx.request.user),
+                count=int(form.cleaned_data["count"]),
+                reason=ctx.reason,
+                expected_course_progress_id=expected,
+            )
+        except ExtraAttemptsError as error:
+            return refusal_response(
+                ctx, title="Extra attempts not revoked", message=str(error)
+            )
+        return self.success_response(ctx)

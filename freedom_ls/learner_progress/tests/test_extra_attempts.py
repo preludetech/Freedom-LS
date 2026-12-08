@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+import threading
 from collections.abc import Callable
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from datetime import timedelta
 from typing import cast
@@ -10,6 +12,7 @@ from unittest.mock import patch
 
 import pytest
 
+from django.db import connection
 from django.utils import timezone
 
 from freedom_ls.accounts.factories import UserFactory
@@ -20,6 +23,7 @@ from freedom_ls.form_engine.models import Form, FormProgress, FormQuestion
 from freedom_ls.learner_management.learner_actions import restart_course
 from freedom_ls.learner_progress.attempts import (
     AttemptDecision,
+    AttemptRefusal,
     AttemptRefused,
     attempt_decision,
     start_attempt,
@@ -29,12 +33,15 @@ from freedom_ls.learner_progress.extra_attempts import (
     ExtraAttemptsError,
     extra_attempts_changed,
     give_extra_attempts,
+    revoke_extra_attempts,
 )
 from freedom_ls.learner_progress.factories import (
     CourseFormAttemptFactory,
     CourseProgressFactory,
+    ExtraAttemptEntryFactory,
 )
 from freedom_ls.learner_progress.models import CourseProgress, ExtraAttemptEntry
+from freedom_ls.learner_progress.tests.helpers import course_progress_record
 from freedom_ls.learner_progress.tests.quiz_fixtures import ScoredQuiz, SitQuiz
 
 pytestmark = pytest.mark.django_db
@@ -59,6 +66,17 @@ class Capped:
             "expected_course_progress_id": self.record.pk,
         }
         return give_extra_attempts(
+            self.record, self.collection_item, **{**arguments, **overrides}
+        )
+
+    def revoke(self, **overrides: object) -> ExtraAttemptEntry:
+        arguments: dict[str, object] = {
+            "actor": self.actor,
+            "count": 1,
+            "reason": "Given by mistake",
+            "expected_course_progress_id": self.record.pk,
+        }
+        return revoke_extra_attempts(
             self.record, self.collection_item, **{**arguments, **overrides}
         )
 
@@ -384,3 +402,292 @@ def test_deleting_the_actor_keeps_the_entry_and_its_label(capped: Capped) -> Non
     entry.refresh_from_db()
 
     assert (entry.actor, entry.actor_label) == (None, label)
+
+
+def test_a_revoke_writes_the_row_and_one_audit_entry(capped: Capped) -> None:
+    capped.give(count=3)
+
+    entry = capped.revoke(count=2, reason="  Given by mistake  ")
+
+    audit = AuditLogEntry.objects.get(action="extra_attempts.revoked")
+    assert (
+        entry.kind,
+        entry.count,
+        entry.reason,
+        entry.actor,
+        entry.waives_wait_after,
+    ) == (
+        ExtraAttemptEntry.Kind.REVOKED,
+        2,
+        "Given by mistake",
+        capped.actor,
+        None,
+    )
+    assert (audit.reason, audit.target_label) == (
+        "Given by mistake",
+        f"{capped.form.title}, extra attempts",
+    )
+    assert (
+        audit.details["count"],
+        audit.details["allowance_before"],
+        audit.details["allowance_after"],
+        audit.details["attempts_used"],
+    ) == (2, 5, 3, 2)
+    assert (
+        ExtraAttemptEntry.objects.filter(kind=ExtraAttemptEntry.Kind.REVOKED).count()
+    ) == 1
+
+
+def test_a_revoke_back_to_zero_restores_no_attempts_left(capped: Capped) -> None:
+    capped.give(count=2)
+
+    capped.revoke(count=2)
+
+    assert capped.decision().refusal is AttemptRefusal.NO_ATTEMPTS_LEFT
+
+
+def test_a_revoke_of_more_than_the_unused_number_is_refused(capped: Capped) -> None:
+    capped.give(count=2)
+    written = _written()
+
+    with pytest.raises(ExtraAttemptsError, match="has only 2 unused extra attempts"):
+        capped.revoke(count=3)
+
+    assert _written() == written
+
+
+def test_a_revoke_after_the_learner_started_a_sitting_counts_it_as_taken(
+    capped: Capped,
+) -> None:
+    capped.give(count=1)
+    start_attempt(capped.record, capped.collection_item, disturbance=None)
+    written = _written()
+
+    with pytest.raises(ExtraAttemptsError, match="has only 0 unused extra attempts"):
+        capped.revoke()
+
+    assert _written() == written
+
+
+@pytest.mark.parametrize("count", [0, -1])
+def test_a_revoke_of_no_attempts_is_refused_and_writes_nothing(
+    capped: Capped, count: int
+) -> None:
+    capped.give(count=2)
+    written = _written()
+
+    with pytest.raises(ExtraAttemptsError, match="unused extra attempts"):
+        capped.revoke(count=count)
+
+    assert _written() == written
+
+
+def test_a_revoke_is_allowed_after_the_learner_has_passed(
+    capped: Capped, sit_quiz: SitQuiz
+) -> None:
+    capped.give(count=2)
+    question = _question_of(capped.form)
+    sit_quiz(capped.record, capped.form, question, question.options.get(correct=True))
+
+    capped.revoke()
+
+    assert capped.decision().max_attempts == 3
+
+
+@pytest.mark.parametrize("reason", ["", "   ", "x" * (REASON_LENGTH + 1)])
+def test_a_revoke_with_a_blank_or_overlong_reason_is_refused(
+    capped: Capped, reason: str
+) -> None:
+    capped.give(count=2)
+    written = _written()
+
+    with pytest.raises(ExtraAttemptsError):
+        capped.revoke(reason=reason)
+
+    assert _written() == written
+
+
+def test_a_revoke_on_the_actors_own_run_is_refused(capped: Capped) -> None:
+    capped.give(count=2)
+    written = _written()
+
+    with pytest.raises(ExtraAttemptsError, match="cannot revoke your own"):
+        capped.revoke(actor=capped.record.learner.user)
+
+    assert _written() == written
+
+
+def test_a_revoke_naming_another_run_than_the_dialog_opened_on_is_refused(
+    capped: Capped,
+) -> None:
+    capped.give(count=2)
+    other = CourseProgressFactory(course=capped.record.course)
+    written = _written()
+
+    with pytest.raises(ExtraAttemptsError, match="was restarted"):
+        capped.revoke(expected_course_progress_id=other.pk)
+
+    assert _written() == written
+
+
+def test_a_revoke_on_a_run_a_restart_closed_is_refused(capped: Capped) -> None:
+    capped.give(count=2)
+    restart_course(
+        capped.record.learner,
+        capped.record.course,
+        actor=capped.actor,
+        reason="Fresh start",
+    )
+    written = _written()
+
+    with pytest.raises(ExtraAttemptsError, match="was restarted"):
+        capped.revoke()
+
+    assert _written() == written
+
+
+def test_a_revoke_at_a_quiz_with_no_cap_is_refused(capped: Capped) -> None:
+    capped.give(count=2)
+    Form.objects.filter(pk=capped.form.pk).update(max_attempts=0)
+    capped.collection_item.refresh_from_db()
+    written = _written()
+
+    with pytest.raises(ExtraAttemptsError, match="no longer limits attempts"):
+        capped.revoke()
+
+    assert _written() == written
+
+
+def test_a_revoke_with_no_placement_is_refused(capped: Capped) -> None:
+    with pytest.raises(ExtraAttemptsError, match="no longer limits attempts"):
+        revoke_extra_attempts(
+            capped.record,
+            None,
+            actor=capped.actor,
+            count=1,
+            reason="Power cut",
+            expected_course_progress_id=capped.record.pk,
+        )
+
+    assert _written() == (0, 0)
+
+
+def test_a_revoke_completes_an_expired_open_sitting_before_counting(
+    capped: Capped,
+) -> None:
+    Form.objects.filter(pk=capped.form.pk).update(max_attempts=2, time_limit_minutes=5)
+    capped.form.refresh_from_db()
+    capped.give(count=2)
+    start_attempt(capped.record, capped.collection_item, disturbance=None)
+    FormProgress.objects.filter(course_attempt__course_progress=capped.record).filter(
+        completed_time__isnull=True
+    ).update(start_time=timezone.now() - timedelta(minutes=30))
+
+    # The expired sitting is now used, so one of the two is spent.
+    with pytest.raises(ExtraAttemptsError, match="has only 1 unused extra attempts"):
+        capped.revoke(count=2)
+
+
+def test_the_signal_is_sent_once_on_commit_for_a_revoke(
+    capped: Capped, django_capture_on_commit_callbacks: Callable
+) -> None:
+    capped.give(count=2)
+    received: list[CourseProgress] = []
+
+    def receiver(
+        sender: object, course_progress: CourseProgress, **kwargs: object
+    ) -> None:
+        received.append(course_progress)
+
+    extra_attempts_changed.connect(receiver, weak=False)
+    try:
+        with django_capture_on_commit_callbacks(execute=True):
+            capped.revoke()
+            assert received == []
+    finally:
+        extra_attempts_changed.disconnect(receiver)
+
+    assert received == [capped.record]
+
+
+def test_the_signal_is_not_sent_for_a_refused_revoke(
+    capped: Capped, django_capture_on_commit_callbacks: Callable
+) -> None:
+    with (
+        patch.object(extra_attempts_changed, "send") as send,
+        django_capture_on_commit_callbacks(execute=True),
+        pytest.raises(ExtraAttemptsError),
+    ):
+        capped.revoke()
+
+    send.assert_not_called()
+
+
+# transaction=True: the start and the revoke run in two threads, each on its own
+# connection, so the lock on the course progress row is what orders them.
+@pytest.mark.django_db(transaction=True)
+def test_a_start_and_a_revoke_racing_for_the_last_unused_attempt_serialise(
+    mock_site_context: object,
+    course_with_scored_quiz: Callable[..., ScoredQuiz],
+    sit_quiz: SitQuiz,
+) -> None:
+    course, form, question, _right, wrong = course_with_scored_quiz()
+    Form.objects.filter(pk=form.pk).update(max_attempts=1)
+    form.refresh_from_db()
+    record = course_progress_record(course, UserFactory())
+    collection_item = ContentCollectionItem.objects.get(
+        collection_id=course.id, child_id=form.id
+    )
+    sit_quiz(record, form, question, wrong)
+    ExtraAttemptEntryFactory(
+        course_progress=record,
+        collection_item=collection_item,
+        kind=ExtraAttemptEntry.Kind.GIVEN,
+        count=1,
+    )
+    actor = UserFactory(staff=True)
+    sittings_before = FormProgress.objects.count()
+    barrier = threading.Barrier(2)
+
+    def _start() -> str:
+        try:
+            barrier.wait()
+            start_attempt(
+                CourseProgress._base_manager.get(pk=record.pk),
+                ContentCollectionItem._base_manager.get(pk=collection_item.pk),
+                disturbance=None,
+            )
+            return "started"
+        except AttemptRefused:
+            return "start refused"
+        finally:
+            connection.close()
+
+    def _revoke() -> str:
+        try:
+            barrier.wait()
+            revoke_extra_attempts(
+                CourseProgress._base_manager.get(pk=record.pk),
+                ContentCollectionItem._base_manager.get(pk=collection_item.pk),
+                actor=actor,
+                count=1,
+                reason="Given by mistake",
+                expected_course_progress_id=record.pk,
+            )
+            return "revoked"
+        except ExtraAttemptsError:
+            return "revoke refused"
+        finally:
+            connection.close()
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        outcomes = sorted(
+            future.result() for future in [pool.submit(_start), pool.submit(_revoke)]
+        )
+
+    revokes = ExtraAttemptEntry.objects.filter(kind=ExtraAttemptEntry.Kind.REVOKED)
+    assert outcomes in (
+        ["revoked", "start refused"],
+        ["revoke refused", "started"],
+    )
+    assert (FormProgress.objects.count() - sittings_before) + revokes.count() == 1

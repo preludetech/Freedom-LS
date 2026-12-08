@@ -1,6 +1,7 @@
-"""Giving a learner extra attempts at one attempt-limited quiz in one run.
+"""Giving a learner extra attempts at one attempt-limited quiz in one run, and
+revoking the ones they have not used.
 
-A give is a new `ExtraAttemptEntry` row, never an edit: the extra attempts a
+A give or a revoke is a new `ExtraAttemptEntry` row, never an edit: the extra attempts a
 placement holds are the rows added up (see `attempts.extra_attempts_from`), so
 the rows and the audit log tell the same story in order.
 """
@@ -23,6 +24,7 @@ from freedom_ls.learner_progress.attempts import (
     AttemptDecision,
     AttemptRefusal,
     attempt_decision,
+    attempt_standing,
     complete_expired_open_sitting,
 )
 from freedom_ls.learner_progress.models import CourseProgress, ExtraAttemptEntry
@@ -37,7 +39,7 @@ MAX_EXTRA_ATTEMPTS_PER_GIVE = 5
 
 
 class ExtraAttemptsError(ValueError):
-    """A give was refused. The message is written for staff."""
+    """A give or a revoke was refused. The message is written for staff."""
 
 
 def _require_open_for_change(
@@ -164,6 +166,7 @@ def give_extra_attempts(
                 f"The wait before {name}'s next attempt has already ended."
             )
         entry: ExtraAttemptEntry = ExtraAttemptEntry.objects.create(
+            site_id=course_progress.site_id,
             course_progress=course_progress,
             collection_item=placement,
             kind=ExtraAttemptEntry.Kind.GIVEN,
@@ -182,6 +185,72 @@ def give_extra_attempts(
             before=before,
             after=after,
             start_now=start_now,
+        )
+        transaction.on_commit(
+            lambda: extra_attempts_changed.send(
+                sender=CourseProgress, course_progress=course_progress
+            )
+        )
+    return entry
+
+
+def revoke_extra_attempts(
+    course_progress: CourseProgress,
+    collection_item: ContentCollectionItem | None,
+    *,
+    actor: User,
+    count: int,
+    reason: str,
+    expected_course_progress_id: UUID,
+) -> ExtraAttemptEntry:
+    """Revoke `count` of the extra attempts the learner has not used at this
+    placement in this run. A learner who has passed can have them revoked too.
+
+    Runs under the same lock as a give and a start, so the unused number the
+    count is checked against cannot change under it. Raises
+    `ExtraAttemptsError` when it is refused, leaving nothing written.
+    """
+    reason = reason.strip()
+    with transaction.atomic():
+        CourseProgress.objects.select_for_update().get(pk=course_progress.pk)
+        form = _require_open_for_change(
+            course_progress,
+            collection_item,
+            actor,
+            reason,
+            expected_course_progress_id,
+            "You cannot revoke your own extra attempts.",
+        )
+        # The checks above return a placement for a quiz with a cap.
+        placement = cast("ContentCollectionItem", collection_item)
+        # An expired open sitting is completed first, so the unused number is
+        # the one the learner sees.
+        complete_expired_open_sitting(course_progress, placement)
+        standing = attempt_standing(course_progress, placement, timezone.now())
+        if not 1 <= count <= standing.unused:
+            name = course_progress.learner.user.display_name
+            raise ExtraAttemptsError(
+                f"{name} has only {standing.unused} unused extra attempts left."
+            )
+        entry: ExtraAttemptEntry = ExtraAttemptEntry.objects.create(
+            site_id=course_progress.site_id,
+            course_progress=course_progress,
+            collection_item=placement,
+            kind=ExtraAttemptEntry.Kind.REVOKED,
+            count=count,
+            reason=reason,
+            actor=actor,
+            actor_label=actor.display_name,
+        )
+        after = attempt_decision(course_progress, placement, form, timezone.now())
+        _record(
+            action="extra_attempts.revoked",
+            entry=entry,
+            form=form,
+            collection_item=placement,
+            before=standing.decision,
+            after=after,
+            start_now=False,
         )
         transaction.on_commit(
             lambda: extra_attempts_changed.send(

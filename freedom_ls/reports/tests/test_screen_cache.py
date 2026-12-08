@@ -22,7 +22,10 @@ from freedom_ls.learner_management.factories import (
     CohortMembershipFactory,
 )
 from freedom_ls.learner_management.models import Cohort, Learner
-from freedom_ls.learner_progress.extra_attempts import give_extra_attempts
+from freedom_ls.learner_progress.extra_attempts import (
+    give_extra_attempts,
+    revoke_extra_attempts,
+)
 from freedom_ls.learner_progress.tests.helpers import course_progress_record
 from freedom_ls.reports.report_data import ReportTooLargeError
 from freedom_ls.reports.screen_cache import (
@@ -325,3 +328,53 @@ def test_a_cached_report_drops_no_attempts_left_after_extra_attempts_are_given(
 
     (learner,) = cached_cohort_report(cohort).learners
     assert "no_attempts_left" not in [flag.rule_id for flag in learner.flags]
+
+
+@pytest.mark.django_db
+def test_a_cached_report_shows_no_attempts_left_again_after_a_revoke_back_to_zero(
+    mock_site_context, django_capture_on_commit_callbacks
+) -> None:
+    course = CourseFactory()
+    quiz = quiz_form("Capped quiz", 50)
+    quiz.max_attempts = 1
+    quiz.save(update_fields=["max_attempts"])
+    placement = ContentCollectionItemFactory(
+        collection_object=course, child_object=quiz, order=0
+    )
+    cohort: Cohort = CohortFactory()
+    CohortCourseRegistrationFactory(cohort=cohort, course=course)
+    user = UserFactory()
+    CohortMembershipFactory(cohort=cohort, learner__user=user)
+    record = course_progress_record(course, user)
+    form_progress(
+        record,
+        quiz,
+        completed_time=timezone.now(),
+        scores={"score": 0, "max_score": 2},
+    )
+    actor = UserFactory(staff=True)
+    with django_capture_on_commit_callbacks(execute=True):
+        give_extra_attempts(
+            record,
+            placement,
+            actor=actor,
+            count=1,
+            reason="Technical fault during the sitting",
+            start_now=False,
+            expected_course_progress_id=record.pk,
+        )
+    (learner,) = cached_cohort_report(cohort).learners
+    assert "no_attempts_left" not in [flag.rule_id for flag in learner.flags]
+
+    with django_capture_on_commit_callbacks(execute=True):
+        revoke_extra_attempts(
+            record,
+            placement,
+            actor=actor,
+            count=1,
+            reason="Given by mistake",
+            expected_course_progress_id=record.pk,
+        )
+
+    (learner,) = cached_cohort_report(cohort).learners
+    assert "no_attempts_left" in [flag.rule_id for flag in learner.flags]

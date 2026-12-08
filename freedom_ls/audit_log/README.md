@@ -91,6 +91,7 @@ action a project adds through `AUDIT_LOG_EXTRA_ACTIONS` lands under "Other".
 | `course.resumed` | Course resumed | Course progress | learner | the course | `shift_days` |
 | `deadline.extended` | Deadline extended | Course progress | learner | the course | `target_kind`, `collection_item`, `days` |
 | `extra_attempts.given` | Extra quiz attempts given | Course progress | learner's course run | the learner | `quiz_title`, `collection_item_id`, `count`, `quiz_max_attempts`, `allowance_before`, `allowance_after`, `attempts_used`; the entry's reason is the giver's reason |
+| `extra_attempts.revoked` | Extra quiz attempts revoked | Course progress | learner's course run | the learner | `quiz_title`, `collection_item_id`, `count`, `quiz_max_attempts`, `allowance_before`, `allowance_after`, `attempts_used`; the entry's reason is the revoker's reason |
 | `cohort.created` | Cohort created | Cohorts | cohort | | |
 | `cohort.renamed` | Cohort renamed | Cohorts | cohort | | `old`, `new` |
 | `cohort.deactivated` | Cohort deactivated | Cohorts | cohort | | |

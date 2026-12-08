@@ -1321,10 +1321,10 @@ def test_the_extra_attempts_panel_has_one_row_per_placement_with_its_entries_new
     rows = _table_rows(region)
     assert [row[0] for row in rows] == ["Safety quiz", "Revoked", "Given"]
     assert rows[0][1] == "1"
-    assert "1 by Grace Hopper" in rows[1][-1]
-    assert "Newer revoke" in rows[1][-1]
-    assert "2 by Grace Hopper" in rows[2][-1]
-    assert "Older give" in rows[2][-1]
+    assert "1 by Grace Hopper" in rows[1][-2]
+    assert "Newer revoke" in rows[1][-2]
+    assert "2 by Grace Hopper" in rows[2][-2]
+    assert "Older give" in rows[2][-2]
     assert len(region.cssselect("table time")) == 2
 
 
@@ -1341,10 +1341,10 @@ def test_a_give_that_let_them_start_now_says_so_and_one_that_did_not_does_not(
     )
 
     _quiz, ended, kept = _table_rows(_panel(document, EXTRA_ATTEMPTS_TABLE))
-    assert "Ended wait" in ended[-1]
-    assert "Let them start now" in ended[-1]
-    assert "Kept wait" in kept[-1]
-    assert "Let them start now" not in kept[-1]
+    assert "Ended wait" in ended[-2]
+    assert "Let them start now" in ended[-2]
+    assert "Kept wait" in kept[-2]
+    assert "Let them start now" not in kept[-2]
 
 
 def test_an_earlier_runs_extra_attempts_panel_lists_its_entries(
@@ -1364,7 +1364,7 @@ def test_an_earlier_runs_extra_attempts_panel_lists_its_entries(
 
     rows = _table_rows(_panel(document, EXTRA_ATTEMPTS_TABLE))
     assert [row[0] for row in rows] == ["Unit quiz", "Given"]
-    assert "Before the restart" in rows[1][-1]
+    assert "Before the restart" in rows[1][-2]
 
 
 @pytest.mark.parametrize("quiz_count", [2, 10])
@@ -1385,3 +1385,128 @@ def test_the_page_with_extra_attempts_keeps_the_quiz_page_bound_plus_one(
     document = lxml.html.fromstring(response.content)
     assert response.status_code == 200
     assert len(_table_rows(_panel(document, EXTRA_ATTEMPTS_TABLE))) == 2 * quiz_count
+
+
+REVOKE_BUTTON = (
+    f"#{EXTRA_ATTEMPTS_TABLE} table button[hx-get*='__actions/revoke_extra_attempts']"
+)
+
+
+def _revoke_buttons(document: lxml.html.HtmlElement) -> list[lxml.html.HtmlElement]:
+    return cast(list[lxml.html.HtmlElement], document.cssselect(REVOKE_BUTTON))
+
+
+def test_the_unused_column_follows_the_unused_rule_and_the_revoke_button_names_the_quiz(
+    logged_in_client: Callable[[User], Client],
+) -> None:
+    organisation = OrganisationFactory()
+    record = _capped_quiz_with_two_failed_sittings(organisation, 2)
+    placement = collection_item_for(
+        record.course, Form.objects.get(title="Safety quiz")
+    )
+    _give(record, "Safety quiz", count=3)
+
+    document = _page(
+        _admin_client(organisation, logged_in_client), organisation, record
+    )
+
+    region = _panel(document, EXTRA_ATTEMPTS_TABLE)
+    quiz_row = _table_rows(region)[0]
+    (button,) = _revoke_buttons(document)
+    assert region.cssselect("thead th")[2].text_content().strip() == "Unused"
+    assert quiz_row[:3] == ["Safety quiz", "3", "3"]
+    assert button.get("aria-label") == "Revoke extra attempts at Safety quiz"
+    assert (button.get("hx-get") or "").endswith(f"?placement={placement.pk}")
+
+
+def test_the_unused_column_leaves_out_extra_attempts_the_learner_used(
+    logged_in_client: Callable[[User], Client],
+) -> None:
+    organisation = OrganisationFactory()
+    record = _capped_quiz_with_two_failed_sittings(organisation, 2)
+    _give(record, "Safety quiz", count=3)
+    _sit(record, Form.objects.get(title="Safety quiz"), 0)
+
+    document = _page(
+        _admin_client(organisation, logged_in_client), organisation, record
+    )
+
+    assert _table_rows(_panel(document, EXTRA_ATTEMPTS_TABLE))[0][:3] == [
+        "Safety quiz",
+        "3",
+        "2",
+    ]
+
+
+def test_no_revoke_button_shows_when_every_extra_attempt_is_used(
+    logged_in_client: Callable[[User], Client],
+) -> None:
+    organisation = OrganisationFactory()
+    record = _capped_quiz_with_two_failed_sittings(organisation, 2)
+    _give(record, "Safety quiz")
+    _sit(record, Form.objects.get(title="Safety quiz"), 0)
+
+    document = _page(
+        _admin_client(organisation, logged_in_client), organisation, record
+    )
+
+    assert _table_rows(_panel(document, EXTRA_ATTEMPTS_TABLE))[0][2] == "0"
+    assert _revoke_buttons(document) == []
+
+
+def test_an_earlier_run_offers_no_revoke_button(
+    logged_in_client: Callable[[User], Client],
+) -> None:
+    course = CourseFactory(title="Algebra")
+    quiz = _quiz_in(course, "Unit quiz")
+    Form.objects.filter(pk=quiz.pk).update(max_attempts=2)
+    earlier = earlier_run_record(cohort=False, course=course)
+    _sit(earlier, quiz, 0)
+    _sit(earlier, quiz, 0)
+    _give(earlier, "Unit quiz", count=2)
+    organisation = earlier.learner.organisation
+
+    document = _page(
+        _admin_client(organisation, logged_in_client), organisation, earlier
+    )
+
+    assert _table_rows(_panel(document, EXTRA_ATTEMPTS_TABLE))[0][2] == "2"
+    assert _revoke_buttons(document) == []
+
+
+def test_the_learners_own_run_offers_no_revoke_button(
+    logged_in_client: Callable[[User], Client],
+) -> None:
+    organisation = OrganisationFactory()
+    viewer = organisation_admin_viewer(organisation)
+    record = _record(
+        cast(Learner, LearnerFactory(organisation=organisation, user=viewer))
+    )
+    quiz = _quiz_in(record.course, "Safety quiz", 60)
+    Form.objects.filter(pk=quiz.pk).update(max_attempts=2)
+    _sit(record, quiz, 0)
+    _sit(record, quiz, 0)
+    _give(record, "Safety quiz", count=2)
+
+    document = _page(logged_in_client(viewer), organisation, record)
+
+    assert _revoke_buttons(document) == []
+
+
+@pytest.mark.parametrize("quiz_count", [2, 10])
+def test_the_page_with_revoke_buttons_keeps_the_extra_attempts_query_bound(
+    logged_in_client: Callable[[User], Client],
+    django_assert_max_num_queries: DjangoAssertNumQueries,
+    quiz_count: int,
+) -> None:
+    organisation = OrganisationFactory()
+    record = _quiz_page_with_failed_quizzes(organisation, quiz_count)
+    for number in range(quiz_count):
+        _give(record, f"Quiz {number}")
+    client = _admin_client(organisation, logged_in_client)
+
+    with django_assert_max_num_queries(EXTRA_ATTEMPTS_QUERY_BOUND):
+        response = client.get(_url(organisation, record))
+
+    assert response.status_code == 200
+    assert len(_revoke_buttons(lxml.html.fromstring(response.content))) == quiz_count

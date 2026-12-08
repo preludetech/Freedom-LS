@@ -1,6 +1,7 @@
 """Staff give a learner an extra attempt from the attempt review page and from
 the learner course page, and the page then reads the raised allowance at every
-viewport."""
+viewport. They revoke the extra attempts a learner has not used from the Extra
+attempts panel."""
 
 from __future__ import annotations
 
@@ -26,7 +27,10 @@ from freedom_ls.learner_management.factories import (
     LearnerFactory,
 )
 from freedom_ls.learner_management.role_assignment import assign_role
-from freedom_ls.learner_progress.factories import CourseFormAttemptFactory
+from freedom_ls.learner_progress.factories import (
+    CourseFormAttemptFactory,
+    ExtraAttemptEntryFactory,
+)
 from freedom_ls.learner_progress.models import CourseProgress, ExtraAttemptEntry
 from freedom_ls.organisations.factories import OrganisationFactory
 from freedom_ls.organisations.models import Organisation
@@ -227,3 +231,50 @@ def test_the_extra_attempts_panel_shows_after_a_give_at_every_viewport(
         expect(panel).to_be_visible()
         assert_no_horizontal_overflow(page)
         assert_canvas_holds_only_boxes(page)
+
+
+def test_staff_revoke_unused_extra_attempts_from_the_panel_at_every_viewport(
+    live_server: LiveServer,
+    educator_logged_in_page: Page,
+    educator_user: AbstractBaseUser,
+) -> None:
+    page = educator_logged_in_page
+    organisation = OrganisationFactory(name="Org A")
+    sitting = _last_sitting_at_the_cap(organisation)
+    record = sitting.course_attempt.course_progress
+    ExtraAttemptEntryFactory(
+        course_progress=record,
+        collection_item=sitting.course_attempt.collection_item,
+        count=len(QA_VIEWPORTS),
+    )
+    grantor = LearnerFactory(user__superuser=True).user
+    assign_role(grantor, educator_user, "organisation_admin", organisation)
+    page.goto(
+        interface_url(live_server, organisation.slug, f"learner-courses/{record.pk}")
+    )
+    modal = page.locator("#app-modal")
+    panel = page.locator("section[data-panel='extra_attempts']")
+
+    for revoked, viewport in enumerate(QA_VIEWPORTS, start=1):
+        page.set_viewport_size(viewport)
+        panel.get_by_role(
+            "button", name="Revoke extra attempts at Safety quiz"
+        ).locator("visible=true").click()
+        expect(
+            modal.get_by_role(
+                "heading", name="Revoke extra attempts for Ada Lovelace at Safety quiz?"
+            )
+        ).to_be_visible()
+        modal.get_by_label("Extra attempts").fill("1")
+        modal.get_by_label("Reason").fill("Given by mistake.")
+        modal.get_by_role("button", name="Revoke extra attempts").click()
+        expect(modal).to_be_hidden()
+
+        expect(panel).to_contain_text("Given by mistake.")
+        assert_no_horizontal_overflow(page)
+        assert (
+            ExtraAttemptEntry.objects.filter(
+                kind=ExtraAttemptEntry.Kind.REVOKED
+            ).count()
+            == revoked
+        )

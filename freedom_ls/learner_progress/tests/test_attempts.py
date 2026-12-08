@@ -54,10 +54,12 @@ from freedom_ls.learner_management.factories import (
 )
 from freedom_ls.learner_progress.attempts import (
     START_REUSE_WINDOW,
+    AttemptDecision,
     AttemptRefusal,
     AttemptRefused,
     ExtraAttempts,
     attempt_decision,
+    attempt_standing,
     close_left_signed_sitting,
     completed_attempts,
     decide_attempt,
@@ -69,6 +71,7 @@ from freedom_ls.learner_progress.attempts import (
     load_extra_attempts,
     sittings_at_placement,
     start_attempt,
+    unused_extra_attempts,
 )
 from freedom_ls.learner_progress.disturbance import DisturbanceRule
 from freedom_ls.learner_progress.factories import (
@@ -1899,3 +1902,68 @@ def test_a_placement_with_no_sitting_and_no_entry_has_no_standing(
     _capped_quiz_in(course, 0)
 
     assert load_attempt_standings(record, DECIDED_AT) == {}
+
+
+@pytest.mark.parametrize(
+    ("left", "extra", "has_open", "expected"),
+    [
+        (2, 3, False, 2),
+        (2, 3, True, 1),
+        (5, 3, False, 3),
+        (0, 3, False, 0),
+        (0, 3, True, 0),
+    ],
+    ids=["one used", "open sitting", "unspent give", "all used", "nothing left"],
+)
+def test_unused_extra_attempts_are_capped_by_the_attempts_left(
+    left: int, extra: int, has_open: bool, expected: int
+) -> None:
+    decision = AttemptDecision(used=0, max_attempts=0, left=left)
+
+    assert unused_extra_attempts(decision, ExtraAttempts(count=extra), has_open) == (
+        expected
+    )
+
+
+@pytest.mark.django_db
+def test_a_standing_reports_the_unused_extra_attempts(
+    mock_site_context: Site,
+) -> None:
+    record = _course_with_sat_quizzes(1)
+    placement = ContentCollectionItem.objects.get(collection_id=record.course_id)
+    ExtraAttemptEntryFactory(course_progress=record, collection_item=placement, count=3)
+
+    standing = load_attempt_standings(record, DECIDED_AT)[placement.pk]
+
+    # Cap 2 plus 3 extra, one sitting used: four left, all three extra unspent.
+    assert standing.unused == 3
+
+
+@pytest.mark.django_db
+def test_attempt_standing_matches_the_run_wide_standing_for_a_placement(
+    mock_site_context: Site,
+) -> None:
+    record = _course_with_sat_quizzes(2)
+    placement = ContentCollectionItem.objects.filter(
+        collection_id=record.course_id
+    ).first()
+    assert placement is not None
+    ExtraAttemptEntryFactory(course_progress=record, collection_item=placement, count=1)
+
+    single = attempt_standing(record, placement, DECIDED_AT)
+
+    assert single == load_attempt_standings(record, DECIDED_AT)[placement.pk]
+
+
+@pytest.mark.django_db
+def test_attempt_standing_exists_for_a_placement_with_no_sitting_and_no_entry(
+    mock_site_context: Site,
+) -> None:
+    course: Course = CourseFactory()
+    record: CourseProgress = CourseProgressFactory(course=course)
+    form = _capped_quiz_in(course, 0)
+    placement = ContentCollectionItem.objects.get(collection_id=course.pk)
+
+    standing = attempt_standing(record, placement, DECIDED_AT)
+
+    assert (standing.form, standing.unused, standing.has_open) == (form, 0, False)

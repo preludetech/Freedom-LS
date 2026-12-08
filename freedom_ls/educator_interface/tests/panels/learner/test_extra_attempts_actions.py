@@ -32,7 +32,10 @@ from freedom_ls.educator_interface.tests.helpers import (
 from freedom_ls.form_engine.models import Form, FormProgress
 from freedom_ls.learner_management.factories import LearnerFactory
 from freedom_ls.learner_management.learner_actions import restart_course
-from freedom_ls.learner_progress.factories import CourseProgressFactory
+from freedom_ls.learner_progress.factories import (
+    CourseProgressFactory,
+    ExtraAttemptEntryFactory,
+)
 from freedom_ls.learner_progress.models import CourseProgress, ExtraAttemptEntry
 from freedom_ls.organisations.factories import OrganisationFactory
 from freedom_ls.organisations.models import Organisation
@@ -561,3 +564,188 @@ def test_a_course_page_dialog_opened_on_a_run_a_restart_closed_is_refused() -> N
 
     assert response.status_code == 422
     assert "was restarted" in response.content.decode()
+
+
+def _revoke_url(review: Review) -> str:
+    return _interface_url(
+        review.organisation.slug,
+        f"learner-courses/{review.record.pk}/__panels/extra_attempts/__actions/revoke_extra_attempts",
+    )
+
+
+def _given(review: Review, count: int) -> ContentCollectionItem:
+    placement = _placement(review)
+    ExtraAttemptEntryFactory(
+        course_progress=review.record, collection_item=placement, count=count
+    )
+    return placement
+
+
+def _open_revoke(
+    client: Client, review: Review, placement: ContentCollectionItem
+) -> _MonkeyPatchedWSGIResponse:
+    return client.get(
+        _revoke_url(review), {"placement": str(placement.pk)}, HTTP_HX_REQUEST="true"
+    )
+
+
+def _revoke(
+    client: Client,
+    review: Review,
+    placement: ContentCollectionItem,
+    **fields: str,
+) -> _MonkeyPatchedWSGIResponse:
+    data = {
+        "placement": str(placement.pk),
+        "course_progress": str(review.record.pk),
+        "count": "1",
+        "reason": "Given by mistake",
+        **fields,
+    }
+    return client.post(_revoke_url(review), data, HTTP_HX_REQUEST="true")
+
+
+def test_the_revoke_dialog_names_the_learner_and_quiz_and_defaults_to_the_unused_number() -> (
+    None
+):
+    review = _review()
+    placement = _given(review, 3)
+    name = review.record.learner.user.display_name
+
+    response = _open_revoke(_admin(review), review, placement)
+
+    dialog = lxml.html.fromstring(response.content.decode())
+    assert response.status_code == 200
+    assert f"Revoke extra attempts for {name} at Safety quiz?" in dialog.text_content()
+    assert {
+        " ".join(dt.text_content().split()): " ".join(
+            dt.getnext().text_content().split()
+        )
+        for dt in dialog.cssselect("dt")
+    } == {"Extra attempts": "3", "Unused": "3"}
+    (count,) = dialog.cssselect("input[name=count]")
+    assert (count.get("value"), count.get("max")) == ("3", "3")
+
+
+def test_a_revoke_writes_the_entry_and_tells_the_page_to_refresh() -> None:
+    review = _review()
+    placement = _given(review, 3)
+
+    response = _revoke(_admin(review), review, placement, count="2")
+
+    entry = ExtraAttemptEntry.objects.get(kind=ExtraAttemptEntry.Kind.REVOKED)
+    trigger = json.loads(response["HX-Trigger"])
+    assert response.status_code == 204
+    assert (entry.count, entry.collection_item, entry.reason) == (
+        2,
+        placement,
+        "Given by mistake",
+    )
+    assert trigger[EXTRA_ATTEMPTS_CHANGED] == {"ids": [str(review.record.pk)]}
+
+
+@pytest.mark.parametrize("count", ["0", "4", "", "many"])
+def test_a_revoke_over_the_cap_re_renders_with_422_and_keeps_the_reason(
+    count: str,
+) -> None:
+    review = _review()
+    placement = _given(review, 3)
+
+    response = _revoke(
+        _admin(review), review, placement, count=count, reason="Given by mistake"
+    )
+
+    dialog = lxml.html.fromstring(response.content.decode())
+    assert response.status_code == 422
+    assert "Revoke between 1 and 3 extra attempts." in dialog.text_content()
+    (reason,) = dialog.cssselect("input[name=reason]")
+    assert reason.get("value") == "Given by mistake"
+    assert (
+        ExtraAttemptEntry.objects.filter(kind=ExtraAttemptEntry.Kind.REVOKED).count()
+        == 0
+    )
+
+
+def test_a_revoke_from_a_viewer_without_the_capability_gets_a_403(
+    logged_in_client: Callable[[User], Client],
+) -> None:
+    review = _review()
+    placement = _given(review, 3)
+    viewer = cast(User, UserFactory(staff=True))
+    _grant(viewer, "mark_moderator", review.organisation)
+
+    response = _revoke(logged_in_client(viewer), review, placement)
+
+    assert response.status_code in (403, 404)
+    assert (
+        ExtraAttemptEntry.objects.filter(kind=ExtraAttemptEntry.Kind.REVOKED).count()
+        == 0
+    )
+
+
+def test_a_revoke_naming_a_placement_from_another_course_is_a_404() -> None:
+    review = _review()
+    _given(review, 3)
+    other_placement = ContentCollectionItemFactory(
+        collection_object=CourseFactory(), child_object=quiz_form("Other quiz", 50)
+    )
+
+    response = _revoke(_admin(review), review, other_placement)
+
+    assert response.status_code == 404
+    assert (
+        ExtraAttemptEntry.objects.filter(kind=ExtraAttemptEntry.Kind.REVOKED).count()
+        == 0
+    )
+
+
+def test_a_revoke_dialog_opened_on_a_run_a_restart_closed_is_refused() -> None:
+    review = _review()
+    placement = _given(review, 3)
+    restart_course(
+        review.record.learner,
+        review.record.course,
+        actor=organisation_admin_viewer(review.organisation),
+        reason="Retake",
+    )
+
+    response = _open_revoke(_admin(review), review, placement)
+
+    assert response.status_code == 422
+    assert "was restarted" in response.content.decode()
+
+
+def test_a_revoke_after_the_learner_started_a_sitting_is_refused_with_422() -> None:
+    review = _review()
+    placement = _given(review, 1)
+    client = _admin(review)
+    form_progress(review.record, review.form, completed_time=None)
+
+    response = _revoke(client, review, placement)
+
+    assert response.status_code == 422
+    assert (
+        ExtraAttemptEntry.objects.filter(kind=ExtraAttemptEntry.Kind.REVOKED).count()
+        == 0
+    )
+
+
+def test_a_revoke_shows_in_the_learners_history_with_the_reason() -> None:
+    review = _review()
+    placement = _given(review, 3)
+    client = _admin(review)
+    _revoke(client, review, placement, reason="Given by mistake")
+
+    document = _get_document(
+        client,
+        _interface_url(review.organisation.slug, f"learners/{review.record.learner.pk}")
+        + "/__tabs/history",
+    )
+
+    revoked = [
+        row
+        for row in _history_rows(document)
+        if "Extra quiz attempts revoked" in " ".join(row)
+    ]
+    assert len(revoked) == 1
+    assert "Given by mistake" in document.text_content()
