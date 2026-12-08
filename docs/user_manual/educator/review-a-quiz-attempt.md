@@ -34,7 +34,7 @@ source_files:
   - freedom_ls/learner_management/capabilities.py
   - freedom_ls/learner_management/queries.py
   - freedom_ls/learner_management/role_assignment.py
-captured: 50474a34b
+captured: 03ce0df93
 ---
 
 # How to review a quiz attempt
@@ -133,7 +133,7 @@ For everything an attempt keeps, see
 
 4. Scroll to **Paper** and read each page in the order the learner was served it.
 
-   ![The Paper section, outlined. Question 1 shows the learner's written answer and Not marked. Question 2 lists its options with a mark under them.](../images/educator-review-a-quiz-attempt-04.png)
+   ![The Paper section, outlined. Question 1 shows the learner's written answer and Not marked. Question 2 lists its options.](../images/educator-review-a-quiz-attempt-04.png)
 
    *As Educator with the Question bank viewer role: each option the learner chose is labelled Learner's answer.*
 
@@ -172,21 +172,22 @@ at-risk badges, such as **Failed most recent quiz** and **No recorded activity**
 6. Open the attempt's quick view for one of that learner's quizzes (see [How to open a learner's quiz attempt](open-a-quiz-attempt.md)).
    Beside it, under **Quiz results**, read the **Attempts** column.
 
-   ![The Quiz results table, outlined, beside the quick view of Spent quiz, attempt 3. Spent quiz shows 3 of 3 used with No attempts left; Waiting quiz shows 2 left and when the next attempt opens.](../images/educator-review-a-quiz-attempt-06.png)
+   ![Quiz results, outlined, beside the quick view of Spent quiz, attempt 3: Spent quiz 3 of 3 used, No attempts left; Waiting quiz 2 left, next attempt time.](../images/educator-review-a-quiz-attempt-06.png)
 
-   *As Educator: each quiz shows its attempts used and left, and when the next attempt opens during a wait.*
+   *As Educator: each quiz with an attempt limit shows its attempts used and left, and a Give extra attempts button.*
 
 7. Select the **Open full page** icon in the quick view of a quiz with an attempt limit. In the
    **Summary**, read **Attempts (current standing)** and **Next attempt opens**.
 
-   ![The Summary of Spent quiz, attempt 3, outlined, with Attempts (current standing) reading 3 of 3 used, no attempts left.](../images/educator-review-a-quiz-attempt-07.png)
+   ![The Summary of Spent quiz, attempt 3, outlined: Attempts (current standing) 3 of 3 used, no attempts left, and a Give extra attempts button.](../images/educator-review-a-quiz-attempt-07.png)
 
    *As Educator: the standing is the learner's now, whichever attempt you open.*
 
 On a quiz with an attempt limit, staff who can change the learner's course registration see
-**Give extra attempts** in the **Summary**, and in the **Actions** column of **Quiz results**. It
-is offered until the learner passes, and never on your own attempts. See
-[About quiz attempt records](../reference/about-quiz-attempt-records.md).
+**Give extra attempts** in the **Summary**, and under **Quiz results**: in the **Actions** column,
+or at the bottom of the quiz's card while a quick view is open. It is offered until the learner
+passes, and never on your own attempts. See
+[How to give a learner extra quiz attempts](give-extra-quiz-attempts.md).
 
 ## Read a moderated attempt
 
