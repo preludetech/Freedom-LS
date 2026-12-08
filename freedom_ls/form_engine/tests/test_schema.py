@@ -651,6 +651,23 @@ def test_a_blank_padded_or_overlong_group_is_rejected(
         model.model_validate({**payload, "group": group})
 
 
+def test_a_blank_group_error_says_how_to_fix_it() -> None:
+    with pytest.raises(ValidationError) as error:
+        FormQuestion.model_validate(
+            {
+                "content_type": "FORM_QUESTION",
+                "file_path": "forms/quiz/1. page.yaml",
+                "question": "What is a part?",
+                "type": "short_text",
+                "group": "  ",
+            }
+        )
+
+    assert error.value.errors()[0]["msg"] == (
+        "Value error, group is empty. Give it a name, or remove the key."
+    )
+
+
 @pytest.mark.parametrize(("model", "payload"), _GROUPABLE)
 def test_a_group_name_parses(
     model: type[FormQuestion | FormContent], payload: dict[str, str]
