@@ -52,7 +52,6 @@ adds anything missing under "Priority not set"; move it from there to the level 
 - `qa-delete-all-courses-command`
 - `panel-framework-shell-adoption`
 - `educator-interface-helptext-and-plugin-hygene`
-- `panels-framework-add-organisation-switcher`
 - `mutation-testing`
 - `social-icon-component`
 - `settings-defaults-tests-assert-against-the-downstream-config-package`

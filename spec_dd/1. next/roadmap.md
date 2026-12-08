@@ -12,7 +12,6 @@ Priority: 🔴 High · 🟠 Medium · 🟡 Low · ⚪ Priority not set
 ### In progress
 
 - 🔴 High · `sacaa-compliance-assessment-controls-9-extra-quiz-attempts` (SACAA compliance)
-- ⚪ Priority not set · `panels-framework-add-organisation-switcher` (Panel framework)
 - ⚪ Priority not set · `mutation-testing` (Tooling and operations)
 - ⚪ Priority not set · `improve-user-docs-plugin` (Tooling and operations)
 
@@ -216,10 +215,6 @@ Applications become steps an applicant works through over weeks, decided by a de
 Priority: 🟠 Medium
 
 Gaps in the panel framework's dialogs and responses.
-
-### In progress
-
-- `panels-framework-add-organisation-switcher` — **in progress** — An optional organisation switcher in the panel framework, host-defined organisation model, with a create option for permitted users.
 
 ### Ready to start
 
