@@ -17,7 +17,7 @@ source_files:
   - freedom_ls/educator_interface/panels/course/content_preview.py
   - freedom_ls/educator_interface/panels/learner/quiz_attempt.py
   - freedom_ls/reports/templates/reports/partials/learner_detail.html
-captured: 2fded642a
+captured: d9bd6cf41
 ---
 
 # How to set a quiz time limit
@@ -79,26 +79,26 @@ The setting is refused on a form that is not a quiz.
 
 The quiz page shows the time limit, with a note that the clock does not stop if they leave.
 
-![Quiz start page showing 4 questions, 2 pages, 10 minutes, a time limit note and the Start Form button outlined.](../images/learner-take-a-timed-quiz-03.png)
+![Quiz start page showing 4 questions, 2 pages, 10 minutes, a time limit note and the Start Form button outlined.](../images/learner-take-a-timed-quiz-02.png)
 
 *As Learner: the quiz page shows the time limit before the learner starts.*
 
 A countdown at the top of each quiz page shows the time left.
 
-![First quiz page with two answered questions and the countdown at 9:40 outlined in the top bar.](../images/learner-take-a-timed-quiz-04.png)
+![First quiz page with two answered questions and the countdown at 9:52 outlined in the top bar.](../images/learner-take-a-timed-quiz-03.png)
 
 *As Learner: the countdown sits beside the number of questions answered.*
 
 With 5 minutes left, a warning reminds the learner that their saved answers are submitted when
 time runs out. A second warning follows with 1 minute left.
 
-![Quiz page with the warning 5 minutes left. When time runs out, your quiz is submitted with your saved answers.](../images/learner-take-a-timed-quiz-05.png)
+![Quiz page with the warning 5 minutes left. When time runs out, your quiz is submitted with your saved answers.](../images/learner-take-a-timed-quiz-04.png)
 
 *As Learner: the 5-minute warning.*
 
 When the clock runs out, the result page says so.
 
-![Result page reading Quiz passed! with the line Time ran out outlined, a score of 75% and 3 of 4 correct.](../images/learner-take-a-timed-quiz-07.png)
+![Result page reading Quiz passed! with the line Time ran out outlined, a score of 75% and 3 of 4 correct.](../images/learner-take-a-timed-quiz-06.png)
 
 *As Learner: the result page after the time ran out.*
 
