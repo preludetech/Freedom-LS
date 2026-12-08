@@ -624,7 +624,8 @@ def test_the_revoke_dialog_names_the_learner_and_quiz_and_defaults_to_the_unused
         for dt in dialog.cssselect("dt")
     } == {"Extra attempts": "3", "Unused": "3"}
     (count,) = dialog.cssselect("input[name=count]")
-    assert (count.get("value"), count.get("max")) == ("3", "3")
+    assert count.get("value") == "3"
+    assert count.get("max") is None
 
 
 def test_a_revoke_writes_the_entry_and_tells_the_page_to_refresh() -> None:

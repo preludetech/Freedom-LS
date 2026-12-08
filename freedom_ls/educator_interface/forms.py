@@ -431,6 +431,11 @@ class ExtraAttemptsReasonForm(EducatorReasonForm):
                 ("required", "invalid", "min_value", "max_value"), bound_message
             ),
         )
+        # Without min and max on the input, an out-of-range count reaches the
+        # server and gets the bound message instead of the browser's bubble.
+        count_attrs = self.fields["count"].widget.attrs
+        count_attrs.pop("min", None)
+        count_attrs.pop("max", None)
         if offer_start_now:
             self.fields["start_now"] = forms.BooleanField(
                 required=False, label="Let them start now"

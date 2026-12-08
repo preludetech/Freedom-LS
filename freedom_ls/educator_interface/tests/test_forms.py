@@ -365,6 +365,17 @@ def test_the_extra_attempts_form_words_every_count_error_as_the_bound(
     assert form.errors["count"] == [BOUND]
 
 
+def test_the_extra_attempts_input_has_no_native_min_or_max() -> None:
+    """The browser used to block an out-of-range count with its own bubble.
+
+    The server's bound message never showed, so the input carries no min or max.
+    """
+    html = str(_extra_attempts_form(None)["count"])
+
+    assert "min=" not in html
+    assert "max=" not in html
+
+
 def test_the_extra_attempts_form_requires_the_reason() -> None:
     form = _extra_attempts_form({"count": "1", "reason": " "})
 
