@@ -8,6 +8,9 @@
 PLUGINS_ROOT="."
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
+# CONTROL_PLANE_PLUGINS changes only where this launcher loads plugins from. The .claude/*/config.md
+# paths, the .claude/ds/scripts wrappers and the .claude/settings.json allow rules spell out the
+# default path, so the control_plane_plugins checkout belongs there.
 CONTROL_PLANE_PLUGINS="${CONTROL_PLANE_PLUGINS:-/home/sheena/workspace/control_plane_plugins/plugins}"
 # The panel-framework plugin ships in the package repo. Set PANEL_FRAMEWORK_PLUGINS to another
 # checkout's claude_plugins folder (such as the paired package worktree) to load that copy.
@@ -17,7 +20,7 @@ for plugin in writing drawio django-stack sdd plugin-base; do
   manifest="$CONTROL_PLANE_PLUGINS/$plugin/.claude-plugin/plugin.json"
   if [[ ! -f "$manifest" ]]; then
     echo "claude.sh: no plugin at $manifest" >&2
-    echo "Set CONTROL_PLANE_PLUGINS to the plugins/ directory of a control_plane_plugins checkout." >&2
+    echo "Clone control_plane_plugins so CONTROL_PLANE_PLUGINS ($CONTROL_PLANE_PLUGINS) is its plugins/ directory." >&2
     exit 1
   fi
 done

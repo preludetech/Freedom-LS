@@ -30,6 +30,14 @@ Checklist for taking this spec from idea to merged PR. Commands tick their own i
 - [x] (cmd) In control_plane_plugins `README.md`, say how to run its tests (`uv sync`, `uv run pytest`, `uv run playwright install chromium` then `uv run pytest -m playwright`), and that FLS and First-Class-LMS load the checkout in place through `--plugin-dir`, so an edit needs `/reload-plugins` and no `version` bump; commit and push on control_plane_plugins `main` (spec section "Documentation and downstream")
 - [x] (cmd) In `spec_dd/1. next/roadmap.md`, make the bullets for `educator-interface-helptext-and-plugin-hygene-2` and `-4` say `move-generic-plugins-to-control-plane` delivers the control-plane plugin loading and the `plugin-base` location they assume (spec section "Documentation and downstream")
 - [x] (cmd) Run `/sdd:make_pr_quickly` to open the pull request
+- [x] (cmd) PR 311 review: `tests/test_claude_launcher.py` sets `PANEL_FRAMEWORK_PLUGINS` to a missing path so the plugin-dir list is the same on every machine
+- [x] (cmd) PR 311 review: `claude.sh` says `CONTROL_PLANE_PLUGINS` only moves the launcher, and its error says to clone the checkout at that path
+- [x] (cmd) PR 311 review: the allow-list tests in `tests/test_update_concrete_projects.py` keep the FLS docs when the sdd checkout is missing
+- [x] (cmd) PR 311 review: drift tests keep `scripts/run_record.py` equal to ds's `ds_run_record.py` and its `OUTCOME_SEVERITY` equal to ds's runner
+- [x] (cmd) PR 311 review: `dev_db/diagnose.py` warns when the Playwright reaper fails to run
+- [x] (cmd) PR 311 review: restore the `--lf` scan over the plugins left in `claude_plugins/`
+- [x] (cmd) PR 311 review: cut the `test-verdict` CI job down to its `jq` check
+- [x] (cmd) PR 311 review: narrow the `CLAUDE.md` home-folder rule to except the control_plane_plugins checkout
 - [ ] (user) Before finishing: port any FLS `main` commit that touched `claude_plugins/{django-stack,sdd,productivity,plugin-base}/` after the graft into control_plane_plugins `main` (`git format-patch --stdout --relative=claude_plugins/<dir>` piped to `git am --directory=plugins/<dir>`), keeping the directories deleted in FLS
 
 ## 5. Cleanup

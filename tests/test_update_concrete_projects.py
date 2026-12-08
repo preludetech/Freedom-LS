@@ -8,7 +8,7 @@ from pathlib import Path
 
 import pytest
 
-from tests.plugin_directories import plugin_directory
+from tests.plugin_directories import FLS_DEV_CONFIG, configured_path, plugin_directory
 from tests.plugin_markdown import code_fragments
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
@@ -29,13 +29,20 @@ SETTINGS = REPO_ROOT / ".claude/settings.json"
 
 
 def command_form_sources() -> list[Path]:
-    return [
+    """The docs whose command forms the allow list must cover.
+
+    sdd's `do_qa.md` joins only when the sdd checkout is present, so CI still checks FLS's own docs.
+    """
+    sources = [
         COMMAND,
         FLS_DEV / "resources/concrete_spec_integration.md",
-        do_qa(),
         FLS_DEV / "resources/init_steps.md",
         FLS_DEV / "commands/concrete/update_fls.md",
     ]
+    sdd = configured_path(FLS_DEV_CONFIG, "sdd directory")
+    if sdd.is_dir():
+        sources.append(sdd / "commands/do_qa.md")
+    return sources
 
 
 PROJECT_FORM_PREFIXES = (

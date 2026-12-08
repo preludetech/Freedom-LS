@@ -8,7 +8,7 @@ It is designed to be installed into other Django projects. FLS will work out of 
 
 Do not use memory
 Do not save anything to the user's home folder
-Do not look inthe user's home folder for any claude code plugins, agents ro configuration.
+Read Claude Code plugins, agents and configuration only from this repo and the control_plane_plugins checkout named under Plugins, never from elsewhere in the user's home folder.
 
 ## Stack
 

@@ -7,6 +7,7 @@ is exercised with the check functions patched at the I/O boundary.
 from __future__ import annotations
 
 from datetime import date
+from pathlib import Path
 from unittest import mock
 
 import pytest
@@ -17,6 +18,7 @@ from dev_db.diagnose import (
     Finding,
     Verdict,
     _reaper_candidate_count,
+    check_orphaned_processes,
     format_finding,
     main,
     match_signature,
@@ -255,3 +257,20 @@ def test_reaper_candidate_count_runs_the_project_wrapper() -> None:
     assert count == 0
     command = run.call_args.args[0]
     assert command[0].endswith("/.claude/ds/scripts/reap_playwright_mcp.sh")
+
+
+def test_orphaned_processes_warns_when_the_reaper_cannot_run(tmp_path: Path) -> None:
+    reaper = tmp_path / "reap_playwright_mcp.sh"
+    reaper.write_text("#!/bin/sh\necho 'no ds checkout' >&2\nexit 127\n")
+    reaper.chmod(0o755)
+
+    with (
+        mock.patch("dev_db.diagnose._REAPER_SCRIPT", reaper),
+        mock.patch("dev_db.diagnose._orphaned_pytest_pids", return_value=[]),
+    ):
+        reaper_finding = check_orphaned_processes()[0]
+
+    assert (reaper_finding.verdict, "no ds checkout" in reaper_finding.message) == (
+        Verdict.WARN,
+        True,
+    )

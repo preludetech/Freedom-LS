@@ -493,11 +493,12 @@ def is_orphan(ppid: int, subreaper_pid: int | None) -> bool:
 
 
 def _reaper_candidate_count() -> int:
+    """Raises `subprocess.CalledProcessError` when the reaper fails, such as a missing ds checkout."""
     result = subprocess.run(  # noqa: S603
         [str(_REAPER_SCRIPT)],
         capture_output=True,
         text=True,
-        check=False,
+        check=True,
     )
     lines = [line for line in result.stdout.splitlines() if line]
     if not lines or lines[0].startswith("No orphaned"):
@@ -544,17 +545,29 @@ def _orphaned_pytest_pids() -> list[int]:
 def check_orphaned_processes() -> list[Finding]:
     findings: list[Finding] = []
 
-    candidate_count = _reaper_candidate_count()
-    findings.append(
-        Finding(
-            "orphaned_processes",
-            Verdict.WARN if candidate_count else Verdict.OK,
-            f"{candidate_count} orphaned Playwright MCP process(es) or browser(s).",
-            ".claude/ds/scripts/reap_playwright_mcp.sh --kill"
-            if candidate_count
-            else "",
+    try:
+        candidate_count = _reaper_candidate_count()
+    except subprocess.CalledProcessError as error:
+        findings.append(
+            Finding(
+                "orphaned_processes",
+                Verdict.WARN,
+                "Could not count orphaned Playwright MCP processes: the reaper exited "
+                f"{error.returncode}. {(error.stderr or '').strip()}".rstrip(),
+                "Run .claude/ds/scripts/reap_playwright_mcp.sh and fix what it reports.",
+            )
         )
-    )
+    else:
+        findings.append(
+            Finding(
+                "orphaned_processes",
+                Verdict.WARN if candidate_count else Verdict.OK,
+                f"{candidate_count} orphaned Playwright MCP process(es) or browser(s).",
+                ".claude/ds/scripts/reap_playwright_mcp.sh --kill"
+                if candidate_count
+                else "",
+            )
+        )
 
     pytest_pids = _orphaned_pytest_pids()
     findings.append(

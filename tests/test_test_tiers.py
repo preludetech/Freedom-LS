@@ -88,3 +88,22 @@ def test_a_backtick_fence_inside_a_tilde_fence_does_not_close_it() -> None:
     text = "~~~\n```\nuv run pytest\n```\n~~~"
 
     assert code_fragments(text) == ["```", "uv run pytest", "```"]
+
+
+def plugin_files_containing(needle: str) -> list[str]:
+    """Repo-relative paths of the text files under `claude_plugins/` that contain `needle`."""
+    found = []
+    for path in sorted((REPO_ROOT / "claude_plugins").rglob("*")):
+        if not path.is_file():
+            continue
+        try:
+            text = path.read_text()
+        except UnicodeDecodeError:
+            continue
+        if needle in text:
+            found.append(path.relative_to(REPO_ROOT).as_posix())
+    return found
+
+
+def test_no_plugin_file_uses_the_last_failed_flag() -> None:
+    assert plugin_files_containing("--lf") == []

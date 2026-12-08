@@ -36,6 +36,8 @@ def run_launcher(
         **os.environ,
         "PATH": f"{bin_dir}{os.pathsep}{os.environ['PATH']}",
         "CONTROL_PLANE_PLUGINS": str(plugins_root),
+        # A missing checkout keeps the optional panel-framework plugin out of the arguments.
+        "PANEL_FRAMEWORK_PLUGINS": str(tmp_path / "no_panel_framework"),
     }
     result = run_command([BASH, str(LAUNCHER), *args], REPO_ROOT, launcher_variables)
     return result, record

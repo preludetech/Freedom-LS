@@ -6,13 +6,17 @@ autoload off so the repository's `addopts` and plugins do not apply.
 
 from __future__ import annotations
 
+import importlib.util
 import json
 import os
 import subprocess
 import sys
 from pathlib import Path
+from types import ModuleType
 
 import pytest
+
+from tests.plugin_directories import plugin_directory
 
 pytestmark = pytest.mark.dev_tooling
 
@@ -248,3 +252,34 @@ def test_a_project_run_tests_module_does_not_shadow_the_plugin(tmp_path: Path) -
         len(ALL_NODEIDS),
         False,
     )
+
+
+def ds_scripts() -> Path:
+    return plugin_directory("ds directory") / "scripts"
+
+
+def load_by_path(name: str, path: Path) -> ModuleType:
+    spec = importlib.util.spec_from_file_location(name, path)
+    assert spec is not None
+    assert spec.loader is not None
+    module = importlib.util.module_from_spec(spec)
+    sys.modules[name] = module
+    spec.loader.exec_module(module)
+    return module
+
+
+def test_the_recorder_matches_the_ds_recorder_apart_from_its_name() -> None:
+    ds_recorder = (ds_scripts() / "ds_run_record.py").read_text()
+    renamed = ds_recorder.replace(
+        "`-p ds_run_record` and `PYTHONPATH` set to this directory",
+        "`-p run_record` and `PYTHONPATH=scripts`",
+    ).replace('"ds_run_record', '"run_record')
+
+    assert (PLUGIN_DIR / "run_record.py").read_text() == renamed
+
+
+def test_the_recorder_ranks_outcomes_as_the_ds_runner_does() -> None:
+    recorder = load_by_path("run_record_under_test", PLUGIN_DIR / "run_record.py")
+    runner = load_by_path("ds_run_tests_under_test", ds_scripts() / "run_tests.py")
+
+    assert recorder.OUTCOME_SEVERITY == runner.OUTCOME_SEVERITY
