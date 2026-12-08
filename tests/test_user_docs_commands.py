@@ -117,7 +117,7 @@ def test_page_standard_names_every_front_matter_key_the_check_requires() -> None
     required = re.findall(r'"(\w+)"', match.group(1))
     assert required
     text = PAGE_STANDARD.read_text(encoding="utf-8")
-    for key in [*required, "part"]:
+    for key in [*required, "part", "ends_on"]:
         assert f"`{key}`" in text, key
 
 
@@ -139,6 +139,14 @@ def test_page_standard_holds_the_shared_rules() -> None:
         "# About <subject>",
         "Several tasks on one page",
         "Name the whole area that responds",
+        "linked step",
+        "## Who can do this",
+        "| Role | Can do this |",
+        "Repeat or link",
+        "orientation sentence",
+        "Role table audiences",
+        "Permission sources guide",
+        "two levels deep",
     ]:
         assert phrase in text, phrase
 
@@ -290,6 +298,9 @@ def test_flow_map_defines_each_layering_form() -> None:
         assert form in text, form
     assert "inherited flow" in text
     assert "`Upstream flow map`" in text
+    assert "- Uses:" in text
+    assert "needs-approval" in text
+    assert "(`Personas`, `Actors`, `Uses`, `Concepts`)" in text
 
 
 def test_document_flow_treats_an_inherited_flow_as_a_hint() -> None:

@@ -13,6 +13,8 @@ section per manual flow, in the order the flows should run. A flow id is kebab-c
   - <persona> | <audience folder> | <email> | <password> | <display name>
 - Actors:
   1. <persona> -> <audience folder>/<page-slug>.md
+- Uses:
+  - <persona> | <flow id>
 - Concepts:
   - reference/<page-slug>.md | <subject> [| <topic>]
 ```
@@ -27,6 +29,9 @@ section per manual flow, in the order the flows should run. A flow id is kebab-c
   command line, and never signs in.
 - **Actors** lists the acting personas in the order things happen. Each one produces the manual page
   after the arrow.
+- **Uses** is optional. It has one line per actor that opens with a linked step, naming the flow
+  whose page that step links. A used flow must come earlier in the effective flow map. A run that
+  finds a used flow later, omitted or replaced ends `status: needs-approval`, naming it.
 - **Concepts** lists each concept page the flow's pages link, with the subject it explains. Concept
   pages live in `reference/`; the audiences that use one are in its own front matter. A concept
   page goes under the `<topic>` its line gives, or else under the topic of the first flow that
@@ -55,7 +60,7 @@ A project section's first bullet sets its form:
 | Form | How to recognise it | Effect |
 | --- | --- | --- |
 | Inherit | An upstream flow with no project section | The upstream flow, unchanged |
-| Override | A section with an upstream flow's id and no `Replaces` or `Omit` | Each field given replaces the upstream field. A list field (`Personas`, `Actors`, `Concepts`) replaces the whole upstream list |
+| Override | A section with an upstream flow's id and no `Replaces` or `Omit` | Each field given replaces the upstream field. A list field (`Personas`, `Actors`, `Uses`, `Concepts`) replaces the whole upstream list |
 | Replace | `- Replaces: <upstream flow-id>` | The upstream flow drops out. This flow takes its place in the order, a whole flow in the shape above |
 | Omit | `- Omit: <reason>` | The upstream flow drops out |
 | Project flow | An id the upstream map lacks, with no marker | A whole flow in the shape above |

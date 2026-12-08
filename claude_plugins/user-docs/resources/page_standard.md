@@ -7,6 +7,9 @@ flow produces it. A task page for an actor who works outside the browser is a **
 A **concept page** explains a subject that task pages rely on, and is written from the source. The reader should finish a page able to decide for themselves, wherever the
 task leaves a decision to them.
 
+A **shared page** is a task page that holds one **route**, the screens a reader passes through to
+reach a screen, and that other task pages link from a linked step.
+
 ## File location
 
 - A task page: `<Manual directory>/<audience folder>/<page-slug>.md`. The slug is kebab-case.
@@ -32,6 +35,7 @@ Every page opens with YAML front matter holding these keys, in this order:
 | `source_files` | The files the page's statements were checked against |
 | `captured` | The short commit hash of the code the run saw |
 | `upstream_flow` | The upstream flow id. Only on a page of an inherited flow, one the project's flow map layers on `Upstream flow map` |
+| `ends_on` | The name of the screen a shared page's route ends on, written as the linked step names it, such as `ends_on: <screen name>`. Required on a shared page, absent on every other page |
 
 On a task page, `source_files` comes from the file named by `Page sources guide`. Read it, then
 list the files it points to for each path in `url_paths`, and add each file read to explain a
@@ -41,20 +45,23 @@ choice. On a concept page, list each file the explanation was read from.
 
 1. The front matter.
 2. `# How to <task>`, then one line on what the reader achieves.
-3. **Who this is for**: names the audience by its `<reader-facing name>`. When only some of that
-   audience can do the task, it also names the role or permission the task needs.
-4. **Before you start**: one link to each prerequisite page. Leave the section out when there
+3. **Who this is for**: names the audience by its `<reader-facing name>`, and nothing else. On a
+   page that carries a roles table, the table says which roles can do the task.
+4. The roles table, on a page whose audience is in `Role table audiences`. See "The roles table".
+5. **Before you start**: one link to each prerequisite page. Leave the section out when there
    are none.
-5. The choice section, on a page where the reader chooses a value. See "Explaining a choice".
-6. Numbered steps. Each has one action and one screenshot. A step where nothing changes on
-   screen may skip the screenshot. The first step opens the screen the task starts on, from the
-   screen the reader sees after signing in, through the navigation they would use. In a part
-   after the first, the first step opens that screen from where the previous part left the
-   reader, or from the navigation when the reader arrives later.
+6. The choice section, on a page where the reader chooses a value. See "Explaining a choice".
+7. Numbered steps. Each has one action and one screenshot, except a linked step. A step where
+   nothing changes on screen may skip the screenshot. The first step is a linked step when a
+   shared page's route reaches the screen the task starts on. Otherwise it opens that screen from
+   the screen the reader sees after signing in, through the navigation they would use. A later
+   part's first step follows the same rule, and otherwise opens that screen from where the
+   previous part left the reader, or from the navigation when the reader arrives later. Images
+   keep their step numbers, so a page whose step 1 is a linked step has no `-01` image.
    An actor who works outside the browser gets a settings page instead: see "Settings page
    shape".
-7. **Result**: what the reader sees when the task is done.
-8. **Related pages**: three to five links.
+8. **Result**: what the reader sees when the task is done.
+9. **Related pages**: three to five links.
 
 A step's image sits on its own line. Its italic caption sits on its own line under a blank line,
 and names the acting user. The blank line is what puts the caption below the image: without it
@@ -68,11 +75,59 @@ the two render side by side.
    *As <reader-facing name>: <what the reader sees>.*
 ```
 
+### Linked steps
+
+A linked step brings the reader to a screen by a route a shared page already walks. It has this
+shape:
+
+```markdown
+1. <action naming <ends_on>> (see [<shared page title>](<slug>.md)).
+```
+
+The step contains the shared page's `ends_on`, in bold when it is an on-screen label. It has no
+screenshot and no orientation sentence. It may sit anywhere in the steps. A shared page may open
+with a linked step of its own, two levels deep at most.
+
+### The roles table
+
+A page whose audience is in `Role table audiences` carries a table of the roles that can do the
+task, under the heading `## Who can do this`, placed after **Who this is for**. A shared page
+carries one too.
+
+- The columns are **Role** and **Can do this**.
+- The rows come from the file named by `Permission sources guide`: every role it lists, in its
+  order.
+- A cell takes one of four forms, written in words and never as symbols: `Yes`, `No`,
+  `Yes, <limit>` and `Yes, with another role that opens <screen>`.
+- One line under the table links the concept page the guide names.
+- `source_files` lists every file the table was read from.
+
+```markdown
+## Who can do this
+
+| Role | Can do this |
+| --- | --- |
+| <role> | Yes |
+| <role> | Yes, <limit> |
+| <role> | No |
+
+[About <subject>](../reference/<page-slug>.md) says what each role covers.
+```
+
+### A missing permission
+
+Where the screen shows a disabled or hidden control to a reader without a permission, such as a
+greyed-out **<control>**, the step that meets it says so, names the role that removes it, and
+links the page the guide names for giving roles. The note stays on the task page.
+
 ### Several tasks on one page
 
 One audience's closely related tasks on the same screens share a page, such as starting a thing
 and answering one. The title names the broad task. Each task gets its own `##` heading, written
 as the task, with its own numbered steps. Step images still number through the page.
+
+A shared page is never merged into a page of grouped tasks. A grouped page links a shared page
+like any other.
 
 A task with several ways in lists each way, shortest first, and says when each one suits.
 
@@ -115,6 +170,16 @@ pages**.
   or glossed in brackets where it first appears: "the attempt limit (the most attempts a learner
   can submit)". A short name that only the writer knows is replaced by its full name.
 - **Show what the reader sees.** A sentence about something on screen has a screenshot beside it.
+
+## Repeat or link
+
+- A route becomes a shared page when three or more pages would open with it, or when it is three
+  or more steps long and two or more pages use it.
+- A task's own action steps are never moved to a shared page.
+- A passage of more than two sentences that would appear on two pages lives on one, and the other
+  links it.
+- May repeat: a linked step's screen name, a first-use gloss of a term, and the missing-permission
+  note.
 
 ## Diagrams
 
@@ -165,6 +230,9 @@ above.
 ## Writing rules
 
 - Write in the second person, active voice, with imperative steps.
+- The step that first brings the reader to a screen ends with an orientation sentence, such as
+  "The **<screen name>** page lists every <thing> you can open." Write it once per screen per
+  page. It never restates the click.
 - Say where before what: "On the **<page name>** page, select **<control>**."
 - Put UI labels in bold, exactly as the screen shows them. Name icons in words.
 - Name the whole area that responds. When a card or row is the link, the step says to select the
@@ -204,6 +272,7 @@ A flow gives each acting audience its own page, in the order things happen.
 
   A last section, `## By role`, links each audience index by its reader-facing name, then
   **Reference**, linking `reference/index.md`.
+- A shared page is listed like any task page, under its flow's `Topic`.
 - Each audience index holds a heading, a short intro and one line per task page: the page title
   as a link, then a one-line summary. Order the lines the way a new user needs them, first tasks
   first. Below them, a `## Reference` section lists, in the same shape, each concept page whose
