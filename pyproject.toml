@@ -464,6 +464,8 @@ do_not_mutate = [
 # the front of sys.path; without a copy in mutants/ it finds the worktree root and the tests
 # import the unmutated freedom_ls.
 also_copy = ["conftest.py", "config/", "pyproject.toml", ".git", "manage.py"]
+# Run with --max-children 1. With 8 children about 400 mutants that one child kills time out
+# instead, and which ones time out changes from run to run.
 pytest_add_cli_args = [
     "-o", "addopts=",
     "--strict-markers",
