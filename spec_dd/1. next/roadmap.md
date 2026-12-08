@@ -12,7 +12,6 @@ Priority: 🔴 High · 🟠 Medium · 🟡 Low · ⚪ Priority not set
 ### In progress
 
 - 🔴 High · `sacaa-compliance-assessment-controls-9-extra-quiz-attempts` (SACAA compliance)
-- 🔴 High · `sacaa-compliance-content-versions-and-access-5-answered-version-review` (SACAA compliance)
 - ⚪ Priority not set · `panels-framework-add-organisation-switcher` (Panel framework)
 - ⚪ Priority not set · `mutation-testing` (Tooling and operations)
 - ⚪ Priority not set · `improve-user-docs-plugin` (Tooling and operations)
@@ -125,7 +124,6 @@ Learner record retention, question versions and access, and assessment controls,
 
 ### In progress
 
-- `sacaa-compliance-content-versions-and-access-5-answered-version-review` — **in progress** — Educators reviewing an attempt see the question version answered, when it changed, and whether it is still served.
 - `sacaa-compliance-assessment-controls-9-extra-quiz-attempts` — **in progress** — Educators give one learner extra attempts at an attempt-limited quiz, with a required reason and an audit entry.
 
 ![SACAA compliance](roadmap_diagrams/sacaa-compliance.svg)
