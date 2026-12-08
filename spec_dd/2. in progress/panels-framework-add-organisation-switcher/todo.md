@@ -17,7 +17,7 @@ Checklist for taking this spec from idea to merged PR. Commands tick their own i
 
 - [x] (cmd) Run `/sdd:implement_plan` to execute the implementation plan
 - [x] (cmd) Run `/sdd:do_qa` to execute the QA plan
-- [ ] (cmd) Run `/sdd:qa_fix` to decide and fix what QA left open
+- [x] (cmd) Run `/sdd:qa_fix` to decide and fix what QA left open
 - [ ] (user) Review the code and the QA report
 - [x] (cmd) Code review: trim organisation slugs to the slug field's max_length in `get_unique_slug`, from `OrganisationCreateForm` and `OrganisationAdmin`
 - [x] (cmd) Code review: decorate `scope_create` with `login_required_htmx_to` so an expired session does not swap the login page into the dialog

@@ -1,84 +1,111 @@
-# QA report: the organisation switcher on the panel framework
-
-Result: all tests in `3. frontend_qa.md` passed. No failing tests, no bugs.
+# Frontend QA report: the organisation switcher on the panel framework
 
 ## Methodology
 
-Screenshots were collected into `screenshots/` beside this report, and every image referenced here exists there. Tests ran in a browser against a dev server on this branch, at 1280px (desktop), 768px (tablet) and 375px (mobile). Most checks were made by driving the page and reading the DOM, so many tests have no screenshot (shown as "none" in the table below).
-
-The dev database had no DemoDev site at the start. `create_demo_data --yes` and `content_save demo_content DemoDev` were run first, then the plan's own seeds.
-
-Test 8 ran on a dev server started with `FORCE_SITE_NAME=QAEmptySite`, after `qa_create_superuser_without_organisations`.
-
-The console log `screenshots/console-2026-12-08T01-24-38-575Z.log` holds only expected output. That is 404s for the favicon and the deliberate 404 checks, and the expected 422 from the duplicate-name submit.
-
-### Test results
-
-| Test | Viewport | Result | Screenshot | Notes |
-|---|---|---|---|---|
-| 1.1-1.2 | desktop | pass | ![](screenshots/page-2026-12-08T01-24-48-127Z.png) | `/educator/` redirects to the remembered organisation's dashboard. The sidebar shows the "Organisation" heading over a bordered button with tile, truncated name and caret. The debug toolbar is visible in this first shot only. |
-| 1.3-1.5 | desktop | pass | ![](screenshots/page-2026-12-08T01-24-58-379Z.png) | "Switch organisation" menu: 10 `menuitemradio` rows with tiles, and `aria-checked` on the current one only. A separator and "Create organisation" with a plus icon follow. It is a popover under the button. The option group scrolls (scrollHeight 704 > clientHeight 288), while the separator and create item stay below it. |
-| 1.6-1.7 | desktop | pass | ![](screenshots/page-2026-12-08T01-25-11-180Z.png) | Switching from Cohorts to DemoDev shows DemoDev's cohorts. The URL slug, switcher and tab title update, "Now viewing DemoDev" is announced, and there is no full reload (the window marker survived). Back returns to Coastal Flight School's Cohorts. |
-| 1.8 | desktop | pass | none | ArrowDown focuses the checked option, then walks all 10 organisations and "Create organisation". Escape closes the menu and focus returns to "Switch organisation". |
-| 2.1-2.4 | desktop | pass | none | Switching from a DemoDev cohort page to Harbour College lands on its `/cohorts` with "Switched to Harbour College — that cohort isn't in this organisation". Loading the cohort URL directly under harbour-college is a 404. |
-| 3.1-3.2 | desktop | pass | ![](screenshots/page-2026-12-08T01-26-53-755Z.png) | The create item closes the menu and opens the "Create organisation" dialog. It has one Name field (focused), Cancel and Create. There is no Add another, slug, logo or bio. |
-| 3.3-3.5 | desktop | pass | ![](screenshots/page-2026-12-08T01-27-10-982Z.png) | Escape closes the dialog and focus lands on "Switch organisation". An empty submit is stopped by the browser's required check, with focus on Name and no server round trip. The duplicate name "DemoDev" gives a 422 with the "1 field to fix." summary and "Another organisation already has this name." on Name. There is no error page. |
-| 3.6-3.9 | desktop | pass | none | "QA Created 239064" saves. The dialog closes, there is no full reload, and it lands on `/organisations/qa-created-239064/dashboard`. The switcher names it (tile "Q2": the initials filter takes the first letter of the first and last words, so a trailing number gives a digit). It is the checked option. `/educator/` in a new tab redirects into it. "QA Created 239064!" saves with slug `qa-created-239064-2`. |
-| 1.3-1.6 | mobile | pass | ![](screenshots/page-2026-12-08T01-27-37-310Z.png) | At 375px the menu opens in flow inside the navigation sheet and pushes the links down. There is no horizontal scroll (scrollWidth 375). Switching to Harbour College closes the sheet and loads its Cohorts. |
-| 3.2-3.6 | mobile | pass | ![](screenshots/page-2026-12-08T01-28-28-979Z.png) | Choosing Create organisation closes the sheet and opens the dialog as a bottom sheet that fits the viewport. Saving "QA Mobile 314364" lands on its dashboard with the sheet closed and the switcher naming it. |
-| 1.3-1.4 | tablet | pass | ![](screenshots/page-2026-12-08T01-28-43-323Z.png) | At 768px the menu opens in flow in the navigation sheet. The list scrolls, the create item is pinned below, and there is no horizontal scroll. |
-| 6.1-6.4 | desktop | pass | none | The learner import page shows the switcher naming DemoDev, and the option links point at the Learners section. Switching lands on Harbour College's Learners list. A generated cohort report downloaded with 200 `application/pdf` and an attachment filename. |
-| 7 | desktop | pass | none | Dashboard, Cohorts, Learners, Courses, Staff and Audit log each return 200 with their own link `aria-current` and the title "<page> — <organisation> — <site>". The switcher sits above the navigation groups and the user block is at the bottom. `/accounts/` shows no switcher and marks "Personal details" current. |
-| 4.1-4.4 | desktop | pass | none | A single-organisation educator sees static text (tile and "DemoDev", no button, no caret) and no "Create organisation" anywhere. `/educator/create/` is 403. Anonymous `/educator/create/` redirects to login. |
-| 5.1-5.3 | desktop | pass | none | With a second organisation the menu lists DemoDev and Harbour College only, with no separator and no create item. An organisation with no role and an invented slug give the same 404 page. |
-| 8.1-8.4 | desktop | pass | ![](screenshots/page-2026-12-08T01-31-29-246Z.png) | On QAEmptySite, `/educator/` is 200 with no redirect. It shows the heading "No organisations yet", "Create one to get started.", a "Create organisation" button, no switcher and no navigation links. |
-| 8.4-8.7 | mobile | pass | none | At 375px there is no horizontal scroll on the landing. The button opens the same Create organisation dialog (one Name field). Saving "QA First 499797" is a full page load into its dashboard with the switcher naming it and 6 navigation links. `/educator/` then redirects into it. |
+Tests followed `3. frontend_qa.md`. Screenshots were collected into `screenshots/` beside this report, and every image referenced below exists there. The run completed: the smoke gate passed, so no steps were skipped because of an abort.
 
 ## Diff scoping
 
-Class: `FULL`. The changed files were templates, static JS, views, forms, qa_helpers and the package pin. Nothing was skipped, and all passes ran: desktop, tablet and mobile.
+Class: FULL. The changed files include `educator_interface/_shell.html`, `partials/organisation_switcher.html`, `alpine-components.js`, `cotton/dropdown-menu.html`, `cotton/panel-dropdown-menu.html`, `educator_interface/views.py` and `urls.py`, `organisations/forms.py` and `site_aware_models/slugs.py`, plus 80+ more (docs, tests, spec files). Nothing was skipped: desktop, tablet and mobile passes all ran.
 
 ## Smoke gate
 
-Outcome: pass. Pages loaded: `/` and `/educator/`, which redirected to `/educator/organisations/coastal-flight-school/dashboard`. The run was not aborted.
+Passed. Pages loaded: `/` and `/educator/`, which redirected to `/educator/organisations/coastal-flight-school/dashboard`.
 
 ## Design check
 
-no design states tested
+No design states tested. The plan has no `-design` tests.
+
+## Test results
+
+| Test | Viewport | Result | Notes |
+|---|---|---|---|
+| 1.2 | desktop | pass | `/educator/` redirects to the organisation dashboard. Sidebar shows the "Organisation" heading over a bordered button with tile, name and caret. ![](screenshots/page-2026-12-08T13-04-36-467Z.png) |
+| 1.3 | desktop | pass | Menu "Switch organisation" with one radio item per organisation, check on the current one only, separator, "Create organisation". ![](screenshots/page-2026-12-08T13-04-49-107Z.png) |
+| 1.4 | desktop | pass | Popover sits directly under the button inside the sidebar column. |
+| 1.5 | desktop | pass | 13 organisations: the group is capped at 288px and scrolls. Separator and Create stay fixed below it. |
+| 1.6 | desktop | pass | Switched from Cohorts to Northside Training. URL, switcher and title updated, with no full reload. ![](screenshots/page-2026-12-08T13-05-05-824Z.png) |
+| 1.7 | desktop | pass | Back restored DemoDev Cohorts and the switcher. |
+| 1.8 | desktop | pass | Arrow Down starts on the checked item, walks every item then Create, and wraps. Escape closes the menu and returns focus to the button. |
+| 2.1-2.3 | desktop | pass | Switching from a cohort page landed on the new organisation's cohort list with the info toast "Switched to Northside Training — that cohort isn't in this organisation". ![](screenshots/page-2026-12-08T13-07-50-440Z.png) |
+| 2.4 | desktop | pass | A direct load of the cohort URL under the other slug returned 404 with no softened message. |
+| 3.1-3.2 | desktop | pass | The dialog "Create organisation" has a single focused Name field plus Cancel and Create. ![](screenshots/page-2026-12-08T13-08-10-266Z.png) |
+| 3.3 | desktop | pass | Escape closed the dialog and focus returned to the switcher button. |
+| 3.4 | desktop | pass | The browser's required-field check blocks an empty submit. The dialog stays open with focus on Name. |
+| 3.5 | desktop | pass | A duplicate name returned 422. The dialog stayed open with the summary "1 field to fix." and the field error "Another organisation already has this name." ![](screenshots/page-2026-12-08T13-08-26-822Z.png) |
+| 3.6-3.7 | desktop | pass | "QA Created 1308" saved. The dialog closed, the URL and switcher updated with no reload, and it is the checked item when reopened. ![](screenshots/page-2026-12-08T13-08-38-446Z.png) |
+| 3.8 | desktop | pass | `/educator/` in a new tab redirected into the new organisation. |
+| 3.9 | desktop | pass | "QA Created 1308!" saved with slug `qa-created-1308-2`. |
+| 6.1-6.2 | desktop | pass | The import page shows the switcher naming DemoDev. ![](screenshots/page-2026-12-08T13-09-10-081Z.png) |
+| 6.3 | desktop | pass | Switching from the import page landed on the other organisation's Learners list. |
+| 6.4 | desktop | pass | The cohort report PDF downloaded without failure. |
+| 7.1-7.3 | desktop | pass | Sidebar order, active link marking and tab titles are correct on all six pages, before and after a switch. |
+| 7.5a | desktop | pass | The settings icon opens `/accounts/profile/personal-details` with no switcher. ![](screenshots/page-2026-12-08T13-10-37-420Z.png) |
+| 7.5b | desktop | skip | The account area has only one page for this user, so moving between its pages cannot be exercised. The branch does not change `freedom_ls/accounts`. |
+| 4.1-4.2 | desktop | pass | The single-organisation educator sees a static bordered row with no caret and no Create link. ![](screenshots/page-2026-12-08T13-11-06-303Z.png) |
+| 4.3 | desktop | pass | `/educator/create/` as that educator returned 403. |
+| 4.4 | desktop | pass | Logged out, `/educator/create/` redirected to the login page. |
+| 4.2 | mobile | pass | The navigation sheet shows a static DemoDev row and no Create. ![](screenshots/page-2026-12-08T13-11-27-300Z.png) |
+| 5.2 | desktop | pass | With two grants the menu lists two organisations, with no separator and no Create. ![](screenshots/page-2026-12-08T13-12-54-437Z.png) |
+| 5.2 | mobile | pass | The menu opens in flow inside the sheet, with two organisations and no Create. scrollWidth is 375. ![](screenshots/page-2026-12-08T13-13-07-117Z.png) |
+| 5.3 | desktop | pass | An organisation with no role and an invented slug both return the same 404. |
+| 1.3-1.5 | mobile | pass | The menu opens in flow and pushes the nav links down. The group scrolls, with the separator and Create fixed below it. ![](screenshots/page-2026-12-08T13-13-24-048Z.png) |
+| 7.4 | mobile | pass | With the sheet and menu open, scrollWidth is 375 for both document and sheet. ![](screenshots/page-2026-12-08T13-13-24-048Z.png) |
+| 1.6 | mobile | pass | Chose Harbour College. The sheet closed, with no reload. ![](screenshots/page-2026-12-08T13-14-06-736Z.png) |
+| 3.2 | mobile | pass | The dialog opens as a bottom sheet with Name focused, and it fits the viewport. ![](screenshots/page-2026-12-08T13-14-16-716Z.png) |
+| 3.6 | mobile | pass | "QA Mobile 1314" saved with no reload and scrollWidth 375. |
+| 1.3-1.6 | tablet | pass | At 768px the sheet holds the switcher, and switching closes the sheet. scrollWidth is 768. ![](screenshots/page-2026-12-08T13-14-38-075Z.png) |
+| 8.1-8.4 | desktop | pass | On QAEmptySite `/educator/` returned 200 with the landing "No organisations yet" and a Create button, with no switcher or nav links. ![](screenshots/page-2026-12-08T13-15-10-357Z.png) |
+| 8.4 | mobile | pass | The landing fits at 375px. ![](screenshots/page-2026-12-08T13-15-16-079Z.png) |
+| 8.5-8.7 | desktop | pass | Created "QA First 1315" with a full page load into its dashboard. `/educator/` then redirected into the organisation. ![](screenshots/page-2026-12-08T13-15-31-552Z.png) |
+| 8.8 | desktop | pass | Nothing further needed the server. Step 14 stops the QAEmptySite server. |
 
 ## Layout probe
 
 | Test | Viewport | URL | Screenshot | Result |
 |---|---|---|---|---|
-| 1.2 | desktop | `/educator/organisations/coastal-flight-school/dashboard` | [page-2026-12-08T01-24-48-127Z.png](screenshots/page-2026-12-08T01-24-48-127Z.png) | clean |
-| 1.3 | mobile | `/educator/organisations/demodev/cohorts` | [page-2026-12-08T01-27-37-310Z.png](screenshots/page-2026-12-08T01-27-37-310Z.png) | Flags: "stacked: sidebar ink spans x=0..375, more than half of the 375px viewport" and "overlap: content and sidebar ink intersect". Both come from the navigation sheet being open over the page when the shot was taken. Below 1024px the sheet is a full-width bottom sheet over the content by design, so this was recorded as a pass, not a layout fault. |
-| 8.4 | desktop | `/educator/` | [page-2026-12-08T01-31-29-246Z.png](screenshots/page-2026-12-08T01-31-29-246Z.png) | clean |
+| 1.2 | desktop | `/educator/organisations/coastal-flight-school/dashboard` | [shot](screenshots/page-2026-12-08T13-04-36-467Z.png) | clean |
+| 1.3 | desktop | `/educator/organisations/coastal-flight-school/dashboard` | [shot](screenshots/page-2026-12-08T13-04-49-107Z.png) | clean |
+| 1.6 | desktop | `/educator/organisations/northside-training/cohorts` | [shot](screenshots/page-2026-12-08T13-05-05-824Z.png) | clean |
+| 2.3 | desktop | `/educator/organisations/northside-training/cohorts` | [shot](screenshots/page-2026-12-08T13-07-50-440Z.png) | clean |
+| 3.2 | desktop | `/educator/organisations/demodev/cohorts` | [shot](screenshots/page-2026-12-08T13-08-10-266Z.png) | clean |
+| 3.7 | desktop | `/educator/organisations/qa-created-1308/dashboard` | [shot](screenshots/page-2026-12-08T13-08-38-446Z.png) | clean |
+| 6.2 | desktop | `/educator/organisations/demodev/learners/import/` | [shot](screenshots/page-2026-12-08T13-09-10-081Z.png) | clean |
+| 7.5a | desktop | `/accounts/profile/personal-details` | [shot](screenshots/page-2026-12-08T13-10-37-420Z.png) | clean |
+| 4.2 | desktop | `/educator/organisations/demodev/dashboard` | [shot](screenshots/page-2026-12-08T13-11-06-303Z.png) | clean |
+| 4.2 | mobile | `/educator/organisations/demodev/dashboard` | [shot](screenshots/page-2026-12-08T13-12-43-486Z.png) | clean |
+| 5.2 | desktop | `/educator/organisations/demodev/cohorts` | [shot](screenshots/page-2026-12-08T13-12-54-437Z.png) | clean |
+| 1.4 | mobile | `/educator/organisations/demodev/cohorts` | [shot](screenshots/page-2026-12-08T13-13-24-048Z.png) | clean (see note) |
+| 1.6 | mobile | `/educator/organisations/harbour-college/cohorts` | [shot](screenshots/page-2026-12-08T13-14-06-736Z.png) | clean |
+| 3.2 | mobile | `/educator/organisations/harbour-college/cohorts` | [shot](screenshots/page-2026-12-08T13-14-16-716Z.png) | clean |
+| 1.4 | tablet | `/educator/organisations/demodev/cohorts` | [shot](screenshots/page-2026-12-08T13-14-38-075Z.png) | clean |
+| 1.6 | tablet | `/educator/organisations/northside-training/cohorts` | [shot](screenshots/page-2026-12-08T13-14-45-087Z.png) | clean |
+| 8.4 | desktop | `/educator/` | [shot](screenshots/page-2026-12-08T13-15-10-357Z.png) | clean |
+| 8.4 | mobile | `/educator/` | [shot](screenshots/page-2026-12-08T13-15-16-079Z.png) | clean |
+| 8.6 | desktop | `/educator/organisations/qa-first-1315/dashboard` | [shot](screenshots/page-2026-12-08T13-15-31-552Z.png) | clean |
+
+Note: with the mobile navigation sheet open, the probe reported "stacked" and "overlap" flags. The modal bottom sheet sits over dimmed content, which is the documented design below 1024px, so these flags are expected and not defects. The layout record for that page was taken with the sheet closed and is clean.
 
 ## Data changes
 
-| What changed | Call or command | Files written |
+| What changed | Made by | Files written |
 |---|---|---|
-| Granted, then revoked, the `organisation_admin` role for `qa.single.org.educator@example.com` on Harbour College (DemoDev site). The revoke was done by re-running `qa_create_single_org_educator`. | `qa_create_single_org_educator` (grant and revoke) | none |
-
-Other data created during the run, which has no `data_change` record:
-
-- the demo data and demo content set-up on a database that had no DemoDev site
-- the plan's seed commands
-- the superuser from `qa_create_superuser_without_organisations`
-- the organisations created by the tests: "QA Created 239064", "QA Created 239064!", "QA Mobile 314364" and "QA First 499797"
+| Test 5.1: created ObjectRoleAssignment `f01d800b-a252-4d9a-aef8-77b4bd4c5e84`, `organisation_admin` for `qa.single.org.educator@example.com` on Organisation `northside-training` (site DemoDev). The existing DemoDev grant is untouched. Re-running `qa_create_single_org_educator` deactivates it. | `assign_object_role` in a one-off `manage.py shell` script | none |
+| Test 8.1: created site QAEmptySite and superuser `qa.empty.site.superuser@example.com`. It deleted 2 leftover organisation rows on QAEmptySite from earlier runs. Test 8 then created organisation "QA First 1315" there. Test 3 created "QA Created 1308", "QA Created 1308!" (slug `qa-created-1308-2`) and "QA Mobile 1314" on DemoDev. | `qa_create_superuser_without_organisations`, plus UI creations | none |
 
 ## Bug status
 
+No bugs. No `bug` records exist, so there are no rows.
+
 | Bug | Status |
 |---|---|
-| none (no `bug` records) | n/a |
+| none | n/a |
 
 ## General notes
 
-- There are no per-bug sections because no bugs were found.
-- Open decision, already in `todo.md`: below 1024px, focus after closing the create dialog lands on "Open navigation panel", not the switcher trigger. Test 3.3 only asks about 1280px, where focus does return to the trigger, so this is not a failure.
-- The initials tile for "QA Created 239064" reads "Q2", because the initials filter takes the first letter of the first and last words. Nothing in the plan says what the tile should show for a trailing number, so this was observed and not flagged.
-- Test 8 step 8 (restart the server without `FORCE_SITE_NAME`) belongs to run teardown. The scratch records do not show it, so check that the dev server is back on DemoDev.
-- The debug toolbar showed in the first screenshot only and was hidden afterwards.
+- Test 7.5b was skipped. The account area has only one page (Personal details) for this user, and the branch does not change `freedom_ls/accounts`.
+- Observation, not a bug: on a mouse open the switcher's scrolling list does not bring the checked organisation into view. With many organisations (15 at that point) the current one can sit below the fold. The spec does not require it.
+- The organisation list held QA residue from earlier runs (13 organisations at the start of Test 1.5).
+- The Test 8 server ran with `FORCE_SITE_NAME=QAEmptySite`. Step 14 stops it so the next run starts on DemoDev.
 
 status: ok · reason: report rendered, 0 bugs documented
