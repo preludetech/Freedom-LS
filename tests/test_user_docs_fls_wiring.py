@@ -108,6 +108,7 @@ UPSTREAM_KEYS = {
 PATH_KEYS = (
     "Flow map",
     "Page sources guide",
+    "Permission sources guide",
     "Vocabulary",
     "Idea standard",
     "Hotfix command",
@@ -290,3 +291,79 @@ def test_flow_map_holds_the_fls_flows_once_it_has_any() -> None:
         pytest.skip("the flow map has no flow section yet")
 
     assert flows == EXPECTED_FLOWS
+
+
+MANUAL = ROOT / "docs/user_manual"
+PERMISSION_GUIDE = (
+    ROOT / "claude_plugins/fls-dev/resources/user_manual_permission_sources.md"
+)
+PERMISSION_ROWS = (
+    "Site admin",
+    "Organisation admin",
+    "Cohort admin",
+    "Cohort viewer",
+    "Organisation staff viewer",
+    "Organisation staff and roles viewer",
+    "Question bank viewer",
+    "Mark moderator",
+)
+PERMISSION_SOURCE_FILES = (
+    "freedom_ls/role_based_permissions/roles.py",
+    "freedom_ls/learner_management/capabilities.py",
+    "freedom_ls/learner_management/queries.py",
+    "freedom_ls/learner_management/role_assignment.py",
+    "freedom_ls/messaging_policy/policy.py",
+)
+
+
+def test_role_table_audiences_name_audience_folders_of_the_manual() -> None:
+    value = _config_values()["Role table audiences"]
+    folders = [folder.strip() for folder in value.split(",")]
+    audiences = {
+        line.split(" | ")[0].removeprefix("- ")
+        for line in CONFIG.read_text().splitlines()
+        if re.match(r"^- \w+ \| .+ \| ", line)
+    }
+
+    assert folders == ["educator"]
+    for folder in folders:
+        assert (MANUAL / folder).is_dir()
+        assert folder in audiences
+
+
+def test_init_table_fills_both_role_keys() -> None:
+    init = INIT.read_text()
+
+    assert "| `Role table audiences` | `educator` |" in init
+    assert (
+        "| `Permission sources guide` | `<plugin>/resources/user_manual_permission_sources.md` |"
+        in init
+    )
+
+
+def test_permission_guide_names_the_eight_role_rows_in_order() -> None:
+    text = " ".join(PERMISSION_GUIDE.read_text().split())
+    section = text.split("**Rows, in order.**", 1)[1].split("**Pages.**", 1)[0]
+
+    positions = [section.index(f"**{row}**") for row in PERMISSION_ROWS]
+    assert positions == sorted(positions)
+
+
+@pytest.mark.parametrize("path", PERMISSION_SOURCE_FILES)
+def test_permission_guide_names_each_permission_source_file(path: str) -> None:
+    assert f"`{path}`" in PERMISSION_GUIDE.read_text()
+
+
+@pytest.mark.parametrize(
+    "manual_page",
+    ["reference/about-educator-roles.md", "educator/give-a-staff-role.md"],
+)
+def test_permission_guide_names_the_role_pages(manual_page: str) -> None:
+    assert f"`{manual_page}`" in PERMISSION_GUIDE.read_text()
+
+
+def test_every_source_path_the_permission_guide_names_exists() -> None:
+    paths = set(re.findall(r"`(freedom_ls/[\w/]+\.py)`", PERMISSION_GUIDE.read_text()))
+
+    assert paths >= set(PERMISSION_SOURCE_FILES)
+    assert [path for path in paths if not (ROOT / path).is_file()] == []

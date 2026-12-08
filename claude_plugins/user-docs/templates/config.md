@@ -9,6 +9,7 @@
 - Flow map: .claude/user-docs/flows.md
 - Base branch:
 - Vocabulary:
+- Role table audiences:
 
 ## Audiences
 
@@ -31,6 +32,7 @@
 
 - Data helper:
 - Page sources guide:
+- Permission sources guide:
 
 ## Commits and ideas
 

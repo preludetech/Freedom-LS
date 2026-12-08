@@ -17,6 +17,9 @@ The branch a change's diff is taken against.
 Paths of the project's user-facing term lists, comma-separated. Pages use these terms.
 - Vocabulary: claude_plugins/fls-dev/skills/domain-glossary/SKILL.md
 
+Comma-separated audience folders whose task pages carry a roles table. Blank: no page gets one.
+- Role table audiences: educator
+
 ## Audiences
 
 One line per audience as `- <folder> | <reader-facing name> | <description>`. The folder holds that audience's pages and index.
@@ -63,6 +66,9 @@ Agent that creates test data, then the path of the guide to pass it, as `<agent 
 
 Path of a project file that explains how to find the source files that render a URL path.
 - Page sources guide: claude_plugins/fls-dev/resources/user_manual_page_sources.md
+
+Path of a project file that says, for a screen or action, which roles can use it and their limits.
+- Permission sources guide: claude_plugins/fls-dev/resources/user_manual_permission_sources.md
 
 ## Commits and ideas
 

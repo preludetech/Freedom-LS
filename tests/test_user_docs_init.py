@@ -24,6 +24,7 @@ SINGLE_VALUE_KEYS = [
     "Flow map",
     "Base branch",
     "Vocabulary",
+    "Role table audiences",
     "Playwright MCP",
     "Screenshot directory",
     "Port finder",
@@ -35,6 +36,7 @@ SINGLE_VALUE_KEYS = [
     "Image size limit (KB)",
     "Data helper",
     "Page sources guide",
+    "Permission sources guide",
     "Commit command",
     "Hotfix command",
     "Idea folder",
@@ -128,6 +130,30 @@ def test_config_keys_resource_names_the_placeholders(
     entry = text.split(f"- **{key}**:", 1)[1].split(" - **", 1)[0]
     for placeholder in placeholders:
         assert placeholder in entry
+
+
+def test_config_keys_resource_says_what_a_blank_permission_guide_blocks() -> None:
+    text = " ".join(CONFIG_KEYS.read_text().split())
+    assert "status: blocked · needs: Permission sources guide" in text
+
+
+def test_each_role_key_closes_its_section() -> None:
+    keys: dict[str, list[str]] = {}
+    section = ""
+    for line in template_lines():
+        if line.startswith("## "):
+            section = line[3:]
+            keys[section] = []
+        match = KEY_LINE.match(line)
+        if match:
+            keys[section].append(match.group(1))
+    assert keys["Manual"][-1] == "Role table audiences"
+    assert keys["Project guides"][-1] == "Permission sources guide"
+
+
+def test_init_steps_leave_both_role_keys_unlisted_when_blank_together() -> None:
+    text = " ".join(INIT_STEPS.read_text().split())
+    assert "`Role table audiences` and `Permission sources guide`" in text
 
 
 def test_template_opening_points_at_the_key_meanings_and_says_local_file_wins() -> None:

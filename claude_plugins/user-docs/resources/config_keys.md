@@ -12,6 +12,8 @@ needs a blank key ends `status: blocked` and names the key.
 - **Base branch**: the branch a change's diff is taken against.
 - **Vocabulary**: paths of the project's user-facing term lists, comma-separated. Pages use these
   terms.
+- **Role table audiences**: comma-separated audience folders whose task pages carry a roles
+  table. Blank: no page gets one.
 
 ## Audiences
 
@@ -44,6 +46,10 @@ that audience's pages and index.
   `<agent name> | <guide path>`.
 - **Page sources guide**: path of a project file that explains how to find the source files that
   render a URL path.
+- **Permission sources guide**: path of a project file that says, for a screen or action, which
+  roles can use it and their limits. It also names the permission source files, the concept page
+  that explains the roles, and the page that gives a role. Blank while `Role table audiences` is
+  set: a run ends `status: blocked · needs: Permission sources guide`.
 
 ## Commits and ideas
 

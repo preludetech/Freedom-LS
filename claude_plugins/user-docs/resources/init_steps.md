@@ -12,6 +12,7 @@ flow map is never changed.
 List every blank key in `.claude/user-docs/config.md` by name, and point at
 `<plugin>/resources/config_keys.md` for what each one means. Once `Playwright MCP` is set, the
 project's `permissions.allow` needs an entry for that prefix so the browser tools run without a
-prompt.
+prompt. `Role table audiences` and `Permission sources guide` are blank together in a project whose
+manual carries no roles table, and are then not outstanding.
 
 Done when the flow map file exists and every blank key is listed.
