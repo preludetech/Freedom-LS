@@ -14,7 +14,7 @@ source_files:
   - claude_plugins/fls-content/skills/content-types/resources/file-layout.md
   - demo_content/functionality_demo_course_parts/01. Getting Started/02. what-to-expect/content.md
   - demo_content/functionality_demo_shuffled_quiz/2. quiz/2. the sky.yaml
-captured: 8850e3c85
+captured: 179bfd855
 ---
 
 # How to retire course content
@@ -71,7 +71,7 @@ For learners, retired content is gone:
 Educators still see retired content, marked **Retired**, in cohort reports and on each
 learner's page.
 
-![The Course Parts summary table. The last item completed for Cohort 1, What to Expect, is outlined with a Retired badge.](../images/educator-spot-retired-content-06.png)
+![The Course Parts summary table. The last item completed for Cohort 1, What to Expect, is outlined with a Retired badge.](../images/educator-spot-retired-content-02.png)
 
 *As Educator: a retired topic keeps its place in the cohort report, with a Retired badge.*
 
