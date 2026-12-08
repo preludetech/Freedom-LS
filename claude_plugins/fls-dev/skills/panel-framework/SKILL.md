@@ -54,6 +54,28 @@ FLS sets `PANEL_FRAMEWORK_SITE_RESOLVER` to `freedom_ls.site_aware_models.models
 `config/settings_base.py`, so every request resolves to its own site. FLS never sees
 `panel_framework.W002`.
 
+## Scoping
+
+Rule: the package's panel-framework skills (`Skill(panel-framework:host-contract)` for the public
+API and reserved ids, `Skill(panel-framework:defining-a-panel)` for sections). They hold the
+generic mechanics: resolving, authorising and remembering a scope, the switcher and the create
+dialog.
+
+- `EDUCATOR_SCOPE` in `freedom_ls/educator_interface/scoping.py` is the educator interface's
+  `ScopeConfig`: the model is `Organisation`, the request attribute `organisation`, the URL kwarg
+  `organisation_slug`. Only a superuser creates an organisation (`may_create_organisation`), through
+  `OrganisationCreateForm` at `educator_interface:scope_create`.
+- `interface_root` and `scope_create` in `educator_interface/views.py` pass `EDUCATOR_SCOPE` to the
+  framework's `scope_root_view` and `scope_create_view`.
+- A page outside the panel interface (a download, the learner import pages) calls
+  `resolve_organisation(request, organisation_slug)` from `scoping.py`. It authorises the
+  organisation with the framework's `resolve_scope`, 404s on a missing slug or no access, and
+  returns the request typed as `OrganisationScopedRequest`
+  (`educator_interface/panels/common/request.py`).
+- The shell (`educator_interface/_shell.html`) includes the framework's
+  `panel_framework/partials/scope_switcher.html` in the sidebar. FLS has no switcher template of its
+  own.
+
 ## Examples by rule
 
 ### Actions and buttons
