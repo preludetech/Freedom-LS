@@ -3,7 +3,8 @@
 {% comment %}
 The dialog a GiveExtraAttempts GET returns. Context: used, max_attempts and
 left (the learner's attempts at the quiz now), wait_ends (when a running
-retry wait ends, else None), reason_form (the number of extra attempts, the
+retry wait ends, else None), wait_already_ended (an earlier give ended a wait
+that would still be running), reason_form (the number of extra attempts, the
 start-now box while a wait runs, then the reason), and refusal on a 422
 re-render. The title already names the learner and the quiz.
 {% endcomment %}
@@ -13,6 +14,9 @@ re-render. The title already names the learner and the quiz.
         <c-panel-definition-row label="Attempts used">{{ used }} of {{ max_attempts }}</c-panel-definition-row>
         <c-panel-definition-row label="Attempts left">{{ left }}</c-panel-definition-row>
     </c-panel-definition-list>
+    {% if wait_already_ended %}
+        <p class="text-muted mt-3">The wait before their next attempt was already ended.</p>
+    {% endif %}
 {% endblock body %}
 
 {% block reason %}

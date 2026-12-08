@@ -287,6 +287,44 @@ def test_the_start_now_hint_puts_the_full_stop_straight_after_the_time() -> None
     assert f"{shown_time}. Tick this to open it now" in text
 
 
+def test_a_give_dialog_for_a_learner_who_has_passed_is_refused_when_it_opens() -> None:
+    """A Give button left on a page after the learner passed used to open the
+    full dialog, and only the submit refused."""
+    review = _review(sittings=1, scores={"score": 4, "max_score": 4})
+    name = review.record.learner.user.display_name
+
+    response = review.open(_admin(review))
+
+    assert response.status_code == 422
+    assert f"{name} has passed this quiz." in response.content.decode()
+
+
+def test_the_dialog_says_when_the_wait_was_already_ended() -> None:
+    """A wait ended by an earlier give stays ended after that give is revoked,
+    and the dialog says so rather than leaving staff to expect a wait."""
+    review = _review()
+    _with_a_running_wait(review)
+    placement = _placement(review)
+    ExtraAttemptEntryFactory(
+        course_progress=review.record,
+        collection_item=placement,
+        count=1,
+        waives_wait_after=MAX_ATTEMPTS,
+    )
+    ExtraAttemptEntryFactory(
+        course_progress=review.record,
+        collection_item=placement,
+        kind=ExtraAttemptEntry.Kind.REVOKED,
+        count=1,
+    )
+
+    dialog = lxml.html.fromstring(review.open(_admin(review)).content.decode())
+
+    text = " ".join(dialog.text_content().split())
+    assert "The wait before their next attempt was already ended." in text
+    assert dialog.cssselect("input[name=start_now]") == []
+
+
 def test_a_give_with_start_now_ends_the_wait() -> None:
     review = _review()
     _with_a_running_wait(review)
@@ -748,7 +786,27 @@ def test_a_revoke_dialog_opened_on_a_run_a_restart_closed_is_refused() -> None:
     response = _open_revoke(_admin(review), review, placement)
 
     assert response.status_code == 422
-    assert "was restarted" in response.content.decode()
+    assert "Open the new run to revoke extra attempts" in response.content.decode()
+
+
+def test_a_revoke_dialog_with_nothing_unused_is_refused_when_it_opens() -> None:
+    """A Revoke button left on a page after every unused extra attempt was
+    revoked used to open a dialog asking for between 1 and 0 attempts."""
+    review = _review()
+    placement = _given(review, 1)
+    ExtraAttemptEntryFactory(
+        course_progress=review.record,
+        collection_item=placement,
+        kind=ExtraAttemptEntry.Kind.REVOKED,
+        count=1,
+    )
+    name = review.record.learner.user.display_name
+
+    response = _open_revoke(_admin(review), review, placement)
+
+    text = " ".join(lxml.html.fromstring(response.content).text_content().split())
+    assert response.status_code == 422
+    assert f"{name} has no unused extra attempts at Safety quiz." in text
 
 
 def test_a_revoke_after_the_learner_started_a_sitting_is_refused_with_422() -> None:

@@ -276,6 +276,9 @@ class AttemptDecision:
     # When a retry wait still running ends, whatever the refusal: a give at a
     # spent cap can still offer to end the wait that would follow it.
     wait_ends: datetime | None = None
+    # Staff ended a wait that would still be running. A revoke does not bring
+    # it back, so a later give says so instead of offering to end it.
+    wait_already_ended: bool = False
 
 
 @dataclass(frozen=True)
@@ -351,16 +354,14 @@ class AttemptRefused(Exception):  # noqa: N818
         self.decision = decision
 
 
-def _wait_ends(
-    form: Form, sittings: Sequence[FormProgress], extra: ExtraAttempts
+def _unwaived_wait_ends(
+    form: Form, sittings: Sequence[FormProgress]
 ) -> datetime | None:
-    """When the wait after the latest failed sitting ends. None when the form
-    has no waits, the latest sitting did not fail, or staff ended the wait that
-    follows this many completed sittings."""
+    """When the wait after the latest failed sitting ends, ignoring any wait
+    staff ended. None when the form has no waits or the latest sitting did not
+    fail."""
     waits = form.retry_wait_minutes
     if not waits or not sittings or quiz_verdict(form, sittings[0]) is not False:
-        return None
-    if len(sittings) in extra.waives_wait_after:
         return None
     # Entry N follows the Nth failure at this placement, and the last entry
     # repeats for every failure after the list runs out.
@@ -393,8 +394,11 @@ def decide_attempt(
     # A pass is checked first: passing as the last allowed sitting reads as
     # passed, not as out of attempts.
     latest_verdict = quiz_verdict(form, sittings[0]) if sittings else None
-    ends = _wait_ends(form, sittings, extra)
-    wait_ends = ends if ends is not None and now < ends else None
+    ends = _unwaived_wait_ends(form, sittings)
+    running = ends if ends is not None and now < ends else None
+    # A waiver ends the wait that follows this many completed sittings.
+    waived = running is not None and len(sittings) in extra.waives_wait_after
+    wait_ends = None if waived else running
     # opens_at is set only under WAITING, so it is None under every other refusal.
     opens_at: datetime | None = None
     if latest_verdict is True:
@@ -415,6 +419,7 @@ def decide_attempt(
         remaining_seconds=remaining_seconds,
         refusal=refusal,
         wait_ends=wait_ends,
+        wait_already_ended=waived,
     )
 
 

@@ -1261,7 +1261,9 @@ def _give(
             actor_label="Grace Hopper",
         ),
     )
-    ExtraAttemptEntry.objects.filter(pk=entry.pk).update(
+    # The plain base manager: the model's own manager refuses updates, and
+    # only this setup backdates a row.
+    ExtraAttemptEntry._base_manager.filter(pk=entry.pk).update(
         created_at=timezone.now() - timedelta(minutes=minutes_ago)
     )
     return entry

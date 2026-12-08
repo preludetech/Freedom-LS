@@ -178,6 +178,7 @@ def test_a_give_writes_one_audit_entry_with_the_allowance_before_and_after(
             "attempts_used": 2,
             "start_now": False,
             "replaced_wait_ends": None,
+            "wait_already_ended": False,
         },
     )
     assert f"freedom_ls_learner_management.learner:{learner.pk}" in audit.subjects
@@ -231,6 +232,22 @@ def test_a_give_without_start_now_leaves_the_wait_running(capped: Capped) -> Non
     refusal = start_refusal(capped.record, capped.collection_item, timezone.now())
     assert refusal is not None
     assert refusal.wait_ends is not None
+
+
+def test_a_give_after_a_revoked_start_now_records_the_wait_as_already_ended(
+    capped: Capped,
+) -> None:
+    _with_a_running_wait(capped)
+    capped.give(start_now=True)
+    capped.revoke(count=1)
+
+    capped.give()
+
+    first, last = AuditLogEntry.objects.filter(action="extra_attempts.given").order_by(
+        "created_at"
+    )
+    assert first.details["wait_already_ended"] is False
+    assert last.details["wait_already_ended"] is True
 
 
 def test_the_allowance_is_spent_again_after_the_given_attempts_are_used(
@@ -540,7 +557,9 @@ def test_a_revoke_on_a_run_a_restart_closed_is_refused(capped: Capped) -> None:
     )
     written = _written()
 
-    with pytest.raises(ExtraAttemptsError, match="was restarted"):
+    with pytest.raises(
+        ExtraAttemptsError, match="Open the new run to revoke extra attempts"
+    ):
         capped.revoke()
 
     assert _written() == written

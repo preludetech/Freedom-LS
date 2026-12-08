@@ -42,22 +42,26 @@ class ExtraAttemptsError(ValueError):
     """A give or a revoke was refused. The message is written for staff."""
 
 
+def restarted_message(name: str, verb: str) -> str:
+    """The refusal for a give or revoke (`verb`) on a run a restart closed."""
+    return f"{name}'s course was restarted. Open the new run to {verb} extra attempts."
+
+
 def _require_open_for_change(
     course_progress: CourseProgress,
     collection_item: ContentCollectionItem | None,
     actor: User,
     reason: str,
     expected_course_progress_id: UUID,
+    verb: str,
     own_run_message: str,
 ) -> Form:
     """The quiz's form, when extra attempts may be changed at this placement in
     this run. Raises `ExtraAttemptsError` otherwise. Call it under the course
-    progress lock, with `reason` already stripped."""
+    progress lock, with `reason` already stripped. `verb` is "give" or
+    "revoke"."""
     learner = course_progress.learner
-    name = learner.user.display_name
-    restarted = ExtraAttemptsError(
-        f"{name}'s course was restarted. Open the new run to give extra attempts."
-    )
+    restarted = ExtraAttemptsError(restarted_message(learner.user.display_name, verb))
     try:
         require_current_run(course_progress)
     except EarlierRunError:
@@ -111,6 +115,7 @@ def _record(
             "replaced_wait_ends": (
                 before.wait_ends.isoformat() if before.wait_ends else None
             ),
+            "wait_already_ended": before.wait_already_ended,
         },
     )
 
@@ -145,6 +150,7 @@ def give_extra_attempts(
             actor,
             reason,
             expected_course_progress_id,
+            "give",
             "You cannot give yourself extra attempts.",
         )
         # The checks above return a placement for a quiz with a cap.
@@ -219,6 +225,7 @@ def revoke_extra_attempts(
             actor,
             reason,
             expected_course_progress_id,
+            "revoke",
             "You cannot revoke your own extra attempts.",
         )
         # The checks above return a placement for a quiz with a cap.

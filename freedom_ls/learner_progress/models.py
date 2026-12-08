@@ -308,6 +308,25 @@ class CourseFormAttempt(SiteAwareModel, TimestampedModel):
         return f"{self.course_progress.learner} - {self.form_progress.form.title}"
 
 
+class ExtraAttemptEntryQuerySet(models.QuerySet["ExtraAttemptEntry"]):
+    """`create()` and `bulk_create()` work; every call that would change or
+    remove existing rows raises."""
+
+    def update(self, **kwargs: object) -> int:
+        raise AppendOnlyError()
+
+    def delete(self) -> tuple[int, dict[str, int]]:
+        raise AppendOnlyError()
+
+    def bulk_update(
+        self,
+        objs: Iterable[ExtraAttemptEntry],
+        fields: Iterable[str],
+        batch_size: int | None = None,
+    ) -> int:
+        raise AppendOnlyError()
+
+
 class ExtraAttemptEntry(SiteAwareModel):
     """One give or revoke of extra attempts at one placement in one course
     progress record.
@@ -350,6 +369,8 @@ class ExtraAttemptEntry(SiteAwareModel):
     #: completed sittings at the placement when it was given. The wait after
     #: that many sittings is waived; the wait after any later sitting is not.
     waives_wait_after = models.PositiveSmallIntegerField(null=True, blank=True)
+
+    objects = SiteAwareManager.from_queryset(ExtraAttemptEntryQuerySet)()
 
     class Meta:
         verbose_name = "extra attempts entry"

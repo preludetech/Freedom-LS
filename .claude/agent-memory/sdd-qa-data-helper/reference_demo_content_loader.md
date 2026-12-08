@@ -63,13 +63,3 @@ other demo course, so the command refuses a run that would retire a course unles
 `--allow-course-retire`. Load the whole tree (`content_save demo_content DemoDev`) and the refusal
 never fires. Pass `--allow-course-retire` only when a scenario really needs courses retired.
 Content that comes back into the source on a later save is un-retired.
-
-## Additive load when a non-demo course must survive (Dec 2026, sacaa-compliance-assessment-controls-9-extra-quiz-attempts)
-
-`content_save` always passes `retire_missing=True`, so on a site that already holds a factory-built
-course (e.g. `extra-attempts-qa-course`) it refuses, and `--allow-course-retire` would retire that
-course. Load additively from the shell instead (no retirement at all):
-`uv run python manage.py shell -c "from freedom_ls.content_engine.management.commands.content_save import validate, save_content_to_db; validate('demo_content'); save_content_to_db('demo_content','DemoDev')"`
-Demo quiz with max_attempts 0: `end-course-quiz` in `functionality-demo-show-end-with-quiz`
-(`mid-course-quiz` there is max_attempts 3). `qa_create_rich_dashboard_learner` gives demodev_s1 a
-completed 5/6 sitting on both. Model note: CourseProgress has `learner` (not `user`); FormProgress has `user`.

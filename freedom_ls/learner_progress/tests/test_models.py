@@ -46,6 +46,7 @@ from freedom_ls.learner_progress.factories import (
 from freedom_ls.learner_progress.models import (
     AutoExit,
     CourseProgress,
+    ExtraAttemptEntry,
     LastInteraction,
     TopicProgress,
 )
@@ -800,6 +801,25 @@ def test_last_interaction_is_stale_only_past_the_lapse_and_the_tolerance(
 )
 def test_auto_exit_querysets_refuse_changes(mock_site_context, refused_call) -> None:
     AutoExitFactory()
+
+    with pytest.raises(AppendOnlyError):
+        refused_call()
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize(
+    "refused_call",
+    [
+        lambda: ExtraAttemptEntry.objects.update(count=0),
+        lambda: ExtraAttemptEntry.objects.all().delete(),
+        lambda: ExtraAttemptEntry.objects.bulk_update([], ["count"]),
+    ],
+    ids=["update", "delete", "bulk_update"],
+)
+def test_extra_attempts_entry_querysets_refuse_changes(
+    mock_site_context, refused_call
+) -> None:
+    ExtraAttemptEntryFactory()
 
     with pytest.raises(AppendOnlyError):
         refused_call()

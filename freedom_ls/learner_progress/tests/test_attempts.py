@@ -1318,6 +1318,39 @@ def test_a_waiver_skips_the_wait_only_while_the_completed_count_matches(
 
 
 @pytest.mark.django_db
+def test_a_waived_wait_still_running_reads_as_already_ended(
+    waiting_placement: CappedPlacement, sit_quiz: SitQuiz
+) -> None:
+    record, collection_item, form, *_ = waiting_placement
+    _sit_at(sit_quiz, waiting_placement, passed=False, completed=DECIDED_AT)
+    sittings = list(completed_attempts(record, collection_item))
+
+    waived = decide_attempt(
+        form, sittings, DECIDED_AT, ExtraAttempts(waives_wait_after=frozenset({1}))
+    )
+    not_waived = decide_attempt(form, sittings, DECIDED_AT)
+
+    assert (waived.wait_ends, waived.wait_already_ended) == (None, True)
+    assert not_waived.wait_already_ended is False
+
+
+@pytest.mark.django_db
+def test_a_waived_wait_that_has_run_out_does_not_read_as_already_ended(
+    waiting_placement: CappedPlacement, sit_quiz: SitQuiz
+) -> None:
+    record, collection_item, form, *_ = waiting_placement
+    _sit_at(sit_quiz, waiting_placement, passed=False, completed=DECIDED_AT)
+    sittings = list(completed_attempts(record, collection_item))
+    later = DECIDED_AT + timedelta(minutes=WAITS[0] + 1)
+
+    decision = decide_attempt(
+        form, sittings, later, ExtraAttempts(waives_wait_after=frozenset({1}))
+    )
+
+    assert decision.wait_already_ended is False
+
+
+@pytest.mark.django_db
 def test_wait_ends_is_kept_under_no_attempts_left_while_a_wait_runs(
     waiting_placement: CappedPlacement, sit_quiz: SitQuiz
 ) -> None:
