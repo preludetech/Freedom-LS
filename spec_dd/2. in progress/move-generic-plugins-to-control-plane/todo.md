@@ -38,7 +38,7 @@ Checklist for taking this spec from idea to merged PR. Commands tick their own i
 - [x] (cmd) PR 311 review: restore the `--lf` scan over the plugins left in `claude_plugins/`
 - [x] (cmd) PR 311 review: cut the `test-verdict` CI job down to its `jq` check
 - [x] (cmd) PR 311 review: narrow the `CLAUDE.md` home-folder rule to except the control_plane_plugins checkout
-- [ ] (user) Before finishing: port any FLS `main` commit that touched `claude_plugins/{django-stack,sdd,productivity,plugin-base}/` after the graft into control_plane_plugins `main` (`git format-patch --stdout --relative=claude_plugins/<dir>` piped to `git am --directory=plugins/<dir>`), keeping the directories deleted in FLS
+- [x] (user) Before finishing: port any FLS `main` commit that touched `claude_plugins/{django-stack,sdd,productivity,plugin-base}/` after the graft into control_plane_plugins `main` (`git format-patch --stdout --relative=claude_plugins/<dir>` piped to `git am --directory=plugins/<dir>`), keeping the directories deleted in FLS
 
 ## 5. Cleanup
 
