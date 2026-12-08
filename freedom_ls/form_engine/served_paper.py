@@ -8,8 +8,10 @@ scored the same way however the form is edited afterwards.
 from __future__ import annotations
 
 import secrets
+from collections import Counter
 from collections.abc import Callable, Mapping, Sequence
 from random import Random
+from typing import cast
 from uuid import UUID
 
 from django.db.models import prefetch_related_objects
@@ -180,6 +182,50 @@ def served_child_ids(served_paper: ServedPaper) -> frozenset[UUID]:
         for page in served_paper["pages"]
         for child_id in page["children"]
     )
+
+
+def _reached_child_ids(paper: ServedPaper, furthest_page_id: UUID) -> set[UUID]:
+    """The children listed on the served paper's reached pages.
+
+    `furthest_page_id` is the last reached page; pages are read in the
+    served paper's stored order.
+    """
+    reached: set[UUID] = set()
+    for page in paper["pages"]:
+        reached.update(UUID(child_id) for child_id in page["children"])
+        if page["id"] == str(furthest_page_id):
+            return reached
+    # The served paper does not list the page, so nothing says how far the sitting got.
+    return set()
+
+
+def served_counts_for(form_progress: FormProgress) -> dict[UUID, int]:
+    """How many of the user's earlier sittings of this form listed each child
+    (question or content) on a reached page.
+
+    A child counts once per sitting, answered or not and however the sitting
+    ended. History is the user's across course restarts and extra attempts,
+    so it is keyed on user and form and never on a course run. A sitting
+    with no user has no history.
+    """
+    if form_progress.user_id is None:
+        return {}
+    # _base_manager, because the housekeeping sweep completes sittings with no
+    # request site to filter by.
+    earlier = (
+        FormProgress._base_manager.filter(
+            user_id=form_progress.user_id,
+            form_id=form_progress.form_id,
+            served_paper__isnull=False,
+            furthest_page__isnull=False,
+        )
+        .exclude(pk=form_progress.pk)
+        .values_list("served_paper", "furthest_page_id")
+    )
+    counts: Counter[UUID] = Counter()
+    for paper, furthest_page_id in earlier:
+        counts.update(_reached_child_ids(cast("ServedPaper", paper), furthest_page_id))
+    return dict(counts)
 
 
 def ensure_served_paper(form_progress: FormProgress) -> None:

@@ -11,11 +11,14 @@ from typing import cast
 from uuid import UUID
 
 import pytest
+from pytest_django.fixtures import DjangoAssertNumQueries
 
 from django.utils import timezone
 
+from freedom_ls.accounts.factories import UserFactory
 from freedom_ls.form_engine import served_paper as served_paper_module
 from freedom_ls.form_engine.conditions import ServedPaper
+from freedom_ls.form_engine.enums import CompletionReason
 from freedom_ls.form_engine.factories import (
     FormContentFactory,
     FormFactory,
@@ -40,9 +43,12 @@ from freedom_ls.form_engine.served_paper import (
     build_served_paper,
     ensure_served_paper,
     served_child_ids,
+    served_counts_for,
     shuffle_with_locks,
 )
+from freedom_ls.tests.factories import SiteFactory
 from freedom_ls.tests.retire import retire
+from freedom_ls.tests.site_context import site_context
 
 
 @pytest.fixture
@@ -934,3 +940,192 @@ def test_a_draw_with_no_history_still_draws_every_unit_over_seeds(
 
     drawn = {child for paper in papers for child in paper["pages"][0]["children"]}
     assert drawn == {str(c.id) for c in page.children()}
+
+
+def _two_page_form() -> tuple[Form, list[FormPage], list[FormQuestion]]:
+    form: Form = FormFactory(strategy=FormStrategy.QUIZ)
+    pages: list[FormPage] = [FormPageFactory(form=form, order=o) for o in range(2)]
+    questions: list[FormQuestion] = [
+        FormQuestionFactory(form_page=page, order=0) for page in pages
+    ]
+    return form, pages, questions
+
+
+def _earlier_sitting(
+    user: object,
+    form: Form,
+    served: list[tuple[FormPage, list[FormQuestion]]],
+    furthest_page: FormPage | None,
+    **fields: object,
+) -> FormProgress:
+    """A sitting of the form whose served paper lists these children."""
+    sitting: FormProgress = FormProgressFactory(
+        user=user,
+        form=form,
+        served_paper=served_paper_of(served),
+        furthest_page=furthest_page,
+        **fields,
+    )
+    return sitting
+
+
+def _new_sitting(user: object, form: Form) -> FormProgress:
+    sitting: FormProgress = FormProgressFactory(user=user, form=form)
+    return sitting
+
+
+@pytest.mark.django_db
+def test_a_question_counts_once_for_each_earlier_sitting_that_listed_it(
+    mock_site_context: object,
+) -> None:
+    form, (page_one, _), (question, _) = _two_page_form()
+    user = UserFactory()
+    for _ in range(2):
+        _earlier_sitting(user, form, [(page_one, [question])], page_one)
+
+    counts = served_counts_for(_new_sitting(user, form))
+
+    assert counts == {question.id: 2}
+
+
+@pytest.mark.django_db
+def test_pages_after_the_furthest_page_reached_are_not_counted(
+    mock_site_context: object,
+) -> None:
+    form, (page_one, page_two), (q_one, q_two) = _two_page_form()
+    user = UserFactory()
+    _earlier_sitting(
+        user, form, [(page_one, [q_one]), (page_two, [q_two])], furthest_page=page_one
+    )
+
+    counts = served_counts_for(_new_sitting(user, form))
+
+    assert counts == {q_one.id: 1}
+
+
+@pytest.mark.django_db
+def test_reached_pages_follow_the_served_papers_stored_order(
+    mock_site_context: object,
+) -> None:
+    form, (page_one, page_two), (q_one, q_two) = _two_page_form()
+    user = UserFactory()
+    _earlier_sitting(
+        user, form, [(page_two, [q_two]), (page_one, [q_one])], furthest_page=page_two
+    )
+
+    counts = served_counts_for(_new_sitting(user, form))
+
+    assert counts == {q_two.id: 1}
+
+
+@pytest.mark.django_db
+def test_a_sitting_that_never_reached_a_page_counts_nothing(
+    mock_site_context: object,
+) -> None:
+    form, (page_one, _), (question, _) = _two_page_form()
+    user = UserFactory()
+    _earlier_sitting(user, form, [(page_one, [question])], furthest_page=None)
+
+    assert served_counts_for(_new_sitting(user, form)) == {}
+
+
+@pytest.mark.django_db
+def test_a_sitting_whose_served_paper_omits_its_furthest_page_counts_nothing(
+    mock_site_context: object,
+) -> None:
+    form, (page_one, page_two), (question, _) = _two_page_form()
+    user = UserFactory()
+    _earlier_sitting(user, form, [(page_one, [question])], furthest_page=page_two)
+
+    assert served_counts_for(_new_sitting(user, form)) == {}
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize(
+    "ended",
+    [
+        {"completed_time": None},
+        {
+            "completed_time": timezone.now(),
+            "completion_reason": CompletionReason.LEARNER_SUBMITTED,
+        },
+        {
+            "completed_time": timezone.now(),
+            "completion_reason": CompletionReason.TIME_EXPIRED,
+        },
+        {
+            "completed_time": timezone.now(),
+            "completion_reason": CompletionReason.COURSE_RESTARTED,
+        },
+    ],
+    ids=["open", "submitted", "time_expired", "course_restarted"],
+)
+def test_a_sitting_counts_its_reached_pages_however_it_ended(
+    mock_site_context: object, ended: dict[str, object]
+) -> None:
+    form, (page_one, _), (question, _) = _two_page_form()
+    user = UserFactory()
+    _earlier_sitting(user, form, [(page_one, [question])], page_one, **ended)
+
+    counts = served_counts_for(_new_sitting(user, form))
+
+    assert counts == {question.id: 1}
+
+
+@pytest.mark.django_db
+def test_another_users_sitting_of_the_form_does_not_count(
+    mock_site_context: object,
+) -> None:
+    form, (page_one, _), (question, _) = _two_page_form()
+    _earlier_sitting(UserFactory(), form, [(page_one, [question])], page_one)
+
+    assert served_counts_for(_new_sitting(UserFactory(), form)) == {}
+
+
+@pytest.mark.django_db
+def test_the_same_users_sitting_of_another_form_does_not_count(
+    mock_site_context: object,
+) -> None:
+    form, _, _ = _two_page_form()
+    other_form, (other_page, _), (other_question, _) = _two_page_form()
+    user = UserFactory()
+    _earlier_sitting(user, other_form, [(other_page, [other_question])], other_page)
+
+    assert served_counts_for(_new_sitting(user, form)) == {}
+
+
+@pytest.mark.django_db
+def test_the_sittings_own_served_paper_is_not_counted(
+    mock_site_context: object,
+) -> None:
+    form, (page_one, _), (question, _) = _two_page_form()
+    own = _earlier_sitting(UserFactory(), form, [(page_one, [question])], page_one)
+
+    assert served_counts_for(own) == {}
+
+
+@pytest.mark.django_db
+def test_a_sitting_with_no_user_has_no_history_and_costs_no_query(
+    mock_site_context: object, django_assert_num_queries: DjangoAssertNumQueries
+) -> None:
+    form, (page_one, _), (question, _) = _two_page_form()
+    _earlier_sitting(UserFactory(), form, [(page_one, [question])], page_one)
+    sitting = FormProgressFactory(user=None, form=form)
+
+    with django_assert_num_queries(0):
+        counts = served_counts_for(sitting)
+
+    assert counts == {}
+
+
+@pytest.mark.django_db
+def test_earlier_sittings_count_when_no_site_is_active() -> None:
+    with site_context(SiteFactory()):
+        form, (page_one, _), (question, _) = _two_page_form()
+        user = UserFactory()
+        _earlier_sitting(user, form, [(page_one, [question])], page_one)
+        sitting = _new_sitting(user, form)
+
+    counts = served_counts_for(sitting)
+
+    assert counts == {question.id: 1}
