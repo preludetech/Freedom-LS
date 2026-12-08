@@ -133,3 +133,96 @@ timed out under load.
 `uv add --dev mutmut==3.10.0` bumped `click` from 8.3.2 and added libcst, linkify-it-py,
 mdit-py-plugins, pyyaml-ft, setproctitle and textual. The environment sets `UV_NO_SYNC=1`, so
 `uv run` does not install them. Run `uv sync --all-extras` once after pulling.
+
+## Question 2: is a parallel run safe for the database
+
+One child is the only setup that gave stable verdicts, and it fits the go bar: a full form_engine
+run took 4 hours 15 minutes 45 seconds (`one_child.txt`). Eight children finished in about an
+hour, but every 8-child run turned several hundred mutants that one child kills into timeouts,
+and which mutants changed between repeats. No survivor and no "no tests" verdict ever changed.
+
+### Connections
+
+From a `psql` call on 127.0.0.1:6543 as the dev user, before any run:
+
+| Figure | Value |
+| --- | --- |
+| `max_connections` | 120 |
+| `superuser_reserved_connections` | 3 |
+| Rows in `pg_stat_activity` | 6 (5 background processes, 1 for the query itself) |
+
+Each child holds one connection, so 8 children need 8 and 16 children need 16. Both are far under
+120. Connection limits are not the constraint.
+
+### The runs
+
+Every run started from a cold `mutants/` and ran
+`nice -n 19 ionice -c3 uv run mutmut run --max-children N "freedom_ls.form_engine*"`. All 2,962
+form_engine mutants were checked in each.
+
+| Run file | Children | Tests | Wall time | User + system CPU | Load before | Load after | Killed | Timeout | Survived | No tests |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| `one_child.txt` | 1 | all selected | 4:15:45 | 831.98 s + 186.29 s | 1.47 2.02 3.14 | 6.56 5.94 5.09 | 2,928 | 0 | 14 | 20 |
+| `eight_children_a.txt` | 8 | five transaction tests deselected | 1:13:30 | 909.02 s + 165.17 s | 6.55 5.95 5.10 | 2.03 3.14 3.38 | 2,446 | 482 | 14 | 20 |
+| `eight_children_b.txt` | 8 | five transaction tests deselected | 56:58 | 809.05 s + 159.19 s | 1.71 3.03 3.35 | 1.56 2.72 3.44 | 2,524 | 404 | 14 | 20 |
+| `eight_children_with_transactional.txt` | 8 | all selected | 53:18 | 805.99 s + 163.38 s | 2.02 2.78 3.45 | 0.95 0.91 1.11 | 2,556 | 372 | 14 | 20 |
+
+The load average after the one-child run (6.56) came from other work on the machine. The run used
+95% of one core during the stats phase and far less during the mutant phase.
+
+### Verdict diffs
+
+From `verdict_diff.py`, which prints every mutant whose status differs between two
+`mutmut results --all true` dumps.
+
+| Pair | Mutants that differ | Kind of difference |
+| --- | --- | --- |
+| one child vs 8 children, run a | 482 | all killed to timeout |
+| one child vs 8 children, run b | 404 | all killed to timeout |
+| 8 children run a vs run b | 366 | 144 killed to timeout, 222 timeout to killed |
+| one child vs 8 children with the five tests included | 372 | all killed to timeout |
+| 8 children run a vs with the five tests included | 432 | 161 killed to timeout, 271 timeout to killed |
+
+The plan counts any difference as interference, so no 8-child setup is correct. The differences
+are only between "killed" and "timeout". The 14 survivors are the same mutants in all four runs,
+and the 20 "no tests" mutants never change. A timeout still counts as caught, so the 8-child score
+is not wrong, but which mutants time out changes from run to run, and the timeout counts are not
+usable as a result. The name lists come from re-running `verdict_diff.py` on any two run files.
+
+Including the five `transaction=True` tests added nothing beyond that noise. The run with them had
+the fewest timeouts (372, against 482 and 404 without them), and no mutant changed to or from
+"survived". Deselecting them does not buy correctness and would drop real tests, so setup 2 is not
+chosen.
+
+The 8-child timeouts are concentrated in `models` (167, 114 and 86 in the three runs),
+`conditions` (109, 113, 110) and `phone_numbers` (65, 55, 66). The cause was not isolated. Total
+CPU time is about the same at 1 and 8 children (about 1,020 s against 970 to 1,075 s), and the
+load average around each 8-child run was between 0.9 and 6.6, so CPU contention does not explain
+it. The children share one test database, which is the likely factor, but that is not proven.
+
+### Walking the ladder
+
+1. One child is correct (the reference, 0 timeouts) and inside the go bar, so the ladder stops
+   here. `forkserver` isolation and a per-child database pool were not tried. mutmut 3.10.0 has no
+   per-child hook: `ForkRunner.submit` forks and calls `set_mutant_under_test` then `run_tests`
+   with no user hook in between, `ForkServerRunner` and `SpawnRunner` have none either, and the
+   config has no such key. A database pool would need a patched mutmut.
+2. The estimate, made before committing to the 4-hour run. From `stats.txt`: 5:41.70 in total, of
+   which mutant generation was 243.5 s and the stats phase about 64 s. From `sample.txt`: 50
+   mutants picked systematically across the sorted names of every form_engine module (seeded
+   offset), run at one child, gave 0.20 mutations per second. That extrapolates to
+   2,962 / 0.20 = 14,810 s, about 4.1 hours. The real run took 4:15:45 including generation and
+   stats, about 4:10 for the mutant phase, so the estimate was within 3%.
+
+### Chosen setup
+
+One child, with all selected tests and no deselects. `[tool.mutmut]` keeps its config, with a
+comment saying to run with `--max-children 1` and why. The child count is a command-line option,
+not a config key.
+
+### Cost note for later questions
+
+The 8-child runs were 3.5 to 4.3 times faster than one child, but their timeouts make their
+numbers unusable until the cause is found. The go bar's "full run at 8 children" condition is
+read against the one-child time of 4:15:45, which is inside 8 hours, and is a one-child measure.
+Mutant generation takes about 4 minutes on every cold start.
