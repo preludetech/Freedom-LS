@@ -8,6 +8,7 @@ from datetime import timedelta
 from itertools import permutations
 from random import Random
 from typing import cast
+from uuid import UUID
 
 import pytest
 
@@ -517,9 +518,11 @@ def _drawing_page_form(
     return form, page
 
 
-def _paper_children(form: Form, seed: int) -> list[str]:
+def _paper_children(
+    form: Form, seed: int, served_counts: dict[UUID, int] | None = None
+) -> list[str]:
     (paper,) = served_papers_over_seeds(
-        Form.objects.get(pk=form.pk), range(seed, seed + 1)
+        Form.objects.get(pk=form.pk), range(seed, seed + 1), served_counts
     )
     return paper["pages"][0]["children"]
 
@@ -853,3 +856,81 @@ def test_build_served_paper_pins_only_the_questions_a_draw_serves(
 
     assert set(paper["versions"]) == set(paper["pages"][0]["children"])
     assert len(paper["versions"]) == 2
+
+
+def _questions(page: FormPage) -> list[FormQuestion]:
+    return [c for c in page.children() if isinstance(c, FormQuestion)]
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("seed", range(10))
+def test_a_draw_serves_the_units_the_learner_has_not_been_served(
+    mock_site_context: object, seed: int
+) -> None:
+    form, page = _drawing_page_form(units=6, draw=3)
+    a, b, c, d, e, f = _questions(page)
+
+    served = _paper_children(form, seed, {a.id: 1, b.id: 1, c.id: 1})
+
+    assert served == [str(d.id), str(e.id), str(f.id)]
+
+
+@pytest.mark.django_db
+def test_a_draw_fills_whole_levels_then_samples_the_first_level_that_does_not_fit(
+    mock_site_context: object,
+) -> None:
+    form, page = _drawing_page_form(units=5, draw=3)
+    a, b, c, d, e = _questions(page)
+
+    papers = served_papers_over_seeds(
+        Form.objects.get(pk=form.pk), range(60), {b.id: 1, c.id: 1, d.id: 1, e.id: 2}
+    )
+
+    drawn = [set(paper["pages"][0]["children"]) for paper in papers]
+    assert all(str(a.id) in children for children in drawn)
+    assert {str(b.id), str(c.id), str(d.id)} <= set().union(*drawn)
+    assert all(str(e.id) not in children for children in drawn)
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("seed", range(10))
+def test_a_group_counts_as_its_most_served_question(
+    mock_site_context: object, seed: int
+) -> None:
+    form, page = _drawing_page_form(units=2, draw=1, grouped=True)
+    one_a, one_b, two_a, two_b = _questions(page)
+
+    served = _paper_children(
+        form, seed, {one_a.id: 2, one_b.id: 0, two_a.id: 1, two_b.id: 1}
+    )
+
+    assert str(two_a.id) in served
+    assert str(one_a.id) not in served
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("seed", range(10))
+def test_a_question_missing_from_the_served_counts_counts_as_never_served(
+    mock_site_context: object, seed: int
+) -> None:
+    form, page = _drawing_page_form(units=6, draw=3)
+    a, b, c, d, e, f = _questions(page)
+
+    served = _paper_children(form, seed, {a.id: 1, b.id: 1, c.id: 1})
+
+    assert set(served) == {str(d.id), str(e.id), str(f.id)}
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("served_counts", [None, {}])
+def test_a_draw_with_no_history_still_draws_every_unit_over_seeds(
+    mock_site_context: object, served_counts: dict[UUID, int] | None
+) -> None:
+    form, page = _drawing_page_form(units=5, draw=2)
+
+    papers = served_papers_over_seeds(
+        Form.objects.get(pk=form.pk), range(60), served_counts
+    )
+
+    drawn = {child for paper in papers for child in paper["pages"][0]["children"]}
+    assert drawn == {str(c.id) for c in page.children()}

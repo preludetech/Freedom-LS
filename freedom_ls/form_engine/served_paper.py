@@ -8,7 +8,7 @@ scored the same way however the form is edited afterwards.
 from __future__ import annotations
 
 import secrets
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from random import Random
 from uuid import UUID
 
@@ -67,31 +67,79 @@ def _served_options(
     )
 
 
-def _drawn_units[T](units: list[T], page: FormPage, seed: int) -> list[T]:
+def _unit_served_count(
+    unit: Sequence[FormChild], served_counts: Mapping[UUID, int]
+) -> int:
+    # The highest count among the unit's questions, so a group with one
+    # well-worn question is not drawn ahead of a group the learner has never had.
+    return max(
+        (
+            served_counts.get(child.id, 0)
+            for child in unit
+            if isinstance(child, FormQuestion)
+        ),
+        default=0,
+    )
+
+
+def _drawn_units(
+    units: list[list[FormChild]],
+    page: FormPage,
+    seed: int,
+    served_counts: Mapping[UUID, int],
+) -> list[list[FormChild]]:
     """The units a sitting is served from the page, in authored order.
 
-    The draw has its own generator, so turning a shuffle knob on or off, or
-    editing another page, leaves the drawn set unchanged for the same seed.
-    Sorting the picked indices keeps authored order; the page shuffle, when
-    it is on, reorders afterwards. A draw above the unit count serves every
-    unit rather than refusing the sitting.
+    Units the learner has been served least come first: every unit of the
+    lowest served count, then the next, while a whole level still fits. The
+    first level that does not fit is sampled at random for the remainder.
+
+    The draw has its own generator and reads only this page's units and their
+    counts, so turning a shuffle knob on or off, or editing another page,
+    leaves the drawn set unchanged for the same seed. Sorting the picked
+    indices keeps authored order; the page shuffle, when it is on, reorders
+    afterwards. A draw above the unit count serves every unit rather than
+    refusing the sitting.
     """
     if page.draw is None:
         return units
     rng = _scope_rng(seed, f"draw:{page.id}")
-    picked = sorted(rng.sample(range(len(units)), min(page.draw, len(units))))
-    return [units[index] for index in picked]
+    levels: dict[int, list[int]] = {}
+    for index, unit in enumerate(units):
+        levels.setdefault(_unit_served_count(unit, served_counts), []).append(index)
+    remaining = min(page.draw, len(units))
+    picked: list[int] = []
+    for unit_served_count in sorted(levels):
+        level = levels[unit_served_count]
+        if len(level) > remaining:
+            # Sampling a list of indices picks the same positions as sampling
+            # range(n), so a draw whose units all share one served count
+            # matches a plain sample of the page's units.
+            picked += rng.sample(level, remaining)
+            break
+        picked += level
+        remaining -= len(level)
+    return [units[index] for index in sorted(picked)]
 
 
-def _served_children(page: FormPage, form: Form, seed: int) -> list[FormChild]:
-    units = _drawn_units(shuffle_units(live_children(page)), page, seed)
+def _served_children(
+    page: FormPage, form: Form, seed: int, served_counts: Mapping[UUID, int]
+) -> list[FormChild]:
+    units = _drawn_units(shuffle_units(live_children(page)), page, seed, served_counts)
     if form.shuffle_questions:
         _scope_rng(seed, f"page:{page.id}").shuffle(units)
     return [child for unit in units for child in unit]
 
 
-def build_served_paper(form: Form) -> ServedPaper:
-    """The paper a sitting starting now is served, shuffled as the form's knobs say."""
+def build_served_paper(
+    form: Form, served_counts: Mapping[UUID, int] | None = None
+) -> ServedPaper:
+    """The paper a sitting starting now is served, shuffled as the form's knobs say.
+
+    `served_counts` maps a child id to how often the learner has been served
+    it; drawing pages prefer the least served. Without it the draw is random.
+    """
+    served_counts = served_counts or {}
     prefetch_related_objects([form], *SERVED_TREE_LOOKUPS)
     seed = new_seed()
     page_rows = served_pages(form)
@@ -101,7 +149,7 @@ def build_served_paper(form: Form) -> ServedPaper:
     options: dict[str, list[str]] = {}
     served_questions: list[FormQuestion] = []
     for page in page_rows:
-        children = _served_children(page, form, seed)
+        children = _served_children(page, form, seed, served_counts)
         pages.append({"id": str(page.id), "children": [str(c.id) for c in children]})
         for child in children:
             if isinstance(child, FormQuestion):

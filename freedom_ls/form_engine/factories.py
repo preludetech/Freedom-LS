@@ -1,7 +1,8 @@
 """Factories for form_engine models."""
 
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from unittest import mock
+from uuid import UUID
 
 import factory
 
@@ -181,7 +182,11 @@ def served_paper_of(
 SEED_SEARCH_LIMIT = 1000
 
 
-def seed_serving(form: Form, wanted: Callable[[ServedPaper], bool]) -> int:
+def seed_serving(
+    form: Form,
+    wanted: Callable[[ServedPaper], bool],
+    served_counts: Mapping[UUID, int] | None = None,
+) -> int:
     """The first seed whose served paper for `form` satisfies `wanted`.
 
     `random.shuffle` output is not stable across Python versions, so a test that
@@ -190,17 +195,19 @@ def seed_serving(form: Form, wanted: Callable[[ServedPaper], bool]) -> int:
     """
     for seed in range(SEED_SEARCH_LIMIT):
         with mock.patch.object(served_paper_module, "new_seed", return_value=seed):
-            if wanted(build_served_paper(form)):
+            if wanted(build_served_paper(form, served_counts)):
                 return seed
     raise AssertionError(
         f"no seed below {SEED_SEARCH_LIMIT} serves {form} the paper the test wants"
     )
 
 
-def served_papers_over_seeds(form: Form, seeds: range) -> list[ServedPaper]:
+def served_papers_over_seeds(
+    form: Form, seeds: range, served_counts: Mapping[UUID, int] | None = None
+) -> list[ServedPaper]:
     """The paper `form` serves for each seed, in seed order."""
     papers: list[ServedPaper] = []
     for seed in seeds:
         with mock.patch.object(served_paper_module, "new_seed", return_value=seed):
-            papers.append(build_served_paper(form))
+            papers.append(build_served_paper(form, served_counts))
     return papers
