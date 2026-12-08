@@ -1129,3 +1129,75 @@ def test_earlier_sittings_count_when_no_site_is_active() -> None:
     counts = served_counts_for(sitting)
 
     assert counts == {question.id: 1}
+
+
+PLAIN_SITTING_QUERIES = 7
+
+
+def _six_unit_drawing_form() -> tuple[Form, list[FormQuestion]]:
+    form, page = _drawing_page_form(units=6, draw=3)
+    return form, _questions(page)
+
+
+def _sit_with_seed(
+    monkeypatch: pytest.MonkeyPatch, sitting: FormProgress, seed: int
+) -> list[str]:
+    monkeypatch.setattr(served_paper_module, "new_seed", lambda: seed)
+    ensure_served_paper(sitting)
+    assert sitting.served_paper is not None
+    return list(sitting.served_paper["pages"][0]["children"])
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("seed", range(10))
+def test_a_resit_is_served_the_units_the_earlier_sitting_did_not_list(
+    mock_site_context: object, monkeypatch: pytest.MonkeyPatch, seed: int
+) -> None:
+    form, (a, b, c, d, e, f) = _six_unit_drawing_form()
+    page = a.form_page
+    user = UserFactory()
+    _earlier_sitting(user, form, [(page, [a, b, c])], page)
+
+    served = _sit_with_seed(monkeypatch, _new_sitting(user, form), seed)
+
+    assert served == [str(d.id), str(e.id), str(f.id)]
+
+
+@pytest.mark.django_db
+def test_a_sitting_with_no_user_draws_at_random_whatever_other_users_were_served(
+    mock_site_context: object, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    form, (a, b, c, *_rest) = _six_unit_drawing_form()
+    page = a.form_page
+    _earlier_sitting(UserFactory(), form, [(page, [a, b, c])], page)
+
+    papers = [
+        _sit_with_seed(monkeypatch, FormProgressFactory(user=None, form=form), seed)
+        for seed in range(60)
+    ]
+
+    assert {child for paper in papers for child in paper} == {
+        str(question.id) for question in page.children()
+    }
+
+
+@pytest.mark.django_db
+def test_a_quiz_with_no_drawing_page_runs_no_history_query(
+    mock_site_context: object, django_assert_num_queries: DjangoAssertNumQueries
+) -> None:
+    form, _ = _drawing_page_form(units=6, draw=None)
+    sitting = _new_sitting(UserFactory(), form)
+
+    with django_assert_num_queries(PLAIN_SITTING_QUERIES):
+        ensure_served_paper(sitting)
+
+
+@pytest.mark.django_db
+def test_a_quiz_with_a_drawing_page_runs_one_history_query_more(
+    mock_site_context: object, django_assert_num_queries: DjangoAssertNumQueries
+) -> None:
+    form, _ = _drawing_page_form(units=6, draw=3)
+    sitting = _new_sitting(UserFactory(), form)
+
+    with django_assert_num_queries(PLAIN_SITTING_QUERIES + 1):
+        ensure_served_paper(sitting)

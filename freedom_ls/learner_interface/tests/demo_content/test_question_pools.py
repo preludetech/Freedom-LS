@@ -20,7 +20,9 @@ from freedom_ls.content_engine.models import Course
 from freedom_ls.form_engine.conditions import ServedPage, ServedPaper
 from freedom_ls.form_engine.factories import seed_serving, served_papers_over_seeds
 from freedom_ls.form_engine.models import Form, FormProgress, FormQuestion
+from freedom_ls.learner_management.learner_actions import restart_course
 from freedom_ls.learner_management.tests.helpers import register_user_for_course
+from freedom_ls.learner_progress.tests.helpers import course_progress_record
 
 pytestmark = pytest.mark.fls_internal
 
@@ -205,3 +207,36 @@ def test_a_sitting_shows_the_drawn_count_and_no_question_outside_its_paper(
         len(unserved_text),
         [text for text in unserved_text if any(text in page for page in pages_seen)],
     ) == (True, False, POOL_TOTAL - DRAWN_PER_SITTING, [])
+
+
+@pytest.mark.django_db
+def test_a_second_sitting_on_the_same_seed_repeats_no_question(
+    pool_course: PoolCourse,
+    client: Client,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    first, second = (
+        _sit(client, pool_course, monkeypatch, FIRST_SEED)[0] for _ in range(2)
+    )
+    first_ids = _served_question_ids(cast("ServedPaper", first.served_paper))
+    second_ids = _served_question_ids(cast("ServedPaper", second.served_paper))
+
+    assert (first_ids & second_ids, len(first_ids | second_ids)) == (set(), POOL_TOTAL)
+
+
+@pytest.mark.django_db
+def test_history_carries_across_a_course_restart(
+    pool_course: PoolCourse,
+    client: Client,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    first = _sit(client, pool_course, monkeypatch, FIRST_SEED)[0]
+    learner = course_progress_record(pool_course.course, pool_course.user).learner
+    restart_course(
+        learner, pool_course.course, actor=UserFactory(), reason="Fresh start"
+    )
+    second = _sit(client, pool_course, monkeypatch, FIRST_SEED)[0]
+    first_ids = _served_question_ids(cast("ServedPaper", first.served_paper))
+    second_ids = _served_question_ids(cast("ServedPaper", second.served_paper))
+
+    assert first_ids & second_ids == set()

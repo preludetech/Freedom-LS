@@ -17,7 +17,7 @@ from uuid import UUID
 from django.db.models import prefetch_related_objects
 
 from .conditions import SERVED_TREE_LOOKUPS, FormChild, ServedPage, ServedPaper
-from .live_tree import live_children, live_options, served_pages
+from .live_tree import live_children, live_options, live_pages, served_pages
 from .models import (
     Form,
     FormPage,
@@ -236,13 +236,19 @@ def ensure_served_paper(form_progress: FormProgress) -> None:
         or form_progress.form.strategy != FormStrategy.QUIZ
     ):
         return
+    form = form_progress.form
+    # Prefetch before looking for a drawing page: reading the pages first
+    # would cost every quiz sitting a query of its own.
+    prefetch_related_objects([form], *SERVED_TREE_LOOKUPS)
+    draws = any(page.draw is not None for page in live_pages(form))
+    served_counts = served_counts_for(form_progress) if draws else None
     # Conditional on the column still being null, then re-read: two requests
     # racing on a sitting's first page both end up holding the first writer's paper.
     # _base_manager, because the housekeeping sweep completes sittings with no request
     # site to filter by.
     FormProgress._base_manager.filter(
         pk=form_progress.pk, served_paper__isnull=True
-    ).update(served_paper=build_served_paper(form_progress.form))
+    ).update(served_paper=build_served_paper(form, served_counts))
     form_progress.served_paper = FormProgress._base_manager.values_list(
         "served_paper", flat=True
     ).get(pk=form_progress.pk)
