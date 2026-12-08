@@ -226,6 +226,16 @@ def test_the_extra_attempts_panel_shows_after_a_give_at_every_viewport(
 
     expect(panel).to_have_count(1)
     expect(panel).to_contain_text("Power cut during the second attempt.")
+    # The refresh that adds the panel leaves Quiz results collapsed, as a
+    # fresh load does: it used to show the attempt rows under a closed chevron.
+    quiz_results = page.locator("section[data-panel='quizzes']")
+    toggle = quiz_results.get_by_role("button", name="Safety quiz", exact=True).locator(
+        "visible=true"
+    )
+    expect(toggle).to_have_attribute("aria-expanded", "false")
+    expect(quiz_results.get_by_text("Attempt 1").locator("visible=true")).to_have_count(
+        0
+    )
     for viewport in QA_VIEWPORTS:
         page.set_viewport_size(viewport)
         expect(panel).to_be_visible()

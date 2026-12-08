@@ -79,8 +79,13 @@
                 src="https://cdn.jsdelivr.net/npm/@alpinejs/csp@3.15.8/dist/cdn.min.js"></script>
         <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
 
+        {% comment %}
+            attributesToSettle leaves out "style": a swapped element that keeps
+            its id would otherwise lose the inline display:none Alpine's x-show
+            put on it, so collapsed table rows reappear under a closed chevron.
+        {% endcomment %}
         <meta name="htmx-config"
-              content='{"historyCacheSize": 0, "historyRestoreAsHxRequest": false}' />
+              content='{"historyCacheSize": 0, "historyRestoreAsHxRequest": false, "attributesToSettle": ["class", "width", "height"]}' />
 
         {% block tailwind_css %}
             <link rel="stylesheet"
