@@ -29,7 +29,7 @@ source_files:
   - freedom_ls/form_engine/config.py
   - freedom_ls/form_engine/models.py
   - freedom_ls/learner_progress/attempts.py
-captured: 2fded642a
+captured: 8471334fd
 ---
 
 # How to sign a quiz declaration
@@ -57,13 +57,7 @@ use wording of their own. Others use your site's standard wording.
 
 ## Steps
 
-1. On the **Dashboard** page, under **In progress**, select your course card. Selecting anywhere
-   on the card opens the course where you left off. **Details** opens the course overview
-   instead.
-
-   ![Dashboard with the quiz declaration course card outlined under In progress, showing Next up: Quiz with its own declaration.](../images/learner-sign-a-quiz-declaration-01.png)
-
-   *As Learner: the course card shows the quiz as your next item.*
+1. Open your course at its course page (see [How to open a course](open-a-course.md)).
 
 2. On the quiz page, select **Start Form**.
 
