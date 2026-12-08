@@ -136,6 +136,14 @@ def _describe_extended(entry: AuditLogEntry) -> str:
     return f"{target} +{days_text(days)}"
 
 
+def _describe_extra_attempts_given(entry: AuditLogEntry) -> str:
+    """How many extra attempts were given, at which quiz."""
+    details = entry.details
+    count = int(str(details.get("count", 0)))
+    noun = "extra attempt" if count == 1 else "extra attempts"
+    return f"{count} {noun} at {details.get('quiz_title', '')}"
+
+
 def _describe_move(entry: AuditLogEntry) -> str:
     return f"From {entry.details.get('source', '')} to {entry.details.get('destination', '')}"
 
@@ -266,6 +274,12 @@ FLS_AUDIT_ACTIONS: tuple[AuditAction, ...] = (
         "deadline.extended",
         "Deadline extended",
         _describe_extended,
+        group="Course progress",
+    ),
+    AuditAction(
+        "extra_attempts.given",
+        "Extra quiz attempts given",
+        _describe_extra_attempts_given,
         group="Course progress",
     ),
     AuditAction("cohort.created", "Cohort created", group="Cohorts"),

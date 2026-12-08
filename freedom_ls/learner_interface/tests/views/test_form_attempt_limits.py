@@ -32,8 +32,14 @@ from freedom_ls.form_engine.models import (
     FormProgress,
     FormStrategy,
 )
-from freedom_ls.learner_interface.tests.helpers import course_with_form, form_attempt
+from freedom_ls.learner_interface.tests.helpers import (
+    collection_item_for,
+    course_with_form,
+    form_attempt,
+)
 from freedom_ls.learner_management.tests.helpers import register_user_for_course
+from freedom_ls.learner_progress.attempts import start_attempt
+from freedom_ls.learner_progress.factories import ExtraAttemptEntryFactory
 from freedom_ls.learner_progress.models import CourseFormAttempt
 from freedom_ls.learner_progress.tests.helpers import course_progress_record
 
@@ -521,3 +527,74 @@ def test_the_results_page_of_a_quiz_without_the_keys_renders_nothing_from_the_at
     assert testids.isdisjoint(
         {"attempt-count", "attempt-no-attempts-left", "attempt-wait-reason"}
     )
+
+
+def _give_one(course: Course, form: Form, user: User) -> None:
+    ExtraAttemptEntryFactory(
+        course_progress=course_progress_record(course, user),
+        collection_item=collection_item_for(course, form),
+        count=1,
+    )
+
+
+def _attempt_count_text(response: HttpResponse) -> str:
+    tree = lxml.html.fromstring(response.content)
+    (count,) = tree.xpath("//*[@data-testid='attempt-count']")
+    return " ".join(count.text_content().split())
+
+
+@pytest.mark.django_db
+def test_a_learner_given_an_extra_attempt_at_the_cap_passes_the_start_gate_and_starts(
+    capped_course: tuple[Course, Form, User], client: Client
+) -> None:
+    course, form, user = capped_course
+    _use_up_sittings(course, user, form, MAX_ATTEMPTS)
+    _give_one(course, form, user)
+
+    response = client.get(
+        reverse("learner_interface:form_start", kwargs=_kwargs(course))
+    )
+
+    assert _location(response) != _start_page_url(course)
+    assert FormProgress.objects.filter(completed_time__isnull=True).count() == 1
+
+
+@pytest.mark.django_db
+def test_start_attempt_creates_a_sitting_for_a_learner_given_an_extra_attempt(
+    capped_course: tuple[Course, Form, User],
+) -> None:
+    course, form, user = capped_course
+    _use_up_sittings(course, user, form, MAX_ATTEMPTS)
+    _give_one(course, form, user)
+    record = course_progress_record(course, user)
+
+    sitting = start_attempt(record, collection_item_for(course, form), disturbance=None)
+
+    assert sitting.completed_time is None
+
+
+@pytest.mark.django_db
+def test_the_start_page_reads_the_raised_allowance_after_an_extra_attempt(
+    capped_course: tuple[Course, Form, User], client: Client
+) -> None:
+    course, form, user = capped_course
+    _use_up_sittings(course, user, form, MAX_ATTEMPTS)
+    _give_one(course, form, user)
+
+    response = client.get(_start_page_url(course))
+
+    assert _attempt_count_text(response) == "Attempts: 2 of 3 used, 1 left."
+    assert "try-again-button" in _testids(response)
+
+
+@pytest.mark.django_db
+def test_the_results_page_reads_the_raised_allowance_after_an_extra_attempt(
+    capped_course: tuple[Course, Form, User], client: Client
+) -> None:
+    course, form, user = capped_course
+    _use_up_sittings(course, user, form, MAX_ATTEMPTS)
+    _give_one(course, form, user)
+
+    response = client.get(_results_url(course))
+
+    assert _attempt_count_text(response) == "Attempts: 2 of 3 used, 1 left."

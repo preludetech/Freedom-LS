@@ -9,8 +9,10 @@ from freedom_ls.form_engine.factories import FormFactory
 from freedom_ls.learner_progress.factories import (
     CourseFormAttemptFactory,
     CourseProgressFactory,
+    ExtraAttemptEntryFactory,
     TopicProgressFactory,
 )
+from freedom_ls.learner_progress.models import ExtraAttemptEntry
 from freedom_ls.site_aware_models.models import _thread_locals
 
 
@@ -86,3 +88,15 @@ def test_topic_progress_factory_forwards_site_to_default_collection_item(
 
     assert topic_progress.collection_item is not None
     assert topic_progress.collection_item.site == site
+
+
+@pytest.mark.django_db
+def test_extra_attempt_entry_factory_places_the_form_in_the_records_course(
+    mock_site_context: Site,
+) -> None:
+    entry = ExtraAttemptEntryFactory()
+
+    assert (entry.collection_item.collection_id, entry.kind) == (
+        entry.course_progress.course_id,
+        ExtraAttemptEntry.Kind.GIVEN,
+    )

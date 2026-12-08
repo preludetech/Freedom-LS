@@ -81,7 +81,7 @@ from freedom_ls.learner_management.capabilities import (
 from freedom_ls.learner_management.models import Learner
 from freedom_ls.learner_management.queries import learners_visible_to
 from freedom_ls.learner_progress.attempt_numbers import attempt_number_of
-from freedom_ls.learner_progress.attempts import attempt_decision
+from freedom_ls.learner_progress.attempts import AttemptDecision, attempt_decision
 from freedom_ls.learner_progress.models import CourseFormAttempt, CourseProgress
 from freedom_ls.learner_progress.queries import (
     LearnerRegistrationProgress,
@@ -257,6 +257,34 @@ def verdict_text(passed: bool | None, pass_percentage: int | None) -> str:
     return "Passed" if passed else "Failed"
 
 
+_DECISION_CACHE_ATTR = "_current_attempt_decision_cache"
+
+
+def current_attempt_decision(sitting: FormProgress) -> AttemptDecision | None:
+    """The learner's attempt decision now at the placement `sitting` was sat at.
+
+    None when the quiz does not limit attempts, when the placement was removed
+    (there is nothing to judge), or when a restart closed the run (no further
+    sitting can follow). Cached on the sitting, so the standing row and the
+    give action of one request share one decision."""
+    if _DECISION_CACHE_ATTR in sitting.__dict__:
+        return cast("AttemptDecision | None", sitting.__dict__[_DECISION_CACHE_ATTR])
+    decision: AttemptDecision | None = None
+    if sitting.form.is_attempt_limited():
+        facts = quiz_attempt_facts(sitting)
+        if facts.collection_item is not None and not is_earlier_run(
+            facts.course_progress
+        ):
+            decision = attempt_decision(
+                facts.course_progress,
+                facts.collection_item,
+                sitting.form,
+                timezone.now(),
+            )
+    sitting.__dict__[_DECISION_CACHE_ATTR] = decision
+    return decision
+
+
 class QuizAttemptSummaryPanel(InstanceDetailsPanel):
     """When the sitting started and finished, why it finished, the time limit it
     ran under, and the pass mark it is judged against today. For an attempt-limited
@@ -266,6 +294,14 @@ class QuizAttemptSummaryPanel(InstanceDetailsPanel):
 
     model = FormProgress
     title = "Summary"
+
+    def get_actions(self) -> list[PanelAction]:
+        # Imported here because the action module reads this one's helpers.
+        from freedom_ls.educator_interface.panels.learner.extra_attempts_actions import (
+            GiveExtraAttemptsFromReview,
+        )
+
+        return [GiveExtraAttemptsFromReview()]
 
     def get_rows(self) -> list[dict[str, object]]:
         sitting = cast(FormProgress, self.instance)
@@ -311,16 +347,9 @@ class QuizAttemptSummaryPanel(InstanceDetailsPanel):
     def _attempt_status_rows(self, sitting: FormProgress) -> list[dict[str, object]]:
         """The learner's standing at this quiz now, not as of this sitting: an
         educator opening attempt 1 is asking whether the learner can sit again."""
-        if not sitting.form.is_attempt_limited():
+        decision = current_attempt_decision(sitting)
+        if decision is None:
             return []
-        facts = quiz_attempt_facts(sitting)
-        # A sitting whose placement was removed has no placement to judge, and
-        # one on a run a restart closed can never be followed by another.
-        if facts.collection_item is None or is_earlier_run(facts.course_progress):
-            return []
-        decision = attempt_decision(
-            facts.course_progress, facts.collection_item, sitting.form, timezone.now()
-        )
         lines = attempt_status_lines(decision, decision.used)
         rows = [
             self.detail_row("Attempts (current standing)", attempt_status_text(lines))

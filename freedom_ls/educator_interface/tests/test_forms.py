@@ -18,6 +18,7 @@ from freedom_ls.educator_interface.forms import (
     CohortForm,
     CohortSetForm,
     EducatorReasonForm,
+    ExtraAttemptsReasonForm,
     LearnerNameForm,
     LearnerPickerForm,
     SingleLearnerPickerForm,
@@ -303,6 +304,45 @@ def test_the_educator_reason_form_shows_the_history_help_text() -> None:
 
     assert field.label == "Reason (optional)"
     assert field.help_text == "Only staff can see this. It is shown in the history."
+
+
+BOUND = "Give between 1 and 5 extra attempts."
+
+
+def _extra_attempts_form(data: dict[str, str] | None) -> ExtraAttemptsReasonForm:
+    return ExtraAttemptsReasonForm(
+        data, required=True, max_count=5, initial_count=1, bound_message=BOUND
+    )
+
+
+def test_the_extra_attempts_form_lists_the_number_above_the_reason() -> None:
+    assert list(_extra_attempts_form(None).fields) == ["count", "reason"]
+
+
+def test_the_extra_attempts_form_starts_at_the_initial_count() -> None:
+    assert _extra_attempts_form(None).fields["count"].initial == 1
+
+
+def test_the_extra_attempts_form_accepts_a_count_within_bounds_and_a_reason() -> None:
+    form = _extra_attempts_form({"count": "5", "reason": "Power cut"})
+
+    assert form.is_valid()
+    assert form.cleaned_data["count"] == 5
+
+
+@pytest.mark.parametrize("count", ["0", "6", "", "two"])
+def test_the_extra_attempts_form_words_every_count_error_as_the_bound(
+    count: str,
+) -> None:
+    form = _extra_attempts_form({"count": count, "reason": "Power cut"})
+
+    assert form.errors["count"] == [BOUND]
+
+
+def test_the_extra_attempts_form_requires_the_reason() -> None:
+    form = _extra_attempts_form({"count": "1", "reason": " "})
+
+    assert "reason" in form.errors
 
 
 @pytest.mark.django_db

@@ -1,4 +1,4 @@
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from typing import cast
 
 from panel_framework.forms import ReasonForm
@@ -403,3 +403,31 @@ class EducatorReasonForm(ReasonForm):
     reason_help_text = "Only staff can see this. It is shown in the history."
     # The audit log's own limit, so a reason the dialog accepts always fits.
     reason_max_length = AUDIT_REASON_LENGTH
+
+
+class ExtraAttemptsReasonForm(EducatorReasonForm):
+    """The reason dialog plus how many extra attempts the change covers."""
+
+    def __init__(
+        self,
+        data: Mapping[str, str] | None = None,
+        *,
+        required: bool = False,
+        choices: Sequence[tuple[str, str]] = (),
+        max_count: int,
+        initial_count: int,
+        bound_message: str,
+    ) -> None:
+        super().__init__(data, required=required, choices=choices)
+        self.fields["count"] = forms.IntegerField(
+            label="Extra attempts",
+            min_value=1,
+            max_value=max_count,
+            initial=initial_count,
+            # One message for every way a count can be wrong, so the field
+            # says what range is allowed rather than quoting the value typed.
+            error_messages=dict.fromkeys(
+                ("required", "invalid", "min_value", "max_value"), bound_message
+            ),
+        )
+        self.order_fields(["count", "reason"])

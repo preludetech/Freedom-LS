@@ -16,11 +16,13 @@ apart, and it cannot tell a course attempt from a standalone one.
 from __future__ import annotations
 
 import math
-from collections.abc import Sequence
+from collections import defaultdict
+from collections.abc import Collection, Sequence
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 from enum import StrEnum
 from typing import cast
+from uuid import UUID
 
 from django.db import transaction
 from django.db.models import QuerySet
@@ -31,7 +33,11 @@ from freedom_ls.form_engine.enums import DisturbanceKind
 from freedom_ls.form_engine.models import Form, FormDeclaration, FormProgress
 from freedom_ls.form_engine.queries import quiz_verdict
 from freedom_ls.learner_progress.disturbance import DisturbanceRule, away_at
-from freedom_ls.learner_progress.models import CourseFormAttempt, CourseProgress
+from freedom_ls.learner_progress.models import (
+    CourseFormAttempt,
+    CourseProgress,
+    ExtraAttemptEntry,
+)
 from freedom_ls.learner_progress.queries import require_current_run
 
 # A sitting opened this recently is reused by a second start rather than finalised:
@@ -89,6 +95,18 @@ def _open_sitting_unless_expired(
         ):
             return None
     return sitting
+
+
+def complete_expired_open_sitting(
+    course_progress: CourseProgress,
+    collection_item: ContentCollectionItem,
+) -> None:
+    """Complete the open sitting at this placement if its time has run out, so
+    a count taken next is the one the learner sees. Call it under the course
+    progress lock."""
+    _open_sitting_unless_expired(
+        course_progress, collection_item, disturbance=None, spared_before=None
+    )
 
 
 def latest_attempt(
@@ -256,6 +274,71 @@ class AttemptDecision:
     refusal: AttemptRefusal | None = None
 
 
+@dataclass(frozen=True)
+class ExtraAttempts:
+    """Extra attempts at one placement in one run: given minus revoked."""
+
+    count: int = 0
+    waives_wait_after: frozenset[int] = frozenset()
+
+
+NO_EXTRA_ATTEMPTS = ExtraAttempts()
+
+
+def extra_attempts_from(
+    extra_attempts_entries: Sequence[ExtraAttemptEntry],
+) -> ExtraAttempts:
+    """The extra attempts one placement's rows in one run add up to. Runs no query."""
+    net = sum(
+        row.count if row.kind == ExtraAttemptEntry.Kind.GIVEN else -row.count
+        for row in extra_attempts_entries
+    )
+    return ExtraAttempts(
+        count=max(net, 0),
+        waives_wait_after=frozenset(
+            row.waives_wait_after
+            for row in extra_attempts_entries
+            if row.waives_wait_after is not None
+        ),
+    )
+
+
+def load_extra_attempts_for(
+    course_progress_ids: Collection[UUID],
+) -> dict[UUID, dict[UUID, ExtraAttempts]]:
+    """Extra attempts per placement, per run, in one query."""
+    # The base manager: a report gathers with no request in scope, and the run
+    # ids already pin the site. A row whose placement was removed has no
+    # placement to count at, so it is left out.
+    rows = ExtraAttemptEntry._base_manager.filter(
+        course_progress_id__in=course_progress_ids, collection_item__isnull=False
+    )
+    grouped: defaultdict[UUID, defaultdict[UUID, list[ExtraAttemptEntry]]] = (
+        defaultdict(lambda: defaultdict(list))
+    )
+    for row in rows:
+        grouped[row.course_progress_id][cast("UUID", row.collection_item_id)].append(
+            row
+        )
+    return {
+        run_id: {
+            placement_id: extra_attempts_from(entries)
+            for placement_id, entries in placements.items()
+        }
+        for run_id, placements in grouped.items()
+    }
+
+
+def load_extra_attempts(
+    course_progress: CourseProgress, collection_item: ContentCollectionItem
+) -> ExtraAttempts:
+    """The extra attempts at this placement in this run, in one query."""
+    by_placement = load_extra_attempts_for([course_progress.pk]).get(
+        course_progress.pk, {}
+    )
+    return by_placement.get(collection_item.pk, ExtraAttempts())
+
+
 class AttemptRefused(Exception):  # noqa: N818
     """A start was refused under the lock. Carries the decision that refused it."""
 
@@ -278,7 +361,10 @@ def _wait_ends(form: Form, sittings: Sequence[FormProgress]) -> datetime | None:
 
 
 def decide_attempt(
-    form: Form, sittings: Sequence[FormProgress], now: datetime
+    form: Form,
+    sittings: Sequence[FormProgress],
+    now: datetime,
+    extra: ExtraAttempts = NO_EXTRA_ATTEMPTS,
 ) -> AttemptDecision:
     """The one place the attempt limit is decided, over sittings already loaded.
 
@@ -286,11 +372,15 @@ def decide_attempt(
     progress record, newest first by `completed_time`. Runs no query, so a
     report holding a page of learners' sittings can ask per learner. `now` is
     passed in so the caller under the lock and the page that explains the
-    refusal can be tested against a fixed instant."""
+    refusal can be tested against a fixed instant.
+
+    `extra` raises the cap of a form that has one; a form with only a wait has
+    no cap to raise, so it is ignored there."""
     used = len(sittings)
     if not form.is_attempt_limited():
         return AttemptDecision(used=used, max_attempts=0, left=None)
-    left = max(form.max_attempts - used, 0) if form.max_attempts else None
+    allowance = form.max_attempts + extra.count if form.max_attempts else 0
+    left = max(allowance - used, 0) if form.max_attempts else None
     # A pass is checked first: passing as the last allowed sitting reads as
     # passed, not as out of attempts.
     latest_verdict = quiz_verdict(form, sittings[0]) if sittings else None
@@ -309,7 +399,7 @@ def decide_attempt(
     remaining_seconds = math.ceil((opens_at - now).total_seconds()) if opens_at else 0
     return AttemptDecision(
         used=used,
-        max_attempts=form.max_attempts,
+        max_attempts=allowance,
         left=left,
         opens_at=opens_at,
         remaining_seconds=remaining_seconds,
@@ -325,7 +415,10 @@ def attempt_decision(
 ) -> AttemptDecision:
     """`decide_attempt` for the sittings this record holds at this placement."""
     return decide_attempt(
-        form, list(completed_attempts(course_progress, collection_item)), now
+        form,
+        list(completed_attempts(course_progress, collection_item)),
+        now,
+        load_extra_attempts(course_progress, collection_item),
     )
 
 

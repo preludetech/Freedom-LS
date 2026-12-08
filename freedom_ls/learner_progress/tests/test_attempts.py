@@ -55,12 +55,15 @@ from freedom_ls.learner_progress.attempts import (
     START_REUSE_WINDOW,
     AttemptRefusal,
     AttemptRefused,
+    ExtraAttempts,
     attempt_decision,
     close_left_signed_sitting,
     decide_attempt,
+    extra_attempts_from,
     finalise_stale_incomplete,
     get_open_course_form_attempt,
     get_or_create_incomplete,
+    load_extra_attempts,
     sittings_at_placement,
     start_attempt,
 )
@@ -68,12 +71,14 @@ from freedom_ls.learner_progress.disturbance import DisturbanceRule
 from freedom_ls.learner_progress.factories import (
     CourseFormAttemptFactory,
     CourseProgressFactory,
+    ExtraAttemptEntryFactory,
     TopicProgressFactory,
 )
 from freedom_ls.learner_progress.mark_moderation import moderate_mark
 from freedom_ls.learner_progress.models import (
     CourseFormAttempt,
     CourseProgress,
+    ExtraAttemptEntry,
     TopicProgress,
 )
 from freedom_ls.learner_progress.queries import EarlierRunError
@@ -1604,3 +1609,128 @@ def test_a_mark_moderation_on_an_older_sitting_changes_the_wait_tier(
 
     after = attempt_decision(record, collection_item, form, DECIDED_AT)
     assert after.opens_at == last_completed + timedelta(minutes=WAITS[0])
+
+
+# Extra attempts: sittings a placement allows beyond the form's cap.
+
+
+def _entry(kind: ExtraAttemptEntry.Kind, count: int) -> ExtraAttemptEntry:
+    return ExtraAttemptEntry(kind=kind, count=count)
+
+
+def test_extra_attempts_are_the_given_total_minus_the_revoked() -> None:
+    entries = [
+        _entry(ExtraAttemptEntry.Kind.GIVEN, 3),
+        _entry(ExtraAttemptEntry.Kind.REVOKED, 1),
+        _entry(ExtraAttemptEntry.Kind.GIVEN, 2),
+    ]
+
+    assert extra_attempts_from(entries).count == 4
+
+
+def test_extra_attempts_never_fall_below_zero() -> None:
+    entries = [_entry(ExtraAttemptEntry.Kind.REVOKED, 2)]
+
+    assert extra_attempts_from(entries).count == 0
+
+
+def test_extra_attempts_collect_every_wait_waiver() -> None:
+    entries = [
+        ExtraAttemptEntry(
+            kind=ExtraAttemptEntry.Kind.GIVEN, count=1, waives_wait_after=2
+        ),
+        ExtraAttemptEntry(kind=ExtraAttemptEntry.Kind.GIVEN, count=1),
+        ExtraAttemptEntry(
+            kind=ExtraAttemptEntry.Kind.GIVEN, count=1, waives_wait_after=3
+        ),
+    ]
+
+    assert extra_attempts_from(entries).waives_wait_after == frozenset({2, 3})
+
+
+@pytest.mark.django_db
+def test_load_extra_attempts_reads_one_placement_in_one_query(
+    capped_placement: CappedPlacement, django_assert_num_queries: DjangoAssertNumQueries
+) -> None:
+    record, collection_item, _form, _question, _right = capped_placement
+    ExtraAttemptEntryFactory(
+        course_progress=record, collection_item=collection_item, count=2
+    )
+    ExtraAttemptEntryFactory(course_progress=record, count=4)
+
+    with django_assert_num_queries(1):
+        extra = load_extra_attempts(record, collection_item)
+
+    assert extra.count == 2
+
+
+@pytest.mark.django_db
+def test_extra_attempts_clear_no_attempts_left_and_raise_the_allowance(
+    capped_placement: CappedPlacement, sit_quiz: SitQuiz
+) -> None:
+    record, collection_item, form, question, _right = capped_placement
+    wrong = question.options.get(correct=False)
+    for _ in range(2):
+        sit_quiz(record, form, question, wrong)
+    ExtraAttemptEntryFactory(
+        course_progress=record, collection_item=collection_item, count=1
+    )
+
+    decision = attempt_decision(record, collection_item, form, DECIDED_AT)
+
+    assert (decision.used, decision.max_attempts, decision.left, decision.refusal) == (
+        2,
+        3,
+        1,
+        None,
+    )
+
+
+@pytest.mark.django_db
+def test_a_revoke_back_to_zero_restores_no_attempts_left(
+    capped_placement: CappedPlacement, sit_quiz: SitQuiz
+) -> None:
+    record, collection_item, form, question, _right = capped_placement
+    wrong = question.options.get(correct=False)
+    for _ in range(2):
+        sit_quiz(record, form, question, wrong)
+    for kind in (ExtraAttemptEntry.Kind.GIVEN, ExtraAttemptEntry.Kind.REVOKED):
+        ExtraAttemptEntryFactory(
+            course_progress=record, collection_item=collection_item, kind=kind
+        )
+
+    decision = attempt_decision(record, collection_item, form, DECIDED_AT)
+
+    assert decision.refusal is AttemptRefusal.NO_ATTEMPTS_LEFT
+
+
+@pytest.mark.django_db
+def test_extra_attempts_are_ignored_when_the_form_has_no_cap(
+    course_with_scored_quiz: Callable[..., ScoredQuiz],
+) -> None:
+    _course, form, _question, _right, _wrong = course_with_scored_quiz()
+
+    decision = decide_attempt(form, [], DECIDED_AT, ExtraAttempts(count=3))
+
+    assert (decision.max_attempts, decision.left) == (0, None)
+
+
+@pytest.mark.django_db
+def test_deciding_with_extra_attempts_runs_no_query(
+    capped_placement: CappedPlacement,
+    django_assert_num_queries: DjangoAssertNumQueries,
+) -> None:
+    _record, _collection_item, form, _question, _right = capped_placement
+
+    with django_assert_num_queries(0):
+        decide_attempt(form, [], DECIDED_AT, ExtraAttempts(count=2))
+
+
+@pytest.mark.django_db
+def test_the_decision_over_the_record_costs_one_query_more_for_extra_attempts(
+    capped_placement: CappedPlacement, django_assert_num_queries: DjangoAssertNumQueries
+) -> None:
+    record, collection_item, form, _question, _right = capped_placement
+
+    with django_assert_num_queries(2):
+        attempt_decision(record, collection_item, form, DECIDED_AT)

@@ -39,6 +39,7 @@ from freedom_ls.learner_progress.factories import (
     AutoExitFactory,
     CourseFormAttemptFactory,
     CourseProgressFactory,
+    ExtraAttemptEntryFactory,
     LastInteractionFactory,
     TopicProgressFactory,
 )
@@ -825,3 +826,27 @@ def test_deleting_the_course_progress_removes_its_auto_exits(
     auto_exit.course_progress.delete()
 
     assert not AutoExit.unscoped.filter(pk=auto_exit.pk).exists()
+
+
+@pytest.mark.django_db
+def test_deleting_the_actor_keeps_the_extra_attempts_entry_and_its_label(
+    mock_site_context: Site,
+) -> None:
+    entry = ExtraAttemptEntryFactory(actor_label="Thandi Nkosi")
+
+    entry.actor.delete()
+    entry.refresh_from_db()
+
+    assert (entry.actor, entry.actor_label) == (None, "Thandi Nkosi")
+
+
+@pytest.mark.django_db
+def test_removing_the_placement_keeps_the_extra_attempts_entry_without_one(
+    mock_site_context: Site,
+) -> None:
+    entry = ExtraAttemptEntryFactory()
+
+    entry.collection_item.delete()
+    entry.refresh_from_db()
+
+    assert entry.collection_item is None

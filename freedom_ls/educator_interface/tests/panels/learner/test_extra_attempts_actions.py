@@ -1,0 +1,381 @@
+"""The give-extra-attempts action: educator_interface/panels/learner/extra_attempts_actions.py."""
+
+from __future__ import annotations
+
+import json
+from collections.abc import Callable
+from dataclasses import dataclass
+from typing import TYPE_CHECKING, cast
+
+import lxml.html
+import pytest
+
+from django.test import Client
+from django.utils import timezone
+
+from freedom_ls.accounts.factories import UserFactory
+from freedom_ls.accounts.models import User
+from freedom_ls.audit_log.models import AuditLogEntry
+from freedom_ls.content_engine.factories import (
+    ContentCollectionItemFactory,
+    CourseFactory,
+)
+from freedom_ls.content_engine.models import ContentCollectionItem
+from freedom_ls.educator_interface.events import EXTRA_ATTEMPTS_CHANGED
+from freedom_ls.educator_interface.tests.helpers import (
+    _get_document,
+    _grant,
+    _history_rows,
+    _interface_url,
+    organisation_admin_viewer,
+)
+from freedom_ls.form_engine.models import Form, FormProgress
+from freedom_ls.learner_management.factories import LearnerFactory
+from freedom_ls.learner_management.learner_actions import restart_course
+from freedom_ls.learner_progress.factories import CourseProgressFactory
+from freedom_ls.learner_progress.models import CourseProgress, ExtraAttemptEntry
+from freedom_ls.organisations.factories import OrganisationFactory
+from freedom_ls.organisations.models import Organisation
+from freedom_ls.reports.tests.helpers import form_progress, quiz_form
+
+if TYPE_CHECKING:
+    from django.test.client import _MonkeyPatchedWSGIResponse
+
+pytestmark = [pytest.mark.django_db, pytest.mark.usefixtures("mock_site_context")]
+
+MAX_ATTEMPTS = 2
+
+
+@dataclass
+class Review:
+    """The review page of the latest sitting of a quiz that allows two."""
+
+    organisation: Organisation
+    record: CourseProgress
+    sitting: FormProgress
+    form: Form
+
+    @property
+    def url(self) -> str:
+        return _interface_url(
+            self.organisation.slug,
+            f"quiz-attempts/{self.sitting.pk}/__panels/summary/__actions/give_extra_attempts",
+        )
+
+    @property
+    def page_url(self) -> str:
+        return _interface_url(
+            self.organisation.slug, f"quiz-attempts/{self.sitting.pk}"
+        )
+
+    def open(self, client: Client) -> _MonkeyPatchedWSGIResponse:
+        return client.get(self.url, HTTP_HX_REQUEST="true")
+
+    def post(self, client: Client, **fields: str) -> _MonkeyPatchedWSGIResponse:
+        data = {"course_progress": str(self.record.pk), "count": "1", **fields}
+        return client.post(self.url, data, HTTP_HX_REQUEST="true")
+
+
+def _review(
+    *,
+    sittings: int = MAX_ATTEMPTS,
+    learner_user: User | None = None,
+    scores: dict[str, int] | None = None,
+) -> Review:
+    organisation = OrganisationFactory()
+    learner = (
+        LearnerFactory(organisation=organisation, user=learner_user)
+        if learner_user
+        else LearnerFactory(organisation=organisation)
+    )
+    record = CourseProgressFactory(learner=learner, course=CourseFactory())
+    form = quiz_form("Safety quiz", 50)
+    ContentCollectionItemFactory(
+        collection_object=record.course, child_object=form, order=0
+    )
+    Form.objects.filter(pk=form.pk).update(max_attempts=MAX_ATTEMPTS)
+    form.refresh_from_db()
+    made = [
+        form_progress(
+            record,
+            form,
+            completed_time=timezone.now(),
+            scores=scores or {"score": 0, "max_score": 4},
+        )
+        for _ in range(sittings)
+    ]
+    return Review(organisation, record, made[-1], form)
+
+
+def _admin(review: Review) -> Client:
+    client = Client()
+    client.force_login(organisation_admin_viewer(review.organisation))
+    return client
+
+
+def _page(client: Client, review: Review) -> lxml.html.HtmlElement:
+    return _get_document(client, review.page_url)
+
+
+def _triggers(document: lxml.html.HtmlElement) -> list[str]:
+    return [str(url) for url in document.xpath("//@hx-get")]
+
+
+def _gives(document: lxml.html.HtmlElement) -> list[str]:
+    return [url for url in _triggers(document) if url.endswith("give_extra_attempts")]
+
+
+def test_the_summary_panel_offers_the_action_for_a_learner_out_of_attempts() -> None:
+    review = _review()
+
+    document = _page(_admin(review), review)
+
+    assert _gives(document) == [review.url]
+
+
+def test_a_learner_who_has_passed_is_not_offered_the_action() -> None:
+    review = _review(sittings=1, scores={"score": 4, "max_score": 4})
+
+    document = _page(_admin(review), review)
+
+    assert _gives(document) == []
+
+
+def test_a_quiz_with_no_cap_is_not_offered_the_action() -> None:
+    review = _review()
+    Form.objects.filter(pk=review.form.pk).update(max_attempts=0)
+
+    document = _page(_admin(review), review)
+
+    assert _gives(document) == []
+
+
+def test_a_viewer_is_not_offered_the_action_on_their_own_run() -> None:
+    admin = organisation_admin_viewer(OrganisationFactory())
+    review = _review(learner_user=admin)
+    admin_client = Client()
+    _grant(admin, "organisation_admin", review.organisation)
+    admin_client.force_login(admin)
+
+    document = _page(admin_client, review)
+
+    assert _gives(document) == []
+
+
+def test_a_run_a_restart_closed_is_not_offered_the_action() -> None:
+    review = _review()
+    restart_course(
+        review.record.learner,
+        review.record.course,
+        actor=organisation_admin_viewer(review.organisation),
+        reason="Retake",
+    )
+
+    document = _page(_admin(review), review)
+
+    assert _gives(document) == []
+
+
+def test_a_removed_placement_is_not_offered_the_action() -> None:
+    review = _review()
+    ContentCollectionItem.objects.filter(
+        form_attempts__form_progress=review.sitting
+    ).delete()
+
+    document = _page(_admin(review), review)
+
+    assert _gives(document) == []
+
+
+def test_a_viewer_without_the_capability_gets_no_button_and_no_dialog(
+    logged_in_client: Callable[[User], Client],
+) -> None:
+    review = _review()
+    viewer = cast(User, UserFactory(staff=True))
+    _grant(viewer, "mark_moderator", review.organisation)
+    client = logged_in_client(viewer)
+
+    response = review.open(client)
+
+    assert response.status_code in (403, 404)
+
+
+def test_a_post_from_a_viewer_without_the_capability_writes_nothing(
+    logged_in_client: Callable[[User], Client],
+) -> None:
+    review = _review()
+    viewer = cast(User, UserFactory(staff=True))
+    _grant(viewer, "mark_moderator", review.organisation)
+
+    response = review.post(logged_in_client(viewer), reason="Power cut")
+
+    assert response.status_code in (403, 404)
+    assert ExtraAttemptEntry.objects.count() == 0
+
+
+def test_the_dialog_names_the_learner_and_quiz_and_shows_the_standing() -> None:
+    review = _review()
+    name = review.record.learner.user.display_name
+
+    response = review.open(_admin(review))
+    dialog = lxml.html.fromstring(response.content.decode())
+
+    assert response.status_code == 200
+    assert f"Give {name} extra attempts at Safety quiz?" in dialog.text_content()
+    assert {
+        " ".join(dt.text_content().split()): " ".join(
+            dt.getnext().text_content().split()
+        )
+        for dt in dialog.cssselect("dt")
+    } == {"Attempts used": "2 of 2", "Attempts left": "0"}
+    (count,) = dialog.cssselect("input[name=count]")
+    assert count.get("value") == "1"
+
+
+def test_the_dialog_carries_the_run_it_opened_on() -> None:
+    review = _review()
+
+    dialog = lxml.html.fromstring(review.open(_admin(review)).content.decode())
+
+    (hidden,) = dialog.cssselect("input[type=hidden][name=course_progress]")
+    assert hidden.get("value") == str(review.record.pk)
+
+
+def test_a_give_writes_the_entry_and_tells_the_page_to_refresh() -> None:
+    review = _review()
+
+    response = review.post(_admin(review), count="2", reason="Power cut")
+
+    entry = ExtraAttemptEntry.objects.get()
+    assert (entry.count, entry.reason, entry.course_progress) == (
+        2,
+        "Power cut",
+        review.record,
+    )
+    assert response.status_code == 204
+    assert json.loads(response["HX-Trigger"])[EXTRA_ATTEMPTS_CHANGED] == {
+        "ids": [str(review.record.pk)]
+    }
+
+
+def test_after_a_give_the_review_standing_row_shows_the_raised_allowance() -> None:
+    review = _review()
+    client = _admin(review)
+
+    review.post(client, count="1", reason="Power cut")
+
+    (panel,) = _page(client, review).cssselect("section[data-panel='summary']")
+    rows = {
+        " ".join(row.cssselect("dt")[0].text_content().split()): " ".join(
+            row.cssselect("dd")[0].text_content().split()
+        )
+        for row in panel.cssselect("dl > div")
+    }
+    assert rows["Attempts (current standing)"] == "2 of 3 used, 1 left"
+
+
+@pytest.mark.parametrize("count", ["0", "6", "", "many"])
+def test_a_count_outside_the_bound_re_renders_with_422_and_keeps_the_reason(
+    count: str,
+) -> None:
+    review = _review()
+
+    response = review.post(_admin(review), count=count, reason="Power cut")
+
+    dialog = lxml.html.fromstring(response.content.decode())
+    assert response.status_code == 422
+    assert "Give between 1 and 5 extra attempts." in dialog.text_content()
+    (reason,) = dialog.cssselect("input[name=reason]")
+    assert reason.get("value") == "Power cut"
+    assert ExtraAttemptEntry.objects.count() == 0
+
+
+def test_a_blank_reason_re_renders_with_422_and_keeps_the_count() -> None:
+    review = _review()
+
+    response = review.post(_admin(review), count="3", reason="  ")
+
+    dialog = lxml.html.fromstring(response.content.decode())
+    (count,) = dialog.cssselect("input[name=count]")
+    assert (response.status_code, count.get("value")) == (422, "3")
+    assert ExtraAttemptEntry.objects.count() == 0
+
+
+def test_a_re_render_keeps_the_run_the_dialog_first_opened_on() -> None:
+    review = _review()
+    other = CourseProgressFactory(course=review.record.course)
+
+    response = review.post(
+        _admin(review), count="0", reason="Why", course_progress=str(other.pk)
+    )
+
+    dialog = lxml.html.fromstring(response.content.decode())
+    (hidden,) = dialog.cssselect("input[type=hidden][name=course_progress]")
+    assert hidden.get("value") == str(other.pk)
+
+
+def test_a_give_naming_another_run_is_refused_with_422_and_writes_nothing() -> None:
+    review = _review()
+    other = CourseProgressFactory(course=review.record.course)
+
+    response = review.post(
+        _admin(review), reason="Power cut", course_progress=str(other.pk)
+    )
+
+    assert response.status_code == 422
+    assert "was restarted" in response.content.decode()
+    assert ExtraAttemptEntry.objects.count() == 0
+
+
+def test_a_malformed_run_id_is_refused_as_a_restart() -> None:
+    review = _review()
+
+    response = review.post(_admin(review), reason="Power cut", course_progress="x")
+
+    assert response.status_code == 422
+    assert "was restarted" in response.content.decode()
+
+
+def test_a_service_refusal_returns_422() -> None:
+    review = _review(sittings=1, scores={"score": 4, "max_score": 4})
+
+    response = review.post(_admin(review), reason="Power cut")
+
+    assert response.status_code == 422
+    assert "has passed this quiz" in response.content.decode()
+
+
+def test_a_dialog_opened_on_a_run_a_restart_closed_is_refused() -> None:
+    review = _review()
+    restart_course(
+        review.record.learner,
+        review.record.course,
+        actor=organisation_admin_viewer(review.organisation),
+        reason="Retake",
+    )
+
+    response = review.open(_admin(review))
+
+    assert response.status_code == 422
+    assert "was restarted" in response.content.decode()
+
+
+def test_a_give_shows_in_the_learners_history_with_the_reason() -> None:
+    review = _review()
+    client = _admin(review)
+    review.post(client, reason="Power cut during the quiz")
+
+    document = _get_document(
+        client,
+        _interface_url(review.organisation.slug, f"learners/{review.record.learner.pk}")
+        + "/__tabs/history",
+    )
+
+    given = [
+        row
+        for row in _history_rows(document)
+        if "Extra quiz attempts given" in " ".join(row)
+    ]
+    assert len(given) == 1
+    assert "Power cut during the quiz" in document.text_content()
+    assert AuditLogEntry.objects.filter(action="extra_attempts.given").count() == 1

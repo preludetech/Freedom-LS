@@ -293,3 +293,19 @@ def test_mark_moderated_describes_the_question_and_both_marks() -> None:
     assert get_audit_action("mark.moderated").describe(entry) == (
         "Question 3 of Quiz X, attempt 2: marked correct (system: incorrect)"
     )
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize(
+    ("count", "expected"),
+    [(1, "1 extra attempt at Quiz X"), (3, "3 extra attempts at Quiz X")],
+)
+def test_extra_attempts_given_describes_the_count_and_the_quiz(
+    mock_site_context: object, count: int, expected: str
+) -> None:
+    entry = AuditLogEntryFactory.build(
+        action="extra_attempts.given",
+        details={"count": count, "quiz_title": "Quiz X"},
+    )
+
+    assert get_audit_action("extra_attempts.given").describe(entry) == expected

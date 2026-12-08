@@ -23,6 +23,7 @@ from freedom_ls.learner_progress.models import (
     AutoExitTrigger,
     CourseFormAttempt,
     CourseProgress,
+    ExtraAttemptEntry,
     LastInteraction,
     TopicProgress,
 )
@@ -147,3 +148,28 @@ class AutoExitFactory(SiteAwareFactory):
     warning_seconds = 60
     exit = PresenceExit.DASHBOARD
     trigger = AutoExitTrigger.CLIENT_COUNTDOWN
+
+
+class ExtraAttemptEntryFactory(SiteAwareFactory):
+    """Factory for creating ExtraAttemptEntry instances.
+
+    The placement defaults to a form placed in the record's course. Pass
+    ``kind=ExtraAttemptEntry.Kind.REVOKED`` for a revoke.
+    """
+
+    class Meta:
+        model = ExtraAttemptEntry
+
+    course_progress = factory.SubFactory(CourseProgressFactory)
+    collection_item = factory.SubFactory(
+        ContentCollectionItemFactory,
+        collection_object=factory.SelfAttribute("..course_progress.course"),
+        child_object=factory.SubFactory(FormFactory),
+    )
+    kind = ExtraAttemptEntry.Kind.GIVEN
+    count = 1
+    reason = "Lost connection mid-quiz"
+    actor = factory.SubFactory(UserFactory)
+    actor_label = factory.LazyAttribute(
+        lambda o: o.actor.display_name if o.actor else ""
+    )

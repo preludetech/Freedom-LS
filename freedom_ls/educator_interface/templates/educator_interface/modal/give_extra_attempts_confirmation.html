@@ -1,0 +1,14 @@
+{% extends "panel_framework/modal/confirm.html" %}
+{% comment %}
+The dialog a GiveExtraAttempts GET returns. Context: used, max_attempts and
+left (the learner's attempts at the quiz now), reason_form (the number of
+extra attempts above the reason), and refusal on a 422 re-render. The title
+already names the learner and the quiz.
+{% endcomment %}
+
+{% block body %}
+    <c-panel-definition-list columns="2">
+        <c-panel-definition-row label="Attempts used">{{ used }} of {{ max_attempts }}</c-panel-definition-row>
+        <c-panel-definition-row label="Attempts left">{{ left }}</c-panel-definition-row>
+    </c-panel-definition-list>
+{% endblock body %}

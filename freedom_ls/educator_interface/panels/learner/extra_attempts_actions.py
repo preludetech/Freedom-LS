@@ -1,0 +1,212 @@
+"""Giving a learner extra attempts at an attempt-limited quiz."""
+
+from __future__ import annotations
+
+from collections.abc import Mapping
+from typing import cast
+from uuid import UUID
+
+from panel_framework.actions import (
+    ConfirmAction,
+    current_page_within,
+    navigation_response,
+    refusal_response,
+)
+from panel_framework.context import PanelContext
+from panel_framework.events import build_hx_trigger
+from panel_framework.forms import ReasonForm
+
+from django.db.models import Model
+from django.http import HttpResponse
+
+from freedom_ls.accounts.models import User
+from freedom_ls.content_engine.models import ContentCollectionItem
+from freedom_ls.educator_interface.events import EXTRA_ATTEMPTS_CHANGED
+from freedom_ls.educator_interface.forms import ExtraAttemptsReasonForm
+from freedom_ls.educator_interface.panels.common.actions import EducatorReasonMixin
+from freedom_ls.educator_interface.panels.common.registration_actions import (
+    CHANGE_LEARNER_REGISTRATION,
+)
+from freedom_ls.educator_interface.panels.learner.quiz_attempt import (
+    current_attempt_decision,
+    quiz_attempt_facts,
+)
+from freedom_ls.form_engine.models import Form, FormProgress
+from freedom_ls.learner_management.models import Learner
+from freedom_ls.learner_progress.attempts import AttemptDecision, AttemptRefusal
+from freedom_ls.learner_progress.extra_attempts import (
+    MAX_EXTRA_ATTEMPTS_PER_GIVE,
+    ExtraAttemptsError,
+    give_extra_attempts,
+)
+from freedom_ls.learner_progress.models import CourseProgress
+from freedom_ls.learner_progress.queries import is_earlier_run
+
+__all__ = ["GiveExtraAttempts", "GiveExtraAttemptsFromReview"]
+
+
+class ExtraAttemptsActionMixin(EducatorReasonMixin):
+    """What giving extra attempts shares across the pages that offer it: who
+    may, the run the dialog opened on, and the response after a change. A
+    subclass says which run and placement, and the decision at them."""
+
+    capability = CHANGE_LEARNER_REGISTRATION
+    reason_required = True
+    loading_text = "Saving…"
+
+    def course_progress(self, ctx: PanelContext) -> CourseProgress:
+        raise NotImplementedError
+
+    def collection_item(self, ctx: PanelContext) -> ContentCollectionItem | None:
+        raise NotImplementedError
+
+    def decision(self, ctx: PanelContext) -> AttemptDecision | None:
+        """The learner's attempt decision at the placement now, or None when
+        extra attempts cannot be given there: the run was restarted, the
+        placement was removed, or its quiz has no cap."""
+        raise NotImplementedError
+
+    def learner(self, ctx: PanelContext) -> Learner:
+        return self.course_progress(ctx).learner
+
+    def quiz_title(self, ctx: PanelContext) -> str:
+        placement = self.collection_item(ctx)
+        return cast("Form", placement.child).title if placement else "This quiz"
+
+    def permission_object(self, ctx: PanelContext) -> Model | None:
+        return self.learner(ctx).organisation
+
+    def get_hidden_fields(self, ctx: PanelContext) -> dict[str, str]:
+        # A re-render after a refused submit keeps the run the dialog first
+        # opened on, so a restart made since still reads as a stale dialog.
+        shown = ctx.request.POST.get("course_progress")
+        if shown is None:
+            shown = str(self.course_progress(ctx).pk)
+        return {**super().get_hidden_fields(ctx), "course_progress": shown}
+
+    def expected_course_progress_id(self, ctx: PanelContext) -> UUID | None:
+        """The run the dialog opened on, or None when the posted id is not one."""
+        try:
+            return UUID(ctx.request.POST.get("course_progress", ""))
+        except ValueError:
+            return None
+
+    def success_response(self, ctx: PanelContext) -> HttpResponse:
+        # The page re-renders in full, and the event tells any panel that
+        # shows extra attempts outside it to refetch.
+        response = navigation_response(current_page_within(ctx.request, ctx.page_url))
+        response["HX-Trigger"] = build_hx_trigger(
+            {EXTRA_ATTEMPTS_CHANGED: [str(self.course_progress(ctx).pk)]},
+            close_modal=True,
+        )
+        return response
+
+    def restarted_message(self, ctx: PanelContext) -> str:
+        name = self.learner(ctx).user.display_name
+        return (
+            f"{name}'s course was restarted. Open the new run to give extra attempts."
+        )
+
+    def unavailable_message(self, ctx: PanelContext) -> str:
+        """Why the dialog cannot open, for a request that reached the action
+        when it is not offered."""
+        if is_earlier_run(self.course_progress(ctx)):
+            return self.restarted_message(ctx)
+        return f"{self.quiz_title(ctx)} no longer limits attempts."
+
+
+def _offered(decision: AttemptDecision | None, viewer: User, learner: Learner) -> bool:
+    """Whether extra attempts can be given: there is a decision at a capped
+    quiz in a current run, the learner has not passed, and the viewer is not
+    the learner."""
+    return (
+        decision is not None
+        and decision.refusal is not AttemptRefusal.PASSED
+        and viewer.pk != learner.user_id
+    )
+
+
+class GiveExtraAttempts(ExtraAttemptsActionMixin, ConfirmAction):
+    """Gives the learner extra attempts at one quiz in one run, after a number
+    and a reason. A subclass says which run and placement."""
+
+    label = confirm_label = "Give extra attempts"
+    action_name = "give_extra_attempts"
+    template_name = "educator_interface/modal/give_extra_attempts_confirmation.html"
+
+    def is_offered(self, ctx: PanelContext) -> bool:
+        return _offered(
+            self.decision(ctx), cast(User, ctx.request.user), self.learner(ctx)
+        )
+
+    def get_reason_form(
+        self, ctx: PanelContext, data: Mapping[str, str] | None = None
+    ) -> ReasonForm:
+        return ExtraAttemptsReasonForm(
+            data,
+            required=True,
+            max_count=MAX_EXTRA_ATTEMPTS_PER_GIVE,
+            initial_count=1,
+            bound_message=f"Give between 1 and {MAX_EXTRA_ATTEMPTS_PER_GIVE} extra attempts.",
+        )
+
+    def get_title(self, ctx: PanelContext) -> str:
+        name = self.learner(ctx).user.display_name
+        return f"Give {name} extra attempts at {self.quiz_title(ctx)}?"
+
+    def render_fragment(self, ctx: PanelContext) -> HttpResponse:
+        if self.decision(ctx) is None:
+            return refusal_response(
+                ctx,
+                title="Extra attempts not given",
+                message=self.unavailable_message(ctx),
+            )
+        return super().render_fragment(ctx)
+
+    def get_confirm_context(self, ctx: PanelContext) -> dict[str, object]:
+        decision = cast(AttemptDecision, self.decision(ctx))
+        return {
+            "used": decision.used,
+            "max_attempts": decision.max_attempts,
+            "left": decision.left,
+        }
+
+    def handle_confirmed_submit(self, ctx: PanelContext) -> HttpResponse:
+        form = self.get_reason_form(ctx, ctx.request.POST)
+        form.is_valid()
+        expected = self.expected_course_progress_id(ctx)
+        try:
+            if expected is None:
+                raise ExtraAttemptsError(self.restarted_message(ctx))
+            give_extra_attempts(
+                self.course_progress(ctx),
+                self.collection_item(ctx),
+                actor=cast(User, ctx.request.user),
+                count=int(form.cleaned_data["count"]),
+                reason=ctx.reason,
+                expected_course_progress_id=expected,
+            )
+        except ExtraAttemptsError as error:
+            return refusal_response(
+                ctx, title="Extra attempts not given", message=str(error)
+            )
+        return self.success_response(ctx)
+
+
+class GiveExtraAttemptsFromReview(GiveExtraAttempts):
+    """The give action on the attempt review page: the run and placement are
+    the ones the reviewed sitting was sat at."""
+
+    def _sitting(self, ctx: PanelContext) -> FormProgress:
+        return cast(FormProgress, ctx.instance)
+
+    def course_progress(self, ctx: PanelContext) -> CourseProgress:
+        return quiz_attempt_facts(self._sitting(ctx)).course_progress
+
+    def collection_item(self, ctx: PanelContext) -> ContentCollectionItem | None:
+        return quiz_attempt_facts(self._sitting(ctx)).collection_item
+
+    def decision(self, ctx: PanelContext) -> AttemptDecision | None:
+        if not self._sitting(ctx).form.max_attempts:
+            return None
+        return current_attempt_decision(self._sitting(ctx))

@@ -8,7 +8,7 @@ from django.core.exceptions import ObjectDoesNotExist, ValidationError
 from django.db import models
 
 from freedom_ls.audit_log.exceptions import AppendOnlyError
-from freedom_ls.audit_log.models import set_null_by_instance
+from freedom_ls.audit_log.models import REASON_LENGTH, set_null_by_instance
 from freedom_ls.content_base.enums import PresenceExit
 from freedom_ls.content_engine.models import ContentCollectionItem, Course, Topic
 from freedom_ls.form_engine.models import Form, FormProgress
@@ -306,6 +306,59 @@ class CourseFormAttempt(SiteAwareModel, TimestampedModel):
 
     def __str__(self):
         return f"{self.course_progress.learner} - {self.form_progress.form.title}"
+
+
+class ExtraAttemptEntry(SiteAwareModel):
+    """One give or revoke of extra attempts at one placement in one course
+    progress record.
+
+    Rows are only ever added: the extra attempts a learner holds are the sum of
+    the given rows minus the revoked ones, so the rows and the audit log tell
+    the same story in order.
+    """
+
+    class Kind(models.TextChoices):
+        GIVEN = "given", "Given"
+        REVOKED = "revoked", "Revoked"
+
+    course_progress = models.ForeignKey(
+        CourseProgress, on_delete=models.CASCADE, related_name="extra_attempt_entries"
+    )
+    #: Nullable as on `CourseFormAttempt`. A row whose placement was removed has
+    #: no placement to count at, so it counts for nothing.
+    collection_item = models.ForeignKey(
+        ContentCollectionItem,
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="extra_attempt_entries",
+    )
+    kind = models.CharField(max_length=7, choices=Kind.choices)
+    count = models.PositiveSmallIntegerField()
+    reason = models.CharField(max_length=REASON_LENGTH)
+    actor = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        null=True,
+        on_delete=models.SET_NULL,
+        related_name="+",
+    )
+    #: Stored at write time so the row still names the actor after the account
+    #: is gone.
+    actor_label = models.CharField(max_length=255)
+    created_at = models.DateTimeField(auto_now_add=True)
+    #: Set only on a given row that also ended the retry wait: the number of
+    #: completed sittings at the placement when it was given. The wait after
+    #: that many sittings is waived; the wait after any later sitting is not.
+    waives_wait_after = models.PositiveSmallIntegerField(null=True, blank=True)
+
+    class Meta:
+        verbose_name = "extra attempts entry"
+        verbose_name_plural = "extra attempts entries"
+        ordering = ["-created_at"]
+        indexes = [models.Index(fields=["course_progress", "collection_item"])]
+
+    def __str__(self) -> str:
+        return f"{self.kind} {self.count} - {self.course_progress}"
 
 
 class LastInteraction(SiteAwareModel):

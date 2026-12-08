@@ -29,6 +29,7 @@ NOUNS = frozenset(
         "api_key",
         "audit_log",
         "application",
+        "extra_attempts",
     }
 )
 
@@ -58,6 +59,7 @@ VERBS = frozenset(
         "approved",
         "rejected",
         "moderated",
+        "given",
     }
 )
 
@@ -77,6 +79,7 @@ NOUN_GROUPS = {
     "cohort_registration": "Cohorts",
     "course": "Course progress",
     "deadline": "Course progress",
+    "extra_attempts": "Course progress",
     "role": "Staff and roles",
     "staff_member": "Staff and roles",
     "application": "Applications",

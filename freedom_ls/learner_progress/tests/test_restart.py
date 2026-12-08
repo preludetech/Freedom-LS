@@ -18,10 +18,13 @@ from django.utils import timezone
 from freedom_ls.accounts.factories import UserFactory
 from freedom_ls.accounts.models import User
 from freedom_ls.audit_log.models import AuditLogEntry
-from freedom_ls.content_engine.factories import CourseFactory
+from freedom_ls.content_engine.factories import (
+    ContentCollectionItemFactory,
+    CourseFactory,
+)
 from freedom_ls.content_engine.models import ContentCollectionItem, Course
 from freedom_ls.form_engine.enums import CompletionReason
-from freedom_ls.form_engine.factories import QuestionAnswerFactory
+from freedom_ls.form_engine.factories import FormFactory, QuestionAnswerFactory
 from freedom_ls.form_engine.models import Form, FormProgress
 from freedom_ls.form_engine.sweeps import complete_expired_sittings
 from freedom_ls.learner_management.factories import (
@@ -56,9 +59,11 @@ from freedom_ls.learner_management.queries import (
 )
 from freedom_ls.learner_management.signals import registration_restarted
 from freedom_ls.learner_management.utils import is_registered_for_course
+from freedom_ls.learner_progress.attempts import load_extra_attempts
 from freedom_ls.learner_progress.factories import (
     CourseFormAttemptFactory,
     CourseProgressFactory,
+    ExtraAttemptEntryFactory,
     TopicProgressFactory,
 )
 from freedom_ls.learner_progress.models import CourseProgress, TopicProgress
@@ -67,6 +72,7 @@ from freedom_ls.learner_progress.queries import (
     course_progress_for,
 )
 from freedom_ls.learner_progress.tests.quiz_fixtures import ScoredQuiz
+from freedom_ls.learner_progress.utils import ensure_course_progress_record
 from freedom_ls.tests.retire import retire
 
 pytestmark = pytest.mark.django_db
@@ -697,3 +703,24 @@ def test_a_sitting_the_learner_already_finished_keeps_its_reason(
 
     sitting = FormProgress._base_manager.get(pk=timed_quiz_world.sitting.pk)
     assert sitting.completion_reason == CompletionReason.LEARNER_SUBMITTED
+
+
+def test_a_restart_starts_a_run_with_no_extra_attempts_and_keeps_the_earlier_runs(
+    world: _World,
+) -> None:
+    placement = ContentCollectionItemFactory(
+        collection_object=world.course, child_object=FormFactory(max_attempts=2)
+    )
+    ExtraAttemptEntryFactory(
+        course_progress=world.record, collection_item=placement, count=2
+    )
+
+    new_registration = _restart(world)
+
+    new_run = ensure_course_progress_record(
+        world.learner, world.course, new_registration
+    )
+    assert (
+        load_extra_attempts(world.record, placement).count,
+        load_extra_attempts(new_run, placement).count,
+    ) == (2, 0)

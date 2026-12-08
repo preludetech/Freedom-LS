@@ -613,9 +613,10 @@ def test_the_page_stays_under_its_query_bound(
 
     # The attempt's facts are looked up once per request, not once each for
     # the title, the back link and the subtitle. Binding the paper panel asks
-    # whether the viewer may use its moderate-mark action, which costs the
-    # capability lookup.
-    with django_assert_max_num_queries(51):
+    # whether the viewer may use its moderate-mark action, and binding the
+    # summary panel asks the same of its give-extra-attempts action; each
+    # costs the capability lookup.
+    with django_assert_max_num_queries(53):
         response = client.get(url)
 
     assert response.status_code == 200
