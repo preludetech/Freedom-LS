@@ -23,7 +23,7 @@ import pytest
 from django.conf import settings
 
 from config import settings_dev
-from config.settings_dev import build_application_name
+from config.settings_dev import build_application_name, build_test_db_name
 from freedom_ls.base.git_utils import branch_to_db_name
 
 pytestmark = pytest.mark.dev_tooling
@@ -87,3 +87,11 @@ def test_build_application_name_for_non_manage_py_entrypoint_is_django() -> None
     )
 
     assert name == "django:-:db_x"
+
+
+def test_build_test_db_name_prefixes_test() -> None:
+    assert build_test_db_name(db_name="db_x", under_mutmut=False) == "test_db_x"
+
+
+def test_build_test_db_name_under_mutmut_is_its_own_database() -> None:
+    assert build_test_db_name(db_name="db_x", under_mutmut=True) == "test_db_x_mutmut"
