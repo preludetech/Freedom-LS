@@ -322,6 +322,7 @@ def test_flow_map_holds_the_fls_flows_once_it_has_any() -> None:
         "give-a-staff-role",
         "question-bank-access",
         "moderate-a-quiz-mark",
+        "give-extra-attempts",
         "force-delete-a-user",
         "retire-content",
     ]
