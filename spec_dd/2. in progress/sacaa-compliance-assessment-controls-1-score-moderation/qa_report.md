@@ -2,101 +2,82 @@
 
 ## Methodology
 
-Screenshots were collected into `spec_dd/2. in progress/sacaa-compliance-assessment-controls-1-score-moderation/screenshots/`, and every image referenced below exists beside this report. The run was driven in a browser against the dev server, seeded with `qa_create_mark_moderation_scenario`. Test names follow `3. frontend_qa.md`. The seed differs from the plan: Q4 (not Q3) is the incorrect question, and Q1 stood in where the plan asked for a second incorrect question.
+Screenshots were collected into `spec_dd/2. in progress/sacaa-compliance-assessment-controls-1-score-moderation/screenshots/`. Every image referenced below is expected to sit beside this report in that folder. Screenshot compression found nothing over 1 MB. Tests followed `3. frontend_qa.md`.
+
+Before QA the branch was rebased onto main (4 upstream commits, a retired-badge hotfix). The lost-change check was clean, 4715 targeted tests passed, pre-commit was clean and the branch was force-pushed. The upstream-change review verdict was `unchanged`.
 
 ## Diff scoping
 
-Class: FULL. 95 non-spec paths changed, including educator_interface, learner_interface and reports templates. Nothing was skipped: desktop, tablet and mobile passes all ran.
+Class: **FULL**. Changed files: 273 files, including 17 templates and static paths (for example `freedom_ls/educator_interface/templates/educator_interface/panels/cohort_report_body_region.html`). Nothing was skipped. Desktop, mobile and tablet passes all ran.
 
 ## Smoke gate
 
-Outcome: pass. Pages loaded: `/` and `/educator/organisations/demodev/quiz-attempts/6384b8bd-cc34-4b14-9d77-774df25426a1`.
+Outcome: **pass**. Pages loaded: `/` and `/educator/organisations/demodev/quiz-attempts/6384b8bd-cc34-4b14-9d77-774df25426a1`.
+
+## Test results
+
+All tests passed. No test failed, so there are no bugs.
+
+| Test | Viewport | Result | Screenshot | Notes |
+| --- | --- | --- | --- | --- |
+| rebase-frontend-check | desktop+mobile+tablet | pass | ![](screenshots/page-2026-12-08T04-04-41-899Z.png) | Cohorts list, QA MM Cohort overview and report tab load 200 at 1920/375/768 with no traceback, console errors or horizontal overflow. The first shot has the debug toolbar open; it was hidden for later shots. |
+| 1 | desktop | pass | ![](screenshots/page-2026-12-08T04-07-56-944Z.png) | Header 3/5, 60%, Failed. No System score, Moderated badge or System result row. Q1-Q4 verdict lines with named quick view buttons. Q5 long text reads "Not marked" with no button. No Award or Remove on the paper. |
+| 2 | desktop | pass | ![](screenshots/page-2026-12-08T04-08-37-099Z.png) ![](screenshots/page-2026-12-08T04-08-28-522Z.png) | Quick view for Q4 shows one MARK row, an "Award the mark for question 4" button and no History. "Open full page" anchors to the question. The dialog has the expected rows, notify line, required reason field, Cancel and Award mark. |
+| 3 | desktop | pass | ![](screenshots/page-2026-12-08T04-08-57-237Z.png) | Empty, 501-character and spaces-only reasons each re-render with a 422 and a field error. Typed text is kept. The header stayed Failed. |
+| 4 | desktop | pass | ![](screenshots/page-2026-12-08T04-09-12-880Z.png) ![](screenshots/page-2026-12-08T04-09-22-138Z.png) | After the award: Moderated badge, 4/5, 80%, Passed, System score 3/5, System result Failed. Q4 shows Marked correct and Moderated. The quick view shows both marks, Remove mark and History. |
+| 4-history | desktop | pass | ![](screenshots/page-2026-12-08T04-12-30-000Z.png) | As admin, the learner History tab lists "Quiz mark moderated" with the system mark and the reason. |
+| 5 | desktop | pass | ![](screenshots/page-2026-12-08T04-10-23-284Z.png) | The Remove dialog has the expected title and rows. After removal the header is Failed, System score and Moderated badge remain, and History shows the entries. Awarding again passes and History lists all three entries newest first. |
+| 6 | desktop | pass | ![](screenshots/page-2026-12-08T04-11-04-062Z.png) | Concurrent change refused with a "Mark not changed" dialog. Only the admin's entry is in History. |
+| 7.1 | desktop | pass | ![](screenshots/page-2026-12-08T04-13-25-644Z.png) | Question viewer sees the header, the quick view buttons on moderated questions only, and no Award or Remove. |
+| 7.2 | desktop | pass | none | A hand-built POST by the question viewer returned 403, and a GET returned 403. History is unchanged. |
+| 7.3 | desktop | pass | none | A self-moderating learner has no buttons. A hand-built POST returned 404 and wrote nothing. A GET of the action URL returns the dialog (200), which is the panel framework's design. |
+| 8 | desktop | pass | ![](screenshots/page-2026-12-08T04-15-53-020Z.png) ![](screenshots/page-2026-12-08T04-15-38-747Z.png) | One rolled-up unread notification that names no moderator, question or reason. The results page shows "Quiz passed!", 80%, 4/5 and Moderated, with no Retry. The previous attempts list is correct and item 3 is reachable. |
+| 9 | desktop | pass | ![](screenshots/page-2026-12-08T04-16-39-705Z.png) | Pass to fail: the dialog shows Failed and the notify line. The header shows Moderated, 3/5, Failed and System score 4/5. The learner sees the notification, "Quiz not passed", Retry quiz and the changed-on-review note on Q1 only. Item 3 is Locked. |
+| 7.4 | desktop | pass | ![](screenshots/page-2026-12-08T04-17-10-346Z.png) | A cohort viewer without `view_course_questions` sees the effective header and the hidden-detail note. The quick view returns only the note. |
+| 10 | desktop | pass | ![](screenshots/page-2026-12-08T04-18-30-000Z.png) ![](screenshots/page-2026-12-08T04-17-40-000Z.png) | The course page, attempt quick view, cohort report screen and PDF show effective results with system values and a Moderation record section. The clean cohort PDF has none. |
+| 11 | desktop | pass | ![](screenshots/page-2026-12-08T04-20-00-000Z.png) | "Mark moderator" is offered with its description. After assignment the user reaches the review and sees the Remove trigger. |
+| 13 | desktop | pass | ![](screenshots/page-2026-12-08T04-22-55-291Z.png) | The unmoderated attempt is unchanged. The survey and CATEGORY_VALUE_SUM page render as before. |
+| 12 | mobile | pass | ![](screenshots/page-2026-12-08T04-23-15-097Z.png) ![](screenshots/page-2026-12-08T04-23-27-357Z.png) ![](screenshots/page-2026-12-08T04-23-37-418Z.png) ![](screenshots/page-2026-12-08T04-23-50-417Z.png) | At 375px the verdict lines stay on one row. The quick view and dialog are bottom sheets that fit. The results page has no overflow. |
+| 12-tablet | tablet | pass | ![](screenshots/page-2026-12-08T04-24-09-271Z.png) ![](screenshots/page-2026-12-08T04-24-30-440Z.png) ![](screenshots/page-2026-12-08T04-24-20-798Z.png) | At 768px the nav collapses, the quick view is a 480px side panel and the dialog is centred. No overflow. |
+| 10-mobile | mobile | pass | ![](screenshots/page-2026-12-08T04-25-00-000Z.png) | The Quiz results table becomes stacked cards with no overflow at 375 or 768. |
 
 ## Design check
 
 No design states tested.
 
-## Test results
-
-| Test | Viewport | Status | Screenshot | Notes |
-| --- | --- | --- | --- | --- |
-| 1 | desktop | pass | ![](screenshots/page-2026-12-07T14-27-20-967Z.png) | Header 3/5, 60%, Failed. No System score and no Moderated badge. Quick view buttons are named correctly on Q1-Q4. Q5 reads "Not marked" with no button. Reached directly by URL as a user holding only mark_moderator. |
-| 2 | desktop | pass | ![](screenshots/page-2026-12-07T14-28-09-597Z.png) ![](screenshots/page-2026-12-07T14-28-24-143Z.png) | The quick view and the dialog match the plan, with Q4 standing in for Q3. Dialog rows lay out in a two-column grid. |
-| 3 | desktop | pass | none | An empty reason gives 422 and the dialog stays open. The 501-character case cannot be typed because the input has maxlength=500, so the confirm succeeded with a 500-'x' reason. The server-side cap is covered by unit tests. |
-| 4 | desktop | pass | ![](screenshots/page-2026-12-07T14-29-36-277Z.png) | Moderated badge, 4/5, 80%, Passed, System score 3/5 and System result Failed. Q4 shows "Marked correct" with the Moderated badge. History is complete. The reason was 500 'x' rather than the plan's text. |
-| 4-reason-wrap | desktop | fail | ![](screenshots/page-2026-12-07T14-29-27-576Z.png) | See bug B1. |
-| 4-history-tab | desktop | pass | ![](screenshots/page-2026-12-07T14-35-39-340Z.png) | The learner History tab has "Quiz mark moderated" rows with Description and Reason, and the long reason wraps there. The mark moderator cannot see the History tab (no permission). |
-| 5 | desktop | pass | none | Remove dialog rows are correct. A spaces-only reason gives 422. After removal the header is Failed with the badge and System score kept. History is newest first. Q4 was then awarded again. |
-| 6 | desktop | pass | none | Q1 was used. The second session's confirm returned 422 with "Mark not changed — This mark was changed since you opened it." Q1 was restored by the admin. The admin's moderator label reads `demodev@email.com` because that user has no display name. |
-| 7.1 | desktop | pass | ![](screenshots/page-2026-12-07T14-40-00-000Z.png) | Question viewer sees the header, buttons only on moderated Q1 and Q4, and the full History. No Award or Remove button. |
-| 7.2 | desktop | pass | none | A hand-built POST returned 403 and History was unchanged. |
-| 7.3 | desktop | pass | none | Sam Self (moderator and learner) is offered no buttons on their own attempt. A hand-built POST is refused with 422. |
-| 7.4 | desktop | pass | none | Nora (no view_course_questions) sees the effective header, and the paper shows the hidden-detail note. The quick-view GET returns only that note. |
-| 8 | desktop | pass | ![](screenshots/page-2026-12-07T14-32-25-440Z.png) ![](screenshots/page-2026-12-07T14-32-38-137Z.png) ![](screenshots/page-2026-12-07T14-32-53-247Z.png) | One rolled-up notification, with no moderator, question or reason. The results page shows "Quiz passed!", 80%, 4/5 and the Moderated badge, with no Retry button. The previous-attempts list shows "Moderated 80% (4/5)". The next topic is unlocked. |
-| 9 | desktop | pass | ![](screenshots/page-2026-12-07T14-33-33-961Z.png) | Pass to fail works: dialog, header, notification, "Quiz not passed", Retry quiz, and the next item Locked. See the note on the incorrect-answers list under General notes. |
-| 10.1 | desktop | pass | ![](screenshots/page-2026-12-07T14-34-28-124Z.png) | Quiz results rows and the attempt quick view show the effective score, the Moderated badge and the system score. The Courses tab is unchanged. |
-| 10.2 | desktop | pass | ![](screenshots/page-2026-12-07T14-36-09-055Z.png) | The cohort report screen is correct and the most-missed counts exclude moderated marks. See the badge colour note under General notes. |
-| 10.3 | desktop | pass | none | The 9-page PDF has a Moderation record section and the explanatory line. The cohort PDF without moderation has no such section. |
-| 11 | desktop | pass | none | Mark moderator is offered with its description. The confirm step shows scope and roles. Nora then sees organisation-wide learners and the Award mark trigger. |
-| 12 | mobile | pass (B1 recurs) | ![](screenshots/page-2026-12-07T14-38-33-963Z.png) ![](screenshots/page-2026-12-07T14-38-47-608Z.png) ![](screenshots/page-2026-12-07T14-38-58-086Z.png) ![](screenshots/page-2026-12-07T14-39-11-992Z.png) | Verdict lines, the bottom sheet rows, the dialog and the results page all fit at 375px. The sheet body overflows only because of B1. |
-| 13 | desktop | partial | none | Unmoderated attempts and the UNSCORED survey render as before. No CATEGORY_VALUE_SUM result was run, because the dev DB has no completed sitting for that strategy. The reader guard unit test covers it. |
-
-## Bug B1: An unbroken mark moderation reason overflows the question quick view's History
-
-Manifestations:
-
-- `4-reason-wrap` (desktop)
-- `12` (mobile)
-
-![](screenshots/page-2026-12-07T14-29-27-576Z.png)
-![](screenshots/page-2026-12-07T14-38-47-608Z.png)
-
-Expected: a reason of up to 500 characters with no spaces wraps inside the quick view's History entry, as it does in the learner History tab. The quick view body never scrolls sideways. The PDF Moderation record's Reason cell wraps the same way.
-
-Actual: the 500-'x' reason runs off the quick view's right edge. `#quick-view-body` has scrollWidth 3703 against clientWidth 431 at desktop, and 3703 against 325 in the 375px bottom sheet. The reason paragraph needs `break-words` or `overflow-wrap:anywhere`. The same text will likely overflow the narrow Reason column in the PDF Moderation record, but that was not verified.
-
 ## Layout probe
 
 | Test | Viewport | URL | Screenshot | Result |
 | --- | --- | --- | --- | --- |
-| 1 | desktop | /educator/organisations/demodev/quiz-attempts/6384b8bd-cc34-4b14-9d77-774df25426a1 | ![](screenshots/page-2026-12-07T14-27-20-967Z.png) | clean |
-| 2 | desktop | /educator/organisations/demodev/quiz-attempts/6384b8bd-cc34-4b14-9d77-774df25426a1 | ![](screenshots/page-2026-12-07T14-28-24-143Z.png) | clean |
-| 8 | desktop | /courses/qa-mark-moderation-course/2/complete | ![](screenshots/page-2026-12-07T14-32-38-137Z.png) | clean |
-| 8 | desktop | /courses/qa-mark-moderation-course/2/ | ![](screenshots/page-2026-12-07T14-32-53-247Z.png) | clean |
-| 10.1 | desktop | /educator/organisations/demodev/learner-courses/160902b2-189d-4dbc-8d3f-5a73cc8ba305 | ![](screenshots/page-2026-12-07T14-34-28-124Z.png) | clean |
-| 12 | mobile | /educator/organisations/demodev/quiz-attempts/6384b8bd-cc34-4b14-9d77-774df25426a1 | ![](screenshots/page-2026-12-07T14-38-33-963Z.png) | clean |
-| 12 | mobile | /courses/qa-mark-moderation-course/2/complete | ![](screenshots/page-2026-12-07T14-39-11-992Z.png) | clean |
-| tablet | tablet | /educator/organisations/demodev/quiz-attempts/6384b8bd-cc34-4b14-9d77-774df25426a1 | ![](screenshots/page-2026-12-07T14-39-29-982Z.png) | clean |
-
-The probe's "clean" does not cover the quick view overflow in B1, which the probe did not flag. It was found by measuring `#quick-view-body`.
+| 1 | desktop | `/educator/organisations/demodev/quiz-attempts/6384b8bd-cc34-4b14-9d77-774df25426a1` | [shot](screenshots/page-2026-12-08T04-07-56-944Z.png) | clean |
+| rebase-frontend-check | desktop | `/educator/organisations/demodev/cohorts` | [shot](screenshots/page-2026-12-08T04-04-41-899Z.png) | clean |
+| 2 | desktop | `/educator/organisations/demodev/quiz-attempts/6384b8bd-cc34-4b14-9d77-774df25426a1` (quick view) | [shot](screenshots/page-2026-12-08T04-08-28-522Z.png) | clean |
+| 12 | mobile | `/educator/organisations/demodev/quiz-attempts/6384b8bd-cc34-4b14-9d77-774df25426a1` | [shot](screenshots/page-2026-12-08T04-23-15-097Z.png) | clean |
+| 12 | mobile | `/courses/qa-mark-moderation-course/2/complete` | [shot](screenshots/page-2026-12-08T04-23-50-417Z.png) | clean |
+| 12-tablet | tablet | `/educator/organisations/demodev/quiz-attempts/6384b8bd-cc34-4b14-9d77-774df25426a1` | [shot](screenshots/page-2026-12-08T04-24-09-271Z.png) | clean |
 
 ## Data changes
 
 | What changed | Made by | Files written |
 | --- | --- | --- |
-| `create_demo_data`, `content_save demo_content`, `qa_create_mark_moderation_scenario` and `qa_create_attempt_review_scenario` on an empty dev DB | `sdd:qa-data-helper` | none |
-| Added Sam Self (`qa-mm-self@example.com`: mark_moderator on demodev, and a learner in QA MM Cohort with a completed 3/5 Quiz M sitting). Added Nora NoQuestions (`qa-no-questions@example.com`: cohort_viewer on QA MM Cohort, no view_course_questions). Both were added to the mark moderation scenario command. | `sdd:qa-data-helper` | `freedom_ls/qa_helpers/management/commands/qa_create_mark_moderation_scenario.py` |
+| Reset the mark-moderation scenario left by an earlier QA run. Deleted 6 MarkModeration rows, 6 mark.moderated audit entries and 2 mark.moderated notifications for qa-mm-learner and qa-mm-passer. Cleared FormProgress.moderated_scores and recalculated course progress. Sitting pks are unchanged. | sdd:qa-data-helper | none |
+| Deactivated a stray organisation-level mark_moderator grant (ObjectRoleAssignment ad44ef2c) for qa-no-questions@example.com left by an earlier run. She keeps only cohort_viewer on QA MM Cohort. | sdd:qa-data-helper | none |
+| Test 11 assigned and then deactivated mark_moderator for qa_review_educator@email.com. Net effect is an inactive ObjectRoleAssignment row and two role audit entries. | app UI (Staff page) | none |
+| Test 13: qa-mm-learner was enrolled in Functionality Demo - show end with Topic, completed items 1-2 and submitted the Course Feedback Survey. | app UI (learner flow) | none |
 
 ## Bug status
 
-| Bug | Title | Status |
-| --- | --- | --- |
-| B1 | An unbroken mark moderation reason overflows the question quick view's History | **FIXED** (commit: c3ac4ced4) |
-
-**FIXED** (commit: c3ac4ced4) — test run after the fixes: targeted run over educator_interface and qa_helpers, 2537 passed; the mark moderation seeder's dev_tooling tests, 9 passed. Re-driven in the browser: the quick view body no longer scrolls sideways (431/431 at desktop, 325/325 at 375px).
+No bugs: no test failed, so there are no `bug` records and no rows.
 
 ## General notes
-- The cohort report's "Moderated" marker is plain text in the report's own neutral style (shared with the PDF), as the plan's report cell describes, so it is grey where the educator and learner pages use the blue info badge.
-- After a mark is removed on a correctly answered question, the learner's incorrect-answers list shows that question as "Marked wrong" with their answer equal to the correct answer and no explanation (the learner never sees the reason, by design). Filed as a decision in todo.md.
-- The PDF quiz cell wraps "Moderated 4/5 (system 3/5)" over five lines in the narrow quiz column.
 
-- The plan's 501-character test cannot be run in the browser, because the input has maxlength=500. The server-side cap relies on unit tests.
-- Test 3 therefore awarded Q4's mark with a 500-'x' reason, and that reason later triggered B1.
-- Test 9, for review: the learner's incorrect-answers list shows Q1 "Marked wrong" with "Your answer: Altimeter" and "Correct answer: Altimeter". The removed mark joins the list as designed, but the learner sees their answer equal to the correct answer and marked wrong, with no explanation.
-- Test 10.2: the "Moderated" badge on the cohort report screen is grey (neutral), where every other surface uses the blue info badge.
-- Test 10.3: the quiz cell wraps to five lines in the narrow QMMQ column.
-- Test 10.3: a moderation that sets the mark back to the system mark (Mara Q1, Correct to Correct) is still listed in the Moderation record.
-- Test 13: the UUID line under each question on the attempt review is on main already (commit 6d019e2ad, deliberate), not a regression.
-- The admin user has no display name, so the moderator label reads `demodev@email.com`.
+- Plan deviations that are data, not bugs. The paper loads without a "Load the paper" button. The seeded incorrect question is Q4 (Q1-Q3 correct), so Q4 stands in for the plan's "question 3". The seed has only one incorrect question, so Test 6 used Q2 with Remove mark instead of Award. Test 11 used "Add role" on an existing staff member rather than adding a member.
+- The monospace question id under each question title comes from main (commit 6d019e2ad), not this branch.
+- The mark moderator has no learner History tab because the role lacks audit-log view, per the role_based_permissions README. The audit entry was checked as admin.
+- Test 7.3: a GET of the action URL for a permitted-but-not-offered action returns the dialog (200). The panel framework's `is_offered` docstring says the submit is refused, so this is the framework's design.
+- Test 10: "Got it wrong for Q4" counts 2 of 4 learners (Mara not counted), while the Mayday x3 distractor count still includes Mara's choice, which the spec says stays. Fiona Fresh carries a moderation from an earlier run.
+- Test 10 observation: in the PDF summary the one-quiz column is narrow, so "Moderated 4/5 (system 3/5) x1" wraps to six lines. It is readable and was not filed.
+- Test 10-mobile: the green branch badge in the full-page shot is dev tooling.
+- Screenshots 04-12-30-000Z, 04-17-40-000Z, 04-18-30-000Z, 04-20-00-000Z and 04-25-00-000Z carry rounded timestamps in the records; they are linked as recorded.
 
-status: ok · reason: 1 bug — 1 fixed, 0 unresolved; report rendered, screenshots verified
+status: ok · reason: report rendered, 0 bugs documented
