@@ -159,6 +159,11 @@ EXPECTED_FLOWS = {
         "author/retire-course-content.md",
         "educator/spot-retired-content.md",
     ],
+    "quiz-disturbance": [
+        "author/set-quiz-disturbance.md",
+        "learner/leave-a-timed-quiz.md",
+        "educator/review-a-disturbed-quiz-attempt.md",
+    ],
 }
 
 
