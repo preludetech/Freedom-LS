@@ -24,11 +24,12 @@ source_files:
   - freedom_ls/learner_interface/templates/cotton/player-footer.html
   - freedom_ls/learner_interface/static/learner_interface/js/alpine-components.js
   - freedom_ls/learner_progress/attempts.py
+  - freedom_ls/learner_progress/extra_attempts.py
   - freedom_ls/learner_progress/mark_moderation.py
   - freedom_ls/base/templatetags/time_tags.py
   - freedom_ls/form_engine/templates/form_engine/partials/form_facts.html
   - freedom_ls/form_engine/templates/form_engine/question.html
-captured: 2946e9cb7
+captured: 2fded642a
 ---
 
 # How to retake a quiz
@@ -55,6 +56,9 @@ failed one. A quiz can have a limit, waits, both or neither.
   out until the wait ends. The wait can get longer after each failure.
 - **No attempts left.** When your last allowed attempt fails, the page reads **No attempts
   left** and there is no button to try again.
+- **Extra attempts.** Your educators can give you extra attempts at a quiz with a limit, such
+  as when a dropped connection cost you one. Your count then shows the higher limit. They can
+  also end a wait early, for your next attempt only.
 - **After a pass.** On a quiz with a limit or waits, you can't sit the quiz again once you pass.
   The quiz page reads **You passed this quiz, so it can't be retaken.**
 
@@ -139,8 +143,23 @@ You don't need to keep the page open during a wait.
 
    *As Learner: the warning replaces the countdown when no attempts are left.*
 
-   You can't get another attempt from inside the course. Ask your course provider what to do
-   next.
+   You can't get another attempt from inside the course. Ask your educator: staff can give you
+   extra attempts.
+
+## When you are given extra attempts
+
+You get no notification when staff give you extra attempts. Your attempt count changes instead.
+Extra attempts count only for this quiz in your current run of the course.
+
+10. Open the quiz from your course. Your attempts line shows the higher limit, such as
+    **Attempts: 3 of 5 used, 2 left.** Select **Try Again** to start your next attempt.
+
+    ![Quiz page with three previous attempts at 0%, Attempts: 3 of 5 used, 2 left outlined, and an active Try Again button.](../images/learner-retake-a-quiz-10.png)
+
+    *As Learner: the count shows the limit raised by extra attempts.*
+
+    If staff also ended your wait, **Try Again** is active at once. Staff can take back extra
+    attempts you haven't used, and your count then goes down again.
 
 ## When your result is moderated
 
@@ -149,10 +168,10 @@ by mistake. Your score and result then follow the new mark. If that turns a fail
 course moves on as if you had passed, and a pass turned into a fail locks the content after the
 quiz again. You get a notification when your result changes between passed and failed.
 
-10. Open the quiz from your course. Under **Previous attempts**, a changed attempt reads
+11. Open the quiz from your course. Under **Previous attempts**, a changed attempt reads
     **Moderated** beside its score.
 
-    ![The Previous attempts list with one attempt on 6 Dec 2026, labelled Moderated, at 80% (4/5).](../images/learner-retake-a-quiz-10.png)
+    ![The Previous attempts list with one attempt on 6 Dec 2026, labelled Moderated, at 80% (4/5).](../images/learner-retake-a-quiz-11.png)
 
     *As Learner: the score shown is the moderated one.*
 
@@ -162,7 +181,8 @@ quiz again. You get a notification when your result changes between passed and f
 ## Result
 
 Each attempt you submit is marked and counted. After a pass, the course moves on to the next
-item. After a failure, you can try again once any wait ends, until your attempts run out.
+item. After a failure, you can try again once any wait ends, until your attempts run out. Extra
+attempts from staff raise your limit.
 
 ## What happens next
 

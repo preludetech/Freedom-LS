@@ -9,6 +9,8 @@ source_files:
   - freedom_ls/educator_interface/panels/learner/learner_course.py
   - freedom_ls/educator_interface/panels/learner/quiz_attempt.py
   - freedom_ls/educator_interface/panels/common/attempt_status.py
+  - freedom_ls/educator_interface/panels/learner/extra_attempts_actions.py
+  - freedom_ls/educator_interface/templates/educator_interface/partials/learner_course_quiz_actions.html
   - freedom_ls/educator_interface/templates/educator_interface/panels/learner_courses.html
   - freedom_ls/educator_interface/templates/educator_interface/partials/learner_course_quiz_attempts.html
   - freedom_ls/educator_interface/templates/educator_interface/partials/attempt_status_lines.html
@@ -18,7 +20,7 @@ source_files:
   - freedom_ls/base/templates/cotton/datetime.html
   - freedom_ls/form_engine/enums.py
   - freedom_ls/learner_progress/disturbance.py
-captured: 7d2dd5997
+captured: 2fded642a
 ---
 
 # How to review a disturbed quiz attempt
@@ -81,6 +83,13 @@ their own time zone, so the two can read differently.
    ![The Summary, outlined: Completion reason Disturbance: failed, Triggered by Away from the quiz, Disturbed at 8 Dec 2026, 06:45, and the attempt standing.](../images/educator-review-a-disturbed-quiz-attempt-03.png)
 
    *As Educator: this learner stayed away from the quiz past the timeout, and the attempt failed.*
+
+   A disturbed attempt uses one of the learner's attempts, like a submitted one. On a quiz with
+   an attempt limit (the most attempts a learner can submit), staff who can change the learner's
+   course registration see **Give extra attempts** in the **Summary**, and in the **Actions**
+   column of **Quiz results**. It is offered until the learner passes, and never on your own
+   attempts, as in this example. See
+   [About quiz attempt records](../reference/about-quiz-attempt-records.md).
 
 4. Scroll to **Paper**. On a failed attempt, read the note at the top before the marks. The
    line above each question names the version the learner answered; see

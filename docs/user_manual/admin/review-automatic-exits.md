@@ -16,7 +16,7 @@ source_files:
   - freedom_ls/learner_interface/middleware.py
   - freedom_ls/learner_progress/disturbance.py
   - freedom_ls/site_aware_models/admin.py
-captured: 4e75d4857
+captured: 2fded642a
 ---
 
 # How to review automatic exits

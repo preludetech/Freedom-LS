@@ -17,6 +17,8 @@ source_files:
   - freedom_ls/educator_interface/panels/learner/quiz_attempt.py
   - freedom_ls/educator_interface/panels/learner/mark_moderation_action.py
   - freedom_ls/educator_interface/panels/common/actions.py
+  - freedom_ls/educator_interface/panels/learner/extra_attempts_actions.py
+  - freedom_ls/educator_interface/templates/educator_interface/partials/learner_course_quiz_actions.html
   - freedom_ls/educator_interface/templates/educator_interface/quick_views/quiz_attempt.html
   - freedom_ls/educator_interface/templates/educator_interface/quick_views/quiz_attempt_question.html
   - freedom_ls/educator_interface/templates/educator_interface/modal/moderate_mark_confirmation.html
@@ -30,7 +32,7 @@ source_files:
   - freedom_ls/learner_management/capabilities.py
   - freedom_ls/role_based_permissions/roles.py
   - freedom_ls/base/templates/partials/header_bar_user_menu.html
-captured: 7d2dd5997
+captured: 2fded642a
 ---
 
 # How to moderate a quiz mark

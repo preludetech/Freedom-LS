@@ -16,6 +16,7 @@ source_files:
   - freedom_ls/educator_interface/panels/learner/data_tables.py
   - freedom_ls/educator_interface/panels/learner/learner_course.py
   - freedom_ls/educator_interface/panels/learner/quiz_attempt.py
+  - freedom_ls/educator_interface/panels/learner/extra_attempts_actions.py
   - freedom_ls/educator_interface/panels/common/question_detail.py
   - freedom_ls/educator_interface/panels/common/attempt_status.py
   - freedom_ls/educator_interface/templates/educator_interface/data-table-cells/learner_courses.html
@@ -23,6 +24,7 @@ source_files:
   - freedom_ls/educator_interface/templates/educator_interface/partials/learner_course_quiz_title.html
   - freedom_ls/educator_interface/templates/educator_interface/partials/learner_course_quiz_latest.html
   - freedom_ls/educator_interface/templates/educator_interface/partials/learner_course_quiz_attempts.html
+  - freedom_ls/educator_interface/templates/educator_interface/partials/learner_course_quiz_actions.html
   - freedom_ls/educator_interface/templates/educator_interface/partials/attempt_status_lines.html
   - freedom_ls/educator_interface/templates/educator_interface/quick_views/quiz_attempt.html
   - freedom_ls/educator_interface/templates/educator_interface/panels/quiz_attempt_paper_region.html
@@ -42,7 +44,7 @@ source_files:
   - freedom_ls/learner_management/capabilities.py
   - freedom_ls/role_based_permissions/roles.py
   - freedom_ls/base/templates/partials/header_bar_user_menu.html
-captured: 7d2dd5997
+captured: 2fded642a
 ---
 
 # How to review a quiz attempt
@@ -164,7 +166,7 @@ For everything an attempt keeps, see
 
    ![The Quiz results table listing four quizzes. The arrow beside QA Attempt Review Quiz A is outlined.](../images/educator-review-a-quiz-attempt-08.png)
 
-   *As Educator: each quiz shows its number of attempts, best and latest scores, pass mark and result.*
+   *As Educator: each quiz shows its number of attempts, best and latest scores, pass mark, result and any actions.*
 
 9. Select the attempt you want, such as **Attempt 2**. A quick view opens beside the table.
 
@@ -207,7 +209,7 @@ retry wait (how long a learner waits after a failed attempt). The **Attempts** c
 | --- | --- |
 | A number, such as **2** | The quiz has no attempt limit. The number is the attempts the learner has submitted. |
 | **2 of 3 used** and **1 left** | The quiz has an attempt limit. The learner can try again. |
-| **3 of 3 used** and a **No attempts left** badge | The learner has used every attempt without passing, and can't sit the quiz again. |
+| **3 of 3 used** and a **No attempts left** badge | The learner has used every attempt without passing, and can't sit the quiz again unless they are given extra attempts. |
 | **Next attempt opens** and a time | A retry wait is running after a failed attempt. The learner can start again at that time. |
 | **1 of 1 used** with nothing under it | The learner passed, so what is left no longer matters. |
 
@@ -225,18 +227,21 @@ at-risk badges, such as **Failed most recent quiz** and **No recorded activity**
 14. Open the learner's course as in steps 6 and 7. Under **Quiz results**, read the **Attempts**
     column.
 
-    ![The Quiz results table with the Attempts column outlined, showing 3 of 3 used with No attempts left, 2 left, and Next attempt opens times.](../images/educator-review-a-quiz-attempt-14.png)
+    ![The Quiz results table with the Attempts column outlined: 3 of 3 used with No attempts left, 2 left, Next attempt opens. Three rows offer Give extra attempts.](../images/educator-review-a-quiz-attempt-14.png)
 
     *As Educator: each quiz shows its attempts used and left, and when the next attempt opens during a wait.*
 
 15. Open an attempt at a quiz with an attempt limit, as in steps 8 to 10. In the **Summary**, read
     **Attempts (current standing)** and **Next attempt opens**.
 
-    ![The Summary of Waiting quiz, attempt 1. Attempts (current standing) 1 of 3 used, 2 left, and Next attempt opens 8 Dec 2026, 15:58 are outlined.](../images/educator-review-a-quiz-attempt-15.png)
+    ![The Summary of Waiting quiz, attempt 1. Attempts (current standing) 1 of 3 used, 2 left, and Next attempt opens are outlined. Give extra attempts sits below.](../images/educator-review-a-quiz-attempt-15.png)
 
     *As Educator: the standing is the learner's now, whichever attempt you open.*
 
-Nobody can give a learner an extra attempt or reset their count yet.
+On a quiz with an attempt limit, staff who can change the learner's course registration see
+**Give extra attempts** in the **Summary**, and in the **Actions** column of **Quiz results**. It
+is offered until the learner passes, and never on your own attempts. See
+[About quiz attempt records](../reference/about-quiz-attempt-records.md).
 
 ## Read a moderated attempt
 
@@ -247,20 +252,20 @@ notified when that turns a pass into a fail or a fail into a pass. To change a m
 15. Open the moderated attempt as in steps 7 to 9. At the top, read the **Score**, **Result** and
     **System score**. In the **Summary**, read **System result**.
 
-    ![A moderated attempt with a Moderated label, Score 4/5, Result Passed and the System score 3/5 outlined. The Summary shows System result Failed.](../images/educator-review-a-quiz-attempt-15.png)
+    ![A moderated attempt with a Moderated label, Score 4/5, Result Passed and the System score 3/5 outlined. The Summary shows System result Failed.](../images/educator-review-a-quiz-attempt-16.png)
 
     *As Educator: the moderated result counts; the system's stays beside it.*
 
 16. Under **Paper**, find a mark with **Moderated** beside it, and select the eye icon after it.
 
-    ![Question 4 of the paper, Marked correct with a Moderated label. The eye icon after the mark is outlined.](../images/educator-review-a-quiz-attempt-16.png)
+    ![Question 4 of the paper, Marked correct with a Moderated label. The eye icon after the mark is outlined.](../images/educator-review-a-quiz-attempt-17.png)
 
     *As Educator: the learner chose Mayday, and the mark was changed to correct.*
 
 17. In the quick view, read the **System mark**, the **Moderated mark** and the **History**. Each
     change lists who made it, when, and their reason.
 
-    ![The Question 4 quick view: System mark Marked incorrect, Moderated mark Marked correct, and a History of changes with names, times and reasons.](../images/educator-review-a-quiz-attempt-17.png)
+    ![The Question 4 quick view: System mark Marked incorrect, Moderated mark Marked correct, and a History of changes with names, times and reasons.](../images/educator-review-a-quiz-attempt-18.png)
 
     *As Educator with the Mark moderator role: a Remove mark button changes the mark again.*
 
@@ -276,7 +281,7 @@ version line tells you whether the question has changed since. See the labels un
 18. Open the attempt as in steps 4 to 9. Under **Paper**, read the version line above each
     question.
 
-    ![Three questions on the Paper. Question 2's version line, reading Version 1 · Retired with its saved date and commit, is outlined.](../images/educator-review-a-quiz-attempt-18.png)
+    ![Three questions on the Paper. Question 2's version line, reading Version 1 · Retired with its saved date and commit, is outlined.](../images/educator-review-a-quiz-attempt-19.png)
 
     *As Educator with the Question bank viewer role: questions 1 and 3 are Current, and question 2 has been retired.*
 

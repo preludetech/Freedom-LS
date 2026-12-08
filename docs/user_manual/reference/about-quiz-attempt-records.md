@@ -34,7 +34,9 @@ source_files:
   - freedom_ls/learner_progress/signals.py
   - freedom_ls/educator_interface/panels/common/badges.py
   - freedom_ls/educator_interface/templates/educator_interface/partials/quiz_attempt_version.html
-captured: 7d2dd5997
+  - freedom_ls/learner_progress/extra_attempts.py
+  - freedom_ls/educator_interface/panels/learner/learner_course.py
+captured: 2fded642a
 ---
 
 # About quiz attempt records
@@ -80,7 +82,7 @@ that picks or shuffles questions, it can hold different questions in a different
 An attempt is one sitting of a quiz, from start to submission. Each one is kept as its own
 record, so a learner's re-sits never replace earlier attempts. Nobody can change or delete an
 attempt from the admin. The one exception is a superuser's force delete of the learner or their
-account, which erases their attempts and records who did it in the audit log; see
+account, which erases their attempts and their extra attempts, and records who did it in the audit log; see
 [How to force delete a user](../admin/force-delete-a-user.md).
 
 | Record | What it holds | Where you see it |
@@ -164,6 +166,7 @@ them with it.
 | Record | What it holds | Where you see it |
 | --- | --- | --- |
 | Automatic exits | Each time a presence rule took the learner off a topic or quiz: when they last interacted, when the rule ran out, the rule's timeout, warning and exit, and whether the page's countdown or the server's check caught it | The Django admin, under **Auto exits** |
+| Extra attempts | Each time staff gave a learner extra attempts at a quiz, or revoked unused ones: how many, the reason, who did it and when, and whether it ended the wait before the next attempt. Kept for one run of the course, and can't be changed | The learner's course page in the educator interface, the **Audit log** as **Extra quiz attempts given** or **Extra quiz attempts revoked**, and the Django admin under **Extra attempts entries** |
 | Question detail views | Each time a staff member viewed quiz questions, options or correct answers: who, which quizzes and where | The **Audit log**, as **Question detail viewed** |
 | Last active | When each person last used the site while signed in. **Never** for someone who has not, shown as a dash in the Django admin | The learner's quick view in the educator interface, and the Users list and each user's page in the Django admin |
 

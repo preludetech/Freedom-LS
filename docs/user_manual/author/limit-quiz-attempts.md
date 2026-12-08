@@ -10,6 +10,7 @@ source_files:
   - freedom_ls/form_engine/schema.py
   - freedom_ls/form_engine/models.py
   - freedom_ls/learner_progress/attempts.py
+  - freedom_ls/learner_progress/extra_attempts.py
   - freedom_ls/learner_interface/views.py
   - freedom_ls/learner_interface/templates/learner_interface/partials/attempt_decision.html
   - freedom_ls/educator_interface/panels/course/content_preview.py
@@ -19,7 +20,7 @@ source_files:
   - freedom_ls/educator_interface/panels/learner/quiz_attempt.py
   - freedom_ls/educator_interface/templates/educator_interface/partials/attempt_status_lines.html
   - freedom_ls/reports/at_risk.py
-captured: 988b27a1d
+captured: 2fded642a
 ---
 
 # How to limit quiz attempts
@@ -132,16 +133,32 @@ is no button to try again.
 
 A learner who passes sees **You passed this quiz, so it can't be retaken.**
 
+When staff give a learner extra attempts, the count shows that learner's raised attempt limit,
+such as **Attempts: 3 of 5 used, 2 left.** The learner gets no notification.
+
+![Quiz page listing three previous attempts at 0%, with Attempts: 3 of 5 used, 2 left outlined and an active Try Again button.](../images/learner-retake-a-quiz-10.png)
+
+*As Learner: a quiz with an attempt limit of 3, after staff gave 2 extra attempts.*
+
 ## What educators see
 
 Educators see **Attempts allowed** and **Waits after a failed attempt** when they preview the
-quiz in the course outline. Nobody can give a learner an extra attempt or reset their count yet.
+quiz in the course outline.
+
+Staff who can change a learner's course registration can give that learner extra attempts, with
+a reason. Extra attempts raise the attempt limit for that learner only, at that quiz, in their
+current run of the course. Staff can also end the retry wait before the learner's next attempt;
+the wait after any later failure applies as usual. They can revoke extra attempts the learner
+hasn't used. Extra attempts work only on a quiz with `max_attempts`, and never after a pass. The
+quiz's own settings don't change.
 
 On a learner's course page, the **Attempts** column under **Quiz results** shows each learner's
 attempts used and left, a **No attempts left** badge when none are left, and when the next
-attempt opens while a retry wait runs. The learner's attempt page shows the same standing.
+attempt opens while a retry wait runs. The learner's attempt page shows the same standing. The
+**Actions** column offers **Give extra attempts** on each quiz with an attempt limit that the
+learner hasn't passed.
 
-![The Quiz results table with the Attempts column outlined, showing 3 of 3 used with No attempts left, 2 left, and Next attempt opens times.](../images/author-limit-quiz-attempts-01.png)
+![The Quiz results table with the Attempts column outlined, showing 3 of 3 used with No attempts left, and Give extra attempts in the Actions column.](../images/author-limit-quiz-attempts-01.png)
 
 *As Educator: each quiz shows the attempts used and left.*
 

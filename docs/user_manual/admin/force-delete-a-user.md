@@ -18,6 +18,7 @@ source_files:
   - freedom_ls/learner_progress/admin.py
   - freedom_ls/learner_progress/force_delete_admin.py
   - freedom_ls/learner_progress/force_delete.py
+  - freedom_ls/learner_progress/models.py
   - freedom_ls/learner_progress/templates/admin/learner_progress/force_delete_confirm.html
   - freedom_ls/accounts/admin.py
   - freedom_ls/accounts/config.py
@@ -30,7 +31,7 @@ source_files:
   - freedom_ls/educator_interface/panels/audit_log/data_tables.py
   - freedom_ls/site_aware_models/admin.py
   - freedom_ls/form_engine/models.py
-captured: 4e75d4857
+captured: 2fded642a
 ---
 
 # How to force delete a user
@@ -62,14 +63,14 @@ Force delete can't be undone.
 A user force delete erases the account and everything that points at it. That covers each
 learner record in every organisation, with its cohort memberships, course registrations and
 course progress. It also covers topic progress, quiz attempts with their answers and mark
-moderations, uploaded files, email addresses and legal consents.
+moderations, extra attempts staff gave them, uploaded files, email addresses and legal consents.
 
 It also erases records that match only the person's email address. An application someone made
 before they had an account is one. The confirmation page lists these under **Also erased, found
 by email address**.
 
 A learner force delete erases that one learner record and its progress, quiz attempts,
-answers and mark moderations in that organisation. A quiz answered outside any course stays with the account.
+answers, mark moderations and extra attempts in that organisation. A quiz answered outside any course stays with the account.
 
 ### What stays
 

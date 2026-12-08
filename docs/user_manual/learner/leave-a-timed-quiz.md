@@ -24,7 +24,7 @@ source_files:
   - freedom_ls/learner_interface/templates/learner_interface/partials/disturbance_note.html
   - freedom_ls/base/templates/partials/header_bar_user_menu.html
   - freedom_ls/base/templatetags/time_tags.py
-captured: 7b686b608
+captured: 2fded642a
 ---
 
 # How to leave a timed quiz
