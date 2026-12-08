@@ -1,17 +1,19 @@
 """Check a user manual directory and print one line per problem.
 
-Usage: check_manual.py <project-root> <manual-dir>
+Usage: check_manual.py <project-root> <manual-dir> [--role-table-audience <folder>]...
 
 The manual is `index.md`, one folder per audience (each with its own `index.md` and task pages),
 a `reference` folder (its own `index.md` and the concept pages, each listed in the index of every
 audience its front matter names), and an `images` folder. The top `index.md` lists every page,
 grouped by topic. Exit 0 when clean, 1 when problems were printed, 2 when the image size limit
-is blank, missing or not a number. A link or image outside the manual directory is a problem. Links and images
-inside a fenced code block are not checked. Standard library only.
+is blank, missing or not a number or a flag is bad. A link or image outside the manual directory is a problem. Links and images
+inside a fenced code block are not checked. Each `--role-table-audience` names an audience
+folder whose task pages must carry the roles table. Standard library only.
 """
 
 from __future__ import annotations
 
+import argparse
 import re
 import sys
 from dataclasses import dataclass
@@ -33,6 +35,8 @@ STEP_PATTERN = re.compile(r"^(\d+)\. (.*)$")
 LINKED_STEP_PATTERN = re.compile(r"\(see \[[^\]]*\]\(\s*<?([^)\s>#]+)[^)]*\)\)\.$")
 SHARED_PAGE_KEY = "ends_on"
 MAX_SHARED_DEPTH = 2
+ROLES_HEADING = "## Who can do this"
+ROLES_HEADER = "| Role | Can do this |"
 
 
 def config_limit_line(config_file: Path) -> str | None:
@@ -293,6 +297,41 @@ def linked_step_problems(
     return found
 
 
+def parsed_arguments(arguments: list[str]) -> tuple[Path, Path, list[str]]:
+    """Return the project root, the manual directory and the role-table audience folders."""
+    parser = argparse.ArgumentParser(prog="check_manual.py", allow_abbrev=False)
+    parser.add_argument("project_root", type=Path)
+    parser.add_argument("manual_dir", type=Path)
+    parser.add_argument(
+        "--role-table-audience", action="append", default=[], type=str, metavar="FOLDER"
+    )
+    parsed = parser.parse_args(arguments)
+    return parsed.project_root, parsed.manual_dir, parsed.role_table_audience
+
+
+def has_roles_table(text: str) -> bool:
+    """Return whether the roles heading is followed by the roles table header, outside code."""
+    lines = outside_code_fences(text).splitlines()
+    for number, line in enumerate(lines):
+        if line.strip() != ROLES_HEADING:
+            continue
+        following = next(
+            (" ".join(item.split()) for item in lines[number + 1 :] if item.strip()), ""
+        )
+        if following == ROLES_HEADER:
+            return True
+    return False
+
+
+def roles_table_problems(pages: list[Path], project_root: Path) -> list[str]:
+    """Report each of `pages` whose roles heading is missing or has no roles table under it."""
+    return [
+        f"{relative_to_root(page, project_root)}: lacks the roles table"
+        for page in pages
+        if not has_roles_table(page.read_text(encoding="utf-8"))
+    ]
+
+
 def audience_folders(manual_dir: Path) -> list[Path]:
     return sorted(
         folder
@@ -343,7 +382,12 @@ def reference_problems(
     return found
 
 
-def problems(manual_dir: Path, limit_kb: int, project_root: Path) -> list[str]:
+def problems(
+    manual_dir: Path,
+    limit_kb: int,
+    project_root: Path,
+    role_table_audiences: list[str],
+) -> list[str]:
     found: list[str] = []
     audiences = audience_folders(manual_dir)
     reference_dir = manual_dir / REFERENCE_FOLDER
@@ -411,6 +455,16 @@ def problems(manual_dir: Path, limit_kb: int, project_root: Path) -> list[str]:
         )
     )
     found.extend(linked_step_problems(task_pages, manual_dir, project_root))
+    found.extend(
+        roles_table_problems(
+            [
+                page
+                for page in task_pages
+                if audience_of(page, manual_root) in role_table_audiences
+            ],
+            project_root,
+        )
+    )
     if top_index.is_file():
         found.extend(
             f"{relative_to_root(page, project_root)}: not listed in index.md"
@@ -437,9 +491,22 @@ def problems(manual_dir: Path, limit_kb: int, project_root: Path) -> list[str]:
 
 
 def main(arguments: list[str]) -> int:
-    project_root = Path(arguments[0]).resolve()
-    manual_dir = Path(arguments[1]).resolve()
-    found = problems(manual_dir, image_size_limit_kb(project_root), project_root)
+    root_argument, manual_argument, role_table_audiences = parsed_arguments(arguments)
+    project_root = root_argument.resolve()
+    manual_dir = manual_argument.resolve()
+    folder_names = {folder.name for folder in audience_folders(manual_dir)}
+    for value in role_table_audiences:
+        if value not in folder_names:
+            sys.stderr.write(
+                f"Error: --role-table-audience {value} is not an audience folder\n"
+            )
+            return 2
+    found = problems(
+        manual_dir,
+        image_size_limit_kb(project_root),
+        project_root,
+        role_table_audiences,
+    )
     for line in found:
         sys.stdout.write(f"{line}\n")
     return 1 if found else 0

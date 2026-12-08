@@ -76,9 +76,11 @@ def project(tmp_path: Path) -> Path:
     return root
 
 
-def check(project: Path, directory: str = MANUAL) -> subprocess.CompletedProcess[str]:
+def check(
+    project: Path, directory: str = MANUAL, *flags: str
+) -> subprocess.CompletedProcess[str]:
     return run_command(
-        [str(SCRIPT), directory],
+        [str(SCRIPT), directory, *flags],
         project,
         {**os.environ, "CLAUDE_PROJECT_DIR": str(project)},
     )
@@ -704,3 +706,112 @@ def test_shared_page_whose_first_step_is_a_linked_step_is_not_reported(
     result = check(project)
 
     assert result.returncode == 0, result.stdout
+
+
+ROLES_TABLE = (
+    "## Who can do this\n\n| Role | Can do this |\n| --- | --- |\n| Admin | Yes |\n"
+)
+ROLES_FLAG = "--role-table-audience"
+ROLES_PROBLEM = "lacks the roles table"
+
+
+def add_task_page(project: Path, audience: str, stem: str, body: str) -> str:
+    """Add a listed task page to an audience folder and return its path from the project root."""
+    for index, target in (
+        (f"{MANUAL}/index.md", f"{audience}/{stem}.md"),
+        (f"{MANUAL}/{audience}/index.md", f"{stem}.md"),
+    ):
+        path = project / index
+        path.write_text(path.read_text() + f"- [{stem}]({target})\n")
+    name = f"{MANUAL}/{audience}/{stem}.md"
+    write_tree(project, {name: page(body)})
+    return name
+
+
+@pytest.mark.parametrize(
+    "body",
+    [
+        "# Task\n",
+        "# Task\n\n## Who can do this\n\n| Person | Can do this |\n| --- | --- |\n",
+        "# Task\n\n## Who can do this\n\nAnyone with access.\n",
+        "# Task\n\n```\n" + ROLES_TABLE + "```\n",
+    ],
+    ids=["no-heading", "other-header", "prose", "in-code-fence"],
+)
+def test_task_page_without_the_roles_table_is_reported_when_asked(
+    project: Path, body: str
+) -> None:
+    name = add_task_page(project, "educator", "task", body)
+
+    result = check(project, MANUAL, ROLES_FLAG, "educator")
+
+    assert result.returncode == 1
+    assert lines(result) == [f"{name}: {ROLES_PROBLEM}"]
+
+
+def test_task_page_without_the_roles_table_is_clean_without_the_flag(
+    project: Path,
+) -> None:
+    add_task_page(project, "educator", "task", "# Task\n")
+
+    result = check(project)
+
+    assert result.returncode == 0, result.stdout
+
+
+def test_task_page_with_a_padded_roles_header_is_clean(project: Path) -> None:
+    body = (
+        "# Task\n\n## Who can do this\n\n|  Role   |   Can do this  |\n| --- | --- |\n"
+    )
+    add_task_page(project, "educator", "task", body)
+
+    result = check(project, MANUAL, ROLES_FLAG, "educator")
+
+    assert result.returncode == 0, result.stdout
+
+
+def test_flag_checks_only_the_folder_it_names(project: Path) -> None:
+    add_task_page(project, "learner", "task", "# Task\n")
+
+    result = check(project, MANUAL, ROLES_FLAG, "educator")
+
+    assert result.returncode == 0, result.stdout
+
+
+def test_wrapper_accepts_zero_one_and_two_flags(project: Path) -> None:
+    learner = add_task_page(project, "learner", "task", "# Task\n")
+    educator = add_task_page(project, "educator", "task", "# Task\n")
+
+    assert check(project).returncode == 0
+    assert lines(check(project, MANUAL, ROLES_FLAG, "educator")) == [
+        f"{educator}: {ROLES_PROBLEM}"
+    ]
+    both = check(project, MANUAL, ROLES_FLAG, "educator", ROLES_FLAG, "learner")
+    assert f"{educator}: {ROLES_PROBLEM}" in lines(both)
+    assert f"{learner}: {ROLES_PROBLEM}" in lines(both)
+
+
+@pytest.mark.parametrize(
+    "flags",
+    [[ROLES_FLAG], ["--unknown"]],
+    ids=["flag-without-value", "unknown-flag"],
+)
+def test_bad_flag_exits_two_with_usage(project: Path, flags: list[str]) -> None:
+    result = check(project, MANUAL, *flags)
+
+    assert result.returncode == 2
+    assert "usage:" in result.stderr
+
+
+@pytest.mark.parametrize(
+    "value", ["nowhere", "images", "reference", "../educator", "-x"]
+)
+def test_value_that_is_not_an_audience_folder_exits_two(
+    project: Path, value: str
+) -> None:
+    result = check(project, MANUAL, f"{ROLES_FLAG}={value}")
+
+    assert result.returncode == 2
+    assert result.stderr.strip() == (
+        f"Error: {ROLES_FLAG} {value} is not an audience folder"
+    )
