@@ -40,6 +40,7 @@ explanations the task pages rely on.
 
 ## Quizzes
 
+- [How to open a learner's quiz attempt](educator/open-a-quiz-attempt.md): Open one of a learner's completed quiz attempts in a quick view, beside the learner's course.
 - [How to review a quiz attempt](educator/review-a-quiz-attempt.md): Open a learner's completed quiz attempt and read its score, why it ended and the paper they were given.
 - [How to moderate a quiz mark](educator/moderate-a-quiz-mark.md): Award or remove the mark for one question in a learner's quiz attempt, with a reason, and see the moderated result.
 - [How to give a learner extra quiz attempts](educator/give-extra-quiz-attempts.md): Let one learner try a quiz again after using up its attempts, and revoke extra attempts they have not used.
