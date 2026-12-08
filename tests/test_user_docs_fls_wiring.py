@@ -153,6 +153,7 @@ EXPECTED_FLOWS = {
         "educator/give-access-to-quiz-questions.md",
         "educator/view-quiz-questions.md",
     ],
+    "moderate-a-quiz-mark": ["educator/moderate-a-quiz-mark.md"],
     "force-delete-a-user": ["admin/force-delete-a-user.md"],
     "retire-content": [
         "author/retire-course-content.md",
