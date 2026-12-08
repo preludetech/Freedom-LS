@@ -22,6 +22,9 @@ instance pages that puts each action here:
 | A learner's Courses tab | Register for a course (header); Restart course on each current run's row (not on an earlier run's row) |
 | A learner's Courses tab registrations table | The course name opens the learner course page (quick view; full page) |
 | A learner course page's Quiz results table | The attempt number on an attempt row opens the attempt (quick view; full attempt review page) |
+| A learner course page's Quiz results table | Give extra attempts, in an Actions column on each quiz row (an attempt row's cell is empty; the card shows it in its footer), on a quiz with a cap in the learner's current run, for a viewer who is not the learner |
+| An attempt review's Summary panel | Give extra attempts (same offer rules, for the sitting's own run and quiz) |
+| A learner course page's Extra attempts panel | Revoke extra attempts on a quiz row while the learner has unused extra attempts, on the current run only |
 | An attempt review's question (per question) | Award mark or Remove mark, in the question's quick view, for a mark moderator reviewing another learner's attempt, on a question the system has marked; the quick view also holds the mark history |
 | A learner's Course registrations list (Overview tab) | Deactivate / Reactivate a registration |
 | A course's Cohort registrations panel (Overview tab) | Register (header), Deactivate (row) |
@@ -81,6 +84,10 @@ learner's Courses tab and is not in the menu.
       quiz with no cap shows the attempt count alone. When none are left it shows the at-risk
       flag's own "no attempts left" badge in place of "K left". A passed quiz shows the count only.
       `attempt_status_lines` (`panels/common/attempt_status.py`) is the one source of this wording.
+  - **Extra attempts**: between Quiz results and Completed items, only when the run has an extra
+    attempts entry. One row per quiz (Quiz, Extra attempts, Unused, Actions); child rows, newest
+    first, one per entry: Given or Revoked, count, who, when, reason. Revoke extra attempts is in
+    the quiz row's Actions cell. An earlier run's panel is read only.
   - **Completed items**: Item and Completed, newest first, with its footer count.
 - The quick view shows the same course figures and each quiz's latest result, with a Learning time
   row (same "of" wording as the Courses tab) between Quizzes passed and Last completed, only on a
