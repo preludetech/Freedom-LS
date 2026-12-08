@@ -31,6 +31,7 @@ paper when it may not render), otherwise quiz_attempt_paper_context().
                             {% if child.content_type == "FORM_QUESTION" %}
                                 {% with question=child %}
                                     <div id="question-{{ question.id }}" class="flex flex-col gap-6">
+                                        {% include "educator_interface/partials/quiz_attempt_version.html" %}
                                         {% include "form_engine/answers/question.html" %}
                                         {% include "educator_interface/partials/quiz_attempt_verdict.html" %}
                                     </div>

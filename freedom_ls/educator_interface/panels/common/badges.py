@@ -1,4 +1,5 @@
-"""The status badges for an `is_active` flag."""
+"""Status badges: an `is_active` flag, a retired row, a learner's status and the
+version of a question a sitting answered."""
 
 from __future__ import annotations
 
@@ -6,6 +7,7 @@ from datetime import datetime
 
 from panel_framework.views import StatusBadge
 
+from freedom_ls.form_engine.models import FormQuestion
 from freedom_ls.learner_management.models import Learner
 from freedom_ls.learner_management.queries import LearnerStatus, learner_status
 
@@ -14,6 +16,7 @@ __all__ = [
     "active_status_badge",
     "inactive_badge",
     "learner_status_badge",
+    "question_version_badge",
     "retired_badge",
 ]
 
@@ -51,3 +54,20 @@ def learner_status_badge(learner: Learner) -> StatusBadge:
     """The badge for a learner's status: Active, Pending or Inactive."""
     status = learner_status(learner)
     return StatusBadge(_LEARNER_STATUS_TONES[status], status.label)
+
+
+def question_version_badge(
+    question: FormQuestion, latest_number: int | None
+) -> StatusBadge:
+    """The badge for the version of `question` a sitting answered.
+    `latest_number` is the number of the question's newest version, or None
+    when it has no version."""
+    version = question.pinned_version
+    if version is None:
+        return StatusBadge("muted", "Version not recorded")
+    name = f"Version {version.number}"
+    if latest_number is not None and version.number < latest_number:
+        return StatusBadge(
+            "warning", f"{name} · Superseded (latest is {latest_number})"
+        )
+    return StatusBadge("success", f"{name} · Current")

@@ -36,6 +36,7 @@ from freedom_ls.educator_interface.panels.common.attempt_status import (
     attempt_status_lines,
     attempt_status_text,
 )
+from freedom_ls.educator_interface.panels.common.badges import question_version_badge
 from freedom_ls.educator_interface.panels.common.question_detail import (
     question_detail_withheld_note,
 )
@@ -61,6 +62,7 @@ from freedom_ls.form_engine.models import (
     FormStrategy,
     MarkModeration,
     QuestionAnswer,
+    latest_versions,
 )
 from freedom_ls.form_engine.queries import format_quiz_time_limit, stored_score_outdated
 from freedom_ls.form_engine.scoring import (
@@ -422,6 +424,14 @@ def sitting_marks(sitting: FormProgress) -> SittingMarks:
     )
 
 
+@dataclass(frozen=True)
+class QuestionVersionLine:
+    """What the paper says about the version of one question a sitting
+    answered."""
+
+    badge: StatusBadge
+
+
 def quiz_attempt_paper_context(
     sitting: FormProgress, *, can_moderate: bool = False
 ) -> dict[str, object]:
@@ -433,6 +443,14 @@ def quiz_attempt_paper_context(
     """
     loaded = sitting_marks(sitting)
     answers, path = loaded.answers, loaded.path
+    # Looked up here and not in sitting_marks(), which the question quick view
+    # also calls and which has no use for the newest version. The lookup is not
+    # filtered by site, which is safe because every id comes from this
+    # sitting's own path.
+    latest = {
+        question_id: version.number
+        for question_id, version in latest_versions(path.question_ids).items()
+    }
     return {
         "paper_pages": [
             {
@@ -448,6 +466,10 @@ def quiz_attempt_paper_context(
         "existing_answers": answers,
         "show_answer_key": True,
         "question_marks": loaded.marks,
+        "question_versions": {
+            q.id: QuestionVersionLine(badge=question_version_badge(q, latest.get(q.id)))
+            for q in path.questions()
+        },
         "can_moderate": can_moderate,
         "moderated_badge": MODERATED_BADGE,
         "sitting_url": interface_path(

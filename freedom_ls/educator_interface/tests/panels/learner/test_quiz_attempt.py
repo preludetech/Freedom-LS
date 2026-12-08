@@ -5,6 +5,7 @@ from __future__ import annotations
 from collections.abc import Callable
 from datetime import UTC, datetime, timedelta
 from typing import cast
+from unittest.mock import Mock, patch
 from uuid import UUID
 
 import lxml.html
@@ -53,6 +54,7 @@ from freedom_ls.educator_interface.tests.helpers import (
     assert_plain_sentence,
     organisation_admin_viewer,
 )
+from freedom_ls.form_engine.conditions import ServedPaper
 from freedom_ls.form_engine.factories import (
     FormFactory,
     FormPageFactory,
@@ -73,7 +75,11 @@ from freedom_ls.form_engine.models import (
     QuestionAnswer,
     QuestionOption,
 )
-from freedom_ls.form_engine.tests.helpers import revise_to_version_two, versioned_quiz
+from freedom_ls.form_engine.tests.helpers import (
+    VersionedQuiz,
+    revise_to_version_two,
+    versioned_quiz,
+)
 from freedom_ls.learner_management.factories import (
     CohortCourseRegistrationFactory,
     CohortFactory,
@@ -1536,9 +1542,10 @@ def test_the_header_stats_and_summary_are_the_same_for_a_holder_and_a_non_holder
     )
 
 
-def _sitting_answered_on_version_one(organisation: Organisation) -> FormProgress:
-    """A sitting that chose version 1's correct option, after the question was
-    revised to version 2 with the other option correct."""
+def _sitting_on_version_one(
+    organisation: Organisation,
+) -> tuple[VersionedQuiz, FormProgress]:
+    """A sitting that chose version 1's correct option, before any revision."""
     quiz = versioned_quiz()
     sitting = _paper_sitting(
         organisation,
@@ -1547,8 +1554,152 @@ def _sitting_answered_on_version_one(organisation: Organisation) -> FormProgress
         scores={"score": 1, "max_score": 1},
     )
     _answer(sitting, quiz.question, quiz.right)
+    return quiz, sitting
+
+
+def _sitting_answered_on_version_one(organisation: Organisation) -> FormProgress:
+    """A sitting that chose version 1's correct option, after the question was
+    revised to version 2 with the other option correct."""
+    quiz, sitting = _sitting_on_version_one(organisation)
     revise_to_version_two(quiz)
     return sitting
+
+
+def _version_rows(region: lxml.html.HtmlElement) -> list[str]:
+    return [
+        " ".join(row.text_content().split())
+        for row in region.cssselect('[data-testid="question-version"]')
+    ]
+
+
+def test_a_sitting_on_the_latest_version_reads_current(
+    logged_in_client: Callable[[User], Client],
+) -> None:
+    organisation = OrganisationFactory()
+    _, sitting = _sitting_on_version_one(organisation)
+
+    region = _paper_region(
+        _holder_client(organisation, logged_in_client), organisation, sitting
+    )
+
+    assert _version_rows(region) == ["Version 1 · Current"]
+
+
+def test_a_sitting_on_a_revised_question_reads_superseded_and_keeps_its_wording(
+    logged_in_client: Callable[[User], Client],
+) -> None:
+    organisation = OrganisationFactory()
+    sitting = _sitting_answered_on_version_one(organisation)
+
+    region = _paper_region(
+        _holder_client(organisation, logged_in_client), organisation, sitting
+    )
+
+    assert _version_rows(region) == ["Version 1 · Superseded (latest is 2)"]
+    assert "Original wording" in region.text_content()
+    assert "Original right" in region.text_content()
+
+
+def test_a_sitting_without_a_served_paper_reads_version_not_recorded_on_every_question(
+    logged_in_client: Callable[[User], Client],
+) -> None:
+    organisation = OrganisationFactory()
+    form = _quiz()
+    page = _form_page(form=form, order=1)
+    _question(page, "Question A", 1, [("A one", True)])
+    _question(page, "Question B", 2, [("B one", True)])
+    sitting = _paper_sitting(organisation, form)
+
+    region = _paper_region(
+        _holder_client(organisation, logged_in_client), organisation, sitting
+    )
+
+    assert _version_rows(region) == ["Version not recorded"] * 2
+    assert "This attempt predates the record of the served order." in _text(region)
+
+
+def test_a_served_question_with_no_pinned_version_reads_version_not_recorded(
+    logged_in_client: Callable[[User], Client],
+) -> None:
+    organisation = OrganisationFactory()
+    quiz = versioned_quiz()
+    paper = cast(ServedPaper, {**quiz.paper, "versions": {}})
+    sitting = _paper_sitting(organisation, quiz.form, served_paper=paper)
+
+    region = _paper_region(
+        _holder_client(organisation, logged_in_client), organisation, sitting
+    )
+
+    assert _version_rows(region) == ["Version not recorded"]
+
+
+def test_a_non_holder_sees_no_version_line(
+    logged_in_client: Callable[[User], Client],
+) -> None:
+    organisation = OrganisationFactory()
+    sitting = _sitting_answered_on_version_one(organisation)
+
+    region = _paper_region(
+        _admin_client(organisation, logged_in_client), organisation, sitting
+    )
+
+    text = _text(region)
+    assert region.cssselect('[data-testid="question-version"]') == []
+    assert not any(word in text for word in ("Version", "Current", "Superseded"))
+
+
+def test_a_holders_load_of_a_versioned_sitting_logs_one_question_view(
+    logged_in_client: Callable[[User], Client],
+) -> None:
+    organisation = OrganisationFactory()
+    _, sitting = _sitting_on_version_one(organisation)
+
+    _paper_region(_holder_client(organisation, logged_in_client), organisation, sitting)
+
+    assert len(_question_views()) == 1
+
+
+def test_the_latest_version_lookup_adds_exactly_one_query_to_the_paper(
+    logged_in_client: Callable[[User], Client],
+) -> None:
+    organisation = OrganisationFactory()
+    client = _holder_client(organisation, logged_in_client)
+    sitting = _sitting_answered_on_version_one(organisation)
+    _paper_region(client, organisation, sitting)
+    with CaptureQueriesContext(connection) as with_lookup:
+        _paper_region(client, organisation, sitting)
+
+    with (
+        patch(
+            "freedom_ls.educator_interface.panels.learner.quiz_attempt.latest_versions",
+            return_value={},
+        ),
+        CaptureQueriesContext(connection) as without_lookup,
+    ):
+        _paper_region(client, organisation, sitting)
+
+    assert len(with_lookup) == len(without_lookup) + 1
+
+
+def test_the_question_quick_view_does_not_look_up_latest_versions(
+    logged_in_client: Callable[[User], Client],
+) -> None:
+    organisation = OrganisationFactory()
+    quiz, sitting = _sitting_on_version_one(organisation)
+    lookup = Mock()
+
+    with patch(
+        "freedom_ls.educator_interface.panels.learner.quiz_attempt.latest_versions",
+        lookup,
+    ):
+        _question_quick_view(
+            _holder_client(organisation, logged_in_client),
+            organisation,
+            sitting,
+            quiz.question,
+        )
+
+    lookup.assert_not_called()
 
 
 def test_the_paper_shows_the_wording_of_the_version_the_sitting_was_served(

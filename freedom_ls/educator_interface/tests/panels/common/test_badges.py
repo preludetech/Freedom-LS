@@ -8,8 +8,11 @@ from freedom_ls.accounts.factories import UserFactory
 from freedom_ls.educator_interface.panels.common.badges import (
     active_status_badge,
     learner_status_badge,
+    question_version_badge,
     retired_badge,
 )
+from freedom_ls.form_engine.factories import FormQuestionFactory
+from freedom_ls.form_engine.models import FormQuestion, FormQuestionVersion
 from freedom_ls.learner_management.factories import LearnerFactory
 from freedom_ls.learner_management.models import Learner
 from freedom_ls.organisations.factories import OrganisationFactory
@@ -67,3 +70,25 @@ def test_retired_badge_for_a_retired_row_reads_retired_in_the_muted_tone() -> No
 
 def test_retired_badge_for_a_live_row_is_none() -> None:
     assert retired_badge(None) is None
+
+
+@pytest.mark.parametrize(
+    ("pinned", "latest", "label", "tone"),
+    [
+        (None, None, "Version not recorded", "muted"),
+        (1, 1, "Version 1 · Current", "success"),
+        (1, None, "Version 1 · Current", "success"),
+        (1, 2, "Version 1 · Superseded (latest is 2)", "warning"),
+        (2, 1, "Version 2 · Current", "success"),
+    ],
+)
+def test_question_version_badge_has_one_label_and_tone_per_state(
+    pinned: int | None, latest: int | None, label: str, tone: str
+) -> None:
+    question = cast(FormQuestion, FormQuestionFactory.build())
+    if pinned is not None:
+        question.pinned_version = FormQuestionVersion(number=pinned)
+
+    badge = question_version_badge(question, latest)
+
+    assert (badge.label, badge.tone) == (label, tone)

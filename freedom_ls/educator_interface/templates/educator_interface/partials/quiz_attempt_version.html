@@ -1,0 +1,11 @@
+{% load fls_base_filters %}
+{% comment %}
+One question's version line, drawn above the question so the reader knows
+which wording the answer is read against. Reads: question and
+question_versions (a QuestionVersionLine per question id).
+{% endcomment %}
+{% with line=question_versions|get_dict_item:question.id %}
+    <div class="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm" data-testid="question-version">
+        <span class="flex-none whitespace-nowrap"><c-panel-status-badge :badge="line.badge" /></span>
+    </div>
+{% endwith %}
