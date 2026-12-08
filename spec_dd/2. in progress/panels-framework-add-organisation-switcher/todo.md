@@ -19,12 +19,12 @@ Checklist for taking this spec from idea to merged PR. Commands tick their own i
 - [x] (cmd) Run `/sdd:do_qa` to execute the QA plan
 - [ ] (cmd) Run `/sdd:qa_fix` to decide and fix what QA left open
 - [ ] (user) Review the code and the QA report
-- [ ] (cmd) Code review: trim organisation slugs to the slug field's max_length in `get_unique_slug`, from `OrganisationCreateForm` and `OrganisationAdmin`
-- [ ] (cmd) Code review: decorate `scope_create` with `login_required_htmx_to` so an expired session does not swap the login page into the dialog
-- [ ] (cmd) Code review: in the paired package worktree, turn an `IntegrityError` on scope create into a 422 form error, then `/xpkg:sync_pin`
-- [ ] (cmd) Code review: set the upgrade notes' `django-panel-framework` pin to the `pyproject.toml` pin
-- [ ] (cmd) Code review: add the missing type hints to the new qa_helpers and organisation switcher Playwright tests
-- [ ] (cmd) Code review: fold `_ensure_superuser` into `_ensure_user`
+- [x] (cmd) Code review: trim organisation slugs to the slug field's max_length in `get_unique_slug`, from `OrganisationCreateForm` and `OrganisationAdmin`
+- [x] (cmd) Code review: decorate `scope_create` with `login_required_htmx_to` so an expired session does not swap the login page into the dialog
+- [x] (cmd) Code review: in the paired package worktree, turn an `IntegrityError` on scope create into a 422 form error, then `/xpkg:sync_pin`
+- [x] (cmd) Code review: set the upgrade notes' `django-panel-framework` pin to the `pyproject.toml` pin
+- [x] (cmd) Code review: add the missing type hints to the new qa_helpers and organisation switcher Playwright tests
+- [x] (cmd) Code review: fold `_ensure_superuser` into `_ensure_user`
 - [x] (user) Decide where focus goes when the create dialog opened from the switcher closes below 1024px: it now lands on the "Open navigation panel" button, because the navigation sheet has already closed and hidden the switcher, while the spec says it returns to the switcher trigger. Accept it (and update the spec), or ask for the sheet to reopen on close so focus can reach the trigger
 
 ## 4. Documentation and pull request
