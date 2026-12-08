@@ -34,8 +34,8 @@ Educator.
 | Organisation admin | Yes |
 | Cohort admin | Yes, on cohorts they hold |
 | Cohort viewer | Yes, on cohorts they hold |
-| Organisation staff viewer | Yes, and only the **Staff** page has anything to show |
-| Organisation staff and roles viewer | Yes, and only the **Staff** page has anything to show |
+| Organisation staff viewer | Yes. The interface opens on the **Staff** page, the only page they can open |
+| Organisation staff and roles viewer | Yes. The interface opens on the **Staff** page, the only page they can open |
 | Question bank viewer | Yes, with another role that opens the educator interface |
 | Mark moderator | Yes |
 
@@ -59,6 +59,8 @@ says what each role covers.
 ## Result
 
 You are on the educator **Dashboard**, and the sidebar lists the sections you can open from here.
+With only an organisation staff viewer role, you are on the **Staff** page instead, and it is the
+only section in the sidebar.
 
 ## Related pages
 
