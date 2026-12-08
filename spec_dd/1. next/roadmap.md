@@ -11,7 +11,6 @@ Priority: 🔴 High · 🟠 Medium · 🟡 Low · ⚪ Priority not set
 
 ### In progress
 
-- 🔴 High · `move-generic-plugins-to-control-plane` (Tooling and operations)
 - 🔴 High · `sacaa-compliance-assessment-controls-9-extra-quiz-attempts` (SACAA compliance)
 - 🔴 High · `sacaa-compliance-content-versions-and-access-5-answered-version-review` (SACAA compliance)
 - ⚪ Priority not set · `panels-framework-add-organisation-switcher` (Panel framework)
@@ -84,34 +83,6 @@ None.
 None.
 
 ![Up next](roadmap_diagrams/up-next.svg)
-
-## Tooling and operations
-
-Priority: 🔴 High
-
-Developer tooling, deployment and downstream fixes.
-
-### In progress
-
-- `mutation-testing` — **in progress** — Spike: run mutmut 3 on form_engine, measure its cost and signal, and report go or no-go.
-- `move-generic-plugins-to-control-plane` — **in progress** — Move the `ds`, `sdd`, `productivity` and `plugin-base` plugins into `control_plane_plugins`; FLS loads them from there.
-
-### Ready to start
-
-- `from-address-system-check` — **ready** — A `mail` system check warns when the email backend really delivers but `DEFAULT_FROM_EMAIL` is blank.
-- `housekeeping-sentry-cron-checkin` — **ready** — When a monitor slug is configured, `fls_run_housekeeping` checks in with Sentry Crons.
-- `forced-site-name-for-host-based-site-lookup` — **ready** — `FORCE_SITE_NAME` reaches host-based site lookup in development, so every dev port works.
-- `audit-log-describe-test-flake` — **ready** — Find and fix why the audit-log describe test fails in loaded full runs but passes alone.
-- `dev-site-bootstrap-command` — **ready** — A development command that creates the forced-name dev Site and a verified dev superuser.
-- `demo-cohorts-seed-command` — **ready** — A development command that fills a site with deterministic demo cohorts and learners for demos.
-- `qa-delete-all-courses-command` — **ready** — A `qa_*` command that deletes every course and its content on every site, for clean-slate QA.
-- `social-icon-component` — **ready** — A shared `social-icon` cotton component draws social platform logos for footer and header link rows.
-- `settings-defaults-tests-assert-against-the-downstream-config-package` — **ready** — Settings-defaults tests check FLS's production settings template, not a concrete project's own `config.settings_prod`.
-
-![Tooling and operations](roadmap_diagrams/tooling-and-operations.svg)
-
-**Notes**
-- `housekeeping-sentry-cron-checkin`, `forced-site-name-for-host-based-site-lookup`, `dev-site-bootstrap-command`, `demo-cohorts-seed-command`, `qa-delete-all-courses-command` and `social-icon-component` are pull-ins from First-Class-LMS.
 
 ## Educator interface
 
@@ -412,6 +383,33 @@ Where signups come from, and what visitors are told about tracking.
 **Notes**
 - `referral-tracking-external-referer-first-touch` must agree with the existing attribution touch list.
 - The `referral-tracking-*` specs, `landing-page-component-kit` and `admin-leads-list-and-export` are pull-ins from First-Class-LMS. `landing-page-component-kit` first needs a decision on whether FLS owns marketing pages.
+
+## Tooling and operations
+
+Priority: 🟠 Medium
+
+Developer tooling, deployment and downstream fixes.
+
+### In progress
+
+- `mutation-testing` — **in progress** — Spike: run mutmut 3 on form_engine, measure its cost and signal, and report go or no-go.
+
+### Ready to start
+
+- `from-address-system-check` — **ready** — A `mail` system check warns when the email backend really delivers but `DEFAULT_FROM_EMAIL` is blank.
+- `housekeeping-sentry-cron-checkin` — **ready** — When a monitor slug is configured, `fls_run_housekeeping` checks in with Sentry Crons.
+- `forced-site-name-for-host-based-site-lookup` — **ready** — `FORCE_SITE_NAME` reaches host-based site lookup in development, so every dev port works.
+- `audit-log-describe-test-flake` — **ready** — Find and fix why the audit-log describe test fails in loaded full runs but passes alone.
+- `dev-site-bootstrap-command` — **ready** — A development command that creates the forced-name dev Site and a verified dev superuser.
+- `demo-cohorts-seed-command` — **ready** — A development command that fills a site with deterministic demo cohorts and learners for demos.
+- `qa-delete-all-courses-command` — **ready** — A `qa_*` command that deletes every course and its content on every site, for clean-slate QA.
+- `social-icon-component` — **ready** — A shared `social-icon` cotton component draws social platform logos for footer and header link rows.
+- `settings-defaults-tests-assert-against-the-downstream-config-package` — **ready** — Settings-defaults tests check FLS's production settings template, not a concrete project's own `config.settings_prod`.
+
+![Tooling and operations](roadmap_diagrams/tooling-and-operations.svg)
+
+**Notes**
+- `housekeeping-sentry-cron-checkin`, `forced-site-name-for-host-based-site-lookup`, `dev-site-bootstrap-command`, `demo-cohorts-seed-command`, `qa-delete-all-courses-command` and `social-icon-component` are pull-ins from First-Class-LMS.
 
 ## Semantic icons extraction
 

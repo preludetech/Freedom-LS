@@ -42,5 +42,5 @@ Checklist for taking this spec from idea to merged PR. Commands tick their own i
 
 ## 5. Cleanup
 
-- [ ] (cmd) Run `/sdd:finish_worktree` to close out the worktree, land it on main and remove the worktree
+- [x] (cmd) Run `/sdd:finish_worktree` to close out the worktree, land it on main and remove the worktree
 - [ ] (user) First-Class-LMS: move the `submodules/Freedom-LS` pointer on its `move-generic-plugins-to-control-plane` branch to the cutover commit as it landed on FLS `main`, merge the PR, then `git worktree remove` its worktree and delete the branch locally and on the remote
