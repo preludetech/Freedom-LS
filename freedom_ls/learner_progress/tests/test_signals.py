@@ -71,6 +71,7 @@ from freedom_ls.learner_progress.tests.helpers import (
 )
 from freedom_ls.learner_progress.tests.quiz_fixtures import ScoredQuiz, SitQuiz
 from freedom_ls.tests.retire import retire
+from freedom_ls.tests.site_context import drop_ambient_request
 
 
 def _webhook_events():
@@ -755,18 +756,18 @@ class TestCourseRegisteredWebhook:
         assert payload["course_progress_id"] == str(record.id)
 
     def test_the_record_is_still_created_with_no_ambient_request(
-        self, mock_site_context, django_capture_on_commit_callbacks, monkeypatch
+        self, mock_site_context, django_capture_on_commit_callbacks
     ) -> None:
         """A management command has no request for the site-aware manager to read."""
-        from freedom_ls.site_aware_models.models import _thread_locals
-
         learner = LearnerFactory()
         course = CourseFactory()
         registration = LearnerCourseRegistration(learner=learner, course=course)
         registration.site = mock_site_context
-        # monkeypatch, not del: it puts the ambient request back at teardown, so
-        # a failure here cannot leak a request-less thread into the next test.
-        monkeypatch.delattr(_thread_locals, "request")
+        # Not monkeypatch.delattr: monkeypatch can tear down after
+        # mock_site_context and would then put its Mock request back on the
+        # thread for every later test. mock_site_context's own teardown leaves
+        # the thread with no request either way.
+        drop_ambient_request()
 
         with django_capture_on_commit_callbacks(execute=True):
             registration.save()
