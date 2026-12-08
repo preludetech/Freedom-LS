@@ -128,6 +128,22 @@
 - Concepts:
   - reference/about-quiz-attempt-records.md | what a quiz attempt keeps
 
+## quiz-disturbance
+
+- Topic: Presence and inactivity
+- Seed: uv run python manage.py qa_create_disturbance_quizzes
+- Start: /courses/qa-disturbance-quizzes/
+- Personas:
+  - author | author | none | none | Course author
+  - dee | learner | demodev@email.com | demodev@email.com | DemoDev learner  # pragma: allowlist secret
+  - ada | educator | demodev@email.com | demodev@email.com | DemoDev Admin  # pragma: allowlist secret
+- Actors:
+  1. author -> author/set-quiz-disturbance.md
+  2. dee -> learner/leave-a-timed-quiz.md
+  3. ada -> educator/review-a-disturbed-quiz-attempt.md
+- Concepts:
+  - reference/about-quiz-attempt-records.md | what a quiz attempt keeps
+
 ## review-a-quiz-attempt
 
 - Topic: Quizzes

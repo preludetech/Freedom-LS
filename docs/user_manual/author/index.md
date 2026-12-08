@@ -9,6 +9,7 @@ Pages for people who write course content: quiz settings, presence rules and ret
 - [How to set a quiz time limit](set-a-quiz-time-limit.md): Give a quiz a time limit, so each attempt ends and is marked when the time runs out.
 - [How to limit quiz attempts](limit-quiz-attempts.md): Set the most attempts a learner can make at a quiz, and make them wait after a failed attempt before they try again.
 - [How to set an inactivity rule](set-an-inactivity-rule.md): Make learners keep interacting with a topic or quiz, and take them off it when they stop.
+- [How to end a quiz attempt when the learner leaves](set-quiz-disturbance.md): Decide what happens to a quiz attempt when the learner walks away from it before they submit.
 
 ## Reference
 

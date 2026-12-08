@@ -74,6 +74,12 @@ explanations the task pages rely on.
 2. [How to stay active on a timed page](learner/stay-active-on-a-timed-page.md) (Learner)
 3. [How to review automatic exits](admin/review-automatic-exits.md) (Administrator)
 
+#### End a quiz attempt when the learner leaves
+
+1. [How to end a quiz attempt when the learner leaves](author/set-quiz-disturbance.md) (Course author)
+2. [How to leave a timed quiz](learner/leave-a-timed-quiz.md) (Learner)
+3. [How to review a disturbed quiz attempt](educator/review-a-disturbed-quiz-attempt.md) (Educator)
+
 ## Users and roles
 
 - [How to force delete a user](admin/force-delete-a-user.md): Erase a person's account and every record that hangs off it, with a reason the audit log keeps.

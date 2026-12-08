@@ -69,7 +69,7 @@ A superuser sees the paper without the role. An organisation admin gives the rol
 | **System score** | The score the system recorded, before any mark moderator changed a mark. It shows only on a moderated attempt, which carries a **Moderated** label beside its title. |
 | **Result** | **Passed** or **Failed**, comparing the recorded percentage with the quiz's pass mark today. **No pass mark** when the quiz has none. |
 | **Started**, **Completed** | When the learner started the attempt and when it ended. |
-| **Completion reason** | **Learner submitted** when the learner selected **Submit**. **Time ran out** when the quiz's time limit ended the attempt. |
+| **Completion reason** | **Learner submitted** when the learner selected **Submit**. **Time ran out** when the quiz's time limit ended the attempt. **Disturbance: failed** or **Disturbance: marked** when the learner left a quiz set to end the attempt; see [How to review a disturbed quiz attempt](review-a-disturbed-quiz-attempt.md). |
 | **Time limit** | The time limit that applied to this attempt. It shows only when the attempt had one. |
 | **Pass mark (current setting)** | The quiz's pass mark as it is set now, which may differ from when the learner sat it. |
 | **System result** | **Passed** or **Failed** on the system score. It shows only on a moderated attempt. |
@@ -265,5 +265,6 @@ admin.
 - [About quiz attempt records](../reference/about-quiz-attempt-records.md)
 - [About educator roles](../reference/about-educator-roles.md)
 - [How to moderate a quiz mark](moderate-a-quiz-mark.md)
+- [How to review a disturbed quiz attempt](review-a-disturbed-quiz-attempt.md)
 - [How to view quiz questions](view-quiz-questions.md)
 - [Educator pages](index.md)

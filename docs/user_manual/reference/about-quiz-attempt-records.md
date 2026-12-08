@@ -191,6 +191,8 @@ not the learner's latest course activity.
 - [How to set a quiz time limit](../author/set-a-quiz-time-limit.md)
 - [How to limit quiz attempts](../author/limit-quiz-attempts.md)
 - [How to set an inactivity rule](../author/set-an-inactivity-rule.md)
+- [How to end a quiz attempt when the learner leaves](../author/set-quiz-disturbance.md)
+- [How to review a disturbed quiz attempt](../educator/review-a-disturbed-quiz-attempt.md)
 - [How to review automatic exits](../admin/review-automatic-exits.md)
 - [How to force delete a user](../admin/force-delete-a-user.md)
 - [About content ids](about-content-ids.md)

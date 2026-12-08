@@ -101,7 +101,8 @@ part treats `0` the same as no rule.
 - Leaving the page for another page of the course, or signing out, stops its clock. Only a
   learner who stays on a page, or leaves without signing out, is taken off.
 - A quiz attempt stays open after the learner is taken off it, unless the quiz is set to end
-  the attempt then, as a fail or marked on the saved answers. Answers not yet saved on the page
+  the attempt then, as a fail or marked on the saved answers. See
+  [How to end a quiz attempt when the learner leaves](set-quiz-disturbance.md). Answers not yet saved on the page
   are lost, so give a quiz enough time to finish a page. A time limit on the quiz keeps running.
 - The rule does not apply while the course is paused for the learner, or on a page they can't
   open any more.
@@ -174,6 +175,7 @@ can read every automatic exit. See
 - [How to stay active on a timed page](../learner/stay-active-on-a-timed-page.md)
 - [How to review automatic exits](../admin/review-automatic-exits.md)
 - [About quiz attempt records](../reference/about-quiz-attempt-records.md)
+- [How to end a quiz attempt when the learner leaves](set-quiz-disturbance.md)
 - [How to set a quiz time limit](set-a-quiz-time-limit.md)
 - [About loading course content](../reference/about-loading-course-content.md)
 - [Course author pages](index.md)

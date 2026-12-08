@@ -61,7 +61,7 @@ The course author decides which topics and quizzes need your activity, and how o
 On most quizzes, your attempt stays open, and you carry on where you left off. Answers you have
 chosen on the page but not yet saved with **Next** are lost. A time limit on the quiz keeps
 running. Some quizzes end your attempt when you are taken off them: it is marked as a fail, or
-marked on the answers you saved.
+marked on the answers you saved. See [How to leave a timed quiz](leave-a-timed-quiz.md).
 
 ## Steps
 
@@ -127,5 +127,6 @@ off a page. The administrator's part is
 
 - [How to continue a course](continue-a-course.md)
 - [How to take a timed quiz](take-a-timed-quiz.md)
+- [How to leave a timed quiz](leave-a-timed-quiz.md)
 - [Learner pages](index.md)
 - [User manual](../index.md)

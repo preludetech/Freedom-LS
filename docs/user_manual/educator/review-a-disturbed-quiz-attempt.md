@@ -1,0 +1,107 @@
+---
+flow: quiz-disturbance
+audience: educator
+part: 3 of 3
+url_paths:
+  - /educator/organisations/<id>/learner-courses/<id>
+  - /educator/organisations/<id>/quiz-attempts/<id>
+source_files:
+  - freedom_ls/educator_interface/panels/learner/learner_course.py
+  - freedom_ls/educator_interface/panels/learner/quiz_attempt.py
+  - freedom_ls/educator_interface/panels/common/attempt_status.py
+  - freedom_ls/educator_interface/templates/educator_interface/panels/learner_courses.html
+  - freedom_ls/educator_interface/templates/educator_interface/partials/learner_course_quiz_attempts.html
+  - freedom_ls/educator_interface/templates/educator_interface/partials/attempt_status_lines.html
+  - freedom_ls/educator_interface/templates/educator_interface/quick_views/quiz_attempt.html
+  - freedom_ls/educator_interface/templates/educator_interface/panels/quiz_attempt_paper_region.html
+  - freedom_ls/base/templates/cotton/datetime.html
+  - freedom_ls/form_engine/enums.py
+  - freedom_ls/learner_progress/disturbance.py
+captured: 7b686b608
+---
+
+# How to review a disturbed quiz attempt
+
+Read why a learner's quiz attempt ended when they left it, what made them leave, and when.
+
+Part 3 of 3. Previous: [How to leave a timed quiz](../learner/leave-a-timed-quiz.md).
+
+## Who this is for
+
+Educator. You can review the attempts of any learner you can see in the educator interface. The
+questions and answers on the **Paper** show only to staff with the **Question bank viewer** role;
+see [About educator roles](../reference/about-educator-roles.md).
+
+## Before you start
+
+- [How to review a quiz attempt](review-a-quiz-attempt.md), for opening an attempt and reading
+  the rest of it
+
+## What a disturbed attempt shows
+
+A course author can set a quiz to end an attempt the learner leaves without submitting. See
+[How to end a quiz attempt when the learner leaves](../author/set-quiz-disturbance.md). An attempt
+ended that way shows three extra rows in its **Summary**:
+
+| Row | What it tells you |
+| --- | --- |
+| **Completion reason** | **Disturbance: failed** when the attempt was failed with a score of 0. **Disturbance: marked** when the answers saved by then were marked |
+| **Triggered by** | **Signed out** when the learner signed out. **No activity (auto exit)** when the inactivity rule took them off the quiz. **Away from the quiz** when they stayed away for longer than the rule's timeout |
+| **Disturbed at** | When the learner left. For **Away from the quiz**, that is when the timeout ran out after their last activity |
+
+On a **Disturbance: failed** attempt, the **Paper** still shows the learner's answers and a mark
+for each question, under the note "Failed because of a disturbance. These marks are not counted."
+The score is 0, whatever the marks say.
+
+Times in the educator interface are in your site's time zone. The learner sees the same times in
+their own time zone, so the two can read differently.
+
+## Open the attempt
+
+1. Open the learner's course, as in steps 1 to 6 of
+   [How to review a quiz attempt](review-a-quiz-attempt.md). Under **Quiz results**, select the
+   arrow beside the quiz's name, then select the attempt.
+
+   ![The Quiz results table with Limited auto-fail quiz opened. Its Attempt 1, 0% and Failed, is outlined.](../images/educator-review-a-disturbed-quiz-attempt-01.png)
+
+   *As Educator: a disturbed attempt is listed like any other, with its score and result.*
+
+2. In the quick view, select the **Open full page** icon at the top.
+
+   ![The quick view for Limited auto-fail quiz, attempt 1: Failed, 0/2, 0%. The Open full page icon is outlined.](../images/educator-review-a-disturbed-quiz-attempt-02.png)
+
+   *As Educator: the quick view shows the result and times, but not why the attempt ended.*
+
+## Read why it ended
+
+3. On the attempt's page, read **Completion reason**, **Triggered by** and **Disturbed at** in
+   the **Summary**.
+
+   ![The Summary, outlined: Completion reason Disturbance: failed, Triggered by Away from the quiz, Disturbed at 8 Dec 2026, 06:45, and the attempt standing.](../images/educator-review-a-disturbed-quiz-attempt-03.png)
+
+   *As Educator: this learner stayed away from the quiz past the timeout, and the attempt failed.*
+
+4. Scroll to **Paper**. On a failed attempt, read the note at the top before the marks.
+
+   ![The Paper section with the note Failed because of a disturbance. These marks are not counted. outlined, above question 1 marked correct.](../images/educator-review-a-disturbed-quiz-attempt-04.png)
+
+   *As Educator with the Question bank viewer role: question 1 is marked correct, but the score stays 0.*
+
+5. Open an attempt that was marked, the same way. Its **Summary** shows **Disturbance: marked**.
+
+   ![The Summary of Auto-mark quiz, attempt 1, outlined: Completion reason Disturbance: marked, Triggered by Signed out, Disturbed at 8 Dec 2026, 06:41.](../images/educator-review-a-disturbed-quiz-attempt-05.png)
+
+   *As Educator: this learner signed out, and their saved answers were marked.*
+
+## Result
+
+You can tell an attempt the learner left from one they submitted, see how they left and when,
+and tell a failed attempt's uncounted marks from its score.
+
+## Related pages
+
+- [How to review a quiz attempt](review-a-quiz-attempt.md)
+- [About quiz attempt records](../reference/about-quiz-attempt-records.md)
+- [About educator roles](../reference/about-educator-roles.md)
+- [How to moderate a quiz mark](moderate-a-quiz-mark.md)
+- [Educator pages](index.md)
