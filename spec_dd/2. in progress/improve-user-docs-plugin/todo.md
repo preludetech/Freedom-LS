@@ -10,7 +10,7 @@ Checklist for taking this spec from idea to merged PR. Commands tick their own i
 
 ## 2. Plan
 
-- [ ] (cmd) Run `/sdd:plan_from_spec` to generate the implementation plan and QA plan
+- [x] (cmd) Run `/sdd:plan_from_spec` to generate the implementation plan and QA plan
 - [ ] (user) Review both plans and edit where needed
 
 ## 3. Implementation and QA
@@ -23,6 +23,8 @@ Checklist for taking this spec from idea to merged PR. Commands tick their own i
 ## 4. Documentation and pull request
 
 - [ ] (cmd) Run `/sdd:document` to run the project's documentation hooks
+- [ ] (cmd) Update `claude_plugins/user-docs/README.md` so its resource and script descriptions cover shared pages, linked steps, roles tables, the `--role-table-audience` flag and the two new config keys `Role table audiences` and `Permission sources guide` (spec section "Documentation and downstream")
+- [ ] (cmd) Add `user_manual_permission_sources` to the resources list in `claude_plugins/fls-dev/README.md`, beside `user_manual_page_sources` (spec requirement 25)
 - [ ] (cmd) Run `/sdd:make_pr_quickly` to open the pull request
 
 ## 5. Cleanup
