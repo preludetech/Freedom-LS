@@ -32,6 +32,7 @@ EXTERNAL_PATTERN = re.compile(r"^(?:[a-zA-Z][a-zA-Z0-9+.-]*:|#)")
 STEP_PATTERN = re.compile(r"^(\d+)\. (.*)$")
 LINKED_STEP_PATTERN = re.compile(r"\(see \[[^\]]*\]\(\s*<?([^)\s>#]+)[^)]*\)\)\.$")
 SHARED_PAGE_KEY = "ends_on"
+MAX_SHARED_DEPTH = 2
 
 
 def config_limit_line(config_file: Path) -> str | None:
@@ -201,23 +202,58 @@ def steps(text: str) -> list[Step]:
     return found
 
 
-def linked_step_problems(task_pages: list[Path], project_root: Path) -> list[str]:
-    """Check each linked step names the `ends_on` of the shared page it links."""
+def audience_of(page: Path, manual_dir: Path) -> str:
+    return page.relative_to(manual_dir).parts[0]
+
+
+def linked_step_problems(
+    task_pages: list[Path], manual_dir: Path, project_root: Path
+) -> list[str]:
+    """Check linked steps against the shared pages they link, and shared pages against each other."""
     found: list[str] = []
-    texts = {page.resolve(): page.read_text(encoding="utf-8") for page in task_pages}
+    manual_root = manual_dir.resolve()
+    by_resolved = {page.resolve(): page for page in task_pages}
+    texts = {
+        resolved: page.read_text(encoding="utf-8")
+        for resolved, page in by_resolved.items()
+    }
     ends_on = {
         resolved: value
         for resolved, text in texts.items()
         if (value := front_matter(text).get(SHARED_PAGE_KEY))
     }
-    for page in task_pages:
+    page_steps = {
+        resolved: steps(outside_code_fences(text)) for resolved, text in texts.items()
+    }
+
+    def shared_targets(resolved: Path) -> list[Path]:
+        """Return the existing pages the page's linked steps send the reader through."""
+        found_targets = (
+            (by_resolved[resolved].parent / step.target).resolve()
+            for step in page_steps[resolved]
+            if step.target is not None
+        )
+        return [target for target in found_targets if target in by_resolved]
+
+    def chain_depth(shared: Path, path: tuple[Path, ...] = ()) -> int:
+        """Return how many shared pages deep a reader goes from a linked step to `shared`."""
+        if shared in path:
+            return MAX_SHARED_DEPTH + 1  # a cycle never ends, so it counts as too deep
+        return 1 + max(
+            (chain_depth(target, (*path, shared)) for target in shared_targets(shared)),
+            default=0,
+        )
+
+    targeted: set[Path] = set()
+    for resolved, page in by_resolved.items():
         label = relative_to_root(page, project_root)
-        for step in steps(outside_code_fences(texts[page.resolve()])):
+        for step in page_steps[resolved]:
             if step.target is None:
                 continue
             target = (page.parent / step.target).resolve()
             if not target.exists():
                 continue  # the link check already reports a link that does not resolve
+            targeted.add(target)
             if target not in ends_on:
                 found.append(
                     f"{label}: step {step.number} links {step.target}, which has no ends_on"
@@ -227,6 +263,33 @@ def linked_step_problems(task_pages: list[Path], project_root: Path) -> list[str
                     f"{label}: step {step.number} links {step.target} "
                     f"but does not name {ends_on[target]}"
                 )
+        if any(
+            chain_depth(target) > MAX_SHARED_DEPTH
+            for target in shared_targets(resolved)
+        ):
+            found.append(f"{label}: shared pages nest more than two deep")
+
+    for shared, shared_page in by_resolved.items():
+        if shared not in ends_on:
+            continue
+        shared_label = relative_to_root(shared_page, project_root)
+        if shared not in targeted:
+            found.append(f"{shared_label}: no step links this shared page")
+        shared_steps = page_steps[shared]
+        if not shared_steps or shared_steps[0].target is not None:
+            continue
+        first = shared_steps[0].text.casefold()
+        for other, other_page in by_resolved.items():
+            if other == shared or audience_of(other_page, manual_root) != audience_of(
+                shared_page, manual_root
+            ):
+                continue
+            found.extend(
+                f"{relative_to_root(other_page, project_root)}: step {step.number} "
+                f"repeats the first step of {shared_label}; link it instead"
+                for step in page_steps[other]
+                if step.text.casefold() == first
+            )
     return found
 
 
@@ -347,7 +410,7 @@ def problems(manual_dir: Path, limit_kb: int, project_root: Path) -> list[str]:
             manual_dir, audiences, reference_pages, listed_by_index, project_root
         )
     )
-    found.extend(linked_step_problems(task_pages, project_root))
+    found.extend(linked_step_problems(task_pages, manual_dir, project_root))
     if top_index.is_file():
         found.extend(
             f"{relative_to_root(page, project_root)}: not listed in index.md"

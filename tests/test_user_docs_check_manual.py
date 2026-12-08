@@ -552,7 +552,7 @@ def test_linked_step_inside_a_code_fence_is_ignored(project: Path) -> None:
 
     result = check(project)
 
-    assert result.returncode == 0, result.stdout
+    assert lines(result) == [f"{SHARED}: no step links this shared page"]
 
 
 def test_a_two_digit_step_marker_is_named_in_full(project: Path) -> None:
@@ -564,3 +564,143 @@ def test_a_two_digit_step_marker_is_named_in_full(project: Path) -> None:
     assert lines(result) == [
         f"{LINKING}: step 10 links shared.md but does not name Save"
     ]
+
+
+def add_shared_pages(project: Path, pages: dict[str, str]) -> None:
+    """Add listed learner pages named by file stem, each holding the given body."""
+    for stem, body in pages.items():
+        for index, target in (
+            (f"{MANUAL}/index.md", f"learner/{stem}.md"),
+            (f"{MANUAL}/learner/index.md", f"{stem}.md"),
+        ):
+            path = project / index
+            path.write_text(path.read_text() + f"- [{stem}]({target})\n")
+        write_tree(
+            project,
+            {
+                f"{MANUAL}/learner/{stem}.md": page(body).replace(
+                    "captured: x\n", "captured: x\nends_on: Save\n"
+                )
+            },
+        )
+
+
+def link_to(stem: str, number: int = 1) -> str:
+    return f"{number}. Click Save (see [Shared]({stem}.md)).\n"
+
+
+def test_shared_page_no_step_links_is_reported(project: Path) -> None:
+    with_shared_page(project, shared_page(), "# Part two\n")
+
+    result = check(project)
+
+    assert lines(result) == [f"{SHARED}: no step links this shared page"]
+
+
+def test_chain_two_shared_pages_deep_is_clean(project: Path) -> None:
+    add_shared_pages(project, {"inner": "1. Open it.\n", "outer": link_to("inner")})
+    write_tree(project, {LINKING: page(link_to("outer"))})
+
+    result = check(project)
+
+    assert result.returncode == 0, result.stdout
+
+
+def test_chain_three_shared_pages_deep_is_reported(project: Path) -> None:
+    add_shared_pages(
+        project,
+        {
+            "deepest": "1. Open it.\n",
+            "inner": link_to("deepest"),
+            "outer": link_to("inner"),
+        },
+    )
+    write_tree(project, {LINKING: page(link_to("outer"))})
+
+    result = check(project)
+
+    assert lines(result) == [f"{LINKING}: shared pages nest more than two deep"]
+
+
+def test_cycle_of_two_shared_pages_is_reported(project: Path) -> None:
+    add_shared_pages(project, {"one": link_to("two"), "two": link_to("one")})
+    write_tree(project, {LINKING: page(link_to("one"))})
+
+    result = check(project)
+
+    assert f"{LINKING}: shared pages nest more than two deep" in lines(result)
+
+
+def test_third_level_from_a_later_step_of_a_shared_page_is_reported(
+    project: Path,
+) -> None:
+    add_shared_pages(
+        project,
+        {
+            "deepest": "1. Open it.\n",
+            "inner": link_to("deepest"),
+            "outer": "1. Start.\n2. Go on.\n" + link_to("inner", 3),
+        },
+    )
+    write_tree(project, {LINKING: page(link_to("outer"))})
+
+    result = check(project)
+
+    assert lines(result) == [f"{LINKING}: shared pages nest more than two deep"]
+
+
+def test_page_with_two_too_deep_steps_is_reported_once(project: Path) -> None:
+    add_shared_pages(
+        project,
+        {
+            "deepest": "1. Open it.\n",
+            "inner": link_to("deepest"),
+            "outer": link_to("inner"),
+        },
+    )
+    write_tree(project, {LINKING: page(link_to("outer") + link_to("outer", 2))})
+
+    result = check(project)
+
+    assert lines(result) == [f"{LINKING}: shared pages nest more than two deep"]
+
+
+def test_step_copying_the_first_step_of_a_shared_page_is_reported(
+    project: Path,
+) -> None:
+    with_shared_page(project, shared_page(), "1. Open it.\n")
+
+    result = check(project)
+
+    assert sorted(lines(result)) == sorted(
+        [
+            f"{SHARED}: no step links this shared page",
+            f"{LINKING}: step 1 repeats the first step of {SHARED}; link it instead",
+        ]
+    )
+
+
+def test_same_first_step_in_another_audience_is_not_reported(project: Path) -> None:
+    with_shared_page(project, shared_page(), link_to("shared"))
+    write_tree(project, {f"{MANUAL}/educator/other.md": page("1. Open it.\n")})
+    for index, target in (
+        (f"{MANUAL}/index.md", "educator/other.md"),
+        (f"{MANUAL}/educator/index.md", "other.md"),
+    ):
+        path = project / index
+        path.write_text(path.read_text() + f"- [Other]({target})\n")
+
+    result = check(project)
+
+    assert result.returncode == 0, result.stdout
+
+
+def test_shared_page_whose_first_step_is_a_linked_step_is_not_reported(
+    project: Path,
+) -> None:
+    add_shared_pages(project, {"inner": "1. Open it.\n", "outer": link_to("inner")})
+    write_tree(project, {LINKING: page(link_to("outer") + link_to("inner", 2))})
+
+    result = check(project)
+
+    assert result.returncode == 0, result.stdout
