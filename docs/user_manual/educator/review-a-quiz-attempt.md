@@ -2,49 +2,39 @@
 flow: review-a-quiz-attempt
 audience: educator
 url_paths:
-  - /
-  - /educator/organisations/<id>/dashboard
   - /educator/organisations/<id>/learners
-  - /educator/organisations/<id>/learners/<id>
   - /educator/organisations/<id>/learners/<id>/__tabs/courses
   - /educator/organisations/<id>/learner-courses/<id>
   - /educator/organisations/<id>/quiz-attempts/<id>
 source_files:
-  - freedom_ls/educator_interface/scoping.py
-  - freedom_ls/educator_interface/panels/learner/instance_view.py
-  - freedom_ls/educator_interface/panels/learner/panels.py
-  - freedom_ls/educator_interface/panels/learner/data_tables.py
-  - freedom_ls/educator_interface/panels/learner/learner_course.py
   - freedom_ls/educator_interface/panels/learner/quiz_attempt.py
+  - freedom_ls/educator_interface/panels/learner/learner_course.py
+  - freedom_ls/educator_interface/panels/learner/data_tables.py
+  - freedom_ls/educator_interface/panels/learner/panels.py
   - freedom_ls/educator_interface/panels/learner/extra_attempts_actions.py
   - freedom_ls/educator_interface/panels/common/question_detail.py
   - freedom_ls/educator_interface/panels/common/attempt_status.py
+  - freedom_ls/educator_interface/panels/common/badges.py
   - freedom_ls/educator_interface/templates/educator_interface/data-table-cells/learner_courses.html
   - freedom_ls/educator_interface/templates/educator_interface/panels/learner_courses.html
-  - freedom_ls/educator_interface/templates/educator_interface/partials/learner_course_quiz_title.html
-  - freedom_ls/educator_interface/templates/educator_interface/partials/learner_course_quiz_latest.html
   - freedom_ls/educator_interface/templates/educator_interface/partials/learner_course_quiz_attempts.html
   - freedom_ls/educator_interface/templates/educator_interface/partials/learner_course_quiz_actions.html
   - freedom_ls/educator_interface/templates/educator_interface/partials/attempt_status_lines.html
   - freedom_ls/educator_interface/templates/educator_interface/quick_views/quiz_attempt.html
+  - freedom_ls/educator_interface/templates/educator_interface/quick_views/quiz_attempt_question.html
   - freedom_ls/educator_interface/templates/educator_interface/panels/quiz_attempt_paper_region.html
   - freedom_ls/educator_interface/templates/educator_interface/partials/quiz_attempt_verdict.html
   - freedom_ls/educator_interface/templates/educator_interface/partials/quiz_attempt_version.html
-  - freedom_ls/educator_interface/panels/common/badges.py
-  - freedom_ls/educator_interface/templates/educator_interface/quick_views/quiz_attempt_question.html
   - freedom_ls/learner_progress/mark_moderation.py
-  - freedom_ls/form_engine/templates/form_engine/answers/question.html
-  - freedom_ls/form_engine/templates/form_engine/answers/options.html
+  - freedom_ls/learner_progress/attempts.py
   - freedom_ls/form_engine/enums.py
   - freedom_ls/form_engine/models.py
-  - freedom_ls/form_engine/queries.py
-  - freedom_ls/reports/gather.py
   - freedom_ls/reports/at_risk.py
-  - freedom_ls/learner_progress/attempts.py
-  - freedom_ls/learner_management/capabilities.py
   - freedom_ls/role_based_permissions/roles.py
-  - freedom_ls/base/templates/partials/header_bar_user_menu.html
-captured: 2fded642a
+  - freedom_ls/learner_management/capabilities.py
+  - freedom_ls/learner_management/queries.py
+  - freedom_ls/learner_management/role_assignment.py
+captured: 50474a34b
 ---
 
 # How to review a quiz attempt
@@ -54,17 +44,25 @@ the learner was served with their answers.
 
 ## Who this is for
 
-Educator. You can review the attempts of any learner you can see in the educator interface. The
-review is read-only for most staff. Only a mark moderator can change a mark, one question at a
-time, and the attempt then shows both the moderated result and the system's.
+Educator.
 
-The questions, options and correct answers show only to staff with the **Question bank
-viewer** role. Without it you still see the score, the result and the **Summary**, but the
-**Paper** section reads "Question detail is hidden: you do not have permission to view
-questions." See [About educator roles](../reference/about-educator-roles.md).
+## Who can do this
 
-A superuser sees the paper without the role. An organisation admin gives the role, as in
-[How to give access to quiz questions](give-access-to-quiz-questions.md).
+| Role | Can do this |
+| --- | --- |
+| Site admin | Yes |
+| Organisation admin | Yes |
+| Cohort admin | Yes, on learners in cohorts they hold |
+| Cohort viewer | Yes, on learners in cohorts they hold |
+| Organisation staff viewer | No |
+| Organisation staff and roles viewer | No |
+| Question bank viewer | Yes, with another role that opens a learner's attempt |
+| Mark moderator | Yes |
+
+The table shows the standard roles. [About educator roles](../reference/about-educator-roles.md)
+says what each role covers. The review is read-only for everyone except a mark moderator, who can
+change a mark one question at a time. The questions, options and correct answers show only to
+holders of the **Question bank viewer** role, and to a mark moderator, whose role includes it.
 
 ## What the attempt shows
 
@@ -116,88 +114,35 @@ For everything an attempt keeps, see
 
 ## Open an attempt
 
-1. On any page, select your initials at the top right. The user menu opens.
+1. Open the attempt's quick view (see [How to open a learner's quiz attempt](open-a-quiz-attempt.md)).
 
-   ![The Dashboard page. The circle with the initials DE at the top right of the header is outlined.](../images/educator-review-a-quiz-attempt-01.png)
+2. In the quick view, read the result, score, percentage and pass mark. To see the paper, select
+   the **Open full page** icon at the top of the quick view.
 
-   *As Educator: your initials sit beside the speech bubble and bell icons.*
+   ![The quick view for QA Attempt Review Quiz A, attempt 2, showing Passed, 3/4 and 75%. The Open full page icon is outlined.](../images/educator-review-a-quiz-attempt-02.png)
 
-2. In the user menu, select **Educator Interface**. The educator **Dashboard** opens.
-
-   ![The user menu with Account, Educator Interface, Admin Panel and Sign Out. Educator Interface is outlined.](../images/educator-review-a-quiz-attempt-02.png)
-
-   *As Educator: the menu shows Educator Interface only to staff with an educator role.*
-
-3. In the sidebar, under **Organisation**, check that your learner's organisation is shown. If
-   it isn't, select the organisation name and choose your learner's organisation from the list.
-   The educator interface remembers the last organisation you opened while you stay signed in.
-
-   ![The educator Dashboard with the Organisation list open under Coastal Flight School. DemoDev is outlined.](../images/educator-review-a-quiz-attempt-03.png)
-
-   *As Educator: the list shows every organisation you can open.*
-
-4. In the sidebar, select **Learners**.
-
-   ![The educator Dashboard. Learners in the sidebar under Teaching is outlined.](../images/educator-review-a-quiz-attempt-04.png)
-
-   *As Educator: Learners sits between Cohorts and Courses.*
-
-5. On the **Learners** page, select the learner's name. To find them in a long list, type their
-   name in **Search** first. The eye icon beside the name opens the learner's quick view instead.
-
-   ![The Learners page filtered by the search Lerato. The name Lerato Mokoena is outlined.](../images/educator-review-a-quiz-attempt-05.png)
-
-   *As Educator: each row shows the learner's courses, their progress and any at-risk badges.*
-
-6. On the learner's page, select the **Courses** tab.
-
-   ![Lerato Mokoena's page with the tabs Overview, Courses, Messages, Settings and History. The Courses tab is outlined.](../images/educator-review-a-quiz-attempt-06.png)
-
-   *As Educator: the tabs sit under the learner's name.*
-
-7. On the **Courses** tab, select the course name. The eye icon beside it opens a quick view
-   instead.
-
-   ![The Courses tab with one course, QA Attempt Review Course. The course name is outlined.](../images/educator-review-a-quiz-attempt-07.png)
-
-   *As Educator: the course shows its status, progress and the last item completed.*
-
-8. Under **Quiz results**, select the arrow beside the quiz's name. Its attempts open beneath it.
-
-   ![The Quiz results table listing four quizzes. The arrow beside QA Attempt Review Quiz A is outlined.](../images/educator-review-a-quiz-attempt-08.png)
-
-   *As Educator: each quiz shows its number of attempts, best and latest scores, pass mark, result and any actions.*
-
-9. Select the attempt you want, such as **Attempt 2**. A quick view opens beside the table.
-
-   ![Quiz A opened to show Attempt 1, Attempt 2 and Attempt 3 with their scores and results. Attempt 2 is outlined.](../images/educator-review-a-quiz-attempt-09.png)
-
-   *As Educator: each attempt row shows its percentage, score, date and result.*
+   *As Educator: the quick view shows the result and times, but not the paper.*
 
 ## Read the attempt
 
-10. In the quick view, read the result, score, percentage and pass mark. To see the paper, select
-    the **Open full page** icon at the top of the quick view.
+3. On the attempt's page, read the score and result at the top and the **Summary** below.
 
-    ![The quick view for QA Attempt Review Quiz A, attempt 2, showing Passed, 3/4 and 75%. The Open full page icon is outlined.](../images/educator-review-a-quiz-attempt-10.png)
+   ![The attempt page. Its Summary, outlined, shows Started, Completed, Completion reason Learner submitted and Pass mark (current setting) 60%.](../images/educator-review-a-quiz-attempt-03.png)
 
-    *As Educator: the quick view shows the result and times, but not the paper.*
+   *As Educator: this attempt had no time limit, so the Summary has no Time limit row.*
 
-11. On the attempt's page, read the score and result at the top and the **Summary** below.
+4. Scroll to **Paper** and read each page in the order the learner was served it.
 
-    ![The attempt page. Its Summary, outlined, shows Started, Completed, Completion reason Learner submitted and Pass mark (current setting) 60%.](../images/educator-review-a-quiz-attempt-11.png)
+   ![The Paper section, outlined. Question 1 shows the learner's written answer and Not marked. Question 2 lists its options with a mark under them.](../images/educator-review-a-quiz-attempt-04.png)
 
-    *As Educator: this attempt had no time limit, so the Summary has no Time limit row.*
+   *As Educator with the Question bank viewer role: each option the learner chose is labelled Learner's answer.*
 
-12. Scroll to **Paper** and read each page in the order the learner was served it.
-
-    ![The Paper section over two pages. Each question shows the learner's answer, the correct answer and a mark such as Marked correct.](../images/educator-review-a-quiz-attempt-12.png)
-
-    *As Educator with the Question bank viewer role: each option the learner chose is labelled Learner's answer.*
-
-    Each question shows its version line, its number, its wording as the learner read it, and its
-    ID in small grey type. Quote the ID when you ask a course author about a question. The eye icon beside a mark
-    opens the question's mark details.
+   Each question shows its version line, its number, its wording as the learner read it, and its
+   ID in small grey type. Quote the ID when you ask a course author about a question. The eye icon
+   beside a mark opens the question's mark details. Without the **Question bank viewer** role, the
+   **Paper** reads "Question detail is hidden: you do not have permission to view questions."
+   Ask an organisation admin to give you the role (see
+   [How to give a staff role](give-a-staff-role.md)).
 
 ## Check how many attempts a learner has left
 
@@ -217,26 +162,26 @@ A learner with no attempts left at any quiz in a course also gets a **No attempt
 badge under that course, on the **Learners** page and on a cohort's **Learners** tab. The other
 at-risk badges, such as **Failed most recent quiz** and **No recorded activity**, show there too.
 
-13. In the sidebar, select **Learners**. On the **Learners** page, find the learner with a **No
-    attempts left** badge under a course, and select their name.
+5. In the sidebar, select **Learners**. On the **Learners** page, find the learner with a **No
+   attempts left** badge under a course. This example searches for **Asha**.
 
-    ![The Learners page searched for Asha. Asha Spent's name is outlined; her course shows Failed most recent quiz and No attempts left badges.](../images/educator-review-a-quiz-attempt-13.png)
+   ![The Learners page searched for Asha. Asha Spent's name is outlined; her course shows Failed most recent quiz and No attempts left badges.](../images/educator-review-a-quiz-attempt-05.png)
 
-    *As Educator: the badges sit under the course they belong to.*
+   *As Educator: the badges sit under the course they belong to.*
 
-14. Open the learner's course as in steps 6 and 7. Under **Quiz results**, read the **Attempts**
-    column.
+6. Open the attempt's quick view for one of that learner's quizzes (see [How to open a learner's quiz attempt](open-a-quiz-attempt.md)).
+   Beside it, under **Quiz results**, read the **Attempts** column.
 
-    ![The Quiz results table with the Attempts column outlined: 3 of 3 used with No attempts left, 2 left, Next attempt opens. Three rows offer Give extra attempts.](../images/educator-review-a-quiz-attempt-14.png)
+   ![The Quiz results table, outlined, beside the quick view of Spent quiz, attempt 3. Spent quiz shows 3 of 3 used with No attempts left; Waiting quiz shows 2 left and when the next attempt opens.](../images/educator-review-a-quiz-attempt-06.png)
 
-    *As Educator: each quiz shows its attempts used and left, and when the next attempt opens during a wait.*
+   *As Educator: each quiz shows its attempts used and left, and when the next attempt opens during a wait.*
 
-15. Open an attempt at a quiz with an attempt limit, as in steps 8 to 10. In the **Summary**, read
-    **Attempts (current standing)** and **Next attempt opens**.
+7. Select the **Open full page** icon in the quick view of a quiz with an attempt limit. In the
+   **Summary**, read **Attempts (current standing)** and **Next attempt opens**.
 
-    ![The Summary of Waiting quiz, attempt 1. Attempts (current standing) 1 of 3 used, 2 left, and Next attempt opens are outlined. Give extra attempts sits below.](../images/educator-review-a-quiz-attempt-15.png)
+   ![The Summary of Spent quiz, attempt 3, outlined, with Attempts (current standing) reading 3 of 3 used, no attempts left.](../images/educator-review-a-quiz-attempt-07.png)
 
-    *As Educator: the standing is the learner's now, whichever attempt you open.*
+   *As Educator: the standing is the learner's now, whichever attempt you open.*
 
 On a quiz with an attempt limit, staff who can change the learner's course registration see
 **Give extra attempts** in the **Summary**, and in the **Actions** column of **Quiz results**. It
@@ -249,23 +194,24 @@ A mark moderator can award or remove the mark for one question, giving a reason.
 notified when that turns a pass into a fail or a fail into a pass. To change a mark yourself, see
 [How to moderate a quiz mark](moderate-a-quiz-mark.md).
 
-15. Open the moderated attempt as in steps 7 to 9. At the top, read the **Score**, **Result** and
-    **System score**. In the **Summary**, read **System result**.
+8. Open the moderated attempt's quick view (see [How to open a learner's quiz attempt](open-a-quiz-attempt.md)),
+   then its full page. At the top, read the **Score**, **Result** and **System score**. In the
+   **Summary**, read **System result**.
 
-    ![A moderated attempt with a Moderated label, Score 4/5, Result Passed and the System score 3/5 outlined. The Summary shows System result Failed.](../images/educator-review-a-quiz-attempt-16.png)
+   ![A moderated attempt with a Moderated label. Score 4/5, Percentage 80%, Result Passed and System score 3/5 are outlined.](../images/educator-review-a-quiz-attempt-08.png)
 
-    *As Educator: the moderated result counts; the system's stays beside it.*
+   *As Educator: the moderated result counts; the system's stays beside it.*
 
-16. Under **Paper**, find a mark with **Moderated** beside it, and select the eye icon after it.
+9. Under **Paper**, find a mark with **Moderated** beside it, and select the eye icon after it.
 
-    ![Question 4 of the paper, Marked correct with a Moderated label. The eye icon after the mark is outlined.](../images/educator-review-a-quiz-attempt-17.png)
+   ![Question 4 of the paper, Marked correct with a Moderated label. The eye icon after the mark is outlined.](../images/educator-review-a-quiz-attempt-09.png)
 
-    *As Educator: the learner chose Mayday, and the mark was changed to correct.*
+   *As Educator: the learner chose Mayday, and the mark was changed to correct.*
 
-17. In the quick view, read the **System mark**, the **Moderated mark** and the **History**. Each
+10. In the quick view, read the **System mark**, the **Moderated mark** and the **History**. Each
     change lists who made it, when, and their reason.
 
-    ![The Question 4 quick view: System mark Marked incorrect, Moderated mark Marked correct, and a History of changes with names, times and reasons.](../images/educator-review-a-quiz-attempt-18.png)
+    ![The Question 4 quick view: System mark Marked incorrect, Moderated mark Marked correct, and a History entry with a name, time and reason.](../images/educator-review-a-quiz-attempt-10.png)
 
     *As Educator with the Mark moderator role: a Remove mark button changes the mark again.*
 
@@ -275,17 +221,9 @@ notified when that turns a pass into a fail or a fail into a pass. To change a m
 ## Check which version of a question the learner answered
 
 When a course author edits a question, the attempt keeps the version the learner answered. The
-version line tells you whether the question has changed since. See the labels under
-[What the attempt shows](#what-the-attempt-shows).
-
-18. Open the attempt as in steps 4 to 9. Under **Paper**, read the version line above each
-    question.
-
-    ![Three questions on the Paper. Question 2's version line, reading Version 1 · Retired with its saved date and commit, is outlined.](../images/educator-review-a-quiz-attempt-19.png)
-
-    *As Educator with the Question bank viewer role: questions 1 and 3 are Current, and question 2 has been retired.*
-
-    Quote the commit when you ask a course author which edit a version came from.
+version line above each question in the **Paper** (step 4) tells you whether the question has
+changed since. See the labels under [What the attempt shows](#what-the-attempt-shows). Quote the
+commit on the line when you ask a course author which edit a version came from.
 
 ## Result
 
@@ -304,9 +242,8 @@ admin.
 
 ## Related pages
 
+- [How to open a learner's quiz attempt](open-a-quiz-attempt.md)
 - [About quiz attempt records](../reference/about-quiz-attempt-records.md)
 - [About educator roles](../reference/about-educator-roles.md)
 - [How to moderate a quiz mark](moderate-a-quiz-mark.md)
 - [How to review a disturbed quiz attempt](review-a-disturbed-quiz-attempt.md)
-- [How to view quiz questions](view-quiz-questions.md)
-- [Educator pages](index.md)
