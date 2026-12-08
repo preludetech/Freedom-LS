@@ -1,0 +1,219 @@
+- generic [ref=f6e1]:
+  - banner [ref=f6e2]:
+    - link [ref=f6e3] [cursor=pointer]:
+      - /url: /
+      - img "FirstClass" [ref=f6e4]
+      - heading "FirstClass" [level=1] [ref=f6e5]
+    - navigation [ref=f6e6]:
+      - generic [ref=f6e7]:
+        - generic [ref=f6e8]:
+          - button "Messages, none unread" [ref=f6e174]
+          - status:
+            - generic [ref=f6e175]: Messages, none unread
+        - generic [ref=f6e14]:
+          - button "Notifications, 1 new" [ref=f6e15]
+          - status:
+            - generic [ref=f6e19]: Notifications, 1 new
+            - generic [aria-hidden] [ref=f6e20]: "1"
+        - button "Open user menu for demodev@email.com" [ref=f6e22] [cursor=pointer]:
+          - generic [ref=f6e23]:
+            - generic [ref=f6e24]: Open user menu for demodev@email.com
+            - generic [aria-hidden] [ref=f6e25]: DE
+  - generic:
+    - status
+    - alert
+  - main [ref=f6e26]:
+    - generic [ref=f6e27]:
+      - generic [ref=f6e28]:
+        - dialog "Navigation" [ref=f6e29]:
+          - generic [ref=f6e31]:
+            - generic [ref=f6e32]:
+              - paragraph [ref=f6e33]: Organisation
+              - button "Switch organisation" [ref=f6e35] [cursor=pointer]:
+                - generic [aria-hidden] [ref=f6e36]: D
+                - generic "DemoDev" [ref=f6e37]
+            - navigation "Sections" [ref=f6e40]:
+              - heading "Teaching" [level=2] [ref=f6e41]
+              - list [ref=f6e42]:
+                - listitem [ref=f6e43]:
+                  - link "Dashboard" [ref=f6e44] [cursor=pointer]:
+                    - /url: /educator/organisations/demodev/dashboard
+                - listitem [ref=f6e49]:
+                  - link "Cohorts" [ref=f6e50] [cursor=pointer]:
+                    - /url: /educator/organisations/demodev/cohorts
+                - listitem [ref=f6e55]:
+                  - link "Learners" [ref=f6e56] [cursor=pointer]:
+                    - /url: /educator/organisations/demodev/learners
+                - listitem [ref=f6e61]:
+                  - link "Courses" [ref=f6e62] [cursor=pointer]:
+                    - /url: /educator/organisations/demodev/courses
+              - heading "Administration" [level=2] [ref=f6e67]
+              - list [ref=f6e68]:
+                - listitem [ref=f6e69]:
+                  - link "Staff" [ref=f6e70] [cursor=pointer]:
+                    - /url: /educator/organisations/demodev/staff
+                - listitem [ref=f6e75]:
+                  - link "Audit log" [ref=f6e76] [cursor=pointer]:
+                    - /url: /educator/organisations/demodev/audit-log
+            - generic [ref=f6e81]:
+              - generic [ref=f6e83]:
+                - generic [aria-hidden] [ref=f6e84]: DE
+                - generic [ref=f6e85]: demodev@email.com
+              - link "Account settings" [ref=f6e87] [cursor=pointer]:
+                - /url: /accounts/profile/
+        - generic [ref=f6e92]:
+          - navigation "Back" [ref=f6e94]:
+            - link "Back to QA Versioned Course" [ref=f6e95] [cursor=pointer]:
+              - /url: /educator/organisations/demodev/learner-courses/ac46ed82-c717-4106-aa23-92c41f187ccf
+          - generic [ref=f6e99]:
+            - generic [ref=f6e102]:
+              - generic [ref=f6e103]:
+                - heading "QA Version Line Quiz, attempt 1" [level=1] [ref=f6e106]
+                - paragraph [ref=f6e107]: Vera Versions · QA Versioned Course
+              - generic [ref=f6e109]:
+                - generic [ref=f6e110]:
+                  - term [ref=f6e111]: Score
+                  - definition [ref=f6e112]: 3/3
+                - generic [ref=f6e113]:
+                  - term [ref=f6e114]: Percentage
+                  - definition [ref=f6e115]: 100%
+                - generic [ref=f6e116]:
+                  - term [ref=f6e117]: Result
+                  - definition [ref=f6e118]: Passed
+            - generic [ref=f6e120]:
+              - generic [ref=f6e122]:
+                - heading "Summary" [level=2] [ref=f6e125]
+                - generic [ref=f6e127]:
+                  - generic [ref=f6e128]:
+                    - term [ref=f6e129]: Started
+                    - definition [ref=f6e130]:
+                      - time [ref=f6e131]:
+                        - generic [ref=f6e132]: 8 Dec 2026,
+                        - generic [ref=f6e133]: 07:23
+                  - generic [ref=f6e134]:
+                    - term [ref=f6e135]: Completed
+                    - definition [ref=f6e136]:
+                      - time [ref=f6e137]:
+                        - generic [ref=f6e138]: 8 Dec 2026,
+                        - generic [ref=f6e139]: 07:23
+                  - generic [ref=f6e140]:
+                    - term [ref=f6e141]: Completion reason
+                    - definition [ref=f6e142]: Learner submitted
+                  - generic [ref=f6e143]:
+                    - term [ref=f6e144]: Pass mark (current setting)
+                    - definition [ref=f6e145]: 50%
+              - generic [ref=f6e147]:
+                - heading "Paper" [level=2] [ref=f6e150]
+                - generic [ref=f6e178]:
+                  - 'heading "Page 1 of 1: Lights, altimetry and codes" [level=3] [ref=f6e179]'
+                  - generic [ref=f6e180]:
+                    - generic [ref=f6e181]:
+                      - generic [ref=f6e182]:
+                        - generic [ref=f6e183]: Version 1 · Current
+                        - generic [ref=f6e185]:
+                          - text: Saved
+                          - time [ref=f6e186]:
+                            - generic [ref=f6e187]: 8 Dec 2026,
+                            - generic [ref=f6e188]: 07:23
+                        - code [ref=f6e189]: "0123456"
+                      - generic [ref=f6e190]:
+                        - generic [ref=f6e191]:
+                          - generic [ref=f6e192]: "1."
+                          - generic [ref=f6e193]:
+                            - paragraph [ref=f6e195]: Which side is the green navigation light on?
+                            - code [ref=f6e196]: 3fabe656-5bdd-45aa-9fe9-f2946b08d4bf
+                        - list [ref=f6e197]:
+                          - listitem [ref=f6e198]:
+                            - generic [ref=f6e201]:
+                              - generic [ref=f6e202]: Right
+                              - generic [ref=f6e203]:
+                                - generic [ref=f6e204]: Learner's answer
+                                - generic [ref=f6e207]: Correct answer
+                          - listitem [ref=f6e211]:
+                            - generic [ref=f6e213]: Left
+                      - generic [ref=f6e216]:
+                        - generic [ref=f6e217]: Marked correct
+                        - 'link "Quick view: Mark details for question 1" [expanded] [ref=f6e220] [cursor=pointer]':
+                          - /url: /educator/organisations/demodev/quiz-attempts/0ab2072c-da72-48b5-958c-00452f1b6c2c#question-3fabe656-5bdd-45aa-9fe9-f2946b08d4bf
+                    - generic [ref=f6e225]:
+                      - generic [ref=f6e226]:
+                        - generic [ref=f6e227]: Version 1 · Retired
+                        - generic [ref=f6e229]:
+                          - text: Saved
+                          - time [ref=f6e230]:
+                            - generic [ref=f6e231]: 8 Dec 2026,
+                            - generic [ref=f6e232]: 07:23
+                        - code [ref=f6e233]: "0123456"
+                      - generic [ref=f6e234]:
+                        - generic [ref=f6e235]:
+                          - generic [ref=f6e236]: "2."
+                          - generic [ref=f6e237]:
+                            - paragraph [ref=f6e239]: What does QNH set the altimeter to read?
+                            - code [ref=f6e240]: 91141e3b-13bf-42df-b674-45d439af5171
+                        - list [ref=f6e241]:
+                          - listitem [ref=f6e242]:
+                            - generic [ref=f6e245]:
+                              - generic [ref=f6e246]: Altitude
+                              - generic [ref=f6e247]:
+                                - generic [ref=f6e248]: Learner's answer
+                                - generic [ref=f6e251]: Correct answer
+                          - listitem [ref=f6e255]:
+                            - generic [ref=f6e257]: Height
+                      - generic [ref=f6e260]:
+                        - generic [ref=f6e261]: Marked correct
+                        - 'link "Quick view: Mark details for question 2" [ref=f6e264] [cursor=pointer]':
+                          - /url: /educator/organisations/demodev/quiz-attempts/0ab2072c-da72-48b5-958c-00452f1b6c2c#question-91141e3b-13bf-42df-b674-45d439af5171
+                    - generic [ref=f6e269]:
+                      - generic [ref=f6e270]:
+                        - generic [ref=f6e271]: Version 1 · Current
+                        - generic [ref=f6e273]:
+                          - text: Saved
+                          - time [ref=f6e274]:
+                            - generic [ref=f6e275]: 8 Dec 2026,
+                            - generic [ref=f6e276]: 07:23
+                        - code [ref=f6e277]: "0123456"
+                      - generic [ref=f6e278]:
+                        - generic [ref=f6e279]:
+                          - generic [ref=f6e280]: "3."
+                          - generic [ref=f6e281]:
+                            - paragraph [ref=f6e283]: What is the transponder code for radio failure?
+                            - code [ref=f6e284]: b1d1185d-0e82-4e5c-867d-ee6eea7aedef
+                        - list [ref=f6e285]:
+                          - listitem [ref=f6e286]:
+                            - generic [ref=f6e289]:
+                              - generic [ref=f6e290]: "7600"
+                              - generic [ref=f6e291]:
+                                - generic [ref=f6e292]: Learner's answer
+                                - generic [ref=f6e295]: Correct answer
+                          - listitem [ref=f6e299]:
+                            - generic [ref=f6e301]: "7700"
+                      - generic [ref=f6e304]:
+                        - generic [ref=f6e305]: Marked correct
+                        - 'link "Quick view: Mark details for question 3" [ref=f6e308] [cursor=pointer]':
+                          - /url: /educator/organisations/demodev/quiz-attempts/0ab2072c-da72-48b5-958c-00452f1b6c2c#question-b1d1185d-0e82-4e5c-867d-ee6eea7aedef
+      - dialog [ref=f6e313]:
+        - generic [ref=f6e314]:
+          - paragraph [ref=f6e315]: Quick view
+          - link "Open full page" [ref=f6e316] [cursor=pointer]:
+            - /url: http://127.0.0.1:8482/educator/organisations/demodev/quiz-attempts/0ab2072c-da72-48b5-958c-00452f1b6c2c#question-3fabe656-5bdd-45aa-9fe9-f2946b08d4bf
+          - button "Close" [ref=f6e319] [cursor=pointer]
+        - generic [ref=f6e322]:
+          - heading "Question 1" [active] [level=2] [ref=f6e323]
+          - paragraph [ref=f6e324]: Vera Versions
+          - generic [ref=f6e327]:
+            - paragraph [ref=f6e329]: Which side is the green navigation light on?
+            - generic [ref=f6e331]:
+              - term [ref=f6e332]: Mark
+              - definition [ref=f6e333]: Marked correct
+            - button "Remove the mark for question 1" [ref=f6e335] [cursor=pointer]: Remove mark
+      - generic [ref=f6e164]: Showing Question 1
+  - contentinfo [ref=f6e165]:
+    - generic [ref=f6e166]:
+      - paragraph [ref=f6e167]: © 2026 FirstClass
+      - navigation "Legal" [ref=f6e168]:
+        - link "Terms and Conditions" [ref=f6e169] [cursor=pointer]:
+          - /url: /accounts/legal/terms/
+        - link "Privacy Policy" [ref=f6e170] [cursor=pointer]:
+          - /url: /accounts/legal/privacy/
+  - generic [ref=f6e171] [cursor=pointer]: sacaa-compliance-content-versions-and-access-5-answered-version-review
+  - generic "Show toolbar" [ref=f6e173]: DJDT

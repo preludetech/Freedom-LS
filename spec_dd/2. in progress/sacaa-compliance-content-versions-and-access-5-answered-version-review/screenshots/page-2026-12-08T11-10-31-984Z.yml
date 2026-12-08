@@ -1,0 +1,77 @@
+- generic [active] [ref=f8e1]:
+  - banner [ref=f8e2]:
+    - heading "Page not found (404)" [level=1] [ref=f8e3]
+    - generic [ref=f8e4]: "'qa-versioned-course' is not a valid identifier"
+    - table [ref=f8e5]:
+      - rowgroup [ref=f8e6]:
+        - row [ref=f8e7]:
+          - rowheader "Request Method:" [ref=f8e8]
+          - cell "GET" [ref=f8e9]
+        - row [ref=f8e10]:
+          - rowheader "Request URL:" [ref=f8e11]
+          - cell "http://127.0.0.1:8482/educator/organisations/demodev/courses/qa-versioned-course" [ref=f8e12]
+        - row [ref=f8e13]:
+          - rowheader "Raised by:" [ref=f8e14]
+          - cell "freedom_ls.educator_interface.views.interface" [ref=f8e15]
+  - main [ref=f8e16]:
+    - paragraph [ref=f8e17]:
+      - text: Using the URLconf defined in
+      - code [ref=f8e18]: config.urls
+      - text: ", Django tried these URL patterns, in this order:"
+    - list [ref=f8e19]:
+      - listitem [ref=f8e20]:
+        - code [ref=f8e21]: health/
+      - listitem [ref=f8e22]:
+        - code [ref=f8e23]: admin/
+      - listitem [ref=f8e24]:
+        - code [ref=f8e25]: robots.txt [name='robots_txt']
+      - listitem [ref=f8e26]:
+        - code [ref=f8e27]: sitemap.xml [name='sitemap']
+      - listitem [ref=f8e28]:
+        - code
+        - code [ref=f8e29]: "^[gG][oO]/(?P<code>[A-Za-z0-9-]{1,64})/?$ [name='follow_go']"
+      - listitem [ref=f8e30]:
+        - code
+        - code [ref=f8e31]: "^[dD]/(?P<code>[A-Za-z0-9-]{1,64})/?$ [name='follow_d']"
+      - listitem [ref=f8e32]:
+        - code [ref=f8e33]: educator/
+        - code [ref=f8e34]: ^$ [name='root']
+      - listitem [ref=f8e35]:
+        - code [ref=f8e36]: educator/
+        - code [ref=f8e37]: "^organisations/(?P<organisation_slug>[-\\w]+)/cohorts/(?P<cohort_pk>[0-9a-f-]{36})/reports/(?P<report_pk>[0-9a-f-]{36})/download/$ [name='cohort_report_download']"
+      - listitem [ref=f8e38]:
+        - code [ref=f8e39]: educator/
+        - code [ref=f8e40]: "^organisations/(?P<organisation_slug>[-\\w]+)/learners/(?P<learner_pk>[0-9a-f-]{36})/conversations/(?P<conversation_pk>[0-9a-f-]{36})/older/$ [name='oversight_thread_older']"
+      - listitem [ref=f8e41]:
+        - code [ref=f8e42]: educator/
+        - code [ref=f8e43]: ^organisations/(?P<organisation_slug>[-\w]+)/learners/import/$ [name='learner_import']
+      - listitem [ref=f8e44]:
+        - code [ref=f8e45]: educator/
+        - code [ref=f8e46]: "^organisations/(?P<organisation_slug>[-\\w]+)/learners/import/(?P<import_id>[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})/$ [name='learner_import_preview']"
+      - listitem [ref=f8e47]:
+        - code [ref=f8e48]: educator/
+        - code [ref=f8e49]: ^organisations/(?P<organisation_slug>[-\w]+)/learners/import/template\.csv$ [name='learner_import_template']
+      - listitem [ref=f8e50]:
+        - code [ref=f8e51]: educator/
+        - code [ref=f8e52]: "^organisations/(?P<organisation_slug>[-\\w]+)/learners/import/(?P<import_id>[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})/errors\\.csv$ [name='learner_import_errors']"
+      - listitem [ref=f8e53]:
+        - code [ref=f8e54]: educator/
+        - code [ref=f8e55]: "^organisations/(?P<organisation_slug>[-\\w]+)/learners/import/(?P<import_id>[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})/result/$ [name='learner_import_result']"
+      - listitem [ref=f8e56]:
+        - code [ref=f8e57]: educator/
+        - code [ref=f8e58]: "^organisations/(?P<organisation_slug>[-\\w]+)/learners/import/(?P<import_id>[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})/status/$ [name='learner_import_status']"
+      - listitem [ref=f8e59]:
+        - code [ref=f8e60]: educator/
+        - code [ref=f8e61]: ^organisations/(?P<organisation_slug>[-\w]+)/(?P<path_string>.*)$ [name='interface']
+    - paragraph [ref=f8e62]:
+      - text: The current path,
+      - code [ref=f8e63]: educator/organisations/demodev/courses/qa-versioned-course
+      - text: ", matched the last one."
+  - contentinfo [ref=f8e64]:
+    - paragraph [ref=f8e65]:
+      - text: You’re seeing this error because you have
+      - code [ref=f8e66]: DEBUG = True
+      - text: in your Django settings file. Change that to
+      - code [ref=f8e67]: "False"
+      - text: ", and Django will display a standard 404 page."
+  - generic "Show toolbar" [ref=f8e69]: DJDT

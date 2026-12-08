@@ -1,0 +1,193 @@
+- generic [active] [ref=f11e1]:
+  - banner [ref=f11e2]:
+    - link [ref=f11e3] [cursor=pointer]:
+      - /url: /
+      - img "FirstClass" [ref=f11e4]
+      - heading "FirstClass" [level=1] [ref=f11e5]
+    - navigation [ref=f11e6]:
+      - generic [ref=f11e7]:
+        - generic [ref=f11e8]:
+          - button "Messages" [ref=f11e9]
+          - status:
+            - generic [ref=f11e13]: Messages
+        - generic [ref=f11e14]:
+          - button "Notifications, 1 new" [ref=f11e15]
+          - status:
+            - generic [ref=f11e19]: Notifications, 1 new
+            - generic [aria-hidden] [ref=f11e20]: "1"
+        - button "Open user menu for demodev@email.com" [ref=f11e22] [cursor=pointer]:
+          - generic [ref=f11e23]:
+            - generic [ref=f11e24]: Open user menu for demodev@email.com
+            - generic [aria-hidden] [ref=f11e25]: DE
+  - generic:
+    - status
+    - alert
+  - main [ref=f11e26]:
+    - generic [ref=f11e28]:
+      - dialog "Navigation" [ref=f11e29]:
+        - generic [ref=f11e31]:
+          - generic [ref=f11e32]:
+            - paragraph [ref=f11e33]: Organisation
+            - button "Switch organisation" [ref=f11e35] [cursor=pointer]:
+              - generic [aria-hidden] [ref=f11e36]: D
+              - generic "DemoDev" [ref=f11e37]
+          - navigation "Sections" [ref=f11e40]:
+            - heading "Teaching" [level=2] [ref=f11e41]
+            - list [ref=f11e42]:
+              - listitem [ref=f11e43]:
+                - link "Dashboard" [ref=f11e44] [cursor=pointer]:
+                  - /url: /educator/organisations/demodev/dashboard
+              - listitem [ref=f11e49]:
+                - link "Cohorts" [ref=f11e50] [cursor=pointer]:
+                  - /url: /educator/organisations/demodev/cohorts
+              - listitem [ref=f11e55]:
+                - link "Learners" [ref=f11e56] [cursor=pointer]:
+                  - /url: /educator/organisations/demodev/learners
+              - listitem [ref=f11e61]:
+                - link "Courses" [ref=f11e62] [cursor=pointer]:
+                  - /url: /educator/organisations/demodev/courses
+            - heading "Administration" [level=2] [ref=f11e67]
+            - list [ref=f11e68]:
+              - listitem [ref=f11e69]:
+                - link "Staff" [ref=f11e70] [cursor=pointer]:
+                  - /url: /educator/organisations/demodev/staff
+              - listitem [ref=f11e75]:
+                - link "Audit log" [ref=f11e76] [cursor=pointer]:
+                  - /url: /educator/organisations/demodev/audit-log
+          - generic [ref=f11e81]:
+            - generic [ref=f11e83]:
+              - generic [aria-hidden] [ref=f11e84]: DE
+              - generic [ref=f11e85]: demodev@email.com
+            - link "Account settings" [ref=f11e87] [cursor=pointer]:
+              - /url: /accounts/profile/
+      - generic [ref=f11e92]:
+        - navigation "Back" [ref=f11e94]:
+          - link "Courses" [ref=f11e95] [cursor=pointer]:
+            - /url: /educator/organisations/demodev/courses
+        - generic [ref=f11e99]:
+          - generic [ref=f11e101]:
+            - heading "QA Versioned Course" [level=1] [ref=f11e106]
+            - navigation "Course sections" [ref=f11e107]:
+              - list [ref=f11e108]:
+                - listitem [ref=f11e109]:
+                  - link "Overview" [ref=f11e110] [cursor=pointer]:
+                    - /url: /educator/organisations/demodev/courses/1cd73511-fba8-47a8-b938-ae82e0cca461/__tabs/overview
+                - listitem [ref=f11e111]:
+                  - link "Content" [ref=f11e112] [cursor=pointer]:
+                    - /url: /educator/organisations/demodev/courses/1cd73511-fba8-47a8-b938-ae82e0cca461/__tabs/content
+          - generic [ref=f11e116]:
+            - generic [ref=f11e118]:
+              - heading "Details" [level=2] [ref=f11e121]
+              - generic [ref=f11e123]:
+                - generic [ref=f11e124]:
+                  - term [ref=f11e125]: Title
+                  - definition [ref=f11e126]: QA Versioned Course
+                - generic [ref=f11e127]:
+                  - term [ref=f11e128]: Visibility
+                  - definition [ref=f11e129]: Published
+                - generic [ref=f11e130]:
+                  - term [ref=f11e131]: Lessons
+                  - definition [ref=f11e132]: "0"
+            - generic [ref=f11e134]:
+              - generic [ref=f11e135]:
+                - heading "Cohort registrations" [level=2] [ref=f11e137]
+                - button "Register" [ref=f11e140] [cursor=pointer]
+              - region "Cohort course registrations" [ref=f11e144]:
+                - table [ref=f11e145]:
+                  - caption [ref=f11e146]: Cohort course registrations
+                  - rowgroup [ref=f11e147]:
+                    - row [ref=f11e148]:
+                      - columnheader "Cohort" [ref=f11e149]
+                      - columnheader "Cohort status" [ref=f11e150]
+                      - columnheader "Status" [ref=f11e151]
+                      - columnheader "Registered" [ref=f11e152]
+                      - columnheader [ref=f11e153]
+                  - rowgroup [ref=f11e154]:
+                    - row [ref=f11e155]:
+                      - cell [ref=f11e156]:
+                        - paragraph [ref=f11e158]: No cohorts are registered for this course yet. Cohort registrations will appear here.
+            - generic [ref=f11e160]:
+              - generic [ref=f11e161]:
+                - heading "Direct registrations" [level=2] [ref=f11e163]
+                - button "Register" [ref=f11e166] [cursor=pointer]
+              - generic [ref=f11e168]:
+                - region "Learner course registrations" [ref=f11e170]:
+                  - table [ref=f11e171]:
+                    - caption [ref=f11e172]: Learner course registrations
+                    - rowgroup [ref=f11e173]:
+                      - row [ref=f11e174]:
+                        - columnheader [ref=f11e175]:
+                          - link "Learner" [ref=f11e176] [cursor=pointer]:
+                            - /url: /educator/organisations/demodev/courses/1cd73511-fba8-47a8-b938-ae82e0cca461/__tabs/overview?learner_registrations-sort=-learner__user__first_name
+                        - columnheader "Status" [ref=f11e180]
+                        - columnheader "Registered" [ref=f11e181]
+                        - columnheader [ref=f11e182]
+                    - rowgroup [ref=f11e183]:
+                      - row [ref=f11e184]:
+                        - cell [ref=f11e185]:
+                          - generic [ref=f11e186]:
+                            - link "Vera Versions versions-learner@email.com" [ref=f11e188] [cursor=pointer]:
+                              - /url: /educator/organisations/demodev/learners/7e93c5e3-0171-4c74-a2af-c9401b357305
+                              - generic [ref=f11e189]:
+                                - generic [aria-hidden] [ref=f11e190]: VV
+                                - generic [ref=f11e191]:
+                                  - generic [ref=f11e192]: Vera Versions
+                                  - generic [ref=f11e193]: versions-learner@email.com
+                            - 'link "Quick view: Vera Versions" [ref=f11e194] [cursor=pointer]':
+                              - /url: /educator/organisations/demodev/learners/7e93c5e3-0171-4c74-a2af-c9401b357305
+                        - cell "Active" [ref=f11e199]
+                        - cell "8 Dec 2026, 07:21" [ref=f11e201]:
+                          - time [ref=f11e202]:
+                            - generic [ref=f11e203]: 8 Dec 2026,
+                            - generic [ref=f11e204]: 07:21
+                        - cell [ref=f11e205]:
+                          - button "Deactivate Vera Versions" [ref=f11e207] [cursor=pointer]: Deactivate
+                      - row [ref=f11e208]:
+                        - cell [ref=f11e209]:
+                          - generic [ref=f11e210]:
+                            - link "Victor Versions versions-learner-2@email.com" [ref=f11e212] [cursor=pointer]:
+                              - /url: /educator/organisations/demodev/learners/1775758f-c9e4-48aa-bb36-b91e58993867
+                              - generic [ref=f11e213]:
+                                - generic [aria-hidden] [ref=f11e214]: VV
+                                - generic [ref=f11e215]:
+                                  - generic [ref=f11e216]: Victor Versions
+                                  - generic [ref=f11e217]: versions-learner-2@email.com
+                            - 'link "Quick view: Victor Versions" [ref=f11e218] [cursor=pointer]':
+                              - /url: /educator/organisations/demodev/learners/1775758f-c9e4-48aa-bb36-b91e58993867
+                        - cell "Active" [ref=f11e223]
+                        - cell "8 Dec 2026, 07:21" [ref=f11e225]:
+                          - time [ref=f11e226]:
+                            - generic [ref=f11e227]: 8 Dec 2026,
+                            - generic [ref=f11e228]: 07:21
+                        - cell [ref=f11e229]:
+                          - button "Deactivate Victor Versions" [ref=f11e231] [cursor=pointer]: Deactivate
+                      - row [ref=f11e232]:
+                        - cell [ref=f11e233]:
+                          - generic [ref=f11e234]:
+                            - link "Vince Versions versions-learner-3@email.com" [ref=f11e236] [cursor=pointer]:
+                              - /url: /educator/organisations/demodev/learners/b38a937b-8719-4ac0-b4ed-02a182d44f39
+                              - generic [ref=f11e237]:
+                                - generic [aria-hidden] [ref=f11e238]: VV
+                                - generic [ref=f11e239]:
+                                  - generic [ref=f11e240]: Vince Versions
+                                  - generic [ref=f11e241]: versions-learner-3@email.com
+                            - 'link "Quick view: Vince Versions" [ref=f11e242] [cursor=pointer]':
+                              - /url: /educator/organisations/demodev/learners/b38a937b-8719-4ac0-b4ed-02a182d44f39
+                        - cell "Active" [ref=f11e247]
+                        - cell "8 Dec 2026, 07:21" [ref=f11e249]:
+                          - time [ref=f11e250]:
+                            - generic [ref=f11e251]: 8 Dec 2026,
+                            - generic [ref=f11e252]: 07:21
+                        - cell [ref=f11e253]:
+                          - button "Deactivate Vince Versions" [ref=f11e255] [cursor=pointer]: Deactivate
+                - paragraph [ref=f11e257]: 3 learner course registrations
+  - contentinfo [ref=f11e260]:
+    - generic [ref=f11e261]:
+      - paragraph [ref=f11e262]: © 2026 FirstClass
+      - navigation "Legal" [ref=f11e263]:
+        - link "Terms and Conditions" [ref=f11e264] [cursor=pointer]:
+          - /url: /accounts/legal/terms/
+        - link "Privacy Policy" [ref=f11e265] [cursor=pointer]:
+          - /url: /accounts/legal/privacy/
+  - generic [ref=f11e266] [cursor=pointer]: sacaa-compliance-content-versions-and-access-5-answered-version-review
+  - generic "Show toolbar" [ref=f11e268]: DJDT
