@@ -148,11 +148,6 @@ EXPECTED_FLOWS = {
         "learner/stay-active-on-a-timed-page.md",
         "admin/review-automatic-exits.md",
     ],
-    "quiz-disturbance": [
-        "author/set-quiz-disturbance.md",
-        "learner/leave-a-timed-quiz.md",
-        "educator/review-a-disturbed-quiz-attempt.md",
-    ],
     "review-a-quiz-attempt": ["educator/review-a-quiz-attempt.md"],
     "question-bank-access": [
         "educator/give-access-to-quiz-questions.md",
