@@ -23,7 +23,7 @@ source_files:
   - freedom_ls/comms/templates/comms/partials/participant_avatar.html
   - freedom_ls/base/templates/partials/header_bar.html
   - freedom_ls/base/templates/_base.html
-captured: f76f80974
+captured: 5fa35e357
 ---
 
 # How to reply to a message
@@ -42,19 +42,19 @@ conversation with them yourself.
 1. On any page, select the speech bubble icon at the top right. A red number on it counts your
    unread conversations.
 
-   ![The Dashboard page. The speech bubble icon in the header is outlined and carries a red badge showing 1.](../images/learner-reply-to-a-message-01.png)
+   ![The Dashboard page. The speech bubble icon in the header is outlined and carries a red badge showing 2.](../images/learner-reply-to-a-message-01.png)
 
-   *As Learner: the red badge shows one conversation with unread messages.*
+   *As Learner: the red badge shows two conversations with unread messages.*
 
-2. In the **Messages** panel, select the conversation marked **Unread**.
+2. In the **Messages** panel, select the conversation marked **Unread**. The panel lists your latest conversations, each with the start of its newest message.
 
-   ![The Messages panel listing two conversations. The one from Vic Viewer is marked Unread and outlined.](../images/learner-reply-to-a-message-02.png)
+   ![The Messages panel listing two unread conversations. The one from Eve Educator is outlined.](../images/learner-reply-to-a-message-02.png)
 
    *As Learner: each row shows the person, the start of the latest message and when it arrived.*
 
-3. Type your reply in the box at the bottom, then select **Send**.
+3. The conversation opens with the newest message at the bottom. Type your reply in the box under it, then select **Send**.
 
-   ![The conversation with Vic Viewer. A reply is typed in the box at the bottom and the Send button is outlined.](../images/learner-reply-to-a-message-03.png)
+   ![The conversation with Eve Educator. A reply is typed in the box at the bottom and the Send button is outlined.](../images/learner-reply-to-a-message-03.png)
 
    *As Learner: the message you are answering sits just above the message box.*
 
