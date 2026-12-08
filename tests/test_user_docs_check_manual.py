@@ -453,3 +453,114 @@ def test_a_link_after_a_closed_code_fence_is_still_checked(project: Path) -> Non
     assert lines(result) == [
         f"{MANUAL}/learner/part-two.md: link does not resolve: gone.md"
     ]
+
+
+SHARED = f"{MANUAL}/learner/shared.md"
+LINKING = f"{MANUAL}/learner/part-two.md"
+
+
+def shared_page(ends_on: str | None = "Save") -> str:
+    extra = f"ends_on: {ends_on}\n" if ends_on else ""
+    return page("# Shared\n\n1. Open it.\n").replace(
+        "captured: x\n", f"captured: x\n{extra}"
+    )
+
+
+def with_shared_page(project: Path, shared: str, linking_body: str) -> None:
+    """Add a listed learner page `shared.md` and make `part-two.md` hold `linking_body`."""
+    for index, target in (
+        (f"{MANUAL}/index.md", "learner/shared.md"),
+        (f"{MANUAL}/learner/index.md", "shared.md"),
+    ):
+        path = project / index
+        path.write_text(path.read_text() + f"- [Shared]({target})\n")
+    write_tree(project, {SHARED: shared, LINKING: page(linking_body)})
+
+
+@pytest.mark.parametrize("name", ["Save", "**Save**"])
+def test_linked_step_naming_the_target_ends_on_is_clean(
+    project: Path, name: str
+) -> None:
+    with_shared_page(
+        project, shared_page(), f"1. Click {name} (see [Shared](shared.md)).\n"
+    )
+
+    result = check(project)
+
+    assert result.returncode == 0, result.stdout
+
+
+def test_linked_step_to_a_page_without_ends_on_is_reported(project: Path) -> None:
+    with_shared_page(
+        project, shared_page(None), "1. Click Save (see [Shared](shared.md)).\n"
+    )
+
+    result = check(project)
+
+    assert lines(result) == [f"{LINKING}: step 1 links shared.md, which has no ends_on"]
+
+
+def test_linked_step_that_does_not_name_ends_on_is_reported(project: Path) -> None:
+    with_shared_page(
+        project, shared_page(), "1. Click Done (see [Shared](shared.md)).\n"
+    )
+
+    result = check(project)
+
+    assert lines(result) == [
+        f"{LINKING}: step 1 links shared.md but does not name Save"
+    ]
+
+
+def test_ends_on_held_only_by_the_link_title_does_not_count(project: Path) -> None:
+    with_shared_page(
+        project, shared_page(), "1. Click Done (see [Save it](shared.md)).\n"
+    )
+
+    result = check(project)
+
+    assert lines(result) == [
+        f"{LINKING}: step 1 links shared.md but does not name Save"
+    ]
+
+
+def test_step_with_an_image_under_it_is_not_a_linked_step(project: Path) -> None:
+    body = (
+        "1. Click Done (see [Shared](shared.md)).\n\n"
+        "   ![Done](../images/a.png)\n\n   *As Learner: done*\n"
+    )
+    with_shared_page(project, shared_page(None), body)
+
+    result = check(project)
+
+    assert result.returncode == 0, result.stdout
+
+
+def test_linked_step_to_a_missing_page_reports_only_the_dangling_link(
+    project: Path,
+) -> None:
+    write_tree(project, {LINKING: page("1. Click Save (see [Gone](gone.md)).\n")})
+
+    result = check(project)
+
+    assert lines(result) == [f"{LINKING}: link does not resolve: gone.md"]
+
+
+def test_linked_step_inside_a_code_fence_is_ignored(project: Path) -> None:
+    body = "```markdown\n1. Click Done (see [Shared](shared.md)).\n```\n"
+    with_shared_page(project, shared_page(), body)
+
+    result = check(project)
+
+    assert result.returncode == 0, result.stdout
+
+
+def test_a_two_digit_step_marker_is_named_in_full(project: Path) -> None:
+    body = "10. Click Done (see [Shared](shared.md)).\n"
+    with_shared_page(project, shared_page(), body)
+
+    result = check(project)
+
+    assert lines(result) == [
+        f"{LINKING}: step 10 links shared.md but does not name Save"
+    ]

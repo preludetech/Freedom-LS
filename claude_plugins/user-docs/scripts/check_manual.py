@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import re
 import sys
+from dataclasses import dataclass
 from pathlib import Path
 
 LIMIT_KEY = "Image size limit (KB)"
@@ -28,6 +29,9 @@ IMAGE_LINE_PATTERN = re.compile(r"!\[[^\]]*\]\([^)]*\)")
 CAPTION_PATTERN = re.compile(r"^\*[^*].*\*$")
 FENCE_PATTERN = re.compile(r"^\s*(```|~~~)")
 EXTERNAL_PATTERN = re.compile(r"^(?:[a-zA-Z][a-zA-Z0-9+.-]*:|#)")
+STEP_PATTERN = re.compile(r"^(\d+)\. (.*)$")
+LINKED_STEP_PATTERN = re.compile(r"\(see \[[^\]]*\]\(\s*<?([^)\s>#]+)[^)]*\)\)\.$")
+SHARED_PAGE_KEY = "ends_on"
 
 
 def config_limit_line(config_file: Path) -> str | None:
@@ -149,6 +153,83 @@ def caption_problems(label: str, text: str) -> list[str]:
     return found
 
 
+@dataclass(frozen=True)
+class Step:
+    number: str  # the marker as written, so a message can name the step the reader sees
+    text: str  # the step's first paragraph, whitespace collapsed
+    action: str  # `text` before the "(see [..](..))." tail; equal to `text` when there is none
+    target: str | None  # the link a linked step sends the reader through, as written
+
+
+def build_step(number: str, lines: list[str]) -> Step:
+    first_paragraph: list[str] = []
+    for line in lines:
+        if not line.strip():
+            break
+        first_paragraph.append(line.strip())
+    text = " ".join(" ".join(first_paragraph).split())
+    # A screenshot under the step means the step is written out in full, so it is never a link.
+    has_image = any(IMAGE_LINE_PATTERN.search(line) for line in lines)
+    tail = None if has_image else LINKED_STEP_PATTERN.search(text)
+    if tail is None:
+        return Step(number, text, text, None)
+    return Step(number, text, text[: tail.start()].rstrip(), tail.group(1))
+
+
+def steps(text: str) -> list[Step]:
+    """Return each numbered list item that starts at the margin, in page order.
+
+    A step keeps its blank and indented lines, and stops at the first non-blank line
+    that does not start with whitespace. `text` has its code fences blanked already.
+    """
+    found: list[Step] = []
+    number: str | None = None
+    lines: list[str] = []
+    for line in text.splitlines():
+        marker = STEP_PATTERN.match(line)
+        continues = number is not None and (not line.strip() or line[0].isspace())
+        if marker or not continues:
+            if number is not None:
+                found.append(build_step(number, lines))
+            number, lines = (
+                (marker.group(1), [marker.group(2)]) if marker else (None, [])
+            )
+        else:
+            lines.append(line)
+    if number is not None:
+        found.append(build_step(number, lines))
+    return found
+
+
+def linked_step_problems(task_pages: list[Path], project_root: Path) -> list[str]:
+    """Check each linked step names the `ends_on` of the shared page it links."""
+    found: list[str] = []
+    texts = {page.resolve(): page.read_text(encoding="utf-8") for page in task_pages}
+    ends_on = {
+        resolved: value
+        for resolved, text in texts.items()
+        if (value := front_matter(text).get(SHARED_PAGE_KEY))
+    }
+    for page in task_pages:
+        label = relative_to_root(page, project_root)
+        for step in steps(outside_code_fences(texts[page.resolve()])):
+            if step.target is None:
+                continue
+            target = (page.parent / step.target).resolve()
+            if not target.exists():
+                continue  # the link check already reports a link that does not resolve
+            if target not in ends_on:
+                found.append(
+                    f"{label}: step {step.number} links {step.target}, which has no ends_on"
+                )
+            elif ends_on[target] not in step.action:
+                found.append(
+                    f"{label}: step {step.number} links {step.target} "
+                    f"but does not name {ends_on[target]}"
+                )
+    return found
+
+
 def audience_folders(manual_dir: Path) -> list[Path]:
     return sorted(
         folder
@@ -266,6 +347,7 @@ def problems(manual_dir: Path, limit_kb: int, project_root: Path) -> list[str]:
             manual_dir, audiences, reference_pages, listed_by_index, project_root
         )
     )
+    found.extend(linked_step_problems(task_pages, project_root))
     if top_index.is_file():
         found.extend(
             f"{relative_to_root(page, project_root)}: not listed in index.md"
