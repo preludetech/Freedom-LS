@@ -522,6 +522,7 @@ def extra_attempts_rows(
 
 class LearnerCourseExtraAttemptsTable(DataTable):
     has_child_rows = True
+    cards_when_narrow = True
     card_template_name = (
         "educator_interface/partials/learner_course_extra_attempts_card.html"
     )

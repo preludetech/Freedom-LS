@@ -1284,6 +1284,24 @@ def test_the_extra_attempts_panel_is_hidden_with_no_entries_and_shown_with_one(
     assert len(after.cssselect("section[data-panel='extra_attempts']")) == 1
 
 
+def test_the_extra_attempts_table_switches_to_cards_on_the_same_width_as_quiz_results(
+    logged_in_client: Callable[[User], Client],
+) -> None:
+    """The extra attempts table used to stay a cramped table at tablet width
+    while the quiz results table above it had already become cards."""
+    organisation = OrganisationFactory()
+    record = _capped_quiz_with_two_failed_sittings(organisation, 2)
+    _give(record, "Safety quiz")
+
+    document = _page(
+        _admin_client(organisation, logged_in_client), organisation, record
+    )
+
+    for table in ("learner_course_quizzes-table", EXTRA_ATTEMPTS_TABLE):
+        region = _panel(document, table)
+        assert region.cssselect("[data-table-layout].\\@container"), table
+
+
 def test_the_extra_attempts_panel_sits_straight_after_quiz_results(
     logged_in_client: Callable[[User], Client],
 ) -> None:
