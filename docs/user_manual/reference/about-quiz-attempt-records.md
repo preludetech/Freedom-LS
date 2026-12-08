@@ -197,6 +197,7 @@ not the learner's latest course activity.
 
 - [How to review a quiz attempt](../educator/review-a-quiz-attempt.md)
 - [How to moderate a quiz mark](../educator/moderate-a-quiz-mark.md)
+- [How to give a learner extra quiz attempts](../educator/give-extra-quiz-attempts.md)
 - [How to shuffle a quiz](../author/shuffle-a-quiz.md)
 - [How to draw quiz questions from a pool](../author/draw-quiz-questions-from-a-pool.md)
 - [How to require a quiz declaration](../author/require-a-quiz-declaration.md)

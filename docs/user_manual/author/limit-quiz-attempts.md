@@ -150,7 +150,8 @@ a reason. Extra attempts raise the attempt limit for that learner only, at that 
 current run of the course. Staff can also end the retry wait before the learner's next attempt;
 the wait after any later failure applies as usual. They can revoke extra attempts the learner
 hasn't used. Extra attempts work only on a quiz with `max_attempts`, and never after a pass. The
-quiz's own settings don't change.
+quiz's own settings don't change. See
+[How to give a learner extra quiz attempts](../educator/give-extra-quiz-attempts.md).
 
 On a learner's course page, the **Attempts** column under **Quiz results** shows each learner's
 attempts used and left, a **No attempts left** badge when none are left, and when the next

@@ -184,6 +184,18 @@
   - reference/about-educator-roles.md | educator roles | Users and roles
   - reference/about-quiz-attempt-records.md | what a quiz attempt keeps
 
+## give-extra-attempts
+
+- Topic: Quizzes
+- Seed: uv run python manage.py qa_create_extra_attempts_scenario
+- Start: /educator/learners
+- Personas:
+  - ada | educator | demodev@email.com | demodev@email.com | DemoDev Admin  # pragma: allowlist secret
+- Actors:
+  1. ada -> educator/give-extra-quiz-attempts.md
+- Concepts:
+  - reference/about-quiz-attempt-records.md | what a quiz attempt keeps
+
 ## force-delete-a-user
 
 - Topic: Users and roles

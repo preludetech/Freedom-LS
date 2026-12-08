@@ -9,6 +9,7 @@ Pages for staff who run cohorts: following learners' progress, sending messages 
 - [How to review a quiz attempt](review-a-quiz-attempt.md): Open one of a learner's completed quiz attempts and read its score, why it ended, and the paper the learner was served with their answers.
 - [How to review a disturbed quiz attempt](review-a-disturbed-quiz-attempt.md): Read why a learner's quiz attempt ended when they left it, what made them leave, and when.
 - [How to moderate a quiz mark](moderate-a-quiz-mark.md): Award or remove the mark for one question in a learner's completed quiz attempt, give your reason, and see the moderated result beside the system's.
+- [How to give a learner extra quiz attempts](give-extra-quiz-attempts.md): Let one learner try a quiz again after they have used up its attempts, and take back extra attempts they have not used.
 - [How to spot retired content](spot-retired-content.md): Find the course content a course author has retired, in your cohort's report and on a learner's page, and read what your learners did with it.
 
 ## Reference

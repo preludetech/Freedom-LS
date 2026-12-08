@@ -33,7 +33,7 @@ Checklist for taking this spec from idea to merged PR. Commands tick their own i
 - [x] Refresh the manual flow force-delete-a-user (affected by freedom_ls/learner_progress/admin.py)
 - [x] Refresh the manual flow inactivity-auto-exit (affected by freedom_ls/learner_progress/models.py)
 - [x] Refresh the manual flow retire-content (affected by freedom_ls/reports/gather.py)
-- [ ] Document give-extra-attempts with /user-docs:document_flow
+- [x] Document give-extra-attempts with /user-docs:document_flow
 - [x] (cmd) In `claude_plugins/fls-dev/skills/domain-glossary/SKILL.md`, add rows for extra attempts, extra attempts entry, allowance, unused extra attempts, attempt standing and `ExtraAttemptEntry`; add the noun `extra_attempts`; add the verb `given` and widen `revoked` from API keys to extra attempts (spec: Terminology, Documentation and downstream)
 - [x] (cmd) In `claude_plugins/fls-dev/skills/educator-interface/SKILL.md`, record where Give and Revoke extra attempts sit, and the Extra attempts panel and the Quiz results Actions column on the learner course page (spec: Documentation and downstream)
 - [x] (cmd) Run `/sdd:make_pr_quickly` to open the pull request
