@@ -1419,6 +1419,33 @@ def test_the_unused_column_follows_the_unused_rule_and_the_revoke_button_names_t
     assert (button.get("hx-get") or "").endswith(f"?placement={placement.pk}")
 
 
+def test_the_extra_attempts_cards_leave_out_empty_rows_and_hold_revoke_in_the_footer(
+    logged_in_client: Callable[[User], Client],
+) -> None:
+    """On a phone the quiz card showed an empty Details row and a labelled
+    Actions row holding Revoke, and each entry card showed "-" for Extra
+    attempts and Unused plus an empty Actions row."""
+    organisation = OrganisationFactory()
+    record = _capped_quiz_with_two_failed_sittings(organisation, 2)
+    _give(record, "Safety quiz", reason="Power cut")
+
+    document = _page(
+        _admin_client(organisation, logged_in_client), organisation, record
+    )
+
+    region = _panel(document, EXTRA_ATTEMPTS_TABLE)
+    quiz_card, entry_card = region.cssselect("li.panel-data-table-card")
+    assert [_text(term) for term in quiz_card.cssselect("dt")] == [
+        "Extra attempts",
+        "Unused",
+    ]
+    assert entry_card.cssselect("dt") == []
+    (button,) = quiz_card.cssselect("[data-item-footer] button")
+    assert button.get("aria-label") == "Revoke extra attempts at Safety quiz"
+    assert "1 by Grace Hopper" in _text(entry_card)
+    assert "Power cut" in _text(entry_card)
+
+
 def test_the_unused_column_leaves_out_extra_attempts_the_learner_used(
     logged_in_client: Callable[[User], Client],
 ) -> None:

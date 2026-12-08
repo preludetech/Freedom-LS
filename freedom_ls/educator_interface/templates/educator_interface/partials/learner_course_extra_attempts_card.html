@@ -1,0 +1,25 @@
+{% comment %}
+An Extra attempts row as a card. A quiz card labels its two figures; an entry
+card, nested under its quiz, shows only what an entry has: the count, who
+changed it, when and why. The actor sits in a block of its own, so an email
+address moves to the next line whole before it is ever broken mid-word. The
+Revoke extra attempts trigger sits in the item footer, which hides itself when
+the quiz offers none.
+Required context: object (ExtraAttemptsRow).
+{% endcomment %}
+<div data-card-title class="font-bold break-words">{{ object.title }}</div>
+{% if object.kind == "quiz" %}
+    <c-panel-definition-list layout="inline" class="mt-3">
+        <c-panel-definition-row label="Extra attempts">{{ object.extra_attempts }}</c-panel-definition-row>
+        {% if object.unused is not None %}<c-panel-definition-row label="Unused">{{ object.unused }}</c-panel-definition-row>{% endif %}
+    </c-panel-definition-list>
+{% else %}
+    <div class="mt-3 space-y-0.5">
+        <p>{{ object.count }} by <span class="inline-block max-w-full break-words">{{ object.actor_label }}</span> <span class="text-muted"><c-datetime :value="object.created_at" /></span></p>
+        <p class="break-words">{{ object.reason }}</p>
+        {% if object.start_now %}<p class="text-muted">Let them start now</p>{% endif %}
+    </div>
+{% endif %}
+<div data-item-footer class="mt-3 [&_button]:my-0 [&:not(:has(button,a))]:hidden">
+    {% include "educator_interface/partials/learner_course_extra_attempts_actions.html" %}
+</div>
