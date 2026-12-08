@@ -3,7 +3,6 @@ flow: quiz-disturbance
 audience: learner
 part: 2 of 3
 url_paths:
-  - /
   - /courses/<id>/<id>/
   - /courses/<id>/<id>/fill_form/<id>
   - /courses/<id>/<id>/complete
@@ -15,8 +14,6 @@ source_files:
   - freedom_ls/learner_interface/presence.py
   - freedom_ls/learner_interface/receivers.py
   - freedom_ls/learner_progress/disturbance.py
-  - freedom_ls/learner_interface/templates/learner_interface/dashboard.html
-  - freedom_ls/learner_interface/templates/learner_interface/partials/course_card.html
   - freedom_ls/learner_interface/templates/learner_interface/_course_base.html
   - freedom_ls/learner_interface/templates/learner_interface/course_form.html
   - freedom_ls/learner_interface/templates/learner_interface/course_form_page.html
@@ -24,7 +21,7 @@ source_files:
   - freedom_ls/learner_interface/templates/learner_interface/partials/disturbance_note.html
   - freedom_ls/base/templates/partials/header_bar_user_menu.html
   - freedom_ls/base/templatetags/time_tags.py
-captured: 2fded642a
+captured: eca12f993
 ---
 
 # How to leave a timed quiz
@@ -65,13 +62,9 @@ when you leave.
 
 ## Leave a quiz that marks your saved answers
 
-1. On your dashboard, select the course card. The course opens at the next item.
+1. Open your course at its course page (see [How to open a course](open-a-course.md)).
 
-   ![The dashboard. The QA disturbance quizzes course card is outlined, showing Next up: Auto-mark quiz.](../images/learner-leave-a-timed-quiz-01.png)
-
-   *As Learner: the whole card opens the course; Details opens its course page instead.*
-
-2. On the quiz's start page, read the notice under the quiz's details, then select **Start Form**.
+2. On the quiz's start page, read the notice under the quiz's details, then select **Start Form**. The page lists the quiz's questions and pages, and the notice says what happens if you leave.
 
    ![The Auto-mark quiz start page. The notice is outlined: If you sign out, or leave this quiz for more than 2 minutes 30 seconds, your attempt ends and is marked.](../images/learner-leave-a-timed-quiz-02.png)
 
@@ -110,7 +103,7 @@ when you leave.
 7. On the quiz's results page, read the note under the result. It says how you left, when the
    attempt ended in your own time, and how it was scored.
 
-   ![Quiz passed. An outlined note reads: You signed out during the quiz at 8 Dec 2026, 08:41. Your quiz was marked with the answers you had saved.](../images/learner-leave-a-timed-quiz-07.png)
+   ![Quiz passed. An outlined note reads: You signed out during the quiz at 8 Dec 2026, 16:33. Your quiz was marked with the answers you had saved.](../images/learner-leave-a-timed-quiz-07.png)
 
    *As Learner: the score counts only the saved answers, here 1 of 2.*
 
@@ -148,6 +141,7 @@ Your educators see the same reasons on your attempt. See
 ## Related pages
 
 - [How to stay active on a timed page](stay-active-on-a-timed-page.md)
+- [How to open a course](open-a-course.md)
 - [How to retake a quiz](retake-a-quiz.md)
 - [How to take a timed quiz](take-a-timed-quiz.md)
 - [Learner pages](index.md)

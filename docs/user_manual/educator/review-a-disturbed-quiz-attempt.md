@@ -3,6 +3,8 @@ flow: quiz-disturbance
 audience: educator
 part: 3 of 3
 url_paths:
+  - /educator/organisations/<id>/learners
+  - /educator/organisations/<id>/learners/<id>/__tabs/courses
   - /educator/organisations/<id>/learner-courses/<id>
   - /educator/organisations/<id>/quiz-attempts/<id>
 source_files:
@@ -20,7 +22,10 @@ source_files:
   - freedom_ls/base/templates/cotton/datetime.html
   - freedom_ls/form_engine/enums.py
   - freedom_ls/learner_progress/disturbance.py
-captured: 2fded642a
+  - freedom_ls/role_based_permissions/roles.py
+  - freedom_ls/learner_management/capabilities.py
+  - freedom_ls/learner_management/queries.py
+captured: eca12f993
 ---
 
 # How to review a disturbed quiz attempt
@@ -31,9 +36,24 @@ Part 3 of 3. Previous: [How to leave a timed quiz](../learner/leave-a-timed-quiz
 
 ## Who this is for
 
-Educator. You can review the attempts of any learner you can see in the educator interface. The
-questions and answers on the **Paper** show only to staff with the **Question bank viewer** role;
-see [About educator roles](../reference/about-educator-roles.md).
+Educator.
+
+## Who can do this
+
+| Role | Can do this |
+| --- | --- |
+| Site admin | Yes |
+| Organisation admin | Yes |
+| Cohort admin | Yes, on learners in cohorts they hold |
+| Cohort viewer | Yes, on learners in cohorts they hold |
+| Organisation staff viewer | No |
+| Organisation staff and roles viewer | No |
+| Question bank viewer | Yes, with another role that opens a learner's attempt |
+| Mark moderator | Yes |
+
+The table shows the standard roles. [About educator roles](../reference/about-educator-roles.md)
+says what each role covers. The questions and answers on the **Paper** show only to holders of the
+**Question bank viewer** role, and to a mark moderator, whose role includes it.
 
 ## Before you start
 
@@ -61,13 +81,7 @@ their own time zone, so the two can read differently.
 
 ## Open the attempt
 
-1. Open the learner's course, as in steps 1 to 6 of
-   [How to review a quiz attempt](review-a-quiz-attempt.md). Under **Quiz results**, select the
-   arrow beside the quiz's name, then select the attempt.
-
-   ![The Quiz results table with Limited auto-fail quiz opened. Its Attempt 1, 0% and Failed, is outlined.](../images/educator-review-a-disturbed-quiz-attempt-01.png)
-
-   *As Educator: a disturbed attempt is listed like any other, with its score and result.*
+1. Open the quick view of an attempt the learner left (see [How to open a learner's quiz attempt](open-a-quiz-attempt.md)). A disturbed attempt is listed like any other, with its score and result.
 
 2. In the quick view, select the **Open full page** icon at the top.
 
@@ -80,7 +94,7 @@ their own time zone, so the two can read differently.
 3. On the attempt's page, read **Completion reason**, **Triggered by** and **Disturbed at** in
    the **Summary**.
 
-   ![The Summary, outlined: Completion reason Disturbance: failed, Triggered by Away from the quiz, Disturbed at 8 Dec 2026, 06:45, and the attempt standing.](../images/educator-review-a-disturbed-quiz-attempt-03.png)
+   ![The Summary, outlined: Completion reason Disturbance: failed, Triggered by Away from the quiz, Disturbed at 8 Dec 2026, 14:27, and the attempt standing.](../images/educator-review-a-disturbed-quiz-attempt-03.png)
 
    *As Educator: this learner stayed away from the quiz past the timeout, and the attempt failed.*
 
@@ -99,9 +113,9 @@ their own time zone, so the two can read differently.
 
    *As Educator with the Question bank viewer role: question 1 is marked correct, but the score stays 0.*
 
-5. Open an attempt that was marked, the same way. Its **Summary** shows **Disturbance: marked**.
+5. Open an attempt that was marked, the same way (see [How to open a learner's quiz attempt](open-a-quiz-attempt.md)). Its **Summary** shows **Disturbance: marked**.
 
-   ![The Summary of Auto-mark quiz, attempt 1, outlined: Completion reason Disturbance: marked, Triggered by Signed out, Disturbed at 8 Dec 2026, 06:41.](../images/educator-review-a-disturbed-quiz-attempt-05.png)
+   ![The Summary of Auto-mark quiz, attempt 1, outlined: Completion reason Disturbance: marked, Triggered by Signed out, Disturbed at 8 Dec 2026, 14:33.](../images/educator-review-a-disturbed-quiz-attempt-05.png)
 
    *As Educator: this learner signed out, and their saved answers were marked.*
 
@@ -112,8 +126,8 @@ and tell a failed attempt's uncounted marks from its score.
 
 ## Related pages
 
+- [How to open a learner's quiz attempt](open-a-quiz-attempt.md)
 - [How to review a quiz attempt](review-a-quiz-attempt.md)
 - [About quiz attempt records](../reference/about-quiz-attempt-records.md)
 - [About educator roles](../reference/about-educator-roles.md)
 - [How to moderate a quiz mark](moderate-a-quiz-mark.md)
-- [Educator pages](index.md)

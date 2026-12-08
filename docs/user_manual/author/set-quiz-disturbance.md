@@ -16,7 +16,7 @@ source_files:
   - freedom_ls/educator_interface/templates/educator_interface/panels/quiz_attempt_paper_region.html
   - docs/product/content-editing-workflow.md
   - docs/product/learner-experience.md
-captured: 2fded642a
+captured: eca12f993
 ---
 
 # How to end a quiz attempt when the learner leaves
@@ -119,7 +119,7 @@ repeats the rule.
 A learner who comes back sees the quiz's results page, which says how and when the attempt
 ended.
 
-![Quiz not passed. An outlined note reads: You were away from the quiz for more than 2 minutes 30 seconds, so it ended at 8 Dec 2026, 13:35. Your attempt was failed with a score of 0.](../images/learner-leave-a-timed-quiz-09.png)
+![Quiz not passed. An outlined note reads: You were away from the quiz for more than 2 minutes 30 seconds, so it ended at 8 Dec 2026, 16:27. Your attempt was failed with a score of 0.](../images/learner-leave-a-timed-quiz-09.png)
 
 *As Learner: an auto-failed attempt shows no list of incorrect answers.*
 
@@ -127,7 +127,7 @@ ended.
 
 The attempt's **Summary** shows why it ended, what made the learner leave and when.
 
-![An attempt Summary with Completion reason Disturbance: failed, Triggered by Away from the quiz and Disturbed at 8 Dec 2026, 06:45.](../images/educator-review-a-disturbed-quiz-attempt-03.png)
+![An attempt Summary with Completion reason Disturbance: failed, Triggered by Away from the quiz and Disturbed at 8 Dec 2026, 14:27.](../images/educator-review-a-disturbed-quiz-attempt-03.png)
 
 *As Educator: the Summary of an auto-failed attempt.*
 
