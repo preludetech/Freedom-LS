@@ -51,6 +51,7 @@ from freedom_ls.learner_progress.factories import (
     AutoExitFactory,
     CourseFormAttemptFactory,
     CourseProgressFactory,
+    ExtraAttemptEntryFactory,
     LastInteractionFactory,
     TopicProgressFactory,
 )
@@ -67,6 +68,7 @@ from freedom_ls.learner_progress.models import (
     AutoExit,
     CourseFormAttempt,
     CourseProgress,
+    ExtraAttemptEntry,
     LastInteraction,
     TopicProgress,
 )
@@ -713,3 +715,31 @@ def test_force_delete_of_a_learner_with_a_cohort_chain_keeps_the_cohort_registra
     assert not LearnerCourseRegistration._base_manager.filter(
         learner_id=learner.pk
     ).exists()
+
+
+def test_force_delete_removes_the_users_extra_attempt_entries(
+    mock_site_context: Site, request_for: HttpRequest, actor: User
+) -> None:
+    entry = ExtraAttemptEntryFactory()
+    user = entry.course_progress.learner.user
+
+    count = force_delete_users(
+        [user],
+        actor=actor,
+        reason="Erasure requested",
+        request=request_for,
+        admin_site=admin.site,
+    )
+
+    assert count == 1
+    assert not ExtraAttemptEntry._base_manager.filter(pk=entry.pk).exists()
+
+
+def test_force_delete_learners_removes_their_extra_attempt_entries(
+    mock_site_context: Site, request_for: HttpRequest, actor: User
+) -> None:
+    entry = ExtraAttemptEntryFactory()
+
+    _delete_learners([entry.course_progress.learner], request_for, actor)
+
+    assert not ExtraAttemptEntry._base_manager.filter(pk=entry.pk).exists()

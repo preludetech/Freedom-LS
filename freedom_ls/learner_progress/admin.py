@@ -31,6 +31,7 @@ from .models import (
     AutoExit,
     CourseFormAttempt,
     CourseProgress,
+    ExtraAttemptEntry,
     LastInteraction,
     TopicProgress,
 )
@@ -40,7 +41,14 @@ admin.site.unregister(User)
 
 # A user force delete takes these rows, though their admins refuse delete.
 USER_ERASURE_CASCADE_MODELS.update(
-    {CourseProgress, TopicProgress, CourseFormAttempt, LastInteraction, AutoExit}
+    {
+        CourseProgress,
+        TopicProgress,
+        CourseFormAttempt,
+        ExtraAttemptEntry,
+        LastInteraction,
+        AutoExit,
+    }
 )
 
 
@@ -451,6 +459,25 @@ class CourseFormAttemptAdmin(ReadOnlyAdminMixin, SiteAwareModelAdmin):
     @admin.display(boolean=True, description="Complete")
     def is_complete(self, obj: CourseFormAttempt) -> bool:
         return obj.form_progress.completed_time is not None
+
+
+@admin.register(ExtraAttemptEntry)
+class ExtraAttemptEntryAdmin(ReadOnlyAdminMixin, SiteAwareModelAdmin):
+    """Every give and revoke of extra attempts, for support to read."""
+
+    list_display = [
+        "course_progress",
+        "collection_item",
+        "kind",
+        "count",
+        "actor_label",
+        "created_at",
+    ]
+    list_select_related = [
+        "course_progress__learner__user",
+        "course_progress__course",
+        "collection_item",
+    ]
 
 
 @admin.register(AutoExit)

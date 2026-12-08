@@ -37,12 +37,14 @@ from freedom_ls.learner_progress.factories import (
     AutoExitFactory,
     CourseFormAttemptFactory,
     CourseProgressFactory,
+    ExtraAttemptEntryFactory,
     TopicProgressFactory,
 )
 from freedom_ls.learner_progress.models import (
     AutoExit,
     CourseFormAttempt,
     CourseProgress,
+    ExtraAttemptEntry,
     TopicProgress,
 )
 
@@ -565,3 +567,24 @@ def test_auto_exit_admin_names_the_page_without_its_internal_order(
     page = AutoExitAdmin(AutoExit, admin.site).page(auto_exit)
 
     assert page == "Safety course - Start here"
+
+
+def test_extra_attempt_entry_admin_lists_rows_and_offers_no_add_change_or_delete(
+    superuser_client: Client,
+) -> None:
+    entry = ExtraAttemptEntryFactory(actor_label="Educator Example")
+    prefix = "admin:freedom_ls_learner_progress_extraattemptentry"
+
+    listing = superuser_client.get(reverse(f"{prefix}_changelist"))
+    add = superuser_client.get(reverse(f"{prefix}_add"))
+    delete = superuser_client.get(reverse(f"{prefix}_delete", args=[entry.pk]))
+    change = superuser_client.post(
+        reverse(f"{prefix}_change", args=[entry.pk]), {"count": "9"}
+    )
+
+    assert listing.status_code == 200
+    assert "Educator Example" in listing.content.decode()
+    assert add.status_code == 403
+    assert delete.status_code == 403
+    assert change.status_code == 403
+    assert ExtraAttemptEntry.objects.get(pk=entry.pk).count == entry.count
