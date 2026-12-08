@@ -15,16 +15,18 @@ Checklist for taking this spec from idea to merged PR. Commands tick their own i
 
 ## 3. Implementation and QA
 
-- [ ] (cmd) Run `/sdd:implement_plan` to execute the implementation plan
+- [x] (cmd) Run `/sdd:implement_plan` to execute the implementation plan
 - [ ] (cmd) Run `/sdd:do_qa` to execute the QA plan
 - [ ] (cmd) Run `/sdd:qa_fix` to decide and fix what QA left open
 - [ ] (user) Review the code and the QA report
+- [ ] (user) Check the role claims a run took from code without trying them in the browser: the two Organisation staff viewer rows on `docs/user_manual/educator/navigate-to-the-educator-interface.md` ("Yes, and only the **Staff** page has anything to show", from the `organisations_accessible_to` docstring) and the Site admin and Organisation admin `No` rows on `educator/view-quiz-questions.md`; correct the guide and pages if one is wrong
+- [ ] (user) Decide whether to file an idea for `qa_create_quiz_declaration_scenario`, which printed a `LearnerCourseRegistration.DoesNotExist` traceback on its first run and completed on a second; then file it under `spec_dd/1. next/` or drop this item
 
 ## 4. Documentation and pull request
 
 - [ ] (cmd) Run `/sdd:document` to run the project's documentation hooks
 - [ ] (cmd) Update `claude_plugins/user-docs/README.md` so its resource and script descriptions cover shared pages, linked steps, roles tables, the `--role-table-audience` flag and the two new config keys `Role table audiences` and `Permission sources guide` (spec section "Documentation and downstream")
-- [ ] (cmd) Add `user_manual_permission_sources` to the resources list in `claude_plugins/fls-dev/README.md`, beside `user_manual_page_sources` (spec requirement 25)
+- [x] (cmd) Add `user_manual_permission_sources` to the resources list in `claude_plugins/fls-dev/README.md`, beside `user_manual_page_sources` (spec requirement 25)
 - [ ] (cmd) Run `/sdd:make_pr_quickly` to open the pull request
 
 ## 5. Cleanup
