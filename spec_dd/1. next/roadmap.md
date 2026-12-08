@@ -12,13 +12,14 @@ Priority: 🔴 High · 🟠 Medium · 🟡 Low · ⚪ Priority not set
 ### In progress
 
 - 🔴 High · `move-generic-plugins-to-control-plane` (Tooling and operations)
-- 🔴 High · `sacaa-compliance-assessment-controls-1-score-moderation` (SACAA compliance)
 - ⚪ Priority not set · `panels-framework-add-organisation-switcher` (Panel framework)
 - ⚪ Priority not set · `mutation-testing` (Tooling and operations)
 
 ### Ready to start
 
 - 🔴 High · `deactivated-learner-self-registration` (Educator interface)
+- 🔴 High · `sacaa-compliance-assessment-controls-9-extra-quiz-attempts` (SACAA compliance)
+- 🔴 High · `sacaa-compliance-content-versions-and-access-5-answered-version-review` (SACAA compliance)
 - 🔴 High · `learner-public-profile-2-profile-and-page` (Learner public profiles)
 - 🔴 High · `multi-step-course-applications-2-reviewers-and-inbox` (Multi-step course applications)
 - 🔴 High · `multi-step-course-applications-4-reopen-form` (Multi-step course applications)
@@ -77,8 +78,7 @@ Priority: 🔴 High · 🟠 Medium · 🟡 Low · ⚪ Priority not set
 
 ### Waiting on a collision
 
-- 🔴 High · `sacaa-compliance-assessment-controls-9-extra-quiz-attempts` (SACAA compliance): collides with in-progress `sacaa-compliance-assessment-controls-1-score-moderation`
-- 🔴 High · `sacaa-compliance-content-versions-and-access-5-answered-version-review` (SACAA compliance): collides with in-progress `sacaa-compliance-assessment-controls-1-score-moderation`
+None.
 
 ### Needs work on main first
 
@@ -151,17 +151,10 @@ Priority: 🔴 High
 
 Learner record retention, question versions and access, and assessment controls, for training organisations audited by SACAA. Parents: `sacaa-complianc-deletion-and-declaration`, `sacaa-compliance-content-versions-and-access`, `sacaa-compliance-assessment-controls`.
 
-### In progress
-
-- `sacaa-compliance-assessment-controls-1-score-moderation` — **in progress** — A moderator overrides a learner's mark on one quiz question with a reason; the system mark is kept. Collides with `sacaa-compliance-content-versions-and-access-5-answered-version-review`.
-
 ### Ready to start
 
 - `user-manual-quiz-disturbance` — **ready** — User manual pages for authors, learners and educators on quizzes that end an attempt when the learner leaves.
-
-### Waiting on a collision
-
-- `sacaa-compliance-assessment-controls-9-extra-quiz-attempts` — **ready** — Educators give one learner extra attempts at an attempt-limited quiz, with a required reason and an audit entry. Collides with `sacaa-compliance-assessment-controls-1-score-moderation`.
+- `sacaa-compliance-assessment-controls-9-extra-quiz-attempts` — **ready** — Educators give one learner extra attempts at an attempt-limited quiz, with a required reason and an audit entry.
 - `sacaa-compliance-content-versions-and-access-5-answered-version-review` — **ready** — Educators reviewing an attempt see the question version answered, when it changed, and whether it is still served.
 
 ![SACAA compliance](roadmap_diagrams/sacaa-compliance.svg)
