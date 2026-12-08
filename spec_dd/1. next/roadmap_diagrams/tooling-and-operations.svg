@@ -36,6 +36,13 @@
 <text x="40.0" y="269.0" fill="#111827">settings-defaults-tests-</text>
 <text x="40.0" y="284.0" fill="#111827">assert-against-the-downstream-</text>
 <text x="40.0" y="299.0" fill="#111827">config-package</text>
+<rect x="354.0" y="247.0" width="250" height="35" rx="6" fill="#dbeafe" stroke="#2563eb" stroke-width="1.5"/>
+<path d="M362.0,247.0 H360.0 A6,6 0 0 0 354.0,253.0 V276.0 A6,6 0 0 0 360.0,282.0 H362.0 Z" fill="#9ca3af"/>
+<text x="370.0" y="269.0" fill="#111827">improve-user-docs-plugin</text>
+<rect x="684.0" y="247.0" width="250" height="50" rx="6" fill="#dcfce7" stroke="#16a34a" stroke-width="1.5"/>
+<path d="M692.0,247.0 H690.0 A6,6 0 0 0 684.0,253.0 V291.0 A6,6 0 0 0 690.0,297.0 H692.0 Z" fill="#9ca3af"/>
+<text x="700.0" y="269.0" fill="#111827">user-manual-bugs-render-2026-</text>
+<text x="700.0" y="284.0" fill="#111827">12-08-upstream</text>
 <rect x="24.0" y="336" width="16" height="12" rx="3" fill="#dbeafe" stroke="#2563eb" stroke-width="1.5"/>
 <text x="46.0" y="346" fill="#374151">in progress</text>
 <rect x="154.3" y="336" width="16" height="12" rx="3" fill="#dcfce7" stroke="#16a34a" stroke-width="1.5"/>

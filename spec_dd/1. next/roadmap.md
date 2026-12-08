@@ -15,6 +15,7 @@ Priority: 🔴 High · 🟠 Medium · 🟡 Low · ⚪ Priority not set
 - 🔴 High · `sacaa-compliance-content-versions-and-access-5-answered-version-review` (SACAA compliance)
 - ⚪ Priority not set · `panels-framework-add-organisation-switcher` (Panel framework)
 - ⚪ Priority not set · `mutation-testing` (Tooling and operations)
+- ⚪ Priority not set · `improve-user-docs-plugin` (Tooling and operations)
 
 ### Ready to start
 
@@ -73,6 +74,7 @@ Priority: 🔴 High · 🟠 Medium · 🟡 Low · ⚪ Priority not set
 - ⚪ Priority not set · `educator-interface-helptext-and-plugin-hygene-2-domain-knowledge-plugin` (Contextual help)
 - ⚪ Priority not set · `social-icon-component` (Tooling and operations)
 - ⚪ Priority not set · `settings-defaults-tests-assert-against-the-downstream-config-package` (Tooling and operations)
+- ⚪ Priority not set · `user-manual-bugs-render-2026-12-08-upstream` (Tooling and operations)
 
 ### Waiting on a collision
 
@@ -393,6 +395,7 @@ Developer tooling, deployment and downstream fixes.
 ### In progress
 
 - `mutation-testing` — **in progress** — Spike: run mutmut 3 on form_engine, measure its cost and signal, and report go or no-go.
+- `improve-user-docs-plugin` — **in progress** — The user manual explains each page, shares repeated steps as their own flows and shows role access tables.
 
 ### Ready to start
 
@@ -405,11 +408,12 @@ Developer tooling, deployment and downstream fixes.
 - `qa-delete-all-courses-command` — **ready** — A `qa_*` command that deletes every course and its content on every site, for clean-slate QA.
 - `social-icon-component` — **ready** — A shared `social-icon` cotton component draws social platform logos for footer and header link rows.
 - `settings-defaults-tests-assert-against-the-downstream-config-package` — **ready** — Settings-defaults tests check FLS's production settings template, not a concrete project's own `config.settings_prod`.
+- `user-manual-bugs-render-2026-12-08-upstream` — **ready** — The Django admin sidebar button opens the sidebar again at 1280px and narrower (django-unfold 0.98.0 bug).
 
 ![Tooling and operations](roadmap_diagrams/tooling-and-operations.svg)
 
 **Notes**
-- `housekeeping-sentry-cron-checkin`, `forced-site-name-for-host-based-site-lookup`, `dev-site-bootstrap-command`, `demo-cohorts-seed-command`, `qa-delete-all-courses-command` and `social-icon-component` are pull-ins from First-Class-LMS.
+- `housekeeping-sentry-cron-checkin`, `forced-site-name-for-host-based-site-lookup`, `dev-site-bootstrap-command`, `demo-cohorts-seed-command`, `qa-delete-all-courses-command`, `social-icon-component` and `user-manual-bugs-render-2026-12-08-upstream` are pull-ins from First-Class-LMS.
 
 ## Semantic icons extraction
 
