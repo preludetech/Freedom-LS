@@ -1,0 +1,13 @@
+{% comment %}
+The Details cell of the learner course page's Extra attempts table. A quiz row
+has no detail, so its cell is left empty. An entry row names the count, who
+changed it, when and why, and notes a give that also ended the retry wait.
+Required context: object (ExtraAttemptsRow).
+{% endcomment %}
+{% if object.kind == "extra_attempts_entry" %}
+    <div class="space-y-0.5">
+        <p>{{ object.count }} by {{ object.actor_label }} <span class="text-muted"><c-datetime :value="object.created_at" /></span></p>
+        <p class="break-words">{{ object.reason }}</p>
+        {% if object.start_now %}<p class="text-muted">Let them start now</p>{% endif %}
+    </div>
+{% endif %}

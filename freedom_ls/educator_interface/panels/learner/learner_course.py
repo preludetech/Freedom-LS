@@ -36,6 +36,7 @@ from freedom_ls.educator_interface.panels.common.request import (
 from freedom_ls.educator_interface.panels.learner.extra_attempts_actions import (
     GiveExtraAttemptsOnCourse,
     offered_at_standing,
+    run_extra_attempts_entries,
     run_standings,
 )
 from freedom_ls.educator_interface.panels.learner.quick_view import (
@@ -51,7 +52,7 @@ from freedom_ls.learner_management.models import Learner
 from freedom_ls.learner_management.queries import learners_visible_to
 from freedom_ls.learner_progress.attempts import AttemptStanding
 from freedom_ls.learner_progress.learning_time import learning_duration_text
-from freedom_ls.learner_progress.models import CourseProgress
+from freedom_ls.learner_progress.models import CourseProgress, ExtraAttemptEntry
 from freedom_ls.learner_progress.queries import LearnerRegistrationProgress
 from freedom_ls.reports.gather import gather_learner_course_details
 from freedom_ls.reports.report_data import (
@@ -63,8 +64,11 @@ from freedom_ls.reports.report_data import (
 )
 
 __all__ = [
+    "ExtraAttemptsRow",
     "LearnerCourseCompletedItemsPanel",
     "LearnerCourseConfig",
+    "LearnerCourseExtraAttemptsPanel",
+    "LearnerCourseExtraAttemptsTable",
     "LearnerCourseFacts",
     "LearnerCourseFiguresPanel",
     "LearnerCourseInstanceView",
@@ -451,6 +455,115 @@ class LearnerCourseQuizResultsPanel(DataTablePanel):
 
 
 @dataclass(frozen=True)
+class ExtraAttemptsRow:
+    """One row of the Extra attempts table: a quiz with its current total, or
+    one give or revoke under it. A quiz row holds its entries in `children`,
+    newest first."""
+
+    kind: Literal["quiz", "extra_attempts_entry"]
+    # The quiz title, or "Given" / "Revoked" on an entry.
+    title: str
+    extra_attempts: int | None = None
+    count: int | None = None
+    actor_label: str = ""
+    created_at: datetime | None = None
+    reason: str = ""
+    start_now: bool = False
+    children: tuple[ExtraAttemptsRow, ...] = ()
+
+
+def _entry_row(entry: ExtraAttemptEntry) -> ExtraAttemptsRow:
+    return ExtraAttemptsRow(
+        kind="extra_attempts_entry",
+        title=ExtraAttemptEntry.Kind(entry.kind).label,
+        count=entry.count,
+        actor_label=entry.actor_label,
+        created_at=entry.created_at,
+        reason=entry.reason,
+        start_now=entry.waives_wait_after is not None,
+    )
+
+
+def extra_attempts_rows(
+    entries: Sequence[ExtraAttemptEntry], standings: dict[UUID, AttemptStanding]
+) -> list[ExtraAttemptsRow]:
+    """One row per placement the entries sit at, in the order of its newest
+    entry, holding its entries newest first. `entries` are newest first. A
+    placement with no standing is not a quiz and gets no row."""
+    by_placement: dict[UUID, list[ExtraAttemptEntry]] = {}
+    for entry in entries:
+        by_placement.setdefault(cast(UUID, entry.collection_item_id), []).append(entry)
+    return [
+        ExtraAttemptsRow(
+            kind="quiz",
+            title=standings[placement_id].form.title,
+            extra_attempts=standings[placement_id].extra.count,
+            children=tuple(_entry_row(entry) for entry in placement_entries),
+        )
+        for placement_id, placement_entries in by_placement.items()
+        if placement_id in standings
+    ]
+
+
+class LearnerCourseExtraAttemptsTable(DataTable):
+    has_child_rows = True
+    noun = "quizzes"
+    noun_singular = "quiz"
+    empty_message = "No extra attempts given."
+
+    @staticmethod
+    def get_columns() -> list[Column]:
+        return [
+            Column(
+                header="Quiz",
+                template_name="cotton/data-table-cells/text.html",
+                attr="title",
+                card="primary",
+            ),
+            Column(
+                header="Extra attempts",
+                template_name="cotton/data-table-cells/text.html",
+                attr="extra_attempts",
+                cell_class="tabular-nums",
+            ),
+            Column(
+                header="Details",
+                template_name="educator_interface/partials/learner_course_extra_attempts_detail.html",
+            ),
+        ]
+
+    @staticmethod
+    def get_child_rows(row: object) -> Sequence[object]:
+        return cast(ExtraAttemptsRow, row).children
+
+    @staticmethod
+    def get_row_label(row: object) -> str:
+        return cast(ExtraAttemptsRow, row).title
+
+
+class LearnerCourseExtraAttemptsPanel(DataTablePanel):
+    """Every extra attempts entry of the run, grouped under its quiz. Shown
+    only once the run has an entry."""
+
+    model = CourseProgress
+    title = "Extra attempts"
+    data_table = LearnerCourseExtraAttemptsTable
+    table_key = "learner_course_extra_attempts"
+
+    def is_shown(self) -> bool:
+        return super().is_shown() and bool(
+            run_extra_attempts_entries(self.ctx, cast(CourseProgress, self.instance))
+        )
+
+    def get_row_sequence(self, request: HttpRequest) -> Sequence[object]:
+        record = cast(CourseProgress, self.instance)
+        return extra_attempts_rows(
+            run_extra_attempts_entries(self.ctx, record),
+            run_standings(self.ctx, record),
+        )
+
+
+@dataclass(frozen=True)
 class LearningTimeRow:
     """One row of the Learning time table: a topic placement, with its time
     and its minimum in words."""
@@ -581,6 +694,7 @@ class LearnerCourseStack(PanelStack):
         "figures": LearnerCourseFiguresPanel,
         "learning_time": LearnerCourseLearningTimePanel,
         "quizzes": LearnerCourseQuizResultsPanel,
+        "extra_attempts": LearnerCourseExtraAttemptsPanel,
         "completed": LearnerCourseCompletedItemsPanel,
     }
 

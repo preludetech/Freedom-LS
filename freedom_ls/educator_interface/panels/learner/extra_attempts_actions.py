@@ -48,7 +48,7 @@ from freedom_ls.learner_progress.extra_attempts import (
     ExtraAttemptsError,
     give_extra_attempts,
 )
-from freedom_ls.learner_progress.models import CourseProgress
+from freedom_ls.learner_progress.models import CourseProgress, ExtraAttemptEntry
 from freedom_ls.learner_progress.queries import is_earlier_run
 
 __all__ = [
@@ -56,6 +56,7 @@ __all__ = [
     "GiveExtraAttemptsFromReview",
     "GiveExtraAttemptsOnCourse",
     "offered_at_standing",
+    "run_extra_attempts_entries",
     "run_standings",
 ]
 
@@ -243,6 +244,21 @@ def run_standings(
     return ctx.once(
         ("attempt_standings", course_progress.pk),
         lambda: load_attempt_standings(course_progress, timezone.now()),
+    )
+
+
+def run_extra_attempts_entries(
+    ctx: PanelContext, course_progress: CourseProgress
+) -> list[ExtraAttemptEntry]:
+    """The run's extra attempts entries that have a placement, newest first,
+    read once per request: the panel's visibility and its rows share it."""
+    return ctx.once(
+        ("extra_attempts_entries", course_progress.pk),
+        lambda: list(
+            ExtraAttemptEntry.objects.filter(
+                course_progress=course_progress, collection_item__isnull=False
+            ).order_by("-created_at")
+        ),
     )
 
 

@@ -52,7 +52,7 @@ from freedom_ls.learner_progress.factories import (
     ExtraAttemptEntryFactory,
 )
 from freedom_ls.learner_progress.mark_moderation import moderate_mark
-from freedom_ls.learner_progress.models import CourseProgress
+from freedom_ls.learner_progress.models import CourseProgress, ExtraAttemptEntry
 from freedom_ls.learner_progress.tests.helpers import earlier_run_record
 from freedom_ls.organisations.factories import OrganisationFactory
 from freedom_ls.organisations.models import Organisation
@@ -1231,3 +1231,157 @@ def test_the_page_with_extra_attempts_buttons_holds_one_query_bound_for_any_quiz
 
     assert response.status_code == 200
     assert len(_give_buttons(lxml.html.fromstring(response.content))) == quiz_count
+
+
+EXTRA_ATTEMPTS_TABLE = "learner_course_extra_attempts-table"
+EXTRA_ATTEMPTS_QUERY_BOUND = PAGE_QUERY_BOUND + 1
+
+
+def _give(
+    record: CourseProgress,
+    quiz_title: str,
+    *,
+    count: int = 1,
+    kind: str = ExtraAttemptEntry.Kind.GIVEN,
+    reason: str = "Power cut",
+    waives_wait_after: int | None = None,
+    minutes_ago: int = 0,
+) -> ExtraAttemptEntry:
+    entry = cast(
+        ExtraAttemptEntry,
+        ExtraAttemptEntryFactory(
+            course_progress=record,
+            collection_item=collection_item_for(
+                record.course, Form.objects.get(title=quiz_title)
+            ),
+            count=count,
+            kind=kind,
+            reason=reason,
+            waives_wait_after=waives_wait_after,
+            actor_label="Grace Hopper",
+        ),
+    )
+    ExtraAttemptEntry.objects.filter(pk=entry.pk).update(
+        created_at=timezone.now() - timedelta(minutes=minutes_ago)
+    )
+    return entry
+
+
+def test_the_extra_attempts_panel_is_hidden_with_no_entries_and_shown_with_one(
+    logged_in_client: Callable[[User], Client],
+) -> None:
+    organisation = OrganisationFactory()
+    record = _capped_quiz_with_two_failed_sittings(organisation, 2)
+    client = _admin_client(organisation, logged_in_client)
+
+    before = _page(client, organisation, record)
+    _give(record, "Safety quiz")
+    after = _page(client, organisation, record)
+
+    assert before.cssselect("section[data-panel='extra_attempts']") == []
+    assert len(after.cssselect("section[data-panel='extra_attempts']")) == 1
+
+
+def test_the_extra_attempts_panel_sits_straight_after_quiz_results(
+    logged_in_client: Callable[[User], Client],
+) -> None:
+    organisation = OrganisationFactory()
+    record = _capped_quiz_with_two_failed_sittings(organisation, 2)
+    _give(record, "Safety quiz")
+
+    document = _page(
+        _admin_client(organisation, logged_in_client), organisation, record
+    )
+
+    assert [
+        section.get("data-panel")
+        for section in document.cssselect("main section[data-panel]")
+    ][-3:] == ["quizzes", "extra_attempts", "completed"]
+
+
+def test_the_extra_attempts_panel_has_one_row_per_placement_with_its_entries_newest_first(
+    logged_in_client: Callable[[User], Client],
+) -> None:
+    organisation = OrganisationFactory()
+    record = _capped_quiz_with_two_failed_sittings(organisation, 2)
+    _give(record, "Safety quiz", count=2, reason="Older give", minutes_ago=30)
+    _give(
+        record,
+        "Safety quiz",
+        kind=ExtraAttemptEntry.Kind.REVOKED,
+        reason="Newer revoke",
+        minutes_ago=10,
+    )
+
+    document = _page(
+        _admin_client(organisation, logged_in_client), organisation, record
+    )
+
+    region = _panel(document, EXTRA_ATTEMPTS_TABLE)
+    rows = _table_rows(region)
+    assert [row[0] for row in rows] == ["Safety quiz", "Revoked", "Given"]
+    assert rows[0][1] == "1"
+    assert "1 by Grace Hopper" in rows[1][-1]
+    assert "Newer revoke" in rows[1][-1]
+    assert "2 by Grace Hopper" in rows[2][-1]
+    assert "Older give" in rows[2][-1]
+    assert len(region.cssselect("table time")) == 2
+
+
+def test_a_give_that_let_them_start_now_says_so_and_one_that_did_not_does_not(
+    logged_in_client: Callable[[User], Client],
+) -> None:
+    organisation = OrganisationFactory()
+    record = _capped_quiz_with_two_failed_sittings(organisation, 2)
+    _give(record, "Safety quiz", reason="Ended wait", waives_wait_after=2)
+    _give(record, "Safety quiz", reason="Kept wait", minutes_ago=5)
+
+    document = _page(
+        _admin_client(organisation, logged_in_client), organisation, record
+    )
+
+    _quiz, ended, kept = _table_rows(_panel(document, EXTRA_ATTEMPTS_TABLE))
+    assert "Ended wait" in ended[-1]
+    assert "Let them start now" in ended[-1]
+    assert "Kept wait" in kept[-1]
+    assert "Let them start now" not in kept[-1]
+
+
+def test_an_earlier_runs_extra_attempts_panel_lists_its_entries(
+    logged_in_client: Callable[[User], Client],
+) -> None:
+    course = CourseFactory(title="Algebra")
+    quiz = _quiz_in(course, "Unit quiz")
+    Form.objects.filter(pk=quiz.pk).update(max_attempts=2)
+    earlier = earlier_run_record(cohort=False, course=course)
+    _sit(earlier, quiz, 0)
+    _give(earlier, "Unit quiz", reason="Before the restart")
+    organisation = earlier.learner.organisation
+
+    document = _page(
+        _admin_client(organisation, logged_in_client), organisation, earlier
+    )
+
+    rows = _table_rows(_panel(document, EXTRA_ATTEMPTS_TABLE))
+    assert [row[0] for row in rows] == ["Unit quiz", "Given"]
+    assert "Before the restart" in rows[1][-1]
+
+
+@pytest.mark.parametrize("quiz_count", [2, 10])
+def test_the_page_with_extra_attempts_keeps_the_quiz_page_bound_plus_one(
+    logged_in_client: Callable[[User], Client],
+    django_assert_max_num_queries: DjangoAssertNumQueries,
+    quiz_count: int,
+) -> None:
+    organisation = OrganisationFactory()
+    record = _quiz_page_with_failed_quizzes(organisation, quiz_count)
+    for number in range(quiz_count):
+        _give(record, f"Quiz {number}")
+    client = _admin_client(organisation, logged_in_client)
+
+    with django_assert_max_num_queries(EXTRA_ATTEMPTS_QUERY_BOUND):
+        response = client.get(_url(organisation, record))
+
+    document = lxml.html.fromstring(response.content)
+    assert response.status_code == 200
+    assert len(_table_rows(_panel(document, EXTRA_ATTEMPTS_TABLE))) == 2 * quiz_count

@@ -32,6 +32,7 @@ from freedom_ls.organisations.factories import OrganisationFactory
 from freedom_ls.organisations.models import Organisation
 from freedom_ls.tests.playwright_helpers import (
     QA_VIEWPORTS,
+    assert_canvas_holds_only_boxes,
     assert_no_horizontal_overflow,
 )
 
@@ -191,3 +192,38 @@ def test_staff_give_an_extra_attempt_from_the_learner_course_page_at_every_viewp
         ).to_have_count(1)
         assert_no_horizontal_overflow(page)
     assert ExtraAttemptEntry.objects.count() == len(QA_VIEWPORTS)
+
+
+def test_the_extra_attempts_panel_shows_after_a_give_at_every_viewport(
+    live_server: LiveServer,
+    educator_logged_in_page: Page,
+    educator_user: AbstractBaseUser,
+) -> None:
+    page = educator_logged_in_page
+    organisation = OrganisationFactory(name="Org A")
+    sitting = _last_sitting_at_the_cap(organisation)
+    record = sitting.course_attempt.course_progress
+    grantor = LearnerFactory(user__superuser=True).user
+    assign_role(grantor, educator_user, "organisation_admin", organisation)
+    page.goto(
+        interface_url(live_server, organisation.slug, f"learner-courses/{record.pk}")
+    )
+    modal = page.locator("#app-modal")
+    panel = page.locator("section[data-panel='extra_attempts']")
+    expect(panel).to_have_count(0)
+
+    page.get_by_role("button", name="Give extra attempts at Safety quiz").locator(
+        "visible=true"
+    ).click()
+    modal.get_by_label("Extra attempts").fill("1")
+    modal.get_by_label("Reason").fill("Power cut during the second attempt.")
+    modal.get_by_role("button", name="Give extra attempts").click()
+    expect(modal).to_be_hidden()
+
+    expect(panel).to_have_count(1)
+    expect(panel).to_contain_text("Power cut during the second attempt.")
+    for viewport in QA_VIEWPORTS:
+        page.set_viewport_size(viewport)
+        expect(panel).to_be_visible()
+        assert_no_horizontal_overflow(page)
+        assert_canvas_holds_only_boxes(page)
