@@ -8,6 +8,7 @@ from __future__ import annotations
 
 from collections.abc import Collection, Mapping, Sequence
 from dataclasses import dataclass
+from datetime import datetime
 from typing import cast
 from uuid import UUID
 
@@ -427,9 +428,22 @@ def sitting_marks(sitting: FormProgress) -> SittingMarks:
 @dataclass(frozen=True)
 class QuestionVersionLine:
     """What the paper says about the version of one question a sitting
-    answered."""
+    answered. `saved_at` is None and `source_commit` is blank when the
+    question has no pinned version."""
 
     badge: StatusBadge
+    saved_at: datetime | None
+    source_commit: str
+
+
+def _question_version_line(
+    question: FormQuestion, latest_number: int | None
+) -> QuestionVersionLine:
+    badge = question_version_badge(question, latest_number)
+    version = question.pinned_version
+    if version is None:
+        return QuestionVersionLine(badge, None, "")
+    return QuestionVersionLine(badge, version.saved_at, version.source_commit)
 
 
 def quiz_attempt_paper_context(
@@ -467,8 +481,7 @@ def quiz_attempt_paper_context(
         "show_answer_key": True,
         "question_marks": loaded.marks,
         "question_versions": {
-            q.id: QuestionVersionLine(badge=question_version_badge(q, latest.get(q.id)))
-            for q in path.questions()
+            q.id: _question_version_line(q, latest.get(q.id)) for q in path.questions()
         },
         "can_moderate": can_moderate,
         "moderated_badge": MODERATED_BADGE,

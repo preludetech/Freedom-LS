@@ -71,6 +71,7 @@ from freedom_ls.form_engine.models import (
     FormPage,
     FormProgress,
     FormQuestion,
+    FormQuestionVersion,
     FormStrategy,
     QuestionAnswer,
     QuestionOption,
@@ -1544,9 +1545,12 @@ def test_the_header_stats_and_summary_are_the_same_for_a_holder_and_a_non_holder
 
 def _sitting_on_version_one(
     organisation: Organisation,
+    *,
+    source_commit: str = "c1",
+    from_migration: bool = False,
 ) -> tuple[VersionedQuiz, FormProgress]:
     """A sitting that chose version 1's correct option, before any revision."""
-    quiz = versioned_quiz()
+    quiz = versioned_quiz(source_commit, from_migration)
     sitting = _paper_sitting(
         organisation,
         quiz.form,
@@ -1566,8 +1570,9 @@ def _sitting_answered_on_version_one(organisation: Organisation) -> FormProgress
 
 
 def _version_rows(region: lxml.html.HtmlElement) -> list[str]:
+    """The badge label of each version row."""
     return [
-        " ".join(row.text_content().split())
+        " ".join(row.cssselect("span")[0].text_content().split())
         for row in region.cssselect('[data-testid="question-version"]')
     ]
 
@@ -2199,3 +2204,60 @@ def test_the_question_quick_view_offers_no_trigger_for_a_question_the_system_doe
     )
 
     assert _moderate_triggers(view) == []
+
+
+def test_a_version_row_shows_the_saved_date_and_the_short_commit(
+    logged_in_client: Callable[[User], Client],
+) -> None:
+    organisation = OrganisationFactory()
+    commit = "0123456789abcdef0123456789abcdef01234567"  # pragma: allowlist secret
+    quiz, sitting = _sitting_on_version_one(organisation, source_commit=commit)
+    saved_at = FormQuestionVersion.objects.get(question=quiz.question).saved_at
+
+    region = _paper_region(
+        _holder_client(organisation, logged_in_client), organisation, sitting
+    )
+
+    row = region.cssselect('[data-testid="question-version"]')[0]
+    (time_element,) = row.cssselect("time")
+    assert time_element.get("datetime") == saved_at.isoformat()
+    (code_element,) = row.cssselect("code")
+    assert code_element.text_content() == commit[:7]
+    assert code_element.get("title") == commit
+
+
+@pytest.mark.parametrize("from_migration", [False, True])
+def test_a_version_row_with_a_blank_commit_shows_the_date_and_no_commit(
+    logged_in_client: Callable[[User], Client], from_migration: bool
+) -> None:
+    organisation = OrganisationFactory()
+    _, sitting = _sitting_on_version_one(
+        organisation, source_commit="", from_migration=from_migration
+    )
+
+    region = _paper_region(
+        _holder_client(organisation, logged_in_client), organisation, sitting
+    )
+
+    row = region.cssselect('[data-testid="question-version"]')[0]
+    assert _version_rows(region) == ["Version 1 · Current"]
+    assert len(row.cssselect("time")) == 1
+    assert row.cssselect("code") == []
+
+
+def test_a_version_row_with_no_pinned_version_shows_no_date_and_no_commit(
+    logged_in_client: Callable[[User], Client],
+) -> None:
+    organisation = OrganisationFactory()
+    form = _quiz()
+    page = _form_page(form=form, order=1)
+    _question(page, "Question A", 1, [("A one", True)])
+    sitting = _paper_sitting(organisation, form)
+
+    region = _paper_region(
+        _holder_client(organisation, logged_in_client), organisation, sitting
+    )
+
+    row = region.cssselect('[data-testid="question-version"]')[0]
+    assert row.cssselect("time") == []
+    assert row.cssselect("code") == []

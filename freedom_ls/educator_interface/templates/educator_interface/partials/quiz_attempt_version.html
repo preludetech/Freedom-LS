@@ -7,5 +7,11 @@ question_versions (a QuestionVersionLine per question id).
 {% with line=question_versions|get_dict_item:question.id %}
     <div class="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm" data-testid="question-version">
         <span class="flex-none whitespace-nowrap"><c-panel-status-badge :badge="line.badge" /></span>
+        {% if line.saved_at %}
+            <span class="text-muted">Saved <time datetime="{{ line.saved_at|date:'c' }}">{{ line.saved_at|date:"j M Y, H:i" }}</time></span>
+        {% endif %}
+        {% if line.source_commit %}
+            <code class="font-mono text-xs text-muted" title="{{ line.source_commit }}">{{ line.source_commit|slice:":7" }}</code>
+        {% endif %}
     </div>
 {% endwith %}
