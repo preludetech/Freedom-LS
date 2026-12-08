@@ -1,0 +1,62 @@
+"""Tests for OrganisationCreateForm."""
+
+from __future__ import annotations
+
+import pytest
+
+from django.contrib.sites.models import Site
+
+from freedom_ls.organisations.factories import OrganisationFactory
+from freedom_ls.organisations.forms import OrganisationCreateForm
+from freedom_ls.organisations.models import Organisation
+
+
+@pytest.mark.django_db
+class TestOrganisationCreateForm:
+    def test_the_slug_is_derived_from_the_name(self, mock_site_context: Site) -> None:
+        form = OrganisationCreateForm({"name": "Acme Academy"})
+
+        assert form.is_valid(), form.errors
+        organisation = form.save()
+
+        assert organisation.slug == "acme-academy"
+        assert Organisation.objects.filter(pk=organisation.pk).exists()
+
+    def test_a_name_that_slugifies_the_same_gets_a_numbered_slug(
+        self, mock_site_context: Site
+    ) -> None:
+        OrganisationFactory(name="Acme Academy", slug="acme-academy")
+        form = OrganisationCreateForm({"name": "Acme  Academy!"})
+
+        assert form.is_valid(), form.errors
+
+        assert form.save().slug == "acme-academy-2"
+
+    def test_a_duplicate_name_is_an_error_on_name_and_saves_nothing(
+        self, mock_site_context: Site
+    ) -> None:
+        OrganisationFactory(name="Acme Academy")
+        form = OrganisationCreateForm({"name": "Acme Academy"})
+
+        assert not form.is_valid()
+
+        assert list(form.errors) == ["name"]
+        assert Organisation.objects.filter(name="Acme Academy").count() == 1
+
+    def test_the_organisation_is_saved_on_the_current_site(
+        self, mock_site_context: Site
+    ) -> None:
+        form = OrganisationCreateForm({"name": "Acme Academy"})
+
+        assert form.is_valid(), form.errors
+
+        assert form.save().site == mock_site_context
+
+    def test_a_name_in_another_script_keeps_its_script_in_the_slug(
+        self, mock_site_context: Site
+    ) -> None:
+        form = OrganisationCreateForm({"name": "Школа Знаний"})
+
+        assert form.is_valid(), form.errors
+
+        assert form.save().slug == "школа-знаний"

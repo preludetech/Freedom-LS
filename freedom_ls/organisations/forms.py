@@ -10,6 +10,7 @@ from django.core.files.uploadedfile import UploadedFile
 from django.utils.datastructures import MultiValueDict
 
 from freedom_ls.site_aware_models.forms import ConstraintValidationFormMixin
+from freedom_ls.site_aware_models.slugs import get_unique_slug, slug_base_for
 
 from .models import LOGO_FIELD_NAMES, Organisation
 
@@ -62,3 +63,29 @@ class OrganisationAdminForm(ConstraintValidationFormMixin):
                 # own validators run, so this is the only place the allowed
                 # formats can be named for that case.
                 field.error_messages["invalid_image"] = INVALID_IMAGE_MESSAGE
+
+
+class OrganisationCreateForm(ConstraintValidationFormMixin):
+    """Create an organisation from its name alone.
+
+    ``site`` is un-excluded so a name already taken on this site is a field
+    error on ``name`` while cleaning, not an IntegrityError.
+    """
+
+    constraint_fields = ("site",)
+
+    class Meta:
+        model = Organisation
+        fields = ["name"]
+
+    def save(self, commit: bool = True) -> Organisation:
+        organisation: Organisation = super().save(commit=False)
+        # full_clean has already filled the site from the current request. The
+        # slug is derived here, as the admin derives it, because a person
+        # never types one.
+        organisation.slug = get_unique_slug(
+            Organisation, organisation.site, slug_base_for(organisation.name)
+        )
+        if commit:
+            organisation.save()
+        return organisation

@@ -7,7 +7,7 @@ from collections.abc import Callable
 
 import pytest
 
-from django.contrib.auth.models import AbstractBaseUser
+from django.contrib.auth.models import AbstractBaseUser, AnonymousUser
 from django.contrib.sessions.backends.db import SessionStore
 from django.http import Http404, HttpRequest
 from django.test import Client, RequestFactory
@@ -16,6 +16,7 @@ from django.urls import reverse
 from freedom_ls.accounts.factories import UserFactory
 from freedom_ls.educator_interface.scoping import (
     INTERFACE_URL_NAME,
+    may_create_organisation,
     resolve_organisation,
 )
 from freedom_ls.organisations.factories import OrganisationFactory
@@ -106,3 +107,20 @@ def test_a_standalone_page_renders_the_switcher_with_links_to_the_learners_secti
         )
         in content
     )
+
+
+@pytest.mark.django_db
+@pytest.mark.usefixtures("_site_context")
+class TestMayCreateOrganisation:
+    def test_a_superuser_may(self) -> None:
+        assert may_create_organisation(UserFactory(superuser=True)) is True
+
+    def test_an_organisation_admin_may_not(self) -> None:
+        organisation = OrganisationFactory()
+        user = UserFactory(staff=True)
+        assign_object_role(user, organisation, "organisation_admin")
+
+        assert may_create_organisation(user) is False
+
+    def test_an_anonymous_user_may_not(self) -> None:
+        assert may_create_organisation(AnonymousUser()) is False

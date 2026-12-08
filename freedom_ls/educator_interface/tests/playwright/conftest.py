@@ -65,3 +65,26 @@ def cohort_admin_logged_in_page(
     """A Playwright Page logged in as cohort_admin_user."""
     sign_in(page, live_server, cohort_admin_user)
     return page
+
+
+@pytest.fixture
+def superuser_user(db: None, live_server_site: Site, mock_site_context: Site) -> User:
+    """A fresh, email-verified superuser."""
+    user: User = UserFactory(superuser=True, password=_LOGGED_IN_PASSWORD)
+    EmailAddress.objects.get_or_create(
+        user=user,
+        email=user.email,
+        defaults={"verified": True, "primary": True},
+    )
+    return user
+
+
+@pytest.fixture
+def superuser_logged_in_page(
+    page: Page,
+    live_server: pytest_django.live_server_helper.LiveServer,
+    superuser_user: User,
+) -> Page:
+    """A Playwright Page logged in as superuser_user."""
+    sign_in(page, live_server, superuser_user)
+    return page

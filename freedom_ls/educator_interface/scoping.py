@@ -6,17 +6,30 @@ from typing import cast
 
 from panel_framework.scoping import ScopeConfig, resolve_scope
 
+from django.contrib.auth.base_user import AbstractBaseUser
 from django.http import HttpRequest
 
 from freedom_ls.educator_interface.panels.common.request import (
     OrganisationScopedRequest,
 )
 from freedom_ls.learner_management.queries import organisations_accessible_to
+from freedom_ls.organisations.forms import OrganisationCreateForm
 from freedom_ls.organisations.models import Organisation
 
-__all__ = ["EDUCATOR_SCOPE", "INTERFACE_URL_NAME", "resolve_organisation"]
+__all__ = [
+    "EDUCATOR_SCOPE",
+    "INTERFACE_URL_NAME",
+    "may_create_organisation",
+    "resolve_organisation",
+]
 
 INTERFACE_URL_NAME = "educator_interface:interface"
+
+
+def may_create_organisation(user: AbstractBaseUser) -> bool:
+    """Only a superuser creates an organisation: no role grants it."""
+    return bool(getattr(user, "is_superuser", False))
+
 
 EDUCATOR_SCOPE = ScopeConfig(
     model=Organisation,
@@ -26,6 +39,9 @@ EDUCATOR_SCOPE = ScopeConfig(
     # Sessions already hold this key, so renaming it would drop every
     # signed-in educator's remembered organisation.
     session_key="educator_interface_last_organisation_slug",
+    may_create=may_create_organisation,
+    create_form_class=OrganisationCreateForm,
+    create_url_name="educator_interface:scope_create",
 )
 
 

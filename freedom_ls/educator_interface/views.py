@@ -4,6 +4,7 @@ from panel_framework.views import (
     NavGroup,
     build_menu_items,
     panel_framework_view,
+    scope_create_view,
     scope_root_view,
     sections_by_url_name,
 )
@@ -77,6 +78,17 @@ def interface_root(request: HttpRequest) -> HttpResponse:
         scope_config=EDUCATOR_SCOPE,
         url_name=INTERFACE_URL_NAME,
         template_name="educator_interface/interface.html",
+    )
+
+
+@login_required
+def scope_create(request: HttpRequest) -> HttpResponse:
+    """The dialog that creates an organisation, and the POST that saves it."""
+    return scope_create_view(
+        request,
+        config=interface_config,
+        scope_config=EDUCATOR_SCOPE,
+        url_name=INTERFACE_URL_NAME,
     )
 
 

@@ -11,6 +11,7 @@ urlpatterns = [
     # Must come first: without an organisation segment, "" would otherwise
     # be swallowed by the catch-all path_string below.
     re_path(r"^$", views.interface_root, name="root"),
+    re_path(r"^create/$", views.scope_create, name="scope_create"),
     re_path(
         r"^organisations/(?P<organisation_slug>[-\w]+)/cohorts/(?P<cohort_pk>[0-9a-f-]{36})/reports/(?P<report_pk>[0-9a-f-]{36})/download/$",
         report_download.cohort_report_download,
