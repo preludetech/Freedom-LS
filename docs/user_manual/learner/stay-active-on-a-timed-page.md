@@ -4,7 +4,7 @@ audience: learner
 part: 2 of 3
 url_paths:
   - /
-  - /courses/<id>/<id>/
+  - /courses/<slug>/<id>/
   - /accounts/login/
 source_files:
   - freedom_ls/learner_interface/urls.py
@@ -24,7 +24,7 @@ source_files:
   - freedom_ls/learner_interface/static/learner_interface/js/alpine-components.js
   - freedom_ls/base/templates/account/login.html
   - freedom_ls/base/templates/partials/auto_exit_callout.html
-captured: 4e75d4857
+captured: 5337d1c0e
 ---
 
 # How to stay active on a timed page
@@ -65,50 +65,39 @@ marked on the answers you saved. See [How to leave a timed quiz](leave-a-timed-q
 
 ## Steps
 
-1. On the **Dashboard** page, under **In progress**, find your course card. If you have more
-   courses than fit, select the right arrow beside **In progress** to see the next ones.
+1. Open your course at its course page (see [How to open a course](open-a-course.md)).
 
-   ![Dashboard In progress section with the right arrow outlined beside 1 to 3 of 5.](../images/learner-stay-active-on-a-timed-page-01.png)
+2. In the **Course outline** on the left, select the page you want to work on. This example opens
+   **Start here**. The outline lists every page of the course, and the page you are on is shown
+   in bold.
 
-   *As Learner: the right arrow shows more of your courses in progress.*
-
-2. Select your course card. Selecting anywhere on the card opens the course where you left off.
-   **Details** opens the course overview instead.
-
-   ![Dashboard with the Functionality Demo - presence rule course card outlined, at 60% complete.](../images/learner-stay-active-on-a-timed-page-02.png)
-
-   *As Learner: the whole card opens the course.*
-
-3. In the **Course outline** on the left, select the page you want to work on. This example opens
-   **Start here**.
-
-   ![Course page with the Course outline on the left. Start here is outlined at the top of the outline.](../images/learner-stay-active-on-a-timed-page-03.png)
+   ![The Course outline with Start here outlined at the top. Presence quiz, the current page, is in bold.](../images/learner-stay-active-on-a-timed-page-02.png)
 
    *As Learner: the outline lists every page of the course.*
 
-4. Under the page title, read how often the page needs your activity. Then work through the page.
+3. Under the page title, read how often the page needs your activity. Then work through the page.
 
-   ![The Start here topic. The line This page needs some activity at least every 45 seconds is outlined under the title.](../images/learner-stay-active-on-a-timed-page-04.png)
+   ![The Start here topic. The line This page needs some activity at least every 45 seconds is outlined under the title.](../images/learner-stay-active-on-a-timed-page-03.png)
 
    *As Learner: this example page needs activity at least every 45 seconds.*
 
-5. If the **Are you still there?** window opens, select **I'm still here**, or move the pointer or
+4. If the **Are you still there?** window opens, select **I'm still here**, or move the pointer or
    press a key. The window closes and the time starts again.
 
-   ![The Are you still there? window reading We'll sign you out in 0:13 unless you carry on, with I'm still here outlined.](../images/learner-stay-active-on-a-timed-page-05.png)
+   ![The Are you still there? window reading We'll sign you out in 0:18 unless you carry on, with I'm still here outlined.](../images/learner-stay-active-on-a-timed-page-04.png)
 
    *As Learner: the countdown shows how long you have left.*
 
-6. If you were signed out, the sign-in page says why. Sign in to go back to the course.
+5. If you were signed out, the sign-in page says why. Sign in to go back to the course.
 
-   ![Log in page with a notice: You were signed out because there was no activity on Start here for 45 seconds. Sign in to carry on.](../images/learner-stay-active-on-a-timed-page-06.png)
+   ![Log in page with a notice: You were signed out because there was no activity on Start here for 45 seconds. Sign in to carry on.](../images/learner-stay-active-on-a-timed-page-05.png)
 
    *As Learner: the notice names the page and the time.*
 
-7. If you were taken to your dashboard, a notice at the top says why. Select **Go back to**
+6. If you were taken to your dashboard, a notice at the top says why. Select **Go back to**
    followed by the course name to return to the course.
 
-   ![Dashboard with a notice: There was no activity on Inherits the part rule for 2 minutes 30 seconds, so we brought you back here.](../images/learner-stay-active-on-a-timed-page-07.png)
+   ![Dashboard with a notice: There was no activity on Inherits the part rule for 2 minutes 30 seconds, so we brought you back here.](../images/learner-stay-active-on-a-timed-page-06.png)
 
    *As Learner: the notice links back to your course.*
 
@@ -125,6 +114,7 @@ off a page. The administrator's part is
 
 ## Related pages
 
+- [How to open a course](open-a-course.md)
 - [How to continue a course](continue-a-course.md)
 - [How to take a timed quiz](take-a-timed-quiz.md)
 - [How to leave a timed quiz](leave-a-timed-quiz.md)

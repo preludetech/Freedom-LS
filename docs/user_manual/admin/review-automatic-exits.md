@@ -3,7 +3,6 @@ flow: inactivity-auto-exit
 audience: admin
 part: 3 of 3
 url_paths:
-  - /
   - /admin/
   - /admin/freedom_ls_learner_progress/autoexit/
   - /admin/freedom_ls_learner_progress/autoexit/<id>/change/
@@ -16,7 +15,7 @@ source_files:
   - freedom_ls/learner_interface/middleware.py
   - freedom_ls/learner_progress/disturbance.py
   - freedom_ls/site_aware_models/admin.py
-captured: 2fded642a
+captured: 5337d1c0e
 ---
 
 # How to review automatic exits
@@ -59,42 +58,32 @@ see [About quiz attempt records](../reference/about-quiz-attempt-records.md).
 
 ## Steps
 
-1. On any page, select your initials at the top right. The user menu opens.
+1. Open the **Site administration** page (see [How to open the Admin Panel](open-the-admin-panel.md)).
 
-   ![The Dashboard page. The circle with the initials DE at the top right of the header is outlined.](../images/admin-review-automatic-exits-01.png)
+2. In the admin sidebar, under **Learner progress**, select **Auto exits**. The **Auto exits** page lists every automatic exit on your site.
 
-   *As Administrator: your initials sit at the right of the header.*
-
-2. In the user menu, select **Admin Panel**. The **Site administration** page opens.
-
-   ![The user menu with Account, Educator Interface, Admin Panel and Sign Out. Admin Panel is outlined.](../images/admin-review-automatic-exits-02.png)
-
-   *As Administrator: the menu shows Admin Panel only to staff users.*
-
-3. In the admin sidebar, under **Learner progress**, select **Auto exits**.
-
-   ![The Site administration page. The sidebar is scrolled to Learner progress, and Auto exits is outlined.](../images/admin-review-automatic-exits-03.png)
+   ![The Site administration page. The sidebar is scrolled to Learner progress, and Auto exits is outlined.](../images/admin-review-automatic-exits-02.png)
 
    *As Administrator: Learner progress holds the auto exit records.*
 
-4. On the **Auto exits** page, find the record you need. The newest exits come first. Each row
+3. On the **Auto exits** page, find the record you need. The newest exits come first. Each row
    shows the learner, the course, the page, when the exit happened, the exit and the trigger.
 
-   ![The Auto exits list with two rows for one learner. The newest row, a Dashboard exit by Page countdown, is outlined.](../images/admin-review-automatic-exits-04.png)
+   ![The Auto exits list with two rows for one learner. The newest row, a Dashboard exit by Page countdown, is outlined.](../images/admin-review-automatic-exits-03.png)
 
    *As Administrator: each row is one automatic exit.*
 
-5. To narrow the list, select **Filters**. Choose an exit, a trigger or a range of dates, then
+4. To narrow the list, select **Filters**. Choose an exit, a trigger or a range of dates, then
    select **Apply Filters**. For example, choose **Server check** to see exits caught after the
    learner closed the page.
 
-   ![The Filters panel with By exit, By trigger and By exited at, and the Apply Filters button.](../images/admin-review-automatic-exits-05.png)
+   ![The Filters panel with By exit, By trigger and By exited at, and the Apply Filters button outlined.](../images/admin-review-automatic-exits-04.png)
 
    *As Administrator: filters narrow the list by exit, trigger and date.*
 
-6. Select the learner's email in a row. The record opens, read-only.
+5. Select the learner's email in a row. The record opens, read-only.
 
-   ![An auto exit record: timeout 150 seconds, warning 60 seconds, exit Dashboard, trigger Page countdown.](../images/admin-review-automatic-exits-06.png)
+   ![An auto exit record, outlined: timeout 150 seconds, warning 60 seconds, exit Dashboard, trigger Page countdown.](../images/admin-review-automatic-exits-05.png)
 
    *As Administrator: the record keeps the rule that applied and both times.*
 
@@ -111,6 +100,7 @@ Nothing more is needed. To change a rule, ask the course author. Their part is
 ## Related pages
 
 - [About quiz attempt records](../reference/about-quiz-attempt-records.md)
+- [How to open the Admin Panel](open-the-admin-panel.md)
 - [How to choose who learners can message](choose-who-learners-can-message.md)
 - [Administrator pages](index.md)
 - [User manual](../index.md)

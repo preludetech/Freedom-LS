@@ -19,7 +19,7 @@ source_files:
   - demo_content/functionality_demo_presence_rule/01. start-here/content.md
   - demo_content/functionality_demo_presence_rule/02. Enforced part/part.yaml
   - demo_content/functionality_demo_presence_rule/02. Enforced part/02. rule-off/content.md
-captured: 4e75d4857
+captured: 5337d1c0e
 ---
 
 # How to set an inactivity rule
@@ -125,26 +125,26 @@ A warning time or exit with no timeout, or beside a timeout of `0`, is refused.
 A page with a rule shows one line under its title, with the page's own time. Quiz pages, where
 the questions are, don't show the line, but the rule still applies there.
 
-![The Start here topic. The line This page needs some activity at least every 45 seconds is outlined under the title.](../images/learner-stay-active-on-a-timed-page-04.png)
+![The Start here topic. The line This page needs some activity at least every 45 seconds is outlined under the title.](../images/learner-stay-active-on-a-timed-page-03.png)
 
 *As Learner: this example page needs activity at least every 45 seconds.*
 
 When the warning time is reached, a window asks whether the learner is still there, with a
 countdown.
 
-![The Are you still there? window reading We'll sign you out in 0:13 unless you carry on, with I'm still here outlined.](../images/learner-stay-active-on-a-timed-page-05.png)
+![The Are you still there? window reading We'll sign you out in 0:18 unless you carry on, with I'm still here outlined.](../images/learner-stay-active-on-a-timed-page-04.png)
 
 *As Learner: the countdown shows how long is left.*
 
 With the `logout` exit, the sign-in page then says why the learner was signed out.
 
-![Log in page with a notice: You were signed out because there was no activity on Start here for 45 seconds. Sign in to carry on.](../images/learner-stay-active-on-a-timed-page-06.png)
+![Log in page with a notice: You were signed out because there was no activity on Start here for 45 seconds. Sign in to carry on.](../images/learner-stay-active-on-a-timed-page-05.png)
 
 *As Learner: the notice names the page and the time.*
 
 With the `dashboard` exit, the dashboard says why the learner was brought back.
 
-![Dashboard with a notice: There was no activity on Inherits the part rule for 2 minutes 30 seconds, so we brought you back here.](../images/learner-stay-active-on-a-timed-page-07.png)
+![Dashboard with a notice: There was no activity on Inherits the part rule for 2 minutes 30 seconds, so we brought you back here.](../images/learner-stay-active-on-a-timed-page-06.png)
 
 *As Learner: the notice links back to the course.*
 
@@ -152,7 +152,7 @@ With the `dashboard` exit, the dashboard says why the learner was brought back.
 
 Each automatic exit is kept as a record, with the rule that applied and when it happened.
 
-![An auto exit record: timeout 150 seconds, warning 60 seconds, exit Dashboard, trigger Page countdown.](../images/admin-review-automatic-exits-06.png)
+![An auto exit record: timeout 150 seconds, warning 60 seconds, exit Dashboard, trigger Page countdown.](../images/admin-review-automatic-exits-05.png)
 
 *As Administrator: the record keeps the rule that applied and both times.*
 
