@@ -27,7 +27,7 @@ source_files:
   - freedom_ls/base/templates/cotton/page.html
   - freedom_ls/base/templates/cotton/button.html
   - freedom_ls/base/templates/_base.html
-captured: f76f80974
+captured: e80027c67
 ---
 
 # How to start a conversation
@@ -42,19 +42,19 @@ Learner
 
 ## Steps
 
-1. On any page, select the speech bubble icon at the top right.
+1. On any page, select the speech bubble icon at the top right. The **Messages** panel opens.
 
    ![The Dashboard page. The speech bubble icon in the header is outlined.](../images/learner-start-a-conversation-01.png)
 
    *As Learner: a red number on the icon counts your unread conversations.*
 
-2. In the **Messages** panel, select **See all messages**. The **Messages** page opens.
+2. In the **Messages** panel, select **See all messages**. The **Messages** page lists your conversations on the left.
 
    ![The Messages panel listing two conversations. See all messages at the bottom of the panel is outlined.](../images/learner-start-a-conversation-02.png)
 
    *As Learner: the panel shows your latest conversations.*
 
-3. On the **Messages** page, select **New message**.
+3. On the **Messages** page, select **New message**. The **New message** pane lists the people you can write to.
 
    ![The Messages page with two conversations listed on the left. The New message button beside the Messages heading is outlined.](../images/learner-start-a-conversation-03.png)
 
@@ -67,7 +67,7 @@ Learner
 
    *As Learner: the list holds only the people you are allowed to message, grouped by how you know them.*
 
-5. Type your message in the box at the bottom, then select **Send**.
+5. The conversation with that person opens. Type your message in the box at the bottom, then select **Send**.
 
    ![A conversation with Eve Educator. A message is typed in the box at the bottom and the Send button is outlined.](../images/learner-start-a-conversation-05.png)
 
