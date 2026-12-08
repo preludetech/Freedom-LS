@@ -1611,9 +1611,6 @@ def test_a_mark_moderation_on_an_older_sitting_changes_the_wait_tier(
     assert after.opens_at == last_completed + timedelta(minutes=WAITS[0])
 
 
-# Extra attempts: sittings a placement allows beyond the form's cap.
-
-
 def _entry(kind: ExtraAttemptEntry.Kind, count: int) -> ExtraAttemptEntry:
     return ExtraAttemptEntry(kind=kind, count=count)
 
