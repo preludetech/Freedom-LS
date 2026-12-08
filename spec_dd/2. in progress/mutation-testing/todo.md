@@ -21,6 +21,7 @@ Checklist for taking this spec from idea to merged PR. Commands tick their own i
 - [x] (cmd) Test `_number_shape`: a non-number answer to a whole-number question is told to enter a whole number
 - [x] (cmd) Test `_reject_bare_sections`: a bare `sections:` key is rejected with the full instruction to write `sections: []` or remove the key
 - [x] (cmd) Test `_check_group`: a blank group name is rejected with the instruction to name it or remove the key
+- [x] (cmd) Test `_check_group`: a group name with leading or trailing spaces is rejected naming the group
 - [ ] (user) Review the code and the QA report
 
 ## 4. Documentation and pull request

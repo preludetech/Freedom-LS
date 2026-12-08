@@ -668,6 +668,23 @@ def test_a_blank_group_error_says_how_to_fix_it() -> None:
     )
 
 
+def test_a_padded_group_error_names_the_group() -> None:
+    with pytest.raises(ValidationError) as error:
+        FormQuestion.model_validate(
+            {
+                "content_type": "FORM_QUESTION",
+                "file_path": "forms/quiz/1. page.yaml",
+                "question": "What is a part?",
+                "type": "short_text",
+                "group": " a",
+            }
+        )
+
+    assert error.value.errors()[0]["msg"] == (
+        'Value error, group " a" has leading or trailing spaces. Remove them.'
+    )
+
+
 @pytest.mark.parametrize(("model", "payload"), _GROUPABLE)
 def test_a_group_name_parses(
     model: type[FormQuestion | FormContent], payload: dict[str, str]
