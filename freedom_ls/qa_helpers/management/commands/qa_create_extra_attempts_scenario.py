@@ -324,12 +324,12 @@ def _seed_and_report(site: Site) -> None:
     _give(course, users[RESTARTED.email], 1, admin)
     restart_course(learners[RESTARTED.email], course, actor=admin, reason=REASON)
 
-    for person, role in (
-        (STAFF, "organisation_admin"),
-        (VIEWER, "organisation_staff_viewer"),
+    for person, role, scope in (
+        (STAFF, "organisation_admin", organisation),
+        (VIEWER, "cohort_viewer", cohort),
     ):
         ensure_staff_member(users[person.email], organisation)
-        assign_object_role(users[person.email], organisation, role, assigned_by=admin)
+        assign_object_role(users[person.email], scope, role, assigned_by=admin)
 
     _report(site, organisation, course, cohort, learners)
 

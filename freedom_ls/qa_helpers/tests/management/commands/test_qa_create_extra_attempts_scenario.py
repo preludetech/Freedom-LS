@@ -22,9 +22,11 @@ from freedom_ls.educator_interface.panels.common.registration_actions import (
 from freedom_ls.form_engine.models import Form
 from freedom_ls.learner_management.capabilities import can
 from freedom_ls.learner_management.models import (
+    Learner,
     LearnerCourseRegistration,
     RunStartReason,
 )
+from freedom_ls.learner_management.queries import VIEW_LEARNER
 from freedom_ls.learner_progress.attempts import AttemptDecision, attempt_standing
 from freedom_ls.learner_progress.models import ExtraAttemptEntry
 from freedom_ls.learner_progress.queries import course_progress_for
@@ -152,3 +154,14 @@ def test_the_viewer_may_not_change_registrations(qa_site: Site) -> None:
     organisation = get_default_organisation(qa_site)
     viewer = User.objects.get(email="extra-viewer@example.com")
     assert not can(viewer, CHANGE_LEARNER_REGISTRATION, organisation)
+
+
+@pytest.mark.django_db
+def test_the_viewer_may_view_a_cohort_learner(qa_site: Site) -> None:
+    """The viewer's role used to grant no learner view, so a learner's course
+    page was a 404 for them."""
+    call_command(COMMAND)
+
+    viewer = User.objects.get(email="extra-viewer@example.com")
+    learner = Learner.objects.get(user__email="extra-spent@example.com")
+    assert can(viewer, VIEW_LEARNER, learner)
