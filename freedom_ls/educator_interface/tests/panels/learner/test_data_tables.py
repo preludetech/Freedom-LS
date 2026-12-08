@@ -422,7 +422,9 @@ class TestLearnerDataTableQueryCost:
     Cohorts, Courses and Last active cells' cost from growing with row count."""
 
     @staticmethod
-    def _seed_learners(organisation: Organisation, count: int) -> None:
+    def _seed_learners(
+        organisation: Organisation, count: int, extra_attempts: int = 0
+    ) -> None:
         """One learner per iteration, in two cohorts that each register a
         course, holding two registrations of their own, each course placing topics,
         with a progress record for one -- every cell the prefetches feed."""
@@ -452,15 +454,20 @@ class TestLearnerDataTableQueryCost:
                 learner_registration=registration,
                 progress_percentage=40,
             )
-            register_with_spent_quiz(learner, f"Spent {uuid.uuid4()}")
+            register_with_spent_quiz(
+                learner, f"Spent {uuid.uuid4()}", extra_attempts=extra_attempts
+            )
 
     def _render_query_count(
-        self, site_aware_request: RequestFactory, learner_count: int
+        self,
+        site_aware_request: RequestFactory,
+        learner_count: int,
+        extra_attempts: int = 0,
     ) -> int:
         organisation = OrganisationFactory()
         educator = UserFactory(staff=True)
         assign_object_role(educator, organisation, "organisation_admin")
-        self._seed_learners(organisation, learner_count)
+        self._seed_learners(organisation, learner_count, extra_attempts)
 
         request = site_aware_request.get("/")
         request.user = educator
@@ -494,6 +501,18 @@ class TestLearnerDataTableQueryCost:
         four_learners = self._render_query_count(site_aware_request, learner_count=4)
 
         assert one_learner == four_learners
+
+    def test_query_count_does_not_grow_when_learners_hold_extra_attempts(
+        self, site_aware_request
+    ):
+        five_learners = self._render_query_count(
+            site_aware_request, learner_count=5, extra_attempts=1
+        )
+        fifty_learners = self._render_query_count(
+            site_aware_request, learner_count=50, extra_attempts=1
+        )
+
+        assert five_learners == fifty_learners
 
 
 @pytest.mark.django_db
@@ -1486,3 +1505,16 @@ def test_the_learners_list_badges_only_the_course_with_a_spent_quiz(
     assert "No attempts left" in items["Spent course"]
     assert "No attempts left" not in items["Other course"]
     assert "No attempts left at" not in response.content.decode()
+
+
+@pytest.mark.django_db
+def test_the_learners_list_lifts_the_spent_badge_after_an_extra_attempt(
+    role_holder_client,
+):
+    organisation = OrganisationFactory()
+    learner = _make_learner(organisation=organisation)
+    register_with_spent_quiz(learner, "Raised course", extra_attempts=1)
+
+    response = role_holder_client(organisation).get(_learners_url(organisation.slug))
+
+    assert "No attempts left" not in response.content.decode()

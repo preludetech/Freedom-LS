@@ -36,6 +36,7 @@ from freedom_ls.content_engine.factories import (
     CourseFactory,
 )
 from freedom_ls.content_engine.models import Course, CourseAudience
+from freedom_ls.content_engine.tests.helpers import collection_item_for
 from freedom_ls.educator_interface.panels.common.request import (
     OrganisationScopedRequest,
 )
@@ -53,6 +54,7 @@ from freedom_ls.learner_management.models import (
     Learner,
 )
 from freedom_ls.learner_management.role_assignment import assign_role
+from freedom_ls.learner_progress.factories import ExtraAttemptEntryFactory
 from freedom_ls.learner_progress.tests.helpers import course_progress_record
 from freedom_ls.organisations.factories import OrganisationFactory
 from freedom_ls.organisations.models import Organisation
@@ -212,21 +214,33 @@ def cohort_with_idle_and_failed_learners(
     return cohort, idle, failed
 
 
-def register_with_spent_quiz(learner: Learner, course_title: str) -> Course:
+def register_with_spent_quiz(
+    learner: Learner, course_title: str, *, extra_attempts: int = 0
+) -> Course:
     """Register `learner` for a new course whose one quiz allows one attempt and
-    which they have sat and failed, so the course raises the "No attempts left" flag."""
+    which they have sat and failed, so the course raises the "No attempts left" flag.
+
+    `extra_attempts` gives them that many extra attempts at the quiz, which
+    lifts the flag."""
     course = cast(Course, CourseFactory(title=course_title))
     quiz = quiz_form(f"{course_title} quiz", 50)
     quiz.max_attempts = 1
     quiz.save(update_fields=["max_attempts"])
     ContentCollectionItemFactory(collection_object=course, child_object=quiz, order=0)
     LearnerCourseRegistrationFactory(learner=learner, course=course, is_active=True)
+    record = course_progress_record(course, learner.user)
     form_progress(
-        course_progress_record(course, learner.user),
+        record,
         quiz,
         completed_time=timezone.now(),
         scores={"score": 0, "max_score": 2},
     )
+    if extra_attempts:
+        ExtraAttemptEntryFactory(
+            course_progress=record,
+            collection_item=collection_item_for(course, quiz),
+            count=extra_attempts,
+        )
     return course
 
 

@@ -23,6 +23,7 @@ from freedom_ls.content_engine.factories import (
     TopicFactory,
 )
 from freedom_ls.content_engine.models import Course
+from freedom_ls.content_engine.tests.helpers import collection_item_for
 from freedom_ls.educator_interface.panels.learner.learner_course import _quiz_row
 from freedom_ls.educator_interface.tests.helpers import (
     _get_document,
@@ -46,7 +47,10 @@ from freedom_ls.learner_management.factories import (
 )
 from freedom_ls.learner_management.models import Learner
 from freedom_ls.learner_progress.attempts import AttemptDecision
-from freedom_ls.learner_progress.factories import CourseProgressFactory
+from freedom_ls.learner_progress.factories import (
+    CourseProgressFactory,
+    ExtraAttemptEntryFactory,
+)
 from freedom_ls.learner_progress.mark_moderation import moderate_mark
 from freedom_ls.learner_progress.models import CourseProgress
 from freedom_ls.learner_progress.tests.helpers import earlier_run_record
@@ -415,6 +419,27 @@ def test_the_attempts_cell_of_a_capped_quiz_shows_used_and_left(
 ) -> None:
     organisation = OrganisationFactory()
     record = _capped_quiz_with_two_failed_sittings(organisation, 3)
+
+    document = _page(
+        _admin_client(organisation, logged_in_client), organisation, record
+    )
+
+    quiz_row = _table_rows(_panel(document, "learner_course_quizzes-table"))[0]
+    assert quiz_row[-5] == "2 of 3 used 1 left"
+
+
+def test_the_attempts_cell_reads_the_raised_count_after_an_extra_attempt(
+    logged_in_client: Callable[[User], Client],
+) -> None:
+    organisation = OrganisationFactory()
+    record = _capped_quiz_with_two_failed_sittings(organisation, 2)
+    ExtraAttemptEntryFactory(
+        course_progress=record,
+        collection_item=collection_item_for(
+            record.course, Form.objects.get(title="Safety quiz")
+        ),
+        count=1,
+    )
 
     document = _page(
         _admin_client(organisation, logged_in_client), organisation, record

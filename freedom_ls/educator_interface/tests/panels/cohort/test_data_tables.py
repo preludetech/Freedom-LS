@@ -626,3 +626,25 @@ def test_the_cohort_learners_tab_query_count_does_not_grow_with_learner_count(
         return len(captured)
 
     assert tab_query_count(2) == tab_query_count(6)
+
+
+@pytest.mark.django_db
+def test_the_cohort_learners_tab_query_count_does_not_grow_with_extra_attempts(
+    staff_client: Client,
+) -> None:
+    def tab_query_count(learner_count: int) -> int:
+        organisation = OrganisationFactory()
+        cohort = CohortFactory(organisation=organisation)
+        for index in range(learner_count):
+            register_with_spent_quiz(
+                _add_member(cohort),
+                f"Raised {learner_count} {index}",
+                extra_attempts=1,
+            )
+        url = _interface_url(organisation.slug, f"cohorts/{cohort.pk}/__tabs/learners")
+        with CaptureQueriesContext(connection) as captured:
+            response = staff_client.get(url)
+        assert "No attempts left" not in response.content.decode()
+        return len(captured)
+
+    assert tab_query_count(5) == tab_query_count(50)
