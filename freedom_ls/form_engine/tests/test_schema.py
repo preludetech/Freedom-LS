@@ -523,6 +523,24 @@ def test_a_form_with_a_bare_sections_key_is_rejected() -> None:
         )
 
 
+def test_a_bare_sections_key_error_says_how_to_fix_it() -> None:
+    with pytest.raises(ValidationError) as error:
+        FormQuestion.model_validate(
+            {
+                "content_type": "FORM_QUESTION",
+                "file_path": "forms/quiz/1. page.yaml",
+                "question": "What is a part?",
+                "type": "short_text",
+                "sections": None,
+            }
+        )
+
+    assert error.value.errors()[0]["msg"] == (
+        "Value error, sections: has no entries. Write `sections: []` for none; on a "
+        "question, remove the key to use the form's list."
+    )
+
+
 def test_a_question_with_a_bare_sections_key_is_rejected() -> None:
     with pytest.raises(ValidationError, match="sections: has no entries"):
         FormQuestion.model_validate(
