@@ -114,7 +114,14 @@ PATH_KEYS = (
     "Hotfix command",
 )
 EXPECTED_FLOWS = {
+    "navigate-to-educator-interface": [
+        "educator/navigate-to-the-educator-interface.md"
+    ],
+    "open-the-admin-panel": ["admin/open-the-admin-panel.md"],
+    "open-a-course": ["learner/open-a-course.md"],
+    "open-a-cohort-report": ["educator/open-a-cohort-report.md"],
     "continue-a-course": ["learner/continue-a-course.md"],
+    "view-course-content": ["educator/view-course-content.md"],
     "message-a-learner": [
         "educator/message-a-learner.md",
         "learner/reply-to-a-message.md",
@@ -144,12 +151,14 @@ EXPECTED_FLOWS = {
         "author/limit-quiz-attempts.md",
         "learner/retake-a-quiz.md",
     ],
+    "open-a-quiz-attempt": ["educator/open-a-quiz-attempt.md"],
     "inactivity-auto-exit": [
         "author/set-an-inactivity-rule.md",
         "learner/stay-active-on-a-timed-page.md",
         "admin/review-automatic-exits.md",
     ],
     "review-a-quiz-attempt": ["educator/review-a-quiz-attempt.md"],
+    "give-a-staff-role": ["educator/give-a-staff-role.md"],
     "question-bank-access": [
         "educator/give-access-to-quiz-questions.md",
         "educator/view-quiz-questions.md",
@@ -291,6 +300,128 @@ def test_flow_map_holds_the_fls_flows_once_it_has_any() -> None:
         pytest.skip("the flow map has no flow section yet")
 
     assert flows == EXPECTED_FLOWS
+    assert list(flows) == [
+        "navigate-to-educator-interface",
+        "open-the-admin-panel",
+        "open-a-course",
+        "open-a-cohort-report",
+        "continue-a-course",
+        "view-course-content",
+        "message-a-learner",
+        "configure-messaging",
+        "read-a-learners-conversations",
+        "shuffle-a-quiz",
+        "draw-quiz-questions",
+        "quiz-declaration",
+        "quiz-time-limit",
+        "quiz-attempt-limits",
+        "open-a-quiz-attempt",
+        "inactivity-auto-exit",
+        "quiz-disturbance",
+        "review-a-quiz-attempt",
+        "give-a-staff-role",
+        "question-bank-access",
+        "moderate-a-quiz-mark",
+        "force-delete-a-user",
+        "retire-content",
+    ]
+
+
+def _flow_field_lines(flow: str, field: str) -> list[str]:
+    """Return the indented list lines under `- <field>:` in one flow section."""
+    lines: list[str] = []
+    in_flow = False
+    in_field = False
+    for line in FLOW_MAP.read_text().splitlines():
+        heading = re.match(r"^## (\S+)\s*$", line)
+        if heading:
+            in_flow = heading.group(1) == flow
+            in_field = False
+        elif in_flow and re.match(r"^- ", line):
+            in_field = line.startswith(f"- {field}:")
+        elif in_flow and in_field and line.startswith("  - "):
+            lines.append(line.removeprefix("  - ").strip())
+    return lines
+
+
+def _flow_uses() -> dict[str, list[tuple[str, str]]]:
+    """Map each flow to the (persona, used flow) pairs on its `Uses` lines."""
+    uses: dict[str, list[tuple[str, str]]] = {}
+    for flow in _flow_map():
+        pairs = [
+            (persona.strip(), used.strip())
+            for persona, used in (
+                line.split("|", 1) for line in _flow_field_lines(flow, "Uses")
+            )
+        ]
+        if pairs:
+            uses[flow] = pairs
+    return uses
+
+
+def _flow_actor_personas(flow: str) -> set[str]:
+    return {
+        line.split("->")[0].split(".", 1)[1].strip()
+        for line in _flow_field_lines_numbered(flow)
+    }
+
+
+def _flow_field_lines_numbered(flow: str) -> list[str]:
+    lines: list[str] = []
+    in_flow = False
+    for line in FLOW_MAP.read_text().splitlines():
+        heading = re.match(r"^## (\S+)\s*$", line)
+        if heading:
+            in_flow = heading.group(1) == flow
+        elif in_flow and re.match(r"^\s+\d+\. .+->", line):
+            lines.append(line.strip())
+    return lines
+
+
+def test_first_flow_topic_is_getting_around() -> None:
+    first = next(iter(_flow_map()))
+
+    assert _flow_field_value(first, "Topic") == "Getting around"
+
+
+def _flow_field_value(flow: str, field: str) -> str:
+    in_flow = False
+    for line in FLOW_MAP.read_text().splitlines():
+        heading = re.match(r"^## (\S+)\s*$", line)
+        if heading:
+            in_flow = heading.group(1) == flow
+        elif in_flow and line.startswith(f"- {field}:"):
+            return line.split(":", 1)[1].strip()
+    raise AssertionError(f"{flow} has no {field} line")
+
+
+def test_every_used_flow_exists_and_comes_earlier_in_the_file() -> None:
+    order = list(_flow_map())
+
+    for flow, pairs in _flow_uses().items():
+        for _, used in pairs:
+            assert used in order
+            assert order.index(used) < order.index(flow)
+
+
+def test_every_uses_persona_is_an_actor_of_its_flow() -> None:
+    for flow, pairs in _flow_uses().items():
+        actors = _flow_actor_personas(flow)
+        assert {persona for persona, _ in pairs} <= actors
+
+
+def test_shared_flows_are_each_used_and_the_staff_role_flow_is_not() -> None:
+    used = {used for pairs in _flow_uses().values() for _, used in pairs}
+
+    assert used >= {
+        "navigate-to-educator-interface",
+        "open-the-admin-panel",
+        "open-a-course",
+        "view-course-content",
+        "open-a-cohort-report",
+        "open-a-quiz-attempt",
+    }
+    assert "give-a-staff-role" not in used
 
 
 MANUAL = ROOT / "docs/user_manual"

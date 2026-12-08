@@ -1,5 +1,47 @@
 # Flow map (shape defined in claude_plugins/user-docs/resources/flow_map.md)
 
+## navigate-to-educator-interface
+
+- Topic: Getting around
+- Seed: uv run python manage.py qa_create_direct_messaging_scenario
+- Start: /
+- Personas:
+  - eve | educator | edu@qa.test | edu@qa.test | Eve Educator  # pragma: allowlist secret
+- Actors:
+  1. eve -> educator/navigate-to-the-educator-interface.md
+
+## open-the-admin-panel
+
+- Topic: Getting around
+- Seed: none
+- Start: /
+- Personas:
+  - ada | admin | demodev@email.com | demodev@email.com | DemoDev Admin  # pragma: allowlist secret
+- Actors:
+  1. ada -> admin/open-the-admin-panel.md
+
+## open-a-course
+
+- Topic: Getting around
+- Seed: uv run python manage.py qa_create_course_player_learner
+- Start: /
+- Personas:
+  - learner | learner | demodev_s1@email.com | demodev_s1@email.com | DemoDev Learner One  # pragma: allowlist secret
+- Actors:
+  1. learner -> learner/open-a-course.md
+
+## open-a-cohort-report
+
+- Topic: Getting around
+- Seed: uv run python manage.py qa_create_question_access_scenario
+- Start: /educator/cohorts
+- Personas:
+  - nina | educator | qa.nonholder@qa.test | testpass123 | QA Non-holder  # pragma: allowlist secret
+- Actors:
+  1. nina -> educator/open-a-cohort-report.md
+- Uses:
+  - nina | navigate-to-educator-interface
+
 ## continue-a-course
 
 - Topic: Courses and content
@@ -9,6 +51,20 @@
   - learner | learner | demodev_s1@email.com | demodev_s1@email.com | DemoDev Learner One  # pragma: allowlist secret
 - Actors:
   1. learner -> learner/continue-a-course.md
+- Uses:
+  - learner | open-a-course
+
+## view-course-content
+
+- Topic: Courses and content
+- Seed: uv run python manage.py qa_create_question_access_scenario
+- Start: /educator/courses
+- Personas:
+  - nina | educator | qa.nonholder@qa.test | testpass123 | QA Non-holder  # pragma: allowlist secret
+- Actors:
+  1. nina -> educator/view-course-content.md
+- Uses:
+  - nina | navigate-to-educator-interface
 
 ## message-a-learner
 
@@ -21,6 +77,8 @@
 - Actors:
   1. eve -> educator/message-a-learner.md
   2. lena -> learner/reply-to-a-message.md
+- Uses:
+  - eve | navigate-to-educator-interface
 
 ## configure-messaging
 
@@ -33,6 +91,8 @@
 - Actors:
   1. ada -> admin/choose-who-learners-can-message.md
   2. lena -> learner/start-a-conversation.md
+- Uses:
+  - ada | open-the-admin-panel
 - Concepts:
   - reference/about-educator-roles.md | educator roles | Users and roles
 
@@ -45,6 +105,8 @@
   - orla | educator | org.admin@qa.test | org.admin@qa.test | Orla Admin  # pragma: allowlist secret
 - Actors:
   1. orla -> educator/read-a-learners-conversations.md
+- Uses:
+  - orla | navigate-to-educator-interface
 
 ## shuffle-a-quiz
 
@@ -57,6 +119,8 @@
 - Actors:
   1. author -> author/shuffle-a-quiz.md
   2. ana -> learner/take-a-shuffled-quiz.md
+- Uses:
+  - ana | open-a-course
 - Concepts:
   - reference/about-quiz-attempt-records.md | what a quiz attempt keeps
 
@@ -71,6 +135,8 @@
 - Actors:
   1. author -> author/draw-quiz-questions-from-a-pool.md
   2. ana -> learner/take-a-quiz-with-a-question-pool.md
+- Uses:
+  - ana | open-a-course
 - Concepts:
   - reference/about-quiz-attempt-records.md | what a quiz attempt keeps
 
@@ -85,6 +151,8 @@
 - Actors:
   1. author -> author/require-a-quiz-declaration.md
   2. ana -> learner/sign-a-quiz-declaration.md
+- Uses:
+  - ana | open-a-course
 - Concepts:
   - reference/about-quiz-attempt-records.md | what a quiz attempt keeps
 
@@ -99,6 +167,8 @@
 - Actors:
   1. author -> author/set-a-quiz-time-limit.md
   2. ana -> learner/take-a-timed-quiz.md
+- Uses:
+  - ana | open-a-course
 
 ## quiz-attempt-limits
 
@@ -111,6 +181,20 @@
 - Actors:
   1. author -> author/limit-quiz-attempts.md
   2. ana -> learner/retake-a-quiz.md
+- Uses:
+  - ana | open-a-course
+
+## open-a-quiz-attempt
+
+- Topic: Quizzes
+- Seed: uv run python manage.py qa_create_attempt_review_scenario
+- Start: /educator/learners
+- Personas:
+  - ada | educator | demodev@email.com | demodev@email.com | DemoDev Admin  # pragma: allowlist secret
+- Actors:
+  1. ada -> educator/open-a-quiz-attempt.md
+- Uses:
+  - ada | navigate-to-educator-interface
 
 ## inactivity-auto-exit
 
@@ -125,6 +209,9 @@
   1. author -> author/set-an-inactivity-rule.md
   2. ana -> learner/stay-active-on-a-timed-page.md
   3. ada -> admin/review-automatic-exits.md
+- Uses:
+  - ana | open-a-course
+  - ada | open-the-admin-panel
 - Concepts:
   - reference/about-quiz-attempt-records.md | what a quiz attempt keeps
 
@@ -141,6 +228,9 @@
   1. author -> author/set-quiz-disturbance.md
   2. dee -> learner/leave-a-timed-quiz.md
   3. ada -> educator/review-a-disturbed-quiz-attempt.md
+- Uses:
+  - dee | open-a-course
+  - ada | open-a-quiz-attempt
 - Concepts:
   - reference/about-quiz-attempt-records.md | what a quiz attempt keeps
 
@@ -153,8 +243,22 @@
   - ada | educator | demodev@email.com | demodev@email.com | DemoDev Admin  # pragma: allowlist secret
 - Actors:
   1. ada -> educator/review-a-quiz-attempt.md
+- Uses:
+  - ada | open-a-quiz-attempt
 - Concepts:
   - reference/about-quiz-attempt-records.md | what a quiz attempt keeps
+
+## give-a-staff-role
+
+- Topic: Users and roles
+- Seed: uv run python manage.py qa_create_question_access_scenario
+- Start: /educator/staff
+- Personas:
+  - nina | educator | qa.nonholder@qa.test | testpass123 | QA Non-holder  # pragma: allowlist secret
+- Actors:
+  1. nina -> educator/give-a-staff-role.md
+- Concepts:
+  - reference/about-educator-roles.md | educator roles | Users and roles
 
 ## question-bank-access
 
@@ -167,6 +271,9 @@
 - Actors:
   1. nina -> educator/give-access-to-quiz-questions.md
   2. hal -> educator/view-quiz-questions.md
+- Uses:
+  - nina | navigate-to-educator-interface
+  - hal | view-course-content
 - Concepts:
   - reference/about-educator-roles.md | educator roles | Users and roles
   - reference/about-quiz-attempt-records.md | what a quiz attempt keeps
@@ -180,6 +287,8 @@
   - mo | educator | qa-mark-moderator@example.com | qa-mark-moderator@example.com | Mo Moderator  # pragma: allowlist secret
 - Actors:
   1. mo -> educator/moderate-a-quiz-mark.md
+- Uses:
+  - mo | open-a-quiz-attempt
 - Concepts:
   - reference/about-educator-roles.md | educator roles | Users and roles
   - reference/about-quiz-attempt-records.md | what a quiz attempt keeps
@@ -205,6 +314,8 @@
   - sam | admin | qa_fd_super@email.com | qa_fd_super@email.com | QA Force-delete Superuser  # pragma: allowlist secret
 - Actors:
   1. sam -> admin/force-delete-a-user.md
+- Uses:
+  - sam | open-the-admin-panel
 - Concepts:
   - reference/about-custom-roles.md | custom roles
   - reference/about-quiz-attempt-records.md | what a quiz attempt keeps
@@ -220,6 +331,8 @@
 - Actors:
   1. author -> author/retire-course-content.md
   2. ada -> educator/spot-retired-content.md
+- Uses:
+  - ada | open-a-cohort-report
 - Concepts:
   - reference/about-content-ids.md | why content keeps an id
   - reference/about-loading-course-content.md | how content is loaded
