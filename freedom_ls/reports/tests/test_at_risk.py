@@ -24,6 +24,8 @@ from freedom_ls.reports.at_risk import (
 class _QuizResult:
     completed_at: datetime | None = None
     passed: bool | None = None
+    counted_completed_at: datetime | None = None
+    counted_passed: bool | None = None
     title: str = "A quiz"
     attempt_status: AttemptDecision | None = None
     pass_percentage: int | None = 80
@@ -82,7 +84,9 @@ class TestFailedLatestQuizAttemptRule:
 
     def test_silent_when_latest_attempt_passed(self) -> None:
         now = timezone.now()
-        learner = _Learner(quiz_results=[_QuizResult(completed_at=now, passed=True)])
+        learner = _Learner(
+            quiz_results=[_QuizResult(counted_completed_at=now, counted_passed=True)]
+        )
 
         reason = FailedLatestQuizAttemptRule().evaluate(learner)
 
@@ -90,7 +94,9 @@ class TestFailedLatestQuizAttemptRule:
 
     def test_flags_when_latest_attempt_failed(self) -> None:
         now = timezone.now()
-        learner = _Learner(quiz_results=[_QuizResult(completed_at=now, passed=False)])
+        learner = _Learner(
+            quiz_results=[_QuizResult(counted_completed_at=now, counted_passed=False)]
+        )
 
         reason = FailedLatestQuizAttemptRule().evaluate(learner)
 
@@ -98,7 +104,9 @@ class TestFailedLatestQuizAttemptRule:
 
     def test_silent_when_latest_attempt_has_no_pass_mark(self) -> None:
         now = timezone.now()
-        learner = _Learner(quiz_results=[_QuizResult(completed_at=now, passed=None)])
+        learner = _Learner(
+            quiz_results=[_QuizResult(counted_completed_at=now, counted_passed=None)]
+        )
 
         reason = FailedLatestQuizAttemptRule().evaluate(learner)
 
@@ -109,14 +117,67 @@ class TestFailedLatestQuizAttemptRule:
         later = earlier + timedelta(hours=1)
         learner = _Learner(
             quiz_results=[
-                _QuizResult(completed_at=later, passed=True),
-                _QuizResult(completed_at=earlier, passed=False),
+                _QuizResult(counted_completed_at=later, counted_passed=True),
+                _QuizResult(counted_completed_at=earlier, counted_passed=False),
             ]
         )
 
         reason = FailedLatestQuizAttemptRule().evaluate(learner)
 
         assert reason is None
+
+    def test_silent_when_the_quiz_has_no_counted_sitting(self) -> None:
+        """A quiz whose only sitting a course restart ended has nothing to judge."""
+        learner = _Learner(
+            quiz_results=[
+                _QuizResult(
+                    completed_at=timezone.now(),
+                    passed=False,
+                    counted_completed_at=None,
+                    counted_passed=None,
+                )
+            ]
+        )
+
+        reason = FailedLatestQuizAttemptRule().evaluate(learner)
+
+        assert reason is None
+
+    def test_judges_the_counted_sitting_not_a_later_failed_restart_sitting(
+        self,
+    ) -> None:
+        now = timezone.now()
+        learner = _Learner(
+            quiz_results=[
+                _QuizResult(
+                    completed_at=now,
+                    passed=False,
+                    counted_completed_at=now - timedelta(hours=1),
+                    counted_passed=True,
+                )
+            ]
+        )
+
+        reason = FailedLatestQuizAttemptRule().evaluate(learner)
+
+        assert reason is None
+
+    def test_flags_when_the_counted_sitting_failed(self) -> None:
+        now = timezone.now()
+        learner = _Learner(
+            quiz_results=[
+                _QuizResult(
+                    completed_at=now,
+                    passed=None,
+                    counted_completed_at=now - timedelta(hours=1),
+                    counted_passed=False,
+                )
+            ]
+        )
+
+        reason = FailedLatestQuizAttemptRule().evaluate(learner)
+
+        assert reason == "Failed their most recent quiz attempt."
 
 
 class TestInactiveForDaysRule:
@@ -187,7 +248,11 @@ class TestAtRiskRules:
             has_any_progress=True,
             last_completed_at=last_completed_at,
             report_generated_at=now,
-            quiz_results=[_QuizResult(completed_at=last_completed_at, passed=False)],
+            quiz_results=[
+                _QuizResult(
+                    counted_completed_at=last_completed_at, counted_passed=False
+                )
+            ],
         )
 
         reasons = {rule.id: rule.evaluate(learner) for rule in AT_RISK_RULES}

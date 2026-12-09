@@ -117,6 +117,11 @@ class QuizResult:
     system_max_score: int | None = None
     system_percentage: int | None = None
     system_passed: bool | None = None
+    # The latest sitting a course restart did not end. A restart closes the open
+    # sitting with whatever it held, which says nothing about the learner, so the
+    # at-risk rule reads these rather than completed_at and passed.
+    counted_completed_at: datetime | None = None
+    counted_passed: bool | None = None
 
     @property
     def best_percentage(self) -> int | None:

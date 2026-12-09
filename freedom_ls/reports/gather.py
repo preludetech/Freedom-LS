@@ -23,6 +23,7 @@ from django.utils import timezone
 from freedom_ls.content_engine.models import Course, Topic
 from freedom_ls.form_engine.models import (
     FREE_TEXT_QUESTION_TYPES,
+    CompletionReason,
     Form,
     FormProgress,
     FormQuestion,
@@ -530,12 +531,17 @@ def _quiz_result_for(
     completed_rows = [row for row in attempt_rows if row.completed_time is not None]
     numbers = attempt_numbers([row.pk for row in completed_rows])
     attempts: list[QuizAttempt] = []
+    counted_completed_at: datetime | None = None
+    counted_passed: bool | None = None
     for attempt_row in completed_rows:
         completed_at = attempt_row.completed_time
         if completed_at is None:
             continue
         scored = score_attempt(attempt_row, form)
         effective = scored.effective
+        if attempt_row.completion_reason != CompletionReason.COURSE_RESTARTED:
+            counted_completed_at = completed_at
+            counted_passed = effective.passed
         attempts.append(
             QuizAttempt(
                 form_progress_id=attempt_row.pk,
@@ -595,6 +601,8 @@ def _quiz_result_for(
         system_max_score=latest_scored.system.max_score,
         system_percentage=latest_scored.system.percentage,
         system_passed=latest_scored.system.passed,
+        counted_completed_at=counted_completed_at,
+        counted_passed=counted_passed,
     )
 
 

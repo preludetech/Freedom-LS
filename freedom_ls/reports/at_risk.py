@@ -37,6 +37,10 @@ class QuizResultLike(Protocol):
     @property
     def passed(self) -> bool | None: ...
     @property
+    def counted_completed_at(self) -> datetime | None: ...
+    @property
+    def counted_passed(self) -> bool | None: ...
+    @property
     def title(self) -> str: ...
     @property
     def attempt_status(self) -> AttemptDecision | None: ...
@@ -108,7 +112,7 @@ class FailedLatestQuizAttemptRule:
         latest: QuizResultLike | None = None
         latest_completed_at: datetime | None = None
         for result in learner.quiz_results:
-            completed_at = result.completed_at
+            completed_at = result.counted_completed_at
             if completed_at is None:
                 continue
             if latest_completed_at is None or completed_at > latest_completed_at:
@@ -116,7 +120,7 @@ class FailedLatestQuizAttemptRule:
                 latest_completed_at = completed_at
         # A quiz with quiz_pass_percentage unset yields passed=None: no pass
         # mark, no verdict, no flag.
-        if latest is not None and latest.passed is False:
+        if latest is not None and latest.counted_passed is False:
             return "Failed their most recent quiz attempt."
         return None
 

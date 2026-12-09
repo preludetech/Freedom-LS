@@ -76,7 +76,7 @@ from freedom_ls.learner_progress.tests.helpers import (
 from freedom_ls.learner_progress.utils import ensure_course_progress_record
 from freedom_ls.organisations.factories import OrganisationFactory
 from freedom_ls.organisations.utils import get_default_organisation
-from freedom_ls.reports.at_risk import LearnerDetailLike
+from freedom_ls.reports.at_risk import FailedLatestQuizAttemptRule, LearnerDetailLike
 from freedom_ls.reports.gather import (
     FOOTER_COHORT_MAX_CHARS,
     FOOTER_LINE_MAX_CHARS,
@@ -130,6 +130,7 @@ from freedom_ls.reports.report_data import (
     LearnerRow,
     LearnerSummary,
     QuizColumn,
+    QuizResult,
 )
 from freedom_ls.reports.statuses import ProgressStatus
 from freedom_ls.reports.tests.gather_input_builders import (
@@ -2513,6 +2514,76 @@ class TestQuizAttemptCompletionReason:
 
         assert result is not None
         assert result.attempts[0].completion_reason == "Learner submitted"
+
+
+class TestQuizResultCountedSitting:
+    def test_a_quiz_whose_only_sitting_a_restart_ended_has_no_counted_sitting(
+        self,
+    ) -> None:
+        quiz = a_quiz()
+        ended = an_attempt(
+            quiz,
+            completed_time=JAN_1,
+            scores={"score": 0, "max_score": 2},
+            completion_reason=CompletionReason.COURSE_RESTARTED,
+        )
+
+        result = _quiz_result_for(
+            LEARNER_ID, quiz, attempted(quiz, [ended]).forms, now=DECIDED_AT
+        )
+
+        assert result is not None
+        assert result.counted_completed_at is None
+        assert result.counted_passed is None
+        assert FailedLatestQuizAttemptRule().evaluate(_Detail([result])) is None
+
+    def test_a_failed_sitting_then_a_restart_ended_one_stays_flagged(self) -> None:
+        quiz = a_quiz()
+        failed = an_attempt(
+            quiz, completed_time=JAN_1, scores={"score": 0, "max_score": 2}
+        )
+        ended = an_attempt(
+            quiz,
+            completed_time=JAN_2,
+            scores={"score": 2, "max_score": 2},
+            completion_reason=CompletionReason.COURSE_RESTARTED,
+        )
+
+        result = _quiz_result_for(
+            LEARNER_ID, quiz, attempted(quiz, [failed, ended]).forms, now=DECIDED_AT
+        )
+
+        assert result is not None
+        assert result.counted_completed_at == JAN_1
+        assert result.counted_passed is False
+        assert FailedLatestQuizAttemptRule().evaluate(_Detail([result])) is not None
+
+    def test_a_passed_sitting_then_a_restart_ended_one_gives_no_flag(self) -> None:
+        quiz = a_quiz()
+        passed = an_attempt(
+            quiz, completed_time=JAN_1, scores={"score": 2, "max_score": 2}
+        )
+        ended = an_attempt(
+            quiz,
+            completed_time=JAN_2,
+            scores={"score": 0, "max_score": 2},
+            completion_reason=CompletionReason.COURSE_RESTARTED,
+        )
+
+        result = _quiz_result_for(
+            LEARNER_ID, quiz, attempted(quiz, [passed, ended]).forms, now=DECIDED_AT
+        )
+
+        assert result is not None
+        assert result.counted_passed is True
+        assert FailedLatestQuizAttemptRule().evaluate(_Detail([result])) is None
+
+
+@dataclasses.dataclass
+class _Detail:
+    """Just the learner-row field the failed-quiz rule reads."""
+
+    quiz_results: list[QuizResult]
 
 
 class TestQuizAttemptDisturbance:
