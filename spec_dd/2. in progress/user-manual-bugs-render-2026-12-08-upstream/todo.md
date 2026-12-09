@@ -15,10 +15,11 @@ Checklist for taking this spec from idea to merged PR. Commands tick their own i
 
 ## 3. Implementation and QA
 
-- [ ] (cmd) Run `/sdd:implement_plan` to execute the implementation plan
+- [x] (cmd) Run `/sdd:implement_plan` to execute the implementation plan
 - [ ] (cmd) Run `/sdd:do_qa` to execute the QA plan
 - [ ] (cmd) Run `/sdd:qa_fix` to decide and fix what QA left open
 - [ ] (user) Review the code and the QA report
+- [ ] (user) Decide where to fix the 3 failing tests in `tests/test_user_docs_fls_wiring.py` (they fail on `main` too): the user-docs plugin in control_plane_plugins has template keys "Document pages command" and "Example organisation" that `.claude/user-docs/config.md` lacks. Either fill them in FLS's config with `/sdd:hotfix` on `main`, or drop them from the plugin on control_plane_plugins `main`; then the full suite runs green on this branch
 
 ## 4. Documentation and pull request
 
