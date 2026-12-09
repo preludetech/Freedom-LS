@@ -3919,6 +3919,12 @@ def _posted_page(path: SittingPath, post_data: QueryDict) -> CurrentPage | None:
     return None if page_number is None else page_at(path, page_number)
 
 
+DROPPED_ANSWERS_MESSAGE = (
+    "Some answers on the page you left weren't saved. "
+    "Enter them again when you continue."
+)
+
+
 @login_required
 @require_POST
 @refuse_earlier_run
@@ -3965,7 +3971,13 @@ def form_save_and_exit(
     ensure_served_paper(form_progress)
     posted = _posted_page(current_path(form_progress), request.POST)
     if posted is not None:
-        submit_page(posted, request.POST, form_progress, require_answers=False)
+        submission = submit_page(
+            posted, request.POST, form_progress, require_answers=False
+        )
+        if not submission.accepted:
+            # Leaving never re-renders the page, so the start page is where the
+            # learner learns an answer could not be stored.
+            messages.info(request, DROPPED_ANSWERS_MESSAGE)
     return start_page
 
 

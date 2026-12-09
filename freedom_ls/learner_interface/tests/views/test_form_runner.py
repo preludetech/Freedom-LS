@@ -962,6 +962,77 @@ def test_save_and_exit_without_a_page_number_saves_nothing_and_redirects(
     assert not attempt.answers.exists()
 
 
+def _number_and_choice_form() -> tuple[Form, FormQuestion, FormQuestion]:
+    form = cast(
+        Form,
+        FormFactory(strategy=FormStrategy.QUIZ, submit_on_exit=False),
+    )
+    page = FormPageFactory(form=form, order=0)
+    choice = cast(
+        FormQuestion,
+        FormQuestionFactory(
+            form_page=page, type="multiple_choice", order=0, required=False
+        ),
+    )
+    QuestionOptionFactory(question=choice, correct=True)
+    number = cast(
+        FormQuestion,
+        FormQuestionFactory(form_page=page, type="number", order=1, required=False),
+    )
+    return form, choice, number
+
+
+@pytest.mark.django_db
+def test_save_and_exit_reports_a_rejected_answer_on_the_start_page(
+    mock_site_context, client
+):
+    user = UserFactory()
+    form, choice, number = _number_and_choice_form()
+    course = _start_save_on_exit_form(client, user, form)
+
+    response = client.post(
+        _save_exit_url(course),
+        {
+            "page_number": "1",
+            f"question_{choice.id}": str(choice.options.get().id),
+            f"question_{number.id}": "not a number",
+        },
+    )
+
+    assert response.status_code == 302
+    assert response.url == reverse(
+        "learner_interface:view_course_item",
+        kwargs={"course_slug": course.slug, "index": 1},
+    )
+    attempt = FormProgress.objects.get(user=user, form=form)
+    assert set(attempt.answers.values_list("question_id", flat=True)) == {choice.id}
+    start_page = client.get(response.url)
+    assert (
+        "Some answers on the page you left weren&#x27;t saved. "
+        "Enter them again when you continue."
+    ) in start_page.content.decode()
+
+
+@pytest.mark.django_db
+def test_save_and_exit_with_no_rejected_answer_shows_no_message(
+    mock_site_context, client
+):
+    user = UserFactory()
+    form, choice, number = _number_and_choice_form()
+    FormQuestion.objects.filter(id=number.id).update(required=True)
+    course = _start_save_on_exit_form(client, user, form)
+
+    response = client.post(
+        _save_exit_url(course),
+        {"page_number": "1", f"question_{choice.id}": str(choice.options.get().id)},
+    )
+
+    assert response.status_code == 302
+    start_page = client.get(response.url)
+    assert "weren&#x27;t saved" not in start_page.content.decode()
+    assert "weren't saved" not in start_page.content.decode()
+
+
 @pytest.mark.django_db
 def test_save_and_exit_on_a_submit_on_exit_form_stores_nothing(
     mock_site_context, client
