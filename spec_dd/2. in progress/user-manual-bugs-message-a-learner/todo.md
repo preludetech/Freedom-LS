@@ -32,7 +32,7 @@ Checklist for taking this spec from idea to merged PR. Commands tick their own i
 - [ ] (user) Decide whether navigate-to-educator-interface needs /user-docs:document_flow (shares freedom_ls/base/templates/partials/header_bar_user_menu.html)
 - [ ] (user) Decide whether quiz-disturbance needs /user-docs:document_flow (shares freedom_ls/base/templates/partials/header_bar_user_menu.html)
 - [x] (cmd) In `claude_plugins/fls-dev/skills/alpine-js/SKILL.md`, update the `dropdownMenu`, `notificationBell` and `messagesPanel` rows, and add one line saying header menus live in the top layer as `popover="manual"` driven by Alpine `open` (spec: Documentation and downstream)
-- [ ] (cmd) Run `/sdd:make_pr_quickly` to open the pull request
+- [x] (cmd) Run `/sdd:make_pr_quickly` to open the pull request
 
 ## 5. Cleanup
 
