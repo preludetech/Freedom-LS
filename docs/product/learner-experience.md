@@ -263,7 +263,7 @@ The ordering is enforced on the server, not only in how the outline is drawn: an
 
 ### Course Parts (Chapters)
 
-Courses can be divided into parts (chapters); the player shows part-level progress for orientation. Where the only thing standing between a learner and a part is a quiz inside it they have not passed, the part reads as needing a retry and links straight to the re-sit, rather than showing as locked with no way in.
+Courses can be divided into parts (chapters). In the player's outline each part's folder icon is coloured by its status (completed, open, needs retry, closed or paused, locked) for orientation; the only progress figure is the course-wide percentage. Where the only thing standing between a learner and a part is a quiz inside it they have not passed, the part reads as needing a retry rather than locked, and the quiz row inside it links to the re-sit.
 
 ### Resume
 

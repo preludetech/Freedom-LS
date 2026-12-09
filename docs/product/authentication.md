@@ -13,13 +13,13 @@ _Last updated: 2026-11-20_
 
 ## User Accounts
 
-Users are scoped to a site, so the same email address can exist as two separate accounts on two different sites. See [multi-tenancy and isolation](./multi-tenancy-and-isolation.md).
+Users are scoped to a site, but an email address is unique across the whole installation: one address belongs to one account, on one site. See [multi-tenancy and isolation](./multi-tenancy-and-isolation.md).
 
 Email is the login identifier; there are no username fields, and addresses are stored normalised. Every signed-in user, learner, educator or admin, has an account area that gathers their own settings on one Personal details page. First and last name are editable on Personal details and can be left blank there; the site's signup policy decides only whether signup asks for a name. Users can also upload, replace and remove a profile picture there. It shows wherever their avatar appears, in the header, in messaging and in the educator interface, and a user without one shows their initials. See [security and data handling](./security-and-data-handling.md) for how pictures are stored. The same page lists the user's email addresses, each with its own actions: make it primary, resend its verification email, or remove it (never the primary one). Adding an address sends a verification email, and the address stays unverified until its link is followed. The page also changes the password, asking for the current one, or sets one for a user who has none. The old email and change-password page addresses redirect there.
 
 ## Registration
 
-**Email verification is mandatory.** A user cannot log in until they follow the verification link sent to their address. Following it logs them in immediately.
+**Email verification is mandatory.** A user cannot log in until they follow the verification link sent to their address. Following it logs them in immediately when they open it in the browser they signed up in; otherwise they log in as usual afterwards.
 
 **Accounts created by claiming an application.** An anonymous visitor can [apply to a course](./learner-experience.md#applying-to-a-course) before having an account. The claim link is emailed as soon as they give their details, before they submit, so an account can come into being for someone who has not yet submitted anything. Following the link, whether the application is still a draft or already submitted, creates an account with a verified email and no password, signs them in, returns them to their application, and sends them on to set a password. This works even when the site's signup policy has self-registration turned off, since the link proves they own the address, and the terms and privacy versions they accepted when applying are recorded as consent. If an account with that email already exists on the same site, the link attaches the application to it and signs that person in. An account that has already verified the address keeps its profile and password. An account that never verified it, whether a signup nobody confirmed or an account an operator created by hand, has the address verified by the claim and its password revoked, and the claimant chooses a new one: whoever set that password never proved they owned the mailbox, and the claimant has just done so. A verified account with no usable password, because an earlier claim never reached the set-password page, is also sent to choose one. An account on a different site is never attached.
 
@@ -47,13 +47,13 @@ This is the canonical description of the consent trail; other docs link here. Ho
 
 **Login failure rate limiting.** A shorter-lived limit sits above the lockout on the login form, capping failed attempts to about ten a minute from one address and about five within a few minutes against one account — enough to blunt both password spraying and a distributed attack on a single account, without shutting anyone out for the hour the lockout does. Unlike the lockout, it guards the ordinary login form only; the Django admin login has the lockout and nothing above it, which is why the lockout's second rule matters — it is the only cap that applies there.
 
-**Signup rate limiting.** Signups are capped per minute, per IP address and per key. Anonymous course applications are limited per IP address and per email, claim emails per email, and application form uploads per form sitting.
+**Signup rate limiting.** Signups are capped per minute, per IP address. Anonymous course applications are limited per IP address and per email, claim emails per email, and application form uploads per form sitting.
 
 **Signup honeypot.** The signup form carries a text field that people never see and bots fill in. A filled field rejects the signup with a message asking the person to type their details by hand, and logs a warning with the site and client IP. The field is hidden with `display:none` and given a name no browser or password manager autofills, so autofill doesn't trip it for real people.
 
 **Email-enumeration prevention.** Responses do not distinguish "email not registered" from "password incorrect", so the login and reset flows cannot be used to discover which addresses have accounts. A failed login also prompts the visitor to [create an account](./learner-experience.md#deferred-login-intent-completion), and that prompt is the same whatever email was typed, so it gives nothing away. The anonymous application step responds the same way whether or not the email is registered.
 
-Development settings deliberately relax exactly two of these: the password validators are emptied and the signup/login rate limits are switched off. Both are active in production. The brute-force lockout is not relaxed — it applies in development too. See [security and data handling](./security-and-data-handling.md).
+Development settings deliberately relax exactly two of these: the password validators are emptied (the sign-up form then falls back to a six-character minimum) and the signup/login rate limits are switched off. Both are active in production. The brute-force lockout is not relaxed — it applies in development too. See [security and data handling](./security-and-data-handling.md).
 
 ## Sessions
 

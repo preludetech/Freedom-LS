@@ -164,7 +164,7 @@ These widgets are available inside Markdown content:
 | Tag | Purpose |
 |---|---|
 | `c-youtube` | Embed a YouTube video by ID |
-| `c-picture` | Responsive image with optional lightbox |
+| `c-picture` | Responsive image with an Expand button that opens a lightbox |
 | `c-admonition` | Typed callout box (`type`, optional `title`) |
 | `c-flashcard` | Two-sided flip card; front and back are supplied as named slots, optional `size` |
 | `c-accordion` | Collapsible disclosure widget (`title`, optional `open`) |

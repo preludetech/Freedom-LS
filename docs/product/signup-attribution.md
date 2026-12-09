@@ -68,6 +68,5 @@ Five settings govern capture, and a sixth governs retention. `REFERRAL_TRACKING_
 - A per-site switch to turn capture on or off.
 - Bot filtering. The daily tally counts every landing, including automated ones.
 - A dashboard or conversion-rate view. The admin lists, their export and the read-only API are the whole interface.
-- Scheduled deletion. Pruning touches is a command an operator runs; nothing runs it automatically.
 - A consent gate for the tracking cookie.
 - A marketing channel in the admin lists, exports or API. Only a project's own code can ask for it.

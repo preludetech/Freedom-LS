@@ -11,7 +11,7 @@ _Last updated: 2026-11-17_
 - **A signup is attributed to a code only as a first touch, but a code can also be credited with later learner actions.** Every tracked landing is kept, and a signup, course application, course interest or self-registration records a conversion naming the first and last referral code in play. See [signup attribution](./signup-attribution.md). Built.
 - **A retired code still redirects and still logs**, so printed material never dead-ends. Only a code that never existed is treated as a dead link. Built.
 - **A saved code can be deactivated but never deleted or renamed**, so its text is never handed to someone else later. Built.
-- **Nothing trims the hit log.** An operator prunes it on whatever schedule suits them. What one address can add to it is capped, but ordinary traffic still grows it indefinitely. Not built: automatic pruning.
+- **The hit log is pruned on a schedule.** The housekeeping run deletes hits older than `REFERRAL_TRACKING_HIT_RETENTION_DAYS`, 365 days by default, and what one address can add to it is capped. Built.
 
 ## Codes and Redirects
 
@@ -37,7 +37,6 @@ An operator can list conversions in the admin, filter them to those where a code
 
 - Counting or de-duplicating individual visitors, and any per-hit conversion rate.
 - Anything describing who followed a code.
-- Automatic pruning of the hit log.
 - QR image generation. FLS supplies the URL; rendering the symbol is the designer's job.
 - A dashboard, or a partner-facing view of a code's own performance.
 - Payout calculation or partner payments. The conversions export lists the actions a code was in play for; working out and paying what a partner is owed happens outside FLS.

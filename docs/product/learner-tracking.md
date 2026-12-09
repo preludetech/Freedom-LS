@@ -5,7 +5,7 @@ _Last updated: 2026-12-06_
 ## Summary
 
 - FLS records completion for every topic and form a learner works through, a progress percentage per course, and where to resume. This is the closest built-in equivalent to an activity log.
-- Every quiz attempt is kept, with its answers, score, pass/fail result, and whether the learner submitted, the [time limit](./learner-experience.md#quiz-time-limit) ran out, or a [disturbance rule](./learner-experience.md#presence-rule) ended it because the learner left.
+- Every quiz attempt is kept, with its answers (on a branching form, the answers on the learner's final path), score, pass/fail result, and whether the learner submitted, the [time limit](./learner-experience.md#quiz-time-limit) ran out, or a [disturbance rule](./learner-experience.md#presence-rule) ended it because the learner left.
 - A learner's course can have several **runs**. When staff restart a course, the earlier run's progress, attempts and answers are kept, readable and unchangeable, and the learner starts a new run from zero. See [Course Runs](#course-runs).
 - A learner's record shows each question as they were shown it, so later edits to a quiz do not rewrite their history.
 - Educators see progress and quiz results for their cohorts in the [educator interface](./educator-interface.md) and can generate a [cohort report](./reports.md). Tracking records are read-only in the Django admin.
@@ -33,7 +33,7 @@ The percentage is completed items divided by total items in the course. A topic 
 
 A **run** is one learner's pass through one course. Most learners have one. When staff restart a course for a learner, a new run begins and the learner starts again from zero: nothing from the earlier run counts towards it, so they complete every item and pass every assessment again. Only that learner restarts. If the course came through a cohort, the cohort and its other learners are unchanged.
 
-The earlier run is kept for the record. Its topic completion, quiz attempts, answers, scores and progress percentage stay readable and cannot be changed, which supports record-retention requirements. A quiz sitting still open when the course is restarted is closed with the reason "Course restarted".
+The earlier run is kept for the record. Its topic completion, quiz attempts, answers, scores and progress percentage stay readable and cannot be changed, except that a mark moderator can still moderate a mark on one of its attempts, which supports record-retention requirements. A quiz sitting still open when the course is restarted is closed with the reason "Course restarted".
 
 Earlier runs are left out of the current run's progress, deadlines, course access and reporting. Deadline settings carry to the new run as a snapshot taken at the restart, so later changes to the cohort's deadline settings do not reach a learner restarted from it, and the deadline clock starts again. A learner's own deadline overrides, pauses and extensions stay with the earlier run.
 
