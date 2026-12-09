@@ -3949,15 +3949,6 @@ def form_save_and_exit(
     gate = _fill_gate(request, course, index, decision, collection_item)
     if isinstance(gate, HttpResponseRedirect):
         return gate
-    # The leave counts as the learner's last interaction, so the away clock of a
-    # presence rule runs from here, as it does after a Next.
-    _stamp_presence(
-        request,
-        course,
-        collection_item,
-        gate.course_progress,
-        paused=decision.paused_at is not None,
-    )
     start_page = _start_page_redirect(course_slug, index)
     # A submit-on-exit form's answers are only ever scored with the sitting, and
     # that is what Leave and submit does, so saving here would be a second write.
