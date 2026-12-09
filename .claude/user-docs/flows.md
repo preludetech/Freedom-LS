@@ -1,4 +1,4 @@
-# Flow map (shape defined in claude_plugins/user-docs/resources/flow_map.md)
+# Flow map (shape defined in the user-docs plugin's resources/flow_map.md)
 
 ## create-an-account
 

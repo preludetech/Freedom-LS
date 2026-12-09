@@ -1,7 +1,7 @@
 {
   "permissions": {
     "_comment_qa_commands": "The `manage.py` entries in the allow list are dev-database-only QA commands. The danger_ commands live in freedom_ls.dev_tools and refuse to run unless DEBUG or DEV_TOOLS_ENABLED, so they only ever touch the per-branch dev database; that is strictly less destructive than dev_db_delete.sh, which drops that database outright and is already prompt-free via the scripts allow-list. migrate is deliberately excluded: a destructive migration is the one command here that can cost work someone wanted to keep.",
-    "_comment_qa_scripts": "Each script in .claude/ds/scripts/ and .claude/fls-dev/scripts/ is listed by exact name (in the bare, `./`-prefixed and `bash <script>` invocation forms) and runs prompt-free with arbitrary arguments. A glob such as scripts/*.sh cannot be used: Claude Code does not expand * inside a :* prefix rule. The scripts of `fls-dev` and `xpkg` that run from their plugin path (`claude_plugins/fls-dev/scripts/`, `claude_plugins/extracted-packages/scripts/`) are listed the same way, in the same three forms. The scripts of `sdd` are listed by absolute path under the control_plane_plugins checkout (`/home/sheena/workspace/control_plane_plugins/plugins/sdd/scripts/`), in the bare and `bash ` forms. Adding a script here grants it prompt-free QA execution, so review it as security-sensitive.",
+    "_comment_qa_scripts": "Each script in .claude/ds/scripts/ and .claude/fls-dev/scripts/ is listed by exact name (in the bare, `./`-prefixed and `bash <script>` invocation forms) and runs prompt-free with arbitrary arguments. A glob such as scripts/*.sh cannot be used: Claude Code does not expand * inside a :* prefix rule. The scripts of `fls-dev` and `xpkg` that run from their plugin path (`claude_plugins/fls-dev/scripts/`, `claude_plugins/extracted-packages/scripts/`) are listed the same way, in the same three forms. The scripts of `sdd` and `user-docs` are listed by absolute path under the control_plane_plugins checkout (`/home/sheena/workspace/control_plane_plugins/plugins/<dir>/scripts/`), in the bare and `bash ` forms. Adding a script here grants it prompt-free QA execution, so review it as security-sensitive.",
     "_comment_force_push": "Force pushes are allowed on every branch except main and master. .claude/hooks/guard_force_push.sh denies a force push that lands on main or master anywhere in a command, and allows a lone force push to any other branch without a prompt. It replaces the old git push --force deny rules: a deny rule would override the hook's allow, and a glob cannot tell which branch a push targets. In auto mode the classifier decides instead of this hook, and it reads its exceptions only from the user's ~/.claude/settings.json: that file needs an autoMode.allow entry for force pushes to branches other than main and master, and no soft_deny entry that covers them.",
     "_comment_env_files": "Only .env.example may be read or edited. The deny list carries the exact basenames Read(.env) and Edit(.env); every other .env.* basename is refused by the PreToolUse hooks, which exempt .env.example. A glob deny such as Edit(.env.*) cannot be used here: it matches .env.example too and fires before the hook gets a say. The Edit hook also covers Write and NotebookEdit; writes through Bash redirection are not covered by either mechanism.",
     "allow": [
@@ -146,12 +146,10 @@
       "Bash(./claude_plugins/extracted-packages/scripts/pin_package.sh:*)",
       "Bash(./claude_plugins/fls-dev/scripts/concrete_pointer_move.sh:*)",
       "Bash(./claude_plugins/fls-dev/scripts/concrete_rollback.sh:*)",
-      "Bash(claude_plugins/user-docs/scripts/check_manual.sh:*)",
-      "Bash(claude_plugins/user-docs/scripts/collect_images.sh:*)",
-      "Bash(bash claude_plugins/user-docs/scripts/check_manual.sh:*)",
-      "Bash(bash claude_plugins/user-docs/scripts/collect_images.sh:*)",
-      "Bash(./claude_plugins/user-docs/scripts/check_manual.sh:*)",
-      "Bash(./claude_plugins/user-docs/scripts/collect_images.sh:*)",
+      "Bash(/home/sheena/workspace/control_plane_plugins/plugins/user-docs/scripts/check_manual.sh:*)",
+      "Bash(/home/sheena/workspace/control_plane_plugins/plugins/user-docs/scripts/collect_images.sh:*)",
+      "Bash(bash /home/sheena/workspace/control_plane_plugins/plugins/user-docs/scripts/check_manual.sh:*)",
+      "Bash(bash /home/sheena/workspace/control_plane_plugins/plugins/user-docs/scripts/collect_images.sh:*)",
       "Bash(git -C * status*)",
       "Bash(git -C * rev-parse *)",
       "Bash(git -C * log*)",

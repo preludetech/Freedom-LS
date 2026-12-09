@@ -9,10 +9,12 @@ from pathlib import Path
 
 import pytest
 
+from tests.plugin_directories import plugin_directory
+
 pytestmark = pytest.mark.dev_tooling
 
 ROOT = Path(__file__).resolve().parents[1]
-USER_DOCS = ROOT / "claude_plugins/user-docs"
+USER_DOCS = plugin_directory("user-docs directory")
 SETTINGS = ROOT / ".claude/settings.json"
 CONFIG = ROOT / ".claude/user-docs/config.md"
 TEMPLATE = USER_DOCS / "templates/config.md"
@@ -42,7 +44,7 @@ def test_launcher_has_exactly_one_user_docs_plugin_dir_line() -> None:
         line
         for line in (ROOT / "claude.sh").read_text().splitlines()
         if "--plugin-dir" in line
-        and line.rstrip(" \\").endswith('claude_plugins/user-docs"')
+        and line.rstrip(" \\").endswith('$CONTROL_PLANE_PLUGINS/user-docs"')
     ]
 
     assert len(lines) == 1
@@ -59,13 +61,11 @@ def test_settings_enable_the_plugin_and_allow_its_skills() -> None:
 @pytest.mark.parametrize(
     "script", sorted((USER_DOCS / "scripts").glob("*.sh")), ids=lambda p: p.name
 )
-def test_settings_allow_each_script_in_all_three_spellings(script: Path) -> None:
-    path = f"claude_plugins/user-docs/scripts/{script.name}"
+def test_settings_allow_each_script_by_absolute_path(script: Path) -> None:
     allow = _allow()
 
-    assert f"Bash({path}:*)" in allow
-    assert f"Bash(bash {path}:*)" in allow
-    assert f"Bash(./{path}:*)" in allow
+    assert f"Bash({script}:*)" in allow
+    assert f"Bash(bash {script}:*)" in allow
 
 
 def test_settings_hooks_match_main() -> None:

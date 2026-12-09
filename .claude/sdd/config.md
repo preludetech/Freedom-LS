@@ -106,7 +106,7 @@
 - Panel-framework pages, FLS specifics: claude_plugins/fls-dev/skills/panel-framework/SKILL.md
 - Brand voice and copy: .claude/skills/brand-guidelines/voice.md
 - Educator interface pages: claude_plugins/fls-dev/skills/educator-interface/SKILL.md
-- User manual pages: claude_plugins/user-docs/resources/page_standard.md
+- User manual pages: /home/sheena/workspace/control_plane_plugins/plugins/user-docs/resources/page_standard.md
 - Mockups (drawio page sketches for ideas and specs): /home/sheena/workspace/control_plane_plugins/plugins/sdd/skills/mockups/SKILL.md
 
 ## Vocabulary Sources
