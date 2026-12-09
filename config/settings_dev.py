@@ -100,7 +100,11 @@ EMAIL_PORT = 1025
 # DATABASE
 
 _branch = get_current_branch(base_dir=BASE_DIR)  # noqa: F405
-_db_name = branch_to_db_name(_branch) if _branch else "db"
+# DEV_DB_NAME points a run at its own database, away from the branch database another
+# checkout may share.
+_db_name = os.environ.get("DEV_DB_NAME") or (
+    branch_to_db_name(_branch) if _branch else "db"
+)
 
 
 def build_application_name(
