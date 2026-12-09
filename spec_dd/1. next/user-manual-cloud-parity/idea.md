@@ -9,12 +9,13 @@ and partner-branded screens that show a partner organisation with its own logo.
 First-Class-LMS is the first project to do this:
 
 - The default organisation is `learnfirstclasstraining`, with the First Class logo.
-- Courses come from the content repo at `/home/sheena/workspace/first_class/ls_content`, limited to
-  the public free courses. These are the ones with `audience: public` and no `access_config`:
-  `start-here/introduction_to_drone_industry`, the five `business/*` courses and the three
-  `ua-practical-primers/*` courses.
-- One or more made-up partner organisations, each with a logo the owner supplies, appear on
+- Courses come from the live content checkout at `/home/sheena/workspace/first_class/ls_content`:
+  the public free courses (`start-here/introduction_to_drone_industry`, the five `business/*`
+  courses and the three `ua-practical-primers/*` courses) and the application-gated `get_qualified/*`
+  and `renewals/*` courses, so the catalogue looks as full as the cloud's.
+- A made-up partner organisation called "Your Brand", with a logo the owner supplies, appears on
   partner-branded screens. The real partner in `ls_content` (`rpas-training-academy`) is never used.
+- People in the screenshots have localised (South African) names.
 
 ## Why
 
@@ -58,8 +59,14 @@ command. For First Class, the command:
 - runs `content_save` on the listed `ls_content` course folders. `content_save` already accepts
   several paths in one call.
 
-The `ls_content` checkout path depends on the machine, so it goes in `config.local.md` or an
-environment variable. The list of course folders is committed in the project repo.
+The command loads from the live `ls_content` checkout, not a pinned commit, so screenshots follow
+the content as it changes. The checkout path depends on the machine, so it goes in
+`config.local.md` or an environment variable. The list of course folders is committed in the project
+repo.
+
+The "Your Brand" logo is in this idea's directory for now. The project copies it into its partner
+data folder, because the spec directory moves when the work is archived and a seed must not read
+from it.
 
 ### Feature flows on real content (no plugin change)
 
@@ -72,7 +79,7 @@ course and sets the feature up on it. This is project code only.
 Flows whose screenshots never show course body text can keep the FLS seed if its course titles and
 user names are replaced, which leads to the persona question below.
 
-### Personas (the open plugin question)
+### Personas: a persona map key
 
 Persona emails and display names appear in screenshots and in page text, and the flow map is how the
 plugin knows who to sign in as. A project has two ways to change them:
@@ -80,33 +87,36 @@ plugin knows who to sign in as. A project has two ways to change them:
 - **Override `Personas` on every inherited flow.** This needs no plugin change but repeats data in
   about 25 flow sections, and each project seed must create the matching users.
 - **A persona map key.** The project gives one file that maps each upstream persona email to the
-  project's email, password and display name. The plugin applies it to the effective flow map, and
-  the baseline seed or an after-seed step renames the users to match.
+  project's email, password and display name. The plugin applies it to the effective flow map.
 
-The persona map is the better choice if more than one concrete project will do this.
+Use the persona map. It keeps every inherited flow inherited, and any concrete project can use
+it. The key is optional: with it blank, upstream personas apply unchanged, so the FLS manual and
+projects that don't set it behave as they do now. A map lists only the personas it changes. First
+Class maps each persona to a localised name and an email on a domain it owns for the manual. The
+upstream personas' roles and passwords are fine as they are.
+
+The map changes who the browser signs in as, but the users in the database come from each flow's
+seed, which runs after the baseline. So the plugin gets a second optional key, an **after seed**
+command, run straight after every flow's seed. The project owns it. First Class's after-seed
+command reads the persona map and renames and re-addresses the seeded users to match. Flows that
+keep an FLS seed can also have that command retitle the seed's demo courses.
 
 ## Changes by location
 
 | Where | Change |
 | --- | --- |
-| `user-docs` plugin (FLS `claude_plugins/user-docs`) | Baseline seed key and the two commands that run it. Possibly a persona map key. Updates to `config_keys.md`, the config template and the README. |
+| `user-docs` plugin (FLS `claude_plugins/user-docs`) | Baseline seed key, run by `render_manual` and `document_flow`. After seed key, run after every flow's seed. Persona map key, applied to the effective flow map. Updates to `config_keys.md`, `flow_map.md`, the config template and the README. |
 | FLS `qa_helpers` seeds | Possibly: resolve the default site from `FORCE_SITE_NAME` when it is set, not the literal `DemoDev`. Check first how the last First Class render got past this. |
-| First-Class-LMS | `Screenshot prep` fix; a manual settings module; the baseline seed command; the partner data folder with the supplied logo; seed overrides for feature flows; the `ls_content` course list. |
+| First-Class-LMS | `Screenshot prep` fix; a manual settings module; the baseline seed command; the after-seed command that renames seeded users to match the persona map; the "Your Brand" data folder with the supplied logo; the persona map; seed overrides for feature flows; the `ls_content` course list. |
 
 ## Settled
 
-- Content is loaded from `ls_content` and not invented. Only public free courses are used unless the
-  owner adds more.
-- Partner organisations in the manual are made up and never real partners.
-- The owner supplies partner logos. The design must take one logo now and others later without code
-  changes.
+- Content is loaded from the live `ls_content` checkout and not invented. Public free courses and
+  application-gated courses are both loaded.
+- The made-up partner organisation is "Your Brand". The owner supplies its logo. Further partners
+  are added as data, with no code changes.
+- Real partners never appear in the manual.
+- Personas change through an optional persona map key, not per-flow overrides. First Class uses
+  localised names. An optional after-seed command brings the seeded users in line with the map.
+- All three new plugin keys are optional. Left blank, the plugin behaves as it does today.
 - The manual still stands alone and links nothing in the upstream manual.
-
-## Open questions
-
-- Load `ls_content` from the live checkout, or from a commit pinned for the manual? A live checkout
-  means screenshots change whenever the content changes.
-- Should the application-gated "Get qualified" courses also be loaded, so the catalogue looks as full
-  as the cloud's, even though the manual's flows don't open them?
-- Persona map key or per-flow `Personas` overrides?
-- What should the made-up partner organisation be called?
