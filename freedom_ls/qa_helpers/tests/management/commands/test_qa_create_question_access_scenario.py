@@ -183,3 +183,21 @@ def test_reseeding_in_another_organisation_leaves_personas_staff_there_only(
     assert StaffMember._base_manager.filter(
         user__email__in=persona_emails, organisation=default_org, is_active=False
     ).count() == len(scenario.PERSONAS)
+
+
+def test_reseeding_reactivates_a_deactivated_cohort_registration(
+    your_brand_site: Site,
+) -> None:
+    _seed_your_brand()
+    CohortCourseRegistration._base_manager.filter(
+        cohort__name=scenario.DEMODEV_COHORT,
+        course__slug=scenario.PREVIEW_SLUG,
+    ).update(is_active=False)
+
+    _seed_your_brand()
+
+    registrations = CohortCourseRegistration._base_manager.filter(
+        cohort__name=scenario.DEMODEV_COHORT,
+        course__slug=scenario.PREVIEW_SLUG,
+    )
+    assert [r.is_active for r in registrations] == [True]

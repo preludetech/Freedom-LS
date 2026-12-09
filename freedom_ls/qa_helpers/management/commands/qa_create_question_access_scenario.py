@@ -195,10 +195,14 @@ def _ensure_persona(
 
 
 def _ensure_course_registration(site: Site, cohort: Cohort, course: Course) -> None:
-    if not CohortCourseRegistration._base_manager.filter(
+    registration = CohortCourseRegistration._base_manager.filter(
         site=site, cohort=cohort, course=course
-    ).exists():
+    ).first()
+    if registration is None:
         CohortCourseRegistrationFactory(cohort=cohort, course=course, site=site)
+    elif not registration.is_active:
+        registration.is_active = True
+        registration.save(update_fields=["is_active", "updated_at"])
 
 
 # --------------------------------------------------------------------------
