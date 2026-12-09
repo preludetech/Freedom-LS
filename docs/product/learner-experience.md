@@ -307,7 +307,7 @@ An author can make a quiz under a presence rule end the attempt when the learner
 
 ## Minimum Learning Time
 
-An author can require a minimum learning time on a topic, on a course part or on a quiz; see [content editing workflow](./content-editing-workflow.md#course-frontmatter-options). Until enough time is recorded, the learner cannot use Next, or Finish Course on the last item, on that topic, or on the last item of that part. A quiz with a minimum cannot be started or retried until it is met. A learner who already has a quiz attempt open can still resume it.
+An author can require a minimum learning time on a topic, on a course part or on a quiz; see [content editing workflow](./content-editing-workflow.md#course-frontmatter-options). Until enough time is recorded, the learner cannot use Next, or Finish Course on the last item, on that topic, or on the last item of that part. A quiz with a minimum cannot be started or retried until it is met. A quiz that is the last item of a course part cannot be started or retried until the part's minimum is met either, on top of any minimum on the quiz itself. A learner who already has a quiz attempt open can still resume it.
 
 ![A topic with a minimum learning time: Next is unavailable and the page says how much more learning time it needs](screenshots/learner_minimum_learning_time_topic.png)
 
@@ -333,7 +333,7 @@ After submitting a quiz, the learner sees:
 
 - **Score percentage.**
 - **Pass or fail — or no verdict at all**, where the quiz has no pass mark set. In that case the learner is given their score and nothing is claimed about passing. The same three-way treatment applies everywhere a quiz outcome is shown: the results page, the course player's unlock decisions, and the dashboard.
-- **Incorrect answers** — if the quiz is authored to reveal incorrect answers (`quiz_show_incorrect`), the learner sees which they got wrong; otherwise only the score, and the verdict where there is one, is shown. The review reflects what was actually marked wrong: a free-text question is never listed, having no right-or-wrong options to show; a question left unanswered is listed like any other wrong answer rather than dropped, so a learner who failed is never shown an empty review; and an option the learner ticked correctly is never flagged as an error beside a correct-answer list that says otherwise.
+- **Incorrect answers** — if the quiz is authored to reveal incorrect answers (`quiz_show_incorrect`), each wrong question shows the learner's answer and the correct one, under **Correct answer**, with no separate setting; otherwise only the score, and the verdict where there is one, is shown. The review reflects what was actually marked wrong: a free-text question is never listed, having no right-or-wrong options to show; a question left unanswered is listed like any other wrong answer rather than dropped, so a learner who failed is never shown an empty review; and an option the learner ticked correctly is never flagged as an error beside a correct-answer list that says otherwise.
 
 A checkbox question is marked correct only when every correct option is selected and no incorrect one is — ticking everything no longer guarantees full marks. Single-answer multiple-choice questions are unaffected, since only one option can ever be selected.
 
