@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Sequence
+from dataclasses import replace
 from typing import cast
 from uuid import UUID
 
@@ -237,6 +238,9 @@ class TargetedAuditLogEntryTable(AuditLogEntryTable):
     @staticmethod
     def get_columns() -> list[Column]:
         when, who, what = AuditLogEntryTable.get_columns()
+        # Four columns fit the card at 1280px only with a narrower What cell;
+        # the row's details hold the whole description.
+        what = replace(what, cell_class="max-w-xs py-2")
         target = Column(
             header="Target",
             template_name="educator_interface/data-table-cells/audit_target.html",

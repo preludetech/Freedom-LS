@@ -1,7 +1,8 @@
 """The audit log page, in one flow.
 
-Proves: at 1280px the When cell keeps date and time on one line and the Who
-cell stays at least 160px wide beside a long What cell; at 375px the Filter
+Proves: at 1280px the When cell keeps date and time on one line, the Who
+cell stays at least 160px wide beside a long What cell and the table fits its
+card; at 375px the Filter
 sheet lists the actions under collapsed groups and filters to the ticked
 action; on desktop the toolbar "What" checklist narrows the log and sets the
 ``audit_log-what`` URL parameter."""
@@ -32,7 +33,12 @@ def _seed(educator_user: AbstractBaseUser) -> Organisation:
     grantor = LearnerFactory(user__superuser=True, user__email="demodev@email.com").user
     assign_role(grantor, educator_user, "organisation_admin", organisation)
     AuditLogEntryFactory(target=organisation, actor=grantor, action="cohort.created")
-    AuditLogEntryFactory(target=organisation, actor=grantor, action="cohort.renamed")
+    AuditLogEntryFactory(
+        target=organisation,
+        actor=grantor,
+        action="cohort.renamed",
+        details={"old": "Spring intake 2026 morning group " * 3, "new": "Spring"},
+    )
     AuditLogEntryFactory(
         target=organisation,
         actor=grantor,
@@ -80,6 +86,12 @@ def test_audit_log_flow(
         .evaluate("el => el.getBoundingClientRect().width")
     )
     assert who_width >= 160, "Who cell narrower than 160px at 1280px"
+
+    # The Target column ran past the card's edge, cut off at 1280px.
+    overflow = main.locator("table").evaluate(
+        "el => el.scrollWidth - el.parentElement.clientWidth"
+    )
+    assert overflow <= 0, f"Audit log table is {overflow}px wider than its card"
 
     # The phone sheet lists the actions under collapsed groups. Filtering
     # navigates, so this runs before the desktop checklist reloads the page.
