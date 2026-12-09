@@ -259,7 +259,7 @@ Revision answers are kept apart from quiz attempts: they never change a quiz sco
 
 Items unlock in order: a learner can start an item once the previous one is complete, cannot skip ahead, and a form or quiz that does not reach its pass threshold is marked failed. The first item is always available.
 
-The ordering is enforced on the server, not only in how the outline is drawn: an item shown as locked cannot be reached by opening its URL directly, and visiting one never counts as starting it.
+The ordering is enforced on the server, not only in how the outline is drawn: an item shown as locked cannot be reached by opening its URL directly, and visiting one never counts as starting it. A learner who opens a locked item lands on the item they should be working on, with a notice: "{item} is locked. Finish the items before it first. You're on {item}." If no item is open to them yet, they land on the course page instead.
 
 ### Course Parts (Chapters)
 
