@@ -16,8 +16,10 @@ Pages for staff who run cohorts: following learners' progress, sending messages 
 - [How to moderate a quiz mark](moderate-a-quiz-mark.md): Award or remove the mark for one question in a learner's completed quiz attempt, give your reason, and see the moderated result beside the system's.
 - [How to give a learner extra quiz attempts](give-extra-quiz-attempts.md): Let one learner try a quiz again after they have used up its attempts, and take back extra attempts they have not used.
 - [How to spot retired content](spot-retired-content.md): Find the course content a course author has retired, in your cohort's report and on a learner's page, and read what your learners did with it.
+- [How to read the audit log and history](read-the-audit-log-and-history.md): Find who changed what, when and why, on every audit log and history screen in the educator interface, and read each kind of entry.
 
 ## Reference
 
 - [About educator roles](../reference/about-educator-roles.md): Understand what each staff role lets a person see and do, so you can choose who gets which role.
 - [About quiz attempt records](../reference/about-quiz-attempt-records.md): Understand what the learning system keeps about every quiz attempt, and where you can read it, so you can answer an auditor's question about who sat what.
+- [About audit log entries](../reference/about-audit-log-entries.md): Understand what each kind of audit log entry records, what its row shows, and which screens list it.

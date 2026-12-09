@@ -97,6 +97,11 @@ explanations the task pages rely on.
 - [About educator roles](reference/about-educator-roles.md): What each staff role lets a person see and do.
 - [About custom roles](reference/about-custom-roles.md): How your site can have roles of its own, and who sets them up.
 
+## Audit and history
+
+- [How to read the audit log and history](educator/read-the-audit-log-and-history.md): Find who changed what, when and why, on every audit log and history screen in the educator interface.
+- [About audit log entries](reference/about-audit-log-entries.md): What each kind of audit log entry records, what its row shows, and which screens list it.
+
 ## By role
 
 - [Learner](learner/index.md)

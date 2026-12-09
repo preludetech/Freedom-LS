@@ -341,3 +341,17 @@
 - Concepts:
   - reference/about-content-ids.md | why content keeps an id
   - reference/about-loading-course-content.md | how content is loaded
+
+## read-the-audit-log-and-history
+
+- Topic: Audit and history
+- Seed: uv run python manage.py qa_create_audit_log_history; uv run python manage.py qa_create_mark_moderation_scenario; uv run python manage.py qa_create_extra_attempts_scenario
+- Start: /educator/
+- Personas:
+  - ada | educator | demodev@email.com | demodev@email.com | DemoDev Admin  # pragma: allowlist secret
+- Actors:
+  1. ada -> educator/read-the-audit-log-and-history.md
+- Uses:
+  - ada | navigate-to-educator-interface
+- Concepts:
+  - reference/about-audit-log-entries.md | what each audit log entry records
