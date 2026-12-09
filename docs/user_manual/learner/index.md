@@ -3,6 +3,7 @@
 Pages for people taking courses: finding their courses, working through content, tracking progress and messaging.
 
 - [How to open a course](open-a-course.md): Open a course you are registered on from your dashboard, at the place you left off.
+- [How to read a course's details page](read-a-course-details-page.md): Find out what a course covers, how long it takes and what it contains, and read its reference material.
 - [How to continue a course](continue-a-course.md): Pick up a course where you left off and work through its topics in order.
 - [How to meet a minimum learning time](meet-a-minimum-learning-time.md): Work through a page or course that asks for a minimum amount of learning time, and know when Next or a quiz will open.
 - [How to take a shuffled quiz](take-a-shuffled-quiz.md): Take a quiz whose pages, questions and answer options come in an order of their own for each attempt.

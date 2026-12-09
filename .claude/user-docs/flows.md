@@ -451,3 +451,13 @@
   1. ada -> admin/set-a-deadline-policy.md
 - Uses:
   - ada | open-the-admin-panel
+
+## read-a-course-details-page
+
+- Topic: Courses and content
+- Seed: uv run python manage.py qa_create_fresh_course_learners DemoDev --email qa-course-details@example.com --course-slug standard-markdown-demo-finance --course-slug functionality-demo-reference-material
+- Start: /
+- Personas:
+  - learner | learner | qa-course-details@example.com | testpass123 | QA qa-course-details  # pragma: allowlist secret
+- Actors:
+  1. learner -> learner/read-a-course-details-page.md
