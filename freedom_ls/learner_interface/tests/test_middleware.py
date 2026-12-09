@@ -28,7 +28,10 @@ from freedom_ls.form_engine.factories import (
 )
 from freedom_ls.form_engine.models import Form, FormProgress, FormQuestion, FormStrategy
 from freedom_ls.form_engine.paging import resume_page_number
-from freedom_ls.learner_interface.middleware import PresenceMiddleware
+from freedom_ls.learner_interface.middleware import (
+    UNCHECKED_URL_NAMES,
+    PresenceMiddleware,
+)
 from freedom_ls.learner_interface.presence import last_interaction_for
 from freedom_ls.learner_interface.tests.helpers import form_attempt
 from freedom_ls.learner_progress.factories import LastInteractionFactory
@@ -526,3 +529,7 @@ def test_a_navigation_clears_a_record_that_holds_a_placement_and_no_timeout(
     cleared = last_interaction_for(user)
     assert cleared is not None
     assert cleared.collection_item_id is None
+
+
+def test_save_and_exit_is_checked_for_a_stale_presence_clock() -> None:
+    assert "form_save_and_exit" not in UNCHECKED_URL_NAMES

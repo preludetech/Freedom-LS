@@ -177,9 +177,17 @@ examRunnerForm scope (no intermediate x-data between them).
                                             Leave and submit
                                         </c-button>
                                     {% else %}
-                                        {% comment %}Save-on-exit: GET back to the form start page{% endcomment %}
+                                        {% comment %}
+                                            Submits the runner page form to the save-and-exit URL, so the page's
+                                            answers are saved with the exit. formnovalidate keeps a blank required
+                                            question from trapping the learner in the dialog.
+                                        {% endcomment %}
                                         <c-button variant="primary"
-                                                  href="{{ save_and_exit_url }}">
+                                                  type="submit"
+                                                  form="runner-page-form"
+                                                  formaction="{{ save_and_exit_url }}"
+                                                  formnovalidate
+                                                  data-testid="leave-and-save-button">
                                             Leave and save
                                         </c-button>
                                     {% endif %}

@@ -830,21 +830,16 @@ def test_form_fill_page_context_includes_submit_and_exit_url(mock_site_context, 
     assert response.context["submit_and_exit_url"] == expected_exit_url
 
 
-@pytest.mark.django_db
-def test_save_on_exit_dialog_renders_real_view_course_item_url(
-    mock_site_context, client
-):
-    """The save-on-exit exit dialog renders a real view_course_item URL.
+def _save_exit_url(course: Course) -> str:
+    return reverse(
+        "learner_interface:form_save_and_exit",
+        kwargs={"course_slug": course.slug, "index": 1},
+    )
 
-    Regression: the "Leave and save" link used a `{% url %}` tag in a c-button
-    href on a continuation line, which django-cotton passed through literally,
-    producing a 404 redirect to the unrendered template tag.
-    """
-    user = UserFactory()
-    form, _pages, _questions = _make_two_page_form(submit_on_exit=False)
+
+def _start_save_on_exit_form(client: Client, user: User, form: Form) -> Course:
     course = course_with_form(form)
     register_user_for_course(course, user)
-
     client.force_login(user)
     client.get(
         reverse(
@@ -852,24 +847,139 @@ def test_save_on_exit_dialog_renders_real_view_course_item_url(
             kwargs={"course_slug": course.slug, "index": 1},
         )
     )
+    return course
 
-    url = reverse(
-        "learner_interface:form_fill_page",
-        kwargs={"course_slug": course.slug, "index": 1, "page_number": 1},
+
+@pytest.mark.django_db
+def test_save_on_exit_dialog_posts_the_page_form_to_save_and_exit(
+    mock_site_context, client
+):
+    """ "Leave and save" submits the runner page form to the save-and-exit URL.
+
+    The button's formaction comes from a context variable: a `{% url %}` tag on
+    a cotton tag's continuation line would be passed through literally.
+    """
+    user = UserFactory()
+    form, _pages, _questions = _make_two_page_form(submit_on_exit=False)
+    course = _start_save_on_exit_form(client, user, form)
+
+    response = client.get(
+        reverse(
+            "learner_interface:form_fill_page",
+            kwargs={"course_slug": course.slug, "index": 1, "page_number": 1},
+        )
     )
-    response = client.get(url)
 
     assert response.status_code == 200
     content = response.content.decode()
-    expected_url = reverse(
+    document = lxml.html.fromstring(content)
+    buttons = document.cssselect('[data-testid="leave-and-save-button"]')
+    assert len(buttons) == 1
+    assert buttons[0].get("formaction") == _save_exit_url(course)
+    assert buttons[0].get("form") == "runner-page-form"
+    assert buttons[0].get("type") == "submit"
+    assert buttons[0].get("formnovalidate") is not None
+    assert "{% url" not in content
+
+
+@pytest.mark.django_db
+def test_save_and_exit_stores_the_posted_page_and_keeps_the_sitting_open(
+    mock_site_context, client
+):
+    user = UserFactory()
+    form, _pages, questions = _make_two_page_form(submit_on_exit=False)
+    course = _start_save_on_exit_form(client, user, form)
+    client.post(
+        reverse(
+            "learner_interface:form_fill_page",
+            kwargs={"course_slug": course.slug, "index": 1, "page_number": 1},
+        ),
+        {f"question_{questions[0].id}": str(questions[0].options.first().id)},
+    )
+
+    response = client.post(
+        _save_exit_url(course),
+        {
+            "page_number": "2",
+            f"question_{questions[1].id}": str(questions[1].options.first().id),
+        },
+    )
+
+    assert response.status_code == 302
+    assert response.url == reverse(
         "learner_interface:view_course_item",
         kwargs={"course_slug": course.slug, "index": 1},
     )
-    # The "Leave and save" link must point at the real save-and-exit URL.
-    assert f'href="{expected_url}"' in content
-    # The unrendered template tag must not leak into the HTML (cotton would
-    # otherwise pass the literal `{% url ... %}` through, HTML-escaped).
-    assert "{% url" not in content
+    attempt = FormProgress.objects.get(user=user, form=form)
+    assert attempt.completed_time is None
+    assert set(attempt.answers.values_list("question_id", flat=True)) == {
+        questions[0].id,
+        questions[1].id,
+    }
+
+
+@pytest.mark.django_db
+def test_save_and_exit_does_not_enforce_required_answers(mock_site_context, client):
+    user = UserFactory()
+    form = _make_quiz_form(submit_on_exit=False)
+    page = form.pages.first()
+    page.questions.update(required=True)
+    course = _start_save_on_exit_form(client, user, form)
+    q1, _q2 = list(page.questions.all())
+
+    response = client.post(
+        _save_exit_url(course),
+        {"page_number": "1", f"question_{q1.id}": str(q1.options.get(correct=True).id)},
+    )
+
+    assert response.status_code == 302
+    assert response.url == reverse(
+        "learner_interface:view_course_item",
+        kwargs={"course_slug": course.slug, "index": 1},
+    )
+    attempt = FormProgress.objects.get(user=user, form=form)
+    assert attempt.completed_time is None
+    assert set(attempt.answers.values_list("question_id", flat=True)) == {q1.id}
+
+
+@pytest.mark.django_db
+def test_save_and_exit_without_a_page_number_saves_nothing_and_redirects(
+    mock_site_context, client
+):
+    user = UserFactory()
+    form, _pages, _questions = _make_two_page_form(submit_on_exit=False)
+    course = _start_save_on_exit_form(client, user, form)
+
+    response = client.post(_save_exit_url(course), {"page_number": "not a page"})
+
+    assert response.status_code == 302
+    assert response.url == reverse(
+        "learner_interface:view_course_item",
+        kwargs={"course_slug": course.slug, "index": 1},
+    )
+    attempt = FormProgress.objects.get(user=user, form=form)
+    assert attempt.completed_time is None
+    assert not attempt.answers.exists()
+
+
+@pytest.mark.django_db
+def test_save_and_exit_get_returns_405(mock_site_context, client):
+    user = UserFactory()
+    form, _pages, _questions = _make_two_page_form(submit_on_exit=False)
+    course = _start_save_on_exit_form(client, user, form)
+
+    assert client.get(_save_exit_url(course)).status_code == 405
+
+
+@pytest.mark.django_db
+def test_save_and_exit_requires_login(mock_site_context, client):
+    form, _pages, _questions = _make_two_page_form(submit_on_exit=False)
+    course = course_with_form(form)
+
+    response = client.post(_save_exit_url(course), {"page_number": "1"})
+
+    assert response.status_code == 302
+    assert "login" in response.url
 
 
 @pytest.mark.django_db

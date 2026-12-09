@@ -153,8 +153,8 @@ document.addEventListener("alpine:init", () => {
 
             // Mark deliberate in-runner navigations so the beforeunload guard
             // does not fire for them. Capture phase so the flag is set before
-            // the navigation begins. Covers Next (form submit), Submit-on-exit
-            // (form submit), and Previous / Leave-and-save (anchor clicks).
+            // the navigation begins. Covers Next, Leave and submit and Leave and
+            // save (form submits) and Previous (an anchor click).
             // The programmatic Submit path goes through examRunnerForm.submit(),
             // which sets the flag directly (form.submit() fires no submit event).
             this._navHandler = (e) => {
@@ -276,10 +276,10 @@ document.addEventListener("alpine:init", () => {
     //   x-on:keydown.escape.window="dismiss"  on the dialog panel
     //   x-show="open"  x-cloak  on the dialog panel
     //
-    // The confirm action needs no Alpine method. "Leave and save" is a plain
-    // anchor; "Leave and submit" is a submit button associated to the runner
-    // page form via form="runner-page-form" and retargeted with formaction, so
-    // the page's answers are posted with the exit rather than discarded.
+    // The confirm actions need no Alpine method. "Leave and save" and "Leave and
+    // submit" are submit buttons associated to the runner page form via
+    // form="runner-page-form" and retargeted with formaction, so the page's
+    // answers are posted with the exit rather than discarded.
     Alpine.data("examExitDialog", makeConfirmDialog({
         showExit(triggerEl) {
             this._openDialog(triggerEl);

@@ -2543,6 +2543,48 @@ def _start_page_redirect(course_slug: str, index: int) -> HttpResponseRedirect:
     )
 
 
+@dataclass(frozen=True)
+class FillGate:
+    """What the gates in front of a form page write resolved, so the caller
+    does not resolve it again."""
+
+    course_progress: CourseProgress | None
+    course_index: PlayerCourseIndex
+
+
+def _fill_gate(
+    request: HttpRequest,
+    course: Course,
+    index: int,
+    decision: CourseAccessDecision,
+    collection_item: ContentCollectionItem,
+) -> HttpResponseRedirect | FillGate:
+    """Turn away a learner a form page write must not reach: no access, a paused
+    course, ended access, a locked item or a closed one. Anyone else gets the
+    record and the outline the gates built."""
+    no_access = _course_access_redirect(
+        decision, course, route=PlayerRoute.ITEM, collection_item=collection_item
+    )
+    if no_access is not None:
+        return no_access
+    course_progress = _ensure_player_course_progress(request.user, course)
+
+    # Gated ahead of any save, which can complete the attempt: a refused page
+    # must write nothing at all. Closed forms are refused too, so an attempt
+    # cannot be continued past the close instant.
+    course_index = _player_course_index(request.user, course, index, course_progress)
+    blocked = _blocked_item_redirect(
+        request,
+        course,
+        index,
+        course_index=course_index.rows,
+        refuse_closed=True,
+    )
+    if blocked is not None:
+        return blocked
+    return FillGate(course_progress, course_index)
+
+
 def _form_start_gate(request: HttpRequest, course: Course, index: int) -> FormStartGate:
     """The access, blocked and closed checks every route that starts a sitting runs first.
     It writes nothing except the player's course progress record."""
@@ -2873,7 +2915,7 @@ def _render_form_fill_page(
             kwargs={"course_slug": course.slug, "index": index},
         ),
         "save_and_exit_url": reverse(
-            "learner_interface:view_course_item",
+            "learner_interface:form_save_and_exit",
             kwargs={"course_slug": course.slug, "index": index},
         ),
     }
@@ -2919,27 +2961,12 @@ def form_fill_page(
     )
     if expired is not None:
         return expired
-    no_access = _course_access_redirect(
-        decision, course, route=PlayerRoute.ITEM, collection_item=collection_item
-    )
-    if no_access is not None:
-        return no_access
+    gate = _fill_gate(request, course, index, decision, collection_item)
+    if isinstance(gate, HttpResponseRedirect):
+        return gate
+    course_progress = gate.course_progress
+    player_index = gate.course_index
     form = cast("Form", collection_item.child)
-    course_progress = _ensure_player_course_progress(request.user, course)
-
-    # Gated ahead of the POST branch below, which saves answers and can complete
-    # the attempt: a refused page must write nothing at all. Closed forms are
-    # refused too, so an attempt cannot be continued past the close instant.
-    player_index = _player_course_index(request.user, course, index, course_progress)
-    blocked = _blocked_item_redirect(
-        request,
-        course,
-        index,
-        course_index=player_index.rows,
-        refuse_closed=True,
-    )
-    if blocked is not None:
-        return blocked
 
     # Ahead of the POST branch so a Next post that redirects is marked enforced
     # too and the middleware keeps the snapshot.
@@ -3863,9 +3890,10 @@ def _posted_page_number(post_data: QueryDict) -> int | None:
 
 
 def _posted_page(path: SittingPath, post_data: QueryDict) -> CurrentPage | None:
-    """The page a submit-and-exit POST was made from.
+    """The page an exit POST was made from.
 
-    The exit dialog retargets the runner page form here, so the POST holds the
+    The exit dialog retargets the runner page form to the submit-and-exit or
+    save-and-exit endpoint, so the POST holds the
     page the learner was standing on — named by a hidden field, because this
     endpoint's URL has no page in it. save_answers() clears any question it is
     handed no answer for, so only that page's questions may be passed; a POST
@@ -3873,6 +3901,40 @@ def _posted_page(path: SittingPath, post_data: QueryDict) -> CurrentPage | None:
     """
     page_number = _posted_page_number(post_data)
     return None if page_number is None else page_at(path, page_number)
+
+
+@login_required
+@require_POST
+@refuse_earlier_run
+def form_save_and_exit(
+    request: HttpRequest, course_slug: str, index: int
+) -> HttpResponse:
+    """POST-only endpoint for the exit dialog's "Leave and save" on a form that
+    does not submit on exit: save the page the learner was on and send them to
+    the form's start page with the sitting still open.
+
+    It writes only what a Next from the same page would write, through the same
+    gates, so a leave never saves where a Next would not. Required answers are
+    not enforced, because a blank one must not trap the learner in the dialog.
+    """
+    course = get_object_or_404(Course, slug=course_slug)
+    decision = _course_access_decision(request.user, course)
+    collection_item = get_form_collection_item_for_index(course, index)
+    gate = _fill_gate(request, course, index, decision, collection_item)
+    if isinstance(gate, HttpResponseRedirect):
+        return gate
+    start_page = _start_page_redirect(course_slug, index)
+    if gate.course_progress is None:
+        return start_page
+    form_progress = get_latest_incomplete(gate.course_progress, collection_item)
+    if form_progress is None:
+        return start_page
+    require_current_run(gate.course_progress)
+    ensure_served_paper(form_progress)
+    posted = _posted_page(current_path(form_progress), request.POST)
+    if posted is not None:
+        submit_page(posted, request.POST, form_progress, require_answers=False)
+    return start_page
 
 
 @login_required

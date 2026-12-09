@@ -94,6 +94,11 @@ urlpatterns = [
         name="form_submit_and_exit",
     ),
     path(
+        "courses/<slug:course_slug>/<int:index>/save-and-exit",
+        views.form_save_and_exit,
+        name="form_save_and_exit",
+    ),
+    path(
         "courses/<slug:course_slug>/finish/",
         views.course_finish,
         name="course_finish",

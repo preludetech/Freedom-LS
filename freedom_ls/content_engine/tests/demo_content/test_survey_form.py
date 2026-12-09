@@ -36,9 +36,9 @@ def test_the_demo_survey_requires_its_checkbox_group(
 
 @pytest.mark.django_db
 def test_the_demo_survey_submits_on_exit(site, loaded_demo_content, mock_site_context):
-    """`form_submit_and_exit` refuses any form that does not set this, and a
-    save-on-exit form's "Leave and save" is a GET carrying no answers. So this
-    is the only demo form on which leaving mid-attempt posts a page of answers.
+    """`form_submit_and_exit` refuses any form that does not set this, so the
+    survey is the demo form that scores on exit rather than leaving the sitting
+    open.
     """
     survey = Form.objects.get(title=SURVEY_TITLE, site=site)
 

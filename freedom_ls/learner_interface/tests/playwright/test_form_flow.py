@@ -10,6 +10,7 @@ the leave prompt, the dialog's focus trap, the exit dialog, and layout.
 from __future__ import annotations
 
 import re
+from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import timedelta
 from uuid import UUID
@@ -208,6 +209,22 @@ def _record_beforeunload_dialogs(page: Page) -> list[Dialog]:
     return prompts
 
 
+def _record_every_dialog(page: Page) -> tuple[list[Dialog], Callable[[Dialog], None]]:
+    """Accept, and collect, every native dialog the page raises, of any type.
+
+    Returns the handler too, so the caller can detach it before another
+    listener takes over: a dialog accepted twice raises.
+    """
+    dialogs: list[Dialog] = []
+
+    def accept(dialog: Dialog) -> None:
+        dialogs.append(dialog)
+        dialog.accept()
+
+    page.on("dialog", accept)
+    return dialogs, accept
+
+
 def test_learner_works_through_forms_and_quizzes(
     live_server: LiveServer,
     logged_in_page: Page,
@@ -222,6 +239,7 @@ def test_learner_works_through_forms_and_quizzes(
     - The leave prompt arms only once an answer exists and stays quiet on submit.
     - The submit dialog traps focus, and the landing page lists the scored attempt.
     - Leaving a submit-on-exit quiz scores the page as it stands.
+    - Leaving a save-on-exit survey saves the page's answers without a leave prompt.
     - Option rows fit every QA viewport.
     """
     page = logged_in_page
@@ -268,6 +286,20 @@ def test_learner_works_through_forms_and_quizzes(
     page.goto(survey_landing)
     page.get_by_role("link", name="Continue Form").click()
     expect(page.get_by_test_id("page-indicator")).to_have_text("Page 2 of 2")
+
+    # Leave and save posts the open page, so its answer is still there on return,
+    # and the learner is not asked whether to leave the site.
+    dialogs, record_dialog = _record_every_dialog(page)
+    page.get_by_label("Explain your answer").fill("Kept on leaving")
+    answered = summary.inner_text()
+    page.get_by_role("button", name="Exit test").click()
+    page.get_by_test_id("leave-and-save-button").click()
+    expect(page).to_have_url(survey_landing)
+    page.get_by_role("link", name="Continue Form").click()
+    expect(page.get_by_label("Explain your answer")).to_have_value("Kept on leaving")
+    expect(summary).to_have_text(answered)
+    assert dialogs == []
+    page.remove_listener("dialog", record_dialog)
     page.goto(form_item_url(live_server, survey, "form_fill_page", page_number=1))
     answer_multiple_choice_question(page, "5")
     click_next(page)
