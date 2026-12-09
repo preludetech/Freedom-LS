@@ -5,7 +5,7 @@ Delete-and-recreate by slug, so it can be re-run. Run
 which every course here is registered to, so each one shows in the dev
 organisation's educator Courses list.
 
-Builds on the site (default DemoDev):
+Builds on the site (default FORCE_SITE_NAME, else DemoDev):
 
 - "QA Multi Page Course": topic "Introduction", form "Three page survey"
   (three unconditional pages "First page", "Second page", "Third page") and
@@ -66,6 +66,7 @@ from freedom_ls.qa_helpers.management.commands.qa_create_organisation_scenarios 
     _pin_current_site,
     _site_context,
 )
+from freedom_ls.qa_helpers.seed_defaults import seed_site_name_option
 
 MULTI_PAGE_SLUG = "qa-multi-page-course"
 LONG_SLUG = "qa-long-course"
@@ -230,7 +231,7 @@ def _outline(collection_id: UUID, depth: int = 1) -> None:
 
 
 @click.command()
-@click.option("--site-name", default="DemoDev", show_default=True)
+@seed_site_name_option()
 def command(site_name: str) -> None:
     """Seed the course structure variants QA scenario."""
     site = Site.objects.get(name=site_name)

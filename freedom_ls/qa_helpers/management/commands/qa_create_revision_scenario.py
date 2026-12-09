@@ -1,6 +1,6 @@
 """Seed the browser-QA scenario for the revision page.
 
-Creates (idempotently) on one site (default: DemoDev):
+Creates (idempotently) on one site (default: FORCE_SITE_NAME, else DemoDev):
 
 1. "QA Revision Course" with four parts:
 
@@ -78,6 +78,7 @@ from freedom_ls.qa_helpers.management.commands.qa_create_multiselect_quiz_scorin
     _get_site,
     _register,
 )
+from freedom_ls.qa_helpers.seed_defaults import seed_site_name_option
 from freedom_ls.revision.factories import (
     RevisionReviewFactory,
     RevisionScheduleFactory,
@@ -448,11 +449,7 @@ def _finish_sections(user: User, seeded: SeededCourse, site: Site) -> None:
 
 
 @click.command()
-@click.option(
-    "--site-name",
-    default="DemoDev",
-    help="Site name to create the data on (default: 'DemoDev').",
-)
+@seed_site_name_option(help="Site name to create the data on.")
 def command(site_name: str) -> None:
     """Seed the revision-page browser-QA courses, learners, schedules and reviews."""
     site = _get_site(site_name)

@@ -99,6 +99,7 @@ from freedom_ls.qa_helpers.management.commands.qa_create_question_versions_scena
     QUIZ,
     SURVEY,
 )
+from freedom_ls.qa_helpers.seed_defaults import seed_site_name_option
 from freedom_ls.role_based_permissions.utils import assign_object_role
 
 ADMIN_EMAIL = "demodev@email.com"
@@ -328,11 +329,7 @@ def _report(
 
 
 @click.command()
-@click.option(
-    "--site-name",
-    default="DemoDev",
-    help="Site name to create the data on (default: 'DemoDev').",
-)
+@seed_site_name_option(help="Site name to create the data on.")
 def command(site_name: str) -> None:
     """Seed the version-line browser-QA scenario."""
     site = _get_site(site_name)

@@ -1,6 +1,6 @@
 """Create forty submitted applications to the demo gated course, for export QA.
 
-Creates (idempotently) on a single site (default: DemoDev):
+Creates (idempotently) on a single site (default: FORCE_SITE_NAME, else DemoDev):
 
 - Forty users ``qa_bulk_01@email.com`` ... ``qa_bulk_40@email.com`` (password
   equals the email, verified+primary allauth EmailAddress, a Learner in the
@@ -41,6 +41,7 @@ from freedom_ls.form_engine.models import (
 )
 from freedom_ls.learner_management.factories import LearnerFactory
 from freedom_ls.organisations.utils import get_default_organisation
+from freedom_ls.qa_helpers.seed_defaults import seed_site_name_argument
 
 COURSE_SLUG = "functionality-demo-application-gated-course"
 NAME_QUESTION = "What is your full name?"
@@ -143,11 +144,11 @@ def _ensure_application(
 
 
 @click.command()
-@click.argument("site_name", default="DemoDev")
+@seed_site_name_argument()
 def command(site_name: str) -> None:
     """Create forty bulk applicants with submitted applications.
 
-    SITE_NAME is the site to create data on (default: DemoDev).
+    SITE_NAME is the site to create data on (default: FORCE_SITE_NAME, else DemoDev).
     """
     try:
         site = Site.objects.get(name=site_name)

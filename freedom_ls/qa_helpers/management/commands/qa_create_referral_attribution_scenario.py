@@ -41,6 +41,7 @@ from freedom_ls.qa_helpers.management.commands.qa_create_clean_applicant import 
     _get_site,
     _purge_course_data,
 )
+from freedom_ls.qa_helpers.seed_defaults import seed_site_name_option
 from freedom_ls.referral_tracking.factories import ReferralCodeFactory
 from freedom_ls.referral_tracking.models import (
     AttributionTouch,
@@ -167,7 +168,7 @@ def _ensure_staff(site: Site) -> User:
 
 
 @click.command()
-@click.option("--site-name", default="DemoDev", help="Site name (default DemoDev).")
+@seed_site_name_option(help="Site name.")
 def command(site_name: str) -> None:
     """Seed the referral attribution QA courses, codes and accounts."""
     site = _get_site(site_name)

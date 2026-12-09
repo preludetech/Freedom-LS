@@ -33,6 +33,7 @@ from freedom_ls.qa_helpers.management.commands.qa_create_dashboard_paging_fixtur
     _get_site,
     _register,
 )
+from freedom_ls.qa_helpers.seed_defaults import seed_site_name_argument
 
 DEV_PASSWORD = "testpass123"  # noqa: S105  # pragma: allowlist secret  # dev-only QA credential
 
@@ -98,7 +99,7 @@ def _clear_form_progress(user: User, forms: list[Form]) -> None:
 
 
 @click.command()
-@click.argument("site_name", default="DemoDev")
+@seed_site_name_argument()
 @click.option("--email", "emails", multiple=True, required=True, help="Repeatable.")
 @click.option(
     "--course-slug", "course_slugs", multiple=True, required=True, help="Repeatable."

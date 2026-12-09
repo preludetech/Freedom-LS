@@ -54,6 +54,7 @@ from freedom_ls.learner_management.models import LearnerCourseRegistration
 from freedom_ls.learner_management.utils import ensure_learner
 from freedom_ls.learner_progress.models import CourseProgress
 from freedom_ls.organisations.utils import get_default_organisation
+from freedom_ls.qa_helpers.seed_defaults import seed_site_name_option
 from freedom_ls.role_based_permissions.utils import assign_object_role
 from freedom_ls.site_aware_models.models import _thread_locals
 
@@ -345,7 +346,7 @@ def _seed(site: Site) -> None:
 
 
 @click.command()
-@click.option("--site-name", default="DemoDev", show_default=True)
+@seed_site_name_option()
 def command(site_name: str) -> None:
     """Delete and rebuild the notifications QA personas and courses."""
     site = Site.objects.get(name=site_name)

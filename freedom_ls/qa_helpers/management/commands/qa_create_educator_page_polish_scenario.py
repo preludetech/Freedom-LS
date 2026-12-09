@@ -87,6 +87,7 @@ from freedom_ls.qa_helpers.management.commands.qa_create_single_org_educator imp
     _drop_other_grants,
     _ensure_consents,
 )
+from freedom_ls.qa_helpers.seed_defaults import seed_site_name_option
 from freedom_ls.role_based_permissions.utils import assign_object_role, assign_site_role
 
 ADMIN_EMAIL = "demodev@email.com"
@@ -393,7 +394,7 @@ def _report(
 
 
 @click.command()
-@click.option("--site-name", default="DemoDev", help="Site name (default: DemoDev)")
+@seed_site_name_option(help="Site name.")
 def command(site_name: str) -> None:
     """Seed the educator page polish QA scenario."""
     site = Site.objects.get(name=site_name)

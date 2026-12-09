@@ -1,6 +1,6 @@
 """Create the three QA users the learner account page is tested with.
 
-Creates (or resets) on one site (default: DemoDev):
+Creates (or resets) on one site (default: FORCE_SITE_NAME, else DemoDev):
 
 * ``qa-learner@example.com``: a learner in the site's default organisation.
 * ``qa-educator@example.com``: ``organisation_admin`` on one organisation, which
@@ -44,6 +44,7 @@ from freedom_ls.qa_helpers.management.commands.qa_create_organisation_scenarios 
 from freedom_ls.qa_helpers.management.commands.qa_create_single_org_educator import (
     _ensure_consents,
 )
+from freedom_ls.qa_helpers.seed_defaults import seed_site_name_option
 
 PASSWORD = "testpass123"  # noqa: S105  # pragma: allowlist secret  # dev-only QA credential
 LEARNER_EMAIL = "qa-learner@example.com"
@@ -86,7 +87,7 @@ def _incomplete_forms(site: Site, user: User) -> list[str]:
 
 
 @click.command()
-@click.option("--site", "site_name", default="DemoDev", show_default=True)
+@seed_site_name_option("--site", "site_name")
 @click.option("--organisation-slug", default="demodev", show_default=True)
 def command(site_name: str, organisation_slug: str) -> None:
     site = Site.objects.get(name=site_name)

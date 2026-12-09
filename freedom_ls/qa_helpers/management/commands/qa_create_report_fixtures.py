@@ -52,6 +52,7 @@ from freedom_ls.qa_helpers.management.commands.qa_create_report_cohort import (
 from freedom_ls.qa_helpers.management.commands.qa_create_report_course import (
     build_report_course,
 )
+from freedom_ls.qa_helpers.seed_defaults import seed_site_name_option
 from freedom_ls.reports.models import GeneratedReport
 from freedom_ls.role_based_permissions.utils import assign_object_role
 
@@ -363,11 +364,7 @@ def _get_or_create_foreign_organisation(site: Site) -> Organisation:
 
 
 @click.command()
-@click.option(
-    "--site-name",
-    default="DemoDev",
-    help="Site name to create the data on (default: 'DemoDev').",
-)
+@seed_site_name_option(help="Site name to create the data on.")
 @click.option(
     "--only",
     multiple=True,

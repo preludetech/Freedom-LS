@@ -50,6 +50,7 @@ from freedom_ls.qa_helpers.management.commands.qa_create_organisation_scenarios 
     _pin_current_site,
     _site_context,
 )
+from freedom_ls.qa_helpers.seed_defaults import seed_site_name_option
 from freedom_ls.reports.factories import GeneratedReportFactory
 from freedom_ls.reports.models import GeneratedReport
 from freedom_ls.reports.tasks import generate_cohort_report
@@ -285,7 +286,7 @@ def _seed(site: Site) -> None:
 
 
 @click.command()
-@click.option("--site-name", default="DemoDev", help="Site to seed.")
+@seed_site_name_option()
 def command(site_name: str) -> None:
     """Seed the educator-interface permissions QA scenario."""
     try:

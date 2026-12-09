@@ -1,7 +1,7 @@
 """Seed the learner-interface deadlines QA scenario: an outline with every deadline tier,
 plus dashboard cards with deadlines.
 
-Builds, on the named site (default DemoDev), for an existing learner (default
+Builds, on the named site (default FORCE_SITE_NAME, else DemoDev), for an existing learner (default
 ``demodev@email.com``), with every date counted from today in the site zone:
 
 * a ``SiteTimeZoneConfig`` (``Africa/Johannesburg``) when the site has none;
@@ -70,6 +70,7 @@ from freedom_ls.learner_progress.factories import CourseProgressFactory
 from freedom_ls.learner_progress.models import CourseProgress, TopicProgress
 from freedom_ls.organisations.models import Organisation
 from freedom_ls.organisations.utils import get_default_organisation
+from freedom_ls.qa_helpers.seed_defaults import seed_site_name_argument
 from freedom_ls.site_aware_models.factories import SiteTimeZoneConfigFactory
 from freedom_ls.site_aware_models.models import SiteTimeZoneConfig
 from freedom_ls.site_aware_models.time_zones import site_time_zone
@@ -434,7 +435,7 @@ def _report(
 
 
 @click.command()
-@click.argument("site_name", default="DemoDev")
+@seed_site_name_argument()
 @click.option(
     "--learner-email",
     default="demodev@email.com",

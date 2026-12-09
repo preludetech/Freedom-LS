@@ -46,6 +46,7 @@ from freedom_ls.learner_management.models import (
 from freedom_ls.organisations.factories import OrganisationFactory
 from freedom_ls.organisations.models import Organisation
 from freedom_ls.organisations.utils import get_default_organisation
+from freedom_ls.qa_helpers.seed_defaults import seed_site_name_option
 
 PASSWORD = "testpass123"  # noqa: S105  # pragma: allowlist secret  # dev-only QA credential
 NUM_LEARNERS = 32
@@ -131,7 +132,7 @@ def _get_course(site: Site, slug: str) -> Course:
 
 
 @click.command()
-@click.option("--site-name", default="DemoDev", help="Site name (default: DemoDev)")
+@seed_site_name_option(help="Site name.")
 def command(site_name: str) -> None:
     """Seed learners, cohorts and registrations for the educator interface."""
     site = Site.objects.filter(name=site_name).first()

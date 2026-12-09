@@ -54,6 +54,7 @@ from freedom_ls.form_engine.models import (
 from freedom_ls.learner_management.factories import LearnerCourseRegistrationFactory
 from freedom_ls.learner_management.models import LearnerCourseRegistration
 from freedom_ls.organisations.utils import get_default_organisation
+from freedom_ls.qa_helpers.seed_defaults import seed_site_name_option
 
 LEARNER_EMAIL = "demodev_quizqa@email.com"
 
@@ -233,11 +234,7 @@ def _item_index(course: Course, form: Form) -> int:
 
 
 @click.command()
-@click.option(
-    "--site-name",
-    default="DemoDev",
-    help="Site name to create the data on (default: 'DemoDev').",
-)
+@seed_site_name_option(help="Site name to create the data on.")
 def command(site_name: str) -> None:
     """Seed a non-scored survey with free-text questions, and its QA learner."""
     site = _get_site(site_name)

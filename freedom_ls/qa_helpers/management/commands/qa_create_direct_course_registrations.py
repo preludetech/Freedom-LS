@@ -50,6 +50,7 @@ from freedom_ls.qa_helpers.management.commands.qa_create_dashboard_paging_fixtur
     _get_site,
     _register,
 )
+from freedom_ls.qa_helpers.seed_defaults import seed_site_name_argument
 
 DEFAULT_COURSE_SLUG = "functionality-demo-show-end-with-topic"
 DEFAULT_NUM_ROWS = 8
@@ -77,7 +78,7 @@ def _rows(course: Course, organisation: Organisation):
 
 
 @click.command()
-@click.argument("site_name", default="DemoDev")
+@seed_site_name_argument()
 @click.option(
     "--course-slug",
     default=DEFAULT_COURSE_SLUG,
@@ -112,7 +113,7 @@ def command(
 ) -> None:
     """Add neutral learners with direct registrations until the table pages.
 
-    SITE_NAME is the site to create data on (default: DemoDev).
+    SITE_NAME is the site to create data on (default: FORCE_SITE_NAME, else DemoDev).
     """
     site = _get_site(site_name)
     organisation = get_default_organisation(site)

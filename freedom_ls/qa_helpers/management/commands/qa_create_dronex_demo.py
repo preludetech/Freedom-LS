@@ -67,6 +67,7 @@ from freedom_ls.qa_helpers.management.commands.qa_create_report_course import (
 from freedom_ls.qa_helpers.management.commands.qa_create_report_fixtures import (
     _grant_report_admin_access,
 )
+from freedom_ls.qa_helpers.seed_defaults import seed_site_name_option
 from freedom_ls.reports.models import GeneratedReport
 from freedom_ls.reports.tasks import generate_cohort_report
 from freedom_ls.role_based_permissions.utils import assign_object_role
@@ -606,11 +607,7 @@ def _render_report(cohort: Cohort, requested_by: User, output_dir: Path) -> Path
 
 
 @click.command()
-@click.option(
-    "--site-name",
-    default="DemoDev",
-    help="Site name to create the data on (default: 'DemoDev').",
-)
+@seed_site_name_option(help="Site name to create the data on.")
 @click.option(
     "--output-dir",
     default="qa-artifacts/dronex",

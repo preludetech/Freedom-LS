@@ -1,6 +1,6 @@
 """Seed the learner-dashboard paging/section fixtures (Seeds A-E).
 
-Idempotently creates, on a single site (default: DemoDev):
+Idempotently creates, on a single site (default: FORCE_SITE_NAME, else DemoDev):
 
 A. Four published, free courses -- ``Pagination A`` .. ``Pagination D`` -- each
    with one topic, both categorised under the existing ``start-here-demo``
@@ -82,6 +82,7 @@ from freedom_ls.learner_progress.utils import (
 )
 from freedom_ls.organisations.utils import get_default_organisation
 from freedom_ls.qa_helpers.answers import pin_to_latest_versions
+from freedom_ls.qa_helpers.seed_defaults import seed_site_name_argument
 
 CATEGORY_SLUG = "start-here-demo"
 
@@ -519,7 +520,7 @@ def _complete_course(
 
 
 @click.command()
-@click.argument("site_name", default="DemoDev")
+@seed_site_name_argument()
 @click.option(
     "--seeds",
     "seed_letters",
@@ -533,7 +534,7 @@ def _complete_course(
 def command(site_name: str, seed_letters: str) -> None:
     """Seed the dashboard paging / history / empty-state / recommendation fixtures.
 
-    SITE_NAME is the site to create data on (default: DemoDev).
+    SITE_NAME is the site to create data on (default: FORCE_SITE_NAME, else DemoDev).
     """
     selected = _parse_seeds(seed_letters)
     site = _get_site(site_name)

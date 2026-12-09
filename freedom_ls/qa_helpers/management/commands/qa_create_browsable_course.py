@@ -1,7 +1,7 @@
 """Seed the minimum data needed to browse a course in the browser.
 
 Built for a dev database whose Course table is EMPTY: it creates, on one site
-(default DemoDev), a single published/free course that
+(default FORCE_SITE_NAME, else DemoDev), a single published/free course that
 
   1. appears on the public course listing at ``/courses/``,
   2. holds one CoursePart containing three markdown Topics, so the course player
@@ -46,6 +46,7 @@ from freedom_ls.learner_management.factories import (
 )
 from freedom_ls.learner_management.models import Learner, LearnerCourseRegistration
 from freedom_ls.organisations.utils import get_default_organisation
+from freedom_ls.qa_helpers.seed_defaults import seed_site_name_argument
 
 COURSE_TITLE = "QA Browsable Course"
 COURSE_SLUG = "qa-browsable-course"
@@ -201,7 +202,7 @@ def _ensure_registration(site: Site, user: User, course: Course) -> Learner:
 
 
 @click.command()
-@click.argument("site_name", default="DemoDev")
+@seed_site_name_argument()
 @click.option(
     "--learner-email",
     default="demodev@email.com",
@@ -210,7 +211,7 @@ def _ensure_registration(site: Site, user: User, course: Course) -> Learner:
 def command(site_name: str, learner_email: str) -> None:
     """Create one browsable published course (1 part, 3 topics) and register a user.
 
-    SITE_NAME is the site to create data on (default: DemoDev).
+    SITE_NAME is the site to create data on (default: FORCE_SITE_NAME, else DemoDev).
     """
     try:
         site = Site.objects.get(name=site_name)

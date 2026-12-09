@@ -55,6 +55,7 @@ from freedom_ls.learner_progress.models import CourseProgress, TopicProgress
 from freedom_ls.organisations.factories import OrganisationFactory
 from freedom_ls.organisations.models import Organisation
 from freedom_ls.organisations.utils import get_default_organisation
+from freedom_ls.qa_helpers.seed_defaults import seed_site_name_option
 
 PASSWORD = "testpass123"  # noqa: S105  # pragma: allowlist secret  # dev-only QA credential
 SECOND_ORG_NAME = "QA Second Org"
@@ -175,7 +176,7 @@ def _complete_first_topic(
 
 
 @click.command()
-@click.option("--site-name", default="DemoDev", show_default=True)
+@seed_site_name_option()
 @click.option("--admin-email", default="demodev@email.com", show_default=True)
 def command(site_name: str, admin_email: str) -> None:
     """Seed educator-interface visual QA data."""

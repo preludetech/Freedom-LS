@@ -69,6 +69,7 @@ from freedom_ls.qa_helpers.management.commands.qa_create_multiselect_quiz_scorin
 from freedom_ls.qa_helpers.management.commands.qa_create_report_course import (
     _lay_out_course,
 )
+from freedom_ls.qa_helpers.seed_defaults import seed_site_name_option
 
 COURSE_TITLE = "QA disturbance quizzes"
 COURSE_SLUG = "qa-disturbance-quizzes"
@@ -228,11 +229,7 @@ def _build_cohort(site: Site, name: str, course_slug: str) -> Cohort:
 
 
 @click.command()
-@click.option(
-    "--site-name",
-    default="DemoDev",
-    help="Site name to create the data on (default: 'DemoDev').",
-)
+@seed_site_name_option(help="Site name to create the data on.")
 @click.option(
     "--cohort-name",
     default=None,

@@ -3,7 +3,7 @@ tester retires anything: learners whose records will point at content that a
 later content save retires.
 
 Needs the demo content loaded (the "Functionality Demo" courses). Creates
-(idempotently) on one site (default: DemoDev):
+(idempotently) on one site (default: FORCE_SITE_NAME, else DemoDev):
 
 1. Learners ``qa-retire-a@example.com`` and ``qa-retire-b@example.com``
    (password equals the email), each individually registered on
@@ -62,6 +62,7 @@ from freedom_ls.qa_helpers.management.commands.qa_create_retired_content_scenari
     _sit_quiz_before_retirement,
     _topic_placement,
 )
+from freedom_ls.qa_helpers.seed_defaults import seed_site_name_option
 
 QUIZ_FIRST_TOPIC = "Planets and the sky"
 
@@ -143,11 +144,7 @@ def _print_records(user: User) -> None:
 
 
 @click.command()
-@click.option(
-    "--site-name",
-    default="DemoDev",
-    help="Site name to create the data on (default: 'DemoDev').",
-)
+@seed_site_name_option(help="Site name to create the data on.")
 def command(site_name: str) -> None:
     """Seed learners for the retire-removed-content browser walkthrough."""
     site = _get_site(site_name)

@@ -29,6 +29,7 @@ from freedom_ls.learner_management.models import Learner
 from freedom_ls.learner_management.queries import LearnerStatus, learner_status_q
 from freedom_ls.learner_management.utils import ensure_learner
 from freedom_ls.organisations.models import Organisation
+from freedom_ls.qa_helpers.seed_defaults import seed_site_name_option
 
 PASSWORD = "testpass123"  # noqa: S105  # pragma: allowlist secret  # dev-only QA credential
 
@@ -55,7 +56,7 @@ def _put_in_state(user: User, name: str, pending: bool, pw_hash: str) -> None:
 @click.option("--prefix", default="qa.bg", help="Email local-part prefix.")
 @click.option("--name", default="Bg Learner", help="First-name prefix.")
 @click.option("--org", "org_slug", default="demodev", help="Organisation slug.")
-@click.option("--site-name", default="DemoDev", help="Site name.")
+@seed_site_name_option(help="Site name.")
 @click.option("--pending/--active", default=True, help="Pending (default) or active.")
 def command(
     count: int, prefix: str, name: str, org_slug: str, site_name: str, pending: bool

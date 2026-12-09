@@ -80,6 +80,7 @@ from freedom_ls.qa_helpers.management.commands.qa_create_organisation_scenarios 
     _pin_current_site,
     _site_context,
 )
+from freedom_ls.qa_helpers.seed_defaults import seed_site_name_option
 from freedom_ls.role_based_permissions.models import ObjectRoleAssignment
 from freedom_ls.role_based_permissions.utils import assign_object_role
 
@@ -245,7 +246,7 @@ def _warn_on_course_parts(
 
 
 @click.command()
-@click.option("--site-name", default="DemoDev", help="Site name (default: DemoDev)")
+@seed_site_name_option(help="Site name.")
 def command(site_name: str) -> None:
     """Seed the educator small-UI-polish QA scenario."""
     site = Site.objects.get(name=site_name)

@@ -84,6 +84,7 @@ from freedom_ls.qa_helpers.management.commands.qa_create_organisation_scenarios 
     _pin_current_site,
     _site_context,
 )
+from freedom_ls.qa_helpers.seed_defaults import seed_site_name_option
 from freedom_ls.role_based_permissions.utils import assign_object_role
 
 LEARNER_EMAIL = "demodev_quizqa@email.com"
@@ -379,11 +380,7 @@ def _item_index(course: Course, form: Form) -> int:
 
 
 @click.command()
-@click.option(
-    "--site-name",
-    default="DemoDev",
-    help="Site name to create the data on (default: 'DemoDev').",
-)
+@seed_site_name_option(help="Site name to create the data on.")
 def command(site_name: str) -> None:
     """Seed the checkbox-quiz scoring browser-QA fixtures and their learner."""
     site = _get_site(site_name)

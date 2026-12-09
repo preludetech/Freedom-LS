@@ -78,6 +78,7 @@ from freedom_ls.qa_helpers.management.commands.qa_create_organisation_scenarios 
     _pin_current_site,
     _site_context,
 )
+from freedom_ls.qa_helpers.seed_defaults import seed_site_name_option
 from freedom_ls.role_based_permissions.utils import assign_object_role, assign_site_role
 
 PASSWORD = "testpass123"  # noqa: S105  # pragma: allowlist secret  # dev-only QA credential
@@ -371,7 +372,7 @@ def _report(
 
 
 @click.command()
-@click.option("--site-name", default="DemoDev", help="Site to seed (default: DemoDev).")
+@seed_site_name_option()
 def command(site_name: str) -> None:
     site = Site.objects.filter(name=site_name).first()
     if site is None:

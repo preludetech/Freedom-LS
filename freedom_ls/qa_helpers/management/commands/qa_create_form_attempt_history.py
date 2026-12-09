@@ -62,6 +62,7 @@ from freedom_ls.qa_helpers.management.commands.qa_create_report_cohort import (
     _complete_attempt,
     _quiz_questions,
 )
+from freedom_ls.qa_helpers.seed_defaults import seed_site_name_option
 
 DEFAULT_EMAIL = "demodev_quizqa@email.com"
 DEFAULT_COURSE_SLUG = "qa-progression-block-course"
@@ -164,7 +165,7 @@ def _check_orders_are_distinct(questions: list[FormQuestion]) -> None:
 
 
 @click.command()
-@click.option("--site-name", default="DemoDev", help="Site the fixture lives on.")
+@seed_site_name_option(help="Site the fixture lives on.")
 @click.option("--email", default=DEFAULT_EMAIL, help="Learner sitting the form.")
 @click.option(
     "--course-slug",

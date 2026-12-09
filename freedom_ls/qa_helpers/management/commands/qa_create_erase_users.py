@@ -40,10 +40,10 @@ from freedom_ls.qa_helpers.management.commands.qa_create_standalone_form_sitting
     _get_form,
     _sit_standalone,
 )
+from freedom_ls.qa_helpers.seed_defaults import seed_site_name_option
 
 BLOCKED_EMAIL = "qa_erase_blocked@email.com"
 CLEAN_EMAIL = "qa_erase_clean@email.com"
-DEFAULT_SITE_NAME = "DemoDev"
 DEFAULT_FORM_SLUG = "knowledge-check"
 
 
@@ -75,11 +75,7 @@ def _report(label: str, user: User, created: bool, removed: list[str]) -> None:
 
 
 @click.command()
-@click.option(
-    "--site-name",
-    default=DEFAULT_SITE_NAME,
-    help=f"Site the users live on (default: '{DEFAULT_SITE_NAME}').",
-)
+@seed_site_name_option(help="Site the users live on.")
 @click.option(
     "--form-slug",
     default=DEFAULT_FORM_SLUG,

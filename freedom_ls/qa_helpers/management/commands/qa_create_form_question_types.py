@@ -47,6 +47,7 @@ from freedom_ls.form_engine.models import (
 from freedom_ls.learner_management.factories import LearnerCourseRegistrationFactory
 from freedom_ls.learner_management.models import LearnerCourseRegistration
 from freedom_ls.organisations.utils import get_default_organisation
+from freedom_ls.qa_helpers.seed_defaults import seed_site_name_argument
 
 LEARNER_EMAIL = "demodev@email.com"
 
@@ -238,11 +239,11 @@ def _register(learner: User, course: Course, site: Site) -> None:
 
 
 @click.command()
-@click.argument("site_name", default="DemoDev")
+@seed_site_name_argument()
 def command(site_name: str) -> None:
     """Create a QUIZ form with all four question types on a dedicated course.
 
-    SITE_NAME is the site to create data on (default: DemoDev).
+    SITE_NAME is the site to create data on (default: FORCE_SITE_NAME, else DemoDev).
     """
     site = _get_site(site_name)
     learner = _get_learner(site)

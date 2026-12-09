@@ -1,6 +1,6 @@
 """Seed the two filler courses that make the dashboard's catch-all section page.
 
-Idempotently creates, on a single site (default: DemoDev), two published, free
+Idempotently creates, on a single site (default: FORCE_SITE_NAME, else DemoDev), two published, free
 courses -- ``Catchall One`` and ``Catchall Two`` -- each with a single topic and
 **no** ``dashboard_category`` and **no** ``categories`` m2m rows, so they fall
 through every category section into the dashboard's catch-all "Available
@@ -34,6 +34,7 @@ from freedom_ls.qa_helpers.management.commands.qa_create_dashboard_paging_fixtur
     _get_site,
     _link_child,
 )
+from freedom_ls.qa_helpers.seed_defaults import seed_site_name_argument
 
 CATCHALL_WORDS = ["One", "Two"]
 CATCHALL_SLUGS = [f"catchall-{word.lower()}" for word in CATCHALL_WORDS]
@@ -87,11 +88,11 @@ def _ensure_catchall_course(site: Site, word: str) -> Course:
 
 
 @click.command()
-@click.argument("site_name", default="DemoDev")
+@seed_site_name_argument()
 def command(site_name: str) -> None:
     """Seed the uncategorised Catchall courses for the "Available courses" section.
 
-    SITE_NAME is the site to create data on (default: DemoDev).
+    SITE_NAME is the site to create data on (default: FORCE_SITE_NAME, else DemoDev).
     """
     site = _get_site(site_name)
     click.secho(f"Site: {site.name} ({site.domain})", fg="cyan", bold=True)

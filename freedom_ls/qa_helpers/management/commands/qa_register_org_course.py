@@ -39,10 +39,11 @@ from freedom_ls.learner_management.factories import (
 )
 from freedom_ls.learner_management.models import LearnerCourseRegistration
 from freedom_ls.organisations.models import Organisation
+from freedom_ls.qa_helpers.seed_defaults import seed_site_name_option
 
 
 @click.command()
-@click.option("--site-name", default="DemoDev", help="Site the data belongs to.")
+@seed_site_name_option(help="Site the data belongs to.")
 @click.option("--learner-email", required=True, help="Email of an existing user.")
 @click.option("--organisation", "organisation_name", required=True, help="Org name.")
 @click.option("--course-slug", required=True, help="Slug of an existing course.")

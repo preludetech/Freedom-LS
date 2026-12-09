@@ -23,6 +23,7 @@ from django.contrib.sites.models import Site
 
 from freedom_ls.accounts.factories import UserFactory
 from freedom_ls.accounts.models import User
+from freedom_ls.qa_helpers.seed_defaults import seed_site_name_option
 
 LEARNER_EMAIL = "demodev_s1@email.com"
 
@@ -64,11 +65,7 @@ def _ensure_verified_email(user: User) -> None:
 
 
 @click.command()
-@click.option(
-    "--site-name",
-    default="DemoDev",
-    help="Site name to attach the user to (default: 'DemoDev').",
-)
+@seed_site_name_option(help="Site name to attach the user to.")
 def command(site_name: str) -> None:
     """Create a login-ready learner for password-reset email QA."""
     try:

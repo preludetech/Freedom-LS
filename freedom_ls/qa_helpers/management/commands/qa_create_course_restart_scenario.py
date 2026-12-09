@@ -100,6 +100,7 @@ from freedom_ls.qa_helpers.management.commands.qa_set_item_completion import (
     _complete_topic,
     _items,
 )
+from freedom_ls.qa_helpers.seed_defaults import seed_site_name_option
 from freedom_ls.role_based_permissions.utils import assign_object_role
 from freedom_ls.webhooks.config import config as webhooks_config
 from freedom_ls.webhooks.factories import WebhookEndpointFactory
@@ -455,7 +456,7 @@ def _report(
 
 
 @click.command()
-@click.option("--site-name", default="DemoDev", help="Site the scenario lives on.")
+@seed_site_name_option(help="Site the scenario lives on.")
 @click.option(
     "--time-limit", default=5, show_default=True, help="Minutes on C1's timed quiz."
 )

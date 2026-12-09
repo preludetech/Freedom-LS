@@ -58,6 +58,7 @@ from freedom_ls.form_engine.models import (
     FormStrategy,
     QuestionType,
 )
+from freedom_ls.qa_helpers.seed_defaults import seed_site_name_option
 
 # Deliberately not in alphabetical order: the report orders quiz columns by
 # their position in the course, and that is only falsifiable when course order
@@ -421,11 +422,7 @@ def build_report_course(
 
 
 @click.command()
-@click.option(
-    "--site-name",
-    default="DemoDev",
-    help="Site name to create the data on (default: 'DemoDev').",
-)
+@seed_site_name_option(help="Site name to create the data on.")
 @click.option(
     "--course-key",
     required=True,

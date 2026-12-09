@@ -61,6 +61,7 @@ from freedom_ls.qa_helpers.management.commands.qa_set_item_completion import (
     _complete_topic,
     _items,
 )
+from freedom_ls.qa_helpers.seed_defaults import seed_site_name_argument
 
 COURSE_SLUG = "functionality-demo-quiz-declaration"
 TOPIC_TITLE = "The Sun and the Moon"
@@ -162,7 +163,7 @@ def _learner(
 
 
 @click.command()
-@click.argument("site_name", default="DemoDev")
+@seed_site_name_argument()
 @click.option("--email-a", default="qa-decl-a@example.com", show_default=True)
 @click.option("--email-b", default="qa-decl-b@example.com", show_default=True)
 @click.option("--email-c", default="qa-decl-c@example.com", show_default=True)

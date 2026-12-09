@@ -1,6 +1,6 @@
 """Seed the coming-soon dashboard-section fixtures (Seeds MIX, UNCAT, HIDDEN, ONLY).
 
-Idempotently creates, on a single site (default: DemoDev), the four course
+Idempotently creates, on a single site (default: FORCE_SITE_NAME, else DemoDev), the four course
 shapes the "Coming soon" dashboard QA needs. Everything is keyed on
 ``(slug, site)``, so a re-run updates rather than duplicates.
 
@@ -69,6 +69,7 @@ from freedom_ls.qa_helpers.management.commands.qa_create_dashboard_paging_fixtur
     _get_site,
     _link_child,
 )
+from freedom_ls.qa_helpers.seed_defaults import seed_site_name_argument
 
 #: The category the HIDDEN seed borrows: it ships with the demo content and its
 #: show_on_dashboard is False, which is the property the seed depends on.
@@ -318,11 +319,11 @@ def _describe(course: Course) -> str:
 
 
 @click.command()
-@click.argument("site_name", default="DemoDev")
+@seed_site_name_argument()
 def command(site_name: str) -> None:
     """Seed the coming-soon dashboard-section fixtures (MIX, UNCAT, HIDDEN, ONLY).
 
-    SITE_NAME is the site to create data on (default: DemoDev).
+    SITE_NAME is the site to create data on (default: FORCE_SITE_NAME, else DemoDev).
     """
     site = _get_site(site_name)
     click.secho(f"Site: {site.name} ({site.domain}) pk={site.pk}", fg="cyan", bold=True)

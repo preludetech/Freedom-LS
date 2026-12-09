@@ -49,6 +49,7 @@ from freedom_ls.form_engine.models import (
     QuestionAnswer,
     QuestionAnswerFile,
 )
+from freedom_ls.qa_helpers.seed_defaults import seed_site_name_option
 
 
 def _get_site(site_name: str) -> Site:
@@ -152,11 +153,7 @@ def _withdraw_application(application: CourseApplication) -> None:
 @click.option(
     "--course-slug", required=True, help="Slug of the application-gated course."
 )
-@click.option(
-    "--site-name",
-    default="DemoDev",
-    help="Site name the applicant and course live on (default: 'DemoDev').",
-)
+@seed_site_name_option(help="Site name the applicant and course live on.")
 @click.option(
     "--dry-run",
     is_flag=True,

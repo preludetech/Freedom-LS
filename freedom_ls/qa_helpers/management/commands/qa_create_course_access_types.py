@@ -1,6 +1,6 @@
 """Create QA data for the "Course Access Types - Free & Application-Gated" feature.
 
-Creates (idempotently) on a single site (default: DemoDev):
+Creates (idempotently) on a single site (default: FORCE_SITE_NAME, else DemoDev):
 
 1. A login-ready learner enrolled in NOTHING:
    - verified, primary EmailAddress (allauth mandatory verification),
@@ -37,6 +37,7 @@ from freedom_ls.content_engine.factories import (
 from freedom_ls.content_engine.models import Course, Topic
 from freedom_ls.course_applications.models import CourseApplication
 from freedom_ls.learner_management.models import LearnerCourseRegistration
+from freedom_ls.qa_helpers.seed_defaults import seed_site_name_argument
 
 LEARNER_EMAIL = "demodev_access_learner@email.com"
 
@@ -117,11 +118,11 @@ def _get_or_create_course(
 
 
 @click.command()
-@click.argument("site_name", default="DemoDev")
+@seed_site_name_argument()
 def command(site_name: str) -> None:
     """Create Course-Access-Types QA data.
 
-    SITE_NAME is the site to create data on (default: DemoDev).
+    SITE_NAME is the site to create data on (default: FORCE_SITE_NAME, else DemoDev).
     """
     try:
         site = Site.objects.get(name=site_name)

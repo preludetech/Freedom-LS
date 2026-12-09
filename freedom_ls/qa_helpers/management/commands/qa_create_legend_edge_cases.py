@@ -63,6 +63,7 @@ from freedom_ls.qa_helpers.management.commands.qa_create_multiselect_quiz_scorin
 from freedom_ls.qa_helpers.management.commands.qa_create_report_course import (
     _lay_out_course,
 )
+from freedom_ls.qa_helpers.seed_defaults import seed_site_name_option
 
 COURSE_TITLE = "QA Legend Edge Cases"
 COURSE_SLUG = "qa-legend-edge-cases"
@@ -253,11 +254,7 @@ def _sync_questions(page: FormPage, site: Site) -> list[FormQuestion]:
 
 
 @click.command()
-@click.option(
-    "--site-name",
-    default="DemoDev",
-    help="Site name to create the data on (default: 'DemoDev').",
-)
+@seed_site_name_option(help="Site name to create the data on.")
 def command(site_name: str) -> None:
     """Seed the legend edge-case QA course and register the learner."""
     site = _get_site(site_name)

@@ -55,6 +55,7 @@ from freedom_ls.qa_helpers.management.commands.qa_create_dashboard_paging_fixtur
     _get_site,
     _register,
 )
+from freedom_ls.qa_helpers.seed_defaults import seed_site_name_argument
 
 DEFAULT_EMAIL = "qa_registrations@example.com"
 FIRST_NAME = "Registrations"
@@ -96,10 +97,10 @@ def _individual(
 
 
 @click.command()
-@click.argument("site_name", default="DemoDev")
+@seed_site_name_argument()
 @click.option("--email", default=DEFAULT_EMAIL, show_default=True)
 def command(site_name: str, email: str) -> None:
-    """Create the Registrations-panel learner on SITE_NAME (default: DemoDev)."""
+    """Create the Registrations-panel learner on SITE_NAME (default: FORCE_SITE_NAME, else DemoDev)."""
     site = _get_site(site_name)
     organisation = get_default_organisation(site)
     courses = {

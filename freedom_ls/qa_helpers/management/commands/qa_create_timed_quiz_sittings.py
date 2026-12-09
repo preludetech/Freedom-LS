@@ -58,6 +58,7 @@ from freedom_ls.qa_helpers.management.commands.qa_create_report_cohort import (
     _choose_options,
     _quiz_questions,
 )
+from freedom_ls.qa_helpers.seed_defaults import seed_site_name_option
 
 DEFAULT_COURSE_SLUG = "functionality-demo-timed-quiz"
 DEFAULT_COHORT_NAME = "Cohort 2025.03.04"
@@ -146,7 +147,7 @@ def _sit(
 
 
 @click.command()
-@click.option("--site-name", default="DemoDev", help="Site the fixture lives on.")
+@seed_site_name_option(help="Site the fixture lives on.")
 @click.option("--course-slug", default=DEFAULT_COURSE_SLUG, help="Timed-quiz course.")
 @click.option("--cohort-name", default=DEFAULT_COHORT_NAME, help="Cohort to register.")
 @click.option("--email", default=DEFAULT_EMAIL, help="Cohort member who sits the quiz.")

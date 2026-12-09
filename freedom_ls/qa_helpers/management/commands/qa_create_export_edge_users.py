@@ -34,6 +34,7 @@ from freedom_ls.accounts.factories import UserFactory
 from freedom_ls.accounts.models import User
 from freedom_ls.learner_management.factories import LearnerFactory
 from freedom_ls.organisations.utils import get_default_organisation
+from freedom_ls.qa_helpers.seed_defaults import seed_site_name_option
 
 NOBODY_EMAIL = "qa_nobody@email.com"
 UNVERIFIED_EMAIL = "unverified@example.com"
@@ -100,7 +101,7 @@ def _describe(user: User) -> str:
 
 
 @click.command()
-@click.option("--site-name", default="DemoDev", help="Site name (default: 'DemoDev')")
+@seed_site_name_option(help="Site name.")
 def command(site_name: str) -> None:
     try:
         site = Site.objects.get(name=site_name)

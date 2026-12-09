@@ -1,6 +1,6 @@
 """Create QA data for the registration-completion middleware exemption test.
 
-Sets up (idempotently) on a single site (default: DemoDev):
+Sets up (idempotently) on a single site (default: FORCE_SITE_NAME, else DemoDev):
 
 1. A ``SiteSignupPolicy`` for the site whose ``additional_registration_forms``
    requires at least one post-verification registration form. The only
@@ -32,6 +32,7 @@ from django.contrib.sites.models import Site
 from freedom_ls.accounts.factories import SiteSignupPolicyFactory, UserFactory
 from freedom_ls.accounts.models import SiteSignupPolicy, User
 from freedom_ls.accounts.registration_forms import get_incomplete_forms
+from freedom_ls.qa_helpers.seed_defaults import seed_site_name_argument
 
 LEARNER_EMAIL = "demodev_incomplete_reg@email.com"
 
@@ -110,11 +111,11 @@ def _ensure_policy_with_form(site: Site) -> SiteSignupPolicy:
 
 
 @click.command()
-@click.argument("site_name", default="DemoDev")
+@seed_site_name_argument()
 def command(site_name: str) -> None:
     """Create the incomplete-registration learner + gating policy.
 
-    SITE_NAME is the site to create data on (default: DemoDev).
+    SITE_NAME is the site to create data on (default: FORCE_SITE_NAME, else DemoDev).
     """
     try:
         site = Site.objects.get(name=site_name)

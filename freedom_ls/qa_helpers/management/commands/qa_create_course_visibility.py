@@ -1,6 +1,6 @@
 """Create QA data for the "Coming Soon & Hidden Courses" course-visibility feature.
 
-Seeds (idempotently) on a single site (default: DemoDev) the full data shape a
+Seeds (idempotently) on a single site (default: FORCE_SITE_NAME, else DemoDev) the full data shape a
 manual browser QA pass needs for course visibility:
 
 ACCOUNTS (both login-ready: verified+primary EmailAddress, password == email):
@@ -55,6 +55,7 @@ from freedom_ls.qa_helpers.management.commands.qa_create_organisation_scenarios 
     _pin_current_site,
     _site_context,
 )
+from freedom_ls.qa_helpers.seed_defaults import seed_site_name_argument
 from freedom_ls.role_based_permissions.utils import assign_object_role
 
 LEARNER_EMAIL = "demodev_visibility_learner@email.com"
@@ -170,11 +171,11 @@ def _ensure_registration(site: Site, user: User, course: Course) -> None:
 
 
 @click.command()
-@click.argument("site_name", default="DemoDev")
+@seed_site_name_argument()
 def command(site_name: str) -> None:
     """Create Course-Visibility (Coming Soon & Hidden) QA data.
 
-    SITE_NAME is the site to create data on (default: DemoDev).
+    SITE_NAME is the site to create data on (default: FORCE_SITE_NAME, else DemoDev).
     """
     try:
         site = Site.objects.get(name=site_name)

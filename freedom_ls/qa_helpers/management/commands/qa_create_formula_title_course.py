@@ -34,6 +34,7 @@ from freedom_ls.content_engine.models import (
 from freedom_ls.qa_helpers.management.commands.qa_create_clean_applicant import (
     _get_site,
 )
+from freedom_ls.qa_helpers.seed_defaults import seed_site_name_option
 
 COURSE_TITLE = '=HYPERLINK("http://example.com","QA formula course")'
 COURSE_SLUG = "qa-formula-course"
@@ -54,7 +55,7 @@ COURSE_FIELDS: dict[str, object] = {
 
 
 @click.command()
-@click.option("--site-name", default="DemoDev", help="Site name (default DemoDev).")
+@seed_site_name_option(help="Site name.")
 def command(site_name: str) -> None:
     """Create or refresh the formula-title course and its one topic."""
     site = _get_site(site_name)

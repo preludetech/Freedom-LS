@@ -1,6 +1,6 @@
 """Seed the browser-QA scenario for moderating a quiz mark.
 
-Creates, idempotently, on one site (default: DemoDev):
+Creates, idempotently, on one site (default: FORCE_SITE_NAME, else DemoDev):
 
 1. "QA Mark Moderation Course": a topic, Quiz M, then a topic that stays locked
    until Quiz M is passed. Quiz M is a QUIZ with pass mark 80 and five
@@ -92,6 +92,7 @@ from freedom_ls.qa_helpers.management.commands.qa_create_quiz_progression_block 
 from freedom_ls.qa_helpers.management.commands.qa_create_report_course import (
     _lay_out_course,
 )
+from freedom_ls.qa_helpers.seed_defaults import seed_site_name_option
 from freedom_ls.reports.screen_cache import forget_cohort
 from freedom_ls.role_based_permissions.utils import assign_object_role
 
@@ -207,11 +208,7 @@ def _get_or_create_course(site: Site) -> Course:
 
 
 @click.command()
-@click.option(
-    "--site-name",
-    default="DemoDev",
-    help="Site name to create the data on (default: 'DemoDev').",
-)
+@seed_site_name_option(help="Site name to create the data on.")
 def command(site_name: str) -> None:
     """Seed the mark-moderation browser-QA course, learners, sittings and staff."""
     site = _get_site(site_name)

@@ -1,6 +1,6 @@
 """Seed the callout/admonition QA run (misure-of-admonitions).
 
-On the named site (default DemoDev), idempotently:
+On the named site (default FORCE_SITE_NAME, else DemoDev), idempotently:
 
 1. ``content-widgets-demo-reference``: ``table_of_contents_in_development = True``.
 2. ``demodev@email.com`` as a learner of the default organisation (``demodev``):
@@ -80,6 +80,7 @@ from freedom_ls.qa_helpers.management.commands.qa_create_organisation_scenarios 
     _pin_current_site,
     _site_context,
 )
+from freedom_ls.qa_helpers.seed_defaults import seed_site_name_option
 from freedom_ls.role_based_permissions.models import ObjectRoleAssignment
 from freedom_ls.role_based_permissions.utils import assign_object_role
 
@@ -342,7 +343,7 @@ def _ensure_cohort_staff(site: Site, org: Organisation, actor: User) -> None:
 
 
 @click.command()
-@click.option("--site-name", default="DemoDev", help="Site the data belongs to.")
+@seed_site_name_option(help="Site the data belongs to.")
 def command(site_name: str) -> None:
     """Seed the admonition QA scenarios on SITE_NAME."""
     site = Site.objects.filter(name=site_name).first()

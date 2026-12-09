@@ -2,7 +2,7 @@
 content that a content save has since retired.
 
 Needs the demo content loaded (the "Functionality Demo" courses) with some of it
-already retired. Creates (idempotently) on one site (default: DemoDev):
+already retired. Creates (idempotently) on one site (default: FORCE_SITE_NAME, else DemoDev):
 
 1. Cohort "QA Retire Cohort" in organisation ``demodev``.
 2. Learners A and B (``qa.retire.a@example.com``, ``qa.retire.b@example.com``;
@@ -69,6 +69,7 @@ from freedom_ls.qa_helpers.management.commands.qa_create_multiselect_quiz_scorin
     _record_for,
     _register_cohort,
 )
+from freedom_ls.qa_helpers.seed_defaults import seed_site_name_option
 
 ORGANISATION_SLUG = "demodev"
 COHORT_NAME = "QA Retire Cohort"
@@ -272,11 +273,7 @@ def _get_or_create_cohort(site: Site) -> Cohort:
 
 
 @click.command()
-@click.option(
-    "--site-name",
-    default="DemoDev",
-    help="Site name to create the data on (default: 'DemoDev').",
-)
+@seed_site_name_option(help="Site name to create the data on.")
 def command(site_name: str) -> None:
     """Seed learners whose progress and quiz sittings point at retired content."""
     site = _get_site(site_name)

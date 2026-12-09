@@ -1,6 +1,6 @@
 """Seed the browser-QA scenario for the educator quiz attempt review page.
 
-Creates, idempotently, on one site (default: DemoDev):
+Creates, idempotently, on one site (default: FORCE_SITE_NAME, else DemoDev):
 
 1. "QA Attempt Review Course", placing in order:
 
@@ -106,6 +106,7 @@ from freedom_ls.qa_helpers.management.commands.qa_create_organisation_scenarios 
     _pin_current_site,
     _site_context,
 )
+from freedom_ls.qa_helpers.seed_defaults import seed_site_name_option
 from freedom_ls.role_based_permissions.utils import assign_object_role
 
 ADMIN_EMAIL = "demodev@email.com"
@@ -726,11 +727,7 @@ def _seed_l1(
 
 
 @click.command()
-@click.option(
-    "--site-name",
-    default="DemoDev",
-    help="Site name to create the data on (default: 'DemoDev').",
-)
+@seed_site_name_option(help="Site name to create the data on.")
 def command(site_name: str) -> None:
     """Seed the attempt-review browser-QA course, quizzes, learners and sittings."""
     site = _get_site(site_name)

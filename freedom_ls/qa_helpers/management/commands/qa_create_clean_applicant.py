@@ -55,6 +55,7 @@ from freedom_ls.learner_management.models import (
 from freedom_ls.learner_progress.models import CourseProgress
 from freedom_ls.organisations.models import Organisation
 from freedom_ls.organisations.utils import get_default_organisation
+from freedom_ls.qa_helpers.seed_defaults import seed_site_name_option
 
 
 def _get_site(site_name: str) -> Site:
@@ -242,11 +243,7 @@ def _describe(user: User) -> str:
     multiple=True,
     help="Register the applicant for this course (repeatable). Default: none.",
 )
-@click.option(
-    "--site-name",
-    default="DemoDev",
-    help="Site name the account and courses live on (default: 'DemoDev').",
-)
+@seed_site_name_option(help="Site name the account and courses live on.")
 def command(email: str, register_course_slugs: tuple[str, ...], site_name: str) -> None:
     """Create or reset one clean, verified, application-free QA applicant."""
     site = _get_site(site_name)

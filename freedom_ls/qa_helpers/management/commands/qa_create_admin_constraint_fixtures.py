@@ -34,6 +34,7 @@ from freedom_ls.accounts.models import User
 from freedom_ls.content_engine.models import Course
 from freedom_ls.course_interest.factories import CourseInterestFactory
 from freedom_ls.course_interest.models import CourseInterest
+from freedom_ls.qa_helpers.seed_defaults import seed_site_name_argument
 from freedom_ls.webhooks.factories import WebhookEndpointFactory, WebhookSecretFactory
 from freedom_ls.webhooks.models import WebhookEndpoint, WebhookSecret
 
@@ -105,7 +106,7 @@ def _ensure_endpoint(site: Site, url: str, **fields: object) -> WebhookEndpoint:
 
 
 @click.command()
-@click.argument("site_name", default="DemoDev")
+@seed_site_name_argument()
 def command(site_name: str) -> None:
     try:
         site = Site.objects.get(name=site_name)

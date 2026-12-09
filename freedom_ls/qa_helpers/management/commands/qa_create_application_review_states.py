@@ -1,6 +1,6 @@
 """Seed applications in every review state for the application-review QA walkthrough.
 
-Idempotently writes, on one site (default: DemoDev):
+Idempotently writes, on one site (default: FORCE_SITE_NAME, else DemoDev):
 
 * Seven published, application-gated QA courses:
   F1-F5 and G each name the shared three-page "QA review states form";
@@ -82,6 +82,7 @@ from freedom_ls.qa_helpers.management.commands.qa_create_application_review_acco
     _ensure_verified_email,
     _purge_course_data,
 )
+from freedom_ls.qa_helpers.seed_defaults import seed_site_name_option
 
 APPLICANT_A_EMAIL = "qa_review_applicant_a@email.com"
 APPLICANT_B_EMAIL = "qa_review_applicant_b@email.com"
@@ -355,7 +356,7 @@ def _reject_one(pk: str, message: str, reviewer: User) -> None:
 
 
 @click.command()
-@click.option("--site-name", default="DemoDev", show_default=True)
+@seed_site_name_option()
 @click.option("--reject-pk", default=None, help="Only reject this application.")
 @click.option("--message", default=None, help="Rejection message for --reject-pk.")
 def command(site_name: str, reject_pk: str | None, message: str | None) -> None:

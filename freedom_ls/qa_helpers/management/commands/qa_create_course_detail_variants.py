@@ -1,6 +1,6 @@
 """Create QA data for the "Override course access & details page" feature.
 
-Seeds (idempotently, on a single site — default: DemoDev) the course-detail-page
+Seeds (idempotently, on a single site — default: FORCE_SITE_NAME, else DemoDev) the course-detail-page
 variants that exercise the ``table_of_contents_in_development`` flag, the
 "This course includes" assessments panel, and the visibility lifecycle states.
 
@@ -49,6 +49,7 @@ from freedom_ls.content_engine.models import (
 )
 from freedom_ls.form_engine.factories import FormFactory, FormPageFactory
 from freedom_ls.form_engine.models import Form
+from freedom_ls.qa_helpers.seed_defaults import seed_site_name_argument
 
 TOC_NO_ASSESSMENT_SLUG = "qa-toc-in-development"
 TOC_WITH_ASSESSMENT_SLUG = "qa-toc-in-development-with-assessment"
@@ -166,11 +167,11 @@ def _count_lessons_and_forms(site: Site, slug: str) -> tuple[int, int]:
 
 
 @click.command()
-@click.argument("site_name", default="DemoDev")
+@seed_site_name_argument()
 def command(site_name: str) -> None:
     """Create course-detail-page variant QA data.
 
-    SITE_NAME is the site to create data on (default: DemoDev).
+    SITE_NAME is the site to create data on (default: FORCE_SITE_NAME, else DemoDev).
     """
     try:
         site = Site.objects.get(name=site_name)

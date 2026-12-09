@@ -36,6 +36,7 @@ from freedom_ls.content_engine.models import (
 from freedom_ls.learner_management.factories import LearnerCourseRegistrationFactory
 from freedom_ls.learner_management.models import LearnerCourseRegistration
 from freedom_ls.organisations.utils import get_default_organisation
+from freedom_ls.qa_helpers.seed_defaults import seed_site_name_option
 
 # (email, first_name, last_name, expected_initials_note)
 USER_SPECS: list[tuple[str, str, str, str]] = [
@@ -189,11 +190,7 @@ def _ensure_long_topic(course: Course, site: Site) -> tuple[Topic, int]:
 
 
 @click.command()
-@click.option(
-    "--site-name",
-    default="DemoDev",
-    help="Site name (default: 'DemoDev')",
-)
+@seed_site_name_option(help="Site name.")
 def command(site_name: str) -> None:
     try:
         site = Site.objects.get(name=site_name)

@@ -1,6 +1,6 @@
 """Create a second application-gated course with its own form, for export QA.
 
-Creates (idempotently) on a single site (default: DemoDev):
+Creates (idempotently) on a single site (default: FORCE_SITE_NAME, else DemoDev):
 
 1. A gated course "QA Second Course" whose access_config names an application
    form and whose `application_form` FK points at it (the way the content
@@ -43,6 +43,7 @@ from freedom_ls.form_engine.models import (
     FormStrategy,
     QuestionAnswer,
 )
+from freedom_ls.qa_helpers.seed_defaults import seed_site_name_argument
 
 APPLICANT_EMAIL = "qa_applicant@email.com"
 COURSE_TITLE = "QA Second Course"
@@ -185,11 +186,11 @@ def _get_or_create_application(
 
 
 @click.command()
-@click.argument("site_name", default="DemoDev")
+@seed_site_name_argument()
 def command(site_name: str) -> None:
     """Create the second gated course, its form and a submitted application.
 
-    SITE_NAME is the site to create data on (default: DemoDev).
+    SITE_NAME is the site to create data on (default: FORCE_SITE_NAME, else DemoDev).
     """
     try:
         site = Site.objects.get(name=site_name)

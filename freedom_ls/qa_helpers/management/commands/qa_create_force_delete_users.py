@@ -103,8 +103,8 @@ from freedom_ls.qa_helpers.management.commands.qa_create_standalone_form_sitting
     _get_form,
     _sit_standalone,
 )
+from freedom_ls.qa_helpers.seed_defaults import default_seed_site_name
 
-SITE_NAME = "DemoDev"
 TWO_ORG_EMAILS = ("qa_fd_two_orgs@email.com", "qa_fd_two_orgs_b@email.com")
 APPLICANT_EMAIL = "qa_fd_applicant@email.com"
 SUPER_EMAIL = "qa_fd_super@email.com"
@@ -389,8 +389,8 @@ def _learner_lines(user: User) -> list[str]:
 
 @click.command()
 def command() -> None:
-    """Create or top up the force-delete QA users on DemoDev."""
-    site = _get_site(SITE_NAME)
+    """Create or top up the force-delete QA users on the default seed site."""
+    site = _get_site(default_seed_site_name())
     home = _get_organisation(site, HOME_ORG_SLUG)
     second = _get_organisation(site, SECOND_ORG_SLUG)
     two_org_course = _get_course(site, TWO_ORG_COURSE_SLUG, [home, second])

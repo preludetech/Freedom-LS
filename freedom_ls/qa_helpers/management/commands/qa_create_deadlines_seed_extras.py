@@ -61,6 +61,7 @@ from freedom_ls.qa_helpers.management.commands.qa_create_deadlines_seed import (
     _get_site,
     _item_titled,
 )
+from freedom_ls.qa_helpers.seed_defaults import seed_site_name_option
 from freedom_ls.site_aware_models.time_zones import site_time_zone
 
 TODAY_ITEM_TITLE = "What to Expect"
@@ -185,7 +186,7 @@ def _strip_layer_configs(site: Site, courses: list[Course]) -> None:
 
 
 @click.command()
-@click.option("--site-name", default="DemoDev", help="Site the data belongs to.")
+@seed_site_name_option(help="Site the data belongs to.")
 def command(site_name: str) -> None:
     """Add the today item, the long-title course and strip layer configs on SITE_NAME."""
     site = _get_site(site_name)

@@ -42,6 +42,7 @@ from freedom_ls.qa_helpers.management.commands.qa_create_organisation_scenarios 
 from freedom_ls.qa_helpers.management.commands.qa_create_single_org_educator import (
     _ensure_consents,
 )
+from freedom_ls.qa_helpers.seed_defaults import seed_site_name_option
 from freedom_ls.role_based_permissions.utils import assign_object_role
 
 HARBOUR_SLUG = "harbour-college"
@@ -89,7 +90,7 @@ def _educator(site: Site, email: str, org: Organisation) -> User:
 
 
 @click.command()
-@click.option("--site-name", default="DemoDev", show_default=True)
+@seed_site_name_option()
 def command(site_name: str) -> None:
     site = Site.objects.get(name=site_name)
     harbour = _organisation(site, HARBOUR_SLUG)

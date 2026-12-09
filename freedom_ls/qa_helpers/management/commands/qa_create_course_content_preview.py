@@ -4,7 +4,7 @@ Delete-and-recreate by slug, so it can be re-run: every course below, its
 parts, topics, forms, uploaded files, registrations and progress rows are
 removed first, then rebuilt. Users, organisations and cohorts are reused.
 
-Builds on the site (default DemoDev):
+Builds on the site (default FORCE_SITE_NAME, else DemoDev):
 
 - "QA Preview Course" (published, priced, category, difficulty, duration,
   time limit, two learning outcomes, About markdown) with the outline
@@ -104,6 +104,7 @@ from freedom_ls.qa_helpers.management.commands.qa_create_organisation_scenarios 
 from freedom_ls.qa_helpers.management.commands.qa_create_single_org_educator import (
     _ensure_consents,
 )
+from freedom_ls.qa_helpers.seed_defaults import seed_site_name_option
 
 PASSWORD = "testpass123"  # noqa: S105  # pragma: allowlist secret  # dev-only QA credential
 DEMODEV_ORG_SLUG = "demodev"
@@ -608,7 +609,7 @@ def _rich_fields(category: CourseCategory) -> dict[str, object]:
 
 
 @click.command()
-@click.option("--site-name", default="DemoDev", show_default=True)
+@seed_site_name_option()
 def command(site_name: str) -> None:
     """Seed the course content preview QA scenario."""
     site = Site.objects.get(name=site_name)

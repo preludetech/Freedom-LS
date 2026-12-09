@@ -38,6 +38,7 @@ from freedom_ls.qa_helpers.management.commands.qa_create_organisation_scenarios 
     _pin_current_site,
     _site_context,
 )
+from freedom_ls.qa_helpers.seed_defaults import seed_site_name_option
 
 
 def _get_site(site_name: str) -> Site:
@@ -82,7 +83,7 @@ def _report(learner: Learner, cohort: Cohort) -> None:
     show_default=True,
     help="Slug of the organisation the learner and cohort belong to.",
 )
-@click.option("--site-name", default="DemoDev", show_default=True)
+@seed_site_name_option()
 def command(
     action: str,
     learner_email: str,

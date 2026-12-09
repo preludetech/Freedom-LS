@@ -112,6 +112,7 @@ from freedom_ls.learner_progress.models import (
 )
 from freedom_ls.organisations.factories import OrganisationFactory
 from freedom_ls.organisations.models import Organisation
+from freedom_ls.qa_helpers.seed_defaults import seed_site_name_option
 from freedom_ls.site_aware_models.factories import SiteTimeZoneConfigFactory
 from freedom_ls.site_aware_models.models import SiteTimeZoneConfig
 
@@ -565,7 +566,7 @@ def _seed_pause_and_extension_states(
 
 
 @click.command()
-@click.option("--site-name", default="DemoDev", help="Site the data belongs to.")
+@seed_site_name_option(help="Site the data belongs to.")
 def command(site_name: str) -> None:
     """Seed the deadlines QA run on SITE_NAME."""
     site = _get_site(site_name)

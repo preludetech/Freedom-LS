@@ -32,6 +32,7 @@ from freedom_ls.accounts.models import User
 from freedom_ls.mail.factories import OutboundEmailFactory
 from freedom_ls.mail.models import OutboundEmail
 from freedom_ls.mail.serialisation import SerialisedMessage, serialise_message
+from freedom_ls.qa_helpers.seed_defaults import seed_site_name_option
 
 BODY_MARKER = "QA-SECRET-BODY-TOKEN"
 SUBJECT_PREFIX = "QA Row "
@@ -182,7 +183,7 @@ def _ensure_login_user(site: Site, email: str, *, superuser: bool) -> User:
 
 
 @click.command()
-@click.option("--site-name", default="DemoDev", help="Site the users belong to.")
+@seed_site_name_option(help="Site the users belong to.")
 def command(site_name: str) -> None:
     site = Site.objects.get(name=site_name)
     click.secho("Removing earlier QA OutboundEmail rows", fg="yellow")

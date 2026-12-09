@@ -36,6 +36,7 @@ from django.contrib.sites.models import Site
 from django.core.files import File
 
 from freedom_ls.organisations.utils import ensure_organisation
+from freedom_ls.qa_helpers.seed_defaults import seed_site_name_argument
 
 _FIXTURES = Path(__file__).resolve().parent.parent.parent / "fixtures"
 
@@ -64,9 +65,9 @@ WIDE_LOGO_PATH = _FIXTURES / "fc-light-bg.png"
 
 
 @click.command()
-@click.argument("site_name", default="DemoDev")
+@seed_site_name_argument()
 def command(site_name: str) -> None:
-    """Seed six QA Organisations on SITE_NAME (default: DemoDev)."""
+    """Seed six QA Organisations on SITE_NAME (default: FORCE_SITE_NAME, else DemoDev)."""
     try:
         site = Site.objects.get(name=site_name)
     except Site.DoesNotExist as e:

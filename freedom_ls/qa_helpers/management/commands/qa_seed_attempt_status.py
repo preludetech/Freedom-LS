@@ -2,7 +2,7 @@
 Attempts cell, the No attempts left at-risk flag and the attempt review page's
 current standing.
 
-Creates on one site (default: DemoDev), in the site's default organisation:
+Creates on one site (default: FORCE_SITE_NAME, else DemoDev), in the site's default organisation:
 
 1. Course "Attempt status QA", placing six quizzes in order, each with a pass
    mark of 50%:
@@ -117,6 +117,7 @@ from freedom_ls.qa_helpers.management.commands.qa_create_organisation_scenarios 
     _pin_current_site,
     _site_context,
 )
+from freedom_ls.qa_helpers.seed_defaults import seed_site_name_option
 from freedom_ls.role_based_permissions.utils import assign_object_role
 from freedom_ls.site_aware_models.time_zones import site_time_zone
 
@@ -446,11 +447,7 @@ def sit(
 
 
 @click.command()
-@click.option(
-    "--site-name",
-    default="DemoDev",
-    help="Site name to create the data on (default: 'DemoDev').",
-)
+@seed_site_name_option(help="Site name to create the data on.")
 def command(site_name: str) -> None:
     """Seed the attempt status QA courses, cohort, learners and sittings."""
     site = _get_site(site_name)

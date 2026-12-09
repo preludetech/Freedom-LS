@@ -68,6 +68,7 @@ from freedom_ls.qa_helpers.management.commands.qa_create_report_cohort import (
 from freedom_ls.qa_helpers.management.commands.qa_create_report_course import (
     build_report_course,
 )
+from freedom_ls.qa_helpers.seed_defaults import seed_site_name_option
 from freedom_ls.role_based_permissions.utils import assign_object_role
 
 SUPERUSER_EMAIL = "demodev@email.com"
@@ -144,7 +145,7 @@ def _quiet_organisation(site: Site) -> Organisation:
 
 
 @click.command()
-@click.option("--site-name", default="DemoDev", help="Site name (default: DemoDev)")
+@seed_site_name_option(help="Site name.")
 def command(site_name: str) -> None:
     """Top up the educator QA seeds for the docs-and-polish pass."""
     site = Site.objects.get(name=site_name)

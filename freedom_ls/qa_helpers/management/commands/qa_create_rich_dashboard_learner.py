@@ -41,6 +41,7 @@ from freedom_ls.learner_progress.queries import (
 from freedom_ls.learner_progress.utils import calculate_course_progress_percentage
 from freedom_ls.organisations.utils import get_default_organisation
 from freedom_ls.qa_helpers.answers import pin_to_latest_versions
+from freedom_ls.qa_helpers.seed_defaults import seed_site_name_argument
 
 LEARNER_EMAIL = "demodev_s1@email.com"
 
@@ -232,11 +233,11 @@ def _set_course_progress(
 
 
 @click.command()
-@click.argument("site_name", default="DemoDev")
+@seed_site_name_argument()
 def command(site_name: str) -> None:
     """Seed a login-ready learner with a fully populated dashboard.
 
-    SITE_NAME is the site to create data on (default: DemoDev).
+    SITE_NAME is the site to create data on (default: FORCE_SITE_NAME, else DemoDev).
     """
     try:
         site = Site.objects.get(name=site_name)

@@ -106,6 +106,7 @@ from freedom_ls.qa_helpers.management.commands.qa_create_organisation_scenarios 
 from freedom_ls.qa_helpers.management.commands.qa_create_report_cohort import (
     build_report_cohort,
 )
+from freedom_ls.qa_helpers.seed_defaults import seed_site_name_option
 from freedom_ls.role_based_permissions.models import ObjectRoleAssignment
 
 SUPERUSER_EMAIL = "demodev@email.com"
@@ -421,7 +422,7 @@ def _report(
 
 
 @click.command()
-@click.option("--site-name", default="DemoDev", show_default=True)
+@seed_site_name_option()
 @click.option("--organisation-slug", default="demodev", show_default=True)
 def command(site_name: str, organisation_slug: str) -> None:
     """Seed the question access QA scenario."""

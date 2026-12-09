@@ -37,6 +37,7 @@ from freedom_ls.accounts.models import User
 from freedom_ls.content_engine.models import Course, Topic
 from freedom_ls.form_engine.models import Form, FormProgress
 from freedom_ls.learner_progress.models import CourseProgress, TopicProgress
+from freedom_ls.qa_helpers.seed_defaults import seed_site_name_option
 
 
 def _get_site(site_name: str) -> Site:
@@ -91,11 +92,7 @@ def _course_items(courses: list[Course]) -> tuple[list[Form], list[Topic]]:
     default=False,
     help="Also delete topic progress (default: form attempts only).",
 )
-@click.option(
-    "--site-name",
-    default="DemoDev",
-    help="Site name the learner and courses live on (default: 'DemoDev').",
-)
+@seed_site_name_option(help="Site name the learner and courses live on.")
 def command(
     learner: str,
     course_slugs: tuple[str, ...],

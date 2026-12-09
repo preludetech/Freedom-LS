@@ -48,6 +48,7 @@ from freedom_ls.qa_helpers.management.commands.qa_create_organisations import (
     LOGO_LIGHT_PATH,
     LOGO_PATH,
 )
+from freedom_ls.qa_helpers.seed_defaults import seed_site_name_argument
 
 # Exactly 45 characters.
 MEDIUM_NAME = "Riverbend Institute of Applied Technology Ltd"
@@ -101,9 +102,9 @@ def describe_logo_location(organisation: Organisation) -> tuple[str, bool]:
 
 
 @click.command()
-@click.argument("site_name", default="DemoDev")
+@seed_site_name_argument()
 def command(site_name: str) -> None:
-    """Seed the report-branding QA Organisations on SITE_NAME (default: DemoDev)."""
+    """Seed the report-branding QA Organisations on SITE_NAME (default: FORCE_SITE_NAME, else DemoDev)."""
     try:
         site = Site.objects.get(name=site_name)
     except Site.DoesNotExist as e:

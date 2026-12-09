@@ -7,7 +7,7 @@ including a learner registered through two organisations, one with a Learner
 row but no enrolment at all, and a deactivated learner whose enrolment records are
 preserved while their access is switched off.
 
-Everything is created on ONE site (default: DemoDev — the site
+Everything is created on ONE site (default: FORCE_SITE_NAME, else DemoDev; the site
 ``FORCE_SITE_NAME`` pins the dev server to, whatever port it listens on).
 
 Notable behaviours:
@@ -69,6 +69,7 @@ from freedom_ls.learner_management.models import (
 from freedom_ls.learner_management.utils import ensure_learner
 from freedom_ls.organisations.factories import OrganisationFactory
 from freedom_ls.organisations.models import Organisation
+from freedom_ls.qa_helpers.seed_defaults import seed_site_name_option
 from freedom_ls.role_based_permissions.models import ObjectRoleAssignment
 from freedom_ls.role_based_permissions.utils import assign_object_role
 from freedom_ls.site_aware_models.models import _thread_locals
@@ -487,7 +488,7 @@ def _seed(site: Site) -> None:
 
 
 @click.command()
-@click.option("--site-name", default="DemoDev", help="Site to seed (default: DemoDev).")
+@seed_site_name_option()
 def command(site_name: str) -> None:
     """Seed organisations, cohorts and personas for the Organisations QA pass."""
     try:

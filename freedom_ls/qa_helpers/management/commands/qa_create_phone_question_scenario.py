@@ -62,6 +62,7 @@ from freedom_ls.qa_helpers.management.commands.qa_create_form_question_types imp
     _get_site,
     _register,
 )
+from freedom_ls.qa_helpers.seed_defaults import seed_site_name_option
 
 COURSE_TITLE = "QA Phone Course"
 COURSE_SLUG = "qa-phone-course"
@@ -229,7 +230,7 @@ def _seed_legacy_sitting(
     default="qa-legacy@email.com",
     help="Learner holding the legacy phone answer (default qa-legacy@email.com).",
 )
-@click.option("--site-name", default="DemoDev", help="Site name (default DemoDev).")
+@seed_site_name_option(help="Site name.")
 def command(legacy_email: str, site_name: str) -> None:
     """Seed the QA Phone Course and a legacy (pre-E.164) phone answer."""
     site = _get_site(site_name)

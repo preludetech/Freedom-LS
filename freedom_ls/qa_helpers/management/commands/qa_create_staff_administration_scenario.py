@@ -51,6 +51,7 @@ from freedom_ls.qa_helpers.management.commands.qa_create_organisation_scenarios 
     _pin_current_site,
     _site_context,
 )
+from freedom_ls.qa_helpers.seed_defaults import seed_site_name_option
 from freedom_ls.role_based_permissions.models import ObjectRoleAssignment
 from freedom_ls.role_based_permissions.utils import (
     assign_object_role,
@@ -274,7 +275,7 @@ def _seed(site: Site, away_site: Site) -> None:
 
 
 @click.command()
-@click.option("--site-name", default="DemoDev", help="Site to seed (default: DemoDev).")
+@seed_site_name_option()
 @click.option(
     "--away-site-name",
     default=AWAY_SITE_NAME,

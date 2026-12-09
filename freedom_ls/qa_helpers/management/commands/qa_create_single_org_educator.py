@@ -41,6 +41,7 @@ from freedom_ls.qa_helpers.management.commands.qa_create_organisation_scenarios 
     _pin_current_site,
     _site_context,
 )
+from freedom_ls.qa_helpers.seed_defaults import seed_site_name_option
 from freedom_ls.role_based_permissions.models import (
     ObjectRoleAssignment,
     SiteRoleAssignment,
@@ -154,7 +155,7 @@ def _drop_other_grants(
 
 
 @click.command()
-@click.option("--site", "site_name", default="DemoDev", show_default=True)
+@seed_site_name_option("--site", "site_name")
 @click.option("--organisation-slug", default="demodev", show_default=True)
 @click.option(
     "--email", default="qa.single.org.educator@example.com", show_default=True

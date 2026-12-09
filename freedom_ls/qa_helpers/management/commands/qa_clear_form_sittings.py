@@ -44,6 +44,7 @@ from freedom_ls.course_applications.models import CourseApplication
 from freedom_ls.form_engine.models import Form, FormProgress
 from freedom_ls.learner_interface.utils import get_course_index
 from freedom_ls.learner_progress.models import CourseFormAttempt
+from freedom_ls.qa_helpers.seed_defaults import seed_site_name_option
 
 
 def _get_site(site_name: str) -> Site:
@@ -121,11 +122,7 @@ def _target_attempts(
     multiple=True,
     help="FormProgress pk(s) to leave alone regardless of scope (repeatable).",
 )
-@click.option(
-    "--site-name",
-    default="DemoDev",
-    help="Site name the learner and courses live on (default: 'DemoDev').",
-)
+@seed_site_name_option(help="Site name the learner and courses live on.")
 @click.option(
     "--dry-run",
     is_flag=True,

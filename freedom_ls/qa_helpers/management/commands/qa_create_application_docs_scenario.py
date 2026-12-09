@@ -1,6 +1,6 @@
 """Create QA data for course-applications product-documentation screenshots.
 
-Creates (idempotently) on a single site (default: DemoDev) a presentable
+Creates (idempotently) on a single site (default: FORCE_SITE_NAME, else DemoDev) a presentable
 scenario for documenting the new course-applications feature:
 
 1. A premium-looking APPLICATION-GATED course
@@ -52,6 +52,7 @@ from freedom_ls.learner_progress.factories import TopicProgressFactory
 from freedom_ls.learner_progress.models import CourseProgress, TopicProgress
 from freedom_ls.learner_progress.utils import ensure_course_progress_record
 from freedom_ls.organisations.utils import get_default_organisation
+from freedom_ls.qa_helpers.seed_defaults import seed_site_name_argument
 
 LEARNER_EMAIL = "demodev_applicant@email.com"
 
@@ -293,11 +294,11 @@ def _enroll_in_progress(
 
 
 @click.command()
-@click.argument("site_name", default="DemoDev")
+@seed_site_name_argument()
 def command(site_name: str) -> None:
     """Create course-applications documentation-screenshot QA data.
 
-    SITE_NAME is the site to create data on (default: DemoDev).
+    SITE_NAME is the site to create data on (default: FORCE_SITE_NAME, else DemoDev).
     """
     try:
         site = Site.objects.get(name=site_name)

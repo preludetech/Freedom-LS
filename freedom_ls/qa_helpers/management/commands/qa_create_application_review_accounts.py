@@ -49,6 +49,7 @@ from freedom_ls.learner_management.models import (
 )
 from freedom_ls.learner_progress.models import CourseProgress
 from freedom_ls.organisations.utils import get_default_organisation
+from freedom_ls.qa_helpers.seed_defaults import seed_site_name_option
 
 APPLICANT_EMAIL = "qa_applicant@email.com"
 BYSTANDER_EMAIL = "qa_bystander@email.com"
@@ -195,7 +196,7 @@ def _describe(user: User) -> str:
 
 
 @click.command()
-@click.option("--site-name", default="DemoDev", help="Site name (default: 'DemoDev')")
+@seed_site_name_option(help="Site name.")
 def command(site_name: str) -> None:
     try:
         site = Site.objects.get(name=site_name)

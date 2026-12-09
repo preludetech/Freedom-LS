@@ -52,6 +52,7 @@ from freedom_ls.form_engine.models import (
 from freedom_ls.learner_management.factories import LearnerCourseRegistrationFactory
 from freedom_ls.learner_management.models import LearnerCourseRegistration
 from freedom_ls.organisations.utils import get_default_organisation
+from freedom_ls.qa_helpers.seed_defaults import seed_site_name_option
 
 LEARNER_EMAIL = "qa.branch@email.com"
 COURSE_TITLE = "Branching survey course"
@@ -248,11 +249,7 @@ def _register(learner: User, course: Course, site: Site) -> None:
 
 
 @click.command()
-@click.option(
-    "--site-name",
-    default="DemoDev",
-    help="Site name to create the data on (default: 'DemoDev').",
-)
+@seed_site_name_option(help="Site name to create the data on.")
 def command(site_name: str) -> None:
     """Seed the branching survey course, form and its QA learner."""
     site = _get_site(site_name)

@@ -1,6 +1,6 @@
 """Create QA data for the course-prices feature on DemoDev.
 
-Idempotent. Creates (or resets) on a single site (default: DemoDev):
+Idempotent. Creates (or resets) on a single site (default: FORCE_SITE_NAME, else DemoDev):
 
 - Superuser ``demodev@email.com``.
 - Learner A ``qa.learner.a@email.com``: no course registrations.
@@ -46,6 +46,7 @@ from freedom_ls.content_engine.models import (
 from freedom_ls.learner_management.factories import LearnerCourseRegistrationFactory
 from freedom_ls.learner_management.models import LearnerCourseRegistration
 from freedom_ls.organisations.utils import get_default_organisation
+from freedom_ls.qa_helpers.seed_defaults import seed_site_name_option
 
 SUPERUSER_EMAIL = "demodev@email.com"
 LEARNER_A_EMAIL = "qa.learner.a@email.com"
@@ -173,7 +174,7 @@ def _ensure_course(
 
 
 @click.command()
-@click.option("--site-name", default="DemoDev", help="Site to create data on.")
+@seed_site_name_option(help="Site to create data on.")
 def command(site_name: str) -> None:
     site = Site.objects.get(name=site_name)
     organisation = get_default_organisation(site)

@@ -1,6 +1,6 @@
 """Seed the dashboard's "Your applications" panel for a visual check.
 
-Idempotently writes, on one site (default: DemoDev):
+Idempotently writes, on one site (default: FORCE_SITE_NAME, else DemoDev):
 
 * ``demodev@email.com`` (must already exist -- ``create_demo_data``; its password
   is left alone) holds exactly seven applications on seven QA gated courses,
@@ -57,6 +57,7 @@ from freedom_ls.learner_management.models import LearnerCourseRegistration
 from freedom_ls.learner_management.utils import ensure_learner
 from freedom_ls.learner_progress.utils import ensure_course_progress_record
 from freedom_ls.organisations.utils import get_default_organisation
+from freedom_ls.qa_helpers.seed_defaults import seed_site_name_option
 
 DEMODEV_EMAIL = "demodev@email.com"
 ONE_APP_EMAIL = "qa-one-app@example.com"
@@ -288,7 +289,7 @@ def _register_free_course(site: Site, user: User, course: Course) -> None:
 
 
 @click.command()
-@click.option("--site-name", default="DemoDev", show_default=True)
+@seed_site_name_option()
 def command(site_name: str) -> None:
     """Seed demodev (7 applications), qa-one-app (1 draft) and qa-no-apps (none)."""
     site = _get_site(site_name)

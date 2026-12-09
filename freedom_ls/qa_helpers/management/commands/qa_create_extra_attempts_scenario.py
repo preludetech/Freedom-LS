@@ -1,6 +1,6 @@
 """Seed the browser-QA scenario for giving learners extra quiz attempts.
 
-Creates on one site (default: DemoDev), in the site's default organisation:
+Creates on one site (default: FORCE_SITE_NAME, else DemoDev), in the site's default organisation:
 
 1. Course "Extra attempts QA course" with four quizzes, each with a pass mark
    of 80%:
@@ -102,6 +102,7 @@ from freedom_ls.qa_helpers.management.commands.qa_seed_attempt_status import (
     report_delete,
     sit,
 )
+from freedom_ls.qa_helpers.seed_defaults import seed_site_name_option
 from freedom_ls.role_based_permissions.utils import assign_object_role
 
 PASS_MARK = 80
@@ -260,11 +261,7 @@ def _create_course(site: Site) -> tuple[Course, dict[str, Form]]:
 
 
 @click.command()
-@click.option(
-    "--site-name",
-    default="DemoDev",
-    help="Site name to create the data on (default: 'DemoDev').",
-)
+@seed_site_name_option(help="Site name to create the data on.")
 def command(site_name: str) -> None:
     """Seed the extra attempts QA course, cohort, learners and sittings."""
     site = _get_site(site_name)

@@ -48,6 +48,7 @@ from freedom_ls.learner_progress.models import (
 )
 from freedom_ls.learner_progress.queries import course_progress_for
 from freedom_ls.learner_progress.signals import recalculate_progress_percentage
+from freedom_ls.qa_helpers.seed_defaults import seed_site_name_option
 
 COMPLETE = "complete"
 UNDO = "undo"
@@ -185,7 +186,7 @@ def _undo(record: CourseProgress, item: ContentCollectionItem) -> None:
     help="After completing, stamp the course completed_time if nothing is outstanding "
     "(as the finish page does, without its webhook).",
 )
-@click.option("--site-name", default="DemoDev", help="Site the course lives on.")
+@seed_site_name_option(help="Site the course lives on.")
 def command(
     email: str,
     course_slug: str,

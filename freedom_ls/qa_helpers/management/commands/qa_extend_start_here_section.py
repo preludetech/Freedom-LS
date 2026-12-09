@@ -47,6 +47,7 @@ from freedom_ls.qa_helpers.management.commands.qa_create_dashboard_paging_fixtur
     _get_category,
     _get_site,
 )
+from freedom_ls.qa_helpers.seed_defaults import seed_site_name_argument
 
 DEFAULT_LETTERS = "E,F,G"
 
@@ -74,7 +75,7 @@ def _describe(course: Course) -> str:
 
 
 @click.command()
-@click.argument("site_name", default="DemoDev")
+@seed_site_name_argument()
 @click.option(
     "--category-slug",
     default="start-here",
@@ -90,7 +91,7 @@ def _describe(course: Course) -> str:
 def command(site_name: str, category_slug: str, letters: str) -> None:
     """Top a dashboard category up with Pagination filler courses.
 
-    SITE_NAME is the site to create data on (default: DemoDev).
+    SITE_NAME is the site to create data on (default: FORCE_SITE_NAME, else DemoDev).
     """
     site: Site = _get_site(site_name)
     if category_slug != "start-here":

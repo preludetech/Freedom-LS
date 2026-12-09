@@ -20,6 +20,7 @@ from django.contrib.sites.models import Site
 from freedom_ls.content_engine.models import Course
 from freedom_ls.deadlines.factories import CourseDeadlineConfigFactory
 from freedom_ls.deadlines.models import CourseDeadlineConfig, DeadlineSwitch
+from freedom_ls.qa_helpers.seed_defaults import seed_site_name_option
 
 SWITCH = click.Choice(DeadlineSwitch.values)
 
@@ -48,7 +49,7 @@ def _describe(config: CourseDeadlineConfig) -> str:
 @click.option("--mark-overdue", type=SWITCH, default=DeadlineSwitch.OFF.value)
 @click.option("--close-items", type=SWITCH, default=DeadlineSwitch.INHERIT.value)
 @click.option("--end-course-access", type=SWITCH, default=DeadlineSwitch.INHERIT.value)
-@click.option("--site-name", default="DemoDev", help="Site the course lives on.")
+@seed_site_name_option(help="Site the course lives on.")
 def command(
     course_slug: str,
     action: str,

@@ -1,6 +1,6 @@
 """Seed the browser-QA scenario for immutable question versions pinned per sitting.
 
-Creates, on one site (default: DemoDev):
+Creates, on one site (default: FORCE_SITE_NAME, else DemoDev):
 
 1. "QA Versioned Course", placing in order:
 
@@ -93,6 +93,7 @@ from freedom_ls.qa_helpers.management.commands.qa_create_organisation_scenarios 
     _pin_current_site,
     _site_context,
 )
+from freedom_ls.qa_helpers.seed_defaults import seed_site_name_option
 
 FILE_PATH_ROOT = "qa/question_versions"
 LEARNER_EMAIL = "versions-learner@email.com"
@@ -456,11 +457,7 @@ def _report(
 
 
 @click.command()
-@click.option(
-    "--site-name",
-    default="DemoDev",
-    help="Site name to create the data on (default: 'DemoDev').",
-)
+@seed_site_name_option(help="Site name to create the data on.")
 def command(site_name: str) -> None:
     """Seed the question-versions browser-QA scenario."""
     site = _get_site(site_name)

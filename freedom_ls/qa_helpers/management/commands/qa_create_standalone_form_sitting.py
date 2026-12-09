@@ -47,8 +47,8 @@ from freedom_ls.form_engine.models import (
     QuestionAnswer,
 )
 from freedom_ls.learner_progress.models import CourseFormAttempt
+from freedom_ls.qa_helpers.seed_defaults import seed_site_name_option
 
-DEFAULT_SITE_NAME = "DemoDev"
 DEFAULT_EMAIL = "qa-standalone-form@example.com"
 DEFAULT_FORM_SLUG = "qa-form-first-form"
 
@@ -156,11 +156,7 @@ def _sit_standalone(user: User, form: Form, site: Site) -> FormProgress:
 
 
 @click.command()
-@click.option(
-    "--site-name",
-    default=DEFAULT_SITE_NAME,
-    help=f"Site to create the sitting on (default: '{DEFAULT_SITE_NAME}').",
-)
+@seed_site_name_option(help="Site to create the sitting on.")
 @click.option(
     "--email",
     default=DEFAULT_EMAIL,

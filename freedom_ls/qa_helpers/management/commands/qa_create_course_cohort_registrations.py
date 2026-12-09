@@ -62,8 +62,8 @@ from freedom_ls.learner_management.models import (
 )
 from freedom_ls.learner_progress.models import CourseProgress
 from freedom_ls.organisations.models import Organisation
+from freedom_ls.qa_helpers.seed_defaults import seed_site_name_option
 
-DEFAULT_SITE_NAME = "DemoDev"
 DEFAULT_ORGANISATION_SLUG = "demodev"
 DEFAULT_COURSE_SLUG = "functionality-demo-show-end-with-topic"
 DEFAULT_NUM_REGISTRATIONS = 8
@@ -141,11 +141,7 @@ def _ensure_registration(
 
 
 @click.command()
-@click.option(
-    "--site-name",
-    default=DEFAULT_SITE_NAME,
-    help=f"Site the data belongs to (default: '{DEFAULT_SITE_NAME}').",
-)
+@seed_site_name_option(help="Site the data belongs to.")
 @click.option(
     "--organisation-slug",
     default=DEFAULT_ORGANISATION_SLUG,
