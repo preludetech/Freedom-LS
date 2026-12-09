@@ -26,7 +26,7 @@ Checklist for taking this spec from idea to merged PR. Commands tick their own i
 - [x] Refresh the manual flow resume-a-form (affected by freedom_ls/learner_interface/templates/learner_interface/course_form_page.html)
 - [x] Refresh the manual flow quiz-time-limit (affected by freedom_ls/learner_interface/templates/learner_interface/course_form_page.html)
 - [x] Refresh the manual flow quiz-disturbance (affected by freedom_ls/learner_interface/templates/learner_interface/course_form_page.html)
-- [ ] (cmd) Run `/sdd:make_pr_quickly` to open the pull request
+- [x] (cmd) Run `/sdd:make_pr_quickly` to open the pull request
 - [ ] (user) Decide whether create-an-account needs /user-docs:document_flow (shares config/settings_base.py)
 - [ ] (user) Decide whether reset-a-password needs /user-docs:document_flow (shares config/settings_base.py)
 - [ ] (user) Decide whether open-a-course needs /user-docs:document_flow (shares freedom_ls/learner_interface/views.py)
