@@ -15,10 +15,11 @@ Checklist for taking this spec from idea to merged PR. Commands tick their own i
 
 ## 3. Implementation and QA
 
-- [ ] (cmd) Run `/sdd:implement_plan` to execute the implementation plan
+- [x] (cmd) Run `/sdd:implement_plan` to execute the implementation plan
 - [ ] (cmd) Run `/sdd:do_qa` to execute the QA plan
 - [ ] (cmd) Run `/sdd:qa_fix` to decide and fix what QA left open
 - [ ] (user) Review the code and the QA report
+- [ ] (user) Decide whether to hotfix the 4 tests that fail on main too, then run `/sdd:hotfix` on main: `freedom_ls/learner_interface/tests/views/test_course_listing.py::test_all_courses_query_count_holds_with_a_paused_course_among_several` (41 queries against a bound of 40 when run alone, cold caches) and the three `.claude/settings.json` allow-list tests in `tests/test_update_concrete_projects.py`
 
 ## 4. Documentation and pull request
 
