@@ -26,7 +26,8 @@ section per manual flow, in the order the flows should run. A flow id is kebab-c
 - **Start** is the URL path where the first actor begins.
 - **Personas** lists each user the flow signs in as, with the audience folder that user's page goes in.
   A persona whose email and password are both `none` works outside the browser, in files or on the
-  command line, and never signs in.
+  command line, and never signs in. A trailing comment, two or more spaces then `#` to the end of
+  the line (such as `  # pragma: allowlist secret`), is dropped before the line is split.
 - **Actors** lists the acting personas in the order things happen. Each one produces the manual page
   after the arrow.
 - **Uses** is optional. It has one line per actor that opens with a linked step, naming the flow
@@ -84,9 +85,9 @@ a markdown file with one line per persona:
 - learner@example.com | ada@yourbrand.test | example-password | Ada Lovelace  # pragma: allowlist secret
 ```
 
-- **Parse rule:** take lines starting `- `, split on `|`, trim each field, and expect four
-  fields. Every other line is a note. A project's `After seed` command parses the file the same
-  way.
+- **Parse rule:** take lines starting `- `, drop a trailing comment (two or more spaces then `#`
+  to the end of the line), split on `|`, trim each field, and expect four fields. Every other line
+  is a note. A project's `After seed` command parses the file the same way, comment dropped too.
 - **Applied** after layering, to every effective flow whatever its source. A `Personas` entry
   whose email matches a line's first field takes the new email, password and display name. The
   persona name and audience folder stay. A persona whose email is `none` is never matched. The

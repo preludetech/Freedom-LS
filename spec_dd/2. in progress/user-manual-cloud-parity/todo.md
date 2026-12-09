@@ -29,7 +29,7 @@ Checklist for taking this spec from idea to merged PR. Commands tick their own i
 - [x] (cmd) PR 318 review: seeds no longer use the fixed demodev organisation slug, and the scan catches them
 - [x] (cmd) PR 318 review: audit log and profile picture seeds look up --organisation-slug on the default seed site only
 - [x] (cmd) PR 318 review: force-delete seed reports the organisation /educator/ opens on
-- [ ] (cmd) PR 318 review: persona map and Personas parse rules drop a trailing comment
+- [x] (cmd) PR 318 review: persona map and Personas parse rules drop a trailing comment
 
 ## 5. Cleanup
 
