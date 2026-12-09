@@ -33,6 +33,8 @@ Checklist for taking this spec from idea to merged PR. Commands tick their own i
 - [ ] (user) Decide whether quiz-disturbance needs /user-docs:document_flow (shares freedom_ls/base/templates/partials/header_bar_user_menu.html)
 - [x] (cmd) In `claude_plugins/fls-dev/skills/alpine-js/SKILL.md`, update the `dropdownMenu`, `notificationBell` and `messagesPanel` rows, and add one line saying header menus live in the top layer as `popover="manual"` driven by Alpine `open` (spec: Documentation and downstream)
 - [x] (cmd) Run `/sdd:make_pr_quickly` to open the pull request
+- [x] (cmd) Code review: header menus open, and closed panels stay hidden, in browsers without the Popover API (`setPopoverOpen` falls back to `data-popover-open`, shown and hidden by `@supports` rules in `header_bar.html`)
+- [x] (cmd) Code review: bell and messages panels re-place themselves when their content changes size, so a filled panel on a short screen is capped and scrolls
 
 ## 5. Cleanup
 

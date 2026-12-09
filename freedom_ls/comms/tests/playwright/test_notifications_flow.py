@@ -353,3 +353,49 @@ def test_a_header_panel_shows_the_loading_indicator_while_its_rows_load(
     expect(indicator).to_have_text(re.compile("Loading"))
     expect(indicator).to_have_css("opacity", "1")
     held[0].continue_()
+
+
+def test_on_a_short_screen_the_bell_panel_fits_and_scrolls_to_see_all(
+    live_server, logged_in_page: Page, logged_in_user: User, mock_site_context
+) -> None:
+    page = logged_in_page
+    page.set_viewport_size({"width": 844, "height": 390})
+    NotificationFactory.create_batch(8, user=logged_in_user)
+    page.goto(reverse_url(live_server, "learner_interface:dashboard"))
+
+    _bell(page).click()
+    see_all = page.get_by_role("link", name="See all")
+    expect(see_all).to_be_attached()
+
+    # The panel is placed again on the tick after its rows show.
+    page.wait_for_function(
+        "document.getElementById('notification-panel').parentElement"
+        ".getBoundingClientRect().bottom <= window.innerHeight"
+    )
+    see_all.scroll_into_view_if_needed()
+    expect(see_all).to_be_in_viewport()
+
+
+def test_without_popover_support_the_bell_still_opens_and_closes(
+    live_server, logged_in_page: Page, logged_in_user: User, mock_site_context
+) -> None:
+    page = logged_in_page
+    page.add_init_script(
+        "delete HTMLElement.prototype.popover;"
+        "delete HTMLElement.prototype.showPopover;"
+        "delete HTMLElement.prototype.hidePopover;"
+    )
+    errors: list[str] = []
+    page.on("pageerror", lambda error: errors.append(str(error)))
+    page.goto(reverse_url(live_server, "learner_interface:dashboard"))
+    bell = _bell(page)
+    panel = page.locator("#notification-panel").locator("xpath=..")
+
+    bell.click()
+    expect(bell).to_have_attribute("aria-expanded", "true")
+    expect(panel).to_have_attribute("data-popover-open", "")
+
+    bell.click()
+    expect(bell).to_have_attribute("aria-expanded", "false")
+    expect(panel).not_to_have_attribute("data-popover-open", "")
+    assert errors == []

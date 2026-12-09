@@ -30,6 +30,7 @@ function headerPanel(name) {
     // A closure, not reactive state: Alpine must not proxy the listener.
     let onOtherOpened = null;
     let onPanelToggle = null;
+    let resizeObserver = null;
     return {
         open: false,
         loading: false,
@@ -48,6 +49,13 @@ function headerPanel(name) {
             content.addEventListener("htmx:afterSwap", onPanelLoad(() => {
                 this.loading = false;
             }));
+            // openPanel() places the panel before its rows load, so it is placed
+            // again whenever its content changes size: without that, a panel
+            // too tall for the screen is never capped to scroll.
+            resizeObserver = new ResizeObserver(() => {
+                if (this.open) this.positionPanel();
+            });
+            resizeObserver.observe(content);
             const onFailure = onPanelLoad(() => {
                 this.loading = false;
                 this.failed = true;
@@ -62,6 +70,7 @@ function headerPanel(name) {
             this.$refs.panel.addEventListener("toggle", onPanelToggle);
         },
         destroyPanel() {
+            resizeObserver.disconnect();
             this.$refs.panel.removeEventListener("toggle", onPanelToggle);
             window.removeEventListener("header-panel-opened", onOtherOpened);
         },

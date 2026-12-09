@@ -80,13 +80,25 @@ function positionBelowTrigger(trigger, panel) {
     panel.style.left = x + "px";
 }
 
+// Safari before 17 and Firefox before 125 have no Popover API.
+const SUPPORTS_POPOVER = "popover" in HTMLElement.prototype;
+
 /**
  * Shows or hides a popover only when its state differs: a second
  * showPopover() throws InvalidStateError. Does nothing for an element
  * without the popover attribute, so every dropdown can call it.
+ *
+ * Without the Popover API, `:popover-open` is a selector error, so the panel
+ * carries data-popover-open instead and the .top-layer-popover fallback rules
+ * in partials/header_bar.html show and hide it.
  */
 function setPopoverOpen(panel, isOpen) {
-    if (!panel.hasAttribute("popover") || panel.matches(":popover-open") === isOpen) return;
+    if (!panel.hasAttribute("popover")) return;
+    if (!SUPPORTS_POPOVER) {
+        panel.toggleAttribute("data-popover-open", isOpen);
+        return;
+    }
+    if (panel.matches(":popover-open") === isOpen) return;
     if (isOpen) {
         panel.showPopover();
     } else {

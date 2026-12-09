@@ -5,6 +5,8 @@ The sticky header is a stacking context capped below the quick view, so a menu
 inside it can never paint above the quick view. The header menus are popovers
 instead: the browser's top layer sits above every stacking context.
 .top-layer-popover undoes the popover defaults and fades the menu in and out.
+A browser without popovers shows and hides it by data-popover-open instead,
+inside the header's stacking context.
 {% endcomment %}
 <style>
     @layer components {
@@ -35,6 +37,13 @@ instead: the browser's top layer sits above every stacking context.
         }
         @media (prefers-reduced-motion: reduce) {
             .top-layer-popover { transition: none; }
+        }
+        @supports not selector(:popover-open) {
+            .top-layer-popover:not([data-popover-open]) { display: none; }
+            .top-layer-popover[data-popover-open] {
+                opacity: 1;
+                z-index: 50;
+            }
         }
     }
 </style>
