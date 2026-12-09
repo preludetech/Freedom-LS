@@ -35,6 +35,65 @@ document.addEventListener("htmx:beforeSwap", (event) => {
     }
 });
 
+/**
+ * Places a fixed panel from its trigger's rect: right edge on the trigger's
+ * right edge, 8px below it, clamped to the viewport. Flips above when only
+ * that fits, and caps the height with a scroll when neither side fits.
+ */
+function positionBelowTrigger(trigger, panel) {
+    const rect = trigger.getBoundingClientRect();
+    const gap = 8;
+    panel.style.maxHeight = "";
+    panel.style.overflowY = "";
+    // A panel laid out in flow (the framework's scope switcher inside
+    // the phone navigation sheet) is placed by the page, not here.
+    if (getComputedStyle(panel).position !== "fixed") return;
+    const menuWidth = panel.offsetWidth || 160;
+    const menuHeight = panel.offsetHeight;
+    const spaceBelow = window.innerHeight - rect.bottom - 2 * gap;
+    const spaceAbove = rect.top - 2 * gap;
+
+    let x = rect.right - menuWidth;
+    if (x + menuWidth > window.innerWidth) x = window.innerWidth - menuWidth - gap;
+    if (x < gap) x = gap;
+
+    // Below when it fits, above when only that fits; when neither
+    // does, the roomier side gets a capped, scrolling panel so no
+    // item ends up off-screen.
+    let y;
+    if (menuHeight <= spaceBelow || spaceBelow >= spaceAbove) {
+        y = rect.bottom + gap;
+        if (menuHeight > spaceBelow) {
+            panel.style.maxHeight = spaceBelow + "px";
+            panel.style.overflowY = "auto";
+        }
+    } else {
+        const height = Math.min(menuHeight, spaceAbove);
+        if (menuHeight > spaceAbove) {
+            panel.style.maxHeight = spaceAbove + "px";
+            panel.style.overflowY = "auto";
+        }
+        y = rect.top - height - gap;
+    }
+
+    panel.style.top = y + "px";
+    panel.style.left = x + "px";
+}
+
+/**
+ * Shows or hides a popover only when its state differs: a second
+ * showPopover() throws InvalidStateError. Does nothing for an element
+ * without the popover attribute, so every dropdown can call it.
+ */
+function setPopoverOpen(panel, isOpen) {
+    if (!panel.hasAttribute("popover") || panel.matches(":popover-open") === isOpen) return;
+    if (isOpen) {
+        panel.showPopover();
+    } else {
+        panel.hidePopover();
+    }
+}
+
 document.addEventListener("alpine:init", () => {
     // Sticky-header scroll state (partials/header_bar.html).
     //
@@ -176,48 +235,7 @@ document.addEventListener("alpine:init", () => {
             }
         },
         positionMenu() {
-            if (this.open) {
-                const rect = this.$refs.menuButton.getBoundingClientRect();
-                const panel = this.$refs.menuPanel;
-                if (panel) {
-                    const gap = 8;
-                    panel.style.maxHeight = "";
-                    panel.style.overflowY = "";
-                    // A panel laid out in flow (the framework's scope switcher inside
-                    // the phone navigation sheet) is placed by the page, not here.
-                    if (getComputedStyle(panel).position !== "fixed") return;
-                    const menuWidth = panel.offsetWidth || 160;
-                    const menuHeight = panel.offsetHeight;
-                    const spaceBelow = window.innerHeight - rect.bottom - 2 * gap;
-                    const spaceAbove = rect.top - 2 * gap;
-
-                    let x = rect.right - menuWidth;
-                    if (x + menuWidth > window.innerWidth) x = window.innerWidth - menuWidth - gap;
-                    if (x < gap) x = gap;
-
-                    // Below when it fits, above when only that fits; when neither
-                    // does, the roomier side gets a capped, scrolling panel so no
-                    // item ends up off-screen.
-                    let y;
-                    if (menuHeight <= spaceBelow || spaceBelow >= spaceAbove) {
-                        y = rect.bottom + gap;
-                        if (menuHeight > spaceBelow) {
-                            panel.style.maxHeight = spaceBelow + "px";
-                            panel.style.overflowY = "auto";
-                        }
-                    } else {
-                        const height = Math.min(menuHeight, spaceAbove);
-                        if (menuHeight > spaceAbove) {
-                            panel.style.maxHeight = spaceAbove + "px";
-                            panel.style.overflowY = "auto";
-                        }
-                        y = rect.top - height - gap;
-                    }
-
-                    panel.style.top = y + "px";
-                    panel.style.left = x + "px";
-                }
-            }
+            if (this.open) positionBelowTrigger(this.$refs.menuButton, this.$refs.menuPanel);
         },
         init() {
             // The panel is still display:none when the watcher fires, so it has no

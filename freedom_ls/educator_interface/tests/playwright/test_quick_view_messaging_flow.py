@@ -11,7 +11,7 @@ from __future__ import annotations
 import re
 
 import pytest
-from playwright.sync_api import Page, expect
+from playwright.sync_api import Locator, Page, expect
 from pytest_django.fixtures import SettingsWrapper
 from pytest_django.live_server_helper import LiveServer
 
@@ -21,6 +21,7 @@ from django.urls import reverse
 
 from freedom_ls.accounts.factories import UserFactory
 from freedom_ls.accounts.models import User
+from freedom_ls.comms.factories import ConversationFactory, MessageFactory
 from freedom_ls.comms.messaging_policy import MessagingDecision, MessagingPolicy
 from freedom_ls.comms.models import Conversation
 from freedom_ls.learner_management.factories import LearnerFactory
@@ -61,6 +62,20 @@ def _learners_url(live_server: LiveServer, organisation_slug: str) -> str:
         kwargs={"organisation_slug": organisation_slug, "path_string": "learners"},
     )
     return f"{live_server.url}{path}"
+
+
+def _is_hit_at_its_centre(page: Page, locator: Locator) -> bool:
+    # elementFromPoint reports what a click at that point would land on, so it
+    # sees an element painted over this one where visibility checks do not.
+    return bool(
+        locator.evaluate(
+            """el => {
+            const r = el.getBoundingClientRect();
+            const hit = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2);
+            return hit !== null && el.contains(hit);
+        }"""
+        )
+    )
 
 
 def _tab_href(organisation_slug: str) -> re.Pattern[str]:
@@ -176,3 +191,55 @@ def test_quick_view_messaging_flow(
         page.get_by_role("link", name="Quick view: Kai Ngata", exact=True).first.click()
         expect(box, f"message box hidden at {width}px").to_be_visible()
         assert_no_horizontal_overflow(page)
+
+
+def test_messages_panel_opens_above_the_quick_view(
+    live_server: LiveServer,
+    educator_logged_in_page: Page,
+    educator_user: User,
+    mock_site_context: Site,
+    settings: SettingsWrapper,
+) -> None:
+    """With a learner's quick view open at desktop width, the Messages panel
+    and the notification bell panel paint above it: their links are what a
+    click lands on, the quick view stays open, and the link navigates.
+    """
+    settings.MESSAGING_ENABLED = True
+    settings.MESSAGING_POLICY = f"{__name__}.OpenPolicy"
+    page = educator_logged_in_page
+    page.set_viewport_size({"width": 1280, "height": 800})
+    organisation = OrganisationFactory()
+    grantor = LearnerFactory(user__superuser=True).user
+    assign_role(grantor, educator_user, "organisation_admin", organisation)
+    kai = UserFactory(first_name="Kai", last_name="Ngata")
+    LearnerFactory(organisation=organisation, user=kai)
+    MessageFactory(
+        conversation=ConversationFactory(between=(educator_user, kai)),
+        sender=kai,
+        body="Welcome to the course",
+    )
+    quick_view = page.locator("#quick-view")
+    learners_url = _learners_url(live_server, organisation.slug)
+
+    page.goto(learners_url)
+    page.get_by_role("link", name="Quick view: Kai Ngata", exact=True).first.click()
+    expect(quick_view).to_be_visible()
+
+    page.locator("#messages-button").click()
+    see_all_messages = page.locator("#messages-panel").get_by_role(
+        "link", name="See all messages"
+    )
+    expect(see_all_messages).to_be_visible()
+    assert _is_hit_at_its_centre(page, see_all_messages)
+    expect(quick_view).to_be_visible()
+    see_all_messages.click()
+    expect(page).to_have_url(f"{live_server.url}{reverse('conversations:inbox')}")
+
+    page.goto(learners_url)
+    page.get_by_role("link", name="Quick view: Kai Ngata", exact=True).first.click()
+    expect(quick_view).to_be_visible()
+    page.locator("#notification-bell").click()
+    see_all = page.locator("#notification-panel").get_by_role("link", name="See all")
+    expect(see_all).to_be_visible()
+    assert _is_hit_at_its_centre(page, see_all)
+    expect(quick_view).to_be_visible()

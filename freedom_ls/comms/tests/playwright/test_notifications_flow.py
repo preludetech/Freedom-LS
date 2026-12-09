@@ -234,6 +234,8 @@ def test_a_failed_reopen_shows_the_error_and_try_again_recovers(
 ) -> None:
     NotificationFactory(user=logged_in_user, target__title="First Course")
     page = logged_in_page
+    page_errors: list[Exception] = []
+    page.on("pageerror", lambda error: page_errors.append(error))
     page.goto(reverse_url(live_server, "learner_interface:dashboard"))
     bell = _bell(page)
     list_ = page.locator("#notification-panel ul")
@@ -256,6 +258,10 @@ def test_a_failed_reopen_shows_the_error_and_try_again_recovers(
 
     expect(list_).to_be_visible()
     expect(error).to_be_hidden()
+    assert page_errors == []
+    assert page.locator("#notification-panel").evaluate(
+        "el => el.closest('[popover]').matches(':popover-open')"
+    )
 
 
 def test_the_messages_panel_and_the_bell_open_one_at_a_time(

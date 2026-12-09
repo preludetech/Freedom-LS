@@ -6,10 +6,21 @@
  * Load this script BEFORE the Alpine CSP script.
  */
 
+// Tailwind's sm breakpoint: from here up the panels are placed beside their
+// trigger, below it they fill the screen from their classes.
+const SM_MIN_WIDTH = "(min-width: 640px)";
+
 /**
  * Shared by the header bell and the header messages button: one disclosure
  * panel whose content loads each time it opens. Only one header panel is open
  * at a time: opening one announces itself on window and the other closes.
+ *
+ * The panel is a manual popover, so it paints in the browser's top layer above
+ * the quick view, which the sticky header's stacking context could never
+ * clear. Alpine's `open` drives it through showPopover() and hidePopover().
+ * Not `auto`: its native Escape would also close the quick view. No x-show,
+ * x-cloak or x-transition on the panel: a closed popover is already
+ * display:none and the fade is CSS (.top-layer-popover).
  *
  * Components are built as Object.assign(headerPanel(name), {...}) so the
  * contentVisible getter stays a live getter (an object spread would evaluate
@@ -18,6 +29,7 @@
 function headerPanel(name) {
     // A closure, not reactive state: Alpine must not proxy the listener.
     let onOtherOpened = null;
+    let onPanelToggle = null;
     return {
         open: false,
         loading: false,
@@ -46,8 +58,11 @@ function headerPanel(name) {
                 if (event.detail !== name && this.open) this.close();
             };
             window.addEventListener("header-panel-opened", onOtherOpened);
+            onPanelToggle = (event) => this.onPanelToggle(event);
+            this.$refs.panel.addEventListener("toggle", onPanelToggle);
         },
         destroyPanel() {
+            this.$refs.panel.removeEventListener("toggle", onPanelToggle);
             window.removeEventListener("header-panel-opened", onOtherOpened);
         },
         get contentVisible() {
@@ -63,6 +78,9 @@ function headerPanel(name) {
         openPanel() {
             this.open = true;
             this.failed = false;
+            // retry() calls this on a panel that is already showing.
+            setPopoverOpen(this.$refs.panel, true);
+            this.positionPanel();
             window.dispatchEvent(new CustomEvent("header-panel-opened", { detail: name }));
             this.$refs.content.dispatchEvent(new CustomEvent("refresh"));
         },
@@ -70,8 +88,26 @@ function headerPanel(name) {
             const focusWasInPanel = this.$refs.panel.contains(document.activeElement);
             const focusWasOnTrigger = document.activeElement === this.$refs.trigger;
             this.open = false;
+            setPopoverOpen(this.$refs.panel, false);
             if (focusWasInPanel || focusWasOnTrigger) {
                 this.$refs.trigger.focus();
+            }
+        },
+        positionPanel() {
+            const panel = this.$refs.panel;
+            // Below sm the panel fills the screen from its classes; placement set at
+            // a wider size would pin it into a corner.
+            if (!window.matchMedia(SM_MIN_WIDTH).matches) {
+                panel.style.cssText = "";
+                return;
+            }
+            positionBelowTrigger(this.$refs.trigger, panel);
+        },
+        onPanelToggle(event) {
+            // toggle fires after the fact; a close and quick reopen must not turn
+            // open off over a panel that is showing again.
+            if (event.newState === "closed" && !this.$refs.panel.matches(":popover-open")) {
+                this.open = false;
             }
         },
         // The trigger sits outside the panel, so a click on it counts as a

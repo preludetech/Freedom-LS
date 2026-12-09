@@ -35,6 +35,7 @@ INPUT_CSS: Path = REPO_ROOT / "tailwind.input.css"
         (".side-panel-", "freedom_ls/base/templates/_base_interface.html"),
         (".htmx-hide-on-request", "freedom_ls/base/templates/cotton/button.html"),
         (".htmx-show-on-request", "freedom_ls/base/templates/cotton/button.html"),
+        (".top-layer-popover", "freedom_ls/base/templates/partials/header_bar.html"),
     ],
 )
 def test_component_styling_stays_out_of_the_shared_stylesheet(

@@ -39,13 +39,17 @@ query; the sr-only label inside it is the button's accessible name.
     the panel swaps its own innerHTML, which would otherwise delete them on
     the first successful load.
     {% endcomment %}
+    {% comment %}
+    A manual popover so it paints in the top layer, above a quick view the
+    sticky header could not otherwise clear. Alpine's open flag drives it
+    (headerPanel); no x-show, x-cloak or x-transition, since a closed
+    popover is display:none and .top-layer-popover fades it.
+    {% endcomment %}
     <div x-ref="panel"
-         x-show="open"
-         x-cloak
-         x-transition
+         popover="manual"
          x-on:click.away="closeOnClickAway"
          x-on:keydown.escape.window="close"
-         class="fixed inset-0 z-50 bg-surface sm:absolute sm:inset-auto sm:right-0 sm:top-full sm:mt-2 sm:w-96 sm:rounded-lg sm:border sm:border-border sm:shadow-lg">
+         class="top-layer-popover fixed inset-0 bg-surface sm:inset-auto sm:w-96 sm:rounded-lg sm:border sm:border-border sm:shadow-lg">
         <div x-show="loading" class="p-8">
             <c-loading-indicator />
         </div>

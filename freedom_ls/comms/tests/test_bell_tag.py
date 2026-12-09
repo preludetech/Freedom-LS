@@ -369,3 +369,32 @@ class TestHasConversation:
         drop_ambient_request()
 
         assert has_conversation(user, other_site) is True
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize(
+    ("panel_id", "trigger_id"),
+    [
+        ("messages-panel", "messages-button"),
+        ("notification-panel", "notification-bell"),
+    ],
+)
+def test_a_header_panel_is_a_manual_popover_around_its_content(
+    panel_id: str,
+    trigger_id: str,
+    mock_site_context,
+    logged_in_client,
+    settings,
+) -> None:
+    settings.MESSAGING_ENABLED = True
+    user = UserFactory()
+    ConversationFactory(between=(user, UserFactory()))
+
+    response = logged_in_client(user).get(reverse("learner_interface:dashboard"))
+
+    tree = html.fromstring(response.content)
+    trigger = tree.xpath(f"//*[@id='{trigger_id}']")[0]
+    popover = tree.xpath(f"//*[@id='{panel_id}']/ancestor::*[@x-ref='panel']")[0]
+    assert trigger.get("aria-controls") == panel_id
+    assert popover.get("popover") == "manual"
+    assert popover.get("x-show") is None
