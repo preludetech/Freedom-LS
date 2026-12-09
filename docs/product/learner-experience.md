@@ -138,7 +138,7 @@ An author can flag a course as still being built so its table-of-contents surfac
 
 The CTA label is action-forward and does not mention login. An anonymous visitor who clicks "Apply now" starts applying straight away (see [Applying to a Course](#applying-to-a-course)); one who clicks either of the others is sent to signup and brought back afterwards (see [Deferred-login intent completion](#deferred-login-intent-completion) below). See [configuration and extension](./configuration-and-extension.md) for how access types are configured per course.
 
-**Progress-aware CTA (already-registered learners).** For learners who are already enrolled, the detail page shows a progress-aware CTA regardless of access model: "Start course", "Continue", or "Review course", pointing at the appropriate position in the course.
+**Progress-aware CTA (already-registered learners).** For learners who are already enrolled, the detail page shows a progress-aware CTA regardless of access model: "Start course", "Continue", or "Review course", pointing at the appropriate position in the course. The acquisition copy (the heading and subtext that invite a visitor to join) is for visitors who aren't registered, so a registered learner never sees it.
 
 **Visibility overrides the CTA.** A course marked "coming soon" replaces the acquisition CTA with an "I'm interested" express-interest control, and a "hidden" course's detail page is not reachable at all for a learner who isn't already registered — both are described in [Course Visibility](#course-visibility-coming-soon--hidden).
 
