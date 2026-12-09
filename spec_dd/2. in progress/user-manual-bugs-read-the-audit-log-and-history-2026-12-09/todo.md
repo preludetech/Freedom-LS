@@ -20,6 +20,8 @@ Checklist for taking this spec from idea to merged PR. Commands tick their own i
 - [x] (cmd) Run `/sdd:qa_fix` to decide and fix what QA left open
 - [ ] (user) Review the code and the QA report
 - [x] (cmd) QA test 4.3/4.4 (Audit log viewer without `view_learner` reach sees an unlinked chip) could not be set up: no DemoDev role in `config/role_based_permissions/demodev.py` grants the Audit log at organisation level without `view_learner`; the case is covered only by the `audit_viewer_without_learner_reach` unit test
+- [ ] (user) Decide what to do about QA bug: short learner name truncates beside '+1 more' in the Audit log Target cell at 1280px and 375px (widen Target, narrow What, or accept it) (TDD: failing test first, then fix)
+- [ ] (user) Decide what to do about QA bug: avatar initials show '&' for a name starting with '<' (pre-existing, in django-panel-framework's initials filter; fix in the paired package worktree) (TDD: failing test first, then fix)
 
 ## 4. Documentation and pull request
 

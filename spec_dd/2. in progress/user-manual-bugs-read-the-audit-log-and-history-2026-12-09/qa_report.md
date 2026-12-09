@@ -1,77 +1,96 @@
-# QA report: Audit log Targets name the person the object belongs to
-
-Result: all 11 tests pass. No failures, no bugs.
+# Frontend QA report: Audit log Targets name the person the object belongs to
 
 ## Methodology
 
-Tests were driven in the browser against the dev server on port 8101, following `3. frontend_qa.md`. Screenshots were collected into `screenshots/` beside this report, and every image referenced below exists there. Tests 9 and 10 recorded no screenshot: 9 was a structural read of Ada's History tab and 10 fetched the CSV export in-page rather than through the download dialog.
+Screenshots were collected into `screenshots/` beside this report. Every image referenced below was checked and exists there. Tests ran in the browser against the plan `3. frontend_qa.md`; Test 10 (CSV) was verified by reading the downloaded files, so it has no screenshot.
+
+Before testing, the branch was rebased onto main: 22 commits replayed, no conflicts, lost-change check passed, targeted tests 326 passed, force-pushed. The upstream change was config docs only; the post-rebase front-end smoke pass was covered by this full QA run.
 
 ## Diff scoping
 
-Class: `FULL`. Changed files that triggered it:
-
-- `freedom_ls/educator_interface/templates/educator_interface/data-table-cells/audit_target.html`
-- `freedom_ls/educator_interface/templates/educator_interface/partials/audit_row_detail.html`
-- `freedom_ls/educator_interface/templates/educator_interface/partials/audit_target_person.html`
-- `freedom_ls/educator_interface/panels/audit_log/data_tables.py`
-- `freedom_ls/educator_interface/panels/audit_log/targets.py`
-- `freedom_ls/course_applications/transitions.py`
-- `freedom_ls/audit_log/writer.py`
-
-Skipped: nothing. Desktop, tablet and mobile passes all ran.
+Class: **FULL**. Triggering changed files include the audit target cell and detail templates (`audit_target.html`, `audit_row_detail.html`, `audit_target_person.html`), `educator_interface/panels/audit_log/targets.py` and `data_tables.py`, `audit_log/writer.py`, `course_applications/transitions.py`, `config/role_based_permissions/demodev.py`, plus docs, tests and spec files. Nothing was skipped: desktop, tablet and mobile passes all ran.
 
 ## Smoke gate
 
-Outcome: pass. Pages loaded: `http://127.0.0.1:8101/` and `http://127.0.0.1:8101/educator/organisations/demodev/audit-log`.
+Passed. Pages loaded: `/` and `/educator/organisations/demodev/audit-log`.
 
 ## Design check
 
-No design states tested.
+No design tests in this plan (no `-design` test), so none ran. No design states tested.
 
 ## Test results
 
-| Test | Viewport | Result | Screenshot | Notes |
-|---|---|---|---|---|
-| 1 Each in-scope kind names the learner | desktop | pass | ![](screenshots/page-2026-12-09T14-14-50-448Z.png) | Extra attempts given/revoked, mark moderated, question viewed (attempt_review), conversation viewed and the old-way row all read "<label> for [AL] Ada Lovelace". Label first, muted "for", chip after. Rows were read directly rather than through the What filter, since the 17 entries fit one page. |
-| 2 Rows that must not change | desktop | pass | ![](screenshots/page-2026-12-09T14-14-50-448Z.png) | Person targets (Role assigned: Quentin Auditor, Quinn Tutor; Learner force deleted: Gone Learner) show the person once, with no "for". Cohort and organisation targets (Cohort registered: QA Target cohort; Bulk action completed: DemoDev) are plain text. Who column unchanged. |
-| 3 Several people, deleted people, anonymous applicants | desktop | pass | ![](screenshots/page-2026-12-09T14-14-50-448Z.png) | Two-person entry reads "for [AL] Ada Lovelace +1 more". Gone Learner's entry reads "for a deleted learner" with a neutral circle, no link, no key. Approved application reads "... application 971241c2-... for [GH] Grace Hopper". Rejected anonymous application is plain, with no "for". |
-| 4 Links follow what the viewer may open | desktop | PASS | `test4-qa-auditor-unlinked-chips-1280.png` | 4.1 pass: Ada's chip opens `/learners/c5cd5b73-...`. 4.2 pass: Grace Hopper's chip href is `/learners/0958512f-...` and opens Grace's learner page. 4.3 pass (re-run later): as qa-auditor, Ada's and Grace's chips show with no link and a default cursor. 4.4 pass: Maximiliana, in qa-auditor's cohort, links to her learner page. |
-| 5 Layout at 1280px | desktop | pass | ![](screenshots/page-2026-12-09T14-14-50-448Z.png) | Long-name row: label, then "for" and chip on one line (same top). Name truncated with an ellipsis (331 > 147px) and the title carries the full name. Table scrollWidth 958 equals container 958, so no overflow. Object label never truncated. |
-| 6 Phone cards | mobile (375px) | pass | ![](screenshots/page-2026-12-09T14-16-10-751Z.png) | One Target row reading "<label> for [chip]". Two-person card shows "+1 more" in the same row. Document width 375 equals viewport. Ada's short name truncates to "Ada Lovela..." in that card to make room for "+1 more" (title carries the full name). |
-| 6 Phone cards | tablet (768px) | pass | ![](screenshots/page-2026-12-09T14-16-20-059Z.png) | Target row "Cohort quiz, extra attempts for [AL] Ada Lovelace" on one line. No horizontal overflow (768 equals 768). |
-| 7 Bulk run row detail | desktop | pass | ![](screenshots/page-2026-12-09T14-15-12-821Z.png) | Row detail lists each folded entry with "for" and its learner chip (Ada, Maximiliana in full, Ada). No "+N more". Each folded entry carries one learner, so multi-person folded entries were not exercised in the browser (covered by unit test). |
-| 8 Cohort History | desktop | pass | ![](screenshots/page-2026-12-09T14-15-30-374Z.png) | QA Target cohort History: "Cohort quiz, extra attempts for [AL] Ada Lovelace", linked to Ada's learner page. |
-| 9 Learner History unchanged | desktop | pass | none | Ada's History tab has columns Details/When/Who/What, no Target column, no added "for" text. |
-| 10 CSV export | desktop | pass | none | Org Audit log CSV Target matches table text without avatar initials: "Audit subjects quiz, extra attempts for Ada Lovelace"; "Two-person entry for Ada Lovelace; Maximiliana Wilhelmina Fotheringham-Smythe"; "... for a deleted learner"; approved application "... for Grace Hopper"; rejected anonymous application with no "for". Ada's History CSV Target holds only the label. Sort by Target orders by `target_label`. Export was fetched in-page rather than through the download dialog. |
-| 11 Adversarial name | desktop | pass | ![](screenshots/page-2026-12-09T14-17-02-999Z.png) | Name rendered as literal text `=HYPERLINK("x") <b>bold</b>`, escaped, no `<b>` element. CSV Target cells read `... for =HYPERLINK(""x"") <b>bold</b>`: the cell starts with the object label, so no formula evaluates. Name restored afterwards. |
+| Test | Viewport | Result | Screenshot |
+|---|---|---|---|
+| 1 Each in-scope kind names the learner | desktop | pass | ![](screenshots/page-2026-12-09T19-05-19-152Z.png) |
+| 2 Rows that must not change | desktop | pass | ![](screenshots/page-2026-12-09T19-05-57-748Z.png) |
+| 3 Several people, deleted people, anonymous applicants | desktop | **fail** on 3.1 (B1); 3.2 to 3.4 pass | ![](screenshots/page-2026-12-09T19-05-57-748Z.png) |
+| 4 Links follow what the viewer may open | desktop | pass (4.3/4.4 ran, see notes) | ![](screenshots/page-2026-12-09T19-06-48-497Z.png) |
+| 5 Layout at 1280px | desktop | pass | ![](screenshots/page-2026-12-09T19-07-17-227Z.png) |
+| 6 Phone cards | mobile | pass (Ada's short name truncates, B1) | ![](screenshots/page-2026-12-09T19-11-00-530Z.png) |
+| 6 Phone cards | tablet | pass | ![](screenshots/page-2026-12-09T19-11-14-666Z.png) |
+| 7 Bulk run row detail | desktop | pass | ![](screenshots/page-2026-12-09T19-07-29-173Z.png) |
+| 8 Cohort History | desktop | pass | ![](screenshots/page-2026-12-09T19-07-48-867Z.png) |
+| 9 Learner History unchanged | desktop | pass | ![](screenshots/page-2026-12-09T19-08-02-456Z.png) |
+| 10 CSV export | desktop | pass | none |
+| 11 Adversarial name | desktop | pass for the name text; initials defect is B2 | ![](screenshots/element-2026-12-09T19-09-18-384Z.png) |
+
+## Bugs
+
+### B1: Short learner name truncates beside '+1 more' in the Audit log Target cell
+
+Manifestations: Test 3 (desktop). The same truncation also appears in Test 6 at mobile (375px).
+
+![](screenshots/page-2026-12-09T19-05-57-748Z.png)
+![](screenshots/page-2026-12-09T19-11-00-530Z.png)
+
+- Expected: at 1280px, "Two-person entry for [Ada chip] +1 more" on one line, with Ada Lovelace's name in full (the plan's Test 3.1).
+- Actual: the Target column is about 214px wide at 1280px. The cell wraps to two lines and the bold linked "Ada Lovelace" is ellipsized to "Ada Lovela..." to fit "+1 more". It is the same at 375px. As qa-auditor (unbolded, unlinked name) it fits. Fixing it means choosing how to make room (wider Target column, narrower What column, or accepting truncation of short names), which the spec does not settle.
+
+### B2: Avatar initials show an HTML entity's '&' for a name starting with '<'
+
+Manifestations: Test 11 initials check (desktop).
+
+![](screenshots/element-2026-12-09T19-09-18-384Z.png)
+
+- Expected: initials "=<" for a learner named `=HYPERLINK("x") <b>bold</b>`.
+- Actual: initials "=&". The name reaches the panel framework's `initials` filter already HTML-escaped (`&lt;b&gt;...`), so the second initial is the "&" of the entity. The visible name text is correct. Pre-existing and outside this branch: the avatar chip and filter live in the extracted django-panel-framework package (`cotton/panel-avatar-chip.html`, `templatetags/panel_tags.py`).
 
 ## Layout probe
 
-No `layout` records were written, so the automated layout probe did not run. Layout was checked by hand in tests 5 and 6 (measured widths and overflow at 1280px, 768px and 375px), all clean:
-
-| Test id | Viewport | URL | Screenshot | Result |
+| Test | Viewport | URL | Screenshot | Result |
 |---|---|---|---|---|
-| 5 | desktop 1280px | `http://127.0.0.1:8101/educator/organisations/demodev/audit-log` | ![](screenshots/page-2026-12-09T14-14-50-448Z.png) | clean |
-| 6 | mobile 375px | `http://127.0.0.1:8101/educator/organisations/demodev/audit-log` | ![](screenshots/page-2026-12-09T14-16-10-751Z.png) | clean |
-| 6 | tablet 768px | `http://127.0.0.1:8101/educator/organisations/demodev/audit-log` | ![](screenshots/page-2026-12-09T14-16-20-059Z.png) | clean |
+| 1 | desktop | `/educator/organisations/demodev/audit-log?audit_log-what=extra_attempts.given` | [shot](screenshots/page-2026-12-09T19-05-19-152Z.png) | clean |
+| 3 | desktop | `/educator/organisations/demodev/audit-log?audit_log-page=2` | [shot](screenshots/page-2026-12-09T19-05-57-748Z.png) | clean |
+| 4 | desktop | `/educator/organisations/demodev/audit-log?audit_log-page=2` | [shot](screenshots/page-2026-12-09T19-06-48-497Z.png) | clean |
+| 5 | desktop | `/educator/organisations/demodev/audit-log?audit_log-page=2` | [shot](screenshots/page-2026-12-09T19-07-17-227Z.png) | clean |
+| 7 | desktop | `/educator/organisations/demodev/audit-log?audit_log-page=2` | [shot](screenshots/page-2026-12-09T19-07-29-173Z.png) | clean |
+| 8 | desktop | `/educator/organisations/demodev/cohorts/c3dc5718-0679-4f4a-baca-6e8ed10ea91f/__tabs/history` | [shot](screenshots/page-2026-12-09T19-07-48-867Z.png) | clean |
+| 9 | desktop | `/educator/organisations/demodev/learners/c5cd5b73-07d9-4eca-a8a7-973deb533a40/__tabs/history` | [shot](screenshots/page-2026-12-09T19-08-02-456Z.png) | clean |
+| 6 | mobile | `/educator/organisations/demodev/audit-log?audit_log-page=2` | [shot](screenshots/page-2026-12-09T19-11-00-530Z.png) | clean |
+| 6 | tablet | `/educator/organisations/demodev/audit-log?audit_log-page=2` | [shot](screenshots/page-2026-12-09T19-11-14-666Z.png) | clean |
 
 ## Data changes
 
-| What changed | Made by | Files written |
+| What changed | How | Files written |
 |---|---|---|
-| `create_demo_data` and `content_save DemoDev` on the empty branch DB; then a new `qa_create_audit_log_subjects_scenario` command seeded Ada Lovelace, Maximiliana Wilhelmina Fotheringham-Smythe, Gone Learner (learner force-deleted), Grace Hopper, Quinn Tutor, qa-auditor, QA Target cohort, extra attempts given and revoked, mark moderation, question and conversation views, an old-style entry, a two-person entry, approved and rejected applications, a bulk run and a cohort-subject entry. The org-level audit-only role for qa-auditor is not expressible in the DemoDev role config. | `sdd:qa-data-helper` | `freedom_ls/qa_helpers/management/commands/qa_create_audit_log_subjects_scenario.py`, `freedom_ls/qa_helpers/tests/test_qa_create_audit_log_subjects_scenario.py` |
-| User pk 71 renamed to first_name `=HYPERLINK("x")`, last_name `<b>bold</b>` for Test 11, then restored to "Maximiliana Wilhelmina" / "Fotheringham-Smythe" | `sdd:qa-data-helper` | none |
+| Renamed learner user pk 71 (Maximiliana Wilhelmina Fotheringham-Smythe) to `=HYPERLINK("x")` / `<b>bold</b>` for Test 11, then restored the original name | `manage.py shell` | none |
 
 ## Bug status
 
-No bug records. No bugs to track.
+| Bug | Title | Status |
+|---|---|---|
+| B1 | Short learner name truncates beside '+1 more' in the Audit log Target cell | **UNRESOLVED** — Short learner name truncates beside '+1 more' in the Audit log Target cell (reason: needs a layout decision: widen the Target column, narrow What, or accept truncating short names; the spec only says long names truncate) |
+| B2 | Avatar initials show an HTML entity's '&' for a name starting with '<' | **UNRESOLVED** — Avatar initials show an HTML entity's '&' for a name starting with '<' (reason: pre-existing defect in the extracted django-panel-framework package; the fix goes through the paired package worktree and a release, not this branch's auto-fixer) |
+
+Both bugs were triaged to the red lane; no fixer was spawned.
 
 ## General notes
 
-- **Test 4, steps 4.3 and 4.4, were run after the first pass.** The DemoDev role config had no role granting the Audit log at organisation level without `view_learner`, so an `audit_reader` role (Audit log and organisation only) was added to `config/role_based_permissions/demodev.py`. qa-auditor holds it on DemoDev, plus Cohort viewer on QA Auditor cohort.
-- Test 7 did not exercise a folded entry naming several learners in the browser; the unit tests cover it.
-- Observation, no action attached: in the 375px Two-person card, Ada's short name truncates to "Ada Lovela..." to make room for "+1 more". The title attribute carries the full name.
-- Observation outside this change: the avatar initials for the adversarial name read `=&`, because the shared avatar component takes the second initial from the HTML-escaped last name.
-- Test 10 fetched the CSV in-page rather than through the browser download dialog, so the file-download path itself was not exercised.
+- Tests 4.3 and 4.4 were blocked in the earlier run and now ran: the new DemoDev "Audit reader" role let qa-auditor@example.com see the log without learner reach. Ada and Grace chips showed but did not link; Maximiliana, in the auditor's cohort, linked. The earlier todo item about this can be considered superseded (observation only).
+- Test 7: each folded entry in the seeded bulk run carries a single learner, so a multi-learner folded entry (the "list every learner, not +N more" case) was not exercised.
+- Test 9 observation: the two QA-seeded `record_entry` rows (Cohort quiz, Old quiz) read "Extra quiz attempts given 0 extra attempts at" with nothing after "at". The seed called `record_entry` without the quiz-name parameter the description expects. Rows written by the real `give_extra_attempts` writer read fully. This is a seeding artefact, not a product defect.
+- Test 10: the CSV was read with Python's csv module, not opened in a spreadsheet app. The adversarial Target cell starts with the object label, so a spreadsheet treats it as text. Sorting by Target orders rows by `target_label` only.
+- Test 11: the Audit log shows the adversarial name as literal text with no `<b>` element, and the name was restored afterwards.
 
-status: ok · reason: report rendered, 0 bugs documented, test 4 partial
+status: ok · reason: 2 bugs — 0 fixed, 2 unresolved; report rendered, screenshots verified
