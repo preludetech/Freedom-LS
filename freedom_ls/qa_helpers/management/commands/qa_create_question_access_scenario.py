@@ -4,7 +4,11 @@ Run after ``create_demo_data``, ``qa_create_course_content_preview`` and
 ``qa_create_attempt_review_scenario``: it builds on "QA Preview Course" and the
 organisation they leave behind. Idempotent, on one site (default
 FORCE_SITE_NAME, else DemoDev), in the organisation given by
-``--organisation-slug`` (default: the site's default organisation):
+``--organisation-slug`` (default: the site's default organisation). The slug
+``your-brand`` creates the "Your Brand" partner organisation, with its logos and
+bio, when it is missing. "QA Preview Cohort" is registered on "QA Preview Course"
+when it is not already, so the cohort works in an organisation other than the one
+``qa_create_course_content_preview`` seeded:
 
 1. Staff personas, password ``testpass123``, each an active StaffMember:
 
@@ -40,6 +44,7 @@ FORCE_SITE_NAME, else DemoDev), in the organisation given by
 Usage:
     uv run python manage.py qa_create_question_access_scenario
     uv run python manage.py qa_create_question_access_scenario --organisation-slug demodev
+    uv run python manage.py qa_create_question_access_scenario --organisation-slug your-brand
 """
 
 from __future__ import annotations
@@ -81,7 +86,12 @@ from freedom_ls.form_engine.models import (
     QuestionAnswerFile,
     QuestionType,
 )
-from freedom_ls.learner_management.models import Cohort, StaffMember
+from freedom_ls.learner_management.factories import CohortCourseRegistrationFactory
+from freedom_ls.learner_management.models import (
+    Cohort,
+    CohortCourseRegistration,
+    StaffMember,
+)
 from freedom_ls.learner_management.role_assignment import (
     assign_role,
     deactivate_role,
@@ -110,6 +120,10 @@ from freedom_ls.qa_helpers.seed_defaults import (
     SEED_ORGANISATION_DEFAULT_LABEL,
     seed_organisation,
     seed_site_name_option,
+)
+from freedom_ls.qa_helpers.your_brand import (
+    YOUR_BRAND_SLUG,
+    ensure_your_brand_organisation,
 )
 from freedom_ls.role_based_permissions.models import ObjectRoleAssignment
 
@@ -172,6 +186,13 @@ def _ensure_persona(
     if persona.organisation_role != QUESTION_ROLE:
         _clear_question_role(grantor, user, org)
     return user
+
+
+def _ensure_course_registration(site: Site, cohort: Cohort, course: Course) -> None:
+    if not CohortCourseRegistration._base_manager.filter(
+        site=site, cohort=cohort, course=course
+    ).exists():
+        CohortCourseRegistrationFactory(cohort=cohort, course=course, site=site)
 
 
 # --------------------------------------------------------------------------
@@ -434,6 +455,8 @@ def command(site_name: str, organisation_slug: str | None) -> None:
     """Seed the question access QA scenario."""
     try:
         site = Site.objects.get(name=site_name)
+        if organisation_slug == YOUR_BRAND_SLUG:
+            ensure_your_brand_organisation(site)
         org = seed_organisation(site, organisation_slug)
         course = Course._base_manager.get(site=site, slug=PREVIEW_SLUG)
     except (Site.DoesNotExist, Organisation.DoesNotExist, Course.DoesNotExist) as e:
@@ -449,6 +472,7 @@ def command(site_name: str, organisation_slug: str | None) -> None:
     _pin_current_site(site)
     with _site_context(site), transaction.atomic():
         cohort = _ensure_cohort(site, org, DEMODEV_COHORT)
+        _ensure_course_registration(site, cohort, course)
         users = [_ensure_persona(site, grantor, org, cohort, p) for p in PERSONAS]
 
         multi = _ensure_multi_page_quiz(site, course)

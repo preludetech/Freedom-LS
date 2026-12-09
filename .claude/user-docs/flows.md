@@ -57,7 +57,7 @@
 ## open-a-cohort-report
 
 - Topic: Getting around
-- Seed: uv run python manage.py qa_create_question_access_scenario
+- Seed: uv run python manage.py qa_create_question_access_scenario --organisation-slug your-brand
 - Start: /educator/cohorts
 - Personas:
   - nina | educator | qa.nonholder@qa.test | testpass123 | QA Non-holder  # pragma: allowlist secret
@@ -81,7 +81,7 @@
 ## view-course-content
 
 - Topic: Courses and content
-- Seed: uv run python manage.py qa_create_question_access_scenario
+- Seed: uv run python manage.py qa_create_question_access_scenario --organisation-slug your-brand
 - Start: /educator/courses
 - Personas:
   - nina | educator | qa.nonholder@qa.test | testpass123 | QA Non-holder  # pragma: allowlist secret
@@ -312,7 +312,7 @@
 ## give-a-staff-role
 
 - Topic: Users and roles
-- Seed: uv run python manage.py qa_create_question_access_scenario
+- Seed: uv run python manage.py qa_create_question_access_scenario --organisation-slug your-brand
 - Start: /educator/staff
 - Personas:
   - nina | educator | qa.nonholder@qa.test | testpass123 | QA Non-holder  # pragma: allowlist secret
@@ -326,7 +326,7 @@
 ## question-bank-access
 
 - Topic: Quizzes
-- Seed: uv run python manage.py qa_create_question_access_scenario
+- Seed: uv run python manage.py qa_create_question_access_scenario --organisation-slug your-brand
 - Start: /educator/learners
 - Personas:
   - nina | educator | qa.nonholder@qa.test | testpass123 | QA Non-holder  # pragma: allowlist secret

@@ -320,6 +320,25 @@ def test_flow_map_holds_the_fls_flows_once_it_has_any() -> None:
     assert list(flows) == list(EXPECTED_FLOWS)
 
 
+def test_question_access_seeds_pass_the_your_brand_organisation() -> None:
+    seeding_flows = [
+        flow
+        for flow in _flow_map()
+        if "qa_create_question_access_scenario" in _flow_field_value(flow, "Seed")
+    ]
+
+    assert seeding_flows == [
+        "open-a-cohort-report",
+        "view-course-content",
+        "give-a-staff-role",
+        "question-bank-access",
+    ]
+    for flow in seeding_flows:
+        assert "qa_create_question_access_scenario --organisation-slug your-brand" in (
+            _flow_field_value(flow, "Seed")
+        )
+
+
 def _flow_section_lines(flow: str) -> list[str]:
     """Return the lines of one flow's section in the flow map, without its heading."""
     lines: list[str] = []
