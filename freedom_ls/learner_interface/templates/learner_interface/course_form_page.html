@@ -71,6 +71,16 @@ examRunnerForm scope (no intermediate x-data between them).
          data-answered-base="{{ answered_other_pages }}"
          class="h-screen flex flex-col overflow-hidden">
 
+        {% comment %}
+        Enter in an answer clicks the page form's first submit button in document
+        order. The exit dialog's Leave buttons belong to that form and sit in the top
+        bar, so this one has to come before them or Enter would leave the form. It
+        hands the press to Next; without JS it submits the page, which is what Next does.
+        {% endcomment %}
+        <button type="submit" form="runner-page-form" hidden tabindex="-1" aria-hidden="true"
+                x-on:click.prevent="pressNext"
+                data-testid="enter-default-button"></button>
+
         {% comment %}=== TOP BAR (fixed in place by the flex column; no stacking context, so the dialogs inside it can cover the footer) ==={% endcomment %}
         {% comment %}
         A timed sitting puts x-data="examCountdown" here so the timer and any
@@ -388,6 +398,7 @@ examRunnerForm scope (no intermediate x-data between them).
                             {% endcomment %}
                             <button type="submit"
                                     form="runner-page-form"
+                                    x-ref="nextButton"
                                     class="btn btn-primary btn-sm w-full sm:w-auto flex items-center justify-center gap-2">
                                 Next
                                 <c-icon name="next" class="size-5" />
@@ -404,6 +415,7 @@ examRunnerForm scope (no intermediate x-data between them).
                             {% endcomment %}
                             <button type="submit"
                                     form="runner-page-form"
+                                    x-ref="nextButton"
                                     class="btn btn-primary btn-sm w-full sm:w-auto flex items-center justify-center gap-2"
                                     x-on:click.prevent="openSubmitDialog($el)">
                                 Next

@@ -28,6 +28,8 @@ Checklist for taking this spec from idea to merged PR. Commands tick their own i
 - [x] Refresh the manual flow quiz-disturbance (affected by freedom_ls/learner_interface/templates/learner_interface/course_form_page.html)
 - [x] (cmd) Run `/sdd:make_pr_quickly` to open the pull request
 - [x] (cmd) Fix code review finding: Leave and save after an expired session landed on a 405; a GET of save-and-exit now redirects to the form's start page
+- [x] (cmd) Fix code review finding: Enter in an answer on the form runner presses the exit dialog's Leave and save/Leave and submit instead of Next (hidden default button inside runner-page-form)
+- [x] (cmd) Fix code review finding: _fill_gate lets a paused or ended-with-outline learner write to a retake of a completed form (refuse anyone without content access)
 - [ ] (user) Decide whether create-an-account needs /user-docs:document_flow (shares config/settings_base.py)
 - [ ] (user) Decide whether reset-a-password needs /user-docs:document_flow (shares config/settings_base.py)
 - [ ] (user) Decide whether open-a-course needs /user-docs:document_flow (shares freedom_ls/learner_interface/views.py)

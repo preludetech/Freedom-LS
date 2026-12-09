@@ -2601,11 +2601,10 @@ def _fill_gate(
     """Turn away a learner a form page write must not reach: no access, a paused
     course, ended access, a locked item or a closed one. Anyone else gets the
     record and the outline the gates built."""
-    no_access = _course_access_redirect(
-        decision, course, route=PlayerRoute.ITEM, collection_item=collection_item
-    )
-    if no_access is not None:
-        return no_access
+    # A write has no read-only exception, so the open routes
+    # _course_access_redirect keeps for a paused or ended learner never apply here.
+    if not decision.can_access_content:
+        return redirect("learner_interface:course_detail", course_slug=course.slug)
     course_progress = _ensure_player_course_progress(request.user, course)
 
     # Gated ahead of any save, which can complete the attempt: a refused page

@@ -377,6 +377,55 @@ def test_learner_works_through_forms_and_quizzes(
         assert_no_horizontal_overflow(page)
 
 
+def test_enter_in_a_text_answer_presses_next_not_the_exit_dialog(
+    live_server: LiveServer,
+    logged_in_page: Page,
+    logged_in_user: User,
+) -> None:
+    """Enter in a text answer does what Next does, on every kind of form.
+
+    - On a middle page of a save-on-exit form it moves to the next page.
+    - On a final page it opens the submit dialog.
+    - On a submit-on-exit quiz it opens the submit dialog and scores nothing.
+    """
+    page = logged_in_page
+    survey = _two_page_survey_course()
+    counted = _four_input_types_course()
+    exit_quiz = _scored_quiz_course(
+        "Text Exit Quiz", "text-exit-quiz", question_type="short_text"
+    )
+    Form.objects.filter(title="Text Exit Quiz Form").update(submit_on_exit=True)
+    for course in (survey, counted, exit_quiz):
+        register_user_for_course(course, logged_in_user)
+    dialog = page.get_by_role("dialog", name="Ready to submit?")
+
+    navigate_to_form(page, live_server, survey)
+    start_form(page)
+    answer_multiple_choice_question(page, "4")
+    page.get_by_label("What is your name?").fill("John Doe")
+    page.get_by_label("What is your name?").press("Enter")
+    expect(page.get_by_test_id("page-indicator")).to_have_text("Page 2 of 2")
+
+    navigate_to_form(page, live_server, counted)
+    start_form(page)
+    answer_multiple_choice_question(page, "Alpha")
+    page.get_by_text("Red", exact=True).click()
+    page.get_by_label("Pick a colour").select_option(label="Blue")
+    page.get_by_label("Your name").fill("Sheena")
+    page.get_by_label("Your name").press("Enter")
+    expect(dialog).to_be_visible()
+
+    navigate_to_form(page, live_server, exit_quiz)
+    start_form(page)
+    answer = page.get_by_role("textbox")
+    answer.fill("Alpha")
+    answer.press("Enter")
+    expect(dialog).to_be_visible()
+    assert not FormProgress.objects.filter(
+        form__title="Text Exit Quiz Form", completed_time__isnull=False
+    ).exists()
+
+
 def test_quiz_player_layout_flow(
     live_server: LiveServer,
     logged_in_page: Page,

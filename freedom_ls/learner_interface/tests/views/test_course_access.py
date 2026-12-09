@@ -1689,6 +1689,31 @@ def test_an_ended_learner_cannot_start_refill_or_finish_even_with_the_outline(
 
 @pytest.mark.django_db
 @time_machine.travel(AFTER_END, tick=False)
+@pytest.mark.parametrize("route", ["form_fill_page", "form_save_and_exit"])
+def test_a_retake_of_a_completed_form_saves_no_answer_for_an_ended_learner(
+    mock_site_context, route
+):
+    course, form = _ended_course(
+        AfterAccessEnded.OUTLINE_AND_RESULTS, submit_on_exit=False
+    )
+    page = FormPageFactory(form=form, order=0)
+    question = FormQuestionFactory(form_page=page, type="short_text", order=0)
+    user, _record, client = _ended_learner(course)
+    _complete_topic(course, user)
+    form_attempt(course, user, form, completed_time=REGISTERED_AT)
+    retake = form_attempt(course, user, form)
+
+    response = client.post(
+        _player_urls(course)[route],
+        {"page_number": "1", f"question_{question.id}": "An answer"},
+    )
+
+    assert response["Location"] == _detail_url(course)
+    assert not retake.answers.exists()
+
+
+@pytest.mark.django_db
+@time_machine.travel(AFTER_END, tick=False)
 def test_a_completed_topic_stays_shut_to_an_ended_learner_who_keeps_nothing(
     mock_site_context,
 ):

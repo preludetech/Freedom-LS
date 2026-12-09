@@ -305,6 +305,8 @@ document.addEventListener("alpine:init", () => {
     //   x-text="answeredCount"   on the top-bar count and the modal count
     //   x-ref="pageForm"         on the <form> holding this page's questions
     //   x-on:click="openSubmitDialog"  on the final-page "Next" button
+    //   x-ref="nextButton"       on the footer "Next" button, every page
+    //   x-on:click.prevent="pressNext"  on the hidden first submit button Enter clicks
     //   x-on:click="closeSubmitDialog" on "Go back and review" / close
     //   x-on:keydown.escape.window="closeSubmitDialog"  on the dialog panel
     //   x-show="open"  x-cloak  on the dialog panel
@@ -460,6 +462,9 @@ document.addEventListener("alpine:init", () => {
         },
         closeSubmitDialog() {
             this._closeDialog();
+        },
+        pressNext() {
+            this.$refs.nextButton.click();
         },
 
         // Guard against double-submit on slow networks.
