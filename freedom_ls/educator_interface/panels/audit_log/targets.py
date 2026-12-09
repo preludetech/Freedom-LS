@@ -134,3 +134,11 @@ class TargetParts:
 def target_parts(entry: AuditLogEntry) -> TargetParts:
     people = [] if entry.target_is_person else entry.person_subjects
     return TargetParts(entry.target_label, people)
+
+
+def target_text(entry: AuditLogEntry) -> str:
+    """The Target as one line of text: every person named, where the cell shows one."""
+    parts = target_parts(entry)
+    if not parts.people:
+        return parts.label
+    return f"{parts.label} {parts.connector} {'; '.join(p.name for p in parts.people)}"

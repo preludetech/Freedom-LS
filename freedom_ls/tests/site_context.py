@@ -7,6 +7,7 @@ from contextlib import contextmanager
 from unittest import mock
 
 from django.contrib.sites.models import SITE_CACHE, Site
+from django.http import StreamingHttpResponse
 
 from freedom_ls.site_aware_models.models import _thread_locals
 
@@ -62,3 +63,18 @@ def drop_ambient_request() -> None:
     """
     if hasattr(_thread_locals, "request"):
         delattr(_thread_locals, "request")
+
+
+def streamed_without_ambient_request(response: StreamingHttpResponse) -> str:
+    """A streaming response's body, read as it is in production, after its request has gone.
+
+    The thread-local request comes back afterwards so the test can go on
+    creating site-aware rows.
+    """
+    request = getattr(_thread_locals, "request", None)
+    drop_ambient_request()
+    try:
+        return b"".join(response.streaming_content).decode("utf-8-sig")
+    finally:
+        if request is not None:
+            _thread_locals.request = request

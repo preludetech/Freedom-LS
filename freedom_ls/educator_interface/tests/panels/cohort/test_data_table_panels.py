@@ -883,3 +883,25 @@ def test_the_cohort_history_names_the_learner_an_entry_is_about(
     text = " ".join(lxml.html.fromstring(response.content).text_content().split())
     assert "Quiz, extra attempts for" in text
     assert "Ada Able" in text
+
+
+@pytest.mark.django_db
+def test_the_cohort_history_export_target_names_the_learner(
+    staff_client: Client,
+) -> None:
+    organisation = OrganisationFactory()
+    cohort = CohortFactory(organisation=organisation)
+    learner = LearnerFactory(
+        organisation=organisation, user__first_name="Ada", user__last_name="Able"
+    )
+    _cohort_entry(
+        cohort,
+        target_label="Capped quiz, extra attempts",
+        subjects=[subject_key(cohort), subject_key(learner)],
+    )
+
+    _header, (row,), _disposition = _export_audit_csv(
+        staff_client, _cohort_history_url(cohort)
+    )
+
+    assert row[5] == "Capped quiz, extra attempts for Ada Able"

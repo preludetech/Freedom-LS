@@ -34,6 +34,7 @@ from freedom_ls.educator_interface.panels.audit_log.filters import (
 from freedom_ls.educator_interface.panels.audit_log.targets import (
     attach_person_subjects,
     link_person_subjects,
+    target_text,
 )
 from freedom_ls.educator_interface.panels.common.request import (
     OrganisationScopedRequest,
@@ -153,6 +154,10 @@ def _export_who(row: Model) -> str:
     return cast(AuditLogEntry, row).actor_label or "System"
 
 
+def _export_target(row: Model) -> str:
+    return target_text(cast(AuditLogEntry, row))
+
+
 def _export_run_id(row: Model) -> str:
     run_id = cast(AuditLogEntry, row).run_id
     return "" if run_id is None else str(run_id)
@@ -228,8 +233,12 @@ class AuditLogEntryTable(DataTable):
             ),
         ]
 
-    @staticmethod
-    def get_export_columns() -> list[ExportColumn]:
+    @classmethod
+    def target_export_column(cls) -> ExportColumn:
+        return ExportColumn("Target", "target_label")
+
+    @classmethod
+    def get_export_columns(cls) -> list[ExportColumn]:
         # The screen names a column once; a column only the CSV carries is
         # named for the field it holds. `actor.email` reads the actor the
         # export queryset select_relates, and is empty once the actor is gone.
@@ -239,7 +248,7 @@ class AuditLogEntryTable(DataTable):
             ExportColumn("Actor email", "actor.email"),
             ExportColumn("What", "label"),
             ExportColumn("Action", "action"),
-            ExportColumn("Target", "target_label"),
+            cls.target_export_column(),
             ExportColumn("Description", "description"),
             ExportColumn("Reason", "reason"),
             ExportColumn("Run ID", _export_run_id),
@@ -282,6 +291,20 @@ class TargetedAuditLogEntryTable(AuditLogEntryTable):
 
     card_template_name = "educator_interface/partials/audit_log_card_targeted.html"
     names_person_subjects = True
+
+    @classmethod
+    def target_export_column(cls) -> ExportColumn:
+        return ExportColumn("Target", _export_target)
+
+    @classmethod
+    def prepare_export_rows(cls, request: HttpRequest, rows: list[Model]) -> None:
+        entries = cast(list[AuditLogEntry], rows)
+        if not entries:
+            return
+        _mark_person_targets(entries)
+        # The CSV streams after the request's site is cleared, so the
+        # managers no longer filter by site; every row shares one site.
+        attach_person_subjects(entries, site=entries[0].site)
 
     @staticmethod
     def get_columns() -> list[Column]:

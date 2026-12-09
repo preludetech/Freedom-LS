@@ -19,13 +19,17 @@ from freedom_ls.accounts.factories import UserFactory
 from freedom_ls.accounts.models import User
 from freedom_ls.audit_log.factories import AuditLogEntryFactory
 from freedom_ls.audit_log.models import AuditLogEntry
+from freedom_ls.audit_log.writer import subject_key
 from freedom_ls.educator_interface.tests.helpers import (
     _audit_log_document,
     _audit_log_url,
     _cohort_history_url,
+    _export_audit_csv,
     _get_document,
+    _history_export_url,
     _interface_url,
     _record_run,
+    _visible_text,
 )
 from freedom_ls.learner_management.factories import (
     CohortFactory,
@@ -38,7 +42,7 @@ from freedom_ls.learner_management.role_assignment import assign_role
 from freedom_ls.organisations.factories import OrganisationFactory
 from freedom_ls.organisations.models import Organisation
 from freedom_ls.tests.factories import SiteFactory
-from freedom_ls.tests.site_context import site_context
+from freedom_ls.tests.site_context import site_context, streamed_without_ambient_request
 
 
 def _audit_log_export(
@@ -49,7 +53,7 @@ def _audit_log_export(
         {"audit_log-export": "csv", **filters},
     )
     assert response.status_code == 200
-    body = b"".join(response.streaming_content).decode("utf-8-sig")
+    body = streamed_without_ambient_request(response)
     header, *rows = list(csv.reader(io.StringIO(body, newline="")))
     return header, rows, response["Content-Disposition"]
 
@@ -308,3 +312,166 @@ def test_a_cohort_role_gets_a_404_on_the_exports_it_may_not_read(
     response = logged_in_client(educator).get(url, {key: "csv"})
 
     assert response.status_code == 404
+
+
+TARGET_COLUMN = 5
+#: Queries of the organisation export of 3 entries, which 30 entries must not exceed.
+BUDGET = 11
+#: Queries of the learner History export of one entry.
+HISTORY_BUDGET = 13
+
+
+def _entry_naming(
+    organisation: Organisation, *subjects: object, **fields: object
+) -> AuditLogEntry:
+    """An entry whose target is the organisation and whose subjects follow the target's key."""
+    return cast(
+        AuditLogEntry,
+        AuditLogEntryFactory(
+            target=organisation,
+            organisation=organisation,
+            subjects=[subject_key(organisation), *(subject_key(s) for s in subjects)],
+            **fields,
+        ),
+    )
+
+
+def _export_targets(client: Client, organisation: Organisation) -> list[str]:
+    _header, rows, _disposition = _audit_log_export(client, organisation)
+    return [row[TARGET_COLUMN] for row in rows]
+
+
+@pytest.mark.django_db
+def test_the_export_target_reads_as_the_cells_label_and_the_learners_name(
+    staff_client: Client,
+):
+    organisation = OrganisationFactory()
+    learner = LearnerFactory(
+        organisation=organisation, user__first_name="Ada", user__last_name="Able"
+    )
+    _entry_naming(organisation, learner, target_label="Capped quiz, extra attempts")
+
+    document = _audit_log_document(staff_client, organisation)
+
+    (cell,) = [
+        _visible_text(row.cssselect("td")[4])
+        for row in document.cssselect("tbody tr:not([data-row-detail])")
+    ]
+    # The cell's chip begins with the avatar initials, which the CSV has no use for.
+    assert " ".join(cell.split()) == "Capped quiz, extra attempts for AA Ada Able"
+    assert _export_targets(staff_client, organisation) == [
+        "Capped quiz, extra attempts for Ada Able"
+    ]
+
+
+@pytest.mark.django_db
+def test_the_export_target_joins_several_names_with_semicolons(staff_client: Client):
+    organisation = OrganisationFactory()
+    first = LearnerFactory(
+        organisation=organisation, user__first_name="Ada", user__last_name="Able"
+    )
+    second = LearnerFactory(
+        organisation=organisation, user__first_name="Bo", user__last_name="Baker"
+    )
+    _entry_naming(organisation, first, second, target_label="Swap")
+
+    assert _export_targets(staff_client, organisation) == [
+        "Swap for Ada Able; Bo Baker"
+    ]
+
+
+@pytest.mark.django_db
+def test_the_export_target_names_a_deleted_learner_and_a_deleted_applicant(
+    staff_client: Client,
+):
+    organisation = OrganisationFactory()
+    gone_learner = LearnerFactory(organisation=organisation)
+    gone_user = UserFactory()
+    _entry_naming(organisation, gone_learner, target_label="Learner thing")
+    _entry_naming(organisation, gone_user, target_label="Applicant thing")
+    gone_learner.delete()
+    gone_user.delete()
+
+    assert sorted(_export_targets(staff_client, organisation)) == [
+        "Applicant thing for a deleted person",
+        "Learner thing for a deleted learner",
+    ]
+
+
+@pytest.mark.django_db
+def test_the_export_target_neutralises_a_formula_in_the_label_and_keeps_the_name(
+    staff_client: Client,
+):
+    organisation = OrganisationFactory()
+    learner = LearnerFactory(
+        organisation=organisation,
+        user__first_name="=HYPERLINK",
+        user__last_name="Able",
+    )
+    _entry_naming(organisation, learner, target_label="=SUM(A1)")
+
+    assert _export_targets(staff_client, organisation) == [
+        "'=SUM(A1) for =HYPERLINK Able"
+    ]
+
+
+@pytest.mark.django_db
+def test_the_export_target_never_names_a_learner_of_another_site(
+    staff_client: Client,
+):
+    organisation = OrganisationFactory()
+    with site_context(SiteFactory()):
+        outsider = LearnerFactory(user__first_name="Out", user__last_name="Sider")
+    _entry_naming(organisation, outsider, target_label="Thing")
+
+    targets = _export_targets(staff_client, organisation)
+
+    assert targets == ["Thing for a deleted learner"]
+
+
+def _export_with_entries(client: Client, organisation: Organisation, count: int) -> int:
+    """Rows in the Target column of an export of `count` entries, each naming its own learner."""
+    for index in range(count):
+        learner = LearnerFactory(organisation=organisation)
+        _entry_naming(organisation, learner, target_label=f"Thing {index}")
+    return len(_export_targets(client, organisation))
+
+
+@pytest.mark.django_db
+def test_the_export_target_costs_the_same_queries_for_3_entries_as_for_30(
+    staff_client: Client, django_assert_max_num_queries
+):
+    """One chunk of rows resolves its people with one `Learner` lookup
+    (selecting the user) and one `User` lookup, whatever the row count. A
+    request before the measured block warms the per-process caches."""
+    organisation = OrganisationFactory()
+    _export_with_entries(staff_client, organisation, 3)
+    with django_assert_max_num_queries(BUDGET):
+        _audit_log_export(staff_client, organisation)
+    _export_with_entries(staff_client, organisation, 27)
+    with django_assert_max_num_queries(BUDGET):
+        _header, rows, _disposition = _audit_log_export(staff_client, organisation)
+    assert len(rows) >= 30
+
+
+@pytest.mark.django_db
+def test_the_learner_history_export_target_is_the_stored_label(
+    staff_client: Client, django_assert_max_num_queries
+):
+    """The learner History table does not name people, so its export holds
+    the stored target label even for an entry with a learner subject."""
+    organisation = OrganisationFactory()
+    learner = LearnerFactory(organisation=organisation)
+    AuditLogEntryFactory(
+        target=learner,
+        organisation=organisation,
+        target_label="Stored label",
+        subjects=[subject_key(learner), subject_key(learner)],
+    )
+    url = _history_export_url(learner)
+    _export_audit_csv(staff_client, url)
+
+    with django_assert_max_num_queries(HISTORY_BUDGET):
+        _header, (row,), _disposition = _export_audit_csv(staff_client, url)
+
+    assert row[TARGET_COLUMN] == "Stored label"
