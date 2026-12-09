@@ -19,6 +19,7 @@ Pages for staff who run cohorts: following learners' progress, sending messages 
 - [How to spot retired content](spot-retired-content.md): Find the course content a course author has retired, in your cohort's report and on a learner's page, and read what your learners did with it.
 - [How to read the audit log and history](read-the-audit-log-and-history.md): Find who changed what, when and why, on every audit log and history screen in the educator interface, and read each kind of entry.
 - [How to deactivate a learner](deactivate-a-learner.md): Stop a learner's access to your organisation's courses without losing their cohorts, registrations, progress or quiz attempts, and reactivate them when they return.
+- [How to restart a learner's course](restart-a-learners-course.md): Start a learner on a course again from zero, with a required reason, and read their earlier runs, which are kept read only.
 
 ## Reference
 

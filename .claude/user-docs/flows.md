@@ -393,3 +393,17 @@
   1. ada -> educator/deactivate-a-learner.md
 - Uses:
   - ada | navigate-to-educator-interface
+
+## restart-a-learners-course
+
+- Topic: Learner administration
+- Seed: uv run python manage.py qa_create_course_restart_scenario
+- Start: /educator/learners
+- Personas:
+  - ada | educator | demodev@email.com | demodev@email.com | DemoDev Admin  # pragma: allowlist secret
+- Actors:
+  1. ada -> educator/restart-a-learners-course.md
+- Uses:
+  - ada | navigate-to-educator-interface
+- Concepts:
+  - reference/about-quiz-attempt-records.md | what a quiz attempt keeps
