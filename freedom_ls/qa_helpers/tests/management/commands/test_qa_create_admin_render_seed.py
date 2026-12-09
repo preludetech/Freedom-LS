@@ -11,6 +11,11 @@ from typing import cast
 
 import pytest
 
+from freedom_ls.tests.app_guards import app_not_installed
+
+if app_not_installed("freedom_ls.qa_helpers") or app_not_installed("freedom_ls.api"):
+    pytest.skip("qa_helpers or api not installed", allow_module_level=True)
+
 from freedom_ls.api.factories import ApiKeyFactory
 from freedom_ls.api.models import ApiKey
 from freedom_ls.deadlines.factories import CoursePauseFactory

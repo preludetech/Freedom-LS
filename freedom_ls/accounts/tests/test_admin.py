@@ -9,9 +9,10 @@ from urllib.parse import urljoin
 import pytest
 from lxml import html
 
+from django.contrib import admin
 from django.contrib.auth.models import Permission
 from django.core.files.uploadedfile import SimpleUploadedFile
-from django.test import Client
+from django.test import Client, RequestFactory
 from django.urls import reverse
 
 from freedom_ls.accounts.admin import UserAdmin
@@ -329,3 +330,33 @@ def test_user_password_change_form_saves_matching_passwords(staff_client):
 
     user.refresh_from_db()
     assert user.check_password(new_password)
+
+
+@pytest.mark.django_db
+def test_user_changelist_refuses_a_password_lookup(staff_client: Client) -> None:
+    response = staff_client.get(
+        reverse("admin:freedom_ls_accounts_user_changelist")
+        + "?password__startswith=pbkdf2"
+    )
+
+    assert response.status_code == 400
+
+
+@pytest.mark.django_db
+def test_user_export_refuses_a_password_lookup(staff_client: Client) -> None:
+    response = staff_client.get(
+        reverse("admin:freedom_ls_accounts_user_export")
+        + "?password__startswith=pbkdf2"
+    )
+
+    assert response.status_code == 400
+
+
+@pytest.mark.django_db
+def test_user_add_view_marks_post_passwords_sensitive(mock_site_context) -> None:
+    request = RequestFactory().get(reverse("admin:freedom_ls_accounts_user_add"))
+    request.user = UserFactory(superuser=True)
+
+    UserAdmin(User, admin.site).add_view(request)
+
+    assert request.sensitive_post_parameters == "__ALL__"

@@ -1,5 +1,6 @@
 import contextlib
 from collections.abc import Callable, Sequence
+from typing import cast
 
 from allauth.account.admin import EmailAddressAdmin
 from allauth.account.models import EmailAddress
@@ -10,8 +11,10 @@ from django.contrib.admin.exceptions import NotRegistered
 from django.contrib.auth.admin import UserAdmin as DjangoUserAdmin
 from django.contrib.auth.models import Group
 from django.db.models import Model, QuerySet
-from django.http import HttpRequest
+from django.http import HttpRequest, HttpResponse
 from django.urls import URLPattern, path
+from django.utils.decorators import method_decorator
+from django.views.decorators.debug import sensitive_post_parameters
 
 from freedom_ls.site_aware_models.admin import (
     SiteAwareExportModelAdmin,
@@ -217,6 +220,22 @@ class UserAdmin(SiteAwareExportModelAdmin):
             ),
             *super().get_urls(),
         ]
+
+    def lookup_allowed(self, lookup: str, value: str, request: HttpRequest) -> bool:
+        # A filter on the hash would let anyone who can list users recover it
+        # one character at a time.
+        if lookup.startswith("password"):
+            return False
+        return bool(super().lookup_allowed(lookup, value, request))
+
+    @method_decorator(sensitive_post_parameters())
+    def add_view(
+        self,
+        request: HttpRequest,
+        form_url: str = "",
+        extra_context: dict[str, object] | None = None,
+    ) -> HttpResponse:
+        return cast(HttpResponse, super().add_view(request, form_url, extra_context))
 
     def get_form(self, request, obj=None, **kwargs):
         """Use special form during user creation"""

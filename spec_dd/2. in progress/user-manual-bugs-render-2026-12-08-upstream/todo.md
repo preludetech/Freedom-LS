@@ -29,6 +29,9 @@ Checklist for taking this spec from idea to merged PR. Commands tick their own i
 - [ ] (user) Decide whether set-a-deadline-policy needs /user-docs:document_flow (shares freedom_ls/deadlines/admin.py)
 - [ ] (user) Decide whether inactivity-auto-exit needs /user-docs:document_flow (shares freedom_ls/learner_progress/admin.py)
 - [x] (cmd) Run `/sdd:make_pr_quickly` to open the pull request
+- [x] (cmd) Code review 323: guard `test_qa_create_admin_render_seed.py` with `app_not_installed` so collection survives without `freedom_ls.api`
+- [x] (cmd) Code review 323: `UserAdmin.lookup_allowed` refuses password lookups
+- [x] (cmd) Code review 323: `UserAdmin.add_view` wrapped in `sensitive_post_parameters`
 
 ## 5. Cleanup
 
