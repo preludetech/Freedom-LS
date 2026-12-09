@@ -170,6 +170,18 @@
 - Uses:
   - ana | open-a-course
 
+## quiz-pass-mark
+
+- Topic: Quizzes
+- Seed: uv run python manage.py qa_create_multiselect_quiz_scoring
+- Start: /courses/qa-question-types-course/1/complete
+- Personas:
+  - author | author | none | none | Course author
+  - quinn | learner | demodev_quizqa_pass@email.com | demodev_quizqa_pass@email.com | QA Quiz Pass  # pragma: allowlist secret
+  - fran | learner | demodev_quizqa_fail@email.com | demodev_quizqa_fail@email.com | QA Quiz Fail  # pragma: allowlist secret
+- Actors:
+  1. author -> author/set-a-quiz-pass-mark.md
+
 ## quiz-attempt-limits
 
 - Topic: Quizzes
