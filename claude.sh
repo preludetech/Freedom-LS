@@ -16,7 +16,7 @@ CONTROL_PLANE_PLUGINS="${CONTROL_PLANE_PLUGINS:-/home/sheena/workspace/control_p
 # checkout's claude_plugins folder (such as the paired package worktree) to load that copy.
 PANEL_FRAMEWORK_PLUGINS="${PANEL_FRAMEWORK_PLUGINS:-/home/sheena/workspace/software_factory/django-panel-framework.git/main/claude_plugins}"
 
-for plugin in writing drawio django-stack sdd plugin-base; do
+for plugin in writing drawio django-stack sdd plugin-base user-docs; do
   manifest="$CONTROL_PLANE_PLUGINS/$plugin/.claude-plugin/plugin.json"
   if [[ ! -f "$manifest" ]]; then
     echo "claude.sh: no plugin at $manifest" >&2
@@ -31,9 +31,9 @@ plugin_dirs=(
   --plugin-dir "$CONTROL_PLANE_PLUGINS/django-stack"
   --plugin-dir "$CONTROL_PLANE_PLUGINS/sdd"
   --plugin-dir "$CONTROL_PLANE_PLUGINS/plugin-base"
+  --plugin-dir "$CONTROL_PLANE_PLUGINS/user-docs"
   --plugin-dir "$SCRIPT_DIR/$PLUGINS_ROOT/claude_plugins/fls-dev"
   --plugin-dir "$SCRIPT_DIR/$PLUGINS_ROOT/claude_plugins/extracted-packages"
-  --plugin-dir "$SCRIPT_DIR/$PLUGINS_ROOT/claude_plugins/user-docs"
 )
 
 if [ -d "$PANEL_FRAMEWORK_PLUGINS/panel-framework" ]; then

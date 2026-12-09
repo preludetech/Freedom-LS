@@ -16,7 +16,14 @@ pytestmark = pytest.mark.dev_tooling
 REPO_ROOT = Path(__file__).resolve().parents[1]
 BASH = shutil.which("bash") or "/bin/bash"
 LAUNCHER = REPO_ROOT / "claude.sh"
-CONTROL_PLANE_PLUGIN_NAMES = ["writing", "drawio", "django-stack", "sdd", "plugin-base"]
+CONTROL_PLANE_PLUGIN_NAMES = [
+    "writing",
+    "drawio",
+    "django-stack",
+    "sdd",
+    "plugin-base",
+    "user-docs",
+]
 
 
 def write_stub_claude(bin_dir: Path, record: Path) -> None:
@@ -77,7 +84,7 @@ def test_passes_a_plugin_dir_for_every_plugin_then_the_callers_arguments(
         *(str(plugins_root / name) for name in CONTROL_PLANE_PLUGIN_NAMES),
         *(
             str(REPO_ROOT / "claude_plugins" / name)
-            for name in ["fls-dev", "extracted-packages", "user-docs"]
+            for name in ["fls-dev", "extracted-packages"]
         ),
     ]
     arguments = record.read_text().splitlines()

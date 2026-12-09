@@ -42,7 +42,7 @@ def test_launcher_has_exactly_one_user_docs_plugin_dir_line() -> None:
         line
         for line in (ROOT / "claude.sh").read_text().splitlines()
         if "--plugin-dir" in line
-        and line.rstrip(" \\").endswith('claude_plugins/user-docs"')
+        and line.rstrip(" \\").endswith('$CONTROL_PLANE_PLUGINS/user-docs"')
     ]
 
     assert len(lines) == 1
