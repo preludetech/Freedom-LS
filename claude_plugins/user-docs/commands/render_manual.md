@@ -15,6 +15,8 @@ Read `.claude/user-docs/config.md`. `.claude/user-docs/config.local.md` wins key
 file is missing, run `/user-docs:init` first. A step that needs a blank key ends
 `status: blocked · needs: <key>`.
 
+Before Step 1, run part 1 of the `Project data` section of `document_flow.md`.
+
 ## Step 1: Build the effective flow map
 
 Build it by the `Layering on an upstream flow map` section of
@@ -36,9 +38,11 @@ The progress file is `.claude/user-docs/render-progress.md`. Each line reads
 
 ## Step 3: Run the flows
 
-1. Start one server for the whole run by Step 2 of `document_flow.md`, leaving out its seed item.
+1. Start one server for the whole run by items 1, 2 and 5 of Step 2 of `document_flow.md`. Then
+   run the baseline seed once, as part 2 of that file's `Project data` section says.
 2. For each `pending` flow in order:
-   1. Run its seed command, unless it is `none`.
+   1. Run its seed command, unless it is `none`, then the after seed, as part 3 of that section
+      says.
    2. Follow `${CLAUDE_PLUGIN_ROOT}/commands/document_flow.md` in hook mode with
       `base-url=<the Base URL for the port>` and `render`.
    3. Commit that flow's manual changes and any flow-map change through `Commit command`, staging
@@ -64,5 +68,6 @@ Commit the fixes through `Commit command`.
 When every line is `done`, delete the progress file and end `changed: <paths>`. Otherwise end
 `status: needs-approval`, listing each failed flow with its reason; the next run retries them.
 
-The end report gives the persona map's applied and unused counts and lists each unused line by
+The end report says which of the three project data keys were set (`Baseline seed`,
+`After seed`, `Persona map`). It gives the persona map's applied and unused counts and lists each unused line by
 number and email. It shows no password.

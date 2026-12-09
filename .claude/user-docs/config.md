@@ -94,6 +94,12 @@ Name of the skill that draws a diagram file. Blank: no diagrams.
 
 ## Project data
 
+Command that builds the project's data. A run executes it once, before any flow's seed. It must be safe to re-run. Blank: no baseline step.
+- Baseline seed:
+
+Command run after every flow's seed, and for a flow whose seed is `none` too. It must be safe to re-run. Use `<PERSONA_MAP>` and `<FLOW_ID>` as placeholders, written bare, never inside quotes. Blank: no after-seed step.
+- After seed:
+
 Path of the project's persona map, which replaces personas' emails, passwords and display names in the effective flow map. Blank: personas are used as the flow map gives them.
 - Persona map:
 

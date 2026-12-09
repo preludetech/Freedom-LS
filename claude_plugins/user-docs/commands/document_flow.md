@@ -11,22 +11,43 @@ depth 0, because Step 1 spawns an agent.
 
 - **Standalone:** a flow id, or a description of the flow, in `$ARGUMENTS`.
 - **Hook mode:** `mode: hook`, a flow id and `base-url=<url>`. The only caller is
-  `update_user_manual`. It has started the server, and it files the bugs and commits once for its
-  whole run. Hook mode skips every part marked *standalone*, and ends with `changed: <paths>` and
-  the bugs it recorded.
+  `update_user_manual`. It has started the server, run the baseline seed, the flow's seed and the
+  after seed, and it files the bugs and commits once for its whole run. Hook mode runs neither the
+  baseline seed nor the after seed. It skips every part marked *standalone*, and ends with
+  `changed: <paths>` and the bugs it recorded.
 - **Render:** hook mode plus `render`, from `render_manual`. Every image the page shows is taken
   again, even on a screen that did not change.
 
 ## Config
 
 Read `.claude/user-docs/config.md`. `.claude/user-docs/config.local.md` wins key by key. Read it
-once before Step 1. When the file is missing, run `/user-docs:init` first. A step that needs a
+once before Step 1, then run part 1 of the `Project data` section. When the file is missing, run `/user-docs:init` first. A step that needs a
 blank key ends `status: blocked · needs: <key>`. `${CLAUDE_PLUGIN_ROOT}/resources/config_keys.md`
 says what each key means.
 
 Page shapes, how to explain a choice, writing rules, multi-actor rules, index rules and the
 refresh rule are in `${CLAUDE_PLUGIN_ROOT}/resources/page_standard.md`. The flow map shape is in
 `${CLAUDE_PLUGIN_ROOT}/resources/flow_map.md`. Read both before Step 1.
+
+## Project data
+
+The `Baseline seed`, `After seed` and `Persona map` keys give a project its own data. Hook mode
+runs none of the three parts below, because its caller has run them. `render_manual` and
+`update_user_manual` run them at the steps their own text names.
+
+1. **Check the project data keys.** Run this at the start of every run, before Step 1. End
+   `status: blocked`, naming the key and the token or path, when any of these holds:
+   - `After seed` holds a `<[A-Z_]+>` token other than `<PERSONA_MAP>` and `<FLOW_ID>`.
+   - `After seed` holds `<PERSONA_MAP>` while `Persona map` is blank.
+   - `<PERSONA_MAP>` or `<FLOW_ID>` is written inside single or double quotes.
+   - `Persona map` is a path that does not exist.
+2. **Run the baseline seed.** Blank `Baseline seed`: skip. Otherwise run it from the project
+   root. A non-zero exit ends the run `status: failed · reason: Baseline seed exited <code>`.
+3. **Run the after seed.** Blank `After seed`: skip. Otherwise replace `<PERSONA_MAP>` and
+   `<FLOW_ID>` with values the run shell-quotes itself (single quotes, as `shlex.quote` does),
+   and run it straight after the flow's seed. For a flow with `Seed: none` it runs in the seed's
+   place. It runs before the `Data helper` and before any sign-in. A non-zero exit fails the flow
+   as a failed seed does.
 
 ## Browser rules
 
@@ -57,17 +78,25 @@ Run every command from the project root, non-interactively.
    confirmed.
 3. For each `Uses` line of the flow, the used flow must sit earlier in the effective flow map and
    be neither omitted nor replaced. Otherwise end `status: needs-approval`, naming the used flow.
-4. Spawn the `Data helper` agent, with the guide path from that key in its prompt, asking it to
-   create the data the flow's seed does not. The brief names each persona by its mapped email from
-   the effective flow map.
 
 ## Step 2: Start the server (*standalone*)
 
 1. Run `Port finder` to get a free port. Check it is digits only.
 2. Run `Dev server start` with `<PORT>` and `<PROJECT_ROOT>` filled.
    Open `Base URL` with `<PORT>` filled, and confirm the app answers.
-3. Run the flow's seed command, unless it is `none`.
-4. Set the browser viewport to 1280x800.
+3. Run the baseline seed, as part 2 of the `Project data` section says.
+4. Run the flow's seed command, unless it is `none`. Then run the after seed, as part 3 of the
+   `Project data` section says.
+5. Set the browser viewport to 1280x800.
+
+## Step 2.5: Create the data the seed does not
+
+Run in both modes. Standalone, it follows the seed and the after seed. In hook mode the caller has
+already run both.
+
+Spawn the `Data helper` agent, with the guide path from that key in its prompt, asking it to
+create the data the flow's seed does not. The brief names each persona by its mapped email from
+the effective flow map.
 
 ## Step 3: Drive the flow
 

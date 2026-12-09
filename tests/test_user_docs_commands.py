@@ -42,6 +42,9 @@ KEYS_READ_BY_DOCUMENT_FLOW = [
     "Page sources guide",
     "Role table audiences",
     "Permission sources guide",
+    "Baseline seed",
+    "After seed",
+    "Persona map",
 ]
 
 
@@ -409,3 +412,71 @@ def test_config_keys_says_map_passwords_are_for_development_only() -> None:
     text = _collapsed(CONFIG_KEYS)
     assert "- **Persona map**:" in text
     assert "development only" in text
+
+
+README = PLUGIN / "README.md"
+PROJECT_DATA_KEYS = ["Baseline seed", "After seed", "Persona map"]
+PROJECT_DATA_COMMANDS = ["render_manual", "document_flow", "update_user_manual"]
+
+
+@pytest.mark.parametrize("command", PROJECT_DATA_COMMANDS)
+def test_commands_name_the_three_project_data_keys(command: str) -> None:
+    text = _collapsed(PLUGIN / f"commands/{command}.md")
+    for key in PROJECT_DATA_KEYS:
+        assert f"`{key}`" in text, key
+
+
+def _project_data_section() -> str:
+    text = command_text()
+    return text.split("## Project data", 1)[1].split(" ## Step 1", 1)[0]
+
+
+def test_document_flow_project_data_section_sits_after_config() -> None:
+    text = command_text()
+    assert (
+        text.index("## Config")
+        < text.index("## Project data")
+        < text.index("## Step 1")
+    )
+
+
+def test_document_flow_checks_the_placeholders_and_blocks() -> None:
+    section = _project_data_section()
+    assert "<PERSONA_MAP>" in section
+    assert "<FLOW_ID>" in section
+    assert "status: blocked" in section
+    assert re.search(r"single or double quotes", section)
+    assert "path that does not exist" in section
+
+
+def test_document_flow_runs_the_baseline_and_after_seeds() -> None:
+    section = _project_data_section()
+    assert "Baseline seed exited" in section
+    assert "shell-quotes" in section
+    assert "Seed: none" in section
+    assert re.search(r"hook mode runs neither", command_text(), re.I)
+
+
+def test_document_flow_data_helper_step_follows_the_seed_step() -> None:
+    text = command_text()
+    assert text.index("## Step 2: Start the server") < text.index(
+        "Create the data the seed does not"
+    )
+    assert text.index("Create the data the seed does not") < text.index(
+        "## Step 3: Drive the flow"
+    )
+
+
+@pytest.mark.parametrize("command", ["render_manual", "update_user_manual"])
+def test_end_report_says_which_project_data_keys_were_set(command: str) -> None:
+    text = _collapsed(PLUGIN / f"commands/{command}.md")
+    assert "which of the three project data keys were set" in text
+    assert "`Project data` section of `document_flow.md`" in text
+
+
+def test_readme_names_the_project_data_keys_and_their_trust() -> None:
+    text = _collapsed(README)
+    for key in PROJECT_DATA_KEYS:
+        assert f"`{key}`" in text, key
+    assert "same trust as a flow's `Seed` line" in text
+    assert "are expected, not bugs" in text

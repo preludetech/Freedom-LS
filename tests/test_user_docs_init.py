@@ -42,6 +42,8 @@ SINGLE_VALUE_KEYS = [
     "Idea folder",
     "Idea standard",
     "Diagram skill",
+    "Baseline seed",
+    "After seed",
     "Persona map",
     "Upstream name",
     "Upstream path",
@@ -123,6 +125,7 @@ def test_config_keys_resource_gives_the_audience_line_shape() -> None:
         ("Base URL", ["<PORT>"]),
         ("Image compressor", ["<KB>", "<DIR>"]),
         ("Data helper", ["<agent name> | <guide path>"]),
+        ("After seed", ["<PERSONA_MAP>", "<FLOW_ID>"]),
     ],
 )
 def test_config_keys_resource_names_the_placeholders(

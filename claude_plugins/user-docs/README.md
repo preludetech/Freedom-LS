@@ -66,7 +66,15 @@ it overrides a flow's fields, replaces a flow with its own, omits a flow, or add
 
 Run `render_manual` to build the manual the first time and after every theme change. An
 inherited flow starts from the upstream page. Every screenshot is retaken. On a screen the
-project customises, a difference from the upstream page is the project's design, not a bug.
+project customises, a difference from the upstream page is the project's design, not a bug. Names, emails and course titles that differ from the upstream
+page because of the project's data are expected, not bugs.
+
+## Project data keys
+
+`Baseline seed`, `After seed` and `Persona map` are optional. `Baseline seed` builds the
+project's data once per run. `After seed` runs after every flow's seed. `Persona map` renames
+personas in the flow map. Both seed commands run from the project's own config with the same
+trust as a flow's `Seed` line.
 
 ## Setup
 

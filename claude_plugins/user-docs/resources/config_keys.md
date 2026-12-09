@@ -73,6 +73,12 @@ that audience's pages and index.
 
 An absent key line reads as blank, so a config that predates this section needs no change.
 
+- **Baseline seed**: command that builds the project's data. A run executes it once, before any
+  flow's seed, from the project root. It must be safe to re-run. Blank: no baseline step.
+- **After seed**: command run after every flow's seed, and for a flow whose seed is `none` too.
+  It must be safe to re-run, including when a user it renames to already exists from an earlier
+  flow. `<PERSONA_MAP>` is the `Persona map` path and `<FLOW_ID>` is the flow's id. Write each
+  bare, never inside quotes, because the run quotes the value itself. Blank: no after-seed step.
 - **Persona map**: path of the project's persona map, whose shape is in `flow_map.md` beside this
   file. It replaces a persona's email, password and display name in the effective flow map. Its
   passwords are throwaway values for development only, so the file may be committed. Blank:

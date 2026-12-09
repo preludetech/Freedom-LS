@@ -23,6 +23,8 @@ Read `.claude/user-docs/config.md`. `.claude/user-docs/config.local.md` wins key
 file is missing, run `/user-docs:init` first. A step that needs a blank key ends
 `status: blocked · needs: <key>`.
 
+Before Step 1, run part 1 of the `Project data` section of `document_flow.md`.
+
 ## Step 1: Select the flows
 
 1. Run `git diff <Base branch>...HEAD --name-only`.
@@ -64,8 +66,10 @@ A blank `Todo helper` writes them into `<todo-path>` directly. With no `todo-pat
 
 ## Step 4: Run the flows
 
-1. Start one server for the whole run by Step 2 of `document_flow.md`, leaving out its seed item.
-2. For each selected flow in flow-map order, run its seed command, unless it is `none`, then follow
+1. Start one server for the whole run by items 1, 2 and 5 of Step 2 of `document_flow.md`. Then
+   run the baseline seed once, as part 2 of that file's `Project data` section says.
+2. For each selected flow in flow-map order, run its seed command, unless it is `none`, then the
+   after seed, as part 3 of that section says. Then follow
    `${CLAUDE_PLUGIN_ROOT}/commands/document_flow.md` in hook mode with
    `base-url=<the Base URL for the port>`.
 3. Stop the server with `Dev server stop`.
@@ -90,7 +94,8 @@ page in this manual yet: an upstream flow added since the last update.
 Commit the manual changes, the flow map and the ideas through `Commit command`, staging each by
 exact path. A blank `Commit command` prints `changed: <paths>` instead.
 
-The end report gives the persona map's applied and unused counts and lists each unused line by
+The end report says which of the three project data keys were set (`Baseline seed`,
+`After seed`, `Persona map`). It gives the persona map's applied and unused counts and lists each unused line by
 number and email. It shows no password.
 
 An owner decision still open ends `status: needs-approval` with the reason. A failed step ends
