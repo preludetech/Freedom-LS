@@ -25,6 +25,10 @@ from freedom_ls.accounts.models import User
 from freedom_ls.educator_interface.panels.common.request import (
     OrganisationScopedRequest,
 )
+from freedom_ls.educator_interface.panels.common.tables import (
+    FULL_NAME_SEARCH_FIELD,
+    annotate_full_name,
+)
 from freedom_ls.educator_interface.panels.staff.actions import (
     actionable_roles,
 )
@@ -50,7 +54,7 @@ __all__ = [
 class StaffDataTable(DataTable):
     noun = "staff members"
     noun_singular = "staff member"
-    search_fields = ["first_name", "last_name", "email"]
+    search_fields = ["first_name", "last_name", "email", FULL_NAME_SEARCH_FIELD]
     default_sort = "first_name"
     empty_message = "No staff yet. Add the first staff member to give someone access to this organisation."
     empty_no_results = "No staff members match these filters."
@@ -58,6 +62,12 @@ class StaffDataTable(DataTable):
     # space beside the quick view gives.
     cards_when_narrow = True
     card_template_name = "educator_interface/partials/staff_card.html"
+
+    @classmethod
+    def filter_queryset(
+        cls, request: HttpRequest, queryset: QuerySet, query: TableQuery
+    ) -> QuerySet:
+        return super().filter_queryset(request, annotate_full_name(queryset), query)
 
     @staticmethod
     def get_queryset(request: HttpRequest) -> QuerySet:

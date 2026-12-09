@@ -244,8 +244,8 @@ Use the **What** filter, as in step 4, to find each kind below, then open the ro
 
 ## Read a learner's History
 
-18. In the sidebar, select **Learners**. Search for the learner by their first name, last name or
-    email address, then select their row.
+18. In the sidebar, select **Learners**. Search for the learner by their name or email address,
+    then select their row.
 
     ![The Learners list searched for Okafor, with one row for Amara Okafor outlined.](../images/educator-read-the-audit-log-and-history-18.png)
 
@@ -372,7 +372,7 @@ registrations, so this example switches to another organisation.
 
     ![The DemoDev Learners list searched for extra-spent, with the Sam Extra row outlined.](../images/educator-read-the-audit-log-and-history-35.png)
 
-    *As Educator: search by first name, last name or email address.*
+    *As Educator: search by full name, first name, last name or email address.*
 
 36. On the learner's page, select the **Courses** tab.
 

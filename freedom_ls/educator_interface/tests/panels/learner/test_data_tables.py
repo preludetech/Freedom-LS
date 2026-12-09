@@ -335,6 +335,23 @@ def test_learners_list_excludes_a_learner_from_another_organisation(role_holder_
 
 
 @pytest.mark.django_db
+def test_learners_search_matches_a_typed_full_name(role_holder_client):
+    """Staff type the name the table shows; each name part alone used to be the
+    only thing a search could match."""
+    organisation = OrganisationFactory()
+    _make_learner(organisation=organisation)
+    _make_learner(organisation=organisation, first_name="Grace", last_name="Hopper")
+
+    document = _get_document(
+        role_holder_client(organisation),
+        _learners_url(organisation.slug) + "?learners-q=Ada+Lovelace",
+    )
+
+    (row,) = document.cssselect("#main-content tbody tr")
+    assert "Lovelace" in row.text_content()
+
+
+@pytest.mark.django_db
 def test_learner_detail_page_renders_the_underlying_users_name_and_email(
     role_holder_client,
 ):

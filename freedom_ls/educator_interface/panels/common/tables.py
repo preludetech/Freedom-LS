@@ -8,15 +8,20 @@ from typing import Literal
 
 from panel_framework.tables import BadgeColumn, Column, RelatedListColumn
 
+from django.db.models import F, QuerySet, Value
+from django.db.models.functions import Concat
+
 from freedom_ls.educator_interface.panels.common.badges import active_status_badge
 
 __all__ = [
+    "FULL_NAME_SEARCH_FIELD",
     "_active_status_column",
     "_cohort_links_column",
     "_course_title_column",
     "_interface_link",
     "_learner_column",
     "_registration_columns",
+    "annotate_full_name",
 ]
 
 
@@ -109,3 +114,24 @@ def _cohort_links_column(relation_set: str) -> RelatedListColumn:
         htmx_nav=True,
         layout="inline",
     )
+
+
+#: The annotation `annotate_full_name` adds, for a table's `search_fields`.
+FULL_NAME_SEARCH_FIELD = "search_full_name"
+
+
+def annotate_full_name(queryset: QuerySet, user_path: str = "") -> QuerySet:
+    """Annotate each row with its person's "first last" name, so a table search
+    matches the full name a person types, not only each part of it.
+
+    `user_path` leads from the row to the user, such as "user__"; it is empty
+    when the rows are users.
+    """
+    annotated: QuerySet = queryset.annotate(
+        **{
+            FULL_NAME_SEARCH_FIELD: Concat(
+                F(f"{user_path}first_name"), Value(" "), F(f"{user_path}last_name")
+            )
+        }
+    )
+    return annotated

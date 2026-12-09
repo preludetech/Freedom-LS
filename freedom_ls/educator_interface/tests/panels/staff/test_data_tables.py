@@ -370,7 +370,9 @@ def _members_search(client: Client, organisation: Organisation, term: str):
 
 @pytest.mark.django_db
 @pytest.mark.parametrize(
-    "term", ["Wanjiru", "Kamau", "wanjiru.k@"], ids=["first", "last", "email"]
+    "term",
+    ["Wanjiru", "Kamau", "wanjiru.k@", "Wanjiru Kamau"],
+    ids=["first", "last", "email", "full name"],
 )
 def test_members_search_matches_first_name_last_name_and_email(
     role_holder_client, term

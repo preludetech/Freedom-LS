@@ -29,8 +29,10 @@ from freedom_ls.educator_interface.panels.common.request import (
     OrganisationScopedRequest,
 )
 from freedom_ls.educator_interface.panels.common.tables import (
+    FULL_NAME_SEARCH_FIELD,
     _cohort_links_column,
     _learner_column,
+    annotate_full_name,
 )
 from freedom_ls.educator_interface.panels.learner.filters import (
     LearnerCohortFilter,
@@ -234,8 +236,21 @@ class LearnerDataTable(DataTable):
     cards_when_narrow = True
     empty_message = "No learners yet. Learners you add or import will appear here."
     empty_no_results = "No learners match these filters."
-    search_fields = ["user__first_name", "user__last_name", "user__email"]
+    search_fields = [
+        "user__first_name",
+        "user__last_name",
+        "user__email",
+        FULL_NAME_SEARCH_FIELD,
+    ]
     default_sort = "user__first_name"
+
+    @classmethod
+    def filter_queryset(
+        cls, request: HttpRequest, queryset: QuerySet, query: TableQuery
+    ) -> QuerySet:
+        return super().filter_queryset(
+            request, annotate_full_name(queryset, "user__"), query
+        )
 
     @classmethod
     def get_rows(
