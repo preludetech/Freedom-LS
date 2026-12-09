@@ -11,6 +11,7 @@ import pytest
 import time_machine
 
 from django.contrib.auth.models import AnonymousUser
+from django.contrib.contenttypes.models import ContentType
 from django.contrib.sites.models import Site
 from django.db.models import QuerySet
 from django.http import HttpResponse
@@ -1994,8 +1995,15 @@ def test_paging_the_applications_panel_returns_the_panel_alone(
 # Measured with three registered courses; the next-up walk still fetches each
 # course's own progress maps, and each course's access decision checks its
 # audience, so the count grows with registrations, but never re-resolves the
-# record the listing already holds.
-ALL_COURSES_MAX_QUERIES = 37
+# record the listing already holds. Counted with the ContentType and Site caches
+# cleared, so the number does not depend on which tests ran first.
+ALL_COURSES_MAX_QUERIES = 40
+
+
+def _clear_process_caches() -> None:
+    """Empty the ContentType and Site caches so a query count holds in any test order."""
+    ContentType.objects.clear_cache()
+    Site.objects.clear_cache()
 
 
 def _three_registered_courses_with_topics(user: User) -> None:
@@ -2033,6 +2041,7 @@ def test_all_courses_query_count_stays_within_budget(
     user = UserFactory()
     _three_registered_courses_with_topics(user)
     client = logged_in_client(user)
+    _clear_process_caches()
 
     with django_assert_max_num_queries(ALL_COURSES_MAX_QUERIES):
         response = client.get(reverse("learner_interface:courses"))
@@ -2352,6 +2361,7 @@ def test_all_courses_query_count_holds_with_a_paused_course_among_several(
             course_progress=course_progress_record(Course.objects.get(slug=slug), user)
         )
     client = logged_in_client(user)
+    _clear_process_caches()
 
     with django_assert_max_num_queries(ALL_COURSES_WITH_PAUSES_MAX_QUERIES):
         response = client.get(reverse("learner_interface:courses"))
