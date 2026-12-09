@@ -130,6 +130,8 @@ filters on who, what and when (`AuditActorFilter` and `AuditActionFilter` in
 `freedom_ls/educator_interface/panels/audit_log/filters.py`, and the framework's `PeriodFilter`), on the organisation Audit log and on every History
 tab alike.
 
+- A non-person Target names the entry's person subjects: its label, "for", then each person under their current name, linked to their learner page when the viewer may open it. Target sorts on `target_label` only, so the people named after "for" do not affect the order.
+
 ## Course outline and content previews
 
 The course page has two tabs. Overview holds Course details, Cohort registrations and Direct
