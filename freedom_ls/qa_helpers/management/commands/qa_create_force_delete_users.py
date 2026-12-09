@@ -112,9 +112,9 @@ SUPER_EMAIL = "qa_fd_super@email.com"
 STALE_EMAIL = "qa_fd_stale@email.com"
 NEVER_EMAIL = "qa_fd_never@email.com"
 
-#: The second organisation. The first is the site's default organisation, the
-#: one `/educator/` opens on for demodev@email.com (a superuser sees every
-#: organisation and lands on the first by name).
+#: The second organisation. The first is the site's default organisation. A
+#: superuser sees every organisation and `/educator/` opens on the first by
+#: name, which need not be the default one: the report says which it is.
 SECOND_ORG_SLUG = "harbour-college"
 COHORT_NAME = "QA Force Delete Cohort"
 
@@ -388,6 +388,30 @@ def _learner_lines(user: User) -> list[str]:
     ]
 
 
+def _landing_lines(site: Site, home: Organisation) -> list[tuple[str, str]]:
+    """Report lines, each with its colour, on where `/educator/` opens for a
+    superuser who has not picked an organisation yet."""
+    first = Organisation._base_manager.filter(site=site).order_by("name").first()
+    landing = first or home
+    lines = [
+        (
+            f"/educator/ opens on {landing.name} ({landing.slug}), "
+            "the first organisation by name",
+            "cyan",
+        ),
+        (f"{home.name}: /educator/organisations/{home.slug}/", "cyan"),
+    ]
+    if landing != home:
+        lines.append(
+            (
+                f"The stale and never-logged-in learners are in {home.name}: "
+                "pick it in the sidebar's organisation switcher",
+                "yellow",
+            )
+        )
+    return lines
+
+
 @click.command()
 def command() -> None:
     """Create or top up the force-delete QA users on the default seed site."""
@@ -432,6 +456,8 @@ def command() -> None:
 
     click.secho(f"\nSite: {site.name} ({site.domain}) [id {site.pk}]", fg="cyan")
     click.secho("Password for every user = its email address", fg="cyan")
+    for line, colour in _landing_lines(site, home):
+        click.secho(line, fg=colour)
     for user in two_org_users:
         click.secho(f"\n== {user.email} (user pk {user.pk}) ==", fg="green", bold=True)
         for line in _learner_lines(user):
