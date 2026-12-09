@@ -582,3 +582,19 @@ def test_admin_loads_the_shared_admin_stylesheet() -> None:
     model_admin = OutboundEmailAdmin(OutboundEmail, admin.site)
 
     assert "site_aware_models/css/admin.css" in str(model_admin.media)
+
+
+def test_a_resendable_rows_page_offers_resend(superuser_client: Client) -> None:
+    dead = OutboundEmailFactory(dead_letter=True)
+
+    response = superuser_client.get(detail_url(dead))
+
+    assert [a["title"] for a in response.context["actions_detail"]] == ["Resend"]
+
+
+def test_a_blocked_rows_page_offers_no_actions(superuser_client: Client) -> None:
+    sent = OutboundEmailFactory(sent=True)
+
+    response = superuser_client.get(detail_url(sent))
+
+    assert response.context["actions_detail"] == []

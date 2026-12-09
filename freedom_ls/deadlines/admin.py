@@ -313,12 +313,12 @@ class CoursePauseAdmin(ReadOnlyAdminMixin, SiteAwareModelAdmin):
         ]
 
     def get_actions_detail(
-        self, request: HttpRequest, object_id: str
+        self, request: HttpRequest, object_id: int | str
     ) -> list[UnfoldAction]:
         """Resume shows only on an open pause."""
         actions: list[UnfoldAction] = super().get_actions_detail(request, object_id)
         try:
-            pause = CoursePause.objects.filter(pk=unquote(object_id)).first()
+            pause = CoursePause.objects.filter(pk=unquote(str(object_id))).first()
         except ValidationError:
             return []
         tz = site_time_zone(Site.objects.get_current(request))

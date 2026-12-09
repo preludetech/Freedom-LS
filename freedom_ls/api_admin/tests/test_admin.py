@@ -356,3 +356,25 @@ def test_the_change_page_offers_no_delete_link(
 
     # Assert
     assert response.context["has_delete_permission"] is False
+
+
+def test_an_active_keys_page_offers_revoke(staff_client, mock_site_context):
+    key = ApiKeyFactory()
+
+    response = staff_client.get(
+        reverse("admin:freedom_ls_api_apikey_change", args=[key.pk])
+    )
+
+    assert [a["title"] for a in response.context["actions_detail"]] == [
+        "Revoke this key"
+    ]
+
+
+def test_a_revoked_keys_page_offers_no_actions(staff_client, mock_site_context):
+    key = ApiKeyFactory(revoked_at=timezone.now())
+
+    response = staff_client.get(
+        reverse("admin:freedom_ls_api_apikey_change", args=[key.pk])
+    )
+
+    assert response.context["actions_detail"] == []

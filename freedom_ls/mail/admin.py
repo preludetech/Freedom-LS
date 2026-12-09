@@ -135,9 +135,9 @@ class OutboundEmailAdmin(ModelAdmin):
         )
 
     def get_actions_detail(
-        self, request: HttpRequest, object_id: str
+        self, request: HttpRequest, object_id: int | str
     ) -> list[UnfoldAction]:
-        email = self.get_object(request, unquote(object_id))
+        email = self.get_object(request, unquote(str(object_id)))
         if email is None or resend_blocker(email) is not None:
             return []
         actions: list[UnfoldAction] = super().get_actions_detail(request, object_id)

@@ -85,9 +85,9 @@ class ApiKeyAdmin(SiteAwareModelAdmin):
         return list(self.readonly_fields)
 
     def get_actions_detail(
-        self, request: HttpRequest, object_id: str
+        self, request: HttpRequest, object_id: int | str
     ) -> list[UnfoldAction]:
-        key = self.get_object(request, unquote(object_id))
+        key = self.get_object(request, unquote(str(object_id)))
         if key is None or not key.is_active(timezone.now()):
             return []
         actions: list[UnfoldAction] = super().get_actions_detail(request, object_id)
