@@ -1,0 +1,1029 @@
+- generic [active] [ref=f74e1]:
+  - generic [ref=f74e2]:
+    - navigation [ref=f74e5]:
+      - generic [ref=f74e7]:
+        - link "settings" [ref=f74e8] [cursor=pointer]:
+          - /url: /admin/
+        - link "Django administration" [ref=f74e13] [cursor=pointer]:
+          - /url: /admin/
+      - region "scrollable content" [ref=f74e17]:
+        - generic [ref=f74e18]:
+          - list [ref=f74e20]:
+            - listitem [ref=f74e21]:
+              - heading [level=2] [ref=f74e22]:
+                - link "Accounts" [ref=f74e23] [cursor=pointer]:
+                  - /url: /admin/account/
+              - list [ref=f74e24]:
+                - listitem [ref=f74e25]:
+                  - link "Email addresses" [ref=f74e26] [cursor=pointer]:
+                    - /url: /admin/account/emailaddress/
+          - list [ref=f74e28]:
+            - listitem [ref=f74e29]:
+              - heading [level=2] [ref=f74e30]:
+                - link "Accounts" [ref=f74e31] [cursor=pointer]:
+                  - /url: /admin/freedom_ls_accounts/
+              - list [ref=f74e32]:
+                - listitem [ref=f74e33]:
+                  - link "Legal consents" [ref=f74e34] [cursor=pointer]:
+                    - /url: /admin/freedom_ls_accounts/legalconsent/
+                - listitem [ref=f74e35]:
+                  - link "Site signup policys" [ref=f74e36] [cursor=pointer]:
+                    - /url: /admin/freedom_ls_accounts/sitesignuppolicy/
+                - listitem [ref=f74e37]:
+                  - link "Users" [ref=f74e38] [cursor=pointer]:
+                    - /url: /admin/freedom_ls_accounts/user/
+          - list [ref=f74e40]:
+            - listitem [ref=f74e41]:
+              - heading [level=2] [ref=f74e42]:
+                - link "API" [ref=f74e43] [cursor=pointer]:
+                  - /url: /admin/freedom_ls_api/
+              - list [ref=f74e44]:
+                - listitem [ref=f74e45]:
+                  - link "API keys" [ref=f74e46] [cursor=pointer]:
+                    - /url: /admin/freedom_ls_api/apikey/
+          - list [ref=f74e48]:
+            - listitem [ref=f74e49]:
+              - heading [level=2] [ref=f74e50]:
+                - link "Audit log" [ref=f74e51] [cursor=pointer]:
+                  - /url: /admin/freedom_ls_audit_log/
+              - list [ref=f74e52]:
+                - listitem [ref=f74e53]:
+                  - link "Audit log entries" [ref=f74e54] [cursor=pointer]:
+                    - /url: /admin/freedom_ls_audit_log/auditlogentry/
+          - list [ref=f74e56]:
+            - listitem [ref=f74e57]:
+              - heading [level=2] [ref=f74e58]:
+                - link "Axes" [ref=f74e59] [cursor=pointer]:
+                  - /url: /admin/axes/
+              - list [ref=f74e60]:
+                - listitem [ref=f74e61]:
+                  - link "Access attempts" [ref=f74e62] [cursor=pointer]:
+                    - /url: /admin/axes/accessattempt/
+                - listitem [ref=f74e63]:
+                  - link "Access failures" [ref=f74e64] [cursor=pointer]:
+                    - /url: /admin/axes/accessfailurelog/
+                - listitem [ref=f74e65]:
+                  - link "Access logs" [ref=f74e66] [cursor=pointer]:
+                    - /url: /admin/axes/accesslog/
+          - list [ref=f74e68]:
+            - listitem [ref=f74e69]:
+              - heading [level=2] [ref=f74e70]:
+                - link "Course applications" [ref=f74e71] [cursor=pointer]:
+                  - /url: /admin/freedom_ls_course_applications/
+              - list [ref=f74e72]:
+                - listitem [ref=f74e73]:
+                  - link "Anonymous applicants" [ref=f74e74] [cursor=pointer]:
+                    - /url: /admin/freedom_ls_course_applications/anonymousapplicant/
+                - listitem [ref=f74e75]:
+                  - link "Course applications" [ref=f74e76] [cursor=pointer]:
+                    - /url: /admin/freedom_ls_course_applications/courseapplication/
+          - list [ref=f74e78]:
+            - listitem [ref=f74e79]:
+              - heading [level=2] [ref=f74e80]:
+                - link "Course interest" [ref=f74e81] [cursor=pointer]:
+                  - /url: /admin/freedom_ls_course_interest/
+              - list [ref=f74e82]:
+                - listitem [ref=f74e83]:
+                  - link "Course interests" [ref=f74e84] [cursor=pointer]:
+                    - /url: /admin/freedom_ls_course_interest/courseinterest/
+          - list [ref=f74e86]:
+            - listitem [ref=f74e87]:
+              - heading [level=2] [ref=f74e88]:
+                - link "Course recommendations" [ref=f74e89] [cursor=pointer]:
+                  - /url: /admin/freedom_ls_course_recommendations/
+              - list [ref=f74e90]:
+                - listitem [ref=f74e91]:
+                  - link "Recommended courses" [ref=f74e92] [cursor=pointer]:
+                    - /url: /admin/freedom_ls_course_recommendations/recommendedcourse/
+          - list [ref=f74e94]:
+            - listitem [ref=f74e95]:
+              - heading [level=2] [ref=f74e96]:
+                - link "Deadlines" [ref=f74e97] [cursor=pointer]:
+                  - /url: /admin/freedom_ls_deadlines/
+              - list [ref=f74e98]:
+                - listitem [ref=f74e99]:
+                  - link "Cohort course registration deadline configs" [ref=f74e100] [cursor=pointer]:
+                    - /url: /admin/freedom_ls_deadlines/cohortcourseregistrationdeadlineconfig/
+                - listitem [ref=f74e101]:
+                  - link "Cohort deadline configs" [ref=f74e102] [cursor=pointer]:
+                    - /url: /admin/freedom_ls_deadlines/cohortdeadlineconfig/
+                - listitem [ref=f74e103]:
+                  - link "Course deadline configs" [ref=f74e104] [cursor=pointer]:
+                    - /url: /admin/freedom_ls_deadlines/coursedeadlineconfig/
+                - listitem [ref=f74e105]:
+                  - link "Course pauses" [ref=f74e106] [cursor=pointer]:
+                    - /url: /admin/freedom_ls_deadlines/coursepause/
+                - listitem [ref=f74e107]:
+                  - link "Deadline extensions" [ref=f74e108] [cursor=pointer]:
+                    - /url: /admin/freedom_ls_deadlines/deadlineextension/
+                - listitem [ref=f74e109]:
+                  - link "Learner course registration deadline configs" [ref=f74e110] [cursor=pointer]:
+                    - /url: /admin/freedom_ls_deadlines/learnercourseregistrationdeadlineconfig/
+                - listitem [ref=f74e111]:
+                  - link "Organisation deadline configs" [ref=f74e112] [cursor=pointer]:
+                    - /url: /admin/freedom_ls_deadlines/organisationdeadlineconfig/
+                - listitem [ref=f74e113]:
+                  - link "Site deadline configs" [ref=f74e114] [cursor=pointer]:
+                    - /url: /admin/freedom_ls_deadlines/sitedeadlineconfig/
+          - list [ref=f74e116]:
+            - listitem [ref=f74e117]:
+              - heading [level=2] [ref=f74e118]:
+                - link "Form engine" [ref=f74e119] [cursor=pointer]:
+                  - /url: /admin/freedom_ls_form_engine/
+              - list [ref=f74e120]:
+                - listitem [ref=f74e121]:
+                  - link "Form progress records" [ref=f74e122] [cursor=pointer]:
+                    - /url: /admin/freedom_ls_form_engine/formprogress/
+                - listitem [ref=f74e123]:
+                  - link "Question answer files" [ref=f74e124] [cursor=pointer]:
+                    - /url: /admin/freedom_ls_form_engine/questionanswerfile/
+                - listitem [ref=f74e125]:
+                  - link "Question answers" [ref=f74e126] [cursor=pointer]:
+                    - /url: /admin/freedom_ls_form_engine/questionanswer/
+          - list [ref=f74e128]:
+            - listitem [ref=f74e129]:
+              - heading [level=2] [ref=f74e130]:
+                - link "HR attributes" [ref=f74e131] [cursor=pointer]:
+                  - /url: /admin/freedom_ls_hr_attributes/
+              - list [ref=f74e132]:
+                - listitem [ref=f74e133]:
+                  - link "Departments" [ref=f74e134] [cursor=pointer]:
+                    - /url: /admin/freedom_ls_hr_attributes/department/
+                - listitem [ref=f74e135]:
+                  - link "Job titles" [ref=f74e136] [cursor=pointer]:
+                    - /url: /admin/freedom_ls_hr_attributes/jobtitle/
+                - listitem [ref=f74e137]:
+                  - link "Locations" [ref=f74e138] [cursor=pointer]:
+                    - /url: /admin/freedom_ls_hr_attributes/location/
+          - list [ref=f74e140]:
+            - listitem [ref=f74e141]:
+              - heading [level=2] [ref=f74e142]:
+                - link "Learner management" [ref=f74e143] [cursor=pointer]:
+                  - /url: /admin/freedom_ls_learner_management/
+              - list [ref=f74e144]:
+                - listitem [ref=f74e145]:
+                  - link "Learners" [ref=f74e146] [cursor=pointer]:
+                    - /url: /admin/freedom_ls_learner_management/learner/
+          - list [ref=f74e148]:
+            - listitem [ref=f74e149]:
+              - heading [level=2] [ref=f74e150]:
+                - link "Learner progress" [ref=f74e151] [cursor=pointer]:
+                  - /url: /admin/freedom_ls_learner_progress/
+              - list [ref=f74e152]:
+                - listitem [ref=f74e153]:
+                  - link "Auto exits" [ref=f74e154] [cursor=pointer]:
+                    - /url: /admin/freedom_ls_learner_progress/autoexit/
+                - listitem [ref=f74e155]:
+                  - link "Course form attempts" [ref=f74e156] [cursor=pointer]:
+                    - /url: /admin/freedom_ls_learner_progress/courseformattempt/
+                - listitem [ref=f74e157]:
+                  - link "Course progress records" [ref=f74e158] [cursor=pointer]:
+                    - /url: /admin/freedom_ls_learner_progress/courseprogress/
+                - listitem [ref=f74e159]:
+                  - link "Extra attempts entries" [ref=f74e160] [cursor=pointer]:
+                    - /url: /admin/freedom_ls_learner_progress/extraattemptentry/
+                - listitem [ref=f74e161]:
+                  - link "Topic progress records" [ref=f74e162] [cursor=pointer]:
+                    - /url: /admin/freedom_ls_learner_progress/topicprogress/
+          - list [ref=f74e164]:
+            - listitem [ref=f74e165]:
+              - heading [level=2] [ref=f74e166]:
+                - link "Mail" [ref=f74e167] [cursor=pointer]:
+                  - /url: /admin/freedom_ls_mail/
+              - list [ref=f74e168]:
+                - listitem [ref=f74e169]:
+                  - link "Outbound emails" [ref=f74e170] [cursor=pointer]:
+                    - /url: /admin/freedom_ls_mail/outboundemail/
+          - list [ref=f74e172]:
+            - listitem [ref=f74e173]:
+              - heading [level=2] [ref=f74e174]:
+                - link "Messaging policy" [ref=f74e175] [cursor=pointer]:
+                  - /url: /admin/freedom_ls_messaging_policy/
+              - list [ref=f74e176]:
+                - listitem [ref=f74e177]:
+                  - link "Cohort course registration messaging configs" [ref=f74e178] [cursor=pointer]:
+                    - /url: /admin/freedom_ls_messaging_policy/cohortcourseregistrationmessagingconfig/
+                - listitem [ref=f74e179]:
+                  - link "Cohort messaging configs" [ref=f74e180] [cursor=pointer]:
+                    - /url: /admin/freedom_ls_messaging_policy/cohortmessagingconfig/
+                - listitem [ref=f74e181]:
+                  - link "Learner course registration messaging configs" [ref=f74e182] [cursor=pointer]:
+                    - /url: /admin/freedom_ls_messaging_policy/learnercourseregistrationmessagingconfig/
+                - listitem [ref=f74e183]:
+                  - link "Learner messaging configs" [ref=f74e184] [cursor=pointer]:
+                    - /url: /admin/freedom_ls_messaging_policy/learnermessagingconfig/
+                - listitem [ref=f74e185]:
+                  - link "Organisation messaging configs" [ref=f74e186] [cursor=pointer]:
+                    - /url: /admin/freedom_ls_messaging_policy/organisationmessagingconfig/
+                - listitem [ref=f74e187]:
+                  - link "Site messaging configs" [ref=f74e188] [cursor=pointer]:
+                    - /url: /admin/freedom_ls_messaging_policy/sitemessagingconfig/
+          - list [ref=f74e190]:
+            - listitem [ref=f74e191]:
+              - heading [level=2] [ref=f74e192]:
+                - link "Organisations" [ref=f74e193] [cursor=pointer]:
+                  - /url: /admin/freedom_ls_organisations/
+              - list [ref=f74e194]:
+                - listitem [ref=f74e195]:
+                  - link "Organisations" [ref=f74e196] [cursor=pointer]:
+                    - /url: /admin/freedom_ls_organisations/organisation/
+          - list [ref=f74e198]:
+            - listitem [ref=f74e199]:
+              - heading [level=2] [ref=f74e200]:
+                - link "Referral tracking" [ref=f74e201] [cursor=pointer]:
+                  - /url: /admin/freedom_ls_referral_tracking/
+              - list [ref=f74e202]:
+                - listitem [ref=f74e203]:
+                  - link "Attribution touches" [ref=f74e204] [cursor=pointer]:
+                    - /url: /admin/freedom_ls_referral_tracking/attributiontouch/
+                - listitem [ref=f74e205]:
+                  - link "Conversions" [ref=f74e206] [cursor=pointer]:
+                    - /url: /admin/freedom_ls_referral_tracking/conversion/
+                - listitem [ref=f74e207]:
+                  - link "First touch counts" [ref=f74e208] [cursor=pointer]:
+                    - /url: /admin/freedom_ls_referral_tracking/firsttouchcount/
+                - listitem [ref=f74e209]:
+                  - link "Referral code hits" [ref=f74e210] [cursor=pointer]:
+                    - /url: /admin/freedom_ls_referral_tracking/referralcodehit/
+                - listitem [ref=f74e211]:
+                  - link "Referral codes" [ref=f74e212] [cursor=pointer]:
+                    - /url: /admin/freedom_ls_referral_tracking/referralcode/
+                - listitem [ref=f74e213]:
+                  - link "Signup attributions" [ref=f74e214] [cursor=pointer]:
+                    - /url: /admin/freedom_ls_referral_tracking/signupattribution/
+          - list [ref=f74e216]:
+            - listitem [ref=f74e217]:
+              - heading [level=2] [ref=f74e218]:
+                - link "Registration rules" [ref=f74e219] [cursor=pointer]:
+                  - /url: /admin/freedom_ls_registration_rules/
+              - list [ref=f74e220]:
+                - listitem [ref=f74e221]:
+                  - link "Registration rules" [ref=f74e222] [cursor=pointer]:
+                    - /url: /admin/freedom_ls_registration_rules/registrationrule/
+          - list [ref=f74e224]:
+            - listitem [ref=f74e225]:
+              - heading [level=2] [ref=f74e226]:
+                - link "Reports" [ref=f74e227] [cursor=pointer]:
+                  - /url: /admin/freedom_ls_reports/
+              - list [ref=f74e228]:
+                - listitem [ref=f74e229]:
+                  - link "Generated reports" [ref=f74e230] [cursor=pointer]:
+                    - /url: /admin/freedom_ls_reports/generatedreport/
+          - list [ref=f74e232]:
+            - listitem [ref=f74e233]:
+              - heading [level=2] [ref=f74e234]:
+                - link "Revision" [ref=f74e235] [cursor=pointer]:
+                  - /url: /admin/freedom_ls_revision/
+              - list [ref=f74e236]:
+                - listitem [ref=f74e237]:
+                  - link "Revision reviews" [ref=f74e238] [cursor=pointer]:
+                    - /url: /admin/freedom_ls_revision/revisionreview/
+                - listitem [ref=f74e239]:
+                  - link "Revision schedules" [ref=f74e240] [cursor=pointer]:
+                    - /url: /admin/freedom_ls_revision/revisionschedule/
+          - list [ref=f74e242]:
+            - listitem [ref=f74e243]:
+              - heading [level=2] [ref=f74e244]:
+                - link "Site aware models" [ref=f74e245] [cursor=pointer]:
+                  - /url: /admin/freedom_ls_site_aware_models/
+              - list [ref=f74e246]:
+                - listitem [ref=f74e247]:
+                  - link "Site time zones" [ref=f74e248] [cursor=pointer]:
+                    - /url: /admin/freedom_ls_site_aware_models/sitetimezoneconfig/
+          - list [ref=f74e250]:
+            - listitem [ref=f74e251]:
+              - heading [level=2] [ref=f74e252]:
+                - link "Tasks Database Backend" [ref=f74e253] [cursor=pointer]:
+                  - /url: /admin/django_tasks_database/
+              - list [ref=f74e254]:
+                - listitem [ref=f74e255]:
+                  - link "Task Results" [ref=f74e256] [cursor=pointer]:
+                    - /url: /admin/django_tasks_database/dbtaskresult/
+          - list [ref=f74e258]:
+            - listitem [ref=f74e259]:
+              - heading [level=2] [ref=f74e260]:
+                - link "Webhooks" [ref=f74e261] [cursor=pointer]:
+                  - /url: /admin/freedom_ls_webhooks/
+              - list [ref=f74e262]:
+                - listitem [ref=f74e263]:
+                  - link "Webhook deliveries" [ref=f74e264] [cursor=pointer]:
+                    - /url: /admin/freedom_ls_webhooks/webhookdelivery/
+                - listitem [ref=f74e265]:
+                  - link "Webhook endpoints" [ref=f74e266] [cursor=pointer]:
+                    - /url: /admin/freedom_ls_webhooks/webhookendpoint/
+                - listitem [ref=f74e267]:
+                  - link "Webhook events" [ref=f74e268] [cursor=pointer]:
+                    - /url: /admin/freedom_ls_webhooks/webhookevent/
+                - listitem [ref=f74e269]:
+                  - link "Webhook secrets" [ref=f74e270] [cursor=pointer]:
+                    - /url: /admin/freedom_ls_webhooks/webhooksecret/
+      - generic [ref=f74e272] [cursor=pointer]:
+        - generic [ref=f74e273]: D
+        - generic [ref=f74e274]:
+          - generic [ref=f74e275]: demodev@email.com
+          - generic [ref=f74e276]: demodev@email.com
+        - generic [ref=f74e277]: unfold_more
+    - generic [ref=f74e278]:
+      - generic [ref=f74e283]:
+        - generic [ref=f74e284] [cursor=pointer]: dock_to_right
+        - heading "Learner progress chevron_right Course progress records" [level=1] [ref=f74e287]:
+          - link "Learner progress" [ref=f74e288] [cursor=pointer]:
+            - /url: /admin/freedom_ls_learner_progress/
+          - generic [ref=f74e289]: chevron_right
+          - link "Course progress records" [ref=f74e290] [cursor=pointer]:
+            - /url: /admin/freedom_ls_learner_progress/courseprogress/
+      - generic [ref=f74e295]:
+        - generic [ref=f74e296]:
+          - list [ref=f74e298]:
+            - listitem [ref=f74e299]:
+              - link "arrow_back All dates" [ref=f74e300] [cursor=pointer]:
+                - /url: "?"
+                - generic [ref=f74e301]: arrow_back
+                - text: All dates
+            - listitem [ref=f74e302]:
+              - link "March 2026" [ref=f74e303] [cursor=pointer]:
+                - /url: "?created_at__month=3&created_at__year=2026"
+            - listitem [ref=f74e304]:
+              - link "August 2026" [ref=f74e305] [cursor=pointer]:
+                - /url: "?created_at__month=8&created_at__year=2026"
+            - listitem [ref=f74e306]:
+              - link "November 2026" [ref=f74e307] [cursor=pointer]:
+                - /url: "?created_at__month=11&created_at__year=2026"
+            - listitem [ref=f74e308]:
+              - link "December 2026" [ref=f74e309] [cursor=pointer]:
+                - /url: "?created_at__month=12&created_at__year=2026"
+          - generic [ref=f74e310]:
+            - search [ref=f74e312]:
+              - generic [ref=f74e313]:
+                - button "search" [ref=f74e314]
+                - textbox "Type to search" [ref=f74e316]
+                - generic [ref=f74e317]: /
+            - generic [ref=f74e318] [cursor=pointer]:
+              - text: Filters
+              - generic [ref=f74e319]: filter_list
+          - region "scrollable content" [ref=f74e325]:
+            - table [ref=f74e327]:
+              - rowgroup [ref=f74e328]:
+                - row [ref=f74e329]:
+                  - columnheader [ref=f74e330]:
+                    - link "Learner" [ref=f74e333] [cursor=pointer]:
+                      - /url: "?o=0.-7"
+                  - columnheader [ref=f74e334]:
+                    - link "Course" [ref=f74e337] [cursor=pointer]:
+                      - /url: "?o=1.-7"
+                  - columnheader [ref=f74e338]:
+                    - link "Status" [ref=f74e341] [cursor=pointer]:
+                      - /url: "?o=2.-7"
+                  - columnheader [ref=f74e342]:
+                    - link "Run state" [ref=f74e345] [cursor=pointer]:
+                      - /url: "?o=3.-7"
+                  - columnheader [ref=f74e346]:
+                    - link "Progress percentage" [ref=f74e349] [cursor=pointer]:
+                      - /url: "?o=4.-7"
+                  - columnheader [ref=f74e350]:
+                    - link "Learner registration" [ref=f74e353] [cursor=pointer]:
+                      - /url: "?o=5.-7"
+                  - columnheader [ref=f74e354]:
+                    - link "Cohort registration" [ref=f74e357] [cursor=pointer]:
+                      - /url: "?o=6.-7"
+                  - columnheader [ref=f74e358]:
+                    - generic [ref=f74e359]:
+                      - link "Created at" [ref=f74e361] [cursor=pointer]:
+                        - /url: "?o=7"
+                      - generic [ref=f74e362]:
+                        - link "arrow_circle_up" [ref=f74e363] [cursor=pointer]:
+                          - /url: "?o=7"
+                        - link "cancel" [ref=f74e365] [cursor=pointer]:
+                          - /url: "?o="
+                  - columnheader [ref=f74e367]:
+                    - link "Started at" [ref=f74e370] [cursor=pointer]:
+                      - /url: "?o=8.-7"
+                  - columnheader [ref=f74e371]:
+                    - link "Last accessed time" [ref=f74e374] [cursor=pointer]:
+                      - /url: "?o=9.-7"
+                  - columnheader [ref=f74e375]:
+                    - link "Completed time" [ref=f74e378] [cursor=pointer]:
+                      - /url: "?o=10.-7"
+              - rowgroup [ref=f74e379]:
+                - row [ref=f74e380]:
+                  - rowheader [ref=f74e381]:
+                    - link "thandiwe.nkosi@example.com - Harbour College" [ref=f74e382] [cursor=pointer]:
+                      - /url: /admin/freedom_ls_learner_progress/courseprogress/0d8681d4-c5e9-4260-9023-341b140b4d33/change/
+                  - cell "Functionality Demo - Course Parts" [ref=f74e383]
+                  - cell "Not started" [ref=f74e384]
+                  - cell "Current run" [ref=f74e386]
+                  - cell "0" [ref=f74e387]
+                  - cell "thandiwe.nkosi@example.com - Harbour College - Functionality Demo - Course Parts" [ref=f74e388]
+                  - cell "-" [ref=f74e389]
+                  - cell "Dec. 9, 2026, 5:39 p.m." [ref=f74e390]
+                  - cell "-" [ref=f74e391]
+                  - cell "-" [ref=f74e392]
+                  - cell "-" [ref=f74e393]
+              - rowgroup [ref=f74e394]:
+                - row [ref=f74e395]:
+                  - rowheader [ref=f74e396]:
+                    - link "qa_deadline_fresh@email.com - QA Deadlines Org" [ref=f74e397] [cursor=pointer]:
+                      - /url: /admin/freedom_ls_learner_progress/courseprogress/7de6d24c-e045-4eed-ab72-e02316cf1b0d/change/
+                  - cell "Functionality Demo - Course Parts" [ref=f74e398]
+                  - cell "Not started" [ref=f74e399]
+                  - cell "Current run" [ref=f74e401]
+                  - cell "0" [ref=f74e402]
+                  - cell "qa_deadline_fresh@email.com - QA Deadlines Org - Functionality Demo - Course Parts" [ref=f74e403]
+                  - cell "-" [ref=f74e404]
+                  - cell "Dec. 9, 2026, 5:37 p.m." [ref=f74e405]
+                  - cell "-" [ref=f74e406]
+                  - cell "-" [ref=f74e407]
+                  - cell "-" [ref=f74e408]
+              - rowgroup [ref=f74e409]:
+                - row [ref=f74e410]:
+                  - rowheader [ref=f74e411]:
+                    - link "qa_deadline_solo@email.com - QA Deadlines Org" [ref=f74e412] [cursor=pointer]:
+                      - /url: /admin/freedom_ls_learner_progress/courseprogress/a4c0e574-f854-44c0-9851-8423a8f4d834/change/
+                  - cell "Functionality Demo - show end with Topic" [ref=f74e413]
+                  - cell "Not started" [ref=f74e414]
+                  - cell "Current run" [ref=f74e416]
+                  - cell "0" [ref=f74e417]
+                  - cell "qa_deadline_solo@email.com - QA Deadlines Org - Functionality Demo - show end with Topic" [ref=f74e418]
+                  - cell "-" [ref=f74e419]
+                  - cell "Dec. 9, 2026, 5:37 p.m." [ref=f74e420]
+                  - cell "-" [ref=f74e421]
+                  - cell "-" [ref=f74e422]
+                  - cell "-" [ref=f74e423]
+              - rowgroup [ref=f74e424]:
+                - row [ref=f74e425]:
+                  - rowheader [ref=f74e426]:
+                    - link "qa-learning-time@example.com - DemoDev" [ref=f74e427] [cursor=pointer]:
+                      - /url: /admin/freedom_ls_learner_progress/courseprogress/5431cade-1296-4612-89d9-ccd74ade86fe/change/
+                  - cell "Functionality Demo - minimum learning time" [ref=f74e428]
+                  - cell "In progress" [ref=f74e429]
+                  - cell "Current run" [ref=f74e431]
+                  - cell "83" [ref=f74e432]
+                  - cell "qa-learning-time@example.com - DemoDev - Functionality Demo - minimum learning time" [ref=f74e433]
+                  - cell "-" [ref=f74e434]
+                  - cell "Dec. 9, 2026, 5:28 p.m." [ref=f74e435]
+                  - cell "Dec. 9, 2026, 5:30 p.m." [ref=f74e436]
+                  - cell "Dec. 9, 2026, 5:32 p.m." [ref=f74e437]
+                  - cell "-" [ref=f74e438]
+              - rowgroup [ref=f74e439]:
+                - row [ref=f74e440]:
+                  - rowheader [ref=f74e441]:
+                    - link "qa-continue@example.com - DemoDev" [ref=f74e442] [cursor=pointer]:
+                      - /url: /admin/freedom_ls_learner_progress/courseprogress/25c77279-241e-4a78-9d19-78486bddacf3/change/
+                  - cell "Functionality Demo - Course Parts" [ref=f74e443]
+                  - cell "In progress" [ref=f74e444]
+                  - cell "Current run" [ref=f74e446]
+                  - cell "57" [ref=f74e447]
+                  - cell "qa-continue@example.com - DemoDev - Functionality Demo - Course Parts" [ref=f74e448]
+                  - cell "-" [ref=f74e449]
+                  - cell "Dec. 9, 2026, 5:24 p.m." [ref=f74e450]
+                  - cell "Dec. 9, 2026, 5:25 p.m." [ref=f74e451]
+                  - cell "Dec. 9, 2026, 5:27 p.m." [ref=f74e452]
+                  - cell "-" [ref=f74e453]
+              - rowgroup [ref=f74e454]:
+                - row [ref=f74e455]:
+                  - rowheader [ref=f74e456]:
+                    - link "demodev_s1@email.com - DemoDev" [ref=f74e457] [cursor=pointer]:
+                      - /url: /admin/freedom_ls_learner_progress/courseprogress/b1416dfe-2c90-4958-a539-36966a497bcd/change/
+                  - cell "Functionality Demo - Course Parts" [ref=f74e458]
+                  - cell "In progress" [ref=f74e459]
+                  - cell "Current run" [ref=f74e461]
+                  - cell "0" [ref=f74e462]
+                  - cell "demodev_s1@email.com - DemoDev - Functionality Demo - Course Parts" [ref=f74e463]
+                  - cell "-" [ref=f74e464]
+                  - cell "Dec. 9, 2026, 5:23 p.m." [ref=f74e465]
+                  - cell "Dec. 9, 2026, 5:23 p.m." [ref=f74e466]
+                  - cell "Dec. 9, 2026, 5:23 p.m." [ref=f74e467]
+                  - cell "-" [ref=f74e468]
+              - rowgroup [ref=f74e469]:
+                - row [ref=f74e470]:
+                  - rowheader [ref=f74e471]:
+                    - link "qa-report-learner-demodev-09@email.com - DemoDev" [ref=f74e472] [cursor=pointer]:
+                      - /url: /admin/freedom_ls_learner_progress/courseprogress/f5439829-e14f-4077-aaa3-5a155fb99aca/change/
+                  - cell "QA Report Medium Course" [ref=f74e473]
+                  - cell "Not started" [ref=f74e474]
+                  - cell "Current run" [ref=f74e476]
+                  - cell "0" [ref=f74e477]
+                  - cell "-" [ref=f74e478]
+                  - cell "QA Report Standard Cohort - QA Report Medium Course" [ref=f74e479]
+                  - cell "Dec. 9, 2026, 5:19 p.m." [ref=f74e480]
+                  - cell "-" [ref=f74e481]
+                  - cell "-" [ref=f74e482]
+                  - cell "-" [ref=f74e483]
+              - rowgroup [ref=f74e484]:
+                - row [ref=f74e485]:
+                  - rowheader [ref=f74e486]:
+                    - link "qa-report-learner-demodev-08@email.com - DemoDev" [ref=f74e487] [cursor=pointer]:
+                      - /url: /admin/freedom_ls_learner_progress/courseprogress/8c916d19-1d80-4fa0-88f8-e0df0b03908f/change/
+                  - cell "QA Report Medium Course" [ref=f74e488]
+                  - cell "Not started" [ref=f74e489]
+                  - cell "Current run" [ref=f74e491]
+                  - cell "83" [ref=f74e492]
+                  - cell "-" [ref=f74e493]
+                  - cell "QA Report Standard Cohort - QA Report Medium Course" [ref=f74e494]
+                  - cell "Dec. 9, 2026, 5:19 p.m." [ref=f74e495]
+                  - cell "-" [ref=f74e496]
+                  - cell "-" [ref=f74e497]
+                  - cell "-" [ref=f74e498]
+              - rowgroup [ref=f74e499]:
+                - row [ref=f74e500]:
+                  - rowheader [ref=f74e501]:
+                    - link "qa-report-learner-demodev-07@email.com - DemoDev" [ref=f74e502] [cursor=pointer]:
+                      - /url: /admin/freedom_ls_learner_progress/courseprogress/27508345-fe76-452a-99fd-f56b94703cb4/change/
+                  - cell "QA Report Medium Course" [ref=f74e503]
+                  - cell "Not started" [ref=f74e504]
+                  - cell "Current run" [ref=f74e506]
+                  - cell "83" [ref=f74e507]
+                  - cell "-" [ref=f74e508]
+                  - cell "QA Report Standard Cohort - QA Report Medium Course" [ref=f74e509]
+                  - cell "Dec. 9, 2026, 5:19 p.m." [ref=f74e510]
+                  - cell "-" [ref=f74e511]
+                  - cell "-" [ref=f74e512]
+                  - cell "-" [ref=f74e513]
+              - rowgroup [ref=f74e514]:
+                - row [ref=f74e515]:
+                  - rowheader [ref=f74e516]:
+                    - link "qa-report-learner-demodev-06@email.com - DemoDev" [ref=f74e517] [cursor=pointer]:
+                      - /url: /admin/freedom_ls_learner_progress/courseprogress/c4d57a5e-112e-46da-b21a-2e31bcc3754a/change/
+                  - cell "QA Report Medium Course" [ref=f74e518]
+                  - cell "Complete" [ref=f74e519]
+                  - cell "Current run" [ref=f74e521]
+                  - cell "100" [ref=f74e522]
+                  - cell "-" [ref=f74e523]
+                  - cell "QA Report Standard Cohort - QA Report Medium Course" [ref=f74e524]
+                  - cell "Dec. 9, 2026, 5:19 p.m." [ref=f74e525]
+                  - cell "-" [ref=f74e526]
+                  - cell "-" [ref=f74e527]
+                  - cell "Dec. 9, 2026, 5:19 p.m." [ref=f74e528]
+              - rowgroup [ref=f74e529]:
+                - row [ref=f74e530]:
+                  - rowheader [ref=f74e531]:
+                    - link "qa-report-learner-demodev-05@email.com - DemoDev" [ref=f74e532] [cursor=pointer]:
+                      - /url: /admin/freedom_ls_learner_progress/courseprogress/8f217050-3f53-4465-a5af-cd4f1ec06e30/change/
+                  - cell "QA Report Medium Course" [ref=f74e533]
+                  - cell "Not started" [ref=f74e534]
+                  - cell "Current run" [ref=f74e536]
+                  - cell "83" [ref=f74e537]
+                  - cell "-" [ref=f74e538]
+                  - cell "QA Report Standard Cohort - QA Report Medium Course" [ref=f74e539]
+                  - cell "Dec. 9, 2026, 5:19 p.m." [ref=f74e540]
+                  - cell "-" [ref=f74e541]
+                  - cell "-" [ref=f74e542]
+                  - cell "-" [ref=f74e543]
+              - rowgroup [ref=f74e544]:
+                - row [ref=f74e545]:
+                  - rowheader [ref=f74e546]:
+                    - link "qa-report-learner-demodev-04@email.com - DemoDev" [ref=f74e547] [cursor=pointer]:
+                      - /url: /admin/freedom_ls_learner_progress/courseprogress/c3a8139c-31c1-4379-8958-ad5090337478/change/
+                  - cell "QA Report Medium Course" [ref=f74e548]
+                  - cell "Not started" [ref=f74e549]
+                  - cell "Current run" [ref=f74e551]
+                  - cell "58" [ref=f74e552]
+                  - cell "-" [ref=f74e553]
+                  - cell "QA Report Standard Cohort - QA Report Medium Course" [ref=f74e554]
+                  - cell "Dec. 9, 2026, 5:19 p.m." [ref=f74e555]
+                  - cell "-" [ref=f74e556]
+                  - cell "-" [ref=f74e557]
+                  - cell "-" [ref=f74e558]
+              - rowgroup [ref=f74e559]:
+                - row [ref=f74e560]:
+                  - rowheader [ref=f74e561]:
+                    - link "qa-report-learner-demodev-03@email.com - DemoDev" [ref=f74e562] [cursor=pointer]:
+                      - /url: /admin/freedom_ls_learner_progress/courseprogress/3aebd0bd-4dd3-4847-81cf-06ee347d5b40/change/
+                  - cell "QA Report Medium Course" [ref=f74e563]
+                  - cell "Not started" [ref=f74e564]
+                  - cell "Current run" [ref=f74e566]
+                  - cell "42" [ref=f74e567]
+                  - cell "-" [ref=f74e568]
+                  - cell "QA Report Standard Cohort - QA Report Medium Course" [ref=f74e569]
+                  - cell "Dec. 9, 2026, 5:19 p.m." [ref=f74e570]
+                  - cell "-" [ref=f74e571]
+                  - cell "-" [ref=f74e572]
+                  - cell "-" [ref=f74e573]
+              - rowgroup [ref=f74e574]:
+                - row [ref=f74e575]:
+                  - rowheader [ref=f74e576]:
+                    - link "qa-report-learner-demodev-02@email.com - DemoDev" [ref=f74e577] [cursor=pointer]:
+                      - /url: /admin/freedom_ls_learner_progress/courseprogress/f480f2c8-6aa1-4dd3-ba8d-3b56b602fcde/change/
+                  - cell "QA Report Medium Course" [ref=f74e578]
+                  - cell "Not started" [ref=f74e579]
+                  - cell "Current run" [ref=f74e581]
+                  - cell "17" [ref=f74e582]
+                  - cell "-" [ref=f74e583]
+                  - cell "QA Report Standard Cohort - QA Report Medium Course" [ref=f74e584]
+                  - cell "Dec. 9, 2026, 5:19 p.m." [ref=f74e585]
+                  - cell "-" [ref=f74e586]
+                  - cell "-" [ref=f74e587]
+                  - cell "-" [ref=f74e588]
+              - rowgroup [ref=f74e589]:
+                - row [ref=f74e590]:
+                  - rowheader [ref=f74e591]:
+                    - link "qa-report-learner-demodev-01@email.com - DemoDev" [ref=f74e592] [cursor=pointer]:
+                      - /url: /admin/freedom_ls_learner_progress/courseprogress/b9641e12-c18b-4d79-bea0-4c14cec16bed/change/
+                  - cell "QA Report Medium Course" [ref=f74e593]
+                  - cell "Not started" [ref=f74e594]
+                  - cell "Current run" [ref=f74e596]
+                  - cell "0" [ref=f74e597]
+                  - cell "-" [ref=f74e598]
+                  - cell "QA Report Standard Cohort - QA Report Medium Course" [ref=f74e599]
+                  - cell "Dec. 9, 2026, 5:19 p.m." [ref=f74e600]
+                  - cell "-" [ref=f74e601]
+                  - cell "-" [ref=f74e602]
+                  - cell "-" [ref=f74e603]
+              - rowgroup [ref=f74e604]:
+                - row [ref=f74e605]:
+                  - rowheader [ref=f74e606]:
+                    - link "demodev@email.com - DemoDev" [ref=f74e607] [cursor=pointer]:
+                      - /url: /admin/freedom_ls_learner_progress/courseprogress/1af52050-e7a6-436a-bb65-5e8b92bcee43/change/
+                  - cell "Functionality Demo - minimum learning time" [ref=f74e608]
+                  - cell "In progress" [ref=f74e609]
+                  - cell "Current run" [ref=f74e611]
+                  - cell "83" [ref=f74e612]
+                  - cell "demodev@email.com - DemoDev - Functionality Demo - minimum learning time" [ref=f74e613]
+                  - cell "-" [ref=f74e614]
+                  - cell "Dec. 9, 2026, 12:09 p.m." [ref=f74e615]
+                  - cell "Dec. 9, 2026, 12:09 p.m." [ref=f74e616]
+                  - cell "Dec. 9, 2026, 5:12 p.m." [ref=f74e617]
+                  - cell "-" [ref=f74e618]
+              - rowgroup [ref=f74e619]:
+                - row [ref=f74e620]:
+                  - rowheader [ref=f74e621]:
+                    - link "qa-restart-g@example.com - DemoDev" [ref=f74e622] [cursor=pointer]:
+                      - /url: /admin/freedom_ls_learner_progress/courseprogress/9ec9ad15-faf1-4dfe-9a65-1b7e7251e337/change/
+                  - cell "Functionality Demo - show end with Quiz" [ref=f74e623]
+                  - cell "Not started" [ref=f74e624]
+                  - cell "Current run" [ref=f74e626]
+                  - cell "0" [ref=f74e627]
+                  - cell "qa-restart-g@example.com - DemoDev - Functionality Demo - show end with Quiz" [ref=f74e628]
+                  - cell "-" [ref=f74e629]
+                  - cell "Dec. 9, 2026, 12:02 p.m." [ref=f74e630]
+                  - cell "-" [ref=f74e631]
+                  - cell "-" [ref=f74e632]
+                  - cell "-" [ref=f74e633]
+              - rowgroup [ref=f74e634]:
+                - row [ref=f74e635]:
+                  - rowheader [ref=f74e636]:
+                    - link "demodev_s1@email.com - DemoDev" [ref=f74e637] [cursor=pointer]:
+                      - /url: /admin/freedom_ls_learner_progress/courseprogress/46d06f6b-eaa1-40d0-8dd1-afccbe2421ad/change/
+                  - cell "Functionality Demo - show end with Topic" [ref=f74e638]
+                  - cell "In progress" [ref=f74e639]
+                  - cell "Current run" [ref=f74e641]
+                  - cell "43" [ref=f74e642]
+                  - cell "demodev_s1@email.com - DemoDev - Functionality Demo - show end with Topic" [ref=f74e643]
+                  - cell "-" [ref=f74e644]
+                  - cell "Dec. 9, 2026, 11:57 a.m." [ref=f74e645]
+                  - cell "Dec. 9, 2026, 11:57 a.m." [ref=f74e646]
+                  - cell "Dec. 9, 2026, 5:22 p.m." [ref=f74e647]
+                  - cell "-" [ref=f74e648]
+              - rowgroup [ref=f74e649]:
+                - row [ref=f74e650]:
+                  - rowheader [ref=f74e651]:
+                    - link "demodev@email.com - DemoDev" [ref=f74e652] [cursor=pointer]:
+                      - /url: /admin/freedom_ls_learner_progress/courseprogress/b1501c2e-1e6f-4e23-b8f8-8e90d37d119a/change/
+                  - cell "QA minimum learning time" [ref=f74e653]
+                  - cell "In progress" [ref=f74e654]
+                  - cell "Current run" [ref=f74e656]
+                  - cell "0" [ref=f74e657]
+                  - cell "demodev@email.com - DemoDev - QA minimum learning time" [ref=f74e658]
+                  - cell "-" [ref=f74e659]
+                  - cell "Dec. 9, 2026, 11:57 a.m." [ref=f74e660]
+                  - cell "Dec. 9, 2026, 5:11 p.m." [ref=f74e661]
+                  - cell "Dec. 9, 2026, 5:12 p.m." [ref=f74e662]
+                  - cell "-" [ref=f74e663]
+              - rowgroup [ref=f74e664]:
+                - row [ref=f74e665]:
+                  - rowheader [ref=f74e666]:
+                    - link "qa-restart-i@example.com - DemoDev" [ref=f74e667] [cursor=pointer]:
+                      - /url: /admin/freedom_ls_learner_progress/courseprogress/dd3b72f2-9680-4e5b-888f-9ab71ea3601c/change/
+                  - cell "Functionality Demo - Course Parts" [ref=f74e668]
+                  - cell "Not started" [ref=f74e669]
+                  - cell "Current run" [ref=f74e671]
+                  - cell "29" [ref=f74e672]
+                  - cell "qa-restart-i@example.com - DemoDev - Functionality Demo - Course Parts" [ref=f74e673]
+                  - cell "-" [ref=f74e674]
+                  - cell "Dec. 9, 2026, 11:57 a.m." [ref=f74e675]
+                  - cell "-" [ref=f74e676]
+                  - cell "-" [ref=f74e677]
+                  - cell "-" [ref=f74e678]
+              - rowgroup [ref=f74e679]:
+                - row [ref=f74e680]:
+                  - rowheader [ref=f74e681]:
+                    - link "qa-restart-i@example.com - DemoDev" [ref=f74e682] [cursor=pointer]:
+                      - /url: /admin/freedom_ls_learner_progress/courseprogress/166bb486-966d-41bd-bdf6-c5d0a3d8bc42/change/
+                  - cell "Functionality Demo - show end with Quiz" [ref=f74e683]
+                  - cell "Not started" [ref=f74e684]
+                  - cell "Current run" [ref=f74e686]
+                  - cell "50" [ref=f74e687]
+                  - cell "qa-restart-i@example.com - DemoDev - Functionality Demo - show end with Quiz" [ref=f74e688]
+                  - cell "-" [ref=f74e689]
+                  - cell "Dec. 9, 2026, 11:57 a.m." [ref=f74e690]
+                  - cell "-" [ref=f74e691]
+                  - cell "-" [ref=f74e692]
+                  - cell "-" [ref=f74e693]
+              - rowgroup [ref=f74e694]:
+                - row [ref=f74e695]:
+                  - rowheader [ref=f74e696]:
+                    - link "qa-restart-g@example.com - DemoDev" [ref=f74e697] [cursor=pointer]:
+                      - /url: /admin/freedom_ls_learner_progress/courseprogress/743c9ae1-f74f-4938-abc8-0e1f8ee56981/change/
+                  - cell "Functionality Demo - show end with Quiz" [ref=f74e698]
+                  - cell "Not started" [ref=f74e699]
+                  - cell "Earlier run" [ref=f74e701]
+                  - cell "75" [ref=f74e702]
+                  - cell "qa-restart-g@example.com - DemoDev - Functionality Demo - show end with Quiz" [ref=f74e703]
+                  - cell "-" [ref=f74e704]
+                  - cell "Dec. 9, 2026, 11:57 a.m." [ref=f74e705]
+                  - cell "-" [ref=f74e706]
+                  - cell "-" [ref=f74e707]
+                  - cell "-" [ref=f74e708]
+              - rowgroup [ref=f74e709]:
+                - row [ref=f74e710]:
+                  - rowheader [ref=f74e711]:
+                    - link "qa-restart-c@example.com - DemoDev" [ref=f74e712] [cursor=pointer]:
+                      - /url: /admin/freedom_ls_learner_progress/courseprogress/8659a5ee-184e-41eb-b6c7-5e504c4ba708/change/
+                  - cell "Functionality Demo - show end with Quiz" [ref=f74e713]
+                  - cell "In progress" [ref=f74e714]
+                  - cell "Current run" [ref=f74e716]
+                  - cell "0" [ref=f74e717]
+                  - cell "qa-restart-c@example.com - DemoDev - Functionality Demo - show end with Quiz" [ref=f74e718]
+                  - cell "-" [ref=f74e719]
+                  - cell "Dec. 9, 2026, 11:57 a.m." [ref=f74e720]
+                  - cell "Dec. 9, 2026, 11:59 a.m." [ref=f74e721]
+                  - cell "Dec. 9, 2026, noon" [ref=f74e722]
+                  - cell "-" [ref=f74e723]
+              - rowgroup [ref=f74e724]:
+                - row [ref=f74e725]:
+                  - rowheader [ref=f74e726]:
+                    - link "qa-restart-b@example.com - DemoDev" [ref=f74e727] [cursor=pointer]:
+                      - /url: /admin/freedom_ls_learner_progress/courseprogress/77959be6-9e4e-4285-a9df-9f360ffe44e6/change/
+                  - cell "Functionality Demo - show end with Quiz" [ref=f74e728]
+                  - cell "Not started" [ref=f74e729]
+                  - cell "Current run" [ref=f74e731]
+                  - cell "50" [ref=f74e732]
+                  - cell "qa-restart-b@example.com - DemoDev - Functionality Demo - show end with Quiz" [ref=f74e733]
+                  - cell "-" [ref=f74e734]
+                  - cell "Dec. 9, 2026, 11:57 a.m." [ref=f74e735]
+                  - cell "-" [ref=f74e736]
+                  - cell "-" [ref=f74e737]
+                  - cell "-" [ref=f74e738]
+              - rowgroup [ref=f74e739]:
+                - row [ref=f74e740]:
+                  - rowheader [ref=f74e741]:
+                    - link "qa-restart-a@example.com - DemoDev" [ref=f74e742] [cursor=pointer]:
+                      - /url: /admin/freedom_ls_learner_progress/courseprogress/bf48316b-ff7f-4ff3-9e1d-9c1b7890ad1e/change/
+                  - cell "Functionality Demo - show end with Quiz" [ref=f74e743]
+                  - cell "Complete" [ref=f74e744]
+                  - cell "Current run" [ref=f74e746]
+                  - cell "100" [ref=f74e747]
+                  - cell "qa-restart-a@example.com - DemoDev - Functionality Demo - show end with Quiz" [ref=f74e748]
+                  - cell "-" [ref=f74e749]
+                  - cell "Dec. 9, 2026, 11:57 a.m." [ref=f74e750]
+                  - cell "-" [ref=f74e751]
+                  - cell "-" [ref=f74e752]
+                  - cell "Dec. 9, 2026, 11:57 a.m." [ref=f74e753]
+              - rowgroup [ref=f74e754]:
+                - row [ref=f74e755]:
+                  - rowheader [ref=f74e756]:
+                    - link "qa-restart-h@example.com - DemoDev" [ref=f74e757] [cursor=pointer]:
+                      - /url: /admin/freedom_ls_learner_progress/courseprogress/6f391ef1-8477-41da-834b-8284a3cdf59b/change/
+                  - cell "Functionality Demo - show end with Quiz" [ref=f74e758]
+                  - cell "Not started" [ref=f74e759]
+                  - cell "Current run" [ref=f74e761]
+                  - cell "0" [ref=f74e762]
+                  - cell "qa-restart-h@example.com - DemoDev - Functionality Demo - show end with Quiz" [ref=f74e763]
+                  - cell "-" [ref=f74e764]
+                  - cell "Dec. 9, 2026, 11:57 a.m." [ref=f74e765]
+                  - cell "-" [ref=f74e766]
+                  - cell "-" [ref=f74e767]
+                  - cell "-" [ref=f74e768]
+              - rowgroup [ref=f74e769]:
+                - row [ref=f74e770]:
+                  - rowheader [ref=f74e771]:
+                    - link "qa-restart-f@example.com - DemoDev" [ref=f74e772] [cursor=pointer]:
+                      - /url: /admin/freedom_ls_learner_progress/courseprogress/142daf72-4457-415e-abee-5e996eb21e5b/change/
+                  - cell "Functionality Demo - show end with Quiz" [ref=f74e773]
+                  - cell "Not started" [ref=f74e774]
+                  - cell "Current run" [ref=f74e776]
+                  - cell "0" [ref=f74e777]
+                  - cell "-" [ref=f74e778]
+                  - cell "QA restart K1 - Functionality Demo - show end with Quiz" [ref=f74e779]
+                  - cell "Dec. 9, 2026, 11:57 a.m." [ref=f74e780]
+                  - cell "-" [ref=f74e781]
+                  - cell "-" [ref=f74e782]
+                  - cell "-" [ref=f74e783]
+              - rowgroup [ref=f74e784]:
+                - row [ref=f74e785]:
+                  - rowheader [ref=f74e786]:
+                    - link "qa-restart-e@example.com - DemoDev" [ref=f74e787] [cursor=pointer]:
+                      - /url: /admin/freedom_ls_learner_progress/courseprogress/f110d6e0-beef-450b-8600-c42d07c39061/change/
+                  - cell "Functionality Demo - show end with Quiz" [ref=f74e788]
+                  - cell "Not started" [ref=f74e789]
+                  - cell "Current run" [ref=f74e791]
+                  - cell "25" [ref=f74e792]
+                  - cell "-" [ref=f74e793]
+                  - cell "QA restart K1 - Functionality Demo - show end with Quiz" [ref=f74e794]
+                  - cell "Dec. 9, 2026, 11:57 a.m." [ref=f74e795]
+                  - cell "-" [ref=f74e796]
+                  - cell "-" [ref=f74e797]
+                  - cell "-" [ref=f74e798]
+              - rowgroup [ref=f74e799]:
+                - row [ref=f74e800]:
+                  - rowheader [ref=f74e801]:
+                    - link "qa-restart-d@example.com - DemoDev" [ref=f74e802] [cursor=pointer]:
+                      - /url: /admin/freedom_ls_learner_progress/courseprogress/53f0b306-a576-4945-8558-500d8f33940a/change/
+                  - cell "Functionality Demo - show end with Quiz" [ref=f74e803]
+                  - cell "Complete" [ref=f74e804]
+                  - cell "Current run" [ref=f74e806]
+                  - cell "100" [ref=f74e807]
+                  - cell "-" [ref=f74e808]
+                  - cell "QA restart K1 - Functionality Demo - show end with Quiz" [ref=f74e809]
+                  - cell "Dec. 9, 2026, 11:57 a.m." [ref=f74e810]
+                  - cell "-" [ref=f74e811]
+                  - cell "-" [ref=f74e812]
+                  - cell "Dec. 9, 2026, 11:57 a.m." [ref=f74e813]
+              - rowgroup [ref=f74e814]:
+                - row [ref=f74e815]:
+                  - rowheader [ref=f74e816]:
+                    - link "demodev_quizqa@email.com - DemoDev" [ref=f74e817] [cursor=pointer]:
+                      - /url: /admin/freedom_ls_learner_progress/courseprogress/d8a54b79-9625-4fd7-82fe-9166636f84d9/change/
+                  - cell "QA Quiz Progression Block Course" [ref=f74e818]
+                  - cell "In progress" [ref=f74e819]
+                  - cell "Current run" [ref=f74e821]
+                  - cell "33" [ref=f74e822]
+                  - cell "demodev_quizqa@email.com - DemoDev - QA Quiz Progression Block Course" [ref=f74e823]
+                  - cell "-" [ref=f74e824]
+                  - cell "Dec. 9, 2026, 11:57 a.m." [ref=f74e825]
+                  - cell "Dec. 9, 2026, noon" [ref=f74e826]
+                  - cell "Dec. 9, 2026, 12:01 p.m." [ref=f74e827]
+                  - cell "-" [ref=f74e828]
+              - rowgroup [ref=f74e829]:
+                - row [ref=f74e830]:
+                  - rowheader [ref=f74e831]:
+                    - link "qa_deadline_paused@email.com - QA Deadlines Org" [ref=f74e832] [cursor=pointer]:
+                      - /url: /admin/freedom_ls_learner_progress/courseprogress/92b41a5c-0242-4398-bb0f-676c90e36db4/change/
+                  - cell "Functionality Demo - Course Parts" [ref=f74e833]
+                  - cell "Not started" [ref=f74e834]
+                  - cell "Current run" [ref=f74e836]
+                  - cell "0" [ref=f74e837]
+                  - cell "qa_deadline_paused@email.com - QA Deadlines Org - Functionality Demo - Course Parts" [ref=f74e838]
+                  - cell "-" [ref=f74e839]
+                  - cell "Nov. 29, 2026, 5:37 p.m." [ref=f74e840]
+                  - cell "-" [ref=f74e841]
+                  - cell "-" [ref=f74e842]
+                  - cell "-" [ref=f74e843]
+              - rowgroup [ref=f74e844]:
+                - row [ref=f74e845]:
+                  - rowheader [ref=f74e846]:
+                    - link "qa_deadline_resumed@email.com - QA Deadlines Org" [ref=f74e847] [cursor=pointer]:
+                      - /url: /admin/freedom_ls_learner_progress/courseprogress/8d27d0f3-2f15-43ac-9c0f-74f21bac4d6d/change/
+                  - cell "Functionality Demo - Course Parts" [ref=f74e848]
+                  - cell "Not started" [ref=f74e849]
+                  - cell "Current run" [ref=f74e851]
+                  - cell "0" [ref=f74e852]
+                  - cell "qa_deadline_resumed@email.com - QA Deadlines Org - Functionality Demo - Course Parts" [ref=f74e853]
+                  - cell "-" [ref=f74e854]
+                  - cell "Nov. 29, 2026, 5:37 p.m." [ref=f74e855]
+                  - cell "-" [ref=f74e856]
+                  - cell "-" [ref=f74e857]
+                  - cell "-" [ref=f74e858]
+              - rowgroup [ref=f74e859]:
+                - row [ref=f74e860]:
+                  - rowheader [ref=f74e861]:
+                    - link "qa_deadline_extended@email.com - QA Deadlines Org" [ref=f74e862] [cursor=pointer]:
+                      - /url: /admin/freedom_ls_learner_progress/courseprogress/4d015c93-e5b4-43a7-80b5-a0f6da05c601/change/
+                  - cell "Functionality Demo - Course Parts" [ref=f74e863]
+                  - cell "Not started" [ref=f74e864]
+                  - cell "Current run" [ref=f74e866]
+                  - cell "0" [ref=f74e867]
+                  - cell "qa_deadline_extended@email.com - QA Deadlines Org - Functionality Demo - Course Parts" [ref=f74e868]
+                  - cell "-" [ref=f74e869]
+                  - cell "Nov. 29, 2026, 5:37 p.m." [ref=f74e870]
+                  - cell "-" [ref=f74e871]
+                  - cell "-" [ref=f74e872]
+                  - cell "-" [ref=f74e873]
+              - rowgroup [ref=f74e874]:
+                - row [ref=f74e875]:
+                  - rowheader [ref=f74e876]:
+                    - link "qa_deadline_paused_open@email.com - QA Deadlines Org" [ref=f74e877] [cursor=pointer]:
+                      - /url: /admin/freedom_ls_learner_progress/courseprogress/3e9c2dde-718e-4112-9838-14bfef990682/change/
+                  - cell "Functionality Demo - Course Parts" [ref=f74e878]
+                  - cell "Not started" [ref=f74e879]
+                  - cell "Current run" [ref=f74e881]
+                  - cell "0" [ref=f74e882]
+                  - cell "qa_deadline_paused_open@email.com - QA Deadlines Org - Functionality Demo - Course Parts" [ref=f74e883]
+                  - cell "-" [ref=f74e884]
+                  - cell "Nov. 29, 2026, 5:37 p.m." [ref=f74e885]
+                  - cell "-" [ref=f74e886]
+                  - cell "-" [ref=f74e887]
+                  - cell "-" [ref=f74e888]
+              - rowgroup [ref=f74e889]:
+                - row [ref=f74e890]:
+                  - rowheader [ref=f74e891]:
+                    - link "qa_deadline_restored@email.com - QA Deadlines Org" [ref=f74e892] [cursor=pointer]:
+                      - /url: /admin/freedom_ls_learner_progress/courseprogress/9ab517d0-c85c-407d-8f3c-abc9c4c46820/change/
+                  - cell "Functionality Demo - Course Parts" [ref=f74e893]
+                  - cell "Not started" [ref=f74e894]
+                  - cell "Current run" [ref=f74e896]
+                  - cell "0" [ref=f74e897]
+                  - cell "qa_deadline_restored@email.com - QA Deadlines Org - Functionality Demo - Course Parts" [ref=f74e898]
+                  - cell "-" [ref=f74e899]
+                  - cell "Aug. 31, 2026, 5:37 p.m." [ref=f74e900]
+                  - cell "-" [ref=f74e901]
+                  - cell "-" [ref=f74e902]
+                  - cell "-" [ref=f74e903]
+              - rowgroup [ref=f74e904]:
+                - row [ref=f74e905]:
+                  - rowheader [ref=f74e906]:
+                    - link "qa_deadline_solo@email.com - QA Deadlines Org" [ref=f74e907] [cursor=pointer]:
+                      - /url: /admin/freedom_ls_learner_progress/courseprogress/8e3170e2-78b2-405b-aed0-83cdc6197124/change/
+                  - cell "Functionality Demo - Course Parts" [ref=f74e908]
+                  - cell "Not started" [ref=f74e909]
+                  - cell "Current run" [ref=f74e911]
+                  - cell "0" [ref=f74e912]
+                  - cell "qa_deadline_solo@email.com - QA Deadlines Org - Functionality Demo - Course Parts" [ref=f74e913]
+                  - cell "-" [ref=f74e914]
+                  - cell "Aug. 31, 2026, 5:37 p.m." [ref=f74e915]
+                  - cell "-" [ref=f74e916]
+                  - cell "-" [ref=f74e917]
+                  - cell "-" [ref=f74e918]
+              - rowgroup [ref=f74e919]:
+                - row [ref=f74e920]:
+                  - rowheader [ref=f74e921]:
+                    - link "qa_deadline_cohort@email.com - QA Deadlines Org" [ref=f74e922] [cursor=pointer]:
+                      - /url: /admin/freedom_ls_learner_progress/courseprogress/b9498756-7d9e-45a1-bd13-0db4c39496bb/change/
+                  - cell "Functionality Demo - Course Parts" [ref=f74e923]
+                  - cell "Not started" [ref=f74e924]
+                  - cell "Current run" [ref=f74e926]
+                  - cell "0" [ref=f74e927]
+                  - cell "-" [ref=f74e928]
+                  - cell "QA Deadlines Cohort - Functionality Demo - Course Parts" [ref=f74e929]
+                  - cell "March 1, 2026, 10 a.m." [ref=f74e930]
+                  - cell "-" [ref=f74e931]
+                  - cell "-" [ref=f74e932]
+                  - cell "-" [ref=f74e933]
+        - text: expand_more expand_more expand_more update calendar_today warning update schedule warning update calendar_today warning update schedule warning update calendar_today warning update schedule warning update calendar_today warning update schedule warning
+      - generic [ref=f74e934]: 37 course progress records
+  - list [ref=f74e938]:
+    - listitem [ref=f74e939]:
+      - link "Hide »" [ref=f74e940] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f74e941]:
+      - link "Toggle Theme" [ref=f74e942] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f74e945]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f74e946]
+      - link "History /admin/freedom_ls_learner_progress/courseprogress/" [ref=f74e947] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f74e948]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f74e949]
+      - link "Versions Django 6.0.4" [ref=f74e950] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f74e951]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f74e952]
+      - 'link "Time CPU: 415.35ms (486.69ms)" [ref=f74e953] [cursor=pointer]':
+        - /url: "#"
+    - listitem [ref=f74e954]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f74e955]
+      - link "Settings" [ref=f74e956] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f74e957]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f74e958]
+      - link "Headers" [ref=f74e959] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f74e960]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f74e961]
+      - link "Request changelist_view" [ref=f74e962] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f74e963]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f74e964]
+      - link "SQL 137 queries in 70.32ms" [ref=f74e965] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f74e966]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f74e967]
+      - link "Static files 34 files used" [ref=f74e968] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f74e969]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f74e970]
+      - link "Templates admin/change_list.html" [ref=f74e971] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f74e972]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f74e973]
+      - link "Alerts" [ref=f74e974] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f74e975]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f74e976]
+      - link "Cache 0 calls in 0.00ms" [ref=f74e977] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f74e978]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f74e979]
+      - link "Signals 132 receivers of 15 signals" [ref=f74e980] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f74e981]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f74e982]
+      - link "Community" [ref=f74e983] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f74e984]:
+      - checkbox "Enable for next and successive requests" [ref=f74e985]
+      - generic [ref=f74e986]: Intercept redirects
+    - listitem [ref=f74e987]:
+      - checkbox "Enable for next and successive requests" [ref=f74e988]
+      - generic [ref=f74e989]: Profiling
+  - text: navigate_before navigate_next navigate_before navigate_next navigate_before navigate_next navigate_before navigate_next

@@ -1,0 +1,77 @@
+- generic [ref=f84e1]:
+  - banner [ref=f84e2]:
+    - link [ref=f84e3] [cursor=pointer]:
+      - /url: /
+      - img "FirstClass" [ref=f84e4]
+      - heading "FirstClass" [level=1] [ref=f84e5]
+    - navigation [ref=f84e6]:
+      - generic [ref=f84e7]:
+        - generic [ref=f84e8]:
+          - button "Notifications, 2 new" [ref=f84e9]
+          - status:
+            - generic [ref=f84e13]: Notifications, 2 new
+            - generic [aria-hidden] [ref=f84e14]: "2"
+        - button "Open user menu for Thandiwe Mokoena" [ref=f84e16] [cursor=pointer]:
+          - generic [ref=f84e17]:
+            - generic [ref=f84e18]: Open user menu for Thandiwe Mokoena
+            - generic [aria-hidden] [ref=f84e19]: TM
+  - generic:
+    - status
+    - alert
+  - main [ref=f84e20]:
+    - generic [ref=f84e22]:
+      - link "Back" [ref=f84e23] [cursor=pointer]:
+        - /url: /
+      - generic [ref=f84e28]:
+        - generic [ref=f84e29]: Reference
+        - heading "Functionality Demo - Reference Material" [level=1] [ref=f84e30]
+        - paragraph [ref=f84e31]: A short course with reference parts beside its learning path
+        - generic [ref=f84e33]:
+          - generic [ref=f84e37]:
+            - paragraph [ref=f84e38]: Lessons
+            - paragraph [ref=f84e39]: 1 lesson
+          - generic [ref=f84e43]:
+            - paragraph [ref=f84e44]: Enrolment
+            - paragraph [ref=f84e45]: Free · open
+      - generic [ref=f84e46]:
+        - complementary [ref=f84e47]:
+          - generic [ref=f84e49]:
+            - link "Start course" [ref=f84e50] [cursor=pointer]:
+              - /url: /courses/functionality-demo-reference-material/1/
+            - generic [ref=f84e51]:
+              - heading "This course includes" [level=3] [ref=f84e52]
+              - list [ref=f84e53]:
+                - listitem [ref=f84e54]: 1 lesson
+        - generic [ref=f84e56]:
+          - heading "Course content" [level=2] [ref=f84e57]
+          - navigation "Course outline" [ref=f84e59]:
+            - list [ref=f84e60]:
+              - listitem [ref=f84e61]:
+                - button "1. Not started Flying Basics" [ref=f84e62] [cursor=pointer]:
+                  - generic [ref=f84e63]:
+                    - generic [ref=f84e64]: "1."
+                    - generic [ref=f84e65]: Not started
+                    - generic [ref=f84e69]: Flying Basics
+          - generic [ref=f84e75]:
+            - heading "Reference" [level=3] [ref=f84e76]
+            - navigation "Reference" [ref=f84e78]:
+              - list [ref=f84e79]:
+                - listitem [ref=f84e80]:
+                  - button "Airspace Rules" [expanded] [active] [ref=f84e81] [cursor=pointer]
+                  - list [ref=f84e166]:
+                    - listitem [ref=f84e167]:
+                      - link "Airspace Classes" [ref=f84e174] [cursor=pointer]:
+                        - /url: /courses/functionality-demo-reference-material/reference/airspace-rules/airspace-classes/
+                    - listitem [ref=f84e175]:
+                      - link "No-fly Zones" [ref=f84e182] [cursor=pointer]:
+                        - /url: /courses/functionality-demo-reference-material/reference/airspace-rules/no-fly-zones/
+                - listitem [ref=f84e93]:
+                  - button "Glossary" [ref=f84e94] [cursor=pointer]
+  - contentinfo [ref=f84e106]:
+    - generic [ref=f84e107]:
+      - paragraph [ref=f84e108]: © 2026 FirstClass
+      - navigation "Legal" [ref=f84e109]:
+        - link "Terms and Conditions" [ref=f84e110] [cursor=pointer]:
+          - /url: /accounts/legal/terms/
+        - link "Privacy Policy" [ref=f84e111] [cursor=pointer]:
+          - /url: /accounts/legal/privacy/

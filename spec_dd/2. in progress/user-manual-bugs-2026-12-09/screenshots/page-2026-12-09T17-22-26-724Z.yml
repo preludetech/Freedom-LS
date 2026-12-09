@@ -1,0 +1,202 @@
+- generic [active] [ref=f40e1]:
+  - banner [ref=f40e2]:
+    - link [ref=f40e3] [cursor=pointer]:
+      - /url: /
+      - img "FirstClass" [ref=f40e4]
+      - heading "FirstClass" [level=1] [ref=f40e5]
+    - navigation [ref=f40e6]:
+      - generic [ref=f40e7]:
+        - generic [ref=f40e8]:
+          - button "Notifications, 2 new" [ref=f40e9]
+          - status:
+            - generic [ref=f40e13]: Notifications, 2 new
+            - generic [aria-hidden] [ref=f40e14]: "2"
+        - button "Open user menu for Thandi Mokoena" [ref=f40e16] [cursor=pointer]:
+          - generic [ref=f40e17]:
+            - generic [ref=f40e18]: Open user menu for Thandi Mokoena
+            - generic [aria-hidden] [ref=f40e19]: TM
+  - generic:
+    - status
+    - alert
+  - main [ref=f40e20]:
+    - generic [ref=f40e22]:
+      - dialog "Course outline" [ref=f40e23]:
+        - generic [ref=f40e26]:
+          - generic [ref=f40e27]:
+            - paragraph [ref=f40e28]: Course outline
+            - paragraph [ref=f40e29]: Functionality Demo - show end with Topic
+            - generic [ref=f40e31]:
+              - progressbar "Progress for Functionality Demo - show end with Topic" [ref=f40e32]: 43%
+              - generic [ref=f40e33]: 43% complete
+          - navigation "Course outline" [ref=f40e34]:
+            - list [ref=f40e35]:
+              - listitem [ref=f40e36]:
+                - generic [ref=f40e37]:
+                  - generic [ref=f40e38]: "1."
+                  - generic [ref=f40e39]: Completed
+                  - link "Content title 1" [ref=f40e44] [cursor=pointer]:
+                    - /url: /courses/functionality-demo-show-end-with-topic/1/
+              - listitem [ref=f40e45]:
+                - generic [ref=f40e46]:
+                  - generic [ref=f40e47]: "2."
+                  - generic [ref=f40e48]: Completed
+                  - link "Callouts" [ref=f40e53] [cursor=pointer]:
+                    - /url: /courses/functionality-demo-show-end-with-topic/2/
+              - listitem [ref=f40e54]:
+                - generic [ref=f40e55]:
+                  - generic [ref=f40e56]: "3."
+                  - generic [ref=f40e57]: Completed
+                  - link "Course Feedback Survey" [ref=f40e62] [cursor=pointer]:
+                    - /url: /courses/functionality-demo-show-end-with-topic/3/
+              - listitem [ref=f40e63]:
+                - generic [ref=f40e64]:
+                  - generic [ref=f40e65]: "4."
+                  - generic [ref=f40e66]: In progress
+                  - generic [ref=f40e70]: Pictures
+              - listitem [ref=f40e71]:
+                - generic [ref=f40e72]:
+                  - generic [ref=f40e73]: "5."
+                  - generic [ref=f40e74]: Locked
+                  - generic [ref=f40e78]: YouTube Videos
+              - listitem [ref=f40e79]:
+                - generic [ref=f40e80]:
+                  - generic [ref=f40e81]: "6."
+                  - generic [ref=f40e82]: Locked
+                  - generic [ref=f40e86]: Markdown Tables
+              - listitem [ref=f40e87]:
+                - generic [ref=f40e88]:
+                  - generic [ref=f40e89]: "7."
+                  - generic [ref=f40e90]: Locked
+                  - generic [ref=f40e94]: Code Snippets
+      - generic [ref=f40e95]:
+        - generic [ref=f40e97]:
+          - navigation "Breadcrumb" [ref=f40e100]:
+            - list [ref=f40e101]:
+              - listitem [ref=f40e102]:
+                - link "Functionality Demo - show end with Topic" [ref=f40e103] [cursor=pointer]:
+                  - /url: /courses/functionality-demo-show-end-with-topic/detail/
+              - listitem [ref=f40e104]:
+                - generic [aria-hidden] [ref=f40e105]: ">"
+                - generic "Pictures" [ref=f40e106]
+          - generic [ref=f40e112]:
+            - strong [ref=f40e113]: Markdown Tables is locked.
+            - text: Finish the items before it first. You're on Pictures.
+          - heading "Pictures" [level=1] [ref=f40e116]
+        - generic [ref=f40e118]:
+          - generic [ref=f40e119]:
+            - paragraph [ref=f40e120]: Pictures are one of our custom Cotton components.
+            - paragraph [ref=f40e121]:
+              - emphasis [ref=f40e122]: For displaying images with a built-in "lightbox" (ZOOM) feature.
+            - paragraph [ref=f40e123]:
+              - strong [ref=f40e124]: It handles finding the file path, displaying a thumbnail, and opening a full-screen view when clicked.
+            - paragraph [ref=f40e125]:
+              - text: They support a
+              - code [ref=f40e126]: src
+              - text: attribute. This is the path to the image file.
+            - paragraph [ref=f40e127]:
+              - text: They support an
+              - code [ref=f40e128]: alt
+              - text: attribute. This is required for accessibility and describes the image.
+            - paragraph [ref=f40e129]:
+              - text: They also support an optional
+              - code [ref=f40e130]: title
+              - text: attribute. This displays text below the image and as the heading in the full-screen lightbox. An optional
+              - code [ref=f40e131]: description
+              - text: attribute adds a longer annotation block below the title in the lightbox only.
+            - heading "How to use:" [level=2] [ref=f40e132]
+            - heading "Success" [level=4] [ref=f40e133]
+            - figure "Nodes Expand" [ref=f40e135]:
+              - img "Graph" [ref=f40e136]
+              - generic [ref=f40e138]:
+                - paragraph [ref=f40e139]:
+                  - generic [ref=f40e140]: Nodes
+                - button "Expand" [ref=f40e141] [cursor=pointer]
+            - heading "Missing Images" [level=4] [ref=f40e145]
+            - paragraph [ref=f40e146]: If you provide a src that does not exist, the component will render an error box.
+            - paragraph [ref=f40e148]: "Image not found: ../images/does-not-exist.jpg"
+            - heading "Cheat Sheet:" [level=3] [ref=f40e149]
+            - paragraph [ref=f40e150]:
+              - code [ref=f40e151]: <c-picture src="..." alt="..." />
+            - paragraph [ref=f40e152]:
+              - code [ref=f40e153]: <c-picture src="..." alt="..." title="..." />
+          - generic [ref=f40e154]:
+            - paragraph [ref=f40e156]: Next opens after 15 seconds more learning time on this page. You have 45 seconds of 1 minute.
+            - status [ref=f40e157]
+          - generic [ref=f40e158]:
+            - link "Previous" [ref=f40e160] [cursor=pointer]:
+              - /url: /courses/functionality-demo-show-end-with-topic/3/
+            - button "Next" [disabled] [ref=f40e165]
+  - contentinfo [ref=f40e169]:
+    - generic [ref=f40e170]:
+      - paragraph [ref=f40e171]: © 2026 FirstClass
+      - navigation "Legal" [ref=f40e172]:
+        - link "Terms and Conditions" [ref=f40e173] [cursor=pointer]:
+          - /url: /accounts/legal/terms/
+        - link "Privacy Policy" [ref=f40e174] [cursor=pointer]:
+          - /url: /accounts/legal/privacy/
+  - generic [ref=f40e175] [cursor=pointer]: user-manual-bugs-2026-12-09
+  - list [ref=f40e177]:
+    - listitem [ref=f40e178]:
+      - link "Hide »" [ref=f40e179] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f40e180]:
+      - link "Toggle Theme" [ref=f40e181] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f40e184]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f40e185] [cursor=pointer]
+      - link "History /courses/functionality-demo-show-end-with-topic/4/" [ref=f40e186] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f40e187]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f40e188] [cursor=pointer]
+      - link "Versions Django 6.0.4" [ref=f40e189] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f40e190]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f40e191] [cursor=pointer]
+      - 'link "Time CPU: 183.52ms (233.15ms)" [ref=f40e192] [cursor=pointer]':
+        - /url: "#"
+    - listitem [ref=f40e193]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f40e194] [cursor=pointer]
+      - link "Settings" [ref=f40e195] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f40e196]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f40e197] [cursor=pointer]
+      - link "Headers" [ref=f40e198] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f40e199]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f40e200] [cursor=pointer]
+      - link "Request view_course_item" [ref=f40e201] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f40e202]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f40e203] [cursor=pointer]
+      - link "SQL 68 queries in 62.37ms" [ref=f40e204] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f40e205]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f40e206] [cursor=pointer]
+      - link "Static files 13 files used" [ref=f40e207] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f40e208]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f40e209] [cursor=pointer]
+      - link "Templates learner_interface/course_topic.html" [ref=f40e210] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f40e211]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f40e212] [cursor=pointer]
+      - link "Alerts" [ref=f40e213] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f40e214]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f40e215] [cursor=pointer]
+      - link "Cache 0 calls in 0.00ms" [ref=f40e216] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f40e217]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f40e218] [cursor=pointer]
+      - link "Signals 132 receivers of 15 signals" [ref=f40e219] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f40e220]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f40e221] [cursor=pointer]
+      - link "Community" [ref=f40e222] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f40e223]:
+      - checkbox "Enable for next and successive requests" [ref=f40e224] [cursor=pointer]
+      - generic [ref=f40e225]: Intercept redirects
+    - listitem [ref=f40e226]:
+      - checkbox "Enable for next and successive requests" [ref=f40e227] [cursor=pointer]
+      - generic [ref=f40e228]: Profiling

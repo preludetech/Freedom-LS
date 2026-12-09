@@ -1,0 +1,230 @@
+- generic [active] [ref=f49e1]:
+  - banner [ref=f49e2]:
+    - link [ref=f49e3] [cursor=pointer]:
+      - /url: /
+      - img "FirstClass" [ref=f49e4]
+      - heading "FirstClass" [level=1] [ref=f49e5]
+    - navigation [ref=f49e6]:
+      - generic [ref=f49e7]:
+        - generic [ref=f49e8]:
+          - button "Notifications, 1 new" [ref=f49e9]
+          - status:
+            - generic [ref=f49e13]: Notifications, 1 new
+            - generic [aria-hidden] [ref=f49e14]: "1"
+        - button "Open user menu for Thandi Mokoena" [ref=f49e16] [cursor=pointer]:
+          - generic [ref=f49e17]:
+            - generic [ref=f49e18]: Open user menu for Thandi Mokoena
+            - generic [aria-hidden] [ref=f49e19]: TM
+  - generic:
+    - status
+    - alert
+  - main [ref=f49e20]:
+    - generic [ref=f49e22]:
+      - dialog "Course outline" [ref=f49e23]:
+        - generic [ref=f49e26]:
+          - generic [ref=f49e27]:
+            - paragraph [ref=f49e28]: Course outline
+            - paragraph [ref=f49e29]: Functionality Demo - Course Parts
+            - generic [ref=f49e31]:
+              - progressbar "Progress for Functionality Demo - Course Parts" [ref=f49e32]: 57%
+              - generic [ref=f49e33]: 57% complete
+            - generic [ref=f49e39]:
+              - generic [ref=f49e40]: Deadline
+              - generic [ref=f49e41]: Knowledge Check
+              - time [ref=f49e44]: 31 Dec 2026, 01:59
+          - navigation "Course outline" [ref=f49e45]:
+            - list [ref=f49e46]:
+              - listitem [ref=f49e47]:
+                - button "1. Completed Getting Started" [ref=f49e48] [cursor=pointer]:
+                  - generic [ref=f49e49]:
+                    - generic [ref=f49e50]: "1."
+                    - generic [ref=f49e51]: Completed
+                    - generic [ref=f49e55]: Getting Started
+              - listitem [ref=f49e61]:
+                - button "2. Needs retry Core Concepts" [expanded] [ref=f49e62] [cursor=pointer]:
+                  - generic [ref=f49e63]:
+                    - generic [ref=f49e64]: "2."
+                    - generic [ref=f49e65]: Needs retry
+                    - generic [ref=f49e69]: Core Concepts
+                - list [ref=f49e75]:
+                  - listitem [ref=f49e76]:
+                    - generic [ref=f49e77]:
+                      - generic [ref=f49e78]: "2.1"
+                      - generic [ref=f49e79]: Completed
+                      - link "Key Ideas" [ref=f49e84] [cursor=pointer]:
+                        - /url: /courses/functionality-demo-course-parts/3/
+                  - listitem [ref=f49e85]:
+                    - generic [ref=f49e86]:
+                      - generic [ref=f49e87]: "2.2"
+                      - generic [ref=f49e88]: Completed
+                      - link "Going Deeper" [ref=f49e93] [cursor=pointer]:
+                        - /url: /courses/functionality-demo-course-parts/4/
+                  - listitem [ref=f49e94]:
+                    - generic [ref=f49e95]:
+                      - generic [ref=f49e96]: "2.3"
+                      - generic [ref=f49e97]: Needs retry
+                      - generic [ref=f49e101]: Knowledge Check
+                      - generic [ref=f49e103]:
+                        - generic [ref=f49e107]: Deadline
+                        - time [ref=f49e109]: 31 Dec
+              - listitem [ref=f49e110]:
+                - button "3. Locked Wrapping Up" [ref=f49e111] [cursor=pointer]:
+                  - generic [ref=f49e112]:
+                    - generic [ref=f49e113]: "3."
+                    - generic [ref=f49e114]: Locked
+                    - generic [ref=f49e118]: Wrapping Up
+          - navigation "Revision" [ref=f49e124]:
+            - link "Revision 1 due" [ref=f49e125] [cursor=pointer]:
+              - /url: /courses/functionality-demo-course-parts/revision/
+              - generic [ref=f49e126]: Revision
+              - generic [ref=f49e127]: 1 due
+      - generic [ref=f49e128]:
+        - generic [ref=f49e130]:
+          - navigation "Breadcrumb" [ref=f49e133]:
+            - list [ref=f49e134]:
+              - listitem [ref=f49e135]:
+                - link "Functionality Demo - Course Parts" [ref=f49e136] [cursor=pointer]:
+                  - /url: /courses/functionality-demo-course-parts/detail/
+              - listitem [ref=f49e137]:
+                - generic [aria-hidden] [ref=f49e138]: ">"
+                - link "Core Concepts" [ref=f49e139] [cursor=pointer]:
+                  - /url: /courses/functionality-demo-course-parts/3/
+              - listitem [ref=f49e140]:
+                - generic [aria-hidden] [ref=f49e141]: ">"
+                - generic "Knowledge Check" [ref=f49e142]
+          - paragraph [ref=f49e144]:
+            - text: Deadline
+            - time [ref=f49e150]: 31 Dec 2026, 01:59
+        - generic [ref=f49e151]:
+          - generic [ref=f49e154]:
+            - heading "Quiz not passed" [level=1] [ref=f49e157]
+            - paragraph [ref=f49e158]: You need 80% to pass. Review the material and try again.
+          - generic [ref=f49e160]:
+            - generic [ref=f49e161]: 0%
+            - generic [ref=f49e167]:
+              - generic [ref=f49e168]: 0 / 3
+              - generic [ref=f49e169]: correct
+          - generic [ref=f49e170]:
+            - heading "Review incorrect answers" [level=2] [ref=f49e171]
+            - generic [ref=f49e172]:
+              - generic [ref=f49e174]:
+                - generic [ref=f49e175]:
+                  - generic [ref=f49e176]:
+                    - paragraph [ref=f49e177]: Question 1
+                    - paragraph [ref=f49e178]: Marked wrong
+                  - paragraph [ref=f49e181]: What is a course part?
+                - generic [ref=f49e182]:
+                  - paragraph [ref=f49e183]: Your answer
+                  - generic [ref=f49e185]:
+                    - img "Not marked" [ref=f49e186]
+                    - generic [ref=f49e188]: A type of quiz question
+                - generic [ref=f49e189]:
+                  - paragraph [ref=f49e190]: Correct answer
+                  - generic [ref=f49e191]: A way to group related content within a course
+              - generic [ref=f49e197]:
+                - generic [ref=f49e198]:
+                  - generic [ref=f49e199]:
+                    - paragraph [ref=f49e200]: Question 2
+                    - paragraph [ref=f49e201]: Marked wrong
+                  - paragraph [ref=f49e204]: What types of content can a course part contain?
+                - generic [ref=f49e205]:
+                  - paragraph [ref=f49e206]: Your answer
+                  - generic [ref=f49e208]:
+                    - img "Not marked" [ref=f49e209]
+                    - generic [ref=f49e211]: Topics only
+                - generic [ref=f49e212]:
+                  - paragraph [ref=f49e213]: Correct answer
+                  - generic [ref=f49e214]: Both topics and forms
+              - generic [ref=f49e220]:
+                - generic [ref=f49e221]:
+                  - generic [ref=f49e222]:
+                    - paragraph [ref=f49e223]: Question 3
+                    - paragraph [ref=f49e224]: Marked wrong
+                  - paragraph [ref=f49e227]: Which file identifies a directory as a course part?
+                - generic [ref=f49e228]:
+                  - paragraph [ref=f49e229]: Your answer
+                  - generic [ref=f49e231]:
+                    - img "Not marked" [ref=f49e232]
+                    - generic [ref=f49e234]: form.md
+                - generic [ref=f49e235]:
+                  - paragraph [ref=f49e236]: Correct answer
+                  - generic [ref=f49e237]: part.yaml
+          - generic [ref=f49e242]:
+            - link "Previous" [ref=f49e244] [cursor=pointer]:
+              - /url: /courses/functionality-demo-course-parts/4/
+            - link "Retry quiz" [ref=f49e248] [cursor=pointer]:
+              - /url: /courses/functionality-demo-course-parts/5/start_form
+  - contentinfo [ref=f49e252]:
+    - generic [ref=f49e253]:
+      - paragraph [ref=f49e254]: © 2026 FirstClass
+      - navigation "Legal" [ref=f49e255]:
+        - link "Terms and Conditions" [ref=f49e256] [cursor=pointer]:
+          - /url: /accounts/legal/terms/
+        - link "Privacy Policy" [ref=f49e257] [cursor=pointer]:
+          - /url: /accounts/legal/privacy/
+  - generic [ref=f49e258] [cursor=pointer]: user-manual-bugs-2026-12-09
+  - list [ref=f49e260]:
+    - listitem [ref=f49e261]:
+      - link "Hide »" [ref=f49e262] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f49e263]:
+      - link "Toggle Theme" [ref=f49e264] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f49e267]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f49e268] [cursor=pointer]
+      - link "History /courses/functionality-demo-course-parts/5/complete" [ref=f49e269] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f49e270]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f49e271] [cursor=pointer]
+      - link "Versions Django 6.0.4" [ref=f49e272] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f49e273]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f49e274] [cursor=pointer]
+      - 'link "Time CPU: 212.41ms (264.25ms)" [ref=f49e275] [cursor=pointer]':
+        - /url: "#"
+    - listitem [ref=f49e276]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f49e277] [cursor=pointer]
+      - link "Settings" [ref=f49e278] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f49e279]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f49e280] [cursor=pointer]
+      - link "Headers" [ref=f49e281] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f49e282]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f49e283] [cursor=pointer]
+      - link "Request course_form_complete" [ref=f49e284] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f49e285]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f49e286] [cursor=pointer]
+      - link "SQL 91 queries in 77.42ms" [ref=f49e287] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f49e288]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f49e289] [cursor=pointer]
+      - link "Static files 13 files used" [ref=f49e290] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f49e291]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f49e292] [cursor=pointer]
+      - link "Templates learner_interface/course_form_complete.html" [ref=f49e293] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f49e294]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f49e295] [cursor=pointer]
+      - link "Alerts" [ref=f49e296] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f49e297]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f49e298] [cursor=pointer]
+      - link "Cache 0 calls in 0.00ms" [ref=f49e299] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f49e300]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f49e301] [cursor=pointer]
+      - link "Signals 132 receivers of 15 signals" [ref=f49e302] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f49e303]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f49e304] [cursor=pointer]
+      - link "Community" [ref=f49e305] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f49e306]:
+      - checkbox "Enable for next and successive requests" [ref=f49e307] [cursor=pointer]
+      - generic [ref=f49e308]: Intercept redirects
+    - listitem [ref=f49e309]:
+      - checkbox "Enable for next and successive requests" [ref=f49e310] [cursor=pointer]
+      - generic [ref=f49e311]: Profiling

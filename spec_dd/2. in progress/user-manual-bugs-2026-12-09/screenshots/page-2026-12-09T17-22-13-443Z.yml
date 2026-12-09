@@ -1,0 +1,139 @@
+- generic [active] [ref=f38e1]:
+  - banner [ref=f38e2]:
+    - link [ref=f38e3] [cursor=pointer]:
+      - /url: /
+      - img "FirstClass" [ref=f38e4]
+      - heading "FirstClass" [level=1] [ref=f38e5]
+    - navigation [ref=f38e6]:
+      - generic [ref=f38e7]:
+        - generic [ref=f38e8]:
+          - button "Notifications, 2 new" [ref=f38e9]
+          - status:
+            - generic [ref=f38e13]: Notifications, 2 new
+            - generic [aria-hidden] [ref=f38e14]: "2"
+        - button "Open user menu for Thandi Mokoena" [ref=f38e16] [cursor=pointer]:
+          - generic [ref=f38e17]:
+            - generic [ref=f38e18]: Open user menu for Thandi Mokoena
+            - generic [aria-hidden] [ref=f38e19]: TM
+  - generic:
+    - status
+    - alert
+  - main [ref=f38e20]:
+    - generic [ref=f38e22]:
+      - link "Back" [ref=f38e23] [cursor=pointer]:
+        - /url: /
+      - generic [ref=f38e28]:
+        - generic [ref=f38e29]: Reference
+        - heading "Functionality Demo - Reference Material" [level=1] [ref=f38e30]
+        - paragraph [ref=f38e31]: A short course with reference parts beside its learning path
+        - generic [ref=f38e33]:
+          - generic [ref=f38e37]:
+            - paragraph [ref=f38e38]: Lessons
+            - paragraph [ref=f38e39]: 1 lesson
+          - generic [ref=f38e43]:
+            - paragraph [ref=f38e44]: Enrolment
+            - paragraph [ref=f38e45]: Free · open
+      - generic [ref=f38e46]:
+        - complementary [ref=f38e47]:
+          - generic [ref=f38e49]:
+            - generic [ref=f38e50]:
+              - paragraph [ref=f38e51]: Free · open to everyone
+              - paragraph [ref=f38e52]: One click. No credit card.
+            - link "Enrol for free" [ref=f38e53] [cursor=pointer]:
+              - /url: /courses/functionality-demo-reference-material/access/
+            - generic [ref=f38e54]:
+              - heading "This course includes" [level=3] [ref=f38e55]
+              - list [ref=f38e56]:
+                - listitem [ref=f38e57]: 1 lesson
+        - generic [ref=f38e59]:
+          - heading "Course content" [level=2] [ref=f38e60]
+          - navigation "Course outline" [ref=f38e62]:
+            - list [ref=f38e63]:
+              - listitem [ref=f38e64]:
+                - button "1. Locked Flying Basics" [ref=f38e65] [cursor=pointer]:
+                  - generic [ref=f38e66]:
+                    - generic [ref=f38e67]: "1."
+                    - generic [ref=f38e68]: Locked
+                    - generic [ref=f38e72]: Flying Basics
+          - generic [ref=f38e78]:
+            - heading "Reference" [level=3] [ref=f38e79]
+            - navigation "Reference" [ref=f38e81]:
+              - list [ref=f38e82]:
+                - listitem [ref=f38e83]:
+                  - button "Airspace Rules" [ref=f38e84] [cursor=pointer]
+                - listitem [ref=f38e96]:
+                  - button "Glossary" [ref=f38e97] [cursor=pointer]
+  - contentinfo [ref=f38e109]:
+    - generic [ref=f38e110]:
+      - paragraph [ref=f38e111]: © 2026 FirstClass
+      - navigation "Legal" [ref=f38e112]:
+        - link "Terms and Conditions" [ref=f38e113] [cursor=pointer]:
+          - /url: /accounts/legal/terms/
+        - link "Privacy Policy" [ref=f38e114] [cursor=pointer]:
+          - /url: /accounts/legal/privacy/
+  - generic [ref=f38e115] [cursor=pointer]: user-manual-bugs-2026-12-09
+  - list [ref=f38e117]:
+    - listitem [ref=f38e118]:
+      - link "Hide »" [ref=f38e119] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f38e120]:
+      - link "Toggle Theme" [ref=f38e121] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f38e124]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f38e125] [cursor=pointer]
+      - link "History /courses/functionality-demo-reference-material/detail/" [ref=f38e126] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f38e127]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f38e128] [cursor=pointer]
+      - link "Versions Django 6.0.4" [ref=f38e129] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f38e130]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f38e131] [cursor=pointer]
+      - 'link "Time CPU: 151.35ms (161.67ms)" [ref=f38e132] [cursor=pointer]':
+        - /url: "#"
+    - listitem [ref=f38e133]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f38e134] [cursor=pointer]
+      - link "Settings" [ref=f38e135] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f38e136]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f38e137] [cursor=pointer]
+      - link "Headers" [ref=f38e138] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f38e139]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f38e140] [cursor=pointer]
+      - link "Request course_detail" [ref=f38e141] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f38e142]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f38e143] [cursor=pointer]
+      - link "SQL 29 queries in 43.19ms" [ref=f38e144] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f38e145]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f38e146] [cursor=pointer]
+      - link "Static files 10 files used" [ref=f38e147] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f38e148]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f38e149] [cursor=pointer]
+      - link "Templates learner_interface/course_detail.html" [ref=f38e150] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f38e151]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f38e152] [cursor=pointer]
+      - link "Alerts" [ref=f38e153] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f38e154]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f38e155] [cursor=pointer]
+      - link "Cache 0 calls in 0.00ms" [ref=f38e156] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f38e157]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f38e158] [cursor=pointer]
+      - link "Signals 132 receivers of 15 signals" [ref=f38e159] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f38e160]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f38e161] [cursor=pointer]
+      - link "Community" [ref=f38e162] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f38e163]:
+      - checkbox "Enable for next and successive requests" [ref=f38e164] [cursor=pointer]
+      - generic [ref=f38e165]: Intercept redirects
+    - listitem [ref=f38e166]:
+      - checkbox "Enable for next and successive requests" [ref=f38e167] [cursor=pointer]
+      - generic [ref=f38e168]: Profiling

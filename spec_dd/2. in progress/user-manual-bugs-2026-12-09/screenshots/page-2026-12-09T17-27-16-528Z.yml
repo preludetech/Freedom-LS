@@ -1,0 +1,155 @@
+- generic [active] [ref=f52e1]:
+  - banner [ref=f52e2]:
+    - link [ref=f52e3] [cursor=pointer]:
+      - /url: /
+      - img "FirstClass" [ref=f52e4]
+      - heading "FirstClass" [level=1] [ref=f52e5]
+    - navigation [ref=f52e6]:
+      - generic [ref=f52e7]:
+        - generic [ref=f52e8]:
+          - button "Notifications, 1 new" [ref=f52e9]
+          - status:
+            - generic [ref=f52e13]: Notifications, 1 new
+            - generic [aria-hidden] [ref=f52e14]: "1"
+        - button "Open user menu for Thandi Mokoena" [ref=f52e16] [cursor=pointer]:
+          - generic [ref=f52e17]:
+            - generic [ref=f52e18]: Open user menu for Thandi Mokoena
+            - generic [aria-hidden] [ref=f52e19]: TM
+  - generic:
+    - status
+    - alert
+  - main [ref=f52e20]:
+    - generic [ref=f52e22]:
+      - link "Back" [ref=f52e23] [cursor=pointer]:
+        - /url: /
+      - generic [ref=f52e28]:
+        - generic [ref=f52e29]: Reference
+        - heading "Functionality Demo - Course Parts" [level=1] [ref=f52e30]
+        - paragraph [ref=f52e31]: Demonstrating course organisation with parts
+        - generic [ref=f52e33]:
+          - generic [ref=f52e37]:
+            - paragraph [ref=f52e38]: Lessons
+            - paragraph [ref=f52e39]: 5 lessons
+          - generic [ref=f52e43]:
+            - paragraph [ref=f52e44]: Time limit
+            - paragraph [ref=f52e45]: 90 days
+          - generic [ref=f52e49]:
+            - paragraph [ref=f52e50]: Enrolment
+            - paragraph [ref=f52e51]: Free · open
+      - generic [ref=f52e52]:
+        - complementary [ref=f52e53]:
+          - generic [ref=f52e55]:
+            - link "Continue" [ref=f52e56] [cursor=pointer]:
+              - /url: /courses/functionality-demo-course-parts/5/
+            - generic [ref=f52e57]:
+              - heading "This course includes" [level=3] [ref=f52e58]
+              - list [ref=f52e59]:
+                - listitem [ref=f52e60]: 5 lessons
+                - listitem [ref=f52e61]: Includes assessments
+        - generic [ref=f52e63]:
+          - heading "Course content" [level=2] [ref=f52e64]
+          - navigation "Course outline" [ref=f52e66]:
+            - list [ref=f52e67]:
+              - listitem [ref=f52e68]:
+                - button "1. Completed Getting Started" [ref=f52e69] [cursor=pointer]:
+                  - generic [ref=f52e70]:
+                    - generic [ref=f52e71]: "1."
+                    - generic [ref=f52e72]: Completed
+                    - generic [ref=f52e76]: Getting Started
+              - listitem [ref=f52e82]:
+                - button "2. Needs retry Core Concepts" [ref=f52e83] [cursor=pointer]:
+                  - generic [ref=f52e84]:
+                    - generic [ref=f52e85]: "2."
+                    - generic [ref=f52e86]: Needs retry
+                    - generic [ref=f52e90]: Core Concepts
+              - listitem [ref=f52e96]:
+                - button "3. Locked Wrapping Up" [expanded] [ref=f52e97] [cursor=pointer]:
+                  - generic [ref=f52e98]:
+                    - generic [ref=f52e99]: "3."
+                    - generic [ref=f52e100]: Locked
+                    - generic [ref=f52e104]: Wrapping Up
+                - list [ref=f52e110]:
+                  - listitem [ref=f52e111]:
+                    - generic [ref=f52e112]:
+                      - generic [ref=f52e113]: "3.1"
+                      - generic [ref=f52e114]: Locked
+                      - generic [ref=f52e118]: Summary
+                  - listitem [ref=f52e119]:
+                    - generic [ref=f52e120]:
+                      - generic [ref=f52e121]: "3.2"
+                      - generic [ref=f52e122]: Locked
+                      - generic [ref=f52e126]: Course Feedback
+  - contentinfo [ref=f52e127]:
+    - generic [ref=f52e128]:
+      - paragraph [ref=f52e129]: © 2026 FirstClass
+      - navigation "Legal" [ref=f52e130]:
+        - link "Terms and Conditions" [ref=f52e131] [cursor=pointer]:
+          - /url: /accounts/legal/terms/
+        - link "Privacy Policy" [ref=f52e132] [cursor=pointer]:
+          - /url: /accounts/legal/privacy/
+  - generic [ref=f52e133] [cursor=pointer]: user-manual-bugs-2026-12-09
+  - list [ref=f52e135]:
+    - listitem [ref=f52e136]:
+      - link "Hide »" [ref=f52e137] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f52e138]:
+      - link "Toggle Theme" [ref=f52e139] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f52e142]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f52e143] [cursor=pointer]
+      - link "History /courses/functionality-demo-course-parts/detail/" [ref=f52e144] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f52e145]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f52e146] [cursor=pointer]
+      - link "Versions Django 6.0.4" [ref=f52e147] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f52e148]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f52e149] [cursor=pointer]
+      - 'link "Time CPU: 193.44ms (280.38ms)" [ref=f52e150] [cursor=pointer]':
+        - /url: "#"
+    - listitem [ref=f52e151]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f52e152] [cursor=pointer]
+      - link "Settings" [ref=f52e153] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f52e154]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f52e155] [cursor=pointer]
+      - link "Headers" [ref=f52e156] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f52e157]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f52e158] [cursor=pointer]
+      - link "Request course_detail" [ref=f52e159] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f52e160]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f52e161] [cursor=pointer]
+      - link "SQL 51 queries in 95.24ms" [ref=f52e162] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f52e163]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f52e164] [cursor=pointer]
+      - link "Static files 10 files used" [ref=f52e165] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f52e166]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f52e167] [cursor=pointer]
+      - link "Templates learner_interface/course_detail.html" [ref=f52e168] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f52e169]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f52e170] [cursor=pointer]
+      - link "Alerts" [ref=f52e171] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f52e172]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f52e173] [cursor=pointer]
+      - link "Cache 0 calls in 0.00ms" [ref=f52e174] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f52e175]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f52e176] [cursor=pointer]
+      - link "Signals 132 receivers of 15 signals" [ref=f52e177] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f52e178]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f52e179] [cursor=pointer]
+      - link "Community" [ref=f52e180] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f52e181]:
+      - checkbox "Enable for next and successive requests" [ref=f52e182] [cursor=pointer]
+      - generic [ref=f52e183]: Intercept redirects
+    - listitem [ref=f52e184]:
+      - checkbox "Enable for next and successive requests" [ref=f52e185] [cursor=pointer]
+      - generic [ref=f52e186]: Profiling

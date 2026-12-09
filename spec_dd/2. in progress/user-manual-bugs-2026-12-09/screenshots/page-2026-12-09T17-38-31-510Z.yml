@@ -1,0 +1,87 @@
+- generic [active] [ref=f67e1]:
+  - generic [ref=f67e3]:
+    - generic [ref=f67e4]:
+      - heading "Welcome back to Django site admin" [level=1] [ref=f67e6]:
+        - generic [ref=f67e7]: Welcome back to
+        - generic [ref=f67e8]: Django site admin
+      - generic [ref=f67e9]:
+        - generic [ref=f67e11]:
+          - generic [ref=f67e12]: Email*
+          - textbox "Email*" [ref=f67e13]
+        - generic [ref=f67e15]:
+          - generic [ref=f67e16]: Password*
+          - textbox "Password*" [ref=f67e17]
+        - button "Log in arrow_forward" [ref=f67e19] [cursor=pointer]:
+          - text: Log in
+          - generic [ref=f67e20]: arrow_forward
+    - generic [ref=f67e21]:
+      - link "arrow_back Return to site" [ref=f67e22] [cursor=pointer]:
+        - /url: /
+        - generic [ref=f67e23]: arrow_back
+        - text: Return to site
+      - generic [ref=f67e24]: computer
+  - list [ref=f67e29]:
+    - listitem [ref=f67e30]:
+      - link "Hide »" [ref=f67e31] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f67e32]:
+      - link "Toggle Theme" [ref=f67e33] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f67e36]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f67e37]
+      - link "History /admin/login/?next=/admin/" [ref=f67e38] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f67e39]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f67e40]
+      - link "Versions Django 6.0.4" [ref=f67e41] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f67e42]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f67e43]
+      - 'link "Time CPU: 39.86ms (47.45ms)" [ref=f67e44] [cursor=pointer]':
+        - /url: "#"
+    - listitem [ref=f67e45]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f67e46]
+      - link "Settings" [ref=f67e47] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f67e48]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f67e49]
+      - link "Headers" [ref=f67e50] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f67e51]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f67e52]
+      - link "Request login" [ref=f67e53] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f67e54]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f67e55]
+      - link "SQL 3 queries in 2.21ms" [ref=f67e56] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f67e57]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f67e58]
+      - link "Static files 15 files used" [ref=f67e59] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f67e60]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f67e61]
+      - link "Templates admin/login.html" [ref=f67e62] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f67e63]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f67e64]
+      - link "Alerts" [ref=f67e65] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f67e66]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f67e67]
+      - link "Cache 0 calls in 0.00ms" [ref=f67e68] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f67e69]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f67e70]
+      - link "Signals 132 receivers of 15 signals" [ref=f67e71] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f67e72]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f67e73]
+      - link "Community" [ref=f67e74] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f67e75]:
+      - checkbox "Enable for next and successive requests" [ref=f67e76]
+      - generic [ref=f67e77]: Intercept redirects
+    - listitem [ref=f67e78]:
+      - checkbox "Enable for next and successive requests" [ref=f67e79]
+      - generic [ref=f67e80]: Profiling

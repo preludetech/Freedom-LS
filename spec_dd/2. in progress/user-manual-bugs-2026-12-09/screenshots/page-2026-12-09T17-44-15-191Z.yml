@@ -1,0 +1,160 @@
+- generic [active] [ref=f86e1]:
+  - banner [ref=f86e2]:
+    - link [ref=f86e3] [cursor=pointer]:
+      - /url: /
+      - img "FirstClass" [ref=f86e4]
+      - heading "FirstClass" [level=1] [ref=f86e5]
+    - navigation [ref=f86e6]:
+      - generic [ref=f86e7]:
+        - generic [ref=f86e8]:
+          - button "Notifications, 2 new" [ref=f86e9]
+          - status:
+            - generic [ref=f86e13]: Notifications, 2 new
+            - generic [aria-hidden] [ref=f86e14]: "2"
+        - button "Open user menu for Thandiwe Mokoena" [ref=f86e16] [cursor=pointer]:
+          - generic [ref=f86e17]:
+            - generic [ref=f86e18]: Open user menu for Thandiwe Mokoena
+            - generic [aria-hidden] [ref=f86e19]: TM
+  - generic:
+    - status
+    - alert
+  - main [ref=f86e20]:
+    - generic [ref=f86e22]:
+      - dialog "Course outline" [ref=f86e23]:
+        - generic [ref=f86e26]:
+          - generic [ref=f86e27]:
+            - paragraph [ref=f86e28]: Course outline
+            - paragraph [ref=f86e29]: Functionality Demo - Reference Material
+            - generic [ref=f86e31]:
+              - progressbar "Progress for Functionality Demo - Reference Material" [ref=f86e32]: 0%
+              - generic [ref=f86e33]: 0% complete
+          - navigation "Course outline" [ref=f86e34]:
+            - list [ref=f86e35]:
+              - listitem [ref=f86e36]:
+                - button "1. Not started Flying Basics" [ref=f86e37] [cursor=pointer]:
+                  - generic [ref=f86e38]:
+                    - generic [ref=f86e39]: "1."
+                    - generic [ref=f86e40]: Not started
+                    - generic [ref=f86e44]: Flying Basics
+          - generic [ref=f86e50]:
+            - link "Reference" [ref=f86e51] [cursor=pointer]:
+              - /url: /courses/functionality-demo-reference-material/reference/
+            - navigation "Reference" [ref=f86e53]:
+              - list [ref=f86e54]:
+                - listitem [ref=f86e55]:
+                  - button "Airspace Rules" [expanded] [ref=f86e56] [cursor=pointer]
+                  - list [ref=f86e68]:
+                    - listitem [ref=f86e69]:
+                      - link "Airspace Classes" [ref=f86e76] [cursor=pointer]:
+                        - /url: /courses/functionality-demo-reference-material/reference/airspace-rules/airspace-classes/
+                    - listitem [ref=f86e77]:
+                      - link "No-fly Zones" [ref=f86e84] [cursor=pointer]:
+                        - /url: /courses/functionality-demo-reference-material/reference/airspace-rules/no-fly-zones/
+                - listitem [ref=f86e85]:
+                  - button "Glossary" [expanded] [ref=f86e86] [cursor=pointer]
+                  - list [ref=f86e98]:
+                    - listitem [ref=f86e99]:
+                      - link "Terms" [ref=f86e106] [cursor=pointer]:
+                        - /url: /courses/functionality-demo-reference-material/reference/glossary/terms/
+      - generic [ref=f86e107]:
+        - generic [ref=f86e109]:
+          - navigation "Breadcrumb" [ref=f86e112]:
+            - list [ref=f86e113]:
+              - listitem [ref=f86e114]:
+                - link "Functionality Demo - Reference Material" [ref=f86e115] [cursor=pointer]:
+                  - /url: /courses/functionality-demo-reference-material/
+              - listitem [ref=f86e116]:
+                - generic [aria-hidden] [ref=f86e117]: ">"
+                - generic "Reference" [ref=f86e118]
+          - heading "Reference" [level=1] [ref=f86e121]
+        - navigation "Reference topics" [ref=f86e124]:
+          - list [ref=f86e125]:
+            - listitem [ref=f86e126]:
+              - button "Airspace Rules" [expanded] [ref=f86e127] [cursor=pointer]
+              - list [ref=f86e139]:
+                - listitem [ref=f86e140]:
+                  - link "Airspace Classes" [ref=f86e147] [cursor=pointer]:
+                    - /url: /courses/functionality-demo-reference-material/reference/airspace-rules/airspace-classes/
+                - listitem [ref=f86e148]:
+                  - link "No-fly Zones" [ref=f86e155] [cursor=pointer]:
+                    - /url: /courses/functionality-demo-reference-material/reference/airspace-rules/no-fly-zones/
+            - listitem [ref=f86e156]:
+              - button "Glossary" [expanded] [ref=f86e157] [cursor=pointer]
+              - list [ref=f86e169]:
+                - listitem [ref=f86e170]:
+                  - link "Terms" [ref=f86e177] [cursor=pointer]:
+                    - /url: /courses/functionality-demo-reference-material/reference/glossary/terms/
+  - contentinfo [ref=f86e178]:
+    - generic [ref=f86e179]:
+      - paragraph [ref=f86e180]: © 2026 FirstClass
+      - navigation "Legal" [ref=f86e181]:
+        - link "Terms and Conditions" [ref=f86e182] [cursor=pointer]:
+          - /url: /accounts/legal/terms/
+        - link "Privacy Policy" [ref=f86e183] [cursor=pointer]:
+          - /url: /accounts/legal/privacy/
+  - generic [ref=f86e184] [cursor=pointer]: user-manual-bugs-2026-12-09
+  - list [ref=f86e186]:
+    - listitem [ref=f86e187]:
+      - link "Hide »" [ref=f86e188] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f86e189]:
+      - link "Toggle Theme" [ref=f86e190] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f86e193]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f86e194] [cursor=pointer]
+      - link "History /courses/functionality-demo-reference-material/reference/" [ref=f86e195] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f86e196]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f86e197] [cursor=pointer]
+      - link "Versions Django 6.0.4" [ref=f86e198] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f86e199]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f86e200] [cursor=pointer]
+      - 'link "Time CPU: 456.68ms (517.49ms)" [ref=f86e201] [cursor=pointer]':
+        - /url: "#"
+    - listitem [ref=f86e202]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f86e203] [cursor=pointer]
+      - link "Settings" [ref=f86e204] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f86e205]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f86e206] [cursor=pointer]
+      - link "Headers" [ref=f86e207] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f86e208]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f86e209] [cursor=pointer]
+      - link "Request course_reference" [ref=f86e210] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f86e211]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f86e212] [cursor=pointer]
+      - link "SQL 62 queries in 94.10ms" [ref=f86e213] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f86e214]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f86e215] [cursor=pointer]
+      - link "Static files 13 files used" [ref=f86e216] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f86e217]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f86e218] [cursor=pointer]
+      - link "Templates learner_interface/course_reference.html" [ref=f86e219] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f86e220]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f86e221] [cursor=pointer]
+      - link "Alerts" [ref=f86e222] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f86e223]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f86e224] [cursor=pointer]
+      - link "Cache 0 calls in 0.00ms" [ref=f86e225] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f86e226]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f86e227] [cursor=pointer]
+      - link "Signals 132 receivers of 15 signals" [ref=f86e228] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f86e229]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f86e230] [cursor=pointer]
+      - link "Community" [ref=f86e231] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f86e232]:
+      - checkbox "Enable for next and successive requests" [ref=f86e233] [cursor=pointer]
+      - generic [ref=f86e234]: Intercept redirects
+    - listitem [ref=f86e235]:
+      - checkbox "Enable for next and successive requests" [ref=f86e236] [cursor=pointer]
+      - generic [ref=f86e237]: Profiling

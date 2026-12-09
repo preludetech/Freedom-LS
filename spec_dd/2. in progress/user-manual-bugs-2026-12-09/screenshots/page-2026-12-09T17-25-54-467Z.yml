@@ -1,0 +1,171 @@
+- generic [active] [ref=f47e1]:
+  - banner [ref=f47e2]:
+    - link [ref=f47e3] [cursor=pointer]:
+      - /url: /
+      - img "FirstClass" [ref=f47e4]
+      - heading "FirstClass" [level=1] [ref=f47e5]
+    - navigation [ref=f47e6]:
+      - generic [ref=f47e7]:
+        - generic [ref=f47e8]:
+          - button "Notifications, 1 new" [ref=f47e9]
+          - status:
+            - generic [ref=f47e13]: Notifications, 1 new
+            - generic [aria-hidden] [ref=f47e14]: "1"
+        - button "Open user menu for Thandi Mokoena" [ref=f47e16] [cursor=pointer]:
+          - generic [ref=f47e17]:
+            - generic [ref=f47e18]: Open user menu for Thandi Mokoena
+            - generic [aria-hidden] [ref=f47e19]: TM
+  - generic:
+    - status
+    - alert
+  - main [ref=f47e20]:
+    - generic [ref=f47e22]:
+      - dialog "Course outline" [ref=f47e23]:
+        - generic [ref=f47e26]:
+          - generic [ref=f47e27]:
+            - paragraph [ref=f47e28]: Course outline
+            - paragraph [ref=f47e29]: Functionality Demo - Course Parts
+            - generic [ref=f47e31]:
+              - progressbar "Progress for Functionality Demo - Course Parts" [ref=f47e32]: 0%
+              - generic [ref=f47e33]: 0% complete
+            - generic [ref=f47e39]:
+              - generic [ref=f47e40]: Missed deadline
+              - generic [ref=f47e41]: Welcome
+              - time [ref=f47e44]: 1 Feb 2024, 01:59
+          - navigation "Course outline" [ref=f47e45]:
+            - list [ref=f47e46]:
+              - listitem [ref=f47e47]:
+                - button "1. In progress Getting Started" [expanded] [ref=f47e48] [cursor=pointer]:
+                  - generic [ref=f47e49]:
+                    - generic [ref=f47e50]: "1."
+                    - generic [ref=f47e51]: In progress
+                    - generic [ref=f47e55]: Getting Started
+                - list [ref=f47e61]:
+                  - listitem [ref=f47e62]:
+                    - generic [ref=f47e63]:
+                      - generic [ref=f47e64]: "1.1"
+                      - generic [ref=f47e65]: In progress
+                      - generic [ref=f47e69]: Welcome
+                      - generic [ref=f47e71]:
+                        - generic [ref=f47e75]: Missed deadline
+                        - time [ref=f47e77]: 1 Feb 2024
+                  - listitem [ref=f47e78]:
+                    - generic [ref=f47e79]:
+                      - generic [ref=f47e80]: "1.2"
+                      - generic [ref=f47e81]: Locked
+                      - generic [ref=f47e85]: What to Expect
+                      - generic [ref=f47e87]:
+                        - generic [ref=f47e91]: Deadline
+                        - time [ref=f47e93]: 17 Dec
+              - listitem [ref=f47e94]:
+                - button "2. Locked Core Concepts" [ref=f47e95] [cursor=pointer]:
+                  - generic [ref=f47e96]:
+                    - generic [ref=f47e97]: "2."
+                    - generic [ref=f47e98]: Locked
+                    - generic [ref=f47e102]: Core Concepts
+              - listitem [ref=f47e108]:
+                - button "3. Locked Wrapping Up" [ref=f47e109] [cursor=pointer]:
+                  - generic [ref=f47e110]:
+                    - generic [ref=f47e111]: "3."
+                    - generic [ref=f47e112]: Locked
+                    - generic [ref=f47e116]: Wrapping Up
+      - generic [ref=f47e122]:
+        - generic [ref=f47e124]:
+          - navigation "Breadcrumb" [ref=f47e127]:
+            - list [ref=f47e128]:
+              - listitem [ref=f47e129]:
+                - link "Functionality Demo - Course Parts" [ref=f47e130] [cursor=pointer]:
+                  - /url: /courses/functionality-demo-course-parts/detail/
+              - listitem [ref=f47e131]:
+                - generic [aria-hidden] [ref=f47e132]: ">"
+                - link "Getting Started" [ref=f47e133] [cursor=pointer]:
+                  - /url: /courses/functionality-demo-course-parts/1/
+              - listitem [ref=f47e134]:
+                - generic [aria-hidden] [ref=f47e135]: ">"
+                - generic "Welcome" [ref=f47e136]
+          - generic [ref=f47e142]:
+            - strong [ref=f47e143]: What to Expect is locked.
+            - text: Finish the items before it first. You're on Welcome.
+          - paragraph [ref=f47e145]:
+            - text: Missed deadline
+            - time [ref=f47e151]: 1 Feb 2024, 01:59
+          - heading "Welcome" [level=1] [ref=f47e154]
+        - generic [ref=f47e156]:
+          - generic [ref=f47e157]:
+            - paragraph [ref=f47e158]: "Welcome to the Course Parts demo course. This topic is inside Part 1: \"Getting Started\"."
+            - paragraph [ref=f47e159]: This course demonstrates how content can be organised into parts, which act as chapters or modules within a course. Each part groups related topics and forms together.
+          - button "Next" [ref=f47e162] [cursor=pointer]
+  - contentinfo [ref=f47e166]:
+    - generic [ref=f47e167]:
+      - paragraph [ref=f47e168]: © 2026 FirstClass
+      - navigation "Legal" [ref=f47e169]:
+        - link "Terms and Conditions" [ref=f47e170] [cursor=pointer]:
+          - /url: /accounts/legal/terms/
+        - link "Privacy Policy" [ref=f47e171] [cursor=pointer]:
+          - /url: /accounts/legal/privacy/
+  - generic [ref=f47e172] [cursor=pointer]: user-manual-bugs-2026-12-09
+  - list [ref=f47e174]:
+    - listitem [ref=f47e175]:
+      - link "Hide »" [ref=f47e176] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f47e177]:
+      - link "Toggle Theme" [ref=f47e178] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f47e181]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f47e182] [cursor=pointer]
+      - link "History /courses/functionality-demo-course-parts/1/" [ref=f47e183] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f47e184]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f47e185] [cursor=pointer]
+      - link "Versions Django 6.0.4" [ref=f47e186] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f47e187]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f47e188] [cursor=pointer]
+      - 'link "Time CPU: 170.70ms (227.02ms)" [ref=f47e189] [cursor=pointer]':
+        - /url: "#"
+    - listitem [ref=f47e190]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f47e191] [cursor=pointer]
+      - link "Settings" [ref=f47e192] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f47e193]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f47e194] [cursor=pointer]
+      - link "Headers" [ref=f47e195] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f47e196]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f47e197] [cursor=pointer]
+      - link "Request view_course_item" [ref=f47e198] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f47e199]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f47e200] [cursor=pointer]
+      - link "SQL 79 queries in 63.64ms" [ref=f47e201] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f47e202]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f47e203] [cursor=pointer]
+      - link "Static files 13 files used" [ref=f47e204] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f47e205]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f47e206] [cursor=pointer]
+      - link "Templates learner_interface/course_topic.html" [ref=f47e207] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f47e208]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f47e209] [cursor=pointer]
+      - link "Alerts" [ref=f47e210] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f47e211]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f47e212] [cursor=pointer]
+      - link "Cache 0 calls in 0.00ms" [ref=f47e213] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f47e214]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f47e215] [cursor=pointer]
+      - link "Signals 132 receivers of 15 signals" [ref=f47e216] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f47e217]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f47e218] [cursor=pointer]
+      - link "Community" [ref=f47e219] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f47e220]:
+      - checkbox "Enable for next and successive requests" [ref=f47e221] [cursor=pointer]
+      - generic [ref=f47e222]: Intercept redirects
+    - listitem [ref=f47e223]:
+      - checkbox "Enable for next and successive requests" [ref=f47e224] [cursor=pointer]
+      - generic [ref=f47e225]: Profiling

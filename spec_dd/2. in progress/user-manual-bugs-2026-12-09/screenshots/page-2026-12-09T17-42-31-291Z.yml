@@ -1,0 +1,157 @@
+- generic [active] [ref=f81e1]:
+  - banner [ref=f81e2]:
+    - link [ref=f81e3] [cursor=pointer]:
+      - /url: /
+      - img "FirstClass" [ref=f81e4]
+      - heading "FirstClass" [level=1] [ref=f81e5]
+    - navigation [ref=f81e6]:
+      - generic [ref=f81e7]:
+        - generic [ref=f81e8]:
+          - button "Notifications, 2 new" [ref=f81e9]
+          - status:
+            - generic [ref=f81e13]: Notifications, 2 new
+            - generic [aria-hidden] [ref=f81e14]: "2"
+        - button "Open user menu for QA qa-course-details" [ref=f81e16] [cursor=pointer]:
+          - generic [ref=f81e17]:
+            - generic [ref=f81e18]: Open user menu for QA qa-course-details
+            - generic [aria-hidden] [ref=f81e19]: QQ
+  - generic:
+    - status
+    - alert
+  - main [ref=f81e20]:
+    - generic [ref=f81e22]:
+      - link "Back" [ref=f81e23] [cursor=pointer]:
+        - /url: /
+      - generic [ref=f81e28]:
+        - generic [ref=f81e29]: Start here
+        - heading "Standard Markdown - Demo Finance" [level=1] [ref=f81e30]
+        - paragraph [ref=f81e31]: A standard tour of the content system
+        - generic [ref=f81e33]:
+          - generic [ref=f81e37]:
+            - paragraph [ref=f81e38]: Lessons
+            - paragraph [ref=f81e39]: 3 lessons
+          - generic [ref=f81e43]:
+            - paragraph [ref=f81e44]: Level
+            - paragraph [ref=f81e45]: Beginner
+          - generic [ref=f81e49]:
+            - paragraph [ref=f81e50]: Duration
+            - paragraph [ref=f81e51]: ~1 hour 30 min
+          - generic [ref=f81e55]:
+            - paragraph [ref=f81e56]: Enrolment
+            - paragraph [ref=f81e57]: Free · open
+      - generic [ref=f81e58]:
+        - complementary [ref=f81e59]:
+          - generic [ref=f81e61]:
+            - link "Start course" [ref=f81e62] [cursor=pointer]:
+              - /url: /courses/standard-markdown-demo-finance/1/
+            - generic [ref=f81e63]:
+              - heading "This course includes" [level=3] [ref=f81e64]
+              - list [ref=f81e65]:
+                - listitem [ref=f81e66]: 3 lessons
+        - generic [ref=f81e67]:
+          - generic [ref=f81e68]:
+            - heading "About this course" [level=2] [ref=f81e69]
+            - paragraph [ref=f81e71]: Your competitive advantage is your ability to learn.
+          - generic [ref=f81e72]:
+            - heading "What you'll learn" [level=2] [ref=f81e73]
+            - list [ref=f81e74]:
+              - listitem [ref=f81e75]:
+                - generic [ref=f81e79]: Understand how the markdown content system renders
+              - listitem [ref=f81e80]:
+                - generic [ref=f81e84]: Recognise every built-in content widget
+              - listitem [ref=f81e85]:
+                - generic [ref=f81e89]: Author a course with confidence
+          - generic [ref=f81e90]:
+            - heading "Course content" [level=2] [ref=f81e91]
+            - navigation "Course outline" [ref=f81e93]:
+              - list [ref=f81e94]:
+                - listitem [ref=f81e95]:
+                  - generic [ref=f81e96]:
+                    - generic [ref=f81e97]: "1."
+                    - generic [ref=f81e98]: Not started
+                    - link "Financial Literacy" [ref=f81e103] [cursor=pointer]:
+                      - /url: /courses/standard-markdown-demo-finance/1/
+                - listitem [ref=f81e104]:
+                  - generic [ref=f81e105]:
+                    - generic [ref=f81e106]: "2."
+                    - generic [ref=f81e107]: Locked
+                    - generic [ref=f81e111]: Other Basic Markdown?
+                - listitem [ref=f81e112]:
+                  - generic [ref=f81e113]:
+                    - generic [ref=f81e114]: "3."
+                    - generic [ref=f81e115]: Locked
+                    - generic [ref=f81e119]: The real wonder of the world?
+  - contentinfo [ref=f81e120]:
+    - generic [ref=f81e121]:
+      - paragraph [ref=f81e122]: © 2026 FirstClass
+      - navigation "Legal" [ref=f81e123]:
+        - link "Terms and Conditions" [ref=f81e124] [cursor=pointer]:
+          - /url: /accounts/legal/terms/
+        - link "Privacy Policy" [ref=f81e125] [cursor=pointer]:
+          - /url: /accounts/legal/privacy/
+  - generic [ref=f81e126] [cursor=pointer]: user-manual-bugs-2026-12-09
+  - list [ref=f81e128]:
+    - listitem [ref=f81e129]:
+      - link "Hide »" [ref=f81e130] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f81e131]:
+      - link "Toggle Theme" [ref=f81e132] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f81e135]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f81e136] [cursor=pointer]
+      - link "History /courses/standard-markdown-demo-finance/detail/" [ref=f81e137] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f81e138]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f81e139] [cursor=pointer]
+      - link "Versions Django 6.0.4" [ref=f81e140] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f81e141]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f81e142] [cursor=pointer]
+      - 'link "Time CPU: 177.29ms (242.93ms)" [ref=f81e143] [cursor=pointer]':
+        - /url: "#"
+    - listitem [ref=f81e144]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f81e145] [cursor=pointer]
+      - link "Settings" [ref=f81e146] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f81e147]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f81e148] [cursor=pointer]
+      - link "Headers" [ref=f81e149] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f81e150]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f81e151] [cursor=pointer]
+      - link "Request course_detail" [ref=f81e152] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f81e153]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f81e154] [cursor=pointer]
+      - link "SQL 43 queries in 68.81ms" [ref=f81e155] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f81e156]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f81e157] [cursor=pointer]
+      - link "Static files 10 files used" [ref=f81e158] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f81e159]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f81e160] [cursor=pointer]
+      - link "Templates learner_interface/course_detail.html" [ref=f81e161] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f81e162]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f81e163] [cursor=pointer]
+      - link "Alerts" [ref=f81e164] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f81e165]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f81e166] [cursor=pointer]
+      - link "Cache 0 calls in 0.00ms" [ref=f81e167] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f81e168]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f81e169] [cursor=pointer]
+      - link "Signals 132 receivers of 15 signals" [ref=f81e170] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f81e171]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f81e172] [cursor=pointer]
+      - link "Community" [ref=f81e173] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f81e174]:
+      - checkbox "Enable for next and successive requests" [ref=f81e175] [cursor=pointer]
+      - generic [ref=f81e176]: Intercept redirects
+    - listitem [ref=f81e177]:
+      - checkbox "Enable for next and successive requests" [ref=f81e178] [cursor=pointer]
+      - generic [ref=f81e179]: Profiling

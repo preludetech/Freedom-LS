@@ -1,0 +1,112 @@
+- generic [active] [ref=f30e1]:
+  - banner [ref=f30e2]:
+    - link [ref=f30e3] [cursor=pointer]:
+      - /url: /
+      - img "FirstClass" [ref=f30e4]
+      - heading "FirstClass" [level=1] [ref=f30e5]
+    - navigation [ref=f30e6]:
+      - generic [ref=f30e7]:
+        - link "Login" [ref=f30e8] [cursor=pointer]:
+          - /url: /accounts/login/
+        - link "Sign up" [ref=f30e9] [cursor=pointer]:
+          - /url: /accounts/signup/
+  - generic:
+    - status
+    - alert
+  - main [ref=f30e10]:
+    - generic [ref=f30e11]:
+      - heading "Log in" [level=1] [ref=f30e12]
+      - generic [ref=f30e13]:
+        - paragraph [ref=f30e14]:
+          - generic [ref=f30e15]: "Email:"
+          - textbox "Email:" [ref=f30e16]:
+            - /placeholder: Email address
+        - paragraph [ref=f30e17]:
+          - generic [ref=f30e18]: "Password:"
+          - textbox "Password:" [ref=f30e19]:
+            - /placeholder: Password
+        - link "Forgot your password?" [ref=f30e21] [cursor=pointer]:
+          - /url: /accounts/password/reset/
+        - paragraph [ref=f30e22]:
+          - generic [ref=f30e23]: "Remember Me:"
+          - checkbox "Remember Me:" [ref=f30e24] [cursor=pointer]
+        - generic [ref=f30e25]:
+          - button "Log in" [ref=f30e26] [cursor=pointer]
+          - generic [ref=f30e27]:
+            - paragraph [ref=f30e28]: New here?
+            - link "Create an account" [ref=f30e29] [cursor=pointer]:
+              - /url: /accounts/signup/
+  - contentinfo [ref=f30e30]:
+    - generic [ref=f30e31]:
+      - paragraph [ref=f30e32]: © 2026 FirstClass
+      - navigation "Legal" [ref=f30e33]:
+        - link "Terms and Conditions" [ref=f30e34] [cursor=pointer]:
+          - /url: /accounts/legal/terms/
+        - link "Privacy Policy" [ref=f30e35] [cursor=pointer]:
+          - /url: /accounts/legal/privacy/
+  - generic [ref=f30e36] [cursor=pointer]: user-manual-bugs-2026-12-09
+  - list [ref=f30e38]:
+    - listitem [ref=f30e39]:
+      - link "Hide »" [ref=f30e40] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f30e41]:
+      - link "Toggle Theme" [ref=f30e42] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f30e45]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f30e46] [cursor=pointer]
+      - link "History /accounts/login/" [ref=f30e47] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f30e48]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f30e49] [cursor=pointer]
+      - link "Versions Django 6.0.4" [ref=f30e50] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f30e51]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f30e52] [cursor=pointer]
+      - 'link "Time CPU: 37.78ms (46.35ms)" [ref=f30e53] [cursor=pointer]':
+        - /url: "#"
+    - listitem [ref=f30e54]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f30e55] [cursor=pointer]
+      - link "Settings" [ref=f30e56] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f30e57]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f30e58] [cursor=pointer]
+      - link "Headers" [ref=f30e59] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f30e60]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f30e61] [cursor=pointer]
+      - link "Request LoginView" [ref=f30e62] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f30e63]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f30e64] [cursor=pointer]
+      - link "SQL 4 queries in 2.54ms" [ref=f30e65] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f30e66]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f30e67] [cursor=pointer]
+      - link "Static files 9 files used" [ref=f30e68] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f30e69]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f30e70] [cursor=pointer]
+      - link "Templates account/login.html" [ref=f30e71] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f30e72]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f30e73] [cursor=pointer]
+      - link "Alerts" [ref=f30e74] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f30e75]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f30e76] [cursor=pointer]
+      - link "Cache 0 calls in 0.00ms" [ref=f30e77] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f30e78]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f30e79] [cursor=pointer]
+      - link "Signals 132 receivers of 15 signals" [ref=f30e80] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f30e81]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f30e82] [cursor=pointer]
+      - link "Community" [ref=f30e83] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f30e84]:
+      - checkbox "Enable for next and successive requests" [ref=f30e85] [cursor=pointer]
+      - generic [ref=f30e86]: Intercept redirects
+    - listitem [ref=f30e87]:
+      - checkbox "Enable for next and successive requests" [ref=f30e88] [cursor=pointer]
+      - generic [ref=f30e89]: Profiling

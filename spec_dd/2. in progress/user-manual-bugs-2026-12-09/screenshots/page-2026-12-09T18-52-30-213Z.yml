@@ -1,0 +1,168 @@
+- generic [active] [ref=f3e1]:
+  - banner [ref=f3e2]:
+    - link [ref=f3e3] [cursor=pointer]:
+      - /url: /
+      - img "FirstClass" [ref=f3e4]
+      - heading "FirstClass" [level=1] [ref=f3e5]
+    - navigation [ref=f3e6]:
+      - generic [ref=f3e7]:
+        - generic [ref=f3e8]:
+          - button "Notifications, 4 new" [ref=f3e9]
+          - status:
+            - generic [ref=f3e13]: Notifications, 4 new
+            - generic [aria-hidden] [ref=f3e14]: "4"
+        - button "Open user menu for Thandi Mokoena" [ref=f3e16] [cursor=pointer]:
+          - generic [ref=f3e17]:
+            - generic [ref=f3e18]: Open user menu for Thandi Mokoena
+            - generic [aria-hidden] [ref=f3e19]: TM
+  - generic:
+    - status
+    - alert
+  - main [ref=f3e20]:
+    - generic [ref=f3e22]:
+      - dialog "Course outline" [ref=f3e23]:
+        - generic [ref=f3e26]:
+          - generic [ref=f3e27]:
+            - paragraph [ref=f3e28]: Course outline
+            - paragraph [ref=f3e29]: Functionality Demo - show end with Topic
+            - generic [ref=f3e31]:
+              - progressbar "Progress for Functionality Demo - show end with Topic" [ref=f3e32]: 29%
+              - generic [ref=f3e33]: 29% complete
+          - navigation "Course outline" [ref=f3e34]:
+            - list [ref=f3e35]:
+              - listitem [ref=f3e36]:
+                - generic [ref=f3e37]:
+                  - generic [ref=f3e38]: "1."
+                  - generic [ref=f3e39]: Completed
+                  - link "Content title 1" [ref=f3e44] [cursor=pointer]:
+                    - /url: /courses/functionality-demo-show-end-with-topic/1/
+              - listitem [ref=f3e45]:
+                - generic [ref=f3e46]:
+                  - generic [ref=f3e47]: "2."
+                  - generic [ref=f3e48]: Completed
+                  - link "Callouts" [ref=f3e53] [cursor=pointer]:
+                    - /url: /courses/functionality-demo-show-end-with-topic/2/
+              - listitem [ref=f3e54]:
+                - generic [ref=f3e55]:
+                  - generic [ref=f3e56]: "3."
+                  - generic [ref=f3e57]: Completed
+                  - generic [ref=f3e61]: Course Feedback Survey
+              - listitem [ref=f3e62]:
+                - generic [ref=f3e63]:
+                  - generic [ref=f3e64]: "4."
+                  - generic [ref=f3e65]: Not started
+                  - link "Pictures" [ref=f3e70] [cursor=pointer]:
+                    - /url: /courses/functionality-demo-show-end-with-topic/4/
+              - listitem [ref=f3e71]:
+                - generic [ref=f3e72]:
+                  - generic [ref=f3e73]: "5."
+                  - generic [ref=f3e74]: Locked
+                  - generic [ref=f3e78]: YouTube Videos
+              - listitem [ref=f3e79]:
+                - generic [ref=f3e80]:
+                  - generic [ref=f3e81]: "6."
+                  - generic [ref=f3e82]: Locked
+                  - generic [ref=f3e86]: Markdown Tables
+              - listitem [ref=f3e87]:
+                - generic [ref=f3e88]:
+                  - generic [ref=f3e89]: "7."
+                  - generic [ref=f3e90]: Locked
+                  - generic [ref=f3e94]: Code Snippets
+      - generic [ref=f3e95]:
+        - navigation "Breadcrumb" [ref=f3e100]:
+          - list [ref=f3e101]:
+            - listitem [ref=f3e102]:
+              - link "Functionality Demo - show end with Topic" [ref=f3e103] [cursor=pointer]:
+                - /url: /courses/functionality-demo-show-end-with-topic/detail/
+            - listitem [ref=f3e104]:
+              - generic [aria-hidden] [ref=f3e105]: ">"
+              - generic "Course Feedback Survey" [ref=f3e106]
+        - generic [ref=f3e108]:
+          - heading "Course Feedback Survey" [level=1] [ref=f3e113]
+          - generic [ref=f3e114]:
+            - generic [ref=f3e115]: 8 questions
+            - generic [ref=f3e118]: 1 page
+          - region [ref=f3e121]:
+            - heading "Previous attempts" [level=2] [ref=f3e122]
+            - generic [ref=f3e124]:
+              - time [ref=f3e126]: 9 Dec 2026
+              - generic [ref=f3e127]: Completed
+          - generic [ref=f3e130]:
+            - link "Previous" [ref=f3e132] [cursor=pointer]:
+              - /url: /courses/functionality-demo-show-end-with-topic/2/
+            - link "Next" [ref=f3e136] [cursor=pointer]:
+              - /url: /courses/functionality-demo-show-end-with-topic/4/
+  - contentinfo [ref=f3e140]:
+    - generic [ref=f3e141]:
+      - paragraph [ref=f3e142]: © 2026 FirstClass
+      - navigation "Legal" [ref=f3e143]:
+        - link "Terms and Conditions" [ref=f3e144] [cursor=pointer]:
+          - /url: /accounts/legal/terms/
+        - link "Privacy Policy" [ref=f3e145] [cursor=pointer]:
+          - /url: /accounts/legal/privacy/
+  - generic [ref=f3e146] [cursor=pointer]: user-manual-bugs-2026-12-09
+  - list [ref=f3e148]:
+    - listitem [ref=f3e149]:
+      - link "Hide »" [ref=f3e150] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f3e151]:
+      - link "Toggle Theme" [ref=f3e152] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f3e155]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f3e156] [cursor=pointer]
+      - link "History /courses/functionality-demo-show-end-with-topic/3/" [ref=f3e157] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f3e158]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f3e159] [cursor=pointer]
+      - link "Versions Django 6.0.4" [ref=f3e160] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f3e161]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f3e162] [cursor=pointer]
+      - 'link "Time CPU: 257.73ms (341.94ms)" [ref=f3e163] [cursor=pointer]':
+        - /url: "#"
+    - listitem [ref=f3e164]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f3e165] [cursor=pointer]
+      - link "Settings" [ref=f3e166] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f3e167]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f3e168] [cursor=pointer]
+      - link "Headers" [ref=f3e169] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f3e170]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f3e171] [cursor=pointer]
+      - link "Request view_course_item" [ref=f3e172] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f3e173]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f3e174] [cursor=pointer]
+      - link "SQL 110 queries in 97.12ms" [ref=f3e175] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f3e176]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f3e177] [cursor=pointer]
+      - link "Static files 13 files used" [ref=f3e178] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f3e179]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f3e180] [cursor=pointer]
+      - link "Templates learner_interface/course_form.html" [ref=f3e181] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f3e182]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f3e183] [cursor=pointer]
+      - link "Alerts" [ref=f3e184] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f3e185]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f3e186] [cursor=pointer]
+      - link "Cache 0 calls in 0.00ms" [ref=f3e187] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f3e188]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f3e189] [cursor=pointer]
+      - link "Signals 132 receivers of 15 signals" [ref=f3e190] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f3e191]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f3e192] [cursor=pointer]
+      - link "Community" [ref=f3e193] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f3e194]:
+      - checkbox "Enable for next and successive requests" [ref=f3e195] [cursor=pointer]
+      - generic [ref=f3e196]: Intercept redirects
+    - listitem [ref=f3e197]:
+      - checkbox "Enable for next and successive requests" [ref=f3e198] [cursor=pointer]
+      - generic [ref=f3e199]: Profiling

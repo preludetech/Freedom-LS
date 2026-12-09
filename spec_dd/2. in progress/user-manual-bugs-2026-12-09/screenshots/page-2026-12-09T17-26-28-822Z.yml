@@ -1,0 +1,133 @@
+- generic [ref=f48e1]:
+  - generic:
+    - status
+    - alert
+  - main [ref=f48e2]:
+    - generic [ref=f48e3]:
+      - generic [ref=f48e4]:
+        - generic [ref=f48e5]:
+          - button "Exit test" [ref=f48e7]
+          - heading "Knowledge Check" [level=2] [ref=f48e10]
+          - generic [ref=f48e11]: 0 of 3 answered
+        - generic [ref=f48e13]: Page 1 of 1
+      - generic [ref=f48e19]:
+        - generic [ref=f48e20]:
+          - heading "Knowledge Check — Page 1 of 1" [level=1] [ref=f48e21]
+          - generic [ref=f48e22]: Page 1 of 1
+          - heading "Knowledge Check Questions" [active] [level=2] [ref=f48e24]
+        - generic [ref=f48e25]:
+          - group "1. What is a course part? (required)" [ref=f48e26]:
+            - generic [ref=f48e27]:
+              - generic [ref=f48e28]: "1."
+              - paragraph [ref=f48e29]: What is a course part?
+              - text: "*"
+              - generic [ref=f48e30]: (required)
+            - generic [ref=f48e31]:
+              - generic [ref=f48e32] [cursor=pointer]:
+                - radio "A way to group related content within a course" [ref=f48e33]
+                - generic [ref=f48e36]: A way to group related content within a course
+              - generic [ref=f48e37] [cursor=pointer]:
+                - radio "A type of quiz question" [ref=f48e38]
+                - generic [ref=f48e41]: A type of quiz question
+              - generic [ref=f48e42] [cursor=pointer]:
+                - radio "A file format for storing images" [ref=f48e43]
+                - generic [ref=f48e46]: A file format for storing images
+          - group "2. What types of content can a course part contain? (required)" [ref=f48e47]:
+            - generic [ref=f48e48]:
+              - generic [ref=f48e49]: "2."
+              - paragraph [ref=f48e50]: What types of content can a course part contain?
+              - text: "*"
+              - generic [ref=f48e51]: (required)
+            - generic [ref=f48e52]:
+              - generic [ref=f48e53] [cursor=pointer]:
+                - radio "Topics only" [ref=f48e54]
+                - generic [ref=f48e57]: Topics only
+              - generic [ref=f48e58] [cursor=pointer]:
+                - radio "Forms only" [ref=f48e59]
+                - generic [ref=f48e62]: Forms only
+              - generic [ref=f48e63] [cursor=pointer]:
+                - radio "Both topics and forms" [ref=f48e64]
+                - generic [ref=f48e67]: Both topics and forms
+          - group "3. Which file identifies a directory as a course part? (required)" [ref=f48e68]:
+            - generic [ref=f48e69]:
+              - generic [ref=f48e70]: "3."
+              - paragraph [ref=f48e71]: Which file identifies a directory as a course part?
+              - text: "*"
+              - generic [ref=f48e72]: (required)
+            - generic [ref=f48e73]:
+              - generic [ref=f48e74] [cursor=pointer]:
+                - radio "part.yaml" [ref=f48e75]
+                - generic [ref=f48e78]: part.yaml
+              - generic [ref=f48e79] [cursor=pointer]:
+                - radio "course.md" [ref=f48e80]
+                - generic [ref=f48e83]: course.md
+              - generic [ref=f48e84] [cursor=pointer]:
+                - radio "form.md" [ref=f48e85]
+                - generic [ref=f48e88]: form.md
+      - button "Next" [ref=f48e93] [cursor=pointer]
+  - generic [ref=f48e96] [cursor=pointer]: user-manual-bugs-2026-12-09
+  - list [ref=f48e98]:
+    - listitem [ref=f48e99]:
+      - link "Hide »" [ref=f48e100] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f48e101]:
+      - link "Toggle Theme" [ref=f48e102] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f48e105]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f48e106] [cursor=pointer]
+      - link "History /courses/functionality-demo-course-parts/5/fill_form/1" [ref=f48e107] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f48e108]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f48e109] [cursor=pointer]
+      - link "Versions Django 6.0.4" [ref=f48e110] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f48e111]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f48e112] [cursor=pointer]
+      - 'link "Time CPU: 260.61ms (330.60ms)" [ref=f48e113] [cursor=pointer]':
+        - /url: "#"
+    - listitem [ref=f48e114]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f48e115] [cursor=pointer]
+      - link "Settings" [ref=f48e116] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f48e117]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f48e118] [cursor=pointer]
+      - link "Headers" [ref=f48e119] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f48e120]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f48e121] [cursor=pointer]
+      - link "Request form_fill_page" [ref=f48e122] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f48e123]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f48e124] [cursor=pointer]
+      - link "SQL 84 queries in 99.22ms" [ref=f48e125] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f48e126]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f48e127] [cursor=pointer]
+      - link "Static files 13 files used" [ref=f48e128] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f48e129]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f48e130] [cursor=pointer]
+      - link "Templates learner_interface/course_form_page.html" [ref=f48e131] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f48e132]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f48e133] [cursor=pointer]
+      - link "Alerts" [ref=f48e134] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f48e135]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f48e136] [cursor=pointer]
+      - link "Cache 0 calls in 0.00ms" [ref=f48e137] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f48e138]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f48e139] [cursor=pointer]
+      - link "Signals 132 receivers of 15 signals" [ref=f48e140] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f48e141]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f48e142] [cursor=pointer]
+      - link "Community" [ref=f48e143] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f48e144]:
+      - checkbox "Enable for next and successive requests" [ref=f48e145] [cursor=pointer]
+      - generic [ref=f48e146]: Intercept redirects
+    - listitem [ref=f48e147]:
+      - checkbox "Enable for next and successive requests" [ref=f48e148] [cursor=pointer]
+      - generic [ref=f48e149]: Profiling

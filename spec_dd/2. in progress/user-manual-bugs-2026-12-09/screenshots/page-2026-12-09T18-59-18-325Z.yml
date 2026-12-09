@@ -1,0 +1,152 @@
+- generic [ref=f56e1]:
+  - banner [ref=f56e2]:
+    - link [ref=f56e3] [cursor=pointer]:
+      - /url: /
+      - img "FirstClass" [ref=f56e4]
+      - heading "FirstClass" [level=1] [ref=f56e5]
+    - navigation [ref=f56e6]:
+      - generic [ref=f56e7]:
+        - generic [ref=f56e8]:
+          - button "Notifications, 2 new" [ref=f56e9]
+          - status:
+            - generic [ref=f56e177]: Notifications, 2 new
+            - generic [aria-hidden] [ref=f56e178]: "2"
+        - button "Open user menu for demodev@email.com" [ref=f56e16] [cursor=pointer]:
+          - generic [ref=f56e17]:
+            - generic [ref=f56e18]: Open user menu for demodev@email.com
+            - generic [aria-hidden] [ref=f56e19]: DE
+  - generic:
+    - status
+    - alert
+  - main [ref=f56e20]:
+    - generic [ref=f56e21]:
+      - generic [ref=f56e22]:
+        - dialog "Navigation" [ref=f56e23]:
+          - generic [ref=f56e25]:
+            - generic [ref=f56e26]:
+              - paragraph [ref=f56e27]: Organisation
+              - button "Switch organisation" [ref=f56e29] [cursor=pointer]:
+                - generic [aria-hidden] [ref=f56e30]: D
+                - generic "DemoDev" [ref=f56e31]
+            - navigation "Sections" [ref=f56e34]:
+              - heading "Teaching" [level=2] [ref=f56e35]
+              - list [ref=f56e36]:
+                - listitem [ref=f56e37]:
+                  - link "Dashboard" [ref=f56e38] [cursor=pointer]:
+                    - /url: /educator/organisations/demodev/dashboard
+                - listitem [ref=f56e43]:
+                  - link "Cohorts" [ref=f56e44] [cursor=pointer]:
+                    - /url: /educator/organisations/demodev/cohorts
+                - listitem [ref=f56e49]:
+                  - link "Learners" [ref=f56e50] [cursor=pointer]:
+                    - /url: /educator/organisations/demodev/learners
+                - listitem [ref=f56e55]:
+                  - link "Courses" [ref=f56e56] [cursor=pointer]:
+                    - /url: /educator/organisations/demodev/courses
+              - heading "Administration" [level=2] [ref=f56e61]
+              - list [ref=f56e62]:
+                - listitem [ref=f56e63]:
+                  - link "Staff" [ref=f56e64] [cursor=pointer]:
+                    - /url: /educator/organisations/demodev/staff
+                - listitem [ref=f56e69]:
+                  - link "Audit log" [ref=f56e70] [cursor=pointer]:
+                    - /url: /educator/organisations/demodev/audit-log
+            - generic [ref=f56e75]:
+              - generic [ref=f56e77]:
+                - generic [aria-hidden] [ref=f56e78]: DE
+                - generic [ref=f56e79]: demodev@email.com
+              - link "Account settings" [ref=f56e81] [cursor=pointer]:
+                - /url: /accounts/profile/
+        - generic [ref=f56e86]:
+          - navigation "Back" [ref=f56e88]:
+            - link "Learners" [ref=f56e89] [cursor=pointer]:
+              - /url: /educator/organisations/demodev/learners
+          - generic [ref=f56e93]:
+            - generic [ref=f56e95]:
+              - generic [ref=f56e97]:
+                - heading "Gia Restart" [level=1] [ref=f56e100]
+                - paragraph [ref=f56e101]: qa-restart-g@example.com
+              - navigation "Learner sections" [ref=f56e102]:
+                - list [ref=f56e103]:
+                  - listitem [ref=f56e104]:
+                    - link "Overview" [ref=f56e105] [cursor=pointer]:
+                      - /url: /educator/organisations/demodev/learners/35ca65c6-6ec2-44df-b51d-6747224b6994/__tabs/overview
+                  - listitem [ref=f56e106]:
+                    - link "Courses" [ref=f56e107] [cursor=pointer]:
+                      - /url: /educator/organisations/demodev/learners/35ca65c6-6ec2-44df-b51d-6747224b6994/__tabs/courses
+                  - listitem [ref=f56e108]:
+                    - link "Messages" [ref=f56e109] [cursor=pointer]:
+                      - /url: /educator/organisations/demodev/learners/35ca65c6-6ec2-44df-b51d-6747224b6994/__tabs/messages
+                  - listitem [ref=f56e110]:
+                    - link "Settings" [ref=f56e111] [cursor=pointer]:
+                      - /url: /educator/organisations/demodev/learners/35ca65c6-6ec2-44df-b51d-6747224b6994/__tabs/settings
+                  - listitem [ref=f56e112]:
+                    - link "History" [ref=f56e113] [cursor=pointer]:
+                      - /url: /educator/organisations/demodev/learners/35ca65c6-6ec2-44df-b51d-6747224b6994/__tabs/history
+            - generic [ref=f56e119]:
+              - generic [ref=f56e120]:
+                - heading "Courses" [level=2] [ref=f56e122]
+                - button "Register for a course" [ref=f56e125] [cursor=pointer]
+              - region "Courses for Gia Restart" [ref=f56e129]:
+                - table [ref=f56e130]:
+                  - caption [ref=f56e131]: Courses for Gia Restart
+                  - rowgroup [ref=f56e132]:
+                    - row [ref=f56e133]:
+                      - columnheader "Course" [ref=f56e134]
+                      - columnheader "Status" [ref=f56e135]
+                      - columnheader "Progress" [ref=f56e136]
+                      - columnheader "Items" [ref=f56e137]
+                      - columnheader "Last completed" [ref=f56e138]
+                      - columnheader "Actions" [ref=f56e139]
+                  - rowgroup [ref=f56e141]:
+                    - row [ref=f56e142]:
+                      - cell [ref=f56e143]:
+                        - paragraph [ref=f56e144]:
+                          - link "Functionality Demo - show end with Quiz" [ref=f56e145] [cursor=pointer]:
+                            - /url: /educator/organisations/demodev/learner-courses/1ad275f5-44e0-417d-90cb-79c05ec4114e
+                          - 'link "Quick view: Functionality Demo - show end with Quiz" [ref=f56e146] [cursor=pointer]':
+                            - /url: /educator/organisations/demodev/learner-courses/1ad275f5-44e0-417d-90cb-79c05ec4114e
+                        - paragraph [ref=f56e151]: Individual
+                      - cell "In progress" [ref=f56e152]
+                      - cell "75 75%" [ref=f56e155]:
+                        - generic [ref=f56e157]:
+                          - progressbar "Functionality Demo - show end with Quiz progress" [ref=f56e158]: 75%
+                          - generic [ref=f56e159]: 75%
+                      - cell "3 of 4" [ref=f56e160]
+                      - cell [ref=f56e161]:
+                        - text: Content title 4 - After quiz,
+                        - time [ref=f56e162]: 9 Dec 2026
+                      - cell [ref=f56e163]:
+                        - button "Restart Functionality Demo - show end with Quiz" [ref=f56e165] [cursor=pointer]: Restart course
+          - generic [ref=f56e166]: Showing Courses
+      - dialog [ref=f56e179]:
+        - status [ref=f56e180]
+        - generic [ref=f56e181]:
+          - generic [ref=f56e182]:
+            - heading "Restart Gia Restart's Functionality Demo - show end with Quiz?" [level=2] [ref=f56e183]
+            - button "Close" [ref=f56e184] [cursor=pointer]
+          - generic [ref=f56e187]:
+            - generic [ref=f56e188]:
+              - paragraph [ref=f56e189]: Gia Restart is 75% through this course.
+              - paragraph [ref=f56e190]: They start again from the beginning and must complete every item and pass every assessment again. Nothing from this run counts.
+              - paragraph [ref=f56e191]: This run stays readable as an earlier run. Its progress, attempts and answers cannot be changed.
+              - paragraph [ref=f56e192]: Attempt counts, learning time and the deadline clock start again.
+              - paragraph [ref=f56e193]: Gia Restart is told their course was restarted.
+              - paragraph [ref=f56e194]: This cannot be undone.
+              - generic [ref=f56e196]:
+                - generic [ref=f56e197]: "Reason:"
+                - textbox "Reason:" [ref=f56e198]
+                - paragraph [ref=f56e199]: Only staff can see this. It is shown in the history.
+            - generic [ref=f56e200]:
+              - button "Cancel" [active] [ref=f56e202] [cursor=pointer]
+              - button "Restart course" [ref=f56e204] [cursor=pointer]
+  - contentinfo [ref=f56e168]:
+    - generic [ref=f56e169]:
+      - paragraph [ref=f56e170]: © 2026 FirstClass
+      - navigation "Legal" [ref=f56e171]:
+        - link "Terms and Conditions" [ref=f56e172] [cursor=pointer]:
+          - /url: /accounts/legal/terms/
+        - link "Privacy Policy" [ref=f56e173] [cursor=pointer]:
+          - /url: /accounts/legal/privacy/
+  - generic [ref=f56e174] [cursor=pointer]: user-manual-bugs-2026-12-09
+  - generic "Show toolbar" [ref=f56e176]: DJDT

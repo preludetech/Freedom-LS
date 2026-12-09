@@ -1,0 +1,246 @@
+- generic [ref=f112e1]:
+  - banner [ref=f112e2]:
+    - link [ref=f112e3] [cursor=pointer]:
+      - /url: /
+      - img "FirstClass" [ref=f112e4]
+      - heading "FirstClass" [level=1] [ref=f112e5]
+    - navigation [ref=f112e6]:
+      - generic [ref=f112e7]:
+        - generic [ref=f112e8]:
+          - button "Notifications, 2 new" [ref=f112e9]
+          - status:
+            - generic [ref=f112e13]: Notifications, 2 new
+            - generic [aria-hidden] [ref=f112e14]: "2"
+        - button "Open user menu for demodev@email.com" [ref=f112e16] [cursor=pointer]:
+          - generic [ref=f112e17]:
+            - generic [ref=f112e18]: Open user menu for demodev@email.com
+            - generic [aria-hidden] [ref=f112e19]: DE
+  - generic:
+    - status
+    - alert
+  - main [ref=f112e20]:
+    - generic [ref=f112e21]:
+      - generic [ref=f112e22]:
+        - dialog "Navigation" [ref=f112e23]:
+          - generic [ref=f112e25]:
+            - generic [ref=f112e26]:
+              - paragraph [ref=f112e27]: Organisation
+              - button "Switch organisation" [ref=f112e29] [cursor=pointer]:
+                - generic [aria-hidden] [ref=f112e30]: D
+                - generic "DemoDev" [ref=f112e31]
+            - navigation "Sections" [ref=f112e34]:
+              - heading "Teaching" [level=2] [ref=f112e35]
+              - list [ref=f112e36]:
+                - listitem [ref=f112e37]:
+                  - link "Dashboard" [ref=f112e38] [cursor=pointer]:
+                    - /url: /educator/organisations/demodev/dashboard
+                - listitem [ref=f112e43]:
+                  - link "Cohorts" [ref=f112e44] [cursor=pointer]:
+                    - /url: /educator/organisations/demodev/cohorts
+                - listitem [ref=f112e49]:
+                  - link "Learners" [ref=f112e50] [cursor=pointer]:
+                    - /url: /educator/organisations/demodev/learners
+                - listitem [ref=f112e55]:
+                  - link "Courses" [ref=f112e56] [cursor=pointer]:
+                    - /url: /educator/organisations/demodev/courses
+              - heading "Administration" [level=2] [ref=f112e61]
+              - list [ref=f112e62]:
+                - listitem [ref=f112e63]:
+                  - link "Staff" [ref=f112e64] [cursor=pointer]:
+                    - /url: /educator/organisations/demodev/staff
+                - listitem [ref=f112e69]:
+                  - link "Audit log" [ref=f112e70] [cursor=pointer]:
+                    - /url: /educator/organisations/demodev/audit-log
+            - generic [ref=f112e75]:
+              - generic [ref=f112e77]:
+                - generic [aria-hidden] [ref=f112e78]: DE
+                - generic [ref=f112e79]: demodev@email.com
+              - link "Account settings" [ref=f112e81] [cursor=pointer]:
+                - /url: /accounts/profile/
+        - generic [ref=f112e86]:
+          - navigation "Back" [ref=f112e88]:
+            - link "Courses" [ref=f112e89] [cursor=pointer]:
+              - /url: /educator/organisations/demodev/courses
+          - generic [ref=f112e93]:
+            - generic [ref=f112e95]:
+              - heading "Functionality Demo - minimum learning time" [level=1] [ref=f112e100]
+              - navigation "Course sections" [ref=f112e101]:
+                - list [ref=f112e102]:
+                  - listitem [ref=f112e103]:
+                    - link "Overview" [ref=f112e104] [cursor=pointer]:
+                      - /url: /educator/organisations/demodev/courses/ee4db1cc-6322-465f-9598-7c64e417482a/__tabs/overview
+                  - listitem [ref=f112e105]:
+                    - link "Content" [ref=f112e106] [cursor=pointer]:
+                      - /url: /educator/organisations/demodev/courses/ee4db1cc-6322-465f-9598-7c64e417482a/__tabs/content
+            - generic [ref=f112e110]:
+              - generic [ref=f112e112]:
+                - heading "Course content" [level=2] [ref=f112e115]
+                - generic [ref=f112e117]:
+                  - region "Course outline items" [ref=f112e119]:
+                    - table [ref=f112e120]:
+                      - caption [ref=f112e121]: Course outline items
+                      - rowgroup [ref=f112e122]:
+                        - row [ref=f112e123]:
+                          - columnheader "#" [ref=f112e124]
+                          - columnheader "Title" [ref=f112e125]
+                          - columnheader "Type" [ref=f112e126]
+                          - columnheader "Actions" [ref=f112e127]
+                      - rowgroup [ref=f112e129]:
+                        - row [ref=f112e130]:
+                          - cell [ref=f112e131]
+                          - cell "Course details" [ref=f112e132]
+                          - cell "Course" [ref=f112e137]
+                          - cell [ref=f112e138]:
+                            - button "Preview course details page" [ref=f112e140] [cursor=pointer]: Preview
+                        - row [ref=f112e141]:
+                          - cell "1." [ref=f112e142]
+                          - cell "Topic Explicit minimum" [ref=f112e143]:
+                            - generic [ref=f112e146]:
+                              - generic [ref=f112e147]: Topic
+                              - generic [ref=f112e151]: Explicit minimum
+                          - cell "Topic" [ref=f112e152]
+                          - cell [ref=f112e153]:
+                            - button "Preview Explicit minimum" [ref=f112e155] [cursor=pointer]: Preview
+                        - row [ref=f112e156]:
+                          - cell "2." [ref=f112e157]
+                          - cell "Topic Estimated minimum" [ref=f112e158]:
+                            - generic [ref=f112e161]:
+                              - generic [ref=f112e162]: Topic
+                              - generic [ref=f112e166]: Estimated minimum
+                          - cell "Topic" [ref=f112e167]
+                          - cell [ref=f112e168]:
+                            - button "Preview Estimated minimum" [ref=f112e170] [cursor=pointer]: Preview
+                        - row [ref=f112e171]:
+                          - cell "3." [ref=f112e172]
+                          - cell "Part with a total Part Part with a total" [ref=f112e173]:
+                            - generic [ref=f112e174]:
+                              - button "Part with a total" [ref=f112e175]
+                              - generic [ref=f112e179]:
+                                - generic [ref=f112e180]: Part
+                                - generic [ref=f112e184]: Part with a total
+                          - cell "Part" [ref=f112e185]
+                          - cell [ref=f112e186]
+                        - row [ref=f112e187]:
+                          - cell "4." [ref=f112e188]
+                          - cell "Part ending in a quiz Part Part ending in a quiz" [ref=f112e189]:
+                            - generic [ref=f112e190]:
+                              - button "Part ending in a quiz" [expanded] [ref=f112e191]
+                              - generic [ref=f112e195]:
+                                - generic [ref=f112e196]: Part
+                                - generic [ref=f112e200]: Part ending in a quiz
+                          - cell "Part" [ref=f112e201]
+                          - cell [ref=f112e202]
+                        - row [ref=f112e241]:
+                          - cell "4.1" [ref=f112e242]
+                          - cell "Topic Read" [ref=f112e243]:
+                            - generic [ref=f112e246]:
+                              - generic [ref=f112e247]: Topic
+                              - generic [ref=f112e251]: Read
+                          - cell "Topic" [ref=f112e252]
+                          - cell [ref=f112e253]:
+                            - button "Preview Read" [ref=f112e255] [cursor=pointer]: Preview
+                        - row [ref=f112e256]:
+                          - cell "4.2" [ref=f112e257]
+                          - cell "Form Quiz" [ref=f112e258]:
+                            - generic [ref=f112e261]:
+                              - generic [ref=f112e262]: Form
+                              - generic [ref=f112e266]: Quiz
+                          - cell "Form" [ref=f112e267]
+                          - cell [ref=f112e268]:
+                            - button "Preview Quiz" [ref=f112e270] [cursor=pointer]: Preview
+                  - paragraph [ref=f112e204]: 8 course outline items
+              - generic [ref=f112e206]:
+                - heading "Reference" [level=2] [ref=f112e209]
+                - region "Reference outline items" [ref=f112e213]:
+                  - table [ref=f112e214]:
+                    - caption [ref=f112e215]: Reference outline items
+                    - rowgroup [ref=f112e216]:
+                      - row [ref=f112e217]:
+                        - columnheader "#" [ref=f112e218]
+                        - columnheader "Title" [ref=f112e219]
+                        - columnheader "Type" [ref=f112e220]
+                        - columnheader "Actions" [ref=f112e221]
+                    - rowgroup [ref=f112e223]:
+                      - row [ref=f112e224]:
+                        - cell [ref=f112e225]
+                        - cell [ref=f112e226]:
+                          - paragraph [ref=f112e229]: No reference material in this course yet.
+      - dialog [ref=f112e271]:
+        - status [ref=f112e272]
+        - generic [ref=f112e274]:
+          - generic [ref=f112e275]:
+            - heading "Quiz (Preview) Form" [active] [level=2] [ref=f112e276]:
+              - text: Quiz (Preview)
+              - generic [ref=f112e277]: Form
+            - button "Close" [ref=f112e278] [cursor=pointer]
+          - generic [ref=f112e282]:
+            - paragraph [ref=f112e284]:
+              - text: This quiz sets
+              - code [ref=f112e285]: "minimum_course_learning_minutes: 4"
+              - text: . You can start it once you have spent four minutes in the course in total, counting every topic you have worked through. It also ends a part with an estimated minimum, so that part's total has to be met first. Until then, the start page says how long is left.
+            - generic [ref=f112e286]:
+              - generic [ref=f112e287]:
+                - term [ref=f112e288]: Pages
+                - definition [ref=f112e289]: "1"
+              - generic [ref=f112e290]:
+                - term [ref=f112e291]: Questions
+                - definition [ref=f112e292]: "1"
+              - generic [ref=f112e293]:
+                - term [ref=f112e294]: Pass mark
+                - definition [ref=f112e295]: 50%
+              - generic [ref=f112e296]:
+                - term [ref=f112e297]: Time limit
+                - definition [ref=f112e298]: None set
+              - generic [ref=f112e299]:
+                - term [ref=f112e300]: Attempts allowed
+                - definition [ref=f112e301]: No limit
+              - generic [ref=f112e302]:
+                - term [ref=f112e303]: Waits after a failed attempt
+                - definition [ref=f112e304]: None
+              - generic [ref=f112e305]:
+                - term [ref=f112e306]: Shows incorrect answers
+                - definition [ref=f112e307]: "Yes"
+              - generic [ref=f112e308]:
+                - term [ref=f112e309]: Submits on exit
+                - definition [ref=f112e310]: "No"
+              - generic [ref=f112e311]:
+                - term [ref=f112e312]: Disturbance
+                - definition [ref=f112e313]: None
+              - generic [ref=f112e314]:
+                - term [ref=f112e315]: Shuffle pages
+                - definition [ref=f112e316]: "No"
+              - generic [ref=f112e317]:
+                - term [ref=f112e318]: Shuffle questions
+                - definition [ref=f112e319]: "No"
+              - generic [ref=f112e320]:
+                - term [ref=f112e321]: Shuffle options
+                - definition [ref=f112e322]: "No"
+            - generic [ref=f112e323]:
+              - heading "Question" [level=3] [ref=f112e324]
+              - group "1. Did the quiz wait for the course minimum? (required)" [ref=f112e325]:
+                - generic [ref=f112e326]:
+                  - generic [ref=f112e327]: "1."
+                  - paragraph [ref=f112e328]: Did the quiz wait for the course minimum?
+                  - text: "*"
+                  - generic [ref=f112e329]: (required)
+                - generic [ref=f112e330]:
+                  - generic [ref=f112e331] [cursor=pointer]:
+                    - radio "Yes Correct answer" [disabled] [ref=f112e332]
+                    - generic [ref=f112e335]: "Yes"
+                    - generic [ref=f112e336]: Correct answer
+                  - generic [ref=f112e340] [cursor=pointer]:
+                    - radio "No" [disabled] [ref=f112e341]
+                    - generic [ref=f112e344]: "No"
+          - generic [ref=f112e345]:
+            - button "Previous" [ref=f112e347] [cursor=pointer]
+            - button "Next" [disabled] [ref=f112e349]
+  - contentinfo [ref=f112e232]:
+    - generic [ref=f112e233]:
+      - paragraph [ref=f112e234]: © 2026 FirstClass
+      - navigation "Legal" [ref=f112e235]:
+        - link "Terms and Conditions" [ref=f112e236] [cursor=pointer]:
+          - /url: /accounts/legal/terms/
+        - link "Privacy Policy" [ref=f112e237] [cursor=pointer]:
+          - /url: /accounts/legal/privacy/
+  - generic [ref=f112e238] [cursor=pointer]: user-manual-bugs-2026-12-09
+  - generic "Show toolbar" [ref=f112e240]: DJDT

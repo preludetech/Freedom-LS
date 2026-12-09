@@ -1,0 +1,107 @@
+- generic [active] [ref=f34e1]:
+  - banner [ref=f34e2]:
+    - link [ref=f34e3] [cursor=pointer]:
+      - /url: /
+      - img "FirstClass" [ref=f34e4]
+      - heading "FirstClass" [level=1] [ref=f34e5]
+    - navigation [ref=f34e6]:
+      - generic [ref=f34e7]:
+        - generic [ref=f34e8]:
+          - button "Notifications, 2 new" [ref=f34e9]
+          - status:
+            - generic [ref=f34e13]: Notifications, 2 new
+            - generic [aria-hidden] [ref=f34e14]: "2"
+        - button "Open user menu for Thandi Mokoena" [ref=f34e16] [cursor=pointer]:
+          - generic [ref=f34e17]:
+            - generic [ref=f34e18]: Open user menu for Thandi Mokoena
+            - generic [aria-hidden] [ref=f34e19]: TM
+  - generic:
+    - status
+    - alert
+  - main [ref=f34e20]:
+    - generic [ref=f34e22]:
+      - dialog "Navigation" [ref=f34e23]:
+        - navigation "Account" [ref=f34e26]:
+          - list [ref=f34e27]:
+            - listitem [ref=f34e28]:
+              - link "Personal details" [ref=f34e29] [cursor=pointer]:
+                - /url: /accounts/profile/
+      - generic [ref=f34e31]:
+        - heading "Sign Out" [level=1] [ref=f34e34]
+        - generic [ref=f34e37]:
+          - paragraph [ref=f34e40]: Are you sure you want to sign out?
+          - button "Sign Out" [ref=f34e43] [cursor=pointer]
+  - contentinfo [ref=f34e46]:
+    - generic [ref=f34e47]:
+      - paragraph [ref=f34e48]: © 2026 FirstClass
+      - navigation "Legal" [ref=f34e49]:
+        - link "Terms and Conditions" [ref=f34e50] [cursor=pointer]:
+          - /url: /accounts/legal/terms/
+        - link "Privacy Policy" [ref=f34e51] [cursor=pointer]:
+          - /url: /accounts/legal/privacy/
+  - generic [ref=f34e52] [cursor=pointer]: user-manual-bugs-2026-12-09
+  - list [ref=f34e54]:
+    - listitem [ref=f34e55]:
+      - link "Hide »" [ref=f34e56] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f34e57]:
+      - link "Toggle Theme" [ref=f34e58] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f34e61]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f34e62] [cursor=pointer]
+      - link "History /accounts/logout/" [ref=f34e63] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f34e64]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f34e65] [cursor=pointer]
+      - link "Versions Django 6.0.4" [ref=f34e66] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f34e67]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f34e68] [cursor=pointer]
+      - 'link "Time CPU: 97.46ms (121.99ms)" [ref=f34e69] [cursor=pointer]':
+        - /url: "#"
+    - listitem [ref=f34e70]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f34e71] [cursor=pointer]
+      - link "Settings" [ref=f34e72] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f34e73]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f34e74] [cursor=pointer]
+      - link "Headers" [ref=f34e75] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f34e76]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f34e77] [cursor=pointer]
+      - link "Request LogoutView" [ref=f34e78] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f34e79]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f34e80] [cursor=pointer]
+      - link "SQL 12 queries in 28.05ms" [ref=f34e81] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f34e82]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f34e83] [cursor=pointer]
+      - link "Static files 10 files used" [ref=f34e84] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f34e85]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f34e86] [cursor=pointer]
+      - link "Templates account/logout.html" [ref=f34e87] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f34e88]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f34e89] [cursor=pointer]
+      - link "Alerts" [ref=f34e90] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f34e91]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f34e92] [cursor=pointer]
+      - link "Cache 0 calls in 0.00ms" [ref=f34e93] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f34e94]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f34e95] [cursor=pointer]
+      - link "Signals 132 receivers of 15 signals" [ref=f34e96] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f34e97]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f34e98] [cursor=pointer]
+      - link "Community" [ref=f34e99] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f34e100]:
+      - checkbox "Enable for next and successive requests" [ref=f34e101] [cursor=pointer]
+      - generic [ref=f34e102]: Intercept redirects
+    - listitem [ref=f34e103]:
+      - checkbox "Enable for next and successive requests" [ref=f34e104] [cursor=pointer]
+      - generic [ref=f34e105]: Profiling
