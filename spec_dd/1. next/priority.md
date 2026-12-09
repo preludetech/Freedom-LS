@@ -21,6 +21,7 @@ in.
 - `audit-log-describe-test-flake`
 - `qa-declaration-scenario-first-run-error`
 - `faster-test-runs-12-reliable-full-run-record`
+- `security-ci-checks-pass`
 
 ## Urgent
 
