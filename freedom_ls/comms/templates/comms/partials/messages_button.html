@@ -50,7 +50,8 @@ query; the sr-only label inside it is the button's accessible name.
          x-on:click.away="closeOnClickAway"
          x-on:keydown.escape.window.capture="onEscape"
          class="top-layer-popover fixed inset-0 bg-surface sm:inset-auto sm:w-96 sm:rounded-lg sm:border sm:border-border sm:shadow-lg">
-        <div x-show="loading" class="p-8">
+        {# htmx-request makes the indicator visible; the content element carrying the real one is a sibling. #}
+        <div x-show="loading" class="htmx-request p-8">
             <c-loading-indicator />
         </div>
         <div x-show="failed" role="alert" class="p-6 text-center text-sm text-on-surface">

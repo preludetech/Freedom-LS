@@ -12,7 +12,7 @@ from __future__ import annotations
 import re
 
 import pytest
-from playwright.sync_api import Locator, Page, expect
+from playwright.sync_api import Locator, Page, Route, expect
 
 from django.urls import reverse
 
@@ -318,3 +318,38 @@ def test_the_messages_panel_and_the_bell_open_one_at_a_time(
             assert box["width"] == pytest.approx(PHONE_WIDTH, abs=1)
             page.get_by_role("button", name="Close messages").click()
             expect(messages_button).to_have_attribute("aria-expanded", "false")
+
+
+@pytest.mark.parametrize(
+    ("button_id", "panel_url_name"),
+    [
+        ("#messages-button", "conversations:recent"),
+        ("#notification-bell", "comms:notification_panel"),
+    ],
+)
+def test_a_header_panel_shows_the_loading_indicator_while_its_rows_load(
+    live_server,
+    logged_in_page: Page,
+    logged_in_user: User,
+    mock_site_context,
+    button_id: str,
+    panel_url_name: str,
+) -> None:
+    """The open panel showed nothing while loading: the indicator sat at opacity 0."""
+    kai = UserFactory(first_name="Kai", last_name="Ngata")
+    MessageFactory(
+        conversation=ConversationFactory(between=(logged_in_user, kai)),
+        sender=kai,
+    )
+    page = logged_in_page
+    page.goto(reverse_url(live_server, "learner_interface:dashboard"))
+    held: list[Route] = []
+    # Hold the response until the assertions have run.
+    page.route(f"**{reverse(panel_url_name)}*", lambda route: held.append(route))
+
+    page.locator(button_id).click()
+
+    indicator = page.locator("[popover]:popover-open .htmx-indicator")
+    expect(indicator).to_have_text(re.compile("Loading"))
+    expect(indicator).to_have_css("opacity", "1")
+    held[0].continue_()
