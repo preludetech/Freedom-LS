@@ -995,12 +995,15 @@ def test_the_audit_log_target_sort_orders_by_the_target_label(staff_client: Clie
 def test_the_audit_log_names_learners_in_one_query_however_many_entries_there_are(
     staff_client: Client, django_assert_max_num_queries
 ):
-    """The Learner keys lookup (with `select_related("user")`) and the
-    visibility query that decides the learner links are the two queries added
-    for the people entries name; entries for several learners share them."""
+    """Naming the people entries are about takes two queries: the `Learner`
+    keys lookup (with `select_related("user")`) and the visibility query behind
+    the learner links. Entries for several learners share both. One request
+    before the measured block warms the per-process caches, so the bound counts
+    only per-request queries."""
     organisation = OrganisationFactory()
     for index in range(3):
         _give_extra_attempts_to(organisation, f"Quiz {index}")
+    staff_client.get(_audit_log_url(organisation))
 
     with django_assert_max_num_queries(21):
         response = staff_client.get(_audit_log_url(organisation))
@@ -1017,6 +1020,7 @@ def test_the_learner_history_runs_no_query_for_the_people_entries_name(
     organisation = OrganisationFactory()
     learner = LearnerFactory(organisation=organisation)
     _course_progress_entry(learner)
+    _learner_page(staff_client, learner, "history")
 
     with django_assert_max_num_queries(27):
         _learner_page(staff_client, learner, "history")
