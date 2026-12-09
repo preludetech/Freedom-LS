@@ -2165,3 +2165,90 @@ def test_detail_page_shows_nothing_about_revision_to_a_learner_with_due_question
     html = _detail_html(client, course)
 
     assert "revision" not in html.lower()
+
+
+# --- The detail page's call-to-action target ---
+
+
+@pytest.fixture
+def three_topic_course(mock_site_context):
+    """A course of three topics and a registered learner with its logged-in client."""
+    course = CourseFactory()
+    topics = [TopicFactory() for _ in range(3)]
+    for order, topic in enumerate(topics):
+        course.items.create(child=topic, order=order)
+    user = UserFactory()
+    client = Client()
+    client.force_login(user)
+    return course, topics, user, client
+
+
+def _cta_link(client: Client, course: Course, label: str) -> lxml.html.HtmlElement:
+    """The detail page's link whose text is `label`."""
+    document = lxml.html.fromstring(_detail_html(client, course))
+    (link,) = [
+        link
+        for link in document.cssselect("a")
+        if " ".join(link.text_content().split()) == label
+    ]
+    return link
+
+
+def _item_url(course: Course, index: int) -> str:
+    return reverse(
+        "learner_interface:view_course_item",
+        kwargs={"course_slug": course.slug, "index": index},
+    )
+
+
+@pytest.mark.django_db
+def test_continue_opens_the_reached_collection_item(three_topic_course):
+    course, topics, user, client = three_topic_course
+    topic_completion(course, user, topics[0], complete_time=timezone.now())
+    record = course_progress_record(course, user)
+    record.progress_percentage = 33
+    record.save(update_fields=["progress_percentage"])
+
+    link = _cta_link(client, course, "Continue")
+
+    assert link.get("href") == _item_url(course, 2)
+
+
+@pytest.mark.django_db
+def test_start_course_opens_the_first_item(three_topic_course):
+    course, _topics, user, client = three_topic_course
+    course_progress_record(course, user)
+
+    link = _cta_link(client, course, "Start course")
+
+    assert link.get("href") == _item_url(course, 1)
+
+
+@pytest.mark.django_db
+def test_review_course_opens_the_first_item(three_topic_course):
+    course, _topics, user, client = three_topic_course
+    record = course_progress_record(course, user)
+    record.progress_percentage = 100
+    record.completed_time = timezone.now()
+    record.save(update_fields=["progress_percentage", "completed_time"])
+
+    link = _cta_link(client, course, "Review course")
+
+    assert link.get("href") == _item_url(course, 1)
+
+
+@pytest.mark.django_db
+def test_start_course_on_a_course_with_no_items_opens_course_home(
+    mock_site_context,
+):
+    course = CourseFactory()
+    user = UserFactory()
+    client = Client()
+    client.force_login(user)
+    course_progress_record(course, user)
+
+    link = _cta_link(client, course, "Start course")
+
+    assert link.get("href") == reverse(
+        "learner_interface:course_home", kwargs={"course_slug": course.slug}
+    )

@@ -281,32 +281,49 @@ def _annotate_next_up(
     setattr(course, "access_ends_at", line.access_ends_at)  # noqa: B010
 
 
-def _detail_start_url(course: Course, *, is_registered: bool, has_items: bool) -> str:
+def _is_under_way(progress: CourseProgress | None) -> bool:
+    """Whether a registered learner has begun the course and not finished it.
+
+    The detail page's label and its button target both read this, so "Continue"
+    always opens the item the learner should be working on.
+    """
+    return (
+        progress is not None
+        and progress.completed_time is None
+        and progress.progress_percentage > 0
+    )
+
+
+def _detail_start_url(
+    course: Course,
+    *,
+    is_registered: bool,
+    course_index: list[dict],
+    course_progress: CourseProgress | None,
+) -> str:
     """URL the detail page's CTA button should target.
 
-    Unregistered learners go through ``initiate_course_access`` (idempotent
-    registration + redirect). Already-registered, 0-progress learners skip
-    that step and land directly on the first course item; if the course has
-    no items, fall back to ``course_home``.
-
-    A completed learner (CTA label "Review course", see ``_detail_cta_label``)
-    intentionally reuses the first-item target — reviewing starts from the
-    beginning — so the two functions stay in sync without branching on
-    completion here.
+    Unregistered: initiate_course_access. No items: course_home. Under way: the item
+    the learner should be working on, or the first item when there is none. Not
+    started or finished: the first item, since reviewing starts from the beginning.
     """
     if not is_registered:
         return reverse(
             "learner_interface:initiate_course_access",
             kwargs={"course_slug": course.slug},
         )
-    if has_items:
+    if not course_index:
         return reverse(
-            "learner_interface:view_course_item",
-            kwargs={"course_slug": course.slug, "index": 1},
+            "learner_interface:course_home", kwargs={"course_slug": course.slug}
         )
+    if _is_under_way(course_progress):
+        reached = reached_entry(course_index)
+        if reached is not None:
+            url: str = reached["url"]
+            return url
     return reverse(
-        "learner_interface:course_home",
-        kwargs={"course_slug": course.slug},
+        "learner_interface:view_course_item",
+        kwargs={"course_slug": course.slug, "index": 1},
     )
 
 
@@ -321,9 +338,9 @@ def _detail_cta_label(progress: CourseProgress | None) -> str:
     record is minted by the registration, so a learner who has never opened the
     course still has one.
     """
+    if _is_under_way(progress):
+        return "Continue"
     if progress is None or progress.completed_time is None:
-        if progress is not None and progress.progress_percentage > 0:
-            return "Continue"
         return "Start course"
     return "Review course"
 
@@ -1027,7 +1044,10 @@ def course_detail(request: HttpRequest, course_slug: str) -> HttpResponse:
         # "Continue", "Review course". Do NOT route registered learners through
         # decision.cta_label — it would regress the three-state vocabulary to "Continue".
         start_url = _detail_start_url(
-            course, is_registered=True, has_items=bool(children)
+            course,
+            is_registered=True,
+            course_index=children,
+            course_progress=course_progress,
         )
         cta_label = _detail_cta_label(course_progress)
     else:
