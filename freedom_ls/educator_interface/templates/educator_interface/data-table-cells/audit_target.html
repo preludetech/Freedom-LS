@@ -1,5 +1,15 @@
+{% load educator_tags %}
 {% if object.target_is_person %}
     {% include "educator_interface/partials/audit_person.html" with label=object.target_label user_pk=object.target_user_pk picture_url=object.target_picture_url %}
 {% else %}
-    {{ object.target_label }}
+    {% with parts=object|audit_target_parts %}
+        {% if parts.people %}
+            {{ parts.label }} <span class="text-muted">{{ parts.connector }}</span>
+            {% with person=parts.people.0 %}
+                {% include "educator_interface/partials/audit_person.html" with label=person.name user_pk=person.user_pk picture_url=person.picture_url %}
+            {% endwith %}
+        {% else %}
+            {{ parts.label }}
+        {% endif %}
+    {% endwith %}
 {% endif %}

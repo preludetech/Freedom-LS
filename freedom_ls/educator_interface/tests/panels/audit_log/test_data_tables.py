@@ -14,6 +14,7 @@ from pytest_django.fixtures import DjangoAssertNumQueries
 from django.contrib import admin
 from django.http import QueryDict
 from django.test import Client, RequestFactory
+from django.utils import timezone
 
 from freedom_ls.accounts.factories import UserFactory
 from freedom_ls.accounts.models import User
@@ -22,6 +23,11 @@ from freedom_ls.audit_log.models import AuditLogEntry
 from freedom_ls.audit_log.writer import (
     record_entry,
     record_run_summary,
+    subject_key,
+)
+from freedom_ls.content_engine.factories import (
+    ContentCollectionItemFactory,
+    CourseFactory,
 )
 from freedom_ls.educator_interface.panels.audit_log.data_tables import (
     AuditLogEntryTable,
@@ -47,13 +53,20 @@ from freedom_ls.educator_interface.tests.helpers import (
     profile_picture_sources,
 )
 from freedom_ls.learner_management.factories import (
+    CohortCourseRegistrationFactory,
     CohortFactory,
+    CohortMembershipFactory,
     LearnerFactory,
     StaffMemberFactory,
 )
+from freedom_ls.learner_management.models import Learner
+from freedom_ls.learner_progress.extra_attempts import give_extra_attempts
+from freedom_ls.learner_progress.factories import CourseProgressFactory
 from freedom_ls.learner_progress.force_delete import force_delete_users
+from freedom_ls.learner_progress.tests.helpers import course_progress_record
 from freedom_ls.organisations.factories import OrganisationFactory
 from freedom_ls.organisations.models import Organisation
+from freedom_ls.reports.tests.helpers import form_progress, quiz_form
 
 pytestmark = pytest.mark.usefixtures("_site_context")
 
@@ -79,10 +92,13 @@ def test_the_audit_log_filters_on_the_when_parameter(audit_request):
 def _audit_row_cells(
     document: lxml.html.HtmlElement, target_label: str
 ) -> dict[str, lxml.html.HtmlElement]:
-    """The Who and Target cells of the Audit log row whose Target reads `target_label`."""
+    """The Who and Target cells of the Audit log row whose Target starts with
+    `target_label` (a label followed by a person) or ends with it (a person's
+    chip, whose initials come first)."""
     for row in document.cssselect("tbody tr:not([data-row-detail])"):
         cells = row.cssselect("td")
-        if _visible_text(cells[4]).endswith(target_label):
+        text = _visible_text(cells[4])
+        if text.startswith(target_label) or text.endswith(target_label):
             return {"who": cells[2], "target": cells[4]}
     raise AssertionError(f"no Audit log row targets {target_label!r}")
 
@@ -825,3 +841,169 @@ def test_a_force_deleted_learner_appears_in_their_own_organisations_audit_log(
     assert len(ours) == 1
     assert "Learner force deleted" in " ".join(ours[0])
     assert len(theirs) == 1
+
+
+def _give_extra_attempts_to(organisation: Organisation, quiz_title: str) -> Learner:
+    """A learner in `organisation` who has used the one attempt of a capped quiz
+    and is given an extra one, which writes an `extra_attempts.given` entry."""
+    course = CourseFactory()
+    quiz = quiz_form(quiz_title, 50)
+    quiz.max_attempts = 1
+    quiz.save(update_fields=["max_attempts"])
+    placement = ContentCollectionItemFactory(
+        collection_object=course, child_object=quiz, order=0
+    )
+    cohort = CohortFactory(organisation=organisation)
+    CohortCourseRegistrationFactory(cohort=cohort, course=course)
+    membership = CohortMembershipFactory(cohort=cohort)
+    record = course_progress_record(course, membership.learner.user)
+    form_progress(
+        record,
+        quiz,
+        completed_time=timezone.now(),
+        scores={"score": 0, "max_score": 2},
+    )
+    give_extra_attempts(
+        record,
+        placement,
+        actor=UserFactory(staff=True),
+        count=1,
+        reason="Technical fault during the sitting",
+        start_now=False,
+        expected_course_progress_id=record.pk,
+    )
+    return cast(Learner, membership.learner)
+
+
+def _course_progress_entry(learner: Learner, **overrides: object) -> AuditLogEntry:
+    """An entry in the shape the extra attempts writers produced before they named
+    the learner's key second: a course progress target and the learner as subject."""
+    progress = CourseProgressFactory(learner=learner)
+    return cast(
+        AuditLogEntry,
+        AuditLogEntryFactory(
+            target=progress,
+            organisation=learner.organisation,
+            action="extra_attempts.given",
+            subjects=[subject_key(progress), subject_key(learner)],
+            **overrides,
+        ),
+    )
+
+
+@pytest.mark.django_db
+def test_an_extra_attempts_entry_names_its_learner_in_the_table_and_the_card(
+    staff_client: Client,
+):
+    organisation = OrganisationFactory()
+    learner = _give_extra_attempts_to(organisation, "Capped quiz")
+    name = learner.user.display_name
+
+    document = _get_document(staff_client, _audit_log_url(organisation))
+
+    (card_target,) = [
+        term.getnext()
+        for term in document.cssselect("dt")
+        if term.text_content().strip() == "Target"
+    ]
+    cells = _audit_row_cells(document, "Capped quiz, extra attempts")
+    for text in (_visible_text(cells["target"]), _visible_text(card_target)):
+        collapsed = " ".join(text.split())
+        assert collapsed.startswith("Capped quiz, extra attempts for ")
+        assert collapsed.endswith(name)
+
+
+@pytest.mark.django_db
+def test_an_entry_with_the_learner_as_its_second_subject_names_the_learner(
+    staff_client: Client,
+):
+    organisation = OrganisationFactory()
+    learner = LearnerFactory(organisation=organisation)
+    _course_progress_entry(learner, target_label="Older quiz, extra attempts")
+
+    document = _get_document(staff_client, _audit_log_url(organisation))
+
+    cells = _audit_row_cells(document, "Older quiz, extra attempts")
+    text = " ".join(_visible_text(cells["target"]).split())
+    assert text.startswith("Older quiz, extra attempts for ")
+    assert text.endswith(learner.user.display_name)
+
+
+@pytest.mark.django_db
+def test_a_person_target_shows_the_person_once_with_no_connector(
+    staff_client: Client,
+):
+    organisation = OrganisationFactory()
+    learner = LearnerFactory(
+        organisation=organisation, user__first_name="Pat", user__last_name="Person"
+    )
+    AuditLogEntryFactory(
+        target=learner,
+        target_label="Learner target",
+        organisation=organisation,
+        subjects=[subject_key(learner), subject_key(learner)],
+    )
+
+    document = _get_document(staff_client, _audit_log_url(organisation))
+
+    text = _visible_text(_audit_row_cells(document, "Learner target")["target"])
+    assert (text.count("Learner target"), " for " in text) == (1, False)
+
+
+@pytest.mark.django_db
+def test_a_target_with_no_person_subject_renders_its_label_alone(
+    staff_client: Client,
+):
+    organisation = OrganisationFactory()
+    AuditLogEntryFactory(target=organisation, target_label="Ours")
+
+    document = _get_document(staff_client, _audit_log_url(organisation))
+
+    cells = _audit_row_cells(document, "Ours")
+    assert _visible_text(cells["target"]) == "Ours"
+
+
+@pytest.mark.django_db
+def test_the_audit_log_target_sort_orders_by_the_target_label(staff_client: Client):
+    organisation = OrganisationFactory()
+    learner = LearnerFactory(organisation=organisation)
+    _course_progress_entry(learner, target_label="B quiz, extra attempts")
+    AuditLogEntryFactory(target=organisation, target_label="A thing")
+
+    response = staff_client.get(
+        _audit_log_url(organisation), {"audit_log-sort": "target_label"}
+    )
+
+    rows = _audit_log_rows(lxml.html.fromstring(response.content))
+    labels = [" ".join(row[3].split()).split(" for ")[0] for row in rows]
+    assert labels == ["A thing", "B quiz, extra attempts"]
+
+
+@pytest.mark.django_db
+def test_the_audit_log_names_learners_in_one_query_however_many_entries_there_are(
+    staff_client: Client, django_assert_max_num_queries
+):
+    """The Learner keys lookup (with `select_related("user")`) is the one query
+    added for the people entries name; entries for several learners share it."""
+    organisation = OrganisationFactory()
+    for index in range(3):
+        _give_extra_attempts_to(organisation, f"Quiz {index}")
+
+    with django_assert_max_num_queries(20):
+        response = staff_client.get(_audit_log_url(organisation))
+
+    assert len(_audit_log_rows(lxml.html.fromstring(response.content))) == 3
+
+
+@pytest.mark.django_db
+def test_the_learner_history_runs_no_query_for_the_people_entries_name(
+    staff_client: Client, django_assert_max_num_queries
+):
+    """The History tab does not resolve person subjects, so an entry that names
+    a learner costs the same queries as one that does not."""
+    organisation = OrganisationFactory()
+    learner = LearnerFactory(organisation=organisation)
+    _course_progress_entry(learner)
+
+    with django_assert_max_num_queries(27):
+        _learner_page(staff_client, learner, "history")

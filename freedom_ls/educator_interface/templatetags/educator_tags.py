@@ -11,8 +11,13 @@ from panel_framework.views import StatusBadge
 
 from django import template
 
+from freedom_ls.audit_log.models import AuditLogEntry
 from freedom_ls.content_engine.models import Course
 from freedom_ls.educator_interface.avatars import PersonAvatar
+from freedom_ls.educator_interface.panels.audit_log.targets import (
+    TargetParts,
+    target_parts,
+)
 from freedom_ls.educator_interface.panels.common.badges import retired_badge
 from freedom_ls.educator_interface.panels.common.report import (
     flag_badge,
@@ -117,3 +122,9 @@ def learner_avatar_tag(avatars: object, learner_id: UUID) -> RowAvatar:
     if not isinstance(avatar, PersonAvatar):
         return RowAvatar(str(learner_id), "")
     return RowAvatar(str(avatar.user_pk), avatar.picture_url or "")
+
+
+@register.filter
+def audit_target_parts(entry: AuditLogEntry) -> TargetParts:
+    """The words of an entry's Target: its label and the people it names."""
+    return target_parts(entry)

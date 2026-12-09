@@ -1,0 +1,106 @@
+"""The people an audit log entry names and the words of its Target."""
+
+from __future__ import annotations
+
+from typing import cast
+
+import pytest
+
+from freedom_ls.audit_log.factories import AuditLogEntryFactory
+from freedom_ls.audit_log.models import AuditLogEntry
+from freedom_ls.audit_log.types import PersonSubject
+from freedom_ls.audit_log.writer import subject_key
+from freedom_ls.educator_interface.panels.audit_log.targets import (
+    attach_person_subjects,
+    target_parts,
+)
+from freedom_ls.learner_management.factories import LearnerFactory
+from freedom_ls.organisations.factories import OrganisationFactory
+
+
+def _entry(**fields: object) -> AuditLogEntry:
+    return cast(AuditLogEntry, AuditLogEntryFactory(**fields))
+
+
+pytestmark = pytest.mark.usefixtures("_site_context")
+
+
+@pytest.mark.django_db
+def test_a_learner_subject_is_named_by_the_learners_display_name():
+    organisation = OrganisationFactory()
+    learner = LearnerFactory(
+        organisation=organisation, user__first_name="Ada", user__last_name="Able"
+    )
+    entry = _entry(
+        target=organisation,
+        subjects=[subject_key(organisation), subject_key(learner)],
+    )
+    entry.target_is_person = False
+
+    attach_person_subjects([entry])
+
+    assert entry.person_subjects == [
+        PersonSubject(name="Ada Able", user_pk=learner.user_id)
+    ]
+
+
+@pytest.mark.django_db
+def test_a_person_target_has_no_person_subjects():
+    organisation = OrganisationFactory()
+    learner = LearnerFactory(organisation=organisation)
+    entry = _entry(
+        target=learner,
+        organisation=organisation,
+        subjects=[subject_key(learner), subject_key(learner)],
+    )
+    entry.target_is_person = True
+
+    attach_person_subjects([entry])
+
+    assert entry.person_subjects == []
+
+
+@pytest.mark.django_db
+def test_an_entry_with_only_its_target_key_has_no_person_subjects(
+    django_assert_num_queries,
+):
+    organisation = OrganisationFactory()
+    entry = _entry(target=organisation)
+    entry.target_is_person = False
+
+    with django_assert_num_queries(0):
+        attach_person_subjects([entry])
+
+    assert entry.person_subjects == []
+
+
+@pytest.mark.django_db
+def test_target_parts_of_a_non_person_target_carries_the_people_and_counts_the_rest():
+    organisation = OrganisationFactory()
+    entry = _entry(target=organisation, target_label="Quiz")
+    entry.target_is_person = False
+    entry.person_subjects = [
+        PersonSubject(name="Ada Able", user_pk=1),
+        PersonSubject(name="Bo Baker", user_pk=2),
+    ]
+
+    parts = target_parts(entry)
+
+    assert (parts.label, parts.connector, len(parts.people), parts.more) == (
+        "Quiz",
+        "for",
+        2,
+        1,
+    )
+
+
+@pytest.mark.django_db
+def test_target_parts_of_a_person_target_names_no_one_besides_it():
+    organisation = OrganisationFactory()
+    entry = _entry(target=organisation, target_label="Ada Able")
+    entry.target_is_person = True
+    entry.person_subjects = [PersonSubject(name="Ada Able", user_pk=1)]
+
+    parts = target_parts(entry)
+
+    assert (parts.people, parts.more) == ([], 0)

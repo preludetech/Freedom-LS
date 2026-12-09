@@ -17,6 +17,7 @@ from django.utils.functional import cached_property
 
 from freedom_ls.audit_log.actions import AuditAction, get_audit_action
 from freedom_ls.audit_log.exceptions import AppendOnlyError
+from freedom_ls.audit_log.types import PersonSubject
 from freedom_ls.site_aware_models.models import SiteAwareManager, SiteAwareModel
 
 REASON_LENGTH = 500
@@ -109,11 +110,13 @@ class AuditLogEntry(SiteAwareModel):
 
     # Set by a screen on the entries it renders, never stored: whether the
     # target is a person, the live user's pk when the person still exists, and
-    # the live users' picture URLs, when they have one.
+    # the live users' picture URLs, when they have one; and the people the
+    # entry names besides its target.
     target_is_person: bool
     target_user_pk: int | None
     actor_picture_url: str | None
     target_picture_url: str | None
+    person_subjects: list[PersonSubject]
 
     class Meta:
         # Django's own internals read through the base manager; naming the

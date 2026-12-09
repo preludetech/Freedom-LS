@@ -35,6 +35,24 @@ def subject_key(obj: Model) -> str:
     return f"{obj._meta.app_label}.{obj._meta.model_name}:{obj.pk}"
 
 
+def subject_keys_for(
+    subjects: Sequence[str], models: Sequence[type[Model]]
+) -> list[tuple[type[Model], str]]:
+    """The keys in `subjects` that name one of `models`, as (model, pk), in stored order.
+
+    The first key is the target's own, which the caller already knows, so
+    it is skipped. A key for any other model is ignored.
+    """
+    prefixes = {f"{m._meta.app_label}.{m._meta.model_name}:": m for m in models}
+    found = []
+    for key in subjects[1:]:
+        prefix, _, pk = key.rpartition(":")
+        model = prefixes.get(f"{prefix}:")
+        if model is not None:
+            found.append((model, pk))
+    return found
+
+
 def _site_for(target: Model) -> Site:
     if not isinstance(target, Site | SiteAwareModelBase):
         raise TypeError(f"{type(target).__name__} has no site; pass `site` explicitly.")

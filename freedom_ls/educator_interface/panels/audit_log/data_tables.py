@@ -31,6 +31,9 @@ from freedom_ls.educator_interface.panels.audit_log.filters import (
     AuditActionFilter,
     AuditActorFilter,
 )
+from freedom_ls.educator_interface.panels.audit_log.targets import (
+    attach_person_subjects,
+)
 from freedom_ls.educator_interface.panels.common.request import (
     OrganisationScopedRequest,
 )
@@ -57,17 +60,14 @@ _PERSON_TARGETS: tuple[type[User] | type[Learner] | type[StaffMember], ...] = (
 )
 
 
-def _attach_people(entries: Sequence[AuditLogEntry]) -> None:
-    """Set `target_is_person`, `target_user_pk` and the who and target pictures on every entry.
+def _mark_person_targets(
+    entries: Sequence[AuditLogEntry],
+) -> dict[type[User] | type[Learner] | type[StaffMember], list[AuditLogEntry]]:
+    """Set `target_is_person` and a blank `target_user_pk` on every entry.
 
-    A person target gets the live user's pk (None once the row is gone, so
-    the template shows the neutral circle beside the stored label); any
-    other target is not a person and renders as plain text. Keyed on the
-    stored content type id against the registry's ids, so no entry's
-    `target_content_type` relation is read, and one lookup per model type
-    regardless of the page size. The picture URLs follow the live user, so a
-    removed picture stops showing; both are None when there is no picture. No
-    `is_active` filter: an inactive user keeps their avatar.
+    Runs no query: it compares stored content type ids against the
+    registry's. Returns the person-target entries grouped by model, which
+    the target lookup reads.
     """
     person_models_by_type_id = {
         ContentType.objects.get_for_model(model).pk: model for model in _PERSON_TARGETS
@@ -81,6 +81,28 @@ def _attach_people(entries: Sequence[AuditLogEntry]) -> None:
         entry.target_user_pk = None
         if model is not None:
             by_model.setdefault(model, []).append(entry)
+    return by_model
+
+
+def _attach_people(
+    request: HttpRequest, entries: Sequence[AuditLogEntry], *, person_subjects: bool
+) -> None:
+    """Set `target_is_person`, `target_user_pk` and the who and target pictures on every entry.
+
+    A person target gets the live user's pk (None once the row is gone, so
+    the template shows the neutral circle beside the stored label); any
+    other target is not a person and renders as plain text. Keyed on the
+    stored content type id against the registry's ids, so no entry's
+    `target_content_type` relation is read, and one lookup per model type
+    regardless of the page size. The picture URLs follow the live user, so a
+    removed picture stops showing; both are None when there is no picture. No
+    `is_active` filter: an inactive user keeps their avatar.
+
+    With `person_subjects`, the people each entry names besides its target are
+    resolved too and their pictures come from the same lookup; otherwise
+    every entry's `person_subjects` is empty and no query is run for them.
+    """
+    by_model = _mark_person_targets(entries)
     for model, typed in by_model.items():
         user_field = "pk" if model is User else "user_id"
         rows = model.objects.filter(pk__in={entry.target_object_id for entry in typed})
@@ -89,10 +111,19 @@ def _attach_people(entries: Sequence[AuditLogEntry]) -> None:
         }
         for entry in typed:
             entry.target_user_pk = found.get(entry.target_object_id)
+    if person_subjects:
+        attach_person_subjects(entries)
+    else:
+        for entry in entries:
+            entry.person_subjects = []
     urls = user_picture_urls(
         pk
         for entry in entries
-        for pk in (entry.actor_id, entry.target_user_pk)
+        for pk in (
+            entry.actor_id,
+            entry.target_user_pk,
+            *(subject.user_pk for subject in entry.person_subjects),
+        )
         if pk is not None
     )
     for entry in entries:
@@ -102,6 +133,10 @@ def _attach_people(entries: Sequence[AuditLogEntry]) -> None:
         entry.target_picture_url = (
             None if entry.target_user_pk is None else urls.get(entry.target_user_pk)
         )
+        for subject in entry.person_subjects:
+            subject.picture_url = (
+                None if subject.user_pk is None else urls.get(subject.user_pk)
+            )
 
 
 def _export_when(row: Model) -> str:
@@ -127,6 +162,8 @@ class AuditLogEntryTable(DataTable):
     card_template_name = "educator_interface/partials/audit_log_card.html"
     cards_when_narrow = True
     default_sort = "-created_at"
+    #: Whether the table's Target column names the people an entry is about.
+    names_person_subjects = False
     noun = "entries"
     noun_singular = "entry"
     empty_message = "Nothing has been recorded yet."
@@ -159,7 +196,11 @@ class AuditLogEntryTable(DataTable):
         query: TableQuery,
     ) -> Page:
         page_obj = super().get_rows(request, queryset, query)
-        _attach_people(list(page_obj.object_list))
+        _attach_people(
+            request,
+            list(page_obj.object_list),
+            person_subjects=cls.names_person_subjects,
+        )
         return page_obj
 
     @staticmethod
@@ -234,6 +275,7 @@ class TargetedAuditLogEntryTable(AuditLogEntryTable):
     """Audit log entries that may be about different objects, so each row names its target."""
 
     card_template_name = "educator_interface/partials/audit_log_card_targeted.html"
+    names_person_subjects = True
 
     @staticmethod
     def get_columns() -> list[Column]:
@@ -309,7 +351,11 @@ class OrganisationAuditLogTable(TargetedAuditLogEntryTable):
         page_obj = super(AuditLogEntryTable, cls).get_rows(request, queryset, query)
         summaries = [row for row in page_obj.object_list if row.run_id is not None]
         if not summaries:
-            _attach_people(list(page_obj.object_list))
+            _attach_people(
+                request,
+                list(page_obj.object_list),
+                person_subjects=cls.names_person_subjects,
+            )
             return page_obj
         organisation = cast(OrganisationScopedRequest, request).organisation
         run_ids = {row.run_id for row in summaries}
@@ -331,6 +377,8 @@ class OrganisationAuditLogTable(TargetedAuditLogEntryTable):
             row.run_entry_total = totals.get(row.run_id, 0)
             row.run_entries_more = row.run_entry_total - len(row.run_entries)
         _attach_people(
-            [*page_obj.object_list, *(e for row in summaries for e in row.run_entries)]
+            request,
+            [*page_obj.object_list, *(e for row in summaries for e in row.run_entries)],
+            person_subjects=cls.names_person_subjects,
         )
         return page_obj

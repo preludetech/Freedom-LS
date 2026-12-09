@@ -1,0 +1,81 @@
+"""The people an audit log entry names besides its target, and the words of its Target."""
+
+from __future__ import annotations
+
+from collections.abc import Sequence
+from dataclasses import dataclass
+
+from django.contrib.sites.models import Site
+
+from freedom_ls.accounts.models import User
+from freedom_ls.audit_log.models import AuditLogEntry
+from freedom_ls.audit_log.types import PersonSubject
+from freedom_ls.audit_log.writer import subject_keys_for
+from freedom_ls.learner_management.models import Learner
+
+PERSON_SUBJECT_MODELS: tuple[type[Learner], type[User]] = (Learner, User)
+
+DELETED_LEARNER_NAME = "a deleted learner"
+
+TARGET_CONNECTOR = "for"
+
+
+def _person_subject(learners: dict[str, Learner], pk: str) -> PersonSubject:
+    learner = learners.get(pk)
+    if learner is None:
+        return PersonSubject(name=DELETED_LEARNER_NAME, user_pk=None)
+    return PersonSubject(name=learner.user.display_name, user_pk=learner.user_id)
+
+
+def attach_person_subjects(
+    entries: Sequence[AuditLogEntry], *, site: Site | None = None
+) -> None:
+    """Set `person_subjects` on every entry; empty for a person target.
+
+    Reads `target_is_person`, so the caller marks person targets first.
+    One query per person model for the whole batch. `site` is given only
+    where the managers have no request site to filter by: the streamed CSV.
+    """
+    keys = {
+        entry.pk: []
+        if entry.target_is_person
+        else subject_keys_for(entry.subjects, PERSON_SUBJECT_MODELS)
+        for entry in entries
+    }
+    scope = {} if site is None else {"site": site}
+    learner_pks = {
+        pk for found in keys.values() for model, pk in found if model is Learner
+    }
+    # An empty set runs no query, so a page with no person subjects costs none.
+    learners = {
+        str(learner.pk): learner
+        for learner in Learner.objects.filter(
+            pk__in=learner_pks, **scope
+        ).select_related("user")
+    }
+    for entry in entries:
+        entry.person_subjects = [
+            _person_subject(learners, pk)
+            for model, pk in keys[entry.pk]
+            if model is Learner
+        ]
+
+
+@dataclass(frozen=True)
+class TargetParts:
+    label: str
+    people: list[PersonSubject]
+
+    @property
+    def connector(self) -> str:
+        return TARGET_CONNECTOR
+
+    @property
+    def more(self) -> int:
+        """People after the first, which the cell counts rather than shows."""
+        return max(len(self.people) - 1, 0)
+
+
+def target_parts(entry: AuditLogEntry) -> TargetParts:
+    people = [] if entry.target_is_person else entry.person_subjects
+    return TargetParts(entry.target_label, people)

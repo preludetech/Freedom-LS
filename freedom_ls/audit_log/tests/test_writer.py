@@ -8,6 +8,7 @@ from django.core.exceptions import PermissionDenied
 from django.test import RequestFactory
 
 from freedom_ls.accounts.factories import UserFactory
+from freedom_ls.accounts.models import User
 from freedom_ls.audit_log.models import REASON_LENGTH, AuditLogEntry
 from freedom_ls.audit_log.writer import (
     RUN_LABEL_LENGTH,
@@ -16,8 +17,10 @@ from freedom_ls.audit_log.writer import (
     record_entry,
     record_run_summary,
     subject_key,
+    subject_keys_for,
 )
 from freedom_ls.organisations.factories import OrganisationFactory
+from freedom_ls.organisations.models import Organisation
 from freedom_ls.tests.factories import SiteFactory
 from freedom_ls.tests.site_context import drop_ambient_request
 
@@ -246,3 +249,53 @@ def test_acting_user_refuses_an_anonymous_request() -> None:
 
     with pytest.raises(PermissionDenied):
         acting_user(request)
+
+
+@pytest.mark.django_db
+def test_subject_keys_for_returns_the_keys_of_the_given_models_in_stored_order(
+    mock_site_context,
+):
+    organisation = OrganisationFactory()
+    first, second = UserFactory(), UserFactory()
+    subjects = [
+        subject_key(organisation),
+        subject_key(second),
+        subject_key(organisation),
+        subject_key(first),
+    ]
+
+    found = subject_keys_for(subjects, [User])
+
+    assert found == [(User, str(second.pk)), (User, str(first.pk))]
+
+
+@pytest.mark.django_db
+def test_subject_keys_for_skips_the_first_key_even_when_it_names_a_given_model(
+    mock_site_context,
+):
+    user, other = UserFactory(), UserFactory()
+
+    found = subject_keys_for([subject_key(user), subject_key(other)], [User])
+
+    assert found == [(User, str(other.pk))]
+
+
+@pytest.mark.django_db
+def test_subject_keys_for_ignores_keys_for_other_models(mock_site_context):
+    organisation = OrganisationFactory()
+    user = UserFactory()
+
+    found = subject_keys_for([subject_key(user), subject_key(organisation)], [User])
+
+    assert found == []
+
+
+@pytest.mark.django_db
+def test_subject_keys_for_an_entry_with_only_its_target_key_is_empty(
+    mock_site_context,
+):
+    organisation = OrganisationFactory()
+
+    found = subject_keys_for([subject_key(organisation)], [User, Organisation])
+
+    assert found == []
