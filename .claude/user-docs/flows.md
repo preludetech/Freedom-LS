@@ -403,6 +403,7 @@
   - ada | educator | demodev@email.com | demodev@email.com | DemoDev Admin  # pragma: allowlist secret
 - Actors:
   1. ada -> educator/restart-a-learners-course.md
+  2. ada -> educator/read-an-earlier-course-run.md
 - Uses:
   - ada | navigate-to-educator-interface
 - Concepts:

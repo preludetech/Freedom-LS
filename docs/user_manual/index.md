@@ -111,7 +111,11 @@ explanations the task pages rely on.
 ## Learner administration
 
 - [How to deactivate a learner](educator/deactivate-a-learner.md): Stop a learner's access to your organisation's courses, keep their cohorts, registrations, progress and quiz attempts, and reactivate them later.
-- [How to restart a learner's course](educator/restart-a-learners-course.md): Start a learner on a course again from zero, with a required reason, and keep their earlier run read only for the record.
+
+#### Restart a learner's course
+
+1. [How to restart a learner's course](educator/restart-a-learners-course.md) (Educator)
+2. [How to read a learner's earlier course run](educator/read-an-earlier-course-run.md) (Educator)
 
 ## By role
 

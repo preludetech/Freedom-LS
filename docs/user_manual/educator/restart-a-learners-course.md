@@ -7,8 +7,6 @@ url_paths:
   - /educator/organisations/<id>/learners/<id>
   - /educator/organisations/<id>/learners/<id>/__tabs/courses
   - /educator/organisations/<id>/learners/<id>/__tabs/history
-  - /educator/organisations/<id>/learner-courses/<id>
-  - /educator/organisations/<id>/quiz-attempts/<id>
 source_files:
   - freedom_ls/educator_interface/panels/learner/config.py
   - freedom_ls/educator_interface/panels/learner/data_tables.py
@@ -144,54 +142,20 @@ registration that is deactivated.
    *As DemoDev Admin (Educator): the dialog says the earlier run stays readable and the restart can't be undone.*
 
 The **Courses** tab now shows the new run first, at 0%, marked **Run 2** and **Staff restart**,
-with your reason. The earlier run follows it.
-
-## View a learner's earlier runs
-
-An earlier run is a row of its own on the learner's **Courses** tab, under the course's current
-run. It carries an **Earlier run** badge, its run number, and the dates it started and was
-closed. It has no **Restart course** button.
-
-8. Open the learner's **Courses** tab, as in steps 1 to 5. Select the course name on the
-   earlier run's row. The eye icon beside the name opens the run in a quick view instead. A run
-   where the learner has done nothing yet has no link.
-
-   ![The Courses tab after the restart. Run 2, Staff restart, at 0% sits above Run 1, Earlier run, at 50%. Run 1's course name is outlined.](../images/educator-restart-a-learners-course-08.png)
-
-   *As DemoDev Admin (Educator): each run is its own row, newest first.*
-
-9. On the earlier run's page, select the arrow beside a quiz's name to list its attempts. The
-   page shows the run's progress, quiz results and completed items, with the **Earlier run**
-   badge. It offers no extra attempts or other changes.
-
-   ![The earlier run's page: Earlier run, Run 1, 50%, 2 of 4 items, 1 of 2 quizzes passed. The arrow beside Mid course Quiz is outlined.](../images/educator-restart-a-learners-course-09.png)
-
-   *As DemoDev Admin (Educator): the earlier run keeps its progress and quiz results.*
-
-10. Select an attempt to open it.
-
-    ![Quiz results with Mid course Quiz open: Attempt 1 failed at 0% and Attempt 2 passed at 100%. Attempt 1 is outlined.](../images/educator-restart-a-learners-course-10.png)
-
-    *As DemoDev Admin (Educator): every attempt from the earlier run is listed.*
-
-11. Read the attempt. Its score, summary and the learner's answers are shown as they were. See
-    [How to review a quiz attempt](review-a-quiz-attempt.md) for what each part shows.
-
-    ![Mid course Quiz, attempt 1: score 0/6, Failed, with the summary and the learner's answer to each question.](../images/educator-restart-a-learners-course-11.png)
-
-    *As DemoDev Admin (Educator): the attempt reads as it did before the restart.*
+with your reason. The earlier run follows it, with an **Earlier run** badge. See
+[How to read a learner's earlier course run](read-an-earlier-course-run.md).
 
 ## Find the reason for a restart
 
 The reason shows under the new run on the **Courses** tab. The learner's history also records who
 restarted the course, and when.
 
-12. On the learner's page, select the **History** tab. Select the arrow on the **Learner course
-    registration restarted** row to read its **Description** and **Reason**.
+8. On the learner's page, select the **History** tab. Select the arrow on the **Learner course
+   registration restarted** row to read its **Description** and **Reason**.
 
-    ![The History tab. The Learner course registration restarted row is open, with the course and the reason Asked to start again after a long break.](../images/educator-restart-a-learners-course-12.png)
+   ![The History tab. The Learner course registration restarted row is open, with the course and the reason Asked to start again after a long break.](../images/educator-restart-a-learners-course-08.png)
 
-    *As DemoDev Admin (Educator): the history records who restarted the course, when and why.*
+   *As DemoDev Admin (Educator): the history records who restarted the course, when and why.*
 
 The same entry is in the organisation's audit log. See
 [How to read the audit log and history](read-the-audit-log-and-history.md).
@@ -202,8 +166,14 @@ The learner starts the course again from 0%, with no attempts used and no extra 
 earlier run stays on their **Courses** tab, read only, with its progress, quiz attempts, answers
 and scores. The reason is kept in the learner's history and the audit log.
 
+## What happens next
+
+[How to read a learner's earlier course run](read-an-earlier-course-run.md) shows what the earlier
+run still holds, and how to open its quiz attempts.
+
 ## Related pages
 
+- [How to read a learner's earlier course run](read-an-earlier-course-run.md)
 - [How to follow a learner's progress](follow-a-learners-progress.md)
 - [How to give extra quiz attempts](give-extra-quiz-attempts.md)
 - [How to read the audit log and history](read-the-audit-log-and-history.md)
