@@ -124,6 +124,10 @@ explanations the task pages rely on.
 1. [How to restart a learner's course](educator/restart-a-learners-course.md) (Educator)
 2. [How to read a learner's earlier course run](educator/read-an-earlier-course-run.md) (Educator)
 
+## Deadlines
+
+- [How to set a deadline policy](admin/set-a-deadline-policy.md): Decide what a missed deadline leads to, for a site, organisation, course, cohort or registration, and how much time learners get first.
+
 ## By role
 
 - [Learner](learner/index.md)

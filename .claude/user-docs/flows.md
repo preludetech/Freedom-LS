@@ -439,3 +439,15 @@
 - Uses:
   - mina | open-a-course
   - ada | navigate-to-educator-interface
+
+## set-a-deadline-policy
+
+- Topic: Deadlines
+- Seed: uv run python manage.py qa_create_deadlines_seed
+- Start: /admin/
+- Personas:
+  - ada | admin | demodev@email.com | demodev@email.com | DemoDev Admin  # pragma: allowlist secret
+- Actors:
+  1. ada -> admin/set-a-deadline-policy.md
+- Uses:
+  - ada | open-the-admin-panel

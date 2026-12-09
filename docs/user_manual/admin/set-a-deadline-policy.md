@@ -1,0 +1,156 @@
+---
+flow: set-a-deadline-policy
+audience: admin
+url_paths:
+  - /admin/
+  - /admin/freedom_ls_deadlines/coursedeadlineconfig/
+  - /admin/freedom_ls_deadlines/coursedeadlineconfig/add/
+  - /admin/freedom_ls_learner_progress/courseprogress/
+  - /admin/freedom_ls_learner_progress/courseprogress/<id>/change/
+source_files:
+  - freedom_ls/deadlines/models.py
+  - freedom_ls/deadlines/admin.py
+  - freedom_ls/deadlines/config.py
+  - freedom_ls/deadlines/policy.py
+  - freedom_ls/deadlines/consequences.py
+  - freedom_ls/learner_progress/admin.py
+  - docs/product/admin-interface.md
+  - docs/product/learner-experience.md
+captured: 04da35a71
+---
+
+# How to set a deadline policy
+
+Decide what happens when learners miss a deadline: whether items close, whether course access ends
+and how much time they get first.
+
+## Who this is for
+
+Administrator. You need staff access to the Admin Panel, with permission to change deadline
+configs.
+
+## Before you start
+
+- [How to open the Admin Panel](open-the-admin-panel.md)
+
+## What a deadline policy does
+
+Course authors set due dates and course time limits in the course content. The deadline policy
+decides what a missed deadline leads to. Courses are self-paced: **until you switch something on,
+a passed deadline locks nothing and blocks nothing.**
+
+The policy can't be set in the educator interface. It is set here, in the Admin Panel, only.
+
+## What the settings mean
+
+Each switch takes **Inherit**, **On** or **Off**. **Inherit** takes the value from the next level
+up (see "Where a policy applies" below).
+
+| Setting | What it does | When nobody sets it |
+| --- | --- | --- |
+| **Mark overdue** | Shows the **Missed deadline** mark on an item past its deadline. Off, the date still shows, without the mark. | On |
+| **Close items** | Closes an incomplete topic or quiz once its deadline and the grace window have passed. | Off |
+| **End course access** | Ends the learner's access to the course once its time limit and the grace window have passed. | Off |
+| **Grace window** | The time after a deadline before items close or access ends, written as days then hours, minutes and seconds, such as `3 00:00:00` for three days. Empty inherits; `0` means no grace. | No grace |
+| **After access ended** | What a learner can still open once their access has ended: **Outline and results** (the outline, their completed items and their results) or **Nothing**. | Outline and results |
+
+**Mark overdue** is the only setting that is on when nobody has set anything.
+
+The form also offers **Notify educators**, **Learners may pause**, **Max pauses** and **Max pause
+days**. They can be saved, but have no effect yet: nothing is sent to educators, and learners
+can't pause their own course.
+
+### Progress is never removed
+
+Closing items and ending access keep everything the learner did:
+
+- A completed item never closes, and a completed course never ends.
+- A closed quiz with an attempt in progress lets the learner submit the answers they saved. A
+  submitted attempt still shows its results, with no retry.
+- A closed item doesn't unlock the items after it.
+- Progress, attempts and the registration are kept. Nothing in the product restores access once
+  it has ended.
+
+## Where a policy applies
+
+You can set a policy at six levels. Each has its own list under **Deadlines** in the Admin Panel:
+
+| Level | List | Applies to |
+| --- | --- | --- |
+| One learner's course registration | **Learner course registration deadline configs** | One learner, on one course they are registered on by themselves |
+| A cohort's course registration | **Cohort course registration deadline configs** | Every learner in a cohort, on one course the cohort is registered on |
+| Cohort | **Cohort deadline configs** | Every course a cohort is registered on |
+| Organisation | **Organisation deadline configs** | Every learner in the organisation |
+| Course | **Course deadline configs** | Everyone on the course |
+| Site | **Site deadline configs** | The whole site |
+
+For each setting, the first level in this order that sets a value wins: the registration, then the
+cohort, then the organisation, then the course, then the site. A setting left at **Inherit**, or
+empty, at every level takes the value in the last column of the table above.
+
+## Steps
+
+1. Open the **Site administration** page (see [How to open the Admin Panel](open-the-admin-panel.md)).
+
+2. Under **Deadlines**, select the list for the level you want. This example selects **Course
+   deadline configs**. **Deadlines** lists a deadline config for each level, with the read-only
+   **Course pauses** and **Deadline extensions**.
+
+   ![The Deadlines group on Site administration. The Course deadline configs row is outlined.](../images/admin-set-a-deadline-policy-02.png)
+
+   *As Administrator: each level has its own list.*
+
+3. Select **Add course deadline config**. The list shows every course that has a policy of its
+   own. This example's list is empty.
+
+   ![An empty Course deadline configs list. Add course deadline config is outlined.](../images/admin-set-a-deadline-policy-03.png)
+
+   *As Administrator: a course with no config inherits from the site.*
+
+4. Choose the value for each setting, choose the **Course** at the bottom of the form, then select
+   **Save**. This example chooses **On** for **Close items**, a **Grace window** of `3 00:00:00`
+   and the course **Functionality Demo - Course Parts**. It leaves the rest at **Inherit**.
+
+   ![The add form. Close items is On, Grace window is 3 00:00:00, Course is Functionality Demo - Course Parts. Save is outlined.](../images/admin-set-a-deadline-policy-04.png)
+
+   *As Administrator: each setting carries its own help text.*
+
+5. Check the list. It shows the new config with each setting's value.
+
+   ![The Course deadline configs list with one row for Functionality Demo - Course Parts: Close items On, Grace window 3 days.](../images/admin-set-a-deadline-policy-05.png)
+
+   *As Administrator: Inherit means the next level up decides.*
+
+6. To see the policy a learner gets, select **Course progress records** under **Learner progress**
+   in the sidebar.
+
+   ![The Admin Panel sidebar. Course progress records under Learner progress is outlined.](../images/admin-set-a-deadline-policy-06.png)
+
+   *As Administrator: course progress records are read-only.*
+
+7. Search for the learner's email, then select their record for the course.
+
+   ![Course progress records searched for qa_deadline_fresh. The row for Functionality Demo - Course Parts is outlined.](../images/admin-set-a-deadline-policy-07.png)
+
+   *As Administrator: each of the learner's courses has its own record.*
+
+8. Read **Effective deadline policy**. It gives each setting's value and, in brackets, the level
+   that set it: **registration**, **cohort**, **organisation**, **course**, **site**, or
+   **settings** when no level did.
+
+   ![Effective deadline policy, outlined: close_items On (course), grace_window 3 days (course), mark_overdue On (settings), the rest Off or No limit (settings).](../images/admin-set-a-deadline-policy-08.png)
+
+   *As Administrator: this learner's items close three days after their deadline, set by the course.*
+
+## Result
+
+The policy applies at once to every learner it reaches. Their screens show the **Missed deadline**
+mark, closed items and ended access as the policy says.
+
+## Related pages
+
+- [How to open the Admin Panel](open-the-admin-panel.md)
+- [How to review automatic exits](review-automatic-exits.md)
+- [About learner progress and at-risk flags](../reference/about-learner-progress-and-at-risk-flags.md)
+- [Administrator pages](index.md)
+- [Manual home](../index.md)
