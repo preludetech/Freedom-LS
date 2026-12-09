@@ -24,7 +24,7 @@
 <rect x="684.0" y="126.0" width="250" height="35" rx="6" fill="#dcfce7" stroke="#16a34a" stroke-width="1.5"/>
 <path d="M692.0,126.0 H690.0 A6,6 0 0 0 684.0,132.0 V155.0 A6,6 0 0 0 690.0,161.0 H692.0 Z" fill="#9ca3af"/>
 <text x="700.0" y="148.0" fill="#111827">revision-on-off</text>
-<rect x="24.0" y="194.0" width="250" height="35" rx="6" fill="#dcfce7" stroke="#16a34a" stroke-width="1.5"/>
+<rect x="24.0" y="194.0" width="250" height="35" rx="6" fill="#dbeafe" stroke="#2563eb" stroke-width="1.5"/>
 <path d="M32.0,194.0 H30.0 A6,6 0 0 0 24.0,200.0 V223.0 A6,6 0 0 0 30.0,229.0 H32.0 Z" fill="#991b1b"/>
 <text x="40.0" y="216.0" fill="#111827">user-manual-bugs-2026-12-09</text>
 <rect x="354.0" y="194.0" width="250" height="35" rx="6" fill="#dcfce7" stroke="#16a34a" stroke-width="1.5"/>

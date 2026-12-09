@@ -11,13 +11,13 @@ Priority: 🔴 Urgent · 🟠 High · 🟡 Medium · 🟢 Low · ⚪ Priority no
 
 ### In progress
 
+- 🔴 Urgent · `user-manual-bugs-2026-12-09` (Learner interface features)
 - ⚪ Priority not set · `mutation-testing` (Tooling and operations)
 - ⚪ Priority not set · `user-manual-cloud-parity` (Tooling and operations)
 
 ### Ready to start
 
 - 🔴 Urgent · `deactivated-learner-self-registration` (Educator interface)
-- 🔴 Urgent · `user-manual-bugs-2026-12-09` (Learner interface features)
 - 🔴 Urgent · `user-manual-bugs-message-a-learner` (User communication)
 - 🔴 Urgent · `user-manual-bugs-read-the-audit-log-and-history-2026-12-09` (Educator interface)
 - 🔴 Urgent · `panel-framework-dialogs-without-javascript` (Panel framework)
@@ -125,6 +125,10 @@ Priority: 🔴 Urgent
 
 Test out of sections, revise with spaced repetition and flashcards, and watch access-controlled video. Parent: `learner-interface-features`.
 
+### In progress
+
+- `user-manual-bugs-2026-12-09` — **in progress** — Nine bugs from the user manual: locked-item redirect, Continue resume point, restart at-risk flag, learning-time panel, docs and admin.
+
 ### Ready to start
 
 - `learner-interface-features-2-test-out` — **ready** — Learners take a pretest and skip sections they already know; the skip is recorded as its own kind of completion.
@@ -133,7 +137,6 @@ Test out of sections, revise with spaced repetition and flashcards, and watch ac
 - `learner-interface-features-6-revision-dashboard` — **ready** — Learners open a revision dashboard: per-course cards with due counts, weak and strong sections, and section sessions.
 - `learner-quiz-ux` — **ready** — Learners see standard callouts, key-value facts on quiz start pages and clearer messages across quiz and learner pages.
 - `revision-on-off` — **ready** — Authors switch revision on per course, off by default; sectionless questions join revision; wrong answers show explanations and section links.
-- `user-manual-bugs-2026-12-09` — **ready** — Nine bugs from the user manual: locked-item redirect, Continue resume point, restart at-risk flag, learning-time panel, docs and admin.
 - `educator-revision-analytics` — **ready** — Educators see the revision questions learners miss most, per-option answer counts and each learner's weak sections.
 
 ![Learner interface features](roadmap_diagrams/learner-interface-features.svg)
