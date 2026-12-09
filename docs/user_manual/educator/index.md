@@ -4,6 +4,7 @@ Pages for staff who run cohorts: following learners' progress, sending messages 
 
 - [How to navigate to the educator interface](navigate-to-the-educator-interface.md): Open the educator interface from the user menu after you sign in.
 - [How to open a cohort report](open-a-cohort-report.md): Open a cohort's **Report** tab, where you see how its learners are getting on.
+- [How to follow a learner's progress](follow-a-learners-progress.md): See how far a learner is through each course, when they completed each topic and quiz, and any at-risk flags.
 - [How to view course content](view-course-content.md): Open a course's **Content** tab, where you see every part, topic and quiz in the course.
 - [How to open a learner's quiz attempt](open-a-quiz-attempt.md): Open one of a learner's completed quiz attempts in a quick view, beside the learner's course.
 - [How to message a learner](message-a-learner.md): Start a conversation with a learner you look after, and reply when a learner writes to you.
@@ -23,3 +24,4 @@ Pages for staff who run cohorts: following learners' progress, sending messages 
 - [About educator roles](../reference/about-educator-roles.md): Understand what each staff role lets a person see and do, so you can choose who gets which role.
 - [About quiz attempt records](../reference/about-quiz-attempt-records.md): Understand what the learning system keeps about every quiz attempt, and where you can read it, so you can answer an auditor's question about who sat what.
 - [About audit log entries](../reference/about-audit-log-entries.md): Understand what each kind of audit log entry records, what its row shows, and which screens list it.
+- [About learner progress and at-risk flags](../reference/about-learner-progress-and-at-risk-flags.md): Understand how progress, status and completion dates are worked out, and what each at-risk flag means.

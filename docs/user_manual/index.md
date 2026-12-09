@@ -12,6 +12,11 @@ explanations the task pages rely on.
 - [How to open the Admin Panel](admin/open-the-admin-panel.md): Open the Admin Panel from the user menu after you sign in.
 - [How to open a course](learner/open-a-course.md): Open a course you are registered on from your dashboard.
 
+## Learner progress
+
+- [How to follow a learner's progress](educator/follow-a-learners-progress.md): See how far a learner is through each course, when they completed each topic and quiz, and any at-risk flags.
+- [About learner progress and at-risk flags](reference/about-learner-progress-and-at-risk-flags.md): How progress, status and completion dates are worked out, and what each at-risk flag means.
+
 ## Courses and content
 
 - [How to continue a course](learner/continue-a-course.md): Pick up a course where you left off and work through its topics in order.

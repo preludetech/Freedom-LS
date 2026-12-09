@@ -9,3 +9,4 @@ under **Reference** on the pages for the people who use it.
 - [About audit log entries](about-audit-log-entries.md): Understand what each kind of audit log entry records, what its row shows, and which screens list it.
 - [About content ids](about-content-ids.md): Understand why every topic, quiz, question and answer option carries an id, and what happens to learners' records when it changes.
 - [About loading course content](about-loading-course-content.md): Understand how course content gets from your files into the learning system: what the load checks, what it changes and how to run it.
+- [About learner progress and at-risk flags](about-learner-progress-and-at-risk-flags.md): Understand how progress, status and completion dates are worked out, and what each at-risk flag means.

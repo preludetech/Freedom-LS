@@ -23,7 +23,7 @@
 ## open-a-course
 
 - Topic: Getting around
-- Seed: uv run python manage.py qa_create_course_player_learner
+- Seed: uv run python manage.py qa_create_report_cohort --cohort-name "QA Report Standard Cohort" --num-learners 9 --course-slug qa-report-medium-course --num-flagged 3
 - Start: /
 - Personas:
   - learner | learner | demodev_s1@email.com | demodev_s1@email.com | DemoDev Learner One  # pragma: allowlist secret
@@ -45,7 +45,7 @@
 ## continue-a-course
 
 - Topic: Courses and content
-- Seed: uv run python manage.py qa_create_course_player_learner
+- Seed: uv run python manage.py qa_create_report_cohort --cohort-name "QA Report Standard Cohort" --num-learners 9 --course-slug qa-report-medium-course --num-flagged 3
 - Start: /courses/functionality-demo-course-parts/
 - Personas:
   - learner | learner | demodev_s1@email.com | demodev_s1@email.com | DemoDev Learner One  # pragma: allowlist secret
@@ -367,3 +367,17 @@
   - ada | navigate-to-educator-interface
 - Concepts:
   - reference/about-audit-log-entries.md | what each audit log entry records
+
+## follow-a-learners-progress
+
+- Topic: Learner progress
+- Seed: uv run python manage.py qa_create_report_cohort --cohort-name "QA Report Standard Cohort" --num-learners 9 --course-slug qa-report-medium-course --num-flagged 3
+- Start: /educator/learners
+- Personas:
+  - ada | educator | demodev@email.com | demodev@email.com | DemoDev Admin  # pragma: allowlist secret
+- Actors:
+  1. ada -> educator/follow-a-learners-progress.md
+- Uses:
+  - ada | navigate-to-educator-interface
+- Concepts:
+  - reference/about-learner-progress-and-at-risk-flags.md | how progress, status and at-risk flags are worked out
