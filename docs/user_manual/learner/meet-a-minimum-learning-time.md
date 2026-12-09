@@ -11,7 +11,7 @@ source_files:
   - freedom_ls/learner_interface/templates/learner_interface/partials/learning_time_shortfall.html
   - freedom_ls/learner_progress/learning_time.py
   - freedom_ls/learner_progress/presence.py
-captured: 746d89187
+captured: 7d03c570c
 ---
 
 # How to meet a minimum learning time
@@ -38,6 +38,9 @@ have spent it:
 A sentence above the button says how much more time you need, where, and how much you have spent.
 On a page, the time counts down as you work. The button opens when the countdown ends.
 
+A quiz that ends a part of the course can wait on two minimums: the part's and the whole
+course's. The sentence names the one with the most time left.
+
 ## What counts as learning time
 
 - **Being active on a page.** Time counts while you move the mouse, scroll, tap or type on a
@@ -57,17 +60,18 @@ back until it is met.
 1. Open your course at its course page (see [How to open a course](open-a-course.md)).
 
 2. On a page with a minimum, read the sentence above **Next**. It says how much longer you need
-   on this page, such as "Next opens after 55 seconds more learning time on this page", and how
+   on this page, such as "Next opens after 40 seconds more learning time on this page", and how
    much you have spent so far. **Next** is greyed out until then.
 
-   ![A topic page with Next greyed out and the sentence Next opens after 55 seconds more learning time on this page, You have 5 seconds of 1 minute, outlined.](../images/learner-meet-a-minimum-learning-time-02.png)
+   ![A topic page with Next greyed out, outlined, under the sentence Next opens after 40 seconds more learning time on this page, You have 20 seconds of 1 minute.](../images/learner-meet-a-minimum-learning-time-02.png)
 
    *As Learner: the page counts down the time left.*
 
-3. Keep working on the page until the countdown ends, then select **Next**. The sentence changes
-   to **Next is now available.**
+3. Keep working on the page until the countdown ends, then select **Next**. The sentence goes
+   away and **Next** turns from pale to solid blue. A screen reader announces **Next is now
+   available.**
 
-   ![The same page with Next available, outlined, and the sentence Next is now available.](../images/learner-meet-a-minimum-learning-time-03.png)
+   ![The same page with the sentence gone and Next available, outlined.](../images/learner-meet-a-minimum-learning-time-03.png)
 
    *As Learner: Next opens once the minimum is met.*
 
@@ -75,7 +79,7 @@ back until it is met.
    or the whole course, where you need more time. Go back to the course's pages to spend it, then
    return to the quiz.
 
-   ![A quiz page with Start Form greyed out under the sentence This quiz opens after 20 seconds more learning time in Part ending in a quiz, You have 0 seconds of 20 seconds, outlined.](../images/learner-meet-a-minimum-learning-time-04.png)
+   ![A quiz page with Start Form greyed out, outlined, under the sentence This quiz opens after 19 seconds more learning time in Part ending in a quiz.](../images/learner-meet-a-minimum-learning-time-04.png)
 
    *As Learner: the quiz names where the missing time must be spent.*
 

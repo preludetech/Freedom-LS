@@ -26,7 +26,7 @@ explanations the task pages rely on.
 ## Courses and content
 
 - [How to read a course's details page](learner/read-a-course-details-page.md): Find out what a course covers, how long it takes and what it contains, and read its reference material.
-- [How to continue a course](learner/continue-a-course.md): Pick up a course where you left off and work through its topics in order.
+- [How to continue a course](learner/continue-a-course.md): Pick up a course at the item you have reached and work through its items in order.
 - [How to view course content](educator/view-course-content.md): Open a course's **Content** tab, where you see every part, topic and quiz in the course.
 - [How to add media to a topic](author/add-media-to-a-topic.md): Put a video, a picture, a PDF or a recording in a topic, and give a longer recording a written transcript.
 - [About content ids](reference/about-content-ids.md): Why every topic, quiz, question and option carries an id, and what happens to learners' records when it changes.

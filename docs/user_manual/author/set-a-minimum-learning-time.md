@@ -15,7 +15,7 @@ source_files:
   - freedom_ls/learner_interface/templates/learner_interface/course_form.html
   - freedom_ls/learner_interface/templates/learner_interface/partials/learning_time_shortfall.html
   - demo_content/functionality_demo_minimum_learning_time/course.md
-captured: 746d89187
+captured: 7d03c570c
 ---
 
 # How to set a minimum learning time
@@ -67,7 +67,8 @@ own opens **Next** straight away. The part's minimum is checked on its last item
 
 - When the part ends with a topic, **Next** on that topic stays closed until the part's minimum is
   met.
-- When the part ends with a quiz, the quiz can't be started until the part's minimum is met.
+- When the part ends with a quiz, the quiz can't be started until the part's minimum is met. This
+  holds on top of any course minimum the quiz sets itself.
 
 ## A minimum across the course, before a quiz
 
@@ -78,6 +79,9 @@ own opens **Next** straight away. The part's minimum is checked on its last item
 The learner can't start an attempt at the quiz until their learning time across the course
 reaches the minimum. It counts every topic in the course, in any part. A learner who already has
 an attempt open can carry on with it.
+
+When a quiz waits on both its course minimum and its part's minimum, the quiz page names the one
+with the most time left.
 
 The minimum holds back starting the quiz, not submitting it. Time spent on the quiz itself never
 counts.
@@ -111,13 +115,13 @@ passed. Learning time is only recorded on a course that sets a minimum somewhere
 On a topic with a minimum, **Next** is greyed out. The sentence above it says how much more time
 is needed and how much the learner has spent, counting down as they work.
 
-![A topic page with Next greyed out and the sentence Next opens after 55 seconds more learning time on this page, You have 5 seconds of 1 minute, outlined.](../images/learner-meet-a-minimum-learning-time-02.png)
+![A topic page with Next greyed out, outlined, under the sentence Next opens after 40 seconds more learning time on this page, You have 20 seconds of 1 minute.](../images/learner-meet-a-minimum-learning-time-02.png)
 
 *As Learner: a topic with a 1-minute minimum.*
 
 On a quiz held back by a minimum, **Start Form** is greyed out, with the same kind of sentence.
 
-![A quiz page with Start Form greyed out under the sentence This quiz opens after 20 seconds more learning time in Part ending in a quiz, outlined.](../images/learner-meet-a-minimum-learning-time-04.png)
+![A quiz page with Start Form greyed out, outlined, under the sentence This quiz opens after 19 seconds more learning time in Part ending in a quiz.](../images/learner-meet-a-minimum-learning-time-04.png)
 
 *As Learner: a quiz whose part has a minimum that is not yet met.*
 
@@ -127,7 +131,12 @@ it as a learner.
 ## What educators see
 
 Educators see each learner's learning time on their course, topic by topic, beside each topic's
-minimum. See [How to see a learner's learning time](../educator/see-a-learners-learning-time.md).
+minimum. Each course part with a minimum gets a row of its own, with the time spent across its
+topics. See [How to see a learner's learning time](../educator/see-a-learners-learning-time.md).
+
+![The Learning time panel. Rows for each topic, and rows marked Part for Part with a total and Part ending in a quiz, each beside its minimum.](../images/educator-see-a-learners-learning-time-06.png)
+
+*As Educator: a part's row sits above its topics.*
 
 ## Result
 

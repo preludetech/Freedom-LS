@@ -10,6 +10,7 @@ url_paths:
 source_files:
   - freedom_ls/learner_interface/urls.py
   - freedom_ls/learner_interface/views.py
+  - freedom_ls/learner_interface/utils.py
   - freedom_ls/learner_progress/queries.py
   - freedom_ls/learner_interface/dashboard_sections.py
   - freedom_ls/learner_interface/templates/learner_interface/dashboard.html
@@ -21,6 +22,7 @@ source_files:
   - freedom_ls/learner_interface/templates/learner_interface/partials/course_details_link.html
   - freedom_ls/learner_interface/templates/learner_interface/course_topic.html
   - freedom_ls/learner_interface/templates/learner_interface/_course_base.html
+  - freedom_ls/learner_interface/templates/learner_interface/partials/locked_item_notice.html
   - freedom_ls/learner_interface/templates/learner_interface/partials/course_toc_header.html
   - freedom_ls/learner_interface/templates/learner_interface/partials/course_minimal_toc.html
   - freedom_ls/learner_interface/templates/learner_interface/partials/player_breadcrumbs.html
@@ -35,12 +37,13 @@ source_files:
   - freedom_ls/base/templates/partials/page_title.html
   - freedom_ls/base/templates/_base.html
   - freedom_ls/base/templates/_base_interface.html
-captured: 616dd262a
+captured: 7d03c570c
 ---
 
 # How to continue a course
 
-Pick up a course where you left off and work through its topics in order.
+Pick up a course at the item you have reached and work through its items in order. The item you
+have reached is the first one you haven't finished, even if you last looked at an earlier one.
 
 ## Who this is for
 
@@ -50,11 +53,13 @@ Learner
 
 1. Open your course at its course page (see [How to open a course](open-a-course.md)).
 
-2. On the course page, read the topic, then select **Next**.
+2. On the course page, read the topic, then select **Next**. **Next** marks the topic as finished
+   and opens the item after it. The bar at the top of the page shows your organisation's name and
+   logo.
 
    ![The topic Welcome in Functionality Demo - Course Parts, with the Course outline on the left and the Next button outlined below the text.](../images/learner-continue-a-course-02.png)
 
-   *As Learner: the course opens at the topic you reached last. Next sits below the topic text.*
+   *As Learner: the course opens at Welcome, the first item you haven't finished. Next sits below the topic text.*
 
 3. In the **Course outline**, items you can't open yet are locked. A locked item's title is grey
    and isn't a link. Items unlock in order: each one opens when you finish the item before it.
@@ -63,14 +68,13 @@ Learner
 
    *As Learner: only Welcome is open in a course you have just started.*
 
-4. If you open a locked item another way, such as from a saved link, you land on the course's
-   details page instead. No message tells you why. To go back to the item you have reached,
-   select the course card on your **Dashboard** page. The **Continue** button on the details page
-   opens the course at its first item.
+4. If you open a locked item another way, such as from a saved link, the course opens at the
+   item you have reached instead. A callout at the top names the locked item and the item you
+   are on.
 
-   ![The details page of Functionality Demo - Course Parts, reached by opening the address of the locked item What to Expect.](../images/learner-continue-a-course-04.png)
+   ![The topic Welcome in Functionality Demo - Course Parts, with a callout at the top: What to Expect is locked. Finish the items before it first. You're on Welcome.](../images/learner-continue-a-course-04.png)
 
-   *As Learner: the details page opens with no message.*
+   *As Learner: opening the address of What to Expect brings you to Welcome, with a callout that says why.*
 
 5. Check your progress in the **Course outline**. A completed item turns green. To reread one,
    select its title.
@@ -105,16 +109,16 @@ Learner
 
 8. When you want to stop, select the logo at the top left to return to the **Dashboard** page.
 
-   ![The course card for Functionality Demo - Course Parts, marked In progress at 57%, with the deadline for Knowledge Check.](../images/learner-continue-a-course-08.png)
+   ![The course card for Functionality Demo - Course Parts, marked In progress at 57%, with Next up: Knowledge Check and its deadline.](../images/learner-continue-a-course-08.png)
 
-   *As Learner: the course card shows In progress, your percentage and your next deadline.*
+   *As Learner: the course card shows In progress, the item you have reached, your percentage and your next deadline.*
 
 ## Result
 
 The items you finished are marked as completed in the **Course outline**, and the next item is
 open. A failed quiz keeps the items after it locked until you pass it. Your course card on the
 **Dashboard** page shows **In progress** and your percentage. Select the course card again at any
-time to return to the item you reached.
+time to return to the item you have reached, even after rereading an earlier item.
 
 ## Related pages
 

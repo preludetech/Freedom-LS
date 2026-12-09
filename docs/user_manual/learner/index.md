@@ -4,9 +4,9 @@ Pages for people taking courses: finding their courses, working through content,
 
 - [How to create an account](create-an-account.md): Sign up with your email address and a password, confirm your email, and reach your dashboard.
 - [How to reset a password](reset-a-password.md): Choose a new password when you have forgotten yours, through a link sent to your email address.
-- [How to open a course](open-a-course.md): Open a course you are registered on from your dashboard, at the place you left off.
+- [How to open a course](open-a-course.md): Open a course you are registered on from your dashboard, at the item you have reached.
 - [How to read a course's details page](read-a-course-details-page.md): Find out what a course covers, how long it takes and what it contains, and read its reference material.
-- [How to continue a course](continue-a-course.md): Pick up a course where you left off and work through its topics in order.
+- [How to continue a course](continue-a-course.md): Pick up a course at the item you have reached and work through its items in order.
 - [How to meet a minimum learning time](meet-a-minimum-learning-time.md): Work through a page or course that asks for a minimum amount of learning time, and know when Next or a quiz will open.
 - [How to take a shuffled quiz](take-a-shuffled-quiz.md): Take a quiz whose pages, questions and answer options come in an order of their own for each attempt.
 - [How to take a quiz with a question pool](take-a-quiz-with-a-question-pool.md): Take a quiz that picks its questions from a larger set, so each attempt can ask different questions.

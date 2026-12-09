@@ -16,7 +16,7 @@ source_files:
   - freedom_ls/learner_progress/admin.py
   - docs/product/admin-interface.md
   - docs/product/learner-experience.md
-captured: 04da35a71
+captured: 7d03c570c
 ---
 
 # How to set a deadline policy
@@ -94,7 +94,8 @@ empty, at every level takes the value in the last column of the table above.
 
 2. Under **Deadlines**, select the list for the level you want. This example selects **Course
    deadline configs**. **Deadlines** lists a deadline config for each level, with the read-only
-   **Course pauses** and **Deadline extensions**.
+   **Course pauses** and **Deadline extensions**. The plus sign at the end of a row skips the list
+   and opens the add form.
 
    ![The Deadlines group on Site administration. The Course deadline configs row is outlined.](../images/admin-set-a-deadline-policy-02.png)
 
@@ -107,11 +108,11 @@ empty, at every level takes the value in the last column of the table above.
 
    *As Administrator: a course with no config inherits from the site.*
 
-4. Choose the value for each setting, choose the **Course** at the bottom of the form, then select
-   **Save**. This example chooses **On** for **Close items**, a **Grace window** of `3 00:00:00`
-   and the course **Functionality Demo - Course Parts**. It leaves the rest at **Inherit**.
+4. Choose the **Course** at the top of the form, then the value for each setting below it, then
+   select **Save**. This example chooses the course **Functionality Demo - Course Parts**, **On**
+   for **Close items** and a **Grace window** of `3 00:00:00`. It leaves the rest at **Inherit**.
 
-   ![The add form. Close items is On, Grace window is 3 00:00:00, Course is Functionality Demo - Course Parts. Save is outlined.](../images/admin-set-a-deadline-policy-04.png)
+   ![The add form. Course is Functionality Demo - Course Parts, Close items is On, Grace window is 3 00:00:00. Save is outlined.](../images/admin-set-a-deadline-policy-04.png)
 
    *As Administrator: each setting carries its own help text.*
 
@@ -130,7 +131,7 @@ empty, at every level takes the value in the last column of the table above.
 
 7. Search for the learner's email, then select their record for the course.
 
-   ![Course progress records searched for qa_deadline_fresh. The row for Functionality Demo - Course Parts is outlined.](../images/admin-set-a-deadline-policy-07.png)
+   ![Course progress records searched for thandiwe.nkosi@example.com. The row for Functionality Demo - Course Parts is outlined.](../images/admin-set-a-deadline-policy-07.png)
 
    *As Administrator: each of the learner's courses has its own record.*
 

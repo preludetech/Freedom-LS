@@ -8,11 +8,12 @@ url_paths:
   - /courses/<slug>/reference/<part>/<item>/
 source_files:
   - freedom_ls/learner_interface/views.py
+  - freedom_ls/learner_interface/utils.py
   - freedom_ls/learner_interface/urls.py
   - freedom_ls/learner_interface/templates/learner_interface/course_detail.html
   - freedom_ls/learner_interface/templates/learner_interface/partials/course_card.html
   - docs/product/learner-experience.md
-captured: 24cd894db
+captured: 7d03c570c
 ---
 
 # How to read a course's details page
@@ -30,9 +31,10 @@ is registered on the course can open its topics, quizzes and reference material 
 
 1. On your **Dashboard**, find the course's card and select **Details**. Every course card has a
    **Details** link, on any section of the dashboard and on the all courses list. Selecting the
-   card itself opens the course instead.
+   card itself opens the course instead. The bar at the top of every page shows your organisation's
+   name and logo.
 
-   ![The In progress section of the Dashboard. The Details link on the Standard Markdown - Demo Finance card is outlined.](../images/learner-read-a-course-details-page-01.png)
+   ![The Dashboard with the In progress section. The Details link on the Standard Markdown - Demo Finance card is outlined.](../images/learner-read-a-course-details-page-01.png)
 
    *As Learner: this example opens the details of Standard Markdown - Demo Finance.*
 
@@ -44,6 +46,11 @@ is registered on the course can open its topics, quizzes and reference material 
    - **What you'll learn**: what you will be able to do by the end.
    - **Course content**: every part and item in the course, in order.
    - A box with the button that starts or continues the course, and what the course includes.
+
+   On a course you are registered on, the button reads **Start course** until you begin. After
+   that it reads **Continue** and opens the item you have reached: the first one you haven't
+   finished (see [How to continue a course](continue-a-course.md)). Once you finish the course, it
+   reads **Review course** and opens the first item.
 
    **Back**, at the top left, returns you to the page you came from.
 
