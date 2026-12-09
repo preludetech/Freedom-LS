@@ -369,3 +369,36 @@ class TestContributedExtras:
         assert SUMMARIES_FIELD not in admin_instance.get_fields(
             request=None, obj=organisation
         )
+
+
+@pytest.mark.django_db
+class TestObjectPermissionsPage:
+    def test_a_superuser_gets_the_user_permission_form(self, staff_client):
+        organisation = OrganisationFactory()
+
+        response = staff_client.get(
+            reverse(
+                "admin:freedom_ls_organisations_organisation_permissions",
+                args=[organisation.pk],
+            )
+        )
+
+        assert response.status_code == 200
+        assert "user_form" in response.context
+
+    def test_staff_without_change_permission_is_redirected_to_the_admin_index(
+        self, mock_site_context
+    ):
+        organisation = OrganisationFactory()
+        client = Client()
+        client.force_login(UserFactory(staff=True))
+
+        response = client.get(
+            reverse(
+                "admin:freedom_ls_organisations_organisation_permissions",
+                args=[organisation.pk],
+            )
+        )
+
+        assert response.status_code == 302
+        assert response.url == reverse("admin:index")
