@@ -106,14 +106,20 @@ action a project adds through `AUDIT_LOG_EXTRA_ACTIONS` lands under "Other".
 | `staff_member.added` | Staff member added | Staff and roles | staff member | its user | |
 | `staff_member.deactivated` | Staff member deactivated | Staff and roles | staff member | its user | |
 | `staff_member.reactivated` | Staff member reactivated | Staff and roles | staff member | its user | |
-| `application.approved` | Application approved | Applications | application | the course | `from`, `to` |
-| `application.rejected` | Application rejected | Applications | application | the course | `from`, `to` |
+| `application.approved` | Application approved | Applications | application | the course, the applicant `User` | `from`, `to` |
+| `application.rejected` | Application rejected | Applications | application | the course, the applicant `User` | `from`, `to` |
 | `bulk_action.completed` | Bulk action completed | Other | organisation | | `counts`, `rows`, `truncated`, `bulk_action` |
 | `import.committed` | Import committed | Other | organisation | | `counts`, `rows`, `truncated` |
+| `conversation.viewed` | Conversation viewed | Other | the conversation | the learner | |
 | `question.viewed` | Question detail viewed | Other | per surface: the course (`preview`), the cohort (`cohort_report`), the quiz attempt (`attempt_review`) | the learner (`attempt_review` only) | `surface` (`preview`, `cohort_report`, `attempt_review`), `forms` (`id` and `title` of each quiz; one for `preview` and `attempt_review`, every quiz with a question shown for `cohort_report`), `page` (`id`, `number`; `preview` only) |
 | `mark.moderated` | Quiz mark moderated | Other | the quiz sitting | the learner | `question_id`, `question_number`, `question_label`, `form_title`, `attempt_number`, `system_mark`, `old_mark`, `new_mark`, `old_score`, `new_score`, `max_score`; the entry's reason is the moderator's reason |
 | `audit_log.exported` | Audit log exported | Other | organisation | | `scope` (`organisation`, `learner`, `cohort`), `scope_label`, `count`, `filters` |
 | `user.deleted` | User force deleted | Other | user | the user's learners | `counts`, `unlinked`, `organisations`; the entry has no organisation |
+
+The Target of an entry whose target is not a person names the person subjects too: the target's
+label, "for", then each person subject (a `Learner` or `User`) under their current name, or "a deleted
+learner" / "a deleted person" once they are gone. A person target shows alone. The History tab and
+the CSV export read the same text (`educator_interface/panels/audit_log/targets.py`).
 
 `bulk_action.completed` and `import.committed` are the summary actions; `record_run_summary`
 accepts nothing else. `role.deactivated`
