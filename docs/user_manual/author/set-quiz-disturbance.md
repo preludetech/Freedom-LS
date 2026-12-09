@@ -16,7 +16,7 @@ source_files:
   - freedom_ls/educator_interface/templates/educator_interface/panels/quiz_attempt_paper_region.html
   - docs/product/content-editing-workflow.md
   - docs/product/learner-experience.md
-captured: 03ce0df93
+captured: fa9bd93cb
 ---
 
 # How to end a quiz attempt when the learner leaves
@@ -87,7 +87,7 @@ Use `disturbance` instead. Setting `disturbance: none` beside it does not turn i
 ## What the setting leaves alone
 
 - Answers not yet saved on the page the learner is on are lost, whichever value you choose. An
-  answer is saved when the learner moves to the next page.
+  answer is saved when the learner moves to the next page or leaves with **Leave and save**.
 - A time limit on the quiz keeps running while the learner is away, and ends the attempt when it
   runs out.
 - The rule does not apply while the course is paused for the learner.

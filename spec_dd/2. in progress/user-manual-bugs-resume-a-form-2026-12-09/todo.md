@@ -23,7 +23,25 @@ Checklist for taking this spec from idea to merged PR. Commands tick their own i
 ## 4. Documentation and pull request
 
 - [ ] (cmd) Run `/sdd:document` to run the project's documentation hooks
+- [x] Refresh the manual flow resume-a-form (affected by freedom_ls/learner_interface/templates/learner_interface/course_form_page.html)
+- [x] Refresh the manual flow quiz-time-limit (affected by freedom_ls/learner_interface/templates/learner_interface/course_form_page.html)
+- [x] Refresh the manual flow quiz-disturbance (affected by freedom_ls/learner_interface/templates/learner_interface/course_form_page.html)
 - [ ] (cmd) Run `/sdd:make_pr_quickly` to open the pull request
+- [ ] (user) Decide whether create-an-account needs /user-docs:document_flow (shares config/settings_base.py)
+- [ ] (user) Decide whether reset-a-password needs /user-docs:document_flow (shares config/settings_base.py)
+- [ ] (user) Decide whether open-a-course needs /user-docs:document_flow (shares freedom_ls/learner_interface/views.py)
+- [ ] (user) Decide whether continue-a-course needs /user-docs:document_flow (shares freedom_ls/learner_interface/views.py)
+- [ ] (user) Decide whether read-a-course-details-page needs /user-docs:document_flow (shares freedom_ls/learner_interface/views.py)
+- [ ] (user) Decide whether add-media-to-a-topic needs /user-docs:document_flow (shares config/settings_base.py)
+- [ ] (user) Decide whether restart-a-learners-course needs /user-docs:document_flow (shares freedom_ls/learner_interface/views.py)
+- [ ] (user) Decide whether shuffle-a-quiz needs /user-docs:document_flow (shares freedom_ls/learner_interface/templates/learner_interface/course_form_page.html)
+- [ ] (user) Decide whether draw-quiz-questions needs /user-docs:document_flow (shares freedom_ls/learner_interface/templates/learner_interface/course_form_page.html)
+- [ ] (user) Decide whether quiz-declaration needs /user-docs:document_flow (shares freedom_ls/learner_interface/templates/learner_interface/course_form_page.html)
+- [ ] (user) Decide whether quiz-attempt-limits needs /user-docs:document_flow (shares freedom_ls/learner_interface/templates/learner_interface/course_form_page.html)
+- [ ] (user) Decide whether inactivity-auto-exit needs /user-docs:document_flow (shares freedom_ls/learner_interface/static/learner_interface/js/alpine-components.js)
+- [ ] (user) Decide whether minimum-learning-time needs /user-docs:document_flow (shares freedom_ls/learner_interface/views.py)
+- [ ] (user) Decide whether quiz-pass-mark needs /user-docs:document_flow (shares freedom_ls/learner_interface/views.py)
+- [ ] (user) Decide whether quiz-show-incorrect needs /user-docs:document_flow (shares freedom_ls/learner_interface/views.py)
 
 ## 5. Cleanup
 

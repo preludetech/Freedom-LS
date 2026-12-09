@@ -25,7 +25,7 @@ source_files:
   - freedom_ls/form_engine/templates/form_engine/partials/page_children.html
   - freedom_ls/form_engine/templates/form_engine/question.html
   - freedom_ls/form_engine/models.py
-captured: d9bd6cf41
+captured: fa9bd93cb
 ---
 
 # How to take a timed quiz
@@ -55,7 +55,13 @@ The course author decides whether a quiz has a time limit, and how long it is.
 - You can't ask for more time.
 
 Answers count once they are saved. Selecting **Next** saves the page. An answer you have chosen
-on the open page is saved when time runs out, but not if you leave the quiz first.
+on the open page is saved when time runs out.
+
+To step away, select the close button at the top left, then **Leave and save** in the **Leave
+the test?** window. This saves the open page too, and the clock keeps running while you are away.
+**Continue Form** on the quiz page takes you back (see [How to resume a form](resume-a-form.md)).
+Answers on the open page are lost if you sign out, or are taken off the quiz because there was no
+activity.
 
 ## Steps
 

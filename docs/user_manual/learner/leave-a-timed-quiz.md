@@ -21,7 +21,7 @@ source_files:
   - freedom_ls/learner_interface/templates/learner_interface/partials/disturbance_note.html
   - freedom_ls/base/templates/partials/header_bar_user_menu.html
   - freedom_ls/base/templatetags/time_tags.py
-captured: 03ce0df93
+captured: fa9bd93cb
 ---
 
 # How to leave a timed quiz
@@ -54,8 +54,8 @@ The notice says which of two things then happens:
 | **...your attempt ends and is marked with the answers you have saved** | Your saved answers are marked. Questions you had not answered score nothing. You can still pass |
 | **...your attempt ends and is failed with a score of 0** | Your attempt fails, whatever you had answered |
 
-Either way, the attempt counts as one of your attempts. Answers on the page you are on are lost,
-because they are saved only when you move to the next page.
+Either way, the attempt counts as one of your attempts. **Next** and **Leave and save** save the
+page you are on. If you sign out or are taken off the quiz, answers on that page are lost.
 
 The attempt ends even if you never come back. A quiz without the notice keeps your attempt open
 when you leave.
@@ -70,15 +70,16 @@ when you leave.
 
    *As Learner: the line under the title says how often the page needs activity.*
 
-3. Answer the questions on the page, then select **Next**. Your answers on this page are saved.
+3. Answer the questions on the page. You do not need to select **Next** before you leave:
+   **Leave and save** saves this page too.
 
-   ![The first page of the Auto-mark quiz with Yes chosen. The Next button is outlined.](../images/learner-leave-a-timed-quiz-03.png)
+   ![The first page of the Auto-mark quiz. The answer Yes is chosen and outlined.](../images/learner-leave-a-timed-quiz-03.png)
 
    *As Learner: the counter at the top right shows 1 of 2 answered.*
 
 4. To step away, select the close button at the top left. In the **Leave the test?** window,
-   read when you need to be back, then select **Leave and save**. **Keep going** takes you back
-   to the question.
+   read when you need to be back, then select **Leave and save**. Your answers on the page are
+   saved, and you return to the quiz's start page. **Keep going** takes you back to the question.
 
    ![The Leave the test? window: Come back within 2 minutes 30 seconds, or your attempt ends and is marked with the answers you have saved. Leave and save is outlined.](../images/learner-leave-a-timed-quiz-04.png)
 

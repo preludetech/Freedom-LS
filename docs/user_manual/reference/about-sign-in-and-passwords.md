@@ -12,7 +12,7 @@ source_files:
   - freedom_ls/accounts/templates/account/email/unknown_account_message.txt
   - freedom_ls/base/templates/account/signup.html
   - freedom_ls/base/templates/account/login.html
-captured: 616dd262a
+captured: fa9bd93cb
 ---
 
 # About sign-in and passwords
@@ -47,7 +47,7 @@ has its own message, shown in red above the password field:
 | At least 10 characters | **This password is too short. It must contain at least 10 characters.** |
 | Not a commonly used password | **This password is too common.** |
 | Not only numbers | **This password is entirely numeric.** |
-| Not too like the account's own details, such as the email address | **The password is too similar to the username.** |
+| Not too like the account's own details, such as the email address | **The password is too similar to the email address.** |
 
 The sign-up page shows one message at a time. The **Change Password** page lists all four rules
 under the first field.

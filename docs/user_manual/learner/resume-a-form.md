@@ -6,6 +6,7 @@ url_paths:
   - /courses/<slug>/<id>/
   - /courses/<slug>/<id>/start_form
   - /courses/<slug>/<id>/fill_form/<id>
+  - /courses/<slug>/<id>/save-and-exit
 source_files:
   - freedom_ls/learner_interface/views.py
   - freedom_ls/learner_interface/utils.py
@@ -14,7 +15,7 @@ source_files:
   - freedom_ls/form_engine/page_flow.py
   - freedom_ls/form_engine/paging.py
   - freedom_ls/form_engine/models.py
-captured: 616dd262a
+captured: fa9bd93cb
 ---
 
 # How to resume a form
@@ -27,9 +28,8 @@ Learner.
 
 ## When your answers are saved
 
-Your answers on a page are saved when you select **Next**. Select **Next** before you leave, so
-the page you are on is saved too. **Previous** and leaving the form both take you away without
-saving the page you are on.
+Your answers on a page are saved when you select **Next**, and when you leave with **Leave and
+save**. **Previous** takes you back without saving the page you are on.
 
 A saved form waits for you. You can come back the same day or weeks later, from any device you
 sign in on.
@@ -59,14 +59,14 @@ Some quizzes run differently while you are away:
 
    *As Learner: Next saves this page's answers and opens the next page.*
 
-4. To stop, select **Exit test**, the cross at the top left.
+4. Answer the questions on page 2. To stop, select **Exit test**, the cross at the top left.
 
-   ![Page 2 of 3 with the Exit test cross outlined at the top left. The count reads 3 of 9 answered.](../images/learner-resume-a-form-04.png)
+   ![Page 2 of 3 answered, with the Exit test cross outlined at the top left. The count reads 5 of 9 answered.](../images/learner-resume-a-form-04.png)
 
-   *As Learner: page 2, after the first page was saved.*
+   *As Learner: page 2 answered, but not yet saved with Next.*
 
-5. In **Leave the test?**, select **Leave and save**. You go back to the form's page. **Keep going**
-   returns you to the page you were on.
+5. In **Leave the test?**, select **Leave and save**. The answers on the page you are on are saved,
+   and you go back to the form's page. **Keep going** returns you to the page you were on.
 
    ![The Leave the test? dialog saying Your progress is saved — you can resume later, with Leave and save outlined.](../images/learner-resume-a-form-05.png)
 
@@ -80,17 +80,18 @@ Some quizzes run differently while you are away:
 
    *As Learner: Continue Form takes the place of Start Form.*
 
-8. The form opens at the furthest page you reached. The count shows the answers you saved.
+8. The form opens at the first page with questions still to answer. The count shows the answers
+   you saved.
 
-   ![Page 2 of 3 with 3 of 9 answered outlined at the top right.](../images/learner-resume-a-form-08.png)
+   ![Page 3 of 3 with 5 of 9 answered outlined at the top right.](../images/learner-resume-a-form-08.png)
 
-   *As Learner: the form reopened on page 2, with 3 answers saved.*
+   *As Learner: the form reopened on page 3, with 5 answers saved.*
 
 9. To check an earlier page, select **Previous**. Your saved answers are selected.
 
-   ![Page 1 of 3 with All of the above and Mercury selected.](../images/learner-resume-a-form-09.png)
+   ![Page 2 of 3 with Venus, Mars and Earth selected, the answers outlined.](../images/learner-resume-a-form-09.png)
 
-   *As Learner: page 1 keeps the answers saved before leaving.*
+   *As Learner: page 2 keeps the answers saved when you left.*
 
 ## Result
 
