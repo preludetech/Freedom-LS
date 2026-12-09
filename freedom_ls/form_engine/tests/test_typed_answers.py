@@ -229,6 +229,16 @@ def test_a_decimal_is_rejected_when_the_question_allows_none():
     assert "whole number" in message
 
 
+def test_non_numeric_text_for_a_whole_number_question_is_told_to_enter_a_whole_number() -> (
+    None
+):
+    question = _StubQuestion(type="number", decimal_places=0)
+
+    message = answer_error(question, "banana")
+
+    assert message == 'You entered "banana". Enter a whole number.'
+
+
 def test_a_decimal_is_accepted_when_the_question_allows_decimal_places():
     question = _StubQuestion(type="number", decimal_places=2)
 

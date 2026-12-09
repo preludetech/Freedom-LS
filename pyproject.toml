@@ -268,6 +268,7 @@ dev = [
     "lxml>=6.1.0",
     "cssselect>=1.4.0",
     "pytest-split>=0.11.0",
+    "mutmut==3.10.0",
 ]
 
 
@@ -407,6 +408,7 @@ exclude = [
     "manage\\.py",
     "claude_plugins/(?!fls-content/validate)",
     "spec_dd/",
+    "mutants/",
 ]
 
 [[tool.mypy.overrides]]
@@ -443,3 +445,36 @@ django_settings_module = "config.settings_dev"
 [tool.bandit]
 exclude_dirs = ["tests", "*/tests/*", "*/migrations/*"]
 skips = []
+
+[tool.mutmut]
+# The whole package is copied because a narrower source path breaks the package's own imports
+# under mutants/. only_mutate chooses which modules get mutated.
+source_paths = ["freedom_ls/"]
+# Only form_engine is mutated, so a run without a mutant argument tests only form_engine mutants
+# and skips those that already have a verdict. A mutant argument, even a glob, always re-tests
+# every mutant it names, so incremental re-runs are started without one.
+only_mutate = ["freedom_ls/form_engine/*"]
+# factories.py is test support code, so it is left unmutated.
+do_not_mutate = [
+    "freedom_ls/*/migrations/*",
+    "freedom_ls/*/tests/*",
+    "freedom_ls/conftest.py",
+    "freedom_ls/*/factories.py",
+]
+# The test session reads these from BASE_DIR, which is mutants/ during a run. settings_dev
+# reads the branch from the checkout above mutants/ and gives the run its own test database.
+# pytest-django walks up from the test paths to the first manage.py and puts that directory at
+# the front of sys.path; without a copy in mutants/ it finds the worktree root and the tests
+# import the unmutated freedom_ls.
+also_copy = ["conftest.py", "config/", "pyproject.toml", "manage.py"]
+# Start runs with scripts/mutation_test.sh, which caps mutmut at one child. With 8 children
+# about 400 mutants that one child kills time out instead, and which ones time out changes
+# from run to run.
+# These are added to [tool.pytest.ini_options].addopts, which still applies.
+pytest_add_cli_args = [
+    "-p", "no:randomly",
+    "--ignore=freedom_ls/form_engine/tests/migrations",
+    "--ignore=freedom_ls/form_engine/tests/invariants",
+    "--ignore=freedom_ls/form_engine/tests/playwright",
+]
+pytest_add_cli_args_test_selection = ["freedom_ls/form_engine/tests"]
