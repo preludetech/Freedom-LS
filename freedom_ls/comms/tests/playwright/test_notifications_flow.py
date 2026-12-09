@@ -310,7 +310,8 @@ def test_the_messages_panel_and_the_bell_open_one_at_a_time(
         page.set_viewport_size(viewport)
         page.goto(reverse_url(live_server, "learner_interface:dashboard"))
         messages_button.click()
-        expect(messages_panel).to_be_visible()
+        # Wait for the rows: the content hides while they load.
+        expect(messages_panel.get_by_text("Kai Ngata")).to_be_visible()
         assert_no_horizontal_overflow(page)
         if viewport["width"] == PHONE_WIDTH:
             box = messages_panel.bounding_box()
