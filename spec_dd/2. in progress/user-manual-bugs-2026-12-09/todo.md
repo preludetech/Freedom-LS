@@ -15,11 +15,13 @@ Checklist for taking this spec from idea to merged PR. Commands tick their own i
 
 ## 3. Implementation and QA
 
-- [ ] (cmd) Run `/sdd:implement_plan` to execute the implementation plan
+- [x] (cmd) Run `/sdd:implement_plan` to execute the implementation plan
 - [ ] (cmd) Run `/sdd:do_qa` to execute the QA plan
 - [ ] (cmd) Run `/sdd:qa_fix` to decide and fix what QA left open
 - [x] (cmd) `qa_create_fresh_course_learners` first run: not a failure, a stray traceback. Cause: `_register` used `get_or_create`, whose create runs inside its `except DoesNotExist` block, so the registration's on-commit hooks (webhook task) fired there and Django's task logger attached the live exception: `Traceback ... query.py get_or_create ... LearnerCourseRegistration.DoesNotExist: LearnerCourseRegistration matching query does not exist.` (exit 0). The receivers are correct and untouched. Fix: `_register` does filter().first() then create().
 - [ ] (user) Review the code and the QA report
+- [ ] (user) Decide where the Learning time panel puts a course part row when none of the part's topics has recorded time: it now goes after all topic rows, while the plan wanted its place in course order (needs a course-order list on `LearnerCourseDetail`); then keep it or file the change
+- [ ] (user) Decide whether to add `Bash(uv sync --directory *)` and `Bash(git -C * submodule status*)` to `.claude/settings.json`: the full suite fails 3 tests in `tests/test_update_concrete_projects.py` on main itself (this branch touches none of the files they read); then fix it on main
 
 ## 4. Documentation and pull request
 
