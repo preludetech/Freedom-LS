@@ -7,9 +7,11 @@ from unfold.forms import AdminPasswordChangeForm, UserChangeForm, UserCreationFo
 
 from django.contrib import admin
 from django.contrib.admin.exceptions import NotRegistered
+from django.contrib.auth.admin import UserAdmin as DjangoUserAdmin
 from django.contrib.auth.models import Group
 from django.db.models import Model, QuerySet
 from django.http import HttpRequest
+from django.urls import URLPattern, path
 
 from freedom_ls.site_aware_models.admin import (
     SiteAwareExportModelAdmin,
@@ -134,6 +136,12 @@ class UserAdmin(SiteAwareExportModelAdmin):
     form = UserChangeForm
     add_form = UserCreationForm
     change_password_form = AdminPasswordChangeForm
+    change_user_password_template = None
+
+    # Django's user admin owns the password change view; this admin does not
+    # extend it, so the view and its `<id>/password/` route are wired here. The
+    # change page's password row links to that route.
+    user_change_password = DjangoUserAdmin.user_change_password
 
     list_display = [
         "email",
@@ -199,6 +207,16 @@ class UserAdmin(SiteAwareExportModelAdmin):
         ),
         ("Important dates", {"fields": ("last_login", "last_active")}),
     )
+
+    def get_urls(self) -> list[URLPattern]:
+        return [
+            path(
+                "<id>/password/",
+                self.admin_site.admin_view(self.user_change_password),
+                name=f"{self.opts.app_label}_{self.opts.model_name}_password_change",
+            ),
+            *super().get_urls(),
+        ]
 
     def get_form(self, request, obj=None, **kwargs):
         """Use special form during user creation"""

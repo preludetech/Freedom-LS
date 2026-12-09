@@ -2,9 +2,12 @@
 
 from __future__ import annotations
 
+import secrets
 from datetime import UTC, datetime
+from urllib.parse import urljoin
 
 import pytest
+from lxml import html
 
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import Client
@@ -257,3 +260,51 @@ def test_user_change_form_post_leaves_last_active_unchanged(
 
     user = User._base_manager.get(pk=user.pk)
     assert user.last_active == stamp
+
+
+@pytest.mark.django_db
+def test_user_change_page_links_to_the_password_change_form(staff_client):
+    user = UserFactory()
+    change_url = reverse("admin:freedom_ls_accounts_user_change", args=[user.pk])
+    password_url = reverse(
+        "admin:freedom_ls_accounts_user_password_change", args=[user.pk]
+    )
+
+    response = staff_client.get(change_url)
+
+    (href,) = html.fromstring(response.content).xpath(
+        "//div[contains(concat(' ', normalize-space(@class), ' '), ' field-password ')]"
+        "//a/@href"
+    )
+    assert urljoin(change_url, href) == password_url
+
+
+@pytest.mark.django_db
+def test_user_password_change_form_refuses_mismatched_passwords(staff_client):
+    user = UserFactory()
+    old_hash = user.password
+    new_password = secrets.token_urlsafe(16)
+
+    response = staff_client.post(
+        reverse("admin:freedom_ls_accounts_user_password_change", args=[user.pk]),
+        {"password1": new_password, "password2": new_password + "x"},
+    )
+
+    assert response.status_code == 200
+    assert "password2" in response.context["form"].errors
+    user.refresh_from_db()
+    assert user.password == old_hash
+
+
+@pytest.mark.django_db
+def test_user_password_change_form_saves_matching_passwords(staff_client):
+    user = UserFactory()
+    new_password = secrets.token_urlsafe(16)
+
+    staff_client.post(
+        reverse("admin:freedom_ls_accounts_user_password_change", args=[user.pk]),
+        {"password1": new_password, "password2": new_password},
+    )
+
+    user.refresh_from_db()
+    assert user.check_password(new_password)
