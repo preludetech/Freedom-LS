@@ -114,6 +114,24 @@ class TestInclusiveRangeDateTimeFilter:
 
         assert _visible_pks(response) == [late_on_the_5th.pk]
 
+    def test_a_same_day_range_with_blank_times_lists_only_that_day(
+        self, staff_client, three_days
+    ) -> None:
+        """Both date boxes name one day and both time boxes are submitted empty."""
+        _early_on_the_4th, late_on_the_5th, _on_the_7th = three_days
+
+        response = staff_client.get(
+            reverse(CHANGELIST_URL_NAME),
+            {
+                "complete_time_from_0": "2026-09-05",
+                "complete_time_from_1": "",
+                "complete_time_to_0": "2026-09-05",
+                "complete_time_to_1": "",
+            },
+        )
+
+        assert _visible_pks(response) == [late_on_the_5th.pk]
+
     def test_a_lower_bound_alone_narrows(self, staff_client, three_days) -> None:
         _early_on_the_4th, late_on_the_5th, on_the_7th = three_days
 
