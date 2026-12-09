@@ -17,6 +17,7 @@ from django_cotton.compiler_regex import CottonCompiler
 from pytest_mock import MockerFixture
 
 from django.contrib.auth.models import AnonymousUser
+from django.contrib.contenttypes.models import ContentType
 from django.contrib.sites.models import Site
 from django.http import HttpResponse
 from django.template import Context, Template
@@ -64,6 +65,7 @@ from freedom_ls.learner_management.factories import (
     LearnerCourseRegistrationFactory,
     LearnerFactory,
 )
+from freedom_ls.learner_management.models import Cohort
 from freedom_ls.learner_progress.tests.helpers import course_progress_record
 from freedom_ls.organisations.factories import OrganisationFactory
 from freedom_ls.organisations.models import Organisation
@@ -1901,6 +1903,10 @@ def test_detail_page_query_count_does_not_grow_with_items(
 
     # The policy is resolved for a registered learner; with close_items off, the
     # deadlines themselves are not, since no row could read Closed.
+    # The ContentType cache outlives a test, so fill it first: the count must not
+    # depend on whether an earlier test in this process already did.
+    ContentType.objects.get_for_model(Organisation)
+    ContentType.objects.get_for_model(Cohort)
     with django_assert_max_num_queries(45):
         response = client.get(url)
 
