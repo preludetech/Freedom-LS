@@ -1,9 +1,9 @@
 """The messaging config admin changelist on a phone.
 
-Below the ``lg`` breakpoint unfold turns each changelist row into a card whose
-cells are fixed at 45px with ``overflow: hidden``, so any value that wraps past
-one line is cut off. Whether a cell clips is a layout fact only a real browser
-can settle, so this lives in Playwright rather than the Django client.
+Unfold renders the changelist as a table inside a horizontally scrolling
+wrapper. A value that wraps past one line must not be clipped by its cell.
+Whether a cell clips is a layout fact only a real browser can settle, so this
+lives in Playwright rather than the Django client.
 """
 
 from __future__ import annotations

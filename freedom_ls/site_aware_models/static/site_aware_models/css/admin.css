@@ -11,25 +11,6 @@
     white-space: pre-line;
 }
 
-/* Below lg, unfold renders each changelist row as a card whose cells are fixed at
-   45px with overflow hidden, so a value that wraps past one line is cut off. */
-@media (max-width: 1023.98px) {
-    #result_list td,
-    #result_list th {
-        height: auto;
-        overflow-wrap: anywhere;
-    }
-
-    /* unfold 0.112 renders no ::before label on card cells, so this rule currently
-       matches nothing. It keeps any label a cell does get, such as "Learner", from
-       inheriting the anywhere wrapping above, which collapses min-content width to
-       one character and splits the label mid-word. Labels break only between words. */
-    #result_list td::before,
-    #result_list th::before {
-        overflow-wrap: normal;
-    }
-}
-
 /* A fieldset's default min-width is its content's min-content width, so a long
    checkbox label inside it stretches the form past the viewport instead of
    wrapping. */
