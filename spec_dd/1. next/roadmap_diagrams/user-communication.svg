@@ -10,23 +10,19 @@
 <rect x="354.0" y="65.5" width="250" height="35" rx="6" fill="#f3f4f6" stroke="#9ca3af" stroke-width="1.5"/>
 <path d="M362.0,65.5 H360.0 A6,6 0 0 0 354.0,71.5 V94.5 A6,6 0 0 0 360.0,100.5 H362.0 Z" fill="#facc15"/>
 <text x="370.0" y="87.5" fill="#111827">user-communication-8-realtime</text>
-<rect x="24.0" y="144.0" width="250" height="50" rx="6" fill="#dbeafe" stroke="#2563eb" stroke-width="1.5"/>
-<path d="M32.0,144.0 H30.0 A6,6 0 0 0 24.0,150.0 V188.0 A6,6 0 0 0 30.0,194.0 H32.0 Z" fill="#450a0a"/>
-<text x="40.0" y="166.0" fill="#111827">user-manual-bugs-message-a-</text>
-<text x="40.0" y="181.0" fill="#111827">learner</text>
-<rect x="354.0" y="144.0" width="250" height="50" rx="6" fill="#dcfce7" stroke="#16a34a" stroke-width="1.5"/>
-<path d="M362.0,144.0 H360.0 A6,6 0 0 0 354.0,150.0 V188.0 A6,6 0 0 0 360.0,194.0 H362.0 Z" fill="#facc15"/>
-<text x="370.0" y="166.0" fill="#111827">user-communication-2-</text>
-<text x="370.0" y="181.0" fill="#111827">notification-email</text>
+<rect x="24.0" y="144.0" width="250" height="50" rx="6" fill="#dcfce7" stroke="#16a34a" stroke-width="1.5"/>
+<path d="M32.0,144.0 H30.0 A6,6 0 0 0 24.0,150.0 V188.0 A6,6 0 0 0 30.0,194.0 H32.0 Z" fill="#facc15"/>
+<text x="40.0" y="166.0" fill="#111827">user-communication-2-</text>
+<text x="40.0" y="181.0" fill="#111827">notification-email</text>
+<rect x="354.0" y="144.0" width="250" height="35" rx="6" fill="#dcfce7" stroke="#16a34a" stroke-width="1.5"/>
+<path d="M362.0,144.0 H360.0 A6,6 0 0 0 354.0,150.0 V173.0 A6,6 0 0 0 360.0,179.0 H362.0 Z" fill="#facc15"/>
+<text x="370.0" y="166.0" fill="#111827">messaging-inbox-polish</text>
 <rect x="684.0" y="144.0" width="250" height="35" rx="6" fill="#dcfce7" stroke="#16a34a" stroke-width="1.5"/>
 <path d="M692.0,144.0 H690.0 A6,6 0 0 0 684.0,150.0 V173.0 A6,6 0 0 0 690.0,179.0 H692.0 Z" fill="#facc15"/>
-<text x="700.0" y="166.0" fill="#111827">messaging-inbox-polish</text>
+<text x="700.0" y="166.0" fill="#111827">messaging-drafts</text>
 <rect x="24.0" y="212.0" width="250" height="35" rx="6" fill="#dcfce7" stroke="#16a34a" stroke-width="1.5"/>
 <path d="M32.0,212.0 H30.0 A6,6 0 0 0 24.0,218.0 V241.0 A6,6 0 0 0 30.0,247.0 H32.0 Z" fill="#facc15"/>
-<text x="40.0" y="234.0" fill="#111827">messaging-drafts</text>
-<rect x="354.0" y="212.0" width="250" height="35" rx="6" fill="#dcfce7" stroke="#16a34a" stroke-width="1.5"/>
-<path d="M362.0,212.0 H360.0 A6,6 0 0 0 354.0,218.0 V241.0 A6,6 0 0 0 360.0,247.0 H362.0 Z" fill="#facc15"/>
-<text x="370.0" y="234.0" fill="#111827">user-communication-help-desk</text>
+<text x="40.0" y="234.0" fill="#111827">user-communication-help-desk</text>
 <rect x="24.0" y="271" width="16" height="12" rx="3" fill="#dbeafe" stroke="#2563eb" stroke-width="1.5"/>
 <text x="46.0" y="281" fill="#374151">in progress</text>
 <rect x="154.3" y="271" width="16" height="12" rx="3" fill="#dcfce7" stroke="#16a34a" stroke-width="1.5"/>

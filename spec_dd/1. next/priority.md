@@ -12,7 +12,6 @@ in.
 - `user-manual-bugs-resume-a-form-2026-12-09`
 - `deactivated-learner-self-registration`
 - `user-manual-bugs-2026-12-09`
-- `user-manual-bugs-message-a-learner`
 - `user-manual-bugs-read-the-audit-log-and-history-2026-12-09`
 - `panel-framework-dialogs-without-javascript`
 - `user-manual-bugs-render-2026-12-08-upstream`

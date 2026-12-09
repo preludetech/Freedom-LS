@@ -13,7 +13,6 @@ Priority: 🐞 Bug · 🔴 Urgent · 🟠 High · 🟡 Medium · 🟢 Low · ⚪
 
 - 🐞 Bug · `user-manual-bugs-resume-a-form-2026-12-09` (Learner interface features)
 - 🐞 Bug · `user-manual-bugs-2026-12-09` (Learner interface features)
-- 🐞 Bug · `user-manual-bugs-message-a-learner` (User communication)
 - 🐞 Bug · `user-manual-bugs-read-the-audit-log-and-history-2026-12-09` (Educator interface)
 - 🐞 Bug · `user-manual-bugs-render-2026-12-08-upstream` (Tooling and operations)
 - ⚪ Priority not set · `mutation-testing` (Tooling and operations)
@@ -70,7 +69,6 @@ Priority: 🐞 Bug · 🔴 Urgent · 🟠 High · 🟡 Medium · 🟢 Low · ⚪
 - ⚪ Priority not set · `learner-interface-features-5-protected-video` (Learner interface features)
 - ⚪ Priority not set · `learner-interface-features-6-revision-dashboard` (Learner interface features)
 - ⚪ Priority not set · `learner-quiz-ux` (Learner interface features)
-- ⚪ Priority not set · `revision-on-off` (Learner interface features)
 - ⚪ Priority not set · `demo-cohorts-seed-command` (Tooling and operations)
 - ⚪ Priority not set · `qa-delete-all-courses-command` (Tooling and operations)
 - ⚪ Priority not set · `panel-framework-shell-adoption` (Panel framework)
@@ -106,7 +104,6 @@ Test out of sections, revise with spaced repetition and flashcards, and watch ac
 - `learner-interface-features-5-protected-video` — **ready** — Course content embeds video that only learners with access to the course can play; shared links stop working.
 - `learner-interface-features-6-revision-dashboard` — **ready** — Learners open a revision dashboard: per-course cards with due counts, weak and strong sections, and section sessions.
 - `learner-quiz-ux` — **ready** — Learners see standard callouts, key-value facts on quiz start pages and clearer messages across quiz and learner pages.
-- `revision-on-off` — **ready** — Authors switch revision on per course, off by default; sectionless questions join revision; wrong answers show explanations and section links.
 - `educator-revision-analytics` — **ready** — Educators see the revision questions learners miss most, per-option answer counts and each learner's weak sections.
 
 ![Learner interface features](roadmap_diagrams/learner-interface-features.svg)
@@ -156,42 +153,6 @@ Org admins manage learners, cohorts, registrations and staff. Parent: `educator-
 - Collision shares code: both change the learner quick view and learner page.
 - Designs needed before `/sdd:spec_from_idea`: every columns, staff and message spec names its screens under Resources.
 - References: the mockups in `educator-interface-full-polish/Educator LMS Interface Design/` (layout only, not scope), and `brand-guidelines` and `fls-dev:panel-framework`.
-
-## User communication
-
-Priority: 🐞 Bug
-
-Notifications and direct messaging between learners and educators. Parent: `user-communication`.
-
-### In progress
-
-- `user-manual-bugs-message-a-learner` — **in progress** — The header's Messages panel opens on top of an open learner quick view.
-
-### Ready to start
-
-- `user-communication-2-notification-email` — **ready** — Email delivery. Per-category immediate, daily, weekly or off preferences, quiet hours, unsubscribe, and a digest sweep in housekeeping.
-- `user-communication-6-moderation` — **ready** — Users report messages or block users. Site admins work a report queue and hide messages. Nothing is hard deleted.
-- `messaging-inbox-polish` — **ready** — Recipient search by email and cohort, one New message flow, staff and cohort chips, full educator conversation history.
-- `messaging-drafts` — **ready** — Unsent messages are saved as drafts, marked in the conversation list and refilled into the message box. Collides with `messaging-inbox-polish`.
-- `user-communication-help-desk` — **ready** — Learners ask for help on specific content from the course player, into a shared queue educators pick up.
-
-### Blocked
-
-- `user-communication-8-realtime` — **blocked** by `user-communication-6-moderation` — Optional Django Channels push for the unread badge and open threads. Off by default, with polling as the fallback.
-
-![User communication](roadmap_diagrams/user-communication.svg)
-
-**Notes**
-- `user-communication-2-notification-email` and `user-communication-6-moderation` run in parallel. UI specs build to the design registered in `user-communication/design.md`.
-- Email contract: a backend re-reads the notification when it sends and skips it if read. Updating a notification queues nothing. Messages raise no notification, so message email needs its own trigger.
-- Decided: polling is the transport. Messaging permissions are layered and closed by default, through a swappable policy class. Moderation is report, hide and block.
-- `user-communication-help-desk` needs its own queue model, because a `Conversation` is between exactly two users.
-- Assumed: configuration is edited in the Django admin. Conversations are one-to-one with no read receipts. Background work passes `site_id` explicitly.
-- Open questions:
-  - where the report queue lives (`user-communication-6-moderation`);
-  - what a digest holds and where a user's timezone comes from (`user-communication-2-notification-email`).
-- Collision shares code: both change the composer and conversation list templates.
-- Out of scope: announcements, forums, group conversations, SMS and push, reply-by-email.
 
 ## Panel framework
 
@@ -411,6 +372,38 @@ Form engine features and the course application flow.
 - `form-engine-branch-logic-2-and-conditions` — **ready** — Show a page, question or content block only when several conditions all hold.
 
 ![Forms and applications](roadmap_diagrams/forms-and-applications.svg)
+
+## User communication
+
+Priority: 🟡 Medium
+
+Notifications and direct messaging between learners and educators. Parent: `user-communication`.
+
+### Ready to start
+
+- `user-communication-2-notification-email` — **ready** — Email delivery. Per-category immediate, daily, weekly or off preferences, quiet hours, unsubscribe, and a digest sweep in housekeeping.
+- `user-communication-6-moderation` — **ready** — Users report messages or block users. Site admins work a report queue and hide messages. Nothing is hard deleted.
+- `messaging-inbox-polish` — **ready** — Recipient search by email and cohort, one New message flow, staff and cohort chips, full educator conversation history.
+- `messaging-drafts` — **ready** — Unsent messages are saved as drafts, marked in the conversation list and refilled into the message box. Collides with `messaging-inbox-polish`.
+- `user-communication-help-desk` — **ready** — Learners ask for help on specific content from the course player, into a shared queue educators pick up.
+
+### Blocked
+
+- `user-communication-8-realtime` — **blocked** by `user-communication-6-moderation` — Optional Django Channels push for the unread badge and open threads. Off by default, with polling as the fallback.
+
+![User communication](roadmap_diagrams/user-communication.svg)
+
+**Notes**
+- `user-communication-2-notification-email` and `user-communication-6-moderation` run in parallel. UI specs build to the design registered in `user-communication/design.md`.
+- Email contract: a backend re-reads the notification when it sends and skips it if read. Updating a notification queues nothing. Messages raise no notification, so message email needs its own trigger.
+- Decided: polling is the transport. Messaging permissions are layered and closed by default, through a swappable policy class. Moderation is report, hide and block.
+- `user-communication-help-desk` needs its own queue model, because a `Conversation` is between exactly two users.
+- Assumed: configuration is edited in the Django admin. Conversations are one-to-one with no read receipts. Background work passes `site_id` explicitly.
+- Open questions:
+  - where the report queue lives (`user-communication-6-moderation`);
+  - what a digest holds and where a user's timezone comes from (`user-communication-2-notification-email`).
+- Collision shares code: both change the composer and conversation list templates.
+- Out of scope: announcements, forums, group conversations, SMS and push, reply-by-email.
 
 ## Referral tracking and marketing
 
