@@ -11,7 +11,7 @@ The seed clears every role assignment and StaffMember row the personas
 hold, then grants: edu cohort_admin on Cohort A, edu2 cohort_admin on Cohort B,
 viewer cohort_viewer on Cohort A, south.admin organisation_admin on
 Southside and org.admin organisation_admin on Northside. It also deletes the
-personas' notifications, and resets the DemoDev site / Northside / Southside
+personas' notifications, and resets the seeded site / Northside / Southside
 messaging configuration to the defaults.
 
 Conversations (times relative to the run), written directly by factories:
@@ -34,6 +34,8 @@ read markers are re-aimed at "now" on every run.
 Usage:
     uv run python manage.py qa_create_direct_messaging_scenario
     uv run python manage.py qa_create_direct_messaging_scenario --site-name DemoDev
+
+With no --site-name the site is FORCE_SITE_NAME, else DemoDev.
 """
 
 from __future__ import annotations
@@ -91,6 +93,7 @@ from freedom_ls.qa_helpers.management.commands.qa_create_organisation_scenarios 
     _pin_current_site,
     _site_context,
 )
+from freedom_ls.qa_helpers.seed_defaults import seed_site_name_option
 from freedom_ls.role_based_permissions.models import (
     ObjectRoleAssignment,
     SiteRoleAssignment,
@@ -522,7 +525,7 @@ def _seed(site: Site) -> None:
 
 
 @click.command()
-@click.option("--site-name", default="DemoDev", help="Site to seed (default: DemoDev).")
+@seed_site_name_option()
 def command(site_name: str) -> None:
     """Seed organisations, personas and conversations for direct messaging QA."""
     try:

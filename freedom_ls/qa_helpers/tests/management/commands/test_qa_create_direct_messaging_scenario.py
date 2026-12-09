@@ -11,17 +11,23 @@ from __future__ import annotations
 from datetime import UTC, datetime
 from typing import cast
 
+import djclick as click
 import pytest
 from guardian.models import UserObjectPermission
 from guardian.shortcuts import assign_perm
+
+from django.core.management import call_command
+from django.test import override_settings
 
 from freedom_ls.accounts.factories import UserFactory
 from freedom_ls.accounts.models import User
 from freedom_ls.comms.factories import ConversationFactory
 from freedom_ls.comms.models import Conversation, ConversationParticipant, Message
+from freedom_ls.content_engine.factories import CourseFactory
 from freedom_ls.learner_management.factories import CohortFactory
 from freedom_ls.learner_management.models import StaffMember
 from freedom_ls.qa_helpers.management.commands.qa_create_direct_messaging_scenario import (
+    COURSE_SLUG,
     DELETED_EMAIL,
     _deleted_partner_conversation,
     _prune_conversations,
@@ -29,6 +35,7 @@ from freedom_ls.qa_helpers.management.commands.qa_create_direct_messaging_scenar
 )
 from freedom_ls.role_based_permissions.factories import ObjectRoleAssignmentFactory
 from freedom_ls.role_based_permissions.models import ObjectRoleAssignment
+from freedom_ls.tests.factories import SiteFactory
 
 pytestmark = [pytest.mark.fls_internal, pytest.mark.dev_tooling]
 
@@ -125,3 +132,51 @@ def test_prune_keeps_planned_and_unrelated_conversations(mock_site_context) -> N
     remaining = set(Conversation._base_manager.values_list("pk", flat=True))
     assert remaining == {planned.pk, unrelated.pk}
     assert stray.pk not in remaining
+
+
+def _site_with_course(name: str) -> None:
+    site = SiteFactory(name=name)
+    CourseFactory(slug=COURSE_SLUG, site=site)
+
+
+def _seeded_persona_sites() -> list[str]:
+    return [
+        user.site.name
+        for user in User._base_manager.filter(email="edu@qa.test").select_related(
+            "site"
+        )
+    ]
+
+
+@pytest.mark.django_db
+def test_forced_site_is_seeded_when_no_site_name_is_given(mock_site_context) -> None:
+    _site_with_course("Pinned")
+    with override_settings(FORCE_SITE_NAME="Pinned"):
+        call_command("qa_create_direct_messaging_scenario")
+    assert _seeded_persona_sites() == ["Pinned"]
+
+
+@pytest.mark.django_db
+def test_demodev_is_seeded_when_no_site_is_forced(mock_site_context) -> None:
+    _site_with_course("DemoDev")
+    with override_settings(FORCE_SITE_NAME=None):
+        call_command("qa_create_direct_messaging_scenario")
+    assert _seeded_persona_sites() == ["DemoDev"]
+
+
+@pytest.mark.django_db
+def test_explicit_site_name_wins_over_the_forced_site(mock_site_context) -> None:
+    SiteFactory(name="Pinned")
+    _site_with_course("Chosen")
+    with override_settings(FORCE_SITE_NAME="Pinned"):
+        call_command("qa_create_direct_messaging_scenario", "--site-name", "Chosen")
+    assert _seeded_persona_sites() == ["Chosen"]
+
+
+@pytest.mark.django_db
+def test_forced_site_that_does_not_exist_is_reported(mock_site_context) -> None:
+    with (
+        override_settings(FORCE_SITE_NAME="Missing"),
+        pytest.raises(click.ClickException, match="Site 'Missing' not found"),
+    ):
+        call_command("qa_create_direct_messaging_scenario")
