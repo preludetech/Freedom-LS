@@ -118,7 +118,7 @@ Triage: red lane, UNRESOLVED. This is a product decision. The spec keeps `admin.
 
 | Bug | Title | Status |
 |---|---|---|
-| B1 | Changelist cells split mid-word below lg now that unfold 0.112 renders tables instead of cards | UNRESOLVED (red lane, product decision) |
+| B1 | Changelist cells split mid-word below lg now that unfold 0.112 renders tables instead of cards | **FIXED** (commit: d8e6a1f7c) — Changelist cells split mid-word below lg now that unfold 0.112 renders tables instead of cards — after the fix: ![](screenshots/fixed/page-2026-12-09T18-50-16-816Z.png) ![](screenshots/fixed/page-2026-12-09T18-50-24-307Z.png) ![](screenshots/fixed/page-2026-12-09T18-50-30-961Z.png) |
 
 ## General notes
 
@@ -130,4 +130,4 @@ Triage: red lane, UNRESOLVED. This is a product decision. The spec keeps `admin.
 - The viewport sweeps have no screenshots; their records carry none.
 - Test 8: the topic page console had two warnings, both from the YouTube embed.
 
-status: ok · reason: report rendered, 1 bug documented (B1, unresolved at render time)
+status: ok · reason: report rendered, 1 bug documented (B1 fixed by /sdd:qa_fix; 0 unresolved)

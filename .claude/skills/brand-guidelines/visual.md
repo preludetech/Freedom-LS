@@ -115,7 +115,9 @@ Where you do write utilities, keep to Tailwind's spacing scale and use `rounded-
 
 **A button label fits on one line, down to a 375px phone.** Keep it to a verb and a noun ("Download errors", "Upload a corrected file"). A count or a sentence goes in the heading or text beside the button, not in the label. A label wraps only when no shorter wording names the action.
 
-**A field label breaks only between words.** Where a narrow screen stacks a record as label-and-value rows (a Django admin changelist card, a definition list), a label like "Learner" or "Course" stays whole and wraps only at a space. The value beside it may wrap anywhere, so a long email, hash or URL never widens the page. A rule that lets values break mid-word (`overflow-wrap: anywhere`) must not reach the label, a `::before` label included.
+**A field label breaks only between words.** Where a narrow screen stacks a record as label-and-value rows (a definition list), a label like "Learner" or "Course" stays whole and wraps only at a space. The value beside it may wrap anywhere, so a long email, hash or URL never widens the page. A rule that lets values break mid-word (`overflow-wrap: anywhere`) must not reach the label, a `::before` label included.
+
+**A table cell breaks only between words.** A table too wide for a phone or tablet scrolls sideways inside its own container; it is never squeezed to the screen width. `overflow-wrap: anywhere` stays off table cells, a Django admin changelist (`#result_list`) included, so "Functionality" and an email address stay whole.
 
 **A long list inside a block scrolls in its own region.** When a block can hold more than about ten rows (an import's error rows, say), cap its height (`max-h-96 overflow-y-auto`) so the page around it stays short. Make the region focusable (`tabindex="0"`, `role="region"`, an `aria-label`) and keep the table header sticky.
 
@@ -159,7 +161,8 @@ What QA checks in a screenshot of any FLS page.
   actions with no home of their own.
 - Status badges carry one of the five status tones; a label that is not a status is a chip.
 - Every button label sits on one line at 375px, 768px and 1280px.
-- At 375px no field label in a label-and-value row (admin changelist cards included) is split mid-word: "Learner", never "Learn / er".
+- At 375px no field label in a label-and-value row is split mid-word: "Learner", never "Learn / er".
+- At 375px and 768px no table cell splits a word mid-word; a table wider than the screen scrolls sideways inside its container, and the page itself does not scroll sideways.
 - A block with a long list (more than about ten rows) scrolls inside a capped region; the page does not grow with the list.
 - What succeeded and what failed sit in separate panels, not one card.
 - A page a person cannot use shows a large centred icon with text under it, not a callout.
