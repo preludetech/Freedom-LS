@@ -861,9 +861,9 @@ def test_the_cohort_history_names_the_learner_an_entry_is_about(
 ) -> None:
     """Naming the learner an entry is about costs the `Learner` keys lookup
     (with `select_related("user")`) and the visibility query behind the learner
-    link, on top of the page's own queries. One request before the measured
-    block warms the per-process caches, so the bound counts only per-request
-    queries."""
+    link, on top of the page's own queries; an entry with `User` keys adds one
+    `User` keys lookup. One request before the measured block warms the
+    per-process caches, so the bound counts only per-request queries."""
     organisation = OrganisationFactory()
     cohort = cast(Cohort, CohortFactory(organisation=organisation))
     learner = LearnerFactory(
@@ -877,7 +877,7 @@ def test_the_cohort_history_names_the_learner_an_entry_is_about(
 
     staff_client.get(_cohort_history_url(cohort))
 
-    with django_assert_max_num_queries(29):
+    with django_assert_max_num_queries(22):
         response = staff_client.get(_cohort_history_url(cohort))
 
     text = " ".join(lxml.html.fromstring(response.content).text_content().split())

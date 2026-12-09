@@ -997,7 +997,8 @@ def test_the_audit_log_names_learners_in_one_query_however_many_entries_there_ar
 ):
     """Naming the people entries are about takes two queries: the `Learner`
     keys lookup (with `select_related("user")`) and the visibility query behind
-    the learner links. Entries for several learners share both. One request
+    the learner links. Entries for several learners share both. A page whose
+    entries hold no `User` keys runs no `User` keys query. One request
     before the measured block warms the per-process caches, so the bound counts
     only per-request queries."""
     organisation = OrganisationFactory()
@@ -1005,7 +1006,7 @@ def test_the_audit_log_names_learners_in_one_query_however_many_entries_there_ar
         _give_extra_attempts_to(organisation, f"Quiz {index}")
     staff_client.get(_audit_log_url(organisation))
 
-    with django_assert_max_num_queries(21):
+    with django_assert_max_num_queries(18):
         response = staff_client.get(_audit_log_url(organisation))
 
     assert len(_audit_log_rows(lxml.html.fromstring(response.content))) == 3
@@ -1024,6 +1025,103 @@ def test_the_learner_history_runs_no_query_for_the_people_entries_name(
 
     with django_assert_max_num_queries(27):
         _learner_page(staff_client, learner, "history")
+
+
+def _application_entry(
+    organisation: Organisation, applicant: User, **overrides: object
+) -> AuditLogEntry:
+    """An entry in the shape an application decision is written in: a non-person
+    target, the course key, then the applicant's `User` key."""
+    return cast(
+        AuditLogEntry,
+        AuditLogEntryFactory(
+            target=organisation,
+            organisation=organisation,
+            action="application.approved",
+            target_label="Intro course application 7",
+            subjects=[
+                subject_key(organisation),
+                subject_key(CourseFactory()),
+                subject_key(applicant),
+            ],
+            **overrides,
+        ),
+    )
+
+
+@pytest.mark.django_db
+def test_an_application_entry_names_an_applicant_who_is_a_learner_with_a_link(
+    mock_site_context, logged_in_client
+):
+    organisation = OrganisationFactory()
+    learner = LearnerFactory(organisation=organisation)
+    _application_entry(organisation, learner.user)
+    viewer = organisation_admin_viewer(organisation)
+
+    document = _get_document(logged_in_client(viewer), _audit_log_url(organisation))
+
+    cell = _audit_row_cells(document, "Intro course application 7")["target"]
+    text = " ".join(_visible_text(cell).split())
+    link = _person_link(cell)
+    assert text.startswith("Intro course application 7 for ")
+    assert text.endswith(learner.user.display_name)
+    assert link is not None
+    assert link.get("href") == _interface_url(
+        organisation.slug, f"learners/{learner.pk}"
+    )
+
+
+@pytest.mark.django_db
+def test_an_application_entry_names_an_applicant_with_no_learner_row_unlinked(
+    staff_client: Client,
+):
+    organisation = OrganisationFactory()
+    applicant = UserFactory(first_name="Una", last_name="Linked")
+    _application_entry(organisation, applicant)
+
+    document = _get_document(staff_client, _audit_log_url(organisation))
+
+    cell = _audit_row_cells(document, "Intro course application 7")["target"]
+    text = " ".join(_visible_text(cell).split())
+    assert (text.endswith("Una Linked"), _person_link(cell)) == (True, None)
+
+
+@pytest.mark.django_db
+def test_an_application_entry_for_a_deleted_applicant_reads_a_deleted_person(
+    staff_client: Client,
+):
+    organisation = OrganisationFactory()
+    applicant = UserFactory()
+    _application_entry(organisation, applicant)
+    applicant.delete()
+
+    document = _get_document(staff_client, _audit_log_url(organisation))
+
+    cell = _audit_row_cells(document, "Intro course application 7")["target"]
+    assert (
+        " ".join(_visible_text(cell).split()),
+        _person_link(cell),
+        _avatar_slot(cell),
+    ) == ("Intro course application 7 for a deleted person", None, None)
+
+
+@pytest.mark.django_db
+def test_the_audit_log_names_applicants_in_one_query_however_many_entries_there_are(
+    staff_client: Client, django_assert_max_num_queries
+):
+    """Naming applicants takes one `User` keys lookup for the whole page, shared
+    by every entry, beside the `Learner` keys lookup and the visibility query
+    behind the learner links. One request before the measured block warms the per-process
+    caches, so the bound counts only per-request queries."""
+    organisation = OrganisationFactory()
+    for _ in range(3):
+        _application_entry(organisation, UserFactory())
+    staff_client.get(_audit_log_url(organisation))
+
+    with django_assert_max_num_queries(18):
+        response = staff_client.get(_audit_log_url(organisation))
+
+    assert len(_audit_log_rows(lxml.html.fromstring(response.content))) == 3
 
 
 def _person_link(cell: lxml.html.HtmlElement) -> lxml.html.HtmlElement | None:

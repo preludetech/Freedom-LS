@@ -131,6 +131,58 @@ def test_a_learner_subject_with_no_row_is_a_deleted_learner_with_no_user():
 
 
 @pytest.mark.django_db
+def test_a_user_subject_is_named_by_the_users_display_name():
+    organisation = OrganisationFactory()
+    user = UserFactory(first_name="Ada", last_name="Able")
+    entry = _entry(
+        target=organisation,
+        subjects=[subject_key(organisation), subject_key(user)],
+    )
+    entry.target_is_person = False
+
+    attach_person_subjects([entry])
+
+    assert entry.person_subjects == [PersonSubject(name="Ada Able", user_pk=user.pk)]
+
+
+@pytest.mark.django_db
+def test_a_user_subject_with_no_row_is_a_deleted_person_with_no_user():
+    organisation = OrganisationFactory()
+    user = UserFactory()
+    entry = _entry(
+        target=organisation,
+        subjects=[subject_key(organisation), subject_key(user)],
+    )
+    entry.target_is_person = False
+    user.delete()
+
+    attach_person_subjects([entry])
+
+    assert entry.person_subjects == [
+        PersonSubject(name="a deleted person", user_pk=None)
+    ]
+
+
+@pytest.mark.django_db
+def test_learner_and_user_subjects_keep_the_order_they_were_stored_in():
+    organisation = OrganisationFactory()
+    learner = LearnerFactory(organisation=organisation)
+    user = UserFactory()
+    entry = _entry(
+        target=organisation,
+        subjects=[subject_key(organisation), subject_key(user), subject_key(learner)],
+    )
+    entry.target_is_person = False
+
+    attach_person_subjects([entry])
+
+    assert [subject.user_pk for subject in entry.person_subjects] == [
+        user.pk,
+        learner.user_id,
+    ]
+
+
+@pytest.mark.django_db
 def test_the_deleted_words_are_kept_per_person_model():
     assert {
         Learner: "a deleted learner",

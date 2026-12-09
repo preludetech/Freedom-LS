@@ -75,13 +75,20 @@ def _move(
         for name in written:
             setattr(application, name, getattr(locked, name))
         if actor is not None:
+            # subject_key needs only the model and pk; an unsaved User avoids
+            # fetching the applicant, which the FOR UPDATE lookup could not join.
+            subjects = (
+                (application.course, User(pk=locked.user_id))
+                if locked.user_id is not None
+                else (application.course,)
+            )
             record_entry(
                 action=f"application.{to}",
                 actor=actor,
                 target=application,
                 target_label=f"{application.course.title} application {application.pk}",
                 organisation=application.organisation,
-                subjects=(application.course,),
+                subjects=subjects,
                 details={
                     "from": from_state,
                     "to": to,

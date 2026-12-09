@@ -30,17 +30,24 @@ DELETED_PERSON_NAMES: dict[type[Learner] | type[User], str] = {
 TARGET_CONNECTOR = "for"
 
 
-def _person_subject(learners: dict[str, Learner], pk: str) -> PersonSubject:
+def _learner_subject(learners: dict[str, Learner], pk: str) -> PersonSubject:
     learner = learners.get(pk)
     if learner is None:
         return PersonSubject(name=DELETED_PERSON_NAMES[Learner], user_pk=None)
     return PersonSubject(name=learner.user.display_name, user_pk=learner.user_id)
 
 
+def _user_subject(users: dict[str, User], pk: str) -> PersonSubject:
+    user = users.get(pk)
+    if user is None:
+        return PersonSubject(name=DELETED_PERSON_NAMES[User], user_pk=None)
+    return PersonSubject(name=user.display_name, user_pk=user.pk)
+
+
 def attach_person_subjects(
     entries: Sequence[AuditLogEntry], *, site: Site | None = None
 ) -> None:
-    """Set `person_subjects` on every entry; empty for a person target.
+    """Set `person_subjects` on every entry, in subject order; empty for a person target.
 
     Reads `target_is_person`, so the caller marks person targets first.
     One query per person model for the whole batch. `site` is given only
@@ -56,6 +63,7 @@ def attach_person_subjects(
     learner_pks = {
         pk for found in keys.values() for model, pk in found if model is Learner
     }
+    user_pks = {pk for found in keys.values() for model, pk in found if model is User}
     # An empty set runs no query, so a page with no person subjects costs none.
     learners = {
         str(learner.pk): learner
@@ -63,11 +71,15 @@ def attach_person_subjects(
             pk__in=learner_pks, **scope
         ).select_related("user")
     }
+    users = {
+        str(user.pk): user for user in User.objects.filter(pk__in=user_pks, **scope)
+    }
     for entry in entries:
         entry.person_subjects = [
-            _person_subject(learners, pk)
-            for model, pk in keys[entry.pk]
+            _learner_subject(learners, pk)
             if model is Learner
+            else _user_subject(users, pk)
+            for model, pk in keys[entry.pk]
         ]
 
 

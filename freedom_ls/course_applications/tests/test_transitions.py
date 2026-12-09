@@ -379,7 +379,21 @@ class TestDecisionAudit:
             "to_label": to_label,
         }
         assert entry.organisation == application.organisation
+        assert application.user is not None
         assert entry.subjects == [
+            subject_key(application),
+            subject_key(application.course),
+            subject_key(application.user),
+        ]
+
+    def test_a_rejection_of_an_application_with_no_user_stores_only_its_target_and_course_keys(
+        self, mock_site_context: Site
+    ) -> None:
+        application = CourseApplicationFactory(anonymous=True)
+
+        reject_application(application, actor=UserFactory(), message="Not this time.")
+
+        assert AuditLogEntry.objects.get().subjects == [
             subject_key(application),
             subject_key(application.course),
         ]
