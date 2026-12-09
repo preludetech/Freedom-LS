@@ -1,12 +1,12 @@
 # Cohort Reports
 
-_Last updated: 2026-12-07_
+_Last updated: 2026-12-09_
 
 ## Summary
 
 - FLS generates a single A4 PDF progress report for a cohort, covering every course that cohort is registered for — including courses whose registration has since been deactivated, which are included and marked rather than dropped.
 - The report holds a cover, a cohort-at-a-glance page, a contents and definitions page, a landscape summary table per course, and a detail section per learner. Quiz scores follow any [mark moderation](./educator-interface.md), with the system's own result shown alongside, and a moderation record lists every current change. Beyond that record it carries no question-level detail; the cohort's quiz confusions are on screen only.
-- Four at-risk rules — no recorded activity, a failed latest quiz attempt, inactivity beyond a threshold, and no attempts left at a quiz — flag learners identically on the at-a-glance page and in their own section.
+- Four at-risk rules — no recorded activity, a failed latest quiz attempt (a sitting ended by a course restart doesn't count), inactivity beyond a threshold, and no attempts left at a quiz — flag learners identically on the at-a-glance page and in their own section.
 - The same report is shown on screen in the cohort's Report tab in the [educator interface](./educator-interface.md#reporting). The PDF is generated on demand from that tab or the Django admin and runs in the background; the finished PDF is downloaded through a permission-checked link, never a public media URL.
 - The report leads with the **organisation's** own name and logo; the platform appears only as a small "Powered by" mark naming the site, which cannot be switched off.
 - **Not built:** scheduled or emailed reports, retention or expiry of stored PDFs, and any per-learner or publicly shareable link. See [Limits](#limits).
