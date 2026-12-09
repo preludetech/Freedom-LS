@@ -1,13 +1,19 @@
 # QA report: header menus open on top of the quick view
 
+All 9 tests passed. No bugs were found.
+
 ## Methodology
 
-Tests followed `3. frontend_qa.md`, driven in a browser at desktop (1280x800), tablet (768x1024) and phone (390x844). Screenshots were collected into `screenshots/` beside this report, and every image referenced below exists there. Test 8.3 was skipped (see General notes). Everything else ran. Result: 1 failing test (6.2), 1 bug (B1), fixed on this branch.
+- The dev server ran on port 8762 and served this branch (the badge confirmed it). The QA admin was logged in.
+- The branch was rebased onto main just before the run.
+- Screenshots were collected into `spec_dd/2. in progress/user-manual-bugs-message-a-learner/screenshots/`. Every image referenced below exists beside this report.
+- Viewports: desktop 1280x800, phone 390x844 (also 375x812), tablet 768x1024, and 1920x1080 for a repeat of Test 1.
 
 ## Diff scoping
 
-Class: **FULL**. Changed files that triggered it:
+Class: **FULL**. The changed files that triggered it:
 
+- `claude_plugins/fls-dev/skills/alpine-js/SKILL.md`
 - `freedom_ls/base/static/base/js/alpine-components.js`
 - `freedom_ls/base/templates/cotton/dropdown-menu.html`
 - `freedom_ls/base/templates/partials/header_bar.html`
@@ -15,94 +21,109 @@ Class: **FULL**. Changed files that triggered it:
 - `freedom_ls/comms/static/comms/js/alpine-components.js`
 - `freedom_ls/comms/templates/comms/partials/messages_button.html`
 - `freedom_ls/comms/templates/comms/partials/notification_bell.html`
-- plus tests and spec docs
+- tests and spec files
 
-Nothing was skipped by scoping. Every pass ran, including mobile and tablet.
+Nothing was skipped. Desktop, tablet and mobile passes all ran.
 
 ## Smoke gate
 
-Outcome: **pass**. Pages loaded: `/` and `/educator/organisations/demodev/learners`.
-
-## Test results
-
-| Test | Viewport | Result | Screenshot | Notes |
-|---|---|---|---|---|
-| 0.capture | desktop | pass | ![](screenshots/page-2026-12-09T10-55-05-590Z.png) | Capture check. |
-| 1 | desktop | pass | ![](screenshots/page-2026-12-09T10-57-16-327Z.png) | Messages panel is 384px wide, 8px below the button, right-aligned, over the quick view. Quick view stayed open. **See all messages** loads `/messages/`. |
-| 2.1 | desktop | pass | ![](screenshots/page-t2-bell.png) | Bell panel over the quick view, **See all** clickable. |
-| 2.2 | desktop | pass | none | Opening Messages closed the bell panel. |
-| 2.3-2.4 | desktop | pass | ![](screenshots/page-2026-12-09T10-57-42-488Z.png) | Account menu opens over the quick view. All items are hittable and Sign Out shows hover. |
-| 2.5 | desktop | pass | none | Click elsewhere closed the menu. Quick view stayed open. |
-| 3.1-3.2 | desktop | pass | none | First Escape closed the panel with focus on the Messages button. Second Escape closed the quick view. |
-| 3.3 | desktop | pass | none | Same for the bell. |
-| 3.4 | desktop | pass | ![](screenshots/page-t3-account-keyboard.png) ![](screenshots/page-2026-12-09T10-58-15-946Z.png) | Keyboard path works and focus returns to the avatar. No console errors. |
-| 4.1 | mobile | pass | ![](screenshots/page-t4-sheet.png) | Bottom sheet. |
-| 4.2-4.3 | mobile | pass | ![](screenshots/page-t4-msg.png) | Full-screen panel. The sheet is restored unchanged. The panel covers its trigger, so the first close used the panel's own close button. |
-| 4.4 | mobile | pass | ![](screenshots/page-t4-bell.png) | Same as the Messages panel. |
-| 4.5-4.6 | mobile | pass | ![](screenshots/page-2026-12-09T10-58-44-935Z.png) | Account menu inside the viewport. No horizontal scroll. |
-| 5.1 | mobile | pass | ![](screenshots/page-t5-narrowed.png) | Panel became full screen on narrowing. |
-| 5.2 | desktop | pass | none | Panel returned to its place under the button. |
-| 5.3 | tablet | pass | ![](screenshots/page-2026-12-09T10-59-10-392Z.png) ![](screenshots/page-t5-msg-768.png) | Both panels under their buttons, inside the viewport. |
-| 6.1 | desktop | pass | none | Rapid clicks end in the state of the last click. The filled icon shows only on the open trigger. |
-| 6.2 | desktop | **fail** | ![](screenshots/page-t6-loading.png) ![](screenshots/page-t6-msg-open.png) | See B1. |
-| 6.3 | desktop | pass | none | Mark all as read kept the panel open and focus inside the bell component. |
-| 6.4 | desktop | pass | none | Account menu closed once the page scrolled. |
-| 6.5 | desktop | pass | none | No page errors and no `InvalidStateError`. |
-| 7 | desktop | pass | ![](screenshots/page-t7-failed.png) | Failure message and **Try again** shown. Retry loaded in the same panel with no flicker. |
-| 8.1 | mobile | pass | ![](screenshots/page-t8-sort-mobile.png) | Sort dropdown unchanged. The table has no per-row three-dots menu. |
-| 8.2 | desktop | pass | ![](screenshots/page-t8-switch-organisation.png) ![](screenshots/page-t8-switcher-mobile.png) | Organisation switcher unchanged at 1920x1080 and 390x844. |
-| 8.3 | desktop | skip | none | No row actions menu exists to open behind the quick view. |
-| 9 | desktop | pass | ![](screenshots/page-t9-course-msg.png) ![](screenshots/page-t9-course-bell.png) ![](screenshots/page-t9-course-acct.png) | Dashboard and course page: all three menus open, and close on Escape and on a click elsewhere. |
-| 9 | mobile | pass | ![](screenshots/page-2026-12-09T11-02-16-008Z.png) | Same at 390x844. No horizontal scroll. |
+Pass. Pages loaded: `/` and `/educator/organisations/demodev/learners`.
 
 ## Design check
 
-No design states tested.
+No design states tested. No test names a design screenshot, so no `design` records exist.
 
-## B1: Header Messages and bell panels show a blank panel while loading
+## Test results
 
-Manifestations:
+| Test | Viewport | Result | Screenshot |
+|---|---|---|---|
+| 1 Messages panel above quick view | desktop | pass | ![](screenshots/page-2026-12-09T18-14-56-776Z.png) |
+| 1 (repeat at 1920x1080) | desktop | pass | ![](screenshots/page-2026-12-09T18-24-41-245Z.png) |
+| 2 Bell panel and account menu above quick view | desktop | pass | ![](screenshots/page-2026-12-09T18-15-14-435Z.png) ![](screenshots/page-2026-12-09T18-15-31-053Z.png) |
+| 3 Escape closes only the top layer | desktop | pass | ![](screenshots/page-2026-12-09T18-15-58-593Z.png) ![](screenshots/page-2026-12-09T18-16-09-151Z.png) |
+| 4 Phone layout | mobile | pass | ![](screenshots/page-2026-12-09T18-16-35-023Z.png) ![](screenshots/page-2026-12-09T18-16-54-000Z.png) ![](screenshots/page-2026-12-09T18-17-05-382Z.png) |
+| 5 Resizing with a panel open | desktop | pass | none |
+| 5 (768x1024 step) | tablet | pass | ![](screenshots/page-2026-12-09T18-17-41-307Z.png) |
+| 6 Panels without a quick view | desktop | pass | ![](screenshots/page-2026-12-09T18-18-59-351Z.png) |
+| 7 Failed panel load | desktop | pass | ![](screenshots/page-2026-12-09T18-19-19-030Z.png) |
+| 8 Other dropdowns unchanged | desktop | pass | ![](screenshots/page-2026-12-09T18-21-48-031Z.png) ![](screenshots/page-2026-12-09T18-20-59-426Z.png) |
+| 8 Other dropdowns unchanged | mobile | pass | ![](screenshots/page-2026-12-09T18-22-11-060Z.png) |
+| 9 Learner interface header | desktop | pass | none |
+| 9 Learner interface header | mobile | pass | ![](screenshots/page-2026-12-09T18-24-26-351Z.png) |
 
-- test 6.2, desktop
+Details per test:
 
-Screenshots:
-
-![](screenshots/page-t6-loading.png)
-
-Loaded state for comparison:
-
-![](screenshots/page-t6-msg-open.png)
-
-**Expected:** while the panel's content loads, the open panel shows the loading indicator (spinner and "Loading...").
-
-**Actual:** the panel is blank until the rows arrive. The `x-show="loading"` block renders `<c-loading-indicator>`, an `.htmx-indicator` that stays at opacity 0 unless an ancestor has `.htmx-request`. htmx sets `.htmx-request` on `#messages-panel` (and `#notification-panel`), which is a sibling of the loading block, not an ancestor. The same markup is in `notification_bell.html`. This is pre-existing: the loading block and the indicator are identical on `main`, and this branch did not touch them. The panel fade in and out works as expected (opacity sampled from 0 to 1 on open and from 1 to 0 on close).
+- **Test 1**
+  - The Messages panel's right edge (1152) matches the button's right edge. It sits 8px below the button, is 384px (24rem) wide, and has a 1px border, an 8px radius and a shadow.
+  - Every sampled point, and **See all messages**, hit-tests to the panel. The quick view stayed open. **See all messages** loads `/messages/`.
+  - The 1920x1080 repeat gave the same result, with scrollWidth 1920.
+- **Test 2**
+  - The bell panel opens over the quick view, with right edges aligned at 1200 and an 8px gap. **See all** is visible and on top.
+  - Clicking Messages closes the bell and opens Messages. Clicking the avatar closes Messages and opens the account menu right-aligned under the avatar, with Account, Educator Interface, Admin Panel and Sign Out all on top of the drawer.
+  - Hovering Sign Out changes its background to rgb(243,244,246). A click on an empty part of the page closes the menu and the quick view stays open.
+- **Test 3**
+  - Escape closes the Messages panel and the bell panel, and focus lands on the trigger with a visible focus ring. The quick view stays open, and a second Escape closes it.
+  - The account menu opens via Tab and Enter with focus on Account. ArrowDown moves focus to Educator Interface. Escape closes the menu, focus returns to the avatar, and the quick view stays open.
+- **Test 4**
+  - At 390x844 the quick view is a bottom sheet (y 422, h 422). Both panels fill 390x844 with every sampled point on top, and the close control and **See all messages** are reachable.
+  - After each close (close control, then Escape) the sheet came back identical: same learner, y 422, h 422, scrollTop 0.
+  - The account menu sits at 214-374 x 64-230, inside the viewport, with all four items on top. scrollWidth stayed 390 throughout.
+  - At 375x812 both panels fill the screen and scrollWidth is 375.
+  - The plan's step "close the panel with its trigger" does not fit the phone layout. The full-screen panel covers its header trigger, so the panel's own close control was used. This is the plan's wording not fitting the layout, not a failure.
+- **Test 5**
+  - At 1280x800 the Messages panel sits at x 768 with its right edge matching the button and an 8px gap.
+  - Narrowed to 390, it switches to full screen (0,0 390x800). Widened back to 1280, it returns to x 768 with the right edges aligned.
+  - At 768x1024 the Messages panel is at 264-648 and the bell panel at 312-696. Each is under its button with an 8px gap and fully inside the viewport. scrollWidth is 768, and only one panel is open at a time.
+- **Test 6**
+  - Rapid clicking on each button ends in the state of the last click, and `aria-expanded` matches. The filled icon shows only while the panel is open, for both the Messages and bell icons.
+  - Opening Messages shows "Loading..." with `aria-busy`, then the rows. The fade uses a 0.15s opacity transition (0.74 mid-open, 0.43 mid-close) and then `display: none`.
+  - Step 3 (bell row action) did not apply: all notifications were read, "Mark all as read" was disabled, and no row action was offered.
+  - The account menu closes on a 300px wheel scroll. The console shows 0 errors and no `InvalidStateError`.
+- **Test 7**
+  - With `/notifications/panel/` routed to a 500, the open bell panel shows "Couldn't load your notifications." and **Try again**.
+  - After removing the failure and clicking **Try again**, the list loaded in the same panel. A 5ms poller and a toggle listener never saw the panel close.
+  - The only console errors were the two the forced 500 produced.
+- **Test 8**
+  - The Learners, Cohorts, Staff and Courses tables have no three-dots row menu. The selection bar's **More actions** menu (`panel-dropdown-menu`) stood in. It opens under its trigger with right edges aligned, a border and a shadow, is not a popover (unchanged), and Escape closes it.
+  - With a quick view open, the **More actions** trigger is reachable and its menu opens beside the drawer as before.
+  - The organisation switcher at 1280x800 opens below its trigger (24,173 206x201) and closes on Escape.
+  - At 390x844 the table Sort menu opens below its trigger (8-232) and Escape closes it. The organisation switcher opens in flow inside the navigation sheet (17-373). scrollWidth is 390.
+- **Test 9**
+  - On the admin's learner dashboard (`/`) and a course page (`/courses/content-widgets-demo-reference/1/`) at 1280x800, Messages (768,66, 384 wide) and the bell (816,66, 384 wide) open under their buttons with right edges aligned and an 8px gap. Every sampled point is on top and **See all** is in view. The account menu sits at 1088-1248 x 66-232.
+  - All three close on Escape and on a click elsewhere. There were no page errors.
+  - At 390x844, Messages and the bell fill 390x844. They close on Escape and on their close control; a click elsewhere is impossible with a full-screen panel. The account menu sits at 214-374 x 64-230, inside the viewport, and closes on Escape and on a click elsewhere. scrollWidth is 390.
 
 ## Layout probe
 
 | Test | Viewport | URL | Screenshot | Result |
 |---|---|---|---|---|
-| 0.capture | desktop | `/` | [page-2026-12-09T10-55-05-590Z.png](screenshots/page-2026-12-09T10-55-05-590Z.png) | clean |
-| 1 | desktop | `/educator/organisations/demodev/learners` | [page-2026-12-09T10-57-16-327Z.png](screenshots/page-2026-12-09T10-57-16-327Z.png) | clean |
-| 4.5-4.6 | mobile | `/educator/organisations/demodev/learners` | [page-2026-12-09T10-58-44-935Z.png](screenshots/page-2026-12-09T10-58-44-935Z.png) | clean |
-| 5.3 | tablet | `/educator/organisations/demodev/learners` | [page-2026-12-09T10-59-10-392Z.png](screenshots/page-2026-12-09T10-59-10-392Z.png) | clean |
-| 9 | mobile | `/courses/content-widgets-demo-reference/1/` | [page-2026-12-09T11-02-16-008Z.png](screenshots/page-2026-12-09T11-02-16-008Z.png) | clean |
+| 1 | desktop | /educator/organisations/demodev/learners | ![](screenshots/page-2026-12-09T18-14-56-776Z.png) | clean |
+| 3 | desktop | /educator/organisations/demodev/learners | ![](screenshots/page-2026-12-09T18-15-58-593Z.png) | clean |
+| 4 | mobile | /educator/organisations/demodev/learners | ![](screenshots/page-2026-12-09T18-17-05-382Z.png) | clean |
+| 5 | tablet | /educator/organisations/demodev/learners | ![](screenshots/page-2026-12-09T18-17-41-307Z.png) | clean |
+| 6 | desktop | / | ![](screenshots/page-2026-12-09T18-18-59-351Z.png) | clean |
+| 7 | desktop | / | ![](screenshots/page-2026-12-09T18-19-19-030Z.png) | clean |
+| 8 | desktop | /educator/organisations/demodev/learners | ![](screenshots/page-2026-12-09T18-21-48-031Z.png) | clean |
+| 9 | mobile | /courses/content-widgets-demo-reference/1/ | ![](screenshots/page-2026-12-09T18-24-26-351Z.png) | clean |
 
 ## Data changes
 
-| What changed | Command | Files written |
-|---|---|---|
-| Seeded the DemoDev site: demo data, 24 demo courses, the QA messaging scenario (Lena Learner `qa-learner@email.com`, Eddie Educator `qa-educator@email.com`, QA Profile Picture Cohort), 2 conversations for `demodev@` (with Lena and `demodev_s10`), 3 course-registration notifications for `demodev@`, and `demodev@` registered on Content Widgets - Demo Reference | `create_demo_data --yes`, `content_save demo_content DemoDev`, `qa_create_profile_picture_messaging_scenario` | none (database rows only) |
+No data changes.
 
 ## Bug status
 
-- **FIXED** (commit: 66c0b8cd9) — Header Messages and bell panels show a blank panel while loading. The loading block in both panels now carries `htmx-request`, so the spinner and "Loading..." show while the content loads ([after the fix](screenshots/page-reverify-loading-msg.png)). A browser test that delays the panel response covers both panels. Commit 3bff62de8 switched the new template comment to `{% comment %}`.
+No bugs.
 
 ## General notes
 
-- Test 8.3 was skipped: the Learners table has no row actions menu to open behind the quick view. Test 8.1 likewise found no per-row three-dots menu. The table's Sort and More actions dropdowns show only below `md`, so they were checked at 390 wide.
-- On phone the full-screen panel covers its own trigger. The "close with the trigger" step in Test 4.3 was therefore done with the panel's close button.
-- The Django debug toolbar was open in the first capture and collapsed afterwards.
-- In Test 7 a "Route is already handled" message came from a leftover Playwright route in the test harness, not from the page.
-- B1 was not caused by this branch: the same loading markup is on `main`. It is fixed on this branch.
+### Observations
 
-status: ok · reason: 1 bug — 1 fixed, 0 unresolved; report rendered, screenshots verified
+- In Test 8, the Status and Add filter chips on the Learners page are native `<details>` disclosures from the panel-framework package. They open under their chips but do not close on Escape or on a click elsewhere. This branch does not touch them and the package has no Escape handler for them. It is pre-existing behaviour outside this branch, so it is not a bug here.
+
+### Not tested, and difficulties
+
+- Test 6 step 3 (a bell row action) was not exercised, because no notification offered one (see Test 6 above).
+- Test 5's resize steps and Test 9's desktop pass have no screenshot. Their measurements are in the notes above.
+- The capture check passed: the first screenshot was written to `qa-screenshots/` with no bytes returned.
+
+status: ok · reason: report rendered, 0 bugs documented
