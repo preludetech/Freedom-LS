@@ -381,3 +381,15 @@
   - ada | navigate-to-educator-interface
 - Concepts:
   - reference/about-learner-progress-and-at-risk-flags.md | how progress, status and at-risk flags are worked out
+
+## deactivate-a-learner
+
+- Topic: Learner administration
+- Seed: uv run python manage.py qa_create_learner_administration_scenario
+- Start: /educator/learners
+- Personas:
+  - ada | educator | demodev@email.com | demodev@email.com | DemoDev Admin  # pragma: allowlist secret
+- Actors:
+  1. ada -> educator/deactivate-a-learner.md
+- Uses:
+  - ada | navigate-to-educator-interface
