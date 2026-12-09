@@ -22,7 +22,7 @@ Checklist for taking this spec from idea to merged PR. Commands tick their own i
 
 ## 4. Documentation and pull request
 
-- [ ] (cmd) Run `/sdd:document` to run the project's documentation hooks
+- [x] (cmd) Run `/sdd:document` to run the project's documentation hooks
 - [x] Refresh the manual flow resume-a-form (affected by freedom_ls/learner_interface/templates/learner_interface/course_form_page.html)
 - [x] Refresh the manual flow quiz-time-limit (affected by freedom_ls/learner_interface/templates/learner_interface/course_form_page.html)
 - [x] Refresh the manual flow quiz-disturbance (affected by freedom_ls/learner_interface/templates/learner_interface/course_form_page.html)
