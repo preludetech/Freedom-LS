@@ -14,3 +14,5 @@ Asked by `/sdd:start` before the spec was written.
 - Q: Course application entries don't record the applicant in subjects. How should the spec handle them? → A: From now on, transitions write the applicant's User into subjects. Old rows and anonymous applicants are not named. (asked by spec_from_idea)
 - Q: Should the learner chip always link? → A: Link only when the viewer can open that learner. (asked by spec_from_idea)
 - Q: Is sorting Target by the object label alone acceptable? → A: Yes. (asked by spec_from_idea)
+- Q: The CSV export streams rows in chunks of 500 and its column sees one row. How should it get names without a query per row? → A: Add a per-chunk export hook to django-panel-framework through the xpkg flow. (asked by spec_from_idea, end of review)
+- Q: If an applicant User (who may never have been a learner) is later deleted, what should the Target cell say? → A: "a deleted person" for User keys; Learner keys keep "a deleted learner". (asked by spec_from_idea, end of review)
