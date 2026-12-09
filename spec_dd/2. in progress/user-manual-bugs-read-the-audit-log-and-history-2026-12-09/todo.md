@@ -10,7 +10,7 @@ Checklist for taking this spec from idea to merged PR. Commands tick their own i
 
 ## 2. Plan
 
-- [ ] (cmd) Run `/sdd:plan_from_spec` to generate the implementation plan and QA plan
+- [x] (cmd) Run `/sdd:plan_from_spec` to generate the implementation plan and QA plan
 - [ ] (user) Review both plans and edit where needed
 
 ## 3. Implementation and QA
@@ -23,6 +23,9 @@ Checklist for taking this spec from idea to merged PR. Commands tick their own i
 ## 4. Documentation and pull request
 
 - [ ] (cmd) Run `/sdd:document` to run the project's documentation hooks
+- [ ] (cmd) Run `/sdd:document`: in `freedom_ls/audit_log/README.md`, add the Target rule (a non-person target names its person subjects, "for" then the person under their current name), the applicant `User` as a subject in the `application.*` rows, and the missing `conversation.viewed` row in the action table (spec, "Documentation and downstream")
+- [ ] (cmd) Run `/sdd:document`: in `claude_plugins/fls-dev/skills/educator-interface/SKILL.md`, near lines 125 to 130, add one line stating the Target rule and that Target sorts on `target_label` only (spec, "Documentation and downstream")
+- [ ] (cmd) Run `/sdd:document`: in the paired `django-panel-framework` worktree, describe the `DataTable.prepare_export_rows` hook in `docs/reference.md` ("Tables and filters") and in `claude_plugins/panel-framework/skills/tables-and-filters/SKILL.md`, before the package release (spec, "Documentation and downstream")
 - [ ] (cmd) Run `/sdd:make_pr_quickly` to open the pull request
 
 ## 5. Cleanup
