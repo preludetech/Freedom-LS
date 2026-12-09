@@ -12,13 +12,13 @@ Priority: 🐞 Bug · 🔴 Urgent · 🟠 High · 🟡 Medium · 🟢 Low · ⚪
 ### In progress
 
 - 🐞 Bug · `user-manual-bugs-2026-12-09` (Learner interface features)
+- 🐞 Bug · `user-manual-bugs-message-a-learner` (User communication)
 - ⚪ Priority not set · `mutation-testing` (Tooling and operations)
 - ⚪ Priority not set · `user-manual-cloud-parity` (Tooling and operations)
 
 ### Ready to start
 
 - 🐞 Bug · `deactivated-learner-self-registration` (Educator interface)
-- 🐞 Bug · `user-manual-bugs-message-a-learner` (User communication)
 - 🐞 Bug · `user-manual-bugs-read-the-audit-log-and-history-2026-12-09` (Educator interface)
 - 🐞 Bug · `panel-framework-dialogs-without-javascript` (Panel framework)
 - 🐞 Bug · `user-manual-bugs-render-2026-12-08-upstream` (Tooling and operations)
@@ -158,13 +158,16 @@ Priority: 🐞 Bug
 
 Notifications and direct messaging between learners and educators. Parent: `user-communication`.
 
+### In progress
+
+- `user-manual-bugs-message-a-learner` — **in progress** — The header's Messages panel opens on top of an open learner quick view.
+
 ### Ready to start
 
 - `user-communication-2-notification-email` — **ready** — Email delivery. Per-category immediate, daily, weekly or off preferences, quiet hours, unsubscribe, and a digest sweep in housekeeping.
 - `user-communication-6-moderation` — **ready** — Users report messages or block users. Site admins work a report queue and hide messages. Nothing is hard deleted.
 - `messaging-inbox-polish` — **ready** — Recipient search by email and cohort, one New message flow, staff and cohort chips, full educator conversation history.
 - `messaging-drafts` — **ready** — Unsent messages are saved as drafts, marked in the conversation list and refilled into the message box. Collides with `messaging-inbox-polish`.
-- `user-manual-bugs-message-a-learner` — **ready** — The header's Messages panel opens on top of an open learner quick view.
 - `user-communication-help-desk` — **ready** — Learners ask for help on specific content from the course player, into a shared queue educators pick up.
 
 ### Blocked

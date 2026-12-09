@@ -20,7 +20,7 @@
 <rect x="684.0" y="144.0" width="250" height="35" rx="6" fill="#dcfce7" stroke="#16a34a" stroke-width="1.5"/>
 <path d="M692.0,144.0 H690.0 A6,6 0 0 0 684.0,150.0 V173.0 A6,6 0 0 0 690.0,179.0 H692.0 Z" fill="#facc15"/>
 <text x="700.0" y="166.0" fill="#111827">messaging-drafts</text>
-<rect x="24.0" y="212.0" width="250" height="50" rx="6" fill="#dcfce7" stroke="#16a34a" stroke-width="1.5"/>
+<rect x="24.0" y="212.0" width="250" height="50" rx="6" fill="#dbeafe" stroke="#2563eb" stroke-width="1.5"/>
 <path d="M32.0,212.0 H30.0 A6,6 0 0 0 24.0,218.0 V256.0 A6,6 0 0 0 30.0,262.0 H32.0 Z" fill="#450a0a"/>
 <text x="40.0" y="234.0" fill="#111827">user-manual-bugs-message-a-</text>
 <text x="40.0" y="249.0" fill="#111827">learner</text>
