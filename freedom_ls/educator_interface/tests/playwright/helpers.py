@@ -4,13 +4,13 @@ the way panel_framework/tests/view_helpers.py is.
 
 from __future__ import annotations
 
-from collections.abc import Iterator
-from contextlib import contextmanager
-
 import pytest_django.live_server_helper
-from playwright.sync_api import ConsoleMessage, Error, Page
 
 from django.urls import reverse
+
+from freedom_ls.tests.playwright_helpers import no_console_errors
+
+__all__ = ["TOUCH_HEIGHT", "interface_url", "no_console_errors"]
 
 
 def interface_url(
@@ -33,26 +33,3 @@ TOUCH_HEIGHT = """(el) => {
     const afterHeight = after.content === "none" ? 0 : parseFloat(after.height) || 0;
     return Math.max(el.getBoundingClientRect().height, afterHeight);
 }"""
-
-
-@contextmanager
-def no_console_errors(page: Page) -> Iterator[None]:
-    """Fails the test if the page logged a console error or an uncaught
-    exception while the block ran."""
-    errors: list[str] = []
-
-    def record(message: ConsoleMessage) -> None:
-        if message.type == "error":
-            errors.append(message.text)
-
-    def record_exception(error: Error) -> None:
-        errors.append(str(error))
-
-    page.on("console", record)
-    page.on("pageerror", record_exception)
-    try:
-        yield
-    finally:
-        page.remove_listener("console", record)
-        page.remove_listener("pageerror", record_exception)
-    assert errors == [], errors

@@ -1,6 +1,6 @@
 from datetime import date, datetime, time
 
-from unfold.contrib.filters.admin import RangeDateTimeFilter
+from unfold.contrib.filters.admin import RangeDateTimeFilter, SliderNumericFilter
 from unfold.contrib.filters.forms import RangeDateTimeForm
 from unfold.utils import parse_datetime_str
 
@@ -13,6 +13,18 @@ from django.http import HttpRequest
 from django.utils import timezone
 from django.utils.translation import gettext
 from django.utils.translation import gettext_lazy as _
+
+
+class SafeSliderNumericFilter(SliderNumericFilter):
+    """Unfold's slider filter, minus the script error it causes with no data.
+
+    Unfold's template keeps its "Not enough data." message inside
+    ``.admin-numeric-filter-wrapper``, so its page script looks for range inputs
+    that are not there and throws. This template renders the message outside
+    the wrapper.
+    """
+
+    template = "site_aware_models/filters/numeric_slider.html"
 
 
 class CompletionListFilter(admin.SimpleListFilter):

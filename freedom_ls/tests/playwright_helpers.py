@@ -2,7 +2,11 @@
 
 from __future__ import annotations
 
-from playwright.sync_api import Locator, Page, ViewportSize
+import contextlib
+from collections.abc import Iterator
+
+from playwright.sync_api import ConsoleMessage, Locator, Page, ViewportSize
+from playwright.sync_api import Error as PlaywrightError
 
 # Phone, tablet and desktop widths a flow's layout checks run at.
 QA_VIEWPORTS: tuple[ViewportSize, ...] = (
@@ -169,3 +173,26 @@ def assert_canvas_holds_only_boxes(page: Page) -> None:
     """
     loose = page.evaluate(_LOOSE_CANVAS_CONTENT)
     assert loose == [], f"content on the canvas outside any box: {loose}"
+
+
+@contextlib.contextmanager
+def no_console_errors(page: Page) -> Iterator[None]:
+    """Fails the test if the page logged a console error or an uncaught
+    exception while the block ran."""
+    errors: list[str] = []
+
+    def record(message: ConsoleMessage) -> None:
+        if message.type == "error":
+            errors.append(message.text)
+
+    def record_exception(error: PlaywrightError) -> None:
+        errors.append(str(error))
+
+    page.on("console", record)
+    page.on("pageerror", record_exception)
+    try:
+        yield
+    finally:
+        page.remove_listener("console", record)
+        page.remove_listener("pageerror", record_exception)
+    assert errors == [], errors

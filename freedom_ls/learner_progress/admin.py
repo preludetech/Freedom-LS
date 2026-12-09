@@ -3,7 +3,6 @@ from __future__ import annotations
 from unfold.admin import TabularInline
 from unfold.contrib.filters.admin import (
     RelatedDropdownFilter,
-    SliderNumericFilter,
 )
 from unfold.decorators import display
 
@@ -24,6 +23,7 @@ from freedom_ls.site_aware_models.admin import ReadOnlyAdminMixin, SiteAwareMode
 from freedom_ls.site_aware_models.admin_filters import (
     CompletionListFilter,
     InclusiveRangeDateTimeFilter,
+    SafeSliderNumericFilter,
 )
 
 from .force_delete_admin import LEARNER_TARGET, USER_TARGET, ForceDeleteAdminMixin
@@ -319,7 +319,7 @@ class CourseProgressAdmin(ReadOnlyAdminMixin, SiteAwareModelAdmin):
         ("course", RelatedDropdownFilter),
         ("learner__organisation", RelatedDropdownFilter),
         ("cohort_registration__cohort", RelatedDropdownFilter),
-        ("progress_percentage", SliderNumericFilter),
+        ("progress_percentage", SafeSliderNumericFilter),
         ("completed_time", InclusiveRangeDateTimeFilter),
         ("last_accessed_time", InclusiveRangeDateTimeFilter),
     ]
