@@ -9,6 +9,7 @@ from urllib.parse import urljoin
 import pytest
 from lxml import html
 
+from django.contrib.auth.models import Permission
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import Client
 from django.urls import reverse
@@ -20,6 +21,7 @@ from freedom_ls.accounts.factories import (
     UserFactory,
 )
 from freedom_ls.accounts.models import LegalConsent, User
+from freedom_ls.base.csv_safety import UTF8_BOM
 from freedom_ls.tests.factories import SiteFactory
 from freedom_ls.tests.site_context import site_context
 
@@ -131,6 +133,25 @@ def test_user_export_honours_the_changelist_filter(staff_client):
     body = response.content.decode("utf-8-sig")
     assert plain.email not in body
     assert len(body.strip().splitlines()) == 2
+
+
+@pytest.mark.django_db
+def test_user_export_is_a_formula_safe_csv_for_staff_with_view_permission(
+    mock_site_context,
+):
+    staff = UserFactory(staff=True)
+    staff.user_permissions.add(Permission.objects.get(codename="view_user"))
+    UserFactory(first_name="=1+1")
+    client = Client()
+    client.force_login(staff)
+
+    response = client.get(reverse("admin:freedom_ls_accounts_user_export"))
+
+    assert response.status_code == 200
+    assert response["Content-Disposition"].startswith("attachment")
+    body = response.content.decode("utf-8")
+    assert body.startswith(UTF8_BOM)
+    assert "'=1+1" in body
 
 
 @pytest.mark.django_db
