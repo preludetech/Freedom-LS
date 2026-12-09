@@ -57,7 +57,7 @@
                                 {% endif %}
                             {% endwith %}
                         {% endif %}
-                        {% if acquisition_heading or acquisition_subtext %}
+                        {% if not is_registered and acquisition_heading or not is_registered and acquisition_subtext %}
                             <div>
                                 {% if acquisition_heading %}
                                     <p class="font-semibold text-base">

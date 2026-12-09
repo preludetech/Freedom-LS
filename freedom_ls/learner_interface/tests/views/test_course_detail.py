@@ -436,6 +436,51 @@ def test_hidden_course_registered_user_gets_200(
     assert response.status_code == 200
 
 
+def _anonymous_client(
+    course: Course, logged_in_client: Callable[[User], Client]
+) -> Client:
+    return Client()
+
+
+def _unregistered_client(
+    course: Course, logged_in_client: Callable[[User], Client]
+) -> Client:
+    return logged_in_client(UserFactory())
+
+
+def _registered_client(
+    course: Course, logged_in_client: Callable[[User], Client]
+) -> Client:
+    user = UserFactory()
+    LearnerCourseRegistrationFactory(learner__user=user, course=course, is_active=True)
+    return logged_in_client(user)
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize(
+    ("make_client", "shows_copy"),
+    [
+        pytest.param(_registered_client, False, id="registered"),
+        pytest.param(_unregistered_client, True, id="unregistered"),
+        pytest.param(_anonymous_client, True, id="anonymous"),
+    ],
+)
+def test_free_course_detail_acquisition_copy_is_for_non_registered_visitors_only(
+    mock_site_context,
+    course_with_topic,
+    logged_in_client,
+    make_client,
+    shows_copy,
+):
+    course = course_with_topic(access_type="free")
+    client = make_client(course, logged_in_client)
+
+    body = client.get(_detail_url(course)).content.decode()
+
+    assert ("Free · open to everyone" in body) is shows_copy
+    assert ("One click. No credit card." in body) is shows_copy
+
+
 @pytest.mark.django_db
 def test_hidden_course_removed_learner_gets_404(
     mock_site_context, course_with_topic, logged_in_client
