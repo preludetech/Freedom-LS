@@ -136,7 +136,8 @@ opens that conversation, with your earlier messages above the message box.
 ## Reply to a message
 
 8. On any page, select the speech bubble icon at the top right. A red number on it counts your
-   unread conversations.
+   unread conversations. This red number is where a new message shows: it updates while a page
+   is open, and when you sign in.
 
    ![The educator Dashboard. The speech bubble icon in the header is outlined and carries a red badge showing 1.](../images/educator-message-a-learner-08.png)
 

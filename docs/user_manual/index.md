@@ -5,6 +5,12 @@ from one person to another, such as an author setting up a quiz and a learner ta
 listed as a numbered sequence, in the order things happen. **Reference** pages hold the
 explanations the task pages rely on.
 
+## Signing in
+
+- [How to create an account](learner/create-an-account.md): Sign up with your email address and a password, confirm your email, and reach your dashboard.
+- [How to reset a password](learner/reset-a-password.md): Choose a new password when you have forgotten yours, through a link sent to your email address.
+- [About sign-in and passwords](reference/about-sign-in-and-passwords.md): How people sign in, which passwords are accepted, and what protects an account from guessed passwords.
+
 ## Getting around
 
 - [How to navigate to the educator interface](educator/navigate-to-the-educator-interface.md): Open the educator interface from the user menu after you sign in.
@@ -22,6 +28,7 @@ explanations the task pages rely on.
 - [How to read a course's details page](learner/read-a-course-details-page.md): Find out what a course covers, how long it takes and what it contains, and read its reference material.
 - [How to continue a course](learner/continue-a-course.md): Pick up a course where you left off and work through its topics in order.
 - [How to view course content](educator/view-course-content.md): Open a course's **Content** tab, where you see every part, topic and quiz in the course.
+- [How to add media to a topic](author/add-media-to-a-topic.md): Put a video, a picture, a PDF or a recording in a topic, and give a longer recording a written transcript.
 - [About content ids](reference/about-content-ids.md): Why every topic, quiz, question and option carries an id, and what happens to learners' records when it changes.
 - [About loading course content](reference/about-loading-course-content.md): The technical detail of getting course files into the learning system: checks, ignored files and the load command.
 
@@ -52,6 +59,7 @@ explanations the task pages rely on.
 
 ## Quizzes
 
+- [How to resume a form](learner/resume-a-form.md): Leave a form or quiz part-way through, and come back later to the answers you saved.
 - [How to set a quiz pass mark](author/set-a-quiz-pass-mark.md): Set the score a learner needs to pass a quiz, and see what learners get when they pass or fail.
 - [How to choose what learners see after a quiz](author/show-incorrect-answers-after-a-quiz.md): Choose whether learners see the questions they got wrong, and the correct answers, straight after a quiz.
 - [How to open a learner's quiz attempt](educator/open-a-quiz-attempt.md): Open one of a learner's completed quiz attempts in a quick view, beside the learner's course.
@@ -119,6 +127,7 @@ explanations the task pages rely on.
 ## Learner administration
 
 - [How to deactivate a learner](educator/deactivate-a-learner.md): Stop a learner's access to your organisation's courses, keep their cohorts, registrations, progress and quiz attempts, and reactivate them later.
+- [About record retention](reference/about-record-retention.md): How long each kind of record is kept, what removes a record, and who can.
 
 #### Restart a learner's course
 

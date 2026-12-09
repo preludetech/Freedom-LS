@@ -1,5 +1,29 @@
 # Flow map (shape defined in claude_plugins/user-docs/resources/flow_map.md)
 
+## create-an-account
+
+- Topic: Signing in
+- Seed: uv run python manage.py shell -c "from freedom_ls.accounts.models import User; User.objects.filter(email='qa-signup@example.com').delete()"
+- Start: /accounts/signup/
+- Personas:
+  - sam | learner | qa-signup@example.com | Learning-path-2026 | Sam Signup  # pragma: allowlist secret
+- Actors:
+  1. sam -> learner/create-an-account.md
+- Concepts:
+  - reference/about-sign-in-and-passwords.md | sign-in, passwords and the lockout
+
+## reset-a-password
+
+- Topic: Signing in
+- Seed: uv run python manage.py qa_create_fresh_course_learners DemoDev --email qa-reset@example.com --course-slug functionality-demo-course-parts
+- Start: /accounts/login/
+- Personas:
+  - rory | learner | qa-reset@example.com | testpass123 | QA qa-reset  # pragma: allowlist secret
+- Actors:
+  1. rory -> learner/reset-a-password.md
+- Concepts:
+  - reference/about-sign-in-and-passwords.md | sign-in, passwords and the lockout
+
 ## navigate-to-educator-interface
 
 - Topic: Getting around
@@ -66,6 +90,19 @@
 - Uses:
   - nina | navigate-to-educator-interface
 
+## add-media-to-a-topic
+
+- Topic: Courses and content
+- Seed: uv run python manage.py qa_create_fresh_course_learners DemoDev --email qa-media@example.com --course-slug content-widgets-demo-reference --course-slug functionality-demo-show-end-with-topic
+- Start: /courses/content-widgets-demo-reference/2/
+- Personas:
+  - author | author | none | none | Course author
+  - mia | learner | qa-media@example.com | testpass123 | QA qa-media  # pragma: allowlist secret
+- Actors:
+  1. author -> author/add-media-to-a-topic.md
+- Concepts:
+  - reference/about-loading-course-content.md | how course files are loaded
+
 ## message-a-learner
 
 - Topic: Messaging
@@ -107,6 +144,18 @@
   1. orla -> educator/read-a-learners-conversations.md
 - Uses:
   - orla | navigate-to-educator-interface
+
+## resume-a-form
+
+- Topic: Quizzes
+- Seed: uv run python manage.py qa_create_fresh_course_learners DemoDev --email qa-resume@example.com --course-slug functionality-demo-shuffled-quiz
+- Start: /courses/functionality-demo-shuffled-quiz/
+- Personas:
+  - rae | learner | qa-resume@example.com | testpass123 | QA qa-resume  # pragma: allowlist secret
+- Actors:
+  1. rae -> learner/resume-a-form.md
+- Uses:
+  - rae | open-a-course
 
 ## shuffle-a-quiz
 
@@ -393,6 +442,8 @@
   1. ada -> educator/deactivate-a-learner.md
 - Uses:
   - ada | navigate-to-educator-interface
+- Concepts:
+  - reference/about-record-retention.md | how long records are kept
 
 ## restart-a-learners-course
 

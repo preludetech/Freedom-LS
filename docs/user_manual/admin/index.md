@@ -16,3 +16,5 @@ Pages for people who set up and look after the learning system: sites, users, co
 - [About audit log entries](../reference/about-audit-log-entries.md): Understand what each kind of audit log entry records, what its row shows, and which screens list it.
 - [About content ids](../reference/about-content-ids.md): Understand why every topic, quiz, question and answer option carries an id, and what happens to learners' records when it changes.
 - [About loading course content](../reference/about-loading-course-content.md): Understand how course content gets from your files into the learning system: what the load checks, what it changes and how to run it.
+- [About sign-in and passwords](../reference/about-sign-in-and-passwords.md): Understand how people sign in, which passwords the learning system accepts, and what protects an account from guessed passwords.
+- [About record retention](../reference/about-record-retention.md): Understand how long the learning system keeps each kind of record, what removes a record, and who can.

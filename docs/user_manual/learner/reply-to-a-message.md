@@ -40,7 +40,8 @@ conversation with them yourself.
 ## Steps
 
 1. On any page, select the speech bubble icon at the top right. A red number on it counts your
-   unread conversations.
+   unread conversations. This red number is where a new message shows: it updates while a page
+   is open, and when you sign in.
 
    ![The Dashboard page. The speech bubble icon in the header is outlined and carries a red badge showing 2.](../images/learner-reply-to-a-message-01.png)
 

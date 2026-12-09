@@ -131,6 +131,11 @@ is no button to try again.
 
 *As Learner: the warning shows when no attempts are left.*
 
+With no attempts left, the quiz stays locked and the learner's course stays where it is. Staff
+open the quiz again by giving extra attempts, or start the course over by restarting it. See
+[How to give a learner extra quiz attempts](../educator/give-extra-quiz-attempts.md) and
+[How to restart a learner's course](../educator/restart-a-learners-course.md).
+
 A learner who passes sees **You passed this quiz, so it can't be retaken.**
 
 When staff give a learner extra attempts, the count shows that learner's raised attempt limit,

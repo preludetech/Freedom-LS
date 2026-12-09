@@ -3,6 +3,7 @@
 Pages for people who write course content: quiz settings, presence rules and retiring content.
 
 - [How to retire course content](retire-course-content.md): Take a topic, quiz, question, answer option or whole course away from learners, without losing their records, and bring it back later if you need to.
+- [How to add media to a topic](add-media-to-a-topic.md): Put a video, a picture, a PDF or a recording in a topic, and give a longer recording a written transcript.
 - [How to shuffle a quiz](shuffle-a-quiz.md): Give each learner, and each re-sit, the quiz's pages, questions and answer options in a new order.
 - [How to draw quiz questions from a pool](draw-quiz-questions-from-a-pool.md): Write more questions than a quiz page asks, so each attempt gets its own set and a re-sit asks different questions.
 - [How to require a quiz declaration](require-a-quiz-declaration.md): Make learners sign a declaration, in their own typed name, before every attempt at a quiz.

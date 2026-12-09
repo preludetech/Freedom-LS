@@ -35,7 +35,7 @@ source_files:
   - freedom_ls/base/templates/partials/page_title.html
   - freedom_ls/base/templates/_base.html
   - freedom_ls/base/templates/_base_interface.html
-captured: 5961f643f
+captured: 616dd262a
 ---
 
 # How to continue a course
@@ -79,18 +79,33 @@ Learner
 
    *As Learner: the Course outline shows your progress, your next deadline and every course part.*
 
-6. If you fail a quiz, the **Course outline** marks it **Needs retry**: its icon and its part's icon
+6. Each course part in the **Course outline** has a folder icon whose colour shows where you are
+   in the part. Select a part's row to show or hide its items.
+
+   | Icon | The part is |
+   | --- | --- |
+   | Green | Completed: you have finished every item in it |
+   | Blue | Open: you have started it, or it is the next part to start |
+   | Red | Needs retry: you failed a quiz in it |
+   | Grey | Closed or paused: a deadline has closed what is left in it, or your course is paused |
+   | Faded grey | Locked: it opens when you finish the part before it |
+
+   ![The Course outline at 29% complete. The rows for the parts Getting Started, with a green folder, Core Concepts, with a blue folder, and Wrapping Up, with a faded folder, are outlined.](../images/learner-continue-a-course-06.png)
+
+   *As Learner: Getting Started is finished, Core Concepts is open and Wrapping Up is locked.*
+
+7. If you fail a quiz, the **Course outline** marks it **Needs retry**: its icon and its part's icon
    turn red. Every item after it stays locked until you pass. Select **Retry quiz** at the bottom
    of the results to try again (see [How to retake a quiz](retake-a-quiz.md) for how many attempts
    you have).
 
-   ![The results of a failed Knowledge Check quiz: Quiz not passed, 0 of 3 correct. In the Course outline, Knowledge Check is outlined with a red icon, and the locked part Wrapping Up, with Summary and Course Feedback in grey, is outlined.](../images/learner-continue-a-course-06.png)
+   ![The results of a failed Knowledge Check quiz: Quiz not passed, 0 of 3 correct. In the Course outline, Knowledge Check is outlined with a red icon, and the locked part Wrapping Up, with Summary and Course Feedback in grey, is outlined.](../images/learner-continue-a-course-07.png)
 
    *As Learner: Summary and Course Feedback stay locked after the failed Knowledge Check.*
 
-7. When you want to stop, select the logo at the top left to return to the **Dashboard** page.
+8. When you want to stop, select the logo at the top left to return to the **Dashboard** page.
 
-   ![The course card for Functionality Demo - Course Parts, marked In progress at 57%, with the deadline for Knowledge Check.](../images/learner-continue-a-course-07.png)
+   ![The course card for Functionality Demo - Course Parts, marked In progress at 57%, with the deadline for Knowledge Check.](../images/learner-continue-a-course-08.png)
 
    *As Learner: the course card shows In progress, your percentage and your next deadline.*
 
