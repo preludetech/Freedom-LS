@@ -21,6 +21,7 @@ source_files:
   - freedom_ls/educator_interface/panels/audit_log/data_tables.py
   - freedom_ls/educator_interface/panels/audit_log/data_table_panels.py
   - freedom_ls/educator_interface/panels/audit_log/filters.py
+  - freedom_ls/educator_interface/panels/audit_log/targets.py
   - freedom_ls/educator_interface/panels/common/request.py
   - freedom_ls/educator_interface/panels/learner/data_table_panels.py
   - freedom_ls/educator_interface/panels/learner/instance_view.py
@@ -35,12 +36,13 @@ source_files:
   - freedom_ls/educator_interface/templates/educator_interface/data-table-cells/audit_who.html
   - freedom_ls/educator_interface/templates/educator_interface/data-table-cells/audit_what.html
   - freedom_ls/educator_interface/templates/educator_interface/data-table-cells/audit_target.html
+  - freedom_ls/educator_interface/templates/educator_interface/partials/audit_target_person.html
   - freedom_ls/educator_interface/templates/educator_interface/partials/learner_course_extra_attempts_detail.html
   - freedom_ls/educator_interface/templates/educator_interface/quick_views/quiz_attempt_question.html
   - freedom_ls/role_based_permissions/roles.py
   - freedom_ls/learner_management/capabilities.py
   - freedom_ls/learner_management/queries.py
-captured: 9e9ed2a39
+captured: 5f35a108f
 ---
 
 # How to read the audit log and history
@@ -96,14 +98,16 @@ what its row says.
 | **When** | The date and time of the change, in your time zone. Newest first. |
 | **Who** | The person who made the change. **System** with a gear icon means the learning system did it, with no person behind it. A name beside a plain person icon means that person's account has since been deleted; the entry keeps their name. |
 | **What** | The kind of change, then a short grey summary when the entry has one, such as **From Audit QA Cohort to Audit QA Cohort B**. |
-| **Target** | The learner, cohort, staff member or organisation the change was made to. A learner's **History** tab leaves this column out, because every row is about that learner. |
+| **Target** | The learner, cohort, staff member or organisation the change was made to. When the change was made to something a learner owns, such as a quiz attempt, the Target names it, then **for**, then the learner. The learner's name opens their page when you can see that learner. A learner's **History** tab leaves this column out, because every row is about that learner. |
 | The arrow at the start of a row | Opens the row's details. A row with no arrow has nothing more to show. |
 | **Description** | The whole summary, which the **What** column cuts short. |
 | **Reason** | The reason the staff member typed, when the action asked for one. Only staff see it. |
 | **Entries** | On a bulk action's summary row only: one line per learner or cohort the action changed, up to 50, then **and N more**. |
 
 The labels in an entry are saved when the entry is written. A learner or cohort renamed or
-deleted later still shows under the name it had then.
+deleted later still shows under the name it had then. The person after **for** is the exception:
+they show under their current name, or as **a deleted learner** or **a deleted person** once
+they are gone.
 
 ## Filter the entries
 
@@ -116,7 +120,8 @@ combine them.
 | **What** | Entries of the kinds you tick. The kinds are grouped under headings such as **Learners**, **Cohort membership** and **Staff and roles**. Type in **Search...** to find one. |
 | **When** | Entries from **Today**, the **Last 7 days**, **Last 30 days**, **Last 90 days** or **Last 12 months**. |
 
-Select a column heading to sort by **When**, **Who**, **What** or **Target**.
+Select a column heading to sort by **When**, **Who**, **What** or **Target**. **Target** sorts by
+the thing the change was made to, not by the person after **for**.
 
 **Export CSV** downloads the entries the filters keep, with the actor's email address and the
 reason. A bulk action's export lists each changed learner on its own row. Each export adds an
@@ -318,23 +323,24 @@ registrations, so this example switches to another organisation.
 
 28. Open an **Extra quiz attempts given** row. The **Description** gives how many extra attempts
     and at which quiz. The **Reason** is the one the staff member typed. The **Target** names the
-    quiz, not the learner; the entry also shows on the learner's **History** tab.
+    quiz, then **for** and the learner. The entry also shows on the learner's **History** tab.
 
-    ![An Extra quiz attempts given row opened: 1 extra attempt at Capped quiz, Reason QA: extra attempts scenario. Target reads Capped quiz, extra attempts.](../images/educator-read-the-audit-log-and-history-28.png)
+    ![An Extra quiz attempts given row opened: 1 extra attempt at Capped quiz, with a Reason. Target reads Capped quiz, extra attempts for Rae Extra.](../images/educator-read-the-audit-log-and-history-28.png)
 
     *As Educator: when the wait before the next attempt was ended too, the Description says so.*
 
 29. Open an **Extra quiz attempts revoked** row. It reads like a given entry: how many were taken
-    back, at which quiz, and why.
+    back, at which quiz, from which learner, and why.
 
-    ![An Extra quiz attempts revoked row opened: 1 extra attempt at Capped quiz, Reason Given in error.](../images/educator-read-the-audit-log-and-history-29.png)
+    ![An Extra quiz attempts revoked row opened: 1 extra attempt at Audit subjects quiz, with a Reason. Target is the quiz for Ada Lovelace.](../images/educator-read-the-audit-log-and-history-29.png)
 
     *As Educator: only unused extra attempts can be taken back.*
 
 30. Open a **Quiz mark moderated** row. The **Description** names the question, the quiz and the
-    attempt, the new mark, and the system's mark in brackets. The **Target** is the quiz attempt.
+    attempt, the new mark, and the system's mark in brackets. The **Target** is the quiz attempt,
+    then **for** and the learner who sat it.
 
-    ![A Quiz mark moderated row by Mo Moderator: Question 3 of QA Mark Moderation Quiz M, attempt 1: marked incorrect (system: correct), Reason Marked in error.](../images/educator-read-the-audit-log-and-history-30.png)
+    ![A Quiz mark moderated row opened: Question 1 of Audit subjects quiz, attempt 1: marked correct (system: incorrect). Target is the attempt for Ada Lovelace.](../images/educator-read-the-audit-log-and-history-30.png)
 
     *As Educator: the question's own History shows every change to its mark (step 42).*
 

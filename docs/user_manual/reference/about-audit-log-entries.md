@@ -10,9 +10,11 @@ source_files:
   - freedom_ls/audit_log/writer.py
   - freedom_ls/educator_interface/panels/audit_log/data_tables.py
   - freedom_ls/educator_interface/panels/audit_log/data_table_panels.py
+  - freedom_ls/educator_interface/panels/audit_log/targets.py
+  - freedom_ls/course_applications/transitions.py
   - freedom_ls/educator_interface/templates/educator_interface/partials/audit_person.html
   - freedom_ls/educator_interface/templates/educator_interface/partials/audit_row_detail.html
-captured: 9e9ed2a39
+captured: 5f35a108f
 ---
 
 # About audit log entries
@@ -33,7 +35,7 @@ it.
 | When | The moment of the change. |
 | Who | The staff member who made the change, or **System** when the learning system made it with no person behind it. The name is saved with the entry, so it stays when the account is deleted; it then shows beside a plain person icon. |
 | What | The kind of change, from the table below. |
-| Target | The learner, cohort, staff member, quiz attempt or organisation the change was made to, under the name it had then. |
+| Target | The learner, cohort, staff member, quiz attempt or organisation the change was made to, under the name it had then. When that is something a person owns, such as a quiz attempt, the Target goes on with **for** and the person, under their current name. A person who has since been deleted reads **a deleted learner** or **a deleted person**. **Target** sorts by the thing, not the person. |
 | Description | A one-line summary of the details, for the kinds that have one. |
 | Reason | The reason the staff member typed, when the action asked for one. Up to 500 characters. Only staff see it. |
 
@@ -99,8 +101,8 @@ row's grey summary says, with example values.
 | **Course paused** | The learner | **Until** the planned resume date, or **No planned resume**. |
 | **Course resumed** | The learner | **Deadlines moved by** a number of days. |
 | **Deadline extended** | The learner | The item, **Whole course** or **Course time limit**, then the days added, such as **+7 days**. |
-| **Extra quiz attempts given** | The quiz on the learner's course run | How many, at which quiz, and **ending the wait before the next attempt** when it did. The giver's reason. |
-| **Extra quiz attempts revoked** | The quiz on the learner's course run | How many were taken back, at which quiz. The reason. |
+| **Extra quiz attempts given** | The quiz on the learner's course run, **for** the learner | How many, at which quiz, and **ending the wait before the next attempt** when it did. The giver's reason. |
+| **Extra quiz attempts revoked** | The quiz on the learner's course run, **for** the learner | How many were taken back, at which quiz. The reason. |
 
 ### Cohorts
 
@@ -130,8 +132,8 @@ row's grey summary says, with example values.
 
 | What | Target | Description |
 | --- | --- | --- |
-| **Application approved** | The application | **From** the old status **to** the new one. |
-| **Application rejected** | The application | **From** the old status **to** the new one. |
+| **Application approved** | The application, **for** the applicant when they applied with an account | **From** the old status **to** the new one. |
+| **Application rejected** | The application, **for** the applicant when they applied with an account | **From** the old status **to** the new one. |
 
 ### Other
 
@@ -139,9 +141,9 @@ row's grey summary says, with example values.
 | --- | --- | --- |
 | **Bulk action completed** | The organisation | How many learners were **changed**, **skipped** and **failed**. Its details list the entries, up to 50, then **and N more**. |
 | **Import committed** | The organisation | How many rows were **changed**, **skipped** and **failed**. |
-| **Conversation viewed** | The conversation | None. |
-| **Question detail viewed** | The course, cohort or quiz attempt | Where the questions were shown (**Course preview**, **Cohort report** or **Attempt review**), then the quizzes. |
-| **Quiz mark moderated** | The quiz attempt | **Question** N **of** the quiz, **attempt** N: **marked correct** or **marked incorrect**, with the system's mark in brackets. The moderator's reason. |
+| **Conversation viewed** | The conversation, **for** the learner in it | None. |
+| **Question detail viewed** | The course, the cohort, or the quiz attempt **for** the learner who sat it | Where the questions were shown (**Course preview**, **Cohort report** or **Attempt review**), then the quizzes. |
+| **Quiz mark moderated** | The quiz attempt, **for** the learner who sat it | **Question** N **of** the quiz, **attempt** N: **marked correct** or **marked incorrect**, with the system's mark in brackets. The moderator's reason. |
 | **API key issued** | The API key | None. |
 | **API key revoked** | The API key | None. |
 | **Audit log exported** | The organisation | The learner or cohort when one **History** tab was exported, the number of entries, and the filters applied. |
