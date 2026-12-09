@@ -21,7 +21,7 @@ source_files:
   - freedom_ls/audit_log/models.py
   - freedom_ls/audit_log/management/commands/prune_audit_log.py
   - config/settings_prod.py
-captured: 616dd262a
+captured: b6bd1eaf7
 ---
 
 # About record retention

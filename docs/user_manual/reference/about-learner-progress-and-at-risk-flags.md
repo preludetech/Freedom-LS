@@ -16,7 +16,7 @@ source_files:
   - freedom_ls/audit_log/models.py
   - freedom_ls/educator_interface/panels/audit_log/data_tables.py
   - freedom_ls/educator_interface/panels/learner/quiz_attempt.py
-captured: 387b5ab62
+captured: b6bd1eaf7
 ---
 
 # About learner progress and at-risk flags
@@ -84,7 +84,7 @@ learner's course page and the cohort report.
 | Flag | Shown when |
 | --- | --- |
 | **No recorded activity** | The course has items, and the learner has made no progress on any of them. Beside a **Not started** status this flag gets no second badge. |
-| **Failed most recent quiz** | The learner's most recently finished quiz attempt failed its pass mark. A quiz with no pass mark never raises it. An attempt that ended because the course was restarted doesn't count, so the flag looks at the most recent attempt that wasn't ended that way. |
+| **Failed most recent quiz** | The learner's most recently finished quiz attempt failed its pass mark. A quiz with no pass mark never raises it. |
 | **No activity recently** | The learner has completed at least one item, has not finished the course, and has completed nothing in over 7 days. |
 | **No attempts left** | The learner has used every attempt at a quiz with a pass mark, without passing it. The quiz's name shows beside the badge. |
 
