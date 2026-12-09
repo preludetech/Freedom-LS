@@ -1472,7 +1472,7 @@ def _quiz_minimum_to_show(course: Course, learning_seconds: int) -> int | None:
 
 
 def _part_learning_times(
-    course: Course, rows: list[TopicProgress]
+    course: Course, rows: list[TopicProgress], position: dict[UUID | None, int]
 ) -> list[PartLearningTime]:
     """One entry per part that has a minimum, in course order.
 
@@ -1498,6 +1498,7 @@ def _part_learning_times(
                 learning_seconds=sum(seconds_by_placement.get(pk, 0) for pk in ids),
                 minimum_seconds=minimum,
                 collection_item_ids=ids,
+                position=position.get(placement.pk, len(position)),
             )
         )
     return parts
@@ -1549,10 +1550,11 @@ def _learning_time_by_record(
                     minimum_seconds=topic_minimum_seconds(row.topic),
                     completed_at=row.complete_time,
                     collection_item_id=row.collection_item_id,
+                    position=position.get(row.collection_item_id, len(position)),
                 )
                 for row in rows
             ],
-            part_learning_times=_part_learning_times(course, rows),
+            part_learning_times=_part_learning_times(course, rows, position),
         )
     return result
 

@@ -244,6 +244,9 @@ class TopicLearningTime:
     completed_at: datetime | None
     # None: the row lost its placement, so it belongs to no part.
     collection_item_id: UUID | None = None
+    # Index of the placement among the course's placements in course order;
+    # past every placement when the row lost its own.
+    position: int = 0
 
 
 @dataclasses.dataclass(frozen=True)
@@ -257,6 +260,9 @@ class PartLearningTime:
     # Placement pks of the part's own items, so the panel can put the part's
     # row just before its topics.
     collection_item_ids: frozenset[UUID]
+    # Index of the part's own placement among the course's placements in course
+    # order, so a part with no topic rows still lands in course order.
+    position: int = 0
 
 
 @dataclasses.dataclass(frozen=True)

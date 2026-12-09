@@ -908,6 +908,44 @@ def test_a_part_with_a_minimum_shows_its_row_before_its_topics_marked_as_a_part(
     assert len(region.cssselect("tbody .chip")) == 1
 
 
+def test_a_part_with_no_recorded_topic_time_keeps_its_place_in_course_order(
+    logged_in_client: Callable[[User], Client],
+) -> None:
+    """A part none of whose topics had time recorded used to be listed after
+    every topic row instead of where it sits in the course."""
+    organisation = OrganisationFactory()
+    record = _record(_learner(organisation))
+    loose = TopicFactory(title="Loose topic")
+    part = CoursePartFactory(title="Empty part", minimum_learning_minutes=2)
+    unvisited = TopicFactory(title="Unvisited")
+    last = TopicFactory(title="Last topic")
+    ContentCollectionItemFactory(
+        collection_object=record.course, child_object=loose, order=0
+    )
+    ContentCollectionItemFactory(
+        collection_object=record.course, child_object=part, order=1
+    )
+    ContentCollectionItemFactory(
+        collection_object=part, child_object=unvisited, order=0
+    )
+    ContentCollectionItemFactory(
+        collection_object=record.course, child_object=last, order=2
+    )
+    topic_progress(record, loose, learning_seconds=10)
+    topic_progress(record, last, learning_seconds=20)
+
+    document = _page(
+        _admin_client(organisation, logged_in_client), organisation, record
+    )
+
+    region = _panel(document, "learner_course_learning_time-table")
+    assert _table_rows(region) == [
+        ["Loose topic", "10 seconds", "None"],
+        ["Empty part Part", "0 seconds", "2 minutes"],
+        ["Last topic", "20 seconds", "None"],
+    ]
+
+
 def test_a_course_without_part_minimums_shows_topic_rows_only(
     logged_in_client: Callable[[User], Client],
 ) -> None:

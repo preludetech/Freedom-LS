@@ -636,8 +636,9 @@ def _learning_time_row(row: TopicLearningTime) -> LearningTimeRow:
 def learning_time_rows(detail: LearnerCourseDetail) -> list[LearningTimeRow]:
     """One row per topic placement the learner has a progress row for, in
     course order, unfinished topics included. A part that has a minimum gets a
-    row of its own just before its first topic row, or after the topic rows
-    when none of its topics has a progress row."""
+    row of its own just before its first topic row; one with no topic row sits
+    before the first topic row that follows it in the course, or last when none
+    does."""
     pending = list(detail.part_learning_times)
     rows: list[LearningTimeRow] = []
     for topic in detail.topic_learning_times:
@@ -645,6 +646,7 @@ def learning_time_rows(detail: LearnerCourseDetail) -> list[LearningTimeRow]:
             part
             for part in pending
             if topic.collection_item_id in part.collection_item_ids
+            or part.position < topic.position
         ]
         rows.extend(_part_row(part) for part in starting)
         pending = [part for part in pending if part not in starting]
