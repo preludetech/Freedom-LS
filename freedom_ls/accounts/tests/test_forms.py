@@ -15,9 +15,10 @@ from django.contrib.auth import get_user_model
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.db import connection, transaction
 from django.test import Client
-from django.test.utils import CaptureQueriesContext
+from django.test.utils import CaptureQueriesContext, override_settings
 from django.urls import reverse
 
+from config import settings_base
 from freedom_ls.accounts.factories import SiteSignupPolicyFactory, UserFactory
 from freedom_ls.accounts.forms import (
     NO_PICTURE_CHOSEN,
@@ -748,3 +749,26 @@ def test_remove_profile_picture_with_no_picture_deletes_nothing(
         remove_profile_picture(user)
 
     assert callbacks == []
+
+
+@override_settings(AUTH_PASSWORD_VALIDATORS=settings_base.AUTH_PASSWORD_VALIDATORS)
+@pytest.mark.django_db(transaction=True)
+def test_signup_names_the_email_address_when_the_password_is_too_similar(
+    mock_site_context,
+) -> None:
+    response = Client().post(
+        reverse("account_signup"),
+        {
+            "email": "kim.ndlovu@example.com",
+            "password1": "kim.ndlovu@exa",  # pragma: allowlist secret
+            "password2": "kim.ndlovu@exa",  # pragma: allowlist secret
+            "first_name": "Kim",
+            "last_name": "Ndlovu",
+            "accept_terms": "on",
+            "accept_privacy": "on",
+        },
+    )
+
+    content = response.content.decode()
+    assert "The password is too similar to the email address." in content
+    assert "username" not in content

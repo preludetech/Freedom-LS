@@ -14,6 +14,7 @@ from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import Client, override_settings
 from django.urls import reverse
 
+from config import settings_base
 from freedom_ls.accounts.factories import UserFactory
 from freedom_ls.accounts.forms import NO_PICTURE_CHOSEN
 from freedom_ls.accounts.models import User
@@ -688,3 +689,27 @@ def test_the_forgot_password_link_is_plain_text_not_a_padded_button(signed_in):
 
     (link,) = panel.cssselect('a[href="/accounts/password/reset/"]')
     assert "btn" not in (link.get("class") or "").split()
+
+
+@override_settings(AUTH_PASSWORD_VALIDATORS=settings_base.AUTH_PASSWORD_VALIDATORS)
+def test_a_password_too_similar_to_the_email_address_names_the_email_address(
+    signed_in,
+):
+    client, user = signed_in
+    _with_password(client, user)
+    similar = user.email[:-3]
+
+    response = client.post(
+        CHANGE_PASSWORD_URL,
+        {
+            "oldpassword": OLD_PASSWORD,
+            "password1": similar,
+            "password2": similar,
+        },
+        headers=HTMX,
+    )
+
+    content = response.content.decode()
+    assert response.status_code == 422
+    assert "The password is too similar to the email address." in content
+    assert "username" not in content

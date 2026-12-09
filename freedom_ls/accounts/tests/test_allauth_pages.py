@@ -9,15 +9,19 @@ from typing import cast
 
 import lxml.html
 import pytest
+from allauth.account.forms import default_token_generator
 from allauth.account.models import EmailAddress
+from allauth.account.utils import user_pk_to_url_str
 from pytest_django.fixtures import SettingsWrapper
 
 from django.contrib.sites.models import Site
 from django.template import Engine, RequestContext, Template
 from django.template.base import Origin
 from django.test import Client, RequestFactory
+from django.test.utils import override_settings
 from django.urls import include, path, reverse
 
+from config import settings_base
 from freedom_ls.accounts.factories import UserFactory
 from freedom_ls.accounts.models import User
 
@@ -218,3 +222,31 @@ def test_the_sign_out_page_puts_its_card_inside_a_full_width_canvas_region(
     (card,) = form.cssselect(".panel-surface")
     assert "Are you sure you want to sign out?" in card.text_content()
     assert card.cssselect('button[type="submit"]')
+
+
+@override_settings(AUTH_PASSWORD_VALIDATORS=settings_base.AUTH_PASSWORD_VALIDATORS)
+def test_password_reset_names_the_email_address_when_the_password_is_too_similar(
+    db: None, mock_site_context: Site
+) -> None:
+    user = UserFactory(email="kim.ndlovu@example.com")
+    url = reverse(
+        "account_reset_password_from_key",
+        kwargs={
+            "uidb36": user_pk_to_url_str(user),
+            "key": default_token_generator.make_token(user),
+        },
+    )
+    client = Client()
+    key_form = client.get(url, follow=True)
+
+    response = client.post(
+        key_form.redirect_chain[-1][0] if key_form.redirect_chain else url,
+        {
+            "password1": "kim.ndlovu@exa",  # pragma: allowlist secret
+            "password2": "kim.ndlovu@exa",  # pragma: allowlist secret
+        },
+    )
+
+    content = response.content.decode()
+    assert "The password is too similar to the email address." in content
+    assert "username" not in content

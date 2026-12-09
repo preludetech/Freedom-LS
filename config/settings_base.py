@@ -257,7 +257,10 @@ PASSWORD_HASHERS = [
 AUTH_PASSWORD_VALIDATORS = [
     {
         "NAME": "django.contrib.auth.password_validation.UserAttributeSimilarityValidator",
-        "OPTIONS": {"max_similarity": 0.7},
+        "OPTIONS": {
+            "max_similarity": 0.7,
+            "user_attributes": ("email", "first_name", "last_name"),
+        },
     },
     {
         "NAME": "django.contrib.auth.password_validation.MinimumLengthValidator",
