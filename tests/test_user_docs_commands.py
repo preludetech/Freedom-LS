@@ -357,3 +357,55 @@ def test_render_manual_checks_roles_tables_and_follows_the_refresh_rule() -> Non
     assert "--role-table-audience" in text
     assert "refresh rule" in text
     assert "Text changes only where the screen did" not in text
+
+
+FLOW_MAP = PLUGIN / "resources/flow_map.md"
+CONFIG_KEYS = PLUGIN / "resources/config_keys.md"
+PERSONA_MAP_COMMANDS = ["render_manual", "document_flow", "update_user_manual"]
+
+
+def _collapsed(path: Path) -> str:
+    return " ".join(path.read_text(encoding="utf-8").split())
+
+
+def _persona_map_section() -> str:
+    text = _collapsed(FLOW_MAP)
+    return text.split("## Persona map", 1)[1]
+
+
+def test_flow_map_holds_the_persona_map_line_shape_and_parse_rule() -> None:
+    section = _persona_map_section()
+    assert "- <email> | <new email> | <new password> | <new display name>" in section
+    assert "pragma: allowlist secret" in section
+    assert re.search(r"lines starting `- `.*split on `\|`.*four fields", section)
+    assert "status: blocked" in section
+    assert "line number" in section
+    assert "unused" in section
+
+
+def test_flow_map_keeps_map_passwords_out_of_every_output() -> None:
+    section = _persona_map_section()
+    assert re.search(r"password.*appear in no table, file, question or report", section)
+
+
+@pytest.mark.parametrize("command", PERSONA_MAP_COMMANDS)
+def test_commands_apply_the_persona_map_section(command: str) -> None:
+    text = _collapsed(PLUGIN / f"commands/{command}.md")
+    assert "`Persona map` section" in text
+    assert "`Persona map`" in text
+
+
+def test_document_flow_data_helper_brief_names_mapped_emails() -> None:
+    assert "mapped email" in command_text()
+
+
+@pytest.mark.parametrize("command", ["render_manual", "update_user_manual"])
+def test_end_report_gives_persona_map_counts(command: str) -> None:
+    text = _collapsed(PLUGIN / f"commands/{command}.md")
+    assert "applied and unused counts" in text
+
+
+def test_config_keys_says_map_passwords_are_for_development_only() -> None:
+    text = _collapsed(CONFIG_KEYS)
+    assert "- **Persona map**:" in text
+    assert "development only" in text

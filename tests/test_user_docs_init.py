@@ -42,6 +42,7 @@ SINGLE_VALUE_KEYS = [
     "Idea folder",
     "Idea standard",
     "Diagram skill",
+    "Persona map",
     "Upstream name",
     "Upstream path",
     "Bug classification",
@@ -56,6 +57,7 @@ SECTIONS = [
     "Project guides",
     "Commits and ideas",
     "Diagrams",
+    "Project data",
     "Upstream",
 ]
 KEY_LINE = re.compile(r"^- ([^:\n]+):[ ]?(.*)$")

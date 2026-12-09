@@ -32,7 +32,8 @@ file is missing, run `/user-docs:init` first. A step that needs a blank key ends
    with `<Upstream path>/`.
 3. Read each manual page under `Manual directory`. A page is affected when its `source_files`
    shares a path with that list. Group affected pages by flow, using the effective flow map, built
-   as the `Layering on an upstream flow map` section of `resources/flow_map.md` says.
+   as the `Layering on an upstream flow map` section of `resources/flow_map.md` says, then with
+   the persona map applied as its `Persona map` section says.
 4. A diff that matches a shared page's `source_files` re-runs that page's flow only. A page that
    links it is selected only when its own `source_files` match.
 5. A page whose only match is a file the `Permission sources guide` names as a permission source
@@ -88,6 +89,9 @@ page in this manual yet: an upstream flow added since the last update.
 
 Commit the manual changes, the flow map and the ideas through `Commit command`, staging each by
 exact path. A blank `Commit command` prints `changed: <paths>` instead.
+
+The end report gives the persona map's applied and unused counts and lists each unused line by
+number and email. It shows no password.
 
 An owner decision still open ends `status: needs-approval` with the reason. A failed step ends
 `status: failed` with the reason.

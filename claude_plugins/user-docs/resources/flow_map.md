@@ -73,3 +73,31 @@ A project section's first bullet sets its form:
   meets one that is not asks the owner to add the audience or override the flow's `Personas`.
 
 Without `Upstream flow map`, the effective flow map is the project's flow map.
+
+## Persona map
+
+When `Persona map` is set, the file at that path renames personas for this project's data. It is
+a markdown file with one line per persona:
+
+```markdown
+- <email> | <new email> | <new password> | <new display name>
+- learner@example.com | ada@yourbrand.test | example-password | Ada Lovelace  # pragma: allowlist secret
+```
+
+- **Parse rule:** take lines starting `- `, split on `|`, trim each field, and expect four
+  fields. Every other line is a note. A project's `After seed` command parses the file the same
+  way.
+- **Applied** after layering, to every effective flow whatever its source. A `Personas` entry
+  whose email matches a line's first field takes the new email, password and display name. The
+  persona name and audience folder stay. A persona whose email is `none` is never matched. The
+  map edits entries, never lists, so a flow's source does not change and an inherited flow stays
+  inherited.
+- **Errors:** two lines for the same email, or a line without four fields, end the run
+  `status: blocked`, naming the line number.
+- **Unused lines:** a line that matches no persona in any effective flow does not stop the run.
+  The run report lists it as unused, by line number and email.
+- **Passwords** from the map appear in no table, file, question or report a run writes or shows:
+  not the Step 1 table, the progress file, the confirmation question or the run report. Those show
+  email and display name only.
+
+Without `Persona map`, the effective flow map is unchanged.

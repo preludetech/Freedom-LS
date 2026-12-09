@@ -49,7 +49,8 @@ Run every command from the project root, non-interactively.
 ## Step 1: Resolve the manual flow
 
 1. Find the flow in the effective flow map, built as the `Layering on an upstream flow map`
-   section of `resources/flow_map.md` says. Note its source and whether it is an inherited flow.
+   section of `resources/flow_map.md` says, then with the persona map applied as its `Persona map`
+   section says. Note its source and whether it is an inherited flow.
 2. When it is missing, write its entry from the description in the shape
    `resources/flow_map.md` defines. Each persona's audience must be a folder listed in
    `Audiences`. Ask the owner to confirm the entry in one `AskUserQuestion`, and fix it until
@@ -57,7 +58,8 @@ Run every command from the project root, non-interactively.
 3. For each `Uses` line of the flow, the used flow must sit earlier in the effective flow map and
    be neither omitted nor replaced. Otherwise end `status: needs-approval`, naming the used flow.
 4. Spawn the `Data helper` agent, with the guide path from that key in its prompt, asking it to
-   create the data the flow's seed does not.
+   create the data the flow's seed does not. The brief names each persona by its mapped email from
+   the effective flow map.
 
 ## Step 2: Start the server (*standalone*)
 

@@ -69,6 +69,15 @@ that audience's pages and index.
   Pages get diagrams where the page standard asks for one, and the skill applies the project's
   own theme. Blank: pages explain those processes as numbered lists instead.
 
+## Project data
+
+An absent key line reads as blank, so a config that predates this section needs no change.
+
+- **Persona map**: path of the project's persona map, whose shape is in `flow_map.md` beside this
+  file. It replaces a persona's email, password and display name in the effective flow map. Its
+  passwords are throwaway values for development only, so the file may be committed. Blank:
+  personas are used as the flow map gives them.
+
 ## Upstream
 
 All five stay blank when the project vendors no upstream project.

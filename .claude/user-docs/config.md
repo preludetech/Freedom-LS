@@ -92,6 +92,11 @@ Path of the file that defines the format of a bug idea.
 Name of the skill that draws a diagram file. Blank: no diagrams.
 - Diagram skill: drawio:drawio-diagrams
 
+## Project data
+
+Path of the project's persona map, which replaces personas' emails, passwords and display names in the effective flow map. Blank: personas are used as the flow map gives them.
+- Persona map:
+
 ## Upstream
 
 Name of the vendored upstream project. Blank when the project vendors none.

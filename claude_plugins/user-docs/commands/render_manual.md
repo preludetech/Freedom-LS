@@ -18,7 +18,8 @@ file is missing, run `/user-docs:init` first. A step that needs a blank key ends
 ## Step 1: Build the effective flow map
 
 Build it by the `Layering on an upstream flow map` section of
-`${CLAUDE_PLUGIN_ROOT}/resources/flow_map.md`. With `$ARGUMENTS`, keep only the flows it names.
+`${CLAUDE_PLUGIN_ROOT}/resources/flow_map.md`, then apply the persona map as that file's
+`Persona map` section says. With `$ARGUMENTS`, keep only the flows it names.
 
 Print one table row per flow: flow id, source (`upstream`, `override`, `replaces` or `project`),
 and each actor's page. Below it, list each omitted upstream flow with its reason. The owner
@@ -62,3 +63,6 @@ Commit the fixes through `Commit command`.
 
 When every line is `done`, delete the progress file and end `changed: <paths>`. Otherwise end
 `status: needs-approval`, listing each failed flow with its reason; the next run retries them.
+
+The end report gives the persona map's applied and unused counts and lists each unused line by
+number and email. It shows no password.

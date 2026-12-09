@@ -208,11 +208,17 @@ def _plugins_path(value: str) -> Path:
     return ROOT / value.replace("<PLUGINS_ROOT>/", "")
 
 
-def test_every_non_upstream_key_is_filled_and_upstream_keys_are_blank() -> None:
+def _project_data_keys() -> set[str]:
+    section = TEMPLATE.read_text().split("## Project data", 1)[1].split("\n## ", 1)[0]
+    return set(KEY_LINE.findall(section))
+
+
+def test_every_key_is_filled_except_upstream_and_project_data_keys() -> None:
     values = _config_values()
 
     blank = {key for key, value in values.items() if not value}
-    assert blank == UPSTREAM_KEYS
+    assert blank == UPSTREAM_KEYS | _project_data_keys()
+    assert "Persona map" in _project_data_keys()
 
 
 def _configured_path(key: str) -> Path:
