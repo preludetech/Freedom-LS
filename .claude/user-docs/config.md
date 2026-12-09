@@ -51,6 +51,9 @@ Address the browser opens, with `<PORT>` as the placeholder for the free port.
 What to hide before each capture, such as development-only overlays.
 - Screenshot prep: hide `#djDebug` (set its `display` to `none`), so neither the Django debug toolbar nor its collapsed DjDT tab shows; hide `#debug-branch-badge`
 
+Command that writes one image per page of a downloaded document into the screenshot directory. Use `<FILE>` for the document and `<DIR>` for the directory. Blank: a page that tours a document ends `status: blocked`.
+- Document pages command: pdftoppm -png -r 110 <FILE> <DIR>/document-page
+
 ## Images
 
 Command that shrinks images over the limit in a directory. Use `<KB>` for the limit and `<DIR>` for the directory. It may save a file under a new extension.
@@ -99,6 +102,9 @@ Command that builds the project's data. A run executes it once, before any flow'
 
 Command run after every flow's seed, and for a flow whose seed is `none` too. It must be safe to re-run. Use `<PERSONA_MAP>` and `<FLOW_ID>` as placeholders, written bare, never inside quotes. Blank: no after-seed step.
 - After seed:
+
+Name of the organisation the manual shows wherever a screen or document carries the using organisation's branding, then how the data gets it, as `<name> | <how a seed creates or selects it>`. Blank: a page that shows such branding ends `status: blocked`.
+- Example organisation:
 
 Path of the project's persona map, which replaces personas' emails, passwords and display names in the effective flow map. Blank: personas are used as the flow map gives them.
 - Persona map:

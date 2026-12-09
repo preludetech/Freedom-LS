@@ -105,6 +105,7 @@ non-blank key stays as it is.
 | `Dev server stop` | `.claude/ds/scripts/kill_runserver.sh <PORT>` |
 | `Base URL` | `http://127.0.0.1:<PORT>` |
 | `Screenshot prep` | the `Screenshot prep` sentence under `## QA Hooks` in `.claude/sdd/config.md`, then "; hide `#debug-branch-badge`" |
+| `Document pages command` | `pdftoppm -png -r 110 <FILE> <DIR>/document-page` |
 | `Image compressor` | `<plugins>/sdd/scripts/compress_screenshots.sh --max-kb <KB> <DIR>` |
 | `Image size limit (KB)` | `1024` |
 | `Data helper` | `sdd:qa-data-helper \| <plugin>/resources/qa_data_helper.md` |
@@ -118,7 +119,7 @@ non-blank key stays as it is.
 | `Idea folder` | `spec_dd/1. next` |
 | `Idea standard` | `<plugins>/sdd/resources/idea_standard.md` |
 | `Diagram skill` | `drawio:drawio-diagrams`, the skill of the `drawio` plugin from the control-plane marketplace. Its theme lives in `.claude/drawio/config.md` |
-| `Baseline seed`, `After seed`, `Persona map` | Stay blank. A project fills the `## Project data` keys itself. |
+| `Baseline seed`, `After seed`, `Example organisation`, `Persona map` | Stay blank. A project fills the `## Project data` keys itself. |
 | `Upstream name`, `Upstream path`, `Bug classification`, `Upstream flow map`, `Upstream manual` | A concrete project only, recognised by a `submodules/Freedom-LS` entry in `.gitmodules`: `FreedomLS`, `submodules/Freedom-LS`, `<plugin>/resources/user_manual_bug_classification.md`, `submodules/Freedom-LS/.claude/user-docs/flows.md`, `submodules/Freedom-LS/docs/user_manual`. Blank in FLS itself. |
 
 Report the `User manual` Documentation Hooks bullet and the keys this step filled.
