@@ -302,3 +302,43 @@ def test_messages_panel_opens_above_the_quick_view(
         )
         <= 1
     )
+
+
+def test_escape_closes_the_header_menu_and_leaves_the_quick_view_open(
+    live_server: LiveServer,
+    educator_logged_in_page: Page,
+    educator_user: User,
+    mock_site_context: Site,
+    settings: SettingsWrapper,
+) -> None:
+    """With a learner's quick view open, one Escape closes the open Messages
+    panel and returns focus to its button, and a second closes the quick view.
+    """
+    settings.MESSAGING_ENABLED = True
+    settings.MESSAGING_POLICY = f"{__name__}.OpenPolicy"
+    page = educator_logged_in_page
+    page.set_viewport_size({"width": 1280, "height": 800})
+    organisation = OrganisationFactory()
+    grantor = LearnerFactory(user__superuser=True).user
+    assign_role(grantor, educator_user, "organisation_admin", organisation)
+    kai = UserFactory(first_name="Kai", last_name="Ngata")
+    LearnerFactory(organisation=organisation, user=kai)
+    quick_view = page.locator("#quick-view")
+    messages_button = page.locator("#messages-button")
+    messages_panel = page.locator("[x-data=messagesPanel] [popover]")
+
+    page.goto(_learners_url(live_server, organisation.slug))
+    page.get_by_role("link", name="Quick view: Kai Ngata", exact=True).first.click()
+    expect(quick_view).to_be_visible()
+    messages_button.click()
+    expect(messages_panel).to_be_visible()
+
+    page.keyboard.press("Escape")
+    expect(messages_button).to_have_attribute("aria-expanded", "false")
+    expect(messages_panel).to_be_hidden()
+    assert not messages_panel.evaluate("el => el.matches(':popover-open')")
+    expect(messages_button).to_be_focused()
+    expect(quick_view).to_be_visible()
+
+    page.keyboard.press("Escape")
+    expect(quick_view).to_be_hidden()

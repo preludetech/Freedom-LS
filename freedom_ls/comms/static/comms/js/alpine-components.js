@@ -113,6 +113,14 @@ function headerPanel(name) {
                 this.open = false;
             }
         },
+        // Registered in the capture phase, and preventDefault marks the key as
+        // used, so the quick view's own Escape listener leaves itself open.
+        onEscape(event) {
+            if (!this.open) return;
+            event.preventDefault();
+            this.close();
+            this.$refs.trigger.focus();
+        },
         // The trigger sits outside the panel, so a click on it counts as a
         // click away. While the panel is still fading out that would close it
         // again straight after the click reopened it; the trigger's own

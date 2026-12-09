@@ -40,7 +40,7 @@ buttons rather than menu items, and it does not trap focus.
     <div x-ref="panel"
          popover="manual"
          x-on:click.away="closeOnClickAway"
-         x-on:keydown.escape.window="close"
+         x-on:keydown.escape.window.capture="onEscape"
          class="top-layer-popover fixed inset-0 bg-surface sm:inset-auto sm:w-96 sm:rounded-lg sm:border sm:border-border sm:shadow-lg">
         <div x-show="loading" class="p-8">
             <c-loading-indicator />
