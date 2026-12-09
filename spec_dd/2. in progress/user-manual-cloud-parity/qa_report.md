@@ -1,6 +1,6 @@
 # Frontend QA report: user-manual-cloud-parity
 
-Result: every executed test passed. There are no bugs and no failing tests. Tests 8.1 and 8.2 were skipped at the owner's choice. Nothing needs a decision from you.
+Result: every executed test passed. There are no bugs and no failing tests. Tests 8.1 and 8.2 were replaced, at the owner's choice, by a run of the test suite instead of a full render. Nothing needs a decision from you.
 
 ## Methodology
 
@@ -51,8 +51,8 @@ No design states tested.
 | 8.4 | desktop | pass | A duplicated persona map line blocked with "Persona map line 3 duplicates the email qa.nonholder@qa.test (first on line 2)", before the table or progress file. The throwaway password appeared in no output or file. |
 | 8.5 | desktop | pass | Baseline seed `false` ended with `status: failed · reason: Baseline seed exited 1`, after the run's server started and before any flow's seed. The agent stopped the server. |
 | 8.6 | desktop | pass | With `FORCE_SITE_NAME='QA Forced Site'` the course-player seed targeted that site, not DemoDev. |
-| 8.1 | desktop | skipped | Skipped at the owner's choice. It needs a full two-flow render with every project-data key blank. |
-| 8.2 | desktop | skipped | Skipped at the owner's choice. It needs a full two-flow render with a persona map, baseline seed and after seed set. |
+| 8.1 | n/a | pass (tests only) | No render was run, at the owner's choice. The tests that check the plugin instructions for this path passed: the commands name all three project-data keys, the end report says which keys were set, and a seed of `none` is skipped. |
+| 8.2 | n/a | pass (tests only) | No render was run, at the owner's choice. The tests for the persona map line shape and parse rule, keeping map passwords out of every output, the persona-map counts in the end report, and the baseline and after seeds in `document_flow` all passed. |
 
 ### Responsive passes
 
@@ -93,7 +93,7 @@ No bug records. No rows.
 - Test 4 quick view: the roles section states the scope ("Whole organisation") but does not print the organisation's name, which is the quick view's existing design. The plan's "names Your Brand" is met by the page being scoped to Your Brand.
 - Test 8.6: a full seed into the second site was not possible, because `content_save demo_content` into a second site fails on duplicate primary keys (the demo content has fixed ids). This predates the branch. The default-site behaviour is covered end to end by the qa_helpers tests.
 - Test 8.5: the agent answered the Step 1 table confirmation itself for this QA run.
-- Tests 8.1 and 8.2 were not run (owner's choice). The all-keys-blank and all-keys-set paths of `/user-docs:render_manual` are therefore untested in a real run.
+- Tests 8.1 and 8.2: on 2026-12-09 the owner chose a test run over a full render. `uv run pytest -n 8` gave 20037 passed and 2 skipped. The user-docs and qa_helpers tests with `-m dev_tooling` gave 647 passed. These tests check the command text, not an agent following it, so the all-keys-blank and all-keys-set paths of `/user-docs:render_manual` are still untested in a real run.
 - Leftover state: the "QA Forced Site" site and the DemoDev roles for the QA personas remain in the dev database. The plan's cleanup step (delete `config.local.md`, the scratch persona map and `render-progress.md`, and `git checkout -- docs/user_manual`) is not recorded as done.
 
 status: ok · reason: report rendered, 0 bugs documented
