@@ -2305,6 +2305,22 @@ def test_an_unregistered_learner_cannot_submit_and_exit(gated_course, outsider, 
 
 
 @pytest.mark.django_db
+def test_an_unregistered_learner_cannot_save_and_exit(gated_course, outsider, client):
+    # Act
+    response = client.post(
+        reverse(
+            "learner_interface:form_save_and_exit",
+            kwargs={"course_slug": GATED_COURSE_SLUG, "index": 2},
+        )
+    )
+
+    # Assert
+    assert response.url == reverse(
+        "learner_interface:course_detail", kwargs={"course_slug": GATED_COURSE_SLUG}
+    )
+
+
+@pytest.mark.django_db
 def test_an_unregistered_learner_starting_a_form_creates_no_attempt(
     gated_course, outsider, client
 ):

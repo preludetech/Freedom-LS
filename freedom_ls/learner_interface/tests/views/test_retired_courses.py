@@ -26,6 +26,7 @@ PLAYER_URL_NAMES = [
     ("form_start", {"index": 1}, "get"),
     ("form_fill_page", {"index": 1, "page_number": 1}, "get"),
     ("course_form_complete", {"index": 1}, "get"),
+    ("form_save_and_exit", {"index": 1}, "post"),
     ("form_submit_and_exit", {"index": 1}, "post"),
     ("course_finish", {}, "get"),
     ("course_reference", {}, "get"),

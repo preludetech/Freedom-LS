@@ -81,6 +81,9 @@ def _urls(course) -> dict[str, str]:
         "form_submit_and_exit": reverse(
             "learner_interface:form_submit_and_exit", kwargs={**kwargs, "index": 2}
         ),
+        "form_save_and_exit": reverse(
+            "learner_interface:form_save_and_exit", kwargs={**kwargs, "index": 2}
+        ),
     }
 
 
@@ -113,7 +116,9 @@ def test_a_paused_learner_is_sent_to_the_detail_page(mock_site_context, route):
 
 
 @pytest.mark.django_db
-@pytest.mark.parametrize("route", ["form_submit_and_exit", "course_finish"])
+@pytest.mark.parametrize(
+    "route", ["form_submit_and_exit", "form_save_and_exit", "course_finish"]
+)
 def test_a_paused_learner_posting_to_a_write_route_changes_nothing(
     mock_site_context, route
 ):

@@ -57,6 +57,7 @@ WRITES = {
         "form_fill_page", "post", {"index": FORM_INDEX, "page_number": 1}, {}
     ),
     "submit_and_exit": Write("form_submit_and_exit", "post", {"index": FORM_INDEX}, {}),
+    "save_and_exit": Write("form_save_and_exit", "post", {"index": FORM_INDEX}, {}),
     "course_finish": Write("course_finish", "get", {}, {}),
     "revision_answer": Write("course_revision_answer", "post", {}, {}),
     "revision_guessed": Write("course_revision_guessed", "post", {}, {}),

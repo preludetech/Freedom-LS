@@ -3924,12 +3924,18 @@ def form_save_and_exit(
     if isinstance(gate, HttpResponseRedirect):
         return gate
     start_page = _start_page_redirect(course_slug, index)
-    if gate.course_progress is None:
+    # A submit-on-exit form's answers are only ever scored with the sitting, and
+    # that is what Leave and submit does, so saving here would be a second write.
+    form = cast("Form", collection_item.child)
+    if form.submit_on_exit or gate.course_progress is None:
         return start_page
     form_progress = get_latest_incomplete(gate.course_progress, collection_item)
     if form_progress is None:
         return start_page
     require_current_run(gate.course_progress)
+    # An unsigned sitting is served nothing and saved nothing until it is signed.
+    if sitting_needs_declaration(form_progress):
+        return _declaration_redirect(course_slug, index)
     ensure_served_paper(form_progress)
     posted = _posted_page(current_path(form_progress), request.POST)
     if posted is not None:

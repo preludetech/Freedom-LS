@@ -814,6 +814,29 @@ def test_form_fill_page_post_on_an_unsigned_sitting_saves_no_answers(
 
 
 @pytest.mark.django_db
+def test_form_save_and_exit_saves_nothing_for_an_unsigned_sitting(
+    mock_site_context: object, client: Client
+) -> None:
+    user = UserFactory()
+    form = _declaration_quiz(submit_on_exit=False)
+    course = course_with_form(form)
+    register_user_for_course(course, user)
+    client.force_login(user)
+    sitting = form_attempt(course, user, form)
+
+    response = client.post(
+        reverse("learner_interface:form_save_and_exit", kwargs=_kwargs(course)),
+        {"page_number": "1", **_answer_post(form)},
+    )
+
+    assert _location(response) == _declaration_url(course)
+    sitting.refresh_from_db()
+    assert sitting.completed_time is None
+    assert sitting.served_paper is None
+    assert not sitting.answers.exists()
+
+
+@pytest.mark.django_db
 def test_form_submit_and_exit_sends_an_unsigned_sitting_to_the_declaration(
     mock_site_context: object, client: Client
 ) -> None:

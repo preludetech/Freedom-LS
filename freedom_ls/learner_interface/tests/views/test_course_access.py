@@ -1254,6 +1254,9 @@ def _player_urls(course) -> dict[str, str]:
         "form_submit_and_exit": reverse(
             "learner_interface:form_submit_and_exit", kwargs={**kwargs, "index": 2}
         ),
+        "form_save_and_exit": reverse(
+            "learner_interface:form_save_and_exit", kwargs={**kwargs, "index": 2}
+        ),
     }
 
 
@@ -1328,6 +1331,26 @@ def test_submit_and_exit_saves_no_posted_answers_for_an_ended_learner(
 
     attempt.refresh_from_db()
     assert attempt.completed_time is not None
+    assert not attempt.answers.exists()
+
+
+@pytest.mark.django_db
+@time_machine.travel(AFTER_END, tick=False)
+def test_save_and_exit_saves_nothing_for_an_ended_learner(mock_site_context):
+    course, form = _ended_course()
+    page = FormPageFactory(form=form, order=0)
+    question = FormQuestionFactory(form_page=page, type="short_text", order=0)
+    user, _record, client = _ended_learner(course)
+    attempt = form_attempt(course, user, form)
+
+    response = client.post(
+        _player_urls(course)["form_save_and_exit"],
+        {"page_number": "1", f"question_{question.id}": "late answer"},
+    )
+
+    attempt.refresh_from_db()
+    assert response["Location"] == _detail_url(course)
+    assert attempt.completed_time is None
     assert not attempt.answers.exists()
 
 

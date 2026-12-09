@@ -963,6 +963,32 @@ def test_save_and_exit_without_a_page_number_saves_nothing_and_redirects(
 
 
 @pytest.mark.django_db
+def test_save_and_exit_on_a_submit_on_exit_form_stores_nothing(
+    mock_site_context, client
+):
+    user = UserFactory()
+    form, _pages, questions = _make_two_page_form(submit_on_exit=True)
+    course = _start_save_on_exit_form(client, user, form)
+
+    response = client.post(
+        _save_exit_url(course),
+        {
+            "page_number": "1",
+            f"question_{questions[0].id}": str(questions[0].options.first().id),
+        },
+    )
+
+    assert response.status_code == 302
+    assert response.url == reverse(
+        "learner_interface:view_course_item",
+        kwargs={"course_slug": course.slug, "index": 1},
+    )
+    attempt = FormProgress.objects.get(user=user, form=form)
+    assert attempt.completed_time is None
+    assert not attempt.answers.exists()
+
+
+@pytest.mark.django_db
 def test_save_and_exit_get_returns_405(mock_site_context, client):
     user = UserFactory()
     form, _pages, _questions = _make_two_page_form(submit_on_exit=False)
@@ -4344,6 +4370,24 @@ def _item_url(course):
         "learner_interface:view_course_item",
         kwargs={"course_slug": course.slug, "index": 1},
     )
+
+
+@pytest.mark.django_db
+@time_machine.travel(AFTER_CLOSE, tick=False)
+def test_save_and_exit_on_a_closed_form_stores_nothing(mock_site_context, client):
+    course, question, attempt = _closed_form_with_open_attempt(
+        client, submit_on_exit=False
+    )
+
+    response = client.post(
+        _save_exit_url(course),
+        {"page_number": "1", f"question_{question.id}": "late answer"},
+    )
+
+    attempt.refresh_from_db()
+    assert response["Location"] == _item_url(course)
+    assert attempt.completed_time is None
+    assert not attempt.answers.exists()
 
 
 @pytest.mark.django_db
