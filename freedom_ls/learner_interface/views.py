@@ -2543,6 +2543,45 @@ def _start_page_redirect(course_slug: str, index: int) -> HttpResponseRedirect:
     )
 
 
+def _ended_or_grace_redirect(
+    request: HttpRequest,
+    course: Course,
+    collection_item: ContentCollectionItem,
+    index: int,
+    page_number: int | None,
+    now: datetime,
+) -> HttpResponseRedirect | None:
+    """The results redirect for a sitting that has ended, or None if it is open.
+
+    A page post that lands just after the clock ran out is still the learner's
+    work: it is saved, then the sitting completes. This runs ahead of the access
+    gates because the window is the server's clock, not the learner's access,
+    and it writes only this learner's own open sitting. Past the window, or for
+    a sitting the learner was away from too long, nothing is saved.
+    """
+    user = cast("User", request.user)
+    found = _open_sitting_at(user, course, collection_item)
+    if (
+        request.method == "POST"
+        and found is not None
+        and found.sitting.in_grace(now)
+        and _save_page_and_complete(
+            found.course_progress,
+            found.sitting,
+            page_number,
+            request.POST,
+            now,
+            time_up=False,
+        )
+    ):
+        return redirect(
+            "learner_interface:course_form_complete",
+            course_slug=course.slug,
+            index=index,
+        )
+    return _ended_sitting_redirect(user, course, collection_item, index, found)
+
+
 @dataclass(frozen=True)
 class FillGate:
     """What the gates in front of a form page write resolved, so the caller
@@ -2932,35 +2971,12 @@ def form_fill_page(
     course = get_object_or_404(Course, slug=course_slug)
     decision = _course_access_decision(request.user, course)
     collection_item = get_form_collection_item_for_index(course, index)
-    found = _open_sitting_at(cast("User", request.user), course, collection_item)
     now = timezone.now()
-    # A page post that lands just after the clock ran out is still the learner's
-    # work: it is saved, then the sitting completes. It runs ahead of the access
-    # gates because the window is the server's clock, not the learner's access, and
-    # it writes only this learner's own open sitting.
-    if (
-        request.method == "POST"
-        and found is not None
-        and found.sitting.in_grace(now)
-        and _save_page_and_complete(
-            found.course_progress,
-            found.sitting,
-            page_number,
-            request.POST,
-            now,
-            time_up=False,
-        )
-    ):
-        return redirect(
-            "learner_interface:course_form_complete",
-            course_slug=course_slug,
-            index=index,
-        )
-    expired = _ended_sitting_redirect(
-        cast("User", request.user), course, collection_item, index, found
+    ended = _ended_or_grace_redirect(
+        request, course, collection_item, index, page_number, now
     )
-    if expired is not None:
-        return expired
+    if ended is not None:
+        return ended
     gate = _fill_gate(request, course, index, decision, collection_item)
     if isinstance(gate, HttpResponseRedirect):
         return gate
@@ -3920,9 +3936,28 @@ def form_save_and_exit(
     course = get_object_or_404(Course, slug=course_slug)
     decision = _course_access_decision(request.user, course)
     collection_item = get_form_collection_item_for_index(course, index)
+    ended = _ended_or_grace_redirect(
+        request,
+        course,
+        collection_item,
+        index,
+        _posted_page_number(request.POST),
+        timezone.now(),
+    )
+    if ended is not None:
+        return ended
     gate = _fill_gate(request, course, index, decision, collection_item)
     if isinstance(gate, HttpResponseRedirect):
         return gate
+    # The leave counts as the learner's last interaction, so the away clock of a
+    # presence rule runs from here, as it does after a Next.
+    _stamp_presence(
+        request,
+        course,
+        collection_item,
+        gate.course_progress,
+        paused=decision.paused_at is not None,
+    )
     start_page = _start_page_redirect(course_slug, index)
     # A submit-on-exit form's answers are only ever scored with the sitting, and
     # that is what Leave and submit does, so saving here would be a second write.

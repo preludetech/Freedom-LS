@@ -457,6 +457,29 @@ def test_a_stale_time_up_post_completes_the_sitting_as_expired_and_the_next_navi
 
 
 @pytest.mark.django_db
+def test_a_leave_and_save_after_an_auto_exit_is_turned_away_and_stores_nothing(
+    mock_site_context,
+) -> None:
+    course, _, sitting, question, client = _quiz_learner()
+    option = question.options.get(order=0)
+    save_url = reverse(
+        "learner_interface:form_save_and_exit",
+        kwargs={"course_slug": course.slug, "index": 1},
+    )
+
+    with time_machine.travel(PAST_TOLERANCE, tick=False):
+        response = client.post(
+            save_url, {"page_number": "1", f"question_{question.pk}": str(option.pk)}
+        )
+
+    assert (response["Location"], sitting.answers.count()) == (
+        reverse("learner_interface:dashboard"),
+        0,
+    )
+    assert AutoExit.objects.get().trigger == AutoExitTrigger.SERVER_CHECK
+
+
+@pytest.mark.django_db
 def test_an_exit_from_a_quiz_page_leaves_the_sitting_open_and_form_start_resumes_it(
     mock_site_context,
 ) -> None:

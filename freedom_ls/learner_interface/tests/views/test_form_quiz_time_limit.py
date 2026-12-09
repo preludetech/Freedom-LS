@@ -89,9 +89,11 @@ def _request(client: Client, course: Course, route: str) -> HttpResponse:
     if route == "form_fill_page":
         kwargs = {**kwargs, "page_number": 1}
     url = reverse(f"learner_interface:{route}", kwargs=kwargs)
-    response = client.post(url) if route == "form_submit_and_exit" else client.get(url)
+    response = client.post(url) if route in EXIT_ROUTES else client.get(url)
     return cast("HttpResponse", response)
 
+
+EXIT_ROUTES = {"form_submit_and_exit", "form_save_and_exit"}
 
 REDIRECTING_ROUTES = [
     "view_course_item",
@@ -99,6 +101,7 @@ REDIRECTING_ROUTES = [
     "form_declaration",
     "form_fill_page",
     "form_submit_and_exit",
+    "form_save_and_exit",
 ]
 
 
@@ -430,6 +433,10 @@ def _fill_url(course: Course, page_number: int) -> str:
 
 def _exit_url(course: Course) -> str:
     return reverse("learner_interface:form_submit_and_exit", kwargs=_kwargs(course))
+
+
+def _save_exit_url(course: Course) -> str:
+    return reverse("learner_interface:form_save_and_exit", kwargs=_kwargs(course))
 
 
 @pytest.fixture
@@ -947,3 +954,74 @@ def test_the_exit_dialog_of_a_timed_submit_on_exit_quiz_still_says_it_submits(
 
     assert "Leaving now will submit your answers" in html
     assert "keeps running" not in html
+
+
+@pytest.fixture
+def save_on_exit_course(mock_site_context: object, client: Client) -> PagedCourse:
+    user: User = UserFactory()
+    form, questions = _paged_quiz(submit_on_exit=False)
+    course = course_with_form(form)
+    record = course_progress_record(course, user, created_at=REGISTERED_AT)
+    client.force_login(user)
+    return course, form, questions, user, record
+
+
+def _leave_and_save_data(ids: QuestionIds) -> dict[str, str]:
+    return {**_post_data(ids, "valid"), "page_number": "2"}
+
+
+@pytest.mark.django_db
+def test_leave_and_save_before_expiry_saves_the_open_page_and_leaves_the_sitting_open(
+    save_on_exit_course: PagedCourse, client: Client
+) -> None:
+    course, form, questions, user, _record = save_on_exit_course
+    sitting = _open_sitting(course, user, form)
+
+    with time_machine.travel(EXPIRY - timedelta(minutes=1), tick=False):
+        client.post(_save_exit_url(course), _leave_and_save_data(questions[2]))
+
+    sitting.refresh_from_db()
+    assert (
+        _saved_answers(sitting)[questions[2]["optional"]],
+        sitting.completed_time,
+    ) == ("kept", None)
+
+
+@pytest.mark.django_db
+def test_leave_and_save_inside_the_grace_window_saves_and_completes_the_sitting(
+    save_on_exit_course: PagedCourse, client: Client
+) -> None:
+    course, form, questions, user, _record = save_on_exit_course
+    sitting = _open_sitting(course, user, form)
+
+    with time_machine.travel(EXPIRY + timedelta(seconds=8), tick=False):
+        response = client.post(
+            _save_exit_url(course), _leave_and_save_data(questions[2])
+        )
+
+    sitting.refresh_from_db()
+    assert (
+        _saved_answers(sitting)[questions[2]["optional"]],
+        sitting.completion_reason,
+        _location(response),
+    ) == ("kept", CompletionReason.TIME_EXPIRED, _results_url(course))
+
+
+@pytest.mark.django_db
+def test_leave_and_save_after_the_grace_window_saves_nothing_and_lands_on_the_results(
+    save_on_exit_course: PagedCourse, client: Client
+) -> None:
+    course, form, questions, user, _record = save_on_exit_course
+    sitting = _open_sitting(course, user, form)
+
+    with time_machine.travel(EXPIRY + timedelta(seconds=11), tick=False):
+        response = client.post(
+            _save_exit_url(course), _leave_and_save_data(questions[2])
+        )
+
+    sitting.refresh_from_db()
+    assert (
+        _saved_answers(sitting),
+        sitting.completion_reason,
+        _location(response),
+    ) == ({}, CompletionReason.TIME_EXPIRED, _results_url(course))

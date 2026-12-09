@@ -238,8 +238,11 @@ ROUTES = [
     "form_declaration",
     "form_fill_page",
     "form_submit_and_exit",
+    "form_save_and_exit",
     "course_form_complete",
 ]
+
+EXIT_ROUTES = {"form_submit_and_exit", "form_save_and_exit"}
 
 RuledCourse = tuple[Course, Form, User, CourseProgress]
 
@@ -249,7 +252,7 @@ def _route_response(client: Client, course: Course, route: str) -> HttpResponse:
     if route == "form_fill_page":
         kwargs["page_number"] = 1
     url = reverse(f"learner_interface:{route}", kwargs=kwargs)
-    response = client.post(url) if route == "form_submit_and_exit" else client.get(url)
+    response = client.post(url) if route in EXIT_ROUTES else client.get(url)
     return cast("HttpResponse", response)
 
 
@@ -501,6 +504,61 @@ def test_leaving_without_a_post_and_returning_after_the_timeout_lands_on_the_awa
 
     assert FormProgress.objects.get().disturbance_kind == DisturbanceKind.AWAY
     assert response.redirect_chain[-1][0] == _results_url(course)
+
+
+@pytest.mark.django_db
+def test_returning_within_the_timeout_after_a_leave_and_save_leaves_the_sitting_open(
+    ruled_course: RuledCourse, client: Client
+) -> None:
+    course, form, user, _record = ruled_course
+    _last_touched_at_start(course, user, form)
+
+    left_at = STARTED_AT + timedelta(seconds=100)
+    with time_machine.travel(left_at, tick=False):
+        client.post(
+            _route_url(course, "form_save_and_exit"),
+            {"page_number": "1"},
+            follow=True,
+        )
+    with time_machine.travel(left_at + timedelta(seconds=140), tick=False):
+        returned = client.get(_route_url(course, "view_course_item"))
+
+    assert (returned.status_code, FormProgress.objects.get().disturbance_kind) == (
+        200,
+        None,
+    )
+
+
+@pytest.mark.django_db
+def test_returning_after_the_timeout_following_a_leave_and_save_ends_the_sitting_disturbed(
+    ruled_course: RuledCourse, client: Client
+) -> None:
+    """The start page a leave lands on keeps a clock, so the late return is
+    caught by the presence check, which ends the sitting and exits the learner."""
+    course, form, user, _record = ruled_course
+    _last_touched_at_start(course, user, form)
+
+    left_at = STARTED_AT + timedelta(seconds=100)
+    with time_machine.travel(left_at, tick=False):
+        client.post(
+            _route_url(course, "form_save_and_exit"),
+            {"page_number": "1"},
+            follow=True,
+        )
+    with time_machine.travel(left_at + timedelta(seconds=170), tick=False):
+        late = client.get(_route_url(course, "view_course_item"))
+
+    assert (
+        FormProgress.objects.get().disturbance_kind,
+        late["Location"],
+    ) == (DisturbanceKind.AUTO_EXIT, reverse("learner_interface:dashboard"))
+
+
+def _route_url(course: Course, route: str) -> str:
+    return reverse(
+        f"learner_interface:{route}",
+        kwargs={"course_slug": course.slug, "index": 1},
+    )
 
 
 def _start_page(client: Client, course: Course) -> str:
