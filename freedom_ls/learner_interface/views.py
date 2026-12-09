@@ -205,8 +205,6 @@ from .presence import (
 from .utils import (
     BLOCKED,
     CLOSED,
-    IN_PROGRESS,
-    READY,
     UNRESOLVED,
     CourseListingStatus,
     OutlineMode,
@@ -233,6 +231,7 @@ from .utils import (
     next_entry,
     outstanding_items,
     previous_entry,
+    reached_entry,
     reference_outline,
     reference_topic_url,
     stamp_card_organisation,
@@ -250,7 +249,7 @@ def _annotate_next_up(
     deadline_policy: ResolvedDeadlinePolicy | None,
     now: datetime,
 ) -> None:
-    """Pick the first IN_PROGRESS child (then READY) and stamp it on the course.
+    """Stamp the reached collection item on the course as its next-up target.
 
     Walks the item rows of ``get_course_index``, so a part's children are
     named rather than the part itself. Sets empty strings when nothing is actionable so the
@@ -272,14 +271,7 @@ def _annotate_next_up(
         deadline_policy=deadline_policy,
         now=now,
     )
-    flat = item_rows(children)
-    next_item = next(
-        (c for c in flat if c["status"] == IN_PROGRESS and c.get("url")),
-        None,
-    ) or next(
-        (c for c in flat if c["status"] == READY and c.get("url")),
-        None,
-    )
+    next_item = reached_entry(children)
     setattr(course, "next_up_title", next_item["title"] if next_item else "")  # noqa: B010
     setattr(course, "next_up_url", next_item["url"] if next_item else "")  # noqa: B010
     line = card_deadline_line(children, course_deadlines, deadline_policy, now)

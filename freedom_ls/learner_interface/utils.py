@@ -625,6 +625,23 @@ def item_rows(course_index: list[dict]) -> list[dict]:
     return rows
 
 
+def reached_entry(course_index: list[dict]) -> dict | None:
+    """The row of the collection item the learner should be working on, or None.
+
+    An item under way comes first, then the first one ready to open, then a quiz
+    waiting for a re-sit. This is not the resume target: get_resume_index gives
+    the item the learner last opened, which may sit behind or ahead of this one.
+    A row without a url cannot be opened, so it never qualifies. Reads only the
+    rows it is given.
+    """
+    rows = [row for row in item_rows(course_index) if row.get("url")]
+    for status in (IN_PROGRESS, READY, FAILED):
+        row = next((row for row in rows if row["status"] == status), None)
+        if row is not None:
+            return row
+    return None
+
+
 def _neighbour_entry(course_index: list[dict], step: int) -> dict | None:
     rows = item_rows(course_index)
     for position, row in enumerate(rows):

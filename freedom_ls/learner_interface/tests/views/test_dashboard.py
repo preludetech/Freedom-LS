@@ -36,8 +36,17 @@ from freedom_ls.deadlines.factories import (
     CoursePauseFactory,
 )
 from freedom_ls.deadlines.models import CourseDeadlineConfig, DeadlineKind
+from freedom_ls.form_engine.factories import (
+    FormFactory,
+    FormPageFactory,
+    FormQuestionFactory,
+    QuestionAnswerFactory,
+    QuestionOptionFactory,
+)
+from freedom_ls.form_engine.models import FormStrategy
 from freedom_ls.learner_interface.tests.helpers import (
     cohort_override,
+    form_attempt,
     learner_override,
     learner_with_two_grants,
     rendered_section,
@@ -1035,6 +1044,44 @@ def test_an_in_progress_row_resumes_at_the_next_item(
     )
     assert f'href="{item_url}"' in row_list
     assert "Next up: Second topic" in row_list
+
+
+@pytest.mark.django_db
+def test_a_failed_gating_quiz_is_the_cards_next_up_link(
+    mock_site_context, logged_in_client
+):
+    user = UserFactory()
+    course = CourseFactory(title="Course A", slug="course-a")
+    quiz = FormFactory(
+        title="Gate quiz",
+        slug="gate-quiz",
+        strategy=FormStrategy.QUIZ,
+        quiz_pass_percentage=70,
+    )
+    after = TopicFactory(title="After the quiz", slug="after", content="content")
+    course.items.create(child=quiz, order=0)
+    course.items.create(child=after, order=1)
+    LearnerCourseRegistrationFactory(learner__user=user, course=course)
+    question = FormQuestionFactory(
+        form_page=FormPageFactory(form=quiz, order=0), type="multiple_choice"
+    )
+    QuestionOptionFactory(question=question, correct=True, order=0)
+    wrong = QuestionOptionFactory(question=question, correct=False, order=1)
+    attempt = form_attempt(course, user, quiz)
+    answer = QuestionAnswerFactory(form_progress=attempt, question=question)
+    answer.selected_options.add(wrong)
+    attempt.complete()
+    client = logged_in_client(user)
+
+    body = _fragment(client, "in-progress")
+
+    row_list = body.split('data-testid="section-row-list"')[1]
+    quiz_url = reverse(
+        "learner_interface:view_course_item",
+        kwargs={"course_slug": course.slug, "index": 1},
+    )
+    assert f'href="{quiz_url}"' in row_list
+    assert "Next up: Gate quiz" in row_list
 
 
 @pytest.mark.django_db

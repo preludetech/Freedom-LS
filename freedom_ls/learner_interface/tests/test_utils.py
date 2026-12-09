@@ -74,6 +74,7 @@ from freedom_ls.learner_interface.utils import (
     next_entry,
     outstanding_items,
     previous_entry,
+    reached_entry,
 )
 from freedom_ls.learner_management.factories import LearnerCourseRegistrationFactory
 from freedom_ls.learner_progress.tests.helpers import course_progress_record
@@ -1348,3 +1349,53 @@ def test_index_for_collection_item_is_none_for_a_placement_outside_the_course(
     placement = other.items.create(child=TopicFactory(), order=0)
 
     assert index_for_collection_item(course, placement) is None
+
+
+def _reached_row(status: str, title: str, url: str | None = "/item/") -> dict:
+    return {"status": status, "title": title, "url": url}
+
+
+def test_reached_entry_prefers_the_item_under_way():
+    rows = [
+        _reached_row(FAILED, "failed"),
+        _reached_row(READY, "ready"),
+        _reached_row(IN_PROGRESS, "under way"),
+    ]
+
+    assert reached_entry(rows) == rows[2]
+
+
+def test_reached_entry_prefers_ready_over_a_quiz_awaiting_a_resit():
+    rows = [_reached_row(FAILED, "failed"), _reached_row(READY, "ready")]
+
+    assert reached_entry(rows) == rows[1]
+
+
+def test_reached_entry_returns_a_failed_quiz_when_nothing_else_is_open():
+    rows = [
+        _reached_row(COMPLETE, "done"),
+        _reached_row(FAILED, "failed"),
+        _reached_row(BLOCKED, "locked"),
+    ]
+
+    assert reached_entry(rows) == rows[1]
+
+
+def test_reached_entry_is_none_when_every_row_is_complete_or_blocked():
+    rows = [_reached_row(COMPLETE, "done", None), _reached_row(BLOCKED, "locked", None)]
+
+    assert reached_entry(rows) is None
+
+
+def test_reached_entry_finds_a_row_inside_a_part():
+    inside = _reached_row(READY, "inside a part")
+    rows = [{"status": COMPLETE, "title": "part", "url": None, "children": [inside]}]
+
+    assert reached_entry(rows) == inside
+
+
+def test_reached_entry_passes_over_a_row_without_a_url():
+    unopenable = _reached_row(IN_PROGRESS, "no url", None)
+    openable = _reached_row(READY, "ready")
+
+    assert reached_entry([unopenable, openable]) == openable
