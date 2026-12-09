@@ -18,6 +18,7 @@ Pages for staff who run cohorts: following learners' progress, sending messages 
 - [How to give a learner extra quiz attempts](give-extra-quiz-attempts.md): Let one learner try a quiz again after they have used up its attempts, and take back extra attempts they have not used.
 - [How to spot retired content](spot-retired-content.md): Find the course content a course author has retired, in your cohort's report and on a learner's page, and read what your learners did with it.
 - [How to read the audit log and history](read-the-audit-log-and-history.md): Find who changed what, when and why, on every audit log and history screen in the educator interface, and read each kind of entry.
+- [How to deactivate a learner](deactivate-a-learner.md): Stop a learner's access to your organisation's courses without losing their cohorts, registrations, progress or quiz attempts, and reactivate them when they return.
 
 ## Reference
 

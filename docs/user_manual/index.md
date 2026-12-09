@@ -108,6 +108,10 @@ explanations the task pages rely on.
 - [How to read the audit log and history](educator/read-the-audit-log-and-history.md): Find who changed what, when and why, on every audit log and history screen in the educator interface.
 - [About audit log entries](reference/about-audit-log-entries.md): What each kind of audit log entry records, what its row shows, and which screens list it.
 
+## Learner administration
+
+- [How to deactivate a learner](educator/deactivate-a-learner.md): Stop a learner's access to your organisation's courses, keep their cohorts, registrations, progress and quiz attempts, and reactivate them later.
+
 ## By role
 
 - [Learner](learner/index.md)
