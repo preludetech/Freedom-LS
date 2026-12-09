@@ -9,7 +9,14 @@ source_files:
   - freedom_ls/educator_interface/panels/common/report.py
   - freedom_ls/educator_interface/templates/educator_interface/partials/learner_badges.html
   - freedom_ls/educator_interface/panels/learner/learner_course.py
-captured: b4c9bddbd
+  - freedom_ls/learner_progress/models.py
+  - freedom_ls/learner_progress/admin.py
+  - freedom_ls/form_engine/models.py
+  - freedom_ls/form_engine/admin.py
+  - freedom_ls/audit_log/models.py
+  - freedom_ls/educator_interface/panels/audit_log/data_tables.py
+  - freedom_ls/educator_interface/panels/learner/quiz_attempt.py
+captured: 96a0b1581
 ---
 
 # About learner progress and at-risk flags
@@ -32,8 +39,27 @@ A course is made of items: its topics and its quizzes and forms.
 - Content a course author has retired stays listed, so you can still read what the learner did,
   but it counts toward no figure.
 
-The date beside a completed item is the day the learner completed it. The screens show no time of
-day, and no date for when the learner first opened an item.
+The date beside a completed item is the day the learner completed it. Progress screens and reports
+show the day only, and no date for when the learner first opened an item.
+
+## What time detail is kept
+
+The system keeps the full date and time of each piece of learner activity, not only the day:
+
+- when the learner first opened, last opened and completed each topic
+- when the learner was registered, first opened the course, last opened it and completed it
+- when each quiz or form attempt started, was last saved and was finished
+- when each audit log entry was made
+
+Some educator screens show the time of day as well:
+
+- the **Started** and **Completed** times on a quiz attempt
+- the **When** column of the audit log and of a learner's **History** tab
+
+To read every stored time, an administrator with staff access opens the Admin Panel. Under
+**Learner progress**, **Topic progress records** and **Course progress records** show each date and
+time. Under **Form engine**, **Form progress records** shows each attempt's start and finish times.
+Every one of these records is read-only there.
 
 ## Progress and status
 
@@ -69,3 +95,4 @@ Red flags need attention now. The amber **No activity recently** flag is a warni
 - [How to follow a learner's progress](../educator/follow-a-learners-progress.md)
 - [How to open a cohort report](../educator/open-a-cohort-report.md)
 - [How to give a learner extra quiz attempts](../educator/give-extra-quiz-attempts.md)
+- [How to read the audit log and history](../educator/read-the-audit-log-and-history.md)

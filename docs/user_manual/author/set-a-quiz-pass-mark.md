@@ -65,8 +65,8 @@ Some values have a special effect:
 
 ## A quiz with no pass mark
 
-Every quiz you write in a content file needs a pass mark. A quiz can still end up with none,
-such as one set up in the Admin Panel. Such a quiz gives a score and no verdict: no pass and no
+Every quiz you write in a content file needs a pass mark. A quiz saved before pass marks became
+required can still have none. Quizzes cannot be set up or changed in the Admin Panel. Such a quiz gives a score and no verdict: no pass and no
 fail.
 
 - The learner sees their score, with **Quiz complete** in place of passed or not passed.
