@@ -24,7 +24,7 @@ Checklist for taking this spec from idea to merged PR. Commands tick their own i
 
 ## 4. Documentation and pull request
 
-- [ ] (cmd) Run `/sdd:document` to run the project's documentation hooks
+- [x] (cmd) Run `/sdd:document` to run the project's documentation hooks
 - [ ] (user) Decide whether force-delete-a-user needs /user-docs:document_flow (shares freedom_ls/accounts/admin.py)
 - [ ] (user) Decide whether set-a-deadline-policy needs /user-docs:document_flow (shares freedom_ls/deadlines/admin.py)
 - [ ] (user) Decide whether inactivity-auto-exit needs /user-docs:document_flow (shares freedom_ls/learner_progress/admin.py)
