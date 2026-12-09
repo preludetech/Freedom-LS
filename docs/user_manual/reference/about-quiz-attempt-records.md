@@ -36,7 +36,7 @@ source_files:
   - freedom_ls/educator_interface/templates/educator_interface/partials/quiz_attempt_version.html
   - freedom_ls/learner_progress/extra_attempts.py
   - freedom_ls/educator_interface/panels/learner/learner_course.py
-captured: 2fded642a
+captured: 95e638627
 ---
 
 # About quiz attempt records
@@ -63,7 +63,8 @@ the questions this learner was given, in the order they were given them.
 
 1. **The learner starts the quiz.**
 2. **A paper is made.** The quiz's settings decide which questions go on it and in what order.
-   A quiz may pick a few questions at random from a larger set on each page, and may shuffle
+   A quiz may pick a few questions from a larger set on each page, favouring the ones this
+   learner has had least in earlier attempts, and may shuffle
    the pages, the questions and the answer options. A quiz with none of these settings gives
    every learner the same paper, in the order it was written.
 3. **The learner answers the questions on that paper.** Each answer belongs to this paper. A

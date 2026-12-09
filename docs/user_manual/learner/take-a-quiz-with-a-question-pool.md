@@ -27,7 +27,7 @@ source_files:
   - freedom_ls/form_engine/served_paper.py
   - freedom_ls/form_engine/queries.py
   - freedom_ls/form_engine/models.py
-captured: 23dc57dac
+captured: 95e638627
 ---
 
 # How to take a quiz with a question pool
@@ -51,7 +51,8 @@ way as any other quiz.
 - Every attempt has the same number of questions and is scored out of the same total.
 - Another learner may get different questions from yours.
 - If you leave and come back, your attempt keeps the same questions. A new attempt gets a new
-  set, which may repeat some questions.
+  set, made from the questions you have had least. Questions repeat only once you have had them
+  all.
 - A passage or picture always comes with the questions about it.
 
 ## Steps

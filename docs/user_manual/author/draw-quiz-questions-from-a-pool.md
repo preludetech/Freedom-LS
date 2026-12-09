@@ -16,7 +16,7 @@ source_files:
   - freedom_ls/content_engine/validate.py
   - freedom_ls/educator_interface/panels/course/content_preview.py
   - freedom_ls/educator_interface/templates/educator_interface/modal/content_preview.html
-captured: 23dc57dac
+captured: 95e638627
 ---
 
 # How to draw quiz questions from a pool
@@ -37,7 +37,7 @@ each page draws on its own.
 
 | Name | Type | Description | Required | Examples |
 | --- | --- | --- | --- | --- |
-| `draw` | Whole number | A quiz page setting. How many of the page's units each attempt gets, picked at random. A unit is a question, or a group of questions with their text block. Left out, the page serves all its questions | No | `3` |
+| `draw` | Whole number | A quiz page setting. How many of the page's units each attempt gets, the ones the learner has had least, picked at random among equals. A unit is a question, or a group of questions with their text block. Left out, the page serves all its questions | No | `3` |
 | `group` | Text | A setting of one question or text block. Items on a page with the same group name are drawn together as one unit. Use it to draw a passage or picture with its questions. Left out, each question is its own unit | No | `tides` |
 
 ## What one unit is
@@ -59,8 +59,8 @@ Put the questions you want drawn from one pool on one page, and use one page for
 want a fixed share of. For example, a page of 10 navigation questions drawing 4 and a page of 10
 weather questions drawing 3 give every attempt 4 navigation and 3 weather questions.
 
-A draw of 3 from 6 gives a learner a fair chance of different questions on a re-sit. A pool only
-slightly larger than the draw repeats most questions.
+A draw of 3 from 6 gives a learner 3 new questions on their first re-sit. A pool only slightly
+larger than the draw soon runs out of new questions and starts repeating them.
 
 ## How the draw works with shuffling
 
@@ -81,7 +81,9 @@ The draw comes first, then any shuffle. See [How to shuffle a quiz](shuffle-a-qu
 
 - The draw is made when the learner starts the attempt and is kept with it. A learner who
   leaves and comes back gets the same questions.
-- A re-sit gets a new draw, which can repeat some questions.
+- A re-sit gets a new draw, made from the units the learner has been given least on the pages
+  they reached in earlier attempts. Units they have never had come first, and a question repeats
+  only once they have had every unit on the page.
 - Each attempt keeps a record of the questions it was served. See
   [About quiz attempt records](../reference/about-quiz-attempt-records.md).
 
@@ -129,7 +131,7 @@ attempt" or "Draws 2 of 4 groups (4 questions) per attempt".
 ## Result
 
 The next attempt any learner starts gets the number of questions or groups you set from each
-drawing page, picked at random. To stop drawing, remove the `draw` setting.
+drawing page, favouring the ones that learner has had least. To stop drawing, remove the `draw` setting.
 
 ## What happens next
 
