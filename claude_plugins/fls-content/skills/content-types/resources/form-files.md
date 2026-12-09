@@ -114,7 +114,7 @@ The **first** `---`-delimited YAML section is the FORM_PAGE.
 | `subtitle` | `str` | No | Optional subtitle |
 | `description` | `str` | No | Optional instruction text |
 | `when` | mapping | No | Show this page only when an earlier answer matches. See "Conditional pages, questions and content (`when`)" below |
-| `draw` | `int` (>= 1) | No | QUIZ only. Serve this many of the page's questions or groups to each sitting, drawn at random. Leave out to serve all. See "Drawing from a pool" below |
+| `draw` | `int` (>= 1) | No | QUIZ only. Serve this many of the page's questions or groups to each sitting, preferring those the learner has been served least. Leave out to serve all. See "Drawing from a pool" below |
 | `uuid` | `str` | No | Written by `content_save --generate-uuids`, then you commit the result — **omit on new files** |
 
 ### Example FORM_PAGE section
@@ -498,7 +498,7 @@ Example: `demo_content/functionality_demo_shuffled_quiz/` has a `QUIZ` with all 
 
 ## Drawing from a pool
 
-`draw` on a FORM_PAGE serves each sitting a random subset of that page's questions, so a learner who sits the quiz again can see a different set. It is a QUIZ-only page option and goes in the page's first section, not in `form.md`:
+`draw` on a FORM_PAGE serves each sitting a subset of that page's questions: the ones the learner has been served least in earlier sittings, picked at random among equals. A learner who sits the quiz again gets questions they have not had yet, and repeats begin only once every question on the page has been served. It is a QUIZ-only page option and goes in the page's first section, not in `form.md`:
 
 ```yaml
 ---
