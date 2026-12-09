@@ -10,7 +10,7 @@ Checklist for taking this spec from idea to merged PR. Commands tick their own i
 
 ## 2. Plan
 
-- [ ] (cmd) Run `/sdd:plan_from_spec` to generate the implementation plan and QA plan
+- [x] (cmd) Run `/sdd:plan_from_spec` to generate the implementation plan and QA plan
 - [ ] (user) Review both plans and edit where needed
 
 ## 3. Implementation and QA
@@ -23,6 +23,11 @@ Checklist for taking this spec from idea to merged PR. Commands tick their own i
 ## 4. Documentation and pull request
 
 - [ ] (cmd) Run `/sdd:document` to run the project's documentation hooks
+- [ ] (cmd) `docs/product/learner-experience.md` "Sequential Item Unlock" (~line 260): say a learner who opens a locked item lands on the item they should be working on, with a notice "{item} is locked. Finish the items before it first. You're on {item}." (spec R2 Docs)
+- [ ] (cmd) `docs/product/learner-experience.md` "Progress-aware CTA (already-registered learners)" (~line 141): say the acquisition copy is for visitors who aren't registered (spec R4)
+- [ ] (cmd) `docs/product/reports.md` (~line 9) and `docs/user_manual/reference/about-learner-progress-and-at-risk-flags.md` (~line 87): say a sitting ended by a course restart doesn't count toward "Failed most recent quiz" (spec R5)
+- [ ] (cmd) `docs/product/educator-interface.md` (learner course page) and `claude_plugins/fls-dev/skills/educator-interface/SKILL.md` (Learning time bullet and its Visual checklist line): the Learning time panel has a row per course part with a minimum, before that part's topics; first column "Item", footer counts items (spec R6)
+- [ ] (cmd) `docs/product/learner-experience.md` "Quiz Feedback" "Incorrect answers" bullet (~line 336): with `quiz_show_incorrect` on, each wrong question shows the learner's answer and the correct one under **Correct answer**, no separate setting; "Minimum Learning Time" (~lines 310-314): a quiz that is the last item of a course part can't be started until the part's minimum is met, on top of its own minimum (spec R8; the `content-editing-workflow.md` line is already fixed on main)
 - [ ] (cmd) Run `/sdd:make_pr_quickly` to open the pull request
 
 ## 5. Cleanup
