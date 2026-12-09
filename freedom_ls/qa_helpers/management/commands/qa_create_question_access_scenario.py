@@ -179,6 +179,12 @@ def _ensure_persona(
     staff_member = ensure_staff_member(user, org)
     if not staff_member.is_active:
         set_staff_member_active(grantor, staff_member, True, reason="QA scenario reset")
+    # An earlier run may have seeded another organisation. Staff in two would get
+    # an organisation switcher, which changes every later flow's screens.
+    for elsewhere in StaffMember._base_manager.filter(
+        user=user, site=site, is_active=True
+    ).exclude(organisation=org):
+        set_staff_member_active(grantor, elsewhere, False, reason="QA scenario reset")
     if persona.organisation_role is None:
         assign_role(grantor, user, "cohort_admin", cohort)
     else:

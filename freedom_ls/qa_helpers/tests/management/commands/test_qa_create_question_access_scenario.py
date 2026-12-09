@@ -156,3 +156,30 @@ def test_seeding_your_brand_twice_keeps_one_organisation_and_registration(
         ).count()
         == 1
     )
+
+
+def test_reseeding_in_another_organisation_leaves_personas_staff_there_only(
+    seeded_site: Site,
+) -> None:
+    default_org = get_default_organisation(seeded_site)
+    other = Organisation._base_manager.create(
+        site=seeded_site, name="Other", slug="other"
+    )
+    call_command("qa_create_question_access_scenario", site_name="Brand Site")
+
+    call_command(
+        "qa_create_question_access_scenario",
+        site_name="Brand Site",
+        organisation_slug="other",
+    )
+
+    persona_emails = [p.email for p in scenario.PERSONAS]
+    active_orgs = set(
+        StaffMember._base_manager.filter(
+            user__email__in=persona_emails, is_active=True
+        ).values_list("organisation", flat=True)
+    )
+    assert active_orgs == {other.pk}
+    assert StaffMember._base_manager.filter(
+        user__email__in=persona_emails, organisation=default_org, is_active=False
+    ).count() == len(scenario.PERSONAS)
