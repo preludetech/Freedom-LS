@@ -20,10 +20,10 @@
         overflow-wrap: anywhere;
     }
 
-    /* Each card cell, th or td, is a flex box whose label is a ::before pseudo-element. It
-       inherits the anywhere wrapping above, which collapses its min-content width
-       to one character, so a long value squeezes "Learner" into "Learn" / "er".
-       Labels break only between words. */
+    /* unfold 0.112 renders no ::before label on card cells, so this rule currently
+       matches nothing. It keeps any label a cell does get, such as "Learner", from
+       inheriting the anywhere wrapping above, which collapses min-content width to
+       one character and splits the label mid-word. Labels break only between words. */
     #result_list td::before,
     #result_list th::before {
         overflow-wrap: normal;
