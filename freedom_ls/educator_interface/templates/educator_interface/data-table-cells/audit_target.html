@@ -4,10 +4,23 @@
 {% else %}
     {% with parts=object|audit_target_parts %}
         {% if parts.people %}
-            {{ parts.label }} <span class="text-muted">{{ parts.connector }}</span>
-            {% with person=parts.people.0 %}
-                {% include "educator_interface/partials/audit_person.html" with label=person.name user_pk=person.user_pk picture_url=person.picture_url %}
-            {% endwith %}
+            {% comment %}Wraps only between the label and the "for" group; the group stays on one line and its chip truncates a long name.{% endcomment %}
+            <span class="flex flex-wrap items-center gap-x-1">
+                <span>{{ parts.label }}</span>
+                <span class="inline-flex min-w-0 max-w-full items-center gap-1 whitespace-nowrap">
+                    <span class="text-muted">{{ parts.connector }}</span>
+                    {% if all_people %}
+                        {% for person in parts.people %}
+                            <span title="{{ person.name }}" class="min-w-0">{% include "educator_interface/partials/audit_person.html" with label=person.name user_pk=person.user_pk picture_url=person.picture_url %}</span>
+                        {% endfor %}
+                    {% else %}
+                        {% with person=parts.people.0 %}
+                            <span title="{{ person.name }}" class="min-w-0">{% include "educator_interface/partials/audit_person.html" with label=person.name user_pk=person.user_pk picture_url=person.picture_url %}</span>
+                        {% endwith %}
+                        {% if parts.more %}<span>+{{ parts.more }} more</span>{% endif %}
+                    {% endif %}
+                </span>
+            </span>
         {% else %}
             {{ parts.label }}
         {% endif %}

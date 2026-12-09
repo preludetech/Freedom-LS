@@ -22,7 +22,7 @@ nothing here is marked safe.
                             {% include "educator_interface/partials/audit_person.html" with label=entry.actor_label user_pk=entry.actor_id picture_url=entry.actor_picture_url %}
                         {% endif %}
                         <span class="text-muted">{{ entry.label }}</span>
-                        {% include "educator_interface/data-table-cells/audit_target.html" with object=entry %}
+                        {% include "educator_interface/data-table-cells/audit_target.html" with object=entry all_people=True %}
                     </li>
                 {% endfor %}
             </ul>

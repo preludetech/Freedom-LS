@@ -20,6 +20,7 @@ from django.utils import timezone
 from freedom_ls.accounts.factories import UserFactory
 from freedom_ls.audit_log.factories import AuditLogEntryFactory
 from freedom_ls.audit_log.models import AuditLogEntry
+from freedom_ls.audit_log.writer import subject_key
 from freedom_ls.content_engine.factories import CourseFactory
 from freedom_ls.educator_interface.tests.helpers import (
     _add_member,
@@ -852,3 +853,28 @@ def test_a_cohort_admin_exports_the_history_of_a_cohort_they_administer(
 
     assert response.status_code == 200
     assert response["Content-Type"].startswith("text/csv")
+
+
+@pytest.mark.django_db
+def test_the_cohort_history_names_the_learner_an_entry_is_about(
+    staff_client: Client, django_assert_max_num_queries
+) -> None:
+    """The `Learner` keys lookup (with `select_related("user")`) is the one query
+    the people an entry names add; the page's other queries are unchanged."""
+    organisation = OrganisationFactory()
+    cohort = cast(Cohort, CohortFactory(organisation=organisation))
+    learner = LearnerFactory(
+        organisation=organisation, user__first_name="Ada", user__last_name="Able"
+    )
+    AuditLogEntryFactory(
+        target=organisation,
+        target_label="Quiz, extra attempts",
+        subjects=[subject_key(organisation), subject_key(cohort), subject_key(learner)],
+    )
+
+    with django_assert_max_num_queries(28):
+        response = staff_client.get(_cohort_history_url(cohort))
+
+    text = " ".join(lxml.html.fromstring(response.content).text_content().split())
+    assert "Quiz, extra attempts for" in text
+    assert "Ada Able" in text

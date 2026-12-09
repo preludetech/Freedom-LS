@@ -10,6 +10,7 @@ action; on desktop the toolbar "What" checklist narrows the log and sets the
 from __future__ import annotations
 
 import re
+from typing import cast
 
 import pytest
 from playwright.sync_api import Page, expect
@@ -18,7 +19,9 @@ from pytest_django.live_server_helper import LiveServer
 from django.contrib.auth.base_user import AbstractBaseUser
 
 from freedom_ls.audit_log.factories import AuditLogEntryFactory
+from freedom_ls.audit_log.writer import record_entry
 from freedom_ls.learner_management.factories import LearnerFactory
+from freedom_ls.learner_management.models import Learner
 from freedom_ls.learner_management.role_assignment import assign_role
 from freedom_ls.organisations.factories import OrganisationFactory
 from freedom_ls.organisations.models import Organisation
@@ -26,6 +29,10 @@ from freedom_ls.organisations.models import Organisation
 from .helpers import interface_url
 
 pytestmark = [pytest.mark.playwright, pytest.mark.django_db(transaction=True)]
+
+
+LONG_TARGET_LABEL = "Quiz with a very long title about extra attempts, extra attempts"
+LONG_LEARNER_NAME = "Bartholomew Montgomery-Featherstonehaugh"
 
 
 def _seed(educator_user: AbstractBaseUser) -> Organisation:
@@ -45,6 +52,20 @@ def _seed(educator_user: AbstractBaseUser) -> Organisation:
         action="cohort.created",
         target_label="Learner registered for course Functionality Demo - Course Parts "
         * 3,
+    )
+    # A non-person target whose label and learner name are both long.
+    learner = LearnerFactory(
+        organisation=organisation,
+        user__first_name="Bartholomew",
+        user__last_name="Montgomery-Featherstonehaugh",
+    )
+    record_entry(
+        action="cohort.renamed",
+        actor=grantor,
+        target=organisation,
+        target_label=LONG_TARGET_LABEL,
+        organisation=organisation,
+        subjects=[cast(Learner, learner)],
     )
     return organisation
 
@@ -93,10 +114,25 @@ def test_audit_log_flow(
     )
     assert overflow <= 0, f"Audit log table is {overflow}px wider than its card"
 
+    # The Target cell names the learner after the label.
+    named_row = main.locator("table tbody tr").filter(has_text=LONG_TARGET_LABEL)
+    target_text = named_row.locator("td").nth(4).inner_text()
+    assert " for " in f" {target_text.replace(chr(10), ' ')} ", (
+        "Target cell does not read 'for' at 1280px"
+    )
+    assert LONG_LEARNER_NAME in target_text, "Target cell lacks the learner's name"
+
     # The phone sheet lists the actions under collapsed groups. Filtering
     # navigates, so this runs before the desktop checklist reloads the page.
     page.set_viewport_size({"width": 375, "height": 812})
     page.goto(audit_log_url)
+    card = main.get_by_role("listitem").filter(has_text=LONG_TARGET_LABEL)
+    card_target = card.get_by_text("Target", exact=True).locator("xpath=..")
+    expect(card_target, "card keeps one Target row").to_have_count(1)
+    expect(card_target, "card Target row names the learner").to_contain_text(
+        LONG_LEARNER_NAME
+    )
+    expect(card_target, "card Target row reads 'for'").to_contain_text("for")
     page.get_by_role("button", name="Filter", exact=True).click()
     sheet = page.get_by_role("dialog", name="Filter")
     expect(sheet, "Filter sheet not visible at 375px").to_be_visible()
@@ -113,9 +149,9 @@ def test_audit_log_flow(
     # Desktop toolbar checklist, from an unfiltered page.
     page.set_viewport_size({"width": 1280, "height": 900})
     page.goto(audit_log_url)
-    # Header row, the three seeded entries and the role assignment that gave
+    # Header row, the four seeded entries and the role assignment that gave
     # the educator access.
-    expect(main.get_by_role("row"), "unfiltered log row count").to_have_count(5)
+    expect(main.get_by_role("row"), "unfiltered log row count").to_have_count(6)
     main.get_by_text("Add filter", exact=True).click()
     main.locator("summary", has_text="What").click()
     checklist = main.locator("form").filter(

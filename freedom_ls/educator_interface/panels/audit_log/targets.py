@@ -15,7 +15,10 @@ from freedom_ls.learner_management.models import Learner
 
 PERSON_SUBJECT_MODELS: tuple[type[Learner], type[User]] = (Learner, User)
 
-DELETED_LEARNER_NAME = "a deleted learner"
+DELETED_PERSON_NAMES: dict[type[Learner] | type[User], str] = {
+    Learner: "a deleted learner",
+    User: "a deleted person",
+}
 
 TARGET_CONNECTOR = "for"
 
@@ -23,7 +26,7 @@ TARGET_CONNECTOR = "for"
 def _person_subject(learners: dict[str, Learner], pk: str) -> PersonSubject:
     learner = learners.get(pk)
     if learner is None:
-        return PersonSubject(name=DELETED_LEARNER_NAME, user_pk=None)
+        return PersonSubject(name=DELETED_PERSON_NAMES[Learner], user_pk=None)
     return PersonSubject(name=learner.user.display_name, user_pk=learner.user_id)
 
 

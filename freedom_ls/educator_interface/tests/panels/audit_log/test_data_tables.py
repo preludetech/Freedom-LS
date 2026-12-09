@@ -29,6 +29,7 @@ from freedom_ls.content_engine.factories import (
     ContentCollectionItemFactory,
     CourseFactory,
 )
+from freedom_ls.content_engine.models import ContentCollectionItem
 from freedom_ls.educator_interface.panels.audit_log.data_tables import (
     AuditLogEntryTable,
 )
@@ -44,14 +45,19 @@ from freedom_ls.educator_interface.tests.helpers import (
     _history_rows,
     _interface_url,
     _learner_page,
+    _msg_educator,
+    _open_conversation,
+    _oversight_scene,
     _record_run,
     _row_details,
     _visible_text,
     get_interface_page,
+    messages_section,
     organisation_admin_viewer,
     page_after_adding_rows,
     profile_picture_sources,
 )
+from freedom_ls.learner_management.capabilities import record_question_view
 from freedom_ls.learner_management.factories import (
     CohortCourseRegistrationFactory,
     CohortFactory,
@@ -60,9 +66,13 @@ from freedom_ls.learner_management.factories import (
     StaffMemberFactory,
 )
 from freedom_ls.learner_management.models import Learner
-from freedom_ls.learner_progress.extra_attempts import give_extra_attempts
+from freedom_ls.learner_progress.extra_attempts import (
+    give_extra_attempts,
+    revoke_extra_attempts,
+)
 from freedom_ls.learner_progress.factories import CourseProgressFactory
 from freedom_ls.learner_progress.force_delete import force_delete_users
+from freedom_ls.learner_progress.mark_moderation import moderate_mark
 from freedom_ls.learner_progress.tests.helpers import course_progress_record
 from freedom_ls.organisations.factories import OrganisationFactory
 from freedom_ls.organisations.models import Organisation
@@ -1007,3 +1017,222 @@ def test_the_learner_history_runs_no_query_for_the_people_entries_name(
 
     with django_assert_max_num_queries(27):
         _learner_page(staff_client, learner, "history")
+
+
+def _targets_in_table_and_card(
+    document: lxml.html.HtmlElement, target_label: str
+) -> list[tuple[str, str]]:
+    """The Target text of each row starting `target_label`, paired with the
+    text of its card's Target row, whitespace collapsed."""
+    cells = [
+        _visible_text(row.cssselect("td")[4])
+        for row in document.cssselect("tbody tr:not([data-row-detail])")
+        if _visible_text(row.cssselect("td")[4]).startswith(target_label)
+    ]
+    cards = [
+        _visible_text(term.getnext())
+        for term in document.cssselect("dt")
+        if term.text_content().strip() == "Target"
+        and _visible_text(term.getnext()).startswith(target_label)
+    ]
+    return [
+        (" ".join(cell.split()), " ".join(card.split()))
+        for cell, card in zip(cells, cards, strict=True)
+    ]
+
+
+def _target_in_table_and_card(
+    document: lxml.html.HtmlElement, target_label: str
+) -> tuple[str, str]:
+    (pair,) = _targets_in_table_and_card(document, target_label)
+    return pair
+
+
+def _assert_names_learner(
+    document: lxml.html.HtmlElement, label: str, learner: Learner, *, entries: int = 1
+) -> None:
+    pairs = _targets_in_table_and_card(document, label)
+    assert len(pairs) == entries
+    for text in (text for pair in pairs for text in pair):
+        assert text.startswith(f"{label} for "), text
+        assert text.endswith(learner.user.display_name), text
+
+
+@pytest.mark.django_db
+def test_a_revoke_of_extra_attempts_names_its_learner(staff_client: Client):
+    organisation = OrganisationFactory()
+    learner = _give_extra_attempts_to(organisation, "Revoked quiz")
+    record = learner.course_progress_records.get()
+    item = ContentCollectionItem.objects.get(
+        collection_id=record.course_id, child_id__isnull=False
+    )
+    revoke_extra_attempts(
+        record,
+        item,
+        actor=UserFactory(staff=True),
+        count=1,
+        reason="Given by mistake",
+        expected_course_progress_id=record.pk,
+    )
+
+    document = _get_document(staff_client, _audit_log_url(organisation))
+
+    (revoked,) = AuditLogEntry.unscoped.filter(action="extra_attempts.revoked")
+    # The give and the revoke share a label, so both rows name the learner.
+    _assert_names_learner(document, revoked.target_label, learner, entries=2)
+
+
+@pytest.mark.django_db
+def test_a_mark_moderation_names_its_learner(
+    staff_client: Client, course_with_scored_quiz, sit_quiz
+):
+    course, form, question, right, _wrong = course_with_scored_quiz(pass_percentage=60)
+    record = course_progress_record(course, UserFactory())
+    learner = record.learner
+    organisation = learner.organisation
+    sitting = sit_quiz(record, form, question, right)
+    moderate_mark(
+        sitting=sitting,
+        question=question,
+        awarded=False,
+        moderator=UserFactory(staff=True),
+        reason="Misleading wording",
+        expected_current_id=None,
+    )
+
+    document = _get_document(staff_client, _audit_log_url(organisation))
+
+    (moderated,) = AuditLogEntry.unscoped.filter(action="mark.moderated")
+    _assert_names_learner(document, moderated.target_label, learner)
+
+
+@pytest.mark.django_db
+def test_a_question_view_from_attempt_review_names_its_learner(
+    staff_client: Client, course_with_scored_quiz, sit_quiz
+):
+    course, form, question, right, _wrong = course_with_scored_quiz()
+    record = course_progress_record(course, UserFactory())
+    learner = record.learner
+    organisation = learner.organisation
+    sitting = sit_quiz(record, form, question, right)
+    record_question_view(
+        actor=UserFactory(staff=True),
+        target=sitting,
+        target_label="Attempt review paper",
+        organisation=organisation,
+        subjects=[learner],
+        details={
+            "surface": "attempt_review",
+            "forms": [{"id": str(form.pk), "title": form.title}],
+        },
+    )
+
+    document = _get_document(staff_client, _audit_log_url(organisation))
+
+    _assert_names_learner(document, "Attempt review paper", learner)
+
+
+@pytest.mark.django_db
+@messages_section
+def test_opening_a_conversation_names_its_learner_in_the_audit_log(
+    msg_client_for, staff_client: Client
+):
+    organisation, _educator, learner, conversation = _oversight_scene()
+    _open_conversation(
+        msg_client_for(_msg_educator(organisation)), learner, conversation.pk
+    )
+
+    document = _get_document(staff_client, _audit_log_url(organisation))
+
+    (viewed,) = AuditLogEntry.unscoped.filter(action="conversation.viewed")
+    _assert_names_learner(document, viewed.target_label, learner)
+
+
+@pytest.mark.django_db
+def test_two_learner_subjects_show_one_chip_and_a_count_of_the_rest(
+    staff_client: Client,
+):
+    organisation = OrganisationFactory()
+    first, second = (
+        LearnerFactory(
+            organisation=organisation, user__first_name=name, user__last_name="Able"
+        )
+        for name in ("Ada", "Bo")
+    )
+    AuditLogEntryFactory(
+        target=organisation,
+        target_label="Shared thing",
+        subjects=[subject_key(organisation), subject_key(first), subject_key(second)],
+    )
+
+    document = _get_document(staff_client, _audit_log_url(organisation))
+
+    table_text, card_text = _target_in_table_and_card(document, "Shared thing")
+    for text in (table_text, card_text):
+        assert text.startswith("Shared thing for ")
+        assert "Ada Able" in text
+        assert "Bo Able" not in text
+        assert text.endswith("+1 more")
+
+
+@pytest.mark.django_db
+def test_a_deleted_learner_subject_reads_as_a_deleted_learner_with_no_link(
+    staff_client: Client,
+):
+    organisation = OrganisationFactory()
+    learner = LearnerFactory(organisation=organisation)
+    key = subject_key(learner)
+    AuditLogEntryFactory(
+        target=organisation,
+        target_label="Orphaned thing",
+        subjects=[subject_key(organisation), key],
+    )
+    learner.delete()
+
+    response = staff_client.get(_audit_log_url(organisation))
+    document = lxml.html.fromstring(response.content)
+
+    cell = _audit_row_cells(document, "Orphaned thing")["target"]
+    text, _ = _target_in_table_and_card(document, "Orphaned thing")
+    assert text == "Orphaned thing for a deleted learner"
+    assert cell.cssselect("a") == []
+    assert key not in response.content.decode()
+
+
+@pytest.mark.django_db
+def test_a_bulk_runs_row_detail_lists_every_person_subject_of_each_entry(
+    staff_client: Client,
+):
+    organisation = OrganisationFactory()
+    first, second = (
+        LearnerFactory(
+            organisation=organisation, user__first_name=name, user__last_name="Able"
+        )
+        for name in ("Ada", "Bo")
+    )
+    run_id = uuid4()
+    record_entry(
+        action="learner.deactivated",
+        actor=None,
+        target=organisation,
+        target_label="Spring cohort",
+        organisation=organisation,
+        subjects=[cast(Learner, first), cast(Learner, second)],
+        run_id=run_id,
+    )
+    record_run_summary(
+        action="bulk_action.completed",
+        run_id=run_id,
+        organisation=organisation,
+        actor=None,
+        counts={"changed": 1, "skipped": 0, "failed": 0},
+    )
+
+    document = _get_document(staff_client, _audit_log_url(organisation))
+
+    (detail,) = [
+        text for text in _row_details(document, "body") if "Spring cohort" in text
+    ]
+    assert "Ada Able" in detail
+    assert "Bo Able" in detail
+    assert "+1 more" not in detail

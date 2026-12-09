@@ -13,6 +13,10 @@ from django.test import Client
 from freedom_ls.accounts.factories import UserFactory
 from freedom_ls.educator_interface.tests.helpers import RoleHolderClient
 from freedom_ls.learner_management.role_assignment import assign_role
+from freedom_ls.learner_progress.tests.quiz_fixtures import (
+    course_with_scored_quiz,
+    sit_quiz,
+)
 from freedom_ls.organisations.factories import OrganisationFactory
 from freedom_ls.organisations.models import Organisation
 

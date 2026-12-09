@@ -6,15 +6,18 @@ from typing import cast
 
 import pytest
 
+from freedom_ls.accounts.models import User
 from freedom_ls.audit_log.factories import AuditLogEntryFactory
 from freedom_ls.audit_log.models import AuditLogEntry
 from freedom_ls.audit_log.types import PersonSubject
 from freedom_ls.audit_log.writer import subject_key
 from freedom_ls.educator_interface.panels.audit_log.targets import (
+    DELETED_PERSON_NAMES,
     attach_person_subjects,
     target_parts,
 )
 from freedom_ls.learner_management.factories import LearnerFactory
+from freedom_ls.learner_management.models import Learner
 from freedom_ls.organisations.factories import OrganisationFactory
 
 
@@ -104,3 +107,29 @@ def test_target_parts_of_a_person_target_names_no_one_besides_it():
     parts = target_parts(entry)
 
     assert (parts.people, parts.more) == ([], 0)
+
+
+@pytest.mark.django_db
+def test_a_learner_subject_with_no_row_is_a_deleted_learner_with_no_user():
+    organisation = OrganisationFactory()
+    learner = LearnerFactory(organisation=organisation)
+    entry = _entry(
+        target=organisation,
+        subjects=[subject_key(organisation), subject_key(learner)],
+    )
+    entry.target_is_person = False
+    learner.delete()
+
+    attach_person_subjects([entry])
+
+    assert entry.person_subjects == [
+        PersonSubject(name="a deleted learner", user_pk=None)
+    ]
+
+
+@pytest.mark.django_db
+def test_the_deleted_words_are_kept_per_person_model():
+    assert {
+        Learner: "a deleted learner",
+        User: "a deleted person",
+    } == DELETED_PERSON_NAMES
