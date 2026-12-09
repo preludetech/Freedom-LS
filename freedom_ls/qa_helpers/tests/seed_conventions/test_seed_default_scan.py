@@ -4,7 +4,7 @@ from pathlib import Path
 
 import pytest
 
-from freedom_ls.qa_helpers.tests.seed_default_scan import (
+from freedom_ls.qa_helpers.tests.seed_conventions.seed_default_scan import (
     command_files,
     fixed_site_constants,
     hardcoded_site_defaults,

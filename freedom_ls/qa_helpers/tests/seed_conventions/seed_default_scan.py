@@ -3,7 +3,7 @@
 import ast
 from pathlib import Path
 
-COMMANDS_DIR = Path(__file__).parent.parent / "management" / "commands"
+COMMANDS_DIR = Path(__file__).parents[2] / "management" / "commands"
 FALLBACK_SITE = "DemoDev"
 SITE_PARAM_NAMES = {"site_name", "--site-name", "--site"}
 
