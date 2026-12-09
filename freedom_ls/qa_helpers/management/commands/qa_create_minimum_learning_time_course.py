@@ -16,8 +16,15 @@ No item carries a presence rule. The learner ``demodev@email.com`` must already 
 is registered on the course. The login convention in this project is password == email
 address. Idempotent: a second run resets each item's minimum settings.
 
+With ``--record-learning-time`` the learner's live record also gets active learning time
+on every topic (``LEARNING_SECONDS``), written as the learner interface's time tracking
+writes it: a ``TopicProgress`` row per placement, its ``learning_seconds`` set with a
+queryset ``update()``. No item is marked complete and the quiz is not touched. The
+counters are set, not added to, so a re-run leaves the same totals.
+
 Usage:
     uv run python manage.py qa_create_minimum_learning_time_course
+    uv run python manage.py qa_create_minimum_learning_time_course --record-learning-time
 """
 
 from typing import cast
@@ -34,7 +41,12 @@ from freedom_ls.content_engine.factories import (
 from freedom_ls.content_engine.management.commands.content_save import (
     estimated_learning_seconds,
 )
-from freedom_ls.content_engine.models import Course, CoursePart, Topic
+from freedom_ls.content_engine.models import (
+    ContentCollectionItem,
+    Course,
+    CoursePart,
+    Topic,
+)
 from freedom_ls.form_engine.factories import (
     FormFactory,
     FormPageFactory,
@@ -48,10 +60,13 @@ from freedom_ls.form_engine.models import (
     QuestionType,
 )
 from freedom_ls.learner_progress.learning_time import (
+    part_learning_seconds,
     part_minimum_seconds,
     quiz_minimum_seconds,
+    topic_learning_seconds,
     topic_minimum_seconds,
 )
+from freedom_ls.learner_progress.models import CourseProgress, TopicProgress
 from freedom_ls.qa_helpers.management.commands.qa_create_form_question_types import (
     LEARNER_EMAIL,
     _get_learner,
@@ -59,6 +74,7 @@ from freedom_ls.qa_helpers.management.commands.qa_create_form_question_types imp
 )
 from freedom_ls.qa_helpers.management.commands.qa_create_multiselect_quiz_scoring import (
     _add_options,
+    _record_for,
     _register,
 )
 from freedom_ls.qa_helpers.management.commands.qa_create_report_course import (
@@ -82,6 +98,15 @@ QUIZ_SLUG = "qa-mlt-quiz"
 EXPLICIT_MINUTES = 1
 PART_TOTAL_MINUTES = 2
 QUIZ_COURSE_MINUTES = 4
+
+# Active learning time recorded per topic by --record-learning-time, in seconds.
+LEARNING_SECONDS: dict[str, int] = {
+    EXPLICIT_TOPIC_SLUG: 70,
+    ESTIMATED_TOPIC_SLUG: 70,
+    FIRST_TOPIC_SLUG: 50,
+    LAST_TOPIC_SLUG: 40,
+    READ_TOPIC_SLUG: 15,
+}
 
 ESTIMATED_TEXT = """\
 This topic's minimum is not typed in. It is worked out from the text on the page, at
@@ -237,9 +262,40 @@ def _item_index(course: Course, child: Topic | Form) -> int:
     )
 
 
+def _record_learning_time(
+    record: CourseProgress, course: Course, site: Site
+) -> list[tuple[ContentCollectionItem, Topic]]:
+    """Set each topic placement's learning time to its LEARNING_SECONDS value.
+
+    The row is created as opening the topic creates it, and the counter is
+    written with update(), as the time tracking writes it, so no completion,
+    touch time or progress recalculation moves.
+    """
+    recorded: list[tuple[ContentCollectionItem, Topic]] = []
+    for collection_item in course.viewable_collection_items():
+        topic = collection_item.child
+        if not isinstance(topic, Topic) or topic.slug not in LEARNING_SECONDS:
+            continue
+        TopicProgress.objects.get_or_create(
+            course_progress=record,
+            collection_item=collection_item,
+            defaults={"site": site, "topic": topic},
+        )
+        TopicProgress.objects.filter(
+            course_progress=record, collection_item=collection_item
+        ).update(learning_seconds=LEARNING_SECONDS[topic.slug])
+        recorded.append((collection_item, topic))
+    return recorded
+
+
 @click.command()
 @seed_site_name_option(help="Site name to create the data on.")
-def command(site_name: str) -> None:
+@click.option(
+    "--record-learning-time",
+    is_flag=True,
+    help="Also record active learning time on every topic for the learner.",
+)
+def command(site_name: str, record_learning_time: bool) -> None:
     """Seed the minimum learning time QA course and register the learner."""
     site = _get_site(site_name)
     learner = _get_learner(site)
@@ -285,3 +341,21 @@ def command(site_name: str) -> None:
         f"course minimum={quiz_minimum_seconds(quiz)}s",
         fg="green",
     )
+
+    if not record_learning_time:
+        return
+    record = _record_for(learner, course)
+    recorded = _record_learning_time(record, course, site)
+    click.secho(
+        f"\nLearning time recorded on record {record.pk}:", fg="cyan", bold=True
+    )
+    for collection_item, topic in recorded:
+        click.secho(
+            f"  {topic.title}: {topic_learning_seconds(record, collection_item)}s",
+            fg="green",
+        )
+    for part in (total_part, quiz_part):
+        click.secho(
+            f"  {part.title} (part total): {part_learning_seconds(record, part)}s",
+            fg="green",
+        )

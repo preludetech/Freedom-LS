@@ -20,6 +20,7 @@ from freedom_ls.learner_progress.learning_time import (
     quiz_minimum_seconds,
     topic_minimum_seconds,
 )
+from freedom_ls.learner_progress.models import CourseFormAttempt, TopicProgress
 from freedom_ls.organisations.factories import OrganisationFactory
 from freedom_ls.qa_helpers.management.commands import (
     qa_create_minimum_learning_time_course as seeder,
@@ -72,3 +73,24 @@ def test_seeds_every_minimum_learning_time_case_and_reruns_cleanly(qa_site):
         ).count()
         == 1
     )
+
+
+def test_record_learning_time_sets_each_topic_without_completing_it(
+    qa_site, django_capture_on_commit_callbacks
+):
+    # Registering mints the learner's record on commit.
+    with django_capture_on_commit_callbacks(execute=True):
+        call_command("qa_create_minimum_learning_time_course")
+    call_command("qa_create_minimum_learning_time_course", "--record-learning-time")
+    call_command("qa_create_minimum_learning_time_course", "--record-learning-time")
+
+    rows = TopicProgress.objects.filter(
+        course_progress__course__slug=seeder.COURSE_SLUG
+    )
+    assert {row.topic.slug: row.learning_seconds for row in rows} == (
+        seeder.LEARNING_SECONDS
+    )
+    assert not rows.filter(complete_time__isnull=False).exists()
+    assert not CourseFormAttempt.objects.filter(
+        course_progress__course__slug=seeder.COURSE_SLUG
+    ).exists()
