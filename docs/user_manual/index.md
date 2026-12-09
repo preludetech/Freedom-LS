@@ -29,6 +29,12 @@ explanations the task pages rely on.
 1. [How to retire course content](author/retire-course-content.md) (Course author)
 2. [How to spot retired content](educator/spot-retired-content.md) (Educator)
 
+#### Set a minimum learning time
+
+1. [How to set a minimum learning time](author/set-a-minimum-learning-time.md) (Course author)
+2. [How to meet a minimum learning time](learner/meet-a-minimum-learning-time.md) (Learner)
+3. [How to see a learner's learning time](educator/see-a-learners-learning-time.md) (Educator)
+
 ## Messaging
 
 - [How to read a learner's conversations](educator/read-a-learners-conversations.md): Read the messages a learner and their other educators have sent each other.

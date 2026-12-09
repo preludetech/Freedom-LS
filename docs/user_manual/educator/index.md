@@ -5,6 +5,7 @@ Pages for staff who run cohorts: following learners' progress, sending messages 
 - [How to navigate to the educator interface](navigate-to-the-educator-interface.md): Open the educator interface from the user menu after you sign in.
 - [How to open a cohort report](open-a-cohort-report.md): Open a cohort's **Report** tab, where you see how its learners are getting on.
 - [How to follow a learner's progress](follow-a-learners-progress.md): See how far a learner is through each course, when they completed each topic and quiz, and any at-risk flags.
+- [How to see a learner's learning time](see-a-learners-learning-time.md): Check how much learning time a learner has spent on a course, topic by topic, against the course's minimums.
 - [How to view course content](view-course-content.md): Open a course's **Content** tab, where you see every part, topic and quiz in the course.
 - [How to open a learner's quiz attempt](open-a-quiz-attempt.md): Open one of a learner's completed quiz attempts in a quick view, beside the learner's course.
 - [How to message a learner](message-a-learner.md): Start a conversation with a learner you look after, and reply when a learner writes to you.

@@ -422,3 +422,20 @@
   1. author -> author/show-incorrect-answers-after-a-quiz.md
 - Concepts:
   - reference/about-quiz-attempt-records.md | what a quiz attempt keeps
+
+## minimum-learning-time
+
+- Topic: Courses and content
+- Seed: uv run python manage.py qa_create_fresh_course_learners DemoDev --email qa-learning-time@example.com --course-slug functionality-demo-minimum-learning-time
+- Start: /courses/functionality-demo-minimum-learning-time/
+- Personas:
+  - author | author | none | none | Course author
+  - mina | learner | qa-learning-time@example.com | testpass123 | QA qa-learning-time  # pragma: allowlist secret
+  - ada | educator | demodev@email.com | demodev@email.com | DemoDev Admin  # pragma: allowlist secret
+- Actors:
+  1. author -> author/set-a-minimum-learning-time.md
+  2. mina -> learner/meet-a-minimum-learning-time.md
+  3. ada -> educator/see-a-learners-learning-time.md
+- Uses:
+  - mina | open-a-course
+  - ada | navigate-to-educator-interface

@@ -4,6 +4,7 @@ Pages for people taking courses: finding their courses, working through content,
 
 - [How to open a course](open-a-course.md): Open a course you are registered on from your dashboard, at the place you left off.
 - [How to continue a course](continue-a-course.md): Pick up a course where you left off and work through its topics in order.
+- [How to meet a minimum learning time](meet-a-minimum-learning-time.md): Work through a page or course that asks for a minimum amount of learning time, and know when Next or a quiz will open.
 - [How to take a shuffled quiz](take-a-shuffled-quiz.md): Take a quiz whose pages, questions and answer options come in an order of their own for each attempt.
 - [How to take a quiz with a question pool](take-a-quiz-with-a-question-pool.md): Take a quiz that picks its questions from a larger set, so each attempt can ask different questions.
 - [How to sign a quiz declaration](sign-a-quiz-declaration.md): Sign the declaration some quizzes ask for, so you can start the attempt.

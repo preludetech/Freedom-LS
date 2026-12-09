@@ -11,6 +11,7 @@ Pages for people who write course content: quiz settings, presence rules and ret
 - [How to choose what learners see after a quiz](show-incorrect-answers-after-a-quiz.md): Choose whether learners see the questions they got wrong, and the correct answers, straight after a quiz.
 - [How to limit quiz attempts](limit-quiz-attempts.md): Set the most attempts a learner can make at a quiz, and make them wait after a failed attempt before they try again.
 - [How to set an inactivity rule](set-an-inactivity-rule.md): Make learners keep interacting with a topic or quiz, and take them off it when they stop.
+- [How to set a minimum learning time](set-a-minimum-learning-time.md): Make learners spend a set amount of time on a topic, a course part or the whole course before they move on or start a quiz.
 - [How to end a quiz attempt when the learner leaves](set-quiz-disturbance.md): Decide what happens to a quiz attempt when the learner walks away from it before they submit.
 
 ## Reference
