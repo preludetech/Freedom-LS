@@ -1059,13 +1059,47 @@ def test_save_and_exit_on_a_submit_on_exit_form_stores_nothing(
     assert not attempt.answers.exists()
 
 
+def _start_page_url(course: Course) -> str:
+    return reverse(
+        "learner_interface:view_course_item",
+        kwargs={"course_slug": course.slug, "index": 1},
+    )
+
+
 @pytest.mark.django_db
-def test_save_and_exit_get_returns_405(mock_site_context, client):
+def test_save_and_exit_get_redirects_to_the_start_page_and_saves_nothing(
+    mock_site_context, client
+):
     user = UserFactory()
     form, _pages, _questions = _make_two_page_form(submit_on_exit=False)
     course = _start_save_on_exit_form(client, user, form)
 
-    assert client.get(_save_exit_url(course)).status_code == 405
+    response = client.get(_save_exit_url(course))
+
+    assert response.status_code == 302
+    assert response.url == _start_page_url(course)
+    attempt = FormProgress.objects.get(user=user, form=form)
+    assert attempt.completed_time is None
+    assert not attempt.answers.exists()
+
+
+@pytest.mark.django_db
+def test_save_and_exit_after_login_lands_on_the_start_page(mock_site_context, client):
+    """A Leave and save from an expired session goes through login, and the
+    browser's GET of the login's next URL ends on the form's start page."""
+    user = UserFactory()
+    form, _pages, _questions = _make_two_page_form(submit_on_exit=False)
+    course = _start_save_on_exit_form(client, user, form)
+    client.logout()
+
+    to_login = client.post(_save_exit_url(course), {"page_number": "1"})
+    next_url = to_login.url.split("next=", 1)[1]
+    client.force_login(user)
+    response = client.get(next_url)
+
+    assert next_url == _save_exit_url(course)
+    assert response.status_code == 302
+    assert response.url == _start_page_url(course)
 
 
 @pytest.mark.django_db

@@ -29,7 +29,7 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.template.loader import render_to_string
 from django.urls import reverse
 from django.utils import timezone
-from django.views.decorators.http import require_POST
+from django.views.decorators.http import require_http_methods, require_POST
 from django.views.decorators.vary import vary_on_headers
 
 from freedom_ls.accounts.decorators import acquisition_login_required
@@ -3926,19 +3926,25 @@ DROPPED_ANSWERS_MESSAGE = (
 
 
 @login_required
-@require_POST
+@require_http_methods(["GET", "POST"])
 @refuse_earlier_run
 def form_save_and_exit(
     request: HttpRequest, course_slug: str, index: int
 ) -> HttpResponse:
-    """POST-only endpoint for the exit dialog's "Leave and save" on a form that
-    does not submit on exit: save the page the learner was on and send them to
-    the form's start page with the sitting still open.
+    """The exit dialog's "Leave and save" on a form that does not submit on
+    exit: a POST saves the page the learner was on and sends them to the form's
+    start page with the sitting still open.
 
     It writes only what a Next from the same page would write, through the same
     gates, so a leave never saves where a Next would not. Required answers are
     not enforced, because a blank one must not trap the learner in the dialog.
+
+    A GET saves nothing and goes to the start page. It is what the browser sends
+    after a learner whose session expired signs in from Leave and save, because
+    the login redirect cannot carry the POST.
     """
+    if request.method == "GET":
+        return _start_page_redirect(course_slug, index)
     course = get_object_or_404(Course, slug=course_slug)
     decision = _course_access_decision(request.user, course)
     collection_item = get_form_collection_item_for_index(course, index)
