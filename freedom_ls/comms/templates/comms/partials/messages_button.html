@@ -5,7 +5,7 @@ loading itself after the page renders, so no page pays for the unread
 query; the sr-only label inside it is the button's accessible name.
 {% endcomment %}
 {% if enabled %}
-<div x-data="messagesPanel" class="relative">
+<div x-data="messagesPanel" x-on:resize.window="onResize" class="relative">
     <button type="button"
             id="messages-button"
             x-ref="trigger"

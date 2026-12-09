@@ -103,6 +103,9 @@ function headerPanel(name) {
             }
             positionBelowTrigger(this.$refs.trigger, panel);
         },
+        onResize() {
+            if (this.open) this.positionPanel();
+        },
         onPanelToggle(event) {
             // toggle fires after the fact; a close and quick reopen must not turn
             // open off over a panel that is showing again.

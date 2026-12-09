@@ -3,7 +3,7 @@ A WAI-ARIA disclosure, not <c-dropdown-menu>: the panel holds links and
 buttons rather than menu items, and it does not trap focus.
 {% endcomment %}
 {% if enabled %}
-<div x-data="notificationBell" class="relative" data-poll-seconds="{{ poll_seconds }}">
+<div x-data="notificationBell" x-on:resize.window="onResize" class="relative" data-poll-seconds="{{ poll_seconds }}">
     <button type="button"
             id="notification-bell"
             x-ref="trigger"

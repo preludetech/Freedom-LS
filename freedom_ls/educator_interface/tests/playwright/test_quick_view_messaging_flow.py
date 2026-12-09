@@ -243,3 +243,62 @@ def test_messages_panel_opens_above_the_quick_view(
     expect(see_all).to_be_visible()
     assert _is_hit_at_its_centre(page, see_all)
     expect(quick_view).to_be_visible()
+
+    # A panel opened at desktop width leaves its placement behind; the phone
+    # layout below must not inherit it.
+    page.goto(learners_url)
+    messages_button = page.locator("#messages-button")
+    messages_panel = page.locator("[x-data=messagesPanel] [popover]")
+    messages_button.click()
+    expect(messages_panel).to_be_visible()
+    messages_button.click()
+    expect(messages_panel).to_be_hidden()
+
+    page.set_viewport_size({"width": 390, "height": 844})
+    page.get_by_role("link", name="Quick view: Kai Ngata", exact=True).first.click()
+    expect(quick_view).to_be_visible()
+    messages_button.click()
+    expect(messages_panel).to_be_visible()
+    box = messages_panel.bounding_box()
+    assert box is not None
+    assert (box["x"], box["y"], box["width"], box["height"]) == (0, 0, 390, 844)
+    sheet_centre_in_panel = page.evaluate(
+        """() => {
+            const r = document.querySelector("#quick-view").getBoundingClientRect();
+            const hit = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2);
+            return hit !== null && hit.closest("#messages-panel") !== null;
+        }"""
+    )
+    assert sheet_centre_in_panel
+    for property_name in ("top", "left", "max-height"):
+        assert (
+            messages_panel.evaluate(
+                f"el => el.style.getPropertyValue('{property_name}')"
+            )
+            == ""
+        )
+
+    page.get_by_role("button", name="Close messages").click()
+    expect(messages_panel).to_be_hidden()
+    expect(quick_view).to_be_visible()
+    expect(quick_view.locator("#quick-view-title")).to_have_text("Kai Ngata")
+
+    # A resize across the breakpoint with the panel open lands in the desktop
+    # layout, anchored to the trigger.
+    messages_button.click()
+    expect(messages_panel).to_be_visible()
+    page.set_viewport_size({"width": 1280, "height": 800})
+    page.wait_for_function(
+        "() => document.querySelector('[x-data=messagesPanel] [popover]').getBoundingClientRect().width < 500"
+    )
+    panel_box = messages_panel.bounding_box()
+    trigger_box = messages_button.bounding_box()
+    assert panel_box is not None
+    assert trigger_box is not None
+    assert (
+        abs(
+            (panel_box["x"] + panel_box["width"])
+            - (trigger_box["x"] + trigger_box["width"])
+        )
+        <= 1
+    )
