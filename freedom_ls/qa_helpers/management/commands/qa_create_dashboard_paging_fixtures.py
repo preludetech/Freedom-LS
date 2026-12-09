@@ -356,13 +356,16 @@ def _learner_for(user: User, site: Site) -> Learner:
 def _register(user: User, course: Course, site: Site) -> CourseProgress:
     """Register the learner individually and return their progress record."""
     learner = _learner_for(user, site)
-    registration, _ = LearnerCourseRegistration.objects.get_or_create(
-        superseded_at__isnull=True,
-        learner=learner,
-        course=course,
-        site=site,
-        defaults={"is_active": True},
-    )
+    # Not get_or_create: its create runs inside an `except DoesNotExist` block, so the
+    # on-commit hooks of the new registration fire there and every log record they emit
+    # (the webhook task's, for one) carries that DoesNotExist traceback.
+    registration = LearnerCourseRegistration.objects.filter(
+        superseded_at__isnull=True, learner=learner, course=course, site=site
+    ).first()
+    if registration is None:
+        registration = LearnerCourseRegistration.objects.create(
+            learner=learner, course=course, site=site, is_active=True
+        )
     if not registration.is_active:
         registration.is_active = True
         registration.save(update_fields=["is_active"])

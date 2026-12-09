@@ -16,3 +16,7 @@
 ## Out of scope
 
 - Other QA seed commands, unless the cause is in a helper they share.
+
+## Result of running the command on a first run after the shared fix
+
+`_register` no longer uses `get_or_create` (the `DoesNotExist` traceback came from the on-commit hooks firing inside its `except` block, so it was a logged traceback, not a failure). `qa_create_quiz_declaration_scenario example.com --email-a qa-decl-a@example.com --email-b qa-decl-b@example.com --email-c qa-decl-c@example.com --extra-course-slug functionality-demo-presence-rule` then ran on a first run with no traceback and exit 0.

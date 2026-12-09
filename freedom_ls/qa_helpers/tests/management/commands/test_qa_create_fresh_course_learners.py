@@ -1,0 +1,94 @@
+"""A first run for a new email registers the learner cleanly, and a re-run leaves the same state."""
+
+from __future__ import annotations
+
+import logging
+from typing import cast
+
+import pytest
+from allauth.account.models import EmailAddress
+
+from django.conf import settings
+from django.contrib.sites.models import Site
+from django.core.management import call_command
+
+if "freedom_ls.qa_helpers" not in settings.INSTALLED_APPS:  # pragma: no cover
+    pytest.skip("qa_helpers not installed", allow_module_level=True)
+
+from freedom_ls.accounts.models import User
+from freedom_ls.content_engine.factories import (
+    ContentCollectionItemFactory,
+    CourseFactory,
+)
+from freedom_ls.content_engine.models import Course
+from freedom_ls.form_engine.factories import FormFactory
+from freedom_ls.form_engine.models import Form, FormProgress, FormStrategy
+from freedom_ls.learner_management.models import LearnerCourseRegistration
+
+# transaction=True so commit hooks run inside the command, as they do on a real database.
+pytestmark = [
+    pytest.mark.dev_tooling,
+    pytest.mark.django_db(transaction=True),
+]
+
+EMAIL = "qa-first-run@example.com"
+
+
+@pytest.fixture
+def qa_site(mock_site_context: object) -> Site:
+    site: Site = Site.objects.get_current()
+    site.name = "DemoDev"
+    site.save()
+    return site
+
+
+def _course_with_quiz() -> tuple[Course, Form]:
+    course = cast(Course, CourseFactory())
+    quiz = cast(Form, FormFactory(strategy=FormStrategy.QUIZ))
+    ContentCollectionItemFactory(collection_object=course, child_object=quiz)
+    return course, quiz
+
+
+def _run(course: Course) -> None:
+    call_command(
+        "qa_create_fresh_course_learners",
+        "DemoDev",
+        "--email",
+        EMAIL,
+        "--course-slug",
+        course.slug,
+    )
+
+
+def _assert_learner_ready(course: Course, quiz: Form) -> None:
+    user = User.objects.get(email=EMAIL)
+    assert user.is_active
+    assert EmailAddress.objects.filter(user=user, verified=True, primary=True).exists()
+    assert (
+        LearnerCourseRegistration._base_manager.filter(
+            learner__user=user, course=course
+        ).count()
+        == 1
+    )
+    assert not FormProgress._base_manager.filter(user=user, form=quiz).exists()
+
+
+def test_first_run_for_a_new_email_registers_the_learner_without_a_stray_traceback(
+    qa_site: Site, caplog: pytest.LogCaptureFixture
+) -> None:
+    course, quiz = _course_with_quiz()
+
+    with caplog.at_level(logging.DEBUG):
+        _run(course)
+
+    _assert_learner_ready(course, quiz)
+    assert [r.getMessage() for r in caplog.records if r.exc_info] == []
+
+
+def test_second_run_leaves_the_same_state(qa_site: Site) -> None:
+    course, quiz = _course_with_quiz()
+    _run(course)
+
+    _run(course)
+
+    _assert_learner_ready(course, quiz)
