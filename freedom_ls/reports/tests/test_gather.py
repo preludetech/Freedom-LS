@@ -27,7 +27,7 @@ from freedom_ls.content_engine.factories import (
     CoursePartFactory,
     TopicFactory,
 )
-from freedom_ls.content_engine.models import Course, Topic
+from freedom_ls.content_engine.models import Course, CoursePart, Topic
 from freedom_ls.content_engine.tests.helpers import collection_item_for
 from freedom_ls.form_engine.factories import (
     FormFactory,
@@ -4491,6 +4491,109 @@ class TestLearnerCourseDetailLearningTime:
 
         with django_assert_max_num_queries(DETAIL_QUERY_BOUND):
             gather_learner_course_details(learner, registrations, mock_site_context.pk)
+
+
+def _course_with_part_minimum(
+    minutes: int | None = 2, estimated: bool = False
+) -> tuple[Course, CoursePart, Topic, Topic]:
+    """A course whose one part holds two topics, ahead of a topic outside it."""
+    course: Course = CourseFactory(title="Parted")
+    part: CoursePart = CoursePartFactory(
+        title="Part with a total",
+        minimum_learning_minutes=minutes,
+        minimum_learning_estimated=estimated,
+    )
+    first: Topic = TopicFactory(title="Parted first", minimum_learning_minutes=10)
+    second: Topic = TopicFactory(title="Parted second")
+    outside: Topic = TopicFactory(title="Parted outside")
+    _attach(course, part, order=0)
+    _attach(part, first, order=0)
+    _attach(part, second, order=1)
+    _attach(course, outside, order=1)
+    return course, part, first, second
+
+
+@pytest.mark.django_db
+class TestLearnerCourseDetailPartLearningTime:
+    def test_a_part_with_a_minimum_carries_the_time_across_its_topics(
+        self, mock_site_context: Site
+    ) -> None:
+        course, _part, first, second = _course_with_part_minimum(minutes=2)
+        registration, record = _cohort_member(course)
+        topic_progress(record, first, learning_seconds=45)
+        topic_progress(record, second, learning_seconds=30)
+
+        (detail,) = gather_learner_course_details(
+            record.learner, [registration], mock_site_context.pk
+        )
+
+        (part_time,) = detail.part_learning_times
+        assert (
+            part_time.title,
+            part_time.learning_seconds,
+            part_time.minimum_seconds,
+        ) == ("Part with a total", 75, 120)
+        assert part_time.collection_item_ids == {
+            collection_item_for(course, first).pk,
+            collection_item_for(course, second).pk,
+        }
+
+    def test_an_estimated_part_minimum_is_the_sum_of_its_topic_estimates(
+        self, mock_site_context: Site
+    ) -> None:
+        course, _part, first, second = _course_with_part_minimum(
+            minutes=None, estimated=True
+        )
+        first.estimated_learning_seconds = 60
+        first.save()
+        second.estimated_learning_seconds = 90
+        second.save()
+        registration, record = _cohort_member(course)
+        topic_progress(record, first, learning_seconds=10)
+
+        (detail,) = gather_learner_course_details(
+            record.learner, [registration], mock_site_context.pk
+        )
+
+        assert [p.minimum_seconds for p in detail.part_learning_times] == [150]
+
+    def test_a_part_with_no_minimum_carries_no_row(
+        self, mock_site_context: Site
+    ) -> None:
+        course, _part, first, _second = _course_with_part_minimum(minutes=None)
+        registration, record = _cohort_member(course)
+        topic_progress(record, first, learning_seconds=10)
+
+        (detail,) = gather_learner_course_details(
+            record.learner, [registration], mock_site_context.pk
+        )
+
+        assert detail.part_learning_times == []
+
+    def test_a_course_without_parts_carries_none(self, mock_site_context: Site) -> None:
+        course, timed, _plain = _timed_course()
+        registration, record = _cohort_member(course)
+        topic_progress(record, timed, learning_seconds=10)
+
+        (detail,) = gather_learner_course_details(
+            record.learner, [registration], mock_site_context.pk
+        )
+
+        assert detail.part_learning_times == []
+
+    def test_the_query_count_holds_with_an_estimated_part_minimum(
+        self, mock_site_context: Site, django_assert_max_num_queries
+    ) -> None:
+        course, _part, first, _second = _course_with_part_minimum(
+            minutes=None, estimated=True
+        )
+        registration, record = _cohort_member(course)
+        topic_progress(record, first, learning_seconds=10)
+
+        with django_assert_max_num_queries(DETAIL_QUERY_BOUND):
+            gather_learner_course_details(
+                record.learner, [registration], mock_site_context.pk
+            )
 
 
 @pytest.mark.django_db

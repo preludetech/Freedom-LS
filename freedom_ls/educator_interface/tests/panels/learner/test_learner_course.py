@@ -20,6 +20,7 @@ from freedom_ls.accounts.models import User
 from freedom_ls.content_engine.factories import (
     ContentCollectionItemFactory,
     CourseFactory,
+    CoursePartFactory,
     TopicFactory,
 )
 from freedom_ls.content_engine.models import Course
@@ -866,9 +867,59 @@ def test_the_learning_time_panel_lists_each_topic_in_course_order(
         ["Lift", "5 minutes", "10 minutes"],
         ["Drag", "Not recorded", "None"],
     ]
-    assert "2 topics" in _text(region)
+    assert "2 items" in _text(region)
     (section,) = document.cssselect("section[data-panel='learning_time']")
     assert LEARNING_TIME_NOTE in _text(section)
+
+
+def test_a_part_with_a_minimum_shows_its_row_before_its_topics_marked_as_a_part(
+    logged_in_client: Callable[[User], Client],
+) -> None:
+    organisation = OrganisationFactory()
+    record = _record(_learner(organisation))
+    part = CoursePartFactory(title="Part with a total", minimum_learning_minutes=2)
+    before = TopicFactory(title="Before the part")
+    first = TopicFactory(title="Part first")
+    second = TopicFactory(title="Part second")
+    ContentCollectionItemFactory(
+        collection_object=record.course, child_object=before, order=0
+    )
+    ContentCollectionItemFactory(
+        collection_object=record.course, child_object=part, order=1
+    )
+    ContentCollectionItemFactory(collection_object=part, child_object=first, order=0)
+    ContentCollectionItemFactory(collection_object=part, child_object=second, order=1)
+    topic_progress(record, before, learning_seconds=10)
+    topic_progress(record, first, learning_seconds=45)
+    topic_progress(record, second, learning_seconds=30)
+
+    document = _page(
+        _admin_client(organisation, logged_in_client), organisation, record
+    )
+
+    region = _panel(document, "learner_course_learning_time-table")
+    assert _table_rows(region) == [
+        ["Before the part", "10 seconds", "None"],
+        ["Part with a total Part", "1 minute 15 seconds", "2 minutes"],
+        ["Part first", "45 seconds", "None"],
+        ["Part second", "30 seconds", "None"],
+    ]
+    assert len(region.cssselect("tbody tr:nth-child(2) .chip")) == 1
+    assert len(region.cssselect("tbody .chip")) == 1
+
+
+def test_a_course_without_part_minimums_shows_topic_rows_only(
+    logged_in_client: Callable[[User], Client],
+) -> None:
+    organisation = OrganisationFactory()
+    record, _quiz = _recording_record(_learner(organisation))
+
+    document = _page(
+        _admin_client(organisation, logged_in_client), organisation, record
+    )
+
+    region = _panel(document, "learner_course_learning_time-table")
+    assert region.cssselect("tbody .chip") == []
 
 
 def test_the_learning_time_panel_sits_between_progress_and_quiz_results(

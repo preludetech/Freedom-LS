@@ -20,7 +20,8 @@ from uuid import UUID
 
 from django.utils import timezone
 
-from freedom_ls.content_engine.models import Course, Topic
+from freedom_ls.content_engine.models import Course, CoursePart, Topic
+from freedom_ls.content_engine.models.courses import live_collection_items
 from freedom_ls.form_engine.models import (
     FREE_TEXT_QUESTION_TYPES,
     CompletionReason,
@@ -49,6 +50,7 @@ from freedom_ls.learner_progress.attempts import (
 )
 from freedom_ls.learner_progress.learning_time import (
     is_recording_course,
+    part_minimum_seconds,
     quiz_minimum_seconds,
     topic_minimum_seconds,
 )
@@ -101,6 +103,7 @@ from freedom_ls.reports.report_data import (
     LearnerSummary,
     MarkModerationRecord,
     OrganisationBrand,
+    PartLearningTime,
     QuizAttempt,
     QuizColumn,
     QuizConfusion,
@@ -1449,6 +1452,7 @@ class _LearningTime:
     learning_seconds: int
     quiz_minimum_seconds: int | None
     topic_learning_times: list[TopicLearningTime]
+    part_learning_times: list[PartLearningTime]
 
 
 def _quiz_minimum_to_show(course: Course, learning_seconds: int) -> int | None:
@@ -1465,6 +1469,38 @@ def _quiz_minimum_to_show(course: Course, learning_seconds: int) -> int | None:
     if unmet:
         return min(unmet)
     return max(minimums, default=None)
+
+
+def _part_learning_times(
+    course: Course, rows: list[TopicProgress]
+) -> list[PartLearningTime]:
+    """One entry per part that has a minimum, in course order.
+
+    Reads the course's memoized placements, so it adds no query per part.
+    """
+    seconds_by_placement = {
+        row.collection_item_id: row.learning_seconds or 0 for row in rows
+    }
+    parts: list[PartLearningTime] = []
+    for placement in live_collection_items(course):
+        part = placement.child
+        if not isinstance(part, CoursePart):
+            continue
+        minimum = part_minimum_seconds(course, part)
+        if minimum is None:
+            continue
+        # A topic placed in two parts has a placement in each, and each
+        # placement's time counts toward its own part.
+        ids = frozenset(item.pk for item in live_collection_items(part))
+        parts.append(
+            PartLearningTime(
+                title=part.title,
+                learning_seconds=sum(seconds_by_placement.get(pk, 0) for pk in ids),
+                minimum_seconds=minimum,
+                collection_item_ids=ids,
+            )
+        )
+    return parts
 
 
 def _learning_time_by_record(
@@ -1512,9 +1548,11 @@ def _learning_time_by_record(
                     learning_seconds=row.learning_seconds,
                     minimum_seconds=topic_minimum_seconds(row.topic),
                     completed_at=row.complete_time,
+                    collection_item_id=row.collection_item_id,
                 )
                 for row in rows
             ],
+            part_learning_times=_part_learning_times(course, rows),
         )
     return result
 
@@ -1649,4 +1687,5 @@ def _build_course_detail(
         topic_learning_times=learning_time.topic_learning_times
         if learning_time
         else [],
+        part_learning_times=learning_time.part_learning_times if learning_time else [],
     )

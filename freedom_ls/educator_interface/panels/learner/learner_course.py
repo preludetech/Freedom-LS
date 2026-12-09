@@ -59,6 +59,7 @@ from freedom_ls.reports.gather import gather_learner_course_details
 from freedom_ls.reports.report_data import (
     CompletedItem,
     LearnerCourseDetail,
+    PartLearningTime,
     QuizAttempt,
     QuizResult,
     TopicLearningTime,
@@ -598,12 +599,22 @@ class LearnerCourseExtraAttemptsPanel(DataTablePanel):
 
 @dataclass(frozen=True)
 class LearningTimeRow:
-    """One row of the Learning time table: a topic placement, with its time
-    and its minimum in words."""
+    """One row of the Learning time table: a topic placement or a course part,
+    with its time and its minimum in words."""
 
     title: str
     learning_time: str
     minimum: str
+    is_part: bool = False
+
+
+def _part_row(part: PartLearningTime) -> LearningTimeRow:
+    return LearningTimeRow(
+        title=part.title,
+        learning_time=learning_duration_text(part.learning_seconds),
+        minimum=learning_duration_text(part.minimum_seconds),
+        is_part=True,
+    )
 
 
 def _learning_time_row(row: TopicLearningTime) -> LearningTimeRow:
@@ -624,20 +635,39 @@ def _learning_time_row(row: TopicLearningTime) -> LearningTimeRow:
 
 def learning_time_rows(detail: LearnerCourseDetail) -> list[LearningTimeRow]:
     """One row per topic placement the learner has a progress row for, in
-    course order, unfinished topics included."""
-    return [_learning_time_row(row) for row in detail.topic_learning_times]
+    course order, unfinished topics included. A part that has a minimum gets a
+    row of its own just before its first topic row, or after the topic rows
+    when none of its topics has a progress row."""
+    pending = list(detail.part_learning_times)
+    rows: list[LearningTimeRow] = []
+    for topic in detail.topic_learning_times:
+        starting = [
+            part
+            for part in pending
+            if topic.collection_item_id in part.collection_item_ids
+        ]
+        rows.extend(_part_row(part) for part in starting)
+        pending = [part for part in pending if part not in starting]
+        rows.append(_learning_time_row(topic))
+    rows.extend(_part_row(part) for part in pending)
+    return rows
 
 
 class LearnerCourseLearningTimeTable(DataTable):
-    noun = "topics"
-    noun_singular = "topic"
+    noun = "items"
+    noun_singular = "item"
     empty_message = "No learning time recorded yet."
 
     @staticmethod
     def get_columns() -> list[Column]:
         text = "cotton/data-table-cells/text.html"
         return [
-            Column(header="Topic", template_name=text, attr="title", card="primary"),
+            Column(
+                header="Item",
+                template_name="educator_interface/data-table-cells/learning_time_item.html",
+                attr="title",
+                card="primary",
+            ),
             Column(
                 header="Learning time",
                 template_name=text,
@@ -658,8 +688,9 @@ class LearnerCourseLearningTimeTable(DataTable):
 
 
 class LearnerCourseLearningTimePanel(DataTablePanel):
-    """The learning time on each topic of a course that records it. A course
-    that sets no minimum records none, so the panel is not shown."""
+    """The learning time on each topic of a course that records it, with a row
+    for each part that has a minimum. A course that sets no minimum records
+    none, so the panel is not shown."""
 
     model = CourseProgress
     title = "Learning time"

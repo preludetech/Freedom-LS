@@ -242,6 +242,21 @@ class TopicLearningTime:
     learning_seconds: int | None  # None: nothing was recorded for this placement
     minimum_seconds: int | None
     completed_at: datetime | None
+    # None: the row lost its placement, so it belongs to no part.
+    collection_item_id: UUID | None = None
+
+
+@dataclasses.dataclass(frozen=True)
+class PartLearningTime:
+    """The learning time recorded across one course part's topic placements,
+    against the part's minimum."""
+
+    title: str
+    learning_seconds: int
+    minimum_seconds: int
+    # Placement pks of the part's own items, so the panel can put the part's
+    # row just before its topics.
+    collection_item_ids: frozenset[UUID]
 
 
 @dataclasses.dataclass(frozen=True)
@@ -272,6 +287,9 @@ class LearnerCourseDetail:
     learning_seconds: int | None = None
     quiz_minimum_seconds: int | None = None
     topic_learning_times: list[TopicLearningTime] = dataclasses.field(
+        default_factory=list
+    )
+    part_learning_times: list[PartLearningTime] = dataclasses.field(
         default_factory=list
     )
 

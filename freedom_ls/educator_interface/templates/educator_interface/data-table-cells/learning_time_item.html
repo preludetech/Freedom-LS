@@ -1,0 +1,5 @@
+{% comment %}
+A Learning time row's title. A course part's row carries a "Part" chip beside
+the title, so it reads as the heading of the topic rows after it.
+{% endcomment %}
+{{ object.title }}{% if object.is_part %} <c-chip variant="muted" size="xs">Part</c-chip>{% endif %}
