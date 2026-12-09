@@ -11,6 +11,7 @@ Priority: 🐞 Bug · 🔴 Urgent · 🟠 High · 🟡 Medium · 🟢 Low · ⚪
 
 ### In progress
 
+- 🐞 Bug · `user-manual-bugs-resume-a-form-2026-12-09` (Learner interface features)
 - 🐞 Bug · `user-manual-bugs-2026-12-09` (Learner interface features)
 - 🐞 Bug · `user-manual-bugs-message-a-learner` (User communication)
 - ⚪ Priority not set · `mutation-testing` (Tooling and operations)
@@ -18,7 +19,6 @@ Priority: 🐞 Bug · 🔴 Urgent · 🟠 High · 🟡 Medium · 🟢 Low · ⚪
 
 ### Ready to start
 
-- 🐞 Bug · `user-manual-bugs-resume-a-form-2026-12-09` (Learner interface features)
 - 🐞 Bug · `deactivated-learner-self-registration` (Educator interface)
 - 🐞 Bug · `user-manual-bugs-read-the-audit-log-and-history-2026-12-09` (Educator interface)
 - 🐞 Bug · `panel-framework-dialogs-without-javascript` (Panel framework)
@@ -97,10 +97,10 @@ Test out of sections, revise with spaced repetition and flashcards, and watch ac
 ### In progress
 
 - `user-manual-bugs-2026-12-09` — **in progress** — Nine bugs from the user manual: locked-item redirect, Continue resume point, restart at-risk flag, learning-time panel, docs and admin.
+- `user-manual-bugs-resume-a-form-2026-12-09` — **in progress** — Leave and save keeps the page's answers; the password similarity message names the email, not a username.
 
 ### Ready to start
 
-- `user-manual-bugs-resume-a-form-2026-12-09` — **ready** — Leave and save keeps the page's answers; the password similarity message names the email, not a username.
 - `learner-interface-features-2-test-out` — **ready** — Learners take a pretest and skip sections they already know; the skip is recorded as its own kind of completion.
 - `learner-interface-features-4-flashcards` — **ready** — Authors add flashcards to sections; learners rate their confidence and the revision schedule brings them back.
 - `learner-interface-features-5-protected-video` — **ready** — Course content embeds video that only learners with access to the course can play; shared links stop working.
