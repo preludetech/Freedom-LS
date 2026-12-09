@@ -244,6 +244,14 @@ def test_messages_panel_opens_above_the_quick_view(
     assert _is_hit_at_its_centre(page, see_all)
     expect(quick_view).to_be_visible()
 
+    # The account menu opens in the top layer too.
+    page.locator("#notification-bell").click()
+    page.get_by_role("button", name=re.compile("Open user menu")).click()
+    sign_out = page.get_by_role("menuitem", name="Sign Out")
+    expect(sign_out).to_be_visible()
+    assert _is_hit_at_its_centre(page, sign_out)
+    expect(quick_view).to_be_visible()
+
     # A panel opened at desktop width leaves its placement behind; the phone
     # layout below must not inherit it.
     page.goto(learners_url)
@@ -338,6 +346,15 @@ def test_escape_closes_the_header_menu_and_leaves_the_quick_view_open(
     expect(messages_panel).to_be_hidden()
     assert not messages_panel.evaluate("el => el.matches(':popover-open')")
     expect(messages_button).to_be_focused()
+    expect(quick_view).to_be_visible()
+
+    account_trigger = page.get_by_role("button", name=re.compile("Open user menu"))
+    account_trigger.focus()
+    page.keyboard.press("Enter")
+    expect(page.get_by_role("menuitem", name="Account")).to_be_focused()
+    page.keyboard.press("Escape")
+    expect(account_trigger).to_have_attribute("aria-expanded", "false")
+    expect(account_trigger).to_be_focused()
     expect(quick_view).to_be_visible()
 
     page.keyboard.press("Escape")

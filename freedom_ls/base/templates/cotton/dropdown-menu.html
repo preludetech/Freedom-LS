@@ -4,7 +4,8 @@
         aria_label="Menu"
         menu_label=""
         trigger_class="p-2 hover:bg-surface-2 rounded-md transition-colors"
-        panel_class="fixed w-40" />
+        panel_class="fixed w-40"
+        top_layer="" />
 
 <div class="relative inline-block {{ class }}" x-data="dropdownMenu">
     {% comment %} 3-dots menu button {% endcomment %}
@@ -32,24 +33,24 @@
     fires more visibly. If the close proves too aggressive on the sticky
     header specifically, scope the listener to non-sticky triggers in a follow-up.
     {% endcomment %}
-    <div x-show="open"
+    <div {% if top_layer %}popover="manual"{% else %}x-show="open"
          x-cloak
-         x-on:click.away="close"
-         x-on:scroll.window="closeOnScroll"
-         x-on:keydown.escape.window.capture="onEscape"
-         x-on:keydown.arrow-down.prevent="focusNextItem"
-         x-on:keydown.arrow-up.prevent="focusPreviousItem"
-         x-on:keydown.home.prevent="focusFirstItem"
-         x-on:keydown.end.prevent="focusLastItem"
          x-transition:enter="transition ease-out duration-100"
          x-transition:enter-start="transform opacity-0 scale-95"
          x-transition:enter-end="transform opacity-100 scale-100"
          x-transition:leave="transition ease-in duration-75"
          x-transition:leave-start="transform opacity-100 scale-100"
          x-transition:leave-end="transform opacity-0 scale-95"
+         style="display: none"{% endif %}
+         x-on:click.away="{% if top_layer %}closeOnClickAway{% else %}close{% endif %}"
+         x-on:scroll.window="closeOnScroll"
+         x-on:keydown.escape.window.capture="onEscape"
+         x-on:keydown.arrow-down.prevent="focusNextItem"
+         x-on:keydown.arrow-up.prevent="focusPreviousItem"
+         x-on:keydown.home.prevent="focusFirstItem"
+         x-on:keydown.end.prevent="focusLastItem"
          x-ref="menuPanel"
-         class="dropdown-panel {{ panel_class }} bg-surface border border-border rounded-md shadow-lg z-[9999]"
-         style="display: none">
+         class="dropdown-panel {% if top_layer %}top-layer-popover {% endif %}{{ panel_class }} bg-surface border border-border rounded-md shadow-lg{% if not top_layer %} z-[9999]{% endif %}">
         <div class="py-1 space-y-1"
              role="menu"
              aria-label="{{ menu_label|default:aria_label }}">
@@ -69,6 +70,11 @@ while the menu is open with `group-aria-expanded/menu:rotate-180`.
 160px wide, placed by dropdownMenu's positionMenu(); a caller that wants the
 panel in flow below md (the framework's scope switcher inside the navigation
 sheet) passes a static width for small screens and `lg:fixed` for large.
+
+`top_layer="true"` puts the panel in the browser's top layer as a manual
+popover, for a menu inside a stacking context that something else covers (the
+sticky header under the quick view). Its reset and fade are the
+`.top-layer-popover` rules in `partials/header_bar.html`.
 
 The panel is a `role="menu"`, so everything passed in the slot must be a menu
 item: `<c-button dropdown="true">` already is one, and a hand-written option
@@ -94,6 +100,11 @@ Usage Examples:
       <c-button dropdown="true">Edit</c-button>
       <c-dropdown-menu-separator />
       <c-button dropdown="true" tone="error">Delete</c-button>
+  </c-dropdown-menu>
+
+  <!-- A menu that must open above a drawer or quick view -->
+  <c-dropdown-menu top_layer="true">
+      <c-button dropdown="true">Account</c-button>
   </c-dropdown-menu>
 
   <!-- Custom trigger with icon component -->

@@ -1,7 +1,8 @@
 {# djlint:off H037 H026 H021 #}
 <c-dropdown-menu trigger_class="inline-flex size-11 items-center justify-center md:size-10 cursor-pointer rounded-full focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-focus-ring)] focus-visible:ring-offset-2"
                  aria_label=""
-                 menu_label="User menu">
+                 menu_label="User menu"
+                 top_layer="true">
     <c-slot name="trigger">
         {% include "partials/header_avatar.html" with avatar_user=user %}
     </c-slot>

@@ -68,6 +68,30 @@ class TestDropdownMenuComponent:
         assert 'aria-label="User menu"' in menu
 
 
+class TestDropdownMenuTopLayer:
+    """top_layer="true" swaps the panel's x-show for a manual popover."""
+
+    MARKUP = (
+        "<c-dropdown-menu{attrs}><c-button dropdown='true'>Item</c-button>"
+        "</c-dropdown-menu>"
+    )
+
+    def test_top_layer_panel_is_a_manual_popover_driven_by_script(self) -> None:
+        result = _render(self.MARKUP.format(attrs=' top_layer="true"'))
+
+        panel = _element_with_attribute(result, 'x-ref="menuPanel"')
+        assert 'popover="manual"' in panel
+        for absent in ("x-show", "x-cloak", "x-transition:", 'style="display: none"'):
+            assert absent not in panel
+
+    def test_default_panel_is_not_a_popover_and_keeps_x_show(self) -> None:
+        result = _render(self.MARKUP.format(attrs=""))
+
+        panel = _element_with_attribute(result, 'x-ref="menuPanel"')
+        assert "popover" not in panel
+        assert 'x-show="open"' in panel
+
+
 class TestDropdownButtonRole:
     """<c-button dropdown="true" /> is a menu item; a plain button is not."""
 

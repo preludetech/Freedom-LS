@@ -145,7 +145,7 @@ document.addEventListener("alpine:init", () => {
                 this.close();
                 return;
             }
-            this.open = true;
+            this.openMenu();
             // A click synthesised by Enter or Space carries detail 0. Only a
             // keyboard open moves focus into the menu; a pointer open leaves
             // focus on the trigger so the pointer stays in charge.
@@ -154,11 +154,28 @@ document.addEventListener("alpine:init", () => {
             }
         },
         openFromTrigger() {
-            this.open = true;
+            this.openMenu();
             this.focusInitialItem();
+        },
+        // A popover panel is shown and placed in one step, so it never paints
+        // at the browser's default position. For a panel without the popover
+        // attribute setPopoverOpen does nothing and the watcher's next-tick
+        // positionMenu() places it once x-show has revealed it.
+        openMenu() {
+            this.open = true;
+            setPopoverOpen(this.$refs.menuPanel, true);
+            this.positionMenu();
         },
         close() {
             this.open = false;
+            setPopoverOpen(this.$refs.menuPanel, false);
+        },
+        // A popover panel is already showing when the click that opened it
+        // reaches the document, so the trigger's own click would count as a
+        // click away and close the menu straight after opening it.
+        closeOnClickAway(event) {
+            if (this.$refs.menuButton.contains(event.target)) return;
+            this.close();
         },
         // A scroll event is delivered a frame after the scroll itself, so a
         // trigger the browser scrolled into view for the click would close
@@ -186,8 +203,8 @@ document.addEventListener("alpine:init", () => {
                 (item) => item.getAttribute("aria-checked") === "true"
             );
             const trigger = this.$refs.menuButton;
-            // x-show only reveals the panel on the next tick; a hidden element
-            // cannot take focus. By then the user may already have tabbed on,
+            // x-show only reveals a default panel on the next tick, and a
+            // hidden element cannot take focus. By then the user may already have tabbed on,
             // so only take focus if it is still sitting on the trigger.
             this.$nextTick(() => {
                 if (document.activeElement !== trigger) return;
@@ -228,7 +245,7 @@ document.addEventListener("alpine:init", () => {
         // event.defaultPrevented.
         onEscape(event) {
             if (!this.open) return;
-            this.open = false;
+            this.close();
             if (event) event.preventDefault();
             if (this.$refs.menuButton) {
                 this.$refs.menuButton.focus();

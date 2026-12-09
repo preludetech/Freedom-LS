@@ -175,3 +175,13 @@ class TestAccountMenuItem:
         trigger = rendered.split("<button", 1)[1].split(">", 1)[0]
         assert "aria-label" not in trigger
         assert "Open user menu for Ada Lovelace" in rendered
+
+
+@pytest.mark.django_db
+class TestAccountMenuPanel:
+    def test_the_menu_panel_is_a_manual_popover(self, mock_site_context):
+        rendered = _render_header(UserFactory())
+
+        menu_at = rendered.index('aria-label="User menu"')
+        panel_tag = rendered[:menu_at].rsplit("<div", 2)[-2]
+        assert 'popover="manual"' in panel_tag
