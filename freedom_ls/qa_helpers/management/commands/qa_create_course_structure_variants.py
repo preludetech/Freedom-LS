@@ -53,10 +53,8 @@ from freedom_ls.learner_management.models import (
     LearnerCourseRegistration,
 )
 from freedom_ls.learner_progress.models import CourseProgress, TopicProgress
-from freedom_ls.organisations.models import Organisation
 from freedom_ls.qa_helpers.management.commands.qa_create_course_content_preview import (
     DEMODEV_COHORT,
-    DEMODEV_ORG_SLUG,
     _course,
     _place,
     _question,
@@ -66,7 +64,10 @@ from freedom_ls.qa_helpers.management.commands.qa_create_organisation_scenarios 
     _pin_current_site,
     _site_context,
 )
-from freedom_ls.qa_helpers.seed_defaults import seed_site_name_option
+from freedom_ls.qa_helpers.seed_defaults import (
+    seed_organisation,
+    seed_site_name_option,
+)
 
 MULTI_PAGE_SLUG = "qa-multi-page-course"
 LONG_SLUG = "qa-long-course"
@@ -238,7 +239,7 @@ def command(site_name: str) -> None:
     _pin_current_site(site)
     with _site_context(site), transaction.atomic():
         _purge(site)
-        org = Organisation._base_manager.get(site=site, slug=DEMODEV_ORG_SLUG)
+        org = seed_organisation(site, None)
         cohort = Cohort._base_manager.filter(
             site=site, organisation=org, name=DEMODEV_COHORT
         ).first()
@@ -256,6 +257,4 @@ def command(site_name: str) -> None:
     for course in courses:
         click.echo(f"Course '{course.title}': pk {course.pk} slug {course.slug}")
         _outline(course.pk)
-        click.echo(
-            f"URL: /educator/organisations/{DEMODEV_ORG_SLUG}/courses/{course.pk}"
-        )
+        click.echo(f"URL: /educator/organisations/{org.slug}/courses/{course.pk}")

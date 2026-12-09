@@ -50,7 +50,6 @@ from freedom_ls.qa_helpers.management.commands.qa_create_multiselect_quiz_scorin
     _register_cohort,
 )
 from freedom_ls.qa_helpers.management.commands.qa_create_retired_content_scenario import (
-    ORGANISATION_SLUG,
     PARTS_COURSE_SLUG,
     QUIZ_COURSE_SLUG,
     QUIZ_TITLE,
@@ -172,7 +171,7 @@ def command(site_name: str) -> None:
         _print_records(user)
     click.secho(
         f"\nCohort: '{cohort.name}'  pk={cohort.pk}  "
-        f"/educator/organisations/{ORGANISATION_SLUG}/cohorts/{cohort.pk}",
+        f"/educator/organisations/{cohort.organisation.slug}/cohorts/{cohort.pk}",
         fg="cyan",
     )
     for user, sitting in seated:

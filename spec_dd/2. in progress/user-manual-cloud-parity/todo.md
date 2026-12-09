@@ -26,7 +26,7 @@ Checklist for taking this spec from idea to merged PR. Commands tick their own i
 - [x] (cmd) Run `/sdd:document` to run the project's documentation hooks
 - [x] (cmd) Run `/sdd:make_pr_quickly` to open the pull request
 - [x] (cmd) PR 318 review: question access seed deactivates the personas' StaffMember rows in other organisations
-- [ ] (cmd) PR 318 review: seeds no longer use the fixed demodev organisation slug, and the scan catches them
+- [x] (cmd) PR 318 review: seeds no longer use the fixed demodev organisation slug, and the scan catches them
 - [ ] (cmd) PR 318 review: audit log and profile picture seeds look up --organisation-slug on the default seed site only
 - [ ] (cmd) PR 318 review: force-delete seed reports the organisation /educator/ opens on
 - [ ] (cmd) PR 318 review: persona map and Personas parse rules drop a trailing comment

@@ -7,7 +7,7 @@ COMMANDS_DIR = Path(__file__).parents[2] / "management" / "commands"
 FALLBACK_SITE = "DemoDev"
 SITE_PARAM_NAMES = {"site_name", "--site-name", "--site"}
 FALLBACK_ORGANISATION_SLUG = "demodev"
-ORGANISATION_PARAM_NAMES = {"--organisation-slug"}
+ORGANISATION_PARAM_NAMES = {"--organisation-slug", "--org"}
 
 
 def command_files() -> list[Path]:
@@ -72,7 +72,7 @@ def hardcoded_site_defaults(path: Path) -> list[int]:
 
 
 def hardcoded_organisation_defaults(path: Path) -> list[int]:
-    """Line numbers of click --organisation-slug options defaulting to demodev."""
+    """Line numbers of click organisation options defaulting to demodev."""
     return _click_defaults_of(
         path, ORGANISATION_PARAM_NAMES, FALLBACK_ORGANISATION_SLUG
     )
@@ -88,4 +88,16 @@ def fixed_site_constants(path: Path) -> list[int]:
         and isinstance(node.value, ast.Constant)
         and node.value.value == FALLBACK_SITE
         and any(isinstance(t, ast.Name) and t.id == "SITE_NAME" for t in node.targets)
+    ]
+
+
+def fixed_organisation_constants(path: Path) -> list[int]:
+    """Line numbers of a module-level name of any kind bound to demodev."""
+    tree = ast.parse(path.read_text())
+    return [
+        node.lineno
+        for node in tree.body
+        if isinstance(node, ast.Assign)
+        and isinstance(node.value, ast.Constant)
+        and node.value.value == FALLBACK_ORGANISATION_SLUG
     ]

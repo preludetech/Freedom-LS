@@ -16,8 +16,8 @@ Builds on the site (default FORCE_SITE_NAME, else DemoDev):
 - "QA Draft Outline" (the preview course's shape, own copies of every child,
   ``table_of_contents_in_development=True``, published).
 - "QA Other Org Course" (published, one topic), an organisation course of
-  "QA Other Org" only, registered to a cohort there and nowhere in demodev.
-- Cohort "QA Preview Cohort" in demodev, registered for the first three.
+  "QA Other Org" only, registered to a cohort there and nowhere in the site's default organisation.
+- Cohort "QA Preview Cohort" in the site's default organisation, registered for the first three.
 - Learner qa-learner@example.com / testpass123 in that cohort.
 - Educator qa-other-educator@example.com / testpass123, organisation_admin
   of "QA Other Org" only (via qa_create_single_org_educator).
@@ -104,10 +104,12 @@ from freedom_ls.qa_helpers.management.commands.qa_create_organisation_scenarios 
 from freedom_ls.qa_helpers.management.commands.qa_create_single_org_educator import (
     _ensure_consents,
 )
-from freedom_ls.qa_helpers.seed_defaults import seed_site_name_option
+from freedom_ls.qa_helpers.seed_defaults import (
+    seed_organisation,
+    seed_site_name_option,
+)
 
 PASSWORD = "testpass123"  # noqa: S105  # pragma: allowlist secret  # dev-only QA credential
-DEMODEV_ORG_SLUG = "demodev"
 DEMODEV_COHORT = "QA Preview Cohort"
 OTHER_ORG_NAME = "QA Other Org"
 OTHER_ORG_SLUG = "qa-other-org"
@@ -617,9 +619,9 @@ def command(site_name: str) -> None:
     with _site_context(site), transaction.atomic():
         _purge(site)
 
-        demodev = Organisation._base_manager.get(site=site, slug=DEMODEV_ORG_SLUG)
+        home_org = seed_organisation(site, None)
         other_org = _ensure_other_org(site)
-        demodev_cohort = _ensure_cohort(site, demodev, DEMODEV_COHORT)
+        home_cohort = _ensure_cohort(site, home_org, DEMODEV_COHORT)
         other_cohort = _ensure_cohort(site, other_org, OTHER_ORG_COHORT)
 
         category = CourseCategory._base_manager.filter(
@@ -678,12 +680,12 @@ def command(site_name: str) -> None:
 
         for course in (preview, empty, draft):
             CohortCourseRegistrationFactory(
-                cohort=demodev_cohort, course=course, site=site
+                cohort=home_cohort, course=course, site=site
             )
         CohortCourseRegistrationFactory(cohort=other_cohort, course=other, site=site)
 
         learner = _ensure_user(site, LEARNER_EMAIL, "Quill", "Learner")
-        _ensure_member(site, demodev_cohort, learner)
+        _ensure_member(site, home_cohort, learner)
         other_learner = _ensure_user(site, OTHER_LEARNER_EMAIL, "Otto", "Learner")
         _ensure_member(site, other_cohort, other_learner)
 
@@ -706,10 +708,10 @@ def command(site_name: str) -> None:
     click.secho("\n--- Course content preview QA ---", fg="cyan", bold=True)
     click.echo(f"Site: {site.name} ({site.domain}) [id {site.pk}]")
     click.echo(
-        f"Organisations: {demodev.slug} [{demodev.pk}], {other_org.slug} [{other_org.pk}]"
+        f"Organisations: {home_org.slug} [{home_org.pk}], {other_org.slug} [{other_org.pk}]"
     )
     click.echo(
-        f"Cohorts: {demodev_cohort.name} [{demodev_cohort.pk}], {other_cohort.name} [{other_cohort.pk}]"
+        f"Cohorts: {home_cohort.name} [{home_cohort.pk}], {other_cohort.name} [{other_cohort.pk}]"
     )
     for course in (preview, empty, draft, other):
         click.echo(f"Course '{course.title}': pk {course.pk} slug {course.slug}")
@@ -718,9 +720,7 @@ def command(site_name: str) -> None:
             click.echo(f"  {label} item '{title}': {item.pk}")
     click.echo(f"  Other org item 'Other org topic': {other_item.pk}")
     for course in (preview, empty, draft):
-        click.echo(
-            f"URL: /educator/organisations/{DEMODEV_ORG_SLUG}/courses/{course.pk}"
-        )
+        click.echo(f"URL: /educator/organisations/{home_org.slug}/courses/{course.pk}")
     click.echo(
         f"Users (password {PASSWORD}): {LEARNER_EMAIL}, {OTHER_EDUCATOR_EMAIL}, {OTHER_LEARNER_EMAIL}"
     )

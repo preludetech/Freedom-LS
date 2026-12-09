@@ -1,6 +1,6 @@
 """Seed the browser-QA data for the educator-interface small UI polish pass.
 
-On the target site's ``demodev`` organisation it makes, idempotently:
+On the target site's default organisation it makes, idempotently:
 
 * "QA Cohort A" (active, two learners), "QA Cohort B" (active, empty) and
   "QA Cohort Inactive" (inactive). None is registered for
@@ -10,8 +10,8 @@ On the target site's ``demodev`` organisation it makes, idempotently:
 * "QA Cohort Admin": ``cohort_admin`` on QA Cohort A only, no organisation
   role, with a verified email so the login goes straight through.
 * A registration of QA Cohort B on "Forklift Safety Basics", a public course
-  owned by Northwind Logistics. It is open to demodev but not available to
-  it, so it is listed on demodev's Courses page only through that
+  owned by Northwind Logistics. It is open to that organisation but not
+  available to it, so it is listed on its Courses page only through that
   registration.
 * "Question pool quiz" with its pass mark cleared, so a quiz with no pass
   mark exists. ``content_save`` of the demo content puts the mark back;
@@ -80,11 +80,13 @@ from freedom_ls.qa_helpers.management.commands.qa_create_organisation_scenarios 
     _pin_current_site,
     _site_context,
 )
-from freedom_ls.qa_helpers.seed_defaults import seed_site_name_option
+from freedom_ls.qa_helpers.seed_defaults import (
+    seed_organisation,
+    seed_site_name_option,
+)
 from freedom_ls.role_based_permissions.models import ObjectRoleAssignment
 from freedom_ls.role_based_permissions.utils import assign_object_role
 
-ORG_SLUG = "demodev"
 COURSE_PARTS_SLUG = "functionality-demo-course-parts"
 UNAVAILABLE_COURSE_SLUG = "forklift-safety-basics"
 UNGRADED_QUIZ_TITLE = "Question pool quiz"
@@ -252,9 +254,7 @@ def command(site_name: str) -> None:
     site = Site.objects.get(name=site_name)
     _pin_current_site(site)
     with _site_context(site):
-        org = cast(
-            Organisation, Organisation._base_manager.get(site=site, slug=ORG_SLUG)
-        )
+        org = seed_organisation(site, None)
         cohort_a = _ensure_cohort(site, org, COHORT_A)
         cohort_b = _ensure_cohort(site, org, COHORT_B)
         cohort_inactive = _ensure_cohort(site, org, COHORT_INACTIVE)

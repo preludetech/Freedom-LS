@@ -4,7 +4,7 @@ content that a content save has since retired.
 Needs the demo content loaded (the "Functionality Demo" courses) with some of it
 already retired. Creates (idempotently) on one site (default: FORCE_SITE_NAME, else DemoDev):
 
-1. Cohort "QA Retire Cohort" in organisation ``demodev``.
+1. Cohort "QA Retire Cohort" in the site's default organisation.
 2. Learners A and B (``qa.retire.a@example.com``, ``qa.retire.b@example.com``;
    password equals the email), both members of the cohort.
 3. Active cohort registrations on "Functionality Demo - Course Parts",
@@ -60,7 +60,6 @@ from freedom_ls.learner_management.factories import CohortFactory
 from freedom_ls.learner_management.models import Cohort
 from freedom_ls.learner_progress.attempts import ensure_attempt, latest_attempt
 from freedom_ls.learner_progress.models import CourseProgress, TopicProgress
-from freedom_ls.organisations.models import Organisation
 from freedom_ls.qa_helpers.management.commands.qa_create_multiselect_quiz_scoring import (
     _add_member,
     _complete_quiz_attempt,
@@ -69,9 +68,11 @@ from freedom_ls.qa_helpers.management.commands.qa_create_multiselect_quiz_scorin
     _record_for,
     _register_cohort,
 )
-from freedom_ls.qa_helpers.seed_defaults import seed_site_name_option
+from freedom_ls.qa_helpers.seed_defaults import (
+    seed_organisation,
+    seed_site_name_option,
+)
 
-ORGANISATION_SLUG = "demodev"
 COHORT_NAME = "QA Retire Cohort"
 
 PARTS_COURSE_SLUG = "functionality-demo-course-parts"
@@ -257,13 +258,7 @@ def _sit_quiz_before_retirement(
 
 
 def _get_or_create_cohort(site: Site) -> Cohort:
-    organisation = Organisation.objects.filter(
-        slug=ORGANISATION_SLUG, site=site
-    ).first()
-    if organisation is None:
-        raise click.ClickException(
-            f"Organisation '{ORGANISATION_SLUG}' not found on site '{site.name}'."
-        )
+    organisation = seed_organisation(site, None)
     existing: Cohort | None = Cohort.objects.filter(name=COHORT_NAME, site=site).first()
     if existing is not None:
         return existing
@@ -311,7 +306,7 @@ def command(site_name: str) -> None:
     click.secho(f"Site: {site.name} ({site.domain}) [id {site.pk}]", fg="cyan")
     click.secho(
         f"Cohort: '{cohort.name}'  pk={cohort.pk}  "
-        f"/educator/organisations/{ORGANISATION_SLUG}/cohorts/{cohort.pk}",
+        f"/educator/organisations/{cohort.organisation.slug}/cohorts/{cohort.pk}",
         fg="cyan",
     )
     for spec, user, sitting in sittings:

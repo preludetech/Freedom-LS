@@ -11,7 +11,7 @@ Idempotent: an existing address is reused and put back into the asked state.
 Usage:
     uv run python manage.py qa_create_bulk_learners --count 90
     uv run python manage.py qa_create_bulk_learners --count 90 --prefix qa.bg \
-        --name "Bg Learner" --org demodev --site-name DemoDev
+        --name "Bg Learner" --org my-org --site-name MySite
 """
 
 from __future__ import annotations
@@ -29,7 +29,11 @@ from freedom_ls.learner_management.models import Learner
 from freedom_ls.learner_management.queries import LearnerStatus, learner_status_q
 from freedom_ls.learner_management.utils import ensure_learner
 from freedom_ls.organisations.models import Organisation
-from freedom_ls.qa_helpers.seed_defaults import seed_site_name_option
+from freedom_ls.qa_helpers.seed_defaults import (
+    SEED_ORGANISATION_DEFAULT_LABEL,
+    seed_organisation,
+    seed_site_name_option,
+)
 
 PASSWORD = "testpass123"  # noqa: S105  # pragma: allowlist secret  # dev-only QA credential
 
@@ -55,16 +59,27 @@ def _put_in_state(user: User, name: str, pending: bool, pw_hash: str) -> None:
 @click.option("--count", type=int, required=True, help="How many learners.")
 @click.option("--prefix", default="qa.bg", help="Email local-part prefix.")
 @click.option("--name", default="Bg Learner", help="First-name prefix.")
-@click.option("--org", "org_slug", default="demodev", help="Organisation slug.")
+@click.option(
+    "--org",
+    "org_slug",
+    default=None,
+    show_default=SEED_ORGANISATION_DEFAULT_LABEL,
+    help="Organisation slug.",
+)
 @seed_site_name_option(help="Site name.")
 @click.option("--pending/--active", default=True, help="Pending (default) or active.")
 def command(
-    count: int, prefix: str, name: str, org_slug: str, site_name: str, pending: bool
+    count: int,
+    prefix: str,
+    name: str,
+    org_slug: str | None,
+    site_name: str,
+    pending: bool,
 ) -> None:
     """Create COUNT cohort-less learners prefixNNN@email.com in an organisation."""
     try:
         site = Site.objects.get(name=site_name)
-        org = Organisation._base_manager.get(site=site, slug=org_slug)
+        org = seed_organisation(site, org_slug)
     except (Site.DoesNotExist, Organisation.DoesNotExist) as e:
         raise click.ClickException(str(e)) from e
     pw_hash = make_password(PASSWORD)
