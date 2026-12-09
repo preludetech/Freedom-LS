@@ -1,7 +1,9 @@
 from __future__ import annotations
 
+from collections.abc import Sequence
 from datetime import timedelta
 from functools import partial
+from typing import ClassVar
 from zoneinfo import ZoneInfo
 
 from unfold.admin import ModelAdmin
@@ -449,6 +451,18 @@ class _DeadlineConfigAdmin(SiteAwareModelAdmin):
     list_display = ["__str__", *CONFIG_FIELDS]
     list_filter = list(SWITCH_FIELDS)
 
+    # The record a config applies to leads the form: the settings below it mean
+    # nothing until the reader knows what they govern.
+    subject_field: ClassVar[str | None] = None
+
+    def get_fields(
+        self, request: HttpRequest, obj: models.Model | None = None
+    ) -> Sequence[str]:
+        if self.subject_field is not None:
+            return [self.subject_field, *CONFIG_FIELDS]
+        fields: Sequence[str] = super().get_fields(request, obj)
+        return fields
+
 
 @admin.register(SiteDeadlineConfig)
 class SiteDeadlineConfigAdmin(_DeadlineConfigAdmin):
@@ -458,6 +472,7 @@ class SiteDeadlineConfigAdmin(_DeadlineConfigAdmin):
 
 @admin.register(OrganisationDeadlineConfig)
 class OrganisationDeadlineConfigAdmin(_DeadlineConfigAdmin):
+    subject_field = "organisation"
     list_select_related = ["organisation"]
     autocomplete_fields = ["organisation"]
     search_fields = ["organisation__name"]
@@ -465,12 +480,14 @@ class OrganisationDeadlineConfigAdmin(_DeadlineConfigAdmin):
 
 @admin.register(CourseDeadlineConfig)
 class CourseDeadlineConfigAdmin(_DeadlineConfigAdmin):
+    subject_field = "course"
     list_select_related = ["course"]
     search_fields = ["course__title"]
 
 
 @admin.register(CohortDeadlineConfig)
 class CohortDeadlineConfigAdmin(_DeadlineConfigAdmin):
+    subject_field = "cohort"
     list_select_related = ["cohort"]
     search_fields = ["cohort__name"]
 
@@ -480,6 +497,7 @@ class CohortCourseRegistrationDeadlineConfigAdmin(
     CohortRegistrationPickerAdmin, _DeadlineConfigAdmin
 ):
     cohort_registration_field = "cohort_registration"
+    subject_field = "cohort_registration"
     list_select_related = ["cohort_registration__cohort", "cohort_registration__course"]
     search_fields = ["cohort_registration__cohort__name"]
 

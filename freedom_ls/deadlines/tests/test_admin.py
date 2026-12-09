@@ -32,10 +32,13 @@ from freedom_ls.deadlines.admin import (
     _policy_value_text,
 )
 from freedom_ls.deadlines.factories import (
+    CohortCourseRegistrationDeadlineConfigFactory,
+    CohortDeadlineConfigFactory,
     CourseDeadlineConfigFactory,
     CoursePauseFactory,
     DeadlineExtensionFactory,
     LearnerDeadlineOverrideFactory,
+    OrganisationDeadlineConfigFactory,
     SiteDeadlineConfigFactory,
 )
 from freedom_ls.deadlines.models import (
@@ -736,6 +739,60 @@ def test_the_config_add_form_picks_a_course_cohort_or_registration_with_a_plain_
     widget = response.context["adminform"].form.fields[field].widget.widget
     assert isinstance(widget, Select)
     assert not isinstance(widget, AutocompleteSelect)
+
+
+SUBJECT_FIRST_CASES = [
+    ("organisationdeadlineconfig", "organisation"),
+    ("coursedeadlineconfig", "course"),
+    ("cohortdeadlineconfig", "cohort"),
+    ("cohortcourseregistrationdeadlineconfig", "cohort_registration"),
+]
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize(("model_name", "subject"), SUBJECT_FIRST_CASES)
+def test_the_config_add_form_shows_the_subject_field_first_and_no_site_field(
+    staff_client: Client, mock_site_context: Site, model_name: str, subject: str
+) -> None:
+    response = staff_client.get(reverse(f"admin:freedom_ls_deadlines_{model_name}_add"))
+
+    fields = list(response.context["adminform"].form.fields)
+    assert fields[0] == subject
+    assert "site" not in fields
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize(
+    ("model_name", "subject", "factory"),
+    [
+        (
+            "organisationdeadlineconfig",
+            "organisation",
+            OrganisationDeadlineConfigFactory,
+        ),
+        ("coursedeadlineconfig", "course", CourseDeadlineConfigFactory),
+        ("cohortdeadlineconfig", "cohort", CohortDeadlineConfigFactory),
+        (
+            "cohortcourseregistrationdeadlineconfig",
+            "cohort_registration",
+            CohortCourseRegistrationDeadlineConfigFactory,
+        ),
+    ],
+)
+def test_the_config_change_form_shows_the_subject_field_first(
+    staff_client: Client,
+    mock_site_context: Site,
+    model_name: str,
+    subject: str,
+    factory: type,
+) -> None:
+    config = factory()
+
+    response = staff_client.get(
+        reverse(f"admin:freedom_ls_deadlines_{model_name}_change", args=[config.pk])
+    )
+
+    assert next(iter(response.context["adminform"].form.fields)) == subject
 
 
 def _page_query_count(client: Client, url: str) -> int:
