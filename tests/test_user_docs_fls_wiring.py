@@ -114,6 +114,8 @@ PATH_KEYS = (
     "Hotfix command",
 )
 EXPECTED_FLOWS = {
+    "create-an-account": ["learner/create-an-account.md"],
+    "reset-a-password": ["learner/reset-a-password.md"],
     "navigate-to-educator-interface": [
         "educator/navigate-to-the-educator-interface.md"
     ],
@@ -122,6 +124,7 @@ EXPECTED_FLOWS = {
     "open-a-cohort-report": ["educator/open-a-cohort-report.md"],
     "continue-a-course": ["learner/continue-a-course.md"],
     "view-course-content": ["educator/view-course-content.md"],
+    "add-media-to-a-topic": ["author/add-media-to-a-topic.md"],
     "message-a-learner": [
         "educator/message-a-learner.md",
         "learner/reply-to-a-message.md",
@@ -131,10 +134,8 @@ EXPECTED_FLOWS = {
         "learner/start-a-conversation.md",
     ],
     "read-a-learners-conversations": ["educator/read-a-learners-conversations.md"],
-    "shuffle-a-quiz": [
-        "author/shuffle-a-quiz.md",
-        "learner/take-a-shuffled-quiz.md",
-    ],
+    "resume-a-form": ["learner/resume-a-form.md"],
+    "shuffle-a-quiz": ["author/shuffle-a-quiz.md", "learner/take-a-shuffled-quiz.md"],
     "draw-quiz-questions": [
         "author/draw-quiz-questions-from-a-pool.md",
         "learner/take-a-quiz-with-a-question-pool.md",
@@ -147,6 +148,7 @@ EXPECTED_FLOWS = {
         "author/set-a-quiz-time-limit.md",
         "learner/take-a-timed-quiz.md",
     ],
+    "quiz-pass-mark": ["author/set-a-quiz-pass-mark.md"],
     "quiz-attempt-limits": [
         "author/limit-quiz-attempts.md",
         "learner/retake-a-quiz.md",
@@ -157,6 +159,11 @@ EXPECTED_FLOWS = {
         "learner/stay-active-on-a-timed-page.md",
         "admin/review-automatic-exits.md",
     ],
+    "quiz-disturbance": [
+        "author/set-quiz-disturbance.md",
+        "learner/leave-a-timed-quiz.md",
+        "educator/review-a-disturbed-quiz-attempt.md",
+    ],
     "review-a-quiz-attempt": ["educator/review-a-quiz-attempt.md"],
     "give-a-staff-role": ["educator/give-a-staff-role.md"],
     "question-bank-access": [
@@ -164,17 +171,27 @@ EXPECTED_FLOWS = {
         "educator/view-quiz-questions.md",
     ],
     "moderate-a-quiz-mark": ["educator/moderate-a-quiz-mark.md"],
+    "give-extra-attempts": ["educator/give-extra-quiz-attempts.md"],
     "force-delete-a-user": ["admin/force-delete-a-user.md"],
     "retire-content": [
         "author/retire-course-content.md",
         "educator/spot-retired-content.md",
     ],
-    "quiz-disturbance": [
-        "author/set-quiz-disturbance.md",
-        "learner/leave-a-timed-quiz.md",
-        "educator/review-a-disturbed-quiz-attempt.md",
+    "read-the-audit-log-and-history": ["educator/read-the-audit-log-and-history.md"],
+    "follow-a-learners-progress": ["educator/follow-a-learners-progress.md"],
+    "deactivate-a-learner": ["educator/deactivate-a-learner.md"],
+    "restart-a-learners-course": [
+        "educator/restart-a-learners-course.md",
+        "educator/read-an-earlier-course-run.md",
     ],
-    "give-extra-attempts": ["educator/give-extra-quiz-attempts.md"],
+    "quiz-show-incorrect": ["author/show-incorrect-answers-after-a-quiz.md"],
+    "minimum-learning-time": [
+        "author/set-a-minimum-learning-time.md",
+        "learner/meet-a-minimum-learning-time.md",
+        "educator/see-a-learners-learning-time.md",
+    ],
+    "set-a-deadline-policy": ["admin/set-a-deadline-policy.md"],
+    "read-a-course-details-page": ["learner/read-a-course-details-page.md"],
 }
 
 
@@ -300,32 +317,7 @@ def test_flow_map_holds_the_fls_flows_once_it_has_any() -> None:
         pytest.skip("the flow map has no flow section yet")
 
     assert flows == EXPECTED_FLOWS
-    assert list(flows) == [
-        "navigate-to-educator-interface",
-        "open-the-admin-panel",
-        "open-a-course",
-        "open-a-cohort-report",
-        "continue-a-course",
-        "view-course-content",
-        "message-a-learner",
-        "configure-messaging",
-        "read-a-learners-conversations",
-        "shuffle-a-quiz",
-        "draw-quiz-questions",
-        "quiz-declaration",
-        "quiz-time-limit",
-        "quiz-attempt-limits",
-        "open-a-quiz-attempt",
-        "inactivity-auto-exit",
-        "quiz-disturbance",
-        "review-a-quiz-attempt",
-        "give-a-staff-role",
-        "question-bank-access",
-        "moderate-a-quiz-mark",
-        "give-extra-attempts",
-        "force-delete-a-user",
-        "retire-content",
-    ]
+    assert list(flows) == list(EXPECTED_FLOWS)
 
 
 def _flow_section_lines(flow: str) -> list[str]:
@@ -383,10 +375,10 @@ def _flow_field_lines_numbered(flow: str) -> list[str]:
     ]
 
 
-def test_first_flow_topic_is_getting_around() -> None:
-    first = next(iter(_flow_map()))
+def test_signing_in_and_getting_around_are_the_first_two_topics() -> None:
+    topics = list(dict.fromkeys(_flow_field_value(f, "Topic") for f in _flow_map()))
 
-    assert _flow_field_value(first, "Topic") == "Getting around"
+    assert topics[:2] == ["Signing in", "Getting around"]
 
 
 def _flow_field_value(flow: str, field: str) -> str:
