@@ -66,4 +66,3 @@ in.
 - `educator-interface-helptext-and-plugin-hygene`
 - `mutation-testing`
 - `social-icon-component`
-- `user-manual-cloud-parity`
