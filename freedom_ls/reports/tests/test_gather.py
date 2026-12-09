@@ -64,6 +64,7 @@ from freedom_ls.learner_progress.factories import (
     ExtraAttemptEntryFactory,
     TopicProgressFactory,
 )
+from freedom_ls.learner_progress.learning_time import part_learning_seconds
 from freedom_ls.learner_progress.models import CourseProgress
 from freedom_ls.learner_progress.queries import (
     earlier_runs_for_learner,
@@ -4537,6 +4538,23 @@ class TestLearnerCourseDetailPartLearningTime:
             collection_item_for(course, first).pk,
             collection_item_for(course, second).pk,
         }
+
+    def test_a_retired_topics_time_still_counts_toward_its_part_as_the_gate_does(
+        self, mock_site_context: Site
+    ) -> None:
+        course, part, first, second = _course_with_part_minimum(minutes=2)
+        registration, record = _cohort_member(course)
+        topic_progress(record, first, learning_seconds=45)
+        topic_progress(record, second, learning_seconds=30)
+        retired(second)
+
+        (detail,) = gather_learner_course_details(
+            record.learner, [registration], mock_site_context.pk
+        )
+
+        (part_time,) = detail.part_learning_times
+        assert part_time.learning_seconds == 75
+        assert part_time.learning_seconds == part_learning_seconds(record, part)
 
     def test_an_estimated_part_minimum_is_the_sum_of_its_topic_estimates(
         self, mock_site_context: Site

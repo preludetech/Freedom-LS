@@ -1490,12 +1490,16 @@ def _part_learning_times(
         if minimum is None:
             continue
         # A topic placed in two parts has a placement in each, and each
-        # placement's time counts toward its own part.
+        # placement's time counts toward its own part. A retired topic's time
+        # still counts, as it does for the part's minimum.
         ids = frozenset(item.pk for item in live_collection_items(part))
         parts.append(
             PartLearningTime(
                 title=part.title,
-                learning_seconds=sum(seconds_by_placement.get(pk, 0) for pk in ids),
+                learning_seconds=sum(
+                    seconds_by_placement.get(item.pk, 0)
+                    for item in part.collection_items()
+                ),
                 minimum_seconds=minimum,
                 collection_item_ids=ids,
                 position=position.get(placement.pk, len(position)),

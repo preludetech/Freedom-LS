@@ -1381,6 +1381,14 @@ def test_reached_entry_returns_a_failed_quiz_when_nothing_else_is_open():
     assert reached_entry(rows) == rows[1]
 
 
+def test_reached_entry_passes_over_a_quiz_with_no_attempts_left():
+    spent = {**_reached_row(FAILED, "spent"), "out_of_attempts": True}
+    resit = _reached_row(FAILED, "can re-sit")
+
+    assert reached_entry([spent, resit]) == resit
+    assert reached_entry([spent]) is None
+
+
 def test_reached_entry_is_none_when_every_row_is_complete_or_blocked():
     rows = [_reached_row(COMPLETE, "done", None), _reached_row(BLOCKED, "locked", None)]
 

@@ -22,6 +22,8 @@ Checklist for taking this spec from idea to merged PR. Commands tick their own i
 - [ ] (user) Review the code and the QA report
 - [x] (user) Decide where the Learning time panel puts a course part row when none of the part's topics has recorded time: it now goes after all topic rows, while the plan wanted its place in course order (needs a course-order list on `LearnerCourseDetail`); then keep it or file the change
 - [x] (user) Decide whether to add `Bash(uv sync --directory *)` and `Bash(git -C * submodule status*)` to `.claude/settings.json`: the full suite fails 3 tests in `tests/test_update_concrete_projects.py` on main itself (this branch touches none of the files they read); then fix it on main
+- [x] (cmd) `freedom_ls/reports/gather.py` `_part_learning_times`: a part's learning time on the educator Learning time panel counts its retired placements too, matching `part_learning_seconds` (code review of PR 320)
+- [x] (cmd) `freedom_ls/learner_interface/utils.py` `reached_entry`: a failed quiz with no attempts left is never the dashboard's Next up, the Continue target or the locked-item redirect target; `get_course_index` rows carry `out_of_attempts` (code review of PR 320)
 
 ## 4. Documentation and pull request
 

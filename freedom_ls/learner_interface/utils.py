@@ -28,7 +28,13 @@ from freedom_ls.deadlines.resolver import NO_DEADLINE, CourseDeadlines
 from freedom_ls.form_engine.models import Form, FormProgress, FormStrategy
 from freedom_ls.form_engine.queries import quiz_verdict
 from freedom_ls.learner_management.queries import is_registered_for_course_expression
-from freedom_ls.learner_progress.attempts import AttemptDecision, AttemptRefusal
+from freedom_ls.learner_progress.attempts import (
+    NO_EXTRA_ATTEMPTS,
+    AttemptDecision,
+    AttemptRefusal,
+    decide_attempt,
+    load_extra_attempts_for,
+)
 from freedom_ls.learner_progress.models import (
     CourseFormAttempt,
     CourseProgress,
@@ -218,11 +224,14 @@ class FormPlacementProgress:
     and the finish page count -- rather than a reading of whichever attempt was
     started last. The two flags beside it describe the sittings themselves, so
     the outline can still tell a re-sit in flight from one sat and failed.
+    ``out_of_attempts`` marks a quiz sat, failed and capped, that no sitting can
+    start at again.
     """
 
     is_complete: bool
     has_open_attempt: bool
     has_completed_attempt: bool
+    out_of_attempts: bool = False
 
 
 @dataclass(frozen=True)
@@ -460,6 +469,7 @@ def get_item_part(course: Course, current_item: Topic | Form) -> CoursePart | No
 def _fetch_player_progress_maps(
     course_progress: CourseProgress | None,
     viewable_collection_items: list[ContentCollectionItem],
+    now: datetime,
 ) -> tuple[dict[uuid.UUID, TopicProgress], dict[uuid.UUID, FormPlacementProgress]]:
     """Bulk-fetch one record's progress for all viewable placements, in two queries.
 
@@ -506,14 +516,60 @@ def _fetch_player_progress_maps(
         else:
             sat_item_ids.add(attempt.collection_item_id)
 
+    failed_item_ids = sat_item_ids - open_item_ids - complete_item_ids
+    spent_item_ids = _out_of_attempts_item_ids(
+        course_progress,
+        [
+            attempt
+            for attempt in attempts
+            if attempt.collection_item_id in failed_item_ids
+        ],
+        now,
+    )
     for collection_item_id in open_item_ids | sat_item_ids:
         form_map[collection_item_id] = FormPlacementProgress(
             is_complete=collection_item_id in complete_item_ids,
             has_open_attempt=collection_item_id in open_item_ids,
             has_completed_attempt=collection_item_id in sat_item_ids,
+            out_of_attempts=collection_item_id in spent_item_ids,
         )
 
     return topic_map, form_map
+
+
+def _out_of_attempts_item_ids(
+    course_progress: CourseProgress,
+    failed_attempts: list[CourseFormAttempt],
+    now: datetime,
+) -> set[uuid.UUID]:
+    """The failed placements whose attempt limit refuses another sitting.
+
+    ``failed_attempts`` are the completed sittings at placements sat and failed with
+    no sitting open. Extra attempts are read only when one of them caps sittings, so
+    a course with no such quiz pays no query."""
+    sittings: dict[uuid.UUID, list[FormProgress]] = {}
+    for attempt in failed_attempts:
+        if attempt.form_progress.form.max_attempts > 0:
+            sittings.setdefault(
+                cast("uuid.UUID", attempt.collection_item_id), []
+            ).append(attempt.form_progress)
+    if not sittings:
+        return set()
+    extras = load_extra_attempts_for([course_progress.pk]).get(course_progress.pk, {})
+    spent: set[uuid.UUID] = set()
+    for collection_item_id, placed in sittings.items():
+        placed.sort(
+            key=lambda sitting: cast("datetime", sitting.completed_time), reverse=True
+        )
+        decision = decide_attempt(
+            placed[0].form,
+            placed,
+            now,
+            extras.get(collection_item_id, NO_EXTRA_ATTEMPTS),
+        )
+        if decision.refusal == AttemptRefusal.NO_ATTEMPTS_LEFT:
+            spent.add(collection_item_id)
+    return spent
 
 
 def get_course_index(
@@ -560,16 +616,16 @@ def get_course_index(
     topic_progress_map: dict[uuid.UUID, TopicProgress] = {}
     form_placement_map: dict[uuid.UUID, FormPlacementProgress] = {}
     reads_progress = can_access_content or outline_mode is not OutlineMode.FULL
+    now = now or timezone.now()
     if reads_progress and user.is_authenticated:
         if isinstance(course_progress, Unresolved):
             # can_access_content implies an authenticated, registered user (it
             # comes from the backend decision), so the cast to User is safe here.
             course_progress = course_progress_for(cast("User", user), course)
         topic_progress_map, form_placement_map = _fetch_player_progress_maps(
-            course_progress, course.viewable_collection_items()
+            course_progress, course.viewable_collection_items(), now
         )
 
-    now = now or timezone.now()
     children = []
     next_status = READY  # First item starts as READY
     global_index = (
@@ -629,14 +685,22 @@ def reached_entry(course_index: list[dict]) -> dict | None:
     """The row of the collection item the learner should be working on, or None.
 
     An item under way comes first, then the first one ready to open, then a quiz
-    waiting for a re-sit. This is not the resume target: get_resume_index gives
+    waiting for a re-sit. A failed quiz with no attempts left is passed over: the
+    learner cannot start it. This is not the resume target: get_resume_index gives
     the item the learner last opened, which may sit behind or ahead of this one.
     A row without a url cannot be opened, so it never qualifies. Reads only the
     rows it is given.
     """
     rows = [row for row in item_rows(course_index) if row.get("url")]
     for status in (IN_PROGRESS, READY, FAILED):
-        row = next((row for row in rows if row["status"] == status), None)
+        row = next(
+            (
+                row
+                for row in rows
+                if row["status"] == status and not row.get("out_of_attempts")
+            ),
+            None,
+        )
         if row is not None:
             return row
     return None
@@ -947,12 +1011,16 @@ def create_child_dict_with_flattened_index(
             collection_item, status, row_deadlines, deadline_policy, now
         )
         status = _closed_if_past_close(status, keys)
+        placement = form_placement_map.get(collection_item.pk)
         child_dict = {
             "title": content_item.title,
             "status": status,
             "url": url if status not in (BLOCKED, PAUSED) else None,
             "type": content_item.content_type,
             "is_current": current_index == start_index + 1,
+            "out_of_attempts": status == FAILED
+            and placement is not None
+            and placement.out_of_attempts,
             **keys,
         }
 

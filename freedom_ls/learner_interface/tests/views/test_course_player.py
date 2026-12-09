@@ -2122,6 +2122,66 @@ def test_the_course_detail_fallback_queues_no_notice(
     assert b"locked-item-notice" not in response.content
 
 
+def _cap_gating_quiz(gated_course: dict, max_attempts: int) -> None:
+    gated_course["quiz"].max_attempts = max_attempts
+    gated_course["quiz"].save(update_fields=["max_attempts"])
+
+
+@pytest.mark.django_db
+def test_a_quiz_failed_with_no_attempts_left_is_marked_out_of_attempts(
+    gated_course, gated_learner
+):
+    # Arrange
+    _cap_gating_quiz(gated_course, 1)
+    _complete_topic(gated_course["course"], gated_learner, gated_course["topic_intro"])
+    _sit_gating_quiz(gated_learner, gated_course, correct=False)
+
+    # Act
+    children = get_course_index(
+        user=gated_learner, course=gated_course["course"], can_access_content=True
+    )
+
+    # Assert
+    assert (children[1]["status"], children[1]["out_of_attempts"]) == ("FAILED", True)
+
+
+@pytest.mark.django_db
+def test_a_quiz_failed_with_attempts_left_is_not_out_of_attempts(
+    gated_course, gated_learner
+):
+    # Arrange
+    _cap_gating_quiz(gated_course, 2)
+    _complete_topic(gated_course["course"], gated_learner, gated_course["topic_intro"])
+    _sit_gating_quiz(gated_learner, gated_course, correct=False)
+
+    # Act
+    children = get_course_index(
+        user=gated_learner, course=gated_course["course"], can_access_content=True
+    )
+
+    # Assert
+    assert (children[1]["status"], children[1]["out_of_attempts"]) == ("FAILED", False)
+
+
+@pytest.mark.django_db
+def test_a_locked_item_behind_a_quiz_with_no_attempts_left_goes_to_course_detail(
+    gated_course, gated_learner, client
+):
+    # Arrange
+    _cap_gating_quiz(gated_course, 1)
+    _complete_topic(gated_course["course"], gated_learner, gated_course["topic_intro"])
+    _sit_gating_quiz(gated_learner, gated_course, correct=False)
+
+    # Act
+    response = client.get(_gated_item_url(3), follow=True)
+
+    # Assert
+    assert response.redirect_chain[-1][0] == reverse(
+        "learner_interface:course_detail", kwargs={"course_slug": GATED_COURSE_SLUG}
+    )
+    assert b"locked-item-notice" not in response.content
+
+
 # --- the form runner ----------------------------------------------------------
 
 
