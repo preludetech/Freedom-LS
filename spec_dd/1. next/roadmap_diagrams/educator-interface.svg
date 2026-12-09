@@ -27,7 +27,7 @@
 <rect x="354.0" y="197.0" width="250" height="35" rx="6" fill="#dcfce7" stroke="#16a34a" stroke-width="1.5"/>
 <path d="M362.0,197.0 H360.0 A6,6 0 0 0 354.0,203.0 V226.0 A6,6 0 0 0 360.0,232.0 H362.0 Z" fill="#16a34a"/>
 <text x="370.0" y="219.0" fill="#111827">staff-person-profile-by-email</text>
-<rect x="684.0" y="197.0" width="250" height="65" rx="6" fill="#dcfce7" stroke="#16a34a" stroke-width="1.5"/>
+<rect x="684.0" y="197.0" width="250" height="65" rx="6" fill="#dbeafe" stroke="#2563eb" stroke-width="1.5"/>
 <path d="M692.0,197.0 H690.0 A6,6 0 0 0 684.0,203.0 V256.0 A6,6 0 0 0 690.0,262.0 H692.0 Z" fill="#450a0a"/>
 <text x="700.0" y="219.0" fill="#111827">user-manual-bugs-read-the-</text>
 <text x="700.0" y="234.0" fill="#111827">audit-log-and-history-2026-12-</text>

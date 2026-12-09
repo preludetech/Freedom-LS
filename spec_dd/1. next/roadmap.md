@@ -14,12 +14,12 @@ Priority: 🐞 Bug · 🔴 Urgent · 🟠 High · 🟡 Medium · 🟢 Low · ⚪
 - 🐞 Bug · `user-manual-bugs-resume-a-form-2026-12-09` (Learner interface features)
 - 🐞 Bug · `user-manual-bugs-2026-12-09` (Learner interface features)
 - 🐞 Bug · `user-manual-bugs-message-a-learner` (User communication)
+- 🐞 Bug · `user-manual-bugs-read-the-audit-log-and-history-2026-12-09` (Educator interface)
 - ⚪ Priority not set · `mutation-testing` (Tooling and operations)
 
 ### Ready to start
 
 - 🐞 Bug · `deactivated-learner-self-registration` (Educator interface)
-- 🐞 Bug · `user-manual-bugs-read-the-audit-log-and-history-2026-12-09` (Educator interface)
 - 🐞 Bug · `panel-framework-dialogs-without-javascript` (Panel framework)
 - 🐞 Bug · `user-manual-bugs-render-2026-12-08-upstream` (Tooling and operations)
 - 🐞 Bug · `forced-site-name-for-host-based-site-lookup` (Tooling and operations)
@@ -127,6 +127,10 @@ Priority: 🐞 Bug
 
 Org admins manage learners, cohorts, registrations and staff. Parent: `educator-interface-full-polish`.
 
+### In progress
+
+- `user-manual-bugs-read-the-audit-log-and-history-2026-12-09` — **in progress** — Audit log rows for extra quiz attempts and quiz mark moderation name the learner, once confirmed as wanted.
+
 ### Ready to start
 
 - `educator-interface-staff-invitations-and-cohort-staff` — **ready** — Staff page shows pending invitations and resends them; cohorts get a Staff tab anyone seeing the cohort can read.
@@ -135,7 +139,6 @@ Org admins manage learners, cohorts, registrations and staff. Parent: `educator-
 - `admin-dashboard-signal-cards` — **ready** — The admin index shows signup, registration, application and interest cards: last 7 days against the previous 7, newest entries.
 - `deactivated-learner-self-registration` — **ready** — A deactivated learner stays deactivated when they sign up for an open course; only staff reactivate them.
 - `staff-person-profile-by-email` — **ready** — Staff look up one person by email and see account, attribution, applications, interests, recommendations and registrations with progress.
-- `user-manual-bugs-read-the-audit-log-and-history-2026-12-09` — **ready** — Audit log rows for extra quiz attempts and quiz mark moderation name the learner, once confirmed as wanted.
 - `educator-interface-data-table-columns-and-filters` — **ready** — Data tables get a show and hide Columns control saved per user, and faster filter controls.
 
 ### Blocked
