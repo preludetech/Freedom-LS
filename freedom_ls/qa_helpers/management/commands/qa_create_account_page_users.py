@@ -44,7 +44,10 @@ from freedom_ls.qa_helpers.management.commands.qa_create_organisation_scenarios 
 from freedom_ls.qa_helpers.management.commands.qa_create_single_org_educator import (
     _ensure_consents,
 )
-from freedom_ls.qa_helpers.seed_defaults import seed_site_name_option
+from freedom_ls.qa_helpers.seed_defaults import (
+    SEED_ORGANISATION_DEFAULT_LABEL,
+    seed_site_name_option,
+)
 
 PASSWORD = "testpass123"  # noqa: S105  # pragma: allowlist secret  # dev-only QA credential
 LEARNER_EMAIL = "qa-learner@example.com"
@@ -88,8 +91,10 @@ def _incomplete_forms(site: Site, user: User) -> list[str]:
 
 @click.command()
 @seed_site_name_option("--site", "site_name")
-@click.option("--organisation-slug", default="demodev", show_default=True)
-def command(site_name: str, organisation_slug: str) -> None:
+@click.option(
+    "--organisation-slug", default=None, show_default=SEED_ORGANISATION_DEFAULT_LABEL
+)
+def command(site_name: str, organisation_slug: str | None) -> None:
     site = Site.objects.get(name=site_name)
     _pin_current_site(site)
     with _site_context(site), transaction.atomic():

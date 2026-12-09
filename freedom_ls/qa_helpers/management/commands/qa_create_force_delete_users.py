@@ -90,6 +90,7 @@ from freedom_ls.learner_progress.models import (
 )
 from freedom_ls.learner_progress.utils import ensure_course_progress_record
 from freedom_ls.organisations.models import Organisation
+from freedom_ls.organisations.utils import get_default_organisation
 from freedom_ls.qa_helpers.management.commands.qa_create_clean_applicant import (
     _get_site,
 )
@@ -111,9 +112,9 @@ SUPER_EMAIL = "qa_fd_super@email.com"
 STALE_EMAIL = "qa_fd_stale@email.com"
 NEVER_EMAIL = "qa_fd_never@email.com"
 
-#: The organisation `/educator/` opens on for demodev@email.com (a superuser
-#: sees every organisation and lands on the first by name), and a second one.
-HOME_ORG_SLUG = "demodev"
+#: The second organisation. The first is the site's default organisation, the
+#: one `/educator/` opens on for demodev@email.com (a superuser sees every
+#: organisation and lands on the first by name).
 SECOND_ORG_SLUG = "harbour-college"
 COHORT_NAME = "QA Force Delete Cohort"
 
@@ -391,7 +392,7 @@ def _learner_lines(user: User) -> list[str]:
 def command() -> None:
     """Create or top up the force-delete QA users on the default seed site."""
     site = _get_site(default_seed_site_name())
-    home = _get_organisation(site, HOME_ORG_SLUG)
+    home = get_default_organisation(site)
     second = _get_organisation(site, SECOND_ORG_SLUG)
     two_org_course = _get_course(site, TWO_ORG_COURSE_SLUG, [home, second])
     stale_course = _get_course(site, STALE_COURSE_SLUG, [home])

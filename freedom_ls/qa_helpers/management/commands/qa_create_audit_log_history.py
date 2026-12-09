@@ -48,6 +48,11 @@ from freedom_ls.learner_management.learner_actions import (
 from freedom_ls.learner_management.models import Cohort, Learner
 from freedom_ls.learner_management.utils import ensure_learner
 from freedom_ls.organisations.models import Organisation
+from freedom_ls.organisations.utils import get_default_organisation
+from freedom_ls.qa_helpers.seed_defaults import (
+    SEED_ORGANISATION_DEFAULT_LABEL,
+    default_seed_site,
+)
 
 PASSWORD = "testpass123"  # noqa: S105  # pragma: allowlist secret  # dev-only QA credential
 COHORT_NAME = "Audit QA Cohort"
@@ -93,16 +98,22 @@ def _record_run_entry(
 
 
 @click.command()
-@click.option("--organisation-slug", default="demodev", show_default=True)
+@click.option(
+    "--organisation-slug", default=None, show_default=SEED_ORGANISATION_DEFAULT_LABEL
+)
 @click.option("--admin-email", default="demodev@email.com", show_default=True)
-def command(organisation_slug: str, admin_email: str) -> None:
-    organisation = Organisation._base_manager.get(slug=organisation_slug)
+def command(organisation_slug: str | None, admin_email: str) -> None:
+    organisation = (
+        get_default_organisation(default_seed_site())
+        if organisation_slug is None
+        else Organisation._base_manager.get(slug=organisation_slug)
+    )
     site = organisation.site
     if Cohort._base_manager.filter(
         organisation=organisation, name=COHORT_NAME
     ).exists():
         raise click.ClickException(
-            f"{COHORT_NAME!r} already exists in {organisation_slug}; audit entries "
+            f"{COHORT_NAME!r} already exists in {organisation.slug}; audit entries "
             "are append-only, so this command does not run twice."
         )
     admin = User._base_manager.get(email=admin_email, site=site)

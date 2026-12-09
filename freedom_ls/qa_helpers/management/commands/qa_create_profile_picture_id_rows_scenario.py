@@ -1,6 +1,6 @@
 """Seed people with and without profile pictures on the educator ID rows.
 
-In one organisation (default ``demodev``) on its site:
+In one organisation (default: the default organisation of the seed site) on its site:
 
 * The QA admin gets an active StaffMember row plus site_admin and
   organisation_admin grants (existing grants are kept).
@@ -51,6 +51,7 @@ from freedom_ls.learner_management.learner_actions import (
 from freedom_ls.learner_management.models import Cohort, Learner, StaffMember
 from freedom_ls.learner_management.utils import ensure_learner
 from freedom_ls.organisations.models import Organisation
+from freedom_ls.organisations.utils import get_default_organisation
 from freedom_ls.qa_helpers.management.commands.qa_create_cohort_administration_scenario import (
     _ensure_cohort_registration,
 )
@@ -60,6 +61,10 @@ from freedom_ls.qa_helpers.management.commands.qa_create_organisation_scenarios 
 )
 from freedom_ls.qa_helpers.management.commands.qa_create_profile_picture_messaging_scenario import (
     _ensure_admin_staff,
+)
+from freedom_ls.qa_helpers.seed_defaults import (
+    SEED_ORGANISATION_DEFAULT_LABEL,
+    default_seed_site,
 )
 from freedom_ls.role_based_permissions.utils import assign_object_role
 
@@ -108,20 +113,26 @@ def _learner(
 
 
 @click.command()
-@click.option("--organisation-slug", default="demodev", show_default=True)
+@click.option(
+    "--organisation-slug", default=None, show_default=SEED_ORGANISATION_DEFAULT_LABEL
+)
 @click.option("--admin-email", default="demodev@email.com", show_default=True)
 @click.option(
     "--course-slug", default="functionality-demo-show-end-with-topic", show_default=True
 )
-def command(organisation_slug: str, admin_email: str, course_slug: str) -> None:
+def command(organisation_slug: str | None, admin_email: str, course_slug: str) -> None:
     """Seed Cohort P, five people with and without pictures, and their audit entries."""
-    organisation = Organisation._base_manager.get(slug=organisation_slug)
+    organisation = (
+        get_default_organisation(default_seed_site())
+        if organisation_slug is None
+        else Organisation._base_manager.get(slug=organisation_slug)
+    )
     site = organisation.site
     if Cohort._base_manager.filter(
         organisation=organisation, name=COHORT_NAME
     ).exists():
         raise click.ClickException(
-            f"{COHORT_NAME!r} already exists in {organisation_slug}; audit entries "
+            f"{COHORT_NAME!r} already exists in {organisation.slug}; audit entries "
             "are append-only, so this command does not run twice."
         )
     admin = User._base_manager.get(email=admin_email, site=site)

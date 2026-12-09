@@ -62,9 +62,12 @@ from freedom_ls.learner_management.models import (
 )
 from freedom_ls.learner_progress.models import CourseProgress
 from freedom_ls.organisations.models import Organisation
-from freedom_ls.qa_helpers.seed_defaults import seed_site_name_option
+from freedom_ls.qa_helpers.seed_defaults import (
+    SEED_ORGANISATION_DEFAULT_LABEL,
+    seed_organisation,
+    seed_site_name_option,
+)
 
-DEFAULT_ORGANISATION_SLUG = "demodev"
 DEFAULT_COURSE_SLUG = "functionality-demo-show-end-with-topic"
 DEFAULT_NUM_REGISTRATIONS = 8
 DEFAULT_NAME_PREFIX = "QA Course Reg Cohort"
@@ -85,9 +88,9 @@ def _get_site(site_name: str) -> Site:
         ) from e
 
 
-def _get_organisation(slug: str, site: Site) -> Organisation:
+def _get_organisation(slug: str | None, site: Site) -> Organisation:
     try:
-        return Organisation._base_manager.get(slug=slug, site=site)
+        return seed_organisation(site, slug)
     except Organisation.DoesNotExist as e:
         available = list(
             Organisation._base_manager.filter(site=site).values_list("slug", flat=True)
@@ -144,8 +147,9 @@ def _ensure_registration(
 @seed_site_name_option(help="Site the data belongs to.")
 @click.option(
     "--organisation-slug",
-    default=DEFAULT_ORGANISATION_SLUG,
-    help=f"Organisation owning the cohorts (default: '{DEFAULT_ORGANISATION_SLUG}').",
+    default=None,
+    show_default=SEED_ORGANISATION_DEFAULT_LABEL,
+    help="Organisation owning the cohorts.",
 )
 @click.option(
     "--course-slug",
@@ -175,7 +179,7 @@ def _ensure_registration(
 )
 def command(
     site_name: str,
-    organisation_slug: str,
+    organisation_slug: str | None,
     course_slug: str,
     num_registrations: int,
     name_prefix: str,

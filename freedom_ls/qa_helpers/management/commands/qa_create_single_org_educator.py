@@ -41,7 +41,11 @@ from freedom_ls.qa_helpers.management.commands.qa_create_organisation_scenarios 
     _pin_current_site,
     _site_context,
 )
-from freedom_ls.qa_helpers.seed_defaults import seed_site_name_option
+from freedom_ls.qa_helpers.seed_defaults import (
+    SEED_ORGANISATION_DEFAULT_LABEL,
+    seed_organisation,
+    seed_site_name_option,
+)
 from freedom_ls.role_based_permissions.models import (
     ObjectRoleAssignment,
     SiteRoleAssignment,
@@ -156,7 +160,9 @@ def _drop_other_grants(
 
 @click.command()
 @seed_site_name_option("--site", "site_name")
-@click.option("--organisation-slug", default="demodev", show_default=True)
+@click.option(
+    "--organisation-slug", default=None, show_default=SEED_ORGANISATION_DEFAULT_LABEL
+)
 @click.option(
     "--email", default="qa.single.org.educator@example.com", show_default=True
 )
@@ -170,7 +176,7 @@ def _drop_other_grants(
 )
 def command(
     site_name: str,
-    organisation_slug: str,
+    organisation_slug: str | None,
     email: str,
     first_name: str,
     last_name: str,
@@ -178,7 +184,7 @@ def command(
     cohort_name: str | None,
 ) -> None:
     site = Site.objects.get(name=site_name)
-    organisation = Organisation._base_manager.get(site=site, slug=organisation_slug)
+    organisation = seed_organisation(site, organisation_slug)
     target_object: Organisation | Cohort = organisation
     role = ROLE
     if cohort_name is not None:

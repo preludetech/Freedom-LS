@@ -26,6 +26,11 @@ from freedom_ls.learner_management.learner_actions import (
 )
 from freedom_ls.learner_management.models import Cohort
 from freedom_ls.organisations.models import Organisation
+from freedom_ls.organisations.utils import get_default_organisation
+from freedom_ls.qa_helpers.seed_defaults import (
+    SEED_ORGANISATION_DEFAULT_LABEL,
+    default_seed_site,
+)
 
 REASONS = (
     "Paused while the facilitator is on leave",
@@ -36,7 +41,9 @@ REASONS = (
 
 
 @click.command()
-@click.option("--organisation-slug", default="demodev", show_default=True)
+@click.option(
+    "--organisation-slug", default=None, show_default=SEED_ORGANISATION_DEFAULT_LABEL
+)
 @click.option("--actor-email", default="demodev@email.com", show_default=True)
 @click.option(
     "--pairs",
@@ -51,15 +58,19 @@ REASONS = (
     help="Give every Nth entry a reason (a row detail).",
 )
 def command(
-    organisation_slug: str, actor_email: str, pairs: int, reason_every: int
+    organisation_slug: str | None, actor_email: str, pairs: int, reason_every: int
 ) -> None:
-    organisation = Organisation._base_manager.get(slug=organisation_slug)
+    organisation = (
+        get_default_organisation(default_seed_site())
+        if organisation_slug is None
+        else Organisation._base_manager.get(slug=organisation_slug)
+    )
     actor = User._base_manager.get(email=actor_email, site=organisation.site)
     cohorts = list(
         Cohort._base_manager.filter(organisation=organisation).order_by("name")
     )
     if not cohorts:
-        raise click.ClickException(f"No cohorts in {organisation_slug}.")
+        raise click.ClickException(f"No cohorts in {organisation.slug}.")
 
     written = 0
     with_reason = 0
@@ -85,7 +96,7 @@ def command(
         f"on {', '.join(c.name for c in cohorts)}."
     )
     click.echo(
-        f"{organisation_slug} now has {visible.count()} non-run entries, "
+        f"{organisation.slug} now has {visible.count()} non-run entries, "
         f"{visible.exclude(reason='').count()} with a reason."
     )
     for cohort in cohorts:

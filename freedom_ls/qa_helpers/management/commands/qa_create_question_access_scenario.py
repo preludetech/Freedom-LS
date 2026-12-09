@@ -2,9 +2,9 @@
 
 Run after ``create_demo_data``, ``qa_create_course_content_preview`` and
 ``qa_create_attempt_review_scenario``: it builds on "QA Preview Course" and the
-``demodev`` organisation they leave behind. Idempotent, on one site (default
-DemoDev), in the organisation given by ``--organisation-slug`` (default
-``demodev``):
+organisation they leave behind. Idempotent, on one site (default
+FORCE_SITE_NAME, else DemoDev), in the organisation given by
+``--organisation-slug`` (default: the site's default organisation):
 
 1. Staff personas, password ``testpass123``, each an active StaffMember:
 
@@ -106,7 +106,11 @@ from freedom_ls.qa_helpers.management.commands.qa_create_organisation_scenarios 
 from freedom_ls.qa_helpers.management.commands.qa_create_report_cohort import (
     build_report_cohort,
 )
-from freedom_ls.qa_helpers.seed_defaults import seed_site_name_option
+from freedom_ls.qa_helpers.seed_defaults import (
+    SEED_ORGANISATION_DEFAULT_LABEL,
+    seed_organisation,
+    seed_site_name_option,
+)
 from freedom_ls.role_based_permissions.models import ObjectRoleAssignment
 
 SUPERUSER_EMAIL = "demodev@email.com"
@@ -423,12 +427,14 @@ def _report(
 
 @click.command()
 @seed_site_name_option()
-@click.option("--organisation-slug", default="demodev", show_default=True)
-def command(site_name: str, organisation_slug: str) -> None:
+@click.option(
+    "--organisation-slug", default=None, show_default=SEED_ORGANISATION_DEFAULT_LABEL
+)
+def command(site_name: str, organisation_slug: str | None) -> None:
     """Seed the question access QA scenario."""
     try:
         site = Site.objects.get(name=site_name)
-        org = Organisation._base_manager.get(site=site, slug=organisation_slug)
+        org = seed_organisation(site, organisation_slug)
         course = Course._base_manager.get(site=site, slug=PREVIEW_SLUG)
     except (Site.DoesNotExist, Organisation.DoesNotExist, Course.DoesNotExist) as e:
         raise click.ClickException(
