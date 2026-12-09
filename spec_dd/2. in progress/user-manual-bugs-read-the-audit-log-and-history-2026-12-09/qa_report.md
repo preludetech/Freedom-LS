@@ -1,6 +1,6 @@
 # QA report: Audit log Targets name the person the object belongs to
 
-Result: 10 of 11 tests pass, test 4 is PARTIAL (steps 4.3 and 4.4 not run). No failures, no bugs.
+Result: all 11 tests pass. No failures, no bugs.
 
 ## Methodology
 
@@ -35,7 +35,7 @@ No design states tested.
 | 1 Each in-scope kind names the learner | desktop | pass | ![](screenshots/page-2026-12-09T14-14-50-448Z.png) | Extra attempts given/revoked, mark moderated, question viewed (attempt_review), conversation viewed and the old-way row all read "<label> for [AL] Ada Lovelace". Label first, muted "for", chip after. Rows were read directly rather than through the What filter, since the 17 entries fit one page. |
 | 2 Rows that must not change | desktop | pass | ![](screenshots/page-2026-12-09T14-14-50-448Z.png) | Person targets (Role assigned: Quentin Auditor, Quinn Tutor; Learner force deleted: Gone Learner) show the person once, with no "for". Cohort and organisation targets (Cohort registered: QA Target cohort; Bulk action completed: DemoDev) are plain text. Who column unchanged. |
 | 3 Several people, deleted people, anonymous applicants | desktop | pass | ![](screenshots/page-2026-12-09T14-14-50-448Z.png) | Two-person entry reads "for [AL] Ada Lovelace +1 more". Gone Learner's entry reads "for a deleted learner" with a neutral circle, no link, no key. Approved application reads "... application 971241c2-... for [GH] Grace Hopper". Rejected anonymous application is plain, with no "for". |
-| 4 Links follow what the viewer may open | desktop | PARTIAL (skip) | none | 4.1 pass: Ada's chip opens `/learners/c5cd5b73-...`. 4.2 pass: Grace Hopper's chip href is `/learners/0958512f-...` and opens Grace's learner page. 4.3 and 4.4 not run: see General notes. |
+| 4 Links follow what the viewer may open | desktop | PASS | `test4-qa-auditor-unlinked-chips-1280.png` | 4.1 pass: Ada's chip opens `/learners/c5cd5b73-...`. 4.2 pass: Grace Hopper's chip href is `/learners/0958512f-...` and opens Grace's learner page. 4.3 pass (re-run later): as qa-auditor, Ada's and Grace's chips show with no link and a default cursor. 4.4 pass: Maximiliana, in qa-auditor's cohort, links to her learner page. |
 | 5 Layout at 1280px | desktop | pass | ![](screenshots/page-2026-12-09T14-14-50-448Z.png) | Long-name row: label, then "for" and chip on one line (same top). Name truncated with an ellipsis (331 > 147px) and the title carries the full name. Table scrollWidth 958 equals container 958, so no overflow. Object label never truncated. |
 | 6 Phone cards | mobile (375px) | pass | ![](screenshots/page-2026-12-09T14-16-10-751Z.png) | One Target row reading "<label> for [chip]". Two-person card shows "+1 more" in the same row. Document width 375 equals viewport. Ada's short name truncates to "Ada Lovela..." in that card to make room for "+1 more" (title carries the full name). |
 | 6 Phone cards | tablet (768px) | pass | ![](screenshots/page-2026-12-09T14-16-20-059Z.png) | Target row "Cohort quiz, extra attempts for [AL] Ada Lovelace" on one line. No horizontal overflow (768 equals 768). |
@@ -68,7 +68,7 @@ No bug records. No bugs to track.
 
 ## General notes
 
-- **Test 4 is PARTIAL.** Steps 4.3 and 4.4 (log in as qa-auditor and check that Ada's chip is shown but not linked, and that a learner in qa-auditor's cohort does link) were not run. The DemoDev role config cannot express a role that grants the Audit log at organisation level without `view_learner`, and `sdd:qa-data-helper` reported the scenario impossible to set up. The unlinked-chip case is covered by the `audit_viewer_without_learner_reach` unit test, but it was not seen in the browser.
+- **Test 4, steps 4.3 and 4.4, were run after the first pass.** The DemoDev role config had no role granting the Audit log at organisation level without `view_learner`, so an `audit_reader` role (Audit log and organisation only) was added to `config/role_based_permissions/demodev.py`. qa-auditor holds it on DemoDev, plus Cohort viewer on QA Auditor cohort.
 - Test 7 did not exercise a folded entry naming several learners in the browser; the unit tests cover it.
 - Observation, no action attached: in the 375px Two-person card, Ada's short name truncates to "Ada Lovela..." to make room for "+1 more". The title attribute carries the full name.
 - Observation outside this change: the avatar initials for the adversarial name read `=&`, because the shared avatar component takes the second initial from the HTML-escaped last name.

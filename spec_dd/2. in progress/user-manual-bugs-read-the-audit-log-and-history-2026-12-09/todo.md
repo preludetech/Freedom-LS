@@ -19,7 +19,7 @@ Checklist for taking this spec from idea to merged PR. Commands tick their own i
 - [x] (cmd) Run `/sdd:do_qa` to execute the QA plan
 - [x] (cmd) Run `/sdd:qa_fix` to decide and fix what QA left open
 - [ ] (user) Review the code and the QA report
-- [ ] (cmd) QA test 4.3/4.4 (Audit log viewer without `view_learner` reach sees an unlinked chip) could not be set up: no DemoDev role in `config/role_based_permissions/demodev.py` grants the Audit log at organisation level without `view_learner`; the case is covered only by the `audit_viewer_without_learner_reach` unit test
+- [x] (cmd) QA test 4.3/4.4 (Audit log viewer without `view_learner` reach sees an unlinked chip) could not be set up: no DemoDev role in `config/role_based_permissions/demodev.py` grants the Audit log at organisation level without `view_learner`; the case is covered only by the `audit_viewer_without_learner_reach` unit test
 
 ## 4. Documentation and pull request
 

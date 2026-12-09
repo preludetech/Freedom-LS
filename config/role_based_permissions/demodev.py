@@ -25,5 +25,18 @@ ROLES = BASE_ROLES.extend(
             description="Read-only access for external reviewers.",
             permissions=frozenset({"freedom_ls_learner_management.view_cohort"}),
         ),
+        # Opens an organisation's Audit log without reaching its learners, so
+        # people named in the log show as unlinked chips.
+        "audit_reader": Role(
+            display_name="Audit reader",
+            assignment_scope=SCOPE_OBJECT,
+            description="Reads the organisation's audit log, without opening learner pages.",
+            permissions=frozenset(
+                {
+                    "freedom_ls_audit_log.view_auditlogentry",
+                    "freedom_ls_organisations.view_organisation",
+                }
+            ),
+        ),
     }
 )
