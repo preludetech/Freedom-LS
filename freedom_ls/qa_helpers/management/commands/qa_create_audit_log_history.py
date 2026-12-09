@@ -48,10 +48,10 @@ from freedom_ls.learner_management.learner_actions import (
 from freedom_ls.learner_management.models import Cohort, Learner
 from freedom_ls.learner_management.utils import ensure_learner
 from freedom_ls.organisations.models import Organisation
-from freedom_ls.organisations.utils import get_default_organisation
 from freedom_ls.qa_helpers.seed_defaults import (
     SEED_ORGANISATION_DEFAULT_LABEL,
     default_seed_site,
+    seed_organisation,
 )
 
 PASSWORD = "testpass123"  # noqa: S105  # pragma: allowlist secret  # dev-only QA credential
@@ -103,11 +103,7 @@ def _record_run_entry(
 )
 @click.option("--admin-email", default="demodev@email.com", show_default=True)
 def command(organisation_slug: str | None, admin_email: str) -> None:
-    organisation = (
-        get_default_organisation(default_seed_site())
-        if organisation_slug is None
-        else Organisation._base_manager.get(slug=organisation_slug)
-    )
+    organisation = seed_organisation(default_seed_site(), organisation_slug)
     site = organisation.site
     if Cohort._base_manager.filter(
         organisation=organisation, name=COHORT_NAME

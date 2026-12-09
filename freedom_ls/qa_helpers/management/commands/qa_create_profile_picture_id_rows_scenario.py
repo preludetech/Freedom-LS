@@ -51,7 +51,6 @@ from freedom_ls.learner_management.learner_actions import (
 from freedom_ls.learner_management.models import Cohort, Learner, StaffMember
 from freedom_ls.learner_management.utils import ensure_learner
 from freedom_ls.organisations.models import Organisation
-from freedom_ls.organisations.utils import get_default_organisation
 from freedom_ls.qa_helpers.management.commands.qa_create_cohort_administration_scenario import (
     _ensure_cohort_registration,
 )
@@ -65,6 +64,7 @@ from freedom_ls.qa_helpers.management.commands.qa_create_profile_picture_messagi
 from freedom_ls.qa_helpers.seed_defaults import (
     SEED_ORGANISATION_DEFAULT_LABEL,
     default_seed_site,
+    seed_organisation,
 )
 from freedom_ls.role_based_permissions.utils import assign_object_role
 
@@ -122,11 +122,7 @@ def _learner(
 )
 def command(organisation_slug: str | None, admin_email: str, course_slug: str) -> None:
     """Seed Cohort P, five people with and without pictures, and their audit entries."""
-    organisation = (
-        get_default_organisation(default_seed_site())
-        if organisation_slug is None
-        else Organisation._base_manager.get(slug=organisation_slug)
-    )
+    organisation = seed_organisation(default_seed_site(), organisation_slug)
     site = organisation.site
     if Cohort._base_manager.filter(
         organisation=organisation, name=COHORT_NAME

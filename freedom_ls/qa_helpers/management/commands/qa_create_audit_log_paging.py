@@ -25,11 +25,10 @@ from freedom_ls.learner_management.learner_actions import (
     reactivate_cohort,
 )
 from freedom_ls.learner_management.models import Cohort
-from freedom_ls.organisations.models import Organisation
-from freedom_ls.organisations.utils import get_default_organisation
 from freedom_ls.qa_helpers.seed_defaults import (
     SEED_ORGANISATION_DEFAULT_LABEL,
     default_seed_site,
+    seed_organisation,
 )
 
 REASONS = (
@@ -60,11 +59,7 @@ REASONS = (
 def command(
     organisation_slug: str | None, actor_email: str, pairs: int, reason_every: int
 ) -> None:
-    organisation = (
-        get_default_organisation(default_seed_site())
-        if organisation_slug is None
-        else Organisation._base_manager.get(slug=organisation_slug)
-    )
+    organisation = seed_organisation(default_seed_site(), organisation_slug)
     actor = User._base_manager.get(email=actor_email, site=organisation.site)
     cohorts = list(
         Cohort._base_manager.filter(organisation=organisation).order_by("name")
