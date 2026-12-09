@@ -12,7 +12,6 @@ Priority: 🐞 Bug · 🔴 Urgent · 🟠 High · 🟡 Medium · 🟢 Low · ⚪
 ### In progress
 
 - 🐞 Bug · `user-manual-bugs-resume-a-form-2026-12-09` (Learner interface features)
-- 🐞 Bug · `user-manual-bugs-2026-12-09` (Learner interface features)
 - 🐞 Bug · `user-manual-bugs-read-the-audit-log-and-history-2026-12-09` (Educator interface)
 - 🐞 Bug · `user-manual-bugs-render-2026-12-08-upstream` (Tooling and operations)
 - ⚪ Priority not set · `mutation-testing` (Tooling and operations)
@@ -94,7 +93,6 @@ Test out of sections, revise with spaced repetition and flashcards, and watch ac
 
 ### In progress
 
-- `user-manual-bugs-2026-12-09` — **in progress** — Nine bugs from the user manual: locked-item redirect, Continue resume point, restart at-risk flag, learning-time panel, docs and admin.
 - `user-manual-bugs-resume-a-form-2026-12-09` — **in progress** — Leave and save keeps the page's answers; the password similarity message names the email, not a username.
 
 ### Ready to start
