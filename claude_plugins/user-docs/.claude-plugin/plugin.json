@@ -1,5 +1,0 @@
-{
-  "name": "user-docs",
-  "version": "1.1.0",
-  "description": "Generic user-manual writing: drive a flow in the browser and turn it into manual pages with screenshots, kept current by a documentation hook"
-}
