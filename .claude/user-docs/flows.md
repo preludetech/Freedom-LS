@@ -45,10 +45,10 @@
 ## continue-a-course
 
 - Topic: Courses and content
-- Seed: uv run python manage.py qa_create_report_cohort --cohort-name "QA Report Standard Cohort" --num-learners 9 --course-slug qa-report-medium-course --num-flagged 3
+- Seed: uv run python manage.py qa_create_fresh_course_learners DemoDev --email qa-continue@example.com --course-slug functionality-demo-course-parts
 - Start: /courses/functionality-demo-course-parts/
 - Personas:
-  - learner | learner | demodev_s1@email.com | demodev_s1@email.com | DemoDev Learner One  # pragma: allowlist secret
+  - learner | learner | qa-continue@example.com | testpass123 | QA qa-continue  # pragma: allowlist secret
 - Actors:
   1. learner -> learner/continue-a-course.md
 - Uses:

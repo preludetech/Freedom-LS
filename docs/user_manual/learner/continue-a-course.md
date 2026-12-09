@@ -5,9 +5,12 @@ url_paths:
   - /
   - /courses/<id>/
   - /courses/<id>/<id>/
+  - /courses/<id>/detail/
+  - /courses/<id>/<id>/complete
 source_files:
   - freedom_ls/learner_interface/urls.py
   - freedom_ls/learner_interface/views.py
+  - freedom_ls/learner_progress/queries.py
   - freedom_ls/learner_interface/dashboard_sections.py
   - freedom_ls/learner_interface/templates/learner_interface/dashboard.html
   - freedom_ls/learner_interface/templates/learner_interface/partials/course_list.html
@@ -32,7 +35,7 @@ source_files:
   - freedom_ls/base/templates/partials/page_title.html
   - freedom_ls/base/templates/_base.html
   - freedom_ls/base/templates/_base_interface.html
-captured: 9209d46a0
+captured: 5961f643f
 ---
 
 # How to continue a course
@@ -49,29 +52,58 @@ Learner
 
 2. On the course page, read the topic, then select **Next**.
 
-   ![A course topic titled Welcome, with the Course outline on the left and the Next button outlined below the text.](../images/learner-continue-a-course-02.png)
+   ![The topic Welcome in Functionality Demo - Course Parts, with the Course outline on the left and the Next button outlined below the text.](../images/learner-continue-a-course-02.png)
 
    *As Learner: the course opens at the topic you reached last. Next sits below the topic text.*
 
-3. In the **Course outline**, check your progress. To reread a completed topic, select its title.
+3. In the **Course outline**, items you can't open yet are locked. A locked item's title is grey
+   and isn't a link. Items unlock in order: each one opens when you finish the item before it.
 
-   ![Course outline showing 14% complete, the next deadline, and three course parts. The completed topic Welcome is outlined.](../images/learner-continue-a-course-03.png)
+   ![The Course outline at 0% complete. The locked item What to Expect, shown in grey with no link, is outlined.](../images/learner-continue-a-course-03.png)
+
+   *As Learner: only Welcome is open in a course you have just started.*
+
+4. If you open a locked item another way, such as from a saved link, you land on the course's
+   details page instead. No message tells you why. To go back to the item you have reached,
+   select the course card on your **Dashboard** page. The **Continue** button on the details page
+   opens the course at its first item.
+
+   ![The details page of Functionality Demo - Course Parts, reached by opening the address of the locked item What to Expect.](../images/learner-continue-a-course-04.png)
+
+   *As Learner: the details page opens with no message.*
+
+5. Check your progress in the **Course outline**. A completed item turns green. To reread one,
+   select its title.
+
+   ![The Course outline at 14% complete, with the next deadline and three course parts. The completed topic Welcome is outlined.](../images/learner-continue-a-course-05.png)
 
    *As Learner: the Course outline shows your progress, your next deadline and every course part.*
 
-4. When you want to stop, select the logo at the top left to return to the **Dashboard** page.
+6. If you fail a quiz, the **Course outline** marks it **Needs retry**: its icon and its part's icon
+   turn red. Every item after it stays locked until you pass. Select **Retry quiz** at the bottom
+   of the results to try again (see [How to retake a quiz](retake-a-quiz.md) for how many attempts
+   you have).
 
-   ![Course card marked In progress at 14%, with a Next up line and the deadline for the topic What to Expect.](../images/learner-continue-a-course-04.png)
+   ![The results of a failed Knowledge Check quiz: Quiz not passed, 0 of 3 correct. In the Course outline, Knowledge Check is outlined with a red icon, and the locked part Wrapping Up, with Summary and Course Feedback in grey, is outlined.](../images/learner-continue-a-course-06.png)
 
-   *As Learner: the course card now shows In progress, your new percentage and what is next up.*
+   *As Learner: Summary and Course Feedback stay locked after the failed Knowledge Check.*
+
+7. When you want to stop, select the logo at the top left to return to the **Dashboard** page.
+
+   ![The course card for Functionality Demo - Course Parts, marked In progress at 57%, with the deadline for Knowledge Check.](../images/learner-continue-a-course-07.png)
+
+   *As Learner: the course card shows In progress, your percentage and your next deadline.*
 
 ## Result
 
-The topic you finished is marked as completed in the **Course outline**, and the next topic is open. Your
-course card on the **Dashboard** page shows **In progress** and your percentage. Select the course card
-again at any time to return to the topic you reached.
+The items you finished are marked as completed in the **Course outline**, and the next item is
+open. A failed quiz keeps the items after it locked until you pass it. Your course card on the
+**Dashboard** page shows **In progress** and your percentage. Select the course card again at any
+time to return to the item you reached.
 
 ## Related pages
 
+- [How to retake a quiz](retake-a-quiz.md)
+- [How to read a course's details page](read-a-course-details-page.md)
 - [Learner pages](index.md)
 - [User manual](../index.md)
