@@ -9,6 +9,7 @@ from types import ModuleType
 from unittest.mock import patch
 
 import pytest
+from lxml import html
 
 from django.core.files.base import ContentFile
 from django.test import override_settings
@@ -119,8 +120,12 @@ class TestGenerateReportViewGet:
         response = client.get(_generate_url())
 
         # The admin header already emits the page's h1; a second one in the
-        # content block reads as the title printed twice.
-        assert response.content.decode().count("<h1") == 1
+        # content block reads as the title printed twice. Unfold's hidden
+        # shortcuts dialog carries its own h1, which is not page content.
+        page_h1s = html.fromstring(response.content).xpath(
+            "//h1[not(ancestor::*[@x-show='shortcutsOpen'])]"
+        )
+        assert len(page_h1s) == 1
 
     def test_breadcrumb_trail_links_back_to_the_changelist(
         self, mock_site_context: object, client: object

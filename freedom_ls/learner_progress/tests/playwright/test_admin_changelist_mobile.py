@@ -1,11 +1,9 @@
 """The course progress admin changelist on a phone.
 
-Below the ``lg`` breakpoint unfold turns each changelist row into a card whose
-cells are flex boxes and whose field label is a ``::before`` pseudo-element. The
-rule that lets long values wrap anywhere is inherited by that label, which then
-shrinks to one character and breaks mid-word ("Learn" / "er"). The first column
-is a ``th`` and the rest are ``td``, so both kinds of label are checked. Computed style
-of a pseudo-element is only available in a real browser.
+Below the ``lg`` breakpoint a long value in a changelist cell has to wrap
+anywhere, or it widens the page past the phone. Unfold's changelist cells carry
+no ``::before`` field label, so nothing else in the cell can inherit that
+wrapping. Computed style is only available in a real browser.
 """
 
 from __future__ import annotations
@@ -32,15 +30,6 @@ pytestmark = [pytest.mark.playwright, pytest.mark.django_db(transaction=True)]
 
 _PHONE_VIEWPORT = {"width": 375, "height": 812}
 
-_LABEL_OVERFLOW_WRAP_JS = """
-() => Array.from(
-    document.querySelectorAll("#result_list tbody th, #result_list td[data-label]")
-).map((cell) => ({
-    tag: cell.tagName,
-    overflowWrap: getComputedStyle(cell, "::before").overflowWrap,
-}))
-"""
-
 _VALUE_OVERFLOW_WRAP_JS = """
 () => Array.from(document.querySelectorAll("#result_list td"))
     .map((cell) => getComputedStyle(cell).overflowWrap)
@@ -59,10 +48,10 @@ def admin_user(db: None, live_server_site: Site, mock_site_context: Site) -> Use
     return user
 
 
-def test_changelist_card_labels_do_not_break_mid_word(
+def test_changelist_values_wrap_anywhere_below_lg(
     live_server: LiveServer, page: Page, admin_user: User
 ) -> None:
-    """A card's field label used to break mid-word; values still wrap anywhere."""
+    """A long value wraps anywhere rather than widening the page."""
     page.set_viewport_size(_PHONE_VIEWPORT)
     sign_in(page, live_server, admin_user)
     # With transaction=True the on_commit signal receivers run, so registering
@@ -78,8 +67,5 @@ def test_changelist_card_labels_do_not_break_mid_word(
         f"{reverse('admin:freedom_ls_learner_progress_courseprogress_changelist')}"
     )
 
-    expect(page.locator("#result_list td[data-label]").first).to_be_visible()
-    label_wraps = page.evaluate(_LABEL_OVERFLOW_WRAP_JS)
-    assert {label["tag"] for label in label_wraps} == {"TH", "TD"}
-    assert {label["overflowWrap"] for label in label_wraps} == {"normal"}
+    expect(page.locator("#result_list td").first).to_be_visible()
     assert "anywhere" in page.evaluate(_VALUE_OVERFLOW_WRAP_JS)

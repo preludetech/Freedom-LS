@@ -2,6 +2,7 @@ from unittest.mock import patch
 
 import httpx
 import pytest
+from lxml import html
 
 from django.urls import reverse
 
@@ -111,7 +112,13 @@ class TestSendTestFormView:
 
         response = client.get(_send_test_form_url(endpoint.pk))
 
-        assert response.content.decode().count("<h1") == 1
+        # The admin header already emits the page's h1; a second one in the
+        # content block reads as the title printed twice. Unfold's hidden
+        # shortcuts dialog carries its own h1, which is not page content.
+        page_h1s = html.fromstring(response.content).xpath(
+            "//h1[not(ancestor::*[@x-show='shortcutsOpen'])]"
+        )
+        assert len(page_h1s) == 1
 
     def test_non_admin_cannot_access(
         self, regular_user: object, mock_site_context: object, client: object
@@ -151,7 +158,13 @@ class TestSendTestResultView:
     ) -> None:
         response = _post_send_test(client, admin_user)
 
-        assert response.content.decode().count("<h1") == 1
+        # The admin header already emits the page's h1; a second one in the
+        # content block reads as the title printed twice. Unfold's hidden
+        # shortcuts dialog carries its own h1, which is not page content.
+        page_h1s = html.fromstring(response.content).xpath(
+            "//h1[not(ancestor::*[@x-show='shortcutsOpen'])]"
+        )
+        assert len(page_h1s) == 1
 
     def test_creates_event_and_delivery(
         self, admin_user: object, mock_site_context: object, client: object
