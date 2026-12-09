@@ -81,6 +81,8 @@
 - [reference_cohort_grant_shadows_individual_progress.md](reference_cohort_grant_shadows_individual_progress.md) — cohort registration added on a self-enrolled course hides the learner's progress (cohort wins); re-point the existing CourseProgress to the CCR
 - [reference_self_register_like_browser.md](reference_self_register_like_browser.md) — register an existing user like the browser does: self_register(user, get_default_organisation(site), course) -> Learner + registration + CourseProgress; used for functionality-demo-presence-rule
 
+- [reference_admin_render_seed_command.md](reference_admin_render_seed_command.md) — qa_create_admin_render_seed: user-manual render-bug QA seed (=SUM(1) user, pw learner, no-perm staff, api keys, pauses, resend/no-resend emails, progress on 3 days, messaging configs); needs content_save first; Resend/Resume admin conditions
+
 ## Recurring requests
 
 **"Re-arm the course_completed event for one more page load"** (Sep 2026, google-analytics-setup,

@@ -16,10 +16,11 @@ Checklist for taking this spec from idea to merged PR. Commands tick their own i
 ## 3. Implementation and QA
 
 - [x] (cmd) Run `/sdd:implement_plan` to execute the implementation plan
-- [ ] (cmd) Run `/sdd:do_qa` to execute the QA plan
+- [x] (cmd) Run `/sdd:do_qa` to execute the QA plan
 - [ ] (cmd) Run `/sdd:qa_fix` to decide and fix what QA left open
 - [ ] (user) Review the code and the QA report
 - [ ] (user) Decide where to fix the 3 failing tests in `tests/test_user_docs_fls_wiring.py` (they fail on `main` too): the user-docs plugin in control_plane_plugins has template keys "Document pages command" and "Example organisation" that `.claude/user-docs/config.md` lacks. Either fill them in FLS's config with `/sdd:hotfix` on `main`, or drop them from the plugin on control_plane_plugins `main`; then the full suite runs green on this branch
+- [ ] (user) Decide what to do about QA bug: changelist cells split mid-word below lg now that unfold 0.112 renders tables instead of cards (B1 in `qa_report.md`). Choose: let wide changelists scroll sideways (scope or drop the `overflow-wrap: anywhere` rule on `#result_list td/th` in `site_aware_models/css/admin.css`), rebuild cards in FLS CSS, or keep the current wrapping (TDD: failing test first, then fix)
 
 ## 4. Documentation and pull request
 
