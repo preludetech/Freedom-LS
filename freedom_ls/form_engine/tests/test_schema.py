@@ -1104,3 +1104,20 @@ def test_a_form_with_the_rule_off_is_accepted() -> None:
     form = Form.model_validate(_presence_form(presence_timeout_seconds=0))
 
     assert form.presence_timeout_seconds == 0
+
+
+@pytest.mark.parametrize("pass_percentage", [-1, 101, 150])
+def test_a_quiz_pass_percentage_outside_0_to_100_is_refused(
+    pass_percentage: int,
+) -> None:
+    with pytest.raises(ValidationError, match="quiz_pass_percentage"):
+        Form.model_validate(
+            {
+                "content_type": "FORM",
+                "file_path": "forms/quiz/form.md",
+                "title": "Quiz",
+                "strategy": "QUIZ",
+                "quiz_show_incorrect": True,
+                "quiz_pass_percentage": pass_percentage,
+            }
+        )

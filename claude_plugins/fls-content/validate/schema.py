@@ -1159,6 +1159,8 @@ class Form(
     )
     quiz_pass_percentage: int | None = Field(
         None,
+        ge=0,
+        le=100,
         description="Required if strategy is QUIZ. Percentage (0-100) required to pass the quiz",
     )
 
