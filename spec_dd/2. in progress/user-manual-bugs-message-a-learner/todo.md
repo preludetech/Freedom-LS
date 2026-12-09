@@ -22,7 +22,7 @@ Checklist for taking this spec from idea to merged PR. Commands tick their own i
 
 ## 4. Documentation and pull request
 
-- [ ] (cmd) Run `/sdd:document` to run the project's documentation hooks
+- [x] (cmd) Run `/sdd:document` to run the project's documentation hooks
 - [ ] (user) Decide whether message-a-learner needs /user-docs:document_flow (shares freedom_ls/base/templates/partials/header_bar.html)
 - [ ] (user) Decide whether configure-messaging needs /user-docs:document_flow (shares freedom_ls/comms/templates/comms/partials/messages_button.html)
 - [ ] (user) Decide whether read-a-learners-conversations needs /user-docs:document_flow (shares freedom_ls/base/templates/partials/header_bar_user_menu.html)
@@ -31,7 +31,7 @@ Checklist for taking this spec from idea to merged PR. Commands tick their own i
 - [ ] (user) Decide whether inactivity-auto-exit needs /user-docs:document_flow (shares freedom_ls/base/templates/partials/header_bar_user_menu.html)
 - [ ] (user) Decide whether navigate-to-educator-interface needs /user-docs:document_flow (shares freedom_ls/base/templates/partials/header_bar_user_menu.html)
 - [ ] (user) Decide whether quiz-disturbance needs /user-docs:document_flow (shares freedom_ls/base/templates/partials/header_bar_user_menu.html)
-- [ ] (cmd) In `claude_plugins/fls-dev/skills/alpine-js/SKILL.md`, update the `dropdownMenu`, `notificationBell` and `messagesPanel` rows, and add one line saying header menus live in the top layer as `popover="manual"` driven by Alpine `open` (spec: Documentation and downstream)
+- [x] (cmd) In `claude_plugins/fls-dev/skills/alpine-js/SKILL.md`, update the `dropdownMenu`, `notificationBell` and `messagesPanel` rows, and add one line saying header menus live in the top layer as `popover="manual"` driven by Alpine `open` (spec: Documentation and downstream)
 - [ ] (cmd) Run `/sdd:make_pr_quickly` to open the pull request
 
 ## 5. Cleanup
