@@ -46,6 +46,7 @@ explanations the task pages rely on.
 ## Quizzes
 
 - [How to set a quiz pass mark](author/set-a-quiz-pass-mark.md): Set the score a learner needs to pass a quiz, and see what learners get when they pass or fail.
+- [How to choose what learners see after a quiz](author/show-incorrect-answers-after-a-quiz.md): Choose whether learners see the questions they got wrong, and the correct answers, straight after a quiz.
 - [How to open a learner's quiz attempt](educator/open-a-quiz-attempt.md): Open one of a learner's completed quiz attempts in a quick view, beside the learner's course.
 - [How to review a quiz attempt](educator/review-a-quiz-attempt.md): Open a learner's completed quiz attempt and read its score, why it ended and the paper they were given.
 - [How to moderate a quiz mark](educator/moderate-a-quiz-mark.md): Award or remove the mark for one question in a learner's quiz attempt, with a reason, and see the moderated result.

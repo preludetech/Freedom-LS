@@ -408,3 +408,17 @@
   - ada | navigate-to-educator-interface
 - Concepts:
   - reference/about-quiz-attempt-records.md | what a quiz attempt keeps
+
+## quiz-show-incorrect
+
+- Topic: Quizzes
+- Seed: uv run python manage.py qa_create_course_restart_scenario
+- Start: /courses/functionality-demo-show-end-with-quiz/
+- Personas:
+  - author | author | none | none | Course author
+  - cleo | learner | qa-restart-c@example.com | qa-password-123 | Cleo Restart  # pragma: allowlist secret
+  - ivy | learner | qa-restart-i@example.com | qa-password-123 | Ivy Restart  # pragma: allowlist secret
+- Actors:
+  1. author -> author/show-incorrect-answers-after-a-quiz.md
+- Concepts:
+  - reference/about-quiz-attempt-records.md | what a quiz attempt keeps
