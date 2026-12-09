@@ -40,7 +40,7 @@
 <text x="370.0" y="269.0" fill="#111827">settings-defaults-tests-</text>
 <text x="370.0" y="284.0" fill="#111827">assert-against-the-downstream-</text>
 <text x="370.0" y="299.0" fill="#111827">config-package</text>
-<rect x="684.0" y="247.0" width="250" height="50" rx="6" fill="#dcfce7" stroke="#16a34a" stroke-width="1.5"/>
+<rect x="684.0" y="247.0" width="250" height="50" rx="6" fill="#dbeafe" stroke="#2563eb" stroke-width="1.5"/>
 <path d="M692.0,247.0 H690.0 A6,6 0 0 0 684.0,253.0 V291.0 A6,6 0 0 0 690.0,297.0 H692.0 Z" fill="#450a0a"/>
 <text x="700.0" y="269.0" fill="#111827">user-manual-bugs-render-2026-</text>
 <text x="700.0" y="284.0" fill="#111827">12-08-upstream</text>

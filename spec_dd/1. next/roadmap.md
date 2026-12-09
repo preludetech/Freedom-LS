@@ -15,13 +15,13 @@ Priority: 🐞 Bug · 🔴 Urgent · 🟠 High · 🟡 Medium · 🟢 Low · ⚪
 - 🐞 Bug · `user-manual-bugs-2026-12-09` (Learner interface features)
 - 🐞 Bug · `user-manual-bugs-message-a-learner` (User communication)
 - 🐞 Bug · `user-manual-bugs-read-the-audit-log-and-history-2026-12-09` (Educator interface)
+- 🐞 Bug · `user-manual-bugs-render-2026-12-08-upstream` (Tooling and operations)
 - ⚪ Priority not set · `mutation-testing` (Tooling and operations)
 
 ### Ready to start
 
 - 🐞 Bug · `deactivated-learner-self-registration` (Educator interface)
 - 🐞 Bug · `panel-framework-dialogs-without-javascript` (Panel framework)
-- 🐞 Bug · `user-manual-bugs-render-2026-12-08-upstream` (Tooling and operations)
 - 🐞 Bug · `forced-site-name-for-host-based-site-lookup` (Tooling and operations)
 - 🐞 Bug · `settings-defaults-tests-assert-against-the-downstream-config-package` (Tooling and operations)
 - 🐞 Bug · `audit-log-describe-test-flake` (Tooling and operations)
@@ -215,6 +215,7 @@ Developer tooling, deployment and downstream fixes.
 ### In progress
 
 - `mutation-testing` — **in progress** — Spike: run mutmut 3 on form_engine, measure its cost and signal, and report go or no-go.
+- `user-manual-bugs-render-2026-12-08-upstream` — **in progress** — The Django admin sidebar button opens the sidebar again at 1280px and narrower (django-unfold 0.98.0 bug).
 
 ### Ready to start
 
@@ -228,7 +229,6 @@ Developer tooling, deployment and downstream fixes.
 - `qa-delete-all-courses-command` — **ready** — A `qa_*` command that deletes every course and its content on every site, for clean-slate QA.
 - `social-icon-component` — **ready** — A shared `social-icon` cotton component draws social platform logos for footer and header link rows.
 - `settings-defaults-tests-assert-against-the-downstream-config-package` — **ready** — Settings-defaults tests check FLS's production settings template, not a concrete project's own `config.settings_prod`.
-- `user-manual-bugs-render-2026-12-08-upstream` — **ready** — The Django admin sidebar button opens the sidebar again at 1280px and narrower (django-unfold 0.98.0 bug).
 
 ![Tooling and operations](roadmap_diagrams/tooling-and-operations.svg)
 
