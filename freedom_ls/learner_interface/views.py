@@ -1579,6 +1579,10 @@ def _blocked_item_redirect(
 ) -> HttpResponseRedirect | None:
     """Turn away an item the course index shows as BLOCKED, or None if it is open.
 
+    A locked item sends the learner on to the item they should be working on, or
+    to the course detail page when no item is open to them. The redirect writes
+    nothing, so topic progress and the last-accessed item are untouched.
+
     With ``refuse_closed`` a CLOSED item is sent to its own player page, which renders
     the closed notice instead of the item. The routes that start or fill in a form set
     it; the player page does not, since it is the page that draws the notice.
@@ -1601,9 +1605,12 @@ def _blocked_item_redirect(
         )
     status = current_entry_status(course_index)
     if status == BLOCKED:
-        # course_detail, never course_home: course_home resumes to the last item
-        # accessed, which would bounce straight back here.
-        return redirect("learner_interface:course_detail", course_slug=course.slug)
+        reached = reached_entry(course_index)
+        if reached is None:
+            # course_detail, never course_home: course_home resumes to the last item
+            # accessed, which would bounce straight back here.
+            return redirect("learner_interface:course_detail", course_slug=course.slug)
+        return redirect(reached["url"])
     if refuse_closed and status == CLOSED:
         # The item's own page draws the closed notice, with the submit button for
         # an open attempt. It records no visit, so nothing resumes back here.

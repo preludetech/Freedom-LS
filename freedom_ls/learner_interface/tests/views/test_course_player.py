@@ -1840,9 +1840,7 @@ def test_failed_gating_quiz_leaves_the_next_item_unreachable_by_url(
     response = client.get(_gated_item_url(3))
 
     # Assert
-    assert response.url == reverse(
-        "learner_interface:course_detail", kwargs={"course_slug": GATED_COURSE_SLUG}
-    )
+    assert response.url == _gated_item_url(2)
 
 
 @pytest.mark.django_db
@@ -1980,7 +1978,7 @@ def test_url_reachability_matches_the_locked_state_in_the_index(
 
 
 @pytest.mark.django_db
-def test_resuming_to_a_now_locked_item_lands_on_the_course_detail_page(
+def test_resuming_to_a_now_locked_item_lands_on_the_reached_item(
     gated_course, gated_learner, client
 ):
     """A learner who roamed freely before the guard existed has a stale resume
@@ -2003,9 +2001,7 @@ def test_resuming_to_a_now_locked_item_lands_on_the_course_detail_page(
     )
 
     # Assert
-    assert response.redirect_chain[-1][0] == reverse(
-        "learner_interface:course_detail", kwargs={"course_slug": GATED_COURSE_SLUG}
-    )
+    assert response.redirect_chain[-1][0] == _gated_item_url(2)
 
 
 # --- the form runner ----------------------------------------------------------
@@ -2267,8 +2263,8 @@ def test_an_item_inside_a_locked_part_is_unreachable_by_url(
     # Assert
     assert response.status_code == 302
     assert response.url == reverse(
-        "learner_interface:course_detail",
-        kwargs={"course_slug": PARTED_COURSE_SLUG},
+        "learner_interface:view_course_item",
+        kwargs={"course_slug": PARTED_COURSE_SLUG, "index": 2},
     )
     assert not TopicProgress.objects.filter(
         course_progress=course_progress_record(parted_course["course"], parted_learner),
@@ -2351,10 +2347,7 @@ def test_the_item_after_a_near_miss_quiz_is_locked(near_miss_course, client):
 
     # Assert
     assert response.status_code == 302
-    assert response.url == reverse(
-        "learner_interface:course_detail",
-        kwargs={"course_slug": NEAR_MISS_COURSE_SLUG},
-    )
+    assert response.url == _near_miss_item_url(2)
 
 
 @pytest.mark.django_db
