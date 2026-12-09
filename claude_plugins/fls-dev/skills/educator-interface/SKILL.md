@@ -73,9 +73,10 @@ learner's Courses tab and is not in the menu.
   - **Learning time**: only on a course that records it, between Figures and Quiz results. A
     muted line under the heading says it counts active time on topics only, not idle time,
     paused time or quiz time. One row per topic the learner has opened, in course order,
-    unfinished topics included: Topic, Learning time and Minimum. Minimum reads "None" where the
-    topic sets none; Learning time reads "Not recorded" where nothing was recorded. The footer
-    counts topics; "No learning time recorded yet." when empty.
+    unfinished topics included, plus a part row for each course part with a minimum, placed
+    before that part's topics and marked with a "Part" chip: Item, Learning time and Minimum.
+    Minimum reads "None" where the topic sets none; Learning time reads "Not recorded" where
+    nothing was recorded. The footer counts items; "No learning time recorded yet." when empty.
   - **Quiz results**: one row per quiz (Quiz, Attempts, Best, Latest, Pass mark, Result), a quiz
     whose latest attempt failed first. A quiz's attempts are child rows, collapsed when the page
     opens. The footer counts quizzes.
@@ -233,6 +234,7 @@ What QA checks in a screenshot of an educator page, on top of the panel framewor
   badges above four figures, Quiz results with every quiz row collapsed and a "N quizzes" footer,
   Completed items with its footer count. On a course with a minimum there is also a Learning time
   tile (with "Quiz minimum ..." under it), a quick view Learning time row, and a Learning time
-  panel with its muted note and one row per opened topic in course order; a course with no minimum
-  has none of these.
+  panel with its muted note, a first column headed "Item", one row per opened topic in course
+  order with a "Part" row before the topics of each part that has a minimum, and an items
+  footer; a course with no minimum has none of these.
 - A learner's Settings > Name opens with an Email row above the name fields.
