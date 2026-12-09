@@ -33,6 +33,7 @@ from freedom_ls.educator_interface.panels.audit_log.filters import (
 )
 from freedom_ls.educator_interface.panels.audit_log.targets import (
     attach_person_subjects,
+    link_person_subjects,
 )
 from freedom_ls.educator_interface.panels.common.request import (
     OrganisationScopedRequest,
@@ -113,6 +114,11 @@ def _attach_people(
             entry.target_user_pk = found.get(entry.target_object_id)
     if person_subjects:
         attach_person_subjects(entries)
+        link_person_subjects(
+            entries,
+            request.user,
+            cast(OrganisationScopedRequest, request).organisation,
+        )
     else:
         for entry in entries:
             entry.person_subjects = []

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Sequence
 from dataclasses import dataclass
+from typing import TYPE_CHECKING
 
 from django.contrib.sites.models import Site
 
@@ -11,7 +12,13 @@ from freedom_ls.accounts.models import User
 from freedom_ls.audit_log.models import AuditLogEntry
 from freedom_ls.audit_log.types import PersonSubject
 from freedom_ls.audit_log.writer import subject_keys_for
+from freedom_ls.educator_interface.paths import interface_path
 from freedom_ls.learner_management.models import Learner
+from freedom_ls.learner_management.queries import learners_visible_to
+from freedom_ls.organisations.models import Organisation
+
+if TYPE_CHECKING:
+    from django.contrib.auth.models import AbstractBaseUser, AnonymousUser
 
 PERSON_SUBJECT_MODELS: tuple[type[Learner], type[User]] = (Learner, User)
 
@@ -62,6 +69,39 @@ def attach_person_subjects(
             for model, pk in keys[entry.pk]
             if model is Learner
         ]
+
+
+def link_person_subjects(
+    entries: Sequence[AuditLogEntry],
+    viewer: AbstractBaseUser | AnonymousUser,
+    organisation: Organisation,
+) -> None:
+    """Set each existing person subject's learner page URL, when the viewer may open it.
+
+    One visibility query answers both which learner a person is in this
+    organisation and whether the viewer may see them. Only entries of the
+    page's organisation link, so an entry with no organisation never does.
+    """
+    linkable = [
+        subject
+        for entry in entries
+        if entry.organisation_id == organisation.pk
+        for subject in entry.person_subjects
+        if subject.user_pk is not None
+    ]
+    if not linkable:
+        return
+    learner_pk_by_user = dict(
+        learners_visible_to(viewer, organisation, include_inactive=True)
+        .filter(user_id__in={subject.user_pk for subject in linkable})
+        .values_list("user_id", "pk")
+    )
+    for subject in linkable:
+        learner_pk = (
+            None if subject.user_pk is None else learner_pk_by_user.get(subject.user_pk)
+        )
+        if learner_pk is not None:
+            subject.url = interface_path(organisation, f"learners/{learner_pk}")
 
 
 @dataclass(frozen=True)

@@ -1,0 +1,9 @@
+{% comment %}
+A person a Target names, from the surrounding `person`: linked to their
+learner page when the viewer may open it, otherwise the plain chip.
+{% endcomment %}
+{% if person.url %}
+    <c-panel-person-link :href="person.url" :name="person.name" :user_id="person.user_pk" :picture_url="person.picture_url" title="{{ person.name }}" />
+{% else %}
+    {% include "educator_interface/partials/audit_person.html" with label=person.name user_pk=person.user_pk picture_url=person.picture_url %}
+{% endif %}

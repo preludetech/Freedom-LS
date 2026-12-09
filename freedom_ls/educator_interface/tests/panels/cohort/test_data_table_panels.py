@@ -859,8 +859,9 @@ def test_a_cohort_admin_exports_the_history_of_a_cohort_they_administer(
 def test_the_cohort_history_names_the_learner_an_entry_is_about(
     staff_client: Client, django_assert_max_num_queries
 ) -> None:
-    """The `Learner` keys lookup (with `select_related("user")`) is the one query
-    the people an entry names add; the page's other queries are unchanged."""
+    """The `Learner` keys lookup (with `select_related("user")`) and the
+    visibility query behind the learner link are the two queries the people an
+    entry names add; the page's other queries are unchanged."""
     organisation = OrganisationFactory()
     cohort = cast(Cohort, CohortFactory(organisation=organisation))
     learner = LearnerFactory(
@@ -872,7 +873,7 @@ def test_the_cohort_history_names_the_learner_an_entry_is_about(
         subjects=[subject_key(organisation), subject_key(cohort), subject_key(learner)],
     )
 
-    with django_assert_max_num_queries(28):
+    with django_assert_max_num_queries(29):
         response = staff_client.get(_cohort_history_url(cohort))
 
     text = " ".join(lxml.html.fromstring(response.content).text_content().split())

@@ -10,6 +10,7 @@ import lxml.html
 import pytest
 import time_machine
 from pytest_django.fixtures import DjangoAssertNumQueries
+from pytest_mock import MockerFixture
 
 from django.contrib import admin
 from django.http import QueryDict
@@ -51,6 +52,7 @@ from freedom_ls.educator_interface.tests.helpers import (
     _record_run,
     _row_details,
     _visible_text,
+    audit_viewer_without_learner_reach,
     get_interface_page,
     messages_section,
     organisation_admin_viewer,
@@ -993,13 +995,14 @@ def test_the_audit_log_target_sort_orders_by_the_target_label(staff_client: Clie
 def test_the_audit_log_names_learners_in_one_query_however_many_entries_there_are(
     staff_client: Client, django_assert_max_num_queries
 ):
-    """The Learner keys lookup (with `select_related("user")`) is the one query
-    added for the people entries name; entries for several learners share it."""
+    """The Learner keys lookup (with `select_related("user")`) and the
+    visibility query that decides the learner links are the two queries added
+    for the people entries name; entries for several learners share them."""
     organisation = OrganisationFactory()
     for index in range(3):
         _give_extra_attempts_to(organisation, f"Quiz {index}")
 
-    with django_assert_max_num_queries(20):
+    with django_assert_max_num_queries(21):
         response = staff_client.get(_audit_log_url(organisation))
 
     assert len(_audit_log_rows(lxml.html.fromstring(response.content))) == 3
@@ -1017,6 +1020,73 @@ def test_the_learner_history_runs_no_query_for_the_people_entries_name(
 
     with django_assert_max_num_queries(27):
         _learner_page(staff_client, learner, "history")
+
+
+def _person_link(cell: lxml.html.HtmlElement) -> lxml.html.HtmlElement | None:
+    """The `<a>` around the person chip in a Target cell, or None."""
+    links = cell.cssselect("a")
+    return links[0] if links else None
+
+
+@pytest.mark.django_db
+def test_an_organisation_admin_gets_the_chip_linked_to_the_learner_page(
+    mock_site_context, logged_in_client
+):
+    organisation = OrganisationFactory()
+    learner = _give_extra_attempts_to(organisation, "Capped quiz")
+    viewer = organisation_admin_viewer(organisation)
+
+    document = _get_document(logged_in_client(viewer), _audit_log_url(organisation))
+
+    link = _person_link(_audit_row_cells(document, "Capped quiz")["target"])
+    assert link is not None
+    assert link.get("href") == _interface_url(
+        organisation.slug, f"learners/{learner.pk}"
+    )
+    assert link.text_content().strip().endswith(learner.user.display_name)
+
+
+@pytest.mark.django_db
+def test_a_viewer_who_cannot_see_the_learner_gets_the_name_without_a_link(
+    mock_site_context, mocker: MockerFixture
+):
+    organisation = OrganisationFactory()
+    learner = _give_extra_attempts_to(organisation, "Capped quiz")
+    viewer = audit_viewer_without_learner_reach(organisation, mocker)
+    client = Client()
+    client.force_login(viewer)
+
+    document = _get_document(client, _audit_log_url(organisation))
+
+    cell = _audit_row_cells(document, "Capped quiz")["target"]
+    assert (
+        _person_link(cell),
+        _visible_text(cell).endswith(learner.user.display_name),
+    ) == (
+        None,
+        True,
+    )
+
+
+@pytest.mark.django_db
+def test_a_deleted_learner_is_never_linked(staff_client: Client):
+    organisation = OrganisationFactory()
+    learner = LearnerFactory(organisation=organisation)
+    AuditLogEntryFactory(
+        target=organisation,
+        organisation=organisation,
+        target_label="Gone quiz, extra attempts",
+        subjects=[subject_key(organisation), subject_key(learner)],
+    )
+    learner.delete()
+
+    document = _get_document(staff_client, _audit_log_url(organisation))
+
+    cell = _audit_row_cells(document, "Gone quiz, extra attempts")["target"]
+    assert (_person_link(cell), "a deleted learner" in _visible_text(cell)) == (
+        None,
+        True,
+    )
 
 
 def _targets_in_table_and_card(

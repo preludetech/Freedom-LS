@@ -13,6 +13,7 @@ from urllib.parse import quote
 import lxml.html
 import pytest
 from pytest_django.fixtures import DjangoAssertNumQueries
+from pytest_mock import MockerFixture
 
 from django.contrib.sites.models import Site
 from django.core.files.base import ContentFile
@@ -61,6 +62,8 @@ from freedom_ls.organisations.models import Organisation
 from freedom_ls.reports.factories import GeneratedReportFactory
 from freedom_ls.reports.models import GeneratedReport
 from freedom_ls.reports.tests.helpers import form_progress, quiz_form
+from freedom_ls.role_based_permissions.roles import BASE_ROLES
+from freedom_ls.role_based_permissions.types import SCOPE_OBJECT, Role
 from freedom_ls.role_based_permissions.utils import assign_object_role
 
 if TYPE_CHECKING:
@@ -79,6 +82,49 @@ class RoleHolderClient(Protocol):
 def organisation_admin_viewer(organisation: Organisation) -> User:
     viewer = cast(User, UserFactory(staff=True))
     assign_object_role(viewer, organisation, "organisation_admin")
+    return viewer
+
+
+def audit_viewer_without_learner_reach(
+    organisation: Organisation, mocker: MockerFixture
+) -> User:
+    """A viewer who may open the organisation's Audit log but reaches no learner.
+
+    They hold a role at organisation level granting only the Audit log and the
+    organisation, and a role granting `view_learner` on a cohort that has no
+    members, so `learners_visible_to` returns nobody for them.
+    """
+    mocker.patch(
+        "freedom_ls.role_based_permissions.loader._get_role_config_cached",
+        return_value=BASE_ROLES.extend(
+            {
+                "audit_reader": Role(
+                    display_name="Audit reader",
+                    assignment_scope=SCOPE_OBJECT,
+                    permissions=frozenset(
+                        {
+                            "freedom_ls_audit_log.view_auditlogentry",
+                            "freedom_ls_organisations.view_organisation",
+                        }
+                    ),
+                ),
+                "cohort_learner_viewer": Role(
+                    display_name="Cohort learner viewer",
+                    assignment_scope=SCOPE_OBJECT,
+                    permissions=frozenset(
+                        {
+                            "freedom_ls_learner_management.view_cohort",
+                            "freedom_ls_learner_management.view_learner",
+                        }
+                    ),
+                ),
+            }
+        ),
+    )
+    viewer = cast(User, UserFactory(staff=True))
+    assign_object_role(viewer, organisation, "audit_reader")
+    empty_cohort = CohortFactory(organisation=organisation)
+    assign_object_role(viewer, empty_cohort, "cohort_learner_viewer")
     return viewer
 
 
