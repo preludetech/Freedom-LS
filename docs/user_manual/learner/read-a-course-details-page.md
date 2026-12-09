@@ -22,8 +22,9 @@ material, before or while you take it.
 
 ## Who this is for
 
-Learner. Anyone can read a course's details page, signed in or not. Only a learner who can open the
-course can read its reference material.
+Learner. Anyone can read a course's details page, signed in or not. Only a signed-in learner who
+is registered on the course can open its topics, quizzes and reference material (see
+[How to open a course](open-a-course.md)).
 
 ## Steps
 
