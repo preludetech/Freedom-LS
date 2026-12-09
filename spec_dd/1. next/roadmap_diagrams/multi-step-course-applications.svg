@@ -70,14 +70,16 @@
 <rect x="777.7" y="298" width="16" height="12" rx="3" fill="#ffffff" stroke="#6b7280" stroke-width="1.5" stroke-dasharray="5 4"/>
 <text x="799.7" y="308" fill="#374151">other feature</text>
 <text x="24" y="330" fill="#374151">Priority:</text>
-<rect x="101.7" y="320" width="16" height="12" rx="3" fill="#991b1b"/>
-<text x="123.7" y="330" fill="#374151">Urgent</text>
-<rect x="195.5" y="320" width="16" height="12" rx="3" fill="#fb923c"/>
-<text x="217.5" y="330" fill="#374151">High</text>
-<rect x="274.7" y="320" width="16" height="12" rx="3" fill="#facc15"/>
-<text x="296.7" y="330" fill="#374151">Medium</text>
-<rect x="368.5" y="320" width="16" height="12" rx="3" fill="#16a34a"/>
-<text x="390.5" y="330" fill="#374151">Low</text>
-<rect x="440.4" y="320" width="16" height="12" rx="3" fill="#9ca3af"/>
-<text x="462.4" y="330" fill="#374151">Priority not set</text>
+<rect x="101.7" y="320" width="16" height="12" rx="3" fill="#450a0a"/>
+<text x="123.7" y="330" fill="#374151">Bug</text>
+<rect x="173.60000000000002" y="320" width="16" height="12" rx="3" fill="#991b1b"/>
+<text x="195.60000000000002" y="330" fill="#374151">Urgent</text>
+<rect x="267.40000000000003" y="320" width="16" height="12" rx="3" fill="#fb923c"/>
+<text x="289.40000000000003" y="330" fill="#374151">High</text>
+<rect x="346.6" y="320" width="16" height="12" rx="3" fill="#facc15"/>
+<text x="368.6" y="330" fill="#374151">Medium</text>
+<rect x="440.40000000000003" y="320" width="16" height="12" rx="3" fill="#16a34a"/>
+<text x="462.40000000000003" y="330" fill="#374151">Low</text>
+<rect x="512.3000000000001" y="320" width="16" height="12" rx="3" fill="#9ca3af"/>
+<text x="534.3000000000001" y="330" fill="#374151">Priority not set</text>
 </svg>

@@ -3,9 +3,11 @@
 Highest priority first. Each `##` heading is a priority level; list spec directories or effort
 parents under it, most important first. An effort parent covers every spec in its feature that has
 no entry of its own. A spec is at least as high as any spec that depends on it. Every bug goes
-under "Urgent", which always comes first. The roadmap script adds anything missing under "Priority not set"; move it from there to the level it belongs in.
+under "Bug", which always comes first, above every other level; only bugs go there. The roadmap
+script adds anything missing under "Priority not set"; move it from there to the level it belongs
+in.
 
-## Urgent
+## Bug
 
 - `deactivated-learner-self-registration`
 - `user-manual-bugs-2026-12-09`
@@ -18,6 +20,8 @@ under "Urgent", which always comes first. The roadmap script adds anything missi
 - `audit-log-describe-test-flake`
 - `qa-declaration-scenario-first-run-error`
 - `faster-test-runs-12-reliable-full-run-record`
+
+## Urgent
 
 ## High
 
