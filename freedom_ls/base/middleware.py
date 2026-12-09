@@ -28,8 +28,11 @@ from django.urls import is_valid_path
 from django.utils.http import escape_leading_slashes
 
 # Tags a message that a landing page shows as a callout, never as a toast. Such
-# a message waits in the queue for the page that shows it.
+# a message waits in the queue for the page that shows it: the dashboard for
+# AUTO_EXIT_TAG, the course player for LOCKED_ITEM_TAG.
 AUTO_EXIT_TAG = "auto_exit"
+LOCKED_ITEM_TAG = "locked_item"
+CALLOUT_TAGS = frozenset({AUTO_EXIT_TAG, LOCKED_ITEM_TAG})
 
 
 class HtmxMessagesMiddleware:
@@ -84,7 +87,7 @@ class HtmxMessagesMiddleware:
         queued = list(storage)
         toasts = []
         for message in queued:
-            if AUTO_EXIT_TAG in message.tags:
+            if CALLOUT_TAGS & set(message.tags.split()):
                 # Reading the queue used it up; this one goes back for the
                 # page that shows it as a callout.
                 messages.add_message(

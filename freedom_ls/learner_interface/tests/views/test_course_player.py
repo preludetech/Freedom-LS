@@ -2004,6 +2004,124 @@ def test_resuming_to_a_now_locked_item_lands_on_the_reached_item(
     assert response.redirect_chain[-1][0] == _gated_item_url(2)
 
 
+# --- the locked notice ---------------------------------------------------------
+
+
+def _toast_regions_text(response) -> str:
+    document = lxml.html.fromstring(response.content)
+    return " ".join(
+        document.xpath(f"string(//*[@id='toast-region-{region}'])")
+        for region in ("polite", "assertive")
+    )
+
+
+@pytest.mark.django_db
+def test_a_locked_topic_lands_on_the_reached_item_with_a_notice_naming_both(
+    gated_course, gated_learner, client
+):
+    # Arrange
+    _complete_topic(gated_course["course"], gated_learner, gated_course["topic_intro"])
+    _sit_gating_quiz(gated_learner, gated_course, correct=False)
+
+    # Act
+    response = client.get(_gated_item_url(3), follow=True)
+
+    # Assert
+    notice = lxml.html.fromstring(response.content).xpath(
+        "//*[@data-testid='locked-item-notice']"
+    )
+    assert response.redirect_chain[-1][0] == _gated_item_url(2)
+    assert len(notice) == 1
+    text = " ".join(notice[0].text_content().split())
+    assert "After is locked." in text
+    assert "Finish the items before it first. You're on Gating quiz." in text
+
+
+@pytest.mark.django_db
+def test_the_locked_notice_is_not_also_a_toast(gated_course, gated_learner, client):
+    # Arrange
+    _complete_topic(gated_course["course"], gated_learner, gated_course["topic_intro"])
+    _sit_gating_quiz(gated_learner, gated_course, correct=False)
+
+    # Act
+    response = client.get(_gated_item_url(3), follow=True)
+
+    # Assert
+    assert "is locked" not in _toast_regions_text(response)
+
+
+@pytest.mark.django_db
+def test_an_htmx_request_to_the_target_shows_the_locked_notice_and_no_toast(
+    gated_course, gated_learner, client
+):
+    # Arrange
+    _complete_topic(gated_course["course"], gated_learner, gated_course["topic_intro"])
+    _sit_gating_quiz(gated_learner, gated_course, correct=False)
+    client.get(_gated_item_url(3))
+
+    # Act
+    response = client.get(_gated_item_url(2), HTTP_HX_REQUEST="true")
+
+    # Assert
+    body = response.content.decode()
+    assert body.count('data-testid="locked-item-notice"') == 1
+    assert "hx-swap-oob" not in body
+
+
+@pytest.mark.django_db
+def test_a_queued_locked_message_shows_as_a_notice_on_the_next_full_page(
+    gated_course, gated_learner, client
+):
+    # Arrange
+    _complete_topic(gated_course["course"], gated_learner, gated_course["topic_intro"])
+    _sit_gating_quiz(gated_learner, gated_course, correct=False)
+    client.get(_gated_item_url(4))
+
+    # Act
+    response = client.get(_gated_item_url(2))
+
+    # Assert
+    assert b'data-testid="locked-item-notice"' in response.content
+    assert b"Closing quiz is locked." in response.content
+
+
+@pytest.mark.django_db
+def test_a_locked_item_title_renders_escaped_in_the_notice(
+    gated_course, gated_learner, client
+):
+    # Arrange
+    gated_course["topic_after"].title = "<script>alert(1)</script>"
+    gated_course["topic_after"].save(update_fields=["title"])
+    _complete_topic(gated_course["course"], gated_learner, gated_course["topic_intro"])
+    _sit_gating_quiz(gated_learner, gated_course, correct=False)
+
+    # Act
+    response = client.get(_gated_item_url(3), follow=True)
+
+    # Assert
+    assert b"<script>alert(1)</script>" not in response.content
+    assert b"&lt;script&gt;alert(1)&lt;/script&gt; is locked." in response.content
+
+
+@pytest.mark.django_db
+def test_the_course_detail_fallback_queues_no_notice(
+    gated_course, gated_learner, client
+):
+    # Arrange
+    _complete_topic(gated_course["course"], gated_learner, gated_course["topic_intro"])
+    _sit_gating_quiz(gated_learner, gated_course, correct=False)
+
+    # Act
+    with patch("freedom_ls.learner_interface.views.reached_entry", return_value=None):
+        response = client.get(_gated_item_url(3), follow=True)
+
+    # Assert
+    assert response.redirect_chain[-1][0] == reverse(
+        "learner_interface:course_detail", kwargs={"course_slug": GATED_COURSE_SLUG}
+    )
+    assert b"locked-item-notice" not in response.content
+
+
 # --- the form runner ----------------------------------------------------------
 
 

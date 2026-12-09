@@ -8,7 +8,7 @@ Two render modes:
 - OOB mode (oob=True): renders only the toast nodes carrying
   hx-swap-oob="beforeend:#toast-region-..." for HTMX response injection.
 
-A message tagged auto_exit is never a toast: the dashboard shows it as a callout.
+A callout-tagged message (auto_exit, locked_item) is never a toast: the page it waits for shows it as a callout.
 
 Severity routing:
   debug, info, success, warning -> #toast-region-polite
@@ -23,7 +23,7 @@ Severity routing:
     data-severity, aria-atomic, transitions, listeners) lands intact.
     {% endcomment %}
     {% for message in messages %}
-        {% if 'auto_exit' not in message.tags %}
+        {% if not message|is_callout_message %}
         {% toast_uid as uid %}
         {% if 'error' in message.tags %}
             <div hx-swap-oob="beforeend:#toast-region-assertive">
@@ -56,7 +56,7 @@ Severity routing:
              aria-live="polite"
              class="flex flex-col gap-2 pointer-events-none">
             {% for message in messages %}
-                {% if 'error' not in message.tags and 'auto_exit' not in message.tags %}
+                {% if 'error' not in message.tags and not message|is_callout_message %}
                     {% toast_uid as uid %}
                     {% if 'warning' in message.tags %}
                         {% include "partials/_toast.html" with message=message uid=uid oob_target=None severity="warning" severity_token="border-warning" icon_name="warning" icon_class="text-warning" %}
@@ -75,7 +75,7 @@ Severity routing:
              aria-live="assertive"
              class="flex flex-col gap-2 pointer-events-none">
             {% for message in messages %}
-                {% if 'error' in message.tags and 'auto_exit' not in message.tags %}
+                {% if 'error' in message.tags and not message|is_callout_message %}
                     {% toast_uid as uid %}
                     {% include "partials/_toast.html" with message=message uid=uid oob_target=None severity="error" severity_token="border-error" icon_name="error" icon_class="text-error" %}
                 {% endif %}

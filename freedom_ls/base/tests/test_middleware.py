@@ -16,7 +16,11 @@ from django.template.loader import render_to_string
 from django.test import Client, RequestFactory
 from django.urls import reverse
 
-from freedom_ls.base.middleware import AUTO_EXIT_TAG, HtmxMessagesMiddleware
+from freedom_ls.base.middleware import (
+    AUTO_EXIT_TAG,
+    LOCKED_ITEM_TAG,
+    HtmxMessagesMiddleware,
+)
 
 
 def _request_with_messages(
@@ -137,6 +141,58 @@ class TestHtmxMessagesMiddleware:
         assert [(m.message, m.extra_tags) for m in kept] == [
             ("No activity", AUTO_EXIT_TAG)
         ]
+
+    def test_a_locked_item_message_is_kept_for_the_next_page(self) -> None:
+        factory = RequestFactory()
+        request = _request_with_messages(factory, htmx=True)
+        request._messages.add(
+            message_constants.WARNING,
+            "Quiz is locked.\nFinish the rest.",
+            extra_tags=LOCKED_ITEM_TAG,
+        )
+        response = HttpResponse(b"<p>page</p>", content_type="text/html")
+        middleware = HtmxMessagesMiddleware(_make_get_response(response))
+
+        result = middleware(request)
+        request._messages.update(result)
+
+        kept = list(SessionStorage(request))
+        assert [(m.message, m.extra_tags) for m in kept] == [
+            ("Quiz is locked.\nFinish the rest.", LOCKED_ITEM_TAG)
+        ]
+
+    def test_a_locked_item_message_emits_no_toast(self) -> None:
+        factory = RequestFactory()
+        request = _request_with_messages(factory, htmx=True)
+        request._messages.add(
+            message_constants.WARNING, "Quiz is locked.", extra_tags=LOCKED_ITEM_TAG
+        )
+        response = HttpResponse(b"<p>page</p>", content_type="text/html")
+        middleware = HtmxMessagesMiddleware(_make_get_response(response))
+
+        result = middleware(request)
+
+        assert result.content == b"<p>page</p>"
+
+    def test_an_info_message_beside_a_locked_item_message_is_still_toasted(
+        self,
+    ) -> None:
+        factory = RequestFactory()
+        request = _request_with_messages(
+            factory, htmx=True, messages_to_queue=[(message_constants.INFO, "Saved")]
+        )
+        request._messages.add(
+            message_constants.WARNING, "Quiz is locked.", extra_tags=LOCKED_ITEM_TAG
+        )
+        response = HttpResponse(b"<p>page</p>", content_type="text/html")
+        middleware = HtmxMessagesMiddleware(_make_get_response(response))
+
+        result = middleware(request)
+
+        body = result.content.decode("utf-8")
+        assert 'hx-swap-oob="beforeend:#toast-region-polite"' in body
+        assert "Saved" in body
+        assert "Quiz is locked." not in body
 
     def test_htmx_request_with_error_message_appends_assertive_oob(
         self,

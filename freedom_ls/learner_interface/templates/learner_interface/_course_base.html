@@ -69,6 +69,7 @@ their title in item_page_title so the line can sit above it. A page whose title 
 body (the form pages) renders an empty title here, and the line then stands alone under the
 breadcrumbs. The h1 keeps its own top margin when there is no line above it.{% endcomment %}
 {% block page_title %}
+    {% include "learner_interface/partials/locked_item_notice.html" %}
     {% comment %}deadline_tier is set exactly when the item has a deadline and is not complete.{% endcomment %}
     {% if current_entry.deadline_tier %}
         {% with child=current_entry %}

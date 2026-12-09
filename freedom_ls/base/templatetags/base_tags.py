@@ -1,7 +1,10 @@
 import uuid
 
 from django import template
+from django.contrib.messages.storage.base import Message
 from django.http import HttpRequest
+
+from freedom_ls.base.middleware import CALLOUT_TAGS
 
 register = template.Library()
 
@@ -38,3 +41,26 @@ def canonical_url(context: template.Context) -> str:
     if request is None:
         return ""
     return request.build_absolute_uri(request.path)
+
+
+@register.filter
+def is_callout_message(message: Message) -> bool:
+    """A message a page shows as a callout, so the toast stack leaves it out."""
+    return bool(CALLOUT_TAGS & set(message.tags.split()))
+
+
+@register.filter
+def callout_title(message: Message) -> str:
+    """The first line of a callout message, or "" when the message is one line.
+
+    A Django message holds one string, so a callout's title travels as its first line.
+    """
+    title, separator, _ = message.message.partition("\n")
+    return title if separator else ""
+
+
+@register.filter
+def callout_body(message: Message) -> str:
+    """The text after a callout message's first line, or the whole message when it has one line."""
+    _, separator, body = message.message.partition("\n")
+    return body if separator else message.message

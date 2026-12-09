@@ -1,0 +1,14 @@
+{% load base_tags %}
+{% comment %}
+Why the learner is on this page: they opened a locked item and were sent on to
+the one they should be working on. A callout, not a toast, because it explains
+the page rather than an action. Warning tone carries no live-region role.
+The margin sits on a wrapper that only renders with the notice.
+{% endcomment %}
+{% for message in messages %}
+    {% if 'locked_item' in message.tags %}
+        <div class="mt-6">
+            <c-callout tone="warning" title="{{ message|callout_title }}" data-testid="locked-item-notice">{{ message|callout_body }}</c-callout>
+        </div>
+    {% endif %}
+{% endfor %}

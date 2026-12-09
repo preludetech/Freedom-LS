@@ -34,6 +34,7 @@ from django.views.decorators.vary import vary_on_headers
 
 from freedom_ls.accounts.decorators import acquisition_login_required
 from freedom_ls.accounts.utils import get_client_ip
+from freedom_ls.base.middleware import LOCKED_ITEM_TAG
 from freedom_ls.content_engine.course_details import course_details_context
 from freedom_ls.content_engine.models import (
     ContentCollectionItem,
@@ -1569,7 +1570,7 @@ def _shows_ended_outline(decision: CourseAccessDecision) -> bool:
 
 
 def _blocked_item_redirect(
-    user: RequestUser,
+    request: HttpRequest,
     course: Course,
     index: int,
     *,
@@ -1597,19 +1598,27 @@ def _blocked_item_redirect(
     """
     if course_index is None:
         course_index = get_course_index(
-            user=user,
+            user=request.user,
             course=course,
             current_index=index,
             can_access_content=True,
             course_progress=course_progress,
         )
-    status = current_entry_status(course_index)
-    if status == BLOCKED:
+    current = current_entry(course_index)
+    status = current["status"] if current is not None else None
+    if current is not None and status == BLOCKED:
         reached = reached_entry(course_index)
         if reached is None:
             # course_detail, never course_home: course_home resumes to the last item
             # accessed, which would bounce straight back here.
             return redirect("learner_interface:course_detail", course_slug=course.slug)
+        # The first line is the callout title on the landing page.
+        messages.warning(
+            request,
+            f"{current['title']} is locked.\n"
+            f"Finish the items before it first. You're on {reached['title']}.",
+            extra_tags=LOCKED_ITEM_TAG,
+        )
         return redirect(reached["url"])
     if refuse_closed and status == CLOSED:
         # The item's own page draws the closed notice, with the submit button for
@@ -1986,9 +1995,7 @@ def view_course_item(request, course_slug, index):
         outline_mode=_outline_mode(decision),
     )
     course_index = player_index.rows
-    blocked = _blocked_item_redirect(
-        request.user, course, index, course_index=course_index
-    )
+    blocked = _blocked_item_redirect(request, course, index, course_index=course_index)
     if blocked is not None:
         return blocked
     # A sitting a disturbance ended is explained on the results page, so every
@@ -2539,7 +2546,7 @@ def _form_start_gate(request: HttpRequest, course: Course, index: int) -> FormSt
     # the learner can no longer fill in.
     course_index = _player_course_index(request.user, course, index, course_progress)
     blocked = _blocked_item_redirect(
-        request.user,
+        request,
         course,
         index,
         course_index=course_index.rows,
@@ -2905,7 +2912,7 @@ def form_fill_page(
     # refused too, so an attempt cannot be continued past the close instant.
     player_index = _player_course_index(request.user, course, index, course_progress)
     blocked = _blocked_item_redirect(
-        request.user,
+        request,
         course,
         index,
         course_index=player_index.rows,

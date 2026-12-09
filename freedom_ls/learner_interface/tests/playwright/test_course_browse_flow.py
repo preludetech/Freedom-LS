@@ -42,6 +42,7 @@ from freedom_ls.learner_interface.templatetags.course_storage_keys import (
 )
 from freedom_ls.learner_interface.tests.helpers import set_due_date, topic_completion
 from freedom_ls.learner_management.factories import LearnerCourseRegistrationFactory
+from freedom_ls.learner_progress.models import TopicProgress
 from freedom_ls.organisations.factories import OrganisationFactory
 from freedom_ls.organisations.utils import get_default_organisation
 from freedom_ls.site_aware_models.factories import SiteTimeZoneConfigFactory
@@ -336,6 +337,7 @@ def test_learner_browses_a_course(
     - Layout holds at every QA viewport, and the price strip stacks on phones.
     - A missed-deadline outline row keeps its title visible at 1920px.
     - A speak button whose audio fails shows an error line and retries on the next press.
+    - A locked item's URL lands on the reached item with a callout and no toast.
     """
     page = logged_in_page
     course = _browse_course(logged_in_user)
@@ -604,6 +606,19 @@ def test_learner_browses_a_course(
     expect(retry_button).to_have_attribute("aria-pressed", "true")
     expect(error_line.first).to_be_hidden()
     page.unroute(audio_requests)
+
+    # Clearing the progress the flow made from the flashcard topic on locks every
+    # item after it; opening one lands on the flashcard topic with a callout,
+    # never a toast.
+    TopicProgress.objects.exclude(topic__slug="course-grid").delete()
+    page.goto(wide_flashcard_url)
+    expect(page).to_have_url(flashcard_url)
+    notice = page.get_by_test_id("locked-item-notice")
+    expect(notice).to_be_visible()
+    expect(notice).to_contain_text("Wide Flashcard Topic is locked.")
+    expect(
+        page.locator("#toast-container [id^='toast-']:not([id^='toast-region'])")
+    ).to_have_count(0)
 
 
 def test_audio_widgets_flow(
