@@ -12,7 +12,6 @@ in.
 - `deactivated-learner-self-registration`
 - `user-manual-bugs-read-the-audit-log-and-history-2026-12-09`
 - `panel-framework-dialogs-without-javascript`
-- `user-manual-bugs-render-2026-12-08-upstream`
 - `forced-site-name-for-host-based-site-lookup`
 - `settings-defaults-tests-assert-against-the-downstream-config-package`
 - `audit-log-describe-test-flake`

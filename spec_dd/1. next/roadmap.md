@@ -12,7 +12,6 @@ Priority: 🐞 Bug · 🔴 Urgent · 🟠 High · 🟡 Medium · 🟢 Low · ⚪
 ### In progress
 
 - 🐞 Bug · `user-manual-bugs-read-the-audit-log-and-history-2026-12-09` (Educator interface)
-- 🐞 Bug · `user-manual-bugs-render-2026-12-08-upstream` (Tooling and operations)
 - ⚪ Priority not set · `mutation-testing` (Tooling and operations)
 
 ### Ready to start
@@ -142,7 +141,6 @@ Developer tooling, deployment and downstream fixes.
 ### In progress
 
 - `mutation-testing` — **in progress** — Spike: run mutmut 3 on form_engine, measure its cost and signal, and report go or no-go.
-- `user-manual-bugs-render-2026-12-08-upstream` — **in progress** — The Django admin sidebar button opens the sidebar again at 1280px and narrower (django-unfold 0.98.0 bug).
 
 ### Ready to start
 
