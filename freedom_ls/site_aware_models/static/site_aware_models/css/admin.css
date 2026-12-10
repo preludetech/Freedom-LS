@@ -44,3 +44,11 @@ details.group[open] .group-open\:rotate-180 {
     width: 1rem;
     height: 1rem;
 }
+
+/* unfold's password field puts the hash summary and the Reset password button in one
+   flex row. The summary's min-width defaults to its content width, so below lg the row
+   outgrows its column and the card clips the button. Letting the summary shrink makes
+   its truncate rule apply and keeps the button in view. */
+.flex.flex-row > div.readonly {
+    min-width: 0;
+}
