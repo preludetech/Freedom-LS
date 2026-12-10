@@ -11,7 +11,6 @@ Priority: 🐞 Bug · 🔴 Urgent · 🟠 High · 🟡 Medium · 🟢 Low · ⚪
 
 ### In progress
 
-- 🐞 Bug · `user-manual-bugs-resume-a-form-2026-12-09` (Learner interface features)
 - 🐞 Bug · `user-manual-bugs-read-the-audit-log-and-history-2026-12-09` (Educator interface)
 - 🐞 Bug · `user-manual-bugs-render-2026-12-08-upstream` (Tooling and operations)
 - ⚪ Priority not set · `mutation-testing` (Tooling and operations)
@@ -84,38 +83,6 @@ None.
 None.
 
 ![Up next](roadmap_diagrams/up-next.svg)
-
-## Learner interface features
-
-Priority: 🐞 Bug
-
-Test out of sections, revise with spaced repetition and flashcards, and watch access-controlled video. Parent: `learner-interface-features`.
-
-### In progress
-
-- `user-manual-bugs-resume-a-form-2026-12-09` — **in progress** — Leave and save keeps the page's answers; the password similarity message names the email, not a username.
-
-### Ready to start
-
-- `learner-interface-features-2-test-out` — **ready** — Learners take a pretest and skip sections they already know; the skip is recorded as its own kind of completion.
-- `learner-interface-features-4-flashcards` — **ready** — Authors add flashcards to sections; learners rate their confidence and the revision schedule brings them back.
-- `learner-interface-features-5-protected-video` — **ready** — Course content embeds video that only learners with access to the course can play; shared links stop working.
-- `learner-interface-features-6-revision-dashboard` — **ready** — Learners open a revision dashboard: per-course cards with due counts, weak and strong sections, and section sessions.
-- `learner-quiz-ux` — **ready** — Learners see standard callouts, key-value facts on quiz start pages and clearer messages across quiz and learner pages.
-- `educator-revision-analytics` — **ready** — Educators see the revision questions learners miss most, per-option answer counts and each learner's weak sections.
-
-![Learner interface features](roadmap_diagrams/learner-interface-features.svg)
-
-**Notes**
-- Order is set by dependencies only. `learner-interface-features-2-test-out` and `learner-interface-features-5-protected-video` can start any time.
-- `learner-interface-features-2-test-out` adds a section's questions to the revision bank when it is tested out, as completing the section does.
-- Decided: design questions (what a section is, the pretest's shape, the scheduler, the video host) are settled in each spec's own research, not in the cut. Flashcards are their own spec.
-- Assumed: the `youtube` component stays as it is beside protected video.
-- Open questions:
-  - the pretest's shape, how a skip is recorded and reported, renewal registrations, and the "recertification not planned" lines here and in `docs/product/roadmap.md` (`learner-interface-features-2-test-out`);
-  - video host and build or buy (`learner-interface-features-5-protected-video`).
-- Out of scope: the other features in section 4 of `research_learner_features.md`.
-- References: `research_learner_features.md` and `research_question_model.md` in the parent.
 
 ## Educator interface
 
@@ -301,6 +268,34 @@ Applications become steps an applicant works through over weeks, decided by a de
   - what a resolver failure does (`multi-step-course-applications-5-requirements-and-resolver`).
 - Out of scope: outside systems reporting a step done, provider lists and distance ranking, more than one sign-off, and scanning uploaded files (not planned).
 - References: `research_review_foundations.md`, `research_help_requests.md` and `intake_courses_case.md` in the parent.
+
+## Learner interface features
+
+Priority: 🟡 Medium
+
+Test out of sections, revise with spaced repetition and flashcards, and watch access-controlled video. Parent: `learner-interface-features`.
+
+### Ready to start
+
+- `learner-interface-features-2-test-out` — **ready** — Learners take a pretest and skip sections they already know; the skip is recorded as its own kind of completion.
+- `learner-interface-features-4-flashcards` — **ready** — Authors add flashcards to sections; learners rate their confidence and the revision schedule brings them back.
+- `learner-interface-features-5-protected-video` — **ready** — Course content embeds video that only learners with access to the course can play; shared links stop working.
+- `learner-interface-features-6-revision-dashboard` — **ready** — Learners open a revision dashboard: per-course cards with due counts, weak and strong sections, and section sessions.
+- `learner-quiz-ux` — **ready** — Learners see standard callouts, key-value facts on quiz start pages and clearer messages across quiz and learner pages.
+- `educator-revision-analytics` — **ready** — Educators see the revision questions learners miss most, per-option answer counts and each learner's weak sections.
+
+![Learner interface features](roadmap_diagrams/learner-interface-features.svg)
+
+**Notes**
+- Order is set by dependencies only. `learner-interface-features-2-test-out` and `learner-interface-features-5-protected-video` can start any time.
+- `learner-interface-features-2-test-out` adds a section's questions to the revision bank when it is tested out, as completing the section does.
+- Decided: design questions (what a section is, the pretest's shape, the scheduler, the video host) are settled in each spec's own research, not in the cut. Flashcards are their own spec.
+- Assumed: the `youtube` component stays as it is beside protected video.
+- Open questions:
+  - the pretest's shape, how a skip is recorded and reported, renewal registrations, and the "recertification not planned" lines here and in `docs/product/roadmap.md` (`learner-interface-features-2-test-out`);
+  - video host and build or buy (`learner-interface-features-5-protected-video`).
+- Out of scope: the other features in section 4 of `research_learner_features.md`.
+- References: `research_learner_features.md` and `research_question_model.md` in the parent.
 
 ## Audio content widgets
 
