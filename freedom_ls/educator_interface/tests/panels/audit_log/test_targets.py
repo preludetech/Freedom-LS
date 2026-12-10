@@ -28,6 +28,10 @@ def _entry(**fields: object) -> AuditLogEntry:
     return cast(AuditLogEntry, AuditLogEntryFactory(**fields))
 
 
+def _malformed_key(model: type[Learner] | type[User], pk: str) -> str:
+    return f"{model._meta.app_label}.{model._meta.model_name}:{pk}"
+
+
 pytestmark = pytest.mark.usefixtures("_site_context")
 
 
@@ -127,6 +131,63 @@ def test_a_learner_subject_with_no_row_is_a_deleted_learner_with_no_user():
 
     assert entry.person_subjects == [
         PersonSubject(name="a deleted learner", user_pk=None)
+    ]
+
+
+@pytest.mark.django_db
+def test_a_learner_subject_key_with_a_malformed_pk_is_a_deleted_learner():
+    organisation = OrganisationFactory()
+    entry = _entry(
+        target=organisation,
+        subjects=[subject_key(organisation), _malformed_key(Learner, "None")],
+    )
+    entry.target_is_person = False
+
+    attach_person_subjects([entry])
+
+    assert entry.person_subjects == [
+        PersonSubject(name="a deleted learner", user_pk=None)
+    ]
+
+
+@pytest.mark.django_db
+def test_a_user_subject_key_with_a_malformed_pk_is_a_deleted_person():
+    organisation = OrganisationFactory()
+    entry = _entry(
+        target=organisation,
+        subjects=[subject_key(organisation), _malformed_key(User, "not-a-number")],
+    )
+    entry.target_is_person = False
+
+    attach_person_subjects([entry])
+
+    assert entry.person_subjects == [
+        PersonSubject(name="a deleted person", user_pk=None)
+    ]
+
+
+@pytest.mark.django_db
+def test_a_malformed_subject_key_leaves_the_real_subjects_beside_it_in_order():
+    organisation = OrganisationFactory()
+    learner = LearnerFactory(
+        organisation=organisation,
+        user=UserFactory(first_name="Ada", last_name="Able"),
+    )
+    entry = _entry(
+        target=organisation,
+        subjects=[
+            subject_key(organisation),
+            _malformed_key(Learner, "None"),
+            subject_key(learner),
+        ],
+    )
+    entry.target_is_person = False
+
+    attach_person_subjects([entry])
+
+    assert entry.person_subjects == [
+        PersonSubject(name="a deleted learner", user_pk=None),
+        PersonSubject(name="Ada Able", user_pk=learner.user_id),
     ]
 
 

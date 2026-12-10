@@ -7,6 +7,8 @@ from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
 from django.contrib.sites.models import Site
+from django.core.exceptions import ValidationError
+from django.db.models import Model
 
 from freedom_ls.accounts.models import User
 from freedom_ls.audit_log.models import AuditLogEntry
@@ -30,15 +32,23 @@ DELETED_PERSON_NAMES: dict[type[Learner] | type[User], str] = {
 TARGET_CONNECTOR = "for"
 
 
-def _learner_subject(learners: dict[str, Learner], pk: str) -> PersonSubject:
-    learner = learners.get(pk)
+def _parsed_pk(model: type[Model], pk: str) -> str | None:
+    """The pk as the model stores it, or None when the stored text is not one."""
+    try:
+        return str(model._meta.pk.to_python(pk))
+    except ValidationError:
+        return None
+
+
+def _learner_subject(learners: dict[str, Learner], pk: str | None) -> PersonSubject:
+    learner = None if pk is None else learners.get(pk)
     if learner is None:
         return PersonSubject(name=DELETED_PERSON_NAMES[Learner], user_pk=None)
     return PersonSubject(name=learner.user.display_name, user_pk=learner.user_id)
 
 
-def _user_subject(users: dict[str, User], pk: str) -> PersonSubject:
-    user = users.get(pk)
+def _user_subject(users: dict[str, User], pk: str | None) -> PersonSubject:
+    user = None if pk is None else users.get(pk)
     if user is None:
         return PersonSubject(name=DELETED_PERSON_NAMES[User], user_pk=None)
     return PersonSubject(name=user.display_name, user_pk=user.pk)
@@ -53,17 +63,30 @@ def attach_person_subjects(
     One query per person model for the whole batch. `site` is given only
     where the managers have no request site to filter by: the streamed CSV.
     """
+    # A pk that does not parse names no row, so it reads as a deleted person
+    # rather than failing the query for the whole page.
     keys = {
         entry.pk: []
         if entry.target_is_person
-        else subject_keys_for(entry.subjects, PERSON_SUBJECT_MODELS)
+        else [
+            (model, _parsed_pk(model, pk))
+            for model, pk in subject_keys_for(entry.subjects, PERSON_SUBJECT_MODELS)
+        ]
         for entry in entries
     }
     scope = {} if site is None else {"site": site}
     learner_pks = {
-        pk for found in keys.values() for model, pk in found if model is Learner
+        pk
+        for found in keys.values()
+        for model, pk in found
+        if model is Learner and pk is not None
     }
-    user_pks = {pk for found in keys.values() for model, pk in found if model is User}
+    user_pks = {
+        pk
+        for found in keys.values()
+        for model, pk in found
+        if model is User and pk is not None
+    }
     # An empty set runs no query, so a page with no person subjects costs none.
     learners = {
         str(learner.pk): learner
