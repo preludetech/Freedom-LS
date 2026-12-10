@@ -1,0 +1,52 @@
+- generic [ref=f24e1]:
+  - generic:
+    - status
+    - alert
+  - main [ref=f24e2]:
+    - generic [ref=f24e3]:
+      - generic [ref=f24e4]:
+        - generic [ref=f24e5]:
+          - button "Exit test" [ref=f24e7]
+          - heading "Timed quiz" [level=2] [ref=f24e10]
+          - generic [ref=f24e11]:
+            - timer "Time left" [ref=f24e12]: 9:44
+            - generic [ref=f24e13]: 1 of 4 answered
+        - generic [ref=f24e14]:
+          - generic [ref=f24e15]: Page 1 of 2
+          - navigation "Form pages" [ref=f24e19]:
+            - link "Page 1 (current)" [ref=f24e20] [cursor=pointer]:
+              - /url: /courses/functionality-demo-timed-quiz/2/fill_form/1
+            - generic "Page 2 (not yet accessible)" [ref=f24e21]
+      - generic [ref=f24e25]:
+        - generic [ref=f24e26]:
+          - heading "Timed quiz — Page 1 of 2" [level=1] [ref=f24e27]
+          - generic [ref=f24e28]: Page 1 of 2
+          - heading "Light" [level=2] [ref=f24e30]
+        - generic [ref=f24e31]:
+          - group "1. Which travels faster, light or sound? (required)" [ref=f24e32]:
+            - generic [ref=f24e33]:
+              - generic [ref=f24e34]: "1."
+              - paragraph [ref=f24e35]: Which travels faster, light or sound?
+              - text: "*"
+              - generic [ref=f24e36]: (required)
+            - generic [ref=f24e37]:
+              - generic [ref=f24e38] [cursor=pointer]:
+                - radio "Light" [checked] [active] [ref=f24e39]
+                - generic [ref=f24e42]: Light
+              - generic [ref=f24e43] [cursor=pointer]:
+                - radio "Sound" [ref=f24e44]
+                - generic [ref=f24e47]: Sound
+          - group "2. Which of these needs air or water to travel through? (required)" [ref=f24e48]:
+            - generic [ref=f24e49]:
+              - generic [ref=f24e50]: "2."
+              - paragraph [ref=f24e51]: Which of these needs air or water to travel through?
+              - text: "*"
+              - generic [ref=f24e52]: (required)
+            - generic [ref=f24e53]:
+              - generic [ref=f24e54] [cursor=pointer]:
+                - radio "Sound" [ref=f24e55]
+                - generic [ref=f24e58]: Sound
+              - generic [ref=f24e59] [cursor=pointer]:
+                - radio "Light" [ref=f24e60]
+                - generic [ref=f24e63]: Light
+      - button "Next" [ref=f24e68] [cursor=pointer]

@@ -1,0 +1,73 @@
+- generic [active] [ref=f3e1]:
+  - banner [ref=f3e2]:
+    - link [ref=f3e3] [cursor=pointer]:
+      - /url: /
+      - img "FirstClass" [ref=f3e4]
+      - heading "FirstClass" [level=1] [ref=f3e5]
+    - navigation [ref=f3e6]:
+      - generic [ref=f3e7]:
+        - generic [ref=f3e8]:
+          - button "Notifications, 4 new" [ref=f3e9]
+          - status:
+            - generic [ref=f3e13]: Notifications, 4 new
+            - generic [aria-hidden] [ref=f3e14]: "4"
+        - button "Open user menu for demodev@email.com" [ref=f3e16] [cursor=pointer]:
+          - generic [ref=f3e17]:
+            - generic [ref=f3e18]: Open user menu for demodev@email.com
+            - generic [aria-hidden] [ref=f3e19]: DE
+  - generic:
+    - status
+    - alert
+  - main [ref=f3e20]:
+    - generic [ref=f3e22]:
+      - dialog "Course outline" [ref=f3e23]:
+        - generic [ref=f3e26]:
+          - generic [ref=f3e27]:
+            - paragraph [ref=f3e28]: Course outline
+            - paragraph [ref=f3e29]: Functionality Demo - shuffled quiz
+            - generic [ref=f3e31]:
+              - progressbar "Progress for Functionality Demo - shuffled quiz" [ref=f3e32]: 50%
+              - generic [ref=f3e33]: 50% complete
+          - navigation "Course outline" [ref=f3e34]:
+            - list [ref=f3e35]:
+              - listitem [ref=f3e36]:
+                - generic [ref=f3e37]:
+                  - generic [ref=f3e38]: "1."
+                  - generic [ref=f3e39]: Completed
+                  - link "Planets and the sky" [ref=f3e44] [cursor=pointer]:
+                    - /url: /courses/functionality-demo-shuffled-quiz/1/
+              - listitem [ref=f3e45]:
+                - generic [ref=f3e46]:
+                  - generic [ref=f3e47]: "2."
+                  - generic [ref=f3e48]: In progress
+                  - generic [ref=f3e52]: Shuffled quiz
+      - generic [ref=f3e53]:
+        - navigation "Breadcrumb" [ref=f3e58]:
+          - list [ref=f3e59]:
+            - listitem [ref=f3e60]:
+              - link "Functionality Demo - shuffled quiz" [ref=f3e61] [cursor=pointer]:
+                - /url: /courses/functionality-demo-shuffled-quiz/detail/
+            - listitem [ref=f3e62]:
+              - generic [aria-hidden] [ref=f3e63]: ">"
+              - generic "Shuffled quiz" [ref=f3e64]
+        - generic [ref=f3e66]:
+          - heading "Shuffled quiz" [level=1] [ref=f3e71]
+          - paragraph [ref=f3e73]: The pages, the questions on each page and the answer options are put in a new order for every sitting. The two questions under the picture always stay together.
+          - generic [ref=f3e74]:
+            - generic [ref=f3e75]: 9 questions
+            - generic [ref=f3e78]: 3 pages
+          - generic [ref=f3e81]:
+            - link "Previous" [ref=f3e83] [cursor=pointer]:
+              - /url: /courses/functionality-demo-shuffled-quiz/1/
+            - link "Continue Form" [ref=f3e87] [cursor=pointer]:
+              - /url: /courses/functionality-demo-shuffled-quiz/2/fill_form/1
+  - contentinfo [ref=f3e91]:
+    - generic [ref=f3e92]:
+      - paragraph [ref=f3e93]: © 2026 FirstClass
+      - navigation "Legal" [ref=f3e94]:
+        - link "Terms and Conditions" [ref=f3e95] [cursor=pointer]:
+          - /url: /accounts/legal/terms/
+        - link "Privacy Policy" [ref=f3e96] [cursor=pointer]:
+          - /url: /accounts/legal/privacy/
+  - generic [ref=f3e97] [cursor=pointer]: user-manual-bugs-resume-a-form-2026-12-09
+  - generic "Show toolbar" [ref=f3e152]: DJDT

@@ -1,83 +1,86 @@
-# Frontend QA report: user-manual-bugs-resume-a-form-2026-12-09
+# Frontend QA report: Leave and save keeps the page's answers; the password message names the email address
 
 ## Methodology
 
-Screenshots were collected into `spec_dd/2. in progress/user-manual-bugs-resume-a-form-2026-12-09/screenshots/`, and every image referenced below exists beside this report. The plan is `3. frontend_qa.md`. All tests ran in the browser as the demo developer learner (`demodev@email.com`), with test 8 also run signed out. Tests 1 to 3 and 5 to 9 ran at the desktop viewport. Test 4 ran at desktop, mobile (375x812) and tablet (768x1024).
-
-Result: tests 1 to 9 all passed. No bugs were found.
+Screenshots were collected into `screenshots/` beside this report. Every image linked below exists there. Tests ran at desktop (1920x1080) and, for tests 1 and 4, also at mobile (375x812) and tablet (768x1024). The console was watched on every page.
 
 ## Diff scoping
 
-Class: **FULL**. Nothing was skipped. The changed files that triggered it include:
+Class: FULL. Changed files that triggered it include `freedom_ls/learner_interface/views.py`, `urls.py`, `course_form_page.html`, `alpine-components.js`, `freedom_ls/accounts/models.py` and its migration `0007_alter_user_email.py`, `config/settings_base.py`, the QA seed command `qa_create_save_on_exit_form.py`, many learner_interface and accounts tests, and several user manual pages under `docs/user_manual/`.
 
-- `config/settings_base.py`
-- `freedom_ls/accounts/models.py` and migration `0007_alter_user_email.py`
-- `freedom_ls/learner_interface/views.py` and `urls.py`
-- `freedom_ls/learner_interface/templates/learner_interface/course_form_page.html`
-- `freedom_ls/learner_interface/static/learner_interface/js/alpine-components.js`
-- the matching test files under `accounts`, `learner_interface` and `content_engine`
+Nothing was skipped: all tests and all three viewports for the tests that needed them ran.
 
 ## Smoke gate
 
-Outcome: **pass**. Pages loaded: `/` and `/courses/functionality-demo-shuffled-quiz/2/`.
+Pass. Pages loaded: `/` and `/courses/functionality-demo-shuffled-quiz/2/`. Layout screenshot: ![](screenshots/page-2026-12-10T03-26-48-636Z.png)
+
+## Test results
+
+| Test | Title | Viewports | Result |
+|---|---|---|---|
+| 1 | Leave and save keeps the open page | desktop, mobile | pass |
+| 2 | Leave and save with nothing answered on the open page | desktop | pass |
+| 3 | Leave and save from page 1, then change an answer and leave again | desktop | pass |
+| 4 | A rejected answer is dropped and reported | desktop, mobile, tablet | pass |
+| 5 | Timed quiz: Leave and save keeps the open page and the clock | desktop | pass |
+| 6 | Disturbance rule: the away clock still starts after Leave and save | desktop | pass |
+| 7 | Leave and submit is unchanged | desktop | pass |
+| 8 | The password message names the email address | desktop | pass |
+| 9 | Educator and admin labels | desktop | pass |
+
+Notes per test:
+
+- 1: Page 1 answered (3 of 9), Next, page 2 one answer (4 of 9). Leave and save raised no beforeunload prompt and landed on the start page with Continue Form and no unsaved message. Continue Form returned to page 2 with Blue selected; Previous kept page 1. On mobile the answer (Jupiter) was kept, 1 of 9 answered, no overflow. ![](screenshots/page-2026-12-10T03-29-27-486Z.png) ![](screenshots/page-2026-12-10T03-39-16-239Z.png)
+- 2: Page 2 left blank (12 required inputs). Leave and save left at once, with no "Please fill in" bubble. Continue Form landed on page 2 and page 1 kept Earth, Mars, Venus. The shuffled page order means the URL page number differs from the displayed "Page n of 3". ![](screenshots/page-2026-12-10T03-31-42-689Z.png)
+- 3: Earth saved, then changed to Mars and saved. Continue Form showed Mars. Browser Back returned the runner page with no error, and Mars was still saved. ![](screenshots/page-2026-12-10T03-32-18-212Z.png)
+- 4: `kim` and `banana` entered (the number field was switched to type text to accept letters). Leave and save showed the info toast "Some answers on the page you left weren't saved. Enter them again when you continue." Continue Form showed `kim` and an empty number field. Reload cleared the message. Mobile: toast readable, no horizontal overflow (scrollWidth 375). Tablet: dialog fits, buttons side by side, toast shown, no overflow (scrollWidth 768). ![](screenshots/page-2026-12-10T03-32-39-085Z.png) ![](screenshots/page-2026-12-10T03-38-59-590Z.png) ![](screenshots/page-2026-12-10T03-39-41-558Z.png)
+- 5: Started at 9:58, left at 9:52. After about 5 seconds Continue Form showed page 2 with Lightning selected and the clock at 9:40, so the clock kept running. ![](screenshots/page-2026-12-10T03-33-07-545Z.png)
+- 6: Returning within about 3 seconds kept the page 2 answer and the open sitting. After leaving again and waiting 160 seconds, opening the quiz landed on its results: ended after no activity for 2 minutes 30 seconds, marked with the saved answers, 2/2. ![](screenshots/page-2026-12-10T03-36-36-091Z.png)
+- 7: The Alias quiz dialog offered Leave and submit only. Leave and submit went to the results page, unanswered questions marked wrong. ![](screenshots/page-2026-12-10T03-37-13-379Z.png)
+- 8: Signup email label still "Email:". A fresh signup landed on "Verify Your Email Address", as before. Password change and change back both succeeded with the user staying signed in, and a fresh login worked. No screenshot was taken. The new-wording message cannot show on the dev server (`AUTH_PASSWORD_VALIDATORS = []`); automated tests cover it.
+- 9: Django admin user change page labels the field "Email address*". The educator learner Settings tab shows the row label "Email" with the value and no raw field name or "None". Only console error: the known vendored `RelatedObjectLookups.js` unload violation. ![](screenshots/page-2026-12-10T03-38-07-042Z.png) ![](screenshots/page-2026-12-10T03-38-31-323Z.png)
 
 ## Design check
 
 No design states tested.
 
-## Per-bug sections
-
-No bugs this run.
-
 ## Layout probe
 
-| Test id | Viewport | URL | Screenshot | Result |
+| Test | Viewport | URL | Screenshot | Result |
 |---|---|---|---|---|
-| 1.1 | desktop | /courses/functionality-demo-shuffled-quiz/2/ | [screenshot](screenshots/page-2026-12-09T18-07-45-533Z.png) | clean |
-| 1.4 | desktop | /courses/functionality-demo-shuffled-quiz/2/fill_form/1 | [screenshot](screenshots/page-2026-12-09T18-09-17-257Z.png) | clean |
-| 1.6 | desktop | /courses/functionality-demo-shuffled-quiz/2/fill_form/1 | [screenshot](screenshots/page-2026-12-09T18-10-06-294Z.png) | clean |
-| 4.3 | desktop | /courses/qa-save-on-exit-form/1/ | [screenshot](screenshots/page-2026-12-09T18-13-43-270Z.png) | clean |
-| 5.4 | desktop | /courses/functionality-demo-timed-quiz/2/fill_form/2 | [screenshot](screenshots/page-2026-12-09T18-14-23-673Z.png) | clean |
-| 6.5 | desktop | /courses/qa-disturbance-quizzes/1/complete | [screenshot](screenshots/page-2026-12-09T18-17-42-070Z.png) | clean |
-| 9.1 | desktop | /admin/freedom_ls_accounts/user/9/change/ | [screenshot](screenshots/page-2026-12-09T18-20-12-470Z.png) | clean |
-| 9.2 | desktop | /educator/organisations/demodev/learners/&lt;id&gt;/__tabs/settings | [screenshot](screenshots/page-2026-12-09T18-20-46-391Z.png) | clean |
-| 4.3 | mobile | /courses/qa-save-on-exit-form/1/fill_form/2 | [screenshot](screenshots/page-2026-12-09T18-21-08-068Z.png) | clean |
-| 4.3 | mobile | /courses/qa-save-on-exit-form/1/ | [screenshot](screenshots/page-2026-12-09T18-22-00-000Z.png) | clean |
-| 4.3 | tablet | /courses/qa-save-on-exit-form/1/fill_form/2 | [screenshot](screenshots/page-2026-12-09T18-23-00-000Z.png) | clean |
-| 4.3 | tablet | /courses/qa-save-on-exit-form/1/ | [screenshot](screenshots/page-2026-12-09T18-23-05-000Z.png) | clean |
-
-## Test results
-
-| Test | Viewport | Result | Summary |
-|---|---|---|---|
-| 1 | desktop | pass | Exit dialog says progress is saved. Leave and save raised no browser dialog and landed on the start page with Continue Form and no unsaved-answers message. Continue Form resumed on page 2 with Jupiter selected and 3 of 9 answered. Previous showed page 1's answers. |
-| 2 | desktop | pass | Leave and save from a blank required page left at once, with no validation bubble. Page 1 answers were kept. |
-| 3 | desktop | pass | An answer given without pressing Next was kept. A changed answer replaced the old one. Browser Back after a leave showed the page with no error. |
-| 4 | desktop | pass | A rejected number answer ("banana") produced an info toast on the start page: "Some answers on the page you left weren't saved. Enter them again when you continue." The text answer was kept and the number field was empty. The message did not reappear on reload. |
-| 4 | mobile | pass | The dialog fits 375 wide with stacked full-width buttons and no horizontal overflow. The toast reads in full on three lines. |
-| 4 | tablet | pass | The dialog is centred with the buttons side by side. The toast is fully readable. |
-| 5 | desktop | pass | On the timed quiz the dialog says the time limit keeps running. After Continue Form the countdown continued (9:50) and did not restart. |
-| 6 | desktop | pass | The auto-mark quiz resumed within the window. After 160s idle the attempt ended and was marked with the saved answers (2/2), landing on `/complete`. |
-| 7 | desktop | pass | The submit-on-exit quiz shows Keep going and Leave and submit, with no Leave and save, and lands on the results page. |
-| 8 | desktop | pass | The signup email label reads "Email". Signup reaches Verify Your Email Address. Changing the password works with no errors, and the original password signs in again. |
-| 9 | desktop | pass | The admin email label is "Email address". The educator learner settings row reads "Email", as the tests assert. |
+| smoke | desktop | `/courses/functionality-demo-shuffled-quiz/2/` | ![](screenshots/page-2026-12-10T03-26-48-636Z.png) | clean |
+| 1 | desktop | `/courses/functionality-demo-shuffled-quiz/2/fill_form/2` | ![](screenshots/page-2026-12-10T03-29-09-297Z.png) | clean |
+| 1 | desktop | `/courses/functionality-demo-shuffled-quiz/2/fill_form/2` | ![](screenshots/page-2026-12-10T03-29-27-486Z.png) | clean |
+| 2 | desktop | `/courses/functionality-demo-shuffled-quiz/2/fill_form/3` | ![](screenshots/page-2026-12-10T03-31-42-689Z.png) | clean |
+| 3 | desktop | `/courses/functionality-demo-shuffled-quiz/2/fill_form/3` | ![](screenshots/page-2026-12-10T03-32-18-212Z.png) | clean |
+| 4 | desktop | `/courses/qa-save-on-exit-form/1/` | ![](screenshots/page-2026-12-10T03-32-39-085Z.png) | clean |
+| 5 | desktop | `/courses/functionality-demo-timed-quiz/2/fill_form/2` | ![](screenshots/page-2026-12-10T03-33-07-545Z.png) | clean |
+| 6 | desktop | `/courses/qa-disturbance-quizzes/1/complete` | ![](screenshots/page-2026-12-10T03-36-36-091Z.png) | clean |
+| 9 | desktop | `/admin/freedom_ls_accounts/user/9/change/` | ![](screenshots/page-2026-12-10T03-38-07-042Z.png) | clean |
+| 9 | desktop | `/educator/organisations/demodev/learners/f6906163-1c12-4bb2-8b1a-6ceb479fe30e/__tabs/settings` | ![](screenshots/page-2026-12-10T03-38-31-323Z.png) | clean |
+| 4 | mobile | `/courses/qa-save-on-exit-form/1/fill_form/2` | ![](screenshots/page-2026-12-10T03-38-58-754Z.png) | clean |
+| 4 | mobile | `/courses/qa-save-on-exit-form/1/` | ![](screenshots/page-2026-12-10T03-38-59-590Z.png) | clean |
+| 1 | mobile | `/courses/functionality-demo-shuffled-quiz/2/fill_form/3` | ![](screenshots/page-2026-12-10T03-39-16-239Z.png) | clean |
+| 4 | tablet | `/courses/qa-save-on-exit-form/1/fill_form/2` | ![](screenshots/page-2026-12-10T03-39-41-558Z.png) | clean |
+| 4 | tablet | `/courses/qa-save-on-exit-form/1/` | ![](screenshots/page-2026-12-10T03-39-44-244Z.png) | clean |
 
 ## Data changes
 
 | What changed | Made by | Files written |
 |---|---|---|
-| Registered demodev@email.com on the shuffled quiz, timed quiz and QA disturbance quiz courses. Created the course "QA save-on-exit form" (one save-on-exit form, two pages; page 2 has a short text and a number question). | `sdd:qa-data-helper` | `freedom_ls/qa_helpers/management/commands/qa_create_save_on_exit_form.py` |
+| Reloaded the demo content after the rebase; `content_save` retired the two DB-only QA courses (QA disturbance quizzes, QA save-on-exit form) | Content reset (`content_save demo_content DemoDev --allow-course-retire`) | none |
+| Deleted the two retired QA courses and their forms, pages, questions, part, collection items and demodev's registrations, progress and notifications on them; reran `qa_create_disturbance_quizzes` and `qa_create_save_on_exit_form`; cleared demodev's sittings on the shuffled and timed quizzes | `sdd:qa-data-helper` | none |
 
 ## Bug status
 
-No bug records, so there are no rows.
+No bugs.
 
 ## General notes
 
-- The info toast in test 4 auto-dismisses after a few seconds, like every info toast. The first desktop screenshot missed it and the second caught it.
-- The dev-only branch badge overlaps the toast's bottom-left corner at mobile width. It renders only in development.
-- The admin change page logs the known vendored "unload is not allowed" console error from `admin/js/admin/RelatedObjectLookups.js`. It is not related to this change.
-- A first attempt at `/admin/accounts/user/` returned 404 because that is not the app's admin path (`/admin/freedom_ls_accounts/user/`). The QA plan names no URL. This is not a bug.
-- Tests 2, 3, 7 and 8 produced no screenshots and are described by their notes only.
+- `page-2026-12-10T03-26-41-495Z.png` is the per-run capture-check shot taken before the Django debug toolbar was collapsed (the prep check missed it); it was retaken as `page-2026-12-10T03-26-48-636Z.png`. Pre-step rebase onto main ran first: one conflict in `learner_interface/views.py` (`_fill_gate` now passes request to `_blocked_item_redirect`), targeted tests 20513 passed / 0 failed, pre-commit clean, branch force-pushed; upstream-change review: unchanged. The rebase's front-end check pages are the same pages this QA run visited at all three viewports.
+- Test 8's new password message cannot show on the dev server (no password validators); automated tests cover it.
+- On mobile, the dev-only branch badge clips the bottom edge of the toast and the DjDT tab sits next to the dialog close button. This is dev tooling only.
+- Test 4's `banana` was forced into the number field by switching its type to text, so the browser logged a warning from that QA setup. Test 8 showed only verbose Chromium DOM hints in the console.
+- The screenshots directory also holds older `.yml` and `.log` capture files from earlier runs; they are not referenced here.
 
 status: ok · reason: report rendered, 0 bugs documented

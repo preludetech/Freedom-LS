@@ -1,0 +1,90 @@
+- generic [active] [ref=f55e1]:
+  - banner [ref=f55e2]:
+    - link [ref=f55e3] [cursor=pointer]:
+      - /url: /
+      - img "FirstClass" [ref=f55e4]
+      - heading "FirstClass" [level=1] [ref=f55e5]
+    - navigation [ref=f55e6]:
+      - generic [ref=f55e7]:
+        - generic [ref=f55e8]:
+          - button "Notifications, 4 new" [ref=f55e9]
+          - status:
+            - generic [ref=f55e13]: Notifications, 4 new
+            - generic [aria-hidden] [ref=f55e14]: "4"
+        - button "Open user menu for demodev@email.com" [ref=f55e16] [cursor=pointer]:
+          - generic [ref=f55e17]:
+            - generic [ref=f55e18]: Open user menu for demodev@email.com
+            - generic [aria-hidden] [ref=f55e19]: DE
+  - generic:
+    - status
+    - alert
+  - main [ref=f55e20]:
+    - generic [ref=f55e22]:
+      - dialog "Navigation" [ref=f55e23]:
+        - navigation "Account" [ref=f55e26]:
+          - list [ref=f55e27]:
+            - listitem [ref=f55e28]:
+              - link "Personal details" [ref=f55e29] [cursor=pointer]:
+                - /url: /accounts/profile/
+      - generic [ref=f55e32]:
+        - heading "Personal details" [level=1] [ref=f55e39]
+        - generic [ref=f55e41]:
+          - generic [ref=f55e43]:
+            - heading "Profile picture" [level=2] [ref=f55e46]
+            - generic [ref=f55e49]:
+              - generic [aria-hidden] [ref=f55e52]: DE
+              - generic [ref=f55e56]:
+                - generic [ref=f55e57]: "Profile picture:"
+                - button "Profile picture:" [ref=f55e58] [cursor=pointer]
+                - paragraph [ref=f55e59]: JPEG, PNG or WebP, up to 10 MB. Square pictures work best; others are cropped to the centre.
+            - button "Save picture" [ref=f55e62] [cursor=pointer]
+          - generic [ref=f55e64]:
+            - generic [ref=f55e66]:
+              - heading "Name" [level=2] [ref=f55e69]
+              - generic [ref=f55e73]:
+                - generic [ref=f55e74]:
+                  - generic [ref=f55e75]: "First name:"
+                  - textbox "First name:" [ref=f55e76]
+                - generic [ref=f55e77]:
+                  - generic [ref=f55e78]: "Last name:"
+                  - textbox "Last name:" [ref=f55e79]
+              - button "Save" [ref=f55e82] [cursor=pointer]
+            - generic [ref=f55e85]:
+              - heading "Password" [level=2] [ref=f55e88]
+              - generic [ref=f55e90]:
+                - generic [ref=f55e92]:
+                  - generic [ref=f55e93]:
+                    - generic [ref=f55e94]: "Current password:"
+                    - textbox "Current password:" [ref=f55e95]:
+                      - /placeholder: Current password
+                  - generic [ref=f55e96]:
+                    - generic [ref=f55e97]: "New password:"
+                    - textbox "New password:" [ref=f55e98]:
+                      - /placeholder: New password
+                  - generic [ref=f55e99]:
+                    - generic [ref=f55e100]: "New password (again):"
+                    - textbox "New password (again):" [ref=f55e101]:
+                      - /placeholder: New password (again)
+                - link "Forgot password?" [ref=f55e103] [cursor=pointer]:
+                  - /url: /accounts/password/reset/
+              - button "Change password" [ref=f55e106] [cursor=pointer]
+          - generic [ref=f55e109]:
+            - generic [ref=f55e110]:
+              - heading "Email addresses" [level=2] [ref=f55e112]
+              - button "Add email" [ref=f55e115] [cursor=pointer]
+            - list [ref=f55e117]:
+              - listitem [ref=f55e118]:
+                - generic [ref=f55e119]: demodev@email.com
+                - generic [ref=f55e120]:
+                  - generic [ref=f55e121]: Primary
+                  - generic [ref=f55e122]: Verified
+  - contentinfo [ref=f55e125]:
+    - generic [ref=f55e126]:
+      - paragraph [ref=f55e127]: © 2026 FirstClass
+      - navigation "Legal" [ref=f55e128]:
+        - link "Terms and Conditions" [ref=f55e129] [cursor=pointer]:
+          - /url: /accounts/legal/terms/
+        - link "Privacy Policy" [ref=f55e130] [cursor=pointer]:
+          - /url: /accounts/legal/privacy/
+  - generic [ref=f55e131] [cursor=pointer]: user-manual-bugs-resume-a-form-2026-12-09
+  - generic "Show toolbar" [ref=f55e133]: DJDT

@@ -1,0 +1,64 @@
+- generic [active] [ref=f32e1]:
+  - banner [ref=f32e2]:
+    - link [ref=f32e3] [cursor=pointer]:
+      - /url: /
+      - img "FirstClass" [ref=f32e4]
+      - heading "FirstClass" [level=1] [ref=f32e5]
+    - navigation [ref=f32e6]:
+      - generic [ref=f32e7]:
+        - generic [ref=f32e8]:
+          - button "Notifications, 4 new" [ref=f32e9]
+          - status:
+            - generic [ref=f32e13]: Notifications, 4 new
+            - generic [aria-hidden] [ref=f32e14]: "4"
+        - button "Open user menu for demodev@email.com" [ref=f32e16] [cursor=pointer]:
+          - generic [ref=f32e17]:
+            - generic [ref=f32e18]: Open user menu for demodev@email.com
+            - generic [aria-hidden] [ref=f32e19]: DE
+  - generic:
+    - status
+    - alert
+  - main [ref=f32e20]:
+    - generic [ref=f32e22]:
+      - link "Back" [ref=f32e23] [cursor=pointer]:
+        - /url: /
+      - generic [ref=f32e28]:
+        - heading "QA disturbance quizzes" [level=1] [ref=f32e29]
+        - generic [ref=f32e31]:
+          - generic [ref=f32e35]:
+            - paragraph [ref=f32e36]: Lessons
+            - paragraph [ref=f32e37]: 0 lessons
+          - generic [ref=f32e41]:
+            - paragraph [ref=f32e42]: Enrolment
+            - paragraph [ref=f32e43]: Free · open
+      - generic [ref=f32e44]:
+        - complementary [ref=f32e45]:
+          - generic [ref=f32e47]:
+            - generic [ref=f32e48]:
+              - paragraph [ref=f32e49]: Free · open to everyone
+              - paragraph [ref=f32e50]: One click. No credit card.
+            - link "Start course" [ref=f32e51] [cursor=pointer]:
+              - /url: /courses/qa-disturbance-quizzes/1/
+            - generic [ref=f32e52]:
+              - heading "This course includes" [level=3] [ref=f32e53]
+              - list [ref=f32e54]:
+                - listitem [ref=f32e55]: 0 lessons
+                - listitem [ref=f32e56]: Includes assessments
+        - generic [ref=f32e58]:
+          - heading "Course content" [level=2] [ref=f32e59]
+          - navigation "Course outline" [ref=f32e61]:
+            - list [ref=f32e62]:
+              - listitem [ref=f32e63]:
+                - button "1. Not started Timed part" [ref=f32e64] [cursor=pointer]:
+                  - generic [ref=f32e65]:
+                    - generic [ref=f32e66]: "1."
+                    - generic [ref=f32e67]: Not started
+                    - generic [ref=f32e71]: Timed part
+  - contentinfo [ref=f32e77]:
+    - generic [ref=f32e78]:
+      - paragraph [ref=f32e79]: © 2026 FirstClass
+      - navigation "Legal" [ref=f32e80]:
+        - link "Terms and Conditions" [ref=f32e81] [cursor=pointer]:
+          - /url: /accounts/legal/terms/
+        - link "Privacy Policy" [ref=f32e82] [cursor=pointer]:
+          - /url: /accounts/legal/privacy/

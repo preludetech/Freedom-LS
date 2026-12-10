@@ -1,0 +1,37 @@
+- generic [ref=f34e1]:
+  - generic:
+    - status
+    - alert
+  - main [ref=f34e2]:
+    - alert [ref=f34e4]
+    - generic [ref=f34e5]:
+      - generic [ref=f34e6]:
+        - generic [ref=f34e7]:
+          - button "Exit test" [ref=f34e9]
+          - heading "Auto-mark quiz" [level=2] [ref=f34e12]
+          - generic [ref=f34e13]: 0 of 2 answered
+        - generic [ref=f34e15]:
+          - generic [ref=f34e16]: Page 1 of 2
+          - navigation "Form pages" [ref=f34e20]:
+            - link "Page 1 (current)" [ref=f34e21] [cursor=pointer]:
+              - /url: /courses/qa-disturbance-quizzes/1/fill_form/1
+            - generic "Page 2 (not yet accessible)" [ref=f34e22]
+      - generic [ref=f34e24]:
+        - generic [ref=f34e25]:
+          - heading "Auto-mark quiz — Page 1 of 2" [level=1] [ref=f34e26]
+          - generic [ref=f34e27]: Page 1 of 2
+          - heading "First page" [active] [level=2] [ref=f34e29]
+        - group "1. Is this the first page of the quiz? (required)" [ref=f34e31]:
+          - generic [ref=f34e32]:
+            - generic [ref=f34e33]: "1."
+            - paragraph [ref=f34e34]: Is this the first page of the quiz?
+            - text: "*"
+            - generic [ref=f34e35]: (required)
+          - generic [ref=f34e36]:
+            - generic [ref=f34e37] [cursor=pointer]:
+              - radio "Yes" [ref=f34e38]
+              - generic [ref=f34e41]: "Yes"
+            - generic [ref=f34e42] [cursor=pointer]:
+              - radio "No" [ref=f34e43]
+              - generic [ref=f34e46]: "No"
+      - button "Next" [ref=f34e51] [cursor=pointer]

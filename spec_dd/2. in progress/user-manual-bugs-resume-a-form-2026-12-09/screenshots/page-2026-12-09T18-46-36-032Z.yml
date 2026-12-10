@@ -1,0 +1,68 @@
+- generic [active] [ref=f22e1]:
+  - banner [ref=f22e2]:
+    - link [ref=f22e3] [cursor=pointer]:
+      - /url: /
+      - img "FirstClass" [ref=f22e4]
+      - heading "FirstClass" [level=1] [ref=f22e5]
+    - navigation [ref=f22e6]:
+      - generic [ref=f22e7]:
+        - generic [ref=f22e8]:
+          - button "Notifications, 2 new" [ref=f22e9]
+          - status:
+            - generic [ref=f22e13]: Notifications, 2 new
+            - generic [aria-hidden] [ref=f22e14]: "2"
+        - button "Open user menu for QA qa-decl-a" [ref=f22e16] [cursor=pointer]:
+          - generic [ref=f22e17]:
+            - generic [ref=f22e18]: Open user menu for QA qa-decl-a
+            - generic [aria-hidden] [ref=f22e19]: QQ
+  - generic:
+    - status
+    - alert
+  - main [ref=f22e20]:
+    - generic [ref=f22e22]:
+      - dialog "Course outline" [ref=f22e23]:
+        - generic [ref=f22e26]:
+          - generic [ref=f22e27]:
+            - paragraph [ref=f22e28]: Course outline
+            - paragraph [ref=f22e29]: Functionality Demo - timed quiz
+            - generic [ref=f22e31]:
+              - progressbar "Progress for Functionality Demo - timed quiz" [ref=f22e32]: 50%
+              - generic [ref=f22e33]: 50% complete
+          - navigation "Course outline" [ref=f22e34]:
+            - list [ref=f22e35]:
+              - listitem [ref=f22e36]:
+                - generic [ref=f22e37]:
+                  - generic [ref=f22e38]: "1."
+                  - generic [ref=f22e39]: Completed
+                  - generic [ref=f22e43]: Light and sound
+              - listitem [ref=f22e44]:
+                - generic [ref=f22e45]:
+                  - generic [ref=f22e46]: "2."
+                  - generic [ref=f22e47]: Not started
+                  - link "Timed quiz" [ref=f22e52] [cursor=pointer]:
+                    - /url: /courses/functionality-demo-timed-quiz/2/
+      - generic [ref=f22e53]:
+        - generic [ref=f22e55]:
+          - navigation "Breadcrumb" [ref=f22e58]:
+            - list [ref=f22e59]:
+              - listitem [ref=f22e60]:
+                - link "Functionality Demo - timed quiz" [ref=f22e61] [cursor=pointer]:
+                  - /url: /courses/functionality-demo-timed-quiz/detail/
+              - listitem [ref=f22e62]:
+                - generic [aria-hidden] [ref=f22e63]: ">"
+                - generic "Light and sound" [ref=f22e64]
+          - heading "Light and sound" [level=1] [ref=f22e67]
+        - generic [ref=f22e69]:
+          - generic [ref=f22e70]:
+            - paragraph [ref=f22e71]: Light travels faster than sound. That is why you see lightning before you hear the thunder.
+            - paragraph [ref=f22e72]: Sound needs a medium such as air or water to travel through. Light does not, so it crosses empty space.
+          - link "Next" [ref=f22e74] [cursor=pointer]:
+            - /url: /courses/functionality-demo-timed-quiz/2/
+  - contentinfo [ref=f22e78]:
+    - generic [ref=f22e79]:
+      - paragraph [ref=f22e80]: © 2026 FirstClass
+      - navigation "Legal" [ref=f22e81]:
+        - link "Terms and Conditions" [ref=f22e82] [cursor=pointer]:
+          - /url: /accounts/legal/terms/
+        - link "Privacy Policy" [ref=f22e83] [cursor=pointer]:
+          - /url: /accounts/legal/privacy/

@@ -1,0 +1,86 @@
+- generic [active] [ref=f35e1]:
+  - banner [ref=f35e2]:
+    - link [ref=f35e3] [cursor=pointer]:
+      - /url: /
+      - img "FirstClass" [ref=f35e4]
+      - heading "FirstClass" [level=1] [ref=f35e5]
+    - navigation [ref=f35e6]:
+      - generic [ref=f35e7]:
+        - generic [ref=f35e8]:
+          - button "Notifications, 4 new" [ref=f35e9]
+          - status:
+            - generic [ref=f35e13]: Notifications, 4 new
+            - generic [aria-hidden] [ref=f35e14]: "4"
+        - button "Open user menu for demodev@email.com" [ref=f35e16] [cursor=pointer]:
+          - generic [ref=f35e17]:
+            - generic [ref=f35e18]: Open user menu for demodev@email.com
+            - generic [aria-hidden] [ref=f35e19]: DE
+  - generic:
+    - status
+    - alert
+  - main [ref=f35e20]:
+    - generic [ref=f35e22]:
+      - dialog "Course outline" [ref=f35e23]:
+        - generic [ref=f35e26]:
+          - generic [ref=f35e27]:
+            - paragraph [ref=f35e28]: Course outline
+            - paragraph [ref=f35e29]: QA disturbance quizzes
+            - generic [ref=f35e31]:
+              - progressbar "Progress for QA disturbance quizzes" [ref=f35e32]: 0%
+              - generic [ref=f35e33]: 0% complete
+          - navigation "Course outline" [ref=f35e34]:
+            - list [ref=f35e35]:
+              - listitem [ref=f35e36]:
+                - button "1. In progress Timed part" [expanded] [ref=f35e37] [cursor=pointer]:
+                  - generic [ref=f35e38]:
+                    - generic [ref=f35e39]: "1."
+                    - generic [ref=f35e40]: In progress
+                    - generic [ref=f35e44]: Timed part
+                - list [ref=f35e50]:
+                  - listitem [ref=f35e51]:
+                    - generic [ref=f35e52]:
+                      - generic [ref=f35e53]: "1.1"
+                      - generic [ref=f35e54]: In progress
+                      - generic [ref=f35e58]: Auto-mark quiz
+                  - listitem [ref=f35e59]:
+                    - generic [ref=f35e60]:
+                      - generic [ref=f35e61]: "1.2"
+                      - generic [ref=f35e62]: Locked
+                      - generic [ref=f35e66]: Alias quiz
+                  - listitem [ref=f35e67]:
+                    - generic [ref=f35e68]:
+                      - generic [ref=f35e69]: "1.3"
+                      - generic [ref=f35e70]: Locked
+                      - generic [ref=f35e74]: Limited auto-fail quiz
+      - generic [ref=f35e75]:
+        - navigation "Breadcrumb" [ref=f35e80]:
+          - list [ref=f35e81]:
+            - listitem [ref=f35e82]:
+              - link "QA disturbance quizzes" [ref=f35e83] [cursor=pointer]:
+                - /url: /courses/qa-disturbance-quizzes/detail/
+            - listitem [ref=f35e84]:
+              - generic [aria-hidden] [ref=f35e85]: ">"
+              - link "Timed part" [ref=f35e86] [cursor=pointer]:
+                - /url: /courses/qa-disturbance-quizzes/1/
+            - listitem [ref=f35e87]:
+              - generic [aria-hidden] [ref=f35e88]: ">"
+              - generic "Auto-mark quiz" [ref=f35e89]
+        - alert [ref=f35e91]
+        - generic [ref=f35e93]:
+          - generic [ref=f35e97]:
+            - heading "Auto-mark quiz" [level=1] [ref=f35e98]
+            - paragraph [ref=f35e99]: This page needs some activity at least every 2 minutes 30 seconds.
+          - generic [ref=f35e100]:
+            - generic [ref=f35e101]: 2 questions
+            - generic [ref=f35e104]: 2 pages
+          - generic [ref=f35e107]: If you sign out, or leave this quiz for more than 2 minutes 30 seconds, your attempt ends and is marked with the answers you have saved. Answers on the page you are on are lost.
+          - link "Continue Form" [ref=f35e113] [cursor=pointer]:
+            - /url: /courses/qa-disturbance-quizzes/1/fill_form/2
+  - contentinfo [ref=f35e117]:
+    - generic [ref=f35e118]:
+      - paragraph [ref=f35e119]: © 2026 FirstClass
+      - navigation "Legal" [ref=f35e120]:
+        - link "Terms and Conditions" [ref=f35e121] [cursor=pointer]:
+          - /url: /accounts/legal/terms/
+        - link "Privacy Policy" [ref=f35e122] [cursor=pointer]:
+          - /url: /accounts/legal/privacy/

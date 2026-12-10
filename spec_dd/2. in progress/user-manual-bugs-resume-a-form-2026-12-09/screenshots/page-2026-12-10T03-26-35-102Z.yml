@@ -1,0 +1,137 @@
+- generic [active] [ref=f3e1]:
+  - banner [ref=f3e2]:
+    - link [ref=f3e3] [cursor=pointer]:
+      - /url: /
+      - img "FirstClass" [ref=f3e4]
+      - heading "FirstClass" [level=1] [ref=f3e5]
+    - navigation [ref=f3e6]:
+      - generic [ref=f3e7]:
+        - generic [ref=f3e8]:
+          - button "Notifications, 4 new" [ref=f3e9]
+          - status:
+            - generic [ref=f3e13]: Notifications, 4 new
+            - generic [aria-hidden] [ref=f3e14]: "4"
+        - button "Open user menu for demodev@email.com" [ref=f3e16] [cursor=pointer]:
+          - generic [ref=f3e17]:
+            - generic [ref=f3e18]: Open user menu for demodev@email.com
+            - generic [aria-hidden] [ref=f3e19]: DE
+  - generic:
+    - status
+    - alert
+  - main [ref=f3e20]:
+    - generic [ref=f3e22]:
+      - dialog "Course outline" [ref=f3e23]:
+        - generic [ref=f3e26]:
+          - generic [ref=f3e27]:
+            - paragraph [ref=f3e28]: Course outline
+            - paragraph [ref=f3e29]: Functionality Demo - shuffled quiz
+            - generic [ref=f3e31]:
+              - progressbar "Progress for Functionality Demo - shuffled quiz" [ref=f3e32]: 50%
+              - generic [ref=f3e33]: 50% complete
+          - navigation "Course outline" [ref=f3e34]:
+            - list [ref=f3e35]:
+              - listitem [ref=f3e36]:
+                - generic [ref=f3e37]:
+                  - generic [ref=f3e38]: "1."
+                  - generic [ref=f3e39]: Completed
+                  - link "Planets and the sky" [ref=f3e44] [cursor=pointer]:
+                    - /url: /courses/functionality-demo-shuffled-quiz/1/
+              - listitem [ref=f3e45]:
+                - generic [ref=f3e46]:
+                  - generic [ref=f3e47]: "2."
+                  - generic [ref=f3e48]: In progress
+                  - generic [ref=f3e52]: Shuffled quiz
+      - generic [ref=f3e53]:
+        - navigation "Breadcrumb" [ref=f3e58]:
+          - list [ref=f3e59]:
+            - listitem [ref=f3e60]:
+              - link "Functionality Demo - shuffled quiz" [ref=f3e61] [cursor=pointer]:
+                - /url: /courses/functionality-demo-shuffled-quiz/detail/
+            - listitem [ref=f3e62]:
+              - generic [aria-hidden] [ref=f3e63]: ">"
+              - generic "Shuffled quiz" [ref=f3e64]
+        - generic [ref=f3e66]:
+          - heading "Shuffled quiz" [level=1] [ref=f3e71]
+          - paragraph [ref=f3e73]: The pages, the questions on each page and the answer options are put in a new order for every sitting. The two questions under the picture always stay together.
+          - generic [ref=f3e74]:
+            - generic [ref=f3e75]: 9 questions
+            - generic [ref=f3e78]: 3 pages
+          - generic [ref=f3e81]:
+            - link "Previous" [ref=f3e83] [cursor=pointer]:
+              - /url: /courses/functionality-demo-shuffled-quiz/1/
+            - link "Continue Form" [ref=f3e87] [cursor=pointer]:
+              - /url: /courses/functionality-demo-shuffled-quiz/2/fill_form/1
+  - contentinfo [ref=f3e91]:
+    - generic [ref=f3e92]:
+      - paragraph [ref=f3e93]: © 2026 FirstClass
+      - navigation "Legal" [ref=f3e94]:
+        - link "Terms and Conditions" [ref=f3e95] [cursor=pointer]:
+          - /url: /accounts/legal/terms/
+        - link "Privacy Policy" [ref=f3e96] [cursor=pointer]:
+          - /url: /accounts/legal/privacy/
+  - generic [ref=f3e97] [cursor=pointer]: user-manual-bugs-resume-a-form-2026-12-09
+  - list [ref=f3e99]:
+    - listitem [ref=f3e100]:
+      - link "Hide »" [ref=f3e101] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f3e102]:
+      - link "Toggle Theme" [ref=f3e103] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f3e106]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f3e107] [cursor=pointer]
+      - link "History /courses/functionality-demo-shuffled-quiz/2/" [ref=f3e108] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f3e109]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f3e110] [cursor=pointer]
+      - link "Versions Django 6.0.4" [ref=f3e111] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f3e112]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f3e113] [cursor=pointer]
+      - 'link "Time CPU: 393.88ms (405.72ms)" [ref=f3e114] [cursor=pointer]':
+        - /url: "#"
+    - listitem [ref=f3e115]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f3e116] [cursor=pointer]
+      - link "Settings" [ref=f3e117] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f3e118]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f3e119] [cursor=pointer]
+      - link "Headers" [ref=f3e120] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f3e121]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f3e122] [cursor=pointer]
+      - link "Request view_course_item" [ref=f3e123] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f3e124]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f3e125] [cursor=pointer]
+      - link "SQL 76 queries in 102.02ms" [ref=f3e126] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f3e127]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f3e128] [cursor=pointer]
+      - link "Static files 13 files used" [ref=f3e129] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f3e130]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f3e131] [cursor=pointer]
+      - link "Templates learner_interface/course_form.html" [ref=f3e132] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f3e133]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f3e134] [cursor=pointer]
+      - link "Alerts" [ref=f3e135] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f3e136]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f3e137] [cursor=pointer]
+      - link "Cache 0 calls in 0.00ms" [ref=f3e138] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f3e139]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f3e140] [cursor=pointer]
+      - link "Signals 132 receivers of 15 signals" [ref=f3e141] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f3e142]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f3e143] [cursor=pointer]
+      - link "Community" [ref=f3e144] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f3e145]:
+      - checkbox "Enable for next and successive requests" [ref=f3e146] [cursor=pointer]
+      - generic [ref=f3e147]: Intercept redirects
+    - listitem [ref=f3e148]:
+      - checkbox "Enable for next and successive requests" [ref=f3e149] [cursor=pointer]
+      - generic [ref=f3e150]: Profiling

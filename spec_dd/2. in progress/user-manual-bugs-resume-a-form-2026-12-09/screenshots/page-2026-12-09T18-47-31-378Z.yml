@@ -1,0 +1,77 @@
+- generic [ref=f26e1]:
+  - generic:
+    - status
+    - alert
+  - main [ref=f26e2]:
+    - generic [ref=f26e3]:
+      - generic [ref=f26e4]:
+        - generic [ref=f26e5]:
+          - button "Exit test" [ref=f26e7]
+          - heading "Timed quiz" [level=2] [ref=f26e10]
+          - generic [ref=f26e11]:
+            - timer "Time left" [ref=f26e12]: 9:21
+            - generic [ref=f26e13]: 4 of 4 answered
+        - generic [ref=f26e14]:
+          - generic [ref=f26e15]: Page 2 of 2
+          - navigation "Form pages" [ref=f26e19]:
+            - link "Page 1" [ref=f26e20] [cursor=pointer]:
+              - /url: /courses/functionality-demo-timed-quiz/2/fill_form/1
+            - link "Page 2 (current)" [ref=f26e21] [cursor=pointer]:
+              - /url: /courses/functionality-demo-timed-quiz/2/fill_form/2
+      - generic [ref=f26e25]:
+        - generic [ref=f26e26]:
+          - heading "Timed quiz — Page 2 of 2" [level=1] [ref=f26e27]
+          - generic [ref=f26e28]: Page 2 of 2
+          - heading "Sound" [level=2] [ref=f26e30]
+        - generic [ref=f26e31]:
+          - group "3. Which do you see first in a storm? (required)" [ref=f26e32]:
+            - generic [ref=f26e33]:
+              - generic [ref=f26e34]: "3."
+              - paragraph [ref=f26e35]: Which do you see first in a storm?
+              - text: "*"
+              - generic [ref=f26e36]: (required)
+            - generic [ref=f26e37]:
+              - generic [ref=f26e38] [cursor=pointer]:
+                - radio "Lightning" [checked] [ref=f26e39]
+                - generic [ref=f26e42]: Lightning
+              - generic [ref=f26e43] [cursor=pointer]:
+                - radio "Thunder" [ref=f26e44]
+                - generic [ref=f26e47]: Thunder
+          - group "4. Can sound cross empty space? (required)" [ref=f26e48]:
+            - generic [ref=f26e49]:
+              - generic [ref=f26e50]: "4."
+              - paragraph [ref=f26e51]: Can sound cross empty space?
+              - text: "*"
+              - generic [ref=f26e52]: (required)
+            - generic [ref=f26e53]:
+              - generic [ref=f26e54] [cursor=pointer]:
+                - radio "No" [ref=f26e55]
+                - generic [ref=f26e58]: "No"
+              - generic [ref=f26e59] [cursor=pointer]:
+                - radio "Yes" [checked] [ref=f26e60]
+                - generic [ref=f26e63]: "Yes"
+      - generic [ref=f26e64]:
+        - generic [ref=f26e65]:
+          - paragraph [ref=f26e66]: Going back won't save unsaved changes on this page.
+          - generic [ref=f26e67]:
+            - link "Previous" [ref=f26e68] [cursor=pointer]:
+              - /url: /courses/functionality-demo-timed-quiz/2/fill_form/1
+            - button "Next" [ref=f26e72] [cursor=pointer]
+        - dialog [ref=f26e75]:
+          - generic [ref=f26e78]:
+            - generic [ref=f26e79]:
+              - heading "Ready to submit?" [level=3] [ref=f26e80]
+              - button "Close dialog" [active] [ref=f26e81]
+            - generic [ref=f26e84]:
+              - paragraph [ref=f26e85]: Once you submit, your answers will be scored and you won't be able to change them.
+              - generic [ref=f26e86]:
+                - generic [ref=f26e87]:
+                  - generic [ref=f26e88]: "4"
+                  - generic [ref=f26e89]: Answered
+                - generic [ref=f26e90]:
+                  - generic [ref=f26e91]: "4"
+                  - generic [ref=f26e92]: Total questions
+              - paragraph [ref=f26e93]: Answers on this page will be saved when you submit.
+            - generic [ref=f26e94]:
+              - button "Go back and review" [ref=f26e95] [cursor=pointer]
+              - button "Submit" [ref=f26e96] [cursor=pointer]

@@ -1,0 +1,73 @@
+- generic [active] [ref=f23e1]:
+  - banner [ref=f23e2]:
+    - link [ref=f23e3] [cursor=pointer]:
+      - /url: /
+      - img "FirstClass" [ref=f23e4]
+      - heading "FirstClass" [level=1] [ref=f23e5]
+    - navigation [ref=f23e6]:
+      - generic [ref=f23e7]:
+        - generic [ref=f23e8]:
+          - button "Notifications, 2 new" [ref=f23e9]
+          - status:
+            - generic [ref=f23e13]: Notifications, 2 new
+            - generic [aria-hidden] [ref=f23e14]: "2"
+        - button "Open user menu for QA qa-decl-a" [ref=f23e16] [cursor=pointer]:
+          - generic [ref=f23e17]:
+            - generic [ref=f23e18]: Open user menu for QA qa-decl-a
+            - generic [aria-hidden] [ref=f23e19]: QQ
+  - generic:
+    - status
+    - alert
+  - main [ref=f23e20]:
+    - generic [ref=f23e22]:
+      - dialog "Course outline" [ref=f23e23]:
+        - generic [ref=f23e26]:
+          - generic [ref=f23e27]:
+            - paragraph [ref=f23e28]: Course outline
+            - paragraph [ref=f23e29]: Functionality Demo - timed quiz
+            - generic [ref=f23e31]:
+              - progressbar "Progress for Functionality Demo - timed quiz" [ref=f23e32]: 50%
+              - generic [ref=f23e33]: 50% complete
+          - navigation "Course outline" [ref=f23e34]:
+            - list [ref=f23e35]:
+              - listitem [ref=f23e36]:
+                - generic [ref=f23e37]:
+                  - generic [ref=f23e38]: "1."
+                  - generic [ref=f23e39]: Completed
+                  - link "Light and sound" [ref=f23e44] [cursor=pointer]:
+                    - /url: /courses/functionality-demo-timed-quiz/1/
+              - listitem [ref=f23e45]:
+                - generic [ref=f23e46]:
+                  - generic [ref=f23e47]: "2."
+                  - generic [ref=f23e48]: Not started
+                  - generic [ref=f23e52]: Timed quiz
+      - generic [ref=f23e53]:
+        - navigation "Breadcrumb" [ref=f23e58]:
+          - list [ref=f23e59]:
+            - listitem [ref=f23e60]:
+              - link "Functionality Demo - timed quiz" [ref=f23e61] [cursor=pointer]:
+                - /url: /courses/functionality-demo-timed-quiz/detail/
+            - listitem [ref=f23e62]:
+              - generic [aria-hidden] [ref=f23e63]: ">"
+              - generic "Timed quiz" [ref=f23e64]
+        - generic [ref=f23e66]:
+          - heading "Timed quiz" [level=1] [ref=f23e71]
+          - paragraph [ref=f23e73]: You have ten minutes. The clock starts when you press Start Form and keeps running if you leave. When time runs out, your quiz is submitted with the answers you have saved.
+          - generic [ref=f23e74]:
+            - generic [ref=f23e75]: 4 questions
+            - generic [ref=f23e78]: 2 pages
+            - generic [ref=f23e81]: 10 minutes
+          - generic [ref=f23e84]: This quiz has a time limit of 10 minutes. The clock starts when you press Start Form and does not stop if you leave. When time runs out, your quiz is submitted with the answers you have saved.
+          - generic [ref=f23e89]:
+            - link "Previous" [ref=f23e91] [cursor=pointer]:
+              - /url: /courses/functionality-demo-timed-quiz/1/
+            - link "Start Form" [ref=f23e95] [cursor=pointer]:
+              - /url: /courses/functionality-demo-timed-quiz/2/start_form
+  - contentinfo [ref=f23e99]:
+    - generic [ref=f23e100]:
+      - paragraph [ref=f23e101]: © 2026 FirstClass
+      - navigation "Legal" [ref=f23e102]:
+        - link "Terms and Conditions" [ref=f23e103] [cursor=pointer]:
+          - /url: /accounts/legal/terms/
+        - link "Privacy Policy" [ref=f23e104] [cursor=pointer]:
+          - /url: /accounts/legal/privacy/

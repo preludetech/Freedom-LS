@@ -1,0 +1,79 @@
+- generic [ref=f12e1]:
+  - generic:
+    - status
+    - alert
+  - main [ref=f12e2]:
+    - generic [ref=f12e3]:
+      - generic [ref=f12e4]:
+        - generic [ref=f12e5]:
+          - button "Exit test" [ref=f12e7]
+          - heading "Shuffled quiz" [level=2] [ref=f12e10]
+          - generic [ref=f12e11]: 0 of 9 answered
+        - generic [ref=f12e13]:
+          - generic [ref=f12e14]: Page 1 of 3
+          - navigation "Form pages" [ref=f12e18]:
+            - link "Page 1 (current)" [ref=f12e19] [cursor=pointer]:
+              - /url: /courses/functionality-demo-shuffled-quiz/2/fill_form/1
+            - generic "Page 2 (not yet accessible)" [ref=f12e20]
+            - generic "Page 3 (not yet accessible)" [ref=f12e21]
+      - generic [ref=f12e23]:
+        - generic [ref=f12e24]:
+          - heading "Shuffled quiz — Page 1 of 3" [level=1] [ref=f12e25]
+          - generic [ref=f12e26]: Page 1 of 3
+          - heading "The solar system" [active] [level=2] [ref=f12e28]
+        - generic [ref=f12e29]:
+          - group "1. Which planet is closest to the Sun? (required)" [ref=f12e30]:
+            - generic [ref=f12e31]:
+              - generic [ref=f12e32]: "1."
+              - paragraph [ref=f12e33]: Which planet is closest to the Sun?
+              - text: "*"
+              - generic [ref=f12e34]: (required)
+            - generic [ref=f12e35]:
+              - generic [ref=f12e36] [cursor=pointer]:
+                - radio "Mercury" [ref=f12e37]
+                - generic [ref=f12e40]: Mercury
+              - generic [ref=f12e41] [cursor=pointer]:
+                - radio "Earth" [ref=f12e42]
+                - generic [ref=f12e45]: Earth
+              - generic [ref=f12e46] [cursor=pointer]:
+                - radio "Venus" [ref=f12e47]
+                - generic [ref=f12e50]: Venus
+              - generic [ref=f12e51] [cursor=pointer]:
+                - radio "Mars" [ref=f12e52]
+                - generic [ref=f12e55]: Mars
+          - group "2. Which of these are planets? (required)" [ref=f12e56]:
+            - generic [ref=f12e57]:
+              - generic [ref=f12e58]: "2."
+              - paragraph [ref=f12e59]: Which of these are planets?
+              - text: "*"
+              - generic [ref=f12e60]: (required)
+            - generic [ref=f12e61]:
+              - generic [ref=f12e62] [cursor=pointer]:
+                - radio "Neptune" [ref=f12e63]
+                - generic [ref=f12e66]: Neptune
+              - generic [ref=f12e67] [cursor=pointer]:
+                - radio "Jupiter" [ref=f12e68]
+                - generic [ref=f12e71]: Jupiter
+              - generic [ref=f12e72] [cursor=pointer]:
+                - radio "Saturn" [ref=f12e73]
+                - generic [ref=f12e76]: Saturn
+              - generic [ref=f12e77] [cursor=pointer]:
+                - radio "All of the above" [ref=f12e78]
+                - generic [ref=f12e81]: All of the above
+          - group "3. Which planet is the largest? (required)" [ref=f12e82]:
+            - generic [ref=f12e83]:
+              - generic [ref=f12e84]: "3."
+              - paragraph [ref=f12e85]: Which planet is the largest?
+              - text: "*"
+              - generic [ref=f12e86]: (required)
+            - generic [ref=f12e87]:
+              - generic [ref=f12e88] [cursor=pointer]:
+                - radio "Jupiter" [ref=f12e89]
+                - generic [ref=f12e92]: Jupiter
+              - generic [ref=f12e93] [cursor=pointer]:
+                - radio "Earth" [ref=f12e94]
+                - generic [ref=f12e97]: Earth
+              - generic [ref=f12e98] [cursor=pointer]:
+                - radio "Saturn" [ref=f12e99]
+                - generic [ref=f12e102]: Saturn
+      - button "Next" [ref=f12e107] [cursor=pointer]

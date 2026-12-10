@@ -1,0 +1,41 @@
+- generic [active] [ref=f18e1]:
+  - banner [ref=f18e2]:
+    - link [ref=f18e3] [cursor=pointer]:
+      - /url: /
+      - img "FirstClass" [ref=f18e4]
+      - heading "FirstClass" [level=1] [ref=f18e5]
+    - navigation [ref=f18e6]:
+      - generic [ref=f18e7]:
+        - generic [ref=f18e8]:
+          - button "Notifications, 1 new" [ref=f18e9]
+          - status:
+            - generic [ref=f18e13]: Notifications, 1 new
+            - generic [aria-hidden] [ref=f18e14]: "1"
+        - button "Open user menu for Rae Mokoena" [ref=f18e16] [cursor=pointer]:
+          - generic [ref=f18e17]:
+            - generic [ref=f18e18]: Open user menu for Rae Mokoena
+            - generic [aria-hidden] [ref=f18e19]: RM
+  - generic:
+    - status
+    - alert
+  - main [ref=f18e20]:
+    - generic [ref=f18e22]:
+      - dialog "Navigation" [ref=f18e23]:
+        - navigation "Account" [ref=f18e26]:
+          - list [ref=f18e27]:
+            - listitem [ref=f18e28]:
+              - link "Personal details" [ref=f18e29] [cursor=pointer]:
+                - /url: /accounts/profile/
+      - generic [ref=f18e31]:
+        - heading "Sign Out" [level=1] [ref=f18e34]
+        - generic [ref=f18e37]:
+          - paragraph [ref=f18e40]: Are you sure you want to sign out?
+          - button "Sign Out" [ref=f18e43] [cursor=pointer]
+  - contentinfo [ref=f18e46]:
+    - generic [ref=f18e47]:
+      - paragraph [ref=f18e48]: © 2026 FirstClass
+      - navigation "Legal" [ref=f18e49]:
+        - link "Terms and Conditions" [ref=f18e50] [cursor=pointer]:
+          - /url: /accounts/legal/terms/
+        - link "Privacy Policy" [ref=f18e51] [cursor=pointer]:
+          - /url: /accounts/legal/privacy/

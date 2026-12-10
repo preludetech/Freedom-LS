@@ -1,0 +1,98 @@
+- generic [active] [ref=f27e1]:
+  - banner [ref=f27e2]:
+    - link [ref=f27e3] [cursor=pointer]:
+      - /url: /
+      - img "FirstClass" [ref=f27e4]
+      - heading "FirstClass" [level=1] [ref=f27e5]
+    - navigation [ref=f27e6]:
+      - generic [ref=f27e7]:
+        - generic [ref=f27e8]:
+          - button "Notifications, 2 new" [ref=f27e9]
+          - status:
+            - generic [ref=f27e13]: Notifications, 2 new
+            - generic [aria-hidden] [ref=f27e14]: "2"
+        - button "Open user menu for QA qa-decl-a" [ref=f27e16] [cursor=pointer]:
+          - generic [ref=f27e17]:
+            - generic [ref=f27e18]: Open user menu for QA qa-decl-a
+            - generic [aria-hidden] [ref=f27e19]: QQ
+  - generic:
+    - status
+    - alert
+  - main [ref=f27e20]:
+    - generic [ref=f27e22]:
+      - dialog "Course outline" [ref=f27e23]:
+        - generic [ref=f27e26]:
+          - generic [ref=f27e27]:
+            - paragraph [ref=f27e28]: Course outline
+            - paragraph [ref=f27e29]: Functionality Demo - timed quiz
+            - generic [ref=f27e31]:
+              - progressbar "Progress for Functionality Demo - timed quiz" [ref=f27e32]: 100%
+              - generic [ref=f27e33]: 100% complete
+          - navigation "Course outline" [ref=f27e34]:
+            - list [ref=f27e35]:
+              - listitem [ref=f27e36]:
+                - generic [ref=f27e37]:
+                  - generic [ref=f27e38]: "1."
+                  - generic [ref=f27e39]: Completed
+                  - link "Light and sound" [ref=f27e44] [cursor=pointer]:
+                    - /url: /courses/functionality-demo-timed-quiz/1/
+              - listitem [ref=f27e45]:
+                - generic [ref=f27e46]:
+                  - generic [ref=f27e47]: "2."
+                  - generic [ref=f27e48]: Completed
+                  - generic [ref=f27e52]: Timed quiz
+          - navigation "Revision" [ref=f27e53]:
+            - link "Revision 4 due" [ref=f27e54] [cursor=pointer]:
+              - /url: /courses/functionality-demo-timed-quiz/revision/
+              - generic [ref=f27e55]: Revision
+              - generic [ref=f27e56]: 4 due
+      - generic [ref=f27e57]:
+        - navigation "Breadcrumb" [ref=f27e62]:
+          - list [ref=f27e63]:
+            - listitem [ref=f27e64]:
+              - link "Functionality Demo - timed quiz" [ref=f27e65] [cursor=pointer]:
+                - /url: /courses/functionality-demo-timed-quiz/detail/
+            - listitem [ref=f27e66]:
+              - generic [aria-hidden] [ref=f27e67]: ">"
+              - generic "Timed quiz" [ref=f27e68]
+        - generic [ref=f27e69]:
+          - generic [ref=f27e72]:
+            - heading "Quiz passed!" [level=1] [ref=f27e75]
+            - paragraph [ref=f27e76]:
+              - text: Well done for completing
+              - strong [ref=f27e77]: Timed quiz
+              - text: .
+          - generic [ref=f27e79]:
+            - generic [ref=f27e80]: 75%
+            - generic [ref=f27e86]:
+              - generic [ref=f27e87]: 3 / 4
+              - generic [ref=f27e88]: correct
+          - generic [ref=f27e89]:
+            - heading "Review incorrect answers" [level=2] [ref=f27e90]
+            - generic [ref=f27e93]:
+              - generic [ref=f27e94]:
+                - generic [ref=f27e95]:
+                  - paragraph [ref=f27e96]: Question 4
+                  - paragraph [ref=f27e97]: Marked wrong
+                - paragraph [ref=f27e100]: Can sound cross empty space?
+              - generic [ref=f27e101]:
+                - paragraph [ref=f27e102]: Your answer
+                - generic [ref=f27e104]:
+                  - img "Not marked" [ref=f27e105]
+                  - generic [ref=f27e107]: "Yes"
+              - generic [ref=f27e108]:
+                - paragraph [ref=f27e109]: Correct answer
+                - generic [ref=f27e110]: "No"
+          - generic [ref=f27e115]:
+            - link "Previous" [ref=f27e117] [cursor=pointer]:
+              - /url: /courses/functionality-demo-timed-quiz/1/
+            - link "Continue" [ref=f27e121] [cursor=pointer]:
+              - /url: /courses/functionality-demo-timed-quiz/finish/
+  - contentinfo [ref=f27e125]:
+    - generic [ref=f27e126]:
+      - paragraph [ref=f27e127]: © 2026 FirstClass
+      - navigation "Legal" [ref=f27e128]:
+        - link "Terms and Conditions" [ref=f27e129] [cursor=pointer]:
+          - /url: /accounts/legal/terms/
+        - link "Privacy Policy" [ref=f27e130] [cursor=pointer]:
+          - /url: /accounts/legal/privacy/

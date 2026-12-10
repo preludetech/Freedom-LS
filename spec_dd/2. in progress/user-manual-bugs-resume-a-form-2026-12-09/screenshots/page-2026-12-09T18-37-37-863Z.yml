@@ -1,0 +1,142 @@
+- generic [active] [ref=f4e1]:
+  - banner [ref=f4e2]:
+    - link [ref=f4e3] [cursor=pointer]:
+      - /url: /
+      - img "FirstClass" [ref=f4e4]
+      - heading "FirstClass" [level=1] [ref=f4e5]
+    - navigation [ref=f4e6]:
+      - generic [ref=f4e7]:
+        - generic [ref=f4e8]:
+          - button "Notifications, 4 new" [ref=f4e9]
+          - status:
+            - generic [ref=f4e13]: Notifications, 4 new
+            - generic [aria-hidden] [ref=f4e14]: "4"
+        - button "Open user menu for demodev@email.com" [ref=f4e16] [cursor=pointer]:
+          - generic [ref=f4e17]:
+            - generic [ref=f4e18]: Open user menu for demodev@email.com
+            - generic [aria-hidden] [ref=f4e19]: DE
+  - generic:
+    - status
+    - alert
+  - main [ref=f4e20]:
+    - generic [ref=f4e23]:
+      - generic [ref=f4e25]:
+        - generic [ref=f4e26]:
+          - button "Open course outline" [ref=f4e27] [cursor=pointer]
+          - navigation "Breadcrumb" [ref=f4e31]:
+            - list [ref=f4e32]:
+              - listitem [ref=f4e33]:
+                - link "Functionality Demo - timed quiz" [ref=f4e34] [cursor=pointer]:
+                  - /url: /courses/functionality-demo-timed-quiz/detail/
+              - listitem [ref=f4e35]:
+                - generic [aria-hidden] [ref=f4e36]: ">"
+                - generic "Timed quiz" [ref=f4e37]
+        - generic [ref=f4e39]:
+          - progressbar "Progress for Functionality Demo - timed quiz" [ref=f4e40]: 100%
+          - generic [ref=f4e41]: 100%
+      - generic [ref=f4e42]:
+        - generic [ref=f4e45]:
+          - heading "Quiz passed!" [level=1] [ref=f4e48]
+          - paragraph [ref=f4e49]:
+            - text: Well done for completing
+            - strong [ref=f4e50]: Timed quiz
+            - text: .
+          - paragraph [ref=f4e51]: Time ran out. Your quiz was submitted with the answers you had saved.
+        - generic [ref=f4e53]:
+          - generic [ref=f4e54]: 75%
+          - generic [ref=f4e60]:
+            - generic [ref=f4e61]: 3 / 4
+            - generic [ref=f4e62]: correct
+        - generic [ref=f4e63]:
+          - heading "Review incorrect answers" [level=2] [ref=f4e64]
+          - generic [ref=f4e67]:
+            - generic [ref=f4e68]:
+              - generic [ref=f4e69]:
+                - paragraph [ref=f4e70]: Question 4
+                - paragraph [ref=f4e71]: Marked wrong
+              - paragraph [ref=f4e74]: Can sound cross empty space?
+            - generic [ref=f4e75]:
+              - paragraph [ref=f4e76]: Your answer
+              - paragraph [ref=f4e78]: You did not answer this question.
+            - generic [ref=f4e79]:
+              - paragraph [ref=f4e80]: Correct answer
+              - generic [ref=f4e81]: "No"
+        - generic [ref=f4e86]:
+          - link "Previous" [ref=f4e88] [cursor=pointer]:
+            - /url: /courses/functionality-demo-timed-quiz/1/
+          - link "Continue" [ref=f4e92] [cursor=pointer]:
+            - /url: /courses/functionality-demo-timed-quiz/finish/
+  - contentinfo [ref=f4e96]:
+    - generic [ref=f4e97]:
+      - paragraph [ref=f4e98]: © 2026 FirstClass
+      - navigation "Legal" [ref=f4e99]:
+        - link "Terms and Conditions" [ref=f4e100] [cursor=pointer]:
+          - /url: /accounts/legal/terms/
+        - link "Privacy Policy" [ref=f4e101] [cursor=pointer]:
+          - /url: /accounts/legal/privacy/
+  - generic [ref=f4e102] [cursor=pointer]: user-manual-bugs-resume-a-form-2026-12-09
+  - list [ref=f4e104]:
+    - listitem [ref=f4e105]:
+      - link "Hide »" [ref=f4e106] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f4e107]:
+      - link "Toggle Theme" [ref=f4e108] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f4e111]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f4e112] [cursor=pointer]
+      - link "History /courses/functionality-demo-timed-quiz/2/complete" [ref=f4e113] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f4e114]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f4e115] [cursor=pointer]
+      - link "Versions Django 6.0.4" [ref=f4e116] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f4e117]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f4e118] [cursor=pointer]
+      - 'link "Time CPU: 180.92ms (247.85ms)" [ref=f4e119] [cursor=pointer]':
+        - /url: "#"
+    - listitem [ref=f4e120]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f4e121] [cursor=pointer]
+      - link "Settings" [ref=f4e122] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f4e123]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f4e124] [cursor=pointer]
+      - link "Headers" [ref=f4e125] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f4e126]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f4e127] [cursor=pointer]
+      - link "Request course_form_complete" [ref=f4e128] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f4e129]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f4e130] [cursor=pointer]
+      - link "SQL 73 queries in 72.98ms" [ref=f4e131] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f4e132]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f4e133] [cursor=pointer]
+      - link "Static files 13 files used" [ref=f4e134] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f4e135]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f4e136] [cursor=pointer]
+      - link "Templates learner_interface/course_form_complete.html" [ref=f4e137] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f4e138]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f4e139] [cursor=pointer]
+      - link "Alerts" [ref=f4e140] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f4e141]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f4e142] [cursor=pointer]
+      - link "Cache 0 calls in 0.00ms" [ref=f4e143] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f4e144]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f4e145] [cursor=pointer]
+      - link "Signals 132 receivers of 15 signals" [ref=f4e146] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f4e147]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f4e148] [cursor=pointer]
+      - link "Community" [ref=f4e149] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f4e150]:
+      - checkbox "Enable for next and successive requests" [ref=f4e151] [cursor=pointer]
+      - generic [ref=f4e152]: Intercept redirects
+    - listitem [ref=f4e153]:
+      - checkbox "Enable for next and successive requests" [ref=f4e154] [cursor=pointer]
+      - generic [ref=f4e155]: Profiling

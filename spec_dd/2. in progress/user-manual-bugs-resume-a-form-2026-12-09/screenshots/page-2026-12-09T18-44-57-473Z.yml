@@ -1,0 +1,66 @@
+- generic [ref=f17e1]:
+  - generic:
+    - status
+    - alert
+  - main [ref=f17e2]:
+    - generic [ref=f17e3]:
+      - generic [ref=f17e4]:
+        - generic [ref=f17e5]:
+          - button "Exit test" [ref=f17e7]
+          - heading "Shuffled quiz" [level=2] [ref=f17e10]
+          - generic [ref=f17e11]: 5 of 9 answered
+        - generic [ref=f17e13]:
+          - generic [ref=f17e14]: Page 2 of 3
+          - navigation "Form pages" [ref=f17e18]:
+            - link "Page 1" [ref=f17e19] [cursor=pointer]:
+              - /url: /courses/functionality-demo-shuffled-quiz/2/fill_form/1
+            - link "Page 2 (current)" [ref=f17e20] [cursor=pointer]:
+              - /url: /courses/functionality-demo-shuffled-quiz/2/fill_form/3
+            - link "Page 3" [ref=f17e21] [cursor=pointer]:
+              - /url: /courses/functionality-demo-shuffled-quiz/2/fill_form/2
+      - generic [ref=f17e23]:
+        - generic [ref=f17e24]:
+          - heading "Shuffled quiz — Page 2 of 3" [level=1] [ref=f17e25]
+          - generic [ref=f17e26]: Page 2 of 3
+          - heading "Mixed questions" [active] [level=2] [ref=f17e28]
+        - generic [ref=f17e29]:
+          - group "4. Which of these are planets? (required)" [ref=f17e30]:
+            - generic [ref=f17e31]:
+              - generic [ref=f17e32]: "4."
+              - paragraph [ref=f17e33]: Which of these are planets?
+              - text: "*"
+              - generic [ref=f17e34]: (required)
+            - paragraph [ref=f17e35]: Select all that apply.
+            - generic [ref=f17e36]:
+              - generic [ref=f17e37] [cursor=pointer]:
+                - checkbox "Venus" [checked] [ref=f17e38]
+                - generic [ref=f17e42]: Venus
+              - generic [ref=f17e43] [cursor=pointer]:
+                - checkbox "The Moon" [ref=f17e44]
+                - generic [ref=f17e48]: The Moon
+              - generic [ref=f17e49] [cursor=pointer]:
+                - checkbox "The Sun" [ref=f17e50]
+                - generic [ref=f17e54]: The Sun
+              - generic [ref=f17e55] [cursor=pointer]:
+                - checkbox "Mars" [checked] [ref=f17e56]
+                - generic [ref=f17e60]: Mars
+          - group "5. Which planet is third from the Sun? (required)" [ref=f17e61]:
+            - generic [ref=f17e62]:
+              - generic [ref=f17e63]: "5."
+              - paragraph [ref=f17e64]: Which planet is third from the Sun?
+              - text: "*"
+              - generic [ref=f17e65]: (required)
+            - generic [ref=f17e66]:
+              - paragraph [ref=f17e68]: Which planet is third from the Sun?
+              - combobox "Which planet is third from the Sun?" [ref=f17e69] [cursor=pointer]:
+                - option
+                - option "Venus"
+                - option "Jupiter"
+                - option "Mars"
+                - option "Earth" [selected]
+      - generic [ref=f17e71]:
+        - paragraph [ref=f17e72]: Going back won't save unsaved changes on this page.
+        - generic [ref=f17e73]:
+          - link "Previous" [ref=f17e74] [cursor=pointer]:
+            - /url: /courses/functionality-demo-shuffled-quiz/2/fill_form/1
+          - button "Next" [ref=f17e78] [cursor=pointer]
