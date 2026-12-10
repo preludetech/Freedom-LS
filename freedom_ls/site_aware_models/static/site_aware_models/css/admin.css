@@ -52,3 +52,10 @@ details.group[open] .group-open\:rotate-180 {
 .flex.flex-row > div.readonly {
     min-width: 0;
 }
+
+/* A hyphen is a line-break opportunity, so a narrow Recipients cell would split an
+   address such as qa-render@example.test after "qa-". The address stays whole and
+   the table scrolls sideways inside its card instead. */
+#result_list .field-recipients_display {
+    white-space: nowrap;
+}
