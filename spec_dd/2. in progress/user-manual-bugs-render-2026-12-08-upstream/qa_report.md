@@ -1,37 +1,18 @@
-# Frontend QA report: user-manual-bugs-render-2026-12-08-upstream
-
-Result: 1 bug found (B1, UNRESOLVED, red lane). Every other test passed.
+# Frontend QA report: django-unfold upgrade
 
 ## Methodology
 
-Screenshots were collected into `screenshots/` next to this report, and every image linked below exists there (21 PNGs in the folder). Desktop ran at 1440x900, the plan's width. Test 7 ran at 390px. The mobile and tablet sweeps ran at 375x812 and 768x1024. No fixer ran in this QA pass.
+Screenshots were collected into `screenshots/` beside this report, and every image linked below exists there. Desktop ran at 1440px (the plan's width), phone at 390px (the plan's Test 7 width), and tablet at 768px.
 
-Before QA, the pre-step front-end check found and fixed one bug in commit 83bef1568: the course progress changelist threw `TypeError ... getComputedStyle` in unfold's numericRangeFilter when there was no course progress data. `SafeSliderNumericFilter` now renders the "Not enough data." message outside `.admin-numeric-filter-wrapper`. It is already fixed and is not a bug of this run.
-
-Four screenshots in the folder are not tied to a record, so they are not linked: `page-2026-12-09T18-14-56-862Z.png`, `page-2026-12-09T18-21-07-245Z.png`, `page-2026-12-09T18-29-22-172Z.png`, `page-2026-12-09T18-29-29-121Z.png`.
+Before QA the branch was rebased onto main (51 commits). One conflict, on a `captured:` line in `docs/user_manual/reference/about-learner-progress-and-at-risk-flags.md`, took the branch's side, and main's at-risk sentence was restored in commit f3bd286c4. The full suite passed remotely on f3bd286c4. The rebase's front-end check visited 8 pages at all three viewports with no failures. The upstream-change review found that main's changes leave this spec's direction unchanged.
 
 ## Diff scoping
 
-Class: FULL. Nothing was skipped. Changed files that triggered it:
-
-- `freedom_ls/accounts/admin.py`
-- `freedom_ls/api_admin/admin.py`
-- `freedom_ls/deadlines/admin.py`
-- `freedom_ls/learner_progress/admin.py`
-- `freedom_ls/mail/admin.py`
-- `freedom_ls/site_aware_models/admin_filters.py`
-- `freedom_ls/site_aware_models/static/site_aware_models/css/admin.css`
-- `freedom_ls/site_aware_models/templates/site_aware_models/filters/numeric_slider.html`
-- `freedom_ls/tests/playwright_helpers.py`
-- `pyproject.toml`
-- `uv.lock`
-- test files
-
-Desktop, mobile and tablet passes all ran.
+Class: FULL. The changed files include admin modules (accounts, api_admin, deadlines, learner_progress, mail), `site_aware_models/static/site_aware_models/css/admin.css`, the numeric slider filter template, `pyproject.toml` and `uv.lock`, the Playwright helpers, the QA seed command and the user manual pages. Nothing was skipped: desktop, phone and tablet passes all ran.
 
 ## Smoke gate
 
-Outcome: pass. Pages loaded: `/` and `/admin/`.
+Pass. Pages loaded: `/`, `/admin/`, `/admin/freedom_ls_learner_progress/courseprogress/`.
 
 ## Design check
 
@@ -41,93 +22,134 @@ No design states tested.
 
 | Test | Viewport | Result | Notes |
 |---|---|---|---|
-| 1 | desktop | pass | Admin index renders with sidebar and app list. The Users link opens the changelist (51 rows). `/static/unfold/js/htmx/htmx.js` loaded and there was no `cdn.jsdelivr.net` request. No script errors. |
-| 2 | desktop | pass | Password row shows the argon2 summary and a Reset password button. A mismatched pair re-shows the form with errors. A matching strong password returns "Password changed successfully." and the learner signed in with it. |
-| 3 | desktop | pass | Export downloads `User-2026-12-09.csv` at once with all 57 site users. `=SUM(1)` is written as `'=SUM(1)`. The bulk action exports exactly the 2 selected staff rows. Staff with no permissions get HTTP 403 and no download. |
-| 4 | desktop | pass | The organisation page has an Object permissions link. The user and group forms render. Granting and removing Can view organisation works. Saving the organisation with no edits shows no errors. |
-| 5 | desktop | pass | Revoke, Resume course and Resend each show the right action only on the right rows, and each opens its confirmation inside the admin. Cancel on revoke left the key active. Resume and Resend were not confirmed. |
-| 6 | desktop | pass | The slider filter renders with no script errors. The 2026-12-09 date range returns 2 rows, including 22:30. From-time 12:00 returns only the 22:30 row. A To-date earlier than From-date returns HTTP 200 and an empty list with Reset filters. Reset restores all 7 rows. |
-| 7.1 | mobile | fail | See B1. |
-| 7.1 | tablet | fail | See B1. |
-| 7.2 | mobile | pass | The force-delete chevron is on the force-delete page, not the user change page. It is 16x16, untransformed when closed, and turns 180 degrees when open. |
-| 7.3 | mobile | pass | Generate cohort report: width 390, no horizontal scroll, label, select and button fit. |
-| 7.4 | mobile | pass | Send Test Webhook: width 390, no horizontal scroll, label, select and Preview & Send fit. |
-| 7.5 | mobile | pass | The header control opens the sidebar as a drawer. The "Django administration" link goes to `/admin/`. |
-| 8 | desktop | pass | Learner dashboard, topic Next over HTMX (outline reads 14%), educator dashboard and cohort Overview and Learners tabs all load over HTMX. No console errors or failed HTMX requests. |
-| viewport-sweep | mobile | pass | Nine admin pages at 375x812: HTTP 200, no overflow, no probe flags, no off-screen buttons, no script errors. |
-| viewport-sweep | tablet | pass | The same nine pages at 768x1024: same result. |
+| 1 | desktop | pass | Index and Users changelist (57 users) open. Local `unfold/js/htmx/htmx.js` loads, with no request to cdn.jsdelivr.net. No console errors apart from the known vendored notice. |
+| 2 | desktop | pass | Reset password opens the form. Mismatched passwords show an error. A matching strong password returns with a success message. The old password is refused and the new one signs the learner in. |
+| 3 | desktop | pass | Export downloads straight away. All 57 users are listed and `=SUM(1)` is escaped to `'=SUM(1)`. The selected-rows export holds exactly the 2 ticked rows. A staff user with no permissions gets 403. |
+| 4 | desktop | pass | The Object permissions page renders in the unfold theme. The manage-user page grants and removes a permission. Saving the unchanged organisation works. |
+| 5 | desktop | pass, with B3 | Revoke, Resume course and Resend actions and their confirmation pages render inside the admin. Cancelling and going back change nothing. Revoked, ended and sent records show no action. |
+| 6 | desktop | pass | Date-only range, 12:00 from-time, empty result (no error) and reset all behave as planned. |
+| 7.1 | phone, tablet | fail | See B1 and B2. Course progress and messaging policy changelists pass. |
+| 7.2 | phone | pass | Force-delete chevron is 16x16 and rotates 180deg when the row opens. |
+| 7.3, 7.4 | phone | pass | Reports Generate and webhooks Send Test pages fit, with no horizontal scroll and visible labels. |
+| 7.5 | phone | pass | The sidebar opens as a drawer and "Django administration" goes to `/admin/`. |
+| 8 | desktop | pass | Learner dashboard and topic load, and Next works over HTMX (topic completes, bar moves to 29%). Educator dashboard and cohort panels load over HTMX. No console errors. |
 
-Screenshots:
+![](screenshots/page-2026-12-10T04-17-43-350Z.png)
+![](screenshots/page-2026-12-10T04-18-28-248Z.png)
+![](screenshots/page-2026-12-10T04-18-38-271Z.png)
+![](screenshots/page-2026-12-10T04-19-19-665Z.png)
+![](screenshots/page-2026-12-10T04-20-50-688Z.png)
+![](screenshots/page-2026-12-10T04-24-09-712Z.png)
+![](screenshots/page-2026-12-10T04-24-38-731Z.png)
+![](screenshots/page-2026-12-10T04-27-10-082Z.png)
+![](screenshots/page-2026-12-10T04-27-25-565Z.png)
+![](screenshots/page-2026-12-10T04-27-34-657Z.png)
+![](screenshots/page-2026-12-10T04-28-37-995Z.png)
 
-- Test 1: ![](screenshots/page-2026-12-09T18-15-05-770Z.png)
-- Test 2: ![](screenshots/page-2026-12-09T18-20-07-279Z.png)
-- Test 3: ![](screenshots/page-2026-12-09T18-20-36-372Z.png)
-- Test 4: ![](screenshots/page-2026-12-09T18-21-29-593Z.png)
-- Test 5: ![](screenshots/page-2026-12-09T18-22-15-900Z.png)
-- Test 6: ![](screenshots/page-2026-12-09T18-23-54-423Z.png)
-- Test 7.3: ![](screenshots/page-2026-12-09T18-27-03-703Z.png)
-- Test 7.4: ![](screenshots/page-2026-12-09T18-30-14-519Z.png)
-- Test 7.5: ![](screenshots/page-2026-12-09T18-27-47-509Z.png)
-- Test 8: ![](screenshots/page-2026-12-09T18-29-58-794Z.png)
+## Bugs
 
-## B1: Changelist cells split mid-word below lg now that unfold 0.112 renders tables instead of cards
+### B1: User change page's Reset password button is clipped off the card below lg
 
 Manifestations:
+- Test 7.1-password, phone (390px)
+- Test 7.1-password, tablet (768px)
 
-- Test 7.1, mobile (390px)
+![](screenshots/page-2026-12-10T04-26-38-379Z.png)
+![](screenshots/page-2026-12-10T04-30-33-798Z.png)
+
+Expected: on a phone and a tablet the Password row's Reset password button is visible and reachable, so the password change form can be opened (Test 2's flow). The hash summary wraps or truncates inside the card.
+
+Actual: Unfold 0.112's `read_only_password_hash_new` widget renders the hash summary and button in one flex row that does not shrink (813px wide in a 332px column). The card's `overflow: hidden` clips it. At 390px the button sits at x=709-842, entirely off screen. At 768px it is cut to "Rese". A phone user cannot reach the password change form.
+
+### B2: Outbound email changelist breaks a hyphenated recipient address at the hyphen below lg
+
+Manifestations:
+- Test 7.1, phone (390px)
 - Test 7.1, tablet (768px)
 
-![](screenshots/page-2026-12-09T18-25-43-384Z.png)
-![](screenshots/page-2026-12-09T18-31-01-754Z.png)
+![](screenshots/page-2026-12-10T04-25-10-731Z.png)
+![](screenshots/page-2026-12-10T04-30-49-908Z.png)
 
-Expected: on a phone each changelist row reads cleanly. Values wrap at word boundaries, or the table scrolls sideways inside its card. Nothing is cut off and labels stay whole words.
+Expected: an email address in a changelist cell stays whole on one line, and the table scrolls sideways inside its card instead.
 
-Actual: unfold 0.112 dropped the below-lg card layout. Rows are now table rows inside an `overflow-x-auto` wrapper. FLS's `admin.css` still sets `overflow-wrap: anywhere` on every `#result_list td` and `th` below 1024px, a workaround for the old 45px card cells. On a table it collapses each column's min-content width. The 11-column course progress table squeezes into the screen with words broken every few letters ("Functio/nality", "Standa/rd Markd/own", learner emails split). Nothing is cut off, there is no page-level horizontal overflow, and the column headers stay whole words. Narrow changelists such as learner messaging config (2 columns) and the outbound email changelist look fine.
+Actual: the Recipients cell (`field-recipients_display`, `white-space: normal`) wraps `qa-render@example.test` at its hyphen into "qa-" and "render@example.test" at both widths.
 
-Triage: red lane, UNRESOLVED. This is a product decision. The spec keeps `admin.css` workarounds unless a failing test forces a change, the QA plan expects changelist cards on a phone, and unfold 0.112 now draws a sideways-scrolling table. Pick one:
+### B3: Admin sidebar cuts off long model names with no way to read the rest
 
-- Let wide changelists scroll sideways: scope or drop the `overflow-wrap: anywhere` rule on `#result_list td/th` below lg.
-- Rebuild cards in FLS CSS.
-- Keep the current wrapping.
+Manifestations:
+- Test 5-sidebar, desktop (1440px)
+
+![](screenshots/page-2026-12-10T04-22-10-575Z.png)
+![](screenshots/page-2026-12-10T04-21-41-285Z.png)
+
+Expected: every sidebar label can be read in full.
+
+Actual: four labels ("Cohort course registration deadline configs", "Learner course registration deadline configs", "Cohort course registration messaging configs", "Learner course registration messaging configs") are `white-space: nowrap`, `overflow: hidden` and `text-overflow: ellipsis`, with no `title` attribute. The last word never shows, and the clip falls at the sidebar edge (the shot reads "Learner course registration messaginc"). The links work and the four stay distinguishable. This is unfold's own sidebar styling and this branch's CSS does not touch the sidebar. The spec accepts unfold's redesign as the new look, so whether to wrap the labels or add tooltips is a design decision for the user.
 
 ## Layout probe
 
+The probe's region selectors name the FLS learner/educator shell. On admin pages every region is `missing`, which is expected and not a flag. On the learner topic page and the educator cohort page all three regions were found, with no flags.
+
 | Test | Viewport | URL | Screenshot | Result |
 |---|---|---|---|---|
-| 1 | desktop | `/admin/` | ![](screenshots/page-2026-12-09T18-15-05-770Z.png) | clean |
-| 1 | desktop | `/admin/freedom_ls_accounts/user/` | ![](screenshots/page-2026-12-09T18-15-18-313Z.png) | clean |
-| 2 | desktop | `/admin/freedom_ls_accounts/user/73/password/` | ![](screenshots/page-2026-12-09T18-19-13-227Z.png) | clean |
-| 3 | desktop | `/admin/freedom_ls_accounts/user/?is_staff__exact=1` | ![](screenshots/page-2026-12-09T18-20-36-372Z.png) | clean |
-| 4 | desktop | `/admin/freedom_ls_organisations/organisation/<pk>/permissions/` | ![](screenshots/page-2026-12-09T18-20-56-893Z.png) | clean |
-| 6 | desktop | `/admin/freedom_ls_learner_progress/courseprogress/?completed_time_from_0=2026-12-09&completed_time_to_0=2026-12-07` | ![](screenshots/page-2026-12-09T18-24-40-581Z.png) | clean |
-| 7.1 | mobile | `/admin/freedom_ls_learner_progress/courseprogress/` | ![](screenshots/page-2026-12-09T18-25-43-384Z.png) | clean (probe does not detect the mid-word wrapping, see B1) |
-| 7.1 | mobile | `/admin/freedom_ls_messaging_policy/learnermessagingconfig/` | ![](screenshots/page-2026-12-09T18-27-58-584Z.png) | clean |
-| 7.3 | mobile | `/admin/freedom_ls_reports/generatedreport/generate/` | ![](screenshots/page-2026-12-09T18-27-03-703Z.png) | clean |
-| 7.4 | mobile | `/admin/freedom_ls_webhooks/webhookendpoint/<pk>/send-test/` | ![](screenshots/page-2026-12-09T18-30-14-519Z.png) | clean |
-| 7.1 | tablet | `/admin/freedom_ls_learner_progress/courseprogress/` | ![](screenshots/page-2026-12-09T18-31-01-754Z.png) | clean (probe does not detect the mid-word wrapping, see B1) |
-| 8 | desktop | `/educator/organisations/demodev/cohorts/<pk>` | ![](screenshots/page-2026-12-09T18-29-58-794Z.png) | clean |
+| 1 | desktop | `/admin/` | ![](screenshots/page-2026-12-10T04-17-43-350Z.png) | clean |
+| 1 | desktop | `/admin/freedom_ls_accounts/user/` | ![](screenshots/page-2026-12-10T04-17-57-450Z.png) | clean |
+| 2 | desktop | `/admin/freedom_ls_accounts/user/73/change/` | ![](screenshots/page-2026-12-10T04-18-15-396Z.png) | clean |
+| 2 | desktop | `/admin/freedom_ls_accounts/user/73/password/` | ![](screenshots/page-2026-12-10T04-18-28-248Z.png) | clean |
+| 3 | desktop | `/admin/freedom_ls_accounts/user/?is_staff__exact=0` | ![](screenshots/page-2026-12-10T04-19-19-665Z.png) | clean |
+| 4 | desktop | `/admin/freedom_ls_organisations/organisation/<pk>/permissions/` | ![](screenshots/page-2026-12-10T04-19-47-877Z.png) | clean |
+| 4 | desktop | `.../permissions/user-manage/77/` | ![](screenshots/page-2026-12-10T04-19-57-637Z.png) | clean |
+| 4 | desktop | `/admin/freedom_ls_organisations/organisation/<pk>/permissions/` | ![](screenshots/page-2026-12-10T04-20-50-688Z.png) | clean |
+| 5 | desktop | `/admin/freedom_ls_api/apikey/revoke/` | ![](screenshots/page-2026-12-10T04-21-27-750Z.png) | clean |
+| 5 | desktop | `/admin/freedom_ls_deadlines/coursepause/<pk>/resume/` | ![](screenshots/page-2026-12-10T04-21-41-285Z.png) | clean |
+| 5 | desktop | `/admin/freedom_ls_mail/outboundemail/<pk>/resend/` | ![](screenshots/page-2026-12-10T04-22-10-575Z.png) | clean |
+| 6 | desktop | `/admin/freedom_ls_learner_progress/courseprogress/?completed_time_from_0=2026-12-10&completed_time_to_0=2026-12-10` | ![](screenshots/page-2026-12-10T04-24-09-712Z.png) | clean |
+| 6 | desktop | `/admin/freedom_ls_learner_progress/courseprogress/` (empty) | ![](screenshots/page-2026-12-10T04-24-38-731Z.png) | clean |
+| 7 | phone | `/admin/freedom_ls_mail/outboundemail/` | ![](screenshots/page-2026-12-10T04-25-10-731Z.png) | clean |
+| 7 | phone | `/admin/freedom_ls_accounts/user/73/change/` | ![](screenshots/page-2026-12-10T04-26-38-379Z.png) | clean |
+| 7 | phone | `/admin/freedom_ls_accounts/user/force-delete/?ids=73` | ![](screenshots/page-2026-12-10T04-27-10-082Z.png) | clean |
+| 7 | phone | `/admin/freedom_ls_webhooks/webhookendpoint/<pk>/send-test/` | ![](screenshots/page-2026-12-10T04-27-25-565Z.png) | clean |
+| 7 | phone | `/admin/freedom_ls_learner_progress/courseprogress/` | ![](screenshots/page-2026-12-10T04-27-45-180Z.png) | clean |
+| 8 | desktop | `/courses/functionality-demo-show-end-with-topic/2/` | ![](screenshots/page-2026-12-10T04-28-37-995Z.png) | clean |
+| 8 | desktop | `/educator/organisations/demodev/cohorts/<pk>/__tabs/learners` | ![](screenshots/page-2026-12-10T04-30-09-453Z.png) | clean |
+| 7 | tablet | `/admin/freedom_ls_accounts/user/73/change/` | ![](screenshots/page-2026-12-10T04-30-33-798Z.png) | clean |
+| 7 | tablet | `/admin/freedom_ls_mail/outboundemail/` | ![](screenshots/page-2026-12-10T04-30-49-908Z.png) | clean |
+
+The probe reports "clean" on the B1 and B2 pages. It does not detect the clipped button or the mid-address wrap, which were found by hand.
 
 ## Data changes
 
 | What changed | Made by | Files written |
 |---|---|---|
-| Loaded demo content (`content_save demo_content DemoDev`), then added `qa_create_admin_render_seed`. It creates a formula-name user, a password-change learner, a no-permission staff user, active and revoked API keys, open and ended course pauses, resendable and non-resendable outbound emails, course progress completed on 2026-12-06, 2026-12-08 and twice on 2026-12-09 (09:15 and 22:30) plus incomplete rows, a learner messaging config and a registered learner. | `sdd:qa-data-helper` | `freedom_ls/qa_helpers/management/commands/qa_create_admin_render_seed.py`, `freedom_ls/qa_helpers/tests/management/commands/test_qa_create_admin_render_seed.py`, `.claude/agent-memory/sdd-qa-data-helper/reference_admin_render_seed_command.md`, `.claude/agent-memory/sdd-qa-data-helper/MEMORY.md` |
-| Added a `--webhook-only` step to the seed command and ran it. It creates one active WebhookEndpoint "QA render send-test endpoint" on DemoDev pointing at `https://example.invalid/hook`. Earlier pks are unchanged. | `sdd:qa-data-helper` | `freedom_ls/qa_helpers/management/commands/qa_create_admin_render_seed.py`, `.claude/agent-memory/sdd-qa-data-helper/reference_admin_render_seed_command.md` |
+| Re-ran `qa_create_admin_render_seed` on DemoDev for 2026-12-10: replaced its API keys, course pauses and outbound emails (new pks), re-stamped course progress completions to 2026-12-07 11:00, 2026-12-09 14:00, 2026-12-10 09:15 and 2026-12-10 22:30 UTC, webhook endpoint kept | `sdd:qa-data-helper` | none |
+
+Test-driven changes in the database: learner `qa_pw_learner` (pk 73) now has the password `Qa-Render-Strong-91!` until the seed is re-run, and the first completion in Test 8 moved `qa_render_learner`'s course progress from 0% to 29%.
 
 ## Bug status
 
-| Bug | Title | Status |
-|---|---|---|
-| B1 | Changelist cells split mid-word below lg now that unfold 0.112 renders tables instead of cards | **FIXED** (commit: d8e6a1f7c) — Changelist cells split mid-word below lg now that unfold 0.112 renders tables instead of cards — after the fix: ![](screenshots/fixed/page-2026-12-09T18-50-16-816Z.png) ![](screenshots/fixed/page-2026-12-09T18-50-24-307Z.png) ![](screenshots/fixed/page-2026-12-09T18-50-30-961Z.png) |
+| Bug | Title | Lane | Status |
+|---|---|---|---|
+| B1 | User change page's Reset password button is clipped off the card below lg | green | **FIXED** (commit: 60f4b242f) |
+| B2 | Outbound email changelist breaks a hyphenated recipient address at the hyphen below lg | green | **FIXED** (commit: 931b1989d) |
+| B3 | Admin sidebar cuts off long model names with no way to read the rest | red | **UNRESOLVED** |
+
+- **FIXED** (commit: 60f4b242f) — User change page's Reset password button is clipped off the card below lg. Re-checked on the live server: the button sits at x=228-361 inside a card ending at 374 at 390px, and at x=606-739 inside 752 at 768px; the hash summary truncates with an ellipsis ![](screenshots/page-2026-12-10T04-47-17-803Z.png). Desktop user change page and the users and course progress changelists unchanged.
+- **FIXED** (commit: 931b1989d) — Outbound email changelist breaks a hyphenated recipient address at the hyphen below lg. Re-checked at 390px and 768px: both addresses on one line, page scrollWidth equals the viewport ![](screenshots/page-2026-12-10T04-52-05-560Z.png).
+- **FIXED** (commits: 60f4b242f, 931b1989d) — test run after the fixes: full tier (the fixes touch `site_aware_models/**`), run locally because the remote runner refused a dirty tree: 21299 passed, 0 failed, 2 skipped.
+- **UNRESOLVED** — Admin sidebar cuts off long model names with no way to read the rest (reason: unfold's own sidebar styling, accepted as the new look; wrapping the labels or adding tooltips is a design decision).
+
+B3 is UNRESOLVED because the truncation is unfold's own sidebar styling, which the spec accepts as the new look. The links work and stay distinguishable. Whether to wrap labels or add tooltips is a design decision for the user.
 
 ## General notes
 
-- Test 1: the browser requested `/favicon.ico` and got a 404, because admin pages have no favicon link. This is not from the unfold upgrade. Django's own `RelatedObjectLookups.js` logs an `unload` permissions-policy notice, already accepted as a known vendored console error.
-- Test 4: guardian's permission chooser is Django's two-list Available/Chosen widget, not checkboxes. It works. After saving, guardian keeps you on the manage page.
-- Test 5: Resume course and Resend were opened but not confirmed, so those state changes were not exercised.
-- Test 6: at 1440px the 11-column course progress table scrolls sideways inside its card, so the right-hand date columns sit past the edge until scrolled. This is unfold's changelist behaviour and the layout probe flags nothing.
-- Test 7.2: the plan expected the force-delete chevron on the user change page. It is on the force-delete page (`/admin/freedom_ls_accounts/user/force-delete/?ids=73`), and the user change page has no force-delete disclosure. Test 7.2 has no screenshot.
-- The viewport sweeps have no screenshots; their records carry none.
-- Test 8: the topic page console had two warnings, both from the YouTube embed.
+Observations, not bugs:
+- `/favicon.ico` returns 404 on admin pages. This predates the branch.
+- Django's `RelatedObjectLookups.js` logs an 'unload' permissions-policy console notice. It is known and vendored.
+- The admin index shows two "Accounts" groups, because allauth and FLS share the label. This predates the branch.
+- Unfold's empty-state copy reads "This page yielded into no results." It is upstream wording.
+- The object-permissions manage-user page uses Django's two-box permission picker, not the checkboxes the plan describes. It works.
+- At 1440px the course progress table (1613px) scrolls sideways inside its card, and the page does not.
+- Non-screenshot files (a user CSV export, console logs, snapshot yml) were kept out of the spec dir.
+- The seed re-run forced `qa_render_learner`'s course progress to 0% by direct update, so Test 8 showed 0% with topic 1 already Completed. This is a seed artefact, not a code fault.
 
-status: ok · reason: report rendered, 1 bug documented (B1 fixed by /sdd:qa_fix; 0 unresolved)
+status: ok · reason: 3 bugs — 2 fixed, 1 unresolved; report rendered, screenshots verified
