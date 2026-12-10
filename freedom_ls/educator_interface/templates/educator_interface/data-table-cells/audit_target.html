@@ -4,7 +4,7 @@
 {% else %}
     {% with parts=object|audit_target_parts %}
         {% if parts.people %}
-            {% comment %}Wraps only between the label and the "for" group; the group stays on one line and its chip truncates a long name.{% endcomment %}
+            {% comment %}Wraps between the label, the "for" group and "+N more". The group keeps "for" and the chip on one line and truncates a name only when it cannot fit on a line beside "for"; "+N more" sits outside it so it moves to the next line before a name is cut.{% endcomment %}
             <span class="flex flex-wrap items-center gap-x-1">
                 <span>{{ parts.label }}</span>
                 <span class="inline-flex min-w-0 max-w-full items-center gap-1 whitespace-nowrap">
@@ -17,9 +17,9 @@
                         {% with person=parts.people.0 %}
                             <span title="{{ person.name }}" class="min-w-0">{% include "educator_interface/partials/audit_target_person.html" %}</span>
                         {% endwith %}
-                        {% if parts.more %}<span>+{{ parts.more }} more</span>{% endif %}
                     {% endif %}
                 </span>
+                {% if parts.more and not all_people %}<span>+{{ parts.more }} more</span>{% endif %}
             </span>
         {% else %}
             {{ parts.label }}

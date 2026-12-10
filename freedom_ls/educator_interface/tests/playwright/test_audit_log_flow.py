@@ -33,6 +33,14 @@ pytestmark = [pytest.mark.playwright, pytest.mark.django_db(transaction=True)]
 
 LONG_TARGET_LABEL = "Quiz with a very long title about extra attempts, extra attempts"
 LONG_LEARNER_NAME = "Bartholomew Montgomery-Featherstonehaugh"
+TWO_PERSON_LABEL = "Two-person entry"
+SHORT_LEARNER_NAME = "Ada Lovelace"
+
+# True when the chip's name is cut off with an ellipsis.
+NAME_TRUNCATED_JS = """el => {
+    const name = el.querySelector('.truncate');
+    return name.scrollWidth > name.clientWidth;
+}"""
 
 
 def _seed(educator_user: AbstractBaseUser) -> Organisation:
@@ -66,6 +74,25 @@ def _seed(educator_user: AbstractBaseUser) -> Organisation:
         target_label=LONG_TARGET_LABEL,
         organisation=organisation,
         subjects=[cast(Learner, learner)],
+    )
+    # A non-person target naming two learners, the first with a short name.
+    ada = LearnerFactory(
+        organisation=organisation,
+        user__first_name="Ada",
+        user__last_name="Lovelace",
+    )
+    grace = LearnerFactory(
+        organisation=organisation,
+        user__first_name="Grace",
+        user__last_name="Hopper",
+    )
+    record_entry(
+        action="cohort.renamed",
+        actor=grantor,
+        target=organisation,
+        target_label=TWO_PERSON_LABEL,
+        organisation=organisation,
+        subjects=[cast(Learner, ada), cast(Learner, grace)],
     )
     return organisation
 
@@ -122,6 +149,20 @@ def test_audit_log_flow(
     )
     assert LONG_LEARNER_NAME in target_text, "Target cell lacks the learner's name"
 
+    # "+1 more" used to share a no-wrap group with the chip, so a short name
+    # was ellipsized to make room for it. It now wraps to its own line.
+    two_row = main.locator("table tbody tr").filter(has_text=TWO_PERSON_LABEL)
+    two_chip = two_row.locator("td").nth(4).locator("a")
+    expect(two_chip, "short name shown in full at 1280px").to_contain_text(
+        SHORT_LEARNER_NAME
+    )
+    assert not two_chip.evaluate(NAME_TRUNCATED_JS), (
+        "short learner name truncated beside '+1 more' at 1280px"
+    )
+    expect(
+        two_row.locator("td").nth(4), "'+1 more' still shown at 1280px"
+    ).to_contain_text("+1 more")
+
     # The phone sheet lists the actions under collapsed groups. Filtering
     # navigates, so this runs before the desktop checklist reloads the page.
     page.set_viewport_size({"width": 375, "height": 812})
@@ -133,6 +174,12 @@ def test_audit_log_flow(
         LONG_LEARNER_NAME
     )
     expect(card_target, "card Target row reads 'for'").to_contain_text("for")
+    two_card = main.get_by_role("listitem").filter(has_text=TWO_PERSON_LABEL)
+    two_card_chip = two_card.locator("a").filter(has_text=SHORT_LEARNER_NAME)
+    assert not two_card_chip.evaluate(NAME_TRUNCATED_JS), (
+        "short learner name truncated beside '+1 more' at 375px"
+    )
+    expect(two_card, "'+1 more' still shown at 375px").to_contain_text("+1 more")
     page.get_by_role("button", name="Filter", exact=True).click()
     sheet = page.get_by_role("dialog", name="Filter")
     expect(sheet, "Filter sheet not visible at 375px").to_be_visible()
@@ -149,9 +196,9 @@ def test_audit_log_flow(
     # Desktop toolbar checklist, from an unfiltered page.
     page.set_viewport_size({"width": 1280, "height": 900})
     page.goto(audit_log_url)
-    # Header row, the four seeded entries and the role assignment that gave
+    # Header row, the five seeded entries and the role assignment that gave
     # the educator access.
-    expect(main.get_by_role("row"), "unfiltered log row count").to_have_count(6)
+    expect(main.get_by_role("row"), "unfiltered log row count").to_have_count(7)
     main.get_by_text("Add filter", exact=True).click()
     main.locator("summary", has_text="What").click()
     checklist = main.locator("form").filter(
