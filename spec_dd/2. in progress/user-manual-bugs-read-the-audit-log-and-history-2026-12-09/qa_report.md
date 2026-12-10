@@ -80,10 +80,10 @@ Manifestations: Test 11 initials check (desktop).
 
 | Bug | Title | Status |
 |---|---|---|
-| B1 | Short learner name truncates beside '+1 more' in the Audit log Target cell | **UNRESOLVED** — Short learner name truncates beside '+1 more' in the Audit log Target cell (reason: needs a layout decision: widen the Target column, narrow What, or accept truncating short names; the spec only says long names truncate) |
-| B2 | Avatar initials show an HTML entity's '&' for a name starting with '<' | **UNRESOLVED** — Avatar initials show an HTML entity's '&' for a name starting with '<' (reason: pre-existing defect in the extracted django-panel-framework package; the fix goes through the paired package worktree and a release, not this branch's auto-fixer) |
+| B1 | Short learner name truncates beside '+1 more' in the Audit log Target cell | **FIXED** (commit: 23c0f3bd9) — Short learner name truncates beside '+1 more' in the Audit log Target cell — after the fix: ![](screenshots/fixed/page-2026-12-10T03-32-18-621Z.png) ![](screenshots/fixed/page-2026-12-10T03-32-31-624Z.png) |
+| B2 | Avatar initials show an HTML entity's '&' for a name starting with '<' | **FIXED** (commit: django-panel-framework 0d9d78e, pinned in a029892c7) — Avatar initials show an HTML entity's '&' for a name starting with '<' — after the fix: ![](screenshots/fixed/page-2026-12-10T03-39-31-746Z.png) |
 
-Both bugs were triaged to the red lane; no fixer was spawned.
+Both bugs were triaged to the red lane; `/sdd:qa_fix` fixed both after the user decided them.
 
 ## General notes
 
@@ -93,4 +93,4 @@ Both bugs were triaged to the red lane; no fixer was spawned.
 - Test 10: the CSV was read with Python's csv module, not opened in a spreadsheet app. The adversarial Target cell starts with the object label, so a spreadsheet treats it as text. Sorting by Target orders rows by `target_label` only.
 - Test 11: the Audit log shows the adversarial name as literal text with no `<b>` element, and the name was restored afterwards.
 
-status: ok · reason: 2 bugs — 0 fixed, 2 unresolved; report rendered, screenshots verified
+status: ok · reason: 2 bugs — 2 fixed, 0 unresolved; report rendered, screenshots verified
