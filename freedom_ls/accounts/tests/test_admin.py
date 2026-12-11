@@ -360,3 +360,25 @@ def test_user_add_view_marks_post_passwords_sensitive(mock_site_context) -> None
     UserAdmin(User, admin.site).add_view(request)
 
     assert request.sensitive_post_parameters == "__ALL__"
+
+
+@pytest.mark.django_db
+def test_user_add_page_creates_a_user_from_the_add_fieldsets(staff_client):
+    password = secrets.token_urlsafe(16)
+    add_url = reverse("admin:freedom_ls_accounts_user_add")
+
+    response = staff_client.post(
+        add_url,
+        {
+            "email": "new-admin-user@example.com",
+            "password1": password,
+            "password2": password,
+            "is_active": "on",
+            "legal_consents-TOTAL_FORMS": "0",
+            "legal_consents-INITIAL_FORMS": "0",
+        },
+    )
+
+    assert response.status_code == 302
+    user = User.objects.get(email="new-admin-user@example.com")
+    assert user.check_password(password)

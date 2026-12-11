@@ -24,6 +24,8 @@ from freedom_ls.site_aware_models.admin import (
 from .models import LegalConsent, SiteSignupPolicy, User
 from .resources import UserResource
 
+Fieldsets = Sequence[tuple[str | None, dict[str, Sequence[str]]]]
+
 # Admins for these models deny delete on their own pages so nobody can thin
 # out an audit trail row by row. Force deleting a user is the one path that
 # must take those rows with it (their FKs to User cascade), so it allows the
@@ -236,6 +238,13 @@ class UserAdmin(SiteAwareExportModelAdmin):
         extra_context: dict[str, object] | None = None,
     ) -> HttpResponse:
         return cast(HttpResponse, super().add_view(request, form_url, extra_context))
+
+    def get_fieldsets(self, request: HttpRequest, obj: User | None = None) -> Fieldsets:
+        # Unfold's ModelAdmin stopped switching to add_fieldsets in 0.112.0.
+        if obj is None:
+            return cast(Fieldsets, self.add_fieldsets)
+        fieldsets: Fieldsets = super().get_fieldsets(request, obj)
+        return fieldsets
 
     def get_form(self, request, obj=None, **kwargs):
         """Use special form during user creation"""
