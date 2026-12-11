@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from datetime import UTC, datetime, timedelta
 from typing import cast
 from uuid import uuid4
@@ -13,6 +14,7 @@ from pytest_django.fixtures import DjangoAssertNumQueries
 from pytest_mock import MockerFixture
 
 from django.contrib import admin
+from django.contrib.sites.models import Site
 from django.http import QueryDict
 from django.test import Client, RequestFactory
 from django.utils import timezone
@@ -76,6 +78,7 @@ from freedom_ls.learner_progress.factories import CourseProgressFactory
 from freedom_ls.learner_progress.force_delete import force_delete_users
 from freedom_ls.learner_progress.mark_moderation import moderate_mark
 from freedom_ls.learner_progress.tests.helpers import course_progress_record
+from freedom_ls.learner_progress.tests.quiz_fixtures import ScoredQuiz, SitQuiz
 from freedom_ls.organisations.factories import OrganisationFactory
 from freedom_ls.organisations.models import Organisation
 from freedom_ls.reports.tests.helpers import form_progress, quiz_form
@@ -906,7 +909,7 @@ def _course_progress_entry(learner: Learner, **overrides: object) -> AuditLogEnt
 @pytest.mark.django_db
 def test_an_extra_attempts_entry_names_its_learner_in_the_table_and_the_card(
     staff_client: Client,
-):
+) -> None:
     organisation = OrganisationFactory()
     learner = _give_extra_attempts_to(organisation, "Capped quiz")
     name = learner.user.display_name
@@ -928,7 +931,7 @@ def test_an_extra_attempts_entry_names_its_learner_in_the_table_and_the_card(
 @pytest.mark.django_db
 def test_an_entry_with_the_learner_as_its_second_subject_names_the_learner(
     staff_client: Client,
-):
+) -> None:
     organisation = OrganisationFactory()
     learner = LearnerFactory(organisation=organisation)
     _course_progress_entry(learner, target_label="Older quiz, extra attempts")
@@ -944,7 +947,7 @@ def test_an_entry_with_the_learner_as_its_second_subject_names_the_learner(
 @pytest.mark.django_db
 def test_a_person_target_shows_the_person_once_with_no_connector(
     staff_client: Client,
-):
+) -> None:
     organisation = OrganisationFactory()
     learner = LearnerFactory(
         organisation=organisation, user__first_name="Pat", user__last_name="Person"
@@ -965,7 +968,7 @@ def test_a_person_target_shows_the_person_once_with_no_connector(
 @pytest.mark.django_db
 def test_a_target_with_no_person_subject_renders_its_label_alone(
     staff_client: Client,
-):
+) -> None:
     organisation = OrganisationFactory()
     AuditLogEntryFactory(target=organisation, target_label="Ours")
 
@@ -976,7 +979,9 @@ def test_a_target_with_no_person_subject_renders_its_label_alone(
 
 
 @pytest.mark.django_db
-def test_the_audit_log_target_sort_orders_by_the_target_label(staff_client: Client):
+def test_the_audit_log_target_sort_orders_by_the_target_label(
+    staff_client: Client,
+) -> None:
     organisation = OrganisationFactory()
     learner = LearnerFactory(organisation=organisation)
     _course_progress_entry(learner, target_label="B quiz, extra attempts")
@@ -993,8 +998,8 @@ def test_the_audit_log_target_sort_orders_by_the_target_label(staff_client: Clie
 
 @pytest.mark.django_db
 def test_the_audit_log_names_learners_in_one_query_however_many_entries_there_are(
-    staff_client: Client, django_assert_max_num_queries
-):
+    staff_client: Client, django_assert_max_num_queries: DjangoAssertNumQueries
+) -> None:
     """Naming the people entries are about takes two queries: the `Learner`
     keys lookup (with `select_related("user")`) and the visibility query behind
     the learner links. Entries for several learners share both. A page whose
@@ -1014,8 +1019,8 @@ def test_the_audit_log_names_learners_in_one_query_however_many_entries_there_ar
 
 @pytest.mark.django_db
 def test_the_learner_history_runs_no_query_for_the_people_entries_name(
-    staff_client: Client, django_assert_max_num_queries
-):
+    staff_client: Client, django_assert_max_num_queries: DjangoAssertNumQueries
+) -> None:
     """The History tab does not resolve person subjects, so an entry that names
     a learner costs the same queries as one that does not."""
     organisation = OrganisationFactory()
@@ -1051,8 +1056,8 @@ def _application_entry(
 
 @pytest.mark.django_db
 def test_an_application_entry_names_an_applicant_who_is_a_learner_with_a_link(
-    mock_site_context, logged_in_client
-):
+    mock_site_context: Site, logged_in_client: Callable[[User], Client]
+) -> None:
     organisation = OrganisationFactory()
     learner = LearnerFactory(organisation=organisation)
     _application_entry(organisation, learner.user)
@@ -1074,7 +1079,7 @@ def test_an_application_entry_names_an_applicant_who_is_a_learner_with_a_link(
 @pytest.mark.django_db
 def test_an_application_entry_names_an_applicant_with_no_learner_row_unlinked(
     staff_client: Client,
-):
+) -> None:
     organisation = OrganisationFactory()
     applicant = UserFactory(first_name="Una", last_name="Linked")
     _application_entry(organisation, applicant)
@@ -1089,7 +1094,7 @@ def test_an_application_entry_names_an_applicant_with_no_learner_row_unlinked(
 @pytest.mark.django_db
 def test_an_application_entry_for_a_deleted_applicant_reads_a_deleted_person(
     staff_client: Client,
-):
+) -> None:
     organisation = OrganisationFactory()
     applicant = UserFactory()
     _application_entry(organisation, applicant)
@@ -1107,8 +1112,8 @@ def test_an_application_entry_for_a_deleted_applicant_reads_a_deleted_person(
 
 @pytest.mark.django_db
 def test_the_audit_log_names_applicants_in_one_query_however_many_entries_there_are(
-    staff_client: Client, django_assert_max_num_queries
-):
+    staff_client: Client, django_assert_max_num_queries: DjangoAssertNumQueries
+) -> None:
     """Naming applicants takes one `User` keys lookup for the whole page, shared
     by every entry, beside the `Learner` keys lookup and the visibility query
     behind the learner links. One request before the measured block warms the per-process
@@ -1132,8 +1137,8 @@ def _person_link(cell: lxml.html.HtmlElement) -> lxml.html.HtmlElement | None:
 
 @pytest.mark.django_db
 def test_an_organisation_admin_gets_the_chip_linked_to_the_learner_page(
-    mock_site_context, logged_in_client
-):
+    mock_site_context: Site, logged_in_client: Callable[[User], Client]
+) -> None:
     organisation = OrganisationFactory()
     learner = _give_extra_attempts_to(organisation, "Capped quiz")
     viewer = organisation_admin_viewer(organisation)
@@ -1150,8 +1155,8 @@ def test_an_organisation_admin_gets_the_chip_linked_to_the_learner_page(
 
 @pytest.mark.django_db
 def test_a_viewer_who_cannot_see_the_learner_gets_the_name_without_a_link(
-    mock_site_context, mocker: MockerFixture
-):
+    mock_site_context: Site, mocker: MockerFixture
+) -> None:
     organisation = OrganisationFactory()
     learner = _give_extra_attempts_to(organisation, "Capped quiz")
     viewer = audit_viewer_without_learner_reach(organisation, mocker)
@@ -1171,7 +1176,7 @@ def test_a_viewer_who_cannot_see_the_learner_gets_the_name_without_a_link(
 
 
 @pytest.mark.django_db
-def test_a_deleted_learner_is_never_linked(staff_client: Client):
+def test_a_deleted_learner_is_never_linked(staff_client: Client) -> None:
     organisation = OrganisationFactory()
     learner = LearnerFactory(organisation=organisation)
     AuditLogEntryFactory(
@@ -1231,7 +1236,7 @@ def _assert_names_learner(
 
 
 @pytest.mark.django_db
-def test_a_revoke_of_extra_attempts_names_its_learner(staff_client: Client):
+def test_a_revoke_of_extra_attempts_names_its_learner(staff_client: Client) -> None:
     organisation = OrganisationFactory()
     learner = _give_extra_attempts_to(organisation, "Revoked quiz")
     record = learner.course_progress_records.get()
@@ -1256,8 +1261,10 @@ def test_a_revoke_of_extra_attempts_names_its_learner(staff_client: Client):
 
 @pytest.mark.django_db
 def test_a_mark_moderation_names_its_learner(
-    staff_client: Client, course_with_scored_quiz, sit_quiz
-):
+    staff_client: Client,
+    course_with_scored_quiz: Callable[..., ScoredQuiz],
+    sit_quiz: SitQuiz,
+) -> None:
     course, form, question, right, _wrong = course_with_scored_quiz(pass_percentage=60)
     record = course_progress_record(course, UserFactory())
     learner = record.learner
@@ -1280,8 +1287,10 @@ def test_a_mark_moderation_names_its_learner(
 
 @pytest.mark.django_db
 def test_a_question_view_from_attempt_review_names_its_learner(
-    staff_client: Client, course_with_scored_quiz, sit_quiz
-):
+    staff_client: Client,
+    course_with_scored_quiz: Callable[..., ScoredQuiz],
+    sit_quiz: SitQuiz,
+) -> None:
     course, form, question, right, _wrong = course_with_scored_quiz()
     record = course_progress_record(course, UserFactory())
     learner = record.learner
@@ -1307,8 +1316,8 @@ def test_a_question_view_from_attempt_review_names_its_learner(
 @pytest.mark.django_db
 @messages_section
 def test_opening_a_conversation_names_its_learner_in_the_audit_log(
-    msg_client_for, staff_client: Client
-):
+    msg_client_for: Callable[[User], Client], staff_client: Client
+) -> None:
     organisation, _educator, learner, conversation = _oversight_scene()
     _open_conversation(
         msg_client_for(_msg_educator(organisation)), learner, conversation.pk
@@ -1323,7 +1332,7 @@ def test_opening_a_conversation_names_its_learner_in_the_audit_log(
 @pytest.mark.django_db
 def test_two_learner_subjects_show_one_chip_and_a_count_of_the_rest(
     staff_client: Client,
-):
+) -> None:
     organisation = OrganisationFactory()
     first, second = (
         LearnerFactory(
@@ -1350,7 +1359,7 @@ def test_two_learner_subjects_show_one_chip_and_a_count_of_the_rest(
 @pytest.mark.django_db
 def test_a_deleted_learner_subject_reads_as_a_deleted_learner_with_no_link(
     staff_client: Client,
-):
+) -> None:
     organisation = OrganisationFactory()
     learner = LearnerFactory(organisation=organisation)
     key = subject_key(learner)
@@ -1374,7 +1383,7 @@ def test_a_deleted_learner_subject_reads_as_a_deleted_learner_with_no_link(
 @pytest.mark.django_db
 def test_a_bulk_runs_row_detail_lists_every_person_subject_of_each_entry(
     staff_client: Client,
-):
+) -> None:
     organisation = OrganisationFactory()
     first, second = (
         LearnerFactory(

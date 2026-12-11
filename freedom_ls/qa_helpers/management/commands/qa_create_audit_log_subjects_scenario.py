@@ -448,9 +448,10 @@ def _seed(site: Site, organisation: Organisation, admin_user: User) -> Learner:
         bulk_action="registration.added",
     )
 
-    # 11. The auditor: view_learner on a cohort Ada is not in. No role in the
-    # site's role config grants the Audit log at organisation level without
-    # view_learner, so that grant is not made here.
+    # 11. The auditor: view_learner on a cohort Ada is not in, so Ada shows as
+    # an unlinked chip. The demodev role config's audit_reader would grant the
+    # Audit log without view_learner, but other sites' role configs lack it,
+    # so it is not assigned here.
     auditor = create_user(AUDITOR, site)
     auditor_cohort = cast(
         Cohort,

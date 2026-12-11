@@ -24,6 +24,7 @@ Checklist for taking this spec from idea to merged PR. Commands tick their own i
 - [x] (user) Decide what to do about QA bug: short learner name truncates beside '+1 more' in the Audit log Target cell at 1280px and 375px (widen Target, narrow What, or accept it) (TDD: failing test first, then fix)
 - [x] (user) Decide what to do about QA bug: avatar initials show '&' for a name starting with '<' (pre-existing, in django-panel-framework's initials filter; fix in the paired package worktree) (TDD: failing test first, then fix)
 - [x] (cmd) Code review of PR 321: a person subject key whose pk does not parse (e.g. `learner:None`) no longer 500s the Audit log, History tab and CSV export; it reads as a deleted person
+- [x] (cmd) Fix the code-review nits on PR 321: export site_id instead of a lazy Site load, correct the auditor seed comment, type hints on the new tests
 
 ## 4. Documentation and pull request
 

@@ -253,8 +253,8 @@ def test_acting_user_refuses_an_anonymous_request() -> None:
 
 @pytest.mark.django_db
 def test_subject_keys_for_returns_the_keys_of_the_given_models_in_stored_order(
-    mock_site_context,
-):
+    mock_site_context: Site,
+) -> None:
     organisation = OrganisationFactory()
     first, second = UserFactory(), UserFactory()
     subjects = [
@@ -271,8 +271,8 @@ def test_subject_keys_for_returns_the_keys_of_the_given_models_in_stored_order(
 
 @pytest.mark.django_db
 def test_subject_keys_for_skips_the_first_key_even_when_it_names_a_given_model(
-    mock_site_context,
-):
+    mock_site_context: Site,
+) -> None:
     user, other = UserFactory(), UserFactory()
 
     found = subject_keys_for([subject_key(user), subject_key(other)], [User])
@@ -281,7 +281,9 @@ def test_subject_keys_for_skips_the_first_key_even_when_it_names_a_given_model(
 
 
 @pytest.mark.django_db
-def test_subject_keys_for_ignores_keys_for_other_models(mock_site_context):
+def test_subject_keys_for_ignores_keys_for_other_models(
+    mock_site_context: Site,
+) -> None:
     organisation = OrganisationFactory()
     user = UserFactory()
 
@@ -292,8 +294,8 @@ def test_subject_keys_for_ignores_keys_for_other_models(mock_site_context):
 
 @pytest.mark.django_db
 def test_subject_keys_for_an_entry_with_only_its_target_key_is_empty(
-    mock_site_context,
-):
+    mock_site_context: Site,
+) -> None:
     organisation = OrganisationFactory()
 
     found = subject_keys_for([subject_key(organisation)], [User, Organisation])

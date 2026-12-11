@@ -304,7 +304,7 @@ class TargetedAuditLogEntryTable(AuditLogEntryTable):
         _mark_person_targets(entries)
         # The CSV streams after the request's site is cleared, so the
         # managers no longer filter by site; every row shares one site.
-        attach_person_subjects(entries, site=entries[0].site)
+        attach_person_subjects(entries, site_id=entries[0].site_id)
 
     @staticmethod
     def get_columns() -> list[Column]:

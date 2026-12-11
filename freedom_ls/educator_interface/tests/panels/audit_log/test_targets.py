@@ -5,6 +5,9 @@ from __future__ import annotations
 from typing import cast
 
 import pytest
+from pytest_django.fixtures import DjangoAssertNumQueries
+
+from django.contrib.sites.models import Site
 
 from freedom_ls.accounts.factories import UserFactory
 from freedom_ls.accounts.models import User
@@ -36,7 +39,7 @@ pytestmark = pytest.mark.usefixtures("_site_context")
 
 
 @pytest.mark.django_db
-def test_a_learner_subject_is_named_by_the_learners_display_name():
+def test_a_learner_subject_is_named_by_the_learners_display_name() -> None:
     organisation = OrganisationFactory()
     learner = LearnerFactory(
         organisation=organisation, user__first_name="Ada", user__last_name="Able"
@@ -55,7 +58,7 @@ def test_a_learner_subject_is_named_by_the_learners_display_name():
 
 
 @pytest.mark.django_db
-def test_a_person_target_has_no_person_subjects():
+def test_a_person_target_has_no_person_subjects() -> None:
     organisation = OrganisationFactory()
     learner = LearnerFactory(organisation=organisation)
     entry = _entry(
@@ -72,8 +75,8 @@ def test_a_person_target_has_no_person_subjects():
 
 @pytest.mark.django_db
 def test_an_entry_with_only_its_target_key_has_no_person_subjects(
-    django_assert_num_queries,
-):
+    django_assert_num_queries: DjangoAssertNumQueries,
+) -> None:
     organisation = OrganisationFactory()
     entry = _entry(target=organisation)
     entry.target_is_person = False
@@ -85,7 +88,9 @@ def test_an_entry_with_only_its_target_key_has_no_person_subjects(
 
 
 @pytest.mark.django_db
-def test_target_parts_of_a_non_person_target_carries_the_people_and_counts_the_rest():
+def test_target_parts_of_a_non_person_target_carries_the_people_and_counts_the_rest() -> (
+    None
+):
     organisation = OrganisationFactory()
     entry = _entry(target=organisation, target_label="Quiz")
     entry.target_is_person = False
@@ -105,7 +110,7 @@ def test_target_parts_of_a_non_person_target_carries_the_people_and_counts_the_r
 
 
 @pytest.mark.django_db
-def test_target_parts_of_a_person_target_names_no_one_besides_it():
+def test_target_parts_of_a_person_target_names_no_one_besides_it() -> None:
     organisation = OrganisationFactory()
     entry = _entry(target=organisation, target_label="Ada Able")
     entry.target_is_person = True
@@ -117,7 +122,7 @@ def test_target_parts_of_a_person_target_names_no_one_besides_it():
 
 
 @pytest.mark.django_db
-def test_a_learner_subject_with_no_row_is_a_deleted_learner_with_no_user():
+def test_a_learner_subject_with_no_row_is_a_deleted_learner_with_no_user() -> None:
     organisation = OrganisationFactory()
     learner = LearnerFactory(organisation=organisation)
     entry = _entry(
@@ -135,7 +140,7 @@ def test_a_learner_subject_with_no_row_is_a_deleted_learner_with_no_user():
 
 
 @pytest.mark.django_db
-def test_a_learner_subject_key_with_a_malformed_pk_is_a_deleted_learner():
+def test_a_learner_subject_key_with_a_malformed_pk_is_a_deleted_learner() -> None:
     organisation = OrganisationFactory()
     entry = _entry(
         target=organisation,
@@ -151,7 +156,7 @@ def test_a_learner_subject_key_with_a_malformed_pk_is_a_deleted_learner():
 
 
 @pytest.mark.django_db
-def test_a_user_subject_key_with_a_malformed_pk_is_a_deleted_person():
+def test_a_user_subject_key_with_a_malformed_pk_is_a_deleted_person() -> None:
     organisation = OrganisationFactory()
     entry = _entry(
         target=organisation,
@@ -167,7 +172,7 @@ def test_a_user_subject_key_with_a_malformed_pk_is_a_deleted_person():
 
 
 @pytest.mark.django_db
-def test_a_malformed_subject_key_leaves_the_real_subjects_beside_it_in_order():
+def test_a_malformed_subject_key_leaves_the_real_subjects_beside_it_in_order() -> None:
     organisation = OrganisationFactory()
     learner = LearnerFactory(
         organisation=organisation,
@@ -192,7 +197,7 @@ def test_a_malformed_subject_key_leaves_the_real_subjects_beside_it_in_order():
 
 
 @pytest.mark.django_db
-def test_a_user_subject_is_named_by_the_users_display_name():
+def test_a_user_subject_is_named_by_the_users_display_name() -> None:
     organisation = OrganisationFactory()
     user = UserFactory(first_name="Ada", last_name="Able")
     entry = _entry(
@@ -207,7 +212,7 @@ def test_a_user_subject_is_named_by_the_users_display_name():
 
 
 @pytest.mark.django_db
-def test_a_user_subject_with_no_row_is_a_deleted_person_with_no_user():
+def test_a_user_subject_with_no_row_is_a_deleted_person_with_no_user() -> None:
     organisation = OrganisationFactory()
     user = UserFactory()
     entry = _entry(
@@ -225,7 +230,7 @@ def test_a_user_subject_with_no_row_is_a_deleted_person_with_no_user():
 
 
 @pytest.mark.django_db
-def test_learner_and_user_subjects_keep_the_order_they_were_stored_in():
+def test_learner_and_user_subjects_keep_the_order_they_were_stored_in() -> None:
     organisation = OrganisationFactory()
     learner = LearnerFactory(organisation=organisation)
     user = UserFactory()
@@ -244,7 +249,7 @@ def test_learner_and_user_subjects_keep_the_order_they_were_stored_in():
 
 
 @pytest.mark.django_db
-def test_the_deleted_words_are_kept_per_person_model():
+def test_the_deleted_words_are_kept_per_person_model() -> None:
     assert {
         Learner: "a deleted learner",
         User: "a deleted person",
@@ -253,8 +258,8 @@ def test_the_deleted_words_are_kept_per_person_model():
 
 @pytest.mark.django_db
 def test_an_entry_with_no_organisation_never_links_its_person_subject(
-    mock_site_context,
-):
+    mock_site_context: Site,
+) -> None:
     organisation = OrganisationFactory()
     learner = LearnerFactory(organisation=organisation)
     viewer = UserFactory(superuser=True)

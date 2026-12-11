@@ -10,6 +10,7 @@ from typing import cast
 from uuid import uuid4
 
 import pytest
+from pytest_django.fixtures import DjangoAssertNumQueries
 
 from django.contrib.sites.models import Site
 from django.test import Client
@@ -344,7 +345,7 @@ def _export_targets(client: Client, organisation: Organisation) -> list[str]:
 @pytest.mark.django_db
 def test_the_export_target_reads_as_the_cells_label_and_the_learners_name(
     staff_client: Client,
-):
+) -> None:
     organisation = OrganisationFactory()
     learner = LearnerFactory(
         organisation=organisation, user__first_name="Ada", user__last_name="Able"
@@ -365,7 +366,9 @@ def test_the_export_target_reads_as_the_cells_label_and_the_learners_name(
 
 
 @pytest.mark.django_db
-def test_the_export_target_joins_several_names_with_semicolons(staff_client: Client):
+def test_the_export_target_joins_several_names_with_semicolons(
+    staff_client: Client,
+) -> None:
     organisation = OrganisationFactory()
     first = LearnerFactory(
         organisation=organisation, user__first_name="Ada", user__last_name="Able"
@@ -383,7 +386,7 @@ def test_the_export_target_joins_several_names_with_semicolons(staff_client: Cli
 @pytest.mark.django_db
 def test_the_export_target_names_a_deleted_learner_and_a_deleted_applicant(
     staff_client: Client,
-):
+) -> None:
     organisation = OrganisationFactory()
     gone_learner = LearnerFactory(organisation=organisation)
     gone_user = UserFactory()
@@ -401,7 +404,7 @@ def test_the_export_target_names_a_deleted_learner_and_a_deleted_applicant(
 @pytest.mark.django_db
 def test_the_export_target_neutralises_a_formula_in_the_label_and_keeps_the_name(
     staff_client: Client,
-):
+) -> None:
     organisation = OrganisationFactory()
     learner = LearnerFactory(
         organisation=organisation,
@@ -418,7 +421,7 @@ def test_the_export_target_neutralises_a_formula_in_the_label_and_keeps_the_name
 @pytest.mark.django_db
 def test_the_export_target_never_names_a_learner_of_another_site(
     staff_client: Client,
-):
+) -> None:
     organisation = OrganisationFactory()
     with site_context(SiteFactory()):
         outsider = LearnerFactory(user__first_name="Out", user__last_name="Sider")
@@ -439,8 +442,8 @@ def _export_with_entries(client: Client, organisation: Organisation, count: int)
 
 @pytest.mark.django_db
 def test_the_export_target_costs_the_same_queries_for_3_entries_as_for_30(
-    staff_client: Client, django_assert_max_num_queries
-):
+    staff_client: Client, django_assert_max_num_queries: DjangoAssertNumQueries
+) -> None:
     """One chunk of rows resolves its people with one `Learner` lookup
     (selecting the user) and one `User` lookup, whatever the row count. A
     request before the measured block warms the per-process caches."""
@@ -456,8 +459,8 @@ def test_the_export_target_costs_the_same_queries_for_3_entries_as_for_30(
 
 @pytest.mark.django_db
 def test_the_learner_history_export_target_is_the_stored_label(
-    staff_client: Client, django_assert_max_num_queries
-):
+    staff_client: Client, django_assert_max_num_queries: DjangoAssertNumQueries
+) -> None:
     """The learner History table does not name people, so its export holds
     the stored target label even for an entry with a learner subject."""
     organisation = OrganisationFactory()

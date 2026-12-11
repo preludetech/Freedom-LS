@@ -10,6 +10,7 @@ from typing import cast
 import lxml.html
 import pytest
 from panel_framework.tables import DataTable
+from pytest_django.fixtures import DjangoAssertNumQueries
 
 from django.contrib.auth.models import AbstractBaseUser
 from django.contrib.sites.models import Site
@@ -857,7 +858,7 @@ def test_a_cohort_admin_exports_the_history_of_a_cohort_they_administer(
 
 @pytest.mark.django_db
 def test_the_cohort_history_names_the_learner_an_entry_is_about(
-    staff_client: Client, django_assert_max_num_queries
+    staff_client: Client, django_assert_max_num_queries: DjangoAssertNumQueries
 ) -> None:
     """Naming the learner an entry is about costs the `Learner` keys lookup
     (with `select_related("user")`) and the visibility query behind the learner

@@ -6,7 +6,6 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
-from django.contrib.sites.models import Site
 from django.core.exceptions import ValidationError
 from django.db.models import Model
 
@@ -55,12 +54,12 @@ def _user_subject(users: dict[str, User], pk: str | None) -> PersonSubject:
 
 
 def attach_person_subjects(
-    entries: Sequence[AuditLogEntry], *, site: Site | None = None
+    entries: Sequence[AuditLogEntry], *, site_id: int | None = None
 ) -> None:
     """Set `person_subjects` on every entry, in subject order; empty for a person target.
 
     Reads `target_is_person`, so the caller marks person targets first.
-    One query per person model for the whole batch. `site` is given only
+    One query per person model for the whole batch. `site_id` is given only
     where the managers have no request site to filter by: the streamed CSV.
     """
     # A pk that does not parse names no row, so it reads as a deleted person
@@ -74,7 +73,7 @@ def attach_person_subjects(
         ]
         for entry in entries
     }
-    scope = {} if site is None else {"site": site}
+    scope = {} if site_id is None else {"site_id": site_id}
     learner_pks = {
         pk
         for found in keys.values()
