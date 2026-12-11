@@ -626,17 +626,21 @@ document.addEventListener("alpine:init", () => {
             window.removeEventListener("pageshow", this._onPageShow);
         },
 
-        // Changing an input's type resets its caret, so the selection is put
-        // back once Alpine has applied the new type.
+        // Changing an input's type resets its caret, so the type is set
+        // directly and the selection put back in the same task: a deferred
+        // restore would pull the caret back after keystrokes typed in between.
         toggle() {
             const input = this.$refs.input;
             const { selectionStart, selectionEnd, selectionDirection } = input;
             this.visible = !this.visible;
             this.toggled = true;
-            this.$nextTick(() => {
-                if (selectionStart === null || selectionEnd === null) return;
-                input.setSelectionRange(selectionStart, selectionEnd, selectionDirection ?? undefined);
-            });
+            input.type = this.visible ? "text" : "password";
+            if (selectionStart === null || selectionEnd === null) return;
+            // The browser rebuilds the field's inner editor at the next layout
+            // and drops the selection then, so layout is forced before the
+            // selection is put back.
+            input.getBoundingClientRect();
+            input.setSelectionRange(selectionStart, selectionEnd, selectionDirection ?? undefined);
         },
 
         // Sets the type straight away as well as through the binding: Alpine

@@ -85,10 +85,14 @@ def test_the_login_form_shows_and_hides_the_typed_password(
     password.fill("abcdef")  # pragma: allowlist secret
     password.evaluate("input => input.setSelectionRange(3, 3)")
     page.get_by_role("button", name="Show password").click()
+    # Typing straight after the click, then again after a pause: a deferred
+    # caret restore would fire between the two and pull the caret back.
+    page.keyboard.type("XY")
+    page.wait_for_timeout(300)
+    page.keyboard.type("Z")
+    expect(password).to_have_value("abcXYZdef")
     expect(password).to_have_attribute("type", "text")
     expect(password).to_be_focused()
-    page.keyboard.type("XY")
-    expect(password).to_have_value("abcXYdef")
     page.get_by_role("button", name="Hide password").click()
     expect(password).to_have_attribute("type", "password")
     password.fill("typed-secret")  # pragma: allowlist secret
