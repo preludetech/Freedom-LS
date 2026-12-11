@@ -30,6 +30,7 @@ NOUNS = frozenset(
         "audit_log",
         "application",
         "extra_attempts",
+        "organisation",
     }
 )
 
@@ -60,6 +61,7 @@ VERBS = frozenset(
         "rejected",
         "moderated",
         "given",
+        "changed",
     }
 )
 
@@ -83,6 +85,7 @@ NOUN_GROUPS = {
     "role": "Staff and roles",
     "staff_member": "Staff and roles",
     "application": "Applications",
+    "organisation": "Organisation settings",
 }
 
 

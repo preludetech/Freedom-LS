@@ -32,6 +32,9 @@ from freedom_ls.educator_interface.panels.learner.learner_course import (
 from freedom_ls.educator_interface.panels.learner.quiz_attempt import (
     QuizAttemptConfig,
 )
+from freedom_ls.educator_interface.panels.organisation_settings.config import (
+    OrganisationSettingsConfig,
+)
 from freedom_ls.educator_interface.panels.staff.config import StaffConfig
 from freedom_ls.educator_interface.scoping import (
     EDUCATOR_SCOPE,
@@ -61,7 +64,10 @@ interface_config = [
             CourseConfig,
         ],
     ),
-    NavGroup("Administration", [StaffConfig, AuditLogConfig]),
+    NavGroup(
+        "Administration",
+        [StaffConfig, AuditLogConfig, OrganisationSettingsConfig],
+    ),
 ]
 
 

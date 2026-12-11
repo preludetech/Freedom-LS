@@ -233,7 +233,7 @@ fails a code that steps outside this section.
 
 The noun is a glossary noun in snake_case: `learner`, `cohort`, `cohort_membership`, `registration`
 (a `LearnerCourseRegistration`), `cohort_registration`, `role`, `staff_member` (a `StaffMember`),
-`user`, `course`, `bulk_action`, `import`, `conversation`, `api_key` (an `ApiKey`), `deadline` (a deadline extension), `audit_log` (the log the `AuditLogEntry` rows make up), `application` (a `CourseApplication`), `question` (question detail of one or more quizzes, read rather than changed), `mark` (a question's mark in one sitting), `extra_attempts` (extra attempts at one placement in one run). The verb comes from this list and nowhere else:
+`user`, `course`, `bulk_action`, `import`, `conversation`, `api_key` (an `ApiKey`), `deadline` (a deadline extension), `audit_log` (the log the `AuditLogEntry` rows make up), `application` (a `CourseApplication`), `question` (question detail of one or more quizzes, read rather than changed), `mark` (a question's mark in one sitting), `extra_attempts` (extra attempts at one placement in one run), `organisation` (an `Organisation`). The verb comes from this list and nowhere else:
 
 | Verb | Means | Not |
 | --- | --- | --- |
@@ -253,6 +253,7 @@ The noun is a glossary noun in snake_case: `learner`, `cohort`, `cohort_membersh
 | `restarted` | A learner's run was closed and a new run started for them by staff: `registration.restarted`. | `reset`, `retaken`, `reregistered` |
 | `moderated` | A mark moderator changed one question's mark in a sitting by writing a `MarkModeration`: `mark.moderated`, labelled "Quiz mark moderated". | `graded`, `overridden`, `adjusted`, `regraded` |
 | `exported` | A copy of records left the system as a file: `audit_log.exported`. | `downloaded` |
+| `changed` | A field or setting of an existing object took a new value: `organisation.changed`. Not names, which stay `renamed`. | `updated`, `edited`, `modified` |
 | `moved`, `renamed`, `resent`, `completed`, `committed`, `signed_up` | As read. `user.signed_up` is an account being created at signup — never `user.registered`, since registration means course access. A verb may carry the thing it acted on when the noun alone would mislead: `learner.setup_email_resent`. | |
 
 The audit log groups codes by the noun's family in the "What" filter. `course.paused`,

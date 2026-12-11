@@ -322,6 +322,24 @@ class TestCrossOrganisationIsolation:
 
         assert response.status_code == 404
 
+    def test_organisation_settings_page_and_save_404_through_another_organisations_slug(
+        self, isolation
+    ):
+        settings_url = _interface_url(
+            isolation.organisation_b.slug, "organisation-settings"
+        )
+
+        page = isolation.client.get(settings_url)
+        save = isolation.client.post(
+            f"{settings_url}/__actions/edit_about",
+            {"bio": "Taken over"},
+            HTTP_HX_REQUEST="true",
+        )
+
+        isolation.organisation_b.refresh_from_db()
+        assert (page.status_code, save.status_code) == (404, 404)
+        assert isolation.organisation_b.bio != "Taken over"
+
     @pytest.mark.parametrize(
         "action", ["deactivate", "reactivate", "resend_setup_email"]
     )

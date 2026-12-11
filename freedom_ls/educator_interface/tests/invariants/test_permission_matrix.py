@@ -76,6 +76,7 @@ from freedom_ls.learner_management.models import (
     StaffMember,
 )
 from freedom_ls.learner_management.queries import (
+    CHANGE_ORGANISATION_SETTINGS,
     cohorts_visible_to,
     learners_visible_to,
 )
@@ -184,6 +185,16 @@ ASSIGN_MARK_MODERATOR = "freedom_ls_role_based_permissions.assign_mark_moderator
 # capability -> role -> the (scope kind, relation) pairs where can() is True.
 MATRIX: dict[str, dict[str, set[tuple[str, str]]]] = {
     VIEW_ORGANISATION: {
+        "site_admin": {("organisation", OWN), ("organisation", OTHER_ORGANISATION)},
+        "organisation_admin": {("organisation", OWN)},
+        "organisation_staff_viewer": set(),
+        "organisation_staff_roles_viewer": set(),
+        "question_bank_viewer": set(),
+        "mark_moderator": set(),
+        "cohort_admin": set(),
+        "cohort_viewer": set(),
+    },
+    CHANGE_ORGANISATION_SETTINGS: {
         "site_admin": {("organisation", OWN), ("organisation", OTHER_ORGANISATION)},
         "organisation_admin": {("organisation", OWN)},
         "organisation_staff_viewer": set(),
@@ -616,6 +627,7 @@ MATRIX: dict[str, dict[str, set[tuple[str, str]]]] = {
 #: Which scope kinds each capability is asked of.
 CAPABILITY_SCOPE_KINDS: dict[str, tuple[str, ...]] = {
     VIEW_ORGANISATION: ("organisation",),
+    CHANGE_ORGANISATION_SETTINGS: ("organisation",),
     VIEW_COHORT: ("cohort",),
     VIEW_LEARNER: ("learner",),
     VIEW_CONVERSATION: ("learner",),

@@ -6,6 +6,7 @@ import pytest
 
 from django.contrib.sites.models import Site
 from django.http import QueryDict
+from django.utils.datastructures import MultiValueDict
 
 from freedom_ls.audit_log.models import REASON_LENGTH as AUDIT_REASON_LENGTH
 from freedom_ls.content_engine.factories import CourseFactory
@@ -21,6 +22,7 @@ from freedom_ls.educator_interface.forms import (
     ExtraAttemptsReasonForm,
     LearnerNameForm,
     LearnerPickerForm,
+    LineBreakNormalisingTextarea,
     SingleLearnerPickerForm,
     choice_error,
 )
@@ -407,3 +409,17 @@ def test_name_forms_render_no_native_required_attribute(form_class):
     html = str(form_class())
 
     assert "required" not in html
+
+
+def test_line_break_normalising_textarea_rewrites_windows_and_old_mac_breaks() -> None:
+    widget = LineBreakNormalisingTextarea()
+
+    value = widget.value_from_datadict({"bio": "a\r\nb\rc\nd"}, MultiValueDict(), "bio")
+
+    assert value == "a\nb\nc\nd"
+
+
+def test_line_break_normalising_textarea_returns_none_for_a_missing_value() -> None:
+    widget = LineBreakNormalisingTextarea()
+
+    assert widget.value_from_datadict({}, MultiValueDict(), "bio") is None

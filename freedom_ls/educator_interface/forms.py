@@ -35,6 +35,39 @@ def choice_error(label: str) -> dict[str, str]:
     return {"invalid_choice": message, "invalid_pk_value": message}
 
 
+class LineBreakNormalisingTextarea(forms.Textarea):
+    """A textarea whose submitted value uses ``\\n`` for every line break.
+
+    Browsers submit each break as ``\\r\\n``, which would count as two characters
+    against a field's ``max_length`` while the browser counts one.
+    """
+
+    def value_from_datadict(
+        self,
+        data: Mapping[str, object],
+        files: MultiValueDict[str, UploadedFile],
+        name: str,
+    ) -> str | None:
+        value = super().value_from_datadict(data, files, name)
+        if not isinstance(value, str):
+            return None
+        return value.replace("\r\n", "\n").replace("\r", "\n")
+
+
+class OrganisationAboutForm(forms.ModelForm):
+    """The organisation's bio. The name is never a field here: it is the
+    organisation's identity and is changed only in the admin."""
+
+    use_required_attribute = False
+
+    class Meta:
+        model = Organisation
+        fields = ["bio"]
+        widgets = {
+            "bio": LineBreakNormalisingTextarea(attrs={"rows": 4, "maxlength": 500})
+        }
+
+
 class CourseChoiceField(forms.ModelChoiceField):
     """A course picker whose options read as `organisation` sees each course:
     a course another organisation owns names its owner."""
