@@ -2998,10 +2998,28 @@ def test_details_post_succeeds_when_the_client_ip_header_is_missing(
     gated_course, settings
 ):
     settings.TRUSTED_PROXY_IP_HEADER = "X-Real-IP"
+    settings.ALLAUTH_TRUSTED_CLIENT_IP_HEADER = "X-Real-IP"
+    settings.ACCOUNT_RATE_LIMITS = DETAILS_RATE_LIMITS
+    cache.clear()
 
     response = Client().post(_details_url(gated_course), _details_data())
 
     assert response["Location"] == _apply_url(gated_course)
+
+
+@pytest.mark.django_db
+def test_details_step_without_a_client_ip_still_limits_each_address(
+    gated_course, settings
+):
+    settings.TRUSTED_PROXY_IP_HEADER = "X-Real-IP"
+    settings.ALLAUTH_TRUSTED_CLIENT_IP_HEADER = "X-Real-IP"
+    settings.ACCOUNT_RATE_LIMITS = {"application_details": "5/m/ip,1/h/key"}
+    cache.clear()
+    Client().post(_details_url(gated_course), _details_data())
+
+    response = Client().post(_details_url(gated_course), _details_data())
+
+    assert response.status_code == 429
 
 
 @pytest.mark.django_db

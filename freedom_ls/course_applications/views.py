@@ -7,8 +7,10 @@ from typing import Literal, cast
 from urllib.parse import urlencode
 from uuid import UUID
 
+from allauth.account import app_settings as allauth_account_settings
 from allauth.account.adapter import get_adapter
 from allauth.core import ratelimit
+from allauth.core.internal import ratelimit as allauth_ratelimit
 
 from django.contrib import messages
 from django.contrib.sites.models import Site
@@ -29,6 +31,7 @@ from freedom_ls.accounts.utils import (
     redirect_to_acquisition_auth,
     redirect_to_auth,
 )
+from freedom_ls.base.exceptions import ClientIPUnavailable
 from freedom_ls.content_engine.models import Course
 from freedom_ls.course_access import get_course_access_backend
 from freedom_ls.course_access.analytics_events import record_application_submitted
@@ -631,11 +634,15 @@ class _AddressLimit:
     bucket is shared by everyone who posts the address, so a POST that would
     not spend it is never refused. A honeypot trip always spends it, changed
     address or not: a bot pays for every attempt.
+
+    With no client IP the per-IP rates cannot apply, so only the per-address
+    ones do, and the visitor can still apply.
     """
 
     request: HttpRequest
     key: str
     would_spend: bool
+    has_client_ip: bool
 
     @classmethod
     def for_post(
@@ -649,29 +656,57 @@ class _AddressLimit:
             request,
             email_rate_limit_key(site, posted_email),
             normalise_email(posted_email) != previous_email,
+            _has_client_ip(request),
         )
 
     def refuse_if_exhausted(self) -> HttpResponse | None:
         if not self.would_spend:
             return None
-        allowed: bool = ratelimit.consume(
-            self.request,
-            action=DETAILS_RATE_LIMIT_ACTION,
-            key=self.key,
-            dry_run=True,
-        )
+        allowed = self._consume(dry_run=True)
         return None if allowed else ratelimit.respond_429(self.request)
 
     def spend(self) -> HttpResponse | None:
         if not self.would_spend:
             return None
-        limited: HttpResponse | None = ratelimit.consume_or_429(
-            self.request, action=DETAILS_RATE_LIMIT_ACTION, key=self.key
-        )
-        return limited
+        return None if self._consume() else ratelimit.respond_429(self.request)
 
     def spend_for_honeypot(self) -> None:
-        ratelimit.consume(self.request, action=DETAILS_RATE_LIMIT_ACTION, key=self.key)
+        self._consume()
+
+    def _consume(self, dry_run: bool = False) -> bool:
+        if self.has_client_ip:
+            allowed: bool = ratelimit.consume(
+                self.request,
+                action=DETAILS_RATE_LIMIT_ACTION,
+                key=self.key,
+                dry_run=dry_run,
+            )
+            return allowed
+        # allauth's public consume applies every configured rate, the per-IP ones
+        # included, so the per-address rates alone go through its internal one.
+        configured = allauth_account_settings.RATE_LIMITS or {}
+        rates = configured.get(DETAILS_RATE_LIMIT_ACTION) or ""
+        per_address = ",".join(
+            rate.strip()
+            for rate in rates.split(",")
+            if rate.strip() and allauth_ratelimit.parse_rate(rate.strip()).per != "ip"
+        )
+        usage = allauth_ratelimit.consume(
+            self.request,
+            action=DETAILS_RATE_LIMIT_ACTION,
+            config={DETAILS_RATE_LIMIT_ACTION: per_address},
+            key=self.key,
+            dry_run=dry_run,
+        )
+        return usage is not None
+
+
+def _has_client_ip(request: HttpRequest) -> bool:
+    try:
+        get_adapter().get_client_ip(request)
+    except ClientIPUnavailable:
+        return False
+    return True
 
 
 def applicant_details(request: HttpRequest, course_slug: str) -> HttpResponse:

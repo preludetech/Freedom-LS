@@ -235,8 +235,24 @@ def test_personal_details_flow(
     dialog.get_by_role("button", name="Remove", exact=True).click()
     expect(row).to_have_count(0)
 
-    # A CSRF refusal puts one callout in front of the name form and keeps the
-    # typed value; the panel's own request error stays hidden.
+    password = page.locator('[data-panel="password"]')
+    password.get_by_label("Current password").fill("not-the-password")
+    password.get_by_label(re.compile(r"^New password:?$")).fill(
+        "a-new-long-passphrase-2"
+    )
+    password.get_by_label("New password (again)").fill("a-new-long-passphrase-2")
+    password.get_by_role("button", name="Change password").click()
+    expect(password.get_by_text("Please type your current password.")).to_be_visible()
+    current_toggle = password.locator('[x-data="showHidePassword"] button').first
+    current_input = password.locator("#id_oldpassword")
+    current_toggle.click()
+    expect(current_input).to_have_attribute("type", "text")
+    current_toggle.click()
+    expect(current_input).to_have_attribute("type", "password")
+
+    # Last of the posts, because it leaves the CSRF cookie cleared. A CSRF
+    # refusal puts one callout in front of the name form and keeps the typed
+    # value; the panel's own request error stays hidden.
     name_form = page.locator("#account-name-form")
     first_name = page.get_by_label("First name")
     first_name.fill("Augusta")
@@ -250,21 +266,6 @@ def test_personal_details_flow(
     expect(name_form.locator("[data-request-error]")).to_be_hidden()
     assert_canvas_holds_only_boxes(page)
     assert User._base_manager.get(pk=logged_in_user.pk).first_name == "Ada"
-
-    password = page.locator('[data-panel="password"]')
-    password.get_by_label("Current password").fill("not-the-password")
-    password.get_by_label(re.compile(r"^New password:?$")).fill(
-        "a-new-long-passphrase-2"
-    )
-    password.get_by_label("New password (again)").fill("a-new-long-passphrase-2")
-    password.get_by_role("button", name="Change password").click()
-    expect(password.get_by_role("alert")).to_be_visible()
-    current_toggle = password.locator('[x-data="showHidePassword"] button').first
-    current_input = password.locator("#id_oldpassword")
-    current_toggle.click()
-    expect(current_input).to_have_attribute("type", "text")
-    current_toggle.click()
-    expect(current_input).to_have_attribute("type", "password")
 
     assert page.evaluate(f"window.{NO_RELOAD_MARKER} === true")
 
