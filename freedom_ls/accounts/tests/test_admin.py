@@ -382,3 +382,33 @@ def test_user_add_page_creates_a_user_from_the_add_fieldsets(staff_client):
     assert response.status_code == 302
     user = User.objects.get(email="new-admin-user@example.com")
     assert user.check_password(password)
+
+
+@pytest.mark.django_db
+def test_admin_login_page_renders_unfold_password_toggle(
+    client: Client, mock_site_context
+) -> None:
+    response = client.get(reverse("admin:login"))
+
+    page = html.fromstring(response.content)
+    toggles = page.xpath(
+        '//div[@x-data="{ showPassword: false }"]//input[@name="password"]'
+    )
+    assert len(toggles) == 1
+    assert toggles[0].get("autocomplete") == "current-password"
+    assert not page.xpath("//*[@x-data='showHidePassword']")
+    assert page.xpath(
+        "//link[contains(@href, 'accounts/css/admin_password_toggle.css')]"
+    )
+
+
+@pytest.mark.django_db
+def test_admin_user_forms_render_no_fls_show_hide_widget(staff_client: Client) -> None:
+    user = UserFactory()
+
+    for url in (
+        reverse("admin:freedom_ls_accounts_user_add"),
+        reverse("admin:freedom_ls_accounts_user_change", args=[user.pk]),
+    ):
+        page = html.fromstring(staff_client.get(url).content)
+        assert not page.xpath("//*[@x-data='showHidePassword']")

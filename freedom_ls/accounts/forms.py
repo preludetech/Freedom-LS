@@ -13,6 +13,8 @@ from allauth.account.forms import (
     SignupForm,
 )
 from allauth.core import context as allauth_context
+from unfold.forms import AuthenticationForm as UnfoldAuthenticationForm
+from unfold.widgets import UnfoldAdminPasswordToggleWidget
 
 from django import forms
 from django.contrib.auth import get_user_model
@@ -408,3 +410,22 @@ class SiteAwareSignupForm(ShowHidePasswordFormMixin, SignupForm):
                     ip_address=ip or None,
                     consent_method="signup_checkbox",
                 )
+
+
+class AdminLoginForm(UnfoldAuthenticationForm):
+    """Unfold's login form with Unfold's own show/hide toggle on the password.
+
+    The admin runs Unfold's Alpine and styles, not FLS's CSP Alpine build, so
+    FLS's widget would not work there.
+    """
+
+    def __init__(
+        self, request: HttpRequest | None = None, *args: object, **kwargs: object
+    ) -> None:
+        super().__init__(request, *args, **kwargs)
+        # The parent already set autocomplete="current-password" and Unfold's
+        # login input classes on this field's widget; the toggle keeps both.
+        password = self.fields["password"]
+        password.widget = UnfoldAdminPasswordToggleWidget(
+            attrs=dict(password.widget.attrs)
+        )

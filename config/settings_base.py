@@ -16,6 +16,7 @@ import os
 import sys
 from pathlib import Path
 
+from django.templatetags.static import static
 from django.utils.csp import (
     CSP,
 )
@@ -352,6 +353,11 @@ AUTH_USER_MODEL = "freedom_ls_accounts.User"
 #     "SHOW_VIEW_ON_SITE": False,
 #     "COLORS": get_unfold_value("COLORS"),
 # }
+
+UNFOLD = {
+    "LOGIN": {"form": "freedom_ls.accounts.forms.AdminLoginForm"},
+    "STYLES": [lambda request: static("accounts/css/admin_password_toggle.css")],
+}
 
 
 AUTHENTICATION_BACKENDS = (

@@ -830,3 +830,17 @@ def test_account_forms_entry_gives_its_password_field_a_show_hide_input(
 
     assert isinstance(widget, ShowHidePasswordInput)
     assert widget.attrs["autocomplete"] == autocomplete
+
+
+def test_admin_login_form_password_uses_unfold_toggle_with_current_password():
+    """The admin login password field renders through Unfold's toggle and keeps its
+    autocomplete token and Unfold's input classes."""
+    from unfold.widgets import BASE_INPUT_CLASSES, UnfoldAdminPasswordToggleWidget
+
+    from freedom_ls.accounts.forms import AdminLoginForm
+
+    widget = AdminLoginForm().fields["password"].widget
+
+    assert isinstance(widget, UnfoldAdminPasswordToggleWidget)
+    assert widget.attrs["autocomplete"] == "current-password"
+    assert all(cls in widget.attrs["class"].split() for cls in BASE_INPUT_CLASSES)
