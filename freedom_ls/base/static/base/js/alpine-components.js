@@ -626,9 +626,17 @@ document.addEventListener("alpine:init", () => {
             window.removeEventListener("pageshow", this._onPageShow);
         },
 
+        // Changing an input's type resets its caret, so the selection is put
+        // back once Alpine has applied the new type.
         toggle() {
+            const input = this.$refs.input;
+            const { selectionStart, selectionEnd, selectionDirection } = input;
             this.visible = !this.visible;
             this.toggled = true;
+            this.$nextTick(() => {
+                if (selectionStart === null || selectionEnd === null) return;
+                input.setSelectionRange(selectionStart, selectionEnd, selectionDirection ?? undefined);
+            });
         },
 
         // Sets the type straight away as well as through the binding: Alpine

@@ -80,6 +80,19 @@ def test_the_login_form_shows_and_hides_the_typed_password(
     page.keyboard.press("Space")
     expect(password).to_have_attribute("type", "password")
 
+    # A mouse click on the button keeps focus and the caret in the input, so
+    # typing continues where the caret was.
+    password.fill("abcdef")  # pragma: allowlist secret
+    password.evaluate("input => input.setSelectionRange(3, 3)")
+    page.get_by_role("button", name="Show password").click()
+    expect(password).to_have_attribute("type", "text")
+    expect(password).to_be_focused()
+    page.keyboard.type("XY")
+    expect(password).to_have_value("abcXYdef")
+    page.get_by_role("button", name="Hide password").click()
+    expect(password).to_have_attribute("type", "password")
+    password.fill("typed-secret")  # pragma: allowlist secret
+
     # Submit: the input is masked while the login request is in flight, and
     # masked by a direct assignment inside the form's submit event: the browser
     # reads the field for password saving then, and Alpine's own `:type` binding
