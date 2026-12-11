@@ -10,7 +10,7 @@ Checklist for taking this spec from idea to merged PR. Commands tick their own i
 
 ## 2. Plan
 
-- [ ] (cmd) Run `/sdd:plan_from_spec` to generate the implementation plan and QA plan
+- [x] (cmd) Run `/sdd:plan_from_spec` to generate the implementation plan and QA plan
 - [ ] (user) Review both plans and edit where needed
 
 ## 3. Implementation and QA
@@ -23,6 +23,10 @@ Checklist for taking this spec from idea to merged PR. Commands tick their own i
 ## 4. Documentation and pull request
 
 - [ ] (cmd) Run `/sdd:document` to run the project's documentation hooks
+- [ ] (cmd) Run `/sdd:document`: in the paired package worktree, update `panel_framework/CUSTOMISING.md` "Your own shell" with the `PANEL_FRAMEWORK_SHELL_PARENT` setting, the `shell_parent` context processor, the `document_body` contract, the `site_header`/`site_footer` blocks, the shell hooks and `side_panel.css` (spec "Documentation and downstream", requirements 1 to 6)
+- [ ] (cmd) Run `/sdd:document`: in the paired package worktree, update the plugin skills `host-contract` (the setting, the processor, W004) and `components-and-templates` (`shell/document.html`, the hooks, `side_panel.css` and the generated import), keeping the text host-free (spec "Documentation and downstream")
+- [ ] (cmd) Run `/sdd:document`: rewrite FLS mentions of `_base_interface.html` and the old block names in `claude_plugins/fls-dev/skills/panel-framework/SKILL.md` ("Shells, scripts and CSS", the `side-panel-dialog` bullet, the visual checklist side-panel line), `claude_plugins/fls-dev/skills/alpine-js/SKILL.md` (`sidePanel` location), `docs/how tos/theme-fls.md` (`--color-sidepanel`), `docs/how tos/landing-pages.md` (`extra_head` → `head_extra`) and `.claude/skills/brand-guidelines/visual.md` (the interface shells) (spec "Documentation and downstream")
+- [ ] (cmd) Run `/sdd:document`: delete `spec_dd/1. next/panel-framework-back-link-in-header-band/` and refresh the roadmap (spec requirement 20)
 - [ ] (cmd) Run `/sdd:make_pr_quickly` to open the pull request
 
 ## 5. Cleanup
