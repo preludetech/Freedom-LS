@@ -26,6 +26,7 @@ AUDIT_ACTION_GROUPS: tuple[str, ...] = (
     "Staff and roles",
     "Applications",
     "Organisation settings",
+    "Messaging settings",
     "Other",
 )
 
@@ -106,6 +107,25 @@ def _describe_organisation_change(entry: AuditLogEntry) -> str:
             old = item.get("old") or "(empty)"
             new = item.get("new") or "(empty)"
             parts.append(f"{label} changed from {old} to {new}")
+    return "; ".join(parts)
+
+
+_FLAG_CHOICE_LABELS = {"inherit": "Use default", "open": "Open", "closed": "Closed"}
+
+
+def _describe_messaging_change(entry: AuditLogEntry) -> str:
+    """One clause per changed flag. The entry carries each flag's label so
+    this module needs nothing from the app that wrote it."""
+    flags = entry.details.get("flags")
+    if not isinstance(flags, list):
+        return ""
+    parts: list[str] = []
+    for item in flags:
+        if not isinstance(item, dict):
+            continue
+        old = _FLAG_CHOICE_LABELS.get(str(item.get("old")), str(item.get("old")))
+        new = _FLAG_CHOICE_LABELS.get(str(item.get("new")), str(item.get("new")))
+        parts.append(f"{item.get('label', '')}: from {old} to {new}")
     return "; ".join(parts)
 
 
@@ -317,6 +337,12 @@ FLS_AUDIT_ACTIONS: tuple[AuditAction, ...] = (
         "Organisation settings changed",
         _describe_organisation_change,
         group="Organisation settings",
+    ),
+    AuditAction(
+        "messaging_config.changed",
+        "Messaging settings changed",
+        _describe_messaging_change,
+        group="Messaging settings",
     ),
     AuditAction("cohort.created", "Cohort created", group="Cohorts"),
     AuditAction("cohort.renamed", "Cohort renamed", _describe_rename, group="Cohorts"),

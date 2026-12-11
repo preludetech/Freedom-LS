@@ -7,10 +7,24 @@ from unfold.widgets import UnfoldAdminCheckboxSelectMultipleWidget
 from django import forms
 from django.contrib.sites.models import Site
 from django.core.exceptions import ValidationError
+from django.core.files.uploadedfile import UploadedFile
+from django.http import QueryDict
+from django.utils.datastructures import MultiValueDict
 
 from freedom_ls.learner_management.capabilities import roles_granting
 from freedom_ls.learner_management.queries import VIEW_LEARNER
-from freedom_ls.messaging_policy.models import FLAG_NAMES, SiteMessagingConfig
+from freedom_ls.messaging_policy.editing import stored_flags
+from freedom_ls.messaging_policy.inherited import (
+    InheritedValue,
+    MessagingConfigOwner,
+    inherited_values,
+)
+from freedom_ls.messaging_policy.models import (
+    FLAG_LABELS,
+    FLAG_NAMES,
+    MessagingFlag,
+    SiteMessagingConfig,
+)
 from freedom_ls.role_based_permissions.loader import get_role_config
 from freedom_ls.site_aware_models.forms import ConstraintValidationFormMixin
 
@@ -74,3 +88,57 @@ class SiteMessagingConfigForm(ConstraintValidationFormMixin):
         roles_field.choices = offered_role_choices(site) if site else []
         if self.instance.offered_educator_roles is None:
             self.initial["offered_educator_roles"] = [USE_SETTINGS_DEFAULT]
+
+
+CHOICE_LABELS = {
+    MessagingFlag.INHERIT: "Use default",
+    MessagingFlag.OPEN: "Open",
+    MessagingFlag.CLOSED: "Closed",
+}
+SOURCE_PHRASES = {"site": "the site settings", "settings": "the platform default"}
+
+
+def _source_phrase(value: InheritedValue) -> str:
+    if value.source in SOURCE_PHRASES:
+        return SOURCE_PHRASES[value.source]
+    return f"{value.source} {value.source_name}"
+
+
+def describe_default(values: list[InheritedValue]) -> str:
+    """The label of the Use default choice, as plain text: "Use default: Open, from
+    organisation Acme". An owner with several contexts names each one. Record names
+    stay plain text so the template's autoescaping is the only place they are escaped."""
+    parts = [
+        f"{f'{value.context}: ' if value.context else ''}"
+        f"{CHOICE_LABELS[MessagingFlag(value.value)]}, from {_source_phrase(value)}"
+        for value in values
+    ]
+    return f"{CHOICE_LABELS[MessagingFlag.INHERIT]}: {'; '.join(parts)}"
+
+
+class MessagingSettingsForm(forms.Form):
+    """One radio group per flag for one owner: use the default, open or closed."""
+
+    def __init__(
+        self,
+        owner: MessagingConfigOwner,
+        flags: tuple[str, ...],
+        data: QueryDict | None = None,
+        files: MultiValueDict[str, UploadedFile] | None = None,
+    ) -> None:
+        super().__init__(data, files)
+        stored = stored_flags(owner, flags)
+        for flag in flags:
+            self.fields[flag] = forms.ChoiceField(
+                label=FLAG_LABELS[flag],
+                widget=forms.RadioSelect,
+                choices=[
+                    (
+                        MessagingFlag.INHERIT.value,
+                        describe_default(inherited_values(owner, flag)),
+                    ),
+                    (MessagingFlag.OPEN.value, CHOICE_LABELS[MessagingFlag.OPEN]),
+                    (MessagingFlag.CLOSED.value, CHOICE_LABELS[MessagingFlag.CLOSED]),
+                ],
+                initial=stored[flag],
+            )

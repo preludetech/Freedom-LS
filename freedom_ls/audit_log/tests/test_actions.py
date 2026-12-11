@@ -384,3 +384,47 @@ def test_organisation_changed_describes_each_changed_field(
     )
 
     assert get_audit_action("organisation.changed").describe(entry) == expected
+
+
+def test_messaging_config_changed_is_registered_under_messaging_settings() -> None:
+    action = get_audit_action("messaging_config.changed")
+
+    assert (action.label, action.group) == (
+        "Messaging settings changed",
+        "Messaging settings",
+    )
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize(
+    ("flags", "expected"),
+    [
+        (
+            [
+                {
+                    "flag": "learner_to_educator",
+                    "label": "Learners can message their educators",
+                    "old": "inherit",
+                    "new": "open",
+                }
+            ],
+            "Learners can message their educators: from Use default to Open",
+        ),
+        (
+            [
+                {"flag": "a", "label": "First", "old": "open", "new": "closed"},
+                {"flag": "b", "label": "Second", "old": "closed", "new": "inherit"},
+            ],
+            "First: from Open to Closed; Second: from Closed to Use default",
+        ),
+    ],
+)
+def test_messaging_config_changed_describes_each_changed_flag(
+    mock_site_context: object, flags: list[dict[str, str]], expected: str
+) -> None:
+    entry = AuditLogEntryFactory.build(
+        action="messaging_config.changed",
+        details={"owner": "organisation", "flags": flags},
+    )
+
+    assert get_audit_action("messaging_config.changed").describe(entry) == expected

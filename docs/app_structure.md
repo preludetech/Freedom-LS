@@ -198,8 +198,10 @@ flowchart TB
     mail --> base
     markdown_rendering --> base
     messaging_policy --> accounts
+    messaging_policy --> audit_log
     messaging_policy --> base
     messaging_policy --> comms
+    messaging_policy --> educator_interface
     messaging_policy --> learner_management
     messaging_policy --> organisations
     messaging_policy --> role_based_permissions
@@ -346,7 +348,7 @@ flowchart TB
 | learner_progress | accounts, api, audit_log, comms, content_base, content_engine, form_engine, learner_management, markdown_rendering, site_aware_models, webhooks | — |
 | mail | base | accounts, deployment |
 | markdown_rendering | base | content_engine |
-| messaging_policy | accounts, base, comms, learner_management, organisations, role_based_permissions, site_aware_models | — |
+| messaging_policy | accounts, audit_log, base, comms, educator_interface, learner_management, organisations, role_based_permissions, site_aware_models | — |
 | meta_pixel | base | accounts, content_engine, learner_management |
 | organisations | base, site_aware_models | accounts, role_based_permissions |
 | qa_helpers | accounts, api, audit_log, comms, content_base, content_engine, course_applications, course_interest, course_recommendations, deadlines, educator_interface, form_engine, hr_attributes, learner_interface, learner_management, learner_progress, mail, messaging_policy, organisations, referral_tracking, registration_rules, reports, revision, role_based_permissions, site_aware_models, webhooks | — |
