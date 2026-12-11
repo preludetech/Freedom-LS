@@ -98,7 +98,7 @@ Other screenshots from tests that were not layout probes: test 7 (JavaScript off
 
 | Bug | Title | Status |
 |---|---|---|
-| B1 | Clicking the show/hide button moves focus off the password input, so typing does not continue at the caret | **UNRESOLVED** — Clicking the show/hide button moves focus off the password input, so typing does not continue at the caret (reason: product/UX decision — the QA checklist expects typing to continue at the caret after a mouse toggle, the spec only requires the element to be kept so value, caret and focus survive; keeping focus in the input means the button must not take focus on mouse click, which changes how the button behaves for mouse and assistive-technology users) |
+| B1 | Clicking the show/hide button moves focus off the password input, so typing does not continue at the caret | **FIXED** (commit: 8ede0f3a5, 718a6c6c7) — Clicking the show/hide button moves focus off the password input, so typing does not continue at the caret — after the fix: ![](screenshots/fixed/page-2026-12-11T17-06-00-098Z.png) ![](screenshots/fixed/page-2026-12-11T17-05-52-261Z.png) ![](screenshots/fixed/page-2026-12-11T17-05-33-610Z.png) |
 
 ## General notes
 
@@ -119,4 +119,4 @@ Observations unrelated to this branch (no action attached):
 - Signup (2.4): `signup.html` renders each field's error above its label, so the password2 mismatch error sits under the first input visually although it belongs to the second. The layout is unchanged by this branch. The `aria-describedby` link is correct.
 - Admin login (8): Unfold's login template renders no `next` field, so sign-in lands on the site dashboard (`/`) rather than `/admin/` (`LOGIN_REDIRECT_URL`). The page title reads "Log in | None" because Unfold's default `SITE_TITLE` is `None`.
 
-status: ok · reason: report rendered, 1 bug documented (B1, unresolved pending triage)
+status: ok · reason: report rendered, 1 bug documented (B1 fixed, 0 unresolved)
