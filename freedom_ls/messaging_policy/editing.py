@@ -10,9 +10,11 @@ from django.db.models import Model
 from freedom_ls.accounts.models import User
 from freedom_ls.audit_log.types import JSONValue
 from freedom_ls.audit_log.writer import record_entry
+from freedom_ls.learner_management.models import Cohort
 from freedom_ls.messaging_policy.inherited import MessagingConfigOwner
 from freedom_ls.messaging_policy.models import (
     FLAG_LABELS,
+    CohortMessagingConfig,
     MessagingFlag,
     OrganisationMessagingConfig,
 )
@@ -25,6 +27,7 @@ __all__ = ["CONFIG_MODELS", "save_messaging_settings", "stored_flags"]
 #: which is also the noun the audit entry names the owner by.
 CONFIG_MODELS: dict[type[Model], tuple[type[Model], str]] = {
     Organisation: (OrganisationMessagingConfig, "organisation"),
+    Cohort: (CohortMessagingConfig, "cohort"),
 }
 
 
@@ -43,7 +46,7 @@ def stored_flags(owner: MessagingConfigOwner, flags: tuple[str, ...]) -> dict[st
 
 
 def _owner_name(owner: MessagingConfigOwner) -> str:
-    return owner.name if isinstance(owner, Organisation) else str(owner)
+    return owner.name if isinstance(owner, Organisation | Cohort) else str(owner)
 
 
 def record_messaging_change(
@@ -66,6 +69,7 @@ def record_messaging_change(
         target=row,
         target_label=f"Messaging settings of {_owner_name(owner)}",
         organisation=organisation_of(owner),
+        subjects=[owner] if isinstance(owner, Cohort) else [],
         details={"owner": owner_field, "flags": flags},
     )
 

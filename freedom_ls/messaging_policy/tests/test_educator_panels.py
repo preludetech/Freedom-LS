@@ -15,6 +15,7 @@ from django.test import Client
 from freedom_ls.accounts.factories import UserFactory
 from freedom_ls.accounts.models import User
 from freedom_ls.audit_log.models import AuditLogEntry
+from freedom_ls.audit_log.writer import subject_key
 from freedom_ls.comms.messaging_policy import MessagingPolicy
 from freedom_ls.educator_interface.tests.helpers import (
     _audit_log_document,
@@ -23,11 +24,17 @@ from freedom_ls.educator_interface.tests.helpers import (
     _post,
 )
 from freedom_ls.learner_management.factories import CohortFactory
+from freedom_ls.learner_management.models import Cohort
 from freedom_ls.learner_management.role_assignment import assign_role
-from freedom_ls.messaging_policy.factories import SiteMessagingConfigFactory
+from freedom_ls.messaging_policy.factories import (
+    CohortMessagingConfigFactory,
+    OrganisationMessagingConfigFactory,
+    SiteMessagingConfigFactory,
+)
 from freedom_ls.messaging_policy.models import (
     FLAG_LABELS,
     FLAG_NAMES,
+    CohortMessagingConfig,
     OrganisationMessagingConfig,
 )
 from freedom_ls.organisations.factories import OrganisationFactory
@@ -259,3 +266,128 @@ def test_an_inheriting_row_shows_its_inherited_value_as_text(
     (summary,) = fieldset.cssselect("[data-inherited-summary]")
     assert "Use default: Open, from the site settings" in summary.text_content()
     assert fieldset.cssselect("input[type=radio]")
+
+
+COHORT_PANEL = "__tabs/settings/__panels/messaging"
+COHORT_ACTION = f"{COHORT_PANEL}/__actions/save_messaging_settings"
+
+
+def _cohort_url(cohort: Cohort, path: str) -> str:
+    return _interface_url(cohort.organisation.slug, f"cohorts/{cohort.pk}/{path}")
+
+
+@pytest.mark.django_db
+def test_the_cohort_settings_tab_shows_the_panel_to_an_organisation_admin(
+    mock_site_context: Site, logged_in_client: Callable[..., Client]
+) -> None:
+    cohort = CohortFactory()
+    client = _holder_client(logged_in_client, cohort.organisation, "organisation_admin")
+
+    response = client.get(_cohort_url(cohort, "__tabs/settings"))
+
+    document = lxml.html.fromstring(response.content.decode())
+    headings = [h.text_content().strip() for h in document.cssselect("h2")]
+    assert "Messaging settings" in headings
+    assert "Messages" not in headings
+    assert document.cssselect("form#cohort-messaging-form")
+
+
+@pytest.mark.django_db
+def test_the_cohort_default_names_the_organisation_that_supplies_it(
+    staff_client: Client,
+) -> None:
+    organisation = OrganisationFactory(name="Acme")
+    OrganisationMessagingConfigFactory(
+        organisation=organisation, learner_to_cohort_peer="open"
+    )
+    cohort = CohortFactory(organisation=organisation)
+
+    html = staff_client.get(_cohort_url(cohort, COHORT_PANEL)).content.decode()
+
+    assert "Use default: Open, from organisation Acme" in html
+
+
+@pytest.mark.django_db
+def test_a_cohort_save_writes_the_cohort_row_and_shows_on_its_history(
+    staff_client: Client,
+) -> None:
+    cohort = CohortFactory()
+
+    response = _post(
+        staff_client,
+        _cohort_url(cohort, COHORT_ACTION),
+        {**_all("inherit"), "learner_to_cohort_peer": "closed"},
+    )
+
+    assert response.status_code == 200
+    assert (
+        CohortMessagingConfig.objects.get(cohort=cohort).learner_to_cohort_peer
+        == "closed"
+    )
+    entry = AuditLogEntry.unscoped.get(action="messaging_config.changed")
+    assert subject_key(cohort) in entry.subjects
+
+
+@pytest.mark.django_db
+def test_a_cohort_admin_gets_a_404_on_the_cohort_panel_and_its_action(
+    mock_site_context: Site, logged_in_client: Callable[..., Client]
+) -> None:
+    cohort = CohortFactory()
+    client = _holder_client(logged_in_client, cohort, "cohort_admin")
+
+    assert client.get(_cohort_url(cohort, COHORT_PANEL)).status_code == 404
+    assert (
+        client.post(_cohort_url(cohort, COHORT_ACTION), _all("open")).status_code == 404
+    )
+    assert not CohortMessagingConfig.objects.exists()
+
+
+@pytest.mark.django_db
+def test_an_admin_of_another_organisation_cannot_reach_a_cohorts_panel(
+    mock_site_context: Site, logged_in_client: Callable[..., Client]
+) -> None:
+    cohort = CohortFactory()
+    client = _holder_client(
+        logged_in_client, OrganisationFactory(), "organisation_admin"
+    )
+
+    assert client.get(_cohort_url(cohort, COHORT_PANEL)).status_code == 404
+    assert (
+        client.post(_cohort_url(cohort, COHORT_ACTION), _all("open")).status_code == 404
+    )
+    assert not CohortMessagingConfig.objects.exists()
+
+
+@pytest.mark.django_db
+def test_an_inactive_cohort_shows_its_values_as_text_with_no_form_or_save(
+    staff_client: Client,
+) -> None:
+    cohort = CohortFactory(is_active=False)
+    CohortMessagingConfigFactory(cohort=cohort, learner_to_cohort_peer="open")
+
+    response = staff_client.get(_cohort_url(cohort, COHORT_PANEL))
+
+    document = lxml.html.fromstring(response.content.decode())
+    assert response.status_code == 200
+    (panel,) = document.cssselect("section[data-panel=messaging]")
+    assert not panel.cssselect("form, input, button")
+    choices = [
+        c.text_content().strip() for c in document.cssselect("[data-current-choice]")
+    ]
+    assert choices == ["Use default", "Open", "Use default"]
+    assert "Use default: Closed, from the platform default" in response.content.decode()
+
+
+@pytest.mark.django_db
+def test_a_stale_post_to_an_inactive_cohort_is_refused_and_writes_nothing(
+    staff_client: Client,
+) -> None:
+    cohort = CohortFactory(is_active=False)
+
+    response = _post(staff_client, _cohort_url(cohort, COHORT_ACTION), _all("open"))
+
+    assert response.status_code == 422
+    assert "is inactive" in response.content.decode()
+    assert response["HX-Retarget"] == "#app-modal-body"
+    assert not CohortMessagingConfig.objects.exists()
+    assert not AuditLogEntry.unscoped.filter(action="messaging_config.changed").exists()
