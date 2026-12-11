@@ -7,6 +7,7 @@ from allauth.core import context as allauth_context
 from django.conf import settings
 from django.contrib.sites.models import Site
 from django.contrib.sites.requests import RequestSite
+from django.core.exceptions import PermissionDenied
 from django.http import HttpRequest
 from django.templatetags.static import static
 from django.utils.encoding import force_str
@@ -17,6 +18,7 @@ from freedom_ls.accounts.email_utils import (
     resolved_email_logo_path,
 )
 from freedom_ls.base.analytics_events import record_sign_up
+from freedom_ls.base.exceptions import ClientIPUnavailable
 from freedom_ls.mail.encoding import set_8bit_encoding
 from freedom_ls.site_aware_models.config import config as site_config
 from freedom_ls.site_aware_models.models import (
@@ -187,6 +189,16 @@ class AccountAdapter(DefaultAccountAdapter):
         context = context or {}
         context["user"] = user
         super().send_notification_mail(template_prefix, user, context, email=email)
+
+    def get_client_ip(self, request: HttpRequest) -> str:
+        # allauth refuses with a bare PermissionDenied when its trusted header is
+        # missing, which would show the generic 403 rather than the client IP page.
+        try:
+            return str(super().get_client_ip(request))
+        except PermissionDenied as exc:
+            raise ClientIPUnavailable(
+                "Client IP header is missing or malformed."
+            ) from exc
 
     def is_open_for_signup(self, request):
         """

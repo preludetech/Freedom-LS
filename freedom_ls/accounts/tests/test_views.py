@@ -1151,6 +1151,48 @@ def test_login_without_the_client_ip_header_shows_the_client_ip_page(
     assert "X-Real-IP" not in response.content.decode()
 
 
+# Production names the header to allauth too, and allauth's rate limits then
+# refuse the request before any FLS code reads the address.
+@pytest.mark.django_db
+@pytest.mark.parametrize(
+    ("url_name", "data"),
+    [
+        (
+            "account_login",
+            {
+                "login": "nobody@example.com",
+                "password": "wrong-password",  # pragma: allowlist secret
+            },
+        ),
+        (
+            "account_signup",
+            {
+                "email": "new@example.com",
+                "password1": "Zq9!xkjhgfdsa",  # pragma: allowlist secret
+                "password2": "Zq9!xkjhgfdsa",  # pragma: allowlist secret
+            },
+        ),
+        ("account_reset_password", {"email": "nobody@example.com"}),
+    ],
+)
+def test_allauth_without_the_client_ip_header_shows_the_client_ip_page(
+    mock_site_context, url_name: str, data: dict[str, str]
+) -> None:
+    with override_settings(
+        TRUSTED_PROXY_IP_HEADER="X-Real-IP",
+        ALLAUTH_TRUSTED_CLIENT_IP_HEADER="X-Real-IP",
+        ACCOUNT_RATE_LIMITS={
+            "login": "30/m/ip",
+            "signup": "20/m/ip",
+            "reset_password": "20/m/ip",  # pragma: allowlist secret
+        },
+    ):
+        response = Client().post(reverse(url_name), data)
+
+    assert response.status_code == 403
+    assert "403_client_ip.html" in [t.name for t in response.templates]
+
+
 # Verification links that allauth no longer accepts.
 
 

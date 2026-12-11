@@ -22,7 +22,7 @@ requires_tailwind_rebuild: true
 ## Breaking changes
 
 - `403_csrf.html` is now rendered by `freedom_ls.base.views.csrf_failure`, not by Django's default CSRF view. Its context holds `category` (`"stale_token"`, `"cookie_missing"` or `"origin"`) and no longer holds Django's `no_cookie`, `no_referer` or `reason`. A project that overrides `403_csrf.html` and reads those old variables must switch to `category`.
-- A missing trusted client IP header (`TRUSTED_PROXY_IP_HEADER` set but absent from the request) no longer blocks signup consent, form declarations, referral attribution or course applications: the code that records their IP now use `freedom_ls.accounts.utils.get_client_ip_or_none` and store a null IP. Login still refuses, and now raises `freedom_ls.base.exceptions.ClientIPUnavailable`, which `handler403` renders as `403_client_ip.html` instead of the generic `403.html`.
+- A missing trusted client IP header (`TRUSTED_PROXY_IP_HEADER` set but absent from the request) no longer blocks form declarations, referral attribution or course applications: the code that records their IP now uses `freedom_ls.accounts.utils.get_client_ip_or_none` and stores a null IP. Login, signup and password reset are still refused, now by raising `freedom_ls.base.exceptions.ClientIPUnavailable`, which `handler403` renders as `403_client_ip.html` instead of the generic `403.html`. `freedom_ls.accounts.allauth_account_adapter.AccountAdapter` overrides `get_client_ip` for this, so a project with its own allauth adapter should subclass it or copy the override.
 
 ## Manual steps
 
