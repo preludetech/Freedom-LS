@@ -104,16 +104,35 @@ def _source_phrase(value: InheritedValue) -> str:
     return f"{value.source} {value.source_name}"
 
 
+def _agree(values: list[InheritedValue]) -> bool:
+    return len({value.value for value in values}) == 1
+
+
+def _value_phrase(value: InheritedValue) -> str:
+    return f"{CHOICE_LABELS[MessagingFlag(value.value)]}, from {_source_phrase(value)}"
+
+
 def describe_default(values: list[InheritedValue]) -> str:
-    """The label of the Use default choice, as plain text: "Use default: Open, from
-    organisation Acme". An owner with several contexts names each one. Record names
-    stay plain text so the template's autoescaping is the only place they are escaped."""
-    parts = [
-        f"{f'{value.context}: ' if value.context else ''}"
-        f"{CHOICE_LABELS[MessagingFlag(value.value)]}, from {_source_phrase(value)}"
-        for value in values
-    ]
-    return f"{CHOICE_LABELS[MessagingFlag.INHERIT]}: {'; '.join(parts)}"
+    """The label of the Use default choice, as plain text. One value, or several
+    contexts that agree, reads "Use default: Open, from organisation Acme", naming
+    the source only when every context shares it. Contexts that disagree leave the
+    bare "Use default:" and are listed by `default_lines`. Record names stay plain
+    text so the template's autoescaping is the only place they are escaped."""
+    prefix = f"{CHOICE_LABELS[MessagingFlag.INHERIT]}:"
+    if not _agree(values):
+        return prefix
+    sources = {(value.source, value.source_name) for value in values}
+    if len(sources) == 1:
+        return f"{prefix} {_value_phrase(values[0])}"
+    return f"{prefix} {CHOICE_LABELS[MessagingFlag(values[0].value)]}"
+
+
+def default_lines(values: list[InheritedValue]) -> list[str]:
+    """One plain-text line per context when the contexts disagree, such as
+    "Cohort A: Open, from cohort Cohort A"; empty when `describe_default` says it all."""
+    if _agree(values):
+        return []
+    return [f"{value.context}: {_value_phrase(value)}" for value in values]
 
 
 class MessagingSettingsForm(forms.Form):
@@ -128,14 +147,19 @@ class MessagingSettingsForm(forms.Form):
     ) -> None:
         super().__init__(data, files)
         stored = stored_flags(owner, flags)
+        #: The per-context lines under each flag's Use default choice, for flags
+        #: whose contexts disagree.
+        self.default_lines: dict[str, list[str]] = {}
         for flag in flags:
+            inherited = inherited_values(owner, flag)
+            self.default_lines[flag] = default_lines(inherited)
             self.fields[flag] = forms.ChoiceField(
                 label=FLAG_LABELS[flag],
                 widget=forms.RadioSelect,
                 choices=[
                     (
                         MessagingFlag.INHERIT.value,
-                        describe_default(inherited_values(owner, flag)),
+                        describe_default(inherited),
                     ),
                     (MessagingFlag.OPEN.value, CHOICE_LABELS[MessagingFlag.OPEN]),
                     (MessagingFlag.CLOSED.value, CHOICE_LABELS[MessagingFlag.CLOSED]),

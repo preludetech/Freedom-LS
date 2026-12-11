@@ -16,6 +16,7 @@ from freedom_ls.messaging_policy.factories import (
 )
 from freedom_ls.messaging_policy.forms import (
     MessagingSettingsForm,
+    default_lines,
     describe_default,
 )
 from freedom_ls.messaging_policy.inherited import InheritedValue
@@ -50,18 +51,47 @@ def test_the_default_label_names_the_record_that_supplied_the_value(
     assert describe_default([InheritedValue("open", layer, "Acme", "")]) == expected
 
 
-def test_the_default_label_names_each_context_of_an_owner_with_several() -> None:
+def test_contexts_that_agree_read_as_one_value_with_the_source_they_share() -> None:
     label = describe_default(
         [
-            InheritedValue("open", "cohort", "Cohort A", "Course 1"),
-            InheritedValue("closed", "settings", "", "Course 2"),
+            InheritedValue("open", "organisation", "Acme", "Cohort A"),
+            InheritedValue("open", "organisation", "Acme", "Cohort B"),
         ]
     )
 
-    assert label == (
-        "Use default: Course 1: Open, from cohort Cohort A; "
-        "Course 2: Closed, from the platform default"
+    assert label == "Use default: Open, from organisation Acme"
+    assert (
+        default_lines(
+            [
+                InheritedValue("open", "organisation", "Acme", "Cohort A"),
+                InheritedValue("open", "organisation", "Acme", "Cohort B"),
+            ]
+        )
+        == []
     )
+
+
+def test_contexts_that_agree_on_value_but_not_source_name_no_source() -> None:
+    values = [
+        InheritedValue("open", "cohort", "Cohort A", "Cohort A"),
+        InheritedValue("open", "site", "", "Cohort B"),
+    ]
+
+    assert describe_default(values) == "Use default: Open"
+    assert default_lines(values) == []
+
+
+def test_contexts_that_disagree_leave_the_label_bare_and_list_each_context() -> None:
+    values = [
+        InheritedValue("open", "cohort", "Cohort A", "Cohort A"),
+        InheritedValue("closed", "settings", "", "Cohort B"),
+    ]
+
+    assert describe_default(values) == "Use default:"
+    assert default_lines(values) == [
+        "Cohort A: Open, from cohort Cohort A",
+        "Cohort B: Closed, from the platform default",
+    ]
 
 
 @pytest.mark.django_db
@@ -140,3 +170,32 @@ def test_a_record_name_with_markup_renders_escaped_in_the_radio_label() -> None:
 
     assert "<script>alert(1)</script>" not in html
     assert "&lt;script&gt;alert(1)&lt;/script&gt;" in html
+
+
+def test_a_cohort_named_with_markup_renders_escaped_in_the_per_context_list() -> None:
+    class _Form(forms.Form):
+        learner_to_educator = forms.ChoiceField(
+            label="Flag",
+            widget=forms.RadioSelect,
+            choices=[("inherit", "Use default:")],
+        )
+
+    values = [
+        InheritedValue(
+            "open", "cohort", "<script>alert(1)</script>", "<script>alert(1)</script>"
+        ),
+        InheritedValue("closed", "settings", "", "Cohort B"),
+    ]
+
+    html = render_to_string(
+        "messaging_policy/partials/messaging_setting_row.html",
+        {
+            "field": _Form()["learner_to_educator"],
+            "note": "",
+            "default_lines": default_lines(values),
+        },
+    )
+
+    assert "<script>alert(1)</script>" not in html
+    assert "&lt;script&gt;alert(1)&lt;/script&gt;: Open" in html
+    assert "Cohort B: Closed, from the platform default" in html

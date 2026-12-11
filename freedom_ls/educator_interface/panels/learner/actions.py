@@ -56,12 +56,14 @@ from freedom_ls.educator_interface.forms import (
 from freedom_ls.educator_interface.learner_import import check_import_gate
 from freedom_ls.educator_interface.panels.common.actions import (
     EducatorReasonMixin,
+    RequiresActiveRecordMixin,
     _action_params,
     _empty_message,
     _picker_title,
     _register_title,
     _uuid_from,
     inactive_cohort_response,
+    inactive_learner_response,
 )
 from freedom_ls.educator_interface.panels.common.registration_actions import (
     LearnerRegistrationDeactivation,
@@ -117,6 +119,7 @@ __all__ = [
     "ReactivateRegistrationAction",
     "RegisterLearnerForCourseAction",
     "RemoveFromCohortAction",
+    "RequiresActiveLearnerMixin",
     "ResendSetupEmailAction",
     "RestartCourseAction",
     "_cohort_picker",
@@ -126,6 +129,20 @@ __all__ = [
     "learner_state_actions",
     "record_and_resend_setup_email",
 ]
+
+
+class RequiresActiveLearnerMixin(RequiresActiveRecordMixin):
+    """Offers an action only while the learner is active, and refuses a submit
+    for an inactive one. A subclass sets `blocked_phrase`, the refused action in
+    the words of "Reactivate the learner from their Settings tab to ..."."""
+
+    def record_is_active(self, ctx: PanelContext) -> bool:
+        return cast(Learner, ctx.instance).is_active
+
+    def refuse_inactive(self, ctx: PanelContext) -> HttpResponse:
+        return inactive_learner_response(
+            ctx, cast(Learner, ctx.instance), self.blocked_phrase
+        )
 
 
 class EditLearnerNameAction(EditAction):

@@ -12,7 +12,7 @@ from freedom_ls.accounts.factories import UserFactory
 from freedom_ls.accounts.models import User
 from freedom_ls.audit_log.models import AuditLogEntry
 from freedom_ls.audit_log.writer import subject_key
-from freedom_ls.learner_management.factories import CohortFactory
+from freedom_ls.learner_management.factories import CohortFactory, LearnerFactory
 from freedom_ls.messaging_policy.editing import save_messaging_settings
 from freedom_ls.messaging_policy.factories import (
     OrganisationMessagingConfigFactory,
@@ -22,6 +22,7 @@ from freedom_ls.messaging_policy.inherited import inherited_values
 from freedom_ls.messaging_policy.models import (
     FLAG_NAMES,
     CohortMessagingConfig,
+    LearnerMessagingConfig,
     OrganisationMessagingConfig,
 )
 from freedom_ls.organisations.factories import OrganisationFactory
@@ -174,3 +175,21 @@ def test_a_cohort_change_names_the_cohort_as_a_subject_of_its_entry(
     assert entry.organisation == cohort.organisation
     assert entry.target_label == f"Messaging settings of {cohort.name}"
     assert entry.subjects == [subject_key(row), subject_key(cohort)]
+
+
+@pytest.mark.django_db
+def test_a_learner_change_names_the_learner_as_a_subject_of_its_entry(
+    actor: User,
+) -> None:
+    learner = LearnerFactory()
+
+    save_messaging_settings(
+        learner, {**ALL_INHERIT, "learner_to_educator": "closed"}, actor
+    )
+
+    (entry,) = _entries()
+    row = LearnerMessagingConfig.objects.get(learner=learner)
+    assert entry.details["owner"] == "learner"
+    assert entry.organisation == learner.organisation
+    assert entry.target_label == f"Messaging settings of {learner.user.display_name}"
+    assert entry.subjects == [subject_key(row), subject_key(learner)]

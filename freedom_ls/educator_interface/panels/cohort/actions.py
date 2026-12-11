@@ -34,6 +34,7 @@ from freedom_ls.educator_interface.forms import (
 )
 from freedom_ls.educator_interface.panels.common.actions import (
     EducatorReasonMixin,
+    RequiresActiveRecordMixin,
     _empty_message,
     _register_title,
     inactive_cohort_response,
@@ -119,35 +120,18 @@ def cohort_not_empty_sentence(cohort: Cohort) -> str:
     return sentence
 
 
-class RequiresActiveCohortMixin(PanelAction):
+class RequiresActiveCohortMixin(RequiresActiveRecordMixin):
     """Offers an action only while the cohort is active, and refuses a submit
-    for an inactive one. Declared on PanelAction so the overrides type-check;
-    list it before the action it guards in the bases. A subclass sets
-    `blocked_phrase`, the refused action in the words of "Reactivate the
-    cohort to ..."; it has no default, so a subclass that forgets fails when
-    it first refuses."""
+    for an inactive one. A subclass sets `blocked_phrase`, the refused action in
+    the words of "Reactivate the cohort to ..."."""
 
-    blocked_phrase: str
-
-    def is_offered(self, ctx: PanelContext) -> bool:
+    def record_is_active(self, ctx: PanelContext) -> bool:
         return cast(Cohort, ctx.instance).is_active
 
     def refuse_inactive(self, ctx: PanelContext) -> HttpResponse:
         return inactive_cohort_response(
             ctx, cast(Cohort, ctx.instance), self.blocked_phrase
         )
-
-    def handle_submit(self, ctx: PanelContext) -> HttpResponse:
-        if not cast(Cohort, ctx.instance).is_active:
-            return self.refuse_inactive(ctx)
-        return self.handle_active_submit(ctx)
-
-    def handle_active_submit(self, ctx: PanelContext) -> HttpResponse:
-        """The submit once the cohort is known to be active: the next
-        handle_submit in the MRO. An action with no base submit of its own
-        overrides this, never handle_submit, so the guard above stays the
-        one place the refusal lives."""
-        return super().handle_submit(ctx)
 
 
 class EditCohortAction(RequiresActiveCohortMixin, EditAction):
