@@ -41,8 +41,9 @@ APPLIED_FILTER: list[str] = [
     'div [class="hidden md:contents"]',
     'details [class="group relative shrink-0"]',
     'summary [class="list-none marker:hidden [&::-webkit-details-marker]:hidden"]',
-    'span [class="cursor-pointer chip chip-secondary"] Show inactive',
-    'a [aria-label="Remove Show inactive filter" class="inline-flex text-current no-underline '
+    'span [class="max-w-full sm:max-w-md cursor-pointer chip chip-secondary"]',
+    'span [class="truncate" title="Show inactive"] Show inactive',
+    'a [aria-label="Remove Show inactive filter" class="inline-flex shrink-0 text-current no-underline '
     'hover:text-primary" href="/educator/organisations/toolbar-org/cohorts?cohorts-sort=name" '
     'hx-get="/educator/organisations/toolbar-org/cohorts?cohorts-sort=name" hx-swap="outerHTML" '
     'hx-target="#cohorts-table"]',
@@ -50,7 +51,7 @@ APPLIED_FILTER: list[str] = [
     '24" width="24" xmlns="http://www.w3.org/2000/svg"]',
     'path [d="M6 18L18 6M6 6l12 12" fill="none" stroke="currentColor" stroke-linecap="round" '
     'stroke-linejoin="round" stroke-width="1.5"]',
-    'svg [aria-hidden="true" class="inline size-3 transition-transform group-open:rotate-180" '
+    'svg [aria-hidden="true" class="inline size-3 shrink-0 transition-transform group-open:rotate-180" '
     'data-icon="dropdown" height="24" viewbox="0 0 24 24" width="24" '
     'xmlns="http://www.w3.org/2000/svg"]',
     'path [d="m19.5 8.25l-7.5 7.5l-7.5-7.5" fill="none" stroke="currentColor" '
@@ -73,8 +74,9 @@ APPLIED_FILTER: list[str] = [
     'hx-target="#cohorts-table"] Clear all',
     'div [class="flex flex-wrap items-center gap-2 px-4 py-3 md:hidden" '
     'data-mobile-only="true" data-storage-key="cohorts-sheet" x-data="sidePanel"]',
-    'span [class="chip chip-secondary"] Show inactive',
-    'a [aria-label="Remove Show inactive filter" class="inline-flex text-current no-underline '
+    'span [class="max-w-full sm:max-w-md chip chip-secondary"]',
+    'span [class="truncate" title="Show inactive"] Show inactive',
+    'a [aria-label="Remove Show inactive filter" class="inline-flex shrink-0 text-current no-underline '
     'hover:text-primary" href="/educator/organisations/toolbar-org/cohorts?cohorts-sort=name" '
     'hx-get="/educator/organisations/toolbar-org/cohorts?cohorts-sort=name" hx-swap="outerHTML" '
     'hx-target="#cohorts-table"]',
