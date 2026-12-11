@@ -80,7 +80,13 @@ def test_the_login_form_shows_and_hides_the_typed_password(
     page.keyboard.press("Space")
     expect(password).to_have_attribute("type", "password")
 
-    # Submit: the input is masked while the login request is in flight.
+    # Submit: the input is masked while the login request is in flight, and
+    # masked by a direct assignment inside the form's submit event: the browser
+    # reads the field for password saving then, and Alpine's own `:type` binding
+    # applies in a microtask that a test listener running after mask() would
+    # already see. So the test records `.type = ...` assignments made while the
+    # submit event is dispatching; Alpine's binding uses setAttribute and never
+    # shows up there.
     login_post = re.compile(r"/accounts/login/")
     posted: list[str] = []
 
@@ -95,8 +101,32 @@ def test_the_login_form_shows_and_hides_the_typed_password(
     )
     page.get_by_role("button", name="Show password").click()
     expect(password).to_have_attribute("type", "text")
+    page.evaluate(
+        """() => {
+            const input = document.querySelector('input[name=password]');
+            const typeProperty = Object.getOwnPropertyDescriptor(
+                HTMLInputElement.prototype, 'type'
+            );
+            window.__typeAssignedDuringSubmit = [];
+            let submitting = false;
+            Object.defineProperty(input, 'type', {
+                get() { return typeProperty.get.call(this); },
+                set(value) {
+                    if (submitting) window.__typeAssignedDuringSubmit.push(value);
+                    typeProperty.set.call(this, value);
+                },
+            });
+            input.form.addEventListener('submit', () => { submitting = true; }, true);
+            input.form.addEventListener('submit', () => {
+                window.__typeAtSubmit = input.type;
+                submitting = false;
+            });
+        }"""
+    )
     page.locator("form button[type=submit]").first.click()
     expect(password).to_have_attribute("type", "password")
+    assert page.evaluate("window.__typeAtSubmit") == "password"
+    assert page.evaluate("window.__typeAssignedDuringSubmit") == ["password"]
     assert "typed-secret" in unquote_plus(posted[0])  # pragma: allowlist secret
     page.unroute(login_post)
 
