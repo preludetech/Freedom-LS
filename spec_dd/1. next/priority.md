@@ -10,7 +10,6 @@ in.
 ## Bug
 
 - `deactivated-learner-self-registration`
-- `user-manual-bugs-read-the-audit-log-and-history-2026-12-09`
 - `panel-framework-dialogs-without-javascript`
 - `forced-site-name-for-host-based-site-lookup`
 - `settings-defaults-tests-assert-against-the-downstream-config-package`

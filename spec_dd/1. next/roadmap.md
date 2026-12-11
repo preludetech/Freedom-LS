@@ -11,7 +11,6 @@ Priority: 🐞 Bug · 🔴 Urgent · 🟠 High · 🟡 Medium · 🟢 Low · ⚪
 
 ### In progress
 
-- 🐞 Bug · `user-manual-bugs-read-the-audit-log-and-history-2026-12-09` (Educator interface)
 - 🐞 Bug · `security-ci-checks-pass` (Tooling and operations)
 - ⚪ Priority not set · `mutation-testing` (Tooling and operations)
 
@@ -88,10 +87,6 @@ None.
 Priority: 🐞 Bug
 
 Org admins manage learners, cohorts, registrations and staff. Parent: `educator-interface-full-polish`.
-
-### In progress
-
-- `user-manual-bugs-read-the-audit-log-and-history-2026-12-09` — **in progress** — Audit log rows for extra quiz attempts and quiz mark moderation name the learner, once confirmed as wanted.
 
 ### Ready to start
 
