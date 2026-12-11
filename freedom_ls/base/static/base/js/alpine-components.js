@@ -598,6 +598,8 @@ document.addEventListener("alpine:init", () => {
 
     // A password input with a button that shows and hides the typed text.
     // The button's copy sits in data-* attributes on the root element.
+    // A mouse or touch click leaves focus and the caret in the input; only
+    // the keyboard moves focus to the button.
     Alpine.data("showHidePassword", () => ({
         visible: false,
         // The live region stays empty until the user acts, so loading the page
