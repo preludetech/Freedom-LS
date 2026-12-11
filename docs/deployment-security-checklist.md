@@ -160,7 +160,7 @@ hardcode credentials.
 | `SECRET_KEY` | Django secret key. Must be unique, random, and at least 50 characters. |
 | `WEBHOOK_ENCRYPTION_SALT` | Salt for webhook-secret Fernet encryption. Required in production — startup raises `ImproperlyConfigured` (crash-loops) when unset. |
 | `HOST_DOMAIN` | The production domain name (e.g., `example.com`). Used for `ALLOWED_HOSTS`. |
-| `TRUSTED_CLIENT_IP_HEADER` | The header your edge sets to the visitor's own address. Defaults to `CF-Connecting-IP`, which a Cloudflare tunnel sets. Sets both `TRUSTED_PROXY_IP_HEADER` and `ALLAUTH_TRUSTED_CLIENT_IP_HEADER`. Naming a header the edge does not send answers 403 to every login, and no check can detect that — verify with a real sign-in. Must be one the edge *sets* rather than appends, so it carries exactly one address. |
+| `TRUSTED_CLIENT_IP_HEADER` | The header your edge sets to the visitor's own address. Defaults to `CF-Connecting-IP`, which a Cloudflare tunnel sets. Sets both `TRUSTED_PROXY_IP_HEADER` and `ALLAUTH_TRUSTED_CLIENT_IP_HEADER`. When the edge does not send the named header, login shows the client IP page instead of the generic 403 and refuses every sign-in, while consent and attribution records are still saved with a null IP. No check can detect that — verify with a real sign-in. Must be one the edge *sets* rather than appends, so it carries exactly one address. |
 
 ### Database
 
