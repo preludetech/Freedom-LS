@@ -2,16 +2,12 @@
 
 from __future__ import annotations
 
-import io
 import re
 from urllib.parse import unquote
 
 import pytest
-from PIL import Image
-from unfold.widgets import UnfoldAdminTextareaWidget
 
 from django.contrib import admin
-from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import Client
 from django.urls import reverse
 
@@ -51,14 +47,6 @@ def empty_inline_data(client: Client, url: str) -> dict[str, str]:
 @pytest.fixture
 def admin_instance() -> OrganisationAdmin:
     return OrganisationAdmin(Organisation, admin.site)
-
-
-@pytest.fixture
-def png_bytes() -> bytes:
-    """The smallest PNG the logo validator accepts (its floor is 64x32)."""
-    buf = io.BytesIO()
-    Image.new("RGB", (64, 32)).save(buf, format="PNG")
-    return buf.getvalue()
 
 
 @pytest.fixture
@@ -187,111 +175,31 @@ class TestOrganisationSlugsStayRoutable:
 
 
 @pytest.mark.django_db
-class TestOrganisationAdminLogoUpload:
-    def test_text_file_upload_error_names_the_allowed_formats(self, staff_client):
-        """A non-image upload is told which formats are allowed, not just that it failed."""
-        url = reverse(ADD_URL_NAME)
-        upload = SimpleUploadedFile(
-            "notes.txt", b"definitely not an image", content_type="text/plain"
-        )
+class TestOrganisationAdminFields:
+    @pytest.mark.parametrize(
+        "field_name", ["logo", "logo_on_dark", "profile_logo", "bio"]
+    )
+    def test_change_page_has_no_logo_or_bio_field(self, staff_client, field_name):
+        organisation = OrganisationFactory()
 
-        response = staff_client.post(url, {"name": "Westbrook", "logo": upload})
+        response = staff_client.get(reverse(CHANGE_URL_NAME, args=[organisation.pk]))
 
-        message = " ".join(response.context["adminform"].form.errors["logo"])
-        assert "PNG" in message
-        assert "JPEG" in message
-        assert "WebP" in message
+        assert field_name not in response.context["adminform"].form.fields
 
-    def test_the_dark_variant_is_validated_like_the_light_one(self, staff_client):
-        """Both fields reach storage, so both need the same gate in front of them."""
-        url = reverse(ADD_URL_NAME)
-        upload = SimpleUploadedFile(
-            "notes.txt", b"definitely not an image", content_type="text/plain"
-        )
+    def test_a_posted_bio_is_ignored(self, staff_client):
+        organisation = OrganisationFactory(bio="Original")
+        url = reverse(CHANGE_URL_NAME, args=[organisation.pk])
+        data = {
+            "name": organisation.name,
+            "bio": "Changed",
+            **empty_inline_data(staff_client, url),
+        }
 
-        response = staff_client.post(url, {"name": "Westbrook", "logo_on_dark": upload})
-
-        message = " ".join(response.context["adminform"].form.errors["logo_on_dark"])
-        assert "PNG" in message
-        assert "JPEG" in message
-        assert "WebP" in message
-
-    def test_the_profile_logo_is_validated_like_the_others(self, staff_client):
-        url = reverse(ADD_URL_NAME)
-        upload = SimpleUploadedFile(
-            "notes.txt", b"definitely not an image", content_type="text/plain"
-        )
-
-        response = staff_client.post(url, {"name": "Westbrook", "profile_logo": upload})
-
-        message = " ".join(response.context["adminform"].form.errors["profile_logo"])
-        assert "PNG" in message
-        assert "JPEG" in message
-        assert "WebP" in message
-
-    def test_both_variants_upload_together(self, staff_client, png_bytes):
-        """Uploaded in one submission, they must not land on each other's path."""
-        url = reverse(ADD_URL_NAME)
-
-        response = staff_client.post(
-            url,
-            {
-                "name": "Westbrook",
-                "logo": SimpleUploadedFile(
-                    "light.png", png_bytes, content_type="image/png"
-                ),
-                "logo_on_dark": SimpleUploadedFile(
-                    "dark.png", png_bytes, content_type="image/png"
-                ),
-            },
-        )
+        response = staff_client.post(url, data)
 
         assert response.status_code == 302
-        organisation = Organisation.objects.get(name="Westbrook")
-        assert organisation.logo.name != organisation.logo_on_dark.name
-        assert organisation.logo_on_dark.name.endswith("-on-dark.png")
-
-
-@pytest.mark.django_db
-class TestOrganisationAdminBio:
-    def test_a_501_character_bio_is_rejected(self, staff_client):
-        url = reverse(ADD_URL_NAME)
-
-        response = staff_client.post(url, {"name": "Westbrook", "bio": "a" * 501})
-
-        assert "bio" in response.context["adminform"].form.errors
-
-    def test_a_500_character_multi_line_bio_submitted_with_crlf_saves_with_lf(
-        self, staff_client
-    ):
-        """A multi-line 500-character bio posted with CRLF breaks was rejected as too long."""
-        url = reverse(ADD_URL_NAME)
-        visible_bio = "\n".join(["a" * 96] * 5 + ["b" * 15])[:500]
-        assert len(visible_bio) == 500
-
-        response = staff_client.post(
-            url, {"name": "Westbrook", "bio": visible_bio.replace("\n", "\r\n")}
-        )
-
-        assert response.status_code == 302
-        assert Organisation.objects.get(name="Westbrook").bio == visible_bio
-
-    def test_a_500_character_bio_saves(self, staff_client):
-        url = reverse(ADD_URL_NAME)
-
-        response = staff_client.post(url, {"name": "Westbrook", "bio": "a" * 500})
-
-        assert response.status_code == 302
-        assert len(Organisation.objects.get(name="Westbrook").bio) == 500
-
-    def test_bio_uses_the_admin_theme_textarea_widget(self, staff_client):
-        """The bio textarea bypassed the admin theme's widget, so it rendered unstyled and overflowed narrow viewports."""
-        url = reverse(ADD_URL_NAME)
-
-        response = staff_client.get(url)
-
-        bio_widget = response.context["adminform"].form.fields["bio"].widget
-        assert isinstance(bio_widget, UnfoldAdminTextareaWidget)
+        organisation.refresh_from_db()
+        assert organisation.bio == "Original"
 
 
 @pytest.mark.django_db

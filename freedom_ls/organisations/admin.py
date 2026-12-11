@@ -34,15 +34,7 @@ class OrganisationAdmin(GuardedSiteAwareModelAdmin):
     search_fields = ["name"]
     ordering = ["name"]
     readonly_fields = ["slug", SUMMARIES_FIELD]
-    fields = [
-        "name",
-        "slug",
-        "logo",
-        "logo_on_dark",
-        "profile_logo",
-        "bio",
-        SUMMARIES_FIELD,
-    ]
+    fields = ["name", "slug", SUMMARIES_FIELD]
     # @claude: GuardedSiteAwareModelAdmin combines Unfold's ModelAdmin with
     # guardian's GuardedModelAdmin. The admin_guardian resource warns this pairing
     # isn't guaranteed by either package (overlapping templates/hooks) — someone
