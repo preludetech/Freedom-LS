@@ -47,7 +47,7 @@ One row per `Site` controls signup behaviour for that site; see Key Rules for th
 | `REQUIRE_TERMS_ACCEPTANCE` | Global fallback for `SiteSignupPolicy.require_terms_acceptance`. Default `False` in base, `True` in dev. |
 | `ADDITIONAL_REGISTRATION_FORMS` | Global fallback for `SiteSignupPolicy.additional_registration_forms`. Default `[]`. |
 | `ALLOW_SIGN_UPS` | Global fallback for `SiteSignupPolicy.allow_signups`. |
-| `TRUSTED_PROXY_IP_HEADER` | e.g. `"X-Real-IP"`. `None` (default) → fall back to `REMOTE_ADDR`. Read by `get_client_ip` when recording consent. Set this if your app sits behind a trusted proxy or load balancer. |
+| `TRUSTED_PROXY_IP_HEADER` | e.g. `"X-Real-IP"`. `None` (default) → fall back to `REMOTE_ADDR`. Read by `get_client_ip` (django-axes calls it on login) and `get_client_ip_or_none` (recording callers). If it is set and the header is missing or not a single valid IP, `get_client_ip` raises `ClientIPUnavailable`: login then shows the `403_client_ip.html` page, and recording callers store a null IP. Set this if your app sits behind a trusted proxy or load balancer. |
 
 The signup form is wired via `ACCOUNT_FORMS` / `ACCOUNT_SIGNUP_FIELDS` in `settings_base.py`; leave them alone.
 
@@ -117,7 +117,7 @@ One row is written per `(user, document_type, document_version, git_hash)` conse
 | `document_version` | From frontmatter at acceptance time |
 | `git_hash`         | Blob SHA at acceptance time — cryptographic proof of the exact text |
 | `timestamp`        | UTC, set automatically |
-| `ip_address`       | Nullable; populated via `get_client_ip(request)` |
+| `ip_address`       | Nullable; populated via `get_client_ip_or_none(request)`, so null when the edge header is missing |
 | `consent_method`   | Currently `"signup_checkbox"` |
 
 ### Append-only
@@ -212,7 +212,7 @@ Then add `"downstream_project.profiles.forms.PhoneNumberForm"` to the relevant `
 - Create a `SiteSignupPolicy` row for non-default behaviour; to test the global default, flip the setting via the `settings` fixture instead.
 - Reuse the test form fixtures in `freedom_ls/accounts/tests/_registration_form_fixtures.py` and `_completion_view_fixtures.py` — don't import private real forms from downstream projects in tests.
 - For tests that touch `legal_docs.py`, the `_git_helpers.py` test helper sets up tiny git repos so you don't depend on the actual project HEAD.
-- Use `get_client_ip(request)` (not `request.META["REMOTE_ADDR"]`) so trusted-proxy logic is exercised consistently.
+- Use `get_client_ip_or_none(request)` (not `request.META["REMOTE_ADDR"]`) when recording an IP so trusted-proxy logic is exercised consistently.
 
 ## Common Pitfalls
 
