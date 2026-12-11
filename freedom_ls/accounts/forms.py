@@ -305,6 +305,8 @@ def accepted_legal_docs(
 class ShowHidePasswordFormMixin(forms.Form):
     """Gives every password input on the form a show/hide button."""
 
+    # Any: the arguments pass unchanged to allauth and Django form constructors,
+    # whose signatures differ per form; object fails mypy against BaseForm.
     def __init__(self, *args: Any, **kwargs: Any) -> None:
         super().__init__(*args, **kwargs)
         # After the parent __init__, because allauth builds and removes fields there.
