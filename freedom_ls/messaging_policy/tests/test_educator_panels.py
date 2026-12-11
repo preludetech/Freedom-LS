@@ -103,6 +103,23 @@ def test_the_panel_renders_for_an_organisation_admin(
 
 
 @pytest.mark.django_db
+def test_the_organisation_messaging_form_carries_a_csrf_token(
+    mock_site_context: Site, logged_in_client: Callable[..., Client]
+) -> None:
+    """The settings form rendered into the page held no csrfmiddlewaretoken, so
+    a save with JavaScript off was refused with a 403."""
+    organisation = OrganisationFactory()
+    client = _holder_client(logged_in_client, organisation, "organisation_admin")
+
+    response = client.get(_url(organisation, "organisation-settings"))
+
+    document = lxml.html.fromstring(response.content.decode())
+    (form,) = document.cssselect("form#organisation-messaging-form")
+    (token,) = form.cssselect("input[name=csrfmiddlewaretoken]")
+    assert token.get("value")
+
+
+@pytest.mark.django_db
 def test_the_use_default_label_names_the_site_row_that_supplies_the_value(
     staff_client: Client,
 ) -> None:
