@@ -96,6 +96,7 @@ COURSE_NOT_OPEN_MESSAGE = "This course is not open to the organisation."
 COURSE_RETIRED_MESSAGE = "This course is retired and takes no new registrations."
 
 VIEW_ORGANISATION = "freedom_ls_organisations.view_organisation"
+CHANGE_ORGANISATION_SETTINGS = "freedom_ls_organisations.change_organisation_settings"
 VIEW_COHORT = "freedom_ls_learner_management.view_cohort"
 VIEW_ORGANISATION_STAFF = "freedom_ls_learner_management.view_organisation_staff"
 VIEW_ORGANISATION_STAFF_ROLES = (

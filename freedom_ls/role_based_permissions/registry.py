@@ -49,6 +49,7 @@ PERMISSIONS: dict[str, str] = {
     # --- organisations app (label: freedom_ls_organisations) ---
     # ACTIVE — used in role assignments
     "freedom_ls_organisations.view_organisation": "Can view organisation",
+    "freedom_ls_organisations.change_organisation_settings": "Can change the organisation's settings",
     # --- learner_management app (label: freedom_ls_learner_management) ---
     # ACTIVE — used in educator_interface and role assignments
     "freedom_ls_learner_management.view_cohort": "Can view cohort",

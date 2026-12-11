@@ -25,6 +25,7 @@ AUDIT_ACTION_GROUPS: tuple[str, ...] = (
     "Cohorts",
     "Staff and roles",
     "Applications",
+    "Organisation settings",
     "Other",
 )
 
@@ -86,6 +87,26 @@ _ADDED_OUTCOMES = {
     "created": "Account created and setup email sent",
     "joined": "Joined the organisation",
 }
+
+
+def _describe_organisation_change(entry: AuditLogEntry) -> str:
+    """One clause per changed field. The entry carries each field's label so
+    this module needs nothing from the app that wrote it."""
+    fields = entry.details.get("fields")
+    if not isinstance(fields, list):
+        return ""
+    parts: list[str] = []
+    for item in fields:
+        if not isinstance(item, dict):
+            continue
+        label = item.get("label", "")
+        if "change" in item:
+            parts.append(f"{label} {item['change']}")
+        else:
+            old = item.get("old") or "(empty)"
+            new = item.get("new") or "(empty)"
+            parts.append(f"{label} changed from {old} to {new}")
+    return "; ".join(parts)
 
 
 def _describe_cohort(entry: AuditLogEntry) -> str:
@@ -290,6 +311,12 @@ FLS_AUDIT_ACTIONS: tuple[AuditAction, ...] = (
         "Extra quiz attempts revoked",
         _describe_extra_attempts,
         group="Course progress",
+    ),
+    AuditAction(
+        "organisation.changed",
+        "Organisation settings changed",
+        _describe_organisation_change,
+        group="Organisation settings",
     ),
     AuditAction("cohort.created", "Cohort created", group="Cohorts"),
     AuditAction("cohort.renamed", "Cohort renamed", _describe_rename, group="Cohorts"),

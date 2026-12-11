@@ -119,6 +119,12 @@ class Organisation(SiteAwareModel, TimestampedModel):
     is_default = models.BooleanField(default=False)
 
     class Meta:
+        permissions = [
+            (
+                "change_organisation_settings",
+                "Can change the organisation's settings",
+            )
+        ]
         constraints = [
             models.UniqueConstraint(
                 fields=["site", "slug"], name="unique_organisation_slug_per_site"

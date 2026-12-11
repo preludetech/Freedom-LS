@@ -92,6 +92,21 @@ class TestBaseRoles:
             in BASE_ROLES["cohort_admin"].permissions
         )
 
+    @pytest.mark.parametrize("role", ["site_admin", "organisation_admin"])
+    def test_admin_roles_have_change_organisation_settings(self, role: str) -> None:
+        """The site and organisation admin roles may change the organisation's settings."""
+        assert (
+            "freedom_ls_organisations.change_organisation_settings"
+            in BASE_ROLES[role].permissions
+        )
+
+    def test_cohort_admin_lacks_change_organisation_settings(self) -> None:
+        """A cohort admin may not change the organisation's settings."""
+        assert (
+            "freedom_ls_organisations.change_organisation_settings"
+            not in BASE_ROLES["cohort_admin"].permissions
+        )
+
     def test_cohort_viewer_has_view_cohort(self) -> None:
         """cohort_viewer includes view_cohort."""
         cohort_viewer_perms = BASE_ROLES["cohort_viewer"].permissions
