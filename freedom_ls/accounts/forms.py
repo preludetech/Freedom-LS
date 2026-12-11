@@ -4,7 +4,7 @@ import logging
 from collections.abc import Mapping
 from typing import TYPE_CHECKING, Any
 
-from allauth.account.forms import SignupForm
+from allauth.account.forms import LoginForm, SignupForm
 from allauth.core import context as allauth_context
 
 from django import forms
@@ -23,6 +23,7 @@ from freedom_ls.site_aware_models.models import get_cached_site
 from .images import encode_profile_picture
 from .models import get_profile_picture_storage
 from .validators import validate_profile_picture
+from .widgets import ShowHidePasswordInput
 
 if TYPE_CHECKING:
     from django_stubs_ext import StrPromise
@@ -290,6 +291,26 @@ def accepted_legal_docs(
         if doc is not None:
             accepted.append((doc_type, doc))
     return accepted
+
+
+class ShowHidePasswordFormMixin(forms.Form):
+    """Gives every password input on the form a show/hide button."""
+
+    def __init__(self, *args: Any, **kwargs: Any) -> None:
+        super().__init__(*args, **kwargs)
+        # After the parent __init__, because allauth builds and removes fields there.
+        for field in self.fields.values():
+            widget = field.widget
+            if isinstance(widget, forms.PasswordInput) and not isinstance(
+                widget, ShowHidePasswordInput
+            ):
+                field.widget = ShowHidePasswordInput(
+                    attrs=dict(widget.attrs), render_value=widget.render_value
+                )
+
+
+class AccountLoginForm(ShowHidePasswordFormMixin, LoginForm):
+    pass
 
 
 class SiteAwareSignupForm(SignupForm):

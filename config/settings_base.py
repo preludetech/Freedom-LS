@@ -459,7 +459,10 @@ ACCOUNT_LOGIN_ON_EMAIL_CONFIRMATION = True
 ACCOUNT_LOGIN_ON_PASSWORD_RESET = True
 ACCOUNT_USER_MODEL_USERNAME_FIELD = None
 ACCOUNT_ADAPTER = "freedom_ls.accounts.allauth_account_adapter.AccountAdapter"
-ACCOUNT_FORMS = {"signup": "freedom_ls.accounts.forms.SiteAwareSignupForm"}
+ACCOUNT_FORMS = {
+    "signup": "freedom_ls.accounts.forms.SiteAwareSignupForm",
+    "login": "freedom_ls.accounts.forms.AccountLoginForm",
+}
 # Don't differentiate signup/login responses for known vs. unknown emails.
 ACCOUNT_PREVENT_ENUMERATION = True
 # Per-IP signup throttling. Disabled in dev (settings_dev.py).

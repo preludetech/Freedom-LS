@@ -10,6 +10,7 @@ from urllib.parse import parse_qs, quote_plus, urlparse
 
 import pytest
 from allauth.account.models import EmailAddress, EmailConfirmationHMAC
+from lxml import html as lxml_html
 
 from django.conf import settings
 from django.contrib.auth.decorators import login_required
@@ -272,6 +273,19 @@ def test_switch_to_signup_is_hidden_when_socialaccount_only(
 
     assert 'href="None"' not in html
     assert "Create an account" not in html
+
+
+@pytest.mark.django_db
+def test_login_password_input_has_one_show_hide_button(login_page):
+    _, html = login_page
+    root = lxml_html.fromstring(html)
+
+    password_input = root.cssselect("input[name='password']")[0]
+    buttons = root.cssselect("button[aria-controls]")
+
+    assert password_input.get("type") == "password"
+    assert password_input.get("autocomplete") == "current-password"
+    assert [b.get("aria-controls") for b in buttons] == [password_input.get("id")]
 
 
 @pytest.mark.django_db

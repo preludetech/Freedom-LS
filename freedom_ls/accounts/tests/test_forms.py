@@ -11,17 +11,20 @@ from allauth.core.context import request_context
 from PIL import Image
 
 from django import forms
+from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.db import connection, transaction
 from django.test import Client
 from django.test.utils import CaptureQueriesContext, override_settings
 from django.urls import reverse
+from django.utils.module_loading import import_string
 
 from config import settings_base
 from freedom_ls.accounts.factories import SiteSignupPolicyFactory, UserFactory
 from freedom_ls.accounts.forms import (
     NO_PICTURE_CHOSEN,
+    AccountLoginForm,
     ProfilePictureForm,
     SiteAwareSignupForm,
     UserForm,
@@ -40,6 +43,7 @@ from freedom_ls.accounts.tests.profile_picture_samples import (
     truncated_jpeg_bytes,
 )
 from freedom_ls.accounts.validators import UNREADABLE, WRONG_TYPE
+from freedom_ls.accounts.widgets import ShowHidePasswordInput
 
 User = get_user_model()
 
@@ -772,3 +776,18 @@ def test_signup_names_the_email_address_when_the_password_is_too_similar(
     content = response.content.decode()
     assert "The password is too similar to the email address." in content
     assert "username" not in content
+
+
+@pytest.mark.django_db
+def test_login_form_password_widget_shows_and_hides(allauth_request_ctx):
+    form = AccountLoginForm(request=allauth_request_ctx)
+
+    widget = form.fields["password"].widget
+
+    assert isinstance(widget, ShowHidePasswordInput)
+    assert widget.attrs["autocomplete"] == "current-password"
+    assert widget.attrs["placeholder"]
+
+
+def test_login_entry_of_account_forms_is_the_show_hide_login_form():
+    assert import_string(settings.ACCOUNT_FORMS["login"]) is AccountLoginForm

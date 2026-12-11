@@ -8,8 +8,9 @@ import pytest
 from django.contrib import messages
 from django.core.exceptions import NON_FIELD_ERRORS
 from django.db import connection
-from django.test import RequestFactory
+from django.test import Client, RequestFactory
 from django.test.utils import CaptureQueriesContext
+from django.urls import reverse
 from django.utils import timezone
 
 from freedom_ls.webhooks.admin import (
@@ -200,6 +201,20 @@ class TestWebhookSecretAdmin:
         secret = WebhookSecretFactory(encrypted_value="my-secret-api-key-1234")
         admin_instance = WebhookSecretAdmin(WebhookSecret, None)
         assert admin_instance.masked_value(secret) == "••••••••1234"
+
+    def test_edit_page_does_not_opt_in_to_the_show_hide_button(
+        self, staff_client: Client
+    ) -> None:
+        secret = WebhookSecretFactory()
+
+        response = staff_client.get(
+            reverse("admin:freedom_ls_webhooks_webhooksecret_change", args=[secret.pk])
+        )
+        html = response.content.decode()
+
+        assert 'name="encrypted_value"' in html
+        assert 'x-data="showHidePassword"' not in html
+        assert "Show password" not in html
 
     def test_editing_secret_without_value_preserves_existing(
         self, mock_site_context: object

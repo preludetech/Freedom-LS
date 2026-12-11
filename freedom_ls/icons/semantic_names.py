@@ -14,6 +14,8 @@ SEMANTIC_ICON_NAMES: set[str] = {
     "quick_view",
     "open_page",
     "reveal_hidden",
+    "show_password",
+    "hide_password",
     # Status
     "success",
     "error",

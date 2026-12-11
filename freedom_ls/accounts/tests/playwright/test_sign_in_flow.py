@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import re
+
 import pytest
 from playwright.sync_api import Page, expect
 from pytest_django.live_server_helper import LiveServer
@@ -36,3 +38,43 @@ def test_a_signed_in_page_opens_a_page_that_needs_sign_in(
     )
     logged_in_page.goto(profile_url)
     expect(logged_in_page).to_have_url(personal_details_url)
+
+
+def test_the_login_form_shows_and_hides_the_typed_password(
+    page: Page, live_server: LiveServer, live_server_site: object
+) -> None:
+    """The show/hide button flips the password input between masked and plain text."""
+    page.goto(reverse_url(live_server, "account_login"))
+    password = page.get_by_label(re.compile(r"^Password"))
+    show_button = page.get_by_role("button", name="Show password")
+    password.fill("typed-secret")  # pragma: allowlist secret
+
+    expect(password).to_have_attribute("type", "password")
+    expect(show_button).to_be_visible()
+
+    show_button.click()
+
+    expect(password).to_have_attribute("type", "text")
+    expect(password).to_have_value("typed-secret")
+    hide_button = page.get_by_role("button", name="Hide password")
+    expect(hide_button).to_be_visible()
+    expect(hide_button.locator('svg[data-icon="hide_password"]')).to_be_visible()
+    expect(page.locator('span[aria-live="polite"]')).to_have_text(
+        "Your password is shown"
+    )
+
+    hide_button.click()
+
+    expect(password).to_have_attribute("type", "password")
+    expect(page.get_by_role("button", name="Show password")).to_be_visible()
+    expect(page.locator('span[aria-live="polite"]')).to_have_text(
+        "Your password is hidden"
+    )
+
+    password.focus()
+    page.keyboard.press("Tab")
+    expect(page.get_by_role("button", name="Show password")).to_be_focused()
+    page.keyboard.press("Enter")
+    expect(password).to_have_attribute("type", "text")
+    page.keyboard.press("Space")
+    expect(password).to_have_attribute("type", "password")

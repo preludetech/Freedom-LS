@@ -48,6 +48,7 @@ test process.
 """
 
 import contextlib
+import re
 from collections.abc import Iterator
 
 import pytest
@@ -144,7 +145,8 @@ def _login_via_ui(
     # password field's label is "Password"; the submit button's text is
     # "Log in", set by the project's own account/login.html override.
     page.get_by_label("Email").fill(email)
-    page.get_by_label("Password").fill(password)
+    # The anchor keeps the show/hide button, labelled "Show password", out of the match.
+    page.get_by_label(re.compile(r"^Password")).fill(password)
     page.get_by_role("button", name="Log in").click()
 
     # Auto-wait for the redirect away from the login URL. ``LOGIN_REDIRECT_URL``

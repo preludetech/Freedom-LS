@@ -1,7 +1,10 @@
 import pytest
+from pytest_django.fixtures import SettingsWrapper
 
+from freedom_ls.icons.backend import get_icon_backend
 from freedom_ls.icons.loader import load_iconify_data
 from freedom_ls.icons.mappings import ICON_SETS, IconSetConfig, required_glyphs
+from freedom_ls.icons.render import render_icon
 from freedom_ls.icons.semantic_names import SEMANTIC_ICON_NAMES
 
 
@@ -73,6 +76,32 @@ class TestQuickViewAndOpenPageAreDistinct:
     def test_they_map_to_different_glyphs(self, set_name: str) -> None:
         mapping = ICON_SETS[set_name].mapping
         assert mapping["quick_view"] != mapping["open_page"]
+
+
+class TestShowAndHidePasswordAreDistinct:
+    """The show/hide button swaps one glyph for the other, so the two must
+    differ in every set and each must render."""
+
+    @pytest.mark.parametrize("set_name", list(ICON_SETS.keys()))
+    def test_they_map_to_different_glyphs(self, set_name: str) -> None:
+        mapping = ICON_SETS[set_name].mapping
+        assert mapping["show_password"] != mapping["hide_password"]
+
+    @pytest.mark.parametrize("set_name", list(ICON_SETS.keys()))
+    @pytest.mark.parametrize("name", ["show_password", "hide_password"])
+    def test_each_renders_an_svg(
+        self,
+        set_name: str,
+        name: str,
+        settings: SettingsWrapper,
+        bundled_data_only: None,
+    ) -> None:
+        settings.SEMANTIC_ICONS_SET = set_name
+        get_icon_backend.cache_clear()
+
+        html = render_icon(name, default_semantic=name)
+
+        assert f'data-icon="{name}"' in html
 
 
 class TestRequiredGlyphs:

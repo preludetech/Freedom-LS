@@ -22,6 +22,8 @@ HEROICONS_MAPPING: dict[str, str] = {
     "quick_view": "eye",
     "open_page": "arrow-top-right-on-square",
     "reveal_hidden": "eye-slash",
+    "show_password": "eye",  # pragma: allowlist secret
+    "hide_password": "eye-slash",  # pragma: allowlist secret
     "success": "check-circle",
     "error": "x-circle",
     "warning": "exclamation-triangle",
@@ -94,6 +96,8 @@ LUCIDE_MAPPING: dict[str, str] = {
     "quick_view": "eye",
     "open_page": "square-arrow-out-up-right",
     "reveal_hidden": "eye-closed",
+    "show_password": "eye",  # pragma: allowlist secret
+    "hide_password": "eye-off",  # pragma: allowlist secret
     "success": "circle-check",
     "error": "circle-x",
     "warning": "triangle-alert",
@@ -166,6 +170,8 @@ TABLER_MAPPING: dict[str, str] = {
     "quick_view": "eye",
     "open_page": "external-link",
     "reveal_hidden": "eye-closed",
+    "show_password": "eye",  # pragma: allowlist secret
+    "hide_password": "eye-off",  # pragma: allowlist secret
     "success": "circle-check",
     "error": "circle-x",
     "warning": "alert-triangle",
@@ -238,6 +244,8 @@ PHOSPHOR_MAPPING: dict[str, str] = {
     "quick_view": "eye",
     "open_page": "arrow-square-out",
     "reveal_hidden": "eye-closed",
+    "show_password": "eye",  # pragma: allowlist secret
+    "hide_password": "eye-slash",  # pragma: allowlist secret
     "success": "check-circle",
     "error": "x-circle",
     "warning": "warning",

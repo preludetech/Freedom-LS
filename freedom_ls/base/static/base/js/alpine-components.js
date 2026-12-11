@@ -595,4 +595,38 @@ document.addEventListener("alpine:init", () => {
                 : "border-dashed border-border bg-surface-2";
         },
     }));
+
+    // A password input with a button that shows and hides the typed text.
+    // The button's copy sits in data-* attributes on the root element.
+    Alpine.data("showHidePassword", () => ({
+        visible: false,
+        // The live region stays empty until the user acts, so loading the page
+        // announces nothing.
+        toggled: false,
+
+        init() {
+            // Inside a getter, $el is the element the directive sits on, so the
+            // copy is read once here from the root.
+            this._copy = this.$root.dataset;
+        },
+
+        toggle() {
+            this.visible = !this.visible;
+            this.toggled = true;
+        },
+
+        get masked() {
+            return !this.visible;
+        },
+        get inputType() {
+            return this.visible ? "text" : "password";
+        },
+        get buttonLabel() {
+            return this.visible ? this._copy.hideLabel : this._copy.showLabel;
+        },
+        get liveText() {
+            if (!this.toggled) return "";
+            return this.visible ? this._copy.shownText : this._copy.hiddenText;
+        },
+    }));
 });
