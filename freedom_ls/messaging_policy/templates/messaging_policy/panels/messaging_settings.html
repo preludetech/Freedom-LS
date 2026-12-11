@@ -23,7 +23,7 @@ the card footer holds no Save.
             {% endfor %}
         </c-panel-definition-list>
     {% else %}
-        {% include "messaging_policy/partials/messaging_settings_form.html" with form=inline_form.form action_url=inline_form.action_url form_id=form_id rows=inline_form.rows only %}
+        {% include "messaging_policy/partials/messaging_settings_form.html" with form=inline_form.form action_url=inline_form.action_url form_id=form_id rows=inline_form.rows csrf_token=csrf_token only %}
     {% endif %}
 {% endblock panel_form %}
 
