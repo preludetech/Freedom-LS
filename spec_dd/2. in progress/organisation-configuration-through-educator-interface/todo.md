@@ -10,7 +10,7 @@ Checklist for taking this spec from idea to merged PR. Commands tick their own i
 
 ## 2. Plan
 
-- [ ] (cmd) Run `/sdd:plan_from_spec` to generate the implementation plan and QA plan
+- [x] (cmd) Run `/sdd:plan_from_spec` to generate the implementation plan and QA plan
 - [ ] (user) Review both plans and edit where needed
 
 ## 3. Implementation and QA
@@ -23,6 +23,10 @@ Checklist for taking this spec from idea to merged PR. Commands tick their own i
 ## 4. Documentation and pull request
 
 - [ ] (cmd) Run `/sdd:document` to run the project's documentation hooks
+- [ ] (cmd) Run `/sdd:document`: update the Placement table in `claude_plugins/fls-dev/skills/educator-interface/SKILL.md`: an Organisation settings page (Logos, About, Messaging settings), a Messaging settings panel on the cohort and learner Settings tabs, and a Messaging settings row action on the cohort Courses panel and the learner Courses tab (spec "Documentation and downstream")
+- [ ] (cmd) Run `/sdd:document`: update `claude_plugins/fls-dev/skills/admin-interface/SKILL.md` and its `resources/admin_interface.md` so the admin no longer edits organisation logos, bio or below-Site messaging settings (spec "Documentation and downstream")
+- [ ] (cmd) Run `/sdd:document`: add "organisation settings", "inherited value", "messaging settings" and `change_organisation_settings` to `claude_plugins/fls-dev/skills/domain-glossary/SKILL.md`, from the spec's Terminology table (spec "Documentation and downstream")
+- [ ] (cmd) Run `/sdd:document`: add `inheritableSetting` and `fileDropZone` to the existing-components inventory in `claude_plugins/fls-dev/skills/alpine-js/SKILL.md`, with the templates that use them (spec "Documentation and downstream", the fls-dev skills)
 - [ ] (cmd) Run `/sdd:make_pr_quickly` to open the pull request
 
 ## 5. Cleanup
