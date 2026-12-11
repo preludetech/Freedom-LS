@@ -383,10 +383,34 @@ def test_an_inactive_cohort_shows_its_values_as_text_with_no_form_or_save(
     (panel,) = document.cssselect("section[data-panel=messaging]")
     assert not panel.cssselect("form, input, button")
     choices = [
-        c.text_content().strip() for c in document.cssselect("[data-current-choice]")
+        " ".join(c.text_content().split())
+        for c in document.cssselect("[data-current-choice]")
     ]
-    assert choices == ["Use default", "Open", "Use default"]
-    assert "Use default: Closed, from the platform default" in response.content.decode()
+    assert len(choices) == 3
+    assert choices[0].startswith("Use default: ")
+    assert "from the platform default" in choices[0]
+    assert choices[1].startswith("Open")
+    assert choices[2].startswith("Use default: ")
+    # Each choice is stated once: an inheriting row never shows a bare
+    # "Use default" line above the "Use default: ..." line.
+    assert [c.count("Use default") for c in choices] == [1, 0, 1]
+
+
+@pytest.mark.django_db
+def test_read_only_messaging_labels_are_muted_terms_not_link_coloured(
+    staff_client: Client,
+) -> None:
+    """The read-only flag labels are not interactive, so they take the
+    definition list's muted term style, not the bare `dt` primary colour."""
+    cohort = CohortFactory(is_active=False)
+
+    response = staff_client.get(_cohort_url(cohort, COHORT_PANEL))
+
+    document = lxml.html.fromstring(response.content.decode())
+    (read_only,) = document.cssselect("[data-messaging-read-only]")
+    assert read_only.tag == "dl"
+    assert "[&>div>dt]:text-muted" in read_only.get("class", "")
+    assert not read_only.cssselect("dt[class*=primary]")
 
 
 @pytest.mark.django_db
@@ -530,9 +554,11 @@ def test_an_inactive_learner_shows_their_values_as_text_with_no_form_or_save(
     (panel,) = document.cssselect("section[data-panel=messaging]")
     assert not panel.cssselect("form, input, button")
     choices = [
-        c.text_content().strip() for c in document.cssselect("[data-current-choice]")
+        " ".join(c.text_content().split())
+        for c in document.cssselect("[data-current-choice]")
     ]
-    assert choices == ["Use default", "Open", "Use default"]
+    assert [c.startswith("Use default: ") for c in choices] == [True, False, True]
+    assert choices[1] == "Open"
 
 
 @pytest.mark.django_db

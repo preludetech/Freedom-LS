@@ -8,19 +8,20 @@ the card footer holds no Save.
 
 {% block panel_form %}
     {% if read_only_rows %}
-        <dl class="flex max-w-md flex-col gap-4" data-messaging-read-only>
+        <c-panel-definition-list columns="2" class="max-w-md" data-messaging-read-only>
             {% for row in read_only_rows %}
-                <div class="flex flex-col gap-1">
-                    <dt class="font-semibold">{{ row.label }}</dt>
-                    <dd data-current-choice>{{ row.choice }}</dd>
-                    <dd class="text-sm text-muted">
-                        {{ row.inherited }}
-                        {% include "messaging_policy/partials/default_lines.html" with default_lines=row.default_lines only %}
-                    </dd>
-                    {% if row.note %}<dd class="text-sm text-muted">{{ row.note }}</dd>{% endif %}
-                </div>
+                <c-panel-definition-row label="{{ row.label }}">
+                    {% if row.inheriting %}
+                        <span data-current-choice>{{ row.inherited }}</span>
+                    {% else %}
+                        <span data-current-choice>{{ row.choice }}</span>
+                        <span class="block text-muted">{{ row.inherited }}</span>
+                    {% endif %}
+                    {% include "messaging_policy/partials/default_lines.html" with default_lines=row.default_lines only %}
+                    {% if row.note %}<span class="block text-muted">{{ row.note }}</span>{% endif %}
+                </c-panel-definition-row>
             {% endfor %}
-        </dl>
+        </c-panel-definition-list>
     {% else %}
         {% include "messaging_policy/partials/messaging_settings_form.html" with form=inline_form.form action_url=inline_form.action_url form_id=form_id rows=inline_form.rows only %}
     {% endif %}
