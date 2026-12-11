@@ -117,7 +117,12 @@ def test_csrf_failure_cookie_page_browser_sections_link_to_vendor_help(
 
     document = html.fromstring(response.content.decode())
     assert len(document.xpath("//details/summary")) == 4
-    assert len(document.xpath("//details//a[starts-with(@href, 'https://')]")) == 4
+    links = document.xpath("//details//a[starts-with(@href, 'https://')]")
+    assert len(links) == 4
+    for link in links:
+        assert "btn-link" in link.get("class", "").split()
+        assert link.get("target") == "_blank"
+        assert "noopener" in link.get("rel", "")
 
 
 HTMX_FRAGMENT = "partials/csrf_failure_callout.html"
