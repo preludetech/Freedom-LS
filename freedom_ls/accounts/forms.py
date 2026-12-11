@@ -4,7 +4,13 @@ import logging
 from collections.abc import Mapping
 from typing import TYPE_CHECKING, Any
 
-from allauth.account.forms import LoginForm, SignupForm
+from allauth.account.forms import (
+    LoginForm,
+    ReauthenticateForm,
+    ResetPasswordKeyForm,
+    SetPasswordForm,
+    SignupForm,
+)
 from allauth.core import context as allauth_context
 
 from django import forms
@@ -313,7 +319,19 @@ class AccountLoginForm(ShowHidePasswordFormMixin, LoginForm):
     pass
 
 
-class SiteAwareSignupForm(SignupForm):
+class AccountSetPasswordForm(ShowHidePasswordFormMixin, SetPasswordForm):
+    pass
+
+
+class AccountResetPasswordKeyForm(ShowHidePasswordFormMixin, ResetPasswordKeyForm):
+    pass
+
+
+class AccountReauthenticateForm(ShowHidePasswordFormMixin, ReauthenticateForm):
+    pass
+
+
+class SiteAwareSignupForm(ShowHidePasswordFormMixin, SignupForm):
     """allauth signup form extended for FLS:
 
     - Adjusts whether ``first_name`` is required based on the site's policy.
@@ -354,8 +372,8 @@ class SiteAwareSignupForm(SignupForm):
                 "This form is only intended for use from the signup HTTP view."
             )
 
-    def clean(self) -> dict[str, object]:
-        cleaned_data: dict[str, object] = super().clean()
+    def clean(self) -> dict[str, object] | None:
+        cleaned_data = super().clean()
         reject_honeypot(self, _get_request_or_none(), HONEYPOT_SIGNUP_MESSAGE)
         return cleaned_data
 

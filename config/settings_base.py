@@ -462,6 +462,9 @@ ACCOUNT_ADAPTER = "freedom_ls.accounts.allauth_account_adapter.AccountAdapter"
 ACCOUNT_FORMS = {
     "signup": "freedom_ls.accounts.forms.SiteAwareSignupForm",
     "login": "freedom_ls.accounts.forms.AccountLoginForm",
+    "set_password": "freedom_ls.accounts.forms.AccountSetPasswordForm",  # pragma: allowlist secret
+    "reset_password_from_key": "freedom_ls.accounts.forms.AccountResetPasswordKeyForm",  # pragma: allowlist secret
+    "reauthenticate": "freedom_ls.accounts.forms.AccountReauthenticateForm",
 }
 # Don't differentiate signup/login responses for known vs. unknown emails.
 ACCOUNT_PREVENT_ENUMERATION = True

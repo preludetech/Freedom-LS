@@ -19,7 +19,7 @@
                 {% for field in form.visible_fields %}
                     {% if field.name != "accept_terms" and field.name != "accept_privacy" %}
                         {% if field.errors %}
-                            <p class="text-error text-sm">{{ field.errors.0 }}</p>
+                            <p id="{{ field.auto_id }}_error" class="text-error text-sm">{{ field.errors.0 }}</p>
                         {% endif %}
                         <p>{{ field.label_tag }} {{ field }}</p>
                     {% endif %}

@@ -791,3 +791,39 @@ def test_login_form_password_widget_shows_and_hides(allauth_request_ctx):
 
 def test_login_entry_of_account_forms_is_the_show_hide_login_form():
     assert import_string(settings.ACCOUNT_FORMS["login"]) is AccountLoginForm
+
+
+@pytest.fixture
+def form_arguments(allauth_request_ctx):
+    """The arguments each allauth view passes to the form it builds."""
+    user = UserFactory()
+    return {
+        "login": {"request": allauth_request_ctx},
+        "signup": {},
+        "set_password": {"user": user},
+        "reset_password_from_key": {"user": user, "temp_key": "key"},
+        "reauthenticate": {"user": user},
+    }
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize(
+    ("form_key", "field_name", "autocomplete"),
+    [
+        ("login", "password", "current-password"),
+        ("signup", "password1", "new-password"),
+        ("signup", "password2", "new-password"),
+        ("set_password", "password1", "new-password"),
+        ("reset_password_from_key", "password1", "new-password"),
+        ("reauthenticate", "password", "current-password"),
+    ],
+)
+def test_account_forms_entry_gives_its_password_field_a_show_hide_input(
+    form_arguments, form_key, field_name, autocomplete
+):
+    form_class = import_string(settings.ACCOUNT_FORMS[form_key])
+
+    widget = form_class(**form_arguments[form_key]).fields[field_name].widget
+
+    assert isinstance(widget, ShowHidePasswordInput)
+    assert widget.attrs["autocomplete"] == autocomplete

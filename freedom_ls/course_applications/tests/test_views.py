@@ -4304,6 +4304,16 @@ def test_claim_post_for_a_passwordless_account_redirects_to_set_password(
 
 
 @pytest.mark.django_db
+def test_set_password_page_after_a_passwordless_claim_has_two_show_hide_buttons(
+    client, claimable_for_passwordless_user
+):
+    response = _claim(client, claimable_for_passwordless_user)
+
+    page = lxml.html.fromstring(client.get(response["Location"]).content.decode())
+    assert len(page.cssselect('[x-data="showHidePassword"] button')) == 2
+
+
+@pytest.mark.django_db
 def test_claim_post_for_an_existing_account_writes_no_consent(
     client, claimable_for_existing_user
 ):

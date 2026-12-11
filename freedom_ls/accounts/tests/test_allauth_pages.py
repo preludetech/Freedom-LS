@@ -250,3 +250,93 @@ def test_password_reset_names_the_email_address_when_the_password_is_too_similar
     content = response.content.decode()
     assert "The password is too similar to the email address." in content
     assert "username" not in content
+
+
+def _password_page(url: str, client: Client) -> lxml.html.HtmlElement:
+    return lxml.html.fromstring(client.get(url, follow=True).content.decode())
+
+
+@pytest.fixture
+def signup_page(db: None, mock_site_context: Site) -> lxml.html.HtmlElement:
+    return _password_page(reverse("account_signup"), Client())
+
+
+@pytest.fixture
+def set_password_page(signed_in: tuple[Client, User]) -> lxml.html.HtmlElement:
+    client, user = signed_in
+    user.set_unusable_password()
+    user.save()
+    client.force_login(user)
+    return _password_page(reverse("account_set_password"), client)
+
+
+@pytest.fixture
+def reset_from_key_page(db: None, mock_site_context: Site) -> lxml.html.HtmlElement:
+    user = UserFactory()
+    url = reverse(
+        "account_reset_password_from_key",
+        kwargs={
+            "uidb36": user_pk_to_url_str(user),
+            "key": default_token_generator.make_token(user),
+        },
+    )
+    return _password_page(url, Client())
+
+
+@pytest.fixture
+def reauthenticate_page(signed_in: tuple[Client, User]) -> lxml.html.HtmlElement:
+    client, _ = signed_in
+    return _password_page(reverse("account_reauthenticate"), client)
+
+
+@pytest.mark.parametrize(
+    ("page_fixture", "autocompletes"),
+    [
+        ("signup_page", ["new-password", "new-password"]),
+        ("set_password_page", ["new-password", None]),
+        ("reset_from_key_page", ["new-password", None]),
+        ("reauthenticate_page", ["current-password"]),
+    ],
+)
+def test_each_password_input_has_one_masked_show_hide_button(
+    request: pytest.FixtureRequest, page_fixture: str, autocompletes: list[str | None]
+) -> None:
+    page = request.getfixturevalue(page_fixture)
+
+    inputs = page.cssselect("input[type=password]")
+    buttons = page.cssselect('[x-data="showHidePassword"] button')
+
+    assert [button.get("aria-controls") for button in buttons] == [
+        field.get("id") for field in inputs
+    ]
+    assert [field.get("autocomplete") for field in inputs] == autocompletes
+    assert [button.get("type") for button in buttons] == ["button"] * len(inputs)
+    assert [button.get("x-cloak") is not None for button in buttons] == [True] * len(
+        inputs
+    )
+    assert len(page.cssselect('svg[data-icon="show_password"]')) == len(inputs)
+    assert len(page.cssselect('span[aria-live="polite"]')) == len(inputs)
+
+
+@pytest.mark.django_db
+def test_a_failed_signup_rerenders_each_password_input_with_its_button_and_error(
+    mock_site_context: Site,
+) -> None:
+    response = Client().post(
+        reverse("account_signup"),
+        {
+            "email": "kim.ndlovu@example.com",
+            "password1": "Tr0ub4dor&3-horse",  # pragma: allowlist secret
+            "password2": "a-different-password",  # pragma: allowlist secret
+            "first_name": "Kim",
+            "last_name": "Ndlovu",
+            "accept_terms": "on",
+            "accept_privacy": "on",
+        },
+    )
+
+    page = lxml.html.fromstring(response.content.decode())
+    (password2,) = page.cssselect("input[name=password2]")
+    (error,) = page.cssselect("#" + password2.get("aria-describedby"))
+    assert len(page.cssselect('[x-data="showHidePassword"] button')) == 2
+    assert error.text_content().strip()
