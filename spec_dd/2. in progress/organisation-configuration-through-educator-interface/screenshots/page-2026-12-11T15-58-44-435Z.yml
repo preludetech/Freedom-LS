@@ -1,0 +1,192 @@
+- generic [active] [ref=f4e1]:
+  - banner [ref=f4e2]:
+    - link [ref=f4e3] [cursor=pointer]:
+      - /url: /
+      - img "FirstClass" [ref=f4e4]
+      - heading "FirstClass" [level=1] [ref=f4e5]
+    - navigation [ref=f4e6]:
+      - generic [ref=f4e7]:
+        - generic [ref=f4e8]:
+          - button "Messages, none unread" [ref=f4e9]
+          - status:
+            - generic [ref=f4e13]: Messages, none unread
+        - generic [ref=f4e14]:
+          - button "Notifications, none new" [ref=f4e15]
+          - status:
+            - generic [ref=f4e19]: Notifications, none new
+        - button "Open user menu for Orla Admin" [ref=f4e21] [cursor=pointer]:
+          - generic [ref=f4e22]:
+            - generic [ref=f4e23]: Open user menu for Orla Admin
+            - generic [aria-hidden] [ref=f4e24]: OA
+  - generic:
+    - status
+    - alert
+  - main [ref=f4e25]:
+    - generic [ref=f4e27]:
+      - dialog "Navigation" [ref=f4e28]:
+        - generic [ref=f4e30]:
+          - generic [ref=f4e337]:
+            - paragraph [ref=f4e338]: Organisation
+            - generic [ref=f4e339]:
+              - generic [aria-hidden] [ref=f4e340]: "N"
+              - generic "Northside" [ref=f4e341]
+          - navigation "Sections" [ref=f4e342]:
+            - heading "Teaching" [level=2] [ref=f4e343]
+            - list [ref=f4e344]:
+              - listitem [ref=f4e345]:
+                - link "Dashboard" [ref=f4e346] [cursor=pointer]:
+                  - /url: /educator/organisations/northside/dashboard
+              - listitem [ref=f4e351]:
+                - link "Cohorts" [ref=f4e352] [cursor=pointer]:
+                  - /url: /educator/organisations/northside/cohorts
+              - listitem [ref=f4e357]:
+                - link "Learners" [ref=f4e358] [cursor=pointer]:
+                  - /url: /educator/organisations/northside/learners
+              - listitem [ref=f4e363]:
+                - link "Courses" [ref=f4e364] [cursor=pointer]:
+                  - /url: /educator/organisations/northside/courses
+            - heading "Administration" [level=2] [ref=f4e369]
+            - list [ref=f4e370]:
+              - listitem [ref=f4e371]:
+                - link "Staff" [ref=f4e372] [cursor=pointer]:
+                  - /url: /educator/organisations/northside/staff
+              - listitem [ref=f4e377]:
+                - link "Audit log" [ref=f4e378] [cursor=pointer]:
+                  - /url: /educator/organisations/northside/audit-log
+              - listitem [ref=f4e383]:
+                - link "Organisation settings" [ref=f4e384] [cursor=pointer]:
+                  - /url: /educator/organisations/northside/organisation-settings
+          - generic [ref=f4e85]:
+            - generic [ref=f4e87]:
+              - generic [aria-hidden] [ref=f4e88]: OA
+              - generic [ref=f4e89]:
+                - generic [ref=f4e90]: Orla Admin
+                - generic [ref=f4e91]: org.admin@qa.test
+            - link "Account settings" [ref=f4e92] [cursor=pointer]:
+              - /url: /accounts/profile/
+      - generic [ref=f4e391]:
+        - heading "Northside" [level=1] [ref=f4e398]
+        - generic [ref=f4e400]:
+          - generic [ref=f4e402]:
+            - heading "Logos" [level=2] [ref=f4e405]
+            - generic [ref=f4e409]:
+              - region [ref=f4e410]:
+                - heading "Logo for light backgrounds" [level=3] [ref=f4e411]
+                - paragraph [ref=f4e412]: The full-colour mark, for white and near-white surfaces. Used on the report cover and anywhere the organisation appears on screen. PNG, JPEG or WebP, up to 2 MiB, at least 64 by 32 pixels.
+                - paragraph [ref=f4e413]: No logo uploaded
+                - generic [ref=f4e415] [cursor=pointer]:
+                  - generic [ref=f4e416]: Logo for light backgrounds
+                  - button "Logo for light backgrounds Drop an image here, or browse" [ref=f4e417]
+                  - generic [ref=f4e418]: Drop an image here, or browse
+              - region [ref=f4e419]:
+                - heading "Logo for dark backgrounds" [level=3] [ref=f4e420]
+                - paragraph [ref=f4e421]: The reversed mark, for surfaces painted in a strong colour. Optional — a surface with no dark variant to reach for falls back to the organisation's name. PNG, JPEG or WebP, up to 2 MiB, at least 64 by 32 pixels.
+                - paragraph [ref=f4e422]: No logo uploaded
+                - generic [ref=f4e424] [cursor=pointer]:
+                  - generic [ref=f4e425]: Logo for dark backgrounds
+                  - button "Logo for dark backgrounds Drop an image here, or browse" [ref=f4e426]
+                  - generic [ref=f4e427]: Drop an image here, or browse
+              - region [ref=f4e428]:
+                - heading "Profile logo" [level=3] [ref=f4e429]
+                - paragraph [ref=f4e430]: Shown in a circle beside the organisation's name on course cards and the course page. A square image of at least 128 by 128 pixels works best; other shapes are scaled down to fit inside it. Without one, the light-background logo is shown instead. PNG, JPEG or WebP, up to 2 MiB, at least 64 by 32 pixels.
+                - paragraph [ref=f4e431]: No logo uploaded
+                - generic [ref=f4e433] [cursor=pointer]:
+                  - generic [ref=f4e434]: Profile logo
+                  - button "Profile logo Drop an image here, or browse" [ref=f4e435]
+                  - generic [ref=f4e436]: Drop an image here, or browse
+            - button "Save" [ref=f4e439] [cursor=pointer]
+          - generic [ref=f4e442]:
+            - heading "About" [level=2] [ref=f4e445]
+            - generic [ref=f4e450]:
+              - generic [ref=f4e451]: "Bio:"
+              - textbox "Bio:" [ref=f4e452]
+              - paragraph [ref=f4e453]: A short plain-text description shown on the course page, up to 500 characters.
+            - button "Save" [ref=f4e456] [cursor=pointer]
+          - generic [ref=f4e459]:
+            - heading "Messaging settings" [level=2] [ref=f4e462]
+            - generic [ref=f4e466]:
+              - group "Learners can message their educators" [ref=f4e467]:
+                - paragraph [ref=f4e469]: A cohort's setting covers only educators who hold a role on that cohort. It never stops an educator starting a conversation.
+                - paragraph [ref=f4e471]: "Use default: Open, from the platform default"
+                - button "Override Learners can message their educators" [ref=f4e473] [cursor=pointer]: Override
+              - group "Learners can message others in their cohort" [ref=f4e474]:
+                - paragraph [ref=f4e477]: "Use default: Closed, from the platform default"
+                - button "Override Learners can message others in their cohort" [ref=f4e479] [cursor=pointer]: Override
+              - group "Learners can message others on their course" [ref=f4e480]:
+                - paragraph [ref=f4e483]: "Use default: Closed, from the platform default"
+                - button "Override Learners can message others on their course" [ref=f4e485] [cursor=pointer]: Override
+            - button "Save" [ref=f4e488] [cursor=pointer]
+  - contentinfo [ref=f4e277]:
+    - generic [ref=f4e278]:
+      - paragraph [ref=f4e279]: © 2026 FirstClass
+      - navigation "Legal" [ref=f4e280]:
+        - link "Terms and Conditions" [ref=f4e281] [cursor=pointer]:
+          - /url: /accounts/legal/terms/
+        - link "Privacy Policy" [ref=f4e282] [cursor=pointer]:
+          - /url: /accounts/legal/privacy/
+  - generic [ref=f4e283] [cursor=pointer]: organisation-configuration-through-educator-interface
+  - list [ref=f4e285]:
+    - listitem [ref=f4e286]:
+      - link "Hide »" [ref=f4e287] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f4e288]:
+      - link "Toggle Theme" [ref=f4e289] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f4e292]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f4e293] [cursor=pointer]
+      - link "History /educator/organisations/northside/dashboard" [ref=f4e294] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f4e295]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f4e296] [cursor=pointer]
+      - link "Versions Django 6.0.4" [ref=f4e297] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f4e298]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f4e299] [cursor=pointer]
+      - 'link "Time CPU: 122.69ms (145.88ms)" [ref=f4e300] [cursor=pointer]':
+        - /url: "#"
+    - listitem [ref=f4e301]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f4e302] [cursor=pointer]
+      - link "Settings" [ref=f4e303] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f4e304]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f4e305] [cursor=pointer]
+      - link "Headers" [ref=f4e306] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f4e307]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f4e308] [cursor=pointer]
+      - link "Request interface" [ref=f4e309] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f4e310]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f4e311] [cursor=pointer]
+      - link "SQL 33 queries in 23.77ms" [ref=f4e312] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f4e313]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f4e314] [cursor=pointer]
+      - link "Static files 14 files used" [ref=f4e315] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f4e316]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f4e317] [cursor=pointer]
+      - link "Templates educator_interface/interface.html" [ref=f4e318] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f4e319]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f4e320] [cursor=pointer]
+      - link "Alerts" [ref=f4e321] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f4e322]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f4e323] [cursor=pointer]
+      - link "Cache 0 calls in 0.00ms" [ref=f4e324] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f4e325]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f4e326] [cursor=pointer]
+      - link "Signals 131 receivers of 15 signals" [ref=f4e327] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f4e328]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f4e329] [cursor=pointer]
+      - link "Community" [ref=f4e330] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f4e331]:
+      - checkbox "Enable for next and successive requests" [ref=f4e332] [cursor=pointer]
+      - generic [ref=f4e333]: Intercept redirects
+    - listitem [ref=f4e334]:
+      - checkbox "Enable for next and successive requests" [ref=f4e335] [cursor=pointer]
+      - generic [ref=f4e336]: Profiling
