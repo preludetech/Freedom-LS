@@ -326,9 +326,12 @@ class RegistrationMessagingSettingsAction(FormPanelAction):
             cast(User, ctx.request.user),
         )
         messages.success(ctx.request, self.success_message)
-        # The toast rides in the body, which htmx drops from a 204; the 200
-        # swaps nothing and closeModal closes the dialog.
+        # The toast rides in the body, which htmx drops from a 204, so the 200
+        # swaps nothing and closeModal closes the dialog. The swap is retargeted
+        # off the dialog body: the toast's out-of-band swap would otherwise
+        # report a swap into the body and reopen the dialog.
         response = HttpResponse()
+        response["HX-Retarget"] = "body"
         response["HX-Reswap"] = "none"
         response["HX-Trigger"] = build_hx_trigger({}, close_modal=True)
         return response
