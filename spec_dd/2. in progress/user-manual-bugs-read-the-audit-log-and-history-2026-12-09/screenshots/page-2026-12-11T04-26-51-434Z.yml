@@ -1,0 +1,180 @@
+- generic [active] [ref=f5e1]:
+  - banner [ref=f5e2]:
+    - link [ref=f5e3] [cursor=pointer]:
+      - /url: /
+      - img "FirstClass" [ref=f5e4]
+      - heading "FirstClass" [level=1] [ref=f5e5]
+    - navigation [ref=f5e6]:
+      - generic [ref=f5e7]:
+        - generic [ref=f5e8]:
+          - button "Messages, none unread" [ref=f5e9]
+          - status:
+            - generic [ref=f5e13]: Messages, none unread
+        - generic [ref=f5e14]:
+          - button "Notifications, none new" [ref=f5e15]
+          - status:
+            - generic [ref=f5e19]: Notifications, none new
+        - button "Open user menu for demodev@email.com" [ref=f5e21] [cursor=pointer]:
+          - generic [ref=f5e22]:
+            - generic [ref=f5e23]: Open user menu for demodev@email.com
+            - generic [aria-hidden] [ref=f5e24]: DE
+  - generic:
+    - status
+    - alert
+  - main [ref=f5e25]:
+    - generic [ref=f5e27]:
+      - dialog "Navigation" [ref=f5e28]:
+        - generic [ref=f5e30]:
+          - generic [ref=f5e31]:
+            - paragraph [ref=f5e32]: Organisation
+            - button "Switch organisation" [ref=f5e34] [cursor=pointer]:
+              - generic [aria-hidden] [ref=f5e35]: D
+              - generic "DemoDev" [ref=f5e36]
+          - navigation "Sections" [ref=f5e39]:
+            - heading "Teaching" [level=2] [ref=f5e40]
+            - list [ref=f5e41]:
+              - listitem [ref=f5e42]:
+                - link "Dashboard" [ref=f5e43] [cursor=pointer]:
+                  - /url: /educator/organisations/demodev/dashboard
+              - listitem [ref=f5e48]:
+                - link "Cohorts" [ref=f5e49] [cursor=pointer]:
+                  - /url: /educator/organisations/demodev/cohorts
+              - listitem [ref=f5e54]:
+                - link "Learners" [ref=f5e55] [cursor=pointer]:
+                  - /url: /educator/organisations/demodev/learners
+              - listitem [ref=f5e60]:
+                - link "Courses" [ref=f5e61] [cursor=pointer]:
+                  - /url: /educator/organisations/demodev/courses
+            - heading "Administration" [level=2] [ref=f5e66]
+            - list [ref=f5e67]:
+              - listitem [ref=f5e68]:
+                - link "Staff" [ref=f5e69] [cursor=pointer]:
+                  - /url: /educator/organisations/demodev/staff
+              - listitem [ref=f5e74]:
+                - link "Audit log" [ref=f5e75] [cursor=pointer]:
+                  - /url: /educator/organisations/demodev/audit-log
+          - generic [ref=f5e80]:
+            - generic [ref=f5e82]:
+              - generic [aria-hidden] [ref=f5e83]: DE
+              - generic [ref=f5e84]: demodev@email.com
+            - link "Account settings" [ref=f5e86] [cursor=pointer]:
+              - /url: /accounts/profile/
+      - generic [ref=f5e91]:
+        - navigation "Back" [ref=f5e93]:
+          - link "Learners" [ref=f5e94] [cursor=pointer]:
+            - /url: /educator/organisations/demodev/learners
+        - generic [ref=f5e98]:
+          - generic [ref=f5e100]:
+            - generic [ref=f5e102]:
+              - heading "Ada Lovelace" [level=1] [ref=f5e105]
+              - paragraph [ref=f5e106]: ada@example.com
+            - navigation "Learner sections" [ref=f5e107]:
+              - list [ref=f5e108]:
+                - listitem [ref=f5e109]:
+                  - link "Overview" [ref=f5e110] [cursor=pointer]:
+                    - /url: /educator/organisations/demodev/learners/c5cd5b73-07d9-4eca-a8a7-973deb533a40/__tabs/overview
+                - listitem [ref=f5e111]:
+                  - link "Courses" [ref=f5e112] [cursor=pointer]:
+                    - /url: /educator/organisations/demodev/learners/c5cd5b73-07d9-4eca-a8a7-973deb533a40/__tabs/courses
+                - listitem [ref=f5e113]:
+                  - link "Messages" [ref=f5e114] [cursor=pointer]:
+                    - /url: /educator/organisations/demodev/learners/c5cd5b73-07d9-4eca-a8a7-973deb533a40/__tabs/messages
+                - listitem [ref=f5e115]:
+                  - link "Settings" [ref=f5e116] [cursor=pointer]:
+                    - /url: /educator/organisations/demodev/learners/c5cd5b73-07d9-4eca-a8a7-973deb533a40/__tabs/settings
+                - listitem [ref=f5e117]:
+                  - link "History" [ref=f5e118] [cursor=pointer]:
+                    - /url: /educator/organisations/demodev/learners/c5cd5b73-07d9-4eca-a8a7-973deb533a40/__tabs/history
+          - generic [ref=f5e122]:
+            - generic [ref=f5e124]:
+              - heading "Details" [level=2] [ref=f5e127]
+              - generic [ref=f5e129]:
+                - generic [ref=f5e130]:
+                  - term [ref=f5e131]: Name
+                  - definition [ref=f5e132]: Ada Lovelace
+                - generic [ref=f5e133]:
+                  - term [ref=f5e134]: Email
+                  - definition [ref=f5e135]: ada@example.com
+                - generic [ref=f5e136]:
+                  - term [ref=f5e137]: Status
+                  - definition [ref=f5e138]:
+                    - generic [ref=f5e139]: Active
+                - generic [ref=f5e140]:
+                  - term [ref=f5e141]: Date added
+                  - definition [ref=f5e142]:
+                    - time [ref=f5e143]: 9 Dec 2026
+                - generic [ref=f5e144]:
+                  - term [ref=f5e145]: Last active
+                  - definition [ref=f5e146]: 9 Dec 2026
+            - generic [ref=f5e148]:
+              - generic [ref=f5e149]:
+                - heading "Cohorts" [level=2] [ref=f5e151]
+                - button "Add to cohort" [ref=f5e154] [cursor=pointer]
+              - generic [ref=f5e156]:
+                - generic [ref=f5e159]:
+                  - generic [ref=f5e160]: Search
+                  - searchbox "Search" [ref=f5e162]
+                - region "Cohorts" [ref=f5e164]:
+                  - table [ref=f5e165]:
+                    - caption [ref=f5e166]: Cohorts
+                    - rowgroup [ref=f5e167]:
+                      - row [ref=f5e168]:
+                        - columnheader [ref=f5e169]:
+                          - link "Name" [ref=f5e170] [cursor=pointer]:
+                            - /url: /educator/organisations/demodev/learners/c5cd5b73-07d9-4eca-a8a7-973deb533a40/__tabs/overview?cohorts-sort=-name
+                        - columnheader "Status" [ref=f5e174]
+                        - columnheader [ref=f5e175]:
+                          - link "Learners" [ref=f5e176] [cursor=pointer]:
+                            - /url: /educator/organisations/demodev/learners/c5cd5b73-07d9-4eca-a8a7-973deb533a40/__tabs/overview?cohorts-sort=learner_count
+                        - columnheader "Courses" [ref=f5e180]
+                        - columnheader [ref=f5e181]:
+                          - link "Created" [ref=f5e182] [cursor=pointer]:
+                            - /url: /educator/organisations/demodev/learners/c5cd5b73-07d9-4eca-a8a7-973deb533a40/__tabs/overview?cohorts-sort=created_at
+                        - columnheader [ref=f5e186]:
+                          - link "Joined" [ref=f5e187] [cursor=pointer]:
+                            - /url: /educator/organisations/demodev/learners/c5cd5b73-07d9-4eca-a8a7-973deb533a40/__tabs/overview?cohorts-sort=joined_at
+                        - columnheader [ref=f5e191]
+                    - rowgroup [ref=f5e192]:
+                      - row [ref=f5e193]:
+                        - cell [ref=f5e194]:
+                          - generic [ref=f5e195]:
+                            - link "QA Target cohort" [ref=f5e196] [cursor=pointer]:
+                              - /url: /educator/organisations/demodev/cohorts/c3dc5718-0679-4f4a-baca-6e8ed10ea91f
+                            - 'link "Quick view: QA Target cohort" [ref=f5e197] [cursor=pointer]':
+                              - /url: /educator/organisations/demodev/cohorts/c3dc5718-0679-4f4a-baca-6e8ed10ea91f
+                        - cell "Active" [ref=f5e202]
+                        - cell "2" [ref=f5e204]
+                        - cell [ref=f5e205]:
+                          - list [ref=f5e206]:
+                            - listitem [ref=f5e207]: Audit subjects QA course
+                        - cell "9 Dec 2026, 14:10" [ref=f5e208]:
+                          - time [ref=f5e209]:
+                            - generic [ref=f5e210]: 9 Dec 2026,
+                            - generic [ref=f5e211]: 14:10
+                        - cell "9 Dec 2026, 14:10" [ref=f5e212]:
+                          - time [ref=f5e213]:
+                            - generic [ref=f5e214]: 9 Dec 2026,
+                            - generic [ref=f5e215]: 14:10
+                        - cell [ref=f5e216]:
+                          - generic [ref=f5e217]:
+                            - button "Remove from QA Target cohort" [ref=f5e218] [cursor=pointer]: Remove
+                            - button "Move from QA Target cohort" [ref=f5e219] [cursor=pointer]: Move
+                - paragraph [ref=f5e221]: 1 cohort
+            - generic [ref=f5e223]:
+              - heading "Registrations" [level=2] [ref=f5e226]
+              - list [ref=f5e228]:
+                - listitem [ref=f5e229]:
+                  - generic [ref=f5e230]:
+                    - text: Audit subjects QA course
+                    - paragraph [ref=f5e231]: via QA Target cohort
+                  - generic [ref=f5e232]: Active
+  - contentinfo [ref=f5e236]:
+    - generic [ref=f5e237]:
+      - paragraph [ref=f5e238]: © 2026 FirstClass
+      - navigation "Legal" [ref=f5e239]:
+        - link "Terms and Conditions" [ref=f5e240] [cursor=pointer]:
+          - /url: /accounts/legal/terms/
+        - link "Privacy Policy" [ref=f5e241] [cursor=pointer]:
+          - /url: /accounts/legal/privacy/
+  - generic [ref=f5e242] [cursor=pointer]: user-manual-bugs-read-the-audit-log-and-history-2026-12-09
+  - generic "Show toolbar" [ref=f5e244]: DJDT

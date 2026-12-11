@@ -1,0 +1,209 @@
+- generic [active] [ref=f22e1]:
+  - banner [ref=f22e2]:
+    - link [ref=f22e3] [cursor=pointer]:
+      - /url: /
+      - img "FirstClass" [ref=f22e4]
+    - navigation [ref=f22e5]:
+      - generic [ref=f22e6]:
+        - generic [ref=f22e7]:
+          - button "Messages" [ref=f22e8]
+          - status:
+            - generic [ref=f22e12]: Messages
+        - generic [ref=f22e13]:
+          - button "Notifications, none new" [ref=f22e14]
+          - status:
+            - generic [ref=f22e18]: Notifications, none new
+        - button "Open user menu for Quentin Auditor" [ref=f22e20] [cursor=pointer]:
+          - generic [ref=f22e21]:
+            - generic [ref=f22e22]: Open user menu for Quentin Auditor
+            - generic [aria-hidden] [ref=f22e23]: QA
+  - generic:
+    - status
+    - alert
+  - main [ref=f22e24]:
+    - generic [ref=f22e28]:
+      - generic [ref=f22e32]:
+        - button "Open navigation panel" [ref=f22e33] [cursor=pointer]
+        - heading "Audit log" [level=1] [ref=f22e37]
+      - generic [ref=f22e42]:
+        - generic [ref=f22e44]:
+          - generic [ref=f22e45]:
+            - 'generic "What: Extra quiz attempts revoked, Application approved, Application rejected, Conversation viewed, Question detail viewed, Quiz mark moderated" [ref=f22e46]'
+            - link "Remove What filter" [ref=f22e47] [cursor=pointer]:
+              - /url: /educator/organisations/demodev/audit-log?
+          - generic [ref=f22e50]:
+            - button "Filter" [ref=f22e51] [cursor=pointer]
+            - button "Sort" [ref=f22e56] [cursor=pointer]
+          - link "Export CSV" [ref=f22e60] [cursor=pointer]:
+            - /url: /educator/organisations/demodev/audit-log?audit_log-what=extra_attempts.revoked&audit_log-what=mark.moderated&audit_log-what=question.viewed&audit_log-what=conversation.viewed&audit_log-what=application.approved&audit_log-what=application.rejected&audit_log-export=csv
+        - list [ref=f22e65]:
+          - listitem [ref=f22e66]:
+            - 'button "More about Application rejected: Audit subjects QA application course application eb81420f-4e83-4f36-bae4-b43523637593" [ref=f22e68]'
+            - generic [ref=f22e72]:
+              - paragraph [ref=f22e73]: Application rejected
+              - generic [ref=f22e74]:
+                - generic [ref=f22e75]:
+                  - term [ref=f22e76]: When
+                  - definition [ref=f22e77]:
+                    - time [ref=f22e78]:
+                      - generic [ref=f22e79]: 9 Dec 2026,
+                      - generic [ref=f22e80]: 14:11
+                - generic [ref=f22e81]:
+                  - term [ref=f22e82]: Who
+                  - definition [ref=f22e83]:
+                    - generic [ref=f22e84]:
+                      - generic [aria-hidden] [ref=f22e85]: D
+                      - generic [ref=f22e86]: demodev@email.com
+                - generic [ref=f22e88]:
+                  - term [ref=f22e89]: Target
+                  - definition [ref=f22e90]: Audit subjects QA application course application eb81420f-4e83-4f36-bae4-b43523637593
+          - listitem [ref=f22e91]:
+            - 'button "More about Application approved: Audit subjects QA application course application 971241c2-3da0-47fd-9da6-08cdefa5bcc1" [ref=f22e93]'
+            - generic [ref=f22e97]:
+              - paragraph [ref=f22e98]: Application approved
+              - generic [ref=f22e99]:
+                - generic [ref=f22e100]:
+                  - term [ref=f22e101]: When
+                  - definition [ref=f22e102]:
+                    - time [ref=f22e103]:
+                      - generic [ref=f22e104]: 9 Dec 2026,
+                      - generic [ref=f22e105]: 14:11
+                - generic [ref=f22e106]:
+                  - term [ref=f22e107]: Who
+                  - definition [ref=f22e108]:
+                    - generic [ref=f22e109]:
+                      - generic [aria-hidden] [ref=f22e110]: D
+                      - generic [ref=f22e111]: demodev@email.com
+                - generic [ref=f22e113]:
+                  - term [ref=f22e114]: Target
+                  - definition [ref=f22e115]:
+                    - generic [ref=f22e116]:
+                      - generic [ref=f22e117]: Audit subjects QA application course application 971241c2-3da0-47fd-9da6-08cdefa5bcc1
+                      - generic [ref=f22e118]:
+                        - generic [ref=f22e119]: for
+                        - generic "Grace Hopper" [ref=f22e120]:
+                          - generic [ref=f22e121]:
+                            - generic [aria-hidden] [ref=f22e122]: GH
+                            - generic [ref=f22e123]: Grace Hopper
+          - listitem [ref=f22e125]:
+            - generic [ref=f22e127]:
+              - paragraph [ref=f22e128]: Conversation viewed
+              - generic [ref=f22e129]:
+                - generic [ref=f22e130]:
+                  - term [ref=f22e131]: When
+                  - definition [ref=f22e132]:
+                    - time [ref=f22e133]:
+                      - generic [ref=f22e134]: 9 Dec 2026,
+                      - generic [ref=f22e135]: 14:10
+                - generic [ref=f22e136]:
+                  - term [ref=f22e137]: Who
+                  - definition [ref=f22e138]:
+                    - generic [ref=f22e139]:
+                      - generic [aria-hidden] [ref=f22e140]: D
+                      - generic [ref=f22e141]: demodev@email.com
+                - generic [ref=f22e143]:
+                  - term [ref=f22e144]: Target
+                  - definition [ref=f22e145]:
+                    - generic [ref=f22e146]:
+                      - generic [ref=f22e147]: Conversation with Quinn Tutor
+                      - generic [ref=f22e148]:
+                        - generic [ref=f22e149]: for
+                        - generic "Ada Lovelace" [ref=f22e150]:
+                          - generic [ref=f22e151]:
+                            - generic [aria-hidden] [ref=f22e152]: AL
+                            - generic [ref=f22e153]: Ada Lovelace
+          - listitem [ref=f22e155]:
+            - 'button "More about Question detail viewed: Audit subjects quiz, attempt 1" [ref=f22e157]'
+            - generic [ref=f22e161]:
+              - paragraph [ref=f22e162]: Question detail viewed
+              - generic [ref=f22e163]:
+                - generic [ref=f22e164]:
+                  - term [ref=f22e165]: When
+                  - definition [ref=f22e166]:
+                    - time [ref=f22e167]:
+                      - generic [ref=f22e168]: 9 Dec 2026,
+                      - generic [ref=f22e169]: 14:10
+                - generic [ref=f22e170]:
+                  - term [ref=f22e171]: Who
+                  - definition [ref=f22e172]:
+                    - generic [ref=f22e173]:
+                      - generic [aria-hidden] [ref=f22e174]: D
+                      - generic [ref=f22e175]: demodev@email.com
+                - generic [ref=f22e177]:
+                  - term [ref=f22e178]: Target
+                  - definition [ref=f22e179]:
+                    - generic [ref=f22e180]:
+                      - generic [ref=f22e181]: Audit subjects quiz, attempt 1
+                      - generic [ref=f22e182]:
+                        - generic [ref=f22e183]: for
+                        - generic "Ada Lovelace" [ref=f22e184]:
+                          - generic [ref=f22e185]:
+                            - generic [aria-hidden] [ref=f22e186]: AL
+                            - generic [ref=f22e187]: Ada Lovelace
+          - listitem [ref=f22e189]:
+            - 'button "More about Quiz mark moderated: Audit subjects quiz, attempt 1" [ref=f22e191]'
+            - generic [ref=f22e195]:
+              - paragraph [ref=f22e196]: Quiz mark moderated
+              - generic [ref=f22e197]:
+                - generic [ref=f22e198]:
+                  - term [ref=f22e199]: When
+                  - definition [ref=f22e200]:
+                    - time [ref=f22e201]:
+                      - generic [ref=f22e202]: 9 Dec 2026,
+                      - generic [ref=f22e203]: 14:10
+                - generic [ref=f22e204]:
+                  - term [ref=f22e205]: Who
+                  - definition [ref=f22e206]:
+                    - generic [ref=f22e207]:
+                      - generic [aria-hidden] [ref=f22e208]: D
+                      - generic [ref=f22e209]: demodev@email.com
+                - generic [ref=f22e211]:
+                  - term [ref=f22e212]: Target
+                  - definition [ref=f22e213]:
+                    - generic [ref=f22e214]:
+                      - generic [ref=f22e215]: Audit subjects quiz, attempt 1
+                      - generic [ref=f22e216]:
+                        - generic [ref=f22e217]: for
+                        - generic "Ada Lovelace" [ref=f22e218]:
+                          - generic [ref=f22e219]:
+                            - generic [aria-hidden] [ref=f22e220]: AL
+                            - generic [ref=f22e221]: Ada Lovelace
+          - listitem [ref=f22e223]:
+            - 'button "More about Extra quiz attempts revoked: Audit subjects quiz, extra attempts" [ref=f22e225]'
+            - generic [ref=f22e229]:
+              - paragraph [ref=f22e230]: Extra quiz attempts revoked
+              - generic [ref=f22e231]:
+                - generic [ref=f22e232]:
+                  - term [ref=f22e233]: When
+                  - definition [ref=f22e234]:
+                    - time [ref=f22e235]:
+                      - generic [ref=f22e236]: 9 Dec 2026,
+                      - generic [ref=f22e237]: 14:10
+                - generic [ref=f22e238]:
+                  - term [ref=f22e239]: Who
+                  - definition [ref=f22e240]:
+                    - generic [ref=f22e241]:
+                      - generic [aria-hidden] [ref=f22e242]: D
+                      - generic [ref=f22e243]: demodev@email.com
+                - generic [ref=f22e245]:
+                  - term [ref=f22e246]: Target
+                  - definition [ref=f22e247]:
+                    - generic [ref=f22e248]:
+                      - generic [ref=f22e249]: Audit subjects quiz, extra attempts
+                      - generic [ref=f22e250]:
+                        - generic [ref=f22e251]: for
+                        - generic "Ada Lovelace" [ref=f22e252]:
+                          - generic [ref=f22e253]:
+                            - generic [aria-hidden] [ref=f22e254]: AL
+                            - generic [ref=f22e255]: Ada Lovelace
+        - paragraph [ref=f22e258]: 6 entries
+  - contentinfo [ref=f22e261]:
+    - generic [ref=f22e262]:
+      - paragraph [ref=f22e263]: © 2026 FirstClass
+      - navigation "Legal" [ref=f22e264]:
+        - link "Terms and Conditions" [ref=f22e265] [cursor=pointer]:
+          - /url: /accounts/legal/terms/
+        - link "Privacy Policy" [ref=f22e266] [cursor=pointer]:
+          - /url: /accounts/legal/privacy/
+  - generic [ref=f22e267] [cursor=pointer]: user-manual-bugs-read-the-audit-log-and-history-2026-12-09
+  - generic "Show toolbar" [ref=f22e269]: DJDT

@@ -1,0 +1,265 @@
+- generic [active] [ref=f13e1]:
+  - banner [ref=f13e2]:
+    - link [ref=f13e3] [cursor=pointer]:
+      - /url: /
+      - img "FirstClass" [ref=f13e4]
+      - heading "FirstClass" [level=1] [ref=f13e5]
+    - navigation [ref=f13e6]:
+      - generic [ref=f13e7]:
+        - generic [ref=f13e8]:
+          - button "Messages" [ref=f13e9]
+          - status:
+            - generic [ref=f13e13]: Messages
+        - generic [ref=f13e14]:
+          - button "Notifications, none new" [ref=f13e15]
+          - status:
+            - generic [ref=f13e19]: Notifications, none new
+        - button "Open user menu for demodev@email.com" [ref=f13e21] [cursor=pointer]:
+          - generic [ref=f13e22]:
+            - generic [ref=f13e23]: Open user menu for demodev@email.com
+            - generic [aria-hidden] [ref=f13e24]: DE
+  - generic:
+    - status
+    - alert
+  - main [ref=f13e25]:
+    - generic [ref=f13e29]:
+      - generic [ref=f13e33]:
+        - button "Open navigation panel" [ref=f13e34] [cursor=pointer]
+        - heading "Audit log" [level=1] [ref=f13e38]
+      - generic [ref=f13e43]:
+        - generic [ref=f13e45]:
+          - group [ref=f13e46]:
+            - generic [ref=f13e48] [cursor=pointer]:
+              - text: "What: Extra quiz attempts given"
+              - link "Remove What filter" [ref=f13e49]:
+                - /url: /educator/organisations/demodev/audit-log?
+          - group [ref=f13e54]:
+            - generic "Add filter" [ref=f13e55]
+          - link "Clear all" [ref=f13e59] [cursor=pointer]:
+            - /url: /educator/organisations/demodev/audit-log?
+          - button "Sort" [ref=f13e62] [cursor=pointer]
+          - link "Export CSV" [ref=f13e67] [cursor=pointer]:
+            - /url: /educator/organisations/demodev/audit-log?audit_log-what=extra_attempts.given&audit_log-export=csv
+        - list [ref=f13e72]:
+          - listitem [ref=f13e73]:
+            - 'button "More about Extra quiz attempts given: Capped quiz, extra attempts" [ref=f13e75]'
+            - generic [ref=f13e79]:
+              - paragraph [ref=f13e80]: Extra quiz attempts given
+              - generic [ref=f13e81]:
+                - generic [ref=f13e82]:
+                  - term [ref=f13e83]: When
+                  - definition [ref=f13e84]:
+                    - time [ref=f13e85]:
+                      - generic [ref=f13e86]: 9 Dec 2026,
+                      - generic [ref=f13e87]: 18:18
+                - generic [ref=f13e88]:
+                  - term [ref=f13e89]: Who
+                  - definition [ref=f13e90]:
+                    - generic [ref=f13e91]:
+                      - generic [aria-hidden] [ref=f13e92]: D
+                      - generic [ref=f13e93]: demodev@email.com
+                - generic [ref=f13e95]:
+                  - term [ref=f13e96]: Target
+                  - definition [ref=f13e97]:
+                    - generic [ref=f13e98]:
+                      - generic [ref=f13e99]: Capped quiz, extra attempts
+                      - generic [ref=f13e100]:
+                        - generic [ref=f13e101]: for
+                        - generic "Rae Extra" [ref=f13e102]:
+                          - generic "Rae Extra" [ref=f13e103]:
+                            - link "Rae Extra" [ref=f13e105] [cursor=pointer]:
+                              - /url: /educator/organisations/demodev/learners/e14099de-96f2-44c1-8d79-c17cabc4e8e0
+                              - generic [ref=f13e106]:
+                                - generic [aria-hidden] [ref=f13e107]: RE
+                                - generic [ref=f13e108]: Rae Extra
+          - listitem [ref=f13e110]:
+            - 'button "More about Extra quiz attempts given: Capped quiz, extra attempts" [ref=f13e112]'
+            - generic [ref=f13e116]:
+              - paragraph [ref=f13e117]: Extra quiz attempts given
+              - generic [ref=f13e118]:
+                - generic [ref=f13e119]:
+                  - term [ref=f13e120]: When
+                  - definition [ref=f13e121]:
+                    - time [ref=f13e122]:
+                      - generic [ref=f13e123]: 9 Dec 2026,
+                      - generic [ref=f13e124]: 18:18
+                - generic [ref=f13e125]:
+                  - term [ref=f13e126]: Who
+                  - definition [ref=f13e127]:
+                    - generic [ref=f13e128]:
+                      - generic [aria-hidden] [ref=f13e129]: D
+                      - generic [ref=f13e130]: demodev@email.com
+                - generic [ref=f13e132]:
+                  - term [ref=f13e133]: Target
+                  - definition [ref=f13e134]:
+                    - generic [ref=f13e135]:
+                      - generic [ref=f13e136]: Capped quiz, extra attempts
+                      - generic [ref=f13e137]:
+                        - generic [ref=f13e138]: for
+                        - generic "Gail Extra" [ref=f13e139]:
+                          - generic "Gail Extra" [ref=f13e140]:
+                            - link "Gail Extra" [ref=f13e142] [cursor=pointer]:
+                              - /url: /educator/organisations/demodev/learners/6891fbad-d690-41a9-b8b1-d889f20a70c2
+                              - generic [ref=f13e143]:
+                                - generic [aria-hidden] [ref=f13e144]: GE
+                                - generic [ref=f13e145]: Gail Extra
+          - listitem [ref=f13e147]:
+            - 'button "More about Extra quiz attempts given: Cohort quiz, extra attempts" [ref=f13e149]'
+            - generic [ref=f13e153]:
+              - paragraph [ref=f13e154]: Extra quiz attempts given
+              - generic [ref=f13e155]:
+                - generic [ref=f13e156]:
+                  - term [ref=f13e157]: When
+                  - definition [ref=f13e158]:
+                    - time [ref=f13e159]:
+                      - generic [ref=f13e160]: 9 Dec 2026,
+                      - generic [ref=f13e161]: 14:11
+                - generic [ref=f13e162]:
+                  - term [ref=f13e163]: Who
+                  - definition [ref=f13e164]:
+                    - generic [ref=f13e165]:
+                      - generic [aria-hidden] [ref=f13e166]: D
+                      - generic [ref=f13e167]: demodev@email.com
+                - generic [ref=f13e169]:
+                  - term [ref=f13e170]: Target
+                  - definition [ref=f13e171]:
+                    - generic [ref=f13e172]:
+                      - generic [ref=f13e173]: Cohort quiz, extra attempts
+                      - generic [ref=f13e174]:
+                        - generic [ref=f13e175]: for
+                        - generic "Ada Lovelace" [ref=f13e176]:
+                          - generic "Ada Lovelace" [ref=f13e177]:
+                            - link "Ada Lovelace" [ref=f13e179] [cursor=pointer]:
+                              - /url: /educator/organisations/demodev/learners/c5cd5b73-07d9-4eca-a8a7-973deb533a40
+                              - generic [ref=f13e180]:
+                                - generic [aria-hidden] [ref=f13e181]: AL
+                                - generic [ref=f13e182]: Ada Lovelace
+          - listitem [ref=f13e184]:
+            - 'button "More about Extra quiz attempts given: Audit subjects quiz, extra attempts" [ref=f13e186]'
+            - generic [ref=f13e190]:
+              - paragraph [ref=f13e191]: Extra quiz attempts given
+              - generic [ref=f13e192]:
+                - generic [ref=f13e193]:
+                  - term [ref=f13e194]: When
+                  - definition [ref=f13e195]:
+                    - time [ref=f13e196]:
+                      - generic [ref=f13e197]: 9 Dec 2026,
+                      - generic [ref=f13e198]: 14:11
+                - generic [ref=f13e199]:
+                  - term [ref=f13e200]: Who
+                  - definition [ref=f13e201]:
+                    - generic [ref=f13e202]:
+                      - generic [aria-hidden] [ref=f13e203]: D
+                      - generic [ref=f13e204]: demodev@email.com
+                - generic [ref=f13e206]:
+                  - term [ref=f13e207]: Target
+                  - definition [ref=f13e208]:
+                    - generic [ref=f13e209]:
+                      - generic [ref=f13e210]: Audit subjects quiz, extra attempts
+                      - generic [ref=f13e211]:
+                        - generic [ref=f13e212]: for
+                        - generic "a deleted learner" [ref=f13e213]
+          - listitem [ref=f13e221]:
+            - 'button "More about Extra quiz attempts given: Old quiz, extra attempts" [ref=f13e223]'
+            - generic [ref=f13e227]:
+              - paragraph [ref=f13e228]: Extra quiz attempts given
+              - generic [ref=f13e229]:
+                - generic [ref=f13e230]:
+                  - term [ref=f13e231]: When
+                  - definition [ref=f13e232]:
+                    - time [ref=f13e233]:
+                      - generic [ref=f13e234]: 9 Dec 2026,
+                      - generic [ref=f13e235]: 14:11
+                - generic [ref=f13e236]:
+                  - term [ref=f13e237]: Who
+                  - definition [ref=f13e238]:
+                    - generic [ref=f13e239]:
+                      - generic [aria-hidden] [ref=f13e240]: D
+                      - generic [ref=f13e241]: demodev@email.com
+                - generic [ref=f13e243]:
+                  - term [ref=f13e244]: Target
+                  - definition [ref=f13e245]:
+                    - generic [ref=f13e246]:
+                      - generic [ref=f13e247]: Old quiz, extra attempts
+                      - generic [ref=f13e248]:
+                        - generic [ref=f13e249]: for
+                        - generic "Ada Lovelace" [ref=f13e250]:
+                          - generic "Ada Lovelace" [ref=f13e251]:
+                            - link "Ada Lovelace" [ref=f13e253] [cursor=pointer]:
+                              - /url: /educator/organisations/demodev/learners/c5cd5b73-07d9-4eca-a8a7-973deb533a40
+                              - generic [ref=f13e254]:
+                                - generic [aria-hidden] [ref=f13e255]: AL
+                                - generic [ref=f13e256]: Ada Lovelace
+          - listitem [ref=f13e258]:
+            - 'button "More about Extra quiz attempts given: Audit subjects quiz, extra attempts" [ref=f13e260]'
+            - generic [ref=f13e264]:
+              - paragraph [ref=f13e265]: Extra quiz attempts given
+              - generic [ref=f13e266]:
+                - generic [ref=f13e267]:
+                  - term [ref=f13e268]: When
+                  - definition [ref=f13e269]:
+                    - time [ref=f13e270]:
+                      - generic [ref=f13e271]: 9 Dec 2026,
+                      - generic [ref=f13e272]: 14:11
+                - generic [ref=f13e273]:
+                  - term [ref=f13e274]: Who
+                  - definition [ref=f13e275]:
+                    - generic [ref=f13e276]:
+                      - generic [aria-hidden] [ref=f13e277]: D
+                      - generic [ref=f13e278]: demodev@email.com
+                - generic [ref=f13e280]:
+                  - term [ref=f13e281]: Target
+                  - definition [ref=f13e282]:
+                    - generic [ref=f13e283]:
+                      - generic [ref=f13e284]: Audit subjects quiz, extra attempts
+                      - generic [ref=f13e285]:
+                        - generic [ref=f13e286]: for
+                        - generic "Maximiliana Wilhelmina Fotheringham-Smythe" [ref=f13e287]:
+                          - generic "Maximiliana Wilhelmina Fotheringham-Smythe" [ref=f13e288]:
+                            - link "Maximiliana Wilhelmina Fotheringham-Smythe" [ref=f13e290] [cursor=pointer]:
+                              - /url: /educator/organisations/demodev/learners/b50b6e28-0dbb-4063-9fc1-ab8ab682edeb
+                              - generic [ref=f13e291]:
+                                - generic [aria-hidden] [ref=f13e292]: MF
+                                - generic [ref=f13e293]: Maximiliana Wilhelmina Fotheringham-Smythe
+          - listitem [ref=f13e295]:
+            - 'button "More about Extra quiz attempts given: Audit subjects quiz, extra attempts" [ref=f13e297]'
+            - generic [ref=f13e301]:
+              - paragraph [ref=f13e302]: Extra quiz attempts given
+              - generic [ref=f13e303]:
+                - generic [ref=f13e304]:
+                  - term [ref=f13e305]: When
+                  - definition [ref=f13e306]:
+                    - time [ref=f13e307]:
+                      - generic [ref=f13e308]: 9 Dec 2026,
+                      - generic [ref=f13e309]: 14:10
+                - generic [ref=f13e310]:
+                  - term [ref=f13e311]: Who
+                  - definition [ref=f13e312]:
+                    - generic [ref=f13e313]:
+                      - generic [aria-hidden] [ref=f13e314]: D
+                      - generic [ref=f13e315]: demodev@email.com
+                - generic [ref=f13e317]:
+                  - term [ref=f13e318]: Target
+                  - definition [ref=f13e319]:
+                    - generic [ref=f13e320]:
+                      - generic [ref=f13e321]: Audit subjects quiz, extra attempts
+                      - generic [ref=f13e322]:
+                        - generic [ref=f13e323]: for
+                        - generic "Ada Lovelace" [ref=f13e324]:
+                          - generic "Ada Lovelace" [ref=f13e325]:
+                            - link "Ada Lovelace" [ref=f13e327] [cursor=pointer]:
+                              - /url: /educator/organisations/demodev/learners/c5cd5b73-07d9-4eca-a8a7-973deb533a40
+                              - generic [ref=f13e328]:
+                                - generic [aria-hidden] [ref=f13e329]: AL
+                                - generic [ref=f13e330]: Ada Lovelace
+        - paragraph [ref=f13e333]: 7 entries
+  - contentinfo [ref=f13e336]:
+    - generic [ref=f13e337]:
+      - paragraph [ref=f13e338]: © 2026 FirstClass
+      - navigation "Legal" [ref=f13e339]:
+        - link "Terms and Conditions" [ref=f13e340] [cursor=pointer]:
+          - /url: /accounts/legal/terms/
+        - link "Privacy Policy" [ref=f13e341] [cursor=pointer]:
+          - /url: /accounts/legal/privacy/
+  - generic [ref=f13e342] [cursor=pointer]: user-manual-bugs-read-the-audit-log-and-history-2026-12-09
+  - generic "Show toolbar" [ref=f13e344]: DJDT

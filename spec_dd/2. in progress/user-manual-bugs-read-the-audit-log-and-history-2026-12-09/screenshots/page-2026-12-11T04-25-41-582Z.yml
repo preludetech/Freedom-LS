@@ -1,0 +1,270 @@
+- generic [ref=f2e1]:
+  - banner [ref=f2e2]:
+    - link [ref=f2e3] [cursor=pointer]:
+      - /url: /
+      - img "FirstClass" [ref=f2e4]
+      - heading "FirstClass" [level=1] [ref=f2e5]
+    - navigation [ref=f2e6]:
+      - generic [ref=f2e7]:
+        - generic [ref=f2e8]:
+          - button "Messages, none unread" [ref=f2e756]
+          - status:
+            - generic [ref=f2e757]: Messages, none unread
+        - generic [ref=f2e14]:
+          - button "Notifications, none new" [ref=f2e15]
+          - status:
+            - generic [ref=f2e19]: Notifications, none new
+        - button "Open user menu for demodev@email.com" [ref=f2e21] [cursor=pointer]:
+          - generic [ref=f2e22]:
+            - generic [ref=f2e23]: Open user menu for demodev@email.com
+            - generic [aria-hidden] [ref=f2e24]: DE
+  - generic:
+    - status
+    - alert
+  - main [ref=f2e25]:
+    - generic [ref=f2e27]:
+      - dialog "Navigation" [ref=f2e28]:
+        - generic [ref=f2e30]:
+          - generic [ref=f2e31]:
+            - paragraph [ref=f2e32]: Organisation
+            - button "Switch organisation" [ref=f2e34] [cursor=pointer]:
+              - generic [aria-hidden] [ref=f2e35]: D
+              - generic "DemoDev" [ref=f2e36]
+          - navigation "Sections" [ref=f2e39]:
+            - heading "Teaching" [level=2] [ref=f2e40]
+            - list [ref=f2e41]:
+              - listitem [ref=f2e42]:
+                - link "Dashboard" [ref=f2e43] [cursor=pointer]:
+                  - /url: /educator/organisations/demodev/dashboard
+              - listitem [ref=f2e48]:
+                - link "Cohorts" [ref=f2e49] [cursor=pointer]:
+                  - /url: /educator/organisations/demodev/cohorts
+              - listitem [ref=f2e54]:
+                - link "Learners" [ref=f2e55] [cursor=pointer]:
+                  - /url: /educator/organisations/demodev/learners
+              - listitem [ref=f2e60]:
+                - link "Courses" [ref=f2e61] [cursor=pointer]:
+                  - /url: /educator/organisations/demodev/courses
+            - heading "Administration" [level=2] [ref=f2e66]
+            - list [ref=f2e67]:
+              - listitem [ref=f2e68]:
+                - link "Staff" [ref=f2e69] [cursor=pointer]:
+                  - /url: /educator/organisations/demodev/staff
+              - listitem [ref=f2e74]:
+                - link "Audit log" [ref=f2e75] [cursor=pointer]:
+                  - /url: /educator/organisations/demodev/audit-log
+          - generic [ref=f2e80]:
+            - generic [ref=f2e82]:
+              - generic [aria-hidden] [ref=f2e83]: DE
+              - generic [ref=f2e84]: demodev@email.com
+            - link "Account settings" [ref=f2e86] [cursor=pointer]:
+              - /url: /accounts/profile/
+      - generic [ref=f2e91]:
+        - generic [ref=f2e92]:
+          - heading "Audit log" [level=1] [ref=f2e98]
+          - generic [ref=f2e879]:
+            - generic [ref=f2e881]:
+              - group [ref=f2e882]:
+                - generic [ref=f2e884] [cursor=pointer]:
+                  - text: "What: Extra quiz attempts given"
+                  - link "Remove What filter" [ref=f2e885]:
+                    - /url: /educator/organisations/demodev/audit-log?
+              - group [ref=f2e890]:
+                - generic "Add filter" [ref=f2e891]
+              - link "Clear all" [ref=f2e895] [cursor=pointer]:
+                - /url: /educator/organisations/demodev/audit-log?
+              - link "Export CSV" [ref=f2e896] [cursor=pointer]:
+                - /url: /educator/organisations/demodev/audit-log?audit_log-what=extra_attempts.given&audit_log-export=csv
+            - region "Entries" [ref=f2e901]:
+              - table [ref=f2e902]:
+                - caption [ref=f2e903]: Entries
+                - rowgroup [ref=f2e904]:
+                  - row [ref=f2e905]:
+                    - columnheader "Details" [ref=f2e906]
+                    - columnheader [ref=f2e908]:
+                      - link "When" [ref=f2e909] [cursor=pointer]:
+                        - /url: /educator/organisations/demodev/audit-log?audit_log-what=extra_attempts.given&audit_log-sort=created_at
+                    - columnheader [ref=f2e913]:
+                      - link "Who" [ref=f2e914] [cursor=pointer]:
+                        - /url: /educator/organisations/demodev/audit-log?audit_log-what=extra_attempts.given&audit_log-sort=actor_label
+                    - columnheader [ref=f2e918]:
+                      - link "What" [ref=f2e919] [cursor=pointer]:
+                        - /url: /educator/organisations/demodev/audit-log?audit_log-what=extra_attempts.given&audit_log-sort=action
+                    - columnheader [ref=f2e923]:
+                      - link "Target" [ref=f2e924] [cursor=pointer]:
+                        - /url: /educator/organisations/demodev/audit-log?audit_log-what=extra_attempts.given&audit_log-sort=target_label
+                - rowgroup [ref=f2e928]:
+                  - row [ref=f2e929]:
+                    - cell [ref=f2e930]:
+                      - 'button "More about Extra quiz attempts given: Capped quiz, extra attempts" [ref=f2e931]'
+                    - cell "9 Dec 2026, 18:18" [ref=f2e935]:
+                      - time [ref=f2e936]:
+                        - generic [ref=f2e937]: 9 Dec 2026,
+                        - generic [ref=f2e938]: 18:18
+                    - cell "demodev@email.com" [ref=f2e939]:
+                      - generic [ref=f2e940]:
+                        - generic [aria-hidden] [ref=f2e941]: D
+                        - generic [ref=f2e942]: demodev@email.com
+                    - cell "Extra quiz attempts given 1 extra attempt at Capped quiz" [ref=f2e944]
+                    - cell "Capped quiz, extra attempts for Rae Extra" [ref=f2e946]:
+                      - generic [ref=f2e947]:
+                        - generic [ref=f2e948]: Capped quiz, extra attempts
+                        - generic [ref=f2e949]:
+                          - generic [ref=f2e950]: for
+                          - generic "Rae Extra" [ref=f2e951]:
+                            - generic "Rae Extra" [ref=f2e952]:
+                              - link "Rae Extra" [ref=f2e954] [cursor=pointer]:
+                                - /url: /educator/organisations/demodev/learners/e14099de-96f2-44c1-8d79-c17cabc4e8e0
+                                - generic [ref=f2e955]:
+                                  - generic [aria-hidden] [ref=f2e956]: RE
+                                  - generic [ref=f2e957]: Rae Extra
+                  - row [ref=f2e959]:
+                    - cell [ref=f2e960]:
+                      - 'button "More about Extra quiz attempts given: Capped quiz, extra attempts" [ref=f2e961]'
+                    - cell "9 Dec 2026, 18:18" [ref=f2e965]:
+                      - time [ref=f2e966]:
+                        - generic [ref=f2e967]: 9 Dec 2026,
+                        - generic [ref=f2e968]: 18:18
+                    - cell "demodev@email.com" [ref=f2e969]:
+                      - generic [ref=f2e970]:
+                        - generic [aria-hidden] [ref=f2e971]: D
+                        - generic [ref=f2e972]: demodev@email.com
+                    - cell "Extra quiz attempts given 3 extra attempts at Capped quiz" [ref=f2e974]
+                    - cell "Capped quiz, extra attempts for Gail Extra" [ref=f2e976]:
+                      - generic [ref=f2e977]:
+                        - generic [ref=f2e978]: Capped quiz, extra attempts
+                        - generic [ref=f2e979]:
+                          - generic [ref=f2e980]: for
+                          - generic "Gail Extra" [ref=f2e981]:
+                            - generic "Gail Extra" [ref=f2e982]:
+                              - link "Gail Extra" [ref=f2e984] [cursor=pointer]:
+                                - /url: /educator/organisations/demodev/learners/6891fbad-d690-41a9-b8b1-d889f20a70c2
+                                - generic [ref=f2e985]:
+                                  - generic [aria-hidden] [ref=f2e986]: GE
+                                  - generic [ref=f2e987]: Gail Extra
+                  - row [ref=f2e989]:
+                    - cell [ref=f2e990]:
+                      - 'button "More about Extra quiz attempts given: Cohort quiz, extra attempts" [ref=f2e991]'
+                    - cell "9 Dec 2026, 14:11" [ref=f2e995]:
+                      - time [ref=f2e996]:
+                        - generic [ref=f2e997]: 9 Dec 2026,
+                        - generic [ref=f2e998]: 14:11
+                    - cell "demodev@email.com" [ref=f2e999]:
+                      - generic [ref=f2e1000]:
+                        - generic [aria-hidden] [ref=f2e1001]: D
+                        - generic [ref=f2e1002]: demodev@email.com
+                    - cell "Extra quiz attempts given 0 extra attempts at" [ref=f2e1004]
+                    - cell "Cohort quiz, extra attempts for Ada Lovelace" [ref=f2e1006]:
+                      - generic [ref=f2e1007]:
+                        - generic [ref=f2e1008]: Cohort quiz, extra attempts
+                        - generic [ref=f2e1009]:
+                          - generic [ref=f2e1010]: for
+                          - generic "Ada Lovelace" [ref=f2e1011]:
+                            - generic "Ada Lovelace" [ref=f2e1012]:
+                              - link "Ada Lovelace" [ref=f2e1014] [cursor=pointer]:
+                                - /url: /educator/organisations/demodev/learners/c5cd5b73-07d9-4eca-a8a7-973deb533a40
+                                - generic [ref=f2e1015]:
+                                  - generic [aria-hidden] [ref=f2e1016]: AL
+                                  - generic [ref=f2e1017]: Ada Lovelace
+                  - row [ref=f2e1019]:
+                    - cell [ref=f2e1020]:
+                      - 'button "More about Extra quiz attempts given: Audit subjects quiz, extra attempts" [ref=f2e1021]'
+                    - cell "9 Dec 2026, 14:11" [ref=f2e1025]:
+                      - time [ref=f2e1026]:
+                        - generic [ref=f2e1027]: 9 Dec 2026,
+                        - generic [ref=f2e1028]: 14:11
+                    - cell "demodev@email.com" [ref=f2e1029]:
+                      - generic [ref=f2e1030]:
+                        - generic [aria-hidden] [ref=f2e1031]: D
+                        - generic [ref=f2e1032]: demodev@email.com
+                    - cell "Extra quiz attempts given 1 extra attempt at Audit subjects quiz" [ref=f2e1034]
+                    - cell "Audit subjects quiz, extra attempts for a deleted learner" [ref=f2e1036]:
+                      - generic [ref=f2e1037]:
+                        - generic [ref=f2e1038]: Audit subjects quiz, extra attempts
+                        - generic [ref=f2e1039]:
+                          - generic [ref=f2e1040]: for
+                          - generic "a deleted learner" [ref=f2e1041]
+                  - row [ref=f2e1049]:
+                    - cell [ref=f2e1050]:
+                      - 'button "More about Extra quiz attempts given: Old quiz, extra attempts" [ref=f2e1051]'
+                    - cell "9 Dec 2026, 14:11" [ref=f2e1055]:
+                      - time [ref=f2e1056]:
+                        - generic [ref=f2e1057]: 9 Dec 2026,
+                        - generic [ref=f2e1058]: 14:11
+                    - cell "demodev@email.com" [ref=f2e1059]:
+                      - generic [ref=f2e1060]:
+                        - generic [aria-hidden] [ref=f2e1061]: D
+                        - generic [ref=f2e1062]: demodev@email.com
+                    - cell "Extra quiz attempts given 0 extra attempts at" [ref=f2e1064]
+                    - cell "Old quiz, extra attempts for Ada Lovelace" [ref=f2e1066]:
+                      - generic [ref=f2e1067]:
+                        - generic [ref=f2e1068]: Old quiz, extra attempts
+                        - generic [ref=f2e1069]:
+                          - generic [ref=f2e1070]: for
+                          - generic "Ada Lovelace" [ref=f2e1071]:
+                            - generic "Ada Lovelace" [ref=f2e1072]:
+                              - link "Ada Lovelace" [ref=f2e1074] [cursor=pointer]:
+                                - /url: /educator/organisations/demodev/learners/c5cd5b73-07d9-4eca-a8a7-973deb533a40
+                                - generic [ref=f2e1075]:
+                                  - generic [aria-hidden] [ref=f2e1076]: AL
+                                  - generic [ref=f2e1077]: Ada Lovelace
+                  - row [ref=f2e1079]:
+                    - cell [ref=f2e1080]:
+                      - 'button "More about Extra quiz attempts given: Audit subjects quiz, extra attempts" [ref=f2e1081]'
+                    - cell "9 Dec 2026, 14:11" [ref=f2e1085]:
+                      - time [ref=f2e1086]:
+                        - generic [ref=f2e1087]: 9 Dec 2026,
+                        - generic [ref=f2e1088]: 14:11
+                    - cell "demodev@email.com" [ref=f2e1089]:
+                      - generic [ref=f2e1090]:
+                        - generic [aria-hidden] [ref=f2e1091]: D
+                        - generic [ref=f2e1092]: demodev@email.com
+                    - cell "Extra quiz attempts given 1 extra attempt at Audit subjects quiz" [ref=f2e1094]
+                    - cell "Audit subjects quiz, extra attempts for Maximiliana Wilhelmina Fotheringham-Smythe" [ref=f2e1096]:
+                      - generic [ref=f2e1097]:
+                        - generic [ref=f2e1098]: Audit subjects quiz, extra attempts
+                        - generic [ref=f2e1099]:
+                          - generic [ref=f2e1100]: for
+                          - generic "Maximiliana Wilhelmina Fotheringham-Smythe" [ref=f2e1101]:
+                            - generic "Maximiliana Wilhelmina Fotheringham-Smythe" [ref=f2e1102]:
+                              - link "Maximiliana Wilhelmina Fotheringham-Smythe" [ref=f2e1104] [cursor=pointer]:
+                                - /url: /educator/organisations/demodev/learners/b50b6e28-0dbb-4063-9fc1-ab8ab682edeb
+                                - generic [ref=f2e1105]:
+                                  - generic [aria-hidden] [ref=f2e1106]: MF
+                                  - generic [ref=f2e1107]: Maximiliana Wilhelmina Fotheringham-Smythe
+                  - row [ref=f2e1109]:
+                    - cell [ref=f2e1110]:
+                      - 'button "More about Extra quiz attempts given: Audit subjects quiz, extra attempts" [ref=f2e1111]'
+                    - cell "9 Dec 2026, 14:10" [ref=f2e1115]:
+                      - time [ref=f2e1116]:
+                        - generic [ref=f2e1117]: 9 Dec 2026,
+                        - generic [ref=f2e1118]: 14:10
+                    - cell "demodev@email.com" [ref=f2e1119]:
+                      - generic [ref=f2e1120]:
+                        - generic [aria-hidden] [ref=f2e1121]: D
+                        - generic [ref=f2e1122]: demodev@email.com
+                    - cell "Extra quiz attempts given 2 extra attempts at Audit subjects quiz" [ref=f2e1124]
+                    - cell "Audit subjects quiz, extra attempts for Ada Lovelace" [ref=f2e1126]:
+                      - generic [ref=f2e1127]:
+                        - generic [ref=f2e1128]: Audit subjects quiz, extra attempts
+                        - generic [ref=f2e1129]:
+                          - generic [ref=f2e1130]: for
+                          - generic "Ada Lovelace" [ref=f2e1131]:
+                            - generic "Ada Lovelace" [ref=f2e1132]:
+                              - link "Ada Lovelace" [ref=f2e1134] [cursor=pointer]:
+                                - /url: /educator/organisations/demodev/learners/c5cd5b73-07d9-4eca-a8a7-973deb533a40
+                                - generic [ref=f2e1135]:
+                                  - generic [aria-hidden] [ref=f2e1136]: AL
+                                  - generic [ref=f2e1137]: Ada Lovelace
+            - paragraph [ref=f2e1140]: 7 entries
+        - generic [ref=f2e694]: Showing 1–7 of 7, sorted by When
+  - contentinfo [ref=f2e696]:
+    - generic [ref=f2e697]:
+      - paragraph [ref=f2e698]: © 2026 FirstClass
+      - navigation "Legal" [ref=f2e699]:
+        - link "Terms and Conditions" [ref=f2e700] [cursor=pointer]:
+          - /url: /accounts/legal/terms/
+        - link "Privacy Policy" [ref=f2e701] [cursor=pointer]:
+          - /url: /accounts/legal/privacy/
+  - generic [ref=f2e702] [cursor=pointer]: user-manual-bugs-read-the-audit-log-and-history-2026-12-09
+  - generic "Show toolbar" [ref=f2e759]: DJDT

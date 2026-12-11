@@ -1,0 +1,153 @@
+- generic [active] [ref=f7e1]:
+  - banner [ref=f7e2]:
+    - link [ref=f7e3] [cursor=pointer]:
+      - /url: /
+      - img "FirstClass" [ref=f7e4]
+      - heading "FirstClass" [level=1] [ref=f7e5]
+    - navigation [ref=f7e6]:
+      - generic [ref=f7e7]:
+        - generic [ref=f7e8]:
+          - button "Messages, none unread" [ref=f7e9]
+          - status:
+            - generic [ref=f7e13]: Messages, none unread
+        - generic [ref=f7e14]:
+          - button "Notifications, none new" [ref=f7e15]
+          - status:
+            - generic [ref=f7e19]: Notifications, none new
+        - button "Open user menu for demodev@email.com" [ref=f7e21] [cursor=pointer]:
+          - generic [ref=f7e22]:
+            - generic [ref=f7e23]: Open user menu for demodev@email.com
+            - generic [aria-hidden] [ref=f7e24]: DE
+  - generic:
+    - status
+    - alert
+  - main [ref=f7e25]:
+    - generic [ref=f7e27]:
+      - dialog "Navigation" [ref=f7e28]:
+        - generic [ref=f7e30]:
+          - generic [ref=f7e31]:
+            - paragraph [ref=f7e32]: Organisation
+            - button "Switch organisation" [ref=f7e34] [cursor=pointer]:
+              - generic [aria-hidden] [ref=f7e35]: D
+              - generic "DemoDev" [ref=f7e36]
+          - navigation "Sections" [ref=f7e39]:
+            - heading "Teaching" [level=2] [ref=f7e40]
+            - list [ref=f7e41]:
+              - listitem [ref=f7e42]:
+                - link "Dashboard" [ref=f7e43] [cursor=pointer]:
+                  - /url: /educator/organisations/demodev/dashboard
+              - listitem [ref=f7e48]:
+                - link "Cohorts" [ref=f7e49] [cursor=pointer]:
+                  - /url: /educator/organisations/demodev/cohorts
+              - listitem [ref=f7e54]:
+                - link "Learners" [ref=f7e55] [cursor=pointer]:
+                  - /url: /educator/organisations/demodev/learners
+              - listitem [ref=f7e60]:
+                - link "Courses" [ref=f7e61] [cursor=pointer]:
+                  - /url: /educator/organisations/demodev/courses
+            - heading "Administration" [level=2] [ref=f7e66]
+            - list [ref=f7e67]:
+              - listitem [ref=f7e68]:
+                - link "Staff" [ref=f7e69] [cursor=pointer]:
+                  - /url: /educator/organisations/demodev/staff
+              - listitem [ref=f7e74]:
+                - link "Audit log" [ref=f7e75] [cursor=pointer]:
+                  - /url: /educator/organisations/demodev/audit-log
+          - generic [ref=f7e80]:
+            - generic [ref=f7e82]:
+              - generic [aria-hidden] [ref=f7e83]: DE
+              - generic [ref=f7e84]: demodev@email.com
+            - link "Account settings" [ref=f7e86] [cursor=pointer]:
+              - /url: /accounts/profile/
+      - generic [ref=f7e91]:
+        - navigation "Back" [ref=f7e93]:
+          - link "Learners" [ref=f7e94] [cursor=pointer]:
+            - /url: /educator/organisations/demodev/learners
+        - generic [ref=f7e98]:
+          - generic [ref=f7e100]:
+            - generic [ref=f7e102]:
+              - heading "Grace Hopper" [level=1] [ref=f7e105]
+              - paragraph [ref=f7e106]: grace@example.com
+            - navigation "Learner sections" [ref=f7e107]:
+              - list [ref=f7e108]:
+                - listitem [ref=f7e109]:
+                  - link "Overview" [ref=f7e110] [cursor=pointer]:
+                    - /url: /educator/organisations/demodev/learners/0958512f-0abf-434f-8b25-962cfbf418cb/__tabs/overview
+                - listitem [ref=f7e111]:
+                  - link "Courses" [ref=f7e112] [cursor=pointer]:
+                    - /url: /educator/organisations/demodev/learners/0958512f-0abf-434f-8b25-962cfbf418cb/__tabs/courses
+                - listitem [ref=f7e113]:
+                  - link "Messages" [ref=f7e114] [cursor=pointer]:
+                    - /url: /educator/organisations/demodev/learners/0958512f-0abf-434f-8b25-962cfbf418cb/__tabs/messages
+                - listitem [ref=f7e115]:
+                  - link "Settings" [ref=f7e116] [cursor=pointer]:
+                    - /url: /educator/organisations/demodev/learners/0958512f-0abf-434f-8b25-962cfbf418cb/__tabs/settings
+                - listitem [ref=f7e117]:
+                  - link "History" [ref=f7e118] [cursor=pointer]:
+                    - /url: /educator/organisations/demodev/learners/0958512f-0abf-434f-8b25-962cfbf418cb/__tabs/history
+          - generic [ref=f7e122]:
+            - generic [ref=f7e124]:
+              - heading "Details" [level=2] [ref=f7e127]
+              - generic [ref=f7e129]:
+                - generic [ref=f7e130]:
+                  - term [ref=f7e131]: Name
+                  - definition [ref=f7e132]: Grace Hopper
+                - generic [ref=f7e133]:
+                  - term [ref=f7e134]: Email
+                  - definition [ref=f7e135]: grace@example.com
+                - generic [ref=f7e136]:
+                  - term [ref=f7e137]: Status
+                  - definition [ref=f7e138]:
+                    - generic [ref=f7e139]: Active
+                - generic [ref=f7e140]:
+                  - term [ref=f7e141]: Date added
+                  - definition [ref=f7e142]:
+                    - time [ref=f7e143]: 9 Dec 2026
+                - generic [ref=f7e144]:
+                  - term [ref=f7e145]: Last active
+                  - definition [ref=f7e146]: 9 Dec 2026
+            - generic [ref=f7e148]:
+              - generic [ref=f7e149]:
+                - heading "Cohorts" [level=2] [ref=f7e151]
+                - button "Add to cohort" [ref=f7e154] [cursor=pointer]
+              - generic [ref=f7e156]:
+                - generic [ref=f7e159]:
+                  - generic [ref=f7e160]: Search
+                  - searchbox "Search" [ref=f7e162]
+                - region "Cohorts" [ref=f7e164]:
+                  - table [ref=f7e165]:
+                    - caption [ref=f7e166]: Cohorts
+                    - rowgroup [ref=f7e167]:
+                      - row [ref=f7e168]:
+                        - columnheader [ref=f7e169]:
+                          - link "Name" [ref=f7e170] [cursor=pointer]:
+                            - /url: /educator/organisations/demodev/learners/0958512f-0abf-434f-8b25-962cfbf418cb/__tabs/overview?cohorts-sort=-name
+                        - columnheader "Status" [ref=f7e174]
+                        - columnheader [ref=f7e175]:
+                          - link "Learners" [ref=f7e176] [cursor=pointer]:
+                            - /url: /educator/organisations/demodev/learners/0958512f-0abf-434f-8b25-962cfbf418cb/__tabs/overview?cohorts-sort=learner_count
+                        - columnheader "Courses" [ref=f7e180]
+                        - columnheader [ref=f7e181]:
+                          - link "Created" [ref=f7e182] [cursor=pointer]:
+                            - /url: /educator/organisations/demodev/learners/0958512f-0abf-434f-8b25-962cfbf418cb/__tabs/overview?cohorts-sort=created_at
+                        - columnheader [ref=f7e186]:
+                          - link "Joined" [ref=f7e187] [cursor=pointer]:
+                            - /url: /educator/organisations/demodev/learners/0958512f-0abf-434f-8b25-962cfbf418cb/__tabs/overview?cohorts-sort=joined_at
+                        - columnheader [ref=f7e191]
+                    - rowgroup [ref=f7e192]:
+                      - row [ref=f7e193]:
+                        - cell [ref=f7e194]:
+                          - paragraph [ref=f7e196]: This learner is not in any cohorts yet. Their cohorts will appear here.
+            - generic [ref=f7e198]:
+              - heading "Registrations" [level=2] [ref=f7e201]
+              - paragraph [ref=f7e204]: This learner has no course registrations.
+  - contentinfo [ref=f7e207]:
+    - generic [ref=f7e208]:
+      - paragraph [ref=f7e209]: © 2026 FirstClass
+      - navigation "Legal" [ref=f7e210]:
+        - link "Terms and Conditions" [ref=f7e211] [cursor=pointer]:
+          - /url: /accounts/legal/terms/
+        - link "Privacy Policy" [ref=f7e212] [cursor=pointer]:
+          - /url: /accounts/legal/privacy/
+  - generic [ref=f7e213] [cursor=pointer]: user-manual-bugs-read-the-audit-log-and-history-2026-12-09
+  - generic "Show toolbar" [ref=f7e215]: DJDT

@@ -1,0 +1,223 @@
+- generic [active] [ref=f19e1]:
+  - banner [ref=f19e2]:
+    - link [ref=f19e3] [cursor=pointer]:
+      - /url: /
+      - img "FirstClass" [ref=f19e4]
+      - heading "FirstClass" [level=1] [ref=f19e5]
+    - navigation [ref=f19e6]:
+      - generic [ref=f19e7]:
+        - generic [ref=f19e8]:
+          - button "Messages" [ref=f19e9]
+          - status:
+            - generic [ref=f19e13]: Messages
+        - generic [ref=f19e14]:
+          - button "Notifications, none new" [ref=f19e15]
+          - status:
+            - generic [ref=f19e19]: Notifications, none new
+        - button "Open user menu for Quentin Auditor" [ref=f19e21] [cursor=pointer]:
+          - generic [ref=f19e22]:
+            - generic [ref=f19e23]: Open user menu for Quentin Auditor
+            - generic [aria-hidden] [ref=f19e24]: QA
+  - generic:
+    - status
+    - alert
+  - main [ref=f19e25]:
+    - generic [ref=f19e27]:
+      - dialog "Navigation" [ref=f19e28]:
+        - generic [ref=f19e30]:
+          - generic [ref=f19e31]:
+            - paragraph [ref=f19e32]: Organisation
+            - generic [ref=f19e33]:
+              - generic [aria-hidden] [ref=f19e34]: D
+              - generic "DemoDev" [ref=f19e35]
+          - navigation "Sections" [ref=f19e36]:
+            - heading "Teaching" [level=2] [ref=f19e37]
+            - list [ref=f19e38]:
+              - listitem [ref=f19e39]:
+                - link "Dashboard" [ref=f19e40] [cursor=pointer]:
+                  - /url: /educator/organisations/demodev/dashboard
+              - listitem [ref=f19e45]:
+                - link "Cohorts" [ref=f19e46] [cursor=pointer]:
+                  - /url: /educator/organisations/demodev/cohorts
+              - listitem [ref=f19e51]:
+                - link "Learners" [ref=f19e52] [cursor=pointer]:
+                  - /url: /educator/organisations/demodev/learners
+              - listitem [ref=f19e57]:
+                - link "Courses" [ref=f19e58] [cursor=pointer]:
+                  - /url: /educator/organisations/demodev/courses
+            - heading "Administration" [level=2] [ref=f19e63]
+            - list [ref=f19e64]:
+              - listitem [ref=f19e65]:
+                - link "Audit log" [ref=f19e66] [cursor=pointer]:
+                  - /url: /educator/organisations/demodev/audit-log
+          - generic [ref=f19e71]:
+            - generic [ref=f19e73]:
+              - generic [aria-hidden] [ref=f19e74]: QA
+              - generic [ref=f19e75]:
+                - generic [ref=f19e76]: Quentin Auditor
+                - generic [ref=f19e77]: qa-auditor@example.com
+            - link "Account settings" [ref=f19e78] [cursor=pointer]:
+              - /url: /accounts/profile/
+      - generic [ref=f19e84]:
+        - heading "Audit log" [level=1] [ref=f19e90]
+        - generic [ref=f19e95]:
+          - generic [ref=f19e97]:
+            - group [ref=f19e98]:
+              - 'generic "What: Extra quiz attempts revoked, Application approved, Application rejected, Conversation viewed, Question detail viewed, Quiz mark moderated Remove What filter" [ref=f19e99]':
+                - generic [ref=f19e100] [cursor=pointer]:
+                  - 'generic "What: Extra quiz attempts revoked, Application approved, Application rejected, Conversation viewed, Question detail viewed, Quiz mark moderated" [ref=f19e101]'
+                  - link "Remove What filter" [ref=f19e102]:
+                    - /url: /educator/organisations/demodev/audit-log?
+            - group [ref=f19e107]:
+              - generic "Add filter" [ref=f19e108]
+            - link "Clear all" [ref=f19e112] [cursor=pointer]:
+              - /url: /educator/organisations/demodev/audit-log?
+            - link "Export CSV" [ref=f19e113] [cursor=pointer]:
+              - /url: /educator/organisations/demodev/audit-log?audit_log-what=extra_attempts.revoked&audit_log-what=mark.moderated&audit_log-what=question.viewed&audit_log-what=conversation.viewed&audit_log-what=application.approved&audit_log-what=application.rejected&audit_log-export=csv
+          - region "Entries" [ref=f19e118]:
+            - table [ref=f19e119]:
+              - caption [ref=f19e120]: Entries
+              - rowgroup [ref=f19e121]:
+                - row [ref=f19e122]:
+                  - columnheader "Details" [ref=f19e123]
+                  - columnheader [ref=f19e125]:
+                    - link "When" [ref=f19e126] [cursor=pointer]:
+                      - /url: /educator/organisations/demodev/audit-log?audit_log-what=extra_attempts.revoked&audit_log-what=mark.moderated&audit_log-what=question.viewed&audit_log-what=conversation.viewed&audit_log-what=application.approved&audit_log-what=application.rejected&audit_log-sort=created_at
+                  - columnheader [ref=f19e130]:
+                    - link "Who" [ref=f19e131] [cursor=pointer]:
+                      - /url: /educator/organisations/demodev/audit-log?audit_log-what=extra_attempts.revoked&audit_log-what=mark.moderated&audit_log-what=question.viewed&audit_log-what=conversation.viewed&audit_log-what=application.approved&audit_log-what=application.rejected&audit_log-sort=actor_label
+                  - columnheader [ref=f19e135]:
+                    - link "What" [ref=f19e136] [cursor=pointer]:
+                      - /url: /educator/organisations/demodev/audit-log?audit_log-what=extra_attempts.revoked&audit_log-what=mark.moderated&audit_log-what=question.viewed&audit_log-what=conversation.viewed&audit_log-what=application.approved&audit_log-what=application.rejected&audit_log-sort=action
+                  - columnheader [ref=f19e140]:
+                    - link "Target" [ref=f19e141] [cursor=pointer]:
+                      - /url: /educator/organisations/demodev/audit-log?audit_log-what=extra_attempts.revoked&audit_log-what=mark.moderated&audit_log-what=question.viewed&audit_log-what=conversation.viewed&audit_log-what=application.approved&audit_log-what=application.rejected&audit_log-sort=target_label
+              - rowgroup [ref=f19e145]:
+                - row [ref=f19e146]:
+                  - cell [ref=f19e147]:
+                    - 'button "More about Application rejected: Audit subjects QA application course application eb81420f-4e83-4f36-bae4-b43523637593" [ref=f19e148]'
+                  - cell "9 Dec 2026, 14:11" [ref=f19e152]:
+                    - time [ref=f19e153]:
+                      - generic [ref=f19e154]: 9 Dec 2026,
+                      - generic [ref=f19e155]: 14:11
+                  - cell "demodev@email.com" [ref=f19e156]:
+                    - generic [ref=f19e157]:
+                      - generic [aria-hidden] [ref=f19e158]: D
+                      - generic [ref=f19e159]: demodev@email.com
+                  - cell "Application rejected From Waiting for review to Declined" [ref=f19e161]
+                  - cell "Audit subjects QA application course application eb81420f-4e83-4f36-bae4-b43523637593" [ref=f19e163]
+                - row [ref=f19e164]:
+                  - cell [ref=f19e165]:
+                    - 'button "More about Application approved: Audit subjects QA application course application 971241c2-3da0-47fd-9da6-08cdefa5bcc1" [ref=f19e166]'
+                  - cell "9 Dec 2026, 14:11" [ref=f19e170]:
+                    - time [ref=f19e171]:
+                      - generic [ref=f19e172]: 9 Dec 2026,
+                      - generic [ref=f19e173]: 14:11
+                  - cell "demodev@email.com" [ref=f19e174]:
+                    - generic [ref=f19e175]:
+                      - generic [aria-hidden] [ref=f19e176]: D
+                      - generic [ref=f19e177]: demodev@email.com
+                  - cell "Application approved From Waiting for review to Approved" [ref=f19e179]
+                  - cell "Audit subjects QA application course application 971241c2-3da0-47fd-9da6-08cdefa5bcc1 for Grace Hopper" [ref=f19e181]:
+                    - generic [ref=f19e182]:
+                      - generic [ref=f19e183]: Audit subjects QA application course application 971241c2-3da0-47fd-9da6-08cdefa5bcc1
+                      - generic [ref=f19e184]:
+                        - generic [ref=f19e185]: for
+                        - generic "Grace Hopper" [ref=f19e186]:
+                          - generic [ref=f19e187]:
+                            - generic [aria-hidden] [ref=f19e188]: GH
+                            - generic [ref=f19e189]: Grace Hopper
+                - row [ref=f19e191]:
+                  - cell [ref=f19e192]
+                  - cell "9 Dec 2026, 14:10" [ref=f19e193]:
+                    - time [ref=f19e194]:
+                      - generic [ref=f19e195]: 9 Dec 2026,
+                      - generic [ref=f19e196]: 14:10
+                  - cell "demodev@email.com" [ref=f19e197]:
+                    - generic [ref=f19e198]:
+                      - generic [aria-hidden] [ref=f19e199]: D
+                      - generic [ref=f19e200]: demodev@email.com
+                  - cell "Conversation viewed" [ref=f19e202]
+                  - cell "Conversation with Quinn Tutor for Ada Lovelace" [ref=f19e204]:
+                    - generic [ref=f19e205]:
+                      - generic [ref=f19e206]: Conversation with Quinn Tutor
+                      - generic [ref=f19e207]:
+                        - generic [ref=f19e208]: for
+                        - generic "Ada Lovelace" [ref=f19e209]:
+                          - generic [ref=f19e210]:
+                            - generic [aria-hidden] [ref=f19e211]: AL
+                            - generic [ref=f19e212]: Ada Lovelace
+                - row [ref=f19e214]:
+                  - cell [ref=f19e215]:
+                    - 'button "More about Question detail viewed: Audit subjects quiz, attempt 1" [ref=f19e216]'
+                  - cell "9 Dec 2026, 14:10" [ref=f19e220]:
+                    - time [ref=f19e221]:
+                      - generic [ref=f19e222]: 9 Dec 2026,
+                      - generic [ref=f19e223]: 14:10
+                  - cell "demodev@email.com" [ref=f19e224]:
+                    - generic [ref=f19e225]:
+                      - generic [aria-hidden] [ref=f19e226]: D
+                      - generic [ref=f19e227]: demodev@email.com
+                  - 'cell "Question detail viewed Attempt review: Audit subjects quiz" [ref=f19e229]'
+                  - cell "Audit subjects quiz, attempt 1 for Ada Lovelace" [ref=f19e231]:
+                    - generic [ref=f19e232]:
+                      - generic [ref=f19e233]: Audit subjects quiz, attempt 1
+                      - generic [ref=f19e234]:
+                        - generic [ref=f19e235]: for
+                        - generic "Ada Lovelace" [ref=f19e236]:
+                          - generic [ref=f19e237]:
+                            - generic [aria-hidden] [ref=f19e238]: AL
+                            - generic [ref=f19e239]: Ada Lovelace
+                - row [ref=f19e241]:
+                  - cell [ref=f19e242]:
+                    - 'button "More about Quiz mark moderated: Audit subjects quiz, attempt 1" [ref=f19e243]'
+                  - cell "9 Dec 2026, 14:10" [ref=f19e247]:
+                    - time [ref=f19e248]:
+                      - generic [ref=f19e249]: 9 Dec 2026,
+                      - generic [ref=f19e250]: 14:10
+                  - cell "demodev@email.com" [ref=f19e251]:
+                    - generic [ref=f19e252]:
+                      - generic [aria-hidden] [ref=f19e253]: D
+                      - generic [ref=f19e254]: demodev@email.com
+                  - 'cell "Quiz mark moderated Question 1 of Audit subjects quiz, attempt 1: marked correct (system: incorrect)" [ref=f19e256]'
+                  - cell "Audit subjects quiz, attempt 1 for Ada Lovelace" [ref=f19e258]:
+                    - generic [ref=f19e259]:
+                      - generic [ref=f19e260]: Audit subjects quiz, attempt 1
+                      - generic [ref=f19e261]:
+                        - generic [ref=f19e262]: for
+                        - generic "Ada Lovelace" [ref=f19e263]:
+                          - generic [ref=f19e264]:
+                            - generic [aria-hidden] [ref=f19e265]: AL
+                            - generic [ref=f19e266]: Ada Lovelace
+                - row [ref=f19e268]:
+                  - cell [ref=f19e269]:
+                    - 'button "More about Extra quiz attempts revoked: Audit subjects quiz, extra attempts" [ref=f19e270]'
+                  - cell "9 Dec 2026, 14:10" [ref=f19e274]:
+                    - time [ref=f19e275]:
+                      - generic [ref=f19e276]: 9 Dec 2026,
+                      - generic [ref=f19e277]: 14:10
+                  - cell "demodev@email.com" [ref=f19e278]:
+                    - generic [ref=f19e279]:
+                      - generic [aria-hidden] [ref=f19e280]: D
+                      - generic [ref=f19e281]: demodev@email.com
+                  - cell "Extra quiz attempts revoked 1 extra attempt at Audit subjects quiz" [ref=f19e283]
+                  - cell "Audit subjects quiz, extra attempts for Ada Lovelace" [ref=f19e285]:
+                    - generic [ref=f19e286]:
+                      - generic [ref=f19e287]: Audit subjects quiz, extra attempts
+                      - generic [ref=f19e288]:
+                        - generic [ref=f19e289]: for
+                        - generic "Ada Lovelace" [ref=f19e290]:
+                          - generic [ref=f19e291]:
+                            - generic [aria-hidden] [ref=f19e292]: AL
+                            - generic [ref=f19e293]: Ada Lovelace
+          - paragraph [ref=f19e296]: 6 entries
+  - contentinfo [ref=f19e299]:
+    - generic [ref=f19e300]:
+      - paragraph [ref=f19e301]: © 2026 FirstClass
+      - navigation "Legal" [ref=f19e302]:
+        - link "Terms and Conditions" [ref=f19e303] [cursor=pointer]:
+          - /url: /accounts/legal/terms/
+        - link "Privacy Policy" [ref=f19e304] [cursor=pointer]:
+          - /url: /accounts/legal/privacy/
+  - generic [ref=f19e305] [cursor=pointer]: user-manual-bugs-read-the-audit-log-and-history-2026-12-09
+  - generic "Show toolbar" [ref=f19e307]: DJDT
