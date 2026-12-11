@@ -13,7 +13,7 @@ source_files:
   - freedom_ls/educator_interface/panels/common/question_detail.py
   - docs/product/security-and-data-handling.md
   - freedom_ls/learner_management/queries.py
-captured: 0e3d24e5b
+captured: 330e386f6
 ---
 
 # About educator roles

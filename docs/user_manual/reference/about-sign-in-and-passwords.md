@@ -8,12 +8,14 @@ source_files:
   - freedom_ls/accounts/models.py
   - freedom_ls/accounts/forms.py
   - freedom_ls/accounts/allauth_account_adapter.py
+  - freedom_ls/accounts/views.py
+  - freedom_ls/accounts/templates/account/email_confirm.html
   - freedom_ls/accounts/templates/accounts/lockout.html
   - freedom_ls/accounts/templates/accounts/widgets/show_hide_password.html
   - freedom_ls/accounts/templates/account/email/unknown_account_message.txt
   - freedom_ls/base/templates/account/signup.html
   - freedom_ls/base/templates/account/login.html
-captured: fd169e883
+captured: 330e386f6
 ---
 
 # About sign-in and passwords
@@ -37,6 +39,11 @@ A new account can't be used until its email address is confirmed. After signing 
 gets an email with a confirmation link. Signing in before confirming leads back to the **Verify Your
 Email Address** page, and a new confirmation email is sent. See
 [How to create an account](../learner/create-an-account.md).
+
+A confirmation link that has expired opens a page saying so, with a **Send me a new link** button
+that emails a fresh one. A link for an address that is already confirmed says so and offers
+sign-in. A link that doesn't work, for example because it was copied incompletely, says so too;
+signing in sends a fresh link if the address isn't confirmed yet.
 
 ## Password rules
 

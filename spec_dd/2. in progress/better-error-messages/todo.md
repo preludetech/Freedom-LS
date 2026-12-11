@@ -26,6 +26,28 @@ Checklist for taking this spec from idea to merged PR. Commands tick their own i
 - [ ] (cmd) Run `/sdd:document`: in `claude_plugins/fls-dev/skills/registration/SKILL.md`, say recording callers use `get_client_ip_or_none` and store a null IP when the edge header is missing, and login shows the client IP page (spec: Documentation and downstream)
 - [ ] (cmd) Run `/sdd:document`: in `docs/deployment-security-checklist.md` (the missing-header note near line 163), say a missing header now stores a null IP for consent and attribution records, and login shows the client IP page instead of the generic 403 (spec: Documentation and downstream)
 - [ ] (cmd) Run `/sdd:make_pr_quickly` to open the pull request
+- [ ] (user) Decide whether add-media-to-a-topic needs /user-docs:document_flow (shares config/settings_base.py)
+- [ ] (user) Decide whether continue-a-course needs /user-docs:document_flow (shares freedom_ls/learner_interface/views.py)
+- [ ] (user) Decide whether create-an-account needs /user-docs:document_flow (shares freedom_ls/accounts/forms.py)
+- [ ] (user) Decide whether draw-quiz-questions needs /user-docs:document_flow (shares freedom_ls/learner_interface/views.py)
+- [ ] (user) Decide whether force-delete-a-user needs /user-docs:document_flow (shares freedom_ls/accounts/middleware.py)
+- [ ] (user) Decide whether inactivity-auto-exit needs /user-docs:document_flow (shares freedom_ls/learner_interface/views.py)
+- [ ] (user) Decide whether minimum-learning-time needs /user-docs:document_flow (shares freedom_ls/learner_interface/views.py)
+- [ ] (user) Decide whether open-a-course needs /user-docs:document_flow (shares freedom_ls/learner_interface/views.py)
+- [ ] (user) Decide whether question-bank-access needs /user-docs:document_flow (shares docs/product/security-and-data-handling.md)
+- [ ] (user) Decide whether quiz-attempt-limits needs /user-docs:document_flow (shares freedom_ls/learner_interface/views.py)
+- [ ] (user) Decide whether quiz-declaration needs /user-docs:document_flow (shares freedom_ls/learner_interface/views.py)
+- [ ] (user) Decide whether quiz-disturbance needs /user-docs:document_flow (shares freedom_ls/learner_interface/views.py)
+- [ ] (user) Decide whether quiz-pass-mark needs /user-docs:document_flow (shares freedom_ls/learner_interface/views.py)
+- [ ] (user) Decide whether quiz-show-incorrect needs /user-docs:document_flow (shares freedom_ls/learner_interface/views.py)
+- [ ] (user) Decide whether quiz-time-limit needs /user-docs:document_flow (shares freedom_ls/learner_interface/views.py)
+- [ ] (user) Decide whether read-a-course-details-page needs /user-docs:document_flow (shares freedom_ls/learner_interface/views.py)
+- [ ] (user) Decide whether reset-a-password needs /user-docs:document_flow (shares config/settings_base.py)
+- [ ] (user) Decide whether restart-a-learners-course needs /user-docs:document_flow (shares freedom_ls/learner_interface/views.py)
+- [ ] (user) Decide whether resume-a-form needs /user-docs:document_flow (shares freedom_ls/learner_interface/views.py)
+- [ ] (user) Decide whether shuffle-a-quiz needs /user-docs:document_flow (shares freedom_ls/learner_interface/views.py)
+- [ ] (user) Document verification-link-problems with /user-docs:document_flow
+- [ ] (user) Document form-not-sent with /user-docs:document_flow
 
 ## 5. Cleanup
 
