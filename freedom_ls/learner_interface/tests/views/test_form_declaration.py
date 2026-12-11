@@ -508,7 +508,7 @@ def test_a_paused_submit_on_exit_sitting_signed_through_the_declaration_is_kept(
 
 
 @pytest.mark.django_db
-def test_a_missing_trusted_proxy_header_refuses_the_signature_and_writes_nothing(
+def test_a_missing_trusted_proxy_header_still_starts_the_attempt_with_a_null_ip(
     declaration_course: tuple[Course, Form, User],
     client: Client,
     settings: SettingsWrapper,
@@ -518,8 +518,8 @@ def test_a_missing_trusted_proxy_header_refuses_the_signature_and_writes_nothing
 
     response = client.post(_declaration_url(course), _signature(form))
 
-    assert response.status_code == 403
-    assert _sittings() == (0, 0, 0)
+    assert _location(response) == _page_one_url(course)
+    assert FormDeclaration.objects.get().ip_address is None
 
 
 @pytest.mark.django_db

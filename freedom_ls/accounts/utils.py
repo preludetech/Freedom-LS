@@ -10,11 +10,11 @@ from allauth.account.adapter import get_adapter
 from django.conf import settings
 from django.contrib.auth.views import redirect_to_login
 from django.contrib.sites.models import Site
-from django.core.exceptions import PermissionDenied
 from django.http import HttpRequest, HttpResponse
 from django.shortcuts import redirect, resolve_url
 from django.urls import reverse
 
+from freedom_ls.base.exceptions import ClientIPUnavailable
 from freedom_ls.site_aware_models.models import get_cached_site
 
 from .config import config
@@ -42,9 +42,13 @@ def get_client_ip(request: HttpRequest) -> str:
     This is the only sanctioned way to derive a client IP for LegalConsent
     records, django-axes lockouts and similar evidence trails.
 
+    django-axes calls this, so it stays strict and a login with no client IP is
+    still refused. Callers that only record or log an IP use
+    `get_client_ip_or_none` and store null rather than a fallback address.
+
     Raises:
-        PermissionDenied: the configured header is absent or its value is not a
-            single valid IP address. The message names the header, never the
+        ClientIPUnavailable: the configured header is absent or its value is not
+            a single valid IP address. The message names the header, never the
             rejected value, since that value is attacker-controlled and would
             otherwise be written into logs.
     """
@@ -53,12 +57,21 @@ def get_client_ip(request: HttpRequest) -> str:
     if header_name:
         value = str(request.headers.get(header_name, ""))
         if not _is_ip_address(value):
-            raise PermissionDenied(
+            raise ClientIPUnavailable(
                 f"Client IP header {header_name!r} is missing or malformed."
             )
         return value
 
     return str(request.META.get("REMOTE_ADDR", "") or "")
+
+
+def get_client_ip_or_none(request: HttpRequest) -> str | None:
+    """The client IP for a record that is still worth keeping without one."""
+    try:
+        ip = get_client_ip(request)
+    except ClientIPUnavailable:
+        return None
+    return ip or None
 
 
 def _is_ip_address(value: str) -> bool:

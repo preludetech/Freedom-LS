@@ -14,7 +14,7 @@ from django.http import HttpRequest
 from django.utils import timezone
 
 from freedom_ls.accounts.models import User
-from freedom_ls.accounts.utils import get_client_ip
+from freedom_ls.accounts.utils import get_client_ip_or_none
 from freedom_ls.referral_tracking.best_effort import best_effort_write
 from freedom_ls.referral_tracking.capture import record_signup_attribution
 from freedom_ls.referral_tracking.conversions import (
@@ -51,11 +51,11 @@ def record_attribution_on_signup(
     on without a row. The savepoint keeps a failed INSERT from poisoning
     whatever transaction the caller is in.
     """
-    ip = get_client_ip(request)
+    ip = get_client_ip_or_none(request)
     attribution: SignupAttribution | None = None
     with best_effort_write():
         attribution = record_signup_attribution(
-            request=request, user=user, client_ip=ip or None
+            request=request, user=user, client_ip=ip
         )
     flush_cookie_touches(request=request, user=user, source=TouchSource.SIGNUP_FLUSH)
     record_conversion(

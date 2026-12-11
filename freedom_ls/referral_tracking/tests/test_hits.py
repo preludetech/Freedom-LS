@@ -13,6 +13,7 @@ from freedom_ls.referral_tracking.codes import lookup_referral_code
 from freedom_ls.referral_tracking.factories import ReferralCodeFactory
 from freedom_ls.referral_tracking.hits import (
     NAMED_FETCHERS,
+    is_hit_log_throttled,
     is_machine_fetch,
     record_hit,
 )
@@ -216,6 +217,20 @@ def test_a_refused_client_ip_does_not_silently_drop_the_hit(
     record_hit(referral_code, Door.GO, request)
 
     assert ReferralCodeHit._base_manager.count() == 2
+
+
+@pytest.mark.django_db
+def test_a_missing_client_ip_header_does_not_throttle(
+    mock_site_context, settings
+) -> None:
+    settings.REFERRAL_TRACKING_HIT_LOG_LIMIT = 1
+    settings.TRUSTED_PROXY_IP_HEADER = "X-Real-IP"
+    referral_code = ReferralCodeFactory()
+    request = rf.get("/", HTTP_USER_AGENT=REAL_BROWSER_USER_AGENTS[0])
+
+    results = [is_hit_log_throttled(referral_code, request) for _ in range(3)]
+
+    assert results == [False, False, False]
 
 
 @pytest.mark.django_db

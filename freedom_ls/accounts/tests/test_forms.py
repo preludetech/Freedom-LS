@@ -207,6 +207,37 @@ def test_custom_signup_records_consents(
 
 
 @pytest.mark.django_db
+def test_custom_signup_records_consents_without_an_ip_when_the_header_is_missing(
+    allauth_request_ctx, mock_site_context, site, legal_repo_mock, settings
+):
+    settings.TRUSTED_PROXY_IP_HEADER = "X-Real-IP"
+    SiteSignupPolicyFactory(site=site, require_terms_acceptance=True)
+    form = SiteAwareSignupForm()
+    form.cleaned_data = {"accept_terms": True, "accept_privacy": True}
+    user = UserFactory()
+
+    form.custom_signup(allauth_request_ctx, user)
+
+    consents = LegalConsent.objects.filter(user=user)
+    assert (consents.count(), {c.ip_address for c in consents}) == (2, {None})
+
+
+@pytest.mark.django_db
+def test_custom_signup_without_consent_succeeds_when_the_header_is_missing(
+    allauth_request_ctx, mock_site_context, site, legal_repo_mock, settings
+):
+    settings.TRUSTED_PROXY_IP_HEADER = "X-Real-IP"
+    SiteSignupPolicyFactory(site=site, require_terms_acceptance=False)
+    form = SiteAwareSignupForm()
+    form.cleaned_data = {}
+    user = UserFactory()
+
+    form.custom_signup(allauth_request_ctx, user)
+
+    assert not LegalConsent.objects.filter(user=user).exists()
+
+
+@pytest.mark.django_db
 def test_custom_signup_records_nothing_when_no_consent_fields(
     allauth_request_ctx, mock_site_context, site, legal_repo_mock
 ):
@@ -343,6 +374,28 @@ def test_honeypot_trip_logs_one_warning_without_pii(
     assert "203.0.113.7" in message
     assert "honeypot@example.com" not in message
     assert BOT_VALUE not in message
+
+
+@pytest.mark.django_db
+def test_honeypot_trip_without_a_client_ip_returns_the_form_error_and_logs_unknown(
+    allauth_request_ctx, mock_site_context, settings, caplog
+):
+    settings.TRUSTED_PROXY_IP_HEADER = "X-Real-IP"
+    form = SiteAwareSignupForm(data=_signup_data(**{HONEYPOT_FIELD: BOT_VALUE}))
+
+    with caplog.at_level(logging.WARNING, logger="freedom_ls.accounts.forms"):
+        valid = form.is_valid()
+
+    records = [r for r in caplog.records if r.name == "freedom_ls.accounts.forms"]
+    assert (
+        valid,
+        bool(form.non_field_errors()),
+        "unknown" in records[0].getMessage(),
+    ) == (
+        False,
+        True,
+        True,
+    )
 
 
 @pytest.mark.django_db

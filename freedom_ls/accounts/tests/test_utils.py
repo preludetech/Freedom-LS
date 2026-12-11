@@ -12,9 +12,11 @@ from freedom_ls.accounts.factories import SiteSignupPolicyFactory, UserFactory
 from freedom_ls.accounts.models import SiteSignupPolicy
 from freedom_ls.accounts.utils import (
     get_client_ip,
+    get_client_ip_or_none,
     get_own_user,
     get_signup_policy_for_request,
 )
+from freedom_ls.base.exceptions import ClientIPUnavailable
 from freedom_ls.site_aware_models.models import _CACHED_SITE_ATTR, _thread_locals
 from freedom_ls.tests.factories import SiteFactory
 
@@ -67,7 +69,7 @@ def test_get_client_ip_raises_when_header_carries_several_addresses(settings):
     # Never split: the leftmost entry of an appended header is whatever the visitor
     # typed. A comma means the edge appends rather than sets, so the value is
     # distrusted whole rather than picked apart.
-    with pytest.raises(PermissionDenied):
+    with pytest.raises(ClientIPUnavailable):
         get_client_ip(request)
 
 
@@ -79,7 +81,7 @@ def test_get_client_ip_raises_when_header_is_not_an_address(settings):
         REMOTE_ADDR="10.0.0.1",
     )
 
-    with pytest.raises(PermissionDenied):
+    with pytest.raises(ClientIPUnavailable):
         get_client_ip(request)
 
 
@@ -91,7 +93,7 @@ def test_get_client_ip_raises_when_header_value_not_disclosed_in_message(setting
         REMOTE_ADDR="10.0.0.1",
     )
 
-    with pytest.raises(PermissionDenied) as excinfo:
+    with pytest.raises(ClientIPUnavailable) as excinfo:
         get_client_ip(request)
 
     assert "not-an-address" not in str(excinfo.value)
@@ -110,8 +112,50 @@ def test_get_client_ip_raises_when_proxy_header_missing(settings):
     settings.TRUSTED_PROXY_IP_HEADER = "X-Real-IP"
     request = _request_with_meta(REMOTE_ADDR="10.0.0.5")
 
-    with pytest.raises(PermissionDenied):
+    with pytest.raises(ClientIPUnavailable):
         get_client_ip(request)
+
+
+def test_get_client_ip_or_none_returns_none_when_proxy_header_missing(settings):
+    settings.TRUSTED_PROXY_IP_HEADER = "X-Real-IP"
+    request = _request_with_meta(REMOTE_ADDR="10.0.0.5")
+
+    assert get_client_ip_or_none(request) is None
+
+
+def test_get_client_ip_or_none_returns_none_when_proxy_header_malformed(settings):
+    settings.TRUSTED_PROXY_IP_HEADER = "X-Real-IP"
+    request = RequestFactory().get("/", headers={"x-real-ip": "not-an-address"})
+
+    assert get_client_ip_or_none(request) is None
+
+
+def test_get_client_ip_or_none_returns_none_for_empty_remote_addr(settings):
+    settings.TRUSTED_PROXY_IP_HEADER = None
+    request = RequestFactory().get("/")
+    request.META["REMOTE_ADDR"] = ""
+
+    assert get_client_ip_or_none(request) is None
+
+
+@pytest.mark.parametrize(
+    ("header", "headers", "remote_addr", "expected"),
+    [
+        (None, {}, "203.0.113.7", "203.0.113.7"),
+        ("X-Real-IP", {"x-real-ip": "198.51.100.42"}, "10.0.0.1", "198.51.100.42"),
+    ],
+)
+def test_get_client_ip_or_none_returns_the_address_otherwise(
+    settings, header, headers, remote_addr, expected
+):
+    settings.TRUSTED_PROXY_IP_HEADER = header
+    request = RequestFactory().get("/", headers=headers, REMOTE_ADDR=remote_addr)
+
+    assert get_client_ip_or_none(request) == expected
+
+
+def test_client_ip_unavailable_is_a_permission_denied():
+    assert issubclass(ClientIPUnavailable, PermissionDenied)
 
 
 def test_axes_lockout_parameters_pairs_address_with_username_and_keeps_username(

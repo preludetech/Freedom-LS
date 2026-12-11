@@ -7,13 +7,12 @@ import re
 import sentry_sdk
 
 from django.core.cache import cache
-from django.core.exceptions import PermissionDenied
 from django.db.models import F
 from django.http import HttpRequest
 from django.utils import timezone
 from django.utils.crypto import salted_hmac
 
-from freedom_ls.accounts.utils import get_client_ip
+from freedom_ls.accounts.utils import get_client_ip_or_none
 from freedom_ls.referral_tracking.best_effort import best_effort_write
 from freedom_ls.referral_tracking.config import config
 from freedom_ls.referral_tracking.models import Door, ReferralCode, ReferralCodeHit
@@ -76,14 +75,7 @@ def is_hit_log_throttled(referral_code: ReferralCode, request: HttpRequest) -> b
     window = config.REFERRAL_TRACKING_HIT_LOG_WINDOW_SECONDS
     if limit <= 0 or window <= 0:
         return False
-    try:
-        ip = get_client_ip(request)
-    except PermissionDenied:
-        # A configured proxy header is missing, so the edge was bypassed or is
-        # misconfigured. Log the hit rather than silently dropping every one:
-        # signup already refuses outright on the same deployment fault, so it
-        # does not go unnoticed.
-        return False
+    ip = get_client_ip_or_none(request)
     if not ip:
         return False
     # A key per window, rather than one key whose expiry is pushed out: on a

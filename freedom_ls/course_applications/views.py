@@ -25,7 +25,7 @@ from django.views.decorators.http import require_POST
 from freedom_ls.accounts.forms import tripped_honeypot
 from freedom_ls.accounts.models import User
 from freedom_ls.accounts.utils import (
-    get_client_ip,
+    get_client_ip_or_none,
     redirect_to_acquisition_auth,
     redirect_to_auth,
 )
@@ -612,7 +612,7 @@ def _details_in_flight_key(request: HttpRequest, course: Course, email: str) -> 
         (
             str(course.pk),
             email,
-            get_client_ip(request),
+            get_client_ip_or_none(request) or "",
             request.session.session_key or "",
         )
     )

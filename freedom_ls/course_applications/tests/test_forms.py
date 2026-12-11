@@ -137,6 +137,18 @@ def test_save_stores_the_client_ip(request_for_site, terms_required, settings):
     assert applicant.consent_ip_address == "203.0.113.7"
 
 
+def test_save_leaves_the_client_ip_null_when_the_header_is_missing(
+    request_for_site, terms_required, settings
+):
+    settings.TRUSTED_PROXY_IP_HEADER = "X-Real-IP"
+    form = _form(request_for_site, **_consent())
+    assert form.is_valid()
+
+    applicant = form.save(commit=False)
+
+    assert applicant.consent_ip_address is None
+
+
 def test_save_stores_when_consent_was_given(request_for_site, terms_required):
     form = _form(request_for_site, **_consent())
     assert form.is_valid()

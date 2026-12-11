@@ -200,7 +200,7 @@ def honeypot_field() -> forms.CharField:
 
 def _log_honeypot_trip(request: HttpRequest | None) -> None:
     """Log the site and client IP, never the submitted values."""
-    from .utils import get_client_ip
+    from .utils import get_client_ip_or_none
 
     if request is None:
         logger.warning("Signup honeypot tripped outside a request")
@@ -210,7 +210,7 @@ def _log_honeypot_trip(request: HttpRequest | None) -> None:
     logger.warning(
         "Signup honeypot tripped on site %s from IP %s",
         domain,
-        get_client_ip(request),
+        get_client_ip_or_none(request) or "unknown",
     )
 
 
@@ -394,22 +394,26 @@ class SiteAwareSignupForm(ShowHidePasswordFormMixin, SignupForm):
         consent saved, the other 500s) does not leave asymmetric state.
         """
         from .models import LegalConsent
-        from .utils import get_client_ip
+        from .utils import get_client_ip_or_none
 
         site_obj = get_cached_site(request)
         if not isinstance(site_obj, Site):
             return
 
-        ip = get_client_ip(request)
+        accepted = list(accepted_legal_docs(site_obj, self.cleaned_data))
+        if not accepted:
+            return
+
+        ip = get_client_ip_or_none(request)
 
         with transaction.atomic():
-            for doc_type, doc in accepted_legal_docs(site_obj, self.cleaned_data):
+            for doc_type, doc in accepted:
                 LegalConsent.objects.create(
                     user=user,
                     document_type=doc_type,
                     document_version=doc.version,
                     git_hash=doc.git_hash,
-                    ip_address=ip or None,
+                    ip_address=ip,
                     consent_method="signup_checkbox",
                 )
 

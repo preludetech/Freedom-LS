@@ -33,7 +33,7 @@ from django.views.decorators.http import require_http_methods, require_POST
 from django.views.decorators.vary import vary_on_headers
 
 from freedom_ls.accounts.decorators import acquisition_login_required
-from freedom_ls.accounts.utils import get_client_ip
+from freedom_ls.accounts.utils import get_client_ip_or_none
 from freedom_ls.base.middleware import LOCKED_ITEM_TAG
 from freedom_ls.content_engine.course_details import course_details_context
 from freedom_ls.content_engine.models import (
@@ -2805,8 +2805,7 @@ def form_declaration(
             text_changed = True
             declaration_form = FormDeclarationForm(declaration_text=text)
     elif request.method == "POST":
-        # A PermissionDenied from the client IP lookup propagates as a 403.
-        ip = get_client_ip(request)
+        ip = get_client_ip_or_none(request)
         try:
             form_progress = start_attempt(
                 course_progress,
@@ -2816,7 +2815,7 @@ def form_declaration(
                 declaration=FormDeclaration(
                     declaration_text=text,
                     typed_name=declaration_form.cleaned_data["typed_name"],
-                    ip_address=ip or None,
+                    ip_address=ip,
                 ),
             )
         except AttemptRefused:

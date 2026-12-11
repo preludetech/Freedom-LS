@@ -2994,6 +2994,35 @@ def test_the_in_flight_key_carries_neither_the_address_nor_the_ip(gated_course, 
 
 
 @pytest.mark.django_db
+def test_details_post_succeeds_when_the_client_ip_header_is_missing(
+    gated_course, settings
+):
+    settings.TRUSTED_PROXY_IP_HEADER = "X-Real-IP"
+
+    response = Client().post(_details_url(gated_course), _details_data())
+
+    assert response["Location"] == _apply_url(gated_course)
+
+
+@pytest.mark.django_db
+def test_two_sessions_with_no_client_ip_get_different_in_flight_keys(
+    gated_course, rf, settings
+):
+    settings.TRUSTED_PROXY_IP_HEADER = "X-Real-IP"
+    first = rf.post(_details_url(gated_course))
+    first.session = SessionStore()
+    first.session.create()
+    second = rf.post(_details_url(gated_course))
+    second.session = SessionStore()
+    second.session.create()
+
+    first_key = _details_in_flight_key(first, gated_course, "ada@example.com")
+    second_key = _details_in_flight_key(second, gated_course, "ada@example.com")
+
+    assert first_key != second_key
+
+
+@pytest.mark.django_db
 def test_the_same_address_from_two_networks_makes_two_applicants(gated_course):
     cache.clear()
     Client().post(_details_url(gated_course), _details_data(), REMOTE_ADDR="10.2.2.2")

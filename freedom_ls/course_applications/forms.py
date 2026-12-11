@@ -15,7 +15,10 @@ from freedom_ls.accounts.forms import (
     honeypot_field,
     reject_honeypot,
 )
-from freedom_ls.accounts.utils import get_client_ip, get_signup_policy_for_request
+from freedom_ls.accounts.utils import (
+    get_client_ip_or_none,
+    get_signup_policy_for_request,
+)
 from freedom_ls.course_applications.applicant_email import normalise_email
 from freedom_ls.course_applications.models import AnonymousApplicant
 from freedom_ls.site_aware_models.models import get_cached_site
@@ -109,7 +112,7 @@ class ApplicantDetailsForm(forms.ModelForm):
                     doc.git_hash,
                 )
         if accepted:
-            applicant.consent_ip_address = get_client_ip(self.request) or None
+            applicant.consent_ip_address = get_client_ip_or_none(self.request)
             applicant.consented_at = timezone.now()
 
 
