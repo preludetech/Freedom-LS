@@ -1,0 +1,70 @@
+- generic [active] [ref=f24e1]:
+  - banner [ref=f24e2]:
+    - link [ref=f24e3] [cursor=pointer]:
+      - /url: /
+      - img "FirstClass" [ref=f24e4]
+      - heading "FirstClass" [level=1] [ref=f24e5]
+    - navigation [ref=f24e6]:
+      - generic [ref=f24e7]:
+        - link "Login" [ref=f24e8] [cursor=pointer]:
+          - /url: /accounts/login/
+        - link "Sign up" [ref=f24e9] [cursor=pointer]:
+          - /url: /accounts/signup/
+  - generic:
+    - status
+    - alert
+  - main [ref=f24e10]:
+    - generic [ref=f24e11]:
+      - heading "Create an account" [level=1] [ref=f24e12]
+      - generic [ref=f24e13]:
+        - paragraph [ref=f24e14]:
+          - generic [ref=f24e15]: "Email:"
+          - textbox "Email:" [ref=f24e16]:
+            - /placeholder: Email address
+        - paragraph [ref=f24e17]:
+          - generic [ref=f24e18]: "First name:"
+          - textbox "First name:" [ref=f24e19]
+        - paragraph [ref=f24e20]:
+          - generic [ref=f24e21]: "Last name:"
+          - textbox "Last name:" [ref=f24e22]
+        - paragraph [ref=f24e23]:
+          - generic [ref=f24e24]: "Password:"
+          - generic [ref=f24e25]:
+            - textbox "Password:" [ref=f24e26]:
+              - /placeholder: Password
+            - button "Show password" [ref=f24e27] [cursor=pointer]
+        - paragraph [ref=f24e34]:
+          - generic [ref=f24e35]: "Password (again):"
+          - generic [ref=f24e36]:
+            - textbox "Password (again):" [ref=f24e37]:
+              - /placeholder: Password (again)
+            - button "Show password" [ref=f24e38] [cursor=pointer]
+        - generic [ref=f24e45]:
+          - generic [ref=f24e46]:
+            - checkbox "I accept the Terms and Conditions" [ref=f24e47] [cursor=pointer]
+            - generic [ref=f24e48]:
+              - text: I accept the
+              - link "Terms and Conditions" [ref=f24e49] [cursor=pointer]:
+                - /url: /accounts/legal/terms/
+          - generic [ref=f24e50]:
+            - checkbox "I accept the Privacy Policy" [ref=f24e51] [cursor=pointer]
+            - generic [ref=f24e52]:
+              - text: I accept the
+              - link "Privacy Policy" [ref=f24e53] [cursor=pointer]:
+                - /url: /accounts/legal/privacy/
+        - generic [ref=f24e54]:
+          - button "Create account" [ref=f24e55] [cursor=pointer]
+          - generic [ref=f24e56]:
+            - paragraph [ref=f24e57]: Already have an account?
+            - link "Log in" [ref=f24e58] [cursor=pointer]:
+              - /url: /accounts/login/
+  - contentinfo [ref=f24e59]:
+    - generic [ref=f24e60]:
+      - paragraph [ref=f24e61]: © 2026 FirstClass
+      - navigation "Legal" [ref=f24e62]:
+        - link "Terms and Conditions" [ref=f24e63] [cursor=pointer]:
+          - /url: /accounts/legal/terms/
+        - link "Privacy Policy" [ref=f24e64] [cursor=pointer]:
+          - /url: /accounts/legal/privacy/
+  - generic [ref=f24e65] [cursor=pointer]: passwords-show-hide
+  - generic "Show toolbar" [ref=f24e67]: DJDT

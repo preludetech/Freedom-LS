@@ -1,0 +1,42 @@
+- generic [active] [ref=f11e1]:
+  - banner [ref=f11e2]:
+    - link [ref=f11e3] [cursor=pointer]:
+      - /url: /
+      - img "FirstClass" [ref=f11e4]
+      - heading "FirstClass" [level=1] [ref=f11e5]
+    - navigation [ref=f11e6]:
+      - generic [ref=f11e7]:
+        - generic [ref=f11e8]:
+          - button "Notifications, none new" [ref=f11e9]
+          - status:
+            - generic [ref=f11e13]: Notifications, none new
+        - button "Open user menu for QA Learner A" [ref=f11e15] [cursor=pointer]:
+          - generic [ref=f11e16]:
+            - generic [ref=f11e17]: Open user menu for QA Learner A
+            - generic [aria-hidden] [ref=f11e18]: QL
+  - generic:
+    - status
+    - alert
+  - main [ref=f11e19]:
+    - generic [ref=f11e20]:
+      - heading "Confirm Access" [level=1] [ref=f11e21]
+      - paragraph [ref=f11e22]: Please reauthenticate to safeguard your account.
+      - paragraph [ref=f11e23]: "Enter your password:"
+      - generic [ref=f11e24]:
+        - paragraph [ref=f11e25]:
+          - generic [ref=f11e26]: "Password:"
+          - generic [ref=f11e27]:
+            - textbox "Password:" [ref=f11e28]:
+              - /placeholder: Password
+            - button "Show password" [ref=f11e29] [cursor=pointer]
+        - button "Confirm" [ref=f11e36] [cursor=pointer]
+  - contentinfo [ref=f11e37]:
+    - generic [ref=f11e38]:
+      - paragraph [ref=f11e39]: © 2026 FirstClass
+      - navigation "Legal" [ref=f11e40]:
+        - link "Terms and Conditions" [ref=f11e41] [cursor=pointer]:
+          - /url: /accounts/legal/terms/
+        - link "Privacy Policy" [ref=f11e42] [cursor=pointer]:
+          - /url: /accounts/legal/privacy/
+  - generic [ref=f11e43] [cursor=pointer]: passwords-show-hide
+  - generic "Show toolbar" [ref=f11e45]: DJDT

@@ -1,0 +1,53 @@
+- generic [active] [ref=f1e1]:
+  - banner [ref=f1e2]:
+    - link [ref=f1e3] [cursor=pointer]:
+      - /url: /
+      - img "FirstClass" [ref=f1e4]
+      - heading "FirstClass" [level=1] [ref=f1e5]
+    - navigation [ref=f1e6]:
+      - generic [ref=f1e7]:
+        - link "Login" [ref=f1e8] [cursor=pointer]:
+          - /url: /accounts/login/
+        - link "Sign up" [ref=f1e9] [cursor=pointer]:
+          - /url: /accounts/signup/
+  - generic:
+    - status
+    - alert
+  - main [ref=f1e10]:
+    - generic [ref=f1e11]:
+      - heading "Log in" [level=1] [ref=f1e12]
+      - generic [ref=f1e13]:
+        - paragraph [ref=f1e14]:
+          - generic [ref=f1e15]: "Email:"
+          - textbox "Email:" [ref=f1e16]:
+            - /placeholder: Email address
+            - text: qa-learner-a@example.com
+        - paragraph [ref=f1e17]:
+          - generic [ref=f1e18]: "Password:"
+          - generic [ref=f1e19]:
+            - textbox "Password:" [ref=f1e20]:
+              - /placeholder: Password
+              - text: A-long-typed-password-that-runs-to-the-edge-of-the-input-123
+            - button "Hide password" [ref=f1e98] [cursor=pointer]
+            - generic [ref=f1e27]: Your password is shown
+        - link "Forgot your password?" [ref=f1e29] [cursor=pointer]:
+          - /url: /accounts/password/reset/
+        - paragraph [ref=f1e30]:
+          - generic [ref=f1e31]: "Remember Me:"
+          - checkbox "Remember Me:" [ref=f1e32] [cursor=pointer]
+        - generic [ref=f1e33]:
+          - button "Log in" [ref=f1e34] [cursor=pointer]
+          - generic [ref=f1e35]:
+            - paragraph [ref=f1e36]: New here?
+            - link "Create an account" [ref=f1e37] [cursor=pointer]:
+              - /url: /accounts/signup/
+  - contentinfo [ref=f1e38]:
+    - generic [ref=f1e39]:
+      - paragraph [ref=f1e40]: © 2026 FirstClass
+      - navigation "Legal" [ref=f1e41]:
+        - link "Terms and Conditions" [ref=f1e42] [cursor=pointer]:
+          - /url: /accounts/legal/terms/
+        - link "Privacy Policy" [ref=f1e43] [cursor=pointer]:
+          - /url: /accounts/legal/privacy/
+  - generic [ref=f1e44] [cursor=pointer]: passwords-show-hide
+  - generic "Show toolbar" [ref=f1e103]: DJDT

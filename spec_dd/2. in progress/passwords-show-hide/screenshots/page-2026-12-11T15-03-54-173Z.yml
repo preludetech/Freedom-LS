@@ -1,0 +1,89 @@
+- generic [active] [ref=f35e1]:
+  - banner [ref=f35e2]:
+    - link [ref=f35e3] [cursor=pointer]:
+      - /url: /
+      - img "FirstClass" [ref=f35e4]
+      - heading "FirstClass" [level=1] [ref=f35e5]
+    - navigation [ref=f35e6]:
+      - generic [ref=f35e7]:
+        - generic [ref=f35e8]:
+          - button "Notifications, none new" [ref=f35e9]
+          - status:
+            - generic [ref=f35e13]: Notifications, none new
+        - button "Open user menu for QA Learner B" [ref=f35e15] [cursor=pointer]:
+          - generic [ref=f35e16]:
+            - generic [ref=f35e17]: Open user menu for QA Learner B
+            - generic [aria-hidden] [ref=f35e18]: QL
+  - generic:
+    - status
+    - alert
+  - main [ref=f35e19]:
+    - generic [ref=f35e21]:
+      - dialog "Navigation" [ref=f35e22]:
+        - navigation "Account" [ref=f35e25]:
+          - list [ref=f35e26]:
+            - listitem [ref=f35e27]:
+              - link "Personal details" [ref=f35e28] [cursor=pointer]:
+                - /url: /accounts/profile/
+      - generic [ref=f35e31]:
+        - heading "Personal details" [level=1] [ref=f35e38]
+        - generic [ref=f35e40]:
+          - generic [ref=f35e42]:
+            - heading "Profile picture" [level=2] [ref=f35e45]
+            - generic [ref=f35e48]:
+              - generic [aria-hidden] [ref=f35e51]: QL
+              - generic [ref=f35e55]:
+                - generic [ref=f35e56]: "Profile picture:"
+                - button "Profile picture:" [ref=f35e57] [cursor=pointer]
+                - paragraph [ref=f35e58]: JPEG, PNG or WebP, up to 10 MB. Square pictures work best; others are cropped to the centre.
+            - button "Save picture" [ref=f35e61] [cursor=pointer]
+          - generic [ref=f35e63]:
+            - generic [ref=f35e65]:
+              - heading "Name" [level=2] [ref=f35e68]
+              - generic [ref=f35e72]:
+                - generic [ref=f35e73]:
+                  - generic [ref=f35e74]: "First name:"
+                  - textbox "First name:" [ref=f35e75]: QA
+                - generic [ref=f35e76]:
+                  - generic [ref=f35e77]: "Last name:"
+                  - textbox "Last name:" [ref=f35e78]: Learner B
+              - button "Save" [ref=f35e81] [cursor=pointer]
+            - generic [ref=f35e84]:
+              - heading "Set password" [level=2] [ref=f35e87]
+              - generic [ref=f35e89]:
+                - generic [ref=f35e91]:
+                  - generic [ref=f35e92]:
+                    - generic [ref=f35e93]: "Password:"
+                    - generic [ref=f35e94]:
+                      - textbox "Password:" [ref=f35e95]:
+                        - /placeholder: Password
+                      - button "Show password" [ref=f35e96] [cursor=pointer]
+                  - generic [ref=f35e103]:
+                    - generic [ref=f35e104]: "Password (again):"
+                    - generic [ref=f35e105]:
+                      - textbox "Password (again):" [ref=f35e106]:
+                        - /placeholder: Password (again)
+                      - button "Show password" [ref=f35e107] [cursor=pointer]
+                - link "Forgot password?" [ref=f35e115] [cursor=pointer]:
+                  - /url: /accounts/password/reset/
+              - button "Set password" [ref=f35e118] [cursor=pointer]
+          - generic [ref=f35e121]:
+            - generic [ref=f35e122]:
+              - heading "Email addresses" [level=2] [ref=f35e124]
+              - button "Add email" [ref=f35e127] [cursor=pointer]
+            - list [ref=f35e129]:
+              - listitem [ref=f35e130]:
+                - generic [ref=f35e131]: qa-learner-b@example.com
+                - generic [ref=f35e132]:
+                  - generic [ref=f35e133]: Primary
+                  - generic [ref=f35e134]: Verified
+  - contentinfo [ref=f35e137]:
+    - generic [ref=f35e138]:
+      - paragraph [ref=f35e139]: © 2026 FirstClass
+      - navigation "Legal" [ref=f35e140]:
+        - link "Terms and Conditions" [ref=f35e141] [cursor=pointer]:
+          - /url: /accounts/legal/terms/
+        - link "Privacy Policy" [ref=f35e142] [cursor=pointer]:
+          - /url: /accounts/legal/privacy/
+  - generic [ref=f35e143] [cursor=pointer]: passwords-show-hide
+  - generic "Show toolbar" [ref=f35e145]: DJDT
