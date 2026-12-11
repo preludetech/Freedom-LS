@@ -17,6 +17,12 @@ in.
 - `qa-declaration-scenario-first-run-error`
 - `faster-test-runs-12-reliable-full-run-record`
 - `security-ci-checks-pass`
+- `user-manual-bugs-render-2026-12-09-upstream`
+- `user-manual-bugs-render-2026-12-09-manual-render-1-upstream`
+- `user-manual-bugs-render-2026-12-09-manual-render-2-upstream`
+- `user-manual-bugs-render-2026-12-09-manual-render-3-upstream`
+- `user-manual-bugs-render-2026-12-09-manual-render-4-upstream`
+- `better-error-messages`
 
 ## Urgent
 

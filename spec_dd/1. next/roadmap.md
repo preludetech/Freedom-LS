@@ -12,6 +12,8 @@ Priority: 🐞 Bug · 🔴 Urgent · 🟠 High · 🟡 Medium · 🟢 Low · ⚪
 ### In progress
 
 - 🐞 Bug · `security-ci-checks-pass` (Tooling and operations)
+- 🐞 Bug · `better-error-messages` (Forms and applications)
+- 🟢 Low · `organisation-configuration-through-educator-interface` (Educator interface)
 - ⚪ Priority not set · `mutation-testing` (Tooling and operations)
 
 ### Ready to start
@@ -23,6 +25,9 @@ Priority: 🐞 Bug · 🔴 Urgent · 🟠 High · 🟡 Medium · 🟢 Low · ⚪
 - 🐞 Bug · `audit-log-describe-test-flake` (Tooling and operations)
 - 🐞 Bug · `qa-declaration-scenario-first-run-error` (Tooling and operations)
 - 🐞 Bug · `faster-test-runs-12-reliable-full-run-record` (Faster test runs)
+- 🐞 Bug · `user-manual-bugs-render-2026-12-09-upstream` (Educator interface)
+- 🐞 Bug · `user-manual-bugs-render-2026-12-09-manual-render-3-upstream` (Learner interface features)
+- 🐞 Bug · `user-manual-bugs-render-2026-12-09-manual-render-4-upstream` (Educator interface)
 - 🟠 High · `learner-public-profile-2-profile-and-page` (Learner public profiles)
 - 🟠 High · `multi-step-course-applications-2-reviewers-and-inbox` (Multi-step course applications)
 - 🟠 High · `multi-step-course-applications-4-reopen-form` (Multi-step course applications)
@@ -56,6 +61,7 @@ Priority: 🐞 Bug · 🔴 Urgent · 🟠 High · 🟡 Medium · 🟢 Low · ⚪
 - 🟢 Low · `educator-interface-data-table-columns-and-filters` (Educator interface)
 - 🟢 Low · `educator-interface-staff-invitations-and-cohort-staff` (Educator interface)
 - 🟢 Low · `staff-person-profile-by-email` (Educator interface)
+- 🟢 Low · `user-manual-bugs-open-a-cohort-report-2026-12-09-upstream` (Educator interface)
 - 🟢 Low · `landing-page-component-kit` (Referral tracking and marketing)
 - 🟢 Low · `lead-capture-forms` (Referral tracking and marketing)
 - 🟢 Low · `dev-site-bootstrap-command` (Tooling and operations)
@@ -65,6 +71,7 @@ Priority: 🐞 Bug · 🔴 Urgent · 🟠 High · 🟡 Medium · 🟢 Low · ⚪
 - ⚪ Priority not set · `learner-interface-features-5-protected-video` (Learner interface features)
 - ⚪ Priority not set · `learner-interface-features-6-revision-dashboard` (Learner interface features)
 - ⚪ Priority not set · `learner-quiz-ux` (Learner interface features)
+- ⚪ Priority not set · `revision-on-off` (Learner interface features)
 - ⚪ Priority not set · `demo-cohorts-seed-command` (Tooling and operations)
 - ⚪ Priority not set · `qa-delete-all-courses-command` (Tooling and operations)
 - ⚪ Priority not set · `panel-framework-shell-adoption` (Panel framework)
@@ -78,7 +85,8 @@ None.
 
 ### Needs work on main first
 
-None.
+- 🐞 Bug · `user-manual-bugs-render-2026-12-09-manual-render-1-upstream` (Educator interface): cut it with `/sdd:roadmap user-manual-bugs-render-2026-12-09-manual-render-1-upstream` (three unrelated fixes, two need product decisions).
+- 🐞 Bug · `user-manual-bugs-render-2026-12-09-manual-render-2-upstream` (Educator interface): cut it with `/sdd:roadmap user-manual-bugs-render-2026-12-09-manual-render-2-upstream` (three unrelated bugs on different screens).
 
 ![Up next](roadmap_diagrams/up-next.svg)
 
@@ -87,6 +95,10 @@ None.
 Priority: 🐞 Bug
 
 Org admins manage learners, cohorts, registrations and staff. Parent: `educator-interface-full-polish`.
+
+### In progress
+
+- `organisation-configuration-through-educator-interface` — **in progress** — Organisation admins configure messaging, logos and other organisation settings in the educator interface instead of the admin panel.
 
 ### Ready to start
 
@@ -97,6 +109,14 @@ Org admins manage learners, cohorts, registrations and staff. Parent: `educator-
 - `deactivated-learner-self-registration` — **ready** — A deactivated learner stays deactivated when they sign up for an open course; only staff reactivate them.
 - `staff-person-profile-by-email` — **ready** — Staff look up one person by email and see account, attribution, applications, interests, recommendations and registrations with progress.
 - `educator-interface-data-table-columns-and-filters` — **ready** — Data tables get a show and hide Columns control saved per user, and faster filter controls.
+- `user-manual-bugs-open-a-cohort-report-2026-12-09-upstream` — **ready** — The organisation switcher shows each organisation's logo, falling back to initials only when it has none.
+- `user-manual-bugs-render-2026-12-09-upstream` — **ready** — The Staff table fits its card at 1280px, and long cohort role lists wrap.
+- `user-manual-bugs-render-2026-12-09-manual-render-4-upstream` — **ready** — Fix six manual-render bugs: cohort admin extra attempts, inactivity warning layout, pass mark text, admin group names, spelling, deadline labels.
+
+### Needs work on main first
+
+- `user-manual-bugs-render-2026-12-09-manual-render-1-upstream` — **ready** — Fix the Learners table cutting off names, "Not started" for learners who sat quizzes, and cohort admin access to History. Before starting: cut it with `/sdd:roadmap user-manual-bugs-render-2026-12-09-manual-render-1-upstream` (three unrelated fixes, two need product decisions).
+- `user-manual-bugs-render-2026-12-09-manual-render-2-upstream` — **ready** — Fix Staff table overflow, the missing Retired badge on the learner Courses tab, and "Not started" reports for retired courses. Collides with `user-manual-bugs-render-2026-12-09-upstream`. Before starting: cut it with `/sdd:roadmap user-manual-bugs-render-2026-12-09-manual-render-2-upstream` (three unrelated bugs on different screens).
 
 ### Blocked
 
@@ -189,6 +209,52 @@ Cut the time and machine load of test runs so several worktrees can work at once
 - Out of scope: paid runners, squashing migrations, changes to the First Class workflow.
 - References: `faster-test-runs/research_test_timings.md`, `faster-test-runs/research_batch_test_load.md`, `faster-test-runs/research_finish_worktree_reruns.md`.
 
+## Learner interface features
+
+Priority: 🐞 Bug
+
+Test out of sections, revise with spaced repetition and flashcards, and watch access-controlled video. Parent: `learner-interface-features`.
+
+### Ready to start
+
+- `learner-interface-features-2-test-out` — **ready** — Learners take a pretest and skip sections they already know; the skip is recorded as its own kind of completion.
+- `learner-interface-features-4-flashcards` — **ready** — Authors add flashcards to sections; learners rate their confidence and the revision schedule brings them back.
+- `learner-interface-features-5-protected-video` — **ready** — Course content embeds video that only learners with access to the course can play; shared links stop working.
+- `user-manual-bugs-render-2026-12-09-manual-render-3-upstream` — **ready** — The Course outline updates after Next, and dashboard section descriptions render their Markdown, for learners.
+- `revision-on-off` — **ready** — Authors turn revision on per course, off by default; wrong answers show explanations and link to their section.
+- `learner-interface-features-6-revision-dashboard` — **ready** — Learners open a revision dashboard: per-course cards with due counts, weak and strong sections, and section sessions.
+- `learner-quiz-ux` — **ready** — Learners see standard callouts, key-value facts on quiz start pages and clearer messages across quiz and learner pages.
+- `educator-revision-analytics` — **ready** — Educators see the revision questions learners miss most, per-option answer counts and each learner's weak sections.
+
+![Learner interface features](roadmap_diagrams/learner-interface-features.svg)
+
+**Notes**
+- Order is set by dependencies only. `learner-interface-features-2-test-out` and `learner-interface-features-5-protected-video` can start any time.
+- `learner-interface-features-2-test-out` adds a section's questions to the revision bank when it is tested out, as completing the section does.
+- Decided: design questions (what a section is, the pretest's shape, the scheduler, the video host) are settled in each spec's own research, not in the cut. Flashcards are their own spec.
+- Assumed: the `youtube` component stays as it is beside protected video.
+- Open questions:
+  - the pretest's shape, how a skip is recorded and reported, renewal registrations, and the "recertification not planned" lines here and in `docs/product/roadmap.md` (`learner-interface-features-2-test-out`);
+  - video host and build or buy (`learner-interface-features-5-protected-video`).
+- Out of scope: the other features in section 4 of `research_learner_features.md`.
+- References: `research_learner_features.md` and `research_question_model.md` in the parent.
+
+## Forms and applications
+
+Priority: 🐞 Bug
+
+Form engine features and the course application flow.
+
+### In progress
+
+- `better-error-messages` — **in progress** — Learners submitting forms get clear 403 messages and fixes for expired CSRF or email tokens, missing IP addresses and blocked cookies.
+
+### Ready to start
+
+- `form-engine-branch-logic-2-and-conditions` — **ready** — Show a page, question or content block only when several conditions all hold.
+
+![Forms and applications](roadmap_diagrams/forms-and-applications.svg)
+
 ## Learner public profiles
 
 Priority: 🟠 High
@@ -262,34 +328,6 @@ Applications become steps an applicant works through over weeks, decided by a de
 - Out of scope: outside systems reporting a step done, provider lists and distance ranking, more than one sign-off, and scanning uploaded files (not planned).
 - References: `research_review_foundations.md`, `research_help_requests.md` and `intake_courses_case.md` in the parent.
 
-## Learner interface features
-
-Priority: 🟡 Medium
-
-Test out of sections, revise with spaced repetition and flashcards, and watch access-controlled video. Parent: `learner-interface-features`.
-
-### Ready to start
-
-- `learner-interface-features-2-test-out` — **ready** — Learners take a pretest and skip sections they already know; the skip is recorded as its own kind of completion.
-- `learner-interface-features-4-flashcards` — **ready** — Authors add flashcards to sections; learners rate their confidence and the revision schedule brings them back.
-- `learner-interface-features-5-protected-video` — **ready** — Course content embeds video that only learners with access to the course can play; shared links stop working.
-- `learner-interface-features-6-revision-dashboard` — **ready** — Learners open a revision dashboard: per-course cards with due counts, weak and strong sections, and section sessions.
-- `learner-quiz-ux` — **ready** — Learners see standard callouts, key-value facts on quiz start pages and clearer messages across quiz and learner pages.
-- `educator-revision-analytics` — **ready** — Educators see the revision questions learners miss most, per-option answer counts and each learner's weak sections.
-
-![Learner interface features](roadmap_diagrams/learner-interface-features.svg)
-
-**Notes**
-- Order is set by dependencies only. `learner-interface-features-2-test-out` and `learner-interface-features-5-protected-video` can start any time.
-- `learner-interface-features-2-test-out` adds a section's questions to the revision bank when it is tested out, as completing the section does.
-- Decided: design questions (what a section is, the pretest's shape, the scheduler, the video host) are settled in each spec's own research, not in the cut. Flashcards are their own spec.
-- Assumed: the `youtube` component stays as it is beside protected video.
-- Open questions:
-  - the pretest's shape, how a skip is recorded and reported, renewal registrations, and the "recertification not planned" lines here and in `docs/product/roadmap.md` (`learner-interface-features-2-test-out`);
-  - video host and build or buy (`learner-interface-features-5-protected-video`).
-- Out of scope: the other features in section 4 of `research_learner_features.md`.
-- References: `research_learner_features.md` and `research_question_model.md` in the parent.
-
 ## Audio content widgets
 
 Priority: 🟡 Medium
@@ -346,18 +384,6 @@ Due dates and course time limits, with consequences, pause, reminders and at-ris
   - reminder offsets and the educator rollup (`deadlines-5-reminders`);
   - the due-soon window (`deadlines-7-educator-at-risk`).
 - Out of scope: recertification, retakes, line-manager escalation, score penalties, SMS, calendar export.
-
-## Forms and applications
-
-Priority: 🟡 Medium
-
-Form engine features and the course application flow.
-
-### Ready to start
-
-- `form-engine-branch-logic-2-and-conditions` — **ready** — Show a page, question or content block only when several conditions all hold.
-
-![Forms and applications](roadmap_diagrams/forms-and-applications.svg)
 
 ## User communication
 
