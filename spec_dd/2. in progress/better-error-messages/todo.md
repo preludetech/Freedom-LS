@@ -10,7 +10,7 @@ Checklist for taking this spec from idea to merged PR. Commands tick their own i
 
 ## 2. Plan
 
-- [ ] (cmd) Run `/sdd:plan_from_spec` to generate the implementation plan and QA plan
+- [x] (cmd) Run `/sdd:plan_from_spec` to generate the implementation plan and QA plan
 - [ ] (user) Review both plans and edit where needed
 
 ## 3. Implementation and QA
@@ -23,6 +23,8 @@ Checklist for taking this spec from idea to merged PR. Commands tick their own i
 ## 4. Documentation and pull request
 
 - [ ] (cmd) Run `/sdd:document` to run the project's documentation hooks
+- [ ] (cmd) Run `/sdd:document`: in `claude_plugins/fls-dev/skills/registration/SKILL.md`, say recording callers use `get_client_ip_or_none` and store a null IP when the edge header is missing, and login shows the client IP page (spec: Documentation and downstream)
+- [ ] (cmd) Run `/sdd:document`: in `docs/deployment-security-checklist.md` (the missing-header note near line 163), say a missing header now stores a null IP for consent and attribution records, and login shows the client IP page instead of the generic 403 (spec: Documentation and downstream)
 - [ ] (cmd) Run `/sdd:make_pr_quickly` to open the pull request
 
 ## 5. Cleanup
