@@ -32,6 +32,13 @@ FLAG_NAMES: tuple[str, ...] = (
 )
 
 
+FLAG_LABELS: dict[str, str] = {
+    "learner_to_educator": "Learners can message their educators",
+    "learner_to_cohort_peer": "Learners can message others in their cohort",
+    "learner_to_course_peer": "Learners can message others on their course",
+}
+
+
 def _flag_field() -> models.CharField:
     return models.CharField(
         max_length=7,

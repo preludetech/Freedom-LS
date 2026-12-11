@@ -1,0 +1,9 @@
+{% extends "panel_framework/panels/form_panel.html" %}
+{% comment %}
+The messaging settings as a FormPanel. The form is its own partial because a
+save answers with it alone; this template only places it in the panel body.
+{% endcomment %}
+
+{% block panel_form %}
+    {% include "messaging_policy/partials/messaging_settings_form.html" with form=inline_form.form action_url=inline_form.action_url form_id=form_id rows=inline_form.rows only %}
+{% endblock panel_form %}

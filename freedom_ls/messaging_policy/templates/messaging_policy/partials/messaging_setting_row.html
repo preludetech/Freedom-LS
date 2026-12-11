@@ -1,0 +1,16 @@
+{% comment %}
+One flag as a radio group. Context: field (the bound ChoiceField), note (a
+sentence under the legend, or empty). The choice labels are plain text and
+reach the page through autoescaping only.
+{% endcomment %}
+<fieldset class="flex flex-col gap-2" data-messaging-flag="{{ field.name }}"{% if note %} aria-describedby="{{ field.auto_id }}_note"{% endif %}>
+    <legend class="font-semibold">{{ field.label }}</legend>
+    {% if note %}<p id="{{ field.auto_id }}_note" class="text-sm text-muted">{{ note }}</p>{% endif %}
+    {% for radio in field %}
+        <label for="{{ radio.id_for_label }}" class="flex items-start gap-2">
+            {{ radio.tag }}
+            <span>{{ radio.choice_label }}</span>
+        </label>
+    {% endfor %}
+    {% include "panel_framework/partials/field_error.html" with field=field extra_class="text-sm" only %}
+</fieldset>

@@ -1,0 +1,223 @@
+"""The organisation messaging settings panel and its save action."""
+
+from __future__ import annotations
+
+from collections.abc import Callable
+
+import lxml.html
+import pytest
+from pytest_django.fixtures import SettingsWrapper
+
+from django.contrib.sites.models import Site
+from django.db.models import QuerySet
+from django.test import Client
+
+from freedom_ls.accounts.factories import UserFactory
+from freedom_ls.accounts.models import User
+from freedom_ls.audit_log.models import AuditLogEntry
+from freedom_ls.comms.messaging_policy import MessagingPolicy
+from freedom_ls.educator_interface.tests.helpers import (
+    _audit_log_document,
+    _audit_log_rows,
+    _interface_url,
+    _post,
+)
+from freedom_ls.learner_management.factories import CohortFactory
+from freedom_ls.learner_management.role_assignment import assign_role
+from freedom_ls.messaging_policy.factories import SiteMessagingConfigFactory
+from freedom_ls.messaging_policy.models import (
+    FLAG_NAMES,
+    OrganisationMessagingConfig,
+)
+from freedom_ls.organisations.factories import OrganisationFactory
+from freedom_ls.organisations.models import Organisation
+
+
+class OtherPolicy(MessagingPolicy):
+    """A policy that does not read the layered rows, with no recipients."""
+
+    def recipients_for(self, *, sender: User, site: Site) -> QuerySet[User]:
+        return User.objects.none()
+
+
+PANEL = "organisation-settings/__panels/messaging"
+ACTION = f"{PANEL}/__actions/save_messaging_settings"
+
+
+@pytest.fixture(autouse=True)
+def _messaging_on(settings: SettingsWrapper) -> None:
+    settings.MESSAGING_ENABLED = True
+
+
+def _url(organisation: Organisation, path: str) -> str:
+    return _interface_url(organisation.slug, path)
+
+
+def _all(value: str) -> dict[str, str]:
+    return dict.fromkeys(FLAG_NAMES, value)
+
+
+def _holder_client(
+    logged_in_client: Callable[..., Client], target: object, role: str
+) -> Client:
+    user = UserFactory(staff=True)
+    assign_role(UserFactory(superuser=True), user, role, target)
+    return logged_in_client(user)
+
+
+@pytest.mark.django_db
+def test_the_panel_renders_for_an_organisation_admin(
+    mock_site_context: Site, logged_in_client: Callable[..., Client]
+) -> None:
+    organisation = OrganisationFactory()
+    client = _holder_client(logged_in_client, organisation, "organisation_admin")
+
+    response = client.get(_url(organisation, "organisation-settings"))
+
+    document = lxml.html.fromstring(response.content.decode())
+    assert response.status_code == 200
+    assert "Messaging settings" in response.content.decode()
+    (form,) = document.cssselect("form#organisation-messaging-form")
+    assert len(form.cssselect("fieldset")) == len(FLAG_NAMES)
+    assert len(form.cssselect("input[type=radio]")) == 3 * len(FLAG_NAMES)
+    assert "Use default: Closed, from the platform default" in response.content.decode()
+
+
+@pytest.mark.django_db
+def test_the_use_default_label_names_the_site_row_that_supplies_the_value(
+    staff_client: Client,
+) -> None:
+    organisation = OrganisationFactory()
+    SiteMessagingConfigFactory(learner_to_educator="open")
+
+    response = staff_client.get(_url(organisation, PANEL))
+
+    assert "Use default: Open, from the site settings" in response.content.decode()
+
+
+@pytest.mark.django_db
+def test_the_educator_flag_carries_its_note(staff_client: Client) -> None:
+    organisation = OrganisationFactory()
+
+    html = staff_client.get(_url(organisation, PANEL)).content.decode()
+
+    assert "never stops an educator starting a conversation" in html
+
+
+@pytest.mark.django_db
+def test_the_panel_is_absent_when_messaging_is_off(
+    staff_client: Client, settings: SettingsWrapper
+) -> None:
+    settings.MESSAGING_ENABLED = False
+    organisation = OrganisationFactory()
+
+    page = staff_client.get(_url(organisation, "organisation-settings"))
+
+    assert "Messaging settings" not in page.content.decode()
+    assert staff_client.get(_url(organisation, PANEL)).status_code == 404
+
+
+@pytest.mark.django_db
+def test_the_panel_is_absent_under_another_policy(
+    staff_client: Client, settings: SettingsWrapper
+) -> None:
+    settings.MESSAGING_POLICY = f"{__name__}.OtherPolicy"
+    organisation = OrganisationFactory()
+
+    page = staff_client.get(_url(organisation, "organisation-settings"))
+
+    assert "Messaging settings" not in page.content.decode()
+    assert staff_client.get(_url(organisation, PANEL)).status_code == 404
+
+
+@pytest.mark.django_db
+def test_posting_the_radio_fields_alone_saves_the_flags(staff_client: Client) -> None:
+    organisation = OrganisationFactory()
+
+    response = _post(
+        staff_client,
+        _url(organisation, ACTION),
+        {**_all("inherit"), "learner_to_educator": "closed"},
+    )
+
+    row = OrganisationMessagingConfig.objects.get(organisation=organisation)
+    assert response.status_code == 200
+    assert "Messaging settings saved" in response.content.decode()
+    assert row.learner_to_educator == "closed"
+
+
+@pytest.mark.django_db
+def test_a_browser_post_without_javascript_saves_and_redirects(
+    staff_client: Client,
+) -> None:
+    organisation = OrganisationFactory()
+
+    response = staff_client.post(
+        _url(organisation, ACTION),
+        {**_all("inherit"), "learner_to_cohort_peer": "open"},
+    )
+
+    assert response.status_code == 303
+    assert (
+        OrganisationMessagingConfig.objects.get(
+            organisation=organisation
+        ).learner_to_cohort_peer
+        == "open"
+    )
+
+
+@pytest.mark.django_db
+def test_a_value_outside_the_choices_answers_422_and_saves_nothing(
+    staff_client: Client,
+) -> None:
+    organisation = OrganisationFactory()
+
+    response = _post(
+        staff_client,
+        _url(organisation, ACTION),
+        {**_all("inherit"), "learner_to_educator": "maybe"},
+    )
+
+    assert response.status_code == 422
+    assert not OrganisationMessagingConfig.objects.exists()
+
+
+@pytest.mark.django_db
+def test_the_entry_shows_on_the_organisation_audit_log(staff_client: Client) -> None:
+    organisation = OrganisationFactory()
+    _post(
+        staff_client,
+        _url(organisation, ACTION),
+        {**_all("inherit"), "learner_to_educator": "open"},
+    )
+
+    rows = _audit_log_rows(_audit_log_document(staff_client, organisation))
+
+    assert any("Messaging settings changed" in " ".join(row) for row in rows)
+    assert AuditLogEntry.unscoped.filter(action="messaging_config.changed").count() == 1
+
+
+@pytest.mark.django_db
+def test_a_cohort_admin_gets_a_404_on_the_panel_and_its_action(
+    mock_site_context: Site, logged_in_client: Callable[..., Client]
+) -> None:
+    organisation = OrganisationFactory()
+    cohort = CohortFactory(organisation=organisation)
+    client = _holder_client(logged_in_client, cohort, "cohort_admin")
+
+    assert client.get(_url(organisation, PANEL)).status_code == 404
+    assert client.post(_url(organisation, ACTION), _all("open")).status_code == 404
+    assert not OrganisationMessagingConfig.objects.exists()
+
+
+@pytest.mark.django_db
+def test_an_admin_of_another_organisation_can_neither_read_nor_post(
+    mock_site_context: Site, logged_in_client: Callable[..., Client]
+) -> None:
+    organisation = OrganisationFactory()
+    other = OrganisationFactory()
+    client = _holder_client(logged_in_client, other, "organisation_admin")
+
+    assert client.get(_url(organisation, PANEL)).status_code == 404
+    assert client.post(_url(organisation, ACTION), _all("open")).status_code == 404
+    assert not OrganisationMessagingConfig.objects.exists()
