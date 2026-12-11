@@ -24,6 +24,19 @@ Checklist for taking this spec from idea to merged PR. Commands tick their own i
 
 - [ ] (cmd) Run `/sdd:document` to run the project's documentation hooks
 - [ ] (cmd) Run `/sdd:make_pr_quickly` to open the pull request
+- [ ] (user) Decide whether force-delete-a-user needs /user-docs:document_flow (shares freedom_ls/form_engine/models.py)
+- [ ] (user) Decide whether draw-quiz-questions needs /user-docs:document_flow (shares freedom_ls/form_engine/models.py)
+- [ ] (user) Decide whether review-a-quiz-attempt needs /user-docs:document_flow (shares freedom_ls/form_engine/models.py)
+- [ ] (user) Decide whether add-media-to-a-topic needs /user-docs:document_flow (shares freedom_ls/content_engine/templatetags/content_tags.py)
+- [ ] (user) Decide whether quiz-declaration needs /user-docs:document_flow (shares freedom_ls/form_engine/models.py)
+- [ ] (user) Decide whether quiz-time-limit needs /user-docs:document_flow (shares freedom_ls/form_engine/models.py)
+- [ ] (user) Decide whether resume-a-form needs /user-docs:document_flow (shares freedom_ls/form_engine/models.py)
+- [ ] (user) Decide whether moderate-a-quiz-mark needs /user-docs:document_flow (shares freedom_ls/form_engine/models.py)
+- [ ] (user) Decide whether quiz-show-incorrect needs /user-docs:document_flow (shares freedom_ls/form_engine/models.py)
+- [ ] (user) Decide whether shuffle-a-quiz needs /user-docs:document_flow (shares freedom_ls/form_engine/models.py)
+- [ ] (user) Decide whether quiz-attempt-limits needs /user-docs:document_flow (shares freedom_ls/form_engine/models.py)
+- [ ] (user) Decide whether quiz-pass-mark needs /user-docs:document_flow (shares freedom_ls/form_engine/models.py)
+- [ ] (user) Decide whether retire-content needs /user-docs:document_flow (shares freedom_ls/form_engine/models.py)
 
 ## 5. Cleanup
 
