@@ -46,8 +46,8 @@ class ShowHidePasswordInput(forms.PasswordInput):
             .get_template(self.template_name)
             .render(self.get_context(name, value, attrs))
         )
-        # The template's output is already safe; the stubs type it as str.
-        return SafeString(  # nosec B703 B308
+        # The stubs type the template's output as str.
+        return SafeString(  # nosec B703 B308  # the template engine has already escaped this output
             get_template(self.wrapper_template_name).render(
                 {
                     "input": input_html,
