@@ -12,6 +12,7 @@ Priority: 🐞 Bug · 🔴 Urgent · 🟠 High · 🟡 Medium · 🟢 Low · ⚪
 ### In progress
 
 - 🐞 Bug · `user-manual-bugs-read-the-audit-log-and-history-2026-12-09` (Educator interface)
+- 🐞 Bug · `security-ci-checks-pass` (Tooling and operations)
 - ⚪ Priority not set · `mutation-testing` (Tooling and operations)
 
 ### Ready to start
@@ -23,7 +24,6 @@ Priority: 🐞 Bug · 🔴 Urgent · 🟠 High · 🟡 Medium · 🟢 Low · ⚪
 - 🐞 Bug · `audit-log-describe-test-flake` (Tooling and operations)
 - 🐞 Bug · `qa-declaration-scenario-first-run-error` (Tooling and operations)
 - 🐞 Bug · `faster-test-runs-12-reliable-full-run-record` (Faster test runs)
-- 🐞 Bug · `security-ci-checks-pass` (Tooling and operations)
 - 🟠 High · `learner-public-profile-2-profile-and-page` (Learner public profiles)
 - 🟠 High · `multi-step-course-applications-2-reviewers-and-inbox` (Multi-step course applications)
 - 🟠 High · `multi-step-course-applications-4-reopen-form` (Multi-step course applications)
@@ -141,10 +141,10 @@ Developer tooling, deployment and downstream fixes.
 ### In progress
 
 - `mutation-testing` — **in progress** — Spike: run mutmut 3 on form_engine, measure its cost and signal, and report go or no-go.
+- `security-ci-checks-pass` — **in progress** — The Security Checks workflow passes again: dependency upgrades, deploy-check CI settings and a Bandit scope that skips test files.
 
 ### Ready to start
 
-- `security-ci-checks-pass` — **ready** — The Security Checks workflow passes again: dependency upgrades, deploy-check CI settings and a Bandit scope that skips test files.
 - `qa-declaration-scenario-first-run-error` — **ready** — `qa_create_quiz_declaration_scenario` completes on its first run against a clean database instead of raising `DoesNotExist`.
 - `from-address-system-check` — **ready** — A `mail` system check warns when the email backend really delivers but `DEFAULT_FROM_EMAIL` is blank.
 - `housekeeping-sentry-cron-checkin` — **ready** — When a monitor slug is configured, `fls_run_housekeeping` checks in with Sentry Crons.
