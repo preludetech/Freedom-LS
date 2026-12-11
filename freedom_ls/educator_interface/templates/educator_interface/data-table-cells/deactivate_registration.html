@@ -2,7 +2,11 @@
 The Deactivate trigger on an active registration row. row_action_urls comes
 from the courses tab panel, which lists the action only while the user may
 use it and the cohort is active; the registration travels as a parameter.
+Row actions other apps contribute follow it, on the same active rows.
 {% endcomment %}
 {% if row_action_urls.deactivate_cohort_registration and object.is_active %}
     <c-panel-button-table-cell url="{{ row_action_urls.deactivate_cohort_registration }}?registration={{ object.pk }}" label="Deactivate" aria_label="Deactivate the {{ object.course.title }} registration" />
+{% endif %}
+{% if object.is_active %}
+    {% include "educator_interface/partials/contributed_row_actions.html" with registration_pk=object.pk course_title=object.course.title %}
 {% endif %}

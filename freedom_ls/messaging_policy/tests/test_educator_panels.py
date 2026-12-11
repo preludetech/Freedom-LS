@@ -24,13 +24,16 @@ from freedom_ls.educator_interface.tests.helpers import (
     _post,
 )
 from freedom_ls.learner_management.factories import (
+    CohortCourseRegistrationFactory,
     CohortFactory,
     CohortMembershipFactory,
+    LearnerCourseRegistrationFactory,
     LearnerFactory,
 )
 from freedom_ls.learner_management.models import Cohort, Learner
 from freedom_ls.learner_management.role_assignment import assign_role
 from freedom_ls.messaging_policy.factories import (
+    CohortCourseRegistrationMessagingConfigFactory,
     CohortMessagingConfigFactory,
     LearnerMessagingConfigFactory,
     OrganisationMessagingConfigFactory,
@@ -39,7 +42,9 @@ from freedom_ls.messaging_policy.factories import (
 from freedom_ls.messaging_policy.models import (
     FLAG_LABELS,
     FLAG_NAMES,
+    CohortCourseRegistrationMessagingConfig,
     CohortMessagingConfig,
+    LearnerCourseRegistrationMessagingConfig,
     LearnerMessagingConfig,
     OrganisationMessagingConfig,
 )
@@ -543,3 +548,288 @@ def test_a_stale_post_to_an_inactive_learner_is_refused_and_writes_nothing(
     assert response["HX-Retarget"] == "#app-modal-body"
     assert not LearnerMessagingConfig.objects.exists()
     assert not AuditLogEntry.unscoped.filter(action="messaging_config.changed").exists()
+
+
+REGISTRATION_ACTION = "__actions/registration_messaging_settings"
+COHORT_ROW_ACTION = f"__tabs/courses/{REGISTRATION_ACTION}"
+LEARNER_ROW_ACTION = f"__tabs/courses/__panels/courses/{REGISTRATION_ACTION}"
+
+
+def _registration_triggers(
+    document: lxml.html.HtmlElement,
+) -> list[lxml.html.HtmlElement]:
+    return [
+        button
+        for button in document.cssselect("button[hx-get]")
+        if "registration_messaging_settings" in (button.get("hx-get") or "")
+    ]
+
+
+@pytest.mark.django_db
+def test_an_organisation_admin_sees_the_action_on_each_active_cohort_registration(
+    mock_site_context: Site, logged_in_client: Callable[..., Client]
+) -> None:
+    cohort = CohortFactory()
+    active = CohortCourseRegistrationFactory(cohort=cohort, course__title="Algebra")
+    CohortCourseRegistrationFactory(
+        cohort=cohort, course__title="Dormant", is_active=False
+    )
+    client = _holder_client(logged_in_client, cohort.organisation, "organisation_admin")
+
+    response = client.get(_cohort_url(cohort, "__tabs/courses"))
+
+    document = lxml.html.fromstring(response.content.decode())
+    triggers = _registration_triggers(document.cssselect("table")[0])
+    assert [t.get("aria-label") for t in triggers] == ["Messaging settings for Algebra"]
+    assert f"registration={active.pk}" in str(triggers[0].get("hx-get"))
+
+
+@pytest.mark.django_db
+def test_a_cohort_admin_does_not_see_the_action_and_is_denied_its_url(
+    mock_site_context: Site, logged_in_client: Callable[..., Client]
+) -> None:
+    cohort = CohortFactory()
+    registration = CohortCourseRegistrationFactory(cohort=cohort)
+    client = _holder_client(logged_in_client, cohort, "cohort_admin")
+
+    page = client.get(_cohort_url(cohort, "__tabs/courses"))
+    action = client.get(
+        f"{_cohort_url(cohort, COHORT_ROW_ACTION)}?registration={registration.pk}",
+        HTTP_HX_REQUEST="true",
+    )
+
+    assert page.status_code == 200
+    assert not _registration_triggers(lxml.html.fromstring(page.content.decode()))
+    assert action.status_code == 403
+    assert not CohortCourseRegistrationMessagingConfig.objects.exists()
+
+
+@pytest.mark.django_db
+def test_the_cohort_dialog_carries_the_learner_beats_registration_note(
+    staff_client: Client,
+) -> None:
+    registration = CohortCourseRegistrationFactory()
+
+    response = staff_client.get(
+        f"{_cohort_url(registration.cohort, COHORT_ROW_ACTION)}"
+        f"?registration={registration.pk}",
+        HTTP_HX_REQUEST="true",
+    )
+
+    assert response.status_code == 200
+    html = response.content.decode()
+    assert (
+        "A learner&#x27;s own messaging setting, set on their Settings tab, "
+        "beats this one." in html
+    )
+    (fieldset,) = lxml.html.fromstring(html).cssselect("fieldset")
+    assert fieldset.get("data-messaging-flag") == "learner_to_course_peer"
+
+
+@pytest.mark.django_db
+def test_a_cohort_registration_override_saves_and_shows_on_the_cohorts_history(
+    staff_client: Client,
+) -> None:
+    registration = CohortCourseRegistrationFactory()
+    cohort = registration.cohort
+
+    response = _post(
+        staff_client,
+        _cohort_url(cohort, COHORT_ROW_ACTION),
+        {"registration": str(registration.pk), "learner_to_course_peer": "open"},
+    )
+
+    assert response.status_code == 200
+    assert "closeModal" in response["HX-Trigger"]
+    row = CohortCourseRegistrationMessagingConfig.objects.get(registration=registration)
+    assert row.learner_to_course_peer == "open"
+    entry = AuditLogEntry.unscoped.get(action="messaging_config.changed")
+    assert subject_key(cohort) in entry.subjects
+    assert entry.organisation == cohort.organisation
+
+
+@pytest.mark.django_db
+def test_use_default_on_a_cohort_registration_stores_inherit(
+    staff_client: Client,
+) -> None:
+    registration = CohortCourseRegistrationFactory()
+    CohortCourseRegistrationMessagingConfigFactory(
+        registration=registration, learner_to_course_peer="open"
+    )
+
+    _post(
+        staff_client,
+        _cohort_url(registration.cohort, COHORT_ROW_ACTION),
+        {"registration": str(registration.pk), "learner_to_course_peer": "inherit"},
+    )
+
+    row = CohortCourseRegistrationMessagingConfig.objects.get(registration=registration)
+    assert row.learner_to_course_peer == "inherit"
+
+
+@pytest.mark.django_db
+def test_a_registration_of_another_cohort_or_organisation_is_a_404(
+    staff_client: Client,
+) -> None:
+    cohort = CohortFactory()
+    other_cohort = CohortFactory(organisation=cohort.organisation)
+    elsewhere = CohortCourseRegistrationFactory(
+        cohort=CohortFactory(organisation=OrganisationFactory())
+    )
+    sibling = CohortCourseRegistrationFactory(cohort=other_cohort)
+
+    for registration in (sibling, elsewhere):
+        response = _post(
+            staff_client,
+            _cohort_url(cohort, COHORT_ROW_ACTION),
+            {"registration": str(registration.pk), "learner_to_course_peer": "open"},
+        )
+        assert response.status_code == 404
+    assert not CohortCourseRegistrationMessagingConfig.objects.exists()
+
+
+@pytest.mark.django_db
+def test_an_inactive_cohorts_registrations_get_no_trigger_and_a_stale_post_is_refused(
+    staff_client: Client,
+) -> None:
+    cohort = CohortFactory(is_active=False)
+    registration = CohortCourseRegistrationFactory(cohort=cohort)
+
+    page = staff_client.get(_cohort_url(cohort, "__tabs/courses"))
+    response = _post(
+        staff_client,
+        _cohort_url(cohort, COHORT_ROW_ACTION),
+        {"registration": str(registration.pk), "learner_to_course_peer": "open"},
+    )
+
+    assert not _registration_triggers(lxml.html.fromstring(page.content.decode()))
+    assert response.status_code == 422
+    assert not CohortCourseRegistrationMessagingConfig.objects.exists()
+
+
+@pytest.mark.django_db
+def test_the_registration_action_is_absent_when_the_gate_is_off(
+    staff_client: Client, settings: SettingsWrapper
+) -> None:
+    settings.MESSAGING_ENABLED = False
+    registration = CohortCourseRegistrationFactory()
+
+    page = staff_client.get(_cohort_url(registration.cohort, "__tabs/courses"))
+
+    assert not _registration_triggers(lxml.html.fromstring(page.content.decode()))
+
+
+@pytest.mark.django_db
+def test_an_organisation_admin_sees_the_action_on_current_individual_registrations(
+    mock_site_context: Site, logged_in_client: Callable[..., Client]
+) -> None:
+    learner = LearnerFactory()
+    registration = LearnerCourseRegistrationFactory(
+        learner=learner, course__title="Biology"
+    )
+    client = _holder_client(
+        logged_in_client, learner.organisation, "organisation_admin"
+    )
+
+    response = client.get(_learner_url(learner, "__tabs/courses/__panels/courses"))
+
+    document = lxml.html.fromstring(response.content.decode())
+    triggers = _registration_triggers(document.cssselect("table")[0])
+    assert [t.get("aria-label") for t in triggers] == ["Messaging settings for Biology"]
+    assert f"registration={registration.pk}" in str(triggers[0].get("hx-get"))
+
+
+@pytest.mark.django_db
+def test_a_cohort_run_on_the_learner_tab_gets_no_messaging_trigger(
+    staff_client: Client,
+) -> None:
+    learner = LearnerFactory()
+    cohort = CohortFactory(organisation=learner.organisation)
+    CohortMembershipFactory(cohort=cohort, learner=learner)
+    CohortCourseRegistrationFactory(cohort=cohort)
+
+    response = staff_client.get(
+        _learner_url(learner, "__tabs/courses/__panels/courses")
+    )
+
+    assert not _registration_triggers(lxml.html.fromstring(response.content.decode()))
+
+
+@pytest.mark.django_db
+def test_a_cohort_admin_is_denied_the_learner_registration_action(
+    mock_site_context: Site, logged_in_client: Callable[..., Client]
+) -> None:
+    learner = LearnerFactory()
+    registration = LearnerCourseRegistrationFactory(learner=learner)
+    cohort = CohortFactory(organisation=learner.organisation)
+    CohortMembershipFactory(cohort=cohort, learner=learner)
+    client = _holder_client(logged_in_client, cohort, "cohort_admin")
+
+    response = client.get(
+        f"{_learner_url(learner, LEARNER_ROW_ACTION)}?registration={registration.pk}",
+        HTTP_HX_REQUEST="true",
+    )
+
+    assert response.status_code == 403
+
+
+@pytest.mark.django_db
+def test_a_learner_registration_override_saves_and_shows_on_the_learners_history(
+    staff_client: Client,
+) -> None:
+    registration = LearnerCourseRegistrationFactory()
+    learner = registration.learner
+
+    response = _post(
+        staff_client,
+        _learner_url(learner, LEARNER_ROW_ACTION),
+        {"registration": str(registration.pk), "learner_to_course_peer": "closed"},
+    )
+
+    assert response.status_code == 200
+    row = LearnerCourseRegistrationMessagingConfig.objects.get(
+        registration=registration
+    )
+    assert row.learner_to_course_peer == "closed"
+    entry = AuditLogEntry.unscoped.get(action="messaging_config.changed")
+    assert subject_key(learner) in entry.subjects
+    assert entry.organisation == learner.organisation
+
+
+@pytest.mark.django_db
+def test_another_learners_registration_or_another_organisation_is_a_404(
+    staff_client: Client,
+) -> None:
+    learner = LearnerFactory()
+    others = [
+        LearnerCourseRegistrationFactory(),
+        LearnerCourseRegistrationFactory(
+            learner=LearnerFactory(organisation=OrganisationFactory())
+        ),
+    ]
+
+    for registration in others:
+        response = _post(
+            staff_client,
+            _learner_url(learner, LEARNER_ROW_ACTION),
+            {"registration": str(registration.pk), "learner_to_course_peer": "open"},
+        )
+        assert response.status_code == 404
+    assert not LearnerCourseRegistrationMessagingConfig.objects.exists()
+
+
+@pytest.mark.django_db
+def test_an_inactive_learners_registration_post_is_refused_and_writes_nothing(
+    staff_client: Client,
+) -> None:
+    learner = LearnerFactory(is_active=False)
+    registration = LearnerCourseRegistrationFactory(learner=learner)
+
+    response = _post(
+        staff_client,
+        _learner_url(learner, LEARNER_ROW_ACTION),
+        {"registration": str(registration.pk), "learner_to_course_peer": "open"},
+    )
+
+    assert response.status_code == 422
+    assert not LearnerCourseRegistrationMessagingConfig.objects.exists()

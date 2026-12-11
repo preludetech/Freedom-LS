@@ -1,0 +1,8 @@
+{% comment %}
+One table-cell button per row action another app contributes to a registration
+row. Context: contributed_row_triggers (label, url, row_param), registration_pk
+and course_title, which names the row in each button's accessible name.
+{% endcomment %}
+{% for trigger in contributed_row_triggers %}
+    <c-panel-button-table-cell url="{{ trigger.url }}?{{ trigger.row_param }}={{ registration_pk }}" label="{{ trigger.label }}" aria_label="{{ trigger.label }} for {{ course_title }}" />
+{% endfor %}

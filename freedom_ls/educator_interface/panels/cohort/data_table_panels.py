@@ -10,6 +10,10 @@ from panel_framework.panels import DataTablePanel
 from django.db.models import QuerySet
 from django.http import HttpRequest
 
+from freedom_ls.educator_interface.contributions import (
+    COHORT_REGISTRATION_ROW_ACTIONS,
+    contributed_row_triggers,
+)
 from freedom_ls.educator_interface.events import (
     COHORT_CHANGED,
     REGISTRATION_CHANGED,
@@ -97,7 +101,20 @@ class CohortCoursesPanel(DataTablePanel):
     def get_actions(self) -> list[PanelAction]:
         # Deactivate renders per row, not in the footer: the registration cell
         # reads its URL from row_action_urls.
-        return [RegisterCohortForCourseAction(), DeactivateCohortRegistrationAction()]
+        return [
+            RegisterCohortForCourseAction(),
+            DeactivateCohortRegistrationAction(),
+            *(action_class() for action_class in COHORT_REGISTRATION_ROW_ACTIONS),
+        ]
+
+    def get_context_data(self) -> dict[str, object]:
+        context = super().get_context_data()
+        context["contributed_row_triggers"] = contributed_row_triggers(
+            self.available_actions,
+            COHORT_REGISTRATION_ROW_ACTIONS,
+            cast("dict[str, str]", context["row_action_urls"]),
+        )
+        return context
 
     def get_tab_count(self) -> int | None:
         return self.get_queryset(self.request).filter(is_active=True).count()

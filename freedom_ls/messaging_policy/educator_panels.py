@@ -6,17 +6,23 @@ from typing import cast
 
 from panel_framework.actions import FormPanelAction, PanelAction
 from panel_framework.context import PanelContext
+from panel_framework.events import build_hx_trigger
 from panel_framework.panels import FormPanel
 
 from django import forms
 from django.contrib import messages
+from django.db.models import QuerySet
 from django.http import HttpRequest, HttpResponse
 from django.template.loader import render_to_string
 
 from freedom_ls.accounts.models import User
 from freedom_ls.comms.config import config as comms_config
 from freedom_ls.comms.messaging_loader import get_messaging_policy
-from freedom_ls.educator_interface.contributions import contribute_panel
+from freedom_ls.educator_interface.contributions import (
+    COHORT_REGISTRATION_ROW_ACTIONS,
+    LEARNER_REGISTRATION_ROW_ACTIONS,
+    contribute_panel,
+)
 from freedom_ls.educator_interface.events import COHORT_CHANGED, LEARNER_CHANGED
 from freedom_ls.educator_interface.panels.cohort.actions import (
     RequiresActiveCohortMixin,
@@ -33,10 +39,17 @@ from freedom_ls.educator_interface.panels.learner.instance_view import (
 from freedom_ls.educator_interface.panels.organisation_settings.instance_view import (
     OrganisationSettingsStack,
 )
+from freedom_ls.learner_management.models import (
+    Cohort,
+    CohortCourseRegistration,
+    Learner,
+    LearnerCourseRegistration,
+)
 from freedom_ls.learner_management.queries import (
     CHANGE_COHORT,
     CHANGE_LEARNER,
     CHANGE_ORGANISATION_SETTINGS,
+    NOT_SUPERSEDED,
 )
 from freedom_ls.messaging_policy.editing import save_messaging_settings
 from freedom_ls.messaging_policy.forms import (
@@ -54,7 +67,9 @@ from freedom_ls.organisations.models import Organisation
 
 __all__ = [
     "CohortMessagingSettingsPanel",
+    "CohortRegistrationMessagingSettingsAction",
     "LearnerMessagingSettingsPanel",
+    "LearnerRegistrationMessagingSettingsAction",
     "MessagingSettingsPanel",
     "OrganisationMessagingSettingsPanel",
     "SaveCohortMessagingSettingsAction",
@@ -250,6 +265,119 @@ class LearnerMessagingSettingsPanel(MessagingSettingsPanel):
     def get_actions(self) -> list[PanelAction]:
         return [SaveLearnerMessagingSettingsAction()]
 
+
+class RegistrationMessagingSettingsAction(FormPanelAction):
+    """The course-peer flag of one course registration, in a dialog opened from
+    the registration's row. The registration travels as a `registration`
+    parameter, narrowed by the subclass's `get_row_queryset`."""
+
+    label = "Messaging settings"
+    action_name = "registration_messaging_settings"
+    renders_in_footer = False
+    row_param = "registration"
+    template_name = "messaging_policy/modal/registration_messaging_settings.html"
+    form_class = MessagingSettingsForm
+    form_title = "Messaging settings"
+    variant = "secondary"
+    flags = ("learner_to_course_peer",)
+    success_message = "Messaging settings saved"
+
+    def is_offered(self, ctx: PanelContext) -> bool:
+        return messaging_settings_apply()
+
+    def get_owner(self, ctx: PanelContext) -> MessagingConfigOwner:
+        return cast(MessagingConfigOwner, self.get_row_object(ctx))
+
+    def get_form_kwargs(self, ctx: PanelContext) -> dict[str, object]:
+        return {
+            **super().get_form_kwargs(ctx),
+            "owner": self.get_owner(ctx),
+            "flags": self.flags,
+        }
+
+    def get_fragment_context(
+        self, ctx: PanelContext, form: forms.BaseForm
+    ) -> dict[str, object]:
+        return {
+            **super().get_fragment_context(ctx, form),
+            "rows": [
+                {
+                    "field": form[flag],
+                    "note": "",
+                    "default_lines": cast(MessagingSettingsForm, form).default_lines[
+                        flag
+                    ],
+                }
+                for flag in self.flags
+            ],
+            "precedence_note": (
+                "A learner's own messaging setting, set on their Settings tab, "
+                "beats this one."
+            ),
+        }
+
+    def form_valid(self, ctx: PanelContext, form: forms.BaseForm) -> HttpResponse:
+        save_messaging_settings(
+            self.get_owner(ctx),
+            {
+                flag: str(cast(MessagingSettingsForm, form).cleaned_data[flag])
+                for flag in self.flags
+            },
+            cast(User, ctx.request.user),
+        )
+        messages.success(ctx.request, self.success_message)
+        # The toast rides in the body, which htmx drops from a 204; the 200
+        # swaps nothing and closeModal closes the dialog.
+        response = HttpResponse()
+        response["HX-Reswap"] = "none"
+        response["HX-Trigger"] = build_hx_trigger({}, close_modal=True)
+        return response
+
+
+class CohortRegistrationMessagingSettingsAction(
+    RequiresActiveCohortMixin, RegistrationMessagingSettingsAction
+):
+    # Not the registration's own change permission: cohort admins hold that and
+    # may not edit messaging settings.
+    capability = CHANGE_COHORT
+    blocked_phrase = "change the messaging settings of one of its course registrations"
+
+    def is_offered(self, ctx: PanelContext) -> bool:
+        return messaging_settings_apply() and RequiresActiveCohortMixin.is_offered(
+            self, ctx
+        )
+
+    def get_row_queryset(self, ctx: PanelContext) -> QuerySet[CohortCourseRegistration]:
+        return CohortCourseRegistration.objects.filter(
+            cohort=cast(Cohort, ctx.instance), is_active=True
+        ).select_related("cohort__organisation", "course")
+
+
+class LearnerRegistrationMessagingSettingsAction(
+    RequiresActiveLearnerMixin, RegistrationMessagingSettingsAction
+):
+    # Not the registration's own change permission: cohort admins hold that and
+    # may not edit messaging settings.
+    capability = CHANGE_LEARNER
+    blocked_phrase = (
+        "change the messaging settings of one of their course registrations"
+    )
+
+    def is_offered(self, ctx: PanelContext) -> bool:
+        return messaging_settings_apply() and RequiresActiveLearnerMixin.is_offered(
+            self, ctx
+        )
+
+    def get_row_queryset(
+        self, ctx: PanelContext
+    ) -> QuerySet[LearnerCourseRegistration]:
+        return LearnerCourseRegistration.objects.filter(
+            NOT_SUPERSEDED, learner=cast(Learner, ctx.instance), is_active=True
+        ).select_related("learner__user", "learner__organisation", "course")
+
+
+COHORT_REGISTRATION_ROW_ACTIONS.append(CohortRegistrationMessagingSettingsAction)
+LEARNER_REGISTRATION_ROW_ACTIONS.append(LearnerRegistrationMessagingSettingsAction)
 
 contribute_panel(
     OrganisationSettingsStack, "messaging", OrganisationMessagingSettingsPanel

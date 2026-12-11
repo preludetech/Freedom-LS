@@ -4,7 +4,9 @@ from __future__ import annotations
 
 from collections.abc import Iterator
 
+import lxml.html
 import pytest
+from panel_framework.actions import PanelAction
 from panel_framework.panels import Panel
 
 from django.contrib.sites.models import Site
@@ -12,11 +14,22 @@ from django.core.exceptions import ImproperlyConfigured
 from django.http import HttpRequest
 from django.test import Client
 
-from freedom_ls.educator_interface.contributions import contribute_panel
+from freedom_ls.educator_interface.contributions import (
+    COHORT_REGISTRATION_ROW_ACTIONS,
+    LEARNER_REGISTRATION_ROW_ACTIONS,
+    contribute_panel,
+)
 from freedom_ls.educator_interface.panels.organisation_settings.instance_view import (
     OrganisationSettingsStack,
 )
 from freedom_ls.educator_interface.tests.helpers import _interface_url
+from freedom_ls.learner_management.factories import (
+    CohortCourseRegistrationFactory,
+    CohortFactory,
+    LearnerCourseRegistrationFactory,
+    LearnerFactory,
+)
+from freedom_ls.learner_management.models import Cohort, Learner
 from freedom_ls.organisations.factories import OrganisationFactory
 from freedom_ls.organisations.models import Organisation
 
@@ -109,3 +122,122 @@ def test_a_contributed_panel_hidden_by_its_own_has_permission_is_not_rendered(
 def test_a_clashing_name_raises_improperly_configured() -> None:
     with pytest.raises(ImproperlyConfigured):
         contribute_panel(OrganisationSettingsStack, "logos", _VisibleStubPanel)
+
+
+class _StubRowAction(PanelAction):
+    label = "Stub row action"
+    action_name = "stub_row_action"
+    renders_in_footer = False
+    row_param = "registration"
+
+
+@pytest.fixture
+def row_actions() -> Iterator[None]:
+    """Both row-action lists emptied, so only what a test contributes renders."""
+    saved = (
+        list(COHORT_REGISTRATION_ROW_ACTIONS),
+        list(LEARNER_REGISTRATION_ROW_ACTIONS),
+    )
+    COHORT_REGISTRATION_ROW_ACTIONS.clear()
+    LEARNER_REGISTRATION_ROW_ACTIONS.clear()
+    yield
+    COHORT_REGISTRATION_ROW_ACTIONS[:] = saved[0]
+    LEARNER_REGISTRATION_ROW_ACTIONS[:] = saved[1]
+
+
+def _stub_triggers(html: str) -> list[lxml.html.HtmlElement]:
+    return [
+        button
+        for button in lxml.html.fromstring(html).cssselect("button[hx-get]")
+        if "stub_row_action" in (button.get("hx-get") or "")
+    ]
+
+
+def _cohort_courses(client: Client, cohort: Cohort) -> str:
+    organisation = cohort.organisation
+    response = client.get(
+        _interface_url(organisation.slug, f"cohorts/{cohort.pk}/__tabs/courses")
+    )
+    assert response.status_code == 200
+    return response.content.decode()
+
+
+def _learner_courses(client: Client, learner: Learner) -> str:
+    organisation = learner.organisation
+    response = client.get(
+        _interface_url(
+            organisation.slug,
+            f"learners/{learner.pk}/__tabs/courses/__panels/courses",
+        )
+    )
+    assert response.status_code == 200
+    return response.content.decode()
+
+
+@pytest.mark.django_db
+@pytest.mark.usefixtures("row_actions")
+def test_with_nothing_contributed_both_courses_tables_render_only_their_own_actions(
+    staff_client: Client,
+) -> None:
+    cohort = CohortFactory()
+    CohortCourseRegistrationFactory(cohort=cohort, course__title="Algebra")
+    learner = LearnerFactory()
+    LearnerCourseRegistrationFactory(learner=learner, course__title="Biology")
+
+    cohort_html = _cohort_courses(staff_client, cohort)
+    learner_html = _learner_courses(staff_client, learner)
+
+    assert "Deactivate the Algebra registration" in cohort_html
+    assert "Restart Biology" in learner_html
+    assert "Stub row action" not in cohort_html + learner_html
+
+
+@pytest.mark.django_db
+@pytest.mark.usefixtures("row_actions")
+def test_a_contributed_cohort_row_action_renders_per_active_row_naming_its_course(
+    staff_client: Client,
+) -> None:
+    COHORT_REGISTRATION_ROW_ACTIONS.append(_StubRowAction)
+    cohort = CohortFactory()
+    first = CohortCourseRegistrationFactory(cohort=cohort, course__title="Algebra")
+    second = CohortCourseRegistrationFactory(cohort=cohort, course__title="Biology")
+    CohortCourseRegistrationFactory(
+        cohort=cohort, course__title="Dormant", is_active=False
+    )
+
+    triggers = _stub_triggers(_cohort_courses(staff_client, cohort))
+
+    assert {
+        (str(t.get("aria-label")), str(t.get("hx-get")).split("=")[-1])
+        for t in triggers
+        if t.get("aria-label")
+    } == {
+        ("Stub row action for Algebra", str(first.pk)),
+        ("Stub row action for Biology", str(second.pk)),
+    }
+
+
+@pytest.mark.django_db
+@pytest.mark.usefixtures("row_actions")
+def test_a_contributed_learner_row_action_renders_only_on_current_individual_rows(
+    staff_client: Client,
+) -> None:
+    LEARNER_REGISTRATION_ROW_ACTIONS.append(_StubRowAction)
+    learner = LearnerFactory()
+    current = LearnerCourseRegistrationFactory(learner=learner, course__title="Biology")
+    inactive = LearnerCourseRegistrationFactory(
+        learner=learner, course__title="Dormant", is_active=False
+    )
+    earlier = LearnerCourseRegistrationFactory(
+        learner=learner,
+        course__title="Earlier",
+        superseded_at=current.registered_at,
+    )
+
+    html = _learner_courses(staff_client, learner)
+    triggers = [t for t in _stub_triggers(html) if t.get("aria-label")]
+
+    assert {t.get("aria-label") for t in triggers} == {"Stub row action for Biology"}
+    assert all(str(current.pk) in str(t.get("hx-get")) for t in triggers)
+    assert str(inactive.pk) not in html
+    assert str(earlier.pk) not in html

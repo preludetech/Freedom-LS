@@ -217,3 +217,71 @@ def test_course_peer_contexts_cover_own_and_cohort_registrations(
     ]
     own_value = next(v for v in values if v.context == "Own course")
     assert (own_value.value == "open") == _allowed(learner, peer, mock_site_context)
+
+
+@pytest.mark.django_db
+def test_a_cohort_registration_under_a_cohort_override_reports_the_cohort(
+    mock_site_context: Site,
+) -> None:
+    organisation = OrganisationFactory()
+    cohort = CohortFactory(organisation=organisation, name="Cohort A")
+    CohortMessagingConfigFactory(cohort=cohort, learner_to_course_peer="open")
+    registration = CohortCourseRegistrationFactory(cohort=cohort)
+    learner = LearnerFactory(organisation=organisation)
+    CohortMembershipFactory(cohort=cohort, learner=learner)
+    peer = LearnerFactory(organisation=organisation)
+    CohortMembershipFactory(cohort=cohort, learner=peer)
+
+    (inherited,) = inherited_values(registration, "learner_to_course_peer")
+
+    assert inherited == InheritedValue("open", "cohort", "Cohort A", "")
+    assert (inherited.value == "open") == _allowed(learner, peer, mock_site_context)
+
+
+@pytest.mark.django_db
+def test_a_cohort_registration_without_a_cohort_override_falls_to_the_organisation(
+    mock_site_context: Site,
+) -> None:
+    organisation = OrganisationFactory(name="Acme")
+    OrganisationMessagingConfigFactory(
+        organisation=organisation, learner_to_course_peer="open"
+    )
+    registration = CohortCourseRegistrationFactory(
+        cohort=CohortFactory(organisation=organisation)
+    )
+
+    assert inherited_values(registration, "learner_to_course_peer") == [
+        InheritedValue("open", "organisation", "Acme", "")
+    ]
+
+
+@pytest.mark.django_db
+def test_an_individual_registration_resolves_through_organisation_site_and_settings(
+    mock_site_context: Site,
+) -> None:
+    organisation = OrganisationFactory(name="Acme")
+    learner = LearnerFactory(organisation=organisation)
+    registration = LearnerCourseRegistrationFactory(learner=learner)
+    peer = LearnerFactory(organisation=organisation)
+    LearnerCourseRegistrationFactory(learner=peer, course=registration.course)
+    SiteMessagingConfigFactory(learner_to_course_peer="open")
+
+    (inherited,) = inherited_values(registration, "learner_to_course_peer")
+
+    assert inherited == InheritedValue("open", "site", "", "")
+    assert (inherited.value == "open") == _allowed(learner, peer, mock_site_context)
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("kind", ["cohort", "learner"])
+def test_a_registration_carries_only_the_course_peer_flag(
+    mock_site_context: Site, kind: str
+) -> None:
+    registration = (
+        CohortCourseRegistrationFactory()
+        if kind == "cohort"
+        else LearnerCourseRegistrationFactory()
+    )
+
+    with pytest.raises(ValueError, match=r"has no .* setting"):
+        inherited_values(registration, "learner_to_educator")
