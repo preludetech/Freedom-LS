@@ -26,6 +26,7 @@ from freedom_ls.learner_management.factories import CohortFactory
 from freedom_ls.learner_management.role_assignment import assign_role
 from freedom_ls.messaging_policy.factories import SiteMessagingConfigFactory
 from freedom_ls.messaging_policy.models import (
+    FLAG_LABELS,
     FLAG_NAMES,
     OrganisationMessagingConfig,
 )
@@ -221,3 +222,40 @@ def test_an_admin_of_another_organisation_can_neither_read_nor_post(
     assert client.get(_url(organisation, PANEL)).status_code == 404
     assert client.post(_url(organisation, ACTION), _all("open")).status_code == 404
     assert not OrganisationMessagingConfig.objects.exists()
+
+
+@pytest.mark.django_db
+def test_each_row_carries_override_and_use_default_controls_naming_the_flag(
+    staff_client: Client,
+) -> None:
+    organisation = OrganisationFactory()
+
+    document = lxml.html.fromstring(
+        staff_client.get(_url(organisation, PANEL)).content.decode()
+    )
+
+    for flag, label in FLAG_LABELS.items():
+        (fieldset,) = document.cssselect(f"fieldset[data-messaging-flag={flag}]")
+        (override,) = fieldset.cssselect("button[data-override]")
+        (use_default,) = fieldset.cssselect("button[data-use-default]")
+        assert override.get("aria-label") == f"Override {label}"
+        assert use_default.get("aria-label") == f"Use default for {label}"
+
+
+@pytest.mark.django_db
+def test_an_inheriting_row_shows_its_inherited_value_as_text(
+    staff_client: Client,
+) -> None:
+    organisation = OrganisationFactory()
+    SiteMessagingConfigFactory(learner_to_educator="open")
+
+    document = lxml.html.fromstring(
+        staff_client.get(_url(organisation, PANEL)).content.decode()
+    )
+
+    (fieldset,) = document.cssselect(
+        "fieldset[data-messaging-flag=learner_to_educator]"
+    )
+    (summary,) = fieldset.cssselect("[data-inherited-summary]")
+    assert "Use default: Open, from the site settings" in summary.text_content()
+    assert fieldset.cssselect("input[type=radio]")
