@@ -13,7 +13,10 @@ the card footer holds no Save.
                 <div class="flex flex-col gap-1">
                     <dt class="font-semibold">{{ row.label }}</dt>
                     <dd data-current-choice>{{ row.choice }}</dd>
-                    <dd class="text-sm text-muted">{{ row.inherited }}</dd>
+                    <dd class="text-sm text-muted">
+                        {{ row.inherited }}
+                        {% include "messaging_policy/partials/default_lines.html" with default_lines=row.default_lines only %}
+                    </dd>
                     {% if row.note %}<dd class="text-sm text-muted">{{ row.note }}</dd>{% endif %}
                 </div>
             {% endfor %}

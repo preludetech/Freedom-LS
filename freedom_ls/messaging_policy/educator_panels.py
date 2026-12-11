@@ -17,17 +17,25 @@ from freedom_ls.accounts.models import User
 from freedom_ls.comms.config import config as comms_config
 from freedom_ls.comms.messaging_loader import get_messaging_policy
 from freedom_ls.educator_interface.contributions import contribute_panel
+from freedom_ls.educator_interface.events import COHORT_CHANGED, LEARNER_CHANGED
 from freedom_ls.educator_interface.panels.cohort.actions import (
     RequiresActiveCohortMixin,
 )
 from freedom_ls.educator_interface.panels.cohort.instance_view import (
     CohortSettingsStack,
 )
+from freedom_ls.educator_interface.panels.learner.actions import (
+    RequiresActiveLearnerMixin,
+)
+from freedom_ls.educator_interface.panels.learner.instance_view import (
+    LearnerSettingsStack,
+)
 from freedom_ls.educator_interface.panels.organisation_settings.instance_view import (
     OrganisationSettingsStack,
 )
 from freedom_ls.learner_management.queries import (
     CHANGE_COHORT,
+    CHANGE_LEARNER,
     CHANGE_ORGANISATION_SETTINGS,
 )
 from freedom_ls.messaging_policy.editing import save_messaging_settings
@@ -46,9 +54,11 @@ from freedom_ls.organisations.models import Organisation
 
 __all__ = [
     "CohortMessagingSettingsPanel",
+    "LearnerMessagingSettingsPanel",
     "MessagingSettingsPanel",
     "OrganisationMessagingSettingsPanel",
     "SaveCohortMessagingSettingsAction",
+    "SaveLearnerMessagingSettingsAction",
     "SaveMessagingSettingsAction",
     "messaging_settings_apply",
 ]
@@ -103,7 +113,13 @@ class SaveMessagingSettingsAction(FormPanelAction):
         return {
             **super().get_fragment_context(ctx, form),
             "rows": [
-                {"field": form[flag], "note": FLAG_NOTES.get(flag, "")}
+                {
+                    "field": form[flag],
+                    "note": FLAG_NOTES.get(flag, ""),
+                    "default_lines": cast(MessagingSettingsForm, form).default_lines[
+                        flag
+                    ],
+                }
                 for flag in self.flags
             ],
         }
@@ -147,7 +163,7 @@ class MessagingSettingsPanel(FormPanel):
             "read_only_rows": self.read_only_rows(),
         }
 
-    def read_only_rows(self) -> list[dict[str, str]]:
+    def read_only_rows(self) -> list[dict[str, str | list[str]]]:
         """Each flag's label, its stored choice and what it inherits, as text."""
         owner = cast(MessagingConfigOwner, self.instance)
         form = MessagingSettingsForm(owner, self.flags)
@@ -156,6 +172,7 @@ class MessagingSettingsPanel(FormPanel):
                 "label": str(form[flag].label),
                 "choice": CHOICE_LABELS[MessagingFlag(str(form[flag].initial))],
                 "inherited": describe_default(inherited_values(owner, flag)),
+                "default_lines": form.default_lines[flag],
                 "note": FLAG_NOTES.get(flag, ""),
             }
             for flag in self.flags
@@ -196,12 +213,46 @@ class SaveCohortMessagingSettingsAction(
 
 class CohortMessagingSettingsPanel(MessagingSettingsPanel):
     capability = CHANGE_COHORT
+    refresh_events = (COHORT_CHANGED,)
 
     def get_actions(self) -> list[PanelAction]:
         return [SaveCohortMessagingSettingsAction()]
+
+
+class SaveLearnerMessagingSettingsAction(
+    RequiresActiveLearnerMixin, SaveMessagingSettingsAction
+):
+    """Saves a learner's flags while the learner is active; an inactive learner's
+    stale submit is refused and writes nothing."""
+
+    inline_form_id = "learner-messaging-form"
+    capability = CHANGE_LEARNER
+    blocked_phrase = "change their messaging settings"
+
+    def is_offered(self, ctx: PanelContext) -> bool:
+        return messaging_settings_apply() and RequiresActiveLearnerMixin.is_offered(
+            self, ctx
+        )
+
+    def refuse_inactive(self, ctx: PanelContext) -> HttpResponse:
+        # The form targets itself, so the inactive-learner notice is
+        # retargeted at the dialog, where every other refusal shows.
+        response = super().refuse_inactive(ctx)
+        response["HX-Retarget"] = "#app-modal-body"
+        response["HX-Reswap"] = "innerHTML"
+        return response
+
+
+class LearnerMessagingSettingsPanel(MessagingSettingsPanel):
+    capability = CHANGE_LEARNER
+    refresh_events = (LEARNER_CHANGED,)
+
+    def get_actions(self) -> list[PanelAction]:
+        return [SaveLearnerMessagingSettingsAction()]
 
 
 contribute_panel(
     OrganisationSettingsStack, "messaging", OrganisationMessagingSettingsPanel
 )
 contribute_panel(CohortSettingsStack, "messaging", CohortMessagingSettingsPanel)
+contribute_panel(LearnerSettingsStack, "messaging", LearnerMessagingSettingsPanel)

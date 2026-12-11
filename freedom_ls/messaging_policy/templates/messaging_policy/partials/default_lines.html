@@ -1,0 +1,9 @@
+{% comment %}
+The per-context lines under a Use default choice whose contexts disagree.
+Context: default_lines (plain-text strings; autoescaping is the only escaping).
+{% endcomment %}
+{% if default_lines %}
+    <ul class="ml-6 list-disc text-sm text-muted" data-default-lines>
+        {% for line in default_lines %}<li>{{ line }}</li>{% endfor %}
+    </ul>
+{% endif %}

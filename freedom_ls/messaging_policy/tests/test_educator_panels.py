@@ -23,11 +23,16 @@ from freedom_ls.educator_interface.tests.helpers import (
     _interface_url,
     _post,
 )
-from freedom_ls.learner_management.factories import CohortFactory
-from freedom_ls.learner_management.models import Cohort
+from freedom_ls.learner_management.factories import (
+    CohortFactory,
+    CohortMembershipFactory,
+    LearnerFactory,
+)
+from freedom_ls.learner_management.models import Cohort, Learner
 from freedom_ls.learner_management.role_assignment import assign_role
 from freedom_ls.messaging_policy.factories import (
     CohortMessagingConfigFactory,
+    LearnerMessagingConfigFactory,
     OrganisationMessagingConfigFactory,
     SiteMessagingConfigFactory,
 )
@@ -35,6 +40,7 @@ from freedom_ls.messaging_policy.models import (
     FLAG_LABELS,
     FLAG_NAMES,
     CohortMessagingConfig,
+    LearnerMessagingConfig,
     OrganisationMessagingConfig,
 )
 from freedom_ls.organisations.factories import OrganisationFactory
@@ -390,4 +396,150 @@ def test_a_stale_post_to_an_inactive_cohort_is_refused_and_writes_nothing(
     assert "is inactive" in response.content.decode()
     assert response["HX-Retarget"] == "#app-modal-body"
     assert not CohortMessagingConfig.objects.exists()
+    assert not AuditLogEntry.unscoped.filter(action="messaging_config.changed").exists()
+
+
+LEARNER_PANEL = "__tabs/settings/__panels/messaging"
+LEARNER_ACTION = f"{LEARNER_PANEL}/__actions/save_messaging_settings"
+
+
+def _learner_url(learner: Learner, path: str) -> str:
+    return _interface_url(learner.organisation.slug, f"learners/{learner.pk}/{path}")
+
+
+@pytest.mark.django_db
+def test_the_learner_settings_tab_shows_the_panel_to_an_organisation_admin(
+    mock_site_context: Site, logged_in_client: Callable[..., Client]
+) -> None:
+    learner = LearnerFactory()
+    client = _holder_client(
+        logged_in_client, learner.organisation, "organisation_admin"
+    )
+
+    response = client.get(_learner_url(learner, "__tabs/settings"))
+
+    document = lxml.html.fromstring(response.content.decode())
+    headings = [h.text_content().strip() for h in document.cssselect("h2")]
+    assert "Messaging settings" in headings
+    assert "Messages" not in headings
+    assert document.cssselect("form#learner-messaging-form")
+
+
+@pytest.mark.django_db
+def test_the_learner_settings_tab_shows_the_panel_to_a_site_admin(
+    staff_client: Client,
+) -> None:
+    learner = LearnerFactory()
+
+    response = staff_client.get(_learner_url(learner, "__tabs/settings"))
+
+    document = lxml.html.fromstring(response.content.decode())
+    assert document.cssselect("form#learner-messaging-form")
+
+
+@pytest.mark.django_db
+def test_a_learner_in_disagreeing_cohorts_sees_a_line_per_cohort(
+    staff_client: Client,
+) -> None:
+    organisation = OrganisationFactory()
+    learner = LearnerFactory(organisation=organisation)
+    open_cohort = CohortFactory(organisation=organisation, name="Cohort <A>")
+    closed_cohort = CohortFactory(organisation=organisation, name="Cohort B")
+    CohortMessagingConfigFactory(cohort=open_cohort, learner_to_cohort_peer="open")
+    CohortMessagingConfigFactory(cohort=closed_cohort, learner_to_cohort_peer="closed")
+    CohortMembershipFactory(cohort=open_cohort, learner=learner)
+    CohortMembershipFactory(cohort=closed_cohort, learner=learner)
+
+    html = staff_client.get(_learner_url(learner, LEARNER_PANEL)).content.decode()
+
+    assert "Cohort &lt;A&gt;: Open, from cohort Cohort &lt;A&gt;" in html
+    assert "Cohort B: Closed, from cohort Cohort B" in html
+
+
+@pytest.mark.django_db
+def test_a_learner_save_writes_the_learner_row_and_shows_on_their_history(
+    staff_client: Client,
+) -> None:
+    learner = LearnerFactory()
+
+    response = _post(
+        staff_client,
+        _learner_url(learner, LEARNER_ACTION),
+        {**_all("inherit"), "learner_to_educator": "closed"},
+    )
+
+    assert response.status_code == 200
+    assert (
+        LearnerMessagingConfig.objects.get(learner=learner).learner_to_educator
+        == "closed"
+    )
+    entry = AuditLogEntry.unscoped.get(action="messaging_config.changed")
+    assert subject_key(learner) in entry.subjects
+
+
+@pytest.mark.django_db
+def test_a_cohort_admin_gets_a_404_on_the_learner_panel_and_its_action(
+    mock_site_context: Site, logged_in_client: Callable[..., Client]
+) -> None:
+    cohort = CohortFactory()
+    learner = LearnerFactory(organisation=cohort.organisation)
+    CohortMembershipFactory(cohort=cohort, learner=learner)
+    client = _holder_client(logged_in_client, cohort, "cohort_admin")
+
+    assert client.get(_learner_url(learner, LEARNER_PANEL)).status_code == 404
+    assert (
+        client.post(_learner_url(learner, LEARNER_ACTION), _all("open")).status_code
+        == 404
+    )
+    assert not LearnerMessagingConfig.objects.exists()
+
+
+@pytest.mark.django_db
+def test_an_admin_of_another_organisation_cannot_reach_a_learners_panel(
+    mock_site_context: Site, logged_in_client: Callable[..., Client]
+) -> None:
+    learner = LearnerFactory()
+    client = _holder_client(
+        logged_in_client, OrganisationFactory(), "organisation_admin"
+    )
+
+    assert client.get(_learner_url(learner, LEARNER_PANEL)).status_code == 404
+    assert (
+        client.post(_learner_url(learner, LEARNER_ACTION), _all("open")).status_code
+        == 404
+    )
+    assert not LearnerMessagingConfig.objects.exists()
+
+
+@pytest.mark.django_db
+def test_an_inactive_learner_shows_their_values_as_text_with_no_form_or_save(
+    staff_client: Client,
+) -> None:
+    learner = LearnerFactory(is_active=False)
+    LearnerMessagingConfigFactory(learner=learner, learner_to_cohort_peer="open")
+
+    response = staff_client.get(_learner_url(learner, LEARNER_PANEL))
+
+    document = lxml.html.fromstring(response.content.decode())
+    assert response.status_code == 200
+    (panel,) = document.cssselect("section[data-panel=messaging]")
+    assert not panel.cssselect("form, input, button")
+    choices = [
+        c.text_content().strip() for c in document.cssselect("[data-current-choice]")
+    ]
+    assert choices == ["Use default", "Open", "Use default"]
+
+
+@pytest.mark.django_db
+def test_a_stale_post_to_an_inactive_learner_is_refused_and_writes_nothing(
+    staff_client: Client,
+) -> None:
+    learner = LearnerFactory(is_active=False)
+
+    response = _post(staff_client, _learner_url(learner, LEARNER_ACTION), _all("open"))
+
+    assert response.status_code == 422
+    assert "is inactive" in response.content.decode()
+    assert response["HX-Retarget"] == "#app-modal-body"
+    assert not LearnerMessagingConfig.objects.exists()
     assert not AuditLogEntry.unscoped.filter(action="messaging_config.changed").exists()

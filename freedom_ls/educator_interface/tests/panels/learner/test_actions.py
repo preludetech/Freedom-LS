@@ -35,6 +35,7 @@ from freedom_ls.educator_interface.panels.cohort.config import CohortConfig
 from freedom_ls.educator_interface.panels.learner.actions import (
     AddLearnerAction,
     RemoveFromCohortAction,
+    RequiresActiveLearnerMixin,
 )
 from freedom_ls.educator_interface.tests.helpers import (
     REGISTERABLE_ROWS,
@@ -2759,3 +2760,70 @@ def test_a_restart_adds_one_history_entry_with_the_actor_and_the_reason(
     )
     actor = User.objects.get(pk=staff_client.session["_auth_user_id"])
     assert actor.email in " ".join(row)
+
+
+class _GuardedByActiveLearner(RequiresActiveLearnerMixin, AddLearnerAction):
+    blocked_phrase = "do the guarded thing"
+
+
+@pytest.mark.django_db
+def test_an_action_guarded_by_an_active_learner_is_offered_only_while_active(
+    organisation: Organisation,
+) -> None:
+    request = RequestFactory().get("/")
+    request.user = UserFactory(superuser=True)
+    request.organisation = organisation
+    action = _GuardedByActiveLearner()
+
+    def offered(learner: Learner) -> bool:
+        ctx = PanelContext(
+            request=request,
+            instance=learner,
+            base_url="/",
+            name="",
+            config=CohortConfig,
+        )
+        return action.is_offered(ctx)
+
+    assert offered(LearnerFactory(organisation=organisation, is_active=True))
+    assert not offered(LearnerFactory(organisation=organisation, is_active=False))
+
+
+@pytest.mark.django_db
+def test_a_submit_for_an_inactive_learner_is_refused_with_the_blocked_phrase(
+    organisation: Organisation,
+) -> None:
+    learner = LearnerFactory(organisation=organisation, is_active=False)
+    request = RequestFactory().post("/")
+    request.user = UserFactory(superuser=True)
+    request.organisation = organisation
+    ctx = PanelContext(
+        request=request,
+        instance=learner,
+        base_url="/",
+        name="",
+        config=CohortConfig,
+    )
+
+    response = _GuardedByActiveLearner().handle_submit(ctx)
+
+    content = response.content.decode()
+    assert response.status_code == 422
+    assert f"{learner.user.display_name} is inactive" in content
+    assert (
+        "Reactivate the learner from their Settings tab to do the guarded thing"
+        in content
+    )
+
+
+def test_every_action_guarded_by_an_active_learner_names_what_it_blocks() -> None:
+    def all_subclasses(cls: type) -> set[type]:
+        found: set[type] = set()
+        for subclass in cls.__subclasses__():
+            found |= {subclass} | all_subclasses(subclass)
+        return found
+
+    guarded = all_subclasses(RequiresActiveLearnerMixin)
+
+    assert guarded
+    assert all(isinstance(getattr(s, "blocked_phrase", None), str) for s in guarded)

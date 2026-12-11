@@ -13,7 +13,8 @@ from freedom_ls.learner_management.models import (
     Learner,
     LearnerCourseRegistration,
 )
-from freedom_ls.messaging_policy.chains import flag_of
+from freedom_ls.learner_management.queries import registrations_of
+from freedom_ls.messaging_policy.chains import flag_of, owner_layer_values
 from freedom_ls.messaging_policy.config import config
 from freedom_ls.messaging_policy.models import SiteMessagingConfig
 from freedom_ls.messaging_policy.resolver import resolve_flag
@@ -72,11 +73,73 @@ def _cohort_inherited(owner: MessagingConfigOwner, flag: str) -> list[InheritedV
     return [InheritedValue(resolved.value, resolved.source, source_name, "")]
 
 
+def _learner_inherited(owner: MessagingConfigOwner, flag: str) -> list[InheritedValue]:
+    """A learner has a context per cohort they belong to (educator and cohort-peer
+    flags) or per active course registration (course-peer flag). Each resolves
+    through its own chain, below the learner's own row: the cohort or registration,
+    then the organisation, site and settings. A learner with no such context has one
+    unnamed context with just the organisation chain."""
+    learner = cast(Learner, owner)
+    shared = {
+        "organisation": flag_of(learner.organisation, flag),
+        **_site_and_settings_layers(owner, flag),
+    }
+    organisation_name = learner.organisation.name
+
+    def inherited(
+        layers: dict[str, str | None], cohort_name: str, context: str
+    ) -> InheritedValue:
+        resolved = resolve_flag({**layers, **shared})
+        source_name = {
+            "registration": context,
+            "cohort": cohort_name,
+            "organisation": organisation_name,
+        }.get(resolved.source, "")
+        return InheritedValue(resolved.value, resolved.source, source_name, context)
+
+    found: list[InheritedValue] = []
+    if flag == "learner_to_course_peer":
+        own, through_cohorts = registrations_of(learner)
+        for registration in own.select_related("course", "messaging_config"):
+            found.append(
+                inherited(
+                    owner_layer_values("registration", registration, flag),
+                    "",
+                    registration.course.title,
+                )
+            )
+        for cohort_registration in through_cohorts.select_related(
+            "course", "cohort", "cohort__messaging_config", "messaging_config"
+        ):
+            cohort_name = cohort_registration.cohort.name
+            found.append(
+                inherited(
+                    owner_layer_values(
+                        "cohort_registration", cohort_registration, flag
+                    ),
+                    cohort_name,
+                    f"{cohort_registration.course.title} via {cohort_name}",
+                )
+            )
+    else:
+        cohorts = Cohort.objects.filter(
+            site=learner.site, cohortmembership__learner=learner
+        ).select_related("messaging_config")
+        for cohort in cohorts:
+            found.append(
+                inherited(
+                    owner_layer_values("cohort", cohort, flag), cohort.name, cohort.name
+                )
+            )
+    return found or [inherited({}, "", "")]
+
+
 _INHERITED_BY_OWNER: dict[
     type[Model], Callable[[MessagingConfigOwner, str], list[InheritedValue]]
 ] = {
     Organisation: _organisation_inherited,
     Cohort: _cohort_inherited,
+    Learner: _learner_inherited,
 }
 
 
