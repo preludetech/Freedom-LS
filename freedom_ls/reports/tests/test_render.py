@@ -14,8 +14,10 @@ import base64
 import dataclasses
 import io
 import re
+from collections.abc import Callable
 from datetime import datetime
 from html import unescape
+from pathlib import Path
 from uuid import UUID, uuid4
 
 import pytest
@@ -2643,3 +2645,58 @@ class TestModerationRecordInThePdf:
         assert "The answer was correct." in with_record
         assert "MODERATION RECORD Bo Kim" not in with_record
         assert "Moderation record" not in without_record
+
+
+@pytest.mark.weasyprint
+@requires_tailwind_bundle
+class TestRenderReportPdfRefusesDisallowedUrls:
+    """Every report field is autoescaped, so no author text can plant an `<img>`.
+
+    The stylesheet is the one place a URL can reach the document, so each test
+    appends a `url()` to the text `_find_static("reports/print.css")` resolves
+    to and renders the whole report.
+    """
+
+    @pytest.fixture
+    def stylesheet_referencing(
+        self, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+    ) -> Callable[[str], None]:
+        real_find_static = _find_static
+
+        def install(url: str) -> None:
+            stylesheet = tmp_path / "print.css"
+            stylesheet.write_text(
+                real_find_static("reports/print.css").read_text()
+                + f'\nbody {{ background-image: url("{url}"); }}\n'
+            )
+
+            def find_static(relative_path: str) -> Path:
+                if relative_path == "reports/print.css":
+                    return stylesheet
+                return real_find_static(relative_path)
+
+            monkeypatch.setattr("freedom_ls.reports.render._find_static", find_static)
+
+            from weasyprint.urls import default_url_fetcher
+
+            def guarded_fetcher(requested: str) -> object:
+                # The allowlisted fonts still go through the real fetcher; the
+                # disallowed URL must never reach it, so no socket is opened.
+                if requested == url:
+                    pytest.fail(f"the default URL fetcher was called for {url}")
+                return default_url_fetcher(requested)
+
+            monkeypatch.setattr("weasyprint.urls.default_url_fetcher", guarded_fetcher)
+
+        return install
+
+    @pytest.mark.parametrize(
+        "url", ["http://10.0.0.1/x.png", "file:///etc/passwd"], ids=["private", "file"]
+    )
+    def test_a_disallowed_url_aborts_the_render(
+        self, stylesheet_referencing: Callable[[str], None], url: str
+    ) -> None:
+        stylesheet_referencing(url)
+
+        with pytest.raises(ReportRenderError, match="External resource fetch refused"):
+            render_report_pdf(full_report_data())
