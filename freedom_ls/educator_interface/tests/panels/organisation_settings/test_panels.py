@@ -98,3 +98,24 @@ def test_each_logo_names_its_file_rules_in_its_help_text(
             "PNG, JPEG or WebP, up to 2 MiB"
             in _section(form, field_name).text_content()
         )
+
+
+@pytest.mark.django_db
+def test_the_page_heading_is_the_organisation_name_with_a_settings_subtitle(
+    staff_client: Client,
+) -> None:
+    """The heading used to be the organisation's name alone, with nothing under it."""
+    organisation = OrganisationFactory()
+
+    document = _get_document(
+        staff_client, _interface_url(organisation.slug, "organisation-settings")
+    )
+
+    (title,) = document.cssselect("#instance-title")
+    assert title.text_content().strip() == organisation.name
+    subtitles = [
+        node.text_content().strip()
+        for node in document.cssselect("p.text-muted")
+        if node.text_content().strip() == "Organisation settings"
+    ]
+    assert len(subtitles) == 1
