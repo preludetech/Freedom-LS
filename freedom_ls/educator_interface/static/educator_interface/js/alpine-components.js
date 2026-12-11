@@ -31,15 +31,17 @@ document.addEventListener("alpine:init", () => {
                 'input[type="radio"]:not([value="' + this.$root.dataset.inheritValue + '"])',
             );
             radio.checked = true;
-            radio.focus();
             this.sync();
+            // Focus only once Alpine has shown the radios; a hidden element cannot take focus.
+            this.$nextTick(() => radio.focus());
         },
 
         useDefault() {
             const radio = this._inheritRadio();
             radio.checked = true;
             this.sync();
-            this.$root.querySelector("[data-override]").focus();
+            // Focus only once Alpine has shown the Override button.
+            this.$nextTick(() => this.$root.querySelector("[data-override]").focus());
         },
 
         get showsSummary() {

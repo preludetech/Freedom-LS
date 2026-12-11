@@ -55,7 +55,10 @@ def _override_then_reset(
         expect(row.locator("[data-inherited-summary]")).to_be_visible()
         expect(row.get_by_role("radio")).to_have_count(0)
 
-        row.get_by_role("button", name=f"Override {LABEL}").click()
+        override = row.get_by_role("button", name=f"Override {LABEL}")
+        override.focus()
+        page.keyboard.press("Enter")
+        expect(row.get_by_role("radio", checked=True)).to_be_focused()
         row.get_by_label("Closed", exact=True).check()
         save.click()
         expect(page.get_by_text("Messaging settings saved")).to_be_visible()
@@ -64,7 +67,9 @@ def _override_then_reset(
         expect(row.get_by_label("Closed", exact=True)).to_be_checked()
         expect(row.locator("[data-inherited-summary]")).to_be_hidden()
 
-        row.get_by_role("button", name=f"Use default for {LABEL}").click()
+        row.get_by_role("button", name=f"Use default for {LABEL}").focus()
+        page.keyboard.press("Enter")
+        expect(override).to_be_focused()
         save.click()
         expect(page.get_by_text("Messaging settings saved").last).to_be_visible()
 
