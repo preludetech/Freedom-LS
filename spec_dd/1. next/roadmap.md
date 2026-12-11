@@ -11,7 +11,6 @@ Priority: 🐞 Bug · 🔴 Urgent · 🟠 High · 🟡 Medium · 🟢 Low · ⚪
 
 ### In progress
 
-- 🐞 Bug · `security-ci-checks-pass` (Tooling and operations)
 - 🐞 Bug · `better-error-messages` (Forms and applications)
 - 🟢 Low · `organisation-configuration-through-educator-interface` (Educator interface)
 - ⚪ Priority not set · `panel-framework-shell-adoption` (Panel framework)
@@ -72,7 +71,6 @@ Priority: 🐞 Bug · 🔴 Urgent · 🟠 High · 🟡 Medium · 🟢 Low · ⚪
 - ⚪ Priority not set · `learner-interface-features-5-protected-video` (Learner interface features)
 - ⚪ Priority not set · `learner-interface-features-6-revision-dashboard` (Learner interface features)
 - ⚪ Priority not set · `learner-quiz-ux` (Learner interface features)
-- ⚪ Priority not set · `revision-on-off` (Learner interface features)
 - ⚪ Priority not set · `demo-cohorts-seed-command` (Tooling and operations)
 - ⚪ Priority not set · `qa-delete-all-courses-command` (Tooling and operations)
 - ⚪ Priority not set · `educator-interface-helptext-and-plugin-hygene-1-help-widget` (Contextual help)
@@ -159,7 +157,6 @@ Developer tooling, deployment and downstream fixes.
 ### In progress
 
 - `mutation-testing` — **in progress** — Spike: run mutmut 3 on form_engine, measure its cost and signal, and report go or no-go.
-- `security-ci-checks-pass` — **in progress** — The Security Checks workflow passes again: dependency upgrades, deploy-check CI settings and a Bandit scope that skips test files.
 
 ### Ready to start
 
@@ -224,7 +221,6 @@ Test out of sections, revise with spaced repetition and flashcards, and watch ac
 - `learner-interface-features-4-flashcards` — **ready** — Authors add flashcards to sections; learners rate their confidence and the revision schedule brings them back.
 - `learner-interface-features-5-protected-video` — **ready** — Course content embeds video that only learners with access to the course can play; shared links stop working.
 - `user-manual-bugs-render-2026-12-09-manual-render-3-upstream` — **ready** — The Course outline updates after Next, and dashboard section descriptions render their Markdown, for learners.
-- `revision-on-off` — **ready** — Authors turn revision on per course, off by default; wrong answers show explanations and link to their section.
 - `learner-interface-features-6-revision-dashboard` — **ready** — Learners open a revision dashboard: per-course cards with due counts, weak and strong sections, and section sessions.
 - `learner-quiz-ux` — **ready** — Learners see standard callouts, key-value facts on quiz start pages and clearer messages across quiz and learner pages.
 - `educator-revision-analytics` — **ready** — Educators see the revision questions learners miss most, per-option answer counts and each learner's weak sections.
