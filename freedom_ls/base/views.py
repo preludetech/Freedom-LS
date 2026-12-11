@@ -4,6 +4,7 @@ from django.http import HttpRequest, HttpResponse
 from django.middleware import csrf
 from django.shortcuts import render
 from django.utils.cache import patch_cache_control
+from django.utils.http import url_has_allowed_host_and_scheme
 
 CsrfFailureCategory = Literal["cookie_missing", "origin", "stale_token"]
 
@@ -30,17 +31,30 @@ def csrf_failure_category(reason: str) -> CsrfFailureCategory:
     return "stale_token"
 
 
+def _reload_url(request: HttpRequest) -> str:
+    """The page the person is on. Not request.get_full_path(): that is the
+    HTMX endpoint, which is often POST-only."""
+    current = request.headers.get("HX-Current-URL", "")
+    if url_has_allowed_host_and_scheme(
+        current, allowed_hosts={request.get_host()}, require_https=request.is_secure()
+    ):
+        return current
+    return "/"
+
+
 def csrf_failure(request: HttpRequest, reason: str = "") -> HttpResponse:
     """Explain a refused form post by its cause, never by Django's reason text.
 
     Can run before context processors have been applied, so the templates
-    read only the request and the category.
+    read only the request and the category. An HTMX request gets a callout
+    fragment instead of a full page, which the page's script places in front
+    of the requesting form.
     """
-    response = render(
-        request,
-        "403_csrf.html",
-        {"category": csrf_failure_category(reason)},
-        status=403,
-    )
+    context: dict[str, str] = {"category": csrf_failure_category(reason)}
+    template = "403_csrf.html"
+    if request.headers.get("HX-Request") == "true":
+        template = "partials/csrf_failure_callout.html"
+        context["reload_url"] = _reload_url(request)
+    response = render(request, template, context, status=403)
     patch_cache_control(response, no_store=True)
     return response

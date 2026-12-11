@@ -3,9 +3,17 @@
 from __future__ import annotations
 
 import contextlib
+import re
 from collections.abc import Iterator
 
-from playwright.sync_api import ConsoleMessage, Locator, Page, ViewportSize
+from playwright.sync_api import (
+    ConsoleMessage,
+    Locator,
+    Page,
+    Route,
+    ViewportSize,
+    expect,
+)
 from playwright.sync_api import Error as PlaywrightError
 
 # Phone, tablet and desktop widths a flow's layout checks run at.
@@ -196,3 +204,46 @@ def no_console_errors(page: Page) -> Iterator[None]:
         page.remove_listener("console", record)
         page.remove_listener("pageerror", record_exception)
     assert errors == [], errors
+
+
+def assert_csrf_failure_keeps_the_form(
+    page: Page, form: Locator, field: Locator, submit: Locator, url_glob: str
+) -> None:
+    """A CSRF refusal of an HTMX post puts one alert in front of the form, keeps
+    the typed value and does not reload the page; a repeat refusal replaces the
+    alert; and with the CSRF cookie gone the alert names cookies.
+
+    The field must already hold its value. `url_glob` matches the form's POST.
+    """
+    value = field.input_value()
+    page.evaluate("window.csrfFailureMarker = true")
+
+    def spoil_token(route: Route) -> None:
+        # Django reads the form field before the header, so both are spoiled.
+        body = route.request.post_data or ""
+        route.continue_(
+            headers={**route.request.headers, "x-csrftoken": "garbage"},
+            post_data=re.sub(r"(csrfmiddlewaretoken=)[^&]*", r"\1garbage", body),
+        )
+
+    page.route(url_glob, spoil_token)
+    # The page's empty toast region is also an alert, so pick the callout by its marker.
+    alert = page.get_by_role("alert").and_(page.locator("[data-htmx-csrf-failure]"))
+    previous = form.locator("xpath=preceding-sibling::*[1]")
+    for attempt in ("first", "repeat"):
+        submit.click()
+        expect(alert, f"{attempt} refusal: not exactly one alert").to_have_count(1)
+        expect(previous).to_have_attribute("data-htmx-csrf-failure", "")
+        expect(field, f"{attempt} refusal cleared the field").to_have_value(value)
+        assert page.evaluate("window.csrfFailureMarker") is True, (
+            f"{attempt} refusal reloaded the page"
+        )
+    expect(alert).not_to_contain_text("Allow cookies for this site")
+
+    page.unroute(url_glob, spoil_token)
+    page.context.clear_cookies(name="csrftoken")
+    submit.click()
+    expect(alert).to_have_count(1)
+    expect(alert).to_contain_text("Allow cookies for this site")
+    expect(field).to_have_value(value)
+    assert page.evaluate("window.csrfFailureMarker") is True

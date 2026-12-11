@@ -21,6 +21,7 @@ from freedom_ls.conftest import reverse_url
 from freedom_ls.tests.playwright_helpers import (
     QA_VIEWPORTS,
     assert_canvas_holds_only_boxes,
+    assert_csrf_failure_keeps_the_form,
     assert_no_horizontal_overflow,
     assert_no_space_below_field_row,
 )
@@ -233,6 +234,22 @@ def test_personal_details_flow(
     dialog = page.get_by_role("dialog", name="Remove second@example.com?")
     dialog.get_by_role("button", name="Remove", exact=True).click()
     expect(row).to_have_count(0)
+
+    # A CSRF refusal puts one callout in front of the name form and keeps the
+    # typed value; the panel's own request error stays hidden.
+    name_form = page.locator("#account-name-form")
+    first_name = page.get_by_label("First name")
+    first_name.fill("Augusta")
+    assert_csrf_failure_keeps_the_form(
+        page,
+        name_form,
+        first_name,
+        page.get_by_role("button", name="Save", exact=True),
+        "**/personal-details/**",
+    )
+    expect(name_form.locator("[data-request-error]")).to_be_hidden()
+    assert_canvas_holds_only_boxes(page)
+    assert User._base_manager.get(pk=logged_in_user.pk).first_name == "Ada"
 
     password = page.locator('[data-panel="password"]')
     password.get_by_label("Current password").fill("not-the-password")

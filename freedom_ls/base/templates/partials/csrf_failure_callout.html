@@ -1,0 +1,20 @@
+{% comment %}
+The inline answer to an HTMX request refused for CSRF. The page's script puts
+it in front of the requesting form, so the form keeps what was typed.
+
+It uses <c-callout>, not <c-panel-callout>, because one fragment serves plain
+pages and panel pages and the server cannot tell from an HTMX request which
+kind of page sent it.
+{% endcomment %}
+<c-callout tone="error" data-htmx-csrf-failure data-htmx-swap-error>
+    {% if category == "cookie_missing" %}
+        <p>Your browser may be blocking cookies, which this site needs to check that a form came from you.</p>
+        <p>Allow cookies for this site, then reload.</p>
+    {% elif category == "origin" %}
+        <p>Something in how this site is set up stopped the form.</p>
+    {% else %}
+        <p>This page was open too long, or you signed in or out in another tab.</p>
+    {% endif %}
+    <p>Nothing was sent. Copy anything you typed before you reload.</p>
+    <c-button href="{{ reload_url }}" variant="primary" icon_left="retry">Reload the page</c-button>
+</c-callout>

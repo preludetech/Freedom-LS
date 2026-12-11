@@ -30,6 +30,7 @@ from freedom_ls.comms.models import Conversation, Message
 from freedom_ls.conftest import reverse_url
 from freedom_ls.tests.playwright_helpers import (
     QA_VIEWPORTS,
+    assert_csrf_failure_keeps_the_form,
     assert_no_horizontal_overflow,
 )
 
@@ -380,6 +381,16 @@ def test_thread_composer_flow(
     assert page.locator("#composer input[name=client_key]").input_value() != key, (
         "client key was not rotated after the retry"
     )
+
+    # A CSRF refusal puts one callout in front of the composer and keeps the draft.
+    # Before the policy refusal, which leaves a different alert on the page.
+    box.fill("Draft through a refusal")
+    assert_csrf_failure_keeps_the_form(
+        page, page.locator("#composer"), box, send, "**/messages/*/send/"
+    )
+    assert _sent_bodies(conversation) == sent, "refused CSRF check stored a message"
+    # The cleared CSRF cookie comes back with a fresh load.
+    page.reload()
 
     # A refused send keeps the draft and shows the reason. Last, because it
     # switches the policy to one that refuses every reply.

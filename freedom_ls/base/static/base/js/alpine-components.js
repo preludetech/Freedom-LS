@@ -13,10 +13,41 @@
 // messages still surface on errors. An unmarked 403 or 404 is a full page and
 // is never swapped in. What happens to it instead is the interface's call:
 // the panel framework's script reloads the page, and a page with a form the
-// user may be filling in leaves it alone.
+// user may be filling in leaves it alone. A 403 marked data-htmx-csrf-failure
+// is the exception to swapping: it is placed in front of the requesting form
+// instead, so typed values stay, and a repeat failure replaces the earlier
+// callout. Focus is not moved; the callout's role="alert" announces it.
+const CSRF_FAILURE_MARKER = "data-htmx-csrf-failure";
+
+function showCsrfFailure(event, body) {
+    // Swapping into the target would erase the form many requests target,
+    // so the callout goes in front of the form and the form keeps its values.
+    event.detail.shouldSwap = false;
+    event.detail.isError = false;
+    const config = event.detail.requestConfig;
+    if (config) config.panelErrorShown = true;
+    // The panel framework's own beforeSwap listener turns shouldSwap back on
+    // for any marked 403 when it runs after this one.
+    event.stopImmediatePropagation();
+    const template = document.createElement("template");
+    template.innerHTML = body;
+    // The response can also carry out-of-band toasts; only the callout is placed.
+    const callout = template.content.querySelector(`[${CSRF_FAILURE_MARKER}]`);
+    const elt = (config && config.elt) || event.detail.elt;
+    if (!callout || !elt) return;
+    const anchor = elt.closest("form") || elt;
+    const previous = anchor.previousElementSibling;
+    if (previous && previous.hasAttribute(CSRF_FAILURE_MARKER)) previous.remove();
+    anchor.before(callout);
+}
+
 document.addEventListener("htmx:beforeSwap", (event) => {
     const status = event.detail.xhr.status;
     const body = event.detail.xhr.responseText || "";
+    if (status === 403 && body.includes(CSRF_FAILURE_MARKER)) {
+        showCsrfFailure(event, body);
+        return;
+    }
     if (
         status === 422 ||
         ((status === 403 || status === 404) &&

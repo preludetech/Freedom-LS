@@ -1,7 +1,11 @@
+from unittest import mock
+
 import pytest
 from lxml import html
 
+from django.http import HttpRequest
 from django.middleware import csrf
+from django.shortcuts import render
 from django.test import Client, RequestFactory
 from django.urls import reverse
 
@@ -107,3 +111,74 @@ def test_csrf_failure_cookie_page_browser_sections_link_to_vendor_help(
     document = html.fromstring(response.content.decode())
     assert len(document.xpath("//details/summary")) == 4
     assert len(document.xpath("//details//a[starts-with(@href, 'https://')]")) == 4
+
+
+HTMX_FRAGMENT = "partials/csrf_failure_callout.html"
+
+
+def _htmx_post(**extra: str) -> HttpRequest:
+    return RequestFactory().post("/messages/send/", HTTP_HX_REQUEST="true", **extra)
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize(("reason", "category", "phrase"), REASON_CASES)
+def test_csrf_failure_htmx_request_gets_an_inline_callout(
+    mock_site_context, reason: str, category: str, phrase: str
+) -> None:
+    with mock.patch("freedom_ls.base.views.render", wraps=render) as spy:
+        response = csrf_failure(_htmx_post(), reason)
+
+    root = html.fromstring(response.content.decode())
+    assert response.status_code == 403
+    assert "no-store" in response["Cache-Control"]
+    assert spy.call_args.args[1] == HTMX_FRAGMENT
+    assert root.get("role") == "alert"
+    assert root.get("data-htmx-csrf-failure") is not None
+    assert root.get("data-htmx-swap-error") is not None
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize(("reason", "category", "phrase"), REASON_CASES)
+def test_csrf_failure_htmx_callout_names_cookies_only_when_cookie_is_missing(
+    mock_site_context, reason: str, category: str, phrase: str
+) -> None:
+    response = csrf_failure(_htmx_post(), reason)
+
+    text = visible_text(response.content.decode())
+    assert ("Allow cookies for this site" in text) == (category == "cookie_missing")
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize(("reason", "category", "phrase"), REASON_CASES)
+def test_csrf_failure_htmx_callout_visible_text_hides_django_internals(
+    mock_site_context, reason: str, category: str, phrase: str
+) -> None:
+    response = csrf_failure(_htmx_post(), reason)
+
+    text = visible_text(response.content.decode()).lower()
+    assert reason.lower() not in text
+    assert "csrf" not in text
+    assert "token" not in text
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize(
+    ("current", "expected_href"),
+    [
+        (
+            "http://testserver/learn/courses/?page=2",
+            "http://testserver/learn/courses/?page=2",
+        ),
+        ("https://evil.example/learn/", "/"),
+        (None, "/"),
+    ],
+)
+def test_csrf_failure_htmx_callout_reload_link_stays_on_this_site(
+    mock_site_context, current: str | None, expected_href: str
+) -> None:
+    extra = {} if current is None else {"HTTP_HX_CURRENT_URL": current}
+
+    response = csrf_failure(_htmx_post(**extra), csrf.REASON_CSRF_TOKEN_MISSING)
+
+    root = html.fromstring(response.content.decode())
+    assert root.xpath("//a/@href") == [expected_href]
