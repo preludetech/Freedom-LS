@@ -5,11 +5,14 @@ from __future__ import annotations
 import ipaddress
 from typing import cast
 
+from allauth.account import app_settings as allauth_account_settings
 from allauth.account.adapter import get_adapter
+from allauth.account.models import EmailAddress
 
 from django.conf import settings
 from django.contrib.auth.views import redirect_to_login
 from django.contrib.sites.models import Site
+from django.core import signing
 from django.http import HttpRequest, HttpResponse
 from django.shortcuts import redirect, resolve_url
 from django.urls import reverse
@@ -203,3 +206,25 @@ def get_own_user(request: HttpRequest) -> User:
     vouches for, and `objects` filters to the request's site.
     """
     return User._base_manager.get(pk=cast(int, request.user.pk))
+
+
+def get_email_address_from_key(request: HttpRequest, key: str) -> EmailAddress | None:
+    """The address a verification key names, even once the key has expired.
+
+    allauth's own lookup applies its expiry; holding a genuine link still
+    shows the person received mail at that address, so the expired page can
+    offer to send a new one. Sites share a signing key, so an address whose
+    user belongs to another site counts as no address.
+    """
+    try:
+        pk = signing.loads(key, salt=allauth_account_settings.SALT)
+    except signing.BadSignature:
+        return None
+    site = get_cached_site(request)
+    if not isinstance(site, Site):
+        return None
+    return (
+        EmailAddress.objects.select_related("user")
+        .filter(pk=pk, user__site_id=site.pk)
+        .first()
+    )

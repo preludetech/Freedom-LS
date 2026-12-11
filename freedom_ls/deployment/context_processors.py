@@ -5,10 +5,12 @@ from freedom_ls.deployment.config import config as deployment_config
 # Namespaced view names. Each carries a one-time token in the path, so caching
 # or replaying the page must never be assumed safe the way an ordinary page's
 # is. The first two are allauth's own (allauth/account/urls.py), which have no
-# namespace; the claim link is a login token for the application it names.
+# namespace; `accounts:confirm_email` is FLS's view that answers allauth's
+# confirm path; the claim link is a login token for the application it names.
 TOKEN_BEARING_URL_NAMES = frozenset(
     {
         "account_confirm_email",
+        "accounts:confirm_email",
         "account_reset_password_from_key",
         "course_applications:claim",
     }

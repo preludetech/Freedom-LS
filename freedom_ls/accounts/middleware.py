@@ -41,6 +41,8 @@ EXEMPT_URL_NAMES: frozenset[str] = frozenset(
         "account_signup",
         "account_email_verification_sent",
         "account_confirm_email",
+        "accounts:confirm_email",
+        "accounts:resend_email_verification_link",
         "account_email",
         "account_reset_password",
         "account_reset_password_done",

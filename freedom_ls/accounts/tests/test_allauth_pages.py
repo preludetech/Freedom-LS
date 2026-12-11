@@ -4,22 +4,26 @@ shell shaped like the panel pages."""
 
 from __future__ import annotations
 
+from datetime import timedelta
 from importlib import import_module
 from typing import cast
 
 import lxml.html
 import pytest
+import time_machine
 from allauth.account.forms import default_token_generator
-from allauth.account.models import EmailAddress
+from allauth.account.models import EmailAddress, EmailConfirmationHMAC
 from allauth.account.utils import user_pk_to_url_str
 from pytest_django.fixtures import SettingsWrapper
 
 from django.contrib.sites.models import Site
+from django.core.cache import cache
 from django.template import Engine, RequestContext, Template
 from django.template.base import Origin
 from django.test import Client, RequestFactory
 from django.test.utils import override_settings
 from django.urls import include, path, reverse
+from django.utils import timezone
 
 from config import settings_base
 from freedom_ls.accounts.factories import UserFactory
@@ -340,3 +344,56 @@ def test_a_failed_signup_rerenders_each_password_input_with_its_button_and_error
     (error,) = page.cssselect("#" + password2.get("aria-describedby"))
     assert len(page.cssselect('[x-data="showHidePassword"] button')) == 2
     assert error.text_content().strip()
+
+
+@pytest.mark.parametrize(
+    ("verified", "key_suffix", "expected_text"),
+    [
+        (False, "", "This link has expired"),
+        (True, "", "already verified"),
+        (False, "x", "This link doesn't work"),
+    ],
+)
+def test_the_confirm_page_renders_each_state_in_the_entrance_layout(
+    db: None,
+    mock_site_context: Site,
+    verified: bool,
+    key_suffix: str,
+    expected_text: str,
+) -> None:
+    user = cast(User, UserFactory())
+    address = EmailAddress.objects.create(
+        user=user, email=user.email, primary=True, verified=verified
+    )
+    with time_machine.travel(timezone.now() - timedelta(days=10)):
+        key = EmailConfirmationHMAC(address).key
+
+    response = Client().get(reverse("account_confirm_email", args=[key + key_suffix]))
+
+    html = response.content.decode()
+    assert response.status_code == 200
+    assert expected_text in html
+    assert 'id="sidebar-nav"' not in html
+
+
+@override_settings(ACCOUNT_RATE_LIMITS={"confirm_email": "1/3m/key"})
+def test_the_rate_limited_resend_re_renders_in_the_entrance_layout(
+    db: None, mock_site_context: Site
+) -> None:
+    cache.clear()
+    user = cast(User, UserFactory())
+    address = EmailAddress.objects.create(
+        user=user, email=user.email, primary=True, verified=False
+    )
+    with time_machine.travel(timezone.now() - timedelta(days=10)):
+        key = EmailConfirmationHMAC(address).key
+    client = Client()
+    url = reverse("accounts:resend_email_verification_link")
+    client.post(url, {"key": key})
+
+    response = client.post(url, {"key": key})
+
+    html = response.content.decode()
+    assert response.status_code == 429
+    assert 'id="sidebar-nav"' not in html
+    assert "Wait a little" in html

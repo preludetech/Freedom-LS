@@ -1,7 +1,13 @@
 from __future__ import annotations
 
-from typing import cast
+from typing import Literal, cast
 
+from allauth.account.internal.flows.email_verification import (
+    send_verification_email_to_address,
+)
+from allauth.account.internal.templatekit import get_entrance_context_data
+from allauth.account.models import EmailAddress
+from allauth.account.views import ConfirmEmailView
 from panel_framework.panels import region_id_for
 from panel_framework.views import (
     NavGroup,
@@ -17,6 +23,7 @@ from django.http import Http404, HttpRequest, HttpResponse, StreamingHttpRespons
 from django.shortcuts import redirect, render
 from django.urls import reverse
 from django.utils.http import url_has_allowed_host_and_scheme
+from django.views.decorators.http import require_POST
 
 from freedom_ls.site_aware_models.models import get_cached_site
 
@@ -34,6 +41,7 @@ from .registration_forms import (
 )
 from .utils import (
     get_effective_additional_registration_forms,
+    get_email_address_from_key,
     get_signup_policy_for_request,
 )
 
@@ -166,4 +174,55 @@ def complete_registration_view(request: HttpRequest) -> HttpResponse:
         request,
         "accounts/complete_registration.html",
         {"forms": bound, "next": next_value},
+    )
+
+
+EmailConfirmState = Literal["expired", "already_verified", "invalid"]
+
+
+def email_confirm_state(address: EmailAddress | None) -> EmailConfirmState:
+    if address is None:
+        return "invalid"
+    return "already_verified" if address.verified else "expired"
+
+
+class FLSConfirmEmailView(ConfirmEmailView):
+    """allauth's confirm page, telling an expired link from a used or broken one."""
+
+    def get_context_data(self, **kwargs: object) -> dict[str, object]:
+        context: dict[str, object] = super().get_context_data(**kwargs)
+        if not self.object:
+            key = self.kwargs["key"]
+            context["state"] = email_confirm_state(
+                get_email_address_from_key(self.request, key)
+            )
+            context["key"] = key
+        return context
+
+
+@require_POST
+def resend_email_verification_link(request: HttpRequest) -> HttpResponse:
+    """Send a fresh verification link for the address an expired link names.
+
+    The key is the only input: holding the link shows the person received
+    mail at that address, so the page reveals nothing about other accounts.
+    """
+    key = request.POST.get("key", "")
+    if not key:
+        return redirect("account_login")
+    address = get_email_address_from_key(request, key)
+    if address is None or address.verified:
+        return redirect("accounts:confirm_email", key=key)
+    if send_verification_email_to_address(request, address):
+        return redirect("account_email_verification_sent")
+    return render(
+        request,
+        "account/email_confirm.html",
+        {
+            **get_entrance_context_data(request),
+            "state": "expired",
+            "key": key,
+            "resend_limited": True,
+        },
+        status=429,
     )

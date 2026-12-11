@@ -481,3 +481,21 @@ def test_last_active_is_written_through_the_middleware_stack(
     last_active = _stored_last_active(user)
     assert last_active is not None
     assert timezone.now() - last_active < timedelta(seconds=300)
+
+
+@pytest.mark.django_db
+def test_verification_link_pages_are_exempt(mock_site_context, site):
+    SiteSignupPolicyFactory(
+        site=site, additional_registration_forms=[ALWAYS_INCOMPLETE_PATH]
+    )
+    client = Client()
+    client.force_login(UserFactory())
+    completion_url = reverse("accounts:complete_registration")
+
+    confirm = client.get(reverse("accounts:confirm_email", args=["bad-token"]))
+    resend = client.post(reverse("accounts:resend_email_verification_link"))
+
+    assert confirm.status_code == 200
+    assert resend.status_code == 302
+    assert resend.url == reverse("account_login")
+    assert completion_url not in {confirm.get("Location"), resend.url}

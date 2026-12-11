@@ -3,23 +3,29 @@
 from __future__ import annotations
 
 import re
+from datetime import timedelta
 from html import unescape
 from typing import TYPE_CHECKING
 from unittest.mock import patch
 from urllib.parse import parse_qs, quote_plus, urlparse
 
+import lxml.html
 import pytest
+import time_machine
 from allauth.account.models import EmailAddress, EmailConfirmationHMAC
 from lxml import html as lxml_html
 
 from django.conf import settings
 from django.contrib.auth.decorators import login_required
 from django.contrib.auth.models import AnonymousUser
+from django.contrib.sites.models import Site
+from django.core import mail
 from django.core.cache import cache
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.http import HttpRequest, HttpResponse
 from django.test import Client, override_settings
-from django.urls import reverse
+from django.urls import resolve, reverse
+from django.utils import timezone
 
 from config import settings_base
 from freedom_ls.accounts.decorators import acquisition_login_required
@@ -33,6 +39,8 @@ from freedom_ls.accounts.tests._auth_page_helpers import (
 )
 from freedom_ls.accounts.tests._completion_view_fixtures import STORED_PHONE_NUMBERS
 from freedom_ls.accounts.tests.profile_picture_samples import jpeg_bytes
+from freedom_ls.accounts.views import FLSConfirmEmailView, email_confirm_state
+from freedom_ls.tests.factories import SiteFactory
 
 if TYPE_CHECKING:
     # Stub-only: the test client's response carries `templates`, which a plain
@@ -1141,3 +1149,199 @@ def test_login_without_the_client_ip_header_shows_the_client_ip_page(
     assert response.status_code == 403
     assert "403_client_ip.html" in [t.name for t in response.templates]
     assert "X-Real-IP" not in response.content.decode()
+
+
+# Verification links that allauth no longer accepts.
+
+
+@pytest.fixture
+def unverified_address(db: None, mock_site_context: Site) -> EmailAddress:
+    user = UserFactory()
+    return EmailAddress.objects.create(
+        user=user, email=user.email, primary=True, verified=False
+    )
+
+
+def _expired_key(address: EmailAddress) -> str:
+    with time_machine.travel(timezone.now() - timedelta(days=10)):
+        key: str = EmailConfirmationHMAC(address).key
+    return key
+
+
+def _confirm_url(key: str) -> str:
+    return reverse("account_confirm_email", args=[key])
+
+
+def test_allauth_confirm_url_resolves_to_the_fls_view(
+    unverified_address: EmailAddress,
+) -> None:
+    key = EmailConfirmationHMAC(unverified_address).key
+
+    match = resolve(_confirm_url(key))
+
+    assert match.func.view_class is FLSConfirmEmailView
+
+
+@pytest.mark.parametrize(
+    ("verified", "expected"),
+    [(None, "invalid"), (False, "expired"), (True, "already_verified")],
+)
+def test_email_confirm_state_names_each_input(
+    verified: bool | None, expected: str
+) -> None:
+    address = None if verified is None else EmailAddress(verified=verified)
+
+    assert email_confirm_state(address) == expected
+
+
+def test_an_expired_key_for_an_unverified_address_offers_a_resend(
+    unverified_address: EmailAddress,
+) -> None:
+    key = _expired_key(unverified_address)
+
+    response = Client().get(_confirm_url(key))
+
+    assert response.status_code == 200
+    assert response.context["state"] == "expired"
+    form = lxml.html.fromstring(response.content.decode()).xpath(
+        "//form[@action=$action]",
+        action=reverse("accounts:resend_email_verification_link"),
+    )
+    assert len(form) == 1
+    assert form[0].xpath("string(.//input[@name='key']/@value)") == key
+
+
+def test_an_expired_key_for_a_verified_address_is_already_verified(
+    unverified_address: EmailAddress,
+) -> None:
+    key = _expired_key(unverified_address)
+    unverified_address.verified = True
+    unverified_address.save()
+
+    response = Client().get(_confirm_url(key))
+
+    assert response.context["state"] == "already_verified"
+    assert reverse("account_login") in response.content.decode()
+
+
+def test_a_tampered_key_is_invalid(unverified_address: EmailAddress) -> None:
+    key = _expired_key(unverified_address)
+
+    response = Client().get(_confirm_url(key + "x"))
+
+    assert response.context["state"] == "invalid"
+
+
+def test_a_key_for_another_sites_address_is_invalid(
+    db: None, mock_site_context: Site
+) -> None:
+    other_user = UserFactory(site=SiteFactory())
+    address = EmailAddress.objects.create(
+        user=other_user, email=other_user.email, primary=True, verified=False
+    )
+
+    response = Client().get(_confirm_url(_expired_key(address)))
+
+    assert response.context["state"] == "invalid"
+
+
+def test_a_valid_key_still_renders_the_confirm_form(
+    unverified_address: EmailAddress,
+) -> None:
+    key = EmailConfirmationHMAC(unverified_address).key
+
+    response = Client().get(_confirm_url(key))
+
+    assert response.status_code == 200
+    assert "state" not in response.context
+    assert 'type="submit"' in response.content.decode()
+    assert reverse("accounts:resend_email_verification_link") not in (
+        response.content.decode()
+    )
+
+
+def test_resend_sends_one_fresh_link(unverified_address: EmailAddress) -> None:
+    key = _expired_key(unverified_address)
+
+    response = Client().post(
+        reverse("accounts:resend_email_verification_link"), {"key": key}
+    )
+
+    assert response.status_code == 302
+    assert response["Location"] == reverse("account_email_verification_sent")
+    assert [message.to for message in mail.outbox] == [[unverified_address.email]]
+
+
+@override_settings(ACCOUNT_RATE_LIMITS={"confirm_email": "1/3m/key"})
+def test_a_second_resend_inside_the_limit_answers_429(
+    unverified_address: EmailAddress,
+) -> None:
+    cache.clear()
+    key = _expired_key(unverified_address)
+    client = Client()
+    url = reverse("accounts:resend_email_verification_link")
+    client.post(url, {"key": key})
+
+    response = client.post(url, {"key": key})
+
+    assert response.status_code == 429
+    assert "account/email_confirm.html" in [t.name for t in response.templates]
+    assert "Wait a little before asking for another" in response.content.decode()
+    assert len(mail.outbox) == 1
+
+
+def test_resend_for_a_verified_address_sends_nothing(
+    unverified_address: EmailAddress,
+) -> None:
+    key = _expired_key(unverified_address)
+    unverified_address.verified = True
+    unverified_address.save()
+
+    response = Client().post(
+        reverse("accounts:resend_email_verification_link"), {"key": key}
+    )
+
+    assert response["Location"] == reverse("accounts:confirm_email", args=[key])
+    assert mail.outbox == []
+
+
+def test_resend_for_a_tampered_key_sends_nothing(
+    unverified_address: EmailAddress,
+) -> None:
+    key = _expired_key(unverified_address) + "x"
+
+    response = Client().post(
+        reverse("accounts:resend_email_verification_link"), {"key": key}
+    )
+
+    assert response["Location"] == reverse("accounts:confirm_email", args=[key])
+    assert mail.outbox == []
+
+
+def test_resend_for_another_sites_key_sends_nothing(
+    db: None, mock_site_context: Site
+) -> None:
+    other_user = UserFactory(site=SiteFactory())
+    address = EmailAddress.objects.create(
+        user=other_user, email=other_user.email, primary=True, verified=False
+    )
+    key = _expired_key(address)
+
+    response = Client().post(
+        reverse("accounts:resend_email_verification_link"), {"key": key}
+    )
+
+    assert response["Location"] == reverse("accounts:confirm_email", args=[key])
+    assert mail.outbox == []
+
+
+def test_resend_without_a_key_goes_to_login(db: None, mock_site_context: Site) -> None:
+    response = Client().post(reverse("accounts:resend_email_verification_link"))
+
+    assert response["Location"] == reverse("account_login")
+
+
+def test_resend_rejects_get(db: None, mock_site_context: Site) -> None:
+    response = Client().get(reverse("accounts:resend_email_verification_link"))
+
+    assert response.status_code == 405

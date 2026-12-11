@@ -2,10 +2,16 @@
 
 from __future__ import annotations
 
-import pytest
+from datetime import timedelta
 
+import pytest
+import time_machine
+from allauth.account.models import EmailAddress, EmailConfirmationHMAC
+
+from django.contrib.sites.models import Site
 from django.core.exceptions import PermissionDenied
 from django.test import RequestFactory
+from django.utils import timezone
 from django.utils.module_loading import import_string
 
 from freedom_ls.accounts.factories import SiteSignupPolicyFactory, UserFactory
@@ -13,6 +19,7 @@ from freedom_ls.accounts.models import SiteSignupPolicy
 from freedom_ls.accounts.utils import (
     get_client_ip,
     get_client_ip_or_none,
+    get_email_address_from_key,
     get_own_user,
     get_signup_policy_for_request,
 )
@@ -239,3 +246,63 @@ def test_get_own_user_returns_a_different_object_with_the_same_pk(
 
     assert own is not user
     assert own.pk == user.pk
+
+
+@pytest.fixture
+def unverified_address(db: None, mock_site_context: Site) -> EmailAddress:
+    user = UserFactory()
+    return EmailAddress.objects.create(
+        user=user, email=user.email, primary=True, verified=False
+    )
+
+
+def test_get_email_address_from_key_returns_the_address_for_allauths_key_format(
+    unverified_address: EmailAddress,
+) -> None:
+    key = EmailConfirmationHMAC(unverified_address).key
+
+    found = get_email_address_from_key(RequestFactory().get("/"), key)
+
+    assert found == unverified_address
+
+
+def test_get_email_address_from_key_rejects_a_tampered_key(
+    unverified_address: EmailAddress,
+) -> None:
+    key = EmailConfirmationHMAC(unverified_address).key
+
+    assert get_email_address_from_key(RequestFactory().get("/"), key + "x") is None
+
+
+def test_get_email_address_from_key_rejects_a_key_for_a_deleted_address(
+    unverified_address: EmailAddress,
+) -> None:
+    key = EmailConfirmationHMAC(unverified_address).key
+    unverified_address.delete()
+
+    assert get_email_address_from_key(RequestFactory().get("/"), key) is None
+
+
+def test_get_email_address_from_key_rejects_a_key_for_a_user_on_another_site(
+    db: None,
+    mock_site_context: Site,
+) -> None:
+    other_site = SiteFactory()
+    other_user = UserFactory(site=other_site)
+    address = EmailAddress.objects.create(
+        user=other_user, email=other_user.email, primary=True, verified=False
+    )
+    key = EmailConfirmationHMAC(address).key
+
+    assert get_email_address_from_key(RequestFactory().get("/"), key) is None
+
+
+def test_get_email_address_from_key_still_finds_the_address_after_the_key_expires(
+    unverified_address: EmailAddress,
+) -> None:
+    with time_machine.travel(timezone.now() - timedelta(days=10)):
+        key = EmailConfirmationHMAC(unverified_address).key
+
+    assert get_email_address_from_key(RequestFactory().get("/"), key) == (
+        unverified_address
+    )

@@ -28,6 +28,16 @@ urlpatterns = [
         name="legal_doc",
     ),
     path(
+        "confirm-email/<str:key>/",
+        views.FLSConfirmEmailView.as_view(),
+        name="confirm_email",
+    ),
+    path(
+        "verification/resend/",
+        views.resend_email_verification_link,
+        name="resend_email_verification_link",
+    ),
+    path(
         "complete-registration/",
         views.complete_registration_view,
         name="complete_registration",
