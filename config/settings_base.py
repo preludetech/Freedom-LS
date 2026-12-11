@@ -200,6 +200,9 @@ MIDDLEWARE = [
     "axes.middleware.AxesMiddleware",
 ]
 
+# Django's default view cannot tell an HTMX request apart from a plain form post.
+CSRF_FAILURE_VIEW = "freedom_ls.base.views.csrf_failure"
+
 X_FRAME_OPTIONS = "SAMEORIGIN"  # needed for pdf display
 
 ROOT_URLCONF = "config.urls"
