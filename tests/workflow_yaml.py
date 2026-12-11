@@ -21,6 +21,7 @@ Step = TypedDict(
 
 class Job(TypedDict):
     steps: list[Step]
+    env: NotRequired[dict[str, str]]
 
 
 def load_jobs(path: Path) -> dict[str, Job]:

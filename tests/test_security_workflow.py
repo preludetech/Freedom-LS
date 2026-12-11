@@ -12,7 +12,23 @@ pytestmark = pytest.mark.dev_tooling
 
 WORKFLOW = Path(__file__).resolve().parents[1] / ".github/workflows/security.yml"
 
-LOCKED_SYNC_JOBS = ["bandit"]
+LOCKED_SYNC_JOBS = ["bandit", "django-check-deploy"]
+
+DEPLOY_JOB = "django-check-deploy"
+
+BUCKET_NAME_VARS = [
+    "AWS_S3_PUBLIC_BUCKET_NAME",
+    "AWS_S3_COURSE_MEDIA_BUCKET_NAME",
+    "AWS_S3_USER_UPLOADS_BUCKET_NAME",
+    "AWS_S3_CERTIFICATES_BUCKET_NAME",
+    "AWS_S3_PROFILE_PICTURES_BUCKET_NAME",
+    "AWS_S3_GENERATED_BUCKET_NAME",
+    "AWS_S3_DEFAULT_BUCKET_NAME",
+]
+
+
+def _deploy_env() -> dict[str, str]:
+    return load_jobs(WORKFLOW)[DEPLOY_JOB].get("env", {})
 
 
 def _run_commands(job_name: str) -> list[str]:
@@ -35,3 +51,42 @@ def test_bandit_reads_the_project_config_and_passes_no_exclude_flag() -> None:
         True,
         False,
     )
+
+
+def test_deploy_check_names_a_distinct_bucket_for_each_storage_purpose() -> None:
+    env = _deploy_env()
+
+    bucket_names = [env.get(var) for var in BUCKET_NAME_VARS]
+
+    assert (None in bucket_names, len(set(bucket_names))) == (
+        False,
+        len(BUCKET_NAME_VARS),
+    )
+
+
+def test_deploy_check_sets_no_shared_bucket_credentials_or_settings_module() -> None:
+    forbidden = [
+        name
+        for name in _deploy_env()
+        if name
+        in {
+            "AWS_STORAGE_BUCKET_NAME",
+            "AWS_QUERYSTRING_AUTH",
+            "AWS_S3_CUSTOM_DOMAIN",
+            "DJANGO_SETTINGS_MODULE",
+        }
+        or name.endswith(("ACCESS_KEY_ID", "SECRET_ACCESS_KEY"))
+    ]
+
+    assert forbidden == []
+
+
+def test_deploy_check_builds_tailwind_between_npm_ci_and_the_check() -> None:
+    commands = _run_commands(DEPLOY_JOB)
+
+    positions = [
+        next(i for i, c in enumerate(commands) if needle in c)
+        for needle in ("npm ci", "npm run tailwind_build", "check --deploy")
+    ]
+
+    assert positions == sorted(positions)
