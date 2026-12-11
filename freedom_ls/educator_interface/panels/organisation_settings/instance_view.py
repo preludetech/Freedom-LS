@@ -41,5 +41,8 @@ class OrganisationSettingsInstanceView(InstanceView):
             EditOrganisationAboutAction(organisation),
         ]
 
+    def get_subtitle(self) -> str:
+        return "Organisation settings"
+
     def get_header_actions(self) -> list[PanelAction]:
         return []
