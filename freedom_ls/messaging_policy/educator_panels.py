@@ -17,20 +17,38 @@ from freedom_ls.accounts.models import User
 from freedom_ls.comms.config import config as comms_config
 from freedom_ls.comms.messaging_loader import get_messaging_policy
 from freedom_ls.educator_interface.contributions import contribute_panel
+from freedom_ls.educator_interface.panels.cohort.actions import (
+    RequiresActiveCohortMixin,
+)
+from freedom_ls.educator_interface.panels.cohort.instance_view import (
+    CohortSettingsStack,
+)
 from freedom_ls.educator_interface.panels.organisation_settings.instance_view import (
     OrganisationSettingsStack,
 )
-from freedom_ls.learner_management.queries import CHANGE_ORGANISATION_SETTINGS
+from freedom_ls.learner_management.queries import (
+    CHANGE_COHORT,
+    CHANGE_ORGANISATION_SETTINGS,
+)
 from freedom_ls.messaging_policy.editing import save_messaging_settings
-from freedom_ls.messaging_policy.forms import MessagingSettingsForm
-from freedom_ls.messaging_policy.inherited import MessagingConfigOwner
-from freedom_ls.messaging_policy.models import FLAG_NAMES
+from freedom_ls.messaging_policy.forms import (
+    CHOICE_LABELS,
+    MessagingSettingsForm,
+    describe_default,
+)
+from freedom_ls.messaging_policy.inherited import (
+    MessagingConfigOwner,
+    inherited_values,
+)
+from freedom_ls.messaging_policy.models import FLAG_NAMES, MessagingFlag
 from freedom_ls.messaging_policy.policy import LayeredMessagingPolicy
 from freedom_ls.organisations.models import Organisation
 
 __all__ = [
+    "CohortMessagingSettingsPanel",
     "MessagingSettingsPanel",
     "OrganisationMessagingSettingsPanel",
+    "SaveCohortMessagingSettingsAction",
     "SaveMessagingSettingsAction",
     "messaging_settings_apply",
 ]
@@ -109,13 +127,39 @@ class SaveMessagingSettingsAction(FormPanelAction):
 
 
 class MessagingSettingsPanel(FormPanel):
-    """One radio group per flag with Save in the card footer."""
+    """One radio group per flag with Save in the card footer. When the save
+    action is not offered to this request, the same rows render as text with no
+    form and no Save."""
 
     title = "Messaging settings"
     template_name = "messaging_policy/panels/messaging_settings.html"
+    flags: tuple[str, ...] = FLAG_NAMES
 
     def has_permission(self, request: HttpRequest) -> bool:
         return messaging_settings_apply() and super().has_permission(request)
+
+    def get_context_data(self) -> dict[str, object]:
+        if self.available_actions:
+            return super().get_context_data()
+        # FormPanel's context needs a form action to render; this panel has none to show.
+        return {
+            **super(FormPanel, self).get_context_data(),
+            "read_only_rows": self.read_only_rows(),
+        }
+
+    def read_only_rows(self) -> list[dict[str, str]]:
+        """Each flag's label, its stored choice and what it inherits, as text."""
+        owner = cast(MessagingConfigOwner, self.instance)
+        form = MessagingSettingsForm(owner, self.flags)
+        return [
+            {
+                "label": str(form[flag].label),
+                "choice": CHOICE_LABELS[MessagingFlag(str(form[flag].initial))],
+                "inherited": describe_default(inherited_values(owner, flag)),
+                "note": FLAG_NOTES.get(flag, ""),
+            }
+            for flag in self.flags
+        ]
 
 
 class OrganisationMessagingSettingsPanel(MessagingSettingsPanel):
@@ -126,6 +170,38 @@ class OrganisationMessagingSettingsPanel(MessagingSettingsPanel):
         return [SaveMessagingSettingsAction()]
 
 
+class SaveCohortMessagingSettingsAction(
+    RequiresActiveCohortMixin, SaveMessagingSettingsAction
+):
+    """Saves a cohort's flags while the cohort is active; an inactive cohort's
+    stale submit is refused and writes nothing."""
+
+    inline_form_id = "cohort-messaging-form"
+    capability = CHANGE_COHORT
+    blocked_phrase = "change its messaging settings"
+
+    def is_offered(self, ctx: PanelContext) -> bool:
+        return messaging_settings_apply() and RequiresActiveCohortMixin.is_offered(
+            self, ctx
+        )
+
+    def refuse_inactive(self, ctx: PanelContext) -> HttpResponse:
+        # The form targets itself, so the inactive-cohort notice is
+        # retargeted at the dialog, where every other refusal shows.
+        response = super().refuse_inactive(ctx)
+        response["HX-Retarget"] = "#app-modal-body"
+        response["HX-Reswap"] = "innerHTML"
+        return response
+
+
+class CohortMessagingSettingsPanel(MessagingSettingsPanel):
+    capability = CHANGE_COHORT
+
+    def get_actions(self) -> list[PanelAction]:
+        return [SaveCohortMessagingSettingsAction()]
+
+
 contribute_panel(
     OrganisationSettingsStack, "messaging", OrganisationMessagingSettingsPanel
 )
+contribute_panel(CohortSettingsStack, "messaging", CohortMessagingSettingsPanel)

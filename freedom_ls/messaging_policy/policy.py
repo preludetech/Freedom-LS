@@ -3,10 +3,9 @@
 from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
-from operator import attrgetter, itemgetter
+from operator import itemgetter
 from typing import TYPE_CHECKING, NamedTuple
 
-from django.core.exceptions import ObjectDoesNotExist
 from django.db.models import BooleanField, ExpressionWrapper, F, Q, Value
 from django.utils.translation import gettext as _
 
@@ -34,6 +33,10 @@ from freedom_ls.learner_management.queries import (
     peers_through,
     registrations_of,
     visible_learners_expression,
+)
+from freedom_ls.messaging_policy.chains import (
+    learner_layers,
+    owner_layer_expressions,
 )
 from freedom_ls.messaging_policy.config import config
 from freedom_ls.messaging_policy.models import (
@@ -73,15 +76,6 @@ def offered_roles_for(
         stored = site_config.offered_educator_roles
         chosen = stored if is_role_list(stored) else []
     return frozenset(chosen) & roles_granting(VIEW_LEARNER, site)
-
-
-def _flag_of(owner: Learner | Organisation | Cohort, flag: str) -> str | None:
-    """The stored flag on owner.messaging_config, or None when the row is missing."""
-    try:
-        # attrgetter because the reverse OneToOne is not on the owner's type.
-        return str(getattr(attrgetter("messaging_config")(owner), flag))
-    except ObjectDoesNotExist:
-        return None
 
 
 class _Resolution(NamedTuple):
@@ -468,7 +462,7 @@ class LayeredMessagingPolicy(MessagingPolicy):
             cohort_courses=through_cohorts.values("course_id"),
         )
         if open_only:
-            layers = self._row_layers(row, resolution, "learner_to_educator")
+            layers = learner_layers(row, resolution.site_config, "learner_to_educator")
             educators = educators_of(
                 row,
                 roles=offered_roles_for(site, resolution.site_config),
@@ -483,18 +477,6 @@ class LayeredMessagingPolicy(MessagingPolicy):
             educators = educators_of(row)
         return Q(pk__in=peers.values("user_id")) | Q(pk__in=educators.values("pk"))
 
-    def _row_layers(
-        self, row: Learner, resolution: _Resolution, flag: str
-    ) -> dict[str, str | None]:
-        """The layers that depend only on the sender row, read in Python."""
-        site_config = resolution.site_config
-        return {
-            "learner": _flag_of(row, flag),
-            "organisation": _flag_of(row.organisation, flag),
-            "site": getattr(site_config, flag) if site_config else None,
-            "settings": config.MESSAGING_DEFAULT_FLAGS[flag],
-        }
-
     def _resolved_cohorts(
         self, row: Learner, resolution: _Resolution, flag: str, *, open_only: bool
     ) -> QuerySet[Cohort]:
@@ -508,7 +490,7 @@ class LayeredMessagingPolicy(MessagingPolicy):
             row,
             resolution,
             flag,
-            {"cohort": F(f"messaging_config__{flag}")},
+            owner_layer_expressions("cohort", flag),
             open_only=open_only,
         )
 
@@ -526,7 +508,7 @@ class LayeredMessagingPolicy(MessagingPolicy):
                 row,
                 resolution,
                 flag,
-                {"registration": F(f"messaging_config__{flag}")},
+                owner_layer_expressions("registration", flag),
                 open_only=open_only,
             ),
             self._keep_open(
@@ -534,10 +516,7 @@ class LayeredMessagingPolicy(MessagingPolicy):
                 row,
                 resolution,
                 flag,
-                {
-                    "registration": F(f"messaging_config__{flag}"),
-                    "cohort": F(f"cohort__messaging_config__{flag}"),
-                },
+                owner_layer_expressions("cohort_registration", flag),
                 open_only=open_only,
             ),
         )
@@ -558,7 +537,7 @@ class LayeredMessagingPolicy(MessagingPolicy):
         if not open_only:
             return candidates
         expression = resolved_flag_expression(
-            {**self._row_layers(row, resolution, flag), **candidate_layers}
+            {**learner_layers(row, resolution.site_config, flag), **candidate_layers}
         )
         if isinstance(expression, Value):
             # The chain is a constant for every candidate, so no join is needed.

@@ -2,8 +2,27 @@
 {% comment %}
 The messaging settings as a FormPanel. The form is its own partial because a
 save answers with it alone; this template only places it in the panel body.
+Without a save action (an inactive cohort) read_only_rows renders as text and
+the card footer holds no Save.
 {% endcomment %}
 
 {% block panel_form %}
-    {% include "messaging_policy/partials/messaging_settings_form.html" with form=inline_form.form action_url=inline_form.action_url form_id=form_id rows=inline_form.rows only %}
+    {% if read_only_rows %}
+        <dl class="flex max-w-md flex-col gap-4" data-messaging-read-only>
+            {% for row in read_only_rows %}
+                <div class="flex flex-col gap-1">
+                    <dt class="font-semibold">{{ row.label }}</dt>
+                    <dd data-current-choice>{{ row.choice }}</dd>
+                    <dd class="text-sm text-muted">{{ row.inherited }}</dd>
+                    {% if row.note %}<dd class="text-sm text-muted">{{ row.note }}</dd>{% endif %}
+                </div>
+            {% endfor %}
+        </dl>
+    {% else %}
+        {% include "messaging_policy/partials/messaging_settings_form.html" with form=inline_form.form action_url=inline_form.action_url form_id=form_id rows=inline_form.rows only %}
+    {% endif %}
 {% endblock panel_form %}
+
+{% block panel_actions %}
+    {% if not read_only_rows %}{{ block.super }}{% endif %}
+{% endblock panel_actions %}

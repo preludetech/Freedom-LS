@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Callable
-from typing import NamedTuple
+from typing import NamedTuple, cast
 
 from django.db.models import Model
 
@@ -13,6 +13,7 @@ from freedom_ls.learner_management.models import (
     Learner,
     LearnerCourseRegistration,
 )
+from freedom_ls.messaging_policy.chains import flag_of
 from freedom_ls.messaging_policy.config import config
 from freedom_ls.messaging_policy.models import SiteMessagingConfig
 from freedom_ls.messaging_policy.resolver import resolve_flag
@@ -38,25 +39,44 @@ class InheritedValue(NamedTuple):
     )
 
 
+def _site_and_settings_layers(
+    owner: MessagingConfigOwner, flag: str
+) -> dict[str, str | None]:
+    site_config = SiteMessagingConfig.objects.filter(site_id=owner.site_id).first()
+    return {
+        "site": getattr(site_config, flag) if site_config else None,
+        "settings": config.MESSAGING_DEFAULT_FLAGS[flag],
+    }
+
+
 def _organisation_inherited(
     owner: MessagingConfigOwner, flag: str
 ) -> list[InheritedValue]:
     """An organisation has one context, and nothing above it but the site row and
     the settings default."""
-    site_config = SiteMessagingConfig.objects.filter(site_id=owner.site_id).first()
+    resolved = resolve_flag(_site_and_settings_layers(owner, flag))
+    return [InheritedValue(resolved.value, resolved.source, "", "")]
+
+
+def _cohort_inherited(owner: MessagingConfigOwner, flag: str) -> list[InheritedValue]:
+    """A cohort has one context. Above it sit its organisation's row, the site row
+    and the settings default."""
+    cohort = cast(Cohort, owner)
     resolved = resolve_flag(
         {
-            "site": getattr(site_config, flag) if site_config else None,
-            "settings": config.MESSAGING_DEFAULT_FLAGS[flag],
+            "organisation": flag_of(cohort.organisation, flag),
+            **_site_and_settings_layers(owner, flag),
         }
     )
-    return [InheritedValue(resolved.value, resolved.source, "", "")]
+    source_name = cohort.organisation.name if resolved.source == "organisation" else ""
+    return [InheritedValue(resolved.value, resolved.source, source_name, "")]
 
 
 _INHERITED_BY_OWNER: dict[
     type[Model], Callable[[MessagingConfigOwner, str], list[InheritedValue]]
 ] = {
     Organisation: _organisation_inherited,
+    Cohort: _cohort_inherited,
 }
 
 
