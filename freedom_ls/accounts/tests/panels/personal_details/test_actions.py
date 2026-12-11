@@ -600,11 +600,63 @@ def test_the_password_panel_has_its_submit_in_the_footer(signed_in):
 
     panel = _document(client).cssselect('section[data-panel="password"]')[0]
 
-    assert panel.cssselect("form#account-password-form button") == []
+    form_buttons = panel.cssselect("form#account-password-form button")
+    assert [b for b in form_buttons if b.get("type") == "submit"] == []
     (submit,) = panel.cssselect("footer button[type=submit]")
     assert submit.get("form") == "account-password-form"
     assert "Change password" in submit.text_content()
     assert panel.cssselect('a[href="/accounts/password/reset/"]')
+
+
+SHOW_HIDE_BUTTONS = '[x-data="showHidePassword"] button'
+
+
+def test_the_password_panel_gives_each_password_input_a_show_hide_button(signed_in):
+    client, user = signed_in
+    _with_password(client, user)
+
+    panel = _document(client).cssselect('section[data-panel="password"]')[0]
+
+    assert len(panel.cssselect(SHOW_HIDE_BUTTONS)) == 3
+
+
+def test_the_password_panel_for_an_unusable_password_has_two_show_hide_buttons(
+    signed_in,
+):
+    client, user = signed_in
+    user.set_unusable_password()
+    user.save()
+    client.force_login(user)
+
+    panel = _document(client).cssselect('section[data-panel="password"]')[0]
+
+    assert len(panel.cssselect(SHOW_HIDE_BUTTONS)) == 2
+
+
+def test_a_refused_password_change_re_renders_masked_inputs_with_working_buttons(
+    signed_in,
+):
+    client, user = signed_in
+    _with_password(client, user)
+
+    response = client.post(
+        CHANGE_PASSWORD_URL,
+        {
+            "oldpassword": "wrong-passphrase",  # pragma: allowlist secret
+            "password1": NEW_PASSWORD,
+            "password2": NEW_PASSWORD,
+        },
+        headers=HTMX,
+    )
+
+    root = lxml.html.fromstring(response.content.decode())
+    inputs = root.cssselect('input[type="password"], input[type="text"]')
+    assert response.status_code == 422
+    assert [i.get("type") for i in inputs] == ["password", "password", "password"]
+    assert [b.get("aria-controls") for b in root.cssselect(SHOW_HIDE_BUTTONS)] == [
+        i.get("id") for i in inputs
+    ]
+    assert inputs[0].get("aria-describedby") == "id_oldpassword_error"
 
 
 def test_changing_the_password_keeps_the_session_signed_in(signed_in):

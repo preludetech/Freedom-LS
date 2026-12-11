@@ -5,6 +5,7 @@ from collections.abc import Mapping
 from typing import TYPE_CHECKING, Any
 
 from allauth.account.forms import (
+    ChangePasswordForm,
     LoginForm,
     ReauthenticateForm,
     ResetPasswordKeyForm,
@@ -316,6 +317,10 @@ class ShowHidePasswordFormMixin(forms.Form):
 
 
 class AccountLoginForm(ShowHidePasswordFormMixin, LoginForm):
+    pass
+
+
+class AccountChangePasswordForm(ShowHidePasswordFormMixin, ChangePasswordForm):
     pass
 
 

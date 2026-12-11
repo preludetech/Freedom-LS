@@ -465,6 +465,7 @@ ACCOUNT_FORMS = {
     "set_password": "freedom_ls.accounts.forms.AccountSetPasswordForm",  # pragma: allowlist secret
     "reset_password_from_key": "freedom_ls.accounts.forms.AccountResetPasswordKeyForm",  # pragma: allowlist secret
     "reauthenticate": "freedom_ls.accounts.forms.AccountReauthenticateForm",
+    "change_password": "freedom_ls.accounts.forms.AccountChangePasswordForm",  # pragma: allowlist secret
 }
 # Don't differentiate signup/login responses for known vs. unknown emails.
 ACCOUNT_PREVENT_ENUMERATION = True

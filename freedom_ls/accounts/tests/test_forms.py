@@ -803,6 +803,7 @@ def form_arguments(allauth_request_ctx):
         "set_password": {"user": user},
         "reset_password_from_key": {"user": user, "temp_key": "key"},
         "reauthenticate": {"user": user},
+        "change_password": {"user": user},
     }
 
 
@@ -816,6 +817,8 @@ def form_arguments(allauth_request_ctx):
         ("set_password", "password1", "new-password"),
         ("reset_password_from_key", "password1", "new-password"),
         ("reauthenticate", "password", "current-password"),
+        ("change_password", "oldpassword", "current-password"),
+        ("change_password", "password1", "new-password"),
     ],
 )
 def test_account_forms_entry_gives_its_password_field_a_show_hide_input(

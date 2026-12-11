@@ -105,7 +105,8 @@ def test_personal_details_flow(
     error beside the label and keeps the saved picture; the remove dialog
     deletes the picture and keeps focus in the panel; submits sit in the card
     footers; an email address adds and removes; a wrong current password shows
-    an alert; and the layout holds at each viewport.
+    an alert whose show/hide button reveals and masks the input; and the
+    layout holds at each viewport.
     """
     page = logged_in_page
     page.goto(
@@ -241,6 +242,12 @@ def test_personal_details_flow(
     password.get_by_label("New password (again)").fill("a-new-long-passphrase-2")
     password.get_by_role("button", name="Change password").click()
     expect(password.get_by_role("alert")).to_be_visible()
+    current_toggle = password.locator('[x-data="showHidePassword"] button').first
+    current_input = password.locator("#id_oldpassword")
+    current_toggle.click()
+    expect(current_input).to_have_attribute("type", "text")
+    current_toggle.click()
+    expect(current_input).to_have_attribute("type", "password")
 
     assert page.evaluate(f"window.{NO_RELOAD_MARKER} === true")
 
