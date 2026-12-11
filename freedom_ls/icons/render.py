@@ -78,7 +78,7 @@ def _render_literal(
             f"Glyph {glyph!r} variant {variant!r} expected suffixed name "
             f"{lookup!r} in icon set {set_name!r}, but it is missing."
         )
-    return SafeString(  # nosec B703 - build_svg escapes attrs and validates body
+    return SafeString(  # nosec B703  # build_svg escapes attrs and validates body
         build_svg(
             set_name=set_name,
             lookup_name=lookup,
@@ -125,7 +125,7 @@ def render_icon(
 
     # 1. empty -> default semantic
     if not icon:
-        return SafeString(  # nosec B703 - backend.render produces escaped SVG
+        return SafeString(  # nosec B703  # backend.render produces escaped SVG
             backend.render(
                 default_semantic,
                 variant=variant,
@@ -136,7 +136,7 @@ def render_icon(
 
     # 2. semantic name
     if icon in SEMANTIC_ICON_NAMES:
-        return SafeString(  # nosec B703 - backend.render produces escaped SVG
+        return SafeString(  # nosec B703  # backend.render produces escaped SVG
             backend.render(
                 icon,
                 variant=variant,
@@ -172,7 +172,7 @@ def render_icon(
                 return rendered
 
     # 5. graceful default
-    return SafeString(  # nosec B703 - backend.render produces escaped SVG
+    return SafeString(  # nosec B703  # backend.render produces escaped SVG
         backend.render(
             default_semantic,
             variant=variant,

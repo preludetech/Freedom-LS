@@ -119,9 +119,8 @@ def render_markdown(
         compiled = _cotton_compiler.process(rendered_content)
         template = engines["django"].from_string(compiled)
         # Template.render already returns SafeString; the backend stub types it as str.
-        content = SafeString(template.render(context, request))  # nosec B703 B308
+        content = SafeString(template.render(context, request))  # nosec B703 B308  # the template source is nh3-sanitised and Django's engine autoescapes variables
     else:
-        # Safe: content is sanitized by nh3.clean() above with strict allowlist
-        content = mark_safe(rendered_content)  # noqa: S308  # nosec B308 B703
+        content = mark_safe(rendered_content)  # noqa: S308  # nosec B308 B703  # content is nh3.clean output
 
     return content

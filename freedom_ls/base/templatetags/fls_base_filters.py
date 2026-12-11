@@ -99,7 +99,7 @@ def json_ld_script(value: object, element_id: str) -> SafeString:
     _payload = json.dumps(value, cls=DjangoJSONEncoder).translate(_SCRIPT_JSON_ESCAPES)
     _tag_template = '<script id="{}" type="application/ld+json">{}</script>'
     # The payload is escaped with the table above.
-    return format_html(_tag_template, element_id, mark_safe(_payload))  # noqa: S308  # nosec B308 B703
+    return format_html(_tag_template, element_id, mark_safe(_payload))  # noqa: S308  # nosec B308 B703  # the JSON is escaped for a <script> context by _SCRIPT_JSON_ESCAPES
 
 
 @register.filter
@@ -114,7 +114,7 @@ def inline_script_json(value: object) -> SafeString:
     """
     # mark_safe is sound here: json.dumps quotes every string, and the three
     # characters that could leave the script context are escaped.
-    return mark_safe(json.dumps(value).translate(_SCRIPT_JSON_ESCAPES))  # noqa: S308  # nosec B308 B703
+    return mark_safe(json.dumps(value).translate(_SCRIPT_JSON_ESCAPES))  # noqa: S308  # nosec B308 B703  # the JSON is escaped for a <script> context by _SCRIPT_JSON_ESCAPES
 
 
 @register.filter(name="display_date")

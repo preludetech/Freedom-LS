@@ -6,6 +6,7 @@ and verify authentication is enforced on protected endpoints.
 
 from __future__ import annotations
 
+import re
 from pathlib import Path
 
 import pytest
@@ -76,3 +77,30 @@ def test_no_dangerous_pattern_in_codebase(pattern: str, reason: str) -> None:
             for path, line_num, text in matches
         )
         pytest.fail(f"Found forbidden pattern '{pattern}' ({reason}):\n{details}")
+
+
+REPO_ROOT = Path(__file__).resolve().parent.parent
+NOSEC_SCANNED_DIRS = ("freedom_ls", "config", "dev_db", "scripts")
+
+# A `# nosec` must be followed by `  # <reason>`. Bandit reads every word after
+# `# nosec` up to the next `#` as a test ID, so a reason without that `#` is
+# parsed as bogus IDs and the suppression stops naming what it silences.
+NOSEC = re.compile(r"#\s*nosec\b")
+NOSEC_WITH_REASON = re.compile(r"#\s*nosec(\s+B\d+)+\s+#\s*\S")
+
+
+def _nosec_lines_without_a_reason() -> list[str]:
+    offenders: list[str] = []
+    for directory in NOSEC_SCANNED_DIRS:
+        for py_file in (REPO_ROOT / directory).rglob("*.py"):
+            if "tests" in py_file.relative_to(REPO_ROOT).parts:
+                continue
+            lines = py_file.read_text(encoding="utf-8").splitlines()
+            for line_num, line in enumerate(lines, start=1):
+                if NOSEC.search(line) and not NOSEC_WITH_REASON.search(line):
+                    offenders.append(f"{py_file.relative_to(REPO_ROOT)}:{line_num}")
+    return offenders
+
+
+def test_every_nosec_states_a_reason() -> None:
+    assert _nosec_lines_without_a_reason() == []

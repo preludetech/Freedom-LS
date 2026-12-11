@@ -37,7 +37,7 @@ class DeploymentSettings(AppSettings):
         # Under /tmp because the image runs as a non-root user. The max age bounds
         # how long the work loop may go quiet between tasks; how long a single task
         # may run is WORKER_MAX_TASK_SECONDS, separately.
-        "WORKER_HEARTBEAT_PATH": Setting(default="/tmp/heartbeat"),  # noqa: S108  # nosec B108
+        "WORKER_HEARTBEAT_PATH": Setting(default="/tmp/heartbeat"),  # noqa: S108  # nosec B108  # the worker owns this heartbeat file and deployments override the path
         "WORKER_HEARTBEAT_MAX_AGE_SECONDS": Setting(default=300),
         # The longest a single task may run before the worker stops holding its
         # heartbeat up for it. Past this the heartbeat is deliberately left to go
@@ -50,7 +50,7 @@ class DeploymentSettings(AppSettings):
         # and a distinct default, so a deployment that co-locates the two processes is
         # safe without configuring anything: sharing one file, a daily sweep would keep
         # a dead worker's heartbeat fresh and the liveness probe green over it.
-        "HOUSEKEEPING_HEARTBEAT_PATH": Setting(default="/tmp/housekeeping-heartbeat"),  # noqa: S108  # nosec B108
+        "HOUSEKEEPING_HEARTBEAT_PATH": Setting(default="/tmp/housekeeping-heartbeat"),  # noqa: S108  # nosec B108  # the housekeeping command owns this heartbeat file and deployments override the path
         "HOUSEKEEPING_UNPICKED_TASK_MAX_AGE_SECONDS": Setting(default=3600),
         # How long a worker may hold a claimed task before housekeeping closes the row
         # as failed. Separate from the unpicked window because this one writes: set

@@ -71,16 +71,13 @@ def inject_table_caption(rendered_html: str, caption: str) -> SafeString:
     escaped, so the assembled string is safe to return as a ``SafeString``.
     """
     if not caption:
-        # Safe: already sanitised by render_markdown.
-        return SafeString(rendered_html)  # nosec B703 B308
+        return SafeString(rendered_html)  # nosec B703 B308  # rendered_html is render_markdown output, already nh3-sanitised
     match = _FIRST_TABLE_RE.search(rendered_html)
     if not match:
-        # Safe: already sanitised by render_markdown.
-        return SafeString(rendered_html)  # nosec B703 B308
+        return SafeString(rendered_html)  # nosec B703 B308  # rendered_html is render_markdown output, already nh3-sanitised
     caption_html = f"<caption>{escape(caption)}</caption>"
     insert_at = match.end()
-    # Safe: sanitised markup spliced with an escaped author caption.
-    return SafeString(  # nosec B703 B308
+    return SafeString(  # nosec B703 B308  # sanitised markup plus a caption escaped on the line above
         rendered_html[:insert_at] + caption_html + rendered_html[insert_at:]
     )
 

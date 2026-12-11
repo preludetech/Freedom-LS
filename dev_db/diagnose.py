@@ -460,7 +460,7 @@ def _check_postgres_activity() -> list[Finding]:
         "df",
         "-h",
         "/var/lib/postgresql/data",
-        "/dev/shm",  # noqa: S108  # nosec B108
+        "/dev/shm",  # noqa: S108  # nosec B108  # the path is only listed for a disk-space report, nothing is written to it
     )
     findings.append(
         Finding(
