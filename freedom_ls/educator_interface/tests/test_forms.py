@@ -2,11 +2,8 @@
 
 from __future__ import annotations
 
-import io
-
 import pytest
 from panel_framework.actions import CHOOSE_AGAIN_MESSAGE
-from PIL import Image
 
 from django.contrib.sites.models import Site
 from django.core.files.uploadedfile import SimpleUploadedFile
@@ -32,6 +29,7 @@ from freedom_ls.educator_interface.forms import (
     SingleLearnerPickerForm,
     choice_error,
 )
+from freedom_ls.educator_interface.tests.helpers import png_bytes
 from freedom_ls.learner_management.factories import (
     CohortCourseRegistrationFactory,
     CohortFactory,
@@ -459,7 +457,7 @@ def test_ask_to_choose_again_marks_a_chosen_file_that_was_not_refused(
     files = MultiValueDict(
         {
             "logo": [SimpleUploadedFile("notes.txt", b"hi", "text/plain")],
-            "logo_on_dark": [SimpleUploadedFile("dark.png", _png(), "image/png")],
+            "logo_on_dark": [SimpleUploadedFile("dark.png", png_bytes(), "image/png")],
         }
     )
     form = OrganisationLogosForm(QueryDict(), files, instance=organisation)
@@ -476,9 +474,3 @@ def test_logo_labels_name_the_surface_each_logo_is_for():
     assert OrganisationLogosForm().fields["logo_on_dark"].label == (
         "Logo for dark backgrounds"
     )
-
-
-def _png() -> bytes:
-    buffer = io.BytesIO()
-    Image.new("RGB", (64, 32)).save(buffer, format="PNG")
-    return buffer.getvalue()

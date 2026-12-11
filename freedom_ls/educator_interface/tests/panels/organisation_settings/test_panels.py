@@ -2,11 +2,8 @@
 
 from __future__ import annotations
 
-import io
-
 import lxml.html
 import pytest
-from PIL import Image
 
 from django.core.files.base import ContentFile
 from django.test import Client
@@ -14,6 +11,7 @@ from django.test import Client
 from freedom_ls.educator_interface.tests.helpers import (
     _get_document,
     _interface_url,
+    png_bytes,
 )
 from freedom_ls.organisations.factories import OrganisationFactory
 from freedom_ls.organisations.models import LOGO_FIELD_NAMES, Organisation
@@ -27,12 +25,6 @@ def _logos_form(client: Client, organisation: Organisation) -> lxml.html.HtmlEle
     )
     (form,) = document.cssselect("form#organisation-logos-form")
     return form
-
-
-def _png() -> bytes:
-    buffer = io.BytesIO()
-    Image.new("RGB", (64, 32)).save(buffer, format="PNG")
-    return buffer.getvalue()
 
 
 def _section(form: lxml.html.HtmlElement, field_name: str) -> lxml.html.HtmlElement:
@@ -62,7 +54,7 @@ def test_a_filled_logo_shows_its_preview_and_its_remove_checkbox_only(
     staff_client: Client, field_name: str
 ) -> None:
     organisation = OrganisationFactory()
-    getattr(organisation, field_name).save("mark.png", ContentFile(_png()))
+    getattr(organisation, field_name).save("mark.png", ContentFile(png_bytes()))
     stored_url = getattr(Organisation.objects.get(pk=organisation.pk), field_name).url
 
     form = _logos_form(staff_client, organisation)

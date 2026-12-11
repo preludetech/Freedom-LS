@@ -7,16 +7,15 @@ nothing on the canvas outside a card, at each viewport."""
 from __future__ import annotations
 
 import base64
-import io
 from typing import cast
 
 import pytest
-from PIL import Image
 from playwright.sync_api import Page, expect
 from pytest_django.live_server_helper import LiveServer
 
 from django.contrib.auth.base_user import AbstractBaseUser
 
+from freedom_ls.educator_interface.tests.helpers import png_bytes
 from freedom_ls.learner_management.factories import LearnerFactory
 from freedom_ls.learner_management.role_assignment import assign_role
 from freedom_ls.organisations.factories import OrganisationFactory
@@ -45,9 +44,7 @@ DROP_FILE_JS = """([selector, base64, name]) => {
 
 
 def _png_base64() -> str:
-    buffer = io.BytesIO()
-    Image.new("RGB", (64, 32), "red").save(buffer, format="PNG")
-    return base64.b64encode(buffer.getvalue()).decode()
+    return base64.b64encode(png_bytes()).decode()
 
 
 def _seed(educator_user: AbstractBaseUser) -> Organisation:

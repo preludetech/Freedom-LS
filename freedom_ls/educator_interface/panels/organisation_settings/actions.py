@@ -51,8 +51,9 @@ def record_organisation_change(
 
 class EditOrganisationAboutAction(EditAction):
     """The organisation's bio, a field in the About panel rather than a
-    dialog. A 422 re-renders the form in place; a save answers 200 with a
-    toast so the panel's own refresh shows the saved text."""
+    dialog. A 422 re-renders the form in place; a save answers 200 with the
+    form re-rendered and a toast, and fires no event, so the Logos panel
+    keeps any file the person has chosen but not yet saved."""
 
     label = "Edit about"
     action_name = "edit_about"
@@ -68,7 +69,6 @@ class EditOrganisationAboutAction(EditAction):
             form_class=OrganisationAboutForm,
             form_title="About",
             instance=organisation,
-            success_events=(ORGANISATION_CHANGED,),
         )
 
     def get_capability(self, ctx: PanelContext) -> str | None:

@@ -8,7 +8,6 @@ from panel_framework.actions import PanelAction
 from panel_framework.panels import PanelStack
 from panel_framework.views import InstanceView
 
-from freedom_ls.educator_interface.events import ORGANISATION_CHANGED
 from freedom_ls.educator_interface.panels.organisation_settings.actions import (
     EditOrganisationAboutAction,
     EditOrganisationLogosAction,
@@ -28,7 +27,6 @@ __all__ = [
 class OrganisationSettingsStack(PanelStack):
     title = "Organisation settings"
     model = Organisation
-    refresh_events = (ORGANISATION_CHANGED,)
     children = {"logos": OrganisationLogosPanel, "about": OrganisationAboutPanel}
 
 

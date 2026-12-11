@@ -65,6 +65,7 @@ from freedom_ls.reports.tests.helpers import form_progress, quiz_form
 from freedom_ls.role_based_permissions.roles import BASE_ROLES
 from freedom_ls.role_based_permissions.types import SCOPE_OBJECT, Role
 from freedom_ls.role_based_permissions.utils import assign_object_role
+from freedom_ls.tests.images import png_bytes as _sample_png_bytes
 from freedom_ls.tests.site_context import streamed_without_ambient_request
 
 if TYPE_CHECKING:
@@ -1106,3 +1107,8 @@ def _move_url_from_cohort(
 
 class _RolledBackError(Exception):
     pass
+
+
+def png_bytes(width: int = 64, height: int = 32) -> bytes:
+    """A valid PNG of the given size, for a logo upload."""
+    return _sample_png_bytes(width, height)
