@@ -1,0 +1,13 @@
+# Answers: organisation-configuration-through-educator-interface
+
+Asked by `/sdd:start` before the spec was written.
+
+- Q: Which Organisation settings move into the educator interface in this spec? → A: The logos (`logo`, `logo_on_dark`, `profile_logo`), `bio` and messaging. The organisation's `name` stays in the admin, because renaming changes the slug and URLs. (asked up front)
+- Q: Once a setting can be edited in the educator interface, what happens to it in the Django admin? → A: Remove it from the admin. Superusers edit through the educator interface like everyone else. (asked up front)
+- Q: For messaging settings that inherit from the Site, how does overriding work? → A: Per setting, with reset. Each setting shows the inherited value and can be overridden on its own, and a "use default" control returns it to inheriting. Later changes to the inherited value still reach settings that are not overridden. (asked up front)
+- Q: Do cohort- and learner-level messaging configs move to the educator interface in this spec too? → A: Yes, all levels, with the same show-the-default-and-override pattern. (asked up front)
+- Q: Does the Site-level messaging config (`SiteMessagingConfig`) move to the educator interface too? → A: No. It stays in the Django admin and appears in the educator interface only as the inherited default. (asked up front)
+- Q: How do the messaging settings panels reach the educator interface, given `educator_interface` does not import `messaging_policy` and the policy is swappable? → A: `messaging_policy` contributes its own panels through a seam in `educator_interface` (like `ORGANISATION_SUMMARIES`). `educator_interface` gains no edge to `messaging_policy`; the contribution adds a `messaging_policy -> educator_interface` edge, the contributor depending on the host as `hr_attributes -> organisations` does. (asked after the research)
+- Q: What do the learner and registration levels show as the inherited value, when a learner's cohorts or courses disagree? → A: The inherited value for each cohort or course it applies to, with its source. (asked after the research)
+- Q: Who may edit messaging settings at the cohort, learner and course-registration levels? → A: Organisation and site admins: cohort settings gated on `change_cohort`, learner settings on `change_learner`, registration settings following the cohort or learner rule. Organisation settings and logos get a new organisation-settings permission held by organisation and site admins. (asked after the research)
+- Q: Does every logo, bio and messaging-setting change write an audit log entry? → A: Yes, every change, with new audit vocabulary agreed in the glossary. (asked after the research)
