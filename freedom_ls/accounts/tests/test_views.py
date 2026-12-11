@@ -1245,6 +1245,36 @@ def test_a_key_for_another_sites_address_is_invalid(
     assert response.context["state"] == "invalid"
 
 
+@pytest.fixture
+def other_site_address(db: None, mock_site_context: Site) -> EmailAddress:
+    other_user = UserFactory(site=SiteFactory())
+    return EmailAddress.objects.create(
+        user=other_user, email=other_user.email, primary=True, verified=False
+    )
+
+
+def test_an_unexpired_key_for_another_sites_address_is_invalid(
+    other_site_address: EmailAddress,
+) -> None:
+    key = EmailConfirmationHMAC(other_site_address).key
+
+    response = Client().get(_confirm_url(key))
+
+    assert response.context["state"] == "invalid"
+
+
+def test_confirming_another_sites_address_answers_404(
+    other_site_address: EmailAddress,
+) -> None:
+    key = EmailConfirmationHMAC(other_site_address).key
+
+    response = Client().post(_confirm_url(key))
+
+    assert response.status_code == 404
+    other_site_address.refresh_from_db()
+    assert not other_site_address.verified
+
+
 def test_a_valid_key_still_renders_the_confirm_form(
     unverified_address: EmailAddress,
 ) -> None:
@@ -1332,6 +1362,17 @@ def test_resend_for_another_sites_key_sends_nothing(
     )
 
     assert response["Location"] == reverse("accounts:confirm_email", args=[key])
+    assert mail.outbox == []
+
+
+def test_resend_with_a_key_the_url_cannot_hold_goes_to_login(
+    unverified_address: EmailAddress,
+) -> None:
+    response = Client().post(
+        reverse("accounts:resend_email_verification_link"), {"key": "a/b"}
+    )
+
+    assert response["Location"] == reverse("account_login")
     assert mail.outbox == []
 
 

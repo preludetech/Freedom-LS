@@ -6,7 +6,11 @@ from allauth.account.internal.flows.email_verification import (
     send_verification_email_to_address,
 )
 from allauth.account.internal.templatekit import get_entrance_context_data
-from allauth.account.models import EmailAddress
+from allauth.account.models import (
+    EmailAddress,
+    EmailConfirmation,
+    EmailConfirmationHMAC,
+)
 from allauth.account.views import ConfirmEmailView
 from panel_framework.panels import region_id_for
 from panel_framework.views import (
@@ -19,9 +23,10 @@ from django.conf import settings
 from django.contrib.auth.base_user import AbstractBaseUser
 from django.contrib.auth.decorators import login_required
 from django.contrib.sites.models import Site
+from django.db.models import QuerySet
 from django.http import Http404, HttpRequest, HttpResponse, StreamingHttpResponse
 from django.shortcuts import redirect, render
-from django.urls import reverse
+from django.urls import NoReverseMatch, reverse
 from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.decorators.http import require_POST
 
@@ -199,6 +204,23 @@ class FLSConfirmEmailView(ConfirmEmailView):
             context["key"] = key
         return context
 
+    def get_object(
+        self, queryset: QuerySet[EmailConfirmation] | None = None
+    ) -> EmailConfirmation | EmailConfirmationHMAC:
+        """allauth's lookup, limited to addresses whose user belongs to this site.
+
+        Sites share a signing key, so a still-valid link from another site
+        would otherwise show that address here and confirm it on POST.
+        """
+        confirmation = super().get_object(queryset)
+        site = get_cached_site(self.request)
+        if (
+            not isinstance(site, Site)
+            or confirmation.email_address.user.site_id != site.pk
+        ):
+            raise Http404
+        return confirmation
+
 
 @require_POST
 def resend_email_verification_link(request: HttpRequest) -> HttpResponse:
@@ -212,7 +234,12 @@ def resend_email_verification_link(request: HttpRequest) -> HttpResponse:
         return redirect("account_login")
     address = get_email_address_from_key(request, key)
     if address is None or address.verified:
-        return redirect("accounts:confirm_email", key=key)
+        try:
+            return redirect("accounts:confirm_email", key=key)
+        except NoReverseMatch:
+            # The key comes from POST; one the URL pattern cannot hold
+            # (a "/", say) is no link FLS ever sent.
+            return redirect("account_login")
     if send_verification_email_to_address(request, address):
         return redirect("account_email_verification_sent")
     return render(
