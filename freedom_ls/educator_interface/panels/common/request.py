@@ -54,6 +54,7 @@ class OrganisationScopedRequest(HttpRequest):
 
     may_see_staff_roles: bool
     works_with_cohorts: bool
+    capability_answers: dict[tuple[str, type[Model], object], bool]
 
 
 class OrganisationSectionConfig(SectionConfigBase):
@@ -69,7 +70,19 @@ class OrganisationSectionConfig(SectionConfigBase):
     def has_capability(
         cls, request: HttpRequest, capability: str, scope: Model
     ) -> bool:
-        return can(request.user, capability, scope)
+        # A page asks the same question of the same scope once per action and
+        # tab, and each answer costs queries. A read cannot change a grant, so
+        # it answers once; a write re-asks, as it may have changed one.
+        if request.method not in ("GET", "HEAD"):
+            return can(request.user, capability, scope)
+        scoped = cast(OrganisationScopedRequest, request)
+        answers = getattr(scoped, "capability_answers", None)
+        if answers is None:
+            answers = scoped.capability_answers = {}
+        key = (capability, type(scope), scope.pk)
+        if key not in answers:
+            answers[key] = can(request.user, capability, scope)
+        return answers[key]
 
     @classmethod
     def is_visible(cls, request: HttpRequest) -> bool:
