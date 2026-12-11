@@ -21,6 +21,13 @@ REASON_CASES = [
 ]
 
 
+def visible_text(markup: str) -> str:
+    document = html.fromstring(markup)
+    for element in document.xpath("//script | //style"):
+        element.drop_tree()
+    return str(document.text_content())
+
+
 @pytest.mark.parametrize(("reason", "category", "phrase"), REASON_CASES)
 def test_csrf_failure_category_follows_the_reason(
     reason: str, category: str, phrase: str
@@ -51,10 +58,7 @@ def test_csrf_failure_visible_text_hides_django_internals(
 
     response = csrf_failure(request, reason)
 
-    document = html.fromstring(response.content.decode())
-    for element in document.xpath("//script | //style"):
-        element.drop_tree()
-    text = document.text_content().lower()
+    text = visible_text(response.content.decode()).lower()
     assert reason.lower() not in text
     assert "csrf" not in text
     assert "token" not in text

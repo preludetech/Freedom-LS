@@ -21,9 +21,8 @@
                typed, then reload the form.</p>
         {% endif %}
         {% comment %}
-        The paragraph above depends on why the post was refused: a stale token, a missing
-        cookie or a rejected origin. A reload is the whole fix for the likeliest visitor, a
-        signed-in one whose token rotated under an open tab: it hands back a fresh token without costing them their
+        A reload is the whole fix for the likeliest visitor, a signed-in one whose token
+        rotated under an open tab: it hands back a fresh token without costing them their
         session. Signing out is kept for what a reload cannot mend. Unlike the two
         standalone pages, this one renders with a request, so it can name the path whose
         POST was refused; get_full_path rather than path, or a login loses its next.
