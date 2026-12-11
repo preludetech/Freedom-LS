@@ -2677,16 +2677,20 @@ class TestRenderReportPdfRefusesDisallowedUrls:
 
             monkeypatch.setattr("freedom_ls.reports.render._find_static", find_static)
 
-            from weasyprint.urls import default_url_fetcher
+            from weasyprint.urls import URLFetcher
 
-            def guarded_fetcher(requested: str) -> object:
+            real_fetch = URLFetcher.fetch
+
+            def guarded_fetch(
+                self: URLFetcher, requested: str, headers: dict[str, str] | None = None
+            ) -> object:
                 # The allowlisted fonts still go through the real fetcher; the
                 # disallowed URL must never reach it, so no socket is opened.
                 if requested == url:
-                    pytest.fail(f"the default URL fetcher was called for {url}")
-                return default_url_fetcher(requested)
+                    pytest.fail(f"the base URL fetcher was called for {url}")
+                return real_fetch(self, requested, headers)
 
-            monkeypatch.setattr("weasyprint.urls.default_url_fetcher", guarded_fetcher)
+            monkeypatch.setattr(URLFetcher, "fetch", guarded_fetch)
 
         return install
 

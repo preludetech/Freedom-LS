@@ -269,12 +269,12 @@ def _restrictive_url_fetcher(
     WeasyPrint's default fetcher -- which follows any `http(s)://` or
     `file://` URL it is given -- is an SSRF and local-file-read surface.
 
-    WeasyPrint 69.0 ships `weasyprint.urls.URLFetcher` with
-    `allowed_protocols` / `allow_redirects` constructor arguments, but
-    verified empirically against the installed version: raising
-    from inside a fetcher -- whether that class or a plain callable -- is
-    caught and only logged by `weasyprint.urls.fetch()`, never propagated,
-    unless the exception is a `weasyprint.urls.FatalURLFetchingError` (a
+    WeasyPrint 70 requires a `weasyprint.urls.URLFetcher` instance as the
+    `url_fetcher`: `weasyprint.urls.fetch()` reads its `_fail_on_errors`
+    attribute, which a plain callable lacks. This fetcher subclasses it and
+    checks every URL before delegating to `URLFetcher.fetch`. Raising from a
+    fetcher is caught and only logged by `fetch()`, never propagated, unless
+    the exception is a `weasyprint.urls.FatalURLFetchingError` (a
     `BaseException` subclass, deliberately not caught by that wrapper's
     `except Exception`). `URLFetcher(allowed_protocols=[], ...)` alone
     renders a document missing its external resources without raising
@@ -303,21 +303,23 @@ def _restrictive_url_fetcher(
     resource reachable -- it still resolves zero external resources, just
     like the exact-file allowlist above it.
     """
+    from weasyprint.urls import FatalURLFetchingError, URLFetcher
 
-    def fetch(url: str) -> URLFetcherResponse:
-        from weasyprint.urls import FatalURLFetchingError, default_url_fetcher
+    class RestrictiveUrlFetcher(URLFetcher):
+        def fetch(
+            self, url: str, headers: dict[str, str] | None = None
+        ) -> URLFetcherResponse:
+            parsed = urlsplit(url)
+            if parsed.scheme == "file":
+                path = Path(url2pathname(parsed.path)).resolve()
+                if path in allowed_paths:
+                    return super().fetch(url, headers)
+            elif parsed.scheme == "data":
+                _validate_report_data_uri(parsed.path)
+                return super().fetch(url, headers)
+            raise FatalURLFetchingError(f"External resource fetch refused: {url}")
 
-        parsed = urlsplit(url)
-        if parsed.scheme == "file":
-            path = Path(url2pathname(parsed.path)).resolve()
-            if path in allowed_paths:
-                return default_url_fetcher(url)
-        elif parsed.scheme == "data":
-            _validate_report_data_uri(parsed.path)
-            return default_url_fetcher(url)
-        raise FatalURLFetchingError(f"External resource fetch refused: {url}")
-
-    return fetch
+    return RestrictiveUrlFetcher()
 
 
 def render_report_pdf(data: CohortReportData) -> bytes:
