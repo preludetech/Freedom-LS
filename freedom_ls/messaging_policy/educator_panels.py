@@ -178,7 +178,7 @@ class MessagingSettingsPanel(FormPanel):
             "read_only_rows": self.read_only_rows(),
         }
 
-    def read_only_rows(self) -> list[dict[str, str | list[str]]]:
+    def read_only_rows(self) -> list[dict[str, str | bool | list[str]]]:
         """Each flag's label, its stored choice and what it inherits, as text."""
         owner = cast(MessagingConfigOwner, self.instance)
         form = MessagingSettingsForm(owner, self.flags)
@@ -186,6 +186,8 @@ class MessagingSettingsPanel(FormPanel):
             {
                 "label": str(form[flag].label),
                 "choice": CHOICE_LABELS[MessagingFlag(str(form[flag].initial))],
+                "inheriting": MessagingFlag(str(form[flag].initial))
+                == MessagingFlag.INHERIT,
                 "inherited": describe_default(inherited_values(owner, flag)),
                 "default_lines": form.default_lines[flag],
                 "note": FLAG_NOTES.get(flag, ""),
