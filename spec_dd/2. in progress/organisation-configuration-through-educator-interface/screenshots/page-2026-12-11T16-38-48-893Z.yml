@@ -1,0 +1,191 @@
+- generic [ref=f52e1]:
+  - banner [ref=f52e2]:
+    - link [ref=f52e3] [cursor=pointer]:
+      - /url: /
+      - img "FirstClass" [ref=f52e4]
+      - heading "FirstClass" [level=1] [ref=f52e5]
+    - navigation [ref=f52e6]:
+      - generic [ref=f52e7]:
+        - generic [ref=f52e8]:
+          - button "Messages, none unread" [ref=f52e9]
+          - status:
+            - generic [ref=f52e13]: Messages, none unread
+        - generic [ref=f52e14]:
+          - button "Notifications, none new" [ref=f52e15]
+          - status:
+            - generic [ref=f52e19]: Notifications, none new
+        - button "Open user menu for Orla Admin" [ref=f52e21] [cursor=pointer]:
+          - generic [ref=f52e22]:
+            - generic [ref=f52e23]: Open user menu for Orla Admin
+            - generic [aria-hidden] [ref=f52e24]: OA
+  - generic:
+    - status
+    - alert
+  - main [ref=f52e25]:
+    - generic [ref=f52e26]:
+      - generic [ref=f52e27]:
+        - dialog "Navigation" [ref=f52e28]:
+          - generic [ref=f52e30]:
+            - generic [ref=f52e31]:
+              - paragraph [ref=f52e32]: Organisation
+              - generic [ref=f52e33]:
+                - generic [aria-hidden] [ref=f52e34]: "N"
+                - generic "Northside" [ref=f52e35]
+            - navigation "Sections" [ref=f52e36]:
+              - heading "Teaching" [level=2] [ref=f52e37]
+              - list [ref=f52e38]:
+                - listitem [ref=f52e39]:
+                  - link "Dashboard" [ref=f52e40] [cursor=pointer]:
+                    - /url: /educator/organisations/northside/dashboard
+                - listitem [ref=f52e45]:
+                  - link "Cohorts" [ref=f52e46] [cursor=pointer]:
+                    - /url: /educator/organisations/northside/cohorts
+                - listitem [ref=f52e51]:
+                  - link "Learners" [ref=f52e52] [cursor=pointer]:
+                    - /url: /educator/organisations/northside/learners
+                - listitem [ref=f52e57]:
+                  - link "Courses" [ref=f52e58] [cursor=pointer]:
+                    - /url: /educator/organisations/northside/courses
+              - heading "Administration" [level=2] [ref=f52e63]
+              - list [ref=f52e64]:
+                - listitem [ref=f52e65]:
+                  - link "Staff" [ref=f52e66] [cursor=pointer]:
+                    - /url: /educator/organisations/northside/staff
+                - listitem [ref=f52e71]:
+                  - link "Audit log" [ref=f52e72] [cursor=pointer]:
+                    - /url: /educator/organisations/northside/audit-log
+                - listitem [ref=f52e77]:
+                  - link "Organisation settings" [ref=f52e78] [cursor=pointer]:
+                    - /url: /educator/organisations/northside/organisation-settings
+            - generic [ref=f52e85]:
+              - generic [ref=f52e87]:
+                - generic [aria-hidden] [ref=f52e88]: OA
+                - generic [ref=f52e89]:
+                  - generic [ref=f52e90]: Orla Admin
+                  - generic [ref=f52e91]: org.admin@qa.test
+              - link "Account settings" [ref=f52e92] [cursor=pointer]:
+                - /url: /accounts/profile/
+        - generic [ref=f52e97]:
+          - navigation "Back" [ref=f52e99]:
+            - link "Cohorts" [ref=f52e100] [cursor=pointer]:
+              - /url: /educator/organisations/northside/cohorts
+          - generic [ref=f52e104]:
+            - generic [ref=f52e106]:
+              - heading "Cohort B" [level=1] [ref=f52e111]
+              - navigation "Cohort sections" [ref=f52e112]:
+                - list [ref=f52e113]:
+                  - listitem [ref=f52e114]:
+                    - link "Overview" [ref=f52e115] [cursor=pointer]:
+                      - /url: /educator/organisations/northside/cohorts/0a2a2899-e4c8-4666-a5cc-fd4ce721b164/__tabs/overview
+                  - listitem [ref=f52e116]:
+                    - link "Learners 1" [ref=f52e117] [cursor=pointer]:
+                      - /url: /educator/organisations/northside/cohorts/0a2a2899-e4c8-4666-a5cc-fd4ce721b164/__tabs/learners
+                      - text: Learners
+                      - generic [ref=f52e118]: "1"
+                  - listitem [ref=f52e119]:
+                    - link "Courses 0" [ref=f52e120] [cursor=pointer]:
+                      - /url: /educator/organisations/northside/cohorts/0a2a2899-e4c8-4666-a5cc-fd4ce721b164/__tabs/courses
+                      - text: Courses
+                      - generic [ref=f52e121]: "0"
+                  - listitem [ref=f52e122]:
+                    - link "Report" [ref=f52e123] [cursor=pointer]:
+                      - /url: /educator/organisations/northside/cohorts/0a2a2899-e4c8-4666-a5cc-fd4ce721b164/__tabs/report
+                  - listitem [ref=f52e124]:
+                    - link "Settings" [ref=f52e125] [cursor=pointer]:
+                      - /url: /educator/organisations/northside/cohorts/0a2a2899-e4c8-4666-a5cc-fd4ce721b164/__tabs/settings
+                  - listitem [ref=f52e126]:
+                    - link "History" [ref=f52e127] [cursor=pointer]:
+                      - /url: /educator/organisations/northside/cohorts/0a2a2899-e4c8-4666-a5cc-fd4ce721b164/__tabs/history
+            - generic [ref=f52e132]:
+              - generic [ref=f52e133]:
+                - heading "Learners" [level=2] [ref=f52e135]
+                - generic [ref=f52e137]:
+                  - button "Add learner" [ref=f52e138] [cursor=pointer]
+                  - link "Import learners" [ref=f52e139] [cursor=pointer]:
+                    - /url: /educator/organisations/northside/learners/import/?cohort=0a2a2899-e4c8-4666-a5cc-fd4ce721b164
+              - generic [ref=f52e141]:
+                - generic [ref=f52e142]:
+                  - generic [ref=f52e144]:
+                    - generic [ref=f52e145]: Search
+                    - searchbox "Search" [ref=f52e147]
+                  - generic [ref=f52e148]:
+                    - group [ref=f52e149]:
+                      - 'generic "Status: Active, Pending" [ref=f52e150]':
+                        - 'generic "Status: Active, Pending" [ref=f52e152] [cursor=pointer]'
+                    - group [ref=f52e155]:
+                      - generic "Add filter" [ref=f52e156]
+                    - link "Export CSV" [ref=f52e160] [cursor=pointer]:
+                      - /url: /educator/organisations/northside/cohorts/0a2a2899-e4c8-4666-a5cc-fd4ce721b164/__tabs/learners?learners-export=csv
+                - region "Learners" [ref=f52e165]:
+                  - table [ref=f52e166]:
+                    - caption [ref=f52e167]: Learners
+                    - rowgroup [ref=f52e168]:
+                      - row [ref=f52e169]:
+                        - columnheader [ref=f52e170]:
+                          - link "Learner" [ref=f52e171] [cursor=pointer]:
+                            - /url: /educator/organisations/northside/cohorts/0a2a2899-e4c8-4666-a5cc-fd4ce721b164/__tabs/learners?learners-sort=-user__first_name
+                        - columnheader "Status" [ref=f52e175]
+                        - columnheader "Cohorts" [ref=f52e176]
+                        - columnheader "Courses" [ref=f52e177]
+                        - columnheader [ref=f52e178]:
+                          - link "Last active" [ref=f52e179] [cursor=pointer]:
+                            - /url: /educator/organisations/northside/cohorts/0a2a2899-e4c8-4666-a5cc-fd4ce721b164/__tabs/learners?learners-sort=user__last_active
+                        - columnheader [ref=f52e183]
+                    - rowgroup [ref=f52e184]:
+                      - row [ref=f52e185]:
+                        - cell [ref=f52e186]:
+                          - generic [ref=f52e187]:
+                            - link "Bea Learner b1@qa.test" [ref=f52e189] [cursor=pointer]:
+                              - /url: /educator/organisations/northside/learners/5df66842-22e6-4198-a460-645f40c7af51
+                              - generic [ref=f52e190]:
+                                - generic [aria-hidden] [ref=f52e191]: BL
+                                - generic [ref=f52e192]:
+                                  - generic [ref=f52e193]: Bea Learner
+                                  - generic [ref=f52e194]: b1@qa.test
+                            - 'link "Quick view: Bea Learner" [ref=f52e195] [cursor=pointer]':
+                              - /url: /educator/organisations/northside/learners/5df66842-22e6-4198-a460-645f40c7af51
+                        - cell "Active" [ref=f52e200]
+                        - cell [ref=f52e202]:
+                          - link "Cohort B" [ref=f52e203] [cursor=pointer]:
+                            - /url: /educator/organisations/northside/cohorts/0a2a2899-e4c8-4666-a5cc-fd4ce721b164
+                        - cell [ref=f52e204]:
+                          - img "None" [ref=f52e205]: —
+                        - cell [ref=f52e206]:
+                          - time [ref=f52e207]: 11 Dec 2026
+                        - cell [ref=f52e208]:
+                          - generic [ref=f52e209]:
+                            - button "Remove Bea Learner from Cohort B" [ref=f52e210] [cursor=pointer]: Remove
+                            - button "Move Bea Learner to another cohort" [ref=f52e211] [cursor=pointer]: Move
+                - paragraph [ref=f52e213]: 1 learner
+      - dialog [ref=f52e216]:
+        - status [ref=f52e217]
+        - generic [ref=f52e218]:
+          - generic [ref=f52e219]:
+            - heading "Add a learner to Cohort B" [level=2] [ref=f52e220]
+            - button "Close" [ref=f52e221] [cursor=pointer]
+          - generic [ref=f52e224]:
+            - generic [ref=f52e226]:
+              - generic [ref=f52e227]:
+                - generic [ref=f52e228]: "Email address:"
+                - textbox "Email address:" [active] [ref=f52e229]
+              - generic [ref=f52e230]:
+                - generic [ref=f52e231]: "First name:"
+                - textbox "First name:" [ref=f52e232]
+              - generic [ref=f52e233]:
+                - generic [ref=f52e234]: "Last name:"
+                - textbox "Last name:" [ref=f52e235]
+            - generic [ref=f52e236]:
+              - button "Cancel" [ref=f52e238] [cursor=pointer]
+              - generic [ref=f52e239]:
+                - button "Add and add another" [ref=f52e240] [cursor=pointer]
+                - button "Add" [ref=f52e242] [cursor=pointer]
+  - contentinfo [ref=f52e244]:
+    - generic [ref=f52e245]:
+      - paragraph [ref=f52e246]: © 2026 FirstClass
+      - navigation "Legal" [ref=f52e247]:
+        - link "Terms and Conditions" [ref=f52e248] [cursor=pointer]:
+          - /url: /accounts/legal/terms/
+        - link "Privacy Policy" [ref=f52e249] [cursor=pointer]:
+          - /url: /accounts/legal/privacy/
+  - generic [ref=f52e250] [cursor=pointer]: organisation-configuration-through-educator-interface
+  - generic "Show toolbar" [ref=f52e252]: DJDT
