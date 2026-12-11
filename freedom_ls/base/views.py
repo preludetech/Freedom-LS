@@ -5,6 +5,9 @@ from django.middleware import csrf
 from django.shortcuts import render
 from django.utils.cache import patch_cache_control
 from django.utils.http import url_has_allowed_host_and_scheme
+from django.views import defaults
+
+from .exceptions import ClientIPUnavailable
 
 CsrfFailureCategory = Literal["cookie_missing", "origin", "stale_token"]
 
@@ -58,3 +61,10 @@ def csrf_failure(request: HttpRequest, reason: str = "") -> HttpResponse:
     response = render(request, template, context, status=403)
     patch_cache_control(response, no_store=True)
     return response
+
+
+def permission_denied(request: HttpRequest, exception: Exception) -> HttpResponse:
+    """403s, with their own page when the site could not read the client IP."""
+    if isinstance(exception, ClientIPUnavailable):
+        return render(request, "403_client_ip.html", status=403)
+    return defaults.permission_denied(request, exception)

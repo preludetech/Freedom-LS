@@ -3,13 +3,20 @@ from unittest import mock
 import pytest
 from lxml import html
 
+from django.core.exceptions import PermissionDenied
 from django.http import HttpRequest
 from django.middleware import csrf
 from django.shortcuts import render
 from django.test import Client, RequestFactory
 from django.urls import reverse
+from django.views import defaults
 
-from freedom_ls.base.views import csrf_failure, csrf_failure_category
+from freedom_ls.base.exceptions import ClientIPUnavailable
+from freedom_ls.base.views import (
+    csrf_failure,
+    csrf_failure_category,
+    permission_denied,
+)
 
 COOKIE_PHRASE = "blocking cookies"
 ORIGIN_PHRASE = "how this site is set up"
@@ -182,3 +189,33 @@ def test_csrf_failure_htmx_callout_reload_link_stays_on_this_site(
 
     root = html.fromstring(response.content.decode())
     assert root.xpath("//a/@href") == [expected_href]
+
+
+@pytest.mark.django_db
+def test_permission_denied_for_a_missing_client_ip_renders_its_own_page(
+    mock_site_context,
+) -> None:
+    with mock.patch("freedom_ls.base.views.render", wraps=render) as spy:
+        response = permission_denied(
+            RequestFactory().get("/"), ClientIPUnavailable("x")
+        )
+
+    assert response.status_code == 403
+    assert spy.call_args.args[1] == "403_client_ip.html"
+
+
+@pytest.mark.django_db
+def test_permission_denied_for_any_other_denial_renders_the_403_page(
+    mock_site_context,
+) -> None:
+    request = RequestFactory().get("/")
+    request.user = mock.Mock(is_authenticated=False)
+
+    with mock.patch(
+        "freedom_ls.base.views.defaults.permission_denied",
+        wraps=defaults.permission_denied,
+    ) as spy:
+        response = permission_denied(request, PermissionDenied())
+
+    assert response.status_code == 403
+    assert spy.call_count == 1

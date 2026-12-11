@@ -386,11 +386,24 @@ def _render_lockout_page() -> tuple[int, str, str]:
     return response.status_code, "accounts/lockout.html", response.content.decode()
 
 
+def _render_403_client_ip_page() -> tuple[int, str, str]:
+    with override_settings(TRUSTED_PROXY_IP_HEADER="X-Real-IP"):
+        response = Client().post(
+            reverse("account_login"),
+            {
+                "login": "nobody@example.com",
+                "password": "wrong-password",  # pragma: allowlist secret
+            },
+        )
+    return response.status_code, "403_client_ip.html", response.content.decode()
+
+
 PAGE_RENDERERS: dict[str, Callable[[], tuple[int, str, str]]] = {
     "404": _render_404_page,
     "403": _render_403_page,
     "400": _render_400_page,
     "403_csrf": _render_403_csrf_page,
+    "403_client_ip": _render_403_client_ip_page,
     "429": _render_429_page,
     "500": _render_500_page,
     "503": _render_503_page,
@@ -407,6 +420,7 @@ PAGE_ACTIONS: dict[str, tuple[str, ...]] = {
     "403": ("Browse courses", "Sign in as a different account"),
     "400": ("Go to your dashboard",),
     "403_csrf": ("Reload the form", "Sign in again"),
+    "403_client_ip": ("Try again",),
     "429": ("Try again",),
     "500": ("Go to your dashboard",),
     "503": ("Try again",),

@@ -1,0 +1,15 @@
+{% extends "_error_base.html" %}
+
+{% block head_title %}We could not check your connection{% endblock head_title %}
+
+{% block content %}
+    <c-error-page status="403" status_label="Sign-in unavailable" level="warning" icon="locked"
+                  heading="We could not check your connection">
+        <p>This site could not confirm the connection details it needs to keep sign-in safe. The
+           problem is on the site's side, not with your account.</p>
+        <p>Try again in a little while. If it keeps happening, tell the people who run this site.</p>
+        <div class="flex flex-wrap justify-center gap-3 pt-3">
+            <a href="" class="btn btn-primary"><c-icon name="retry" class="size-5" />Try again</a>
+        </div>
+    </c-error-page>
+{% endblock content %}

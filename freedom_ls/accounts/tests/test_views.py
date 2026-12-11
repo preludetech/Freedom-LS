@@ -1123,3 +1123,21 @@ def test_personal_details_has_no_empty_content_header_band(mock_site_context):
     assert "max-w-7xl" not in main
     assert '<header class="pt-4' not in main
     assert main.count('id="page-title"') == 1
+
+
+@pytest.mark.django_db
+def test_login_without_the_client_ip_header_shows_the_client_ip_page(
+    mock_site_context,
+) -> None:
+    with override_settings(TRUSTED_PROXY_IP_HEADER="X-Real-IP"):
+        response = Client().post(
+            reverse("account_login"),
+            {
+                "login": "nobody@example.com",
+                "password": "wrong-password",  # pragma: allowlist secret
+            },
+        )
+
+    assert response.status_code == 403
+    assert "403_client_ip.html" in [t.name for t in response.templates]
+    assert "X-Real-IP" not in response.content.decode()
