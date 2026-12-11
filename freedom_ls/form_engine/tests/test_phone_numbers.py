@@ -41,8 +41,8 @@ ITALIAN_NATIONAL = phonenumbers.format_number(
         ("(+27) 82 123 4567", "", "+27821234567"),
         ("(+27) 82 123 4567", "US", "+27821234567"),
         # An invisible direction mark, as a contacts app puts before a copied number.
-        ("‪+27 82 123 4567", "", "+27821234567"),
-        ("‪+27 82 123 4567", "US", "+27821234567"),
+        ("\u202a+27 82 123 4567", "", "+27821234567"),
+        ("\u202a+27 82 123 4567", "US", "+27821234567"),
     ],
 )
 def test_valid_phone_answer_is_accepted_and_stored_as_e164(

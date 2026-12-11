@@ -7,6 +7,7 @@ and verify authentication is enforced on protected endpoints.
 from __future__ import annotations
 
 import re
+import subprocess
 from pathlib import Path
 
 import pytest
@@ -104,3 +105,42 @@ def _nosec_lines_without_a_reason() -> list[str]:
 
 def test_every_nosec_states_a_reason() -> None:
     assert _nosec_lines_without_a_reason() == []
+
+
+BIDI_CONTROL_RANGES = (range(0x202A, 0x202F), range(0x2066, 0x206A))
+
+
+def _find_bidi_controls() -> list[str]:
+    """Return `path:line U+XXXX` for each bidi control character in a tracked text file."""
+    repo_root = Path(__file__).resolve().parent.parent
+    tracked = subprocess.run(
+        ["git", "ls-files", "-z"],  # noqa: S607
+        cwd=repo_root,
+        check=True,
+        capture_output=True,
+    ).stdout.split(b"\0")
+    found: list[str] = []
+    for name in tracked:
+        if not name:
+            continue
+        path = repo_root / name.decode()
+        if not path.is_file():
+            continue
+        data = path.read_bytes()
+        if b"\0" in data:
+            continue
+        try:
+            text = data.decode()
+        except UnicodeDecodeError:
+            continue
+        for line_number, line in enumerate(text.splitlines(), start=1):
+            for char in line:
+                if any(ord(char) in r for r in BIDI_CONTROL_RANGES):
+                    found.append(
+                        f"{path.relative_to(repo_root)}:{line_number} U+{ord(char):04X}"
+                    )
+    return found
+
+
+def test_no_tracked_file_contains_a_bidi_control_character() -> None:
+    assert _find_bidi_controls() == []

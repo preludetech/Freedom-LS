@@ -73,7 +73,7 @@ Recommendation for the spec: B is the established pattern because it audits exac
 
 ### B613 (trojansource)
 - Plugin added in Bandit 1.7.10; flags Unicode bidirectional control characters (U+202A-U+202E, U+2066-U+2069 etc.) in Python source, severity High, CWE-838 (https://bandit.readthedocs.io/en/latest/plugins/b613_trojansource.html). Because severity is High, `--severity-level medium` does not filter it out.
-- Remediation (decided): replace literal characters in `freedom_ls/form_engine/tests/test_phone_numbers.py:44` with escapes, e.g. `"‮"` / `"⁦"` in the string literal, so the compiled string is unchanged but the source no longer contains the invisible characters. Good practice beyond the scan: add a comment naming the characters, since the escape is otherwise opaque. Confirm test intent (input containing bidi control characters is rejected/stripped) is unchanged by running that test. B613 scans the whole file bytes, so a literal in a comment also triggers it.
+- Remediation (decided): replace literal characters in `freedom_ls/form_engine/tests/test_phone_numbers.py:44` with escapes, e.g. `"U+202E"` / `"U+2066"` in the string literal, so the compiled string is unchanged but the source no longer contains the invisible characters. Good practice beyond the scan: add a comment naming the characters, since the escape is otherwise opaque. Confirm test intent (input containing bidi control characters is rejected/stripped) is unchanged by running that test. B613 scans the whole file bytes, so a literal in a comment also triggers it.
 - Do not `# nosec` B613: Trojan Source characters are exactly what the check exists to catch; escape instead.
 
 ## 4. Keeping the workflow green and findings noticed

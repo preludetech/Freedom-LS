@@ -25,7 +25,7 @@ def _longest_a_task_can_run() -> int:
 
 class TestWorkerHeartbeatDefaults:
     def test_worker_heartbeat_path_defaults_to_tmp_heartbeat(self) -> None:
-        assert config.WORKER_HEARTBEAT_PATH == "/tmp/heartbeat"  # noqa: S108
+        assert config.WORKER_HEARTBEAT_PATH == "/tmp/heartbeat"  # noqa: S108  # the setting's expected default; the test writes no file
 
     def test_worker_heartbeat_max_age_seconds_defaults_to_300(self) -> None:
         assert config.WORKER_HEARTBEAT_MAX_AGE_SECONDS == 300
@@ -44,7 +44,7 @@ class TestHousekeepingHeartbeatDefaults:
         # Distinct from the worker's default: on one shared file a daily sweep would
         # keep a dead worker's heartbeat fresh.
         assert (
-            config.HOUSEKEEPING_HEARTBEAT_PATH == "/tmp/housekeeping-heartbeat"  # noqa: S108
+            config.HOUSEKEEPING_HEARTBEAT_PATH == "/tmp/housekeeping-heartbeat"  # noqa: S108  # the setting's expected default; the test writes no file
         )
         assert config.HOUSEKEEPING_HEARTBEAT_PATH != config.WORKER_HEARTBEAT_PATH
 
