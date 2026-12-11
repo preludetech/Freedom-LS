@@ -608,11 +608,33 @@ document.addEventListener("alpine:init", () => {
             // Inside a getter, $el is the element the directive sits on, so the
             // copy is read once here from the root.
             this._copy = this.$root.dataset;
+            this._form = this.$root.closest("form");
+            this._mask = () => this.mask();
+            // Back/forward cache restores the page as it was left, shown
+            // password included.
+            this._onPageShow = (event) => {
+                if (event.persisted) this.mask();
+            };
+            if (this._form) this._form.addEventListener("submit", this._mask);
+            window.addEventListener("pageshow", this._onPageShow);
+        },
+
+        destroy() {
+            if (this._form) this._form.removeEventListener("submit", this._mask);
+            window.removeEventListener("pageshow", this._onPageShow);
         },
 
         toggle() {
             this.visible = !this.visible;
             this.toggled = true;
+        },
+
+        // Sets the type straight away as well as through the binding: Alpine
+        // applies bindings on a later tick, and the browser reads the field for
+        // password saving as the form submits.
+        mask() {
+            this.visible = false;
+            this.$refs.input.type = "password";
         },
 
         get masked() {

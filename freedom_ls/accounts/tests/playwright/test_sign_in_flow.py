@@ -3,9 +3,10 @@
 from __future__ import annotations
 
 import re
+from urllib.parse import unquote_plus
 
 import pytest
-from playwright.sync_api import Page, expect
+from playwright.sync_api import Browser, Page, Route, expect
 from pytest_django.live_server_helper import LiveServer
 
 from freedom_ls.accounts.models import User
@@ -41,7 +42,7 @@ def test_a_signed_in_page_opens_a_page_that_needs_sign_in(
 
 
 def test_the_login_form_shows_and_hides_the_typed_password(
-    page: Page, live_server: LiveServer, live_server_site: object
+    page: Page, browser: Browser, live_server: LiveServer, live_server_site: object
 ) -> None:
     """The show/hide button flips the password input between masked and plain text."""
     page.goto(reverse_url(live_server, "account_login"))
@@ -78,3 +79,45 @@ def test_the_login_form_shows_and_hides_the_typed_password(
     expect(password).to_have_attribute("type", "text")
     page.keyboard.press("Space")
     expect(password).to_have_attribute("type", "password")
+
+    # Submit: the input is masked while the login request is in flight.
+    login_post = re.compile(r"/accounts/login/")
+    posted: list[str] = []
+
+    def answer_post_without_navigating(route: Route) -> None:
+        # A 204 keeps the page in place, so the input can be inspected after submit.
+        posted.append(route.request.post_data or "")
+        route.fulfill(status=204)
+
+    page.route(login_post, answer_post_without_navigating, times=1)
+    page.get_by_label(re.compile(r"^(Email|Username|Login)")).first.fill(
+        "someone@example.com"
+    )
+    page.get_by_role("button", name="Show password").click()
+    expect(password).to_have_attribute("type", "text")
+    page.locator("form button[type=submit]").first.click()
+    expect(password).to_have_attribute("type", "password")
+    assert "typed-secret" in unquote_plus(posted[0])  # pragma: allowlist secret
+    page.unroute(login_post)
+
+    # Back/forward cache: a restored page masks the password again.
+    page.goto(reverse_url(live_server, "account_login"))
+    password = page.get_by_label(re.compile(r"^Password"))
+    password.fill("typed-secret")  # pragma: allowlist secret
+    page.get_by_role("button", name="Show password").click()
+    expect(password).to_have_attribute("type", "text")
+    page.evaluate(
+        "window.dispatchEvent(new PageTransitionEvent('pageshow', {persisted: true}))"
+    )
+    expect(password).to_have_attribute("type", "password")
+    expect(page.get_by_role("button", name="Show password")).to_be_visible()
+
+    # No JavaScript: the input stays masked and there is no button.
+    no_js_context = browser.new_context(java_script_enabled=False)
+    no_js_page = no_js_context.new_page()
+    no_js_page.goto(reverse_url(live_server, "account_login"))
+    expect(no_js_page.get_by_label(re.compile(r"^Password"))).to_have_attribute(
+        "type", "password"
+    )
+    expect(no_js_page.get_by_role("button", name="Show password")).not_to_be_visible()
+    no_js_context.close()
