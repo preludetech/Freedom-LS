@@ -2,15 +2,54 @@
 One flag as a radio group. Context: field (the bound ChoiceField), note (a
 sentence under the legend, or empty). The choice labels are plain text and
 reach the page through autoescaping only.
+
+The radio group is the whole control without JavaScript. With JavaScript the
+inheritableSetting component swaps it for the inherited value as text and an
+Override button, or, once overridden, for Open/Closed and a Use default
+button. The summary and the Use default button are x-cloak, so they stay
+hidden when the component never starts.
 {% endcomment %}
-<fieldset class="flex flex-col gap-2" data-messaging-flag="{{ field.name }}"{% if note %} aria-describedby="{{ field.auto_id }}_note"{% endif %}>
+<fieldset class="flex flex-col gap-2"
+          data-messaging-flag="{{ field.name }}"
+          data-inherit-value="inherit"
+          x-data="inheritableSetting"
+          x-on:change="sync"
+          {% if note %}aria-describedby="{{ field.auto_id }}_note"{% endif %}>
     <legend class="font-semibold">{{ field.label }}</legend>
     {% if note %}<p id="{{ field.auto_id }}_note" class="text-sm text-muted">{{ note }}</p>{% endif %}
     {% for radio in field %}
-        <label for="{{ radio.id_for_label }}" class="flex items-start gap-2">
-            {{ radio.tag }}
-            <span>{{ radio.choice_label }}</span>
-        </label>
+        {% if radio.data.value == "inherit" %}
+            <p x-cloak x-show="showsSummary" data-inherited-summary>{{ radio.choice_label }}</p>
+            <div x-cloak x-show="showsSummary">
+                <button type="button"
+                        class="btn btn-secondary btn-sm"
+                        data-override
+                        aria-label="Override {{ field.label }}"
+                        x-on:click="override">Override</button>
+            </div>
+        {% endif %}
     {% endfor %}
+    <div class="flex flex-col gap-2" x-show="showsChoices">
+        {% for radio in field %}
+            {% if radio.data.value == "inherit" %}
+                <label for="{{ radio.id_for_label }}" class="flex items-start gap-2" x-show="showsInheritChoice">
+                    {{ radio.tag }}
+                    <span>{{ radio.choice_label }}</span>
+                </label>
+            {% else %}
+                <label for="{{ radio.id_for_label }}" class="flex items-start gap-2">
+                    {{ radio.tag }}
+                    <span>{{ radio.choice_label }}</span>
+                </label>
+            {% endif %}
+        {% endfor %}
+    </div>
+    <div x-cloak x-show="showsUseDefault">
+        <button type="button"
+                class="btn btn-secondary btn-sm"
+                data-use-default
+                aria-label="Use default for {{ field.label }}"
+                x-on:click="useDefault">Use default</button>
+    </div>
     {% include "panel_framework/partials/field_error.html" with field=field extra_class="text-sm" only %}
 </fieldset>
