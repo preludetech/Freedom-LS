@@ -12,7 +12,12 @@ from freedom_ls.accounts.factories import UserFactory
 from freedom_ls.accounts.models import User
 from freedom_ls.audit_log.models import AuditLogEntry
 from freedom_ls.audit_log.writer import subject_key
-from freedom_ls.learner_management.factories import CohortFactory, LearnerFactory
+from freedom_ls.learner_management.factories import (
+    CohortCourseRegistrationFactory,
+    CohortFactory,
+    LearnerCourseRegistrationFactory,
+    LearnerFactory,
+)
 from freedom_ls.messaging_policy.editing import save_messaging_settings
 from freedom_ls.messaging_policy.factories import (
     OrganisationMessagingConfigFactory,
@@ -193,3 +198,31 @@ def test_a_learner_change_names_the_learner_as_a_subject_of_its_entry(
     assert entry.organisation == learner.organisation
     assert entry.target_label == f"Messaging settings of {learner.user.display_name}"
     assert entry.subjects == [subject_key(row), subject_key(learner)]
+
+
+@pytest.mark.django_db
+def test_a_cohort_registration_change_names_the_cohort_as_a_subject(
+    actor: User,
+) -> None:
+    registration = CohortCourseRegistrationFactory(course__title="Algebra")
+
+    save_messaging_settings(registration, {"learner_to_course_peer": "open"}, actor)
+
+    (entry,) = _entries()
+    assert entry.details["owner"] == "registration"
+    assert entry.organisation == registration.cohort.organisation
+    assert entry.subjects[-1] == subject_key(registration.cohort)
+    assert "Algebra" in entry.target_label
+
+
+@pytest.mark.django_db
+def test_a_learner_registration_change_names_the_learner_as_a_subject(
+    actor: User,
+) -> None:
+    registration = LearnerCourseRegistrationFactory()
+
+    save_messaging_settings(registration, {"learner_to_course_peer": "closed"}, actor)
+
+    (entry,) = _entries()
+    assert entry.organisation == registration.learner.organisation
+    assert entry.subjects[-1] == subject_key(registration.learner)

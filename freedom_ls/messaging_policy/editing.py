@@ -10,11 +10,18 @@ from django.db.models import Model
 from freedom_ls.accounts.models import User
 from freedom_ls.audit_log.types import JSONValue
 from freedom_ls.audit_log.writer import record_entry
-from freedom_ls.learner_management.models import Cohort, Learner
+from freedom_ls.learner_management.models import (
+    Cohort,
+    CohortCourseRegistration,
+    Learner,
+    LearnerCourseRegistration,
+)
 from freedom_ls.messaging_policy.inherited import MessagingConfigOwner
 from freedom_ls.messaging_policy.models import (
     FLAG_LABELS,
+    CohortCourseRegistrationMessagingConfig,
     CohortMessagingConfig,
+    LearnerCourseRegistrationMessagingConfig,
     LearnerMessagingConfig,
     MessagingFlag,
     OrganisationMessagingConfig,
@@ -30,6 +37,11 @@ CONFIG_MODELS: dict[type[Model], tuple[type[Model], str]] = {
     Organisation: (OrganisationMessagingConfig, "organisation"),
     Cohort: (CohortMessagingConfig, "cohort"),
     Learner: (LearnerMessagingConfig, "learner"),
+    LearnerCourseRegistration: (
+        LearnerCourseRegistrationMessagingConfig,
+        "registration",
+    ),
+    CohortCourseRegistration: (CohortCourseRegistrationMessagingConfig, "registration"),
 }
 
 
@@ -50,7 +62,26 @@ def stored_flags(owner: MessagingConfigOwner, flags: tuple[str, ...]) -> dict[st
 def _owner_name(owner: MessagingConfigOwner) -> str:
     if isinstance(owner, Learner):
         return owner.user.display_name
+    if isinstance(owner, LearnerCourseRegistration):
+        return f"{owner.learner.user.display_name}'s {owner.course.title} registration"
+    if isinstance(owner, CohortCourseRegistration):
+        return f"{owner.cohort.name}'s {owner.course.title} registration"
     return owner.name if isinstance(owner, Organisation | Cohort) else str(owner)
+
+
+def _entry_subject(owner: MessagingConfigOwner) -> Cohort | Learner | None:
+    """The record whose History tab shows the entry: a registration's change
+    belongs to the cohort or learner the registration is held by."""
+    if isinstance(owner, CohortCourseRegistration):
+        return owner.cohort
+    if isinstance(owner, LearnerCourseRegistration):
+        return owner.learner
+    return owner if isinstance(owner, Cohort | Learner) else None
+
+
+def _entry_organisation(owner: MessagingConfigOwner) -> Organisation | None:
+    subject = _entry_subject(owner)
+    return organisation_of(subject if subject is not None else owner)
 
 
 def record_messaging_change(
@@ -72,8 +103,8 @@ def record_messaging_change(
         actor=actor,
         target=row,
         target_label=f"Messaging settings of {_owner_name(owner)}",
-        organisation=organisation_of(owner),
-        subjects=[owner] if isinstance(owner, Cohort | Learner) else [],
+        organisation=_entry_organisation(owner),
+        subjects=[subject] if (subject := _entry_subject(owner)) else [],
         details={"owner": owner_field, "flags": flags},
     )
 

@@ -134,12 +134,45 @@ def _learner_inherited(owner: MessagingConfigOwner, flag: str) -> list[Inherited
     return found or [inherited({}, "", "")]
 
 
+def _registration_inherited(
+    owner: MessagingConfigOwner, flag: str
+) -> list[InheritedValue]:
+    """A course registration has one context and carries only the course-peer
+    flag. A cohort registration resolves through its cohort, the organisation, the
+    site and the settings default; an individual registration skips the cohort. The
+    learner's own row sits above both and is not read here."""
+    if flag != "learner_to_course_peer":
+        raise ValueError(f"A course registration has no {flag!r} setting.")
+    cohort: Cohort | None = None
+    if isinstance(owner, CohortCourseRegistration):
+        cohort = owner.cohort
+        organisation = cohort.organisation
+        layers: dict[str, str | None] = {"cohort": flag_of(cohort, flag)}
+    else:
+        organisation = cast(LearnerCourseRegistration, owner).learner.organisation
+        layers = {}
+    resolved = resolve_flag(
+        {
+            **layers,
+            "organisation": flag_of(organisation, flag),
+            **_site_and_settings_layers(owner, flag),
+        }
+    )
+    source_name = {
+        "cohort": cohort.name if cohort else "",
+        "organisation": organisation.name,
+    }.get(resolved.source, "")
+    return [InheritedValue(resolved.value, resolved.source, source_name, "")]
+
+
 _INHERITED_BY_OWNER: dict[
     type[Model], Callable[[MessagingConfigOwner, str], list[InheritedValue]]
 ] = {
     Organisation: _organisation_inherited,
     Cohort: _cohort_inherited,
     Learner: _learner_inherited,
+    LearnerCourseRegistration: _registration_inherited,
+    CohortCourseRegistration: _registration_inherited,
 }
 
 
