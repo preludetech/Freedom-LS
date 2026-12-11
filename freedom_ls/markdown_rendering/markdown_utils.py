@@ -121,6 +121,6 @@ def render_markdown(
         # Template.render already returns SafeString; the backend stub types it as str.
         content = SafeString(template.render(context, request))  # nosec B703 B308  # the template source is nh3-sanitised and Django's engine autoescapes variables
     else:
-        content = mark_safe(rendered_content)  # noqa: S308  # nosec B308 B703  # content is nh3.clean output
+        content = mark_safe(rendered_content)  # noqa: S308  # nosec B308 B703  # content is nh3.clean output  # nosemgrep: python.django.security.audit.avoid-mark-safe.avoid-mark-safe
 
     return content

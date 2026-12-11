@@ -2702,5 +2702,8 @@ class TestRenderReportPdfRefusesDisallowedUrls:
     ) -> None:
         stylesheet_referencing(url)
 
-        with pytest.raises(ReportRenderError, match="External resource fetch refused"):
+        with pytest.raises(
+            ReportRenderError,
+            match=re.escape(f"External resource fetch refused: {url}"),
+        ):
             render_report_pdf(full_report_data())

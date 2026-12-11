@@ -12,8 +12,9 @@ from pathlib import Path
 
 import pytest
 
+REPO_ROOT = Path(__file__).resolve().parent.parent
 # Root of the freedom_ls package
-FREEDOM_LS_DIR = Path(__file__).resolve().parent.parent / "freedom_ls"
+FREEDOM_LS_DIR = REPO_ROOT / "freedom_ls"
 
 # Dangerous patterns that must never appear in our Python source code.
 # Each tuple is (pattern, explanation).
@@ -80,26 +81,41 @@ def test_no_dangerous_pattern_in_codebase(pattern: str, reason: str) -> None:
         pytest.fail(f"Found forbidden pattern '{pattern}' ({reason}):\n{details}")
 
 
-REPO_ROOT = Path(__file__).resolve().parent.parent
-NOSEC_SCANNED_DIRS = ("freedom_ls", "config", "dev_db", "scripts")
+# Bandit's exclude_dirs in pyproject.toml skip these, so a nosec in them is never read.
+BANDIT_EXCLUDED_PARTS = frozenset({"tests", "migrations"})
 
 # A `# nosec` must be followed by `  # <reason>`. Bandit reads every word after
-# `# nosec` up to the next `#` as a test ID, so a reason without that `#` is
-# parsed as bogus IDs and the suppression stops naming what it silences.
+# `# nosec` (or `# nosec:`) up to the next `#` as a test ID, so a reason without
+# that `#` is parsed as bogus IDs and the suppression stops naming what it silences.
 NOSEC = re.compile(r"#\s*nosec\b")
-NOSEC_WITH_REASON = re.compile(r"#\s*nosec(\s+B\d+)+\s+#\s*\S")
+NOSEC_WITH_REASON = re.compile(r"#\s*nosec:?\s*B\d+(?:[\s,]+B\d+)*\s+#\s*\S")
+
+
+def _tracked_files() -> list[Path]:
+    """Return the absolute path of every file git tracks."""
+    tracked = subprocess.run(
+        ["git", "ls-files", "-z"],  # noqa: S607
+        cwd=REPO_ROOT,
+        check=True,
+        capture_output=True,
+    ).stdout.split(b"\0")
+    return [REPO_ROOT / name.decode() for name in tracked if name]
 
 
 def _nosec_lines_without_a_reason() -> list[str]:
     offenders: list[str] = []
-    for directory in NOSEC_SCANNED_DIRS:
-        for py_file in (REPO_ROOT / directory).rglob("*.py"):
-            if "tests" in py_file.relative_to(REPO_ROOT).parts:
-                continue
-            lines = py_file.read_text(encoding="utf-8").splitlines()
-            for line_num, line in enumerate(lines, start=1):
-                if NOSEC.search(line) and not NOSEC_WITH_REASON.search(line):
-                    offenders.append(f"{py_file.relative_to(REPO_ROOT)}:{line_num}")
+    for py_file in _tracked_files():
+        relative = py_file.relative_to(REPO_ROOT)
+        if (
+            py_file.suffix != ".py"
+            or BANDIT_EXCLUDED_PARTS.intersection(relative.parts)
+            or not py_file.is_file()
+        ):
+            continue
+        lines = py_file.read_text(encoding="utf-8").split("\n")
+        for line_num, line in enumerate(lines, start=1):
+            if NOSEC.search(line) and not NOSEC_WITH_REASON.search(line):
+                offenders.append(f"{relative}:{line_num}")
     return offenders
 
 
@@ -107,23 +123,20 @@ def test_every_nosec_states_a_reason() -> None:
     assert _nosec_lines_without_a_reason() == []
 
 
-BIDI_CONTROL_RANGES = (range(0x202A, 0x202F), range(0x2066, 0x206A))
+# Every Unicode Bidi_Control character: ALM, LRM and RLM, and the embedding,
+# override and isolate controls.
+BIDI_CONTROL_RANGES = (
+    range(0x061C, 0x061D),
+    range(0x200E, 0x2010),
+    range(0x202A, 0x202F),
+    range(0x2066, 0x206A),
+)
 
 
 def _find_bidi_controls() -> list[str]:
     """Return `path:line U+XXXX` for each bidi control character in a tracked text file."""
-    repo_root = Path(__file__).resolve().parent.parent
-    tracked = subprocess.run(
-        ["git", "ls-files", "-z"],  # noqa: S607
-        cwd=repo_root,
-        check=True,
-        capture_output=True,
-    ).stdout.split(b"\0")
     found: list[str] = []
-    for name in tracked:
-        if not name:
-            continue
-        path = repo_root / name.decode()
+    for path in _tracked_files():
         if not path.is_file():
             continue
         data = path.read_bytes()
@@ -133,11 +146,11 @@ def _find_bidi_controls() -> list[str]:
             text = data.decode()
         except UnicodeDecodeError:
             continue
-        for line_number, line in enumerate(text.splitlines(), start=1):
+        for line_number, line in enumerate(text.split("\n"), start=1):
             for char in line:
                 if any(ord(char) in r for r in BIDI_CONTROL_RANGES):
                     found.append(
-                        f"{path.relative_to(repo_root)}:{line_number} U+{ord(char):04X}"
+                        f"{path.relative_to(REPO_ROOT)}:{line_number} U+{ord(char):04X}"
                     )
     return found
 

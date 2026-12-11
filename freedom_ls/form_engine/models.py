@@ -805,13 +805,13 @@ def delete_question_versions(questions: Iterable[FormQuestion]) -> None:
         # The table name is quoted from the model's own db_table, the trigger name is
         # a module constant and the ids are a bound parameter, so nothing
         # user-supplied reaches the SQL string.
-        cursor.execute(f"ALTER TABLE {table} DISABLE TRIGGER {TRIGGER_NAME}")  # nosec B608  # table and trigger names are module constants, not user input
+        cursor.execute(f"ALTER TABLE {table} DISABLE TRIGGER {TRIGGER_NAME}")  # nosec B608  # table and trigger names are module constants, not user input  # nosemgrep: python.sqlalchemy.security.sqlalchemy-execute-raw-query.sqlalchemy-execute-raw-query, python.lang.security.audit.formatted-sql-query.formatted-sql-query
         cursor.execute(
             f"DELETE FROM {table} WHERE question_id = ANY(%s::uuid[])",  # noqa: S608  # nosec B608  # the table name is a constant and the ids go through a bound parameter
             [ids],
         )
         cursor.execute("SET CONSTRAINTS ALL IMMEDIATE")
-        cursor.execute(f"ALTER TABLE {table} ENABLE TRIGGER {TRIGGER_NAME}")  # nosec B608  # table and trigger names are module constants, not user input
+        cursor.execute(f"ALTER TABLE {table} ENABLE TRIGGER {TRIGGER_NAME}")  # nosec B608  # table and trigger names are module constants, not user input  # nosemgrep: python.sqlalchemy.security.sqlalchemy-execute-raw-query.sqlalchemy-execute-raw-query, python.lang.security.audit.formatted-sql-query.formatted-sql-query
         cursor.execute("SET CONSTRAINTS ALL DEFERRED")
 
 

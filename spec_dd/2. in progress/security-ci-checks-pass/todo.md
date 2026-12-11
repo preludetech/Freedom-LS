@@ -24,6 +24,7 @@ Checklist for taking this spec from idea to merged PR. Commands tick their own i
 
 - [x] (cmd) Run `/sdd:document` to run the project's documentation hooks
 - [x] (cmd) Run `/sdd:make_pr_quickly` to open the pull request
+- [x] (cmd) Fix the /code-review 324 findings (Semgrep suppressions, nosec/bidi scanner gaps, refusal test, fetcher annotation)
 - [ ] (user) Decide whether force-delete-a-user needs /user-docs:document_flow (shares freedom_ls/form_engine/models.py)
 - [ ] (user) Decide whether draw-quiz-questions needs /user-docs:document_flow (shares freedom_ls/form_engine/models.py)
 - [ ] (user) Decide whether review-a-quiz-attempt needs /user-docs:document_flow (shares freedom_ls/form_engine/models.py)

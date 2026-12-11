@@ -114,7 +114,7 @@ def inline_script_json(value: object) -> SafeString:
     """
     # mark_safe is sound here: json.dumps quotes every string, and the three
     # characters that could leave the script context are escaped.
-    return mark_safe(json.dumps(value).translate(_SCRIPT_JSON_ESCAPES))  # noqa: S308  # nosec B308 B703  # the JSON is escaped for a <script> context by _SCRIPT_JSON_ESCAPES
+    return mark_safe(json.dumps(value).translate(_SCRIPT_JSON_ESCAPES))  # noqa: S308  # nosec B308 B703  # the JSON is escaped for a <script> context by _SCRIPT_JSON_ESCAPES  # nosemgrep: python.django.security.audit.avoid-mark-safe.avoid-mark-safe
 
 
 @register.filter(name="display_date")

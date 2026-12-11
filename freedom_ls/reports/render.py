@@ -29,9 +29,7 @@ from freedom_ls.reports.gather import CohortReportData
 from freedom_ls.site_aware_models.config import config as site_config
 
 if TYPE_CHECKING:
-    from collections.abc import Callable
-
-    from weasyprint.urls import URLFetcherResponse
+    from weasyprint.urls import URLFetcher, URLFetcherResponse
 
 
 class ReportRenderError(Exception):
@@ -262,7 +260,7 @@ def _validate_report_data_uri(payload: str) -> None:
 
 def _restrictive_url_fetcher(
     allowed_paths: set[Path],
-) -> Callable[[str], URLFetcherResponse]:
+) -> URLFetcher:
     """Build a URL fetcher confined to an exact set of local files.
 
     The report renders author-supplied question and option text, so
