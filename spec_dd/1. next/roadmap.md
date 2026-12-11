@@ -14,6 +14,7 @@ Priority: 🐞 Bug · 🔴 Urgent · 🟠 High · 🟡 Medium · 🟢 Low · ⚪
 - 🐞 Bug · `security-ci-checks-pass` (Tooling and operations)
 - 🐞 Bug · `better-error-messages` (Forms and applications)
 - 🟢 Low · `organisation-configuration-through-educator-interface` (Educator interface)
+- ⚪ Priority not set · `panel-framework-shell-adoption` (Panel framework)
 - ⚪ Priority not set · `mutation-testing` (Tooling and operations)
 
 ### Ready to start
@@ -74,7 +75,6 @@ Priority: 🐞 Bug · 🔴 Urgent · 🟠 High · 🟡 Medium · 🟢 Low · ⚪
 - ⚪ Priority not set · `revision-on-off` (Learner interface features)
 - ⚪ Priority not set · `demo-cohorts-seed-command` (Tooling and operations)
 - ⚪ Priority not set · `qa-delete-all-courses-command` (Tooling and operations)
-- ⚪ Priority not set · `panel-framework-shell-adoption` (Panel framework)
 - ⚪ Priority not set · `educator-interface-helptext-and-plugin-hygene-1-help-widget` (Contextual help)
 - ⚪ Priority not set · `educator-interface-helptext-and-plugin-hygene-2-domain-knowledge-plugin` (Contextual help)
 - ⚪ Priority not set · `social-icon-component` (Tooling and operations)
@@ -139,11 +139,14 @@ Priority: 🐞 Bug
 
 Gaps in the panel framework's dialogs and responses.
 
+### In progress
+
+- `panel-framework-shell-adoption` — **in progress** — FLS's educator, account and learner course layouts extend the package's page shell instead of keeping their own copy, once the package shell has class hooks and header and footer slots.
+
 ### Ready to start
 
 - `panel-framework-close-and-toast-response` — **ready** — Panel actions get a built-in response that closes the dialog and shows a toast without swapping content.
 - `panel-framework-dialogs-without-javascript` — **ready** — Single-record dialog triggers work with JavaScript off, opening the dialog server-side over its page.
-- `panel-framework-shell-adoption` — **ready** — FLS's educator, account and learner course layouts extend the package's page shell instead of keeping their own copy, once the package shell has class hooks and header and footer slots.
 
 ![Panel framework](roadmap_diagrams/panel-framework.svg)
 
