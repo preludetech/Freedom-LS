@@ -199,3 +199,27 @@ def test_a_cohort_named_with_markup_renders_escaped_in_the_per_context_list() ->
     assert "<script>alert(1)</script>" not in html
     assert "&lt;script&gt;alert(1)&lt;/script&gt;: Open" in html
     assert "Cohort B: Closed, from the platform default" in html
+
+
+def test_a_setting_row_fieldset_has_no_border_or_padding_so_it_is_not_a_box_in_the_card() -> (
+    None
+):
+    """The row fieldset used to keep the browser's default border and padding, so each row looked like a card inside the panel."""
+
+    class _Form(forms.Form):
+        learner_to_educator = forms.ChoiceField(
+            label="Flag",
+            widget=forms.RadioSelect,
+            choices=[("inherit", "Use default"), ("open", "Open")],
+        )
+
+    html = render_to_string(
+        "messaging_policy/partials/messaging_setting_row.html",
+        {"field": _Form()["learner_to_educator"], "note": ""},
+    )
+
+    fieldset_tag = html[
+        html.index("<fieldset") : html.index(">", html.index("<fieldset"))
+    ]
+    assert "border-0" in fieldset_tag.split('class="')[1].split('"')[0].split()
+    assert "p-0" in fieldset_tag.split('class="')[1].split('"')[0].split()
