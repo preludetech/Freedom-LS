@@ -441,5 +441,5 @@ disable_error_code = ["import-untyped"]
 django_settings_module = "config.settings_dev"
 
 [tool.bandit]
-exclude_dirs = ["tests", "*/tests/*", "*/migrations/*"]
+exclude_dirs = ["tests", "*/tests/*", "*/migrations/*", "./.venv", "./node_modules"]
 skips = []

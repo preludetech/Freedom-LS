@@ -3,35 +3,19 @@
 from __future__ import annotations
 
 from pathlib import Path
-from typing import NotRequired, TypedDict, cast
 
 import pytest
-import yaml
+
+from tests.workflow_yaml import Job, load_jobs
 
 pytestmark = pytest.mark.dev_tooling
-
-
-Step = TypedDict(
-    "Step",
-    {
-        "name": NotRequired[str],
-        "uses": NotRequired[str],
-        "run": NotRequired[str],
-        "env": NotRequired[dict[str, str]],
-        "with": NotRequired[dict[str, str]],
-    },
-)
-
-
-class Job(TypedDict):
-    steps: list[Step]
 
 
 WORKFLOW = Path(__file__).resolve().parents[1] / ".github/workflows/tests.yml"
 
 
 def _uv_sync_steps() -> list[tuple[str, str]]:
-    jobs = yaml.safe_load(WORKFLOW.read_text())["jobs"]
+    jobs = load_jobs(WORKFLOW)
     return [
         (f"{job_name}-step{index}", step["run"])
         for job_name, job in jobs.items()
@@ -57,7 +41,7 @@ def test_uv_sync_step_uses_locked(command: str) -> None:
 
 
 def _workflow_jobs() -> dict[str, Job]:
-    return cast("dict[str, Job]", yaml.safe_load(WORKFLOW.read_text())["jobs"])
+    return load_jobs(WORKFLOW)
 
 
 def _run_commands() -> list[str]:

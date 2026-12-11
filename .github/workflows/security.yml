@@ -19,9 +19,9 @@ jobs:
       - name: Install uv
         uses: astral-sh/setup-uv@v7
       - name: Install dependencies
-        run: uv sync --dev
+        run: uv sync --locked
       - name: Run Bandit
-        run: uv run bandit -r . -x ./tests,./.venv -f sarif -o bandit.sarif --severity-level medium
+        run: uv run bandit -c pyproject.toml -r . -f sarif -o bandit.sarif --severity-level medium
       - name: Upload SARIF
         if: always()
         uses: github/codeql-action/upload-sarif@v4
