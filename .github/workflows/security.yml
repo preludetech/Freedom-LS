@@ -36,10 +36,9 @@ jobs:
       - name: Install uv
         uses: astral-sh/setup-uv@v7
       - name: Install dependencies
-        run: uv sync
+        run: uv sync --locked
       - name: Run pip-audit
-        # CVE-2026-3219: pip 26.0.1 — no fix released yet. pip is a venv tool, not an app runtime dep.
-        run: uv run pip-audit --ignore-vuln CVE-2026-3219
+        run: uv run pip-audit
 
   semgrep:
     name: Semgrep SAST

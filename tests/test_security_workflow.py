@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from pathlib import Path
 
 import pytest
@@ -12,7 +13,7 @@ pytestmark = pytest.mark.dev_tooling
 
 WORKFLOW = Path(__file__).resolve().parents[1] / ".github/workflows/security.yml"
 
-LOCKED_SYNC_JOBS = ["bandit", "django-check-deploy"]
+LOCKED_SYNC_JOBS = ["bandit", "django-check-deploy", "pip-audit"]
 
 DEPLOY_JOB = "django-check-deploy"
 
@@ -51,6 +52,30 @@ def test_bandit_reads_the_project_config_and_passes_no_exclude_flag() -> None:
         True,
         False,
     )
+
+
+def test_pip_audit_run_step_is_not_strict() -> None:
+    audit_command = next(c for c in _run_commands("pip-audit") if "pip-audit" in c)
+
+    assert "--strict" not in audit_command
+
+
+def test_every_ignored_vulnerability_has_a_comment_naming_its_id() -> None:
+    audit_command = next(c for c in _run_commands("pip-audit") if "pip-audit" in c)
+    ignored_ids = re.findall(r"--ignore-vuln\s+(\S+)", audit_command)
+    comment_lines = [
+        line
+        for line in WORKFLOW.read_text().splitlines()
+        if line.strip().startswith("#")
+    ]
+
+    uncommented = [
+        vuln_id
+        for vuln_id in ignored_ids
+        if not any(vuln_id in line for line in comment_lines)
+    ]
+
+    assert uncommented == []
 
 
 def test_deploy_check_names_a_distinct_bucket_for_each_storage_purpose() -> None:
