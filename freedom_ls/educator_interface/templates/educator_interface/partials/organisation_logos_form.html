@@ -29,7 +29,7 @@ to it. The form posts as multipart, and with JavaScript off posts plainly.
         {% for logo in logos %}
             {% with field=logo.field stored=logo.stored %}
                 <section class="flex flex-col gap-2" data-logo-field="{{ field.name }}" aria-labelledby="{{ field.auto_id }}_heading">
-                    <h3 id="{{ field.auto_id }}_heading" class="font-semibold">{{ field.label }}</h3>
+                    <h3 id="{{ field.auto_id }}_heading" class="text-sm font-semibold uppercase tracking-wide text-muted">{{ field.label }}</h3>
                     {% if field.help_text %}<p id="{{ field.auto_id }}_helptext" class="text-sm text-muted">{{ field.help_text }}</p>{% endif %}
                     {% include "educator_interface/partials/organisation_logo_preview.html" with field_name=field.name label=field.label stored=stored only %}
                     <div x-data="fileDropZone" x-on:change="readInput">

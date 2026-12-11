@@ -70,6 +70,22 @@ def test_a_filled_logo_shows_its_preview_and_its_remove_checkbox_only(
 
 
 @pytest.mark.django_db
+def test_each_logo_heading_is_a_small_eyebrow_heading_below_the_panel_title(
+    staff_client: Client,
+) -> None:
+    """The logo field headings used to be bare semibold h3s that rendered larger
+    than the panel title. They are eyebrow headings: small, uppercase, muted."""
+    organisation = OrganisationFactory()
+
+    form = _logos_form(staff_client, organisation)
+
+    for field_name in LOGO_FIELD_NAMES:
+        (heading,) = _section(form, field_name).cssselect("h3")
+        classes = set(heading.get("class", "").split())
+        assert {"text-sm", "uppercase", "tracking-wide", "text-muted"} <= classes
+
+
+@pytest.mark.django_db
 def test_each_logo_names_its_file_rules_in_its_help_text(
     staff_client: Client,
 ) -> None:
