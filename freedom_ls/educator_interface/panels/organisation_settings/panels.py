@@ -29,7 +29,6 @@ class OrganisationAboutPanel(FormPanel):
     title = "About"
     template_name = "educator_interface/panels/organisation_about.html"
     capability = CHANGE_ORGANISATION_SETTINGS
-    refresh_events = (ORGANISATION_CHANGED,)
 
     def get_actions(self) -> list[PanelAction]:
         return [EditOrganisationAboutAction(cast(Organisation, self.instance))]

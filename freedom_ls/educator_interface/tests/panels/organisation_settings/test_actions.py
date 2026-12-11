@@ -16,11 +16,13 @@ from django.http import HttpResponse
 from django.test import Client
 
 from freedom_ls.audit_log.models import AuditLogEntry
+from freedom_ls.educator_interface.events import ORGANISATION_CHANGED
 from freedom_ls.educator_interface.tests.helpers import (
     _audit_log_document,
     _audit_log_rows,
     _interface_url,
     _post,
+    png_bytes,
 )
 from freedom_ls.organisations.factories import OrganisationFactory
 from freedom_ls.organisations.forms import INVALID_IMAGE_MESSAGE
@@ -56,6 +58,17 @@ def test_saving_the_bio_stores_it_and_answers_200_with_a_toast(
     assert response.status_code == 200
     assert "About saved" in response.content.decode()
     assert organisation.bio == "New bio"
+
+
+@pytest.mark.django_db
+def test_saving_the_bio_fires_no_organisation_changed_event(
+    staff_client: Client,
+) -> None:
+    organisation = OrganisationFactory(bio="Old bio")
+
+    response = _post(staff_client, _edit_url(organisation), {"bio": "New bio"})
+
+    assert ORGANISATION_CHANGED not in response.headers.get("HX-Trigger", "")
 
 
 @pytest.mark.django_db
@@ -143,12 +156,6 @@ def test_a_posted_name_is_ignored(staff_client: Client) -> None:
     assert organisation.bio == "New bio"
 
 
-def _png(width: int = 64, height: int = 32) -> bytes:
-    buffer = io.BytesIO()
-    Image.new("RGB", (width, height)).save(buffer, format="PNG")
-    return buffer.getvalue()
-
-
 def _jpeg() -> bytes:
     buffer = io.BytesIO()
     Image.new("RGB", (64, 32)).save(buffer, format="JPEG")
@@ -162,7 +169,7 @@ def _logos_url(organisation: Organisation) -> str:
 
 
 def _png_upload(name: str = "mark.png") -> SimpleUploadedFile:
-    return SimpleUploadedFile(name, _png(), content_type="image/png")
+    return SimpleUploadedFile(name, png_bytes(), content_type="image/png")
 
 
 def _post_files(
@@ -188,7 +195,7 @@ def _field_errors(response: HttpResponse, field_name: str) -> list[str]:
 def _logo_with_stored_file(
     organisation: Organisation, field_name: str, filename: str = "old.png"
 ) -> str:
-    getattr(organisation, field_name).save(filename, ContentFile(_png()))
+    getattr(organisation, field_name).save(filename, ContentFile(png_bytes()))
     return str(getattr(_stored_organisation(organisation), field_name).name)
 
 
@@ -206,6 +213,7 @@ def test_choosing_a_file_stores_it_in_that_logo_field_only(
     stored = _stored_organisation(organisation)
     assert response.status_code == 200
     assert "Logos saved" in response.content.decode()
+    assert ORGANISATION_CHANGED in response["HX-Trigger"]
     assert bool(getattr(stored, field_name))
     assert [name for name in LOGO_FIELD_NAMES if getattr(stored, name)] == [field_name]
 
