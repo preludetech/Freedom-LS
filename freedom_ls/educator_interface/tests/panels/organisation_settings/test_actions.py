@@ -1,10 +1,18 @@
-"""Saving the organisation's bio from the About panel."""
+"""Saving the organisation's bio and logos from the organisation settings panels."""
 
 from __future__ import annotations
 
+import io
+from typing import TYPE_CHECKING, cast
+
 import lxml.html
 import pytest
+from panel_framework.actions import CHOOSE_AGAIN_MESSAGE
+from PIL import Image
 
+from django.core.files.base import ContentFile
+from django.core.files.uploadedfile import SimpleUploadedFile
+from django.http import HttpResponse
 from django.test import Client
 
 from freedom_ls.audit_log.models import AuditLogEntry
@@ -15,7 +23,11 @@ from freedom_ls.educator_interface.tests.helpers import (
     _post,
 )
 from freedom_ls.organisations.factories import OrganisationFactory
-from freedom_ls.organisations.models import Organisation
+from freedom_ls.organisations.forms import INVALID_IMAGE_MESSAGE
+from freedom_ls.organisations.models import LOGO_FIELD_NAMES, Organisation
+
+if TYPE_CHECKING:
+    from django.test.client import _MonkeyPatchedWSGIResponse
 
 
 def _edit_url(organisation: Organisation) -> str:
@@ -129,3 +141,165 @@ def test_a_posted_name_is_ignored(staff_client: Client) -> None:
     organisation.refresh_from_db()
     assert organisation.name == "Original name"
     assert organisation.bio == "New bio"
+
+
+def _png(width: int = 64, height: int = 32) -> bytes:
+    buffer = io.BytesIO()
+    Image.new("RGB", (width, height)).save(buffer, format="PNG")
+    return buffer.getvalue()
+
+
+def _jpeg() -> bytes:
+    buffer = io.BytesIO()
+    Image.new("RGB", (64, 32)).save(buffer, format="JPEG")
+    return buffer.getvalue()
+
+
+def _logos_url(organisation: Organisation) -> str:
+    return _interface_url(
+        organisation.slug, "organisation-settings/__actions/edit_logos"
+    )
+
+
+def _png_upload(name: str = "mark.png") -> SimpleUploadedFile:
+    return SimpleUploadedFile(name, _png(), content_type="image/png")
+
+
+def _post_files(
+    client: Client, url: str, data: dict[str, object]
+) -> _MonkeyPatchedWSGIResponse:
+    return client.post(url, data, HTTP_HX_REQUEST="true")
+
+
+def _stored_organisation(organisation: Organisation) -> Organisation:
+    return cast(Organisation, Organisation.objects.get(pk=organisation.pk))
+
+
+def _field_errors(response: HttpResponse, field_name: str) -> list[str]:
+    document = lxml.html.fromstring(f"<div>{response.content.decode()}</div>")
+    return [
+        element.text_content()
+        for element in document.cssselect(
+            f"form#organisation-logos-form [role=alert]#id_{field_name}_error"
+        )
+    ]
+
+
+def _logo_with_stored_file(
+    organisation: Organisation, field_name: str, filename: str = "old.png"
+) -> str:
+    getattr(organisation, field_name).save(filename, ContentFile(_png()))
+    return str(getattr(_stored_organisation(organisation), field_name).name)
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("field_name", LOGO_FIELD_NAMES)
+def test_choosing_a_file_stores_it_in_that_logo_field_only(
+    staff_client: Client, field_name: str
+) -> None:
+    organisation = OrganisationFactory()
+
+    response = _post_files(
+        staff_client, _logos_url(organisation), {field_name: _png_upload()}
+    )
+
+    stored = _stored_organisation(organisation)
+    assert response.status_code == 200
+    assert "Logos saved" in response.content.decode()
+    assert bool(getattr(stored, field_name))
+    assert [name for name in LOGO_FIELD_NAMES if getattr(stored, name)] == [field_name]
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("field_name", LOGO_FIELD_NAMES)
+def test_replacing_a_logo_with_another_extension_deletes_the_old_object(
+    staff_client: Client, field_name: str
+) -> None:
+    organisation = OrganisationFactory()
+    old_name = _logo_with_stored_file(organisation, field_name)
+    storage = getattr(organisation, field_name).storage
+
+    _post_files(
+        staff_client,
+        _logos_url(organisation),
+        {field_name: SimpleUploadedFile("new.jpg", _jpeg(), "image/jpeg")},
+    )
+
+    new_name = getattr(_stored_organisation(organisation), field_name).name
+    assert new_name.endswith(".jpg")
+    assert storage.exists(new_name)
+    assert not storage.exists(old_name)
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("field_name", LOGO_FIELD_NAMES)
+def test_ticking_remove_clears_the_logo_and_deletes_its_object(
+    staff_client: Client, field_name: str
+) -> None:
+    organisation = OrganisationFactory()
+    old_name = _logo_with_stored_file(organisation, field_name)
+    storage = getattr(organisation, field_name).storage
+
+    response = _post_files(
+        staff_client, _logos_url(organisation), {f"{field_name}-clear": "on"}
+    )
+
+    assert response.status_code == 200
+    assert not getattr(_stored_organisation(organisation), field_name)
+    assert not storage.exists(old_name)
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("field_name", LOGO_FIELD_NAMES)
+def test_a_text_file_answers_422_beside_its_field_and_asks_for_the_others_again(
+    staff_client: Client, field_name: str
+) -> None:
+    organisation = OrganisationFactory()
+    others = [name for name in LOGO_FIELD_NAMES if name != field_name]
+    data: dict[str, object] = {
+        field_name: SimpleUploadedFile("notes.txt", b"hello", "text/plain"),
+        **{name: _png_upload() for name in others},
+    }
+
+    response = _post_files(staff_client, _logos_url(organisation), data)
+
+    stored = _stored_organisation(organisation)
+    assert response.status_code == 422
+    assert _field_errors(response, field_name) == [INVALID_IMAGE_MESSAGE]
+    for name in others:
+        assert _field_errors(response, name) == [CHOOSE_AGAIN_MESSAGE]
+    assert not any(getattr(stored, name) for name in LOGO_FIELD_NAMES)
+    assert _entries(organisation) == []
+
+
+@pytest.mark.django_db
+def test_a_save_writes_one_entry_naming_each_set_and_cleared_logo_and_no_file_bytes(
+    staff_client: Client,
+) -> None:
+    organisation = OrganisationFactory()
+    _logo_with_stored_file(organisation, "profile_logo")
+
+    _post_files(
+        staff_client,
+        _logos_url(organisation),
+        {"logo": _png_upload(), "profile_logo-clear": "on"},
+    )
+
+    (entry,) = _entries(organisation)
+    assert entry.details == {
+        "fields": [
+            {"field": "logo", "label": "Logo for light backgrounds", "change": "set"},
+            {"field": "profile_logo", "label": "Profile logo", "change": "cleared"},
+        ]
+    }
+    assert "mark.png" not in str(entry.details)
+
+
+@pytest.mark.django_db
+def test_a_save_that_changes_no_logo_writes_no_entry(staff_client: Client) -> None:
+    organisation = OrganisationFactory()
+
+    response = _post_files(staff_client, _logos_url(organisation), {})
+
+    assert response.status_code == 200
+    assert _entries(organisation) == []

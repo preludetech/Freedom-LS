@@ -1,0 +1,10 @@
+{% extends "panel_framework/panels/form_panel.html" %}
+{% comment %}
+The organisation's logos as a FormPanel. The form is its own partial because
+a refused save answers with it alone; this template only places it in the
+panel body.
+{% endcomment %}
+
+{% block panel_form %}
+    {% include "educator_interface/partials/organisation_logos_form.html" with form=inline_form.form action_url=inline_form.action_url form_id=form_id logos=inline_form.logos only %}
+{% endblock panel_form %}

@@ -1,7 +1,9 @@
 from collections.abc import Mapping, Sequence
 from typing import cast
 
+from panel_framework.actions import CHOOSE_AGAIN_MESSAGE
 from panel_framework.forms import ReasonForm
+from panel_framework.widgets import PanelClearableFileInput
 
 from django import forms
 from django.core.files.uploadedfile import UploadedFile
@@ -22,7 +24,13 @@ from freedom_ls.learner_management.queries import (
     registerable_courses_for,
     registerable_courses_for_learner,
 )
-from freedom_ls.organisations.models import Organisation
+from freedom_ls.organisations.forms import INVALID_IMAGE_MESSAGE
+from freedom_ls.organisations.models import LOGO_FIELD_NAMES, Organisation
+from freedom_ls.organisations.validators import (
+    MAX_BYTES,
+    MIN_HEIGHT,
+    MIN_WIDTH,
+)
 from freedom_ls.site_aware_models.forms import ConstraintValidationFormMixin
 
 
@@ -66,6 +74,54 @@ class OrganisationAboutForm(forms.ModelForm):
         widgets = {
             "bio": LineBreakNormalisingTextarea(attrs={"rows": 4, "maxlength": 500})
         }
+
+
+LOGO_LABELS = {
+    "logo": "Logo for light backgrounds",
+    "logo_on_dark": "Logo for dark backgrounds",
+    "profile_logo": "Profile logo",
+}
+
+LOGO_FILE_RULES = (
+    f"PNG, JPEG or WebP, up to {MAX_BYTES // (1024 * 1024)} MiB, "
+    f"at least {MIN_WIDTH} by {MIN_HEIGHT} pixels."
+)
+
+
+class OrganisationLogosForm(forms.ModelForm):
+    """The organisation's three logos. The inputs are the drop zones' native
+    file inputs; ticking a field's Remove checkbox clears it."""
+
+    use_required_attribute = False
+
+    class Meta:
+        model = Organisation
+        fields = list(LOGO_FIELD_NAMES)
+        widgets = dict.fromkeys(LOGO_FIELD_NAMES, PanelClearableFileInput)
+        labels = LOGO_LABELS
+
+    def __init__(
+        self,
+        data: Mapping[str, str] | None = None,
+        files: MultiValueDict[str, UploadedFile] | None = None,
+        *,
+        instance: Organisation | None = None,
+    ) -> None:
+        super().__init__(data, files, instance=instance)
+        for name in LOGO_FIELD_NAMES:
+            field = self.fields[name]
+            # ImageField rejects a non-image before the model validators run,
+            # so this is the only place the allowed formats can be named for
+            # that case.
+            field.error_messages["invalid_image"] = INVALID_IMAGE_MESSAGE
+            field.help_text = f"{field.help_text} {LOGO_FILE_RULES}"
+
+    def ask_to_choose_again(self) -> None:
+        """A re-render cannot keep a chosen file, so every chosen file that
+        was not itself refused asks to be chosen again."""
+        for name in LOGO_FIELD_NAMES:
+            if name in self.files and name not in self.errors:
+                self.add_error(name, CHOOSE_AGAIN_MESSAGE)
 
 
 class CourseChoiceField(forms.ModelChoiceField):

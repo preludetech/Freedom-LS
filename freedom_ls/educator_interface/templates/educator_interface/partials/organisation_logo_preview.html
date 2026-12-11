@@ -1,0 +1,19 @@
+{% comment %}
+The stored logo on the surface it is made for, or "No logo uploaded". Context:
+field_name, label, stored. The light logo sits on the page surface, the dark
+logo on the primary colour the surfaces that use it paint, and the profile
+logo in the circle it is drawn in.
+{% endcomment %}
+{% if stored %}
+    {% if field_name == "profile_logo" %}
+        <span class="inline-flex size-16 items-center justify-center overflow-hidden rounded-full bg-surface ring-1 ring-border">
+            <img src="{{ stored.url }}" alt="Current {{ label|lower }}" class="size-full object-contain p-[8%]">
+        </span>
+    {% else %}
+        <span class="inline-flex h-20 w-fit max-w-full items-center justify-center rounded-lg p-3 ring-1 ring-border {% if field_name == "logo_on_dark" %}bg-primary{% else %}bg-surface{% endif %}">
+            <img src="{{ stored.url }}" alt="Current {{ label|lower }}" class="max-h-full max-w-full object-contain">
+        </span>
+    {% endif %}
+{% else %}
+    <p class="text-sm text-muted">No logo uploaded</p>
+{% endif %}
