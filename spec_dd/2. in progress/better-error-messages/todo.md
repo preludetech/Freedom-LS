@@ -24,7 +24,7 @@ Checklist for taking this spec from idea to merged PR. Commands tick their own i
 - [x] (cmd) Check the real wrong-password error in the profile flow test, before the CSRF step clears the cookie (code review)
 - [x] (cmd) Retry a refused HTMX request once with a fresh token when it is safe: same user, not an origin failure, not already a retry (user request after QA)
 - [x] (cmd) Run `/sdd:do_qa` again for the retry
-- [ ] (user) Decide what Test 6.2 in `3. frontend_qa.md` should check: `/educator/` returns a 404 to a signed-in learner and no learner-reachable page raises a 403, so the step has been skipped in three QA runs. Point it at a page that does refuse with a 403, or drop the step
+- [x] (user) Decide what Test 6.2 in `3. frontend_qa.md` should check: `/educator/` returns a 404 to a signed-in learner and no learner-reachable page raises a 403, so the step has been skipped in three QA runs. Point it at a page that does refuse with a 403, or drop the step
 
 ## 4. Documentation and pull request
 
