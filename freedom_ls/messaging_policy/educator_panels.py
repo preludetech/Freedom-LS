@@ -55,6 +55,7 @@ from freedom_ls.messaging_policy.editing import save_messaging_settings
 from freedom_ls.messaging_policy.forms import (
     CHOICE_LABELS,
     MessagingSettingsForm,
+    OrganisationMessagingSettingsForm,
 )
 from freedom_ls.messaging_policy.inherited import (
     MessagingConfigOwner,
@@ -73,6 +74,7 @@ __all__ = [
     "SaveCohortMessagingSettingsAction",
     "SaveLearnerMessagingSettingsAction",
     "SaveMessagingSettingsAction",
+    "SaveOrganisationMessagingSettingsAction",
     "messaging_settings_apply",
 ]
 
@@ -136,7 +138,7 @@ class SaveMessagingSettingsAction(FormPanelAction):
             "rows": setting_rows(form, self.flags),
         }
 
-    def form_valid(self, ctx: PanelContext, form: forms.BaseForm) -> HttpResponse:
+    def save(self, ctx: PanelContext, form: forms.BaseForm) -> None:
         save_messaging_settings(
             self.get_owner(ctx),
             {
@@ -145,6 +147,9 @@ class SaveMessagingSettingsAction(FormPanelAction):
             },
             cast(User, ctx.request.user),
         )
+
+    def form_valid(self, ctx: PanelContext, form: forms.BaseForm) -> HttpResponse:
+        self.save(ctx, form)
         messages.success(ctx.request, self.success_message)
         html = render_to_string(
             self.get_fragment_template_name(),
@@ -195,7 +200,35 @@ class OrganisationMessagingSettingsPanel(MessagingSettingsPanel):
     capability = CHANGE_ORGANISATION_SETTINGS
 
     def get_actions(self) -> list[PanelAction]:
-        return [SaveMessagingSettingsAction()]
+        return [SaveOrganisationMessagingSettingsAction()]
+
+
+class SaveOrganisationMessagingSettingsAction(SaveMessagingSettingsAction):
+    """The organisation's flags and the roles its learners may message."""
+
+    form_class = OrganisationMessagingSettingsForm
+
+    def get_fragment_context(
+        self, ctx: PanelContext, form: forms.BaseForm
+    ) -> dict[str, object]:
+        organisation_form = cast(OrganisationMessagingSettingsForm, form)
+        return {
+            **super().get_fragment_context(ctx, form),
+            "roles_row": {
+                "mode": form["offered_educator_roles_mode"],
+                "roles": form["offered_educator_roles"],
+                "default": organisation_form.roles_default,
+            },
+        }
+
+    def save(self, ctx: PanelContext, form: forms.BaseForm) -> None:
+        organisation_form = cast(OrganisationMessagingSettingsForm, form)
+        save_messaging_settings(
+            self.get_owner(ctx),
+            {flag: str(form.cleaned_data[flag]) for flag in self.flags},
+            cast(User, ctx.request.user),
+            offered_roles=organisation_form.offered_roles,
+        )
 
 
 class SaveCohortMessagingSettingsAction(

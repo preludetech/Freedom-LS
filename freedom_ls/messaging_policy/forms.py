@@ -13,7 +13,13 @@ from django.utils.datastructures import MultiValueDict
 
 from freedom_ls.learner_management.capabilities import roles_granting
 from freedom_ls.learner_management.queries import VIEW_LEARNER
-from freedom_ls.messaging_policy.editing import stored_flags
+from freedom_ls.messaging_policy.editing import (
+    KEEP_ROLES,
+    KeepRoles,
+    role_names,
+    stored_flags,
+    stored_offered_roles,
+)
 from freedom_ls.messaging_policy.inherited import (
     InheritedValue,
     MessagingConfigOwner,
@@ -22,9 +28,13 @@ from freedom_ls.messaging_policy.inherited import (
 from freedom_ls.messaging_policy.models import (
     FLAG_LABELS,
     FLAG_NAMES,
+    OFFERED_ROLES_LABEL,
     MessagingFlag,
     SiteMessagingConfig,
+    organisation_controllable_roles,
 )
+from freedom_ls.messaging_policy.policy import offered_roles_for
+from freedom_ls.organisations.models import Organisation
 from freedom_ls.role_based_permissions.loader import get_role_config
 from freedom_ls.site_aware_models.forms import ConstraintValidationFormMixin
 
@@ -161,3 +171,80 @@ class MessagingSettingsForm(forms.Form):
                 ],
                 initial=stored[flag],
             )
+
+
+ROLES_MODE_DEFAULT = "default"
+ROLES_MODE_CHOOSE = "choose"
+
+
+def default_offered_roles(organisation: Organisation) -> str:
+    """What "Use default" offers an organisation's learners, among the roles
+    the organisation could choose, as "Cohort admin (site)"."""
+    site_config = SiteMessagingConfig.objects.filter(
+        site_id=organisation.site_id
+    ).first()
+    site = organisation.site
+    offered = offered_roles_for(site, site_config) & organisation_controllable_roles(
+        site
+    )
+    source = (
+        "site"
+        if site_config is not None and site_config.offered_educator_roles is not None
+        else "settings"
+    )
+    return f"{role_names(site.name, sorted(offered))} ({SOURCE_PHRASES[source]})"
+
+
+class OrganisationMessagingSettingsForm(MessagingSettingsForm):
+    """The organisation's flags, and which of the roles it controls its
+    learners may message: the default, or the roles it ticks."""
+
+    def __init__(
+        self,
+        owner: MessagingConfigOwner,
+        flags: tuple[str, ...],
+        data: QueryDict | None = None,
+        files: MultiValueDict[str, UploadedFile] | None = None,
+    ) -> None:
+        super().__init__(owner, flags, data, files)
+        organisation = cast(Organisation, owner)
+        site = organisation.site
+        role_config = get_role_config(site.name)
+        stored = stored_offered_roles(organisation)
+        self.roles_default = default_offered_roles(organisation)
+        self.fields["offered_educator_roles_mode"] = forms.ChoiceField(
+            label=OFFERED_ROLES_LABEL,
+            widget=forms.RadioSelect,
+            choices=[
+                (ROLES_MODE_DEFAULT, "Use default"),
+                (ROLES_MODE_CHOOSE, "Choose roles"),
+            ],
+            initial=ROLES_MODE_DEFAULT if stored is None else ROLES_MODE_CHOOSE,
+            # A post without the row (a save of the flags alone) keeps the
+            # stored roles.
+            required=False,
+        )
+        self.fields["offered_educator_roles"] = forms.MultipleChoiceField(
+            label="Roles",
+            widget=forms.CheckboxSelectMultiple,
+            required=False,
+            choices=[
+                (key, role_config[key].display_name)
+                for key in sorted(
+                    organisation_controllable_roles(site),
+                    key=lambda key: role_config[key].display_name,
+                )
+            ],
+            initial=stored or [],
+        )
+
+    @property
+    def offered_roles(self) -> list[str] | None | KeepRoles:
+        """The roles to store: None for the default, KEEP_ROLES when the post
+        left the row out."""
+        mode = self.cleaned_data.get("offered_educator_roles_mode")
+        if mode == ROLES_MODE_DEFAULT:
+            return None
+        if mode == ROLES_MODE_CHOOSE:
+            return list(self.cleaned_data["offered_educator_roles"])
+        return KEEP_ROLES

@@ -1,0 +1,28 @@
+{% comment %}
+Which of the roles the organisation controls its learners may message: the
+default, or the roles ticked. Context: roles_row (mode, the bound radio field;
+roles, the bound checkbox field; default, what "Use default" offers as text).
+The checkboxes hide while "Use default" is chosen, in CSS, so the row works
+the same without JavaScript.
+{% endcomment %}
+<div class="group flex flex-col gap-1" role="group" aria-labelledby="offered-roles-label" data-offered-roles>
+    <p id="offered-roles-label" class="font-semibold">{{ roles_row.mode.label }}</p>
+    {% include "messaging_policy/partials/default_line.html" with default=roles_row.default default_lines=None only %}
+    <fieldset class="mt-1 min-w-0 border-0 p-0">
+        <legend class="text-sm">Current setting<span class="sr-only"> for {{ roles_row.mode.label }}</span></legend>
+        <div class="mt-1 flex flex-wrap gap-x-4 gap-y-1">
+            {% for radio in roles_row.mode %}
+                <label for="{{ radio.id_for_label }}" class="flex items-center gap-2 text-sm">{{ radio.tag }} {{ radio.choice_label }}</label>
+            {% endfor %}
+        </div>
+    </fieldset>
+    <fieldset class="mt-1 min-w-0 border-0 p-0 group-has-[input[value=default]:checked]:hidden" data-role-choices>
+        <legend class="sr-only">{{ roles_row.roles.label }}</legend>
+        <div class="flex flex-col gap-1">
+            {% for checkbox in roles_row.roles %}
+                <label for="{{ checkbox.id_for_label }}" class="flex items-center gap-2 text-sm">{{ checkbox.tag }} {{ checkbox.choice_label }}</label>
+            {% endfor %}
+        </div>
+    </fieldset>
+    {% include "panel_framework/partials/field_error.html" with field=roles_row.roles extra_class="text-sm" only %}
+</div>

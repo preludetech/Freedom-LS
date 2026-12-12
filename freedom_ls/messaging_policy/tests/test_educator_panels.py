@@ -99,7 +99,7 @@ def test_the_panel_renders_for_an_organisation_admin(
     (form,) = document.cssselect("form#organisation-messaging-form")
     assert len(form.cssselect("[data-messaging-flag]")) == len(FLAG_NAMES)
     assert len(form.cssselect("select")) == len(FLAG_NAMES)
-    assert form.cssselect("input[type=radio]") == []
+    assert form.cssselect("[data-messaging-flag] input[type=radio]") == []
     assert "Default: Closed (platform default)" in form.text_content()
 
 
@@ -232,6 +232,108 @@ def test_the_entry_shows_on_the_organisation_audit_log(staff_client: Client) -> 
 
     assert any("Messaging settings changed" in " ".join(row) for row in rows)
     assert AuditLogEntry.unscoped.filter(action="messaging_config.changed").count() == 1
+
+
+@pytest.mark.django_db
+def test_the_organisation_panel_offers_the_roles_it_controls_and_names_the_default(
+    staff_client: Client,
+) -> None:
+    organisation = OrganisationFactory()
+
+    document = lxml.html.fromstring(
+        staff_client.get(_url(organisation, PANEL)).content.decode()
+    )
+
+    (row,) = document.cssselect("[data-offered-roles]")
+    assert "Educators learners can message" in row.text_content()
+    assert "Default: Cohort admin (platform default)" in row.text_content()
+    modes = row.cssselect("input[name=offered_educator_roles_mode]")
+    assert [(m.get("value"), m.get("checked") is not None) for m in modes] == [
+        ("default", True),
+        ("choose", False),
+    ]
+    assert {c.get("value") for c in row.cssselect("input[type=checkbox]")} == {
+        "organisation_admin",
+        "cohort_admin",
+        "cohort_viewer",
+        "mark_moderator",
+    }
+
+
+@pytest.mark.django_db
+def test_choosing_roles_stores_them_and_records_the_change(
+    staff_client: Client,
+) -> None:
+    organisation = OrganisationFactory()
+
+    response = _post(
+        staff_client,
+        _url(organisation, ACTION),
+        {
+            **_all("inherit"),
+            "offered_educator_roles_mode": "choose",
+            "offered_educator_roles": ["cohort_viewer"],
+        },
+    )
+
+    row = OrganisationMessagingConfig.objects.get(organisation=organisation)
+    assert response.status_code == 200
+    assert row.offered_educator_roles == ["cohort_viewer"]
+    (entry,) = AuditLogEntry.unscoped.filter(action="messaging_config.changed")
+    assert entry.details["flags"] == [
+        {
+            "flag": "offered_educator_roles",
+            "label": "Educators learners can message",
+            "old": "inherit",
+            "new": "Cohort viewer",
+        }
+    ]
+
+
+@pytest.mark.django_db
+def test_use_default_for_the_roles_stores_none(staff_client: Client) -> None:
+    organisation = OrganisationFactory()
+    OrganisationMessagingConfigFactory(
+        organisation=organisation, offered_educator_roles=["cohort_viewer"]
+    )
+
+    _post(
+        staff_client,
+        _url(organisation, ACTION),
+        {**_all("inherit"), "offered_educator_roles_mode": "default"},
+    )
+
+    row = OrganisationMessagingConfig.objects.get(organisation=organisation)
+    assert row.offered_educator_roles is None
+
+
+@pytest.mark.django_db
+def test_a_role_the_organisation_does_not_control_is_refused(
+    staff_client: Client,
+) -> None:
+    organisation = OrganisationFactory()
+
+    response = _post(
+        staff_client,
+        _url(organisation, ACTION),
+        {
+            **_all("inherit"),
+            "offered_educator_roles_mode": "choose",
+            "offered_educator_roles": ["site_admin"],
+        },
+    )
+
+    assert response.status_code == 422
+    assert not OrganisationMessagingConfig.objects.exists()
+
+
+@pytest.mark.django_db
+def test_the_cohort_panel_has_no_roles_row(staff_client: Client) -> None:
+    cohort = CohortFactory()
+
+    html = staff_client.get(_cohort_url(cohort, COHORT_PANEL)).content.decode()
+
+    assert "data-offered-roles" not in html
 
 
 @pytest.mark.django_db

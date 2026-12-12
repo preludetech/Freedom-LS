@@ -18,7 +18,9 @@ from freedom_ls.messaging_policy.models import (
     FLAG_NAMES,
     MessagingFlags,
     SiteMessagingConfig,
+    organisation_controllable_roles,
 )
+from freedom_ls.organisations.factories import OrganisationFactory
 from freedom_ls.site_aware_models.factories import SiteAwareFactory
 
 
@@ -272,4 +274,51 @@ def test_full_clean_rejects_offered_roles_that_are_not_a_list(
 
     assert raised.value.message_dict == {
         "offered_educator_roles": ["Must be a list of role keys."]
+    }
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize(
+    "value",
+    [None, [], ["cohort_admin", "cohort_viewer"]],
+    ids=["none", "empty", "controllable"],
+)
+def test_an_organisation_row_accepts_roles_it_controls(
+    mock_site_context: Site, value: list[str] | None
+) -> None:
+    config = OrganisationMessagingConfigFactory.build(
+        organisation=OrganisationFactory(), offered_educator_roles=value
+    )
+
+    config.full_clean()
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize(
+    "value",
+    [["site_admin"], ["no_such_role"], "cohort_admin"],
+    ids=["site_role", "unknown", "not_a_list"],
+)
+def test_an_organisation_row_refuses_roles_it_does_not_control(
+    mock_site_context: Site, value: object
+) -> None:
+    config = OrganisationMessagingConfigFactory.build(
+        organisation=OrganisationFactory(), offered_educator_roles=value
+    )
+
+    with pytest.raises(ValidationError) as raised:
+        config.full_clean()
+
+    assert set(raised.value.message_dict) == {"offered_educator_roles"}
+
+
+@pytest.mark.django_db
+def test_organisation_controllable_roles_are_the_object_scoped_educator_roles(
+    mock_site_context: Site,
+) -> None:
+    assert organisation_controllable_roles(mock_site_context) == {
+        "organisation_admin",
+        "cohort_admin",
+        "cohort_viewer",
+        "mark_moderator",
     }
