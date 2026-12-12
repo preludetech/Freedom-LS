@@ -125,6 +125,24 @@ def test_csrf_failure_cookie_page_browser_sections_link_to_vendor_help(
         assert "noopener" in link.get("rel", "")
 
 
+@pytest.mark.django_db
+def test_csrf_failure_cookie_page_browser_sections_are_not_boxed(
+    mock_site_context,
+) -> None:
+    """The four browser sections are separated by space; each used to sit in its own bordered box."""
+    request = RequestFactory().post("/accounts/login/")
+
+    response = csrf_failure(request, csrf.REASON_NO_CSRF_COOKIE)
+
+    details = html.fromstring(response.content.decode()).xpath("//details")
+    assert len(details) == 4
+    for element in details:
+        classes = element.get("class", "").split()
+        assert "border" not in classes
+        assert not any(c.startswith("border-") for c in classes)
+        assert "rounded-default" not in classes
+
+
 HTMX_FRAGMENT = "partials/csrf_failure_callout.html"
 
 
