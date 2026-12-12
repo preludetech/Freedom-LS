@@ -43,7 +43,7 @@ Checklist for taking this spec from idea to merged PR. Commands tick their own i
 - [x] (cmd) Run `/sdd:document`: in the paired package worktree, update the plugin skills `host-contract` (the setting, the processor, W004) and `components-and-templates` (`shell/document.html`, the hooks, `side_panel.css` and the generated import), keeping the text host-free (spec "Documentation and downstream")
 - [x] (cmd) Run `/sdd:document`: rewrite FLS mentions of `_base_interface.html` and the old block names in `claude_plugins/fls-dev/skills/panel-framework/SKILL.md` ("Shells, scripts and CSS", the `side-panel-dialog` bullet, the visual checklist side-panel line), `claude_plugins/fls-dev/skills/alpine-js/SKILL.md` (`sidePanel` location), `docs/how tos/theme-fls.md` (`--color-sidepanel`), `docs/how tos/landing-pages.md` (`extra_head` → `head_extra`) and `.claude/skills/brand-guidelines/visual.md` (the interface shells) (spec "Documentation and downstream")
 - [ ] (cmd) Run `/sdd:document`: delete `spec_dd/1. next/panel-framework-back-link-in-header-band/` and refresh the roadmap (spec requirement 20)
-- [ ] (cmd) Run `/sdd:make_pr_quickly` to open the pull request
+- [x] (cmd) Run `/sdd:make_pr_quickly` to open the pull request
 
 ## 5. Cleanup
 
