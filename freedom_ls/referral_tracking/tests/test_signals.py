@@ -78,12 +78,12 @@ def test_signup_after_a_referral_landing_records_the_code(mock_site_context):
     assert attribution.referral_code == "mrbeast"
 
 
-def test_signup_without_a_client_ip_records_a_null_ip(mock_site_context, settings):
+def test_signup_without_a_client_ip_records_no_attribution(mock_site_context, settings):
     settings.TRUSTED_PROXY_IP_HEADER = "X-Real-IP"
 
     Client().post(reverse("account_signup"), _signup_payload("noip@example.com"))
 
-    assert SignupAttribution.objects.get().client_ip is None
+    assert not SignupAttribution.objects.exists()
 
 
 def test_signup_with_no_landing_is_recorded_as_direct(mock_site_context):

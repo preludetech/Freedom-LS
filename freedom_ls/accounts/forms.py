@@ -382,8 +382,16 @@ class SiteAwareSignupForm(ShowHidePasswordFormMixin, SignupForm):
             )
 
     def clean(self) -> dict[str, object] | None:
+        from .utils import get_client_ip
+
+        request = _get_request_or_none()
+        if request is not None:
+            # Signing in after signup refuses a request with no client IP.
+            # Refusing here, before the account and its consents are written,
+            # lets the same signup work once the edge sends the header.
+            get_client_ip(request)
         cleaned_data = super().clean()
-        reject_honeypot(self, _get_request_or_none(), HONEYPOT_SIGNUP_MESSAGE)
+        reject_honeypot(self, request, HONEYPOT_SIGNUP_MESSAGE)
         return cleaned_data
 
     def custom_signup(self, request, user) -> None:

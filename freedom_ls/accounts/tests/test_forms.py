@@ -44,6 +44,7 @@ from freedom_ls.accounts.tests.profile_picture_samples import (
 )
 from freedom_ls.accounts.validators import UNREADABLE, WRONG_TYPE
 from freedom_ls.accounts.widgets import ShowHidePasswordInput
+from freedom_ls.base.exceptions import ClientIPUnavailable
 
 User = get_user_model()
 
@@ -377,25 +378,31 @@ def test_honeypot_trip_logs_one_warning_without_pii(
 
 
 @pytest.mark.django_db
-def test_honeypot_trip_without_a_client_ip_returns_the_form_error_and_logs_unknown(
+def test_honeypot_trip_without_a_client_ip_adds_the_form_error_and_logs_unknown(
     allauth_request_ctx, mock_site_context, settings, caplog
 ):
     settings.TRUSTED_PROXY_IP_HEADER = "X-Real-IP"
-    form = SiteAwareSignupForm(data=_signup_data(**{HONEYPOT_FIELD: BOT_VALUE}))
+    form = _cleaned_form(BOT_VALUE)
 
     with caplog.at_level(logging.WARNING, logger="freedom_ls.accounts.forms"):
-        valid = form.is_valid()
+        reject_honeypot(form, allauth_request_ctx, "Custom message")
 
     records = [r for r in caplog.records if r.name == "freedom_ls.accounts.forms"]
-    assert (
-        valid,
-        bool(form.non_field_errors()),
-        "unknown" in records[0].getMessage(),
-    ) == (
-        False,
-        True,
+    assert (form.non_field_errors(), "unknown" in records[0].getMessage()) == (
+        ["Custom message"],
         True,
     )
+
+
+@pytest.mark.django_db
+def test_signup_form_without_a_client_ip_is_refused(
+    allauth_request_ctx, mock_site_context, settings
+):
+    settings.TRUSTED_PROXY_IP_HEADER = "X-Real-IP"
+    form = SiteAwareSignupForm(data=_signup_data())
+
+    with pytest.raises(ClientIPUnavailable):
+        form.is_valid()
 
 
 @pytest.mark.django_db

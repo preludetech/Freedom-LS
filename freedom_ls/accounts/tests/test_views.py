@@ -30,6 +30,7 @@ from django.utils import timezone
 from config import settings_base
 from freedom_ls.accounts.decorators import acquisition_login_required
 from freedom_ls.accounts.factories import SiteSignupPolicyFactory, UserFactory
+from freedom_ls.accounts.models import User
 from freedom_ls.accounts.tests._auth_page_helpers import (
     _alert_html,
     _header_html,
@@ -1149,6 +1150,31 @@ def test_login_without_the_client_ip_header_shows_the_client_ip_page(
     assert response.status_code == 403
     assert "403_client_ip.html" in [t.name for t in response.templates]
     assert "X-Real-IP" not in response.content.decode()
+
+
+# Without allauth's per-IP rate limit, nothing refuses the request until the
+# sign-in that follows signup, by which point the account would exist.
+@pytest.mark.django_db
+def test_signup_without_the_client_ip_header_creates_no_account(
+    mock_site_context,
+) -> None:
+    with override_settings(TRUSTED_PROXY_IP_HEADER="X-Real-IP"):
+        response = Client().post(
+            reverse("account_signup"),
+            {
+                "email": "new@example.com",
+                "password1": "Zq9!xkjhgfdsa",  # pragma: allowlist secret
+                "password2": "Zq9!xkjhgfdsa",  # pragma: allowlist secret
+                "first_name": "New",
+                "last_name": "Person",
+                "accept_terms": "on",
+                "accept_privacy": "on",
+            },
+        )
+
+    assert response.status_code == 403
+    assert "403_client_ip.html" in [t.name for t in response.templates]
+    assert not User._base_manager.filter(email="new@example.com").exists()
 
 
 # Production names the header to allauth too, and allauth's rate limits then
