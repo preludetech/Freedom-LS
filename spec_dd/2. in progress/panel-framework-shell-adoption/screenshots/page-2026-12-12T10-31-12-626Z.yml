@@ -1,0 +1,46 @@
+- generic [active] [ref=f11e1]:
+  - banner [ref=f11e2]:
+    - link [ref=f11e3] [cursor=pointer]:
+      - /url: /
+      - img "FirstClass" [ref=f11e4]
+      - heading "FirstClass" [level=1] [ref=f11e5]
+    - navigation [ref=f11e6]:
+      - generic [ref=f11e7]:
+        - generic [ref=f11e8]:
+          - button "Messages" [ref=f11e9]
+          - status:
+            - generic [ref=f11e13]: Messages
+        - generic [ref=f11e14]:
+          - button "Notifications, 3 new" [ref=f11e15]
+          - status:
+            - generic [ref=f11e19]: Notifications, 3 new
+            - generic [aria-hidden] [ref=f11e20]: "3"
+        - button "Open user menu for demodev@email.com" [ref=f11e22] [cursor=pointer]:
+          - generic [ref=f11e23]:
+            - generic [ref=f11e24]: Open user menu for demodev@email.com
+            - generic [aria-hidden] [ref=f11e25]: DE
+  - generic:
+    - status
+    - alert
+  - generic [ref=f11e27]:
+    - dialog "Navigation" [ref=f11e28]:
+      - navigation "Account" [ref=f11e31]:
+        - list [ref=f11e32]:
+          - listitem [ref=f11e33]:
+            - link "Personal details" [ref=f11e34] [cursor=pointer]:
+              - /url: /accounts/profile/
+    - main [ref=f11e36]:
+      - heading "Sign Out" [level=1] [ref=f11e39]
+      - generic [ref=f11e42]:
+        - paragraph [ref=f11e45]: Are you sure you want to sign out?
+        - button "Sign Out" [ref=f11e48] [cursor=pointer]
+  - contentinfo [ref=f11e51]:
+    - generic [ref=f11e52]:
+      - paragraph [ref=f11e53]: © 2026 FirstClass
+      - navigation "Legal" [ref=f11e54]:
+        - link "Terms and Conditions" [ref=f11e55] [cursor=pointer]:
+          - /url: /accounts/legal/terms/
+        - link "Privacy Policy" [ref=f11e56] [cursor=pointer]:
+          - /url: /accounts/legal/privacy/
+  - generic [ref=f11e57] [cursor=pointer]: panel-framework-shell-adoption
+  - generic "Show toolbar" [ref=f11e59]: DJDT

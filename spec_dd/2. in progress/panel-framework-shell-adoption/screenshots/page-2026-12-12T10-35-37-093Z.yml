@@ -1,0 +1,129 @@
+- generic [ref=f32e1]:
+  - banner [ref=f32e2]:
+    - link [ref=f32e3] [cursor=pointer]:
+      - /url: /
+      - img "FirstClass" [ref=f32e4]
+      - heading "FirstClass" [level=1] [ref=f32e5]
+    - navigation [ref=f32e6]:
+      - generic [ref=f32e7]:
+        - generic [ref=f32e8]:
+          - button "Messages, none unread" [ref=f32e9]
+          - status:
+            - generic [ref=f32e13]: Messages, none unread
+        - generic [ref=f32e14]:
+          - button "Notifications, 3 new" [ref=f32e15]
+          - status:
+            - generic [ref=f32e19]: Notifications, 3 new
+            - generic [aria-hidden] [ref=f32e20]: "3"
+        - button "Open user menu for demodev@email.com" [ref=f32e22] [cursor=pointer]:
+          - generic [ref=f32e23]:
+            - generic [ref=f32e24]: Open user menu for demodev@email.com
+            - generic [aria-hidden] [ref=f32e25]: DE
+  - generic:
+    - status
+    - alert
+  - generic [ref=f32e26]:
+    - generic [ref=f32e27]:
+      - dialog "Navigation" [ref=f32e28]:
+        - generic [ref=f32e30]:
+          - generic [ref=f32e289]:
+            - paragraph [ref=f32e290]: Organisation
+            - button "Switch organisation" [ref=f32e292] [cursor=pointer]:
+              - generic [aria-hidden] [ref=f32e293]: D
+              - generic "DemoDev" [ref=f32e294]
+          - navigation "Sections" [ref=f32e297]:
+            - heading "Teaching" [level=2] [ref=f32e298]
+            - list [ref=f32e299]:
+              - listitem [ref=f32e300]:
+                - link "Dashboard" [ref=f32e301] [cursor=pointer]:
+                  - /url: /educator/organisations/demodev/dashboard
+              - listitem [ref=f32e306]:
+                - link "Cohorts" [ref=f32e307] [cursor=pointer]:
+                  - /url: /educator/organisations/demodev/cohorts
+              - listitem [ref=f32e312]:
+                - link "Learners" [ref=f32e313] [cursor=pointer]:
+                  - /url: /educator/organisations/demodev/learners
+              - listitem [ref=f32e318]:
+                - link "Courses" [ref=f32e319] [cursor=pointer]:
+                  - /url: /educator/organisations/demodev/courses
+            - heading "Administration" [level=2] [ref=f32e324]
+            - list [ref=f32e325]:
+              - listitem [ref=f32e326]:
+                - link "Staff" [ref=f32e327] [cursor=pointer]:
+                  - /url: /educator/organisations/demodev/staff
+              - listitem [ref=f32e332]:
+                - link "Audit log" [ref=f32e333] [cursor=pointer]:
+                  - /url: /educator/organisations/demodev/audit-log
+          - generic [ref=f32e80]:
+            - generic [ref=f32e82]:
+              - generic [aria-hidden] [ref=f32e83]: DE
+              - generic [ref=f32e84]: demodev@email.com
+            - link "Account settings" [ref=f32e86] [cursor=pointer]:
+              - /url: /accounts/profile/
+      - main [ref=f32e91]:
+        - generic [ref=f32e338]:
+          - generic [ref=f32e339]:
+            - navigation "Back" [ref=f32e340]:
+              - link "Cohorts" [ref=f32e341] [cursor=pointer]:
+                - /url: /educator/organisations/demodev/cohorts
+            - generic [ref=f32e345]:
+              - heading "QA cohort empty" [level=1] [ref=f32e350]
+              - navigation "Cohort sections" [ref=f32e351]:
+                - list [ref=f32e352]:
+                  - listitem [ref=f32e353]:
+                    - link "Overview" [ref=f32e354] [cursor=pointer]:
+                      - /url: /educator/organisations/demodev/cohorts/ec833bf3-5a78-4aad-9ffd-77ac678e8f8f/__tabs/overview
+                  - listitem [ref=f32e355]:
+                    - link "Learners 0" [ref=f32e356] [cursor=pointer]:
+                      - /url: /educator/organisations/demodev/cohorts/ec833bf3-5a78-4aad-9ffd-77ac678e8f8f/__tabs/learners
+                      - text: Learners
+                      - generic [ref=f32e357]: "0"
+                  - listitem [ref=f32e358]:
+                    - link "Courses 0" [ref=f32e359] [cursor=pointer]:
+                      - /url: /educator/organisations/demodev/cohorts/ec833bf3-5a78-4aad-9ffd-77ac678e8f8f/__tabs/courses
+                      - text: Courses
+                      - generic [ref=f32e360]: "0"
+                  - listitem [ref=f32e361]:
+                    - link "Report" [ref=f32e362] [cursor=pointer]:
+                      - /url: /educator/organisations/demodev/cohorts/ec833bf3-5a78-4aad-9ffd-77ac678e8f8f/__tabs/report
+                  - listitem [ref=f32e363]:
+                    - link "Settings" [active] [ref=f32e364] [cursor=pointer]:
+                      - /url: /educator/organisations/demodev/cohorts/ec833bf3-5a78-4aad-9ffd-77ac678e8f8f/__tabs/settings
+                  - listitem [ref=f32e365]:
+                    - link "History" [ref=f32e366] [cursor=pointer]:
+                      - /url: /educator/organisations/demodev/cohorts/ec833bf3-5a78-4aad-9ffd-77ac678e8f8f/__tabs/history
+          - generic [ref=f32e412]:
+            - generic [ref=f32e414]:
+              - heading "Name" [level=2] [ref=f32e417]
+              - generic [ref=f32e422]:
+                - generic [ref=f32e423]: "Name:"
+                - textbox "Name:" [ref=f32e424]: QA cohort empty
+              - button "Save" [ref=f32e427] [cursor=pointer]
+            - generic [ref=f32e430]:
+              - generic [ref=f32e431]:
+                - heading "Staff" [level=2] [ref=f32e433]
+                - button "Add staff member" [ref=f32e436] [cursor=pointer]
+              - list [ref=f32e438]:
+                - listitem [ref=f32e439]:
+                  - generic [ref=f32e443]:
+                    - generic [aria-hidden] [ref=f32e444]: D
+                    - generic [ref=f32e445]: demodev@email.com
+                  - generic [ref=f32e447]: Organisation admin
+            - generic [ref=f32e449]:
+              - heading "Status" [level=2] [ref=f32e452]
+              - paragraph [ref=f32e455]: Deactivating stops this cohort's registrations from giving access to its courses. Learners keep their place and their progress.
+              - generic [ref=f32e457]:
+                - button "Deactivate" [ref=f32e458] [cursor=pointer]
+                - button "Delete" [ref=f32e459] [cursor=pointer]
+    - generic [ref=f32e278]: Showing QA cohort A
+    - generic [ref=f32e279]: Showing Settings
+  - contentinfo [ref=f32e280]:
+    - generic [ref=f32e281]:
+      - paragraph [ref=f32e282]: © 2026 FirstClass
+      - navigation "Legal" [ref=f32e283]:
+        - link "Terms and Conditions" [ref=f32e284] [cursor=pointer]:
+          - /url: /accounts/legal/terms/
+        - link "Privacy Policy" [ref=f32e285] [cursor=pointer]:
+          - /url: /accounts/legal/privacy/
+  - generic [ref=f32e286] [cursor=pointer]: panel-framework-shell-adoption
+  - generic "Show toolbar" [ref=f32e288]: DJDT

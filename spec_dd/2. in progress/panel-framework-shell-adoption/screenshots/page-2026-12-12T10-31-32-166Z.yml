@@ -1,0 +1,95 @@
+- generic [active] [ref=f14e1]:
+  - banner [ref=f14e2]:
+    - link [ref=f14e3] [cursor=pointer]:
+      - /url: /
+      - img "FirstClass" [ref=f14e4]
+      - heading "FirstClass" [level=1] [ref=f14e5]
+    - navigation [ref=f14e6]:
+      - generic [ref=f14e7]:
+        - generic [ref=f14e8]:
+          - button "Messages" [ref=f14e9]
+          - status:
+            - generic [ref=f14e13]: Messages
+        - generic [ref=f14e14]:
+          - button "Notifications, 3 new" [ref=f14e15]
+          - status:
+            - generic [ref=f14e19]: Notifications, 3 new
+            - generic [aria-hidden] [ref=f14e20]: "3"
+        - button "Open user menu for demodev@email.com" [ref=f14e22] [cursor=pointer]:
+          - generic [ref=f14e23]:
+            - generic [ref=f14e24]: Open user menu for demodev@email.com
+            - generic [aria-hidden] [ref=f14e25]: DE
+  - generic:
+    - status
+    - alert
+  - main [ref=f14e28]:
+    - generic [ref=f14e29]:
+      - generic [ref=f14e34]:
+        - button "Open navigation panel" [ref=f14e35] [cursor=pointer]
+        - heading "Personal details" [level=1] [ref=f14e39]
+      - generic [ref=f14e41]:
+        - generic [ref=f14e43]:
+          - heading "Profile picture" [level=2] [ref=f14e46]
+          - generic [ref=f14e49]:
+            - generic [aria-hidden] [ref=f14e52]: DE
+            - generic [ref=f14e56]:
+              - generic [ref=f14e57]: "Profile picture:"
+              - button "Profile picture:" [ref=f14e58] [cursor=pointer]
+              - paragraph [ref=f14e59]: JPEG, PNG or WebP, up to 10 MB. Square pictures work best; others are cropped to the centre.
+          - button "Save picture" [ref=f14e62] [cursor=pointer]
+        - generic [ref=f14e64]:
+          - generic [ref=f14e66]:
+            - heading "Name" [level=2] [ref=f14e69]
+            - generic [ref=f14e73]:
+              - generic [ref=f14e74]:
+                - generic [ref=f14e75]: "First name:"
+                - textbox "First name:" [ref=f14e76]
+              - generic [ref=f14e77]:
+                - generic [ref=f14e78]: "Last name:"
+                - textbox "Last name:" [ref=f14e79]
+            - button "Save" [ref=f14e82] [cursor=pointer]
+          - generic [ref=f14e85]:
+            - heading "Password" [level=2] [ref=f14e88]
+            - generic [ref=f14e90]:
+              - generic [ref=f14e92]:
+                - generic [ref=f14e93]:
+                  - generic [ref=f14e94]: "Current password:"
+                  - generic [ref=f14e95]:
+                    - textbox "Current password:" [ref=f14e96]:
+                      - /placeholder: Current password
+                    - button "Show password" [ref=f14e97] [cursor=pointer]
+                - generic [ref=f14e104]:
+                  - generic [ref=f14e105]: "New password:"
+                  - generic [ref=f14e106]:
+                    - textbox "New password:" [ref=f14e107]:
+                      - /placeholder: New password
+                    - button "Show password" [ref=f14e108] [cursor=pointer]
+                - generic [ref=f14e115]:
+                  - generic [ref=f14e116]: "New password (again):"
+                  - generic [ref=f14e117]:
+                    - textbox "New password (again):" [ref=f14e118]:
+                      - /placeholder: New password (again)
+                    - button "Show password" [ref=f14e119] [cursor=pointer]
+              - link "Forgot password?" [ref=f14e127] [cursor=pointer]:
+                - /url: /accounts/password/reset/
+            - button "Change password" [ref=f14e130] [cursor=pointer]
+        - generic [ref=f14e133]:
+          - generic [ref=f14e134]:
+            - heading "Email addresses" [level=2] [ref=f14e136]
+            - button "Add email" [ref=f14e139] [cursor=pointer]
+          - list [ref=f14e141]:
+            - listitem [ref=f14e142]:
+              - generic [ref=f14e143]: demodev@email.com
+              - generic [ref=f14e144]:
+                - generic [ref=f14e145]: Primary
+                - generic [ref=f14e146]: Verified
+  - contentinfo [ref=f14e149]:
+    - generic [ref=f14e150]:
+      - paragraph [ref=f14e151]: © 2026 FirstClass
+      - navigation "Legal" [ref=f14e152]:
+        - link "Terms and Conditions" [ref=f14e153] [cursor=pointer]:
+          - /url: /accounts/legal/terms/
+        - link "Privacy Policy" [ref=f14e154] [cursor=pointer]:
+          - /url: /accounts/legal/privacy/
+  - generic [ref=f14e155] [cursor=pointer]: panel-framework-shell-adoption
+  - generic "Show toolbar" [ref=f14e157]: DJDT

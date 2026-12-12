@@ -1,0 +1,85 @@
+- generic [active] [ref=f16e1]:
+  - banner [ref=f16e2]:
+    - link [ref=f16e3] [cursor=pointer]:
+      - /url: /
+      - img "FirstClass" [ref=f16e4]
+      - heading "FirstClass" [level=1] [ref=f16e5]
+    - navigation [ref=f16e6]:
+      - generic [ref=f16e7]:
+        - generic [ref=f16e8]:
+          - button "Messages" [ref=f16e9]
+          - status:
+            - generic [ref=f16e13]: Messages
+        - generic [ref=f16e14]:
+          - button "Notifications, 3 new" [ref=f16e15]
+          - status:
+            - generic [ref=f16e19]: Notifications, 3 new
+            - generic [aria-hidden] [ref=f16e20]: "3"
+        - button "Open user menu for demodev@email.com" [ref=f16e22] [cursor=pointer]:
+          - generic [ref=f16e23]:
+            - generic [ref=f16e24]: Open user menu for demodev@email.com
+            - generic [aria-hidden] [ref=f16e25]: DE
+  - generic:
+    - status
+    - alert
+  - generic [ref=f16e27]:
+    - dialog "Course outline" [ref=f16e28]:
+      - generic [ref=f16e31]:
+        - generic [ref=f16e32]:
+          - paragraph [ref=f16e33]: Course outline
+          - paragraph [ref=f16e34]: Deadline Upcoming Course
+          - generic [ref=f16e36]:
+            - progressbar "Progress for Deadline Upcoming Course" [ref=f16e37]: 50%
+            - generic [ref=f16e38]: 50% complete
+          - generic [ref=f16e44]:
+            - generic [ref=f16e45]: Deadline
+            - generic [ref=f16e46]: First Assignment
+            - time [ref=f16e49]: 22 Dec 2026, 23:59
+        - navigation "Course outline" [ref=f16e50]:
+          - list [ref=f16e51]:
+            - listitem [ref=f16e52]:
+              - generic [ref=f16e53]:
+                - generic [ref=f16e54]: "1."
+                - generic [ref=f16e55]: Completed
+                - link "Getting Started" [ref=f16e60] [cursor=pointer]:
+                  - /url: /courses/deadline-upcoming-course/1/
+            - listitem [ref=f16e61]:
+              - generic [ref=f16e62]:
+                - generic [ref=f16e63]: "2."
+                - generic [ref=f16e64]: Not started
+                - generic [ref=f16e68]: First Assignment
+                - generic [ref=f16e70]:
+                  - generic [ref=f16e74]: Deadline
+                  - time [ref=f16e76]: 22 Dec
+    - main [ref=f16e77]:
+      - generic [ref=f16e79]:
+        - navigation "Breadcrumb" [ref=f16e82]:
+          - list [ref=f16e83]:
+            - listitem [ref=f16e84]:
+              - link "Deadline Upcoming Course" [ref=f16e85] [cursor=pointer]:
+                - /url: /courses/deadline-upcoming-course/detail/
+            - listitem [ref=f16e86]:
+              - generic [aria-hidden] [ref=f16e87]: ">"
+              - generic "First Assignment" [ref=f16e88]
+        - paragraph [ref=f16e90]:
+          - text: Deadline
+          - time [ref=f16e96]: 22 Dec 2026, 23:59
+        - heading "First Assignment" [level=1] [ref=f16e99]
+      - generic [ref=f16e101]:
+        - generic [ref=f16e102]:
+          - heading "First Assignment" [level=2] [ref=f16e103]
+          - paragraph [ref=f16e104]: "QA topic. Expected outline state: UPCOMING (ready)."
+        - generic [ref=f16e105]:
+          - link "Previous" [ref=f16e107] [cursor=pointer]:
+            - /url: /courses/deadline-upcoming-course/1/
+          - button "Finish Course" [ref=f16e112] [cursor=pointer]
+  - contentinfo [ref=f16e118]:
+    - generic [ref=f16e119]:
+      - paragraph [ref=f16e120]: © 2026 FirstClass
+      - navigation "Legal" [ref=f16e121]:
+        - link "Terms and Conditions" [ref=f16e122] [cursor=pointer]:
+          - /url: /accounts/legal/terms/
+        - link "Privacy Policy" [ref=f16e123] [cursor=pointer]:
+          - /url: /accounts/legal/privacy/
+  - generic [ref=f16e124] [cursor=pointer]: panel-framework-shell-adoption
+  - generic "Show toolbar" [ref=f16e126]: DJDT
