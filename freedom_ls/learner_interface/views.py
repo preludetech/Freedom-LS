@@ -58,7 +58,7 @@ from freedom_ls.course_access.visibility import raise_404_if_unavailable
 from freedom_ls.course_interest.queries import stamp_interest
 from freedom_ls.course_recommendations.models import RecommendedCourse
 from freedom_ls.course_recommendations.queries import get_recommended_courses
-from freedom_ls.deadlines.actions import DeadlineActionError
+from freedom_ls.deadlines.actions import DeadlineActionError, local_today
 from freedom_ls.deadlines.consequences import (
     is_closed,
 )
@@ -1182,7 +1182,11 @@ def course_pause(request: HttpRequest, course_slug: str) -> HttpResponse:
     form = SelfPauseForm(request.POST)
     if form.is_valid():
         try:
-            self_pause_course(record, reason=form.cleaned_data["reason"])
+            self_pause_course(
+                record,
+                reason=form.cleaned_data["reason"],
+                planned_resume_on=form.cleaned_data["planned_resume_on"],
+            )
         except DeadlineActionError as error:
             form.add_error(None, str(error))
         else:
@@ -1202,7 +1206,12 @@ def _partial_pause_form(
     return render(
         request,
         "learner_interface/partials/course_pause_form.html",
-        {"course": course, "form": form, "self_pause": self_pause_decision(record)},
+        {
+            "course": course,
+            "form": form,
+            "self_pause": self_pause_decision(record),
+            "tomorrow": local_today(record, timezone.now()) + timedelta(days=1),
+        },
         status=status,
     )
 

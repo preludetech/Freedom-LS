@@ -6,6 +6,7 @@ from typing import cast
 from unittest.mock import patch
 
 import pytest
+import time_machine
 
 from freedom_ls.accounts.factories import UserFactory
 from freedom_ls.audit_log.models import AuditLogEntry
@@ -38,6 +39,7 @@ from freedom_ls.learner_progress.tests.helpers import (
     course_progress_record,
     earlier_run_record,
 )
+from freedom_ls.site_aware_models.factories import SiteTimeZoneConfigFactory
 from freedom_ls.tests.site_context import drop_ambient_request
 
 NOW = datetime(2026, 9, 1, 10, 0, tzinfo=UTC)
@@ -277,6 +279,35 @@ class TestLatestResumeOn:
 
         assert decision.latest_resume_on is None
 
+    def test_is_none_when_the_maximum_length_is_zero(self, mock_site_context):
+        record = CourseProgressFactory()
+
+        decision = self_pause_decision(
+            record, now=NOW, policy=_policy(max_pause_days=0)
+        )
+
+        assert decision.latest_resume_on is None
+
+    def test_is_local_today_plus_the_maximum_length(self, mock_site_context):
+        record = CourseProgressFactory()
+
+        decision = self_pause_decision(
+            record, now=NOW, policy=_policy(max_pause_days=30)
+        )
+
+        assert decision.latest_resume_on == date(2026, 10, 1)
+
+    @time_machine.travel(datetime(2026, 9, 1, 23, 30, tzinfo=UTC), tick=False)
+    def test_follows_the_site_zone_across_midnight_utc(self, mock_site_context):
+        SiteTimeZoneConfigFactory(
+            site=mock_site_context, time_zone="Africa/Johannesburg"
+        )
+        record = CourseProgressFactory()
+
+        decision = self_pause_decision(record, policy=_policy(max_pause_days=30))
+
+        assert decision.latest_resume_on == date(2026, 10, 2)
+
 
 @pytest.mark.django_db
 class TestAccessEnded:
@@ -366,6 +397,74 @@ class TestSelfPauseCourse:
 
         with pytest.raises(DeadlineActionError, match="only pause"):
             self_pause_course(record, reason="Again", now=NOW)
+
+
+@pytest.mark.django_db
+class TestSelfPauseResumeDate:
+    def test_a_blank_date_takes_the_latest_date_under_a_maximum(
+        self, mock_site_context
+    ):
+        record = CourseProgressFactory()
+        SiteDeadlineConfigFactory(
+            learners_may_pause="on", max_pauses=3, max_pause_days=30
+        )
+
+        pause = self_pause_course(record, reason="Holiday", now=NOW)
+
+        assert pause.planned_resume_on == date(2026, 10, 1)
+
+    def test_a_blank_date_stays_null_without_a_maximum(self, mock_site_context):
+        record = CourseProgressFactory()
+        _allow_pausing()
+
+        pause = self_pause_course(record, reason="Holiday", now=NOW)
+
+        assert pause.planned_resume_on is None
+
+    def test_a_date_past_the_latest_is_refused_with_the_dated_message(
+        self, mock_site_context
+    ):
+        record = CourseProgressFactory()
+        SiteDeadlineConfigFactory(
+            learners_may_pause="on", max_pauses=3, max_pause_days=30
+        )
+
+        with pytest.raises(
+            DeadlineActionError,
+            match=r"Pick a resume date on or before 1 Oct 2026\.",
+        ):
+            self_pause_course(
+                record,
+                reason="Holiday",
+                planned_resume_on=date(2026, 10, 2),
+                now=NOW,
+            )
+
+        assert CoursePause._base_manager.count() == 0
+
+    def test_the_latest_date_itself_is_accepted(self, mock_site_context):
+        record = CourseProgressFactory()
+        SiteDeadlineConfigFactory(
+            learners_may_pause="on", max_pauses=3, max_pause_days=30
+        )
+
+        pause = self_pause_course(
+            record, reason="Holiday", planned_resume_on=date(2026, 10, 1), now=NOW
+        )
+
+        assert pause.planned_resume_on == date(2026, 10, 1)
+
+    def test_an_earlier_date_is_kept_under_a_maximum(self, mock_site_context):
+        record = CourseProgressFactory()
+        SiteDeadlineConfigFactory(
+            learners_may_pause="on", max_pauses=3, max_pause_days=30
+        )
+
+        pause = self_pause_course(
+            record, reason="Holiday", planned_resume_on=date(2026, 9, 10), now=NOW
+        )
+
+        assert pause.planned_resume_on == date(2026, 9, 10)
 
 
 def _ended_pause(record: CourseProgress, **fields: object) -> CoursePause:

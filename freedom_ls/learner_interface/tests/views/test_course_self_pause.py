@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 from typing import cast
 
 import pytest
@@ -35,8 +35,10 @@ from freedom_ls.organisations.factories import OrganisationFactory
 NOW = datetime(2026, 9, 1, 10, 0, tzinfo=UTC)
 
 
-def _allow_pausing(max_pauses: int = 3) -> None:
-    SiteDeadlineConfigFactory(learners_may_pause="on", max_pauses=max_pauses)
+def _allow_pausing(max_pauses: int = 3, max_pause_days: int = 0) -> None:
+    SiteDeadlineConfigFactory(
+        learners_may_pause="on", max_pauses=max_pauses, max_pause_days=max_pause_days
+    )
 
 
 def _course() -> Course:
@@ -372,6 +374,91 @@ class TestCoursePausePost:
         pause = CoursePause._base_manager.get()
         assert pause.course_progress.learner.user == user
         assert pause.course_progress.learner.user != other
+
+
+@pytest.mark.django_db
+class TestPauseFormLimits:
+    @time_machine.travel(NOW, tick=False)
+    def test_shows_the_pauses_left_and_the_maximum_length(self, mock_site_context):
+        _allow_pausing(max_pauses=3, max_pause_days=30)
+        course = _course()
+        _, client = _learner(course)
+        CoursePauseFactory(
+            course_progress=CourseProgress.objects.get(course=course),
+            started_at=datetime(2026, 1, 1, tzinfo=UTC),
+            ended_at=datetime(2026, 1, 5, tzinfo=UTC),
+        )
+
+        html = client.get(_pause_url(course), headers=HTMX).content.decode()
+
+        assert "You have 2 of 3 pauses left." in html
+        assert "Each pause can last up to 30 days." in html
+
+    def test_shows_only_the_count_without_a_maximum_length(self, mock_site_context):
+        _allow_pausing(max_pauses=3)
+        course = _course()
+        _, client = _learner(course)
+
+        html = client.get(_pause_url(course), headers=HTMX).content.decode()
+
+        assert "You have 3 of 3 pauses left." in html
+        assert "Each pause can last" not in html
+        assert "Leave this blank to stay paused until you resume." in html
+
+    @time_machine.travel(NOW, tick=False)
+    def test_the_date_input_is_bounded_and_explains_the_blank_date(
+        self, mock_site_context
+    ):
+        _allow_pausing(max_pause_days=30)
+        course = _course()
+        _, client = _learner(course)
+
+        html = client.get(_pause_url(course), headers=HTMX).content.decode()
+
+        assert 'name="planned_resume_on"' in html
+        assert 'min="2026-09-02"' in html
+        assert 'max="2026-10-01"' in html
+        assert "Leave this blank and the course resumes on" in html
+        assert "1 Oct 2026" in html
+
+    @time_machine.travel(NOW, tick=False)
+    def test_a_blank_date_pauses_until_the_latest_date(self, mock_site_context):
+        _allow_pausing(max_pause_days=30)
+        course = _course()
+        _, client = _learner(course)
+
+        client.post(_pause_url(course), {"reason": "Holiday"}, headers=HTMX)
+
+        assert CoursePause._base_manager.get().planned_resume_on == date(2026, 10, 1)
+
+    @time_machine.travel(NOW, tick=False)
+    def test_a_late_date_is_refused_keeping_the_input_and_refreshing_the_limits(
+        self, mock_site_context
+    ):
+        _allow_pausing(max_pauses=3, max_pause_days=30)
+        course = _course()
+        _, client = _learner(course)
+        record = CourseProgress.objects.get(course=course)
+
+        client.get(_pause_url(course), headers=HTMX)
+        CoursePauseFactory(
+            course_progress=record,
+            started_at=datetime(2026, 1, 1, tzinfo=UTC),
+            ended_at=datetime(2026, 1, 5, tzinfo=UTC),
+        )
+        response = client.post(
+            _pause_url(course),
+            {"reason": "Holiday", "planned_resume_on": "2026-10-02"},
+            headers=HTMX,
+        )
+
+        html = response.content.decode()
+        assert response.status_code == 422
+        assert "Pick a resume date on or before 1 Oct 2026." in html
+        assert 'role="alert"' in html
+        assert ">Holiday</textarea>" in html
+        assert 'value="2026-10-02"' in html
+        assert "You have 2 of 3 pauses left." in html
 
 
 @pytest.mark.django_db

@@ -9,10 +9,11 @@ from dataclasses import dataclass
 from datetime import date, datetime, timedelta
 
 from django.db import transaction
-from django.utils import timezone
+from django.utils import formats, timezone
 from django.utils.translation import gettext, gettext_lazy
 
 from freedom_ls.audit_log.models import REASON_LENGTH as REASON_LENGTH
+from freedom_ls.base.date_display import DATE_DISPLAY_FORMAT
 from freedom_ls.deadlines.actions import (
     ALREADY_PAUSED_MESSAGE,
     COMPLETE_MESSAGE,
@@ -148,6 +149,17 @@ def self_pause_course(
         decision = self_pause_decision(locked, now=now)
         if not decision.may_pause:
             raise DeadlineActionError(decision.refusal)
+        latest = decision.latest_resume_on
+        if latest is not None:
+            if planned_resume_on is None:
+                # The pause then ends on that date by the read rule, whether or not a
+                # sweep runs.
+                planned_resume_on = latest
+            elif planned_resume_on > latest:
+                raise DeadlineActionError(
+                    gettext("Pick a resume date on or before %(date)s.")
+                    % {"date": formats.date_format(latest, DATE_DISPLAY_FORMAT)}
+                )
         return pause_course(
             locked,
             actor=locked.learner.user,

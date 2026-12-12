@@ -10,12 +10,15 @@ from freedom_ls.form_engine.declarations import declaration_text_hash
 
 
 class SelfPauseForm(forms.Form):
-    """The reason a learner gives when they pause their own course."""
+    """The reason, and optionally the resume date, a learner gives when they pause their own course."""
 
     reason = forms.CharField(
         max_length=REASON_LENGTH,
         widget=forms.Textarea,
         error_messages={"required": _("Give a reason.")},
+    )
+    planned_resume_on = forms.DateField(
+        required=False, widget=forms.DateInput(attrs={"type": "date"})
     )
 
 
