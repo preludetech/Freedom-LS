@@ -16,7 +16,7 @@ source_files:
   - freedom_ls/learner_progress/admin.py
   - docs/product/admin-interface.md
   - docs/product/learner-experience.md
-captured: 7d03c570c
+captured: e9bbfb347
 ---
 
 # How to set a deadline policy
@@ -139,7 +139,7 @@ empty, at every level takes the value in the last column of the table above.
    that set it: **registration**, **cohort**, **organisation**, **course**, **site**, or
    **settings** when no level did.
 
-   ![Effective deadline policy, outlined: close_items On (course), grace_window 3 days (course), mark_overdue On (settings), the rest Off or No limit (settings).](../images/admin-set-a-deadline-policy-08.png)
+   ![Effective deadline policy, outlined: Close items On (course), Grace window 3 days (course), Mark overdue On (settings), the rest Off or No limit (settings).](../images/admin-set-a-deadline-policy-08.png)
 
    *As Administrator: this learner's items close three days after their deadline, set by the course.*
 

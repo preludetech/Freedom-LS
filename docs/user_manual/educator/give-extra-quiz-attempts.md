@@ -26,7 +26,7 @@ source_files:
   - freedom_ls/role_based_permissions/roles.py
   - freedom_ls/learner_management/capabilities.py
   - freedom_ls/learner_management/queries.py
-captured: 03ce0df93
+captured: e9bbfb347
 ---
 
 # How to give a learner extra quiz attempts
@@ -44,7 +44,7 @@ Educator.
 | --- | --- |
 | Site admin | Yes |
 | Organisation admin | Yes |
-| Cohort admin | No |
+| Cohort admin | Yes, on cohorts they hold |
 | Cohort viewer | No |
 | Organisation staff viewer | No |
 | Organisation staff and roles viewer | No |
@@ -52,9 +52,9 @@ Educator.
 | Mark moderator | No |
 
 The table shows the standard roles. [About educator roles](../reference/about-educator-roles.md)
-says what each role covers. Giving and revoking extra attempts needs permission to change course
-registrations across the learner's organisation, the same permission that restarts a learner's
-course.
+says what each role covers. Giving and revoking extra attempts needs permission to change the
+learner's course registrations, held on the learner's organisation or on a cohort the learner
+belongs to.
 
 ## What extra attempts are
 

@@ -167,3 +167,11 @@ only for items that are already complete, or report the row the probe created.
 Then the caller asked for the course-wide override after all (4th time): `_fixed_override(cp, cp.site, _local_today()+30d)`
 -> card "Missed deadline Course Feedback 8 Nov Closes 11 Nov". The seed's CF due date was fixed 2026-11-08 (not
 re-dated per run), so "yesterday / closes in 2 days" in the plan drifts. NEXT TIME: offer override + GD/Summary up front.
+
+## Course-layer-only learner for the set-a-deadline-policy manual run (Dec 2026)
+Thandiwe Nkosi (thandiwe.nkosi@example.com, pw = email), default org "DemoDev", solo LearnerCourseRegistration
+on parts, Welcome completed (14%), started_at set by hand (qa_set_item_completion does NOT set started_at).
+Built in a shell with the seed's `_ensure_user` / `_learner` / `_individual_registration` / `_record_for`, then
+`qa_set_item_completion --item Welcome`. Also deleted every CourseDeadlineConfig on DemoDev (the run adds the
+parts one in the admin). Resolver import: `freedom_ls.deadlines.loader.get_deadline_policy` (not .policy).
+If asked again, promote to a qa_helpers command.
