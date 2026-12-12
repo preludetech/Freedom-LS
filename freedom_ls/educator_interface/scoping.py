@@ -7,6 +7,7 @@ from typing import cast
 from panel_framework.scoping import ScopeConfig, resolve_scope
 
 from django.contrib.auth.base_user import AbstractBaseUser
+from django.db.models import Model
 from django.http import HttpRequest
 
 from freedom_ls.educator_interface.panels.common.request import (
@@ -20,6 +21,7 @@ __all__ = [
     "EDUCATOR_SCOPE",
     "INTERFACE_URL_NAME",
     "may_create_organisation",
+    "organisation_mark_url",
     "resolve_organisation",
 ]
 
@@ -29,6 +31,17 @@ INTERFACE_URL_NAME = "educator_interface:interface"
 def may_create_organisation(user: AbstractBaseUser) -> bool:
     """Only a superuser creates an organisation: no role grants it."""
     return bool(getattr(user, "is_superuser", False))
+
+
+def organisation_mark_url(scope: Model) -> str | None:
+    """The image the switcher draws beside an organisation's name: the same
+    one <c-organisation-mark> draws, its profile logo, else its logo. None
+    leaves the switcher's initials tile."""
+    organisation = cast(Organisation, scope)
+    for field in (organisation.profile_logo, organisation.logo):
+        if field:
+            return field.url
+    return None
 
 
 EDUCATOR_SCOPE = ScopeConfig(
@@ -42,6 +55,7 @@ EDUCATOR_SCOPE = ScopeConfig(
     may_create=may_create_organisation,
     create_form_class=OrganisationCreateForm,
     create_url_name="educator_interface:scope_create",
+    image_url_of=organisation_mark_url,
 )
 
 

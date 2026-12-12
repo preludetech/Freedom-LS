@@ -15,11 +15,14 @@ from django.urls import reverse
 
 from freedom_ls.accounts.factories import UserFactory
 from freedom_ls.educator_interface.scoping import (
+    EDUCATOR_SCOPE,
     INTERFACE_URL_NAME,
     may_create_organisation,
+    organisation_mark_url,
     resolve_organisation,
 )
 from freedom_ls.organisations.factories import OrganisationFactory
+from freedom_ls.organisations.models import Organisation
 from freedom_ls.role_based_permissions.utils import assign_object_role
 
 
@@ -124,3 +127,52 @@ class TestMayCreateOrganisation:
 
     def test_an_anonymous_user_may_not(self) -> None:
         assert may_create_organisation(AnonymousUser()) is False
+
+
+class TestOrganisationMarkUrl:
+    """The switcher draws the same image the organisation's mark does: its
+    profile logo, else its logo, else nothing and the initials tile."""
+
+    def test_the_profile_logo_comes_first(self) -> None:
+        organisation = Organisation(
+            name="Northside",
+            logo="organisations/n.png",
+            profile_logo="organisations/n-profile.png",
+        )
+
+        assert organisation_mark_url(organisation) == organisation.profile_logo.url
+
+    def test_the_logo_stands_in_without_a_profile_logo(self) -> None:
+        organisation = Organisation(name="Northside", logo="organisations/n.png")
+
+        assert organisation_mark_url(organisation) == organisation.logo.url
+
+    def test_an_organisation_without_logos_has_no_image(self) -> None:
+        assert organisation_mark_url(Organisation(name="Northside")) is None
+
+    def test_the_educator_scope_draws_the_mark_in_the_switcher(self) -> None:
+        assert EDUCATOR_SCOPE.image_url_of is organisation_mark_url
+
+
+@pytest.mark.django_db
+@pytest.mark.usefixtures("_site_context")
+def test_the_switcher_shows_the_organisations_profile_logo(
+    logged_in_client: Callable[[AbstractBaseUser], Client],
+) -> None:
+    organisation = OrganisationFactory(
+        name="Northside", profile_logo="organisations/n-profile.png"
+    )
+    user = UserFactory(staff=True)
+    assign_object_role(user, organisation, "organisation_admin")
+
+    response = logged_in_client(user).get(
+        reverse(
+            INTERFACE_URL_NAME,
+            kwargs={"organisation_slug": organisation.slug, "path_string": "dashboard"},
+        )
+    )
+
+    assert response.status_code == 200
+    assert f'data-scope-image src="{organisation.profile_logo.url}"' in (
+        response.content.decode()
+    )
