@@ -17,9 +17,9 @@ Checklist for taking this spec from idea to merged PR. Commands tick their own i
 
 - [x] (cmd) Run `/sdd:implement_plan` to execute the implementation plan
 - [x] (cmd) Run `/sdd:do_qa` to execute the QA plan
-- [ ] (cmd) Run `/sdd:qa_fix` to decide and fix what QA left open
+- [x] (cmd) Run `/sdd:qa_fix` to decide and fix what QA left open
 - [ ] (user) Review the code and the QA report
-- [ ] (user) Decide what to do about the inactivity warning breaking the desktop course layout: no trigger reproduced it (every attempt is in `spec_dd/2. in progress/user-manual-bugs-render-2026-12-09-manual-render-4-upstream/bug_2_reproduction.md`), so no fix was made and three passing guard tests stay in `test_presence_flow.py`. Close it as not reproducible, or name the exact steps or setup that showed it so a new failing test can be written
+- [x] (user) Decide what to do about the inactivity warning breaking the desktop course layout: no trigger reproduced it (every attempt is in `spec_dd/2. in progress/user-manual-bugs-render-2026-12-09-manual-render-4-upstream/bug_2_reproduction.md`), so no fix was made and three passing guard tests stay in `test_presence_flow.py`. Close it as not reproducible, or name the exact steps or setup that showed it so a new failing test can be written
 
 ## 4. Documentation and pull request
 

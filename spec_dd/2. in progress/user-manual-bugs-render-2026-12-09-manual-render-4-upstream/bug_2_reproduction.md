@@ -2,7 +2,8 @@
 
 Result: no trigger reproduced the fault, so no fix was made. Tried: direct topic URL, a click
 expansion of the group, two course parts, real timers, the course home's start button, the
-viewport set before the login page and a real login, and a live dev-server inspection.
+viewport set before the login page and a real login, a live dev-server inspection, and the original steps in the First Class project. Closed as not
+reproducible.
 
 Test kept as a guard: `test_the_warning_keeps_the_outline_column_and_content_column_at_1280`
 in `freedom_ls/learner_interface/tests/playwright/test_presence_flow.py`. At 1280x800 it expands
@@ -35,3 +36,20 @@ open, and after it closes.
    `open` stayed set and `:modal` false, the grid stayed `320px 848px` and `#interface-main`
    stayed at x=400 in the initial state, after expanding, with the warning open (dialog visible)
    and after Escape closed it.
+8. The original steps in the First Class project (its `main` worktree, FLS submodule at
+   `a2561bee1`), on 2026-12-12: `qa_manual_inactivity_auto_exit`, signed in as
+   `ayanda.khoza@yourbrand.test` at 1280x800, opened `/courses/fc-rpc-exam-revision/` (forwarded
+   to **Before You Begin**, 45s rule, 20s warning), expanded **Supervised Revision**, waited with
+   no input. Real timers, no clock control. Passed: before, while **Are you still there?** was
+   open, after Escape, and after a second warning closed, the outline stayed `open`, not `:modal`,
+   320px wide, the grid stayed `320px 848px` and `#interface-main` stayed at x=400.
+   ![](screenshots/bug2-first-class-warning-open-1280.png)
+
+   The First Class dev database had both seed courses (`fc-rpc-exam-revision`,
+   `fc-rpc-mock-exams`) and all their items retired at 2026-12-11 05:00:57 UTC, so the seed
+   command failed with `LookupError` until they were un-retired. They were put back to that
+   timestamp afterwards.
+
+## Decision
+
+Closed as not reproducible, by the user's decision after attempt 8. The three guard tests stay.
