@@ -5,7 +5,7 @@ description = "Add your description here"
 readme = "README.md"
 requires-python = ">=3.13"
 dependencies = [
-    "django-panel-framework @ git+https://github.com/preludetech/django-panel-framework.git@efad8986c4ee5b54bbe9316353744607366750db",
+    "django-panel-framework @ git+https://github.com/preludetech/django-panel-framework.git@4dfdc60dbc5ec737a7bd0c4fce0577fe5b523fe8",
     "django>=6.0.8,<6.1",
     "django-allauth[headless]>=65.14.0",
     "django-click>=2.4.1",
