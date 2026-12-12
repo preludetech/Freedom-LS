@@ -11,7 +11,8 @@ source_files:
   - freedom_ls/learner_management/role_assignment.py
   - freedom_ls/learner_management/capabilities.py
   - freedom_ls/messaging_policy/policy.py
-captured: 2946e9cb7
+  - freedom_ls/messaging_policy/models.py
+captured: 0fc2996ae
 ---
 
 # About custom roles
@@ -67,7 +68,7 @@ cohort it covers that cohort's learners, on an organisation it covers every coho
 | Learners | See learners and their progress. Add learners. Change learners' details. Manage many learners at once. |
 | Cohorts | See cohorts. Create, change and delete cohorts. Add and remove a cohort's learners. Download the cohort report. |
 | Course registrations | Register cohorts and learners on courses, and change those registrations. |
-| Organisations and staff | See the organisation. See who is on its staff, with or without their roles. Add staff and change their details. |
+| Organisations and staff | See the organisation. Change the organisation's settings: its logos, its bio and its messaging settings. See who is on its staff, with or without their roles. Add staff and change their details. |
 | Accounts | Change user accounts. |
 | History | See the history of changes. |
 | Messaging | Read learners' conversations with other educators, for oversight. |
@@ -82,7 +83,9 @@ cohort it covers that cohort's learners, on an organisation it covers every coho
   can see cohorts lets its holder into that organisation in the educator interface, even without
   the ability to see the organisation. Given on the whole site, it opens every organisation.
 - **It can be offered to learners.** A custom role that can see learners appears under
-  **Offered educator roles**, and you can tick it like any other.
+  **Offered educator roles**, and you can tick it like any other. When it is given on an
+  organisation or a cohort, it also appears in each organisation's own list of roles its
+  learners can message.
 - **It is not offered on the staff pages.** When staff are added or their roles changed, only the
   standard roles are listed. Ask the development team to give a custom role to each person who
   needs it, and to remove it later.

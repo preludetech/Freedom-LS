@@ -34,6 +34,13 @@ Checklist for taking this spec from idea to merged PR. Commands tick their own i
 - [ ] (cmd) Run `/sdd:document`: add "organisation settings", "inherited value", "messaging settings" and `change_organisation_settings` to `claude_plugins/fls-dev/skills/domain-glossary/SKILL.md`, from the spec's Terminology table (spec "Documentation and downstream")
 - [ ] (cmd) Run `/sdd:document`: add `fileDropZone` to the existing-components inventory (and leave out `inheritableSetting`, which was removed) in `claude_plugins/fls-dev/skills/alpine-js/SKILL.md`, with the templates that use them (spec "Documentation and downstream", the fls-dev skills)
 - [ ] (cmd) Run `/sdd:make_pr_quickly` to open the pull request
+- [x] (cmd) Refresh the manual flow configure-messaging (affected by freedom_ls/messaging_policy/admin.py)
+- [ ] (user) Decide whether the learner Courses tab flows (follow-a-learners-progress, restart-a-learners-course, open-a-quiz-attempt, review-a-quiz-attempt, minimum-learning-time, quiz-disturbance) need /user-docs:document_flow (shares freedom_ls/educator_interface/templates/educator_interface/panels/learner_courses.html)
+- [ ] (user) Decide whether message-a-learner and read-a-learners-conversations need /user-docs:document_flow (shares freedom_ls/messaging_policy/policy.py)
+- [ ] (user) Decide whether read-the-audit-log-and-history needs /user-docs:document_flow (shares freedom_ls/audit_log/actions.py)
+- [ ] (user) Decide whether the roles-only flows (deactivate-a-learner, give-a-staff-role, give-extra-attempts, moderate-a-quiz-mark, open-a-cohort-report, view-course-content, navigate-to-educator-interface, question-bank-access, retire-content, force-delete-a-user, set-a-deadline-policy) need /user-docs:document_flow (shares freedom_ls/role_based_permissions/roles.py)
+- [ ] (cmd) Document organisation-settings (logos and bio on the educator interface's Organisation settings page) with /user-docs:document_flow
+- [ ] (cmd) Document educator messaging settings (organisation, cohort, learner and course-registration Messaging settings in the educator interface) with /user-docs:document_flow
 
 ## 5. Cleanup
 

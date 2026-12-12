@@ -14,7 +14,9 @@ source_files:
   - freedom_ls/course_applications/transitions.py
   - freedom_ls/educator_interface/templates/educator_interface/partials/audit_person.html
   - freedom_ls/educator_interface/templates/educator_interface/partials/audit_row_detail.html
-captured: 5f35a108f
+  - freedom_ls/educator_interface/panels/organisation_settings/actions.py
+  - freedom_ls/messaging_policy/editing.py
+captured: 0fc2996ae
 ---
 
 # About audit log entries
@@ -35,7 +37,7 @@ it.
 | When | The moment of the change. |
 | Who | The staff member who made the change, or **System** when the learning system made it with no person behind it. The name is saved with the entry, so it stays when the account is deleted; it then shows beside a plain person icon. |
 | What | The kind of change, from the table below. |
-| Target | The learner, cohort, staff member, quiz attempt or organisation the change was made to, under the name it had then. When that is something a person owns, such as a quiz attempt, the Target goes on with **for** and the person, under their current name. A person who has since been deleted reads **a deleted learner** or **a deleted person**. **Target** sorts by the thing, not the person. |
+| Target | The learner, cohort, staff member, quiz attempt, organisation or messaging settings the change was made to, under the name it had then. When that is something a person owns, such as a quiz attempt, the Target goes on with **for** and the person, under their current name. A person who has since been deleted reads **a deleted learner** or **a deleted person**. **Target** sorts by the thing, not the person. |
 | Description | A one-line summary of the details, for the kinds that have one. |
 | Reason | The reason the staff member typed, when the action asked for one. Up to 500 characters. Only staff see it. |
 
@@ -56,8 +58,12 @@ the **History** tab of each of them, and on the organisation's **Audit log**.
 - A bulk action, such as adding many learners to a cohort at once, writes one entry per learner
   and one **Bulk action completed** summary. The **Audit log** shows only the summary, with the
   learners listed in its details. The **History** tabs show the per-learner entries.
-- **Audit log exported** targets the organisation, so it shows on the **Audit log** and on no
-  **History** tab.
+- **Audit log exported** and **Organisation settings changed** target the organisation, so they
+  show on the **Audit log** and on no **History** tab.
+- **Messaging settings changed** shows on the **History** tab of the cohort or learner whose
+  settings changed. A change to a course registration's setting shows on the cohort's or
+  learner's tab, whichever holds the registration. A change to the organisation's own messaging
+  settings shows only on the **Audit log**.
 - **User force deleted** belongs to no organisation, so it shows on no educator screen. The
   matching **Learner force deleted** entry shows in each organisation the person was a learner in.
 
@@ -134,6 +140,18 @@ row's grey summary says, with example values.
 | --- | --- | --- |
 | **Application approved** | The application, **for** the applicant when they applied with an account | **From** the old status **to** the new one. |
 | **Application rejected** | The application, **for** the applicant when they applied with an account | **From** the old status **to** the new one. |
+
+### Organisation settings
+
+| What | Target | Description |
+| --- | --- | --- |
+| **Organisation settings changed** | The organisation | What changed: a logo **set** or **cleared**, or **Bio changed from** the old text **to** the new one. |
+
+### Messaging settings
+
+| What | Target | Description |
+| --- | --- | --- |
+| **Messaging settings changed** | **Messaging settings of** the organisation, cohort, learner or course registration | Each setting that changed, **from** the old value **to** the new one, such as **from Use default to Open**. For the organisation's **Educators learners can message**, the role names. |
 
 ### Other
 
