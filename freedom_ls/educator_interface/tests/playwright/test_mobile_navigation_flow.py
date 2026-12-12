@@ -29,6 +29,7 @@ from freedom_ls.tests.playwright_fixtures import sign_in
 from freedom_ls.tests.playwright_helpers import (
     QA_VIEWPORTS,
     assert_no_horizontal_overflow,
+    assert_short_page_footer_at_viewport_bottom,
 )
 
 from .helpers import interface_url
@@ -339,6 +340,26 @@ def test_dashboard_fills_its_lazy_figures_without_overflow_at_every_width(
         ).to_be_visible()
         expect(page.get_by_role("link", name="Flagged Cohort").first).to_be_visible()
         assert_no_horizontal_overflow(page)
+
+
+def test_short_educator_page_puts_footer_at_viewport_bottom(
+    live_server: LiveServer,
+    educator_logged_in_page: Page,
+    educator_user: AbstractBaseUser,
+) -> None:
+    """A short educator page ends with the footer at the viewport's bottom.
+
+    The shell wrapper used to be a full viewport tall below the header, which
+    pushed the footer just below the fold so the page scrolled.
+    """
+    page = educator_logged_in_page
+    organisation = OrganisationFactory(name="Short Org")
+    assign_object_role(educator_user, organisation, "organisation_admin")
+    page.set_viewport_size({"width": 1920, "height": 1080})
+    page.goto(interface_url(live_server, organisation.slug, "cohorts"))
+    expect(page.locator("body > footer")).to_be_visible()
+
+    assert_short_page_footer_at_viewport_bottom(page)
 
 
 def test_navigation_without_javascript_flow(

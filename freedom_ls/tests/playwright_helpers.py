@@ -184,6 +184,30 @@ def assert_canvas_holds_only_boxes(page: Page) -> None:
     assert loose == [], f"content on the canvas outside any box: {loose}"
 
 
+def assert_short_page_footer_at_viewport_bottom(page: Page) -> None:
+    """On a page shorter than the screen the footer ends at the viewport's bottom.
+
+    The document does not scroll, and the main canvas stretches down to the
+    footer. The footer used to start just below the fold, so the page scrolled
+    by the footer's height.
+    """
+    viewport_height = page.evaluate("window.innerHeight")
+    scroll_height = page.evaluate("document.documentElement.scrollHeight")
+    footer = page.locator("body > footer").bounding_box()
+    main = page.locator("#interface-main").bounding_box()
+    assert footer is not None
+    assert main is not None
+    assert scroll_height == viewport_height, (
+        f"short page scrolls: scrollHeight {scroll_height}, viewport {viewport_height}"
+    )
+    assert round(footer["y"] + footer["height"]) == viewport_height, (
+        f"footer bottom {footer['y'] + footer['height']} not at viewport {viewport_height}"
+    )
+    assert main["y"] + main["height"] >= footer["y"] - 1, (
+        "main canvas stops above the footer"
+    )
+
+
 @contextlib.contextmanager
 def no_console_errors(page: Page) -> Iterator[None]:
     """Fails the test if the page logged a console error or an uncaught
