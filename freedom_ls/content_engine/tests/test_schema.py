@@ -334,6 +334,14 @@ def test_course_categories_entry_forbids_unknown_keys():
         )
 
 
+def test_course_category_entry_description_says_inline_markdown():
+    description = CourseCategoryEntry.model_json_schema()["properties"]["description"][
+        "description"
+    ]
+
+    assert description.startswith("Inline Markdown:")
+
+
 # Tests for the `price:` frontmatter field on the Course content schema.
 
 
