@@ -44,5 +44,10 @@ class OrganisationSettingsInstanceView(InstanceView):
     def get_subtitle(self) -> str:
         return "Organisation settings"
 
+    def get_document_heading(self) -> str:
+        # The organisation is the current scope, so its name already fills the
+        # tab title's scope segment.
+        return "Organisation settings"
+
     def get_header_actions(self) -> list[PanelAction]:
         return []
