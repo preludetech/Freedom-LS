@@ -5,12 +5,12 @@
 KaTeX for the equations in a content preview. Its script loads before the
 content components, so it is there when an equation starts.
 {% endcomment %}
-{% block extra_head %}
+{% block head_extra %}
 {{ block.super }}
 <link rel="stylesheet" href="{% static 'content_engine/vendor/katex/katex.min.css' %}" />
-{% endblock extra_head %}
+{% endblock head_extra %}
 
-{% block extra_alpine_components %}
+{% block alpine_components %}
 <script defer src="{% static 'panel_framework/js/alpine-components.js' %}"></script>
 <script defer src="{% static 'educator_interface/js/alpine-components.js' %}"></script>
 <script defer src="{% static 'content_engine/vendor/katex/katex.min.js' %}"></script>
@@ -55,22 +55,13 @@ the last card.
 {% endblock sidebar_content %}
 
 {% comment %}
-The content header is the back link alone, on the same raised surface as
-the page header band that follows it inside #main-content, so the two read
-as one band. The mobile navigation toggle is not here: it sits on the page
-heading's row (panel_toggle on c-panel-page-header), so on a list page this
-row holds nothing visible and takes no height. The shared #page-title
-region stays in the page, empty, because every navigation response swaps
-it out of band: the view's own heading renders through panel-page-header.
+The content header is only the shared #page-title region, empty in the page
+because every navigation response swaps it out of band: the view's own
+heading renders through panel-page-header. The mobile navigation toggle and
+the back link sit in the page header band inside #main-content, so on a list
+page this row holds nothing visible and takes no height.
 {% endcomment %}
 {% block content_header %}
-    <div class="panel-surface px-4 sm:px-6 lg:px-8">
-        {% block content_header_top %}
-            {% block breadcrumbs %}
-                {% include "panel_framework/partials/breadcrumbs.html" %}
-            {% endblock breadcrumbs %}
-        {% endblock content_header_top %}
-    </div>
     {% include "panel_framework/partials/page_title.html" %}
 {% endblock content_header %}
 

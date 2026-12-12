@@ -15,7 +15,7 @@ The runner layout itself (top bar, scrollable body, sticky footer) lives in the
 child, which overrides the body block wholesale — see course_form_page.html.
 {% endcomment %}
 
-{% block extra_alpine_components %}{{ block.super }}
+{% block alpine_components %}{{ block.super }}
     <script defer src="{% static 'learner_interface/js/alpine-components.js' %}"></script>
     <script defer src="{% static 'form_engine/js/alpine-components.js' %}"></script>
     {% comment %}
@@ -27,7 +27,7 @@ child, which overrides the body block wholesale — see course_form_page.html.
     {% endcomment %}
     <script defer src="{% static 'content_engine/vendor/katex/katex.min.js' %}"></script>
     <script defer src="{% static 'content_engine/js/alpine-components.js' %}"></script>
-{% endblock extra_alpine_components %}
+{% endblock alpine_components %}
 
 {% block header %}
 {% comment %}runner owns its own bar{% endcomment %}

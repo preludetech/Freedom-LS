@@ -1,5 +1,5 @@
 {% extends "educator_interface/_shell.html" %}
 
 {% block shell_main %}
-    {% include main_template_name with main=main request=request csrf_token=csrf_token only %}
+    {% include main_template_name with main=main breadcrumbs=breadcrumbs request=request csrf_token=csrf_token only %}
 {% endblock shell_main %}

@@ -81,6 +81,21 @@ def test_an_instance_page_offers_a_back_link_to_its_list(staff_client: Client):
 
 
 @pytest.mark.django_db
+def test_an_instance_page_has_one_back_link_inside_the_main_content(
+    staff_client: Client,
+):
+    organisation = OrganisationFactory()
+    cohort = CohortFactory(organisation=organisation, name="Evening group")
+
+    document = _get_document(
+        staff_client, _interface_url(organisation.slug, f"cohorts/{cohort.pk}")
+    )
+
+    assert len(document.cssselect("#breadcrumbs a")) == 1
+    assert len(document.cssselect("#main-content #breadcrumbs a")) == 1
+
+
+@pytest.mark.django_db
 def test_a_list_page_shows_no_breadcrumb(staff_client: Client):
     organisation = OrganisationFactory()
 

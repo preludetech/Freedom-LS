@@ -3,21 +3,21 @@
 {% load static %}
 {% load course_reference_tags %}
 
-{% block extra_head %}
+{% block head_extra %}
     {{ block.super }}
     <link rel="stylesheet"
           href="{% static 'content_engine/vendor/katex/katex.min.css' %}" />
-{% endblock extra_head %}
+{% endblock head_extra %}
 
 {# Single-line so no whitespace leaks into the rendered <title>. #}
 {% block head_title %}{% block item_head_title %}{% endblock %}{% if current_part %} — {{ current_part.title }}{% endif %} — {{ course.title }} — {{ site_name }}{% endblock head_title %}
 
-{% block extra_alpine_components %}
+{% block alpine_components %}
     {{ block.super }}
     <script defer src="{% static 'learner_interface/js/alpine-components.js' %}"></script>
     <script defer src="{% static 'content_engine/vendor/katex/katex.min.js' %}"></script>
     <script defer src="{% static 'content_engine/js/alpine-components.js' %}"></script>
-{% endblock extra_alpine_components %}
+{% endblock alpine_components %}
 
 {% comment %}
 These blocks feed exact-match HTML attributes (data-storage-key is a JS key) —

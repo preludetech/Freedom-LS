@@ -102,7 +102,7 @@ def test_no_canonical_link_is_emitted_without_a_request(mock_site_context):
 
 @pytest.mark.django_db
 def test_error_page_emits_exactly_one_noindex_robots_tag(mock_site_context):
-    """The 404 replaces head_seo rather than adding a second tag via extra_head."""
+    """The 404 replaces head_seo rather than adding a second tag via head_extra."""
     request = RequestFactory().get("/no-such-page/")
     body = render_to_string("404.html", request=request)
     assert body.count('name="robots"') == 1

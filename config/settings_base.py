@@ -237,6 +237,7 @@ TEMPLATES = [
                 "freedom_ls.meta_pixel.context_processors.meta_pixel_config",
                 "freedom_ls.tiktok_pixel.context_processors.tiktok_pixel_config",
                 "django.template.context_processors.csp",
+                "panel_framework.context_processors.shell_parent",
             ],
             "builtins": [
                 "django_cotton.templatetags.cotton",
@@ -675,6 +676,9 @@ COURSE_ACCESS_BACKEND = (
 # Resolves a request's Site for bulk-action runs. get_cached_site keeps FORCE_SITE_NAME and
 # FLS's per-request site cache in force there too.
 PANEL_FRAMEWORK_SITE_RESOLVER = "freedom_ls.site_aware_models.models.get_cached_site"
+# The panel framework's shell renders inside FLS's own document, so the site
+# header, footer, toasts and assets stay defined in one place.
+PANEL_FRAMEWORK_SHELL_PARENT = "_base.html"
 
 # content_engine resolves this at content-load to validate/normalize Course.access_config.
 # Unset → access_config is stored verbatim (still opaque). course_access registers the
