@@ -317,6 +317,15 @@ class RegistrationMessagingSettingsAction(FormPanelAction):
     def get_owner(self, ctx: PanelContext) -> MessagingConfigOwner:
         return cast(MessagingConfigOwner, self.get_row_object(ctx))
 
+    def get_form_title(self, ctx: PanelContext, form: forms.BaseForm) -> str:
+        # The page behind the dialog is dimmed, so the title names the row:
+        # the same words as the row button's accessible name.
+        registration = cast(
+            LearnerCourseRegistration | CohortCourseRegistration,
+            self.get_owner(ctx),
+        )
+        return f"{self.form_title} for {registration.course.title}"
+
     def get_form_kwargs(self, ctx: PanelContext) -> dict[str, object]:
         return {
             **super().get_form_kwargs(ctx),

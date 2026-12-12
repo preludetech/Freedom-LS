@@ -50,7 +50,7 @@ Checklist for taking this spec from idea to merged PR. Commands tick their own i
 - [x] (cmd) Document organisation-settings (logos and bio on the educator interface's Organisation settings page) with /user-docs:document_flow
 - [x] (cmd) Document educator messaging settings (organisation, cohort, learner and course-registration Messaging settings in the educator interface) with /user-docs:document_flow
 - [ ] (cmd) Fix the manual bug: on the organisation's Messaging settings, the "Current setting" heading of Educators learners can message is bold and indented, unlike the plain "Current setting" label on the three rows above it (educator-messaging-settings)
-- [ ] (cmd) Fix the manual bug: the course registration Messaging settings dialog never names the course it changes, and the page behind it is blurred, so the reader cannot tell which registration they are editing (educator-messaging-settings)
+- [x] (cmd) Fix the manual bug: the course registration Messaging settings dialog never names the course it changes, and the page behind it is blurred, so the reader cannot tell which registration they are editing (educator-messaging-settings)
 - [x] (cmd) Fix the manual bug: a learner's default line for a course registration repeats the context as its source, as in "Workplace Health and Safety via Intake February 2027: Open (registration Workplace Health and Safety via Intake February 2027)" (educator-messaging-settings)
 
 ## 5. Cleanup

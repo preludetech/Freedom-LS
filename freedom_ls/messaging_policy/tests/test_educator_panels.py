@@ -726,6 +726,51 @@ def test_the_cohort_dialog_holds_the_course_peer_row_and_no_note(
     assert row.cssselect("select[name=learner_to_course_peer]")
 
 
+def _dialog_title(html: str) -> str:
+    (title,) = lxml.html.fromstring(html).cssselect("h2")
+    return str(title.text_content()).strip()
+
+
+@pytest.mark.django_db
+def test_the_cohort_dialog_title_names_the_registrations_course(
+    staff_client: Client,
+) -> None:
+    registration = CohortCourseRegistrationFactory(
+        course__title="Workplace Health and Safety"
+    )
+
+    response = staff_client.get(
+        f"{_cohort_url(registration.cohort, COHORT_ROW_ACTION)}"
+        f"?registration={registration.pk}",
+        HTTP_HX_REQUEST="true",
+    )
+
+    assert (
+        _dialog_title(response.content.decode())
+        == "Messaging settings for Workplace Health and Safety"
+    )
+
+
+@pytest.mark.django_db
+def test_the_learner_dialog_title_names_the_registrations_course(
+    staff_client: Client,
+) -> None:
+    registration = LearnerCourseRegistrationFactory(
+        course__title="Introduction to Bookkeeping"
+    )
+
+    response = staff_client.get(
+        f"{_learner_url(registration.learner, LEARNER_ROW_ACTION)}"
+        f"?registration={registration.pk}",
+        HTTP_HX_REQUEST="true",
+    )
+
+    assert (
+        _dialog_title(response.content.decode())
+        == "Messaging settings for Introduction to Bookkeeping"
+    )
+
+
 @pytest.mark.django_db
 def test_a_cohort_registration_override_saves_and_shows_on_the_cohorts_history(
     staff_client: Client,
