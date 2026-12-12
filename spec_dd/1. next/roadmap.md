@@ -14,7 +14,6 @@ Priority: 🐞 Bug · 🔴 Urgent · 🟠 High · 🟡 Medium · 🟢 Low · ⚪
 - 🟡 Medium · `deadlines-4-learner-self-pause` (Deadlines)
 - 🟡 Medium · `deadlines-5-reminders` (Deadlines)
 - 🟡 Medium · `extract-semantic-icons-app-2-host-icons` (Semantic icons extraction)
-- 🟢 Low · `organisation-configuration-through-educator-interface` (Educator interface)
 - ⚪ Priority not set · `mutation-testing` (Tooling and operations)
 
 ### Ready to start
@@ -89,10 +88,6 @@ None.
 Priority: 🐞 Bug
 
 Org admins manage learners, cohorts, registrations and staff. Parent: `educator-interface-full-polish`.
-
-### In progress
-
-- `organisation-configuration-through-educator-interface` — **in progress** — Organisation admins configure messaging, logos and other organisation settings in the educator interface instead of the admin panel.
 
 ### Ready to start
 
