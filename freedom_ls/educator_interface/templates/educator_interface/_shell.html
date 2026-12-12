@@ -1,4 +1,4 @@
-{% extends "_base_interface.html" %}
+{% extends "panel_framework/shell/base.html" %}
 {% load static %}
 
 {% comment %}
@@ -15,9 +15,9 @@ content components, so it is there when an equation starts.
 <script defer src="{% static 'educator_interface/js/alpine-components.js' %}"></script>
 <script defer src="{% static 'content_engine/vendor/katex/katex.min.js' %}"></script>
 <script defer src="{% static 'content_engine/js/alpine-components.js' %}"></script>
-{% endblock %}
+{% endblock alpine_components %}
 
-{% block sidebar_storage_key %}sidebar-educator{% endblock sidebar_storage_key %}
+{% block navigation_storage_key %}sidebar-educator{% endblock navigation_storage_key %}
 
 {% comment %}
 The sidebar sits flush against the viewport's left edge with its own
@@ -27,14 +27,16 @@ padding instead of the shell's: the page header band and the canvas inside
 grid gap both go. The shell is at least the viewport's height below the
 site header (--sidebar-top, set by the sidePanel controller), so the canvas
 reaches the bottom of the screen on a short page instead of stopping at
-the last card.
+the last card. The wrapper grows because it is a direct child of the
+flex-column <body>: without it a short page leaves the footer floating
+mid-screen.
 {% endcomment %}
-{% block shell_class %}flex min-h-[calc(100dvh-var(--sidebar-top,0px))] flex-col{% endblock shell_class %}
+{% block wrapper_class %}grow flex min-h-[calc(100dvh-var(--sidebar-top,0px))] flex-col{% endblock wrapper_class %}
 {% block grid_class %}flex-1{% endblock grid_class %}
-{% block sidebar_body_class %}lg:border-e lg:border-border{% endblock sidebar_body_class %}
+{% block navigation_body_class %}lg:border-e lg:border-border{% endblock navigation_body_class %}
 {% block main_class %}panel-canvas flex flex-col{% endblock main_class %}
 
-{% block sidebar_content %}
+{% block navigation_content %}
     {% if request.panel_scope_config %}{% include "panel_framework/partials/scope_switcher.html" %}{% endif %}
     {% include "panel_framework/partials/sidebar_nav.html" with menu_groups=menu_groups request=request only %}
     {% comment %}
@@ -52,7 +54,7 @@ the last card.
             <c-icon name="settings" class="size-5" />
         </a>
     </div>
-{% endblock sidebar_content %}
+{% endblock navigation_content %}
 
 {% comment %}
 The content header is only the shared #page-title region, empty in the page
@@ -65,21 +67,22 @@ page this row holds nothing visible and takes no height.
     {% include "panel_framework/partials/page_title.html" %}
 {% endblock content_header %}
 
-{% block quick_view_host %}
-    {% include "panel_framework/partials/quick_view_host.html" %}
-{% endblock quick_view_host %}
-
-{% block modal_host %}
-    {% include "panel_framework/partials/modal_host.html" %}
-{% endblock modal_host %}
-
 {% comment %}
 Single-line so no whitespace leaks into the rendered <title>. The same partial
 feeds the OOB fragment on HTMX navigation, so both paths read identically.
 {% endcomment %}
 {% block head_title %}{% include "panel_framework/partials/document_title.html#document-title" %}{% endblock head_title %}
 
-{% block content %}
-    {% block shell_main %}{% endblock shell_main %}
-    {% include "panel_framework/partials/announcer_host.html" %}
-{% endblock content %}
+{% block content %}{% block shell_main %}{% endblock shell_main %}{% endblock content %}
+
+{% comment %}
+The shell's desktop sidebar is a sticky full-height column, so a full-bleed
+footer under the whole grid would make a viewport of pinned sidebar to
+scroll past to reach it; the compact bar keeps the legal links reachable at
+a small scroll cost instead. Aligning the footer to the content column
+instead would mean restructuring the grid, and would put the footer back
+inside <main>, losing the landmark.
+{% endcomment %}
+{% block footer %}
+    {% include "partials/footer_bar.html" with compact=True %}
+{% endblock footer %}
