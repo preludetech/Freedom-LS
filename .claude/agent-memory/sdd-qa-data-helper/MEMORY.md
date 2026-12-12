@@ -1,5 +1,6 @@
 # Memory Index
 - [reference_db_main_demodev_renamed_first_class.md](reference_db_main_demodev_renamed_first_class.md) — db_main shared with First Class LMS: old DemoDev pk 3 renamed "First Class"; new DemoDev pk 7 (127.0.0.1:8004) from uuid-remapped content; demodev@ stuck on site 3 so cannot log in on DemoDev
+- [reference_ended_access_learner_command.md](reference_ended_access_learner_command.md) — qa_create_ended_access_learner: access ended + after_access_ended=nothing -> outline hidden at /courses/qa-ended-access-course/1/complete; full empty-DB shell-QA baseline recipe; qa.aaron as deactivate target
 
 - [reference_admonition_scenarios_command.md](reference_admonition_scenarios_command.md) — qa_create_admonition_scenarios: paused/ended/quiz demodev registrations, qa-solo-org sole admin, delete cascade/blocked cohorts, refused-move race; where each callout's context comes from
 - [reference_formula_title_course_command.md](reference_formula_title_course_command.md) — qa_create_formula_title_course: free published course titled =HYPERLINK(...) (slug qa-formula-course) for CSV-injection export checks

@@ -16,9 +16,10 @@ Checklist for taking this spec from idea to merged PR. Commands tick their own i
 ## 3. Implementation and QA
 
 - [x] (cmd) Run `/sdd:implement_plan` to execute the implementation plan
-- [ ] (cmd) Run `/sdd:do_qa` to execute the QA plan
+- [x] (cmd) Run `/sdd:do_qa` to execute the QA plan
 - [ ] (cmd) Run `/sdd:qa_fix` to decide and fix what QA left open
 - [ ] (user) Review the code and the QA report
+- [ ] (user) Decide whether scripted controls outside the shell navigation (the site header's message, notification and user menus, the organisation switcher, a table's Sort button and the mobile Filter sheet's close button) must hide or keep working with JavaScript off, then fix them test first; the Filter sheet part is in django-panel-framework's partials/table_sheet.html (QA bug B1, qa_report.md)
 
 ## 4. Documentation and pull request
 
