@@ -109,7 +109,9 @@ def _assert_deactivate_inside(page: Page, where: str) -> None:
         )
 
 
-def _assert_scope_wraps_to_two_lines(page: Page, where: str) -> None:
+def _assert_count_under_cut_names(page: Page, where: str) -> None:
+    """The two cohort names share one line, cut with an ellipsis, and the
+    count of the rest shows whole on the line below."""
     scope = page.locator("table ul li span[title]")
     multi = [
         scope.nth(i)
@@ -120,13 +122,21 @@ def _assert_scope_wraps_to_two_lines(page: Page, where: str) -> None:
         )
     ]
     assert len(multi) == 1, f"Expected one multi-cohort scope line {where}"
-    height, line_height = multi[0].evaluate(
-        "el => [el.getBoundingClientRect().height, parseFloat(getComputedStyle(el).lineHeight)]"
+    names = multi[0].get_by_text(", ".join(MULTI_COHORT_NAMES[:2]), exact=True)
+    count = multi[0].get_by_text("+1 more", exact=True)
+    expect(count).to_be_visible()
+    names_box, count_box = names.bounding_box(), count.bounding_box()
+    assert names_box is not None, f"The scope's cohort names are hidden {where}"
+    assert count_box is not None, f"The scope's count is hidden {where}"
+    line_height = names.evaluate("el => parseFloat(getComputedStyle(el).lineHeight)")
+    assert names_box["height"] <= line_height + 1, (
+        f"The cohort names take {names_box['height']}px, more than one line {where}"
     )
-    assert line_height < height <= 2 * line_height + 1, (
-        f"Scope line is {height}px tall ({line_height}px per line) {where}; "
-        "it should wrap onto a second line and stop there"
+    assert count_box["y"] >= names_box["y"] + names_box["height"] - 1, (
+        f"The count does not sit under the cohort names {where}"
     )
+    clipped = count.evaluate("el => el.scrollWidth - el.clientWidth")
+    assert clipped <= 1, f"The count is cut off by {clipped}px {where}"
 
 
 def _assert_role_buttons_stacked(page: Page, where: str) -> None:
@@ -208,6 +218,6 @@ def test_staff_table_fits_its_card(
         _assert_table_fits(page, where)
         _assert_names_whole(page, where)
         _assert_deactivate_inside(page, where)
-        _assert_scope_wraps_to_two_lines(page, where)
+        _assert_count_under_cut_names(page, where)
         _assert_role_lines_level(page, where)
         _assert_role_buttons_stacked(page, where)

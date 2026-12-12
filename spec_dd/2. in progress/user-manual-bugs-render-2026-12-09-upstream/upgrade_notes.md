@@ -26,8 +26,9 @@ None. Nothing is renamed or removed.
 1. **Review template overrides.** If your project overrides any template listed in
    `changed_template_paths`, re-apply your changes on top of the new version:
    - `staff_roles.html`: the scope line wraps to at most two lines (`line-clamp-2` in place of
-     `block truncate`), the role list is capped at `max-w-3xs`, and each role's `<li>` is
-     `min-h-20` (was `min-h-12`).
+     `block truncate`), a scope ending "+N more" shows its two cohort names on one line and
+     the count on the next (`entry.named_cohorts` and `entry.more_cohorts`), the role
+     list is capped at `max-w-3xs`, and each role's `<li>` is `min-h-20` (was `min-h-12`).
    - `staff_role_actions.html`: each role's buttons stack, and its `<li>` is `min-h-20` (was
      `min-h-12`). The two columns' `<li>` heights must stay equal, or each role's buttons stop
      lining up with that role.

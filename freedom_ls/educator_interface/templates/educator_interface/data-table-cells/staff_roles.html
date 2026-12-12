@@ -1,11 +1,13 @@
 {% comment %}
 The Roles column: one line per role a staff member holds, the role name over
-where it applies. The scope line wraps between words and stops at two lines,
-so a long cohort name cannot widen the table. The list has a maximum width
-because a table cell's own max-width does not bind once the table has spare
-room, and the scope line would then fit on one line. The full list of cohorts
-is in the scope line's title, because the visible text names only the first
-two. Each line has the same minimum height as its line in the Role actions
+where it applies. The scope takes at most two lines, so a long cohort name
+cannot widen the table. A scope that leaves cohorts out puts the two it names
+on one line, cut with an ellipsis, and "+N more" on the line below, so the
+count always shows. Any other scope wraps between words and stops at two
+lines. The list has a maximum width because a table cell's own max-width does
+not bind once the table has spare room, and the scope would then fit on one
+line. The full list of cohorts is in the scope's title, because the visible
+text names only the first two. Each line has the same minimum height as its line in the Role actions
 column (staff_role_actions.html), so a role's buttons sit beside it. That
 height is two stacked buttons, the gap between them and the line's own
 padding (80px), which is taller than the role name and two scope lines, so a
@@ -18,7 +20,11 @@ when is in the staff quick view. Empty for a viewer who may see names only.
     {% for entry in object.role_entries %}
         <li class="flex min-h-20 min-w-0 flex-col justify-center">
             <span class="block truncate font-semibold text-on-surface">{{ entry.display_name }}</span>
-            <span class="line-clamp-2 text-on-surface" title="{{ entry.full_scope }}">{{ entry.scope }}</span>
+            {% if entry.more_cohorts %}
+                <span class="block text-on-surface" title="{{ entry.full_scope }}"><span class="block truncate">{{ entry.named_cohorts }}</span> <span class="block">{{ entry.more_cohorts }}</span></span>
+            {% else %}
+                <span class="line-clamp-2 text-on-surface" title="{{ entry.full_scope }}">{{ entry.scope }}</span>
+            {% endif %}
         </li>
     {% endfor %}
 </ul>

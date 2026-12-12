@@ -49,11 +49,21 @@ class RoleEntry:
     def scope(self) -> str:
         if self.target == "organisation":
             return ORGANISATION_SCOPE
-        names = [_cohort_label(c) for c in self.cohorts]
-        if len(names) <= _NAMED_COHORTS:
-            return ", ".join(names)
-        shown = ", ".join(names[:_NAMED_COHORTS])
-        return f"{shown} +{len(names) - _NAMED_COHORTS} more"
+        if not self.more_cohorts:
+            return self.named_cohorts
+        return f"{self.named_cohorts} {self.more_cohorts}"
+
+    @property
+    def named_cohorts(self) -> str:
+        """The first cohorts by name; `more_cohorts` counts the rest."""
+        return ", ".join(_cohort_label(c) for c in self.cohorts[:_NAMED_COHORTS])
+
+    @property
+    def more_cohorts(self) -> str:
+        """The count of cohorts `named_cohorts` leaves out, as "+N more";
+        empty when it names them all."""
+        extra = len(self.cohorts) - _NAMED_COHORTS
+        return f"+{extra} more" if extra > 0 else ""
 
     @property
     def full_scope(self) -> str:

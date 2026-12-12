@@ -32,7 +32,7 @@ Checklist for taking this spec from idea to merged PR. Commands tick their own i
 ## 5. Review
 
 - [x] (cmd) Run `/sdd:review_pr` to review the pull request with `/review`, fix the findings and review again
-- [ ] (user) Decide what to do about review finding: "+N more" is cut off when the two named cohorts are long (freedom_ls/educator_interface/templates/educator_interface/data-table-cells/staff_roles.html)
+- [x] (user) Decide what to do about review finding: "+N more" is cut off when the two named cohorts are long (freedom_ls/educator_interface/templates/educator_interface/data-table-cells/staff_roles.html)
 - [ ] (user) Review the code
 - [ ] (cmd) Run `/sdd:do_qa` again, to re-check after the review fixes
 
