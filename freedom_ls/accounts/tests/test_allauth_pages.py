@@ -28,6 +28,7 @@ from django.utils import timezone
 from config import settings_base
 from freedom_ls.accounts.factories import UserFactory
 from freedom_ls.accounts.models import User
+from freedom_ls.tests.shell_page import assert_renders_one_shell
 
 SHELL_HOSTS = [
     "interface-main",
@@ -165,6 +166,8 @@ def test_a_management_page_renders_in_the_account_shell(
     assert stub_manage_page.cssselect('nav#sidebar-nav[aria-label="Account"]')
     for host in SHELL_HOSTS:
         assert stub_manage_page.get_element_by_id(host) is not None
+    assert stub_manage_page.cssselect('[data-storage-key="sidebar-account"]')
+    assert_renders_one_shell(lxml.html.tostring(stub_manage_page).decode())
 
 
 def test_a_management_page_puts_the_toggle_in_the_heading_row(

@@ -11,6 +11,7 @@ from pathlib import Path
 
 import pytest
 
+from django.conf import settings
 from django.template import TemplateDoesNotExist
 from django.template.loader import get_template
 
@@ -35,8 +36,10 @@ def _source(path: Path) -> str:
 def _parent_name(source: str) -> str | None:
     """The parent a template names, or `None` when it has none or names one dynamically.
 
-    A filter expression ending in `|default:"x"` resolves to `x`, the parent
-    used when the context value is absent."""
+    A parent read from `panel_framework_shell_parent` resolves to the
+    `PANEL_FRAMEWORK_SHELL_PARENT` setting, which the context processor supplies
+    to every page. Any other filter expression ending in `|default:"x"`
+    resolves to `x`, the parent used when the context value is absent."""
     match = EXTENDS_RE.search(source)
     if match is None:
         return None
@@ -44,6 +47,10 @@ def _parent_name(source: str) -> str | None:
     quoted = QUOTED_RE.match(expression)
     if quoted:
         return quoted.group(1)
+    if expression.startswith("panel_framework_shell_parent"):
+        configured = getattr(settings, "PANEL_FRAMEWORK_SHELL_PARENT", None)
+        if configured:
+            return str(configured)
     default = DEFAULT_FILTER_RE.search(expression)
     return default.group(1) if default else None
 

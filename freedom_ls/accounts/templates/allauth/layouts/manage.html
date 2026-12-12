@@ -8,14 +8,8 @@ layout-specific elements instead: allauth/elements/h1__manage.html draws the
 heading as the header band, with the mobile navigation toggle at the left of
 the heading on its line, and form__manage.html draws each form as a card
 with its buttons in the card footer. The column's children other than the
-band take the canvas gutter. The live region sits in a host block because the
-shell's `content` block, which normally carries it, is replaced.
+band take the canvas gutter.
 {% endcomment %}
 {% block content_header %}{% endblock content_header %}
 
 {% block main_class %}panel-canvas flex flex-col gap-6 pb-6 [&>:not([data-page-header])]:mx-4 sm:[&>:not([data-page-header])]:mx-6 lg:[&>:not([data-page-header])]:mx-8{% endblock main_class %}
-
-{% block quick_view_host %}
-    {{ block.super }}
-    {% include "panel_framework/partials/announcer_host.html" %}
-{% endblock quick_view_host %}

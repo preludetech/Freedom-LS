@@ -42,6 +42,7 @@ from freedom_ls.accounts.tests._completion_view_fixtures import STORED_PHONE_NUM
 from freedom_ls.accounts.tests.profile_picture_samples import jpeg_bytes
 from freedom_ls.accounts.views import FLSConfirmEmailView, email_confirm_state
 from freedom_ls.tests.factories import SiteFactory
+from freedom_ls.tests.shell_page import assert_renders_one_shell
 
 if TYPE_CHECKING:
     # Stub-only: the test client's response carries `templates`, which a plain
@@ -1084,6 +1085,8 @@ def test_the_page_renders_the_account_shell(mock_site_context, site):
         f"Personal details — {response.context['site_title']}"
     )
     assert html.count('aria-label="Open navigation panel"') == 1
+    assert 'data-storage-key="sidebar-account"' in html
+    assert_renders_one_shell(html)
 
 
 @pytest.mark.django_db
