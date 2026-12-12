@@ -63,10 +63,20 @@ def test_learner_pauses_and_resumes_their_course(
         page.get_by_text("You have 2 of 2 pauses left."),
         "the form shows the pause limits",
     ).to_be_visible()
+    console_errors: list[str] = []
+    page.on(
+        "console",
+        lambda message: console_errors.append(message.text)
+        if message.type in ("error", "warning")
+        else None,
+    )
     page.get_by_role("button", name="Cancel").click()
     # The form's own submit button has the same name, so wait for the form to go.
     expect(reason, "Cancel closes the form").to_be_hidden()
     expect(pause_button, "Cancel brings the pause control back").to_be_visible()
+    assert console_errors == [], (
+        "Cancel inherited the form's hx-disabled-elt and logged a console error"
+    )
     pause_button.click()
 
     # A reason of spaces passes the browser's required check and the form refuses it.

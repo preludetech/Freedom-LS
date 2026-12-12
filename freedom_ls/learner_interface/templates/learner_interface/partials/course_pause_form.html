@@ -44,7 +44,8 @@
             <c-button variant="secondary"
                       hx-get="{% url 'learner_interface:course_pause' course.slug %}?cancel=1"
                       hx-target="#course-pause-control"
-                      hx-swap="outerHTML">Cancel</c-button>
+                      hx-swap="outerHTML"
+                      hx-disabled-elt="this">Cancel</c-button>
         </div>
     </form>
 </div>
