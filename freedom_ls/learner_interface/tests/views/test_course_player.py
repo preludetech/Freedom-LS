@@ -1516,8 +1516,8 @@ def test_player_page_query_count_is_bounded(
     progress into maps via ``_fetch_player_progress_maps`` instead of one query
     per item. The ceiling is 78, well below what a reintroduced full traversal
     or a per-item progress N+1 would cost. See
-    ``test_player_page_query_count_does_not_grow_with_items``, which runs the
-    same budget over a course three times the size.
+    ``test_player_page_query_count_does_not_grow_with_items``, which holds a
+    course three times the size to two queries more.
 
     78 is the cold number of a first visit, which writes the topic's row and builds the
     outline a second time so the open topic reads In progress; a revisit costs 62. It
@@ -1566,20 +1566,21 @@ def big_course(mock_site_context):
 def test_player_page_query_count_does_not_grow_with_items(
     big_course, django_assert_max_num_queries
 ):
-    """Nine extra items cost one extra query (the new content type), not nine.
+    """Nine extra items cost one extra query per outline build, not nine.
 
     The bulk per-item fetches (topic/form progress, deadlines) scale with the
     course's structure, not with item count read at request time. Seven more
-    topics in the part cost nothing. The forms cost one query, not three: the
-    retired-child checks run once per content type, and this fixture has forms
-    where the 4-item one above has only topics. So this ceiling matches the test
-    above's 78. A per-item progress N+1 (or a per-caller re-traversal)
-    would put it well above this ceiling instead.
+    topics in the part cost nothing. The forms cost one query per outline build,
+    not three: the retired-child checks run once per content type, and this
+    fixture has forms where the 4-item one above has only topics. A per-item
+    progress N+1 (or a per-caller re-traversal) would put it well above this
+    ceiling instead.
 
     The learner has no progress yet, so this is a first visit: it writes the topic's
     row and builds the outline a second time so the open topic reads In progress.
-    78 is the cold number -- see the test above's docstring for why the budget is
-    the cold figure rather than the warm one.
+    Two builds make the forms' query two, so the ceiling is the test above's 78
+    plus 2. 80 is the cold number -- see the test above's docstring for why the
+    budget is the cold figure rather than the warm one.
     """
     user = UserFactory()
     LearnerCourseRegistrationFactory(learner__user=user, course=big_course)
@@ -1589,7 +1590,7 @@ def test_player_page_query_count_does_not_grow_with_items(
         "learner_interface:view_course_item",
         kwargs={"course_slug": "big-course", "index": 1},
     )
-    with django_assert_max_num_queries(78):
+    with django_assert_max_num_queries(80):
         response = client.get(url)
     assert response.status_code == 200
 
