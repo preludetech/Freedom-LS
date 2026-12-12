@@ -46,7 +46,7 @@ Checklist for taking this spec from idea to merged PR. Commands tick their own i
 - [x] (cmd) Fix the manual bug: the educator interface's organisation switcher showed initials for an organisation with a logo (organisation-settings); scope switcher images in django-panel-framework, pinned to 4b4e968
 - [x] (cmd) Fix the manual bug: after Change on the Logos panel the old logo kept showing, because the logo's URL never changed (organisation-settings)
 - [x] (cmd) Fix the manual bug: after saving a logo the browser tab title reads 'Northside — Northside — DemoDev' (organisation-settings)
-- [ ] (cmd) Run /xpkg:finish_packages to release django-panel-framework with ScopeConfig.image_url_of and pin FLS to the release
+- [x] (cmd) Run /xpkg:finish_packages to release django-panel-framework with ScopeConfig.image_url_of and pin FLS to the release
 - [x] (cmd) Document organisation-settings (logos and bio on the educator interface's Organisation settings page) with /user-docs:document_flow
 - [x] (cmd) Document educator messaging settings (organisation, cohort, learner and course-registration Messaging settings in the educator interface) with /user-docs:document_flow
 - [x] (cmd) Fix the manual bug: on the organisation's Messaging settings, the "Current setting" heading of Educators learners can message is bold and indented, unlike the plain "Current setting" label on the three rows above it (educator-messaging-settings)
