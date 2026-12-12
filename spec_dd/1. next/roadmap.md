@@ -17,7 +17,6 @@ Priority: 🐞 Bug · 🔴 Urgent · 🟠 High · 🟡 Medium · 🟢 Low · ⚪
 - 🟡 Medium · `deadlines-4-learner-self-pause` (Deadlines)
 - 🟡 Medium · `deadlines-5-reminders` (Deadlines)
 - 🟢 Low · `organisation-configuration-through-educator-interface` (Educator interface)
-- ⚪ Priority not set · `panel-framework-shell-adoption` (Panel framework)
 - ⚪ Priority not set · `mutation-testing` (Tooling and operations)
 
 ### Ready to start
@@ -135,10 +134,6 @@ Org admins manage learners, cohorts, registrations and staff. Parent: `educator-
 Priority: 🐞 Bug
 
 Gaps in the panel framework's dialogs and responses.
-
-### In progress
-
-- `panel-framework-shell-adoption` — **in progress** — FLS's educator, account and learner course layouts extend the package's page shell instead of keeping their own copy, once the package shell has class hooks and header and footer slots.
 
 ### Ready to start
 

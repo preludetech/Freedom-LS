@@ -62,7 +62,6 @@ in.
 - `admin-leads-list-and-export`
 - `demo-cohorts-seed-command`
 - `qa-delete-all-courses-command`
-- `panel-framework-shell-adoption`
 - `educator-interface-helptext-and-plugin-hygene`
 - `mutation-testing`
 - `social-icon-component`
