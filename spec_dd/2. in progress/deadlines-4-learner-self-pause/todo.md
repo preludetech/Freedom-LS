@@ -6,11 +6,11 @@ Checklist for taking this spec from idea to merged PR. Commands tick their own i
 ## 1. Spec
 
 - [x] (cmd) Run `/sdd:spec_from_idea` to research the idea and write the spec
-- [ ] (user) Review the spec and edit where needed; after substantial hand edits, run `/sdd:spec_review`
+- [x] (user) Review the spec and edit where needed; after substantial hand edits, run `/sdd:spec_review`
 
 ## 2. Plan
 
-- [ ] (cmd) Run `/sdd:plan_from_spec` to generate the implementation plan and QA plan
+- [x] (cmd) Run `/sdd:plan_from_spec` to generate the implementation plan and QA plan
 - [ ] (user) Review both plans and edit where needed
 
 ## 3. Implementation and QA
@@ -23,6 +23,9 @@ Checklist for taking this spec from idea to merged PR. Commands tick their own i
 ## 4. Documentation and pull request
 
 - [ ] (cmd) Run `/sdd:document` to run the project's documentation hooks
+- [ ] (cmd) Run `/sdd:document`: in `claude_plugins/fls-dev/skills/domain-glossary/SKILL.md`, add **self-pause**, **staff pause** and `SelfPauseDecision` (spec, "Documentation and downstream" and Terminology)
+- [ ] (cmd) Run `/sdd:document`: in `spec_dd/1. next/roadmap.md`, Deadlines notes, change "enforced by nobody yet" to "enforced for learners by `self_pause.py`; staff are not limited" (spec, "Documentation and downstream")
+- [ ] (cmd) Run `/sdd:document`: in the `deadlines-5-reminders` spec (`spec_dd/2. in progress/deadlines-5-reminders/`), note that a self-pause under a maximum length always has a planned resume date for its sweep to announce (spec, "Documentation and downstream")
 - [ ] (cmd) Run `/sdd:make_pr_quickly` to open the pull request
 
 ## 5. Cleanup
