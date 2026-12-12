@@ -13,7 +13,7 @@ source_files:
   - claude_plugins/fls-content/commands/init.md
   - claude_plugins/fls-content/commands/validate-content.md
   - claude_plugins/fls-content/skills/content-types/resources/file-layout.md
-captured: 8850e3c85
+captured: b1dcffb52
 ---
 
 # About loading course content
