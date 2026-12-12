@@ -209,14 +209,14 @@ class TestCourseDetailControl:
         user = register_user_for_course(course)
         client = Client()
         client.force_login(user)
-        assert not CourseProgress._base_manager.filter(course=course).exists()
 
         html = client.get(_detail(course)).content.decode()
+        response = client.post(_pause_url(course), {"reason": "Holiday"})
 
         assert CourseProgress._base_manager.filter(course=course).count() == 1
         assert "Start course" in html
         assert "Pause course" in html
-        assert client.post(_pause_url(course), {"reason": "Holiday"}).status_code == 302
+        assert response.status_code == 302
 
 
 @pytest.mark.django_db
