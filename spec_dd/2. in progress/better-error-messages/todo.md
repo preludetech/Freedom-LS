@@ -23,7 +23,7 @@ Checklist for taking this spec from idea to merged PR. Commands tick their own i
 - [x] (cmd) Let the applicant details step rate-limit by address alone when allauth's trusted client IP header is missing (code review)
 - [x] (cmd) Check the real wrong-password error in the profile flow test, before the CSRF step clears the cookie (code review)
 - [x] (cmd) Retry a refused HTMX request once with a fresh token when it is safe: same user, not an origin failure, not already a retry (user request after QA)
-- [ ] (cmd) Run `/sdd:do_qa` again for the retry
+- [x] (cmd) Run `/sdd:do_qa` again for the retry
 
 ## 4. Documentation and pull request
 
