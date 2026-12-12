@@ -19,7 +19,7 @@ Checklist for taking this spec from idea to merged PR. Commands tick their own i
 - [x] (cmd) Run `/sdd:do_qa` to execute the QA plan
 - [x] (cmd) Run `/sdd:qa_fix` to decide and fix what QA left open
 - [x] (cmd) Show the client IP page on login, signup and password reset when allauth's trusted header is missing too (found during `/sdd:document`)
-- [ ] (user) Review the code and the QA report
+- [x] (user) Review the code and the QA report
 - [x] (cmd) Let the applicant details step rate-limit by address alone when allauth's trusted client IP header is missing (code review)
 - [x] (cmd) Check the real wrong-password error in the profile flow test, before the CSRF step clears the cookie (code review)
 - [x] (cmd) Retry a refused HTMX request once with a fresh token when it is safe: same user, not an origin failure, not already a retry (user request after QA)
