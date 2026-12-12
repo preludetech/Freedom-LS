@@ -42,6 +42,7 @@ from freedom_ls.deadlines.factories import (
     SiteDeadlineConfigFactory,
 )
 from freedom_ls.deadlines.models import (
+    CONFIG_FIELDS,
     CourseDeadlineConfig,
     CoursePause,
     DeadlineExtension,
@@ -230,8 +231,20 @@ def test_the_course_progress_page_shows_the_layer_that_set_each_value(
     response = _progress_page(staff_client, record)
 
     content = response.content.decode()
-    assert "<li>close_items: On (course)</li>" in content
-    assert "<li>mark_overdue: On (settings)</li>" in content
+    assert "<li>Close items: On (course)</li>" in content
+    assert "<li>Mark overdue: On (settings)</li>" in content
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("name", CONFIG_FIELDS)
+def test_no_effective_policy_line_starts_with_a_setting_code_name(
+    name, staff_client, mock_site_context
+) -> None:
+    record, _ = _record_with_item()
+
+    content = _progress_page(staff_client, record).content.decode()
+
+    assert f"<li>{name}:" not in content
 
 
 @pytest.mark.django_db
@@ -603,9 +616,9 @@ def test_effective_policy_lists_the_pause_settings_with_their_deciding_layer(
 
     body = _progress_page(staff_client, record).content.decode()
 
-    assert "learners_may_pause: Off (settings)" in body
-    assert "max_pauses: 2 (course)" in body
-    assert "max_pause_days: No limit (course)" in body
+    assert "Learners may pause: Off (settings)" in body
+    assert "Max pauses: 2 (course)" in body
+    assert "Max pause days: No limit (course)" in body
 
 
 @pytest.mark.django_db
