@@ -7,7 +7,7 @@ import re
 from itertools import pairwise
 
 import pytest
-from playwright.sync_api import Page, expect
+from playwright.sync_api import Locator, Page, expect
 from pytest_django.live_server_helper import LiveServer
 
 from freedom_ls.accounts.factories import UserFactory
@@ -65,14 +65,18 @@ def _seed_staff(educator_user: User) -> Organisation:
     return organisation
 
 
+def _staff_table(page: Page) -> Locator:
+    return page.locator("#main-content").get_by_role("table")
+
+
 def _assert_table_fits(page: Page, where: str) -> None:
-    table = page.locator("#main-content").get_by_role("table")
+    table = _staff_table(page)
     overflow = table.evaluate("el => el.scrollWidth - el.parentElement.clientWidth")
     assert overflow <= 0, f"Staff table is {overflow}px wider than its card {where}"
 
 
 def _assert_names_whole(page: Page, where: str) -> None:
-    table = page.locator("#main-content").get_by_role("table")
+    table = _staff_table(page)
     texts = table.locator("td:nth-child(1) span.truncate")
     rows = table.locator("tbody tr").count()
     assert texts.count() >= rows, (
@@ -87,7 +91,7 @@ def _assert_names_whole(page: Page, where: str) -> None:
 
 
 def _assert_deactivate_inside(page: Page, where: str) -> None:
-    table = page.locator("#main-content").get_by_role("table")
+    table = _staff_table(page)
     card_right = table.evaluate("el => el.parentElement.getBoundingClientRect().right")
     buttons = page.get_by_role("button", name=re.compile(r"^Deactivate ")).filter(
         has_text="Deactivate staff member"
@@ -200,7 +204,7 @@ def test_staff_table_fits_its_card(
         page.set_viewport_size(viewport)
         page.goto(interface_url(live_server, organisation.slug, "staff"))
         # A table, not cards, at both widths.
-        expect(page.locator("#main-content").get_by_role("table")).to_be_visible()
+        expect(_staff_table(page)).to_be_visible()
         _assert_table_fits(page, where)
         _assert_names_whole(page, where)
         _assert_deactivate_inside(page, where)
