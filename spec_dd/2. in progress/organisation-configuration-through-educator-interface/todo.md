@@ -47,7 +47,7 @@ Checklist for taking this spec from idea to merged PR. Commands tick their own i
 - [x] (cmd) Fix the manual bug: after Change on the Logos panel the old logo kept showing, because the logo's URL never changed (organisation-settings)
 - [x] (cmd) Fix the manual bug: after saving a logo the browser tab title reads 'Northside — Northside — DemoDev' (organisation-settings)
 - [ ] (cmd) Run /xpkg:finish_packages to release django-panel-framework with ScopeConfig.image_url_of and pin FLS to the release
-- [ ] (cmd) Document organisation-settings (logos and bio on the educator interface's Organisation settings page) with /user-docs:document_flow
+- [x] (cmd) Document organisation-settings (logos and bio on the educator interface's Organisation settings page) with /user-docs:document_flow
 - [ ] (cmd) Document educator messaging settings (organisation, cohort, learner and course-registration Messaging settings in the educator interface) with /user-docs:document_flow
 
 ## 5. Cleanup

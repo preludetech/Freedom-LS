@@ -219,6 +219,34 @@
 - Uses:
   - orla | navigate-to-educator-interface
 
+## educator-messaging-settings
+
+- Topic: Messaging
+- Focus: Set who learners can message for the organisation, a cohort, a learner and one course registration, in the educator interface.
+- Seed: uv run python manage.py qa_create_direct_messaging_scenario
+- Start: /educator/organisations/northside/organisation-settings
+- Personas:
+  - orla | educator | org.admin@qa.test | org.admin@qa.test | Orla Admin  # pragma: allowlist secret
+- Actors:
+  1. orla -> educator/set-who-learners-can-message.md
+- Uses:
+  - orla | navigate-to-educator-interface
+- Concepts:
+  - reference/about-educator-roles.md | educator roles | Users and roles
+
+## organisation-settings
+
+- Topic: Organisation settings
+- Focus: Change and remove the organisation's logos, and edit its About text, on the Organisation settings page.
+- Seed: uv run python manage.py qa_create_direct_messaging_scenario
+- Start: /educator/organisations/northside/organisation-settings
+- Personas:
+  - orla | educator | org.admin@qa.test | org.admin@qa.test | Orla Admin  # pragma: allowlist secret
+- Actors:
+  1. orla -> educator/change-your-organisations-logos-and-bio.md
+- Uses:
+  - orla | navigate-to-educator-interface
+
 ## resume-a-form
 
 - Topic: Quizzes

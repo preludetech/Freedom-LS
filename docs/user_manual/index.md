@@ -57,6 +57,10 @@ explanations the task pages rely on.
 1. [How to choose who learners can message](admin/choose-who-learners-can-message.md) (Administrator)
 2. [How to start a conversation](learner/start-a-conversation.md) (Learner)
 
+## Organisation settings
+
+- [How to change your organisation's logos and bio](educator/change-your-organisations-logos-and-bio.md): Upload, replace or remove your organisation's logos, and write the bio learners read on course pages.
+
 ## Quizzes
 
 - [How to resume a form](learner/resume-a-form.md): Leave a form or quiz part-way through, and come back later to the answers you saved.

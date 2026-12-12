@@ -1,0 +1,164 @@
+---
+flow: organisation-settings
+audience: educator
+url_paths:
+  - /educator/organisations/<id>/dashboard
+  - /educator/organisations/<id>/organisation-settings
+  - /educator/organisations/<id>/organisation-settings/__tabs/profile
+source_files:
+  - freedom_ls/educator_interface/scoping.py
+  - freedom_ls/educator_interface/panels/organisation_settings/config.py
+  - freedom_ls/educator_interface/panels/organisation_settings/instance_view.py
+  - freedom_ls/educator_interface/panels/organisation_settings/panels.py
+  - freedom_ls/educator_interface/panels/organisation_settings/actions.py
+  - freedom_ls/educator_interface/panels/organisation_settings/previews.py
+  - freedom_ls/educator_interface/forms.py
+  - freedom_ls/educator_interface/templates/educator_interface/panels/organisation_logos.html
+  - freedom_ls/educator_interface/templates/educator_interface/panels/organisation_about.html
+  - freedom_ls/educator_interface/templates/educator_interface/modal/change_organisation_logo.html
+  - freedom_ls/educator_interface/templates/educator_interface/modal/remove_organisation_logo.html
+  - freedom_ls/educator_interface/templates/educator_interface/partials/organisation_logo_preview.html
+  - freedom_ls/educator_interface/templates/educator_interface/partials/organisation_logo_stored.html
+  - freedom_ls/organisations/models.py
+  - freedom_ls/organisations/validators.py
+  - freedom_ls/content_engine/templates/cotton/organisation-mark.html
+  - freedom_ls/learner_interface/templates/learner_interface/course_detail.html
+  - freedom_ls/role_based_permissions/roles.py
+  - freedom_ls/learner_management/capabilities.py
+  - freedom_ls/learner_management/queries.py
+captured: d979bb095
+---
+
+# How to change your organisation's logos and bio
+
+Upload, replace or remove your organisation's logos, and write the short bio learners read on
+course pages. Do this when your organisation joins, rebrands, or finds a logo that looks wrong
+somewhere.
+
+## Who this is for
+
+Educator.
+
+## Who can do this
+
+| Role | Can do this |
+| --- | --- |
+| Site admin | Yes |
+| Organisation admin | Yes |
+| Cohort admin | No |
+| Cohort viewer | No |
+| Organisation staff viewer | No |
+| Organisation staff and roles viewer | No |
+| Question bank viewer | No |
+| Mark moderator | No |
+
+The table shows the standard roles. [About educator roles](../reference/about-educator-roles.md)
+says what each role covers. Without one of the first two roles, the sidebar has no
+**Organisation settings** item. Ask someone who can give roles to make you an
+**Organisation admin** (see [How to give a staff role](give-a-staff-role.md)).
+
+## What each logo is for
+
+Your organisation has three logos. Each one is optional, and each has its own place.
+
+| Logo | Where it shows | When it is missing |
+| --- | --- | --- |
+| **Logo for light backgrounds** | Course pages and the report cover, on white. | Learners see the organisation's initials. |
+| **Logo for dark backgrounds** | Surfaces painted in a strong colour, such as the band on the report cover. | Those surfaces show the organisation's name. |
+| **Profile logo** | Course cards, in a circle, and beside your organisation's name in the educator interface. | The logo for light backgrounds stands in, or the initials when there is none. |
+
+Use light-coloured artwork for the dark-backgrounds logo. Dark artwork on the coloured band is
+hard to read. The profile logo is cropped to a circle, so make it square, 128 × 128 px or larger.
+
+Every logo must be a PNG, JPEG or WebP file of 2 MiB or less, at least 64 × 32 px.
+
+Beside each logo, the panel shows previews of the places it appears. Check them after every
+change.
+
+## Change a logo
+
+1. Open the educator interface's **Dashboard** (see
+   [How to navigate to the educator interface](navigate-to-the-educator-interface.md)).
+2. In the sidebar, under **Administration**, select **Organisation settings**.
+
+   ![The educator Dashboard. Organisation settings, under Administration in the sidebar, is outlined. The Northside logo sits beside its name above the menu.](../images/educator-change-your-organisations-logos-and-bio-02.png)
+
+   *As Educator: your organisation's profile logo sits beside its name at the top of the sidebar.*
+
+3. The **Organisation settings** page opens on its **Profile** tab, with a **Logos** panel and an
+   **About** panel. Under **Logo for dark backgrounds**, select **Change**.
+
+   This example replaces a dark-backgrounds logo that holds the light artwork by mistake. Its
+   dark lettering almost disappears on the blue band in the **On the report cover** preview.
+
+   ![The Profile tab of Organisation settings. The dark-backgrounds logo shows dark lettering on blue, and its Change button is outlined.](../images/educator-change-your-organisations-logos-and-bio-03.png)
+
+   *As Educator: the preview shows the logo where it appears, before learners see it.*
+
+   A logo with no file yet has **Upload** instead of **Change**. It works the same way.
+
+4. In the dialog, drop the image on the dashed box, or select it and browse to the file. Then
+   select **Save**.
+
+   The dialog lists the accepted formats and sizes, and shows your current logo in place.
+
+   ![The Logo for dark backgrounds dialog. northside-logo-dark-bg.png is chosen. Formats, Max size, Min size and the current logo are shown. Save is outlined.](../images/educator-change-your-organisations-logos-and-bio-04.png)
+
+   *As Educator: the chosen file's name and size show in the box.*
+
+5. The dialog closes and **Logo saved** appears. The new logo and its previews show at once.
+
+   ![The Logo for dark backgrounds row with white lettering on the blue band, in the logo itself and in the On the report cover preview.](../images/educator-change-your-organisations-logos-and-bio-05.png)
+
+   *As Educator: the white lettering now reads clearly on the band.*
+
+## Remove a logo
+
+Remove a logo you no longer want shown. The file is deleted, and the places that used it fall
+back as the table above says. This example removes the profile logo.
+
+6. Under **Profile logo**, select **Remove**.
+
+   ![The Profile logo row with the round Northside mark and a course card preview. Remove is outlined.](../images/educator-change-your-organisations-logos-and-bio-06.png)
+
+   *As Educator: the course card preview shows the profile logo in its circle.*
+
+7. The dialog says what learners will see instead. Select **Remove**.
+
+   ![The dialog Remove the profile logo? It says the file will be deleted and course cards will show the logo for light backgrounds. Remove is outlined.](../images/educator-change-your-organisations-logos-and-bio-07.png)
+
+   *As Educator: Cancel keeps the logo.*
+
+8. **Logo removed** appears. The row reads **No logo uploaded** and offers **Upload**.
+
+   ![The Profile logo row reading No logo uploaded, with an Upload button. The course card preview now shows the light-backgrounds logo in its circle.](../images/educator-change-your-organisations-logos-and-bio-08.png)
+
+   *As Educator: course cards now use the logo for light backgrounds.*
+
+## Write the bio
+
+The bio is a short text about your organisation. Learners see it on each of your organisation's
+course pages, under its name.
+
+9. In the **About** panel, type the bio in **Bio**, then select **Save**. Leave a blank line
+   between paragraphs. Plain text only, up to 500 characters.
+
+   This example writes two short paragraphs about Northside's courses and trainers.
+
+   ![The About panel. The Bio box holds two short paragraphs about Northside. Save, at the bottom right, is outlined.](../images/educator-change-your-organisations-logos-and-bio-09.png)
+
+   *As Educator: the limit shows under the box before you type.*
+
+## Result
+
+**About saved** appears, and the bio stays in the box. Your organisation's course pages now show
+the new bio, the replaced logo and the fallbacks for the removed one. Each change is recorded in
+the **Audit log** as **Organisation settings changed**.
+
+## Related pages
+
+- [How to navigate to the educator interface](navigate-to-the-educator-interface.md)
+- [How to read the audit log and history](read-the-audit-log-and-history.md)
+- [About educator roles](../reference/about-educator-roles.md)
+- [How to give a staff role](give-a-staff-role.md)
+- [Educator pages](index.md)
