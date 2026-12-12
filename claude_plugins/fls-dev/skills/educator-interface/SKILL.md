@@ -32,6 +32,9 @@ instance pages that puts each action here:
 | A cohort's Settings tab | Three panels: Name (the name field, Save in the card footer), Staff (Add staff member in the header; Change role and Remove from cohort on each person's row), Status (Deactivate / Reactivate, Delete) |
 | A cohort's Learners tab | Add learners and Import learners (header), Remove, Move |
 | A learner's Settings tab | Two panels: Name (opens with a read-only Email row above the first and last name fields, Save in the card footer), Account (Resend setup email, Deactivate / Reactivate): the actions with no home of their own |
+| The Organisation settings page | Two tabs. Profile: Logos (Change and Remove on each logo, in dialogs) and About (Edit about). Settings: Messaging settings (the three flags as Default / Current setting rows, then the "Educators learners can message" roles row; Save messaging settings in the card footer) |
+| A cohort's Settings tab and a learner's Settings tab | A Messaging settings panel (the three flags as Default / Current setting rows; Save messaging settings in the card footer, left off an inactive cohort or learner), contributed by `messaging_policy` |
+| A cohort's Courses panel and a learner's Courses tab | Messaging settings on each registration's row: that registration's own override of the three flags |
 
 ## Settings pages
 
