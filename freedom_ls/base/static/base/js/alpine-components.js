@@ -52,8 +52,30 @@ function placeCsrfCallout(config, fallbackElt, body) {
     const callout = template.content.querySelector(`[${CSRF_FAILURE_MARKER}]`);
     const elt = (config && config.elt) || fallbackElt;
     if (!callout || !elt) return;
+    const anchor = elt.closest("form") || elt;
+    // The callout takes height from a flex-sized scroll container beside the
+    // form, which would slide its newest content out of view.
+    const pinned = scrollContainersPinnedToBottom(anchor);
     removeCsrfCallout(elt);
-    (elt.closest("form") || elt).before(callout);
+    anchor.before(callout);
+    pinned.forEach((el) => {
+        el.scrollTop = el.scrollHeight - el.clientHeight;
+    });
+}
+
+function scrollContainersPinnedToBottom(anchor) {
+    // The ancestors, and everything inside the form's parent: the scroll
+    // container is around the form or in a block stacked beside it.
+    const candidates = [...anchor.parentElement.querySelectorAll("*")];
+    for (let el = anchor.parentElement; el; el = el.parentElement) {
+        candidates.push(el);
+    }
+    return [...new Set(candidates)].filter((el) => {
+        if (el === anchor || el.scrollHeight <= el.clientHeight) return false;
+        const overflowY = getComputedStyle(el).overflowY;
+        if (overflowY !== "auto" && overflowY !== "scroll") return false;
+        return el.scrollHeight - el.clientHeight - el.scrollTop <= 1;
+    });
 }
 
 function removeCsrfCallout(elt) {

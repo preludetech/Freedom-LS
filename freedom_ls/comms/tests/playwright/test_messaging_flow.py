@@ -504,3 +504,46 @@ def test_long_thread_flow(
         assert scroll_height <= viewport["height"], (
             f"document taller than the viewport at {width}px"
         )
+
+
+def test_csrf_callout_keeps_a_bottom_scrolled_thread_log_at_the_bottom(
+    live_server: LiveServer,
+    logged_in_page: Page,
+    logged_in_user: User,
+    mock_site_context: Site,
+    settings: SettingsWrapper,
+) -> None:
+    """The callout for a refusal a retry cannot fix takes height from the
+    thread log, which used to slide the newest messages out of view. A log that
+    was scrolled to its bottom stays there."""
+    settings.MESSAGING_ENABLED = True
+    settings.MESSAGING_POLICY = f"{__name__}.OpenPolicy"
+    page = logged_in_page
+    page.set_viewport_size({"width": 1280, "height": 800})
+    kai = UserFactory(first_name="Kai", last_name="Ngata")
+    conversation = ConversationFactory(between=(logged_in_user, kai))
+    for number in range(1, 40):
+        MessageFactory(
+            conversation=conversation, sender=kai, body=f"Entry {number:02d}"
+        )
+    page.goto(
+        reverse_url(live_server, "conversations:thread", kwargs={"pk": conversation.pk})
+    )
+    expect(page.get_by_text("Entry 39", exact=True)).to_be_visible()
+    log = page.locator("#thread-log")
+    log.evaluate("el => { el.scrollTop = el.scrollHeight; }")
+
+    def spoil(route: Route) -> None:
+        body = route.request.post_data or ""
+        route.continue_(
+            headers={**route.request.headers, "x-csrftoken": "garbage"},
+            post_data=re.sub(r"(csrfmiddlewaretoken=)[^&]*", r"\1garbage", body),
+        )
+
+    page.route("**/messages/*/send/", spoil)
+    page.get_by_role("textbox").fill("Draft through a refusal")
+    page.get_by_role("button", name="Send").click()
+    expect(page.locator("[data-htmx-csrf-failure]")).to_have_count(1)
+
+    gap = log.evaluate("el => el.scrollHeight - el.clientHeight - el.scrollTop")
+    assert gap < 2, "the callout pushed the newest messages out of view"
