@@ -1,40 +1,40 @@
-{% extends "_base_interface.html" %}
+{% extends "panel_framework/shell/base.html" %}
 {% load static %}
 
 {% comment %}
 KaTeX for the equations in a content preview. Its script loads before the
 content components, so it is there when an equation starts.
 {% endcomment %}
-{% block extra_head %}
+{% block head_extra %}
 {{ block.super }}
 <link rel="stylesheet" href="{% static 'content_engine/vendor/katex/katex.min.css' %}" />
-{% endblock extra_head %}
+{% endblock head_extra %}
 
-{% block extra_alpine_components %}
+{% block alpine_components %}
 <script defer src="{% static 'panel_framework/js/alpine-components.js' %}"></script>
 <script defer src="{% static 'educator_interface/js/alpine-components.js' %}"></script>
 <script defer src="{% static 'content_engine/vendor/katex/katex.min.js' %}"></script>
 <script defer src="{% static 'content_engine/js/alpine-components.js' %}"></script>
-{% endblock %}
+{% endblock alpine_components %}
 
-{% block sidebar_storage_key %}sidebar-educator{% endblock sidebar_storage_key %}
+{% block navigation_storage_key %}sidebar-educator{% endblock navigation_storage_key %}
 
 {% comment %}
 The sidebar sits flush against the viewport's left edge with its own
 full-height rule on the right, and the content column carries its own
 padding instead of the shell's: the page header band and the canvas inside
 #main-content each pad themselves, so the shell's outer padding and the
-grid gap both go. The shell is at least the viewport's height below the
-site header (--sidebar-top, set by the sidePanel controller), so the canvas
-reaches the bottom of the screen on a short page instead of stopping at
-the last card.
+grid gap both go. The wrapper grows because it is a direct child of the
+flex-column <body>: on a short page it takes the space between the site
+header and the footer, so the canvas reaches the footer and the footer sits
+at the bottom of the screen without the page scrolling.
 {% endcomment %}
-{% block shell_class %}flex min-h-[calc(100dvh-var(--sidebar-top,0px))] flex-col{% endblock shell_class %}
+{% block wrapper_class %}grow flex flex-col{% endblock wrapper_class %}
 {% block grid_class %}flex-1{% endblock grid_class %}
-{% block sidebar_body_class %}lg:border-e lg:border-border{% endblock sidebar_body_class %}
+{% block navigation_body_class %}lg:border-e lg:border-border{% endblock navigation_body_class %}
 {% block main_class %}panel-canvas flex flex-col{% endblock main_class %}
 
-{% block sidebar_content %}
+{% block navigation_content %}
     {% if request.panel_scope_config %}{% include "panel_framework/partials/scope_switcher.html" %}{% endif %}
     {% include "panel_framework/partials/sidebar_nav.html" with menu_groups=menu_groups request=request only %}
     {% comment %}
@@ -52,35 +52,18 @@ the last card.
             <c-icon name="settings" class="size-5" />
         </a>
     </div>
-{% endblock sidebar_content %}
+{% endblock navigation_content %}
 
 {% comment %}
-The content header is the back link alone, on the same raised surface as
-the page header band that follows it inside #main-content, so the two read
-as one band. The mobile navigation toggle is not here: it sits on the page
-heading's row (panel_toggle on c-panel-page-header), so on a list page this
-row holds nothing visible and takes no height. The shared #page-title
-region stays in the page, empty, because every navigation response swaps
-it out of band: the view's own heading renders through panel-page-header.
+The content header is only the shared #page-title region, empty in the page
+because every navigation response swaps it out of band: the view's own
+heading renders through panel-page-header. The mobile navigation toggle and
+the back link sit in the page header band inside #main-content, so on a list
+page this row holds nothing visible and takes no height.
 {% endcomment %}
 {% block content_header %}
-    <div class="panel-surface px-4 sm:px-6 lg:px-8">
-        {% block content_header_top %}
-            {% block breadcrumbs %}
-                {% include "panel_framework/partials/breadcrumbs.html" %}
-            {% endblock breadcrumbs %}
-        {% endblock content_header_top %}
-    </div>
     {% include "panel_framework/partials/page_title.html" %}
 {% endblock content_header %}
-
-{% block quick_view_host %}
-    {% include "panel_framework/partials/quick_view_host.html" %}
-{% endblock quick_view_host %}
-
-{% block modal_host %}
-    {% include "panel_framework/partials/modal_host.html" %}
-{% endblock modal_host %}
 
 {% comment %}
 Single-line so no whitespace leaks into the rendered <title>. The same partial
@@ -88,7 +71,16 @@ feeds the OOB fragment on HTMX navigation, so both paths read identically.
 {% endcomment %}
 {% block head_title %}{% include "panel_framework/partials/document_title.html#document-title" %}{% endblock head_title %}
 
-{% block content %}
-    {% block shell_main %}{% endblock shell_main %}
-    {% include "panel_framework/partials/announcer_host.html" %}
-{% endblock content %}
+{% block content %}{% block shell_main %}{% endblock shell_main %}{% endblock content %}
+
+{% comment %}
+The shell's desktop sidebar is a sticky full-height column, so a full-bleed
+footer under the whole grid would make a viewport of pinned sidebar to
+scroll past to reach it; the compact bar keeps the legal links reachable at
+a small scroll cost instead. Aligning the footer to the content column
+instead would mean restructuring the grid, and would put the footer back
+inside <main>, losing the landmark.
+{% endcomment %}
+{% block footer %}
+    {% include "partials/footer_bar.html" with compact=True %}
+{% endblock footer %}

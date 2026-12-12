@@ -43,7 +43,7 @@ needs to change.
 | `twitter_card` | `summary` | You set `og_image` and want the large format: `summary_large_image`. |
 | `social_meta` | all of the Open Graph and Twitter tags | You want to replace the whole set at once. |
 | `head_seo` | the canonical link, the robots tag and `social_meta` | Never on a landing page. The error pages replace it with a bare `noindex`, because a canonical URL echoes the request path back into the response. |
-| `extra_head` | empty | Anything else, such as JSON-LD. |
+| `head_extra` | empty | Anything else, such as JSON-LD. |
 
 A landing page that sets six of them:
 

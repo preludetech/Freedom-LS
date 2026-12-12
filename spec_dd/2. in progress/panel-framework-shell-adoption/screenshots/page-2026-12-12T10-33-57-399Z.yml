@@ -1,0 +1,45 @@
+- generic [active] [ref=f25e1]:
+  - banner [ref=f25e2]:
+    - link [ref=f25e3] [cursor=pointer]:
+      - /url: /
+      - img "FirstClass" [ref=f25e4]
+      - heading "FirstClass" [level=1] [ref=f25e5]
+    - navigation [ref=f25e6]:
+      - generic [ref=f25e7]:
+        - generic [ref=f25e8]:
+          - button "Notifications, 1 new" [ref=f25e9]
+          - status:
+            - generic [ref=f25e13]: Notifications, 1 new
+            - generic [aria-hidden] [ref=f25e14]: "1"
+        - button "Open user menu for Eddie Ended" [ref=f25e16] [cursor=pointer]:
+          - generic [ref=f25e17]:
+            - generic [ref=f25e18]: Open user menu for Eddie Ended
+            - generic [aria-hidden] [ref=f25e19]: EE
+  - generic:
+    - status
+    - alert
+  - main [ref=f25e22]:
+    - navigation "Breadcrumb" [ref=f25e27]:
+      - list [ref=f25e28]:
+        - listitem [ref=f25e29]:
+          - link "QA Ended Access Course" [ref=f25e30] [cursor=pointer]:
+            - /url: /courses/qa-ended-access-course/detail/
+        - listitem [ref=f25e31]:
+          - generic [aria-hidden] [ref=f25e32]: ">"
+          - generic "QA Ended Access Form" [ref=f25e33]
+    - generic [ref=f25e37]:
+      - heading "Form complete!" [level=1] [ref=f25e40]
+      - paragraph [ref=f25e41]:
+        - text: Thank you for completing
+        - strong [ref=f25e42]: QA Ended Access Form
+        - text: . Your answers have been recorded.
+  - contentinfo [ref=f25e45]:
+    - generic [ref=f25e46]:
+      - paragraph [ref=f25e47]: © 2026 FirstClass
+      - navigation "Legal" [ref=f25e48]:
+        - link "Terms and Conditions" [ref=f25e49] [cursor=pointer]:
+          - /url: /accounts/legal/terms/
+        - link "Privacy Policy" [ref=f25e50] [cursor=pointer]:
+          - /url: /accounts/legal/privacy/
+  - generic [ref=f25e51] [cursor=pointer]: panel-framework-shell-adoption
+  - generic "Show toolbar" [ref=f25e53]: DJDT

@@ -1,0 +1,89 @@
+- generic [ref=f17e1]:
+  - banner [ref=f17e2]:
+    - link [ref=f17e3] [cursor=pointer]:
+      - /url: /
+      - img "FirstClass" [ref=f17e4]
+    - navigation [ref=f17e5]:
+      - generic [ref=f17e6]:
+        - generic [ref=f17e7]:
+          - button "Messages, none unread" [ref=f17e84]
+          - status:
+            - generic [ref=f17e85]: Messages, none unread
+        - generic [ref=f17e13]:
+          - button "Notifications, 3 new" [ref=f17e14]
+          - status:
+            - generic [ref=f17e18]: Notifications, 3 new
+            - generic [aria-hidden] [ref=f17e19]: "3"
+        - button "Open user menu for demodev@email.com" [ref=f17e21] [cursor=pointer]:
+          - generic [ref=f17e22]:
+            - generic [ref=f17e23]: Open user menu for demodev@email.com
+            - generic [aria-hidden] [ref=f17e24]: DE
+  - generic:
+    - status
+    - alert
+  - generic [ref=f17e26]:
+    - dialog "Course outline" [ref=f17e86]:
+      - generic [ref=f17e89]:
+        - generic [ref=f17e90]:
+          - paragraph [ref=f17e91]: Course outline
+          - paragraph [ref=f17e92]: Deadline Upcoming Course
+          - generic [ref=f17e94]:
+            - progressbar "Progress for Deadline Upcoming Course" [ref=f17e95]: 50%
+            - generic [ref=f17e96]: 50% complete
+          - generic [ref=f17e102]:
+            - generic [ref=f17e103]: Deadline
+            - generic [ref=f17e104]: First Assignment
+            - time [ref=f17e107]: 22 Dec 2026, 23:59
+        - navigation "Course outline" [ref=f17e108]:
+          - list [ref=f17e109]:
+            - listitem [ref=f17e110]:
+              - generic [ref=f17e111]:
+                - generic [ref=f17e112]: "1."
+                - generic [ref=f17e113]: Completed
+                - link "Getting Started" [active] [ref=f17e118] [cursor=pointer]:
+                  - /url: /courses/deadline-upcoming-course/1/
+            - listitem [ref=f17e119]:
+              - generic [ref=f17e120]:
+                - generic [ref=f17e121]: "2."
+                - generic [ref=f17e122]: In progress
+                - generic [ref=f17e126]: First Assignment
+                - generic [ref=f17e128]:
+                  - generic [ref=f17e132]: Deadline
+                  - time [ref=f17e134]: 22 Dec
+    - main [ref=f17e27]:
+      - generic [ref=f17e29]:
+        - generic [ref=f17e30]:
+          - button "Open course outline" [expanded] [ref=f17e31] [cursor=pointer]
+          - navigation "Breadcrumb" [ref=f17e35]:
+            - list [ref=f17e36]:
+              - listitem [ref=f17e37]:
+                - link "Deadline Upcoming Course" [ref=f17e38] [cursor=pointer]:
+                  - /url: /courses/deadline-upcoming-course/detail/
+              - listitem [ref=f17e39]:
+                - generic [aria-hidden] [ref=f17e40]: ">"
+                - generic "First Assignment" [ref=f17e41]
+        - generic [ref=f17e43]:
+          - progressbar "Progress for Deadline Upcoming Course" [ref=f17e44]: 50%
+          - generic [ref=f17e45]: 50%
+        - paragraph [ref=f17e47]:
+          - text: Deadline
+          - time [ref=f17e53]: 22 Dec 2026, 23:59
+        - heading "First Assignment" [level=1] [ref=f17e56]
+      - generic [ref=f17e58]:
+        - generic [ref=f17e59]:
+          - heading "First Assignment" [level=2] [ref=f17e60]
+          - paragraph [ref=f17e61]: "QA topic. Expected outline state: UPCOMING (ready)."
+        - generic [ref=f17e62]:
+          - link "Previous" [ref=f17e64] [cursor=pointer]:
+            - /url: /courses/deadline-upcoming-course/1/
+          - button "Finish Course" [ref=f17e69] [cursor=pointer]
+  - contentinfo [ref=f17e75]:
+    - generic [ref=f17e76]:
+      - paragraph [ref=f17e77]: © 2026 FirstClass
+      - navigation "Legal" [ref=f17e78]:
+        - link "Terms and Conditions" [ref=f17e79] [cursor=pointer]:
+          - /url: /accounts/legal/terms/
+        - link "Privacy Policy" [ref=f17e80] [cursor=pointer]:
+          - /url: /accounts/legal/privacy/
+  - generic [ref=f17e81] [cursor=pointer]: panel-framework-shell-adoption
+  - generic "Show toolbar" [ref=f17e83]: DJDT

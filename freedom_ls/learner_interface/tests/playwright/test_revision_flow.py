@@ -40,6 +40,7 @@ from freedom_ls.learner_management.factories import LearnerCourseRegistrationFac
 from freedom_ls.tests.playwright_helpers import (
     QA_VIEWPORTS,
     assert_no_horizontal_overflow,
+    no_console_errors,
 )
 
 # transaction=True so the live server's own DB connection sees the fixture
@@ -234,3 +235,91 @@ def test_learner_works_through_a_revision_session(
 
     back.click()
     expect(page.get_by_role("heading", name="Write Errors")).to_be_visible()
+
+
+@pytest.mark.parametrize("status", [403, 404])
+def test_a_revision_answer_refused_by_the_server_keeps_the_page(
+    live_server: LiveServer,
+    logged_in_page: Page,
+    logged_in_user: User,
+    status: int,
+) -> None:
+    """A plain 403 or 404 on a learner's own submit does not reload the course
+    page: the chosen answer stays selected."""
+    page = logged_in_page
+    course = CourseFactory(slug="refused-revision-course")
+    topic = TopicFactory(slug="refused-topic")
+    ContentCollectionItemFactory(collection_object=course, child_object=topic, order=0)
+    LearnerCourseRegistrationFactory(
+        learner__user=logged_in_user, course=course, is_active=True
+    )
+    topic_completion(course, logged_in_user, topic, complete_time=timezone.now())
+    _bank_question(FormPageFactory(form=FormFactory()), topic, 1)
+    card = page.locator("#revision-card")
+
+    page.goto(
+        str(
+            reverse_url(
+                live_server,
+                "learner_interface:course_revision",
+                kwargs={"course_slug": course.slug},
+            )
+        )
+    )
+    card.get_by_role("button", name="Start revision").click()
+    expect(page.get_by_text("Question number 1?")).to_be_visible()
+    answer_multiple_choice_question(page, "Wrong 1")
+    page.evaluate("() => { window.__notReloaded = true; }")
+    answer_url = str(
+        reverse_url(
+            live_server,
+            "learner_interface:course_revision_answer",
+            kwargs={"course_slug": course.slug},
+        )
+    )
+    page.route(answer_url, lambda route: route.fulfill(status=status, body="Gone"))
+    with page.expect_response(answer_url):
+        _press_check_answer(page)
+
+    assert page.evaluate("() => window.__notReloaded === true"), "page reloaded"
+    expect(card.get_by_label("Wrong 1")).to_be_checked()
+
+
+def test_answering_and_moving_on_logs_no_errors(
+    live_server: LiveServer,
+    logged_in_page: Page,
+    logged_in_user: User,
+) -> None:
+    """The course player has no #main-content, so the swapped cards must not
+    send the panel framework's focus fallback looking for one."""
+    page = logged_in_page
+    course = CourseFactory(slug="quiet-revision-course")
+    topic = TopicFactory(slug="quiet-topic")
+    ContentCollectionItemFactory(collection_object=course, child_object=topic, order=0)
+    LearnerCourseRegistrationFactory(
+        learner__user=logged_in_user, course=course, is_active=True
+    )
+    topic_completion(course, logged_in_user, topic, complete_time=timezone.now())
+    bank_page = FormPageFactory(form=FormFactory())
+    _bank_question(bank_page, topic, 1)
+    _bank_question(bank_page, topic, 2)
+    card = page.locator("#revision-card")
+
+    page.goto(
+        str(
+            reverse_url(
+                live_server,
+                "learner_interface:course_revision",
+                kwargs={"course_slug": course.slug},
+            )
+        )
+    )
+    card.get_by_role("button", name="Start revision").click()
+    expect(page.get_by_text("Question number 1?")).to_be_visible()
+
+    with no_console_errors(page):
+        answer_multiple_choice_question(page, "Wrong 1")
+        _press_check_answer(page)
+        expect(page.locator("#revision-feedback")).to_be_visible()
+        card.get_by_role("button", name="Next").click()
+        expect(page.get_by_text("Question number 2?")).to_be_visible()

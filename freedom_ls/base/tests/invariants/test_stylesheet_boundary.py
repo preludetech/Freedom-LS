@@ -32,7 +32,7 @@ INPUT_CSS: Path = REPO_ROOT / "tailwind.input.css"
             ".spotlight-dialog",
             "freedom_ls/content_engine/templates/cotton/picture.html",
         ),
-        (".side-panel-", "freedom_ls/base/templates/_base_interface.html"),
+        (".side-panel-", "panel_framework/css/side_panel.css"),
         (".htmx-hide-on-request", "freedom_ls/base/templates/cotton/button.html"),
         (".htmx-show-on-request", "freedom_ls/base/templates/cotton/button.html"),
         (".top-layer-popover", "freedom_ls/base/templates/partials/header_bar.html"),

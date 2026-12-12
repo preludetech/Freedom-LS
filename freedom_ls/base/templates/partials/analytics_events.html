@@ -1,8 +1,8 @@
 {% comment %}
-Included twice in a full page: once as the first thing inside #interface-main
-(_base_interface.html), once directly before </body> (_base.html). Only the
-first of the two to render on a given response pops the session's pending
-events, so an event is never emitted twice from one response.
+Included at the end of _base.html on every page and, on a course player page,
+first inside #interface-main, so a player swap carries its events. Only the
+first to render on a given response pops the session's pending events, so an
+event is never emitted twice from one response.
 
 An HTMX partial whose view records an event includes this too, so the event
 fires at the swap and does not wait in the session for the next full page.

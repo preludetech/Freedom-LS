@@ -11,17 +11,33 @@ from __future__ import annotations
 import datetime
 import re
 
+import lxml.html
 import pytest
 
+from django.contrib.auth import get_user_model
 from django.template.loader import render_to_string
-from django.test import RequestFactory
+from django.test import Client, RequestFactory
 from django.urls import reverse
+from django.utils.crypto import get_random_string
+
+from freedom_ls.tests.shell_page import is_after
 
 
 def _render(template_name: str = "_base.html", **context: str) -> str:
     """Render `template_name` for a GET of `/` and return the markup."""
     request = RequestFactory().get("/")
     return render_to_string(template_name, context, request=request)
+
+
+def _render_account_page() -> str:
+    """The account profile page, which renders in the panel framework shell."""
+    client = Client()
+    client.force_login(
+        get_user_model().objects.create_user(
+            email="footer@example.test", password=get_random_string(20)
+        )
+    )
+    return client.get("/accounts/profile/personal-details").content.decode()
 
 
 ERROR_TEMPLATES = ["400.html", "403.html", "403_csrf.html", "404.html", "429.html"]
@@ -96,7 +112,7 @@ def test_terms_link_precedes_privacy_link_in_full_footer(mock_site_context):
 
 @pytest.mark.django_db
 def test_terms_link_precedes_privacy_link_in_compact_footer(mock_site_context):
-    body = _render("_base_interface.html")
+    body = _render_account_page()
     terms_url = reverse("accounts:legal_doc", kwargs={"doc_type": "terms"})
     privacy_url = reverse("accounts:legal_doc", kwargs={"doc_type": "privacy"})
     assert body.index(terms_url) < body.index(privacy_url)
@@ -111,17 +127,18 @@ def test_footer_nav_carries_legal_aria_label(mock_site_context):
 
 
 @pytest.mark.django_db
-def test_base_interface_renders_exactly_one_footer_after_main(mock_site_context):
-    body = _render("_base_interface.html")
-    main_close = body.index("</main>")
-    footer_open = body.index("<footer")
-    assert footer_open > main_close
-    assert body.count("<footer") == 1
+def test_shell_page_renders_exactly_one_footer_after_main(mock_site_context):
+    """Panels may carry their own <footer>; the site footer is the only one that
+    is a direct child of <body>."""
+    page = lxml.html.fromstring(_render_account_page())
+    footers = page.cssselect("body > footer")
+    assert len(footers) == 1
+    assert is_after(footers[0], page.cssselect("main")[0])
 
 
 @pytest.mark.django_db
-def test_base_interface_footer_is_compact(mock_site_context):
-    body = _render("_base_interface.html")
+def test_shell_page_footer_is_compact(mock_site_context):
+    body = _render_account_page()
     assert 'data-compact="true"' in body
 
 
