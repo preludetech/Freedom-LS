@@ -568,7 +568,7 @@ def test_a_quiz_whose_latest_attempt_failed_is_listed_first(
     ] == ["Failed quiz", "Passed quiz"]
 
 
-def test_a_quiz_without_a_pass_mark_reads_none_and_shows_no_result(
+def test_a_quiz_without_a_pass_mark_reads_a_dash_and_shows_no_result(
     logged_in_client: Callable[[User], Client],
 ) -> None:
     organisation = OrganisationFactory()
@@ -580,7 +580,8 @@ def test_a_quiz_without_a_pass_mark_reads_none_and_shows_no_result(
     )
 
     quiz_row = _table_rows(_panel(document, "learner_course_quizzes-table"))[0]
-    assert quiz_row[-3:-1] == ["None", ""]
+    assert quiz_row[-3:-1] == ["—", ""]
+    assert "None" not in quiz_row
 
 
 def test_the_quiz_table_footer_counts_quizzes_not_attempts(
