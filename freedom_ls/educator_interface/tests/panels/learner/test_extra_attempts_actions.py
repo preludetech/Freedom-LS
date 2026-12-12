@@ -877,9 +877,6 @@ def test_a_revoke_shows_in_the_learners_history_with_the_reason() -> None:
     assert "Given by mistake" in document.text_content()
 
 
-# A cohort admin acts through the learner's cohort memberships.
-
-
 def _cohort_admin(review: Review, *, of_learners_cohort: bool) -> Client:
     cohort = CohortFactory(organisation=review.organisation)
     if of_learners_cohort:
