@@ -1,0 +1,140 @@
+"""The educator Staff table in a real browser: it fits its card when a
+staff member's cohort role names more cohorts than the Roles cell shows."""
+
+from __future__ import annotations
+
+import re
+
+import pytest
+from playwright.sync_api import Page, expect
+from pytest_django.live_server_helper import LiveServer
+
+from freedom_ls.accounts.factories import UserFactory
+from freedom_ls.accounts.models import User
+from freedom_ls.learner_management.factories import (
+    CohortFactory,
+    LearnerFactory,
+    StaffMemberFactory,
+)
+from freedom_ls.learner_management.role_assignment import assign_role
+from freedom_ls.organisations.factories import OrganisationFactory
+from freedom_ls.organisations.models import Organisation
+from freedom_ls.reports.tests.helpers import requires_tailwind_bundle
+
+from .helpers import interface_url
+
+# transaction=True so the live server's own DB connection sees the seed
+# this test's connection committed.
+pytestmark = [pytest.mark.playwright, pytest.mark.django_db(transaction=True)]
+
+VIEWPORTS = ({"width": 1280, "height": 800}, {"width": 1920, "height": 1080})
+MULTI_COHORT_NAMES = (
+    "RPL Intake February 2027",
+    "RPL Intake June 2026",
+    "RPL Intake September 2027",
+)
+# A whole-organisation role that is not Organisation admin, so its holder is
+# an ordinary staff member whose row offers Deactivate staff member.
+WHOLE_ORG_ROLE = "organisation_staff_viewer"
+
+
+def _seed_staff(educator_user: User) -> Organisation:
+    """An organisation-admin educator; one staff member holding Cohort admin
+    on three long-named cohorts, merged into one role reading "... +1 more",
+    above a whole-organisation role; one staff member with only a
+    whole-organisation role. Both are active staff, so their rows show
+    Deactivate staff member. Names and emails, the educator's own included,
+    are short, so any ellipsis on them comes from the table being too wide."""
+    organisation: Organisation = OrganisationFactory(name="Org A")
+    educator_user.email = "ed@x.test"
+    educator_user.save(update_fields=["email"])
+    grantor = LearnerFactory(user__superuser=True).user
+    assign_role(grantor, educator_user, "organisation_admin", organisation)
+
+    multi = UserFactory(first_name="Ana", last_name="Lee", email="ana@x.test")
+    StaffMemberFactory(user=multi, organisation=organisation)
+    for name in MULTI_COHORT_NAMES:
+        cohort = CohortFactory(organisation=organisation, name=name)
+        assign_role(grantor, multi, "cohort_admin", cohort)
+    assign_role(grantor, multi, WHOLE_ORG_ROLE, organisation)
+
+    whole = UserFactory(first_name="Bo", last_name="Kim", email="bo@x.test")
+    StaffMemberFactory(user=whole, organisation=organisation)
+    assign_role(grantor, whole, WHOLE_ORG_ROLE, organisation)
+    return organisation
+
+
+def _assert_table_fits(page: Page, where: str) -> None:
+    table = page.locator("#main-content").get_by_role("table")
+    overflow = table.evaluate("el => el.scrollWidth - el.parentElement.clientWidth")
+    assert overflow <= 0, f"Staff table is {overflow}px wider than its card {where}"
+
+
+def _assert_names_whole(page: Page, where: str) -> None:
+    clipped = (
+        page.locator("#main-content")
+        .get_by_role("table")
+        .evaluate(
+            """el => [...el.querySelectorAll('td:nth-child(1) span.truncate')]
+            .filter(s => s.scrollWidth - s.clientWidth > 1)
+            .map(s => s.textContent.trim())"""
+        )
+    )
+    assert not clipped, f"Staff member text is cut off {where}: {clipped}"
+
+
+def _assert_deactivate_inside(page: Page, where: str) -> None:
+    table = page.locator("#main-content").get_by_role("table")
+    card_right = table.evaluate("el => el.parentElement.getBoundingClientRect().right")
+    buttons = page.get_by_role("button", name=re.compile(r"^Deactivate ")).filter(
+        has_text="Deactivate staff member"
+    )
+    assert buttons.count() == 2, (
+        f"Expected two Deactivate staff member controls {where}"
+    )
+    for index in range(buttons.count()):
+        box = buttons.nth(index).bounding_box()
+        assert box is not None, f"Deactivate staff member control hidden {where}"
+        right = box["x"] + box["width"]
+        assert right <= card_right, (
+            f"Deactivate staff member control ends {right - card_right}px "
+            f"past the card {where}"
+        )
+
+
+def _assert_scope_wraps_to_two_lines(page: Page, where: str) -> None:
+    scope = page.locator("table ul li span[title]")
+    multi = [
+        scope.nth(i)
+        for i in range(scope.count())
+        if all(
+            name in (scope.nth(i).get_attribute("title") or "")
+            for name in MULTI_COHORT_NAMES
+        )
+    ]
+    assert len(multi) == 1, f"Expected one multi-cohort scope line {where}"
+    height, line_height = multi[0].evaluate(
+        "el => [el.getBoundingClientRect().height, parseFloat(getComputedStyle(el).lineHeight)]"
+    )
+    assert line_height < height <= 2 * line_height + 1, (
+        f"Scope line is {height}px tall ({line_height}px per line) {where}; "
+        "it should wrap onto a second line and stop there"
+    )
+
+
+@requires_tailwind_bundle
+def test_staff_table_fits_its_card(
+    live_server: LiveServer, educator_logged_in_page: Page, educator_user: User
+) -> None:
+    page = educator_logged_in_page
+    organisation = _seed_staff(educator_user)
+    for viewport in VIEWPORTS:
+        where = f"at {viewport['width']}x{viewport['height']}"
+        page.set_viewport_size(viewport)
+        page.goto(interface_url(live_server, organisation.slug, "staff"))
+        # A table, not cards, at both widths.
+        expect(page.locator("#main-content").get_by_role("table")).to_be_visible()
+        _assert_table_fits(page, where)
+        _assert_names_whole(page, where)
+        _assert_deactivate_inside(page, where)
+        _assert_scope_wraps_to_two_lines(page, where)
