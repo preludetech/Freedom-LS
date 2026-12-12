@@ -43,6 +43,10 @@ Checklist for taking this spec from idea to merged PR. Commands tick their own i
 - [x] (user) Decide whether message-a-learner and read-a-learners-conversations need /user-docs:document_flow (shares freedom_ls/messaging_policy/policy.py)
 - [x] (user) Decide whether read-the-audit-log-and-history needs /user-docs:document_flow (shares freedom_ls/audit_log/actions.py)
 - [x] (user) Decide whether the roles-only flows (deactivate-a-learner, give-a-staff-role, give-extra-attempts, moderate-a-quiz-mark, open-a-cohort-report, view-course-content, navigate-to-educator-interface, question-bank-access, retire-content, force-delete-a-user, set-a-deadline-policy) need /user-docs:document_flow (shares freedom_ls/role_based_permissions/roles.py)
+- [x] (cmd) Fix the manual bug: the educator interface's organisation switcher showed initials for an organisation with a logo (organisation-settings); scope switcher images in django-panel-framework, pinned to 4b4e968
+- [x] (cmd) Fix the manual bug: after Change on the Logos panel the old logo kept showing, because the logo's URL never changed (organisation-settings)
+- [ ] (cmd) Fix the manual bug: after saving a logo the browser tab title reads 'Northside — Northside — DemoDev' (organisation-settings)
+- [ ] (cmd) Run /xpkg:finish_packages to release django-panel-framework with ScopeConfig.image_url_of and pin FLS to the release
 - [ ] (cmd) Document organisation-settings (logos and bio on the educator interface's Organisation settings page) with /user-docs:document_flow
 - [ ] (cmd) Document educator messaging settings (organisation, cohort, learner and course-registration Messaging settings in the educator interface) with /user-docs:document_flow
 
