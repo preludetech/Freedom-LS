@@ -2080,24 +2080,24 @@ def view_course_item(request, course_slug, index):
         )
         course_index = player_index.rows
 
-    # Player chrome context shared by topic and form item pages: the outline
-    # with the current item marked, the containing part (for breadcrumb / title),
-    # the CourseProgress (for the header progress bar / %), and the 1-based index.
-    # Reuse the viewable_items already resolved above so the chrome helper does
-    # not re-traverse the course a second time. It only reads, so a closed item
-    # can render it before anything is written.
-    player_context = _player_chrome_context(
-        request,
-        course,
-        current_item,
-        index,
-        viewable_items=viewable_items,
-        course_index=player_index,
-        course_progress=course_progress,
-        outline_mode=_outline_mode(decision),
-        reference_linked=decision.can_access_content,
-        decision=decision,
-    )
+    def player_chrome(player_index: PlayerCourseIndex) -> dict:
+        """Player chrome context shared by topic and form item pages: the outline
+        with the current item marked, the containing part (for breadcrumb / title),
+        the CourseProgress (for the header progress bar / %), and the 1-based index.
+        Reuses the viewable_items resolved above so the chrome helper does not
+        re-traverse the course a second time."""
+        return _player_chrome_context(
+            request,
+            course,
+            current_item,
+            index,
+            viewable_items=viewable_items,
+            course_index=player_index,
+            course_progress=course_progress,
+            outline_mode=_outline_mode(decision),
+            reference_linked=decision.can_access_content,
+            decision=decision,
+        )
 
     if entry is not None and closed:
         return _render_closed_notice(
@@ -2105,7 +2105,7 @@ def view_course_item(request, course_slug, index):
             entry=entry,
             next_url=_unlocked_next_url(next_url, course_index),
             previous_url=_unlocked_previous_url(previous_url, course_index),
-            player_context=player_context,
+            player_context=player_chrome(player_index),
             course=course,
             current_item=current_item,
             collection_item=current_collection_item,
@@ -2154,6 +2154,19 @@ def view_course_item(request, course_slug, index):
     )
 
     if isinstance(current_item, Topic):
+        topic_progress, created = _topic_progress_for_visit(
+            course_progress, current_collection_item, current_item, paused=paused
+        )
+        if created:
+            # The outline reads In progress from this row, so a first visit
+            # rebuilds it once the row exists.
+            player_index = _player_course_index(
+                request.user,
+                course,
+                index,
+                course_progress,
+                outline_mode=_outline_mode(decision),
+            )
         return view_topic(
             request,
             topic=current_item,
@@ -2161,9 +2174,10 @@ def view_course_item(request, course_slug, index):
             next_url=next_url,
             previous_url=previous_url,
             is_last_item=is_last_item,
-            player_context=player_context,
+            player_context=player_chrome(player_index),
             collection_item=current_collection_item,
             course_progress=course_progress,
+            topic_progress=topic_progress,
             index=index,
             paused=paused,
             presence_rule=presence_rule,
@@ -2179,7 +2193,7 @@ def view_course_item(request, course_slug, index):
             is_last_item=is_last_item,
             next_url=next_url,
             previous_url=previous_url,
-            player_context=player_context,
+            player_context=player_chrome(player_index),
             collection_item=current_collection_item,
             course_progress=course_progress,
             paused=paused,
@@ -2337,6 +2351,36 @@ def _player_chrome_context(
     }
 
 
+def _topic_progress_for_visit(
+    course_progress: CourseProgress | None,
+    collection_item: ContentCollectionItem,
+    topic: Topic,
+    *,
+    paused: bool,
+) -> tuple[TopicProgress | None, bool]:
+    """The learner's row for this topic, and whether this visit created it.
+
+    A paused learner reads a finished topic without writing, not even a touch.
+    """
+    if course_progress is None:
+        return None, False
+    if paused:
+        row = TopicProgress.objects.filter(
+            course_progress=course_progress, collection_item=collection_item
+        ).first()
+        return row, False
+    row, created = TopicProgress.objects.get_or_create(
+        course_progress=course_progress,
+        collection_item=collection_item,
+        defaults={"site_id": course_progress.site_id, "topic": topic},
+    )
+    if not created:
+        # Only the touch time: a full save would write this row's stale
+        # learning_seconds over a fresher one.
+        row.save(update_fields=["last_accessed_time"])
+    return row, created
+
+
 def view_topic(
     request,
     topic,
@@ -2348,28 +2392,12 @@ def view_topic(
     *,
     collection_item: ContentCollectionItem,
     course_progress: CourseProgress | None,
+    topic_progress: TopicProgress | None,
     index: int,
     paused: bool = False,
     presence_rule: PresenceRule | None = None,
     recording: bool = False,
 ):
-    topic_progress = None
-    if course_progress is not None and paused:
-        # Reading a finished topic during a pause writes nothing, not even a touch.
-        topic_progress = TopicProgress.objects.filter(
-            course_progress=course_progress, collection_item=collection_item
-        ).first()
-    elif course_progress is not None:
-        topic_progress, created = TopicProgress.objects.get_or_create(
-            course_progress=course_progress,
-            collection_item=collection_item,
-            defaults={"site_id": course_progress.site_id, "topic": topic},
-        )
-        if not created:
-            # Only the touch time: a full save would write this row's stale
-            # learning_seconds over a fresher one.
-            topic_progress.save(update_fields=["last_accessed_time"])
-
     shortfall = (
         completion_shortfall(course, course_progress, collection_item)
         if course_progress is not None
