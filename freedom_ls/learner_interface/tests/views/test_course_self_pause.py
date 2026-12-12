@@ -90,6 +90,20 @@ class TestCourseDetailControl:
         assert "Pause course" in html
         assert 'id="course-pause-control"' in html
 
+    def test_the_pause_link_has_no_horizontal_padding(self, mock_site_context):
+        """The link used to keep a button's padding, so its text sat indented from the Start course button above it."""
+        _allow_pausing()
+        course = _course()
+        _, client = _learner(course)
+
+        html = client.get(_detail(course)).content.decode()
+
+        button = re.search(
+            r'<button[^>]*class="([^"]*)"[^>]*>\s*Pause course', html, re.S
+        )
+        assert button is not None
+        assert "px-0" in button.group(1).split()
+
     def test_at_the_limit_shows_the_count_copy_and_no_button(self, mock_site_context):
         _allow_pausing(max_pauses=3)
         course = _course()

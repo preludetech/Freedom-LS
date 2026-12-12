@@ -1,6 +1,6 @@
 <div id="course-pause-control">
     {% if self_pause.may_pause %}
-        <c-button variant="link"
+        <c-button variant="link" class="px-0"
                   hx-get="{% url 'learner_interface:course_pause' course.slug %}"
                   hx-target="#course-pause-control"
                   hx-swap="outerHTML">Pause course</c-button>
