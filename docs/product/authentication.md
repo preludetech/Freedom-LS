@@ -1,6 +1,6 @@
 # Authentication
 
-_Last updated: 2026-11-20_
+_Last updated: 2026-12-12_
 
 ## Summary
 
@@ -42,6 +42,8 @@ This is the canonical description of the consent trail; other docs link here. Ho
 **Password hashing.** Argon2 is the primary hasher; older algorithms are retained only so existing passwords can be migrated on next login.
 
 **Password strength.** At registration and password change, passwords must be at least 10 characters and are rejected if numeric-only, on the common-password list, or too similar to the user's own details.
+
+**Showing a typed password.** Every password field, on sign-in, signup, password reset, setting or changing a password, confirming a sensitive action and the admin login, has a button that shows what was typed and hides it again. The field is always hidden again when its form is submitted.
 
 **Brute-force lockout.** Five failed login attempts trigger a one-hour lockout, which resets on a successful login. Two rules apply independently. The first counts failures from one address against one account together, so it catches an ordinary guessing attempt quickly while leaving a shared office address or NAT gateway unaffected by one person's mistakes. The second counts failures against one account from anywhere, which is what stops an attacker who rotates addresses to stay under the first rule. Someone who hits the lockout sees a branded page explaining the pause and pointing them to password reset, rather than a bare error.
 
