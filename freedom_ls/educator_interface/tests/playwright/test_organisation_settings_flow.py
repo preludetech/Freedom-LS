@@ -1,13 +1,13 @@
 """The organisation settings page's Logos panel, in one flow.
 
-Proves: an organisation admin drops a PNG onto the light-background logo's drop
-zone, saves, and sees the saved preview, with no horizontal overflow and
-nothing on the canvas outside a card, at each viewport."""
+Proves: an organisation admin opens the light-background logo's Upload dialog,
+drops a PNG onto its drop zone, saves, sees the logo on the panel, then removes
+it through the confirm, with no horizontal overflow and nothing on the canvas
+outside a card, at each viewport."""
 
 from __future__ import annotations
 
 import base64
-from typing import cast
 
 import pytest
 from playwright.sync_api import Page, expect
@@ -54,7 +54,7 @@ def _seed(educator_user: AbstractBaseUser) -> Organisation:
     return organisation
 
 
-def test_an_admin_drops_a_logo_saves_and_sees_its_preview(
+def test_an_admin_uploads_a_logo_in_its_dialog_then_removes_it(
     educator_logged_in_page: Page,
     live_server: LiveServer,
     educator_user: AbstractBaseUser,
@@ -62,6 +62,7 @@ def test_an_admin_drops_a_logo_saves_and_sees_its_preview(
     organisation = _seed(educator_user)
     page = educator_logged_in_page
     section = page.locator("[data-logo-field=logo]")
+    dialog = page.locator("#app-modal")
 
     for viewport in QA_VIEWPORTS:
         Organisation.objects.filter(pk=organisation.pk).update(logo="")
@@ -69,17 +70,35 @@ def test_an_admin_drops_a_logo_saves_and_sees_its_preview(
         page.goto(
             interface_url(live_server, organisation.slug, "organisation-settings")
         )
+        expect(page.get_by_role("link", name="Profile", exact=True)).to_be_visible()
+        expect(page.get_by_role("link", name="Settings", exact=True)).to_be_visible()
         expect(section.get_by_text("No logo uploaded")).to_be_visible()
+        expect(page.locator(".panel-canvas [data-drop-zone]")).to_have_count(0)
 
+        section.get_by_role("button", name="Upload Logo for light backgrounds").click()
+        expect(dialog.locator("[data-logo-requirements]")).to_be_visible()
+        expect(dialog.locator("[data-logo-example] img").first).to_be_visible()
+        assert_no_horizontal_overflow(page)
         page.evaluate(
             DROP_FILE_JS,
-            ["[data-logo-field=logo] [data-drop-zone]", _png_base64(), "mark.png"],
+            ["#app-modal [data-drop-zone]", _png_base64(), "mark.png"],
         )
-        expect(section.get_by_text("mark.png")).to_be_visible()
-        page.get_by_role("button", name="Save").first.click()
+        expect(dialog.get_by_text("mark.png")).to_be_visible()
+        dialog.get_by_role("button", name="Save").click()
 
-        expect(section.locator("img")).to_be_visible()
+        expect(dialog).to_be_hidden()
         expect(section.get_by_text("No logo uploaded")).to_have_count(0)
+        expect(
+            section.get_by_role("img", name="Current logo for light backgrounds")
+        ).to_be_visible()
         assert_no_horizontal_overflow(page)
         assert_canvas_holds_only_boxes(page)
-    assert cast(bool, Organisation.objects.get(pk=organisation.pk).logo)
+
+        section.get_by_role("button", name="Remove Logo for light backgrounds").click()
+        expect(
+            dialog.get_by_text("Remove the logo for light backgrounds?")
+        ).to_be_visible()
+        dialog.get_by_role("button", name="Remove").click()
+        expect(dialog).to_be_hidden()
+        expect(section.get_by_text("No logo uploaded")).to_be_visible()
+    assert not Organisation.objects.get(pk=organisation.pk).logo

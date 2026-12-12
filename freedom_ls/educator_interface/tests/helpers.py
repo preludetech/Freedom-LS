@@ -6,7 +6,7 @@ import copy
 import csv
 import io
 import uuid
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from typing import TYPE_CHECKING, Protocol, cast
 from urllib.parse import quote
 
@@ -643,7 +643,7 @@ def _get_fragment(client: Client, url: str) -> str:
 
 
 def _post(
-    client: Client, url: str, data: dict[str, str] | None = None
+    client: Client, url: str, data: Mapping[str, str | list[str]] | None = None
 ) -> _MonkeyPatchedWSGIResponse:
     return client.post(url, data or {}, HTTP_HX_REQUEST="true")
 

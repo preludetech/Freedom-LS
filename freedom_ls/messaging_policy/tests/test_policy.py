@@ -1656,3 +1656,101 @@ def test_the_inbox_query_count_under_the_shipped_policy_does_not_grow_with_the_r
     _converse_with_new_learners(world, user, related=4, unrelated=3)
 
     assert _inbox_query_count(client) == few
+
+
+def _open_site(world: World, **kwargs: object) -> None:
+    SiteMessagingConfigFactory(site=world.site, learner_to_educator="open", **kwargs)
+
+
+def test_an_organisation_list_replaces_the_site_offer_for_the_roles_it_controls(
+    policy: LayeredMessagingPolicy, world: World
+) -> None:
+    _open_site(world)
+    OrganisationMessagingConfigFactory(
+        organisation=world.organisations["o1"], offered_educator_roles=["cohort_viewer"]
+    )
+    sender = world.learners["in_c1"].user
+
+    to_viewer = policy.can_start(
+        sender=sender, recipient=world.role_holders["c1_viewer"], site=world.site
+    )
+    to_admin = policy.can_start(
+        sender=sender, recipient=world.role_holders["c1_admin"], site=world.site
+    )
+
+    assert to_viewer.allowed is True
+    assert to_admin.reason == MessagingRefusal.CLOSED_BY_CONFIGURATION
+
+
+def test_an_organisation_offering_no_roles_leaves_the_site_admin_the_site_offers(
+    policy: LayeredMessagingPolicy, world: World
+) -> None:
+    _open_site(world, offered_educator_roles=["site_admin", "cohort_admin"])
+    OrganisationMessagingConfigFactory(
+        organisation=world.organisations["o1"], offered_educator_roles=[]
+    )
+    sender = world.learners["in_c1"].user
+
+    to_site_admin = policy.can_start(
+        sender=sender, recipient=world.role_holders["site_admin"], site=world.site
+    )
+    to_cohort_admin = policy.can_start(
+        sender=sender, recipient=world.role_holders["c1_admin"], site=world.site
+    )
+
+    assert to_site_admin.allowed is True
+    assert to_cohort_admin.reason == MessagingRefusal.CLOSED_BY_CONFIGURATION
+
+
+def test_another_organisations_list_does_not_reach_this_organisations_learners(
+    policy: LayeredMessagingPolicy, world: World
+) -> None:
+    _open_site(world)
+    OrganisationMessagingConfigFactory(
+        organisation=world.organisations["o2"], offered_educator_roles=[]
+    )
+
+    decision = policy.can_start(
+        sender=world.learners["in_c1"].user,
+        recipient=world.role_holders["c1_admin"],
+        site=world.site,
+    )
+
+    assert decision.allowed is True
+
+
+def test_an_organisation_using_the_default_follows_the_site(
+    policy: LayeredMessagingPolicy, world: World
+) -> None:
+    _open_site(world)
+    OrganisationMessagingConfigFactory(
+        organisation=world.organisations["o1"], offered_educator_roles=None
+    )
+
+    decision = policy.can_start(
+        sender=world.learners["in_c1"].user,
+        recipient=world.role_holders["c1_admin"],
+        site=world.site,
+    )
+
+    assert decision.allowed is True
+
+
+def test_the_recipient_groups_offer_the_roles_the_organisation_chose(
+    policy: LayeredMessagingPolicy, world: World
+) -> None:
+    _open_site(world)
+    OrganisationMessagingConfigFactory(
+        organisation=world.organisations["o1"], offered_educator_roles=["cohort_viewer"]
+    )
+
+    sender = world.learners["in_c1"].user
+    groups = policy.group_recipients(
+        sender=sender,
+        site=world.site,
+        recipients=list(policy.recipients_for(sender=sender, site=world.site)),
+    )
+
+    labels = [group.label for group in groups]
+    assert "Cohort viewer" in labels
+    assert "Cohort admin" not in labels

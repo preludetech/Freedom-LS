@@ -18,7 +18,7 @@ the card footer holds no Save.
             {% endfor %}
         </div>
     {% else %}
-        {% include "messaging_policy/partials/messaging_settings_form.html" with form=inline_form.form action_url=inline_form.action_url form_id=form_id rows=inline_form.rows csrf_token=csrf_token only %}
+        {% include "messaging_policy/partials/messaging_settings_form.html" with form=inline_form.form action_url=inline_form.action_url form_id=form_id rows=inline_form.rows roles_row=inline_form.roles_row csrf_token=csrf_token only %}
     {% endif %}
 {% endblock panel_form %}
 

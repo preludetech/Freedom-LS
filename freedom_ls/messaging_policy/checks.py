@@ -98,41 +98,59 @@ def check_stored_offered_roles(
     **kwargs: object,
 ) -> list[CheckMessage]:
     from freedom_ls.messaging_policy.models import (
+        OrganisationMessagingConfig,
         SiteMessagingConfig,
         is_role_list,
+        organisation_controllable_roles,
         unknown_offered_roles,
     )
 
     if not databases:
         return []
     try:
-        rows = list(
+        site_rows = list(
             SiteMessagingConfig.objects.all()
             .filter(offered_educator_roles__isnull=False)
             .select_related("site")
+        )
+        organisation_rows = list(
+            OrganisationMessagingConfig.objects.all()
+            .filter(offered_educator_roles__isnull=False)
+            .select_related("site", "organisation")
         )
     except DatabaseError:
         # migrate runs checks before the table exists.
         return []
     hint = "Edit the site messaging config and tick only roles that grant view_learner."
+    organisation_hint = (
+        "Edit the organisation's messaging settings and tick the roles again."
+    )
+    stored_rows: list[tuple[SiteMessagingConfig | OrganisationMessagingConfig, str]] = [
+        *((row, hint) for row in site_rows),
+        *((row, organisation_hint) for row in organisation_rows),
+    ]
     warnings: list[CheckMessage] = []
-    for row in rows:
+    for row, row_hint in stored_rows:
         stored = row.offered_educator_roles
         if not is_role_list(stored):
             warnings.append(
                 Warning(
                     f"{row} stores offered educator roles that are not a list of role keys: {stored!r}.",
-                    hint=hint,
+                    hint=row_hint,
                     id="freedom_ls_messaging_policy.W001",
                 )
             )
             continue
-        unknown = unknown_offered_roles(stored, row.site)
+        unknown = (
+            unknown_offered_roles(stored, row.site)
+            if isinstance(row, SiteMessagingConfig)
+            else set(stored) - organisation_controllable_roles(row.site)
+        )
         if unknown:
             warnings.append(
                 Warning(
                     f"{row} stores offered educator roles that its site no longer offers: {sorted(unknown)}.",
-                    hint=hint,
+                    hint=row_hint,
                     id="freedom_ls_messaging_policy.W001",
                 )
             )

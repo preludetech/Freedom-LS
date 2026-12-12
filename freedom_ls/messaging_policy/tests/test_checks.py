@@ -14,7 +14,10 @@ from freedom_ls.messaging_policy.checks import (
     check_offered_roles_exist,
     check_stored_offered_roles,
 )
-from freedom_ls.messaging_policy.factories import SiteMessagingConfigFactory
+from freedom_ls.messaging_policy.factories import (
+    OrganisationMessagingConfigFactory,
+    SiteMessagingConfigFactory,
+)
 
 VALID_FLAGS = {
     "learner_to_educator": "closed",
@@ -133,3 +136,14 @@ def test_the_stored_roles_check_does_not_query_without_a_database(
         warnings = check_stored_offered_roles(None)
 
     assert warnings == []
+
+
+@pytest.mark.django_db
+def test_an_organisation_row_storing_a_role_it_cannot_offer_produces_a_warning(
+    mock_site_context: Site,
+) -> None:
+    OrganisationMessagingConfigFactory(offered_educator_roles=["site_admin"])
+
+    warnings = check_stored_offered_roles(None, databases=["default"])
+
+    assert [warning.id for warning in warnings] == ["freedom_ls_messaging_policy.W001"]

@@ -41,8 +41,10 @@ from freedom_ls.messaging_policy.chains import (
 from freedom_ls.messaging_policy.config import config
 from freedom_ls.messaging_policy.models import (
     MessagingFlag,
+    OrganisationMessagingConfig,
     SiteMessagingConfig,
     is_role_list,
+    organisation_controllable_roles,
 )
 from freedom_ls.messaging_policy.resolver import (
     resolve_flag,
@@ -61,21 +63,43 @@ if TYPE_CHECKING:
 
 
 def offered_roles_for(
-    site: Site, site_config: SiteMessagingConfig | None
+    site: Site,
+    site_config: SiteMessagingConfig | None,
+    organisation_config: OrganisationMessagingConfig | None = None,
 ) -> frozenset[str]:
     """The role keys a learner may be offered as educators on this site.
 
     The setting applies until the site row sets its own list (an empty list offers
-    nobody). Always intersected with the roles that grant VIEW_LEARNER, so every
-    offered educator is an educator of the learner; a key the site's role config
-    does not know is dropped here and reported by the system check instead, as is
-    a stored value that is not a list at all.
+    nobody). An organisation row that sets a list replaces it for the
+    organisation-controllable roles and leaves the site-wide ones alone. Always
+    intersected with the roles that grant VIEW_LEARNER, so every offered educator
+    is an educator of the learner; a key the site's role config does not know is
+    dropped here and reported by the system check instead, as is a stored value
+    that is not a list at all.
     """
     chosen: list[str] = config.MESSAGING_OFFERED_EDUCATOR_ROLES
     if site_config is not None and site_config.offered_educator_roles is not None:
         stored = site_config.offered_educator_roles
         chosen = stored if is_role_list(stored) else []
-    return frozenset(chosen) & roles_granting(VIEW_LEARNER, site)
+    offered = frozenset(chosen) & roles_granting(VIEW_LEARNER, site)
+    if (
+        organisation_config is None
+        or organisation_config.offered_educator_roles is None
+    ):
+        return offered
+    stored = organisation_config.offered_educator_roles
+    controllable = organisation_controllable_roles(site)
+    own = frozenset(stored if is_role_list(stored) else []) & controllable
+    return (offered - controllable) | own
+
+
+def organisation_config_of(row: Learner) -> OrganisationMessagingConfig | None:
+    """The messaging row of a learner row's organisation, if it has one. The
+    policy loads rows with select_related, so this reads no query."""
+    try:
+        return row.organisation.messaging_config
+    except OrganisationMessagingConfig.DoesNotExist:
+        return None
 
 
 class _Resolution(NamedTuple):
@@ -318,9 +342,23 @@ class LayeredMessagingPolicy(MessagingPolicy):
             # A learner looks for their educators first, so those groups come
             # before peers.
             roles = get_role_config(site.name)
-            for role_key in sorted(offered_roles_for(site, resolution.site_config)):
+            offered_by_row = [
+                (
+                    row,
+                    offered_roles_for(
+                        site, resolution.site_config, organisation_config_of(row)
+                    ),
+                )
+                for row in resolution.rows
+            ]
+            offered_anywhere = frozenset().union(
+                *(offered for _, offered in offered_by_row)
+            )
+            for role_key in sorted(offered_anywhere):
                 holders = Q()
-                for row in resolution.rows:
+                for row, offered in offered_by_row:
+                    if role_key not in offered:
+                        continue
                     holders |= Q(
                         pk__in=educators_of(row, roles=frozenset({role_key})).values(
                             "pk"
@@ -465,7 +503,9 @@ class LayeredMessagingPolicy(MessagingPolicy):
             layers = learner_layers(row, resolution.site_config, "learner_to_educator")
             educators = educators_of(
                 row,
-                roles=offered_roles_for(site, resolution.site_config),
+                roles=offered_roles_for(
+                    site, resolution.site_config, organisation_config_of(row)
+                ),
                 through_cohorts=self._resolved_cohorts(
                     row, resolution, "learner_to_educator", open_only=True
                 ).values("pk"),

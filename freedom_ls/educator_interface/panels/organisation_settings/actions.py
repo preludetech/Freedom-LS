@@ -164,6 +164,9 @@ class ChangeOrganisationLogoAction(EditAction):
                 cast(User, ctx.request.user),
                 [_logo_change(self.field_name, "set")],
             )
+        # The toast's out-of-band swap would otherwise count as a swap into
+        # the dialog's body and keep the dialog open.
+        response["HX-Retarget"] = "body"
         return response
 
 
