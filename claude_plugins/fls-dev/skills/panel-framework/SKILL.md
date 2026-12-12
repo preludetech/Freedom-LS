@@ -38,11 +38,19 @@ back link is `<c-back-link>`. A hand-written button for a place takes a framewor
 
 Rule: `Skill(panel-framework:host-contract)`, "The shell" and "Scripts".
 
-- FLS passes its own shell to `panel_framework_view`: `educator_interface/interface.html` and
-  `accounts/account_page.html`. FLS's base templates load `alpine-components.js` and
-  `shell-components.js`.
-- FLS compiles the framework's CSS into its own Tailwind build. The package's default shell, its
-  compiled `static/panel_framework/css/panel_framework.css` and the scripts in
+- FLS passes its own page to `panel_framework_view`: `educator_interface/interface.html` and
+  `accounts/account_page.html`. The three layouts (`educator_interface/_shell.html`,
+  `accounts/_account_shell.html`, `learner_interface/_course_base.html`) extend the framework's
+  `panel_framework/shell/base.html`. `PANEL_FRAMEWORK_SHELL_PARENT = "_base.html"` makes that
+  shell fill `_base.html`'s `document_body` block, so the document, head and scripts stay FLS's.
+  A layout fills the shell's blocks (`wrapper_class`, `grid_class`, `navigation_content`,
+  `navigation_storage_key`, `navigation_variant`, `navigation_label`, `navigation_body_class`). A layout adds head and Alpine script tags in `_base.html`'s `head_extra` and
+  `alpine_components` blocks.
+- `_base.html` loads the package's `shell-components.js` (which holds `sidePanel`) and FLS's own
+  component scripts.
+- FLS compiles the framework's CSS, side-panel rules included (`css/side_panel.css`), into its own
+  Tailwind build through `tailwind.panel_framework.css`, which `manage.py write_panel_framework_css`
+  writes. The package's compiled `static/panel_framework/css/panel_framework.css` and the scripts in
   `static/panel_framework/vendor/` are unused here. A change to the framework's CSS sources or
   template classes still needs `npm run panel_framework_css` in the package, or its tests fail.
 
@@ -73,7 +81,7 @@ dialog.
   returns the request typed as `OrganisationScopedRequest`
   (`educator_interface/panels/common/request.py`).
 - The shell (`educator_interface/_shell.html`) includes the framework's
-  `panel_framework/partials/scope_switcher.html` in the sidebar. FLS has no switcher template of its
+  `panel_framework/partials/scope_switcher.html` in its `navigation_content` block. FLS has no switcher template of its
   own.
 
 ## Examples by rule
@@ -139,8 +147,8 @@ Rule: `Skill(panel-framework:dialogs-and-quick-view)`.
 - Restart course cannot be undone, so its confirm is `error`.
 - A confirm that would change nothing shows "Nothing to change: all 3 selected learners will be
   skipped." in a warning callout.
-- The shell side panel (`side-panel-dialog` in the panel framework shell: the educator navigation, the
-  learner course outline) is shell navigation, not a framework sheet. On a phone it rises as a
+- The shell side panel (the `side-panel-dialog` `<dialog>` in `panel_framework/shell/base.html`: the educator navigation,
+  the learner course outline) is shell navigation, not a framework sheet. On a phone it rises as a
   bottom sheet with no header and no close control, and closes by a backdrop tap, Esc or
   device-back.
 - A course content preview opens in `#app-modal` at the wide size, titled "<title> (Preview)" with

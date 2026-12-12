@@ -36,7 +36,7 @@ source_files:
   - freedom_ls/base/templates/cotton/markdown-container.html
   - freedom_ls/base/templates/partials/page_title.html
   - freedom_ls/base/templates/_base.html
-  - freedom_ls/base/templates/_base_interface.html
+  - freedom_ls/learner_interface/templates/learner_interface/_course_base.html
 captured: 7d03c570c
 ---
 
