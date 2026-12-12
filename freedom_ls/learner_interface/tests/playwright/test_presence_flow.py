@@ -492,16 +492,9 @@ def _assert_outline_and_content_columns(column: Locator, content: Locator) -> No
     assert _box(content)["x"] >= outline_box["x"] + outline_box["width"]
 
 
-def test_the_warning_keeps_the_outline_column_and_content_column_at_1280(
-    live_server: LiveServer, logged_in_page: Page, logged_in_user: User
-) -> None:
-    """At 1280px the outline column and the content column survive the warning.
-
-    The topic sits in a course part so the outline has a group to expand.
-    Both columns keep their place while the warning is open and after it closes.
-    """
-    page = logged_in_page
-    course = CourseFactory(access_config={"access_type": "free"})
+def _course_with_enforced_topic_in_part(logged_in_user: User) -> Course:
+    """A free course the learner is registered on, with an enforced topic inside a part."""
+    course: Course = CourseFactory(access_config={"access_type": "free"})
     LearnerCourseRegistrationFactory(
         learner__user=logged_in_user, course=course, is_active=True
     )
@@ -509,9 +502,11 @@ def test_the_warning_keeps_the_outline_column_and_content_column_at_1280(
     ContentCollectionItemFactory(collection_object=course, child_object=part, order=0)
     topic = TopicFactory(presence_timeout_seconds=120, presence_warning_seconds=60)
     ContentCollectionItemFactory(collection_object=part, child_object=topic, order=0)
-    page.set_viewport_size({"width": 1280, "height": 800})
-    page.clock.install()
-    page.goto(_topic_url(live_server, course))
+    return course
+
+
+def _assert_columns_hold_around_the_warning(page: Page) -> None:
+    """Expand the outline's first group, then check both columns around the warning."""
     expect(page.get_by_test_id("presence-clock")).to_be_attached()
     column = page.locator("dialog.side-panel-dialog[data-shell-navigation]")
     content = page.locator("#interface-main")
@@ -528,6 +523,62 @@ def test_the_warning_keeps_the_outline_column_and_content_column_at_1280(
     page.keyboard.press("Escape")
     expect(page.get_by_test_id("presence-dialog")).to_be_hidden()
     _assert_outline_and_content_columns(column, content)
+
+
+def test_the_warning_keeps_the_outline_column_and_content_column_at_1280(
+    live_server: LiveServer, logged_in_page: Page, logged_in_user: User
+) -> None:
+    """At 1280px the outline column and the content column survive the warning.
+
+    The topic sits in a course part so the outline has a group to expand.
+    Both columns keep their place while the warning is open and after it closes.
+    """
+    page = logged_in_page
+    course = _course_with_enforced_topic_in_part(logged_in_user)
+    page.set_viewport_size({"width": 1280, "height": 800})
+    page.clock.install()
+    page.goto(_topic_url(live_server, course))
+
+    _assert_columns_hold_around_the_warning(page)
+
+
+def test_the_columns_hold_for_a_topic_reached_from_the_course_home_at_1280(
+    live_server: LiveServer, logged_in_page: Page, logged_in_user: User
+) -> None:
+    """A learner opens the course home, starts the course and expands an outline group."""
+    page = logged_in_page
+    course = _course_with_enforced_topic_in_part(logged_in_user)
+    page.set_viewport_size({"width": 1280, "height": 800})
+    page.clock.install()
+    page.goto(
+        str(
+            reverse_url(
+                live_server,
+                "learner_interface:course_detail",
+                kwargs={"course_slug": course.slug},
+            )
+        )
+    )
+    page.get_by_role("link", name=re.compile(r"^(Start|Continue)")).first.click()
+    expect(page).to_have_url(re.compile(r"/courses/.+/\d+"))
+
+    _assert_columns_hold_around_the_warning(page)
+
+
+def test_the_columns_hold_after_signing_in_at_1280(
+    live_server: LiveServer, page: Page, logged_in_user: User
+) -> None:
+    """A learner sizes the window, signs in at the login page and reaches the enforced topic."""
+    course = _course_with_enforced_topic_in_part(logged_in_user)
+    page.set_viewport_size({"width": 1280, "height": 800})
+    page.clock.install()
+    page.goto(str(reverse_url(live_server, "account_login")))
+    page.locator("input[name=login]").fill(logged_in_user.email)
+    page.locator("input[name=password]").fill("testpass")
+    page.locator("form:has(input[name=password]) button[type=submit]").click()
+    page.goto(_topic_url(live_server, course))
+
+    _assert_columns_hold_around_the_warning(page)
 
 
 def test_the_warning_is_announced_once_at_twenty_seconds(

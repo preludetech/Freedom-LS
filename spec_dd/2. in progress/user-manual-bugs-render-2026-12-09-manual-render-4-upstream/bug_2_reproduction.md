@@ -1,6 +1,8 @@
 # Bug 2: the inactivity warning and the desktop course layout
 
-Result: no failing reproduction found. No fix made.
+Result: no trigger reproduced the fault, so no fix was made. Tried: direct topic URL, a click
+expansion of the group, two course parts, real timers, the course home's start button, the
+viewport set before the login page and a real login, and a live dev-server inspection.
 
 Test kept as a guard: `test_the_warning_keeps_the_outline_column_and_content_column_at_1280`
 in `freedom_ls/learner_interface/tests/playwright/test_presence_flow.py`. At 1280x800 it expands
@@ -20,8 +22,16 @@ open, and after it closes.
    existing outline test does.
 3. Real timers (timeout 6s, warning 4s) instead of `page.clock`. Passed.
 4. Two course parts in the outline. Passed.
-5. Topic reached through `/courses/<slug>/` with the part collapsed then expanded by a click. The
-   harness could not find the topic link on the course home page before the topic opened, so
-   this trigger was not exercised.
-6. Not tried: viewport set before the login page loads, and the Playwright MCP dev-server
-   inspection (the pytest runs already read the grid columns, `open` and `:modal` state).
+5. Topic reached through `/courses/<slug>/`: the course home links to the topic through its
+   "Start"/"Continue" button (`start_url`); a course whose first item is reachable forwards
+   `/courses/<slug>/` straight to item 1. A test that opens the course home, clicks that button,
+   expands the outline group by a click and fast-forwards 65s passed (`test_the_columns_hold_for_a_topic_reached_from_the_course_home_at_1280`).
+6. Viewport set to 1280x800 before the login page loads, then signing in through the real login
+   form and opening the topic. Passed (`test_the_columns_hold_after_signing_in_at_1280`).
+7. Playwright MCP against a dev server (1280x800 set before the login page loaded, real login,
+   `qa_create_minimum_learning_time_course` data with a 120s/60s presence rule set on its first
+   topic, `page.clock` fast-forward 65s). The seeded course locks every item after the first, so
+   the rule sat on "Explicit minimum" (item 1); the outline's part groups were clicked. Outline
+   `open` stayed set and `:modal` false, the grid stayed `320px 848px` and `#interface-main`
+   stayed at x=400 in the initial state, after expanding, with the warning open (dialog visible)
+   and after Escape closed it.
