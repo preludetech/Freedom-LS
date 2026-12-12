@@ -272,7 +272,8 @@ def test_choosing_a_file_stores_it_in_that_logo_field_only(
     assert [name for name in LOGO_FIELD_NAMES if getattr(stored, name)] == [field_name]
 
 
-@pytest.mark.django_db
+# transaction=True: the superseded object is deleted on commit.
+@pytest.mark.django_db(transaction=True)
 @pytest.mark.parametrize("field_name", LOGO_FIELD_NAMES)
 def test_replacing_a_logo_with_another_extension_deletes_the_old_object(
     staff_client: Client, field_name: str
@@ -372,7 +373,8 @@ def test_the_remove_confirm_names_the_logo(
     assert "The file will be deleted." in html
 
 
-@pytest.mark.django_db
+# transaction=True: the superseded object is deleted on commit.
+@pytest.mark.django_db(transaction=True)
 @pytest.mark.parametrize("field_name", LOGO_FIELD_NAMES)
 def test_confirming_remove_clears_the_logo_deletes_its_object_and_records_it(
     staff_client: Client, field_name: str
@@ -390,6 +392,36 @@ def test_confirming_remove_clears_the_logo_deletes_its_object_and_records_it(
     assert not storage.exists(old_name)
     (entry,) = _entries(organisation)
     assert entry.details["fields"][0]["change"] == "cleared"
+
+
+@pytest.mark.django_db(transaction=True)
+@pytest.mark.parametrize("action", ["change", "remove"])
+def test_a_failed_audit_write_keeps_the_stored_logo_and_its_object(
+    staff_client: Client, monkeypatch: pytest.MonkeyPatch, action: str
+) -> None:
+    organisation = OrganisationFactory()
+    old_name = _logo_with_stored_file(organisation, "logo")
+    storage = organisation.logo.storage
+
+    def failing_record_entry(**kwargs: object) -> None:
+        raise RuntimeError
+
+    monkeypatch.setattr(
+        "freedom_ls.educator_interface.panels.organisation_settings.actions.record_entry",
+        failing_record_entry,
+    )
+    staff_client.raise_request_exception = False
+    if action == "change":
+        _post_files(
+            staff_client,
+            _change_url(organisation, "logo"),
+            {"logo": SimpleUploadedFile("new.jpg", _jpeg(), "image/jpeg")},
+        )
+    else:
+        _post(staff_client, _remove_url(organisation, "logo"), {})
+
+    assert _stored_organisation(organisation).logo.name == old_name
+    assert storage.exists(old_name)
 
 
 @pytest.mark.django_db

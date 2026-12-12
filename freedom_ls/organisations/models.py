@@ -3,10 +3,11 @@
 from __future__ import annotations
 
 import unicodedata
+from functools import partial
 from pathlib import Path
 
 from django.core.files.storage import Storage
-from django.db import models
+from django.db import models, transaction
 from django.utils.translation import gettext_lazy as _
 
 from freedom_ls.base.initials import two_or_one
@@ -145,13 +146,16 @@ class Organisation(SiteAwareModel, TimestampedModel):
         the object its Content-Type.
 
         Every logo field goes to that same public bucket, so each needs the sweep.
+        The delete waits for the commit, so a save that rolls back keeps the
+        object its row still names.
         """
         superseded = self._stored_logo_names()
         super().save(*args, **kwargs)
         for field_name, previous in superseded.items():
             current = getattr(self, field_name)
             if previous and previous != current.name:
-                current.storage.delete(previous)
+                # After commit: a rolled-back save still names the old object.
+                transaction.on_commit(partial(current.storage.delete, previous))
 
     def _stored_logo_names(self) -> dict[str, str]:
         """The logo names the database currently holds, empty for an unsaved row.
