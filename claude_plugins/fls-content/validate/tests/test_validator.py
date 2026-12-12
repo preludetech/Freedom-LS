@@ -2713,3 +2713,23 @@ def test_a_presence_warning_without_a_timeout_fails(
     result = run_validator(path)
 
     assert_validator_fails(result, "need presence_timeout_seconds")
+
+
+def test_course_category_entry_description_says_inline_markdown() -> None:
+    """The validator's copy of the schema tells authors the field takes inline Markdown."""
+    script = (
+        "import sys; sys.path.insert(0, sys.argv[1]); "
+        "from schema import CourseCategoryEntry; "
+        "print(CourseCategoryEntry.model_json_schema()"
+        "['properties']['description']['description'])"
+    )
+
+    result = subprocess.run(
+        [*UV_BASE, "python", "-I", "-c", script, str(VALIDATE_SCRIPT.parent)],
+        capture_output=True,
+        text=True,
+        env=_clean_env(),
+        timeout=_SUBPROCESS_TIMEOUT,
+    )
+
+    assert result.stdout.startswith("Inline Markdown:")

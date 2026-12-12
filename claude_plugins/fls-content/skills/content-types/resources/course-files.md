@@ -503,7 +503,7 @@ One `part.yaml` per course-part subdirectory; its presence identifies the direct
 | `content_type` | `COURSE_PART` | Yes | Must be exactly `COURSE_PART` |
 | `title` | `str` | Yes | Part display title |
 | `subtitle` | `str` | No | Optional subtitle |
-| `description` | `str` | No | Optional description |
+| `description` | `str` | No | Inline Markdown: `**bold**`, `*italic*`, `` `code` `` and `[links](url)`. Headings, lists and HTML are not shown. |
 | `uuid` | `str` | No | Written by `content_save --generate-uuids`, then you commit the result — **omit on new files, and NEVER EDIT existing UUIDs** |
 | `children` | `list` | No | Explicit ordered child list; if omitted, auto-discovered |
 | `presence_timeout_seconds` | `int` (>= 0) | No | Seconds a learner may go without interacting with a page of this part before they are taken away from it. Every topic and form in the part follows it unless it sets its own rule. `0` is the same as leaving it out. The shortest rule is 21 seconds. See "Presence rule on a part" below |

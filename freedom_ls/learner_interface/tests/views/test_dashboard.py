@@ -516,6 +516,41 @@ def test_course_lands_in_its_dashboard_category_section(mock_site_context):
     assert section_by_slug(response, "available") is None
 
 
+def _category_with_bold_description() -> None:
+    category = CourseCategoryFactory(
+        title="Start here",
+        slug="start-here",
+        description="**IMPORTANT:** read this",
+    )
+    CourseFactory(title="Course A", slug="course-a", dashboard_category=category)
+
+
+@pytest.mark.django_db
+def test_dashboard_category_description_renders_bold_for_a_learner(
+    mock_site_context, logged_in_client
+):
+    _category_with_bold_description()
+
+    client = logged_in_client(UserFactory())
+
+    content = client.get(reverse("learner_interface:dashboard")).content.decode()
+
+    assert "<strong>IMPORTANT:</strong>" in content
+    assert "**IMPORTANT" not in content
+
+
+@pytest.mark.django_db
+def test_dashboard_category_description_renders_bold_for_a_visitor(
+    mock_site_context,
+):
+    _category_with_bold_description()
+
+    content = Client().get(reverse("learner_interface:dashboard")).content.decode()
+
+    assert "<strong>IMPORTANT:</strong>" in content
+    assert "**IMPORTANT" not in content
+
+
 @pytest.mark.django_db
 def test_uncategorised_course_lands_in_available_courses(mock_site_context):
     course = CourseFactory(title="Course A", slug="course-a")

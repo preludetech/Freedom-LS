@@ -11,6 +11,8 @@ course.listing_status, so there is no per-status dispatch here.
 heading survives the swap as a focus target and heading order cannot break.
 {% endcomment %}
 
+{% load markdown_rendering_tags %}
+
 {% partialdef section-heading %}
     <h2 id="{{ section.heading_id }}"
         tabindex="-1"
@@ -109,7 +111,7 @@ any other section is deleted, as a reload would show.
         <div>
             {% partial section-heading %}
             {% if section.description %}
-                <p class="text-sm text-muted">{{ section.description }}</p>
+                <p class="text-sm text-muted">{{ section.description|inline_markdown }}</p>
             {% endif %}
         </div>
         {% partial section-page %}

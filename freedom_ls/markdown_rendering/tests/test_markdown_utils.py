@@ -11,7 +11,10 @@ from django.utils.safestring import SafeString
 
 from freedom_ls.content_engine.models import File
 from freedom_ls.markdown_rendering.config import config
-from freedom_ls.markdown_rendering.markdown_utils import render_markdown
+from freedom_ls.markdown_rendering.markdown_utils import (
+    render_inline_markdown,
+    render_markdown,
+)
 
 
 @pytest.fixture
@@ -1317,3 +1320,67 @@ class TestSlotWidgetUnderRawHtml:
 
         assert "<script" not in result
         assert "javascript:" not in result
+
+
+def test_render_inline_markdown_bold_has_no_paragraph():
+    result = render_inline_markdown(
+        "**IMPORTANT:** First Class will route you to a provider."
+    )
+
+    assert (
+        result
+        == "<strong>IMPORTANT:</strong> First Class will route you to a provider."
+    )
+    assert isinstance(result, SafeString)
+
+
+def test_render_inline_markdown_plain_text_is_unchanged():
+    assert render_inline_markdown("Just some plain words.") == "Just some plain words."
+
+
+@pytest.mark.parametrize(
+    ("text", "forbidden"),
+    [
+        ("<script>alert(1)</script>", "<script"),
+        ("<img src=x onerror=alert(1)>", "onerror"),
+        ("[x](javascript:alert(1))", "javascript:"),
+    ],
+)
+def test_render_inline_markdown_strips_unsafe_html(text, forbidden):
+    assert forbidden not in render_inline_markdown(text)
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "# Title",
+        "- a\n- b",
+        "1. a\n2. b",
+        "<table><tr><td>x</td></tr></table>",
+    ],
+)
+def test_render_inline_markdown_drops_block_tags(text):
+    result = render_inline_markdown(text)
+
+    for tag in ("<h", "<ul", "<ol", "<li", "<table"):
+        assert tag not in result
+
+
+def test_render_inline_markdown_two_paragraphs_give_one_br():
+    assert render_inline_markdown("one\n\ntwo") == "one<br>two"
+
+
+def test_render_inline_markdown_snake_case_is_not_italicised():
+    assert render_inline_markdown("snake_case_word") == "snake_case_word"
+
+
+@pytest.mark.parametrize("text", ["", None])
+def test_render_inline_markdown_empty_gives_empty_string(text):
+    assert render_inline_markdown(text) == ""
+
+
+def test_render_inline_markdown_link_keeps_href_and_gains_rel():
+    result = render_inline_markdown("[docs](https://example.com)")
+
+    assert 'href="https://example.com"' in result
+    assert 'rel="noopener noreferrer"' in result

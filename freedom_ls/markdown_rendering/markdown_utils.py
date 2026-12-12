@@ -124,3 +124,23 @@ def render_markdown(
         content = mark_safe(rendered_content)  # noqa: S308  # nosec B308 B703  # content is nh3.clean output  # nosemgrep: python.django.security.audit.avoid-mark-safe.avoid-mark-safe
 
     return content
+
+
+_INLINE_MARKDOWN_TAGS = {"strong", "em", "code", "a", "br", "p"}
+_PARAGRAPH_BREAK = re.compile(r"</p>\s*<p>")
+
+
+def render_inline_markdown(markdown_text: str | None) -> SafeString:
+    """Markdown for a one-line field: bold, italic, code and links only.
+
+    Paragraph breaks become <br> and the <p> wrappers go, so the result sits
+    inside the caller's own <p>. There is no Cotton pass: a one-line field
+    holds no components.
+    """
+    if not markdown_text:
+        return SafeString("")
+    html = markdown.markdown(markdown_text)
+    html = nh3.clean(html, tags=_INLINE_MARKDOWN_TAGS, attributes={"a": {"href"}})
+    html = _PARAGRAPH_BREAK.sub("<br>", html)
+    html = html.replace("<p>", "").replace("</p>", "")
+    return SafeString(html)  # nosec B703 B308  # the HTML is nh3.clean output

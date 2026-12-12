@@ -217,7 +217,13 @@ class CourseCategoryEntry(BaseModel):
 
     slug: str
     title: str
-    description: str | None = None
+    description: str | None = Field(
+        None,
+        description=(
+            "Inline Markdown: **bold**, *italic*, `code` and [links](url). "
+            "Headings, lists and HTML are not shown."
+        ),
+    )
     show_on_dashboard: bool = True
     uuid: str | None = None
 
