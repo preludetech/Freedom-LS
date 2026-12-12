@@ -14,7 +14,7 @@ from freedom_ls.accounts.factories import (
     SiteSignupPolicyFactory,
     UserFactory,
 )
-from freedom_ls.accounts.models import profile_picture_upload_to
+from freedom_ls.accounts.models import SiteSignupPolicy, profile_picture_upload_to
 from freedom_ls.site_aware_models.models import _CACHED_SITE_ATTR, _thread_locals
 from freedom_ls.tests.factories import SiteFactory
 
@@ -116,6 +116,10 @@ def test_site_signup_policy_defaults(mock_site_context, site):
     assert policy.require_name is True
     assert policy.require_terms_acceptance is False
     assert policy.additional_registration_forms == []
+
+
+def test_site_signup_policy_plural_name() -> None:
+    assert SiteSignupPolicy._meta.verbose_name_plural == "site signup policies"
 
 
 @pytest.mark.django_db
