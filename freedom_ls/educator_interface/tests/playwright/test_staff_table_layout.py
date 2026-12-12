@@ -72,14 +72,16 @@ def _assert_table_fits(page: Page, where: str) -> None:
 
 
 def _assert_names_whole(page: Page, where: str) -> None:
-    clipped = (
-        page.locator("#main-content")
-        .get_by_role("table")
-        .evaluate(
-            """el => [...el.querySelectorAll('td:nth-child(1) span.truncate')]
-            .filter(s => s.scrollWidth - s.clientWidth > 1)
-            .map(s => s.textContent.trim())"""
-        )
+    table = page.locator("#main-content").get_by_role("table")
+    texts = table.locator("td:nth-child(1) span.truncate")
+    rows = table.locator("tbody tr").count()
+    assert texts.count() >= rows, (
+        f"Found {texts.count()} name and email texts in {rows} Staff member "
+        f"cells {where}"
+    )
+    clipped = texts.evaluate_all(
+        """els => els.filter(s => s.scrollWidth - s.clientWidth > 1)
+        .map(s => s.textContent.trim())"""
     )
     assert not clipped, f"Staff member text is cut off {where}: {clipped}"
 
@@ -124,8 +126,9 @@ def _assert_scope_wraps_to_two_lines(page: Page, where: str) -> None:
 
 
 def _assert_role_buttons_stacked(page: Page, where: str) -> None:
-    """A role's buttons sit one above the other, and a role's line in Roles
-    and in Role actions share one height."""
+    """A role's buttons sit one above the other, a role's line in Roles and
+    in Role actions share one height, and a line holding two buttons is no
+    taller than the buttons, the gap between them and its own padding."""
     rows = page.locator("table tbody tr")
     stacked = 0
     for index in range(rows.count()):
@@ -153,6 +156,16 @@ def _assert_role_buttons_stacked(page: Page, where: str) -> None:
                 assert lower["y"] >= upper["y"] + upper["height"] - 1, (
                     f"A role's buttons sit side by side, not stacked {where}"
                 )
+            buttons_height = boxes[-1]["y"] + boxes[-1]["height"] - boxes[0]["y"]
+            line_height, padding = item.evaluate(
+                """el => [el.getBoundingClientRect().height,
+                parseFloat(getComputedStyle(el).paddingTop)
+                + parseFloat(getComputedStyle(el).paddingBottom)]"""
+            )
+            assert line_height - padding - buttons_height <= 1, (
+                f"A role line is {line_height}px tall but its two buttons "
+                f"and its padding need {buttons_height + padding}px {where}"
+            )
     assert stacked, f"No role offered two buttons {where}"
 
 
@@ -192,5 +205,5 @@ def test_staff_table_fits_its_card(
         _assert_names_whole(page, where)
         _assert_deactivate_inside(page, where)
         _assert_scope_wraps_to_two_lines(page, where)
-        _assert_role_buttons_stacked(page, where)
         _assert_role_lines_level(page, where)
+        _assert_role_buttons_stacked(page, where)

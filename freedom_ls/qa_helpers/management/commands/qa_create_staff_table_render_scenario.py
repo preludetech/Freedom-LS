@@ -17,6 +17,10 @@ EmailAddress. Grants use the raw role utilities, granted by the superuser.
 Idempotent: re-running reuses existing rows and restores names, grants and
 StaffMember active flags.
 
+qa_create_staff_administration_scenario removes every organisation role the
+superuser holds, QA Staff Org's included, so run this command again after
+that one. The two data sets cannot both be current.
+
 Usage:
     uv run python manage.py qa_create_staff_table_render_scenario
     uv run python manage.py qa_create_staff_table_render_scenario --site-name DemoDev

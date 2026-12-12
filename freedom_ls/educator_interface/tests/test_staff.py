@@ -11,6 +11,7 @@ import time_machine
 
 from django.contrib.sites.models import Site
 from django.db.models import Prefetch
+from django.template.loader import render_to_string
 from django.test import Client
 from django.urls import reverse
 
@@ -650,6 +651,16 @@ def test_a_staff_card_puts_each_roles_buttons_under_that_role(
         "Organisation admin": ["Deactivate role"],
         "Cohort viewer": ["Deactivate role", "Change cohorts"],
     }
+
+
+def test_role_buttons_included_without_a_layout_stay_on_one_line() -> None:
+    """A template that includes the role buttons and names no layout gets
+    the one-line row, so an override written before the layout could be
+    chosen keeps its buttons level with their role."""
+    html = render_to_string("educator_interface/partials/staff_role_buttons.html", {})
+
+    (wrapper,) = lxml.html.fromstring(html).cssselect(".panel-data-table-actions")
+    assert "md:flex-nowrap" in wrapper.get("class", "").split()
 
 
 @pytest.mark.django_db
