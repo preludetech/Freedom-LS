@@ -20,7 +20,7 @@ Checklist for taking this spec from idea to merged PR. Commands tick their own i
 - [x] (cmd) Run `/sdd:qa_fix` to decide and fix what QA left open
 - [x] (user) Review the code and the QA report
 - [x] (user) After the next FLS pin bump in First Class, re-run the manual's continue-a-course flow (Next from Welcome to the Operator) and check the outline updates without a reload and no htmx:oobErrorNoTarget is logged; open a First Class bug with the recorded error entry only if it still happens (FLS could not reproduce it; test_outline_follows_next_and_previous covers the FLS side)
-- [ ] (user) Decide whether continue-a-course needs /user-docs:document_flow (shares freedom_ls/learner_interface/views.py)
+- [x] (user) Decide whether continue-a-course needs /user-docs:document_flow (shares freedom_ls/learner_interface/views.py)
 
 ## 4. Documentation and pull request
 
