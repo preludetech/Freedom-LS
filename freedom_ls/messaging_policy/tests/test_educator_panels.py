@@ -261,6 +261,22 @@ def test_the_organisation_panel_offers_the_roles_it_controls_and_names_the_defau
 
 
 @pytest.mark.django_db
+def test_the_roles_rows_current_setting_reads_like_the_flag_rows_label(
+    staff_client: Client,
+) -> None:
+    """The roles row heads its radios with a legend. The site styles every legend
+    bold and indented, so this one sets the flag rows' label weight and no
+    inline padding."""
+    document = lxml.html.fromstring(
+        staff_client.get(_url(OrganisationFactory(), PANEL)).content.decode()
+    )
+
+    (legend,) = document.cssselect("[data-offered-roles] legend:not(.sr-only)")
+    assert "Current setting" in legend.text_content()
+    assert {"px-0", "font-medium", "text-muted"} <= set(legend.classes)
+
+
+@pytest.mark.django_db
 def test_choosing_roles_stores_them_and_records_the_change(
     staff_client: Client,
 ) -> None:

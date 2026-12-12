@@ -9,7 +9,7 @@ the same without JavaScript.
     <p id="offered-roles-label" class="font-semibold">{{ roles_row.mode.label }}</p>
     {% include "messaging_policy/partials/default_line.html" with default=roles_row.default default_lines=None only %}
     <fieldset class="mt-1 min-w-0 border-0 p-0">
-        <legend class="text-sm">Current setting<span class="sr-only"> for {{ roles_row.mode.label }}</span></legend>
+        <legend class="px-0 text-sm font-medium text-muted">Current setting<span class="sr-only"> for {{ roles_row.mode.label }}</span></legend>
         <div class="mt-1 flex flex-wrap gap-x-4 gap-y-1">
             {% for radio in roles_row.mode %}
                 <label for="{{ radio.id_for_label }}" class="flex items-center gap-2 text-sm">{{ radio.tag }} {{ radio.choice_label }}</label>
