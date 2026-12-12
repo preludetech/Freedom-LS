@@ -221,6 +221,7 @@ class SiteSignupPolicy(SiteAwareModel, TimestampedModel):
     additional_registration_forms = models.JSONField(default=list, blank=True)
 
     class Meta:
+        verbose_name_plural = "site signup policies"
         constraints = [
             models.UniqueConstraint(
                 fields=["site"], name="unique_signup_policy_per_site"
