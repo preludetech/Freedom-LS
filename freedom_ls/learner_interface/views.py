@@ -58,6 +58,7 @@ from freedom_ls.course_access.visibility import raise_404_if_unavailable
 from freedom_ls.course_interest.queries import stamp_interest
 from freedom_ls.course_recommendations.models import RecommendedCourse
 from freedom_ls.course_recommendations.queries import get_recommended_courses
+from freedom_ls.deadlines.actions import DeadlineActionError
 from freedom_ls.deadlines.consequences import (
     is_closed,
 )
@@ -70,6 +71,7 @@ from freedom_ls.deadlines.resolver import (
     course_deadlines,
     course_deadlines_for,
 )
+from freedom_ls.deadlines.self_pause import self_pause_course, self_pause_decision
 from freedom_ls.form_engine.conditions import (
     SittingPath,
     current_path,
@@ -186,7 +188,7 @@ from .dashboard_sections import (
     page_for,
     requested_section_slug,
 )
-from .forms import FormDeclarationForm
+from .forms import FormDeclarationForm, SelfPauseForm
 from .presence import (
     PING_WRITE_GAP,
     PresenceRule,
@@ -997,6 +999,7 @@ def course_detail(request: HttpRequest, course_slug: str) -> HttpResponse:
     # only behind its own is_authenticated / can_access_content guards).
     course_progress = (
         course_progress_for(cast("User", request.user), course)
+        or _ensure_player_course_progress(request.user, course)
         if is_registered
         else None
     )
@@ -1007,11 +1010,8 @@ def course_detail(request: HttpRequest, course_slug: str) -> HttpResponse:
     # Only an open row can close, so the lookups are skipped where no row is open:
     # without content access every row is locked, and so is every unfinished row of
     # an ended learner's outline. A policy that closes nothing needs no deadlines.
-    deadline_policy = (
-        _deadline_policy_or_none(course_progress)
-        if decision.can_access_content
-        else None
-    )
+    policy = _deadline_policy_or_none(course_progress)
+    deadline_policy = policy if decision.can_access_content else None
     course_deadlines = (
         _deadlines_or_none(course_progress)
         if deadline_policy is not None and deadline_policy.close_items
@@ -1129,6 +1129,12 @@ def course_detail(request: HttpRequest, course_slug: str) -> HttpResponse:
             "access_ended_at": decision.access_ended_at,
             "paused_at": decision.paused_at,
             "planned_resume_on": decision.planned_resume_on,
+            # No key for an anonymous or unregistered visitor, who has no record to pause.
+            **(
+                {"self_pause": self_pause_decision(course_progress, policy=policy)}
+                if course_progress is not None
+                else {}
+            ),
             **_time_zone_context(request),
             # Acquisition-funnel copy is access-type-specific and comes from the
             # backend decision (not the CTA-state helpers above), so it is correct
@@ -1138,6 +1144,66 @@ def course_detail(request: HttpRequest, course_slug: str) -> HttpResponse:
             "meta_description": meta_description,
             "json_ld": json_ld,
         },
+    )
+
+
+def _self_pause_record(
+    request: HttpRequest, course_slug: str
+) -> tuple[Course, CourseProgress]:
+    """The course and the signed-in learner's record for it; 404 when nothing registers them.
+
+    The record always comes from request.user, so no learner can act on another's."""
+    course = get_object_or_404(Course, slug=course_slug)
+    record = _ensure_player_course_progress(request.user, course)
+    if record is None:
+        raise Http404("No course progress record for this learner and course.")
+    return course, record
+
+
+@login_required
+@require_http_methods(["GET", "POST"])
+def course_pause(request: HttpRequest, course_slug: str) -> HttpResponse:
+    """The learner's own pause: GET serves the form or the control, POST pauses."""
+    course, record = _self_pause_record(request, course_slug)
+    detail_url = reverse(
+        "learner_interface:course_detail", kwargs={"course_slug": course.slug}
+    )
+    if request.method == "GET":
+        if request.headers.get("HX-Request") != "true":
+            return redirect(detail_url)
+        decision = self_pause_decision(record)
+        if request.GET.get("cancel") or not decision.may_pause:
+            return render(
+                request,
+                "learner_interface/partials/course_pause_control.html",
+                {"course": course, "self_pause": decision},
+            )
+        return _partial_pause_form(request, course, record, SelfPauseForm())
+    form = SelfPauseForm(request.POST)
+    if form.is_valid():
+        try:
+            self_pause_course(record, reason=form.cleaned_data["reason"])
+        except DeadlineActionError as error:
+            form.add_error(None, str(error))
+        else:
+            messages.success(request, "You paused this course.")
+            return _htmx_redirect(request, detail_url)
+    return _partial_pause_form(request, course, record, form, status=422)
+
+
+def _partial_pause_form(
+    request: HttpRequest,
+    course: Course,
+    record: CourseProgress,
+    form: SelfPauseForm,
+    status: int = 200,
+) -> HttpResponse:
+    # The decision is read fresh, so a refused post shows the limits as they now stand.
+    return render(
+        request,
+        "learner_interface/partials/course_pause_form.html",
+        {"course": course, "form": form, "self_pause": self_pause_decision(record)},
+        status=status,
     )
 
 
@@ -3434,11 +3500,13 @@ def _revision_record(
     return course, record
 
 
-def _revision_redirect(request: HttpRequest, url: str) -> HttpResponse:
-    """Send a revision POST to ``url``: a 204 with HX-Redirect under htmx, a redirect otherwise.
+def _htmx_redirect(request: HttpRequest, url: str) -> HttpResponse:
+    """Send a POST to ``url``: a 204 with HX-Redirect under htmx, a redirect otherwise.
 
     htmx follows a plain redirect inside its own request and swaps the whole
-    page it lands on into ``#revision-card``, so it gets HX-Redirect instead.
+    page it lands on into the post's target, so it gets HX-Redirect instead.
+    HX-Redirect, not HX-Location, because only a full page load shows every part
+    of the page the post changed.
     """
     if request.headers.get("HX-Request") == "true":
         response = HttpResponse(status=204)
@@ -3448,7 +3516,7 @@ def _revision_redirect(request: HttpRequest, url: str) -> HttpResponse:
 
 
 def _revision_page_redirect(request: HttpRequest, course: Course) -> HttpResponse:
-    return _revision_redirect(
+    return _htmx_redirect(
         request,
         reverse(
             "learner_interface:course_revision", kwargs={"course_slug": course.slug}
@@ -3777,7 +3845,7 @@ def partial_course_revision_answer(
     gate = _revision_record(request, course_slug)
     if isinstance(gate, HttpResponseRedirect):
         # Not a plain redirect: htmx would draw the page it lands on inside the card.
-        return _revision_redirect(request, gate.url)
+        return _htmx_redirect(request, gate.url)
     course, record = gate
     require_current_run(record)
     state = _revision_state(request, course)
@@ -3829,7 +3897,7 @@ def partial_course_revision_next(
     gate = _revision_record(request, course_slug)
     if isinstance(gate, HttpResponseRedirect):
         # Not a plain redirect: htmx would draw the page it lands on inside the card.
-        return _revision_redirect(request, gate.url)
+        return _htmx_redirect(request, gate.url)
     course, record = gate
     state = _revision_state(request, course)
     if state is None:
@@ -4192,7 +4260,7 @@ def partial_course_revision_guessed(
     gate = _revision_record(request, course_slug)
     if isinstance(gate, HttpResponseRedirect):
         # Not a plain redirect: htmx would draw the page it lands on inside the card.
-        return _revision_redirect(request, gate.url)
+        return _htmx_redirect(request, gate.url)
     course, record = gate
     require_current_run(record)
     state = _revision_state(request, course)

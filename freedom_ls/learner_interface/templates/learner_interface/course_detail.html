@@ -101,6 +101,9 @@
                                     {{ secondary_cta_label }}
                                 </c-button>
                             {% endif %}
+                            {% if self_pause.may_pause or self_pause.refused_by_count %}
+                                {% include "learner_interface/partials/course_pause_control.html" %}
+                            {% endif %}
                         {% endif %}
                         {% if not course.table_of_contents_in_development or includes_assessments %}
                             <div class="pt-2 border-t border-border">

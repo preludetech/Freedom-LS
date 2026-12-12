@@ -11,6 +11,7 @@ from datetime import date, datetime
 from django.db import transaction
 from django.utils import formats, timezone
 from django.utils.translation import gettext as _
+from django.utils.translation import gettext_lazy
 
 from freedom_ls.accounts.models import User
 from freedom_ls.audit_log.models import REASON_LENGTH
@@ -42,12 +43,22 @@ from freedom_ls.learner_progress.queries import (
 )
 from freedom_ls.site_aware_models.time_zones import site_time_zone
 
+# Lazy because they are built at import time, before any language is active.
+RESTARTED_MESSAGE = gettext_lazy("This course was restarted.")
+COMPLETE_MESSAGE = gettext_lazy("This course is complete.")
+ALREADY_PAUSED_MESSAGE = gettext_lazy("This course is already paused.")
+
 
 class DeadlineActionError(ValueError):
     """Input a staff member can correct; the admin shows its message on the form."""
 
 
-def _locked(record: CourseProgress) -> CourseProgress:
+def local_today(record: CourseProgress, now: datetime) -> date:
+    """The date it is now in the record's site time zone."""
+    return now.astimezone(site_time_zone(record.site)).date()
+
+
+def locked_record(record: CourseProgress) -> CourseProgress:
     # Lock the record alone: the join also reads the course, learner and site rows, which
     # unrelated actions and content loads touch.
     return (
@@ -70,9 +81,9 @@ def _check(record: CourseProgress, reason: str) -> str:
     try:
         require_current_run(record)
     except EarlierRunError:
-        raise DeadlineActionError(_("This course was restarted.")) from None
+        raise DeadlineActionError(str(RESTARTED_MESSAGE)) from None
     if record.completed_time is not None:
-        raise DeadlineActionError(_("This course is complete."))
+        raise DeadlineActionError(str(COMPLETE_MESSAGE))
     return reason
 
 
@@ -112,12 +123,11 @@ def pause_course(
     written is closed and announced first, so "resumed" is heard before "paused"."""
     now = now or timezone.now()
     with transaction.atomic():
-        locked = _locked(record)
+        locked = locked_record(record)
         reason = _check(locked, reason)
         tz = site_time_zone(locked.site)
-        if (
-            planned_resume_on is not None
-            and planned_resume_on <= now.astimezone(tz).date()
+        if planned_resume_on is not None and planned_resume_on <= local_today(
+            locked, now
         ):
             raise DeadlineActionError(_("Pick a resume date after today."))
         unended = CoursePause._base_manager.filter(
@@ -125,7 +135,7 @@ def pause_course(
         ).first()
         if unended is not None:
             if unended.is_open(now, tz):
-                raise DeadlineActionError(_("This course is already paused."))
+                raise DeadlineActionError(str(ALREADY_PAUSED_MESSAGE))
             _announce_planned_resume(unended, locked, now)
         pause = CoursePause._base_manager.create(
             site=locked.site,
@@ -190,7 +200,7 @@ def resume_course(
     already ended."""
     now = now or timezone.now()
     with transaction.atomic():
-        locked = _locked(record)
+        locked = locked_record(record)
         pause = open_pause(locked, now)
         if pause is None:
             return None
@@ -217,7 +227,7 @@ def announce_planned_resume(pause: CoursePause, *, now: datetime | None = None) 
     False when it is not yet due or another caller already announced it."""
     now = now or timezone.now()
     with transaction.atomic():
-        locked = _locked(pause.course_progress)
+        locked = locked_record(pause.course_progress)
         return _announce_planned_resume(pause, locked, now)
 
 
@@ -320,7 +330,7 @@ def extend_deadline(
     past `now` restores access."""
     now = now or timezone.now()
     with transaction.atomic():
-        locked = _locked(record)
+        locked = locked_record(record)
         reason = _check(locked, reason)
         if (days is None) == (requested_date is None):
             raise DeadlineActionError(_("Give either days or a date."))

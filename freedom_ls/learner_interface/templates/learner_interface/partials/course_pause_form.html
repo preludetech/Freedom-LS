@@ -1,0 +1,34 @@
+<div id="course-pause-control">
+    <form hx-post="{% url 'learner_interface:course_pause' course.slug %}"
+          hx-target="#course-pause-control"
+          hx-swap="outerHTML"
+          hx-disabled-elt="find button[type=submit]"
+          class="space-y-4">
+        {% if form.non_field_errors %}
+            <c-callout tone="error" tabindex="-1" autofocus>{{ form.non_field_errors.0 }}</c-callout>
+        {% endif %}
+        <p class="text-sm">While this course is paused you can't open its content. Your results stay visible. Your deadlines move by the time paused.</p>
+        <div class="space-y-2">
+            <label for="id_reason">Reason</label>
+            <textarea name="reason"
+                      id="id_reason"
+                      rows="3"
+                      required
+                      maxlength="{{ form.fields.reason.max_length }}"
+                      {% if not form.non_field_errors %}autofocus{% endif %}
+                      {% if form.reason.errors %}aria-invalid="true"{% endif %}
+                      aria-describedby="reason-help{% if form.reason.errors %} reason-error{% endif %}">{{ form.reason.value|default_if_none:"" }}</textarea>
+            <p id="reason-help" class="text-sm text-muted">Your educator can see this.</p>
+            {% if form.reason.errors %}
+                <p id="reason-error" class="text-error text-sm">{{ form.reason.errors.0 }}</p>
+            {% endif %}
+        </div>
+        <div class="flex items-center gap-3">
+            <c-button type="submit">Pause course</c-button>
+            <c-button variant="secondary"
+                      hx-get="{% url 'learner_interface:course_pause' course.slug %}?cancel=1"
+                      hx-target="#course-pause-control"
+                      hx-swap="outerHTML">Cancel</c-button>
+        </div>
+    </form>
+</div>

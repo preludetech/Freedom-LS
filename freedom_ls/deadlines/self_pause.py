@@ -1,0 +1,157 @@
+"""A learner pausing their own course: whether they may, and the pause itself.
+
+The pause and resume services in `actions` serve staff and the system; this module adds the
+rules that apply only when the learner is the actor."""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+from datetime import date, datetime, timedelta
+
+from django.db import transaction
+from django.utils import timezone
+from django.utils.translation import gettext, gettext_lazy
+
+from freedom_ls.audit_log.models import REASON_LENGTH as REASON_LENGTH
+from freedom_ls.deadlines.actions import (
+    ALREADY_PAUSED_MESSAGE,
+    COMPLETE_MESSAGE,
+    RESTARTED_MESSAGE,
+    DeadlineActionError,
+    local_today,
+    locked_record,
+    pause_course,
+)
+from freedom_ls.deadlines.consequences import has_access_ended
+from freedom_ls.deadlines.loader import get_deadline_policy
+from freedom_ls.deadlines.models import CoursePause
+from freedom_ls.deadlines.policy import ResolvedDeadlinePolicy
+from freedom_ls.deadlines.queries import open_pause
+from freedom_ls.deadlines.resolver import course_deadlines
+from freedom_ls.learner_progress.models import CourseProgress
+from freedom_ls.learner_progress.queries import is_earlier_run
+
+# Lazy because they are built at import time, before any language is active.
+NOT_ENABLED_MESSAGE = gettext_lazy(
+    "You can't pause this course yourself. Ask your educator."
+)
+ACCESS_ENDED_MESSAGE = gettext_lazy(
+    "Your access to this course has ended. Ask your educator to restore it."
+)
+
+
+def used_up_message(max_pauses: int) -> str:
+    if max_pauses == 1:
+        return gettext("You have used your only pause.")
+    return gettext("You have used all %(count)d of your pauses.") % {
+        "count": max_pauses
+    }
+
+
+@dataclass(frozen=True)
+class SelfPauseDecision:
+    enabled: bool
+    may_pause: bool
+    refusal: str
+    max_pauses: int
+    pauses_used: int
+    max_pause_days: int
+    latest_resume_on: date | None
+
+    @property
+    def pauses_left(self) -> int:
+        return self.max_pauses - self.pauses_used
+
+    @property
+    def refused_by_count(self) -> bool:
+        """Whether the pause limit is the reason. A learner who fails an earlier check
+        also has no pauses left to use, so the refusal text is compared, not the count."""
+        return self.enabled and self.refusal == used_up_message(self.max_pauses)
+
+
+def self_pause_decision(
+    record: CourseProgress,
+    *,
+    now: datetime | None = None,
+    policy: ResolvedDeadlinePolicy | None = None,
+) -> SelfPauseDecision:
+    """Whether the record's learner may pause the course now, and the pause limits to show.
+
+    `policy` is the record's resolved policy when the caller already has it, so course
+    detail resolves it once."""
+    now = now or timezone.now()
+    policy = policy or get_deadline_policy().resolve(record)
+    if not policy.learners_may_pause or policy.max_pauses == 0:
+        # With no count limit a learner could pause and resume at once, repeatedly, and the
+        # whole-day shift would move every deadline a day each time.
+        return SelfPauseDecision(
+            enabled=False,
+            may_pause=False,
+            refusal=str(NOT_ENABLED_MESSAGE),
+            max_pauses=policy.max_pauses,
+            pauses_used=0,
+            max_pause_days=policy.max_pause_days,
+            latest_resume_on=None,
+        )
+    # _base_manager: the count must be right with no site in the ambient context.
+    pauses_used = CoursePause._base_manager.filter(course_progress=record).count()
+    latest = (
+        local_today(record, now) + timedelta(days=policy.max_pause_days)
+        if policy.max_pause_days
+        else None
+    )
+    refusal = _first_refusal(record, policy, pauses_used, now)
+    return SelfPauseDecision(
+        enabled=True,
+        may_pause=not refusal,
+        refusal=refusal,
+        max_pauses=policy.max_pauses,
+        pauses_used=pauses_used,
+        max_pause_days=policy.max_pause_days,
+        latest_resume_on=latest,
+    )
+
+
+def _first_refusal(
+    record: CourseProgress,
+    policy: ResolvedDeadlinePolicy,
+    pauses_used: int,
+    now: datetime,
+) -> str:
+    """The learner copy for the first check that fails, or "" when the learner may pause."""
+    if is_earlier_run(record):
+        return str(RESTARTED_MESSAGE)
+    if record.completed_time is not None:
+        return str(COMPLETE_MESSAGE)
+    if open_pause(record, now) is not None:
+        return str(ALREADY_PAUSED_MESSAGE)
+    time_limit = course_deadlines(record, now=now, items=False).time_limit
+    if has_access_ended(time_limit, policy, now):
+        return str(ACCESS_ENDED_MESSAGE)
+    if pauses_used >= policy.max_pauses:
+        return used_up_message(policy.max_pauses)
+    return ""
+
+
+def self_pause_course(
+    record: CourseProgress,
+    *,
+    reason: str,
+    planned_resume_on: date | None = None,
+    now: datetime | None = None,
+) -> CoursePause:
+    now = now or timezone.now()
+    with transaction.atomic():
+        # Counting and creating under one row lock keeps two concurrent posts from both
+        # passing the count check.
+        locked = locked_record(record)
+        decision = self_pause_decision(locked, now=now)
+        if not decision.may_pause:
+            raise DeadlineActionError(decision.refusal)
+        return pause_course(
+            locked,
+            actor=locked.learner.user,
+            reason=reason,
+            planned_resume_on=planned_resume_on,
+            now=now,
+        )

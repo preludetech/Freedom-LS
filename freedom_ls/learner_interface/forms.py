@@ -5,7 +5,18 @@ from django.core.exceptions import ValidationError
 from django.http import QueryDict
 from django.utils.translation import gettext_lazy as _
 
+from freedom_ls.deadlines.self_pause import REASON_LENGTH
 from freedom_ls.form_engine.declarations import declaration_text_hash
+
+
+class SelfPauseForm(forms.Form):
+    """The reason a learner gives when they pause their own course."""
+
+    reason = forms.CharField(
+        max_length=REASON_LENGTH,
+        widget=forms.Textarea,
+        error_messages={"required": _("Give a reason.")},
+    )
 
 
 class FormDeclarationForm(forms.Form):

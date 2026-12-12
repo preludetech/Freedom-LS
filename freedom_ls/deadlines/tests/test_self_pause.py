@@ -1,0 +1,388 @@
+from __future__ import annotations
+
+from collections.abc import Iterator
+from datetime import UTC, date, datetime, timedelta
+from typing import cast
+from unittest.mock import patch
+
+import pytest
+
+from freedom_ls.accounts.factories import UserFactory
+from freedom_ls.audit_log.models import AuditLogEntry
+from freedom_ls.comms.models import Notification
+from freedom_ls.content_engine.factories import CourseFactory, TopicFactory
+from freedom_ls.deadlines.actions import (
+    ALREADY_PAUSED_MESSAGE,
+    COMPLETE_MESSAGE,
+    RESTARTED_MESSAGE,
+    DeadlineActionError,
+    pause_course,
+)
+from freedom_ls.deadlines.factories import (
+    CourseDeadlineConfigFactory,
+    CoursePauseFactory,
+    SiteDeadlineConfigFactory,
+)
+from freedom_ls.deadlines.models import AfterAccessEnded, CoursePause
+from freedom_ls.deadlines.policy import ResolvedDeadlinePolicy
+from freedom_ls.deadlines.self_pause import (
+    ACCESS_ENDED_MESSAGE,
+    NOT_ENABLED_MESSAGE,
+    self_pause_course,
+    self_pause_decision,
+    used_up_message,
+)
+from freedom_ls.learner_progress.factories import CourseProgressFactory
+from freedom_ls.learner_progress.models import CourseProgress
+from freedom_ls.learner_progress.tests.helpers import (
+    course_progress_record,
+    earlier_run_record,
+)
+from freedom_ls.tests.site_context import drop_ambient_request
+
+NOW = datetime(2026, 9, 1, 10, 0, tzinfo=UTC)
+REGISTERED_AT = datetime(2026, 3, 1, 10, 0, tzinfo=UTC)
+
+
+def _policy(
+    *,
+    learners_may_pause: bool = True,
+    max_pauses: int = 3,
+    max_pause_days: int = 0,
+    end_course_access: bool = False,
+) -> ResolvedDeadlinePolicy:
+    return ResolvedDeadlinePolicy(
+        mark_overdue=False,
+        close_items=False,
+        end_course_access=end_course_access,
+        notify_educators=False,
+        grace_window=timedelta(0),
+        after_access_ended=AfterAccessEnded.NOTHING,
+        sources={},
+        learners_may_pause=learners_may_pause,
+        max_pauses=max_pauses,
+        max_pause_days=max_pause_days,
+    )
+
+
+def _allow_pausing(max_pauses: int = 3) -> None:
+    SiteDeadlineConfigFactory(learners_may_pause="on", max_pauses=max_pauses)
+
+
+@pytest.fixture(autouse=True)
+def webhook_dispatch() -> Iterator[list]:
+    with patch("freedom_ls.webhooks.events.fire_webhook_event") as dispatch:
+        yield dispatch
+
+
+@pytest.mark.django_db
+class TestDecisionNotEnabled:
+    def test_learners_may_pause_off_is_not_enabled(self, mock_site_context):
+        record = CourseProgressFactory()
+
+        decision = self_pause_decision(
+            record, now=NOW, policy=_policy(learners_may_pause=False)
+        )
+
+        assert (decision.enabled, decision.may_pause, decision.refusal) == (
+            False,
+            False,
+            str(NOT_ENABLED_MESSAGE),
+        )
+
+    def test_a_max_pauses_of_zero_is_not_enabled(self, mock_site_context):
+        record = CourseProgressFactory()
+
+        decision = self_pause_decision(record, now=NOW, policy=_policy(max_pauses=0))
+
+        assert (decision.enabled, decision.may_pause) == (False, False)
+
+    def test_the_settings_defaults_are_not_enabled(self, mock_site_context):
+        record = CourseProgressFactory()
+
+        decision = self_pause_decision(record, now=NOW)
+
+        assert (decision.enabled, decision.may_pause) == (False, False)
+
+    def test_a_not_enabled_decision_reads_no_pause_rows(
+        self, mock_site_context, django_assert_max_num_queries
+    ):
+        record = CourseProgressFactory()
+        policy = _policy(learners_may_pause=False)
+
+        with django_assert_max_num_queries(0):
+            self_pause_decision(record, now=NOW, policy=policy)
+
+
+@pytest.mark.django_db
+class TestDecisionRefusals:
+    def test_a_learner_under_the_limit_may_pause(self, mock_site_context):
+        record = CourseProgressFactory()
+
+        decision = self_pause_decision(record, now=NOW, policy=_policy())
+
+        assert (decision.enabled, decision.may_pause, decision.refusal) == (
+            True,
+            True,
+            "",
+        )
+
+    def test_an_earlier_run_is_refused(self, mock_site_context):
+        record = earlier_run_record(cohort=False)
+
+        decision = self_pause_decision(record, now=NOW, policy=_policy())
+
+        assert decision.refusal == str(RESTARTED_MESSAGE)
+
+    def test_a_complete_course_is_refused(self, mock_site_context):
+        record = CourseProgressFactory(completed_time=NOW - timedelta(days=1))
+
+        decision = self_pause_decision(record, now=NOW, policy=_policy())
+
+        assert decision.refusal == str(COMPLETE_MESSAGE)
+
+    def test_a_paused_course_is_refused(self, mock_site_context):
+        record = CourseProgressFactory()
+        CoursePauseFactory(course_progress=record, started_at=NOW - timedelta(days=1))
+
+        decision = self_pause_decision(record, now=NOW, policy=_policy())
+
+        assert decision.refusal == str(ALREADY_PAUSED_MESSAGE)
+
+    def test_ended_access_is_refused(self, mock_site_context):
+        record = _ended_record()
+
+        decision = self_pause_decision(
+            record, now=NOW, policy=_policy(end_course_access=True)
+        )
+
+        assert decision.refusal == str(ACCESS_ENDED_MESSAGE)
+
+    def test_used_up_pauses_are_refused_with_the_count_copy(self, mock_site_context):
+        record = CourseProgressFactory()
+        _ended_pause(record)
+        _ended_pause(record)
+
+        decision = self_pause_decision(record, now=NOW, policy=_policy(max_pauses=2))
+
+        assert decision.refusal == "You have used all 2 of your pauses."
+
+    def test_the_only_pause_used_has_its_own_copy(self, mock_site_context):
+        record = CourseProgressFactory()
+        _ended_pause(record)
+
+        decision = self_pause_decision(record, now=NOW, policy=_policy(max_pauses=1))
+
+        assert decision.refusal == "You have used your only pause."
+
+    def test_a_restarted_and_paused_course_shows_the_restart_copy(
+        self, mock_site_context
+    ):
+        record = earlier_run_record(cohort=False)
+        CoursePauseFactory(course_progress=record, started_at=NOW - timedelta(days=1))
+
+        decision = self_pause_decision(record, now=NOW, policy=_policy())
+
+        assert decision.refusal == str(RESTARTED_MESSAGE)
+
+    def test_a_paused_course_at_the_limit_shows_the_paused_copy(
+        self, mock_site_context
+    ):
+        record = CourseProgressFactory()
+        CoursePauseFactory(course_progress=record, started_at=NOW - timedelta(days=1))
+
+        decision = self_pause_decision(record, now=NOW, policy=_policy(max_pauses=1))
+
+        assert decision.refusal == str(ALREADY_PAUSED_MESSAGE)
+        assert decision.refused_by_count is False
+
+    def test_ended_access_at_the_limit_shows_the_access_copy(self, mock_site_context):
+        record = _ended_record()
+        _ended_pause(record)
+
+        decision = self_pause_decision(
+            record, now=NOW, policy=_policy(end_course_access=True, max_pauses=1)
+        )
+
+        assert decision.refusal == str(ACCESS_ENDED_MESSAGE)
+
+    def test_only_the_count_refusal_is_refused_by_count(self, mock_site_context):
+        record = CourseProgressFactory()
+        _ended_pause(record)
+
+        used_up = self_pause_decision(record, now=NOW, policy=_policy(max_pauses=1))
+        free = self_pause_decision(record, now=NOW, policy=_policy(max_pauses=2))
+
+        assert (used_up.refused_by_count, free.refused_by_count) == (True, False)
+
+    def test_the_used_up_copy_matches_the_helper(self):
+        assert used_up_message(1) == "You have used your only pause."
+        assert used_up_message(4) == "You have used all 4 of your pauses."
+
+
+@pytest.mark.django_db
+class TestPausesUsed:
+    def test_counts_staff_and_self_pauses_open_and_ended(self, mock_site_context):
+        record = CourseProgressFactory()
+        _ended_pause(record)
+        _ended_pause(record, started_by=record.learner.user)
+        CoursePauseFactory(course_progress=record, started_at=NOW - timedelta(days=1))
+
+        decision = self_pause_decision(record, now=NOW, policy=_policy())
+
+        assert (decision.pauses_used, decision.pauses_left) == (3, 0)
+
+    def test_counts_a_pause_ended_by_its_planned_date_with_no_write(
+        self, mock_site_context
+    ):
+        record = CourseProgressFactory()
+        CoursePauseFactory(
+            course_progress=record,
+            started_at=NOW - timedelta(days=10),
+            planned_resume_on=date(2026, 8, 25),
+        )
+
+        decision = self_pause_decision(record, now=NOW, policy=_policy())
+
+        assert decision.pauses_used == 1
+        assert decision.may_pause is True
+
+    def test_does_not_count_a_pause_on_an_earlier_run(self, mock_site_context):
+        earlier = earlier_run_record(cohort=False)
+        _ended_pause(earlier)
+        current = CourseProgress._base_manager.exclude(pk=earlier.pk).get(
+            learner=earlier.learner, course=earlier.course
+        )
+
+        decision = self_pause_decision(current, now=NOW, policy=_policy())
+
+        assert decision.pauses_used == 0
+
+    def test_counts_with_no_site_in_context(self, mock_site_context):
+        record = CourseProgressFactory()
+        _ended_pause(record)
+        drop_ambient_request()
+
+        decision = self_pause_decision(record, now=NOW, policy=_policy())
+
+        assert decision.pauses_used == 1
+
+
+@pytest.mark.django_db
+class TestLatestResumeOn:
+    def test_is_none_without_a_maximum_length(self, mock_site_context):
+        record = CourseProgressFactory()
+
+        decision = self_pause_decision(record, now=NOW, policy=_policy())
+
+        assert decision.latest_resume_on is None
+
+
+@pytest.mark.django_db
+class TestAccessEnded:
+    def test_a_learner_whose_access_ended_cannot_pause_but_staff_can(
+        self, mock_site_context
+    ):
+        record = _ended_record()
+        _allow_pausing()
+
+        with pytest.raises(DeadlineActionError, match="access to this course"):
+            self_pause_course(record, reason="Holiday", now=NOW)
+        pause = pause_course(record, actor=UserFactory(), reason="Staff", now=NOW)
+
+        assert pause.pk is not None
+
+
+@pytest.mark.django_db
+class TestSelfPauseCourse:
+    def test_started_by_and_the_audit_actor_are_the_learner(self, mock_site_context):
+        record = CourseProgressFactory()
+        _allow_pausing()
+
+        pause = self_pause_course(record, reason="Holiday", now=NOW)
+
+        entry = AuditLogEntry.objects.get(action="course.paused")
+        assert (pause.started_by, entry.actor) == (
+            record.learner.user,
+            record.learner.user,
+        )
+
+    def test_fires_one_webhook_with_the_learner_as_actor(
+        self,
+        mock_site_context,
+        django_capture_on_commit_callbacks,
+        webhook_dispatch,
+    ):
+        record = CourseProgressFactory()
+        _allow_pausing()
+
+        with django_capture_on_commit_callbacks(execute=True):
+            self_pause_course(record, reason="Holiday", now=NOW)
+
+        (call,) = [
+            c for c in webhook_dispatch.call_args_list if c.args[0] == "course.paused"
+        ]
+        assert call.args[1]["actor_id"] == str(record.learner.user.pk)
+
+    def test_raises_no_notification(self, mock_site_context):
+        record = CourseProgressFactory()
+        _allow_pausing()
+
+        self_pause_course(record, reason="Holiday", now=NOW)
+
+        assert Notification.objects.count() == 0
+
+    def test_a_refused_call_writes_nothing(
+        self,
+        mock_site_context,
+        django_capture_on_commit_callbacks,
+        webhook_dispatch,
+    ):
+        record = CourseProgressFactory()
+
+        with (
+            django_capture_on_commit_callbacks(execute=True),
+            pytest.raises(DeadlineActionError, match="yourself"),
+        ):
+            self_pause_course(record, reason="Holiday", now=NOW)
+
+        assert (
+            CoursePause._base_manager.count(),
+            AuditLogEntry.objects.count(),
+            webhook_dispatch.call_count,
+        ) == (0, 0, 0)
+
+    def test_a_blank_reason_is_refused_by_the_pause_service(self, mock_site_context):
+        record = CourseProgressFactory()
+        _allow_pausing()
+
+        with pytest.raises(DeadlineActionError, match="Give a reason"):
+            self_pause_course(record, reason="  ", now=NOW)
+
+    def test_a_second_pause_over_the_limit_is_refused(self, mock_site_context):
+        record = CourseProgressFactory()
+        _allow_pausing(max_pauses=1)
+        _ended_pause(record)
+
+        with pytest.raises(DeadlineActionError, match="only pause"):
+            self_pause_course(record, reason="Again", now=NOW)
+
+
+def _ended_pause(record: CourseProgress, **fields: object) -> CoursePause:
+    return cast(
+        CoursePause,
+        CoursePauseFactory(
+            course_progress=record,
+            started_at=NOW - timedelta(days=20),
+            ended_at=NOW - timedelta(days=15),
+            **fields,
+        ),
+    )
+
+
+def _ended_record() -> CourseProgress:
+    """A learner registered in March on a 30-day course whose policy ends access."""
+    course = CourseFactory(time_limit_days=30)
+    course.items.create(child=TopicFactory(), order=0)
+    CourseDeadlineConfigFactory(course=course, end_course_access="on")
+    return course_progress_record(course, UserFactory(), created_at=REGISTERED_AT)

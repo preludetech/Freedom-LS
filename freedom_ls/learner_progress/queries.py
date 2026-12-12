@@ -256,7 +256,7 @@ def course_progress_for(user: User, course: Course) -> CourseProgress | None:
         # webhook payload reads learner.organisation_id, and the player chrome
         # reads learner.organisation -- so the joins belong here rather than
         # being improvised per call site.
-        .select_related("learner__organisation", "course")
+        .select_related("learner__organisation", "course", "site")
         .first()
     )
 

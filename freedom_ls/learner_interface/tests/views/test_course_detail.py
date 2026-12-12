@@ -44,7 +44,10 @@ from freedom_ls.content_engine.models import (
 from freedom_ls.content_engine.prices import CoursePrice
 from freedom_ls.course_access.loader import get_course_access_backend
 from freedom_ls.course_interest.factories import CourseInterestFactory
-from freedom_ls.deadlines.factories import CourseDeadlineConfigFactory
+from freedom_ls.deadlines.factories import (
+    CourseDeadlineConfigFactory,
+    SiteDeadlineConfigFactory,
+)
 from freedom_ls.form_engine.factories import FormFactory
 from freedom_ls.form_engine.models import FormStrategy
 from freedom_ls.learner_interface.tests.helpers import (
@@ -1956,6 +1959,30 @@ def test_detail_page_query_count_does_not_grow_with_items(
         response = client.get(url)
 
     assert response.status_code == 200
+
+
+@pytest.mark.django_db
+def test_detail_page_query_count_with_self_pause_on_does_not_grow_with_items(
+    mock_site_context, django_assert_max_num_queries
+):
+    SiteDeadlineConfigFactory(learners_may_pause="on", max_pauses=3)
+    course = CourseFactory()
+    for order in range(60):
+        course.items.create(child=TopicFactory(), order=order)
+    user = UserFactory()
+    course_progress_record(course, user)
+    client = Client()
+    client.force_login(user)
+    url = reverse(
+        "learner_interface:course_detail", kwargs={"course_slug": course.slug}
+    )
+
+    ContentType.objects.get_for_model(Organisation)
+    ContentType.objects.get_for_model(Cohort)
+    with django_assert_max_num_queries(54):
+        response = client.get(url)
+
+    assert "Pause course" in response.content.decode()
 
 
 # ---------------------------------------------------------------------------
