@@ -29,8 +29,10 @@ from freedom_ls.deadlines.policy import ResolvedDeadlinePolicy
 from freedom_ls.deadlines.self_pause import (
     ACCESS_ENDED_MESSAGE,
     NOT_ENABLED_MESSAGE,
+    SELF_RESUME_REASON,
     self_pause_course,
     self_pause_decision,
+    self_resume_course,
     used_up_message,
 )
 from freedom_ls.learner_progress.factories import CourseProgressFactory
@@ -485,3 +487,76 @@ def _ended_record() -> CourseProgress:
     course.items.create(child=TopicFactory(), order=0)
     CourseDeadlineConfigFactory(course=course, end_course_access="on")
     return course_progress_record(course, UserFactory(), created_at=REGISTERED_AT)
+
+
+@pytest.mark.django_db
+class TestSelfResumeCourse:
+    def test_ends_the_learners_own_pause_with_the_resume_reason(
+        self, mock_site_context
+    ):
+        record = CourseProgressFactory()
+        _allow_pausing()
+        self_pause_course(record, reason="Holiday", now=NOW)
+
+        pause = self_resume_course(record, now=NOW + timedelta(days=2))
+
+        assert pause is not None
+        assert (pause.ended_at, pause.ended_by, pause.ended_reason) == (
+            NOW + timedelta(days=2),
+            record.learner.user,
+            SELF_RESUME_REASON,
+        )
+
+    def test_ends_a_pause_before_its_planned_resume_date(self, mock_site_context):
+        record = CourseProgressFactory()
+        _allow_pausing()
+        self_pause_course(
+            record,
+            reason="Holiday",
+            planned_resume_on=date(2026, 10, 1),
+            now=NOW,
+        )
+
+        pause = self_resume_course(record, now=NOW + timedelta(days=1))
+
+        assert pause is not None
+        assert pause.ended_at == NOW + timedelta(days=1)
+
+    def test_raises_no_notification(self, mock_site_context):
+        record = CourseProgressFactory()
+        _allow_pausing()
+        self_pause_course(record, reason="Holiday", now=NOW)
+
+        self_resume_course(record, now=NOW + timedelta(days=1))
+
+        assert Notification.objects.count() == 0
+
+    def test_refuses_a_pause_staff_started(self, mock_site_context):
+        record = CourseProgressFactory()
+        CoursePauseFactory(
+            course_progress=record,
+            started_at=NOW,
+            started_by=UserFactory(),
+        )
+
+        with pytest.raises(DeadlineActionError, match="Your educator paused"):
+            self_resume_course(record, now=NOW + timedelta(days=1))
+
+        assert CoursePause._base_manager.get().ended_at is None
+
+    def test_refuses_a_pause_with_no_starter(self, mock_site_context):
+        record = CourseProgressFactory()
+        CoursePauseFactory(course_progress=record, started_at=NOW, started_by=None)
+
+        with pytest.raises(DeadlineActionError, match="Your educator paused"):
+            self_resume_course(record, now=NOW + timedelta(days=1))
+
+    def test_returns_none_and_writes_nothing_with_no_open_pause(
+        self, mock_site_context
+    ):
+        record = CourseProgressFactory()
+
+        pause = self_resume_course(record, now=NOW)
+
+        assert pause is None
+        assert AuditLogEntry.objects.count() == 0

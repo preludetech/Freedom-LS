@@ -74,12 +74,24 @@
                         {% if paused_at %}
                             <div data-testid="course-paused-callout">
                             <c-callout tone="info">
-                                {% if planned_resume_on %}
-                                    Your educator paused this course. It resumes on <c-date :value="planned_resume_on" />. Your progress is saved.
+                                {% if pause_is_own %}
+                                    You paused this course.
+                                    {% if planned_resume_on %}It resumes on <c-date :value="planned_resume_on" />.{% endif %}
+                                    Your progress is saved. Your deadlines move by the time paused.
                                 {% else %}
-                                    Your educator paused this course. Your progress is saved. You can continue when they resume it.
+                                    Paused by your educator.
+                                    {% if planned_resume_on %}This course resumes on <c-date :value="planned_resume_on" />. Your progress is saved.
+                                    {% else %}Your progress is saved. You can continue when they resume it.{% endif %}
+                                    Your deadlines move by the time paused.
                                 {% endif %}
-                                Your deadlines move by the time paused.
+                                {% if pause_is_own %}
+                                    <form hx-post="{% url 'learner_interface:course_resume' course.slug %}"
+                                          hx-target="#course-resume-error" hx-swap="innerHTML"
+                                          hx-disabled-elt="find button" class="mt-3 flex items-center gap-3">
+                                        <c-button type="submit" variant="secondary">Resume course</c-button>
+                                        <p id="course-resume-error" role="alert" class="text-sm text-error"></p>
+                                    </form>
+                                {% endif %}
                             </c-callout>
                             </div>
                         {% elif access_ended_at %}

@@ -22,6 +22,7 @@ from freedom_ls.deadlines.actions import (
     local_today,
     locked_record,
     pause_course,
+    resume_course,
 )
 from freedom_ls.deadlines.consequences import has_access_ended
 from freedom_ls.deadlines.loader import get_deadline_policy
@@ -47,6 +48,9 @@ def used_up_message(max_pauses: int) -> str:
     return gettext("You have used all %(count)d of your pauses.") % {
         "count": max_pauses
     }
+
+
+SELF_RESUME_REASON = "Resumed by the learner."
 
 
 @dataclass(frozen=True)
@@ -165,5 +169,37 @@ def self_pause_course(
             actor=locked.learner.user,
             reason=reason,
             planned_resume_on=planned_resume_on,
+            now=now,
+        )
+
+
+def is_self_pause(pause: CoursePause, record: CourseProgress) -> bool:
+    # A pause with no started_by was made by staff or the system, never by the learner.
+    return (
+        pause.started_by_id is not None
+        and pause.started_by_id == record.learner.user_id
+    )
+
+
+def self_resume_course(
+    record: CourseProgress, *, now: datetime | None = None
+) -> CoursePause | None:
+    """End the learner's own open pause. None, writing nothing, when nothing is paused.
+
+    A pause staff started stays staff's to end."""
+    now = now or timezone.now()
+    with transaction.atomic():
+        locked = locked_record(record)
+        pause = open_pause(locked, now)
+        if pause is None:
+            return None
+        if not is_self_pause(pause, locked):
+            raise DeadlineActionError(
+                gettext("Your educator paused this course. Only they can resume it.")
+            )
+        return resume_course(
+            locked,
+            actor=locked.learner.user,
+            reason=SELF_RESUME_REASON,
             now=now,
         )

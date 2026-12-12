@@ -17,6 +17,11 @@ urlpatterns = [
         views.course_pause,
         name="course_pause",
     ),
+    path(
+        "courses/<slug:course_slug>/resume/",
+        views.course_resume,
+        name="course_resume",
+    ),
     path("courses/<slug:course_slug>/", views.course_home, name="course_home"),
     path(
         "courses/<slug:course_slug>/access/",

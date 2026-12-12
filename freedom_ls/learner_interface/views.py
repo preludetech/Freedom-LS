@@ -29,11 +29,13 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.template.loader import render_to_string
 from django.urls import reverse
 from django.utils import timezone
+from django.utils.html import escape
 from django.views.decorators.http import require_http_methods, require_POST
 from django.views.decorators.vary import vary_on_headers
 
 from freedom_ls.accounts.decorators import acquisition_login_required
 from freedom_ls.accounts.utils import get_client_ip_or_none
+from freedom_ls.base.date_display import days_text
 from freedom_ls.base.middleware import LOCKED_ITEM_TAG
 from freedom_ls.content_engine.course_details import course_details_context
 from freedom_ls.content_engine.models import (
@@ -65,13 +67,18 @@ from freedom_ls.deadlines.consequences import (
 from freedom_ls.deadlines.loader import get_deadline_policy
 from freedom_ls.deadlines.models import AfterAccessEnded
 from freedom_ls.deadlines.policy import ResolvedDeadlinePolicy
-from freedom_ls.deadlines.queries import latest_pause_start
+from freedom_ls.deadlines.queries import latest_pause_start, open_pause
 from freedom_ls.deadlines.resolver import (
     CourseDeadlines,
     course_deadlines,
     course_deadlines_for,
 )
-from freedom_ls.deadlines.self_pause import self_pause_course, self_pause_decision
+from freedom_ls.deadlines.self_pause import (
+    is_self_pause,
+    self_pause_course,
+    self_pause_decision,
+    self_resume_course,
+)
 from freedom_ls.form_engine.conditions import (
     SittingPath,
     current_path,
@@ -179,7 +186,10 @@ from freedom_ls.revision.services import (
     shuffled_options,
 )
 from freedom_ls.site_aware_models.models import get_cached_site
-from freedom_ls.site_aware_models.time_zones import shows_time_zone_to_learners
+from freedom_ls.site_aware_models.time_zones import (
+    shows_time_zone_to_learners,
+    site_time_zone,
+)
 
 from .dashboard_sections import (
     BuiltInSection,
@@ -1135,6 +1145,7 @@ def course_detail(request: HttpRequest, course_slug: str) -> HttpResponse:
                 if course_progress is not None
                 else {}
             ),
+            **_pause_ownership_context(decision.paused_at, course_progress),
             **_time_zone_context(request),
             # Acquisition-funnel copy is access-type-specific and comes from the
             # backend decision (not the CTA-state helpers above), so it is correct
@@ -1145,6 +1156,16 @@ def course_detail(request: HttpRequest, course_slug: str) -> HttpResponse:
             "json_ld": json_ld,
         },
     )
+
+
+def _pause_ownership_context(
+    paused_at: datetime | None, record: CourseProgress | None
+) -> dict[str, bool]:
+    """Whether the open pause is the learner's own, read only for a paused page."""
+    if paused_at is None or record is None:
+        return {}
+    pause = open_pause(record, timezone.now())
+    return {"pause_is_own": pause is not None and is_self_pause(pause, record)}
 
 
 def _self_pause_record(
@@ -1193,6 +1214,29 @@ def course_pause(request: HttpRequest, course_slug: str) -> HttpResponse:
             messages.success(request, "You paused this course.")
             return _htmx_redirect(request, detail_url)
     return _partial_pause_form(request, course, record, form, status=422)
+
+
+@login_required
+@require_POST
+def course_resume(request: HttpRequest, course_slug: str) -> HttpResponse:
+    """The learner ends their own pause; a pause staff started is refused."""
+    course, record = _self_pause_record(request, course_slug)
+    try:
+        pause = self_resume_course(record)
+    except DeadlineActionError as error:
+        # htmx swaps this body in as HTML, so escape it in case a message ever carries input.
+        return HttpResponse(escape(str(error)), status=422)
+    if pause is not None and pause.ended_at is not None:
+        # Measured to the pause's own end, so the toast matches the shift the service recorded.
+        days = pause.paused_days(pause.ended_at, site_time_zone(record.site))
+        messages.success(
+            request,
+            f"You resumed this course. Your deadlines moved by {days_text(days)}.",
+        )
+    return _htmx_redirect(
+        request,
+        reverse("learner_interface:course_detail", kwargs={"course_slug": course.slug}),
+    )
 
 
 def _partial_pause_form(

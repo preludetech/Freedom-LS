@@ -2,7 +2,8 @@
 
 from __future__ import annotations
 
-from datetime import UTC, date, datetime
+import re
+from datetime import UTC, date, datetime, timedelta
 from typing import cast
 
 import pytest
@@ -11,6 +12,7 @@ import time_machine
 from django.contrib.messages import get_messages
 from django.test import Client
 from django.urls import reverse
+from django.utils import timezone
 
 from freedom_ls.accounts.factories import UserFactory
 from freedom_ls.accounts.models import User
@@ -64,6 +66,12 @@ def _detail(course: Course) -> str:
 def _pause_url(course: Course) -> str:
     return reverse(
         "learner_interface:course_pause", kwargs={"course_slug": course.slug}
+    )
+
+
+def _resume_url(course: Course) -> str:
+    return reverse(
+        "learner_interface:course_resume", kwargs={"course_slug": course.slug}
     )
 
 
@@ -459,6 +467,126 @@ class TestPauseFormLimits:
         assert ">Holiday</textarea>" in html
         assert 'value="2026-10-02"' in html
         assert "You have 2 of 3 pauses left." in html
+
+
+def _paused_by(course: Course, *, own: bool, **pause_fields: object) -> Client:
+    """A learner on `course` with an open pause: their own, or one staff started."""
+    user, client = _learner(course)
+    CoursePauseFactory(
+        course_progress=CourseProgress.objects.get(course=course),
+        started_by=user if own else UserFactory(),
+        reason="private reason",
+        **pause_fields,
+    )
+    return client
+
+
+def _text(html: str) -> str:
+    return " ".join(re.sub(r"<[^>]+>", " ", html).split())
+
+
+@pytest.mark.django_db
+class TestPausedCallout:
+    def test_the_own_pause_callout_offers_resume_and_hides_the_reason(
+        self, mock_site_context
+    ):
+        course = _course()
+        client = _paused_by(course, own=True)
+
+        html = client.get(_detail(course)).content.decode()
+
+        text = _text(html)
+        assert "You paused this course." in text
+        assert "Your educator" not in text
+        assert "Your progress is saved. Your deadlines move by the time paused." in text
+        assert "Resume course" in html
+        assert 'id="course-resume-error"' in html
+        assert "private reason" not in html
+
+    def test_the_own_pause_callout_names_the_planned_resume_date(
+        self, mock_site_context
+    ):
+        course = _course()
+        client = _paused_by(course, own=True, planned_resume_on=date(2099, 1, 5))
+
+        text = _text(client.get(_detail(course)).content.decode())
+
+        assert "It resumes on 5 Jan 2099 ." in text
+
+    def test_a_staff_pause_callout_has_no_button_and_hides_the_reason(
+        self, mock_site_context
+    ):
+        course = _course()
+        client = _paused_by(course, own=False)
+
+        html = client.get(_detail(course)).content.decode()
+
+        assert "Paused by your educator." in _text(html)
+        assert "Resume course" not in html
+        assert "course-resume-error" not in html
+        assert "private reason" not in html
+
+
+@pytest.mark.django_db
+class TestCourseResume:
+    def test_with_htmx_ends_the_pause_and_toasts_the_days_moved(
+        self, mock_site_context
+    ):
+        course = _course()
+        client = _paused_by(
+            course, own=True, started_at=timezone.now() - timedelta(days=2, hours=1)
+        )
+
+        response = client.post(_resume_url(course), headers=HTMX)
+
+        pause = CoursePause._base_manager.get()
+        assert (response.status_code, response["HX-Redirect"]) == (204, _detail(course))
+        assert pause.ended_at is not None
+        assert [str(m) for m in get_messages(response.wsgi_request)] == [
+            "You resumed this course. Your deadlines moved by 3 days."
+        ]
+
+    def test_a_staff_pause_is_refused_with_the_refusal_as_the_body(
+        self, mock_site_context
+    ):
+        course = _course()
+        client = _paused_by(course, own=False)
+
+        response = client.post(_resume_url(course), headers=HTMX)
+
+        assert response.status_code == 422
+        assert "Your educator paused this course." in response.content.decode()
+        assert CoursePause._base_manager.get().ended_at is None
+
+    def test_nothing_paused_redirects_and_queues_no_message(self, mock_site_context):
+        course = _course()
+        _, client = _learner(course)
+
+        response = client.post(_resume_url(course), headers=HTMX)
+
+        assert (response.status_code, response["HX-Redirect"]) == (204, _detail(course))
+        assert list(get_messages(response.wsgi_request)) == []
+
+    def test_get_is_not_allowed(self, mock_site_context):
+        course = _course()
+        _, client = _learner(course)
+
+        assert client.get(_resume_url(course)).status_code == 405
+
+    def test_anonymous_is_sent_to_login(self, mock_site_context):
+        course = _course()
+
+        response = Client().post(_resume_url(course))
+
+        assert response.status_code == 302
+        assert "login" in response["Location"]
+
+    def test_a_user_with_no_registration_gets_404(self, mock_site_context):
+        course = _course()
+        client = Client()
+        client.force_login(UserFactory())
+
+        assert client.post(_resume_url(course)).status_code == 404
 
 
 @pytest.mark.django_db
