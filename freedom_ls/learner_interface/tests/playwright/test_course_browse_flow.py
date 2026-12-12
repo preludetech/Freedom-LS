@@ -157,6 +157,47 @@ def _detail_url(live_server: object, course: Course) -> str:
     )
 
 
+# Records every htmx error event on the document, with whether the requesting
+# element is still attached and whether the outline target exists, so a failed
+# out-of-band swap says why it failed.
+HTMX_ERROR_RECORDER = """
+window.__htmxErrors = [];
+for (const type of [
+    "htmx:oobErrorNoTarget", "htmx:swapError", "htmx:targetError",
+    "htmx:responseError", "htmx:sendError", "htmx:onLoadError",
+]) {
+    document.addEventListener(type, (e) => {
+        const elt = e.detail && e.detail.elt;
+        window.__htmxErrors.push({
+            type: type,
+            lookedFor: e.detail && (e.detail.content ? e.detail.content.id : e.detail.target),
+            eltAttached: !!elt && document.contains(elt),
+            outlinePresent: !!document.getElementById("course-toc-region"),
+        });
+    });
+}
+"""
+
+
+def _outline_course(user: User) -> Course:
+    """A course of three plain topics the learner has registered on, none complete."""
+    course: Course = CourseFactory(title="Outline Course", slug="outline-course")
+    for order, title in enumerate(("Topic One", "Topic Two", "Topic Three")):
+        ContentCollectionItemFactory(
+            collection_object=course,
+            child_object=TopicFactory(
+                title=title, slug=title.lower().replace(" ", "-")
+            ),
+            order=order,
+        )
+    LearnerCourseRegistrationFactory(learner__user=user, course=course, is_active=True)
+    return course
+
+
+def _outline_row(outline: Locator, title: str) -> Locator:
+    return outline.get_by_role("listitem").filter(has_text=title)
+
+
 def _flashcard(size: str = "") -> str:
     attrs = f' size="{size}"' if size else ""
     return (
@@ -1414,3 +1455,57 @@ def test_previous_application_link_label_stays_on_one_line(
             f"label wraps at {viewport['width']}px: height {box['height']}"
         )
         assert_no_horizontal_overflow(page)
+
+
+def test_outline_follows_next_and_previous(
+    live_server: LiveServer, logged_in_page: Page, logged_in_user: User
+) -> None:
+    """The outline shows what a reload shows after each boosted Next and Previous.
+
+    - Next from an unfinished topic marks it Completed, moves the percentage and
+      opens the next topic In progress.
+    - Previous, and Next over a completed topic, keep the outline current.
+    - No htmx error event fires on any of these clicks.
+    """
+    page = logged_in_page
+    course = _outline_course(logged_in_user)
+    # Installed at document start, so the listener survives every boosted swap.
+    page.add_init_script(HTMX_ERROR_RECORDER)
+    page.goto(_item_url(live_server, course, 1))
+    assert page.evaluate("typeof window.htmx") == "object", "htmx loaded"
+
+    outline = page.locator("#course-toc-region")
+    topic_one = _outline_row(outline, "Topic One")
+    topic_two = _outline_row(outline, "Topic Two")
+    topic_three = _outline_row(outline, "Topic Three")
+    expect(topic_one).to_contain_text("In progress")
+    expect(outline).to_contain_text("0% complete")
+
+    # The mark_complete form: POST, 302, GET.
+    page.get_by_role("button", name="Next").click()
+    expect(page).to_have_url(_item_url(live_server, course, 2))
+    expect(outline).to_contain_text("33% complete")
+    expect(topic_one).to_contain_text("Completed")
+    expect(topic_two).to_contain_text("In progress")
+    expect(topic_three).to_contain_text("Locked")
+    expect(topic_one).not_to_contain_text("Locked")
+    expect(topic_two).not_to_contain_text("Locked")
+
+    page.get_by_role("link", name="Previous").click()
+    expect(page).to_have_url(_item_url(live_server, course, 1))
+    expect(outline).to_contain_text("33% complete")
+    expect(topic_one).to_contain_text("Completed")
+    expect(topic_two).to_contain_text("In progress")
+    expect(topic_one).not_to_contain_text("Locked")
+    expect(topic_two).not_to_contain_text("Locked")
+
+    # A plain link over a completed topic.
+    page.get_by_role("link", name="Next").click()
+    expect(page).to_have_url(_item_url(live_server, course, 2))
+    expect(outline).to_contain_text("33% complete")
+    expect(topic_one).to_contain_text("Completed")
+    expect(topic_two).to_contain_text("In progress")
+    expect(topic_one).not_to_contain_text("Locked")
+    expect(topic_two).not_to_contain_text("Locked")
+
+    assert page.evaluate("window.__htmxErrors") == [], "no htmx error event fired"
