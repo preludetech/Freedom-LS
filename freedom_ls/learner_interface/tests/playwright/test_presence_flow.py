@@ -6,7 +6,7 @@ import re
 from datetime import timedelta
 
 import pytest
-from playwright.sync_api import Dialog, Page, expect
+from playwright.sync_api import Dialog, FloatRect, Locator, Page, expect
 from pytest_django.live_server_helper import LiveServer
 
 from django.utils import timezone
@@ -16,6 +16,7 @@ from freedom_ls.conftest import reverse_url
 from freedom_ls.content_engine.factories import (
     ContentCollectionItemFactory,
     CourseFactory,
+    CoursePartFactory,
     TopicFactory,
 )
 from freedom_ls.content_engine.models import Course
@@ -475,6 +476,58 @@ def test_the_warning_leaves_the_desktop_outline_column_open(
     page.keyboard.press("Escape")
     expect(page.get_by_test_id("presence-dialog")).to_be_hidden()
     expect(column).to_have_count(1)
+
+
+def _box(locator: Locator) -> FloatRect:
+    box = locator.bounding_box()
+    assert box is not None
+    return box
+
+
+def _assert_outline_and_content_columns(column: Locator, content: Locator) -> None:
+    """The outline keeps its 20rem column and the content sits to its right."""
+    expect(column).to_have_attribute("open", "")
+    outline_box = _box(column)
+    assert outline_box["width"] == 320
+    assert _box(content)["x"] >= outline_box["x"] + outline_box["width"]
+
+
+def test_the_warning_keeps_the_outline_column_and_content_column_at_1280(
+    live_server: LiveServer, logged_in_page: Page, logged_in_user: User
+) -> None:
+    """At 1280px the outline column and the content column survive the warning.
+
+    The topic sits in a course part so the outline has a group to expand.
+    Both columns keep their place while the warning is open and after it closes.
+    """
+    page = logged_in_page
+    course = CourseFactory(access_config={"access_type": "free"})
+    LearnerCourseRegistrationFactory(
+        learner__user=logged_in_user, course=course, is_active=True
+    )
+    part = CoursePartFactory()
+    ContentCollectionItemFactory(collection_object=course, child_object=part, order=0)
+    topic = TopicFactory(presence_timeout_seconds=120, presence_warning_seconds=60)
+    ContentCollectionItemFactory(collection_object=part, child_object=topic, order=0)
+    page.set_viewport_size({"width": 1280, "height": 800})
+    page.clock.install()
+    page.goto(_topic_url(live_server, course))
+    expect(page.get_by_test_id("presence-clock")).to_be_attached()
+    column = page.locator("dialog.side-panel-dialog[data-shell-navigation]")
+    content = page.locator("#interface-main")
+    group_toggle = column.locator("button[aria-expanded]").first
+    if group_toggle.get_attribute("aria-expanded") != "true":
+        group_toggle.click()
+    expect(group_toggle).to_have_attribute("aria-expanded", "true")
+    _assert_outline_and_content_columns(column, content)
+
+    page.clock.fast_forward(65_000)
+    expect(page.get_by_test_id("presence-dialog")).to_be_visible()
+    _assert_outline_and_content_columns(column, content)
+
+    page.keyboard.press("Escape")
+    expect(page.get_by_test_id("presence-dialog")).to_be_hidden()
+    _assert_outline_and_content_columns(column, content)
 
 
 def test_the_warning_is_announced_once_at_twenty_seconds(
