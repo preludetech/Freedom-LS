@@ -7,6 +7,7 @@ from pytest_django.fixtures import SettingsWrapper
 
 from django.contrib.sites.models import Site
 
+from freedom_ls.accounts.factories import UserFactory
 from freedom_ls.learner_management.factories import (
     CohortCourseRegistrationFactory,
     CohortFactory,
@@ -15,13 +16,18 @@ from freedom_ls.learner_management.factories import (
     LearnerFactory,
 )
 from freedom_ls.learner_management.models import Learner
+from freedom_ls.learner_management.role_assignment import assign_role
 from freedom_ls.messaging_policy.factories import (
     CohortMessagingConfigFactory,
     LearnerCourseRegistrationMessagingConfigFactory,
     OrganisationMessagingConfigFactory,
     SiteMessagingConfigFactory,
 )
-from freedom_ls.messaging_policy.inherited import InheritedValue, inherited_values
+from freedom_ls.messaging_policy.inherited import (
+    ORGANISATION_AND_SITE_EDUCATORS,
+    InheritedValue,
+    inherited_values,
+)
 from freedom_ls.messaging_policy.policy import LayeredMessagingPolicy
 from freedom_ls.organisations.factories import OrganisationFactory
 
@@ -172,8 +178,50 @@ def test_a_cohort_that_inherits_reports_the_organisation_that_supplies_the_value
     )
 
     assert inherited_values(learner, "learner_to_educator") == [
-        InheritedValue("open", "organisation", "Acme", "Cohort A")
+        InheritedValue("open", "organisation", "Acme", "Cohort A"),
+        InheritedValue("open", "organisation", "Acme", ORGANISATION_AND_SITE_EDUCATORS),
     ]
+
+
+@pytest.mark.django_db
+def test_organisation_scoped_educators_resolve_without_the_cohort_layer(
+    mock_site_context: Site,
+) -> None:
+    organisation = OrganisationFactory(name="Acme")
+    OrganisationMessagingConfigFactory(
+        organisation=organisation, learner_to_educator="closed"
+    )
+    SiteMessagingConfigFactory(
+        site=mock_site_context,
+        offered_educator_roles=["cohort_admin", "organisation_admin"],
+    )
+    cohort = CohortFactory(organisation=organisation, name="Cohort A")
+    CohortMessagingConfigFactory(cohort=cohort, learner_to_educator="open")
+    learner = LearnerFactory(organisation=organisation)
+    CohortMembershipFactory(cohort=cohort, learner=learner)
+    organisation_admin = UserFactory()
+    assign_role(
+        UserFactory(superuser=True),
+        organisation_admin,
+        "organisation_admin",
+        organisation,
+    )
+
+    values = inherited_values(learner, "learner_to_educator")
+
+    assert values == [
+        InheritedValue("open", "cohort", "Cohort A", "Cohort A"),
+        InheritedValue(
+            "closed", "organisation", "Acme", ORGANISATION_AND_SITE_EDUCATORS
+        ),
+    ]
+    assert not (
+        LayeredMessagingPolicy()
+        .can_start(
+            sender=learner.user, recipient=organisation_admin, site=mock_site_context
+        )
+        .allowed
+    )
 
 
 @pytest.mark.django_db

@@ -20,7 +20,16 @@ from freedom_ls.messaging_policy.models import SiteMessagingConfig
 from freedom_ls.messaging_policy.resolver import resolve_flag
 from freedom_ls.organisations.models import Organisation
 
-__all__ = ["InheritedValue", "MessagingConfigOwner", "inherited_values"]
+__all__ = [
+    "ORGANISATION_AND_SITE_EDUCATORS",
+    "InheritedValue",
+    "MessagingConfigOwner",
+    "inherited_values",
+]
+
+#: The context for educators who hold their role on the learner's organisation
+#: or site. The policy resolves them without any cohort layer.
+ORGANISATION_AND_SITE_EDUCATORS = "Organisation and site educators"
 
 type MessagingConfigOwner = (
     Organisation
@@ -77,8 +86,10 @@ def _learner_inherited(owner: MessagingConfigOwner, flag: str) -> list[Inherited
     """A learner has a context per cohort they belong to (educator and cohort-peer
     flags) or per active course registration (course-peer flag). Each resolves
     through its own chain, below the learner's own row: the cohort or registration,
-    then the organisation, site and settings. A learner with no such context has one
-    unnamed context with just the organisation chain."""
+    then the organisation, site and settings. Educators who hold their role on the
+    organisation or site skip the cohort, so a learner in a cohort also gets that
+    chain as a context of its own. A learner with no such context has one unnamed
+    context with just the organisation chain."""
     learner = cast(Learner, owner)
     shared = {
         "organisation": flag_of(learner.organisation, flag),
@@ -131,6 +142,8 @@ def _learner_inherited(owner: MessagingConfigOwner, flag: str) -> list[Inherited
                     owner_layer_values("cohort", cohort, flag), cohort.name, cohort.name
                 )
             )
+        if found and flag == "learner_to_educator":
+            found.append(inherited({}, "", ORGANISATION_AND_SITE_EDUCATORS))
     return found or [inherited({}, "", "")]
 
 
