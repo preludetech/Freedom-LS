@@ -57,7 +57,7 @@ Header menus (account menu, bell, messages) live in the top layer as `popover="m
 The panel framework owns the `panelDropdownMenu`, `sidePanel`, `refreshTimer`, `appModal`, `quickView`, `rowDetail`, `childRows`, `tableSelection`, `eventRefresh` and `refocusAfterRequest` components and the `bulkRuns` store. `Skill(panel-framework:panel-framework)` routes to the skill that describes each. Where FLS templates use them:
 
 - `refreshTimer`: `comms/partials/messages_button.html`, `comms/partials/conversation_list.html`, `comms/partials/thread.html`
-- `sidePanel`: `_base_interface.html`
+- `sidePanel`: the panel framework shell (`panel_framework/shell/base.html`)
 - `refocusAfterRequest`: `educator_interface/panels/cohort_report_downloads.html`
 
 A component that hosts a shared cotton component declares every name that component binds, even one it never sets: the CSP build throws on an undeclared name instead of reading it as `undefined`.

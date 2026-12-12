@@ -230,7 +230,7 @@ These are `@theme inline` aliases that default to brand role tokens, so a theme 
 | `--color-on-header-action` | `var(--color-on-primary)` |
 | `--color-sidepanel` | `var(--color-surface)` |
 
-`--color-sidepanel` controls the docked/overlay navigation panel in `_base_interface.html`. It defaults to the page surface colour.
+`--color-sidepanel` controls the docked/overlay navigation panel in the panel framework shell. It defaults to the page surface colour.
 
 ### Course-card accent palette
 

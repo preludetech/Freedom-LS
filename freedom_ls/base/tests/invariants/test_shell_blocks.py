@@ -121,3 +121,42 @@ def test_every_block_a_template_fills_is_defined_by_an_ancestor(path: Path) -> N
     assert top_level <= ancestors, (
         f"{relative} fills blocks no ancestor defines: {sorted(top_level - ancestors)}"
     )
+
+
+SHELL_TEMPLATE = "panel_framework/shell/base.html"
+BLOCKS_THE_SHELL_REPLACES = ("body", "pre-content", "extra_body")
+
+
+def _reaches_shell(source: str) -> bool:
+    """Whether the `{% extends %}` chain of `source` reaches the package shell."""
+    parent = _parent_name(source)
+    seen: set[str] = set()
+    while parent is not None and parent not in seen:
+        if parent == SHELL_TEMPLATE:
+            return True
+        seen.add(parent)
+        try:
+            parent_path = Path(get_template(parent).origin.name)
+        except TemplateDoesNotExist:
+            return False
+        parent = _parent_name(_source(parent_path))
+    return False
+
+
+@pytest.mark.parametrize(
+    "path",
+    _template_paths(),
+    ids=lambda path: str(path.relative_to(FREEDOM_LS_PACKAGE_DIR)),
+)
+def test_no_template_extending_the_shell_fills_a_block_the_shell_replaces(
+    path: Path,
+) -> None:
+    source = _source(path)
+    if not _reaches_shell(source):
+        pytest.skip("the template does not extend the panel framework shell")
+    top_level, _ = _block_names(source)
+
+    assert not top_level & set(BLOCKS_THE_SHELL_REPLACES), (
+        f"{path.relative_to(FREEDOM_LS_PACKAGE_DIR)} fills blocks the shell "
+        f"replaces: {sorted(top_level & set(BLOCKS_THE_SHELL_REPLACES))}"
+    )

@@ -13,7 +13,7 @@ otherwise give the crumbs unequal box heights under `align-items: center`. The
 current-item <li> is shrink-0 (capped at 60% of the row) so a short title stays
 readable on a phone while the longer ancestor crumbs truncate first. The
 mobile expand button and the progress bar are supplied by the shared content
-header in _base_interface.html, not here.
+header in the course layout, not here.
 {% endcomment %}
 
 {% url 'learner_interface:course_detail' course_slug=course.slug as course_detail_url %}

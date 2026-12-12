@@ -22,7 +22,7 @@ TAILWIND_COMPONENTS_CSS: Path = (
     FREEDOM_LS_PACKAGE_DIR.parent / "tailwind.components.css"
 )
 BASE_TEMPLATES_DIR: Path = FREEDOM_LS_PACKAGE_DIR / "base" / "templates"
-BASE_INTERFACE: Path = BASE_TEMPLATES_DIR / "_base_interface.html"
+COMPILED_CSS: Path = FREEDOM_LS_PACKAGE_DIR.parent / "static/vendor/tailwind.output.css"
 
 
 def test_the_base_select_rule_draws_its_own_chevron_inside_the_end_padding() -> None:
@@ -64,13 +64,15 @@ def test_the_components_stylesheet_defines_no_framework_rule(selector: str) -> N
     assert selector not in TAILWIND_COMPONENTS_CSS.read_text()
 
 
-def test_the_interface_base_clips_horizontal_overflow_on_its_dialogs() -> None:
+def test_the_compiled_side_panel_rules_clip_horizontal_overflow_on_dialogs() -> None:
     """Nothing inside a dialog or sheet can push it past the viewport edge."""
-    text = BASE_INTERFACE.read_text()
+    css = COMPILED_CSS.read_text()
+    start = css.index(".side-panel-dialog {")
+    text = css[start : css.index("@media (min-width: 1024px)", start)]
 
-    assert "overflow-x: hidden" in text
-    assert "max-width: 100vw" in text
-    assert "max-width: none" not in text
+    assert re.search(r"overflow-x:\s*hidden", text)
+    assert re.search(r"max-width:\s*100vw", text)
+    assert not re.search(r"max-width:\s*none", text)
 
 
 def test_no_base_button_hand_writes_a_touch_height() -> None:

@@ -139,7 +139,7 @@ Rule: `Skill(panel-framework:dialogs-and-quick-view)`.
 - Restart course cannot be undone, so its confirm is `error`.
 - A confirm that would change nothing shows "Nothing to change: all 3 selected learners will be
   skipped." in a warning callout.
-- The shell side panel (`side-panel-dialog` in `_base_interface.html`: the educator navigation, the
+- The shell side panel (`side-panel-dialog` in the panel framework shell: the educator navigation, the
   learner course outline) is shell navigation, not a framework sheet. On a phone it rises as a
   bottom sheet with no header and no close control, and closes by a backdrop tap, Esc or
   device-back.
