@@ -67,6 +67,7 @@ Priority: 🐞 Bug · 🔴 Urgent · 🟠 High · 🟡 Medium · 🟢 Low · ⚪
 - ⚪ Priority not set · `learner-interface-features-5-protected-video` (Learner interface features)
 - ⚪ Priority not set · `learner-interface-features-6-revision-dashboard` (Learner interface features)
 - ⚪ Priority not set · `learner-quiz-ux` (Learner interface features)
+- ⚪ Priority not set · `revision-on-off` (Learner interface features)
 - ⚪ Priority not set · `demo-cohorts-seed-command` (Tooling and operations)
 - ⚪ Priority not set · `qa-delete-all-courses-command` (Tooling and operations)
 - ⚪ Priority not set · `educator-interface-helptext-and-plugin-hygene-1-help-widget` (Contextual help)
@@ -165,8 +166,8 @@ Developer tooling, deployment and downstream fixes.
 ![Tooling and operations](roadmap_diagrams/tooling-and-operations.svg)
 
 **Notes**
-- `housekeeping-sentry-cron-checkin`, `forced-site-name-for-host-based-site-lookup`, `dev-site-bootstrap-command`, `demo-cohorts-seed-command`, `qa-delete-all-courses-command`, `social-icon-component` and `user-manual-bugs-render-2026-12-08-upstream` are pull-ins from First-Class-LMS.
-- `qa-declaration-scenario-first-run-error` and the `qa_create_fresh_course_learners` bug in `user-manual-bugs-2026-12-09` both raise `LearnerCourseRegistration.DoesNotExist` on a first run; they may share a cause.
+- `housekeeping-sentry-cron-checkin`, `forced-site-name-for-host-based-site-lookup`, `dev-site-bootstrap-command`, `demo-cohorts-seed-command`, `qa-delete-all-courses-command` and `social-icon-component` are pull-ins from First-Class-LMS.
+- `qa-declaration-scenario-first-run-error`: `qa_create_fresh_course_learners` once raised the same `LearnerCourseRegistration.DoesNotExist` on a first run; its fix may show the cause.
 
 ## Faster test runs
 
@@ -286,6 +287,7 @@ Test out of sections, revise with spaced repetition and flashcards, and watch ac
 - `learner-interface-features-5-protected-video` — **ready** — Course content embeds video that only learners with access to the course can play; shared links stop working.
 - `learner-interface-features-6-revision-dashboard` — **ready** — Learners open a revision dashboard: per-course cards with due counts, weak and strong sections, and section sessions.
 - `learner-quiz-ux` — **ready** — Learners see standard callouts, key-value facts on quiz start pages and clearer messages across quiz and learner pages.
+- `revision-on-off` — **ready** — Revision turns on or off per course, off by default. Quiz feedback shows explanations and links to the question's section.
 - `educator-revision-analytics` — **ready** — Educators see the revision questions learners miss most, per-option answer counts and each learner's weak sections.
 
 ![Learner interface features](roadmap_diagrams/learner-interface-features.svg)
