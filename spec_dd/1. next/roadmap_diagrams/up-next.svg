@@ -153,7 +153,7 @@
 <rect x="354.0" y="1175.0" width="250" height="35" rx="6" fill="#f3f4f6" stroke="#9ca3af" stroke-width="1.5"/>
 <path d="M362.0,1175.0 H360.0 A6,6 0 0 0 354.0,1181.0 V1204.0 A6,6 0 0 0 360.0,1210.0 H362.0 Z" fill="#9ca3af"/>
 <text x="370.0" y="1197.0" fill="#111827">admin-leads-list-and-export</text>
-<rect x="24.0" y="526.0" width="250" height="50" rx="6" fill="#dcfce7" stroke="#16a34a" stroke-width="1.5"/>
+<rect x="24.0" y="526.0" width="250" height="50" rx="6" fill="#dbeafe" stroke="#2563eb" stroke-width="1.5"/>
 <path d="M32.0,526.0 H30.0 A6,6 0 0 0 24.0,532.0 V570.0 A6,6 0 0 0 30.0,576.0 H32.0 Z" fill="#facc15"/>
 <text x="40.0" y="548.0" fill="#111827">extract-semantic-icons-app-2-</text>
 <text x="40.0" y="563.0" fill="#111827">host-icons</text>

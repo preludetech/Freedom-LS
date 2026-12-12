@@ -14,6 +14,7 @@ Priority: 🐞 Bug · 🔴 Urgent · 🟠 High · 🟡 Medium · 🟢 Low · ⚪
 - 🐞 Bug · `user-manual-bugs-render-2026-12-09-upstream` (Educator interface)
 - 🟡 Medium · `deadlines-4-learner-self-pause` (Deadlines)
 - 🟡 Medium · `deadlines-5-reminders` (Deadlines)
+- 🟡 Medium · `extract-semantic-icons-app-2-host-icons` (Semantic icons extraction)
 - 🟢 Low · `organisation-configuration-through-educator-interface` (Educator interface)
 - ⚪ Priority not set · `mutation-testing` (Tooling and operations)
 
@@ -43,7 +44,6 @@ Priority: 🐞 Bug · 🔴 Urgent · 🟠 High · 🟡 Medium · 🟢 Low · ⚪
 - 🟡 Medium · `referral-tracking-external-referer-first-touch` (Referral tracking and marketing)
 - 🟡 Medium · `server-side-conversion-tracking` (Referral tracking and marketing)
 - 🟡 Medium · `cookie-banner` (Referral tracking and marketing)
-- 🟡 Medium · `extract-semantic-icons-app-2-host-icons` (Semantic icons extraction)
 - 🟢 Low · `housekeeping-sentry-cron-checkin` (Tooling and operations)
 - 🟢 Low · `corporate-job-course-recommendations-4-educator-interface-screens` (Registration rules)
 - 🟢 Low · `corporate-job-course-recommendations-5-attribute-csv-import` (Registration rules)
@@ -436,9 +436,9 @@ Priority: 🟡 Medium
 
 The icons app becomes an installable package another Django project can use and extend with its own icons. Parent: `extract-semantic-icons-app`.
 
-### Ready to start
+### In progress
 
-- `extract-semantic-icons-app-2-host-icons` — **ready** — Host projects add semantic names, point names at their own SVGs, and register whole custom icon sets, all checked at startup.
+- `extract-semantic-icons-app-2-host-icons` — **in progress** — Host projects add semantic names, point names at their own SVGs, and register whole custom icon sets, all checked at startup.
 
 ### Blocked
 
