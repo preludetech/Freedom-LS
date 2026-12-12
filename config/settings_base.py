@@ -164,7 +164,7 @@ INSTALLED_APPS = [
     "freedom_ls.comms",
     "freedom_ls.messaging_policy",
     "allauth",
-    "allauth.account",
+    "freedom_ls.accounts.allauth_config.AllauthAccountConfig",
     "axes",
 ]
 
