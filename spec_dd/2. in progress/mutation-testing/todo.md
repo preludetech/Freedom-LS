@@ -24,7 +24,7 @@ Checklist for taking this spec from idea to merged PR. Commands tick their own i
 - [x] (cmd) Test `_check_group`: a blank group name is rejected with the instruction to name it or remove the key
 - [x] (cmd) Test `_check_group`: a group name with leading or trailing spaces is rejected naming the group
 - [x] (cmd) Test `FormPage.derive_content_type`: a page entry with a `content` key is a form content item
-- [ ] (user) Review the code and the QA report
+- [ ] (user) Review the QA report and ask for any further fixes
 - [x] (cmd) Give a mutmut run its own test database and read the branch from the parent of mutants/ instead of copying .git
 - [x] (cmd) Remove mutmut from the published [dev] extra and note the click 8.5.1 lock bump in the upgrade notes
 - [x] (cmd) Add scripts/mutation_test.sh so every run uses one child
@@ -37,6 +37,13 @@ Checklist for taking this spec from idea to merged PR. Commands tick their own i
 - [ ] (cmd) On a go verdict only: write `docs/how tos/mutation-testing.md` (about a page: the commands to run one app, reading and fixing a survivor in `mutmut browse`, the child cap, and the known gotchas from `findings.md`), per the spec's Deliverables and Documentation sections; on no-go, skip it
 - [x] (cmd) Run `/sdd:make_pr_quickly` to open the pull request
 
-## 5. Cleanup
+## 5. Review
 
+- [ ] (cmd) Run `/sdd:review_pr` to review the pull request with `/review`, fix the findings and review again
+- [ ] (user) Review the code
+- [ ] (cmd) Run `/sdd:do_qa` again, to re-check after the review fixes
+
+## 6. Cleanup
+
+- [ ] (user) Approve finishing the worktree
 - [ ] (cmd) Run `/sdd:finish_worktree` to close out the worktree, land it on main and remove the worktree
