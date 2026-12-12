@@ -97,7 +97,10 @@ class ExtraAttemptsActionMixin(EducatorReasonMixin, ConfirmAction):
         return cast("Form", placement.child).title if placement else "This quiz"
 
     def permission_object(self, ctx: PanelContext) -> Model | None:
-        return self.learner(ctx).organisation
+        # A Learner scope lets cohort-level roles pass through the learner's
+        # cohort memberships; an organisation scope would admit only
+        # organisation-level roles.
+        return self.learner(ctx)
 
     def get_hidden_fields(self, ctx: PanelContext) -> dict[str, str]:
         # A re-render after a refused submit keeps the run the dialog first
