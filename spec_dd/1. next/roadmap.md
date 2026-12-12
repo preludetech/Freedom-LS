@@ -13,6 +13,7 @@ Priority: 🐞 Bug · 🔴 Urgent · 🟠 High · 🟡 Medium · 🟢 Low · ⚪
 
 - 🐞 Bug · `user-manual-bugs-render-2026-12-09-upstream` (Educator interface)
 - 🐞 Bug · `user-manual-bugs-render-2026-12-09-manual-render-3-upstream` (Learner interface features)
+- 🐞 Bug · `user-manual-bugs-render-2026-12-09-manual-render-4-upstream` (Educator interface)
 - 🐞 Bug · `better-error-messages` (Forms and applications)
 - 🟢 Low · `organisation-configuration-through-educator-interface` (Educator interface)
 - ⚪ Priority not set · `panel-framework-shell-adoption` (Panel framework)
@@ -27,7 +28,6 @@ Priority: 🐞 Bug · 🔴 Urgent · 🟠 High · 🟡 Medium · 🟢 Low · ⚪
 - 🐞 Bug · `audit-log-describe-test-flake` (Tooling and operations)
 - 🐞 Bug · `qa-declaration-scenario-first-run-error` (Tooling and operations)
 - 🐞 Bug · `faster-test-runs-12-reliable-full-run-record` (Faster test runs)
-- 🐞 Bug · `user-manual-bugs-render-2026-12-09-manual-render-4-upstream` (Educator interface)
 - 🟠 High · `learner-public-profile-2-profile-and-page` (Learner public profiles)
 - 🟠 High · `multi-step-course-applications-2-reviewers-and-inbox` (Multi-step course applications)
 - 🟠 High · `multi-step-course-applications-4-reopen-form` (Multi-step course applications)
@@ -98,6 +98,7 @@ Org admins manage learners, cohorts, registrations and staff. Parent: `educator-
 
 - `organisation-configuration-through-educator-interface` — **in progress** — Organisation admins configure messaging, logos and other organisation settings in the educator interface instead of the admin panel.
 - `user-manual-bugs-render-2026-12-09-upstream` — **in progress** — The Staff table fits its card at 1280px, and long cohort role lists wrap.
+- `user-manual-bugs-render-2026-12-09-manual-render-4-upstream` — **in progress** — Fix six manual-render bugs: cohort admin extra attempts, inactivity warning layout, pass mark text, admin group names, spelling, deadline labels.
 
 ### Ready to start
 
@@ -109,7 +110,6 @@ Org admins manage learners, cohorts, registrations and staff. Parent: `educator-
 - `staff-person-profile-by-email` — **ready** — Staff look up one person by email and see account, attribution, applications, interests, recommendations and registrations with progress.
 - `educator-interface-data-table-columns-and-filters` — **ready** — Data tables get a show and hide Columns control saved per user, and faster filter controls.
 - `user-manual-bugs-open-a-cohort-report-2026-12-09-upstream` — **ready** — The organisation switcher shows each organisation's logo, falling back to initials only when it has none.
-- `user-manual-bugs-render-2026-12-09-manual-render-4-upstream` — **ready** — Fix six manual-render bugs: cohort admin extra attempts, inactivity warning layout, pass mark text, admin group names, spelling, deadline labels.
 
 ### Needs work on main first
 

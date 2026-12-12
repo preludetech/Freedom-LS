@@ -44,7 +44,7 @@
 <text x="700.0" y="302.0" fill="#111827">user-manual-bugs-open-a-</text>
 <text x="700.0" y="317.0" fill="#111827">cohort-report-2026-12-09-</text>
 <text x="700.0" y="332.0" fill="#111827">upstream</text>
-<rect x="24.0" y="363.0" width="250" height="50" rx="6" fill="#dcfce7" stroke="#16a34a" stroke-width="1.5"/>
+<rect x="24.0" y="363.0" width="250" height="50" rx="6" fill="#dbeafe" stroke="#2563eb" stroke-width="1.5"/>
 <path d="M32.0,363.0 H30.0 A6,6 0 0 0 24.0,369.0 V407.0 A6,6 0 0 0 30.0,413.0 H32.0 Z" fill="#450a0a"/>
 <text x="40.0" y="385.0" fill="#111827">user-manual-bugs-render-2026-</text>
 <text x="40.0" y="400.0" fill="#111827">12-09-manual-render-4-upstream</text>
