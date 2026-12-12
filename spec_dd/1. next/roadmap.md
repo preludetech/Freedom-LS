@@ -14,6 +14,7 @@ Priority: 🐞 Bug · 🔴 Urgent · 🟠 High · 🟡 Medium · 🟢 Low · ⚪
 - 🐞 Bug · `user-manual-bugs-render-2026-12-09-upstream` (Educator interface)
 - 🐞 Bug · `user-manual-bugs-render-2026-12-09-manual-render-3-upstream` (Learner interface features)
 - 🐞 Bug · `user-manual-bugs-render-2026-12-09-manual-render-4-upstream` (Educator interface)
+- 🟡 Medium · `deadlines-4-learner-self-pause` (Deadlines)
 - 🟢 Low · `organisation-configuration-through-educator-interface` (Educator interface)
 - ⚪ Priority not set · `panel-framework-shell-adoption` (Panel framework)
 - ⚪ Priority not set · `mutation-testing` (Tooling and operations)
@@ -33,7 +34,6 @@ Priority: 🐞 Bug · 🔴 Urgent · 🟠 High · 🟡 Medium · 🟢 Low · ⚪
 - 🟡 Medium · `panel-framework-close-and-toast-response` (Panel framework)
 - 🟡 Medium · `content-widget-sayit-reveal-4-audio-access-control` (Audio content widgets)
 - 🟡 Medium · `learner-interface-features-4-flashcards` (Learner interface features, via `content-widget-sayit-reveal`)
-- 🟡 Medium · `deadlines-4-learner-self-pause` (Deadlines)
 - 🟡 Medium · `deadlines-5-reminders` (Deadlines)
 - 🟡 Medium · `deadlines-6-educator-management` (Deadlines)
 - 🟡 Medium · `deadlines-7-educator-at-risk` (Deadlines)
@@ -346,9 +346,12 @@ Priority: 🟡 Medium
 
 Due dates and course time limits, with consequences, pause, reminders and at-risk views. Parent: `deadlines`.
 
+### In progress
+
+- `deadlines-4-learner-self-pause` — **in progress** — Learners pause and resume their own course within the policy's limits, giving a reason.
+
 ### Ready to start
 
-- `deadlines-4-learner-self-pause` — **ready** — Learners pause and resume their own course within the policy's limits, giving a reason.
 - `deadlines-5-reminders` — **ready** — A housekeeping sweep sends learners reminders, educators rolled-up overdue notices, and fires a `deadline.missed` webhook.
 - `deadlines-6-educator-management` — **ready** — Staff set and extend deadlines (also in bulk) and pause or resume courses in the educator interface, all audit-logged.
 - `deadlines-7-educator-at-risk` — **ready** — Overdue and due-soon learners appear in Needs attention and on the dashboard, and the cohort report gets an at-risk rule.
