@@ -33,7 +33,7 @@ Checklist for taking this spec from idea to merged PR. Commands tick their own i
 - [x] (cmd) Run `/sdd:document`: update `claude_plugins/fls-dev/skills/admin-interface/SKILL.md` and its `resources/admin_interface.md` so the admin no longer edits organisation logos, bio or below-Site messaging settings (spec "Documentation and downstream")
 - [x] (cmd) Run `/sdd:document`: add "organisation settings", "inherited value", "messaging settings" and `change_organisation_settings` to `claude_plugins/fls-dev/skills/domain-glossary/SKILL.md`, from the spec's Terminology table (spec "Documentation and downstream")
 - [x] (cmd) Run `/sdd:document`: add `fileDropZone` to the existing-components inventory (and leave out `inheritableSetting`, which was removed) in `claude_plugins/fls-dev/skills/alpine-js/SKILL.md`, with the templates that use them (spec "Documentation and downstream", the fls-dev skills)
-- [ ] (cmd) Run `/sdd:make_pr_quickly` to open the pull request
+- [x] (cmd) Run `/sdd:make_pr_quickly` to open the pull request
 - [x] (cmd) Refresh the manual flow configure-messaging (affected by freedom_ls/messaging_policy/admin.py)
 - [ ] (user) Decide whether the learner Courses tab flows (follow-a-learners-progress, restart-a-learners-course, open-a-quiz-attempt, review-a-quiz-attempt, minimum-learning-time, quiz-disturbance) need /user-docs:document_flow (shares freedom_ls/educator_interface/templates/educator_interface/panels/learner_courses.html)
 - [ ] (user) Decide whether message-a-learner and read-a-learners-conversations need /user-docs:document_flow (shares freedom_ls/messaging_policy/policy.py)
