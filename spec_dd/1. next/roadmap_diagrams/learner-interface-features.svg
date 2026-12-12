@@ -14,7 +14,7 @@
 <path d="M692.0,58.0 H690.0 A6,6 0 0 0 684.0,64.0 V102.0 A6,6 0 0 0 690.0,108.0 H692.0 Z" fill="#9ca3af"/>
 <text x="700.0" y="80.0" fill="#111827">learner-interface-features-5-</text>
 <text x="700.0" y="95.0" fill="#111827">protected-video</text>
-<rect x="24.0" y="126.0" width="250" height="50" rx="6" fill="#dcfce7" stroke="#16a34a" stroke-width="1.5"/>
+<rect x="24.0" y="126.0" width="250" height="50" rx="6" fill="#dbeafe" stroke="#2563eb" stroke-width="1.5"/>
 <path d="M32.0,126.0 H30.0 A6,6 0 0 0 24.0,132.0 V170.0 A6,6 0 0 0 30.0,176.0 H32.0 Z" fill="#450a0a"/>
 <text x="40.0" y="148.0" fill="#111827">user-manual-bugs-render-2026-</text>
 <text x="40.0" y="163.0" fill="#111827">12-09-manual-render-3-upstream</text>

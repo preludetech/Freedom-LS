@@ -12,6 +12,7 @@ Priority: 🐞 Bug · 🔴 Urgent · 🟠 High · 🟡 Medium · 🟢 Low · ⚪
 ### In progress
 
 - 🐞 Bug · `user-manual-bugs-render-2026-12-09-upstream` (Educator interface)
+- 🐞 Bug · `user-manual-bugs-render-2026-12-09-manual-render-3-upstream` (Learner interface features)
 - 🐞 Bug · `better-error-messages` (Forms and applications)
 - 🟢 Low · `organisation-configuration-through-educator-interface` (Educator interface)
 - ⚪ Priority not set · `panel-framework-shell-adoption` (Panel framework)
@@ -26,7 +27,6 @@ Priority: 🐞 Bug · 🔴 Urgent · 🟠 High · 🟡 Medium · 🟢 Low · ⚪
 - 🐞 Bug · `audit-log-describe-test-flake` (Tooling and operations)
 - 🐞 Bug · `qa-declaration-scenario-first-run-error` (Tooling and operations)
 - 🐞 Bug · `faster-test-runs-12-reliable-full-run-record` (Faster test runs)
-- 🐞 Bug · `user-manual-bugs-render-2026-12-09-manual-render-3-upstream` (Learner interface features)
 - 🐞 Bug · `user-manual-bugs-render-2026-12-09-manual-render-4-upstream` (Educator interface)
 - 🟠 High · `learner-public-profile-2-profile-and-page` (Learner public profiles)
 - 🟠 High · `multi-step-course-applications-2-reviewers-and-inbox` (Multi-step course applications)
@@ -215,12 +215,15 @@ Priority: 🐞 Bug
 
 Test out of sections, revise with spaced repetition and flashcards, and watch access-controlled video. Parent: `learner-interface-features`.
 
+### In progress
+
+- `user-manual-bugs-render-2026-12-09-manual-render-3-upstream` — **in progress** — The Course outline updates after Next, and dashboard section descriptions render their Markdown, for learners.
+
 ### Ready to start
 
 - `learner-interface-features-2-test-out` — **ready** — Learners take a pretest and skip sections they already know; the skip is recorded as its own kind of completion.
 - `learner-interface-features-4-flashcards` — **ready** — Authors add flashcards to sections; learners rate their confidence and the revision schedule brings them back.
 - `learner-interface-features-5-protected-video` — **ready** — Course content embeds video that only learners with access to the course can play; shared links stop working.
-- `user-manual-bugs-render-2026-12-09-manual-render-3-upstream` — **ready** — The Course outline updates after Next, and dashboard section descriptions render their Markdown, for learners.
 - `learner-interface-features-6-revision-dashboard` — **ready** — Learners open a revision dashboard: per-course cards with due counts, weak and strong sections, and section sessions.
 - `learner-quiz-ux` — **ready** — Learners see standard callouts, key-value facts on quiz start pages and clearer messages across quiz and learner pages.
 - `educator-revision-analytics` — **ready** — Educators see the revision questions learners miss most, per-option answer counts and each learner's weak sections.
