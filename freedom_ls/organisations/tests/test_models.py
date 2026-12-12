@@ -10,7 +10,7 @@ from PIL import Image
 
 from django.core.files.base import ContentFile
 from django.core.files.uploadedfile import SimpleUploadedFile
-from django.db import IntegrityError
+from django.db import IntegrityError, transaction
 from django.forms import modelform_factory
 
 from freedom_ls.accounts.factories import UserFactory
@@ -113,7 +113,8 @@ class TestLogoUploadPath:
         assert len(paths) == 3
 
 
-@pytest.mark.django_db
+# transaction=True: the superseded object is deleted on commit.
+@pytest.mark.django_db(transaction=True)
 class TestLogoReplacement:
     """A re-uploaded logo replaces the object at the stable key.
 
@@ -324,6 +325,25 @@ class TestLogoReplacement:
         assert sorted(path.name for path in directory.iterdir()) == [
             f"{organisation.pk}.png"
         ]
+
+    def test_a_rolled_back_replacement_keeps_the_old_object(
+        self, mock_site_context: object
+    ) -> None:
+        organisation = OrganisationFactory()
+        organisation.logo.save("first.png", ContentFile(b"first-logo"), save=True)
+        old_path = Path(organisation.logo.path)
+
+        def replace_then_fail() -> None:
+            with transaction.atomic():
+                organisation.logo.save("second.jpg", ContentFile(b"second"), save=True)
+                raise RuntimeError
+
+        with pytest.raises(RuntimeError):
+            replace_then_fail()
+
+        stored = Organisation.objects.get(pk=organisation.pk)
+        assert stored.logo.name == f"organisations/{organisation.pk}.png"
+        assert old_path.read_bytes() == b"first-logo"
 
 
 @pytest.mark.django_db

@@ -3,10 +3,11 @@
 from __future__ import annotations
 
 import unicodedata
+from functools import partial
 from pathlib import Path
 
 from django.core.files.storage import Storage
-from django.db import models
+from django.db import models, transaction
 from django.utils.translation import gettext_lazy as _
 
 from freedom_ls.base.initials import two_or_one
@@ -75,10 +76,7 @@ class Organisation(SiteAwareModel, TimestampedModel):
         storage=get_organisation_logo_storage,
         blank=True,
         validators=[validate_organisation_logo_extension, validate_organisation_logo],
-        help_text=_(
-            "The full-colour mark, for white and near-white surfaces. Used on "
-            "the report cover and anywhere the organisation appears on screen."
-        ),
+        help_text=_("For white and near-white surfaces."),
     )
     logo_on_dark = models.ImageField(
         _("logo (for dark backgrounds)"),
@@ -86,11 +84,7 @@ class Organisation(SiteAwareModel, TimestampedModel):
         storage=get_organisation_logo_storage,
         blank=True,
         validators=[validate_organisation_logo_extension, validate_organisation_logo],
-        help_text=_(
-            "The reversed mark, for surfaces painted in a strong colour. "
-            "Optional — a surface with no dark variant to reach for falls back "
-            "to the organisation's name."
-        ),
+        help_text=_("For surfaces painted in a strong colour."),
     )
     profile_logo = models.ImageField(
         _("profile logo"),
@@ -98,12 +92,7 @@ class Organisation(SiteAwareModel, TimestampedModel):
         storage=get_organisation_logo_storage,
         blank=True,
         validators=[validate_organisation_logo_extension, validate_organisation_logo],
-        help_text=_(
-            "Shown in a circle beside the organisation's name on course cards and "
-            "the course page. A square image of at least 128 by 128 pixels works "
-            "best; other shapes are scaled down to fit inside it. Without one, the "
-            "light-background logo is shown instead."
-        ),
+        help_text=_("Shown in a circle on course cards. Square works best."),
     )
     bio = models.CharField(
         _("bio"),
@@ -119,6 +108,12 @@ class Organisation(SiteAwareModel, TimestampedModel):
     is_default = models.BooleanField(default=False)
 
     class Meta:
+        permissions = [
+            (
+                "change_organisation_settings",
+                "Can change the organisation's settings",
+            )
+        ]
         constraints = [
             models.UniqueConstraint(
                 fields=["site", "slug"], name="unique_organisation_slug_per_site"
@@ -151,13 +146,16 @@ class Organisation(SiteAwareModel, TimestampedModel):
         the object its Content-Type.
 
         Every logo field goes to that same public bucket, so each needs the sweep.
+        The delete waits for the commit, so a save that rolls back keeps the
+        object its row still names.
         """
         superseded = self._stored_logo_names()
         super().save(*args, **kwargs)
         for field_name, previous in superseded.items():
             current = getattr(self, field_name)
             if previous and previous != current.name:
-                current.storage.delete(previous)
+                # After commit: a rolled-back save still names the old object.
+                transaction.on_commit(partial(current.storage.delete, previous))
 
     def _stored_logo_names(self) -> dict[str, str]:
         """The logo names the database currently holds, empty for an unsaved row.

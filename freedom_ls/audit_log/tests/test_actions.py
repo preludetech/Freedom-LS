@@ -337,3 +337,94 @@ def test_extra_attempts_revoked_describes_the_count_and_the_quiz(
     assert get_audit_action("extra_attempts.revoked").describe(entry) == (
         "2 extra attempts at Quiz X"
     )
+
+
+def test_organisation_changed_is_registered_under_organisation_settings() -> None:
+    action = get_audit_action("organisation.changed")
+
+    assert (action.label, action.group) == (
+        "Organisation settings changed",
+        "Organisation settings",
+    )
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize(
+    ("fields", "expected"),
+    [
+        (
+            [{"field": "bio", "label": "Bio", "old": "Old", "new": "New"}],
+            "Bio changed from Old to New",
+        ),
+        (
+            [{"field": "bio", "label": "Bio", "old": "", "new": "New"}],
+            "Bio changed from (empty) to New",
+        ),
+        (
+            [{"field": "logo", "label": "Logo for light backgrounds", "change": "set"}],
+            "Logo for light backgrounds set",
+        ),
+        (
+            [
+                {
+                    "field": "logo_on_dark",
+                    "label": "Logo for dark backgrounds",
+                    "change": "cleared",
+                }
+            ],
+            "Logo for dark backgrounds cleared",
+        ),
+    ],
+)
+def test_organisation_changed_describes_each_changed_field(
+    mock_site_context: object, fields: list[dict[str, str]], expected: str
+) -> None:
+    entry = AuditLogEntryFactory.build(
+        action="organisation.changed", details={"fields": fields}
+    )
+
+    assert get_audit_action("organisation.changed").describe(entry) == expected
+
+
+def test_messaging_config_changed_is_registered_under_messaging_settings() -> None:
+    action = get_audit_action("messaging_config.changed")
+
+    assert (action.label, action.group) == (
+        "Messaging settings changed",
+        "Messaging settings",
+    )
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize(
+    ("flags", "expected"),
+    [
+        (
+            [
+                {
+                    "flag": "learner_to_educator",
+                    "label": "Learners can message their educators",
+                    "old": "inherit",
+                    "new": "open",
+                }
+            ],
+            "Learners can message their educators: from Use default to Open",
+        ),
+        (
+            [
+                {"flag": "a", "label": "First", "old": "open", "new": "closed"},
+                {"flag": "b", "label": "Second", "old": "closed", "new": "inherit"},
+            ],
+            "First: from Open to Closed; Second: from Closed to Use default",
+        ),
+    ],
+)
+def test_messaging_config_changed_describes_each_changed_flag(
+    mock_site_context: object, flags: list[dict[str, str]], expected: str
+) -> None:
+    entry = AuditLogEntryFactory.build(
+        action="messaging_config.changed",
+        details={"owner": "organisation", "flags": flags},
+    )
+
+    assert get_audit_action("messaging_config.changed").describe(entry) == expected

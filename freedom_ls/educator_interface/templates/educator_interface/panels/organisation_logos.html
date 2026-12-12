@@ -1,0 +1,35 @@
+{% extends "panel_framework/panels/panel.html" %}
+{% comment %}
+The organisation's logos, one section each: the label and one line on where
+it shows, the stored image or "No logo uploaded", the Change (or Upload) and
+Remove buttons under it, and previews of the logo in place beside it (under
+it on a phone). Context: logos (field_name, label, use, stored, change_url,
+remove_url), preview (an OrganisationPreview of this organisation).
+{% endcomment %}
+
+{% block panel_body %}
+    <div class="flex flex-col divide-y divide-border">
+        {% for logo in logos %}
+            <section class="flex flex-col gap-4 py-6 first:pt-0 last:pb-0 md:flex-row md:items-start md:gap-8"
+                     data-logo-field="{{ logo.field_name }}"
+                     aria-labelledby="logo-{{ logo.field_name }}-heading">
+                <div class="flex min-w-0 flex-col gap-3 md:w-60 md:shrink-0">
+                    <div>
+                        <h3 id="logo-{{ logo.field_name }}-heading" class="text-sm font-semibold uppercase tracking-wide text-muted">{{ logo.label }}</h3>
+                        <p class="text-sm text-muted">{{ logo.use }}</p>
+                    </div>
+                    {% include "educator_interface/partials/organisation_logo_stored.html" with field_name=logo.field_name label=logo.label stored=logo.stored only %}
+                    {% if logo.change_url or logo.remove_url %}
+                        <c-data-table-actions>
+                            {% if logo.change_url %}<c-panel-button-table-cell url="{{ logo.change_url }}" label="{% if logo.stored %}Change{% else %}Upload{% endif %}" aria_label="{% if logo.stored %}Change{% else %}Upload{% endif %} {{ logo.label }}" />{% endif %}
+                            {% if logo.remove_url %}<c-panel-button-table-cell url="{{ logo.remove_url }}" label="Remove" aria_label="Remove {{ logo.label }}" />{% endif %}
+                        </c-data-table-actions>
+                    {% endif %}
+                </div>
+                <div class="min-w-0 flex-1" data-logo-previews>
+                    {% include "educator_interface/partials/organisation_logo_preview.html" with field_name=logo.field_name organisation=preview only %}
+                </div>
+            </section>
+        {% endfor %}
+    </div>
+{% endblock panel_body %}

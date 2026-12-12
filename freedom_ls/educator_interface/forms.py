@@ -22,7 +22,13 @@ from freedom_ls.learner_management.queries import (
     registerable_courses_for,
     registerable_courses_for_learner,
 )
+from freedom_ls.organisations.forms import INVALID_IMAGE_MESSAGE
 from freedom_ls.organisations.models import Organisation
+from freedom_ls.organisations.validators import (
+    MAX_BYTES,
+    MIN_HEIGHT,
+    MIN_WIDTH,
+)
 from freedom_ls.site_aware_models.forms import ConstraintValidationFormMixin
 
 
@@ -33,6 +39,123 @@ def choice_error(label: str) -> dict[str, str]:
     choice field cannot even cast to a key."""
     message = f"Choose a {label.lower()} from the list."
     return {"invalid_choice": message, "invalid_pk_value": message}
+
+
+class LineBreakNormalisingTextarea(forms.Textarea):
+    """A textarea whose submitted value uses ``\\n`` for every line break.
+
+    Browsers submit each break as ``\\r\\n``, which would count as two characters
+    against a field's ``max_length`` while the browser counts one.
+    """
+
+    def value_from_datadict(
+        self,
+        data: Mapping[str, object],
+        files: MultiValueDict[str, UploadedFile],
+        name: str,
+    ) -> str | None:
+        value = super().value_from_datadict(data, files, name)
+        if not isinstance(value, str):
+            return None
+        return value.replace("\r\n", "\n").replace("\r", "\n")
+
+
+class OrganisationAboutForm(forms.ModelForm):
+    """The organisation's bio. The name is never a field here: it is the
+    organisation's identity and is changed only in the admin."""
+
+    use_required_attribute = False
+
+    class Meta:
+        model = Organisation
+        fields = ["bio"]
+        widgets = {
+            "bio": LineBreakNormalisingTextarea(attrs={"rows": 4, "maxlength": 500})
+        }
+
+
+LOGO_LABELS = {
+    "logo": "Logo for light backgrounds",
+    "logo_on_dark": "Logo for dark backgrounds",
+    "profile_logo": "Profile logo",
+}
+
+#: Where each logo shows, one short line under its label.
+LOGO_USES = {
+    "logo": "Course pages and the report cover.",
+    "logo_on_dark": "Dark surfaces, such as the report cover band.",
+    "profile_logo": "Course cards, in a circle.",
+}
+
+
+def logo_requirements(field_name: str) -> list[tuple[str, str]]:
+    """What a logo file must be, as label and value pairs for the Change
+    dialog, read from the validators so the two cannot disagree."""
+    requirements = [
+        ("Formats", "PNG, JPEG, WebP"),
+        ("Max size", f"{MAX_BYTES // (1024 * 1024)} MiB"),
+        ("Min size", f"{MIN_WIDTH} \N{MULTIPLICATION SIGN} {MIN_HEIGHT} px"),
+    ]
+    if field_name == "profile_logo":
+        requirements.append(
+            ("Shape", "Square, 128 \N{MULTIPLICATION SIGN} 128 px or more")
+        )
+    return requirements
+
+
+class OrganisationLogoForm(forms.ModelForm):
+    """One of the organisation's logos, chosen in its Change dialog. The
+    input is the drop zone's native file input, and a file is required:
+    removing a logo is its own action."""
+
+    use_required_attribute = False
+    field_name: str
+
+    class Meta:
+        model = Organisation
+        fields: list[str] = []
+
+    def __init__(
+        self,
+        data: Mapping[str, str] | None = None,
+        files: MultiValueDict[str, UploadedFile] | None = None,
+        *,
+        instance: Organisation | None = None,
+    ) -> None:
+        super().__init__(data, files, instance=instance)
+        field = self.fields[self.field_name]
+        field.required = True
+        field.label = LOGO_LABELS[self.field_name]
+        field.help_text = ""
+        field.widget = forms.FileInput(
+            attrs={"accept": "image/png,image/jpeg,image/webp"}
+        )
+        field.error_messages["required"] = "Choose an image."
+        # ImageField rejects a non-image before the model validators run, so
+        # this is the only place the allowed formats can be named for that
+        # case.
+        field.error_messages["invalid_image"] = INVALID_IMAGE_MESSAGE
+
+    def clean(self) -> dict[str, object] | None:
+        cleaned_data = super().clean()
+        # FileField.clean falls back to the stored file when nothing is
+        # uploaded, so `required` alone lets an empty Save over a stored logo
+        # through.
+        if self.field_name not in self.files and self.field_name not in self.errors:
+            self.add_error(
+                self.field_name, self.fields[self.field_name].error_messages["required"]
+            )
+        return cleaned_data
+
+
+def organisation_logo_form(field_name: str) -> type[OrganisationLogoForm]:
+    """The Change form for one logo field."""
+    meta = type("Meta", (OrganisationLogoForm.Meta,), {"fields": [field_name]})
+    return type(
+        f"OrganisationLogoForm_{field_name}",
+        (OrganisationLogoForm,),
+        {"Meta": meta, "field_name": field_name, "__module__": __name__},
+    )
 
 
 class CourseChoiceField(forms.ModelChoiceField):

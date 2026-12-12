@@ -44,7 +44,8 @@ with one run shows neither its run number nor how it started.
             {% endpartialdef %}
             {% partialdef restart-trigger %}
                 <c-data-table-actions>
-                    <c-panel-button-table-cell url="{{ row_action_urls.restart_course }}?course={{ detail.course_id }}" label="Restart course" aria_label="Restart {{ detail.course_title }}" />
+                    {% if row_action_urls.restart_course %}<c-panel-button-table-cell url="{{ row_action_urls.restart_course }}?course={{ detail.course_id }}" label="Restart course" aria_label="Restart {{ detail.course_title }}" />{% endif %}
+                    {% if individual_registration_pk %}{% include "educator_interface/partials/contributed_row_actions.html" with registration_pk=individual_registration_pk course_title=detail.course_title %}{% endif %}
                 </c-data-table-actions>
             {% endpartialdef %}
             <c-panel-table caption="Courses for {{ learner_name }}" cards="true" cards_when_narrow="true">
@@ -59,7 +60,7 @@ with one run shows neither its run number nor how it started.
                         <th scope="col"><span class="sr-only">Actions</span></th>
                     </tr>
                 </c-slot>
-                {% for detail, sharers in details %}
+                {% for detail, sharers, individual_registration_pk in details %}
                     <tr>
                         <td>{% partial course-cell %}</td>
                         <td>{% partial status-cell %}</td>
@@ -67,14 +68,14 @@ with one run shows neither its run number nor how it started.
                         <td class="whitespace-nowrap tabular-nums">{{ detail.completed_item_count }} of {{ detail.total_item_count }}</td>
                         {% if show_learning_time %}<td class="whitespace-nowrap tabular-nums">{% include "educator_interface/partials/learning_time_against_minimum.html" %}</td>{% endif %}
                         <td>{% partial last-completed %}</td>
-                        <td>{% if detail.run.is_current and row_action_urls.restart_course %}{% partial restart-trigger %}{% endif %}</td>
+                        <td>{% if detail.run.is_current and row_action_urls.restart_course or individual_registration_pk %}{% partial restart-trigger %}{% endif %}</td>
                     </tr>
                 {% endfor %}
                 <c-slot name="card_rows">
-                    {% for detail, sharers in details %}
+                    {% for detail, sharers, individual_registration_pk in details %}
                         <c-panel-table-card>
                             <c-slot name="content">{% partial course-cell %}</c-slot>
-                            {% if detail.run.is_current and row_action_urls.restart_course %}<c-slot name="footer"><c-data-table-actions>{% partial restart-trigger %}</c-data-table-actions></c-slot>{% endif %}
+                            {% if detail.run.is_current and row_action_urls.restart_course or individual_registration_pk %}<c-slot name="footer"><c-data-table-actions>{% partial restart-trigger %}</c-data-table-actions></c-slot>{% endif %}
                             <c-panel-definition-row label="Status">{% partial status-cell %}</c-panel-definition-row>
                             <c-panel-definition-row label="Progress"><c-panel-progress-bar percentage="{{ detail.completion_percentage }}" label="{{ detail.course_title }} progress" /></c-panel-definition-row>
                             <c-panel-definition-row label="Items">{{ detail.completed_item_count }} of {{ detail.total_item_count }}</c-panel-definition-row>

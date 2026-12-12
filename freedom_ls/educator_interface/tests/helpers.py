@@ -6,7 +6,7 @@ import copy
 import csv
 import io
 import uuid
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from typing import TYPE_CHECKING, Protocol, cast
 from urllib.parse import quote
 
@@ -65,6 +65,7 @@ from freedom_ls.reports.tests.helpers import form_progress, quiz_form
 from freedom_ls.role_based_permissions.roles import BASE_ROLES
 from freedom_ls.role_based_permissions.types import SCOPE_OBJECT, Role
 from freedom_ls.role_based_permissions.utils import assign_object_role
+from freedom_ls.tests.images import png_bytes as _sample_png_bytes
 from freedom_ls.tests.site_context import streamed_without_ambient_request
 
 if TYPE_CHECKING:
@@ -642,7 +643,7 @@ def _get_fragment(client: Client, url: str) -> str:
 
 
 def _post(
-    client: Client, url: str, data: dict[str, str] | None = None
+    client: Client, url: str, data: Mapping[str, str | list[str]] | None = None
 ) -> _MonkeyPatchedWSGIResponse:
     return client.post(url, data or {}, HTTP_HX_REQUEST="true")
 
@@ -1106,3 +1107,8 @@ def _move_url_from_cohort(
 
 class _RolledBackError(Exception):
     pass
+
+
+def png_bytes(width: int = 64, height: int = 32) -> bytes:
+    """A valid PNG of the given size, for a logo upload."""
+    return _sample_png_bytes(width, height)

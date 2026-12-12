@@ -6,7 +6,7 @@ from collections.abc import Callable, Mapping
 from typing import cast
 from uuid import UUID
 
-from panel_framework.actions import ReasonMixin, refusal_response
+from panel_framework.actions import PanelAction, ReasonMixin, refusal_response
 from panel_framework.context import PanelContext
 
 from django import forms
@@ -15,17 +15,19 @@ from django.http import Http404, HttpRequest, HttpResponse
 
 from freedom_ls.content_engine.models import Course
 from freedom_ls.educator_interface.forms import EducatorReasonForm
-from freedom_ls.learner_management.models import Cohort
+from freedom_ls.learner_management.models import Cohort, Learner
 from freedom_ls.organisations.models import Organisation
 
 __all__ = [
     "EducatorReasonMixin",
+    "RequiresActiveRecordMixin",
     "_action_params",
     "_empty_message",
     "_picker_title",
     "_register_title",
     "_uuid_from",
     "inactive_cohort_response",
+    "inactive_learner_response",
 ]
 
 
@@ -97,3 +99,52 @@ def inactive_cohort_response(
             f"tab to {blocked_phrase}."
         ),
     )
+
+
+def inactive_learner_response(
+    ctx: PanelContext, learner: Learner, blocked_phrase: str
+) -> HttpResponse:
+    """The 422 fragment for a change aimed at an inactive learner.
+    `blocked_phrase` completes "Reactivate the learner ... to" with what the
+    refused action would have done."""
+    return refusal_response(
+        ctx,
+        title=f"{learner.user.display_name} is inactive",
+        message=(
+            "The change was not made. Reactivate the learner from their Settings "
+            f"tab to {blocked_phrase}."
+        ),
+    )
+
+
+class RequiresActiveRecordMixin(PanelAction):
+    """Offers an action only while its record is active, and refuses a submit
+    for an inactive one. Declared on PanelAction so the overrides type-check;
+    list it before the action it guards in the bases. A subclass says how it
+    reads `is_active` and which refusal it answers with, and sets
+    `blocked_phrase`, the refused action in the words of "Reactivate the
+    record to ..."; it has no default, so a subclass that forgets fails when
+    it first refuses."""
+
+    blocked_phrase: str
+
+    def record_is_active(self, ctx: PanelContext) -> bool:
+        raise NotImplementedError
+
+    def refuse_inactive(self, ctx: PanelContext) -> HttpResponse:
+        raise NotImplementedError
+
+    def is_offered(self, ctx: PanelContext) -> bool:
+        return self.record_is_active(ctx)
+
+    def handle_submit(self, ctx: PanelContext) -> HttpResponse:
+        if not self.record_is_active(ctx):
+            return self.refuse_inactive(ctx)
+        return self.handle_active_submit(ctx)
+
+    def handle_active_submit(self, ctx: PanelContext) -> HttpResponse:
+        """The submit once the record is known to be active: the next
+        handle_submit in the MRO. An action with no base submit of its own
+        overrides this, never handle_submit, so the guard above stays the
+        one place the refusal lives."""
+        return super().handle_submit(ctx)

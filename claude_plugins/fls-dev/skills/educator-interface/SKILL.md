@@ -32,6 +32,19 @@ instance pages that puts each action here:
 | A cohort's Settings tab | Three panels: Name (the name field, Save in the card footer), Staff (Add staff member in the header; Change role and Remove from cohort on each person's row), Status (Deactivate / Reactivate, Delete) |
 | A cohort's Learners tab | Add learners and Import learners (header), Remove, Move |
 | A learner's Settings tab | Two panels: Name (opens with a read-only Email row above the first and last name fields, Save in the card footer), Account (Resend setup email, Deactivate / Reactivate): the actions with no home of their own |
+| The Organisation settings page | Two tabs. Profile: Logos (Change and Remove on each logo, in dialogs) and About (Edit about). Settings: Messaging settings (the three flags as Default / Current setting rows, then the "Educators learners can message" roles row; Save messaging settings in the card footer) |
+| A cohort's Settings tab and a learner's Settings tab | A Messaging settings panel (the three flags as Default / Current setting rows; Save messaging settings in the card footer, left off an inactive cohort or learner), contributed by `messaging_policy` |
+| A cohort's Courses panel and a learner's Courses tab | Messaging settings on each registration's row: that registration's own override of the three flags |
+
+## Settings pages
+
+- A settings page that holds different kinds of thing gives each kind its own tab: what a record
+  shows about itself (name, logos, bio) on one tab, how it behaves (messaging and other
+  configuration) on another.
+- A setting that inherits from a level above is one row of three lines: its label, `Default:
+  <value> (<source>)`, and `Current setting:` with a control whose choices are "Use default" and
+  the values themselves. The control always shows the stored state. There is no Override or Use
+  default button, and no paragraph explaining the setting.
 
 ## Learner Courses tab
 
@@ -240,3 +253,6 @@ What QA checks in a screenshot of an educator page, on top of the panel framewor
   order with a "Part" row before the topics of each part that has a minimum, and an items
   footer; a course with no minimum has none of these.
 - A learner's Settings > Name opens with an Email row above the name fields.
+- An inheritable setting reads as its label, a "Default: <value> (<source>)" line and a
+  "Current setting" control, with no Override button and no explanatory paragraph.
+- A settings page mixing identity and behaviour shows them on separate tabs.

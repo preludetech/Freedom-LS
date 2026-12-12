@@ -16,6 +16,8 @@ from freedom_ls.learner_management.models import (
 )
 from freedom_ls.learner_management.queries import VIEW_LEARNER
 from freedom_ls.organisations.models import Organisation
+from freedom_ls.role_based_permissions.loader import get_role_config
+from freedom_ls.role_based_permissions.types import SCOPE_OBJECT
 from freedom_ls.site_aware_models.models import SiteAwareModel, TimestampedModel
 
 
@@ -30,6 +32,17 @@ FLAG_NAMES: tuple[str, ...] = (
     "learner_to_cohort_peer",
     "learner_to_course_peer",
 )
+
+
+FLAG_LABELS: dict[str, str] = {
+    "learner_to_educator": "Learners can message their educators",
+    "learner_to_cohort_peer": "Learners can message others in their cohort",
+    "learner_to_course_peer": "Learners can message others on their course",
+}
+
+
+#: The label of an organisation's offered educator roles, wherever they are shown.
+OFFERED_ROLES_LABEL = "Educators learners can message"
 
 
 def _flag_field() -> models.CharField:
@@ -73,6 +86,18 @@ def unknown_offered_roles(value: list[str] | None, site: Site) -> set[str]:
     return set(value) - roles_granting(VIEW_LEARNER, site)
 
 
+def organisation_controllable_roles(site: Site) -> frozenset[str]:
+    """The roles an organisation may choose to offer learners as educators:
+    the VIEW_LEARNER-granting roles given on an organisation or a cohort.
+    A site-wide role such as site admin is the site's to offer."""
+    role_config = get_role_config(site.name)
+    return frozenset(
+        key
+        for key in roles_granting(VIEW_LEARNER, site)
+        if role_config[key].assignment_scope == SCOPE_OBJECT
+    )
+
+
 class SiteMessagingConfig(SiteAwareModel, TimestampedModel, MessagingFlags):
     # None inherits MESSAGING_OFFERED_EDUCATOR_ROLES; [] offers nobody.
     offered_educator_roles = models.JSONField(null=True, blank=True)
@@ -112,12 +137,34 @@ class OrganisationMessagingConfig(SiteAwareModel, TimestampedModel, MessagingFla
     organisation = models.OneToOneField(
         Organisation, on_delete=models.CASCADE, related_name="messaging_config"
     )
+    # None uses the site's offered roles; a list replaces them for the
+    # organisation-controllable roles ([] offers none of those).
+    offered_educator_roles = models.JSONField(null=True, blank=True)
 
     class Meta(MessagingFlags.Meta):
         pass
 
     def __str__(self) -> str:
         return f"Messaging config for {self.organisation.name}"
+
+    def clean(self) -> None:
+        super().clean()
+        stored = self.offered_educator_roles
+        if stored is None or not self.site_id:
+            return
+        if not is_role_list(stored):
+            raise ValidationError(
+                {"offered_educator_roles": "Must be a list of role keys."}
+            )
+        unknown = set(stored) - organisation_controllable_roles(self.site)
+        if unknown:
+            raise ValidationError(
+                {
+                    "offered_educator_roles": (
+                        f"Roles an organisation cannot offer: {sorted(unknown)}."
+                    )
+                }
+            )
 
 
 class CohortMessagingConfig(SiteAwareModel, TimestampedModel, MessagingFlags):

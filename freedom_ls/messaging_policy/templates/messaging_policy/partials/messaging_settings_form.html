@@ -1,0 +1,30 @@
+{% comment %}
+The messaging flags of one owner, posted inline to the save action; returned by
+the action's GET, its 422 and its save. Context: form, action_url, form_id,
+rows (one dict per flag with its bound `field`, `default` and `default_lines`) and, for an organisation, roles_row (as offered_roles_row.html). The
+form holds no button: the panel renders Save in the card footer and names this
+form with form=, so the submit works with JavaScript off.
+{% endcomment %}
+<form id="{{ form_id }}"
+      method="post"
+      action="{{ action_url }}"
+      hx-post="{{ action_url }}"
+      hx-target="#{{ form_id }}"
+      hx-swap="outerHTML"
+      hx-disabled-elt="#{{ form_id }}-submit"
+      hx-indicator="#{{ form_id }}-submit"
+      class="flex flex-col gap-3 space-y-0">
+    {% csrf_token %}
+    {% if form.non_field_errors %}
+        <c-panel-callout tone="error" data-error-summary tabindex="-1">{{ form.non_field_errors }}</c-panel-callout>
+    {% endif %}
+    <div class="flex max-w-md flex-col gap-6" data-form-fields>
+        {% for row in rows %}
+            {% include "messaging_policy/partials/messaging_setting_row.html" with field=row.field default=row.default default_lines=row.default_lines only %}
+        {% endfor %}
+        {% if roles_row %}
+            {% include "messaging_policy/partials/offered_roles_row.html" with roles_row=roles_row only %}
+        {% endif %}
+    </div>
+    {% include "panel_framework/partials/request_error.html" only %}
+</form>

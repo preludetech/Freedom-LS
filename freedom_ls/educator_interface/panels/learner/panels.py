@@ -9,6 +9,10 @@ from panel_framework.panels import FormPanel, InstanceDetailsPanel, Panel
 
 from django.http import HttpRequest
 
+from freedom_ls.educator_interface.contributions import (
+    LEARNER_REGISTRATION_ROW_ACTIONS,
+    contributed_row_triggers,
+)
 from freedom_ls.educator_interface.events import (
     LEARNER_CHANGED,
     REGISTRATION_CHANGED,
@@ -29,7 +33,7 @@ from freedom_ls.educator_interface.panels.learner.quick_view import (
     visible_earlier_runs,
     visible_registrations_with_progress,
 )
-from freedom_ls.learner_management.models import Learner
+from freedom_ls.learner_management.models import Learner, LearnerCourseRegistration
 from freedom_ls.learner_management.queries import learner_status
 from freedom_ls.reports.gather import gather_learner_course_details
 
@@ -121,7 +125,11 @@ class LearnerCoursesPanel(Panel):
     def get_actions(self) -> list[PanelAction]:
         # Register for a course sits in the panel header, above the
         # registrations it adds to.
-        return [RegisterLearnerForCourseAction(), RestartCourseAction()]
+        return [
+            RegisterLearnerForCourseAction(),
+            RestartCourseAction(),
+            *(action_class() for action_class in LEARNER_REGISTRATION_ROW_ACTIONS),
+        ]
 
     def get_context_data(self) -> dict[str, object]:
         learner = cast(Learner, self.instance)
@@ -146,10 +154,37 @@ class LearnerCoursesPanel(Panel):
         context["show_learning_time"] = any(
             detail.learning_seconds is not None for detail in details
         )
+        triggers = contributed_row_triggers(
+            self.available_actions,
+            LEARNER_REGISTRATION_ROW_ACTIONS,
+            cast("dict[str, str]", context["row_action_urls"]),
+        )
+        context["contributed_row_triggers"] = triggers
+        # The pk of each course's current individual registration, which the
+        # contributed row actions name; a detail carries none of its own.
+        individual_pks = (
+            {
+                registration.course_id: registration.pk
+                for registration in registrations
+                if isinstance(registration, LearnerCourseRegistration)
+                and registration.is_active
+            }
+            if triggers
+            else {}
+        )
         # Each course's detail beside who shares the course, when another
-        # organisation owns it.
+        # organisation owns it, and its individual registration's pk when a
+        # contributed row action applies to the row.
         context["details"] = [
-            (detail, courses[detail.course_id].shared_by(request.organisation))
+            (
+                detail,
+                courses[detail.course_id].shared_by(request.organisation),
+                (
+                    individual_pks.get(detail.course_id)
+                    if detail.run.is_current and detail.cohort_name is None
+                    else None
+                ),
+            )
             for detail in details
         ]
         return context

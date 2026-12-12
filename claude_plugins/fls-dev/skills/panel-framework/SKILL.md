@@ -94,6 +94,12 @@ Rule: `Skill(panel-framework:actions-and-bulk-actions)`.
 - Entering an email for a person who may already exist (add staff to a cohort) searches as you type
   and offers the matches, so the person picks rather than remembers.
 - The storage alias on a form's file field is chosen per `Skill(fls-dev:file-storage)`.
+- A stored image (a logo, a picture) shows the current image, or "No image uploaded", with
+  previews of where it appears beside it. Its controls are two buttons: Change (Upload when
+  empty) opens a dialog holding the drop zone, the requirements as a key–value list (Formats, Max
+  size, Min size) and an example of the image in context; Remove opens a confirm and saves on
+  Confirm. The drop zone lives only in that dialog, and no Remove checkbox waits for a Save.
+  `RemoveProfilePictureAction` (`accounts/panels/personal_details/actions.py`) is the confirm.
 - A response that carries the out-of-band toast from `partials/messages.html` gets no framework
   error message: the toast is the message. A host that shows a failed response some other way sets
   `event.detail.requestConfig.panelErrorShown = true` in its `htmx:beforeSwap` handler.
@@ -210,6 +216,8 @@ page at every viewport. These items are FLS's:
   preview" callout; the dialog shows its scrollbar and a bottom fade while more content lies below.
 - The shell side panel has no header and no close control, and closes by a backdrop tap or Esc. A
   sheet on a phone has rounded top corners and a header with a close control.
+- A stored image shows its current image, its in-context previews, and Change and Remove buttons;
+  no drop zone or Remove checkbox sits on the page.
 - The learner table's course rows are spaced at least 8px, with their thin bars and percentages
   lined up.
 - Set-password and reauthenticate are the exception to a panel-built area: they show the entrance

@@ -1,0 +1,24 @@
+{% comment %}
+One flag: its label, what "Use default" gives ("Default: Open (site)", or one
+line per context when they disagree) and the current setting as a select of
+Use default, Open and Closed. Context: field (the bound ChoiceField), default
+(the default as text, empty when the contexts disagree), default_lines (one
+plain-text line per context, else empty). Text reaches the page through
+autoescaping only.
+{% endcomment %}
+<div class="flex flex-col gap-1" role="group" aria-labelledby="{{ field.auto_id }}_label" data-messaging-flag="{{ field.name }}">
+    <p id="{{ field.auto_id }}_label" class="font-semibold">{{ field.label }}</p>
+    {% include "messaging_policy/partials/default_line.html" with default=default default_lines=default_lines only %}
+    <div class="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1">
+        <label for="{{ field.auto_id }}" class="text-sm">Current setting<span class="sr-only"> for {{ field.label }}</span></label>
+        <select name="{{ field.html_name }}"
+                id="{{ field.auto_id }}"
+                class="w-auto"
+                {% if field.errors %}aria-invalid="true" aria-describedby="{{ field.auto_id }}_error"{% endif %}>
+            {% for value, label in field.field.choices %}
+                <option value="{{ value }}"{% if value == field.value %} selected{% endif %}>{{ label }}</option>
+            {% endfor %}
+        </select>
+    </div>
+    {% include "panel_framework/partials/field_error.html" with field=field extra_class="text-sm" only %}
+</div>

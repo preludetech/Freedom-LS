@@ -6,6 +6,7 @@ import pytest
 
 from django.contrib.sites.models import Site
 from django.http import QueryDict
+from django.utils.datastructures import MultiValueDict
 
 from freedom_ls.audit_log.models import REASON_LENGTH as AUDIT_REASON_LENGTH
 from freedom_ls.content_engine.factories import CourseFactory
@@ -21,8 +22,11 @@ from freedom_ls.educator_interface.forms import (
     ExtraAttemptsReasonForm,
     LearnerNameForm,
     LearnerPickerForm,
+    LineBreakNormalisingTextarea,
     SingleLearnerPickerForm,
     choice_error,
+    logo_requirements,
+    organisation_logo_form,
 )
 from freedom_ls.learner_management.factories import (
     CohortCourseRegistrationFactory,
@@ -33,6 +37,8 @@ from freedom_ls.learner_management.learner_actions import LearnerEntry
 from freedom_ls.learner_management.models import Cohort, Learner
 from freedom_ls.learner_management.queries import registerable_courses_for
 from freedom_ls.organisations.factories import OrganisationFactory
+from freedom_ls.organisations.forms import INVALID_IMAGE_MESSAGE
+from freedom_ls.organisations.models import LOGO_FIELD_NAMES
 
 
 @pytest.mark.django_db
@@ -407,3 +413,59 @@ def test_name_forms_render_no_native_required_attribute(form_class):
     html = str(form_class())
 
     assert "required" not in html
+
+
+def test_line_break_normalising_textarea_rewrites_windows_and_old_mac_breaks() -> None:
+    widget = LineBreakNormalisingTextarea()
+
+    value = widget.value_from_datadict({"bio": "a\r\nb\rc\nd"}, MultiValueDict(), "bio")
+
+    assert value == "a\nb\nc\nd"
+
+
+def test_line_break_normalising_textarea_returns_none_for_a_missing_value() -> None:
+    widget = LineBreakNormalisingTextarea()
+
+    assert widget.value_from_datadict({}, MultiValueDict(), "bio") is None
+
+
+@pytest.mark.parametrize("field_name", LOGO_FIELD_NAMES)
+def test_a_logo_form_holds_its_one_field_and_names_the_formats_for_a_non_image(
+    field_name: str,
+) -> None:
+    form = organisation_logo_form(field_name)()
+
+    assert list(form.fields) == [field_name]
+    assert form.fields[field_name].error_messages["invalid_image"] == (
+        INVALID_IMAGE_MESSAGE
+    )
+    assert form.fields[field_name].help_text == ""
+
+
+@pytest.mark.django_db
+def test_a_logo_form_with_no_file_asks_for_one(mock_site_context: Site) -> None:
+    organisation = OrganisationFactory()
+
+    form = organisation_logo_form("logo")(
+        QueryDict(), MultiValueDict(), instance=organisation
+    )
+
+    assert form.errors["logo"] == ["Choose an image."]
+
+
+def test_logo_labels_name_the_surface_each_logo_is_for() -> None:
+    assert organisation_logo_form("logo_on_dark")().fields["logo_on_dark"].label == (
+        "Logo for dark backgrounds"
+    )
+
+
+def test_logo_requirements_are_label_and_value_pairs_from_the_validators() -> None:
+    assert logo_requirements("logo") == [
+        ("Formats", "PNG, JPEG, WebP"),
+        ("Max size", "2 MiB"),
+        ("Min size", "64 \N{MULTIPLICATION SIGN} 32 px"),
+    ]
+    assert logo_requirements("profile_logo")[-1] == (
+        "Shape",
+        "Square, 128 \N{MULTIPLICATION SIGN} 128 px or more",
+    )

@@ -13,7 +13,10 @@ source_files:
   - freedom_ls/educator_interface/panels/common/question_detail.py
   - docs/product/security-and-data-handling.md
   - freedom_ls/learner_management/queries.py
-captured: 0e3d24e5b
+  - freedom_ls/messaging_policy/models.py
+  - freedom_ls/messaging_policy/educator_panels.py
+  - freedom_ls/educator_interface/panels/organisation_settings/config.py
+captured: 0fc2996ae
 ---
 
 # About educator roles
@@ -22,7 +25,8 @@ Understand what each staff role lets a person see and do, so you can choose who 
 
 ## Who this is for
 
-- **Educator**, to choose which roles to give staff. Who can give each role is on
+- **Educator**, to choose which roles to give staff, and to see who can change an organisation's
+  settings. Who can give each role is on
   [How to give a staff role](../educator/give-a-staff-role.md).
 - **Administrator**, to choose which staff roles learners can message, under **Offered educator
   roles**.
@@ -55,9 +59,9 @@ Staff with one of these roles are the educators of the learners the role covers.
 | --- | --- | --- |
 | **Cohort viewer** | One cohort | See the cohort's learners and their progress, and download the cohort report. Changes nothing. |
 | **Cohort admin** | One cohort | Everything a cohort viewer can. Also add and remove learners, manage course registrations, see the cohort's history, and give the two cohort roles to others. |
-| **Organisation admin** | One organisation | Manage the organisation's learners, cohorts and staff. |
+| **Organisation admin** | One organisation | Manage the organisation's learners, cohorts and staff. Change the organisation's settings: its logos, its bio and who its learners can message. |
 | **Mark moderator** | One organisation | See every learner and cohort in the organisation, and each question's correct answer. Award or remove the mark for one question in a learner's completed quiz attempt, giving a reason. Changes nothing else. |
-| **Site admin** | The whole site | Full access to every organisation. |
+| **Site admin** | The whole site | Full access to every organisation, including each organisation's settings. |
 
 ## Roles that do not work with learners
 
@@ -93,22 +97,36 @@ so an organisation admin who moderates marks is given **Mark moderator** too. Se
 [How to moderate a quiz mark](../educator/moderate-a-quiz-mark.md) and
 [How to review a quiz attempt](../educator/review-a-quiz-attempt.md).
 
+## Who can change organisation settings
+
+An organisation's settings are its logos, its bio and its messaging settings. They are on the
+**Organisation settings** page of the educator interface. Only **Organisation admin** and
+**Site admin** can open that page and change them.
+
+The same two roles set messaging for one cohort, one learner or one course registration. They do
+it on the cohort's or learner's **Settings** tab, or with the **Messaging settings** action on a
+registration's row. **Cohort admin** cannot change any messaging setting. The site's own
+messaging settings are in the Admin Panel. See
+[How to choose who learners can message](../admin/choose-who-learners-can-message.md).
+
 ## What each role means for messaging
 
 | Role | Can message the learners it covers | Can be offered to learners as someone to message | Can read a learner's conversations with other educators |
 | --- | --- | --- | --- |
-| **Cohort viewer** | Yes | Yes, when ticked | No |
-| **Cohort admin** | Yes | Yes, when ticked | No |
-| **Organisation admin** | Yes | Yes, when ticked | Yes |
-| **Mark moderator** | Yes | Yes, when ticked | No |
-| **Site admin** | Yes | Yes, when ticked | Yes |
+| **Cohort viewer** | Yes | Yes, when offered | No |
+| **Cohort admin** | Yes | Yes, when offered | No |
+| **Organisation admin** | Yes | Yes, when offered | Yes |
+| **Mark moderator** | Yes | Yes, when offered | No |
+| **Site admin** | Yes | Yes, when the site offers it | Yes |
 | The other roles | No | No | No |
 
 - **Can message.** Any educator can start a conversation with a learner they can see. No
   messaging setting stops this.
 - **Can be offered.** A learner starting a conversation is offered only educators whose role is
-  ticked under **Offered educator roles**. Give the ticked roles to the people who should answer
-  learners' questions.
+  ticked under the site's **Offered educator roles**. An organisation can choose its own roles
+  under **Educators learners can message** in its settings. Its choice replaces the site's for
+  roles given on an organisation or a cohort, for its own learners. **Site admin** always follows
+  the site's list. Give the offered roles to the people who should answer learners' questions.
 - **Can read.** Reading is for oversight. The reader cannot reply in the conversation, and each
   viewing is recorded in the learner's history.
 

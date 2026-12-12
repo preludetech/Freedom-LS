@@ -189,6 +189,8 @@ resolves attempts through `learner_progress/attempts.py`, never through `FormPro
 | **owning organisation** (coined) | `Course.organisations` | An `Organisation` that owns a course. A course may have several; none means it is not an organisation course. |
 | **course share** (coined) | `Course.shared_with` | An owning organisation naming another organisation in `shared_with:`. That organisation's educators then use the course as the owners' do; `available_to_organisation_expression` / `is_course_available_to_organisation` (`learner_management/queries.py`) read it. Not "grant", which is a role assignment. |
 | `SiteAwareModel` / `SiteAwareModelBase` / `SiteAwareManager` | `site_aware_models/models.py` | The base model and manager that apply the site filter. |
+| **organisation settings** (coined) | `educator_interface/panels/organisation_settings/` | The educator-interface section that edits the request's `Organisation`: its logos, its bio and its organisation-level messaging settings. `Organisation.name` is not editable there; it stays in the admin. |
+| `change_organisation_settings` | `role_based_permissions/registry.py` | `freedom_ls_organisations.change_organisation_settings`, the permission that gates organisation settings (`CHANGE_ORGANISATION_SETTINGS` in `learner_management/queries.py`). Not Django's `change_organisation`: granting that through a role would also grant change rights on the organisation in the admin. |
 
 ## Account area — `freedom_ls/accounts/`
 
@@ -214,6 +216,8 @@ resolves attempts through `learner_progress/attempts.py`, never through `FormPro
 | **offered educator** (coined) | `messaging_policy/policy.py` `offered_roles_for` | An educator of a learner whose role is on the offered list (`MESSAGING_OFFERED_EDUCATOR_ROLES`), always narrowed to roles granting `VIEW_LEARNER`. Only an offered educator can resolve open as a candidate; an educator through any other role is still a candidate and resolves closed. |
 | **oversight** (coined) | `educator_interface/messaging.py` `oversight_conversations_for` | Read-only access, for holders of `freedom_ls_comms.view_conversation`, to a learner's `Conversation` rows whose other participant is in `educators_of(learner)`. Reached from the learner page only. It never marks a thread read and never goes through participant code paths; each open writes one `conversation.viewed` audit entry. |
 | **rollup** (coined) | `base/notification_categories.py` `NotificationCategory.rollup`, `comms/notify.py` `raise_notification` | A notification category that keeps one unread `Notification` per user and target. A further event updates that row (`created_at` then means "last changed") instead of adding one; once the row is read, the next event starts a new one. Keyed by `Notification.rollup_key`. |
+| **messaging settings** (narrowed) | `messaging_policy/models.py` | The three `MessagingFlags` fields (`learner_to_educator`, `learner_to_cohort_peer`, `learner_to_course_peer`) on one owner's `*MessagingConfig` row, or the single `learner_to_course_peer` on a registration's row, plus `OrganisationMessagingConfig.offered_educator_roles` on an organisation's row. `SiteMessagingConfig.offered_educator_roles` is not included; it stays in the admin. |
+| **inherited value** (coined) | `messaging_policy/resolver.py` `ResolvedFlag` | What a messaging flag resolves to at an owner whose own value is `MessagingFlag.INHERIT`: the first decisive value in the layers above the owner (`LAYER_ORDER`), with the layer it came from (`ResolvedFlag.value` and `.source`). |
 
 ## HR attributes — `freedom_ls/hr_attributes/models.py`
 
@@ -233,7 +237,7 @@ fails a code that steps outside this section.
 
 The noun is a glossary noun in snake_case: `learner`, `cohort`, `cohort_membership`, `registration`
 (a `LearnerCourseRegistration`), `cohort_registration`, `role`, `staff_member` (a `StaffMember`),
-`user`, `course`, `bulk_action`, `import`, `conversation`, `api_key` (an `ApiKey`), `deadline` (a deadline extension), `audit_log` (the log the `AuditLogEntry` rows make up), `application` (a `CourseApplication`), `question` (question detail of one or more quizzes, read rather than changed), `mark` (a question's mark in one sitting), `extra_attempts` (extra attempts at one placement in one run). The verb comes from this list and nowhere else:
+`user`, `course`, `bulk_action`, `import`, `conversation`, `api_key` (an `ApiKey`), `deadline` (a deadline extension), `audit_log` (the log the `AuditLogEntry` rows make up), `application` (a `CourseApplication`), `question` (question detail of one or more quizzes, read rather than changed), `mark` (a question's mark in one sitting), `extra_attempts` (extra attempts at one placement in one run), `organisation` (an `Organisation`), `messaging_config` (a `*MessagingConfig` row). The verb comes from this list and nowhere else:
 
 | Verb | Means | Not |
 | --- | --- | --- |
@@ -253,6 +257,7 @@ The noun is a glossary noun in snake_case: `learner`, `cohort`, `cohort_membersh
 | `restarted` | A learner's run was closed and a new run started for them by staff: `registration.restarted`. | `reset`, `retaken`, `reregistered` |
 | `moderated` | A mark moderator changed one question's mark in a sitting by writing a `MarkModeration`: `mark.moderated`, labelled "Quiz mark moderated". | `graded`, `overridden`, `adjusted`, `regraded` |
 | `exported` | A copy of records left the system as a file: `audit_log.exported`. | `downloaded` |
+| `changed` | A field or setting of an existing object took a new value: `organisation.changed`, `messaging_config.changed`. Not names, which stay `renamed`. | `updated`, `edited`, `modified` |
 | `moved`, `renamed`, `resent`, `completed`, `committed`, `signed_up` | As read. `user.signed_up` is an account being created at signup — never `user.registered`, since registration means course access. A verb may carry the thing it acted on when the noun alone would mislead: `learner.setup_email_resent`. | |
 
 The audit log groups codes by the noun's family in the "What" filter. `course.paused`,

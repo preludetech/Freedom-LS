@@ -1,4 +1,4 @@
-from django.apps import AppConfig
+from django.apps import AppConfig, apps
 
 
 class MessagingPolicyConfig(AppConfig):
@@ -9,3 +9,7 @@ class MessagingPolicyConfig(AppConfig):
 
     def ready(self) -> None:
         from freedom_ls.messaging_policy import checks, signals  # noqa: F401
+
+        if apps.is_installed("freedom_ls.educator_interface"):
+            # Contributes the panels to the educator interface's pages.
+            from freedom_ls.messaging_policy import educator_panels  # noqa: F401

@@ -1,0 +1,69 @@
+{% comment %}
+The Change (or Upload) dialog for one logo, returned by the action's GET and
+its 422. Context: the FormPanelAction fragment context (form_title,
+action_url, submit_buttons, hidden_fields), field (the bound file field),
+field_name, requirements (label and value pairs), example (an
+OrganisationPreview: the stored logos, or the example organisation's) and
+example_is_stored. The drop zone wraps the native file input, which stays
+the keyboard and screen-reader path; dropping only hands the file to it.
+{% endcomment %}
+<c-modal-header>{{ form_title }}</c-modal-header>
+
+<form hx-post="{{ action_url }}"
+      hx-target="#app-modal-body"
+      hx-swap="innerHTML"
+      hx-encoding="multipart/form-data"
+      enctype="multipart/form-data"
+      hx-disabled-elt="find button[type='submit']">
+    {% for name, value in hidden_fields.items %}<input type="hidden" name="{{ name }}" value="{{ value }}">{% endfor %}
+    <c-modal-body>
+        {% include "panel_framework/partials/request_error.html" only %}
+        <div class="flex flex-col gap-2" data-logo-upload="{{ field_name }}">
+            <div x-data="fileDropZone" x-on:change="readInput">
+                <label for="{{ field.auto_id }}"
+                       data-drop-zone
+                       x-on:dragenter.prevent="enter"
+                       x-on:dragover.prevent="enter"
+                       x-on:dragleave="leave"
+                       x-on:drop.prevent="drop"
+                       x-bind:class="zoneClass"
+                       class="flex min-h-28 cursor-pointer flex-col items-center justify-center gap-1 rounded-lg border-2 p-4 text-center focus-within:ring-2 focus-within:ring-primary focus-within:ring-offset-2">
+                    <span class="sr-only">{{ field.label }}</span>
+                    <input type="file"
+                           name="{{ field.html_name }}"
+                           id="{{ field.auto_id }}"
+                           accept="image/png,image/jpeg,image/webp"
+                           class="sr-only"
+                           aria-describedby="{{ field.auto_id }}_requirements{% if field.errors %} {{ field.auto_id }}_error{% endif %}"
+                           {% if field.errors %}aria-invalid="true"{% endif %}>
+                    <span x-show="showPrompt" x-transition class="font-semibold">Drop an image here, or <span class="text-primary underline">browse</span></span>
+                    <span x-show="dragging" x-transition x-cloak class="font-semibold">Drop to choose this file</span>
+                    <span x-show="showFile" x-transition x-cloak class="flex flex-col gap-1">
+                        <span class="font-semibold break-all" x-text="fileName"></span>
+                        <span class="text-xs text-muted" x-text="fileSize"></span>
+                        <span class="text-primary underline">Choose a different file</span>
+                    </span>
+                </label>
+            </div>
+            {% include "panel_framework/partials/field_error.html" with field=field only %}
+        </div>
+        <c-panel-definition-list layout="inline" id="{{ field.auto_id }}_requirements" data-logo-requirements>
+            {% for label, value in requirements %}<c-panel-definition-row label="{{ label }}">{{ value }}</c-panel-definition-row>{% endfor %}
+        </c-panel-definition-list>
+        <section class="flex flex-col gap-2" aria-labelledby="{{ field.auto_id }}_example_heading" data-logo-example>
+            <h3 id="{{ field.auto_id }}_example_heading" class="font-semibold">{% if example_is_stored %}Your current logo{% else %}Example{% endif %}</h3>
+            {% include "educator_interface/partials/organisation_logo_preview.html" with field_name=field_name organisation=example only %}
+        </section>
+    </c-modal-body>
+
+    <c-modal-footer>
+        {% for btn in submit_buttons %}
+            <c-panel-button type="submit"
+                      variant="{{ btn.variant }}"
+                      loading="true"
+                      loading_text="{{ btn.loading_text|default:'Saving…' }}">
+                {{ btn.label }}
+            </c-panel-button>
+        {% endfor %}
+    </c-modal-footer>
+</form>

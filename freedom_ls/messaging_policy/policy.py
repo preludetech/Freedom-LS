@@ -3,10 +3,9 @@
 from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
-from operator import attrgetter, itemgetter
+from operator import itemgetter
 from typing import TYPE_CHECKING, NamedTuple
 
-from django.core.exceptions import ObjectDoesNotExist
 from django.db.models import BooleanField, ExpressionWrapper, F, Q, Value
 from django.utils.translation import gettext as _
 
@@ -35,11 +34,17 @@ from freedom_ls.learner_management.queries import (
     registrations_of,
     visible_learners_expression,
 )
+from freedom_ls.messaging_policy.chains import (
+    learner_layers,
+    owner_layer_expressions,
+)
 from freedom_ls.messaging_policy.config import config
 from freedom_ls.messaging_policy.models import (
     MessagingFlag,
+    OrganisationMessagingConfig,
     SiteMessagingConfig,
     is_role_list,
+    organisation_controllable_roles,
 )
 from freedom_ls.messaging_policy.resolver import (
     resolve_flag,
@@ -58,29 +63,42 @@ if TYPE_CHECKING:
 
 
 def offered_roles_for(
-    site: Site, site_config: SiteMessagingConfig | None
+    site: Site,
+    site_config: SiteMessagingConfig | None,
+    organisation_config: OrganisationMessagingConfig | None = None,
 ) -> frozenset[str]:
     """The role keys a learner may be offered as educators on this site.
 
     The setting applies until the site row sets its own list (an empty list offers
-    nobody). Always intersected with the roles that grant VIEW_LEARNER, so every
-    offered educator is an educator of the learner; a key the site's role config
-    does not know is dropped here and reported by the system check instead, as is
-    a stored value that is not a list at all.
+    nobody). An organisation row that sets a list replaces it for the
+    organisation-controllable roles and leaves the site-wide ones alone. Always
+    intersected with the roles that grant VIEW_LEARNER, so every offered educator
+    is an educator of the learner; a key the site's role config does not know is
+    dropped here and reported by the system check instead, as is a stored value
+    that is not a list at all.
     """
     chosen: list[str] = config.MESSAGING_OFFERED_EDUCATOR_ROLES
     if site_config is not None and site_config.offered_educator_roles is not None:
         stored = site_config.offered_educator_roles
         chosen = stored if is_role_list(stored) else []
-    return frozenset(chosen) & roles_granting(VIEW_LEARNER, site)
+    offered = frozenset(chosen) & roles_granting(VIEW_LEARNER, site)
+    if (
+        organisation_config is None
+        or organisation_config.offered_educator_roles is None
+    ):
+        return offered
+    stored = organisation_config.offered_educator_roles
+    controllable = organisation_controllable_roles(site)
+    own = frozenset(stored if is_role_list(stored) else []) & controllable
+    return (offered - controllable) | own
 
 
-def _flag_of(owner: Learner | Organisation | Cohort, flag: str) -> str | None:
-    """The stored flag on owner.messaging_config, or None when the row is missing."""
+def organisation_config_of(row: Learner) -> OrganisationMessagingConfig | None:
+    """The messaging row of a learner row's organisation, if it has one. The
+    policy loads rows with select_related, so this reads no query."""
     try:
-        # attrgetter because the reverse OneToOne is not on the owner's type.
-        return str(getattr(attrgetter("messaging_config")(owner), flag))
-    except ObjectDoesNotExist:
+        return row.organisation.messaging_config
+    except OrganisationMessagingConfig.DoesNotExist:
         return None
 
 
@@ -324,9 +342,23 @@ class LayeredMessagingPolicy(MessagingPolicy):
             # A learner looks for their educators first, so those groups come
             # before peers.
             roles = get_role_config(site.name)
-            for role_key in sorted(offered_roles_for(site, resolution.site_config)):
+            offered_by_row = [
+                (
+                    row,
+                    offered_roles_for(
+                        site, resolution.site_config, organisation_config_of(row)
+                    ),
+                )
+                for row in resolution.rows
+            ]
+            offered_anywhere = frozenset().union(
+                *(offered for _, offered in offered_by_row)
+            )
+            for role_key in sorted(offered_anywhere):
                 holders = Q()
-                for row in resolution.rows:
+                for row, offered in offered_by_row:
+                    if role_key not in offered:
+                        continue
                     holders |= Q(
                         pk__in=educators_of(row, roles=frozenset({role_key})).values(
                             "pk"
@@ -468,10 +500,12 @@ class LayeredMessagingPolicy(MessagingPolicy):
             cohort_courses=through_cohorts.values("course_id"),
         )
         if open_only:
-            layers = self._row_layers(row, resolution, "learner_to_educator")
+            layers = learner_layers(row, resolution.site_config, "learner_to_educator")
             educators = educators_of(
                 row,
-                roles=offered_roles_for(site, resolution.site_config),
+                roles=offered_roles_for(
+                    site, resolution.site_config, organisation_config_of(row)
+                ),
                 through_cohorts=self._resolved_cohorts(
                     row, resolution, "learner_to_educator", open_only=True
                 ).values("pk"),
@@ -482,18 +516,6 @@ class LayeredMessagingPolicy(MessagingPolicy):
         else:
             educators = educators_of(row)
         return Q(pk__in=peers.values("user_id")) | Q(pk__in=educators.values("pk"))
-
-    def _row_layers(
-        self, row: Learner, resolution: _Resolution, flag: str
-    ) -> dict[str, str | None]:
-        """The layers that depend only on the sender row, read in Python."""
-        site_config = resolution.site_config
-        return {
-            "learner": _flag_of(row, flag),
-            "organisation": _flag_of(row.organisation, flag),
-            "site": getattr(site_config, flag) if site_config else None,
-            "settings": config.MESSAGING_DEFAULT_FLAGS[flag],
-        }
 
     def _resolved_cohorts(
         self, row: Learner, resolution: _Resolution, flag: str, *, open_only: bool
@@ -508,7 +530,7 @@ class LayeredMessagingPolicy(MessagingPolicy):
             row,
             resolution,
             flag,
-            {"cohort": F(f"messaging_config__{flag}")},
+            owner_layer_expressions("cohort", flag),
             open_only=open_only,
         )
 
@@ -526,7 +548,7 @@ class LayeredMessagingPolicy(MessagingPolicy):
                 row,
                 resolution,
                 flag,
-                {"registration": F(f"messaging_config__{flag}")},
+                owner_layer_expressions("registration", flag),
                 open_only=open_only,
             ),
             self._keep_open(
@@ -534,10 +556,7 @@ class LayeredMessagingPolicy(MessagingPolicy):
                 row,
                 resolution,
                 flag,
-                {
-                    "registration": F(f"messaging_config__{flag}"),
-                    "cohort": F(f"cohort__messaging_config__{flag}"),
-                },
+                owner_layer_expressions("cohort_registration", flag),
                 open_only=open_only,
             ),
         )
@@ -558,7 +577,7 @@ class LayeredMessagingPolicy(MessagingPolicy):
         if not open_only:
             return candidates
         expression = resolved_flag_expression(
-            {**self._row_layers(row, resolution, flag), **candidate_layers}
+            {**learner_layers(row, resolution.site_config, flag), **candidate_layers}
         )
         if isinstance(expression, Value):
             # The chain is a constant for every candidate, so no join is needed.

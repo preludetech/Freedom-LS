@@ -6,8 +6,6 @@ url_paths:
   - /admin/
   - /admin/freedom_ls_messaging_policy/sitemessagingconfig/
   - /admin/freedom_ls_messaging_policy/sitemessagingconfig/add/
-  - /admin/freedom_ls_messaging_policy/cohortmessagingconfig/add/
-  - /admin/freedom_ls_messaging_policy/learnermessagingconfig/add/
 source_files:
   - freedom_ls/base/templates/partials/header_bar_user_menu.html
   - freedom_ls/messaging_policy/admin.py
@@ -15,15 +13,15 @@ source_files:
   - freedom_ls/messaging_policy/models.py
   - freedom_ls/messaging_policy/config.py
   - freedom_ls/messaging_policy/resolver.py
+  - freedom_ls/messaging_policy/chains.py
   - freedom_ls/messaging_policy/policy.py
-  - freedom_ls/learner_management/admin_forms.py
   - freedom_ls/site_aware_models/admin.py
-captured: e80027c67
+captured: 0fc2996ae
 ---
 
 # How to choose who learners can message
 
-Set who learners can start a conversation with, for the whole site, one cohort or one learner.
+Set who learners across the whole site can start a conversation with, and which educators they are offered.
 
 Part 1 of 2. Next: [How to start a conversation](../learner/start-a-conversation.md).
 
@@ -54,31 +52,37 @@ Each setting can be made at several levels. The system looks at them in this ord
 first one that is **Open** or **Closed**:
 
 1. The learner.
-2. The learner's cohort.
-3. The learner's organisation.
-4. The site.
-5. The built-in default.
+2. The course registration. Only **Learner to course peer** can be set here.
+3. The learner's cohort.
+4. The learner's organisation.
+5. The site.
+6. The built-in default.
 
 So a learner's own setting beats their cohort's, a cohort's beats its organisation's, and so on.
-A level you have never set behaves like **Inherit**.
+A level nobody has set behaves like **Inherit**.
 
 The built-in default applies when every level is on **Inherit**. Unless whoever installed your
 system changed it, **Learner to educator** is **Open** and both peer settings are **Closed**.
 
-Two details:
+A cohort's **Learner to educator** setting covers educators who hold a role on that cohort. For
+an organisation admin or site admin, the system skips the cohort level.
 
-- **Learner to course peer** can also be set for one course registration. That sits between the
-  learner and the cohort.
-- A cohort's **Learner to educator** setting covers educators who hold a role on that cohort. For
-  an organisation admin or site admin, the system skips the cohort level.
+This page sets the site level, in the Admin Panel. The levels below it are set in the educator
+interface, by an organisation admin or site admin. Cohort admins cannot change them.
+
+- **Organisation:** the **Settings** tab of the **Organisation settings** page.
+- **Cohort** and **learner:** the **Settings** tab of the cohort or learner.
+- **Course registration:** the **Messaging settings** action on the registration's row.
+
+There the choice reads **Use default** instead of **Inherit**, and each setting shows the value it
+would take from the level above.
 
 A common pattern is to close a setting for the site, then open it for the cohorts that need it.
 
 ### Offered educator roles
 
 When **Learner to educator** is open, a learner does not see every staff member. They are offered
-only their educators who hold one of the roles you tick here. This setting exists for the site
-only.
+only their educators who hold one of the roles you tick here.
 
 | Choice | Effect |
 | --- | --- |
@@ -90,20 +94,23 @@ Tick a role when the people who hold it should take questions from learners. For
 **Cohort viewer** if your cohort viewers are tutors, and leave it clear if they are observers.
 You cannot tick **Use the settings default** together with a role.
 
+An organisation can choose its own list in its organisation settings. Its list replaces yours
+for roles given on an organisation or a cohort, such as **Organisation admin**, **Cohort admin**
+and **Cohort viewer**, for that organisation's learners. Roles that cover the whole site, such as
+**Site admin**, always follow your list.
+
 [About educator roles](../reference/about-educator-roles.md) explains what each role is. The list also shows
 any custom role your site has that can see learners. See [About custom roles](../reference/about-custom-roles.md).
 
 ## Steps
 
-The steps set the site first, then one cohort, then one learner. Stop after the level you need.
-
 1. Open the **Site administration** page (see [How to open the Admin Panel](open-the-admin-panel.md)).
 
-2. In the admin sidebar, under **Messaging policy**, select **Site messaging configs**. The page lists the site's own messaging settings, one row for each.
+2. On the **Site administration** page, under **Messaging policy**, select **Site messaging configs**. The page lists the site's own messaging settings, one row for each.
 
-   ![The Site administration page. The sidebar is scrolled to Messaging policy, and Site messaging configs is outlined.](../images/admin-choose-who-learners-can-message-02.png)
+   ![The Site administration page, scrolled to Messaging policy. Site messaging configs is outlined.](../images/admin-choose-who-learners-can-message-02.png)
 
-   *As Administrator: Messaging policy lists one page for each level you can set.*
+   *As Administrator: Messaging policy holds one page, for the site's settings.*
 
 3. On the **Site messaging configs** page, select **Add site messaging config**. The form for the site's settings opens.
 
@@ -113,7 +120,7 @@ The steps set the site first, then one cohort, then one learner. Stop after the 
 
 4. On the **Add site messaging config** page, choose a value for each of the three settings.
    This example chooses **Closed** for **Learner to educator**, so no learner can start a
-   conversation with an educator unless a cohort or learner setting opens it. It leaves the other
+   conversation with an educator unless a level below the site opens it. It leaves the other
    two on **Inherit**, which keeps the built-in default.
 
    ![Site messaging settings. Learner to educator is outlined and set to Closed. The two peer settings are on Inherit.](../images/admin-choose-who-learners-can-message-04.png)
@@ -134,37 +141,16 @@ The steps set the site first, then one cohort, then one learner. Stop after the 
 
    *As Administrator: the site now has one row, showing each of its three settings.*
 
-7. To give one cohort its own settings, select **Cohort messaging configs** under **Messaging
-   policy**, then the plus icon at the top right. Choose the cohort in **Cohort**, choose a value
-   for each setting, and select **Save**. This example chooses **Open** for **Learner to educator**
-   and **Learner to cohort peer**, so this cohort's learners can message their educators and each
-   other although the site is closed.
-
-   ![Cohort messaging settings, outlined. Learner to educator and Learner to cohort peer are Open, and Cohort is Cohort A.](../images/admin-choose-who-learners-can-message-07.png)
-
-   *As Administrator: this cohort overrides the site, so its learners can message educators and each other.*
-
-8. To give one learner their own settings, select **Learner messaging configs** under **Messaging
-   policy**, then the plus icon at the top right. Enter the learner's email in **Learner email**,
-   choose a value for each setting, and select **Save**. Choose an **Organisation** only when the
-   email belongs to learners in more than one organisation. This example chooses **Closed** for
-   **Learner to educator** and **Learner to cohort peer**, which beats the cohort's **Open**.
-
-   ![Learner messaging settings, outlined. Learner email is filled in, and the educator and cohort peer settings are Closed.](../images/admin-choose-who-learners-can-message-08.png)
-
-   *As Administrator: this one learner cannot start conversations, while the rest of the cohort still can.*
-
 ## Result
 
-Each list under **Messaging policy** shows one row for every site, cohort or learner you set, with
-its three values.
+The **Site messaging configs** list shows one row for the site, with its three values. The site
+can have only one row. To change it, select the row, and to go back to the built-in defaults,
+delete it.
 
-In the example, learners across the site cannot start a conversation with an educator. Learners
-in the open cohort can message their cohort admins, their cohort viewers and each other. The one
-closed learner cannot start a conversation with anyone, but can still reply to an educator.
-
-To set an organisation's level, use **Organisation messaging configs** in the same way. To go
-back to the level above, set a value to **Inherit** or delete the row.
+In the example, learners across the site cannot start a conversation with an educator. In the
+next part, an organisation admin has opened **Learner to educator** and **Learner to cohort
+peer** for one cohort in the educator interface. Learners in that cohort can message their cohort
+admins, their cohort viewers and each other.
 
 ## What happens next
 

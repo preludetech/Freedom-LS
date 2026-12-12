@@ -3,7 +3,7 @@
 Pages for people who set up and look after the learning system: sites, users, content and settings.
 
 - [How to open the Admin Panel](open-the-admin-panel.md): Open the Admin Panel from the user menu after you sign in.
-- [How to choose who learners can message](choose-who-learners-can-message.md): Set who learners can start a conversation with, for the whole site, one cohort or one learner.
+- [How to choose who learners can message](choose-who-learners-can-message.md): Set who learners across the site can start a conversation with, and which educators they are offered.
 - [How to review automatic exits](review-automatic-exits.md): Find each time a presence rule took a learner off a page, and read what the record holds.
 - [How to set a deadline policy](set-a-deadline-policy.md): Decide what a missed deadline leads to, for a site, organisation, course, cohort or registration, and how much time learners get first.
 - [How to force delete a user](force-delete-a-user.md): Erase a person's account and every record that hangs off it, with a reason the audit log keeps.

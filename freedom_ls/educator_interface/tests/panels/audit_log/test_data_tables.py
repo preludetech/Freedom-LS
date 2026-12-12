@@ -613,6 +613,8 @@ def test_the_audit_log_what_filter_is_a_grouped_checklist_with_one_apply(
         "Cohorts",
         "Staff and roles",
         "Applications",
+        "Organisation settings",
+        "Messaging settings",
         "Other",
     ]
     assert toolbar_form.xpath(".//button[@type='submit'][normalize-space()='Apply']")
