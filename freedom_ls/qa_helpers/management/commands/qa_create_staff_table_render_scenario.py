@@ -14,8 +14,9 @@ staff personas whose rows stress the staff table's layout:
 
 Every persona's password is its own email address, with a verified primary
 EmailAddress. Grants use the raw role utilities, granted by the superuser.
-Idempotent: re-running reuses existing rows and restores names, grants and
-StaffMember active flags.
+Re-running reuses existing rows, gives back a missing grant and resets the
+active flag on each existing StaffMember row. It removes nothing: a role or
+cohort a QA run added stays, and so does a changed organisation name.
 
 qa_create_staff_administration_scenario removes every organisation role the
 superuser holds, QA Staff Org's included, so run this command again after
@@ -44,8 +45,8 @@ from freedom_ls.qa_helpers.management.commands.qa_create_organisation_scenarios 
     _site_context,
 )
 from freedom_ls.qa_helpers.management.commands.qa_create_staff_administration_scenario import (
-    SUPERUSER_EMAIL,
     _ensure_user,
+    _require_superuser,
     _set_staff_member_state,
 )
 from freedom_ls.qa_helpers.seed_defaults import seed_site_name_option
@@ -65,14 +66,7 @@ FOUR_COHORTS = tuple(
 
 
 def _seed(site: Site) -> None:
-    superuser: User | None = User._base_manager.filter(
-        site=site, email=SUPERUSER_EMAIL, is_superuser=True
-    ).first()
-    if superuser is None:
-        raise click.ClickException(
-            f"Superuser {SUPERUSER_EMAIL} not found on {site.name}; "
-            "run create_demo_data first."
-        )
+    superuser = _require_superuser(site)
 
     org = _ensure_organisation(site, ORG_NAME, ORG_SLUG)
 

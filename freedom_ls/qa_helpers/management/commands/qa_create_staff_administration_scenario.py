@@ -145,7 +145,8 @@ def _clear_superuser(superuser: User) -> None:
         )
 
 
-def _seed(site: Site, away_site: Site) -> None:
+def _require_superuser(site: Site) -> User:
+    """The site's superuser, who grants every role a seed command gives."""
     superuser: User | None = User._base_manager.filter(
         site=site, email=SUPERUSER_EMAIL, is_superuser=True
     ).first()
@@ -154,6 +155,11 @@ def _seed(site: Site, away_site: Site) -> None:
             f"Superuser {SUPERUSER_EMAIL} not found on {site.name}; "
             "run create_demo_data first."
         )
+    return superuser
+
+
+def _seed(site: Site, away_site: Site) -> None:
+    superuser = _require_superuser(site)
 
     north = _ensure_organisation(site, "Northside", "northside")
     south = _ensure_organisation(site, "Southside", "southside")

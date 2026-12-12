@@ -42,7 +42,7 @@ WHOLE_ORG_ROLE = "organisation_staff_viewer"
 def _seed_staff(educator_user: User) -> Organisation:
     """An organisation-admin educator; one staff member holding Cohort admin
     on three long-named cohorts, merged into one role reading "... +1 more",
-    above a whole-organisation role; one staff member with only a
+    below a whole-organisation role; one staff member with only a
     whole-organisation role. Both are active staff, so their rows show
     Deactivate staff member. Names and emails, the educator's own included,
     are short, so any ellipsis on them comes from the table being too wide."""
