@@ -30,7 +30,12 @@ from freedom_ls.educator_interface.tests.helpers import (
     organisation_admin_viewer,
 )
 from freedom_ls.form_engine.models import Form, FormProgress
-from freedom_ls.learner_management.factories import LearnerFactory
+from freedom_ls.learner_management.factories import (
+    CohortCourseRegistrationFactory,
+    CohortFactory,
+    CohortMembershipFactory,
+    LearnerFactory,
+)
 from freedom_ls.learner_management.learner_actions import restart_course
 from freedom_ls.learner_progress.factories import (
     CourseProgressFactory,
@@ -870,3 +875,212 @@ def test_a_revoke_shows_in_the_learners_history_with_the_reason() -> None:
     ]
     assert len(revoked) == 1
     assert "Given by mistake" in document.text_content()
+
+
+# A cohort admin acts through the learner's cohort memberships.
+
+
+def _cohort_admin(review: Review, *, of_learners_cohort: bool) -> Client:
+    cohort = CohortFactory(organisation=review.organisation)
+    if of_learners_cohort:
+        CohortMembershipFactory(cohort=cohort, learner=review.record.learner)
+    user = cast(User, UserFactory(staff=True))
+    _grant(user, "cohort_admin", cohort)
+    client = Client()
+    client.force_login(user)
+    return client
+
+
+def _course_page_gives(client: Client, review: Review) -> list[str]:
+    document = _get_document(
+        client,
+        _interface_url(review.organisation.slug, f"learner-courses/{review.record.pk}"),
+    )
+    return [
+        url
+        for url in _triggers(document)
+        if "give_extra_attempts" in url and str(_placement(review).pk) in url
+    ]
+
+
+def _course_give(
+    client: Client, review: Review, **fields: str
+) -> _MonkeyPatchedWSGIResponse:
+    data = {
+        "placement": str(_placement(review).pk),
+        "course_progress": str(review.record.pk),
+        "count": "2",
+        "reason": "Power cut",
+        **fields,
+    }
+    return client.post(_course_url(review), data, HTTP_HX_REQUEST="true")
+
+
+def test_a_cohort_admin_of_the_learners_cohort_is_offered_the_action_on_the_review_page() -> (
+    None
+):
+    review = _review()
+    client = _cohort_admin(review, of_learners_cohort=True)
+
+    assert _gives(_page(client, review)) != []
+
+
+def test_a_cohort_admin_of_the_learners_cohort_gives_extra_attempts_from_the_review_page() -> (
+    None
+):
+    review = _review()
+    client = _cohort_admin(review, of_learners_cohort=True)
+
+    response = review.post(client, reason="Power cut")
+
+    assert response.status_code == 204
+    assert ExtraAttemptEntry.objects.count() == 1
+
+
+def test_a_cohort_admin_of_the_learners_cohort_is_offered_the_action_on_the_course_page() -> (
+    None
+):
+    review = _review()
+    client = _cohort_admin(review, of_learners_cohort=True)
+
+    assert _course_page_gives(client, review) != []
+
+
+def test_a_cohort_admin_of_the_learners_cohort_gives_on_the_course_page() -> None:
+    review = _review()
+    client = _cohort_admin(review, of_learners_cohort=True)
+
+    response = _course_give(client, review)
+
+    entry = ExtraAttemptEntry.objects.get()
+    assert response.status_code == 204
+    assert (entry.count, entry.collection_item) == (2, _placement(review))
+
+
+def test_a_cohort_admin_of_the_learners_cohort_revokes_on_the_course_page() -> None:
+    review = _review()
+    placement = _given(review, 2)
+    client = _cohort_admin(review, of_learners_cohort=True)
+
+    response = _revoke(client, review, placement)
+
+    assert response.status_code == 204
+    assert (
+        ExtraAttemptEntry.objects.filter(kind=ExtraAttemptEntry.Kind.REVOKED).count()
+        == 1
+    )
+
+
+def test_a_cohort_admin_of_another_cohort_is_not_offered_the_action_on_the_review_page() -> (
+    None
+):
+    review = _review()
+    client = _cohort_admin(review, of_learners_cohort=False)
+
+    response = client.get(review.page_url)
+
+    assert (
+        response.status_code in (403, 404)
+        or _gives(_get_document(client, review.page_url)) == []
+    )
+
+
+def test_a_cohort_admin_of_another_cohort_is_not_offered_the_action_on_the_course_page() -> (
+    None
+):
+    review = _review()
+    client = _cohort_admin(review, of_learners_cohort=False)
+
+    response = client.get(
+        _interface_url(review.organisation.slug, f"learner-courses/{review.record.pk}")
+    )
+
+    assert (
+        response.status_code in (403, 404) or _course_page_gives(client, review) == []
+    )
+
+
+def _post_each(client: Client, review: Review, which: str) -> int:
+    if which == "review":
+        return review.post(client, reason="Power cut").status_code
+    if which == "course":
+        return _course_give(client, review).status_code
+    return _revoke(client, review, _placement(review)).status_code
+
+
+@pytest.mark.parametrize("which", ["review", "course", "revoke"])
+def test_a_post_from_a_cohort_admin_of_another_cohort_is_refused(which: str) -> None:
+    review = _review()
+    _given(review, 2)
+    client = _cohort_admin(review, of_learners_cohort=False)
+
+    status = _post_each(client, review, which)
+
+    assert status in (403, 404)
+    assert ExtraAttemptEntry.objects.count() == 1
+
+
+def _run_through_another_cohort(review: Review) -> Client:
+    """The learner is in cohorts X and Y; the run was registered through Y; the
+    returned client is a cohort admin of X only."""
+    client = _cohort_admin(review, of_learners_cohort=True)
+    other = CohortFactory(organisation=review.organisation)
+    CohortMembershipFactory(cohort=other, learner=review.record.learner)
+    registration = CohortCourseRegistrationFactory(
+        cohort=other, course=review.record.course
+    )
+    CourseProgress.objects.filter(pk=review.record.pk).update(
+        learner_registration=None, cohort_registration=registration
+    )
+    return client
+
+
+def test_a_cohort_admin_is_not_offered_the_action_on_a_run_registered_through_another_cohort() -> (
+    None
+):
+    review = _review()
+    client = _run_through_another_cohort(review)
+
+    review_response = client.get(review.page_url)
+    course_response = client.get(
+        _interface_url(review.organisation.slug, f"learner-courses/{review.record.pk}")
+    )
+
+    assert (
+        review_response.status_code in (403, 404)
+        or _gives(_get_document(client, review.page_url)) == []
+    )
+    assert (
+        course_response.status_code in (403, 404)
+        or _course_page_gives(client, review) == []
+    )
+
+
+@pytest.mark.parametrize("which", ["review", "course", "revoke"])
+def test_a_post_on_a_run_registered_through_another_cohort_is_refused(
+    which: str,
+) -> None:
+    review = _review()
+    _given(review, 2)
+    client = _run_through_another_cohort(review)
+
+    status = _post_each(client, review, which)
+
+    assert status in (403, 404)
+    assert ExtraAttemptEntry.objects.count() == 1
+
+
+def test_a_cohort_admin_is_refused_for_a_learner_of_another_organisation() -> None:
+    review = _review()
+    other_cohort = CohortFactory()
+    user = cast(User, UserFactory(staff=True))
+    _grant(user, "cohort_admin", other_cohort)
+    client = Client()
+    client.force_login(user)
+
+    page = client.get(review.page_url)
+    status = review.post(client, reason="Power cut").status_code
+
+    assert page.status_code in (403, 404)
+    assert status in (403, 404)
+    assert ExtraAttemptEntry.objects.count() == 0
