@@ -16,7 +16,7 @@ source_files:
   - freedom_ls/base/templates/account/login.html
   - freedom_ls/base/templates/allauth/layouts/base.html
   - freedom_ls/learner_interface/templates/learner_interface/dashboard.html
-captured: 616dd262a
+captured: fd169e883
 ---
 
 # How to create an account
@@ -55,7 +55,8 @@ each rule.
 2. On the **Create an account** page, fill in your email address, your first name, your last name,
    and your password twice. If the page shows **I accept the Terms and Conditions** and **I accept
    the Privacy Policy**, tick both: you can't create an account without them. Each label links to
-   the document. Then select **Create account**.
+   the document. To check what you typed in a password field, select the eye button at its right
+   end, and select it again to hide the password. Then select **Create account**.
 
    ![The Create an account form filled in, with both acceptance boxes ticked and the Create account button outlined.](../images/learner-create-an-account-02.png)
 

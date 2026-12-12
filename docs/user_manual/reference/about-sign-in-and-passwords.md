@@ -9,10 +9,11 @@ source_files:
   - freedom_ls/accounts/forms.py
   - freedom_ls/accounts/allauth_account_adapter.py
   - freedom_ls/accounts/templates/accounts/lockout.html
+  - freedom_ls/accounts/templates/accounts/widgets/show_hide_password.html
   - freedom_ls/accounts/templates/account/email/unknown_account_message.txt
   - freedom_ls/base/templates/account/signup.html
   - freedom_ls/base/templates/account/login.html
-captured: fa9bd93cb
+captured: fd169e883
 ---
 
 # About sign-in and passwords
@@ -51,6 +52,13 @@ has its own message, shown in red above the password field:
 
 The sign-up page shows one message at a time. The **Change Password** page lists all four rules
 under the first field.
+
+## Showing a password as you type
+
+Every password field has an eye button at its right end: on the **Log in** and sign-up pages,
+when resetting, setting or changing a password, when confirming your password before a sensitive
+change, and on the administration login. Select it to see what you typed, and select it again to
+hide it. A shown password is hidden again when the form is sent.
 
 ## Passwords are stored hashed
 
