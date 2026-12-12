@@ -15,7 +15,7 @@ who may see names only gets the person and the whole-person buttons.
             <li class="flex min-w-0 flex-col gap-1">
                 <span class="block font-semibold text-on-surface break-words">{{ entry.display_name }}</span>
                 <span class="block text-on-surface break-words" title="{{ entry.full_scope }}">{{ entry.scope }}</span>
-                {% include "educator_interface/partials/staff_role_buttons.html" %}
+                {% include "educator_interface/partials/staff_role_buttons.html" with button_layout="line" %}
             </li>
         {% endfor %}
     </ul>
