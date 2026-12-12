@@ -110,3 +110,25 @@ def test_the_default_organisation_is_editable(
     )
 
     assert response.status_code == 200
+
+
+@pytest.mark.django_db
+def test_the_tab_title_names_the_page_instead_of_repeating_the_organisation(
+    mock_site_context: Site, logged_in_client: Callable[..., Client]
+) -> None:
+    """The organisation is the current scope, so a tab title led by its name
+    read "Northside — Northside — Site" and nothing in it named the page."""
+    organisation = OrganisationFactory(name="Northside")
+
+    document = _get_document(
+        logged_in_client(UserFactory(superuser=True)), _settings_url(organisation)
+    )
+
+    (title,) = document.cssselect("title")
+    assert (
+        title.text_content().strip()
+        == f"{MENU_LABEL} — Northside — {mock_site_context.name}"
+    )
+    assert (
+        document.cssselect("#main-content h1")[0].text_content().strip() == "Northside"
+    )
