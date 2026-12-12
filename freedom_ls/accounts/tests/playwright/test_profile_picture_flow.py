@@ -25,6 +25,7 @@ from freedom_ls.tests.playwright_helpers import (
     assert_csrf_refusal_recovers,
     assert_no_horizontal_overflow,
     assert_no_space_below_field_row,
+    assert_short_page_footer_at_viewport_bottom,
 )
 
 # transaction=True so the live server's own DB connection sees the fixture
@@ -309,3 +310,20 @@ def assert_toggle_in_heading_row(page: Page) -> None:
     toggle_middle = toggle_box["y"] + toggle_box["height"] / 2
     heading_middle = heading_box["y"] + heading_box["height"] / 2
     assert toggle_middle == pytest.approx(heading_middle, abs=6)
+
+
+def test_short_account_page_puts_footer_at_viewport_bottom(
+    live_server: LiveServer,
+    logged_in_page: Page,
+) -> None:
+    """A short account page ends with the footer at the viewport's bottom.
+
+    The shell wrapper used to be a full viewport tall below the header, which
+    pushed the footer just below the fold so the page scrolled.
+    """
+    page = logged_in_page
+    page.set_viewport_size({"width": 1920, "height": 1080})
+    page.goto(reverse_url(live_server, "account_logout"))
+    expect(page.get_by_text("Are you sure you want to sign out?")).to_be_visible()
+
+    assert_short_page_footer_at_viewport_bottom(page)

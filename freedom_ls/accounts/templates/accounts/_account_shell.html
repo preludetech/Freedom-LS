@@ -11,10 +11,11 @@
 The sidebar sits flush against the viewport's left edge with its own
 full-height rule on the right, and the content column carries its own
 padding instead of the shell's, as the panel pages do. The wrapper grows
-because it is a direct child of the flex-column <body>: without it a short
-page leaves the footer floating mid-screen.
+because it is a direct child of the flex-column <body>: on a short page it
+takes the space between the site header and the footer, so the footer sits
+at the bottom of the screen without the page scrolling.
 {% endcomment %}
-{% block wrapper_class %}grow flex min-h-[calc(100dvh-var(--sidebar-top,0px))] flex-col{% endblock wrapper_class %}
+{% block wrapper_class %}grow flex flex-col{% endblock wrapper_class %}
 {% block grid_class %}flex-1{% endblock grid_class %}
 {% block navigation_body_class %}lg:border-e lg:border-border{% endblock navigation_body_class %}
 {% block main_class %}panel-canvas flex flex-col{% endblock main_class %}
