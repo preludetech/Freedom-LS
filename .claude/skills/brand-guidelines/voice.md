@@ -93,6 +93,9 @@ Name the specific problem, suggest a specific fix, in plain language. Explain an
   by a sentence that restates it.
 - Two buttons in one row never share a bare verb. Each names its noun.
 - One word for a relation everywhere it appears: a list and a quick view both say "via".
+- Help text under a field gives only what the person needs to act on it. Requirements (formats,
+  sizes, limits) read as a key–value list, never as a sentence; where a value is used and what
+  happens when it is empty belong in a preview or the docs, not in prose beside the field.
 - Adding a record by hand is a form for one record, with "Add" and "Add and add another". A
   textarea that asks for one record per line is an import wearing a form's clothes.
 
@@ -122,6 +125,9 @@ This is how it sounds in FLS.
 
 ✅ An "Add learner" form with Email, First name, Last name, Cohort and the buttons "Add" and "Add and add another"
 ❌ A textarea with "One per line: email, first name, last name"
+
+✅ Formats: PNG, JPEG, WebP · Max size: 2 MiB · Min size: 64 × 32 px
+❌ "The full-colour mark, for white and near-white surfaces. Used on the report cover and anywhere the organisation appears on screen. PNG, JPEG or WebP, up to 2 MiB, at least 64 by 32 pixels."
 ```
 
 The glossary's "staff member" is the noun on every button and dialog about an `StaffMember`:
@@ -165,3 +171,4 @@ opens the add dialog.
   how to check, never a bare "Try again".
 - A count of revision questions waiting for the learner reads "N due", never "N ready".
 - Every time on a learner-facing page reads in the learner's own zone, the same clock as any other time on that page.
+- Field help text is one short line at most; a file's requirements read as a key–value list.

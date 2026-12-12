@@ -33,6 +33,16 @@ instance pages that puts each action here:
 | A cohort's Learners tab | Add learners and Import learners (header), Remove, Move |
 | A learner's Settings tab | Two panels: Name (opens with a read-only Email row above the first and last name fields, Save in the card footer), Account (Resend setup email, Deactivate / Reactivate): the actions with no home of their own |
 
+## Settings pages
+
+- A settings page that holds different kinds of thing gives each kind its own tab: what a record
+  shows about itself (name, logos, bio) on one tab, how it behaves (messaging and other
+  configuration) on another.
+- A setting that inherits from a level above is one row of three lines: its label, `Default:
+  <value> (<source>)`, and `Current setting:` with a control whose choices are "Use default" and
+  the values themselves. The control always shows the stored state. There is no Override or Use
+  default button, and no paragraph explaining the setting.
+
 ## Learner Courses tab
 
 The Courses panel is one table with one row per run (Course, Status, Progress, Items, Last
@@ -240,3 +250,6 @@ What QA checks in a screenshot of an educator page, on top of the panel framewor
   order with a "Part" row before the topics of each part that has a minimum, and an items
   footer; a course with no minimum has none of these.
 - A learner's Settings > Name opens with an Email row above the name fields.
+- An inheritable setting reads as its label, a "Default: <value> (<source>)" line and a
+  "Current setting" control, with no Override button and no explanatory paragraph.
+- A settings page mixing identity and behaviour shows them on separate tabs.
