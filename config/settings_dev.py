@@ -99,11 +99,16 @@ EMAIL_PORT = 1025
 #####
 # DATABASE
 
+# Every project on the shared dev server prefixes its database names, so two projects'
+# checkouts of the same branch (both on main, say) never share a database. The fls-dev
+# dev_db_init.sh and dev_db_delete.sh scripts read the same prefix from DB_PREFIX.
+DB_PREFIX = "fls"
+
 _branch = get_current_branch(base_dir=BASE_DIR)  # noqa: F405
 # DEV_DB_NAME points a run at its own database, away from the branch database another
 # checkout may share.
 _db_name = os.environ.get("DEV_DB_NAME") or (
-    branch_to_db_name(_branch) if _branch else "db"
+    branch_to_db_name(f"{DB_PREFIX}_{_branch}") if _branch else f"db_{DB_PREFIX}"
 )
 
 

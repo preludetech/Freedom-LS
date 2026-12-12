@@ -58,7 +58,9 @@ point `.claude/fls-dev/config.md` at the other plugins and fill the hook keys in
 ### Scripts (7)
 
 `dev_db_delete.sh`, `dev_db_init.sh`, `install_dev.sh` — per-branch dev/test database
-setup and teardown.
+setup and teardown. The databases are `db_<DB_PREFIX>_<branch>` and `test_db_<DB_PREFIX>_<branch>`;
+every wrapper in the project's `.claude/fls-dev/scripts/` exports `DB_PREFIX`, and the plugin's
+`dev_db_init.sh` and `dev_db_delete.sh` refuse to run without it.
 `rebuild_after_rebase.sh` — dependency and database rebuild after a rebase. After `uv sync` it
 links paired package worktrees again.
 `prepare_landing.sh` — that rebuild, then the extracted-package pin check, run with `--landing`.

@@ -291,7 +291,7 @@ git fetch origin main
 git worktree add -b fix-<slug> <wt> origin/main
 ```
 
-Then run the `Setup script` from `.claude/sdd/config.md` from inside `<wt>`. It gives the branch its own databases, so its test runs never share `test_db_main_*` with the `main` worktree or a concrete project whose checkout is also named `main`. Every later command in this section runs from inside `<wt>`.
+Then run the `Setup script` from `.claude/sdd/config.md` from inside `<wt>`. It gives the branch its own databases, so its test runs never share `test_db_fls_main_*` with the `main` worktree. Every later command in this section runs from inside `<wt>`.
 
 Write the regression test and see it fail, then write the fix and see it pass. Run the targeted tier:
 

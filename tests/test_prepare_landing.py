@@ -137,10 +137,12 @@ def test_log_holds_no_uv_run(project: Path, stub_tools: StubTools) -> None:
     assert not [line for line in stub_tools.log_lines() if line.startswith("uv")]
 
 
-def test_template_and_wrapper_differ_only_in_the_plugin_line() -> None:
+def test_template_and_wrapper_differ_only_in_the_plugin_and_db_prefix_lines() -> None:
     # Arrange
-    template = TEMPLATE.read_text().replace(
-        'PLUGIN="{{plugin}}"', 'PLUGIN="claude_plugins/fls-dev"'
+    template = (
+        TEMPLATE.read_text()
+        .replace('PLUGIN="{{plugin}}"', 'PLUGIN="claude_plugins/fls-dev"')
+        .replace('DB_PREFIX="{{db_prefix}}"', 'DB_PREFIX="fls"')
     )
 
     # Assert

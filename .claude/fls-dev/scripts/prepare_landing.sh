@@ -7,6 +7,9 @@ set -euo pipefail
 # PLUGIN is the plugin's directory, set during `fls-dev:init`: relative to the project root, or
 # absolute for a plugin outside the project.
 PLUGIN="claude_plugins/fls-dev"
+# DB_PREFIX names this project on the shared dev database server: its databases are
+# db_<DB_PREFIX>_<branch>, matching DB_PREFIX in its settings_dev.py.
+export DB_PREFIX="fls"
 SCRIPT_DIR="$(dirname "$(readlink -f "$0")")"
 PROJECT_ROOT="$SCRIPT_DIR/../../.."
 case "$PLUGIN" in

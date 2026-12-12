@@ -4,10 +4,17 @@
 # Idempotent: skips creation if a database or the role already exists.
 # Assumes the docker container from dev_db/ is already running on port 6543.
 #
+# DB_PREFIX, exported by the project's wrapper, names the project: the database is
+# db_<sanitized DB_PREFIX + "_" + branch>, as config/settings_dev.py builds it.
 # NOTE: The branch-to-db-name sanitization here mirrors
 # freedom_ls.base.git_utils.branch_to_db_name — keep them in sync.
 
 set -e
+
+if [ -z "${DB_PREFIX:-}" ]; then
+    echo "DB_PREFIX is not set. Run this through the project's .claude/fls-dev/scripts wrapper, which exports it." >&2
+    exit 1
+fi
 
 psql_cmd() {
     PGPASSWORD=password psql -h 127.0.0.1 -p 6543 -U pguser -d postgres "$@"
@@ -40,9 +47,9 @@ ensure_db() {
 # Detect branch and sanitize
 BRANCH=$(git branch --show-current 2>/dev/null || true)
 if [ -z "$BRANCH" ]; then
-    DB_NAME="db"
+    DB_NAME="db_${DB_PREFIX}"
 else
-    DB_NAME="db_$(echo "$BRANCH" | tr '[:upper:]' '[:lower:]' | sed 's/[^a-z0-9]/_/g' | cut -c1-50)"
+    DB_NAME="db_$(echo "${DB_PREFIX}_${BRANCH}" | tr '[:upper:]' '[:lower:]' | sed 's/[^a-z0-9]/_/g' | cut -c1-50)"
 fi
 TEST_DB_NAME="test_${DB_NAME}"
 
@@ -53,7 +60,7 @@ ensure_db "$TEST_DB_NAME"
 
 # Record which repo and worktree own this database, so stale_dbs can later
 # tell a leftover per-branch database apart from a live one, and from another
-# project's database sharing the same naming convention. The `db` fallback
+# project's database sharing the same naming convention. The `db_<prefix>` fallback
 # is shared by any worktree with no branch checked out, so it is never stamped.
 if [ -n "$BRANCH" ]; then
     REPO=$(git rev-parse --path-format=absolute --git-common-dir)

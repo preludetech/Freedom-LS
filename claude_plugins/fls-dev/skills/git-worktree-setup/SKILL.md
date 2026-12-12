@@ -14,11 +14,11 @@ FLS binds the `sdd` **Setup script** (declared in `.claude/sdd/config.md`) to `.
 
 ## Per-branch databases
 
-Each worktree gets its own database `db_<sanitized_branch>` (e.g. `db_main`, `db_feature_auth_flow`), plus `test_db_<branch>` and `test_db_<branch>_gwN` test databases. `settings_dev.py` derives the name from the current git branch, and `install_dev.sh` creates it. Both databases are owned by the `fls_dev` role, not `pguser`.
+Each worktree gets its own database `db_<sanitized prefix_branch>` (e.g. `db_fls_main`, `db_fls_feature_auth_flow`), plus `test_db_<prefix>_<branch>` and `test_db_<prefix>_<branch>_gwN` test databases. The prefix names the project, so FLS and a concrete project that both have `main` checked out never share a database: FLS uses `fls`, First Class `fcls`. `settings_dev.py` sets it as `DB_PREFIX` and derives the name from it and the current git branch; with no branch checked out the name is `db_<prefix>`. Every wrapper in `.claude/fls-dev/scripts/` exports the same `DB_PREFIX` for the plugin scripts, and `dev_db_init.sh` and `dev_db_delete.sh` refuse to run without it. `install_dev.sh` creates the databases. Both are owned by the `fls_dev` role, not `pguser`.
 
-`dev_db_init.sh` — run by setup and by every rebase — writes a worktree stamp on `db_<branch>`: a `COMMENT ON DATABASE` recording which repository and worktree created it. `uv run python -m dev_db.stale_dbs` reads these stamps to list this repository's per-branch databases whose worktree is gone.
+`dev_db_init.sh` — run by setup and by every rebase — writes a worktree stamp on `db_<prefix>_<branch>`: a `COMMENT ON DATABASE` recording which repository and worktree created it. `uv run python -m dev_db.stale_dbs` reads these stamps to list this repository's per-branch databases whose worktree is gone, or whose name is not the one `DB_PREFIX` and the worktree's branch give.
 
-A batch worktree under `.claude/worktrees/` gets `db_<sanitized_branch>` and `test_db_<sanitized_branch>` for its batch branch from `install_dev.sh`, like any worktree, and `dev_db_delete.sh` drops them. `uv run python -m dev_db.stale_dbs` lists any a crashed worker left behind.
+A batch worktree under `.claude/worktrees/` gets `db_<prefix>_<branch>` and `test_db_<prefix>_<branch>` for its batch branch from `install_dev.sh`, like any worktree, and `dev_db_delete.sh` drops them. `uv run python -m dev_db.stale_dbs` lists any a crashed worker left behind.
 
 ## Extracted package worktrees
 

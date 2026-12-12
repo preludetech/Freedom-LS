@@ -4,6 +4,9 @@ Only a worktree stamp can tell one of this repository's per-branch databases apa
 downstream project's, since name prefixes alone can't: `db_fcweb_x` follows the same
 convention. `classify` is the pure part -- it takes stamps, database names and a parsed
 `git worktree list --porcelain` and decides which names are stale, with no I/O of its own.
+
+A live worktree's database is `db_<sanitized prefix + "_" + branch>`, the name
+`config/settings_dev.py` builds from its `DB_PREFIX`; `find_stale` takes the prefix from there.
 """
 
 from __future__ import annotations
@@ -15,6 +18,7 @@ import subprocess
 import sys
 from dataclasses import dataclass
 
+from config.settings_dev import DB_PREFIX
 from dev_db import server
 from freedom_ls.base.git_utils import branch_to_db_name
 
@@ -80,7 +84,7 @@ def parse_worktree_list(porcelain: str) -> list[Worktree]:
 
 
 def _test_db_parent(name: str) -> str | None:
-    """Return the `db_<branch>` name a `test_db_<branch>` / `test_db_<branch>_gwN` follows."""
+    """Return the `db_<name>` a `test_db_<name>` / `test_db_<name>_gwN` follows."""
     if not name.startswith("test_"):
         return None
     candidate = _GW_SUFFIX.sub("", name.removeprefix("test_"))
@@ -88,18 +92,21 @@ def _test_db_parent(name: str) -> str | None:
 
 
 def _is_stale(
-    stamp: WorktreeStamp, name: str, worktrees_by_path: dict[str, Worktree]
+    stamp: WorktreeStamp,
+    name: str,
+    worktrees_by_path: dict[str, Worktree],
+    prefix: str,
 ) -> bool:
     worktree = worktrees_by_path.get(stamp.worktree)
     if worktree is None or worktree.prunable:
         return True
     if worktree.branch is None:
         return False
-    return branch_to_db_name(worktree.branch) != name
+    return branch_to_db_name(f"{prefix}_{worktree.branch}") != name
 
 
 def classify(
-    comments: dict[str, str], worktrees: list[Worktree], repo: str
+    comments: dict[str, str], worktrees: list[Worktree], repo: str, prefix: str
 ) -> StaleReport:
     """Classify every `db_*`/`test_db_*` name in `comments` as stale, kept or unstamped.
 
@@ -119,7 +126,7 @@ def classify(
         stamps[name] = stamp
         if stamp is None:
             unstamped_count += 1
-        elif stamp.repo == repo and _is_stale(stamp, name, worktrees_by_path):
+        elif stamp.repo == repo and _is_stale(stamp, name, worktrees_by_path, prefix):
             stale_parents.add(name)
 
     stale = sorted(stale_parents)
@@ -169,7 +176,7 @@ def current_worktrees() -> list[Worktree]:
 
 def find_stale() -> tuple[StaleReport, dict[str, str]]:
     comments, sizes = fetch_databases()
-    report = classify(comments, current_worktrees(), current_repo())
+    report = classify(comments, current_worktrees(), current_repo(), DB_PREFIX)
     return report, sizes
 
 

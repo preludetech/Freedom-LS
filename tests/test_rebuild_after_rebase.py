@@ -80,7 +80,7 @@ def test_plugin_script_runs_sync_install_and_tailwind_build_in_order(
 ) -> None:
     # Arrange
     child_env = stub_tools.env(
-        CLAUDE_PROJECT_DIR=project, STUB_GIT_OUTPUT="some_branch"
+        CLAUDE_PROJECT_DIR=project, DB_PREFIX="fls", STUB_GIT_OUTPUT="some_branch"
     )
 
     # Act
@@ -100,6 +100,7 @@ def test_failing_npm_i_stops_the_script_before_tailwind_build(
     child_env = stub_tools.env(
         STUB_NPM_EXIT_CODE=7,
         CLAUDE_PROJECT_DIR=project,
+        DB_PREFIX="fls",
         STUB_GIT_OUTPUT="some_branch",
     )
 
@@ -119,6 +120,7 @@ def test_failing_psql_stops_the_script_with_that_exit_code(
     child_env = stub_tools.env(
         STUB_PSQL_EXIT_CODE=3,
         CLAUDE_PROJECT_DIR=project,
+        DB_PREFIX="fls",
         STUB_GIT_OUTPUT="some_branch",
     )
 
@@ -157,7 +159,7 @@ def test_linked_package_worktree_is_installed_between_sync_and_npm(
     config.parent.mkdir(parents=True)
     config.write_text(f"## Plugins\n\n- xpkg directory: {XPKG_SCRIPTS.parent}\n")
     child_env = stub_tools.env(
-        CLAUDE_PROJECT_DIR=project, STUB_GIT_OUTPUT="some_branch"
+        CLAUDE_PROJECT_DIR=project, DB_PREFIX="fls", STUB_GIT_OUTPUT="some_branch"
     )
 
     # Act

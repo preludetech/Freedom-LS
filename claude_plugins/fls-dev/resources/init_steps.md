@@ -126,3 +126,17 @@ Report the `User manual` Documentation Hooks bullet and the keys this step fille
 
 Done when every key above holds its value or the one it already had, or the outstanding action is
 listed.
+
+## 4. Set the database prefix
+
+Each project on the shared dev database server names its databases
+`db_<DB_PREFIX>_<branch>`. The project's dev settings module (`config/settings_dev.py` in FLS)
+sets `DB_PREFIX = "<prefix>"`, and each wrapper in `.claude/fls-dev/scripts/` exports the
+same value for the plugin scripts.
+
+In each wrapper, replace `{{db_prefix}}` with the `DB_PREFIX` value from the
+project's dev settings. A wrapper with no `{{db_prefix}}` stays as it is. When the dev settings
+set no `DB_PREFIX`, leave the placeholder and list "set `DB_PREFIX` in the dev settings, then
+`/fls-dev:init` again" as an outstanding action: the scripts refuse to run until it is set.
+
+Done when no wrapper holds `{{db_prefix}}`, or the outstanding action is listed.

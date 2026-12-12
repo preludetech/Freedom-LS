@@ -38,6 +38,19 @@ python manage.py [any command that interacts with the database]
 
 This just works.
 
+## Database names
+
+The server is shared by every project and worktree on the machine, so each database name carries
+the project's prefix and the branch: `db_<prefix>_<branch>`, with `test_db_<prefix>_<branch>` for
+the tests. FreedomLS's prefix is `fls`, set as `DB_PREFIX` in `config/settings_dev.py`, so `main`
+uses `db_fls_main`. A concrete project sets its own prefix.
+
+To list this repository's databases whose worktree is gone, add `--drop` to remove them:
+
+```
+uv run python -m dev_db.stale_dbs
+```
+
 ## Email (Mailpit)
 
 The composition also runs a Mailpit service. Once the composition is up, the Mailpit web inbox is available at `http://localhost:8025`. See the root `README.md` for full details on dev email setup.

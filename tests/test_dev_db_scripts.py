@@ -31,6 +31,7 @@ GIT_ENV_OVERRIDES = {
     "GIT_CONFIG_GLOBAL": "/dev/null",
     "GIT_CONFIG_NOSYSTEM": "1",
 }
+SCRIPT_ENV = {**GIT_ENV_OVERRIDES, "DB_PREFIX": "fls"}
 
 
 @pytest.fixture
@@ -60,15 +61,15 @@ def stub_tools(tmp_path: Path) -> StubTools:
 
 
 @pytest.mark.parametrize(
-    "worker_db", ["test_db_feature_x_gw0", "test_db_feature_x_gw1"]
+    "worker_db", ["test_db_fls_feature_x_gw0", "test_db_fls_feature_x_gw1"]
 )
 def test_worker_test_databases_are_dropped_with_force(
     stub_tools: StubTools, repo_on_branch: Path, worker_db: str
 ) -> None:
     # Arrange
     env = stub_tools.env(
-        STUB_PSQL_OUTPUT="test_db_feature_x_gw0\ntest_db_feature_x_gw1",
-        **GIT_ENV_OVERRIDES,
+        STUB_PSQL_OUTPUT="test_db_fls_feature_x_gw0\ntest_db_fls_feature_x_gw1",
+        **SCRIPT_ENV,
     )
 
     # Act
@@ -82,12 +83,12 @@ def test_worker_test_databases_are_dropped_with_force(
     )
 
 
-@pytest.mark.parametrize("db_name", ["db_feature_x", "test_db_feature_x"])
+@pytest.mark.parametrize("db_name", ["db_fls_feature_x", "test_db_fls_feature_x"])
 def test_branch_databases_are_dropped_with_force(
     stub_tools: StubTools, repo_on_branch: Path, db_name: str
 ) -> None:
     # Arrange
-    env = stub_tools.env(**GIT_ENV_OVERRIDES)
+    env = stub_tools.env(**SCRIPT_ENV)
 
     # Act
     result = run_script(DELETE_SCRIPT, repo_on_branch, env)
@@ -105,8 +106,8 @@ def test_summary_line_lists_all_dropped_databases_on_one_line(
 ) -> None:
     # Arrange
     env = stub_tools.env(
-        STUB_PSQL_OUTPUT="test_db_feature_x_gw0\ntest_db_feature_x_gw1",
-        **GIT_ENV_OVERRIDES,
+        STUB_PSQL_OUTPUT="test_db_fls_feature_x_gw0\ntest_db_fls_feature_x_gw1",
+        **SCRIPT_ENV,
     )
 
     # Act
@@ -118,8 +119,8 @@ def test_summary_line_lists_all_dropped_databases_on_one_line(
         line for line in result.stdout.splitlines() if line.startswith("Dropped:")
     ]
     assert summary_lines == [
-        "Dropped: db_feature_x, test_db_feature_x, "
-        "test_db_feature_x_gw0, test_db_feature_x_gw1"
+        "Dropped: db_fls_feature_x, test_db_fls_feature_x, "
+        "test_db_fls_feature_x_gw0, test_db_fls_feature_x_gw1"
     ]
 
 
@@ -127,7 +128,7 @@ def test_failing_psql_stops_the_script_before_any_drop_runs(
     stub_tools: StubTools, repo_on_branch: Path
 ) -> None:
     # Arrange
-    env = stub_tools.env(STUB_PSQL_EXIT_CODE=1, **GIT_ENV_OVERRIDES)
+    env = stub_tools.env(STUB_PSQL_EXIT_CODE=1, **SCRIPT_ENV)
 
     # Act
     result = run_script(DELETE_SCRIPT, repo_on_branch, env)
@@ -141,7 +142,7 @@ def test_init_creates_fls_dev_role_only_if_missing(
     stub_tools: StubTools, repo_on_branch: Path
 ) -> None:
     # Arrange
-    env = stub_tools.env(**GIT_ENV_OVERRIDES)
+    env = stub_tools.env(**SCRIPT_ENV)
 
     # Act
     result = run_script(INIT_SCRIPT, repo_on_branch, env)
@@ -158,7 +159,7 @@ def test_init_sets_idle_in_transaction_timeout_on_the_role(
     stub_tools: StubTools, repo_on_branch: Path
 ) -> None:
     # Arrange
-    env = stub_tools.env(**GIT_ENV_OVERRIDES)
+    env = stub_tools.env(**SCRIPT_ENV)
 
     # Act
     result = run_script(INIT_SCRIPT, repo_on_branch, env)
@@ -171,12 +172,12 @@ def test_init_sets_idle_in_transaction_timeout_on_the_role(
     )
 
 
-@pytest.mark.parametrize("db_name", ["db_feature_x", "test_db_feature_x"])
+@pytest.mark.parametrize("db_name", ["db_fls_feature_x", "test_db_fls_feature_x"])
 def test_init_creates_missing_databases_owned_by_fls_dev(
     stub_tools: StubTools, repo_on_branch: Path, db_name: str
 ) -> None:
     # Arrange
-    env = stub_tools.env(**GIT_ENV_OVERRIDES)
+    env = stub_tools.env(**SCRIPT_ENV)
 
     # Act
     result = run_script(INIT_SCRIPT, repo_on_branch, env)
@@ -186,12 +187,12 @@ def test_init_creates_missing_databases_owned_by_fls_dev(
     assert f"CREATE DATABASE {db_name} OWNER fls_dev" in stub_tools.log_file.read_text()
 
 
-@pytest.mark.parametrize("db_name", ["db_feature_x", "test_db_feature_x"])
+@pytest.mark.parametrize("db_name", ["db_fls_feature_x", "test_db_fls_feature_x"])
 def test_init_reassigns_owner_of_existing_databases_to_fls_dev(
     stub_tools: StubTools, repo_on_branch: Path, db_name: str
 ) -> None:
     # Arrange
-    env = stub_tools.env(STUB_PSQL_OUTPUT="1", **GIT_ENV_OVERRIDES)
+    env = stub_tools.env(STUB_PSQL_OUTPUT="1", **SCRIPT_ENV)
 
     # Act
     result = run_script(INIT_SCRIPT, repo_on_branch, env)
@@ -207,7 +208,7 @@ def test_init_never_grants_privileges_to_pguser(
     stub_tools: StubTools, repo_on_branch: Path
 ) -> None:
     # Arrange
-    env = stub_tools.env(**GIT_ENV_OVERRIDES)
+    env = stub_tools.env(**SCRIPT_ENV)
 
     # Act
     result = run_script(INIT_SCRIPT, repo_on_branch, env)
@@ -221,7 +222,7 @@ def test_init_stamps_the_branch_database_with_its_repo_and_worktree(
     stub_tools: StubTools, repo_on_branch: Path
 ) -> None:
     # Arrange
-    env = stub_tools.env(**GIT_ENV_OVERRIDES)
+    env = stub_tools.env(**SCRIPT_ENV)
 
     # Act
     result = run_script(INIT_SCRIPT, repo_on_branch, env)
@@ -229,7 +230,7 @@ def test_init_stamps_the_branch_database_with_its_repo_and_worktree(
     # Assert
     assert result.returncode == 0
     match = re.search(
-        r"COMMENT ON DATABASE db_feature_x IS '(.*)';",
+        r"COMMENT ON DATABASE db_fls_feature_x IS '(.*)';",
         stub_tools.log_file.read_text(),
     )
     assert match is not None
@@ -242,7 +243,7 @@ def test_init_does_not_stamp_the_fallback_database_with_no_branch(
     stub_tools: StubTools, tmp_path: Path
 ) -> None:
     # Arrange
-    env = stub_tools.env(**GIT_ENV_OVERRIDES)
+    env = stub_tools.env(**SCRIPT_ENV)
 
     # Act
     result = run_script(INIT_SCRIPT, tmp_path, env)
@@ -250,6 +251,23 @@ def test_init_does_not_stamp_the_fallback_database_with_no_branch(
     # Assert
     assert result.returncode == 0
     assert "COMMENT ON DATABASE" not in stub_tools.log_file.read_text()
+
+
+@pytest.mark.parametrize("script", [INIT_SCRIPT, DELETE_SCRIPT])
+def test_script_without_db_prefix_fails_before_touching_the_server(
+    stub_tools: StubTools, repo_on_branch: Path, script: Path
+) -> None:
+    # Arrange
+    env = stub_tools.env(**GIT_ENV_OVERRIDES)
+    env.pop("DB_PREFIX", None)
+
+    # Act
+    result = run_script(script, repo_on_branch, env)
+
+    # Assert
+    assert result.returncode != 0
+    assert "DB_PREFIX" in result.stderr
+    assert not stub_tools.log_file.exists()
 
 
 def test_log_line_prefix_ends_with_a_space_before_the_log_level() -> None:

@@ -23,53 +23,62 @@ def _stamp(repo: str = REPO, worktree: str = WORKTREE) -> str:
 
 
 def test_stamped_database_whose_worktree_is_gone_is_stale() -> None:
-    comments = {"db_feature_x": _stamp()}
+    comments = {"db_fls_feature_x": _stamp()}
 
-    report = classify(comments, worktrees=[], repo=REPO)
+    report = classify(comments, worktrees=[], repo=REPO, prefix="fls")
 
-    assert report.stale == ["db_feature_x"]
+    assert report.stale == ["db_fls_feature_x"]
 
 
 def test_stamped_database_whose_worktree_is_prunable_is_stale() -> None:
-    comments = {"db_feature_x": _stamp()}
+    comments = {"db_fls_feature_x": _stamp()}
     worktrees = [Worktree(path=WORKTREE, branch="feature-x", prunable=True)]
 
-    report = classify(comments, worktrees, repo=REPO)
+    report = classify(comments, worktrees, repo=REPO, prefix="fls")
 
-    assert report.stale == ["db_feature_x"]
+    assert report.stale == ["db_fls_feature_x"]
 
 
 def test_stamped_database_whose_worktree_switched_branch_is_stale() -> None:
-    comments = {"db_feature_x": _stamp()}
+    comments = {"db_fls_feature_x": _stamp()}
     worktrees = [Worktree(path=WORKTREE, branch="other-branch", prunable=False)]
 
-    report = classify(comments, worktrees, repo=REPO)
+    report = classify(comments, worktrees, repo=REPO, prefix="fls")
 
-    assert report.stale == ["db_feature_x"]
+    assert report.stale == ["db_fls_feature_x"]
 
 
 def test_stamped_database_whose_worktree_is_live_on_its_branch_is_kept() -> None:
-    comments = {"db_feature_x": _stamp()}
+    comments = {"db_fls_feature_x": _stamp()}
     worktrees = [Worktree(path=WORKTREE, branch="feature-x", prunable=False)]
 
-    report = classify(comments, worktrees, repo=REPO)
+    report = classify(comments, worktrees, repo=REPO, prefix="fls")
 
     assert report.stale == []
 
 
-def test_stamped_database_whose_worktree_is_on_a_detached_head_is_kept() -> None:
+def test_unprefixed_database_of_a_live_worktree_is_stale() -> None:
     comments = {"db_feature_x": _stamp()}
+    worktrees = [Worktree(path=WORKTREE, branch="feature-x", prunable=False)]
+
+    report = classify(comments, worktrees, repo=REPO, prefix="fls")
+
+    assert report.stale == ["db_feature_x"]
+
+
+def test_stamped_database_whose_worktree_is_on_a_detached_head_is_kept() -> None:
+    comments = {"db_fls_feature_x": _stamp()}
     worktrees = [Worktree(path=WORKTREE, branch=None, prunable=False)]
 
-    report = classify(comments, worktrees, repo=REPO)
+    report = classify(comments, worktrees, repo=REPO, prefix="fls")
 
     assert report.stale == []
 
 
 def test_database_stamped_by_another_repository_is_kept() -> None:
-    comments = {"db_feature_x": _stamp(repo="/other/repo/.git")}
+    comments = {"db_fls_feature_x": _stamp(repo="/other/repo/.git")}
 
-    report = classify(comments, worktrees=[], repo=REPO)
+    report = classify(comments, worktrees=[], repo=REPO, prefix="fls")
 
     assert report.stale == []
 
@@ -77,17 +86,17 @@ def test_database_stamped_by_another_repository_is_kept() -> None:
 def test_unstamped_database_is_kept_and_counted() -> None:
     comments = {"db_fcweb_x": ""}
 
-    report = classify(comments, worktrees=[], repo=REPO)
+    report = classify(comments, worktrees=[], repo=REPO, prefix="fls")
 
     assert report.stale == []
     assert report.unstamped_count == 1
 
 
-@pytest.mark.parametrize("name", ["test_db_feature_x", "test_db_feature_x_gw3"])
+@pytest.mark.parametrize("name", ["test_db_fls_feature_x", "test_db_fls_feature_x_gw3"])
 def test_test_database_follows_its_stale_parent(name: str) -> None:
-    comments = {"db_feature_x": _stamp(), name: ""}
+    comments = {"db_fls_feature_x": _stamp(), name: ""}
 
-    report = classify(comments, worktrees=[], repo=REPO)
+    report = classify(comments, worktrees=[], repo=REPO, prefix="fls")
 
     assert name in report.stale
 
@@ -98,7 +107,7 @@ def test_test_database_follows_its_stale_parent(name: str) -> None:
 def test_non_per_branch_database_is_kept(name: str) -> None:
     comments = {name: ""}
 
-    report = classify(comments, worktrees=[], repo=REPO)
+    report = classify(comments, worktrees=[], repo=REPO, prefix="fls")
 
     assert report.stale == []
 

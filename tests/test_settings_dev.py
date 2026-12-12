@@ -47,6 +47,14 @@ def test_test_database_name_is_test_prefixed_db_name() -> None:
     assert test_config["NAME"] == f"test_{pristine._db_name}"
 
 
+def test_db_name_carries_the_project_prefix(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.delenv("DEV_DB_NAME", raising=False)
+
+    pristine = _load_pristine_settings_dev()
+
+    assert pristine._db_name.startswith("db_fls")
+
+
 def test_test_database_clones_from_template0() -> None:
     test_config = cast("dict[str, str]", settings.DATABASES["default"]["TEST"])
     assert test_config["TEMPLATE"] == "template0"
