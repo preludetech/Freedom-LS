@@ -698,7 +698,9 @@ def test_the_first_field_in_error_alone_takes_focus(
         declaration_course, client, agreed="", typed_name=""
     )
 
-    [focused] = document.xpath("//*[@autofocus]")
+    # The shell's own dialogs carry autofocus on their buttons; they only take
+    # focus once opened, so the page's own focus is what is outside them.
+    [focused] = document.xpath("//*[@autofocus][not(ancestor::dialog)]")
     assert focused.get("id") == "id_agreed"
 
 

@@ -11,7 +11,7 @@ from __future__ import annotations
 
 import io
 import re
-from datetime import date
+from datetime import date, timedelta
 from decimal import Decimal
 from pathlib import Path
 
@@ -37,12 +37,20 @@ from freedom_ls.content_engine.factories import (
     TopicFactory,
 )
 from freedom_ls.content_engine.models import Course, File, PriceKind
+from freedom_ls.deadlines.factories import CourseDeadlineConfigFactory
+from freedom_ls.deadlines.models import AfterAccessEnded
+from freedom_ls.form_engine.factories import FormFactory
 from freedom_ls.learner_interface.templatetags.course_storage_keys import (
     course_part_storage_key,
 )
-from freedom_ls.learner_interface.tests.helpers import set_due_date, topic_completion
+from freedom_ls.learner_interface.tests.helpers import (
+    form_attempt,
+    set_due_date,
+    topic_completion,
+)
 from freedom_ls.learner_management.factories import LearnerCourseRegistrationFactory
 from freedom_ls.learner_progress.models import TopicProgress
+from freedom_ls.learner_progress.tests.helpers import course_progress_record
 from freedom_ls.organisations.factories import OrganisationFactory
 from freedom_ls.organisations.utils import get_default_organisation
 from freedom_ls.site_aware_models.factories import SiteTimeZoneConfigFactory
@@ -1036,6 +1044,48 @@ def test_part_link_on_the_reference_listing_lands_on_its_part(
         )
         row = _box(page.locator("#part-2"))
         assert 0 <= row["y"] < viewport["height"], (viewport, row)
+
+
+def test_a_page_with_no_outline_takes_no_desktop_column_and_does_not_overflow(
+    live_server: LiveServer,
+    logged_in_page: Page,
+    logged_in_user: User,
+) -> None:
+    page = logged_in_page
+    course = CourseFactory(
+        title="Ended Course", slug="ended-course", time_limit_days=30
+    )
+    form = FormFactory()
+    ContentCollectionItemFactory(collection_object=course, child_object=form, order=0)
+    CourseDeadlineConfigFactory(
+        course=course,
+        end_course_access="on",
+        after_access_ended=AfterAccessEnded.NOTHING,
+    )
+    long_ago = timezone.now() - timedelta(days=365)
+    course_progress_record(course, logged_in_user, created_at=long_ago)
+    form_attempt(course, logged_in_user, form, completed_time=long_ago)
+    results_url = str(
+        reverse_url(
+            live_server,
+            "learner_interface:course_form_complete",
+            kwargs={"course_slug": course.slug, "index": 1},
+        )
+    )
+
+    for viewport in QA_VIEWPORTS:
+        page.set_viewport_size(viewport)
+        page.goto(results_url)
+        expect(page.locator("#interface-main")).to_be_visible()
+        assert_no_horizontal_overflow(page)
+        if viewport["width"] >= 1024:
+            outline = page.locator("dialog.side-panel-dialog")
+            assert outline.evaluate("el => !el.open")
+            wrapper = page.locator("[data-storage-key='sidebar-course-toc']")
+            assert _box(page.locator("#interface-main"))["x"] == wrapper.evaluate(
+                "el => el.getBoundingClientRect().left"
+                " + parseFloat(getComputedStyle(el).paddingLeft)"
+            )
 
 
 def test_mobile_outline_sheet_and_drawer_stay_within_the_viewport(

@@ -69,7 +69,7 @@ class TestTikTokPixelSnippetRendering:
 
 @pytest.fixture
 def course_player_url_and_learner(mock_site_context: object) -> tuple[str, User]:
-    """A course-player URL (extends `_base_interface.html`) and its registered learner."""
+    """A course-player URL (rendered by the course layout) and its registered learner."""
     course = CourseFactory(slug="tiktok-events-course")
     topic = TopicFactory(slug="tiktok-events-topic")
     course.items.create(child=topic, order=0)
@@ -174,7 +174,7 @@ class TestTikTokPixelEventsPartial:
         ) in content
 
     @override_settings(**_VISITOR_COUNTRY_SETTINGS)
-    def test_the_event_renders_once_on_a_page_that_extends_base_interface(
+    def test_the_event_renders_once_on_a_course_layout_page(
         self,
         client: Client,
         course_player_url_and_learner: tuple[str, User],

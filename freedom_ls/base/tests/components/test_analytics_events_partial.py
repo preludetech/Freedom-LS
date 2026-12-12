@@ -31,7 +31,7 @@ _ALL_PLATFORM_SETTINGS = {
 def course_player_url_and_learner(
     mock_site_context: object,
 ) -> tuple[str, AbstractBaseUser]:
-    """A course-player URL (extends `_base_interface.html`) and its registered learner."""
+    """A course-player URL (rendered by the course layout) and its registered learner."""
     course = CourseFactory(slug="analytics-events-course")
     topic = TopicFactory(slug="analytics-events-topic")
     course.items.create(child=topic, order=0)
