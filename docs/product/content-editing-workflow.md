@@ -1,6 +1,6 @@
 # Content Editing Workflow
 
-_Last updated: 2026-12-09_
+_Last updated: 2026-12-12_
 
 ## Summary
 
@@ -48,7 +48,7 @@ Ten content types are available:
 | `FORM_QUESTION` | A question within a form page |
 | `FORM_CONTENT` | A non-question content block within a form page |
 
-Categories are declared in a single `course_categories.yaml` at the content repository root, one entry per category in the order they should appear; a second declaration anywhere in the repo is rejected at validation time, so a site has exactly one ordered list. Each entry carries a UUID, like every other content type.
+Categories are declared in a single `course_categories.yaml` at the content repository root, one entry per category in the order they should appear; a second declaration anywhere in the repo is rejected at validation time, so a site has exactly one ordered list. A category's description takes inline Markdown (bold, italic, code and links), and anything else is left out of what the learner sees. Each entry carries a UUID, like every other content type.
 
 An article can sit anywhere in the content repository, inside or outside a course folder. It is either published or `hidden`, and its public URL comes from a `slug` that defaults to its file name. It can name an `author`, and `show_date` and `show_author` override the site-wide defaults for its byline. An article can carry one optional `image`, a path relative to the article file, with `image_alt` text required alongside it; the image appears on the article page, its cards and its social-sharing preview. Articles have no category, and there is no scheduled publishing. See [learner experience](./learner-experience.md#blog) for the public blog pages.
 
