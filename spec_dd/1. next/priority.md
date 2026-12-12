@@ -19,7 +19,6 @@ in.
 - `user-manual-bugs-render-2026-12-09-upstream`
 - `user-manual-bugs-render-2026-12-09-manual-render-1-upstream`
 - `user-manual-bugs-render-2026-12-09-manual-render-2-upstream`
-- `user-manual-bugs-render-2026-12-09-manual-render-3-upstream`
 - `user-manual-bugs-render-2026-12-09-manual-render-4-upstream`
 
 ## Urgent
