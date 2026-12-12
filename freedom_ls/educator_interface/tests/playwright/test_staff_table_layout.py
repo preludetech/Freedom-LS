@@ -122,6 +122,26 @@ def _assert_scope_wraps_to_two_lines(page: Page, where: str) -> None:
     )
 
 
+def _assert_role_lines_level(page: Page, where: str) -> None:
+    """Each role's line in Roles starts at the same height as its line in
+    Role actions, so a role's buttons sit beside that role."""
+    rows = page.locator("table tbody tr")
+    for index in range(rows.count()):
+        row = rows.nth(index)
+        tops = "els => els.map(el => el.getBoundingClientRect().top)"
+        roles = row.locator("td:nth-child(2) ul > li").evaluate_all(tops)
+        actions = row.locator("td:nth-child(3) ul > li").evaluate_all(tops)
+        assert len(roles) == len(actions), (
+            f"Row {index} has {len(roles)} role lines but {len(actions)} "
+            f"action lines {where}"
+        )
+        for role_top, action_top in zip(roles, actions, strict=True):
+            assert abs(role_top - action_top) <= 1, (
+                f"A role line starts {role_top}px down but its buttons start "
+                f"{action_top}px down {where}"
+            )
+
+
 @requires_tailwind_bundle
 def test_staff_table_fits_its_card(
     live_server: LiveServer, educator_logged_in_page: Page, educator_user: User
@@ -138,3 +158,4 @@ def test_staff_table_fits_its_card(
         _assert_names_whole(page, where)
         _assert_deactivate_inside(page, where)
         _assert_scope_wraps_to_two_lines(page, where)
+        _assert_role_lines_level(page, where)
