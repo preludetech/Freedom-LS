@@ -4,6 +4,7 @@ staff member's cohort role names more cohorts than the Roles cell shows."""
 from __future__ import annotations
 
 import re
+from itertools import pairwise
 
 import pytest
 from playwright.sync_api import Page, expect
@@ -51,14 +52,14 @@ def _seed_staff(educator_user: User) -> Organisation:
     grantor = LearnerFactory(user__superuser=True).user
     assign_role(grantor, educator_user, "organisation_admin", organisation)
 
-    multi = UserFactory(first_name="Ana", last_name="Lee", email="ana@x.test")
+    multi = UserFactory(first_name="Multi", last_name="Cohort", email="multi@x.test")
     StaffMemberFactory(user=multi, organisation=organisation)
     for name in MULTI_COHORT_NAMES:
         cohort = CohortFactory(organisation=organisation, name=name)
         assign_role(grantor, multi, "cohort_admin", cohort)
     assign_role(grantor, multi, WHOLE_ORG_ROLE, organisation)
 
-    whole = UserFactory(first_name="Bo", last_name="Kim", email="bo@x.test")
+    whole = UserFactory(first_name="Whole", last_name="Org", email="whole@x.test")
     StaffMemberFactory(user=whole, organisation=organisation)
     assign_role(grantor, whole, WHOLE_ORG_ROLE, organisation)
     return organisation
@@ -122,6 +123,39 @@ def _assert_scope_wraps_to_two_lines(page: Page, where: str) -> None:
     )
 
 
+def _assert_role_buttons_stacked(page: Page, where: str) -> None:
+    """A role's buttons sit one above the other, and a role's line in Roles
+    and in Role actions share one height."""
+    rows = page.locator("table tbody tr")
+    stacked = 0
+    for index in range(rows.count()):
+        row = rows.nth(index)
+        measure = """els => els.map(el => el.getBoundingClientRect().height)"""
+        role_heights = row.locator("td:nth-child(2) ul > li").evaluate_all(measure)
+        action_heights = row.locator("td:nth-child(3) ul > li").evaluate_all(measure)
+        for role_height, action_height in zip(
+            role_heights, action_heights, strict=True
+        ):
+            assert abs(role_height - action_height) <= 1, (
+                f"A role line is {role_height}px tall in Roles but "
+                f"{action_height}px in Role actions {where}"
+            )
+        for item in row.locator("td:nth-child(3) ul > li").all():
+            boxes = [
+                box
+                for button in item.get_by_role("button").all()
+                if (box := button.bounding_box()) is not None
+            ]
+            if len(boxes) < 2:
+                continue
+            stacked += 1
+            for upper, lower in pairwise(boxes):
+                assert lower["y"] >= upper["y"] + upper["height"] - 1, (
+                    f"A role's buttons sit side by side, not stacked {where}"
+                )
+    assert stacked, f"No role offered two buttons {where}"
+
+
 def _assert_role_lines_level(page: Page, where: str) -> None:
     """Each role's line in Roles starts at the same height as its line in
     Role actions, so a role's buttons sit beside that role."""
@@ -158,4 +192,5 @@ def test_staff_table_fits_its_card(
         _assert_names_whole(page, where)
         _assert_deactivate_inside(page, where)
         _assert_scope_wraps_to_two_lines(page, where)
+        _assert_role_buttons_stacked(page, where)
         _assert_role_lines_level(page, where)
