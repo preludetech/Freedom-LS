@@ -12,8 +12,9 @@
 // 4xx/5xx response that contains an OOB toast fragment so server-rendered
 // messages still surface on errors. An unmarked 403 or 404 is a full page and
 // is never swapped in. What happens to it instead is the interface's call:
-// the panel framework's script reloads the page, and a page with a form the
-// user may be filling in leaves it alone.
+// the panel framework's script reloads the page, except inside
+// data-htmx-no-reload, which a page whose forms the user may be filling in
+// carries (the course player does).
 //
 // A 403 marked data-htmx-csrf-failure is the exception to swapping. When its
 // data-csrf-retryable is "true", the page fetches a fresh token and sends the

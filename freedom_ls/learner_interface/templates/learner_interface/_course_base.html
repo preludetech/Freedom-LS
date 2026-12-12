@@ -29,8 +29,10 @@ here.
 {% comment %}
 A page that carries no outline (hide_outline_panel) keeps the panel mobile-only, so it owns
 no desktop column and never docks, and offers no toggle to open it.
+data-htmx-no-reload stops the panel framework reloading the page when a learner's request
+gets a plain 403 or 404, so a half-filled form keeps what was typed.
 {% endcomment %}
-{% block wrapper_attrs %}{% if hide_outline_panel %}data-mobile-only="true"{% endif %}{% endblock wrapper_attrs %}
+{% block wrapper_attrs %}data-htmx-no-reload{% if hide_outline_panel %} data-mobile-only="true"{% endif %}{% endblock wrapper_attrs %}
 {% block navigation_storage_key %}sidebar-course-toc{% endblock navigation_storage_key %}
 {% block navigation_label %}Course outline{% endblock navigation_label %}
 
