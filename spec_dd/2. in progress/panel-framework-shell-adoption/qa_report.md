@@ -126,7 +126,7 @@ by the previous QA run. Test 8 deactivated then reactivated "QA cohort empty", l
 
 | Bug | Title | Status |
 |---|---|---|
-| B1 | On a short shell page at 1920 and 768 the compact footer sits just below the fold | **UNRESOLVED** (decided: the footer sits at the bottom of the viewport and the canvas reaches down to it. Reason it is still open: the fix attempt was blocked. Dropping the wrappers' min-height is not enough, because the framework's docked `.side-panel-dialog` (sticky, `height: calc(100vh - var(--sidebar-top))` at lg) keeps the grid row full height. The fix needs `height: min(calc(100vh - var(--sidebar-top, 0px)), 100%)` in the package's `panel_framework/css/side_panel.css`, made in the paired package worktree and pinned) |
+| B1 | On a short shell page at 1920 and 768 the compact footer sits just below the fold | **FIXED** (commit: 3deefe10f; package f826d96 pinned in f68378f2b) — On a short shell page at 1920 and 768 the compact footer sits just below the fold — after the fix: ![](screenshots/fixed/page-2026-12-12T12-23-40-346Z.png) ![](screenshots/fixed/page-2026-12-12T12-23-53-322Z.png) ![](screenshots/fixed/page-2026-12-12T12-24-11-671Z.png) ![](screenshots/fixed/page-2026-12-12T12-24-06-047Z.png) |
 | B2 | Scripted controls outside the shell navigation stay visible and inert with JavaScript off | **WONTFIX** — Scripted controls outside the shell navigation stay visible and inert with JavaScript off (reason: FLS requires JavaScript; only the shell navigation and course outline toggles must hide when scripting is off, and Test 6 has been narrowed to match) |
 
 Both are red lane (product decisions), so no fixer runs. B2 is the same defect as the previous run's
@@ -145,4 +145,4 @@ B1 and is already a user decision item in `todo.md`.
 - The topic's own markdown repeats its title as an h2. This is content, not the shell.
 - The profile picture removal dialog was not tested because the admin has no picture.
 
-status: ok · reason: 2 bugs — 0 fixed, 1 wontfix, 1 unresolved (B1 needs a package CSS rule); report rendered, screenshots verified
+status: ok · reason: 2 bugs — 1 fixed, 1 wontfix, 0 unresolved; report rendered, screenshots verified

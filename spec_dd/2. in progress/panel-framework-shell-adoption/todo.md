@@ -17,11 +17,11 @@ Checklist for taking this spec from idea to merged PR. Commands tick their own i
 
 - [x] (cmd) Run `/sdd:implement_plan` to execute the implementation plan
 - [x] (cmd) Run `/sdd:do_qa` to execute the QA plan
-- [ ] (cmd) Run `/sdd:qa_fix` to decide and fix what QA left open
-- [ ] (user) Short-page footer (QA bug B1): decided that the footer sits at the bottom of the viewport, but the fix is blocked on the package. In the paired django-panel-framework worktree, cap the docked sidebar in panel_framework/css/side_panel.css (lg rule: height: min(calc(100vh - var(--sidebar-top, 0px)), 100%)) and sync the pin. Then drop the min-height calc from the educator and account shells' wrapper_class, test first, and re-run /sdd:qa_fix
+- [x] (cmd) Run `/sdd:qa_fix` to decide and fix what QA left open
+- [x] (user) Short-page footer (QA bug B1): decided that the footer sits at the bottom of the viewport, but the fix is blocked on the package. In the paired django-panel-framework worktree, cap the docked sidebar in panel_framework/css/side_panel.css (lg rule: height: min(calc(100vh - var(--sidebar-top, 0px)), 100%)) and sync the pin. Then drop the min-height calc from the educator and account shells' wrapper_class, test first, and re-run /sdd:qa_fix
 - [ ] (user) Review the code and the QA report
 - [x] (user) Decide whether scripted controls outside the shell navigation (the site header's message, notification and user menus, the organisation switcher, a table's Sort button and the mobile Filter sheet's close button) must hide or keep working with JavaScript off, then fix them test first; the Filter sheet part is in django-panel-framework's partials/table_sheet.html (QA bug B1, qa_report.md)
-- [ ] (user) Decide whether a short shell page at 1920 and 768 should show the compact footer inside the viewport (canvas stops at the footer) or keep the full-height canvas with the footer just below the fold, then fix it test first and make the QA plan's two checklist lines agree (QA bug B1, qa_report.md)
+- [x] (user) Decide whether a short shell page at 1920 and 768 should show the compact footer inside the viewport (canvas stops at the footer) or keep the full-height canvas with the footer just below the fold, then fix it test first and make the QA plan's two checklist lines agree (QA bug B1, qa_report.md)
 
 ## 4. Documentation and pull request
 
