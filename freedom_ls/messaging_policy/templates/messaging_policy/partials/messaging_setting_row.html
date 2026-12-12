@@ -1,62 +1,24 @@
 {% comment %}
-One flag as a radio group. Context: field (the bound ChoiceField), note (a
-sentence under the legend, or empty), default_lines (one plain-text line per
-context when the contexts of the inherited value disagree, else empty). The choice labels are plain text and
-reach the page through autoescaping only.
-
-The radio group is the whole control without JavaScript. With JavaScript the
-inheritableSetting component swaps it for the inherited value as text and an
-Override button, or, once overridden, for Open/Closed and a Use default
-button. The summary and the Use default button are x-cloak, so they stay
-hidden when the component never starts.
+One flag: its label, what "Use default" gives ("Default: Open (site)", or one
+line per context when they disagree) and the current setting as a select of
+Use default, Open and Closed. Context: field (the bound ChoiceField), default
+(the default as text, empty when the contexts disagree), default_lines (one
+plain-text line per context, else empty). Text reaches the page through
+autoescaping only.
 {% endcomment %}
-<fieldset class="flex flex-col gap-2 border-0 p-0 min-w-0"
-          data-messaging-flag="{{ field.name }}"
-          data-inherit-value="inherit"
-          x-data="inheritableSetting"
-          x-on:change="sync"
-          {% if note %}aria-describedby="{{ field.auto_id }}_note"{% endif %}>
-    <legend class="font-semibold">{{ field.label }}</legend>
-    {% if note %}<p id="{{ field.auto_id }}_note" class="text-sm text-muted">{{ note }}</p>{% endif %}
-    {% for radio in field %}
-        {% if radio.data.value == "inherit" %}
-            <div x-cloak x-show="showsSummary" data-inherited-summary>
-                <p>{{ radio.choice_label }}</p>
-                {% include "messaging_policy/partials/default_lines.html" with default_lines=default_lines only %}
-            </div>
-            <div x-cloak x-show="showsSummary">
-                <button type="button"
-                        class="btn btn-secondary btn-sm"
-                        data-override
-                        aria-label="Override {{ field.label }}"
-                        x-on:click="override">Override</button>
-            </div>
-        {% endif %}
-    {% endfor %}
-    <div class="flex flex-col gap-2" x-show="showsChoices">
-        {% for radio in field %}
-            {% if radio.data.value == "inherit" %}
-                <div x-show="showsInheritChoice">
-                    <label for="{{ radio.id_for_label }}" class="flex items-start gap-2">
-                        {{ radio.tag }}
-                        <span>{{ radio.choice_label }}</span>
-                    </label>
-                    {% include "messaging_policy/partials/default_lines.html" with default_lines=default_lines only %}
-                </div>
-            {% else %}
-                <label for="{{ radio.id_for_label }}" class="flex items-start gap-2">
-                    {{ radio.tag }}
-                    <span>{{ radio.choice_label }}</span>
-                </label>
-            {% endif %}
-        {% endfor %}
-    </div>
-    <div x-cloak x-show="showsUseDefault">
-        <button type="button"
-                class="btn btn-secondary btn-sm"
-                data-use-default
-                aria-label="Use default for {{ field.label }}"
-                x-on:click="useDefault">Use default</button>
+<div class="flex flex-col gap-1" role="group" aria-labelledby="{{ field.auto_id }}_label" data-messaging-flag="{{ field.name }}">
+    <p id="{{ field.auto_id }}_label" class="font-semibold">{{ field.label }}</p>
+    {% include "messaging_policy/partials/default_line.html" with default=default default_lines=default_lines only %}
+    <div class="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1">
+        <label for="{{ field.auto_id }}" class="text-sm">Current setting<span class="sr-only"> for {{ field.label }}</span></label>
+        <select name="{{ field.html_name }}"
+                id="{{ field.auto_id }}"
+                class="w-auto"
+                {% if field.errors %}aria-invalid="true" aria-describedby="{{ field.auto_id }}_error"{% endif %}>
+            {% for value, label in field.field.choices %}
+                <option value="{{ value }}"{% if value == field.value %} selected{% endif %}>{{ label }}</option>
+            {% endfor %}
+        </select>
     </div>
     {% include "panel_framework/partials/field_error.html" with field=field extra_class="text-sm" only %}
-</fieldset>
+</div>

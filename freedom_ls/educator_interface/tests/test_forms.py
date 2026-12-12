@@ -3,10 +3,8 @@
 from __future__ import annotations
 
 import pytest
-from panel_framework.actions import CHOOSE_AGAIN_MESSAGE
 
 from django.contrib.sites.models import Site
-from django.core.files.uploadedfile import SimpleUploadedFile
 from django.http import QueryDict
 from django.utils.datastructures import MultiValueDict
 
@@ -25,11 +23,11 @@ from freedom_ls.educator_interface.forms import (
     LearnerNameForm,
     LearnerPickerForm,
     LineBreakNormalisingTextarea,
-    OrganisationLogosForm,
     SingleLearnerPickerForm,
     choice_error,
+    logo_requirements,
+    organisation_logo_form,
 )
-from freedom_ls.educator_interface.tests.helpers import png_bytes
 from freedom_ls.learner_management.factories import (
     CohortCourseRegistrationFactory,
     CohortFactory,
@@ -431,46 +429,43 @@ def test_line_break_normalising_textarea_returns_none_for_a_missing_value() -> N
     assert widget.value_from_datadict({}, MultiValueDict(), "bio") is None
 
 
-def test_logos_form_names_the_allowed_formats_for_a_non_image():
-    form = OrganisationLogosForm()
+@pytest.mark.parametrize("field_name", LOGO_FIELD_NAMES)
+def test_a_logo_form_holds_its_one_field_and_names_the_formats_for_a_non_image(
+    field_name: str,
+) -> None:
+    form = organisation_logo_form(field_name)()
 
-    for name in LOGO_FIELD_NAMES:
-        assert form.fields[name].error_messages["invalid_image"] == (
-            INVALID_IMAGE_MESSAGE
-        )
-
-
-def test_logos_form_help_text_states_the_file_rules():
-    form = OrganisationLogosForm()
-
-    for name in LOGO_FIELD_NAMES:
-        assert form.fields[name].help_text.endswith(
-            "PNG, JPEG or WebP, up to 2 MiB, at least 64 by 32 pixels."
-        )
+    assert list(form.fields) == [field_name]
+    assert form.fields[field_name].error_messages["invalid_image"] == (
+        INVALID_IMAGE_MESSAGE
+    )
+    assert form.fields[field_name].help_text == ""
 
 
 @pytest.mark.django_db
-def test_ask_to_choose_again_marks_a_chosen_file_that_was_not_refused(
-    mock_site_context,
-):
+def test_a_logo_form_with_no_file_asks_for_one(mock_site_context: Site) -> None:
     organisation = OrganisationFactory()
-    files = MultiValueDict(
-        {
-            "logo": [SimpleUploadedFile("notes.txt", b"hi", "text/plain")],
-            "logo_on_dark": [SimpleUploadedFile("dark.png", png_bytes(), "image/png")],
-        }
+
+    form = organisation_logo_form("logo")(
+        QueryDict(), MultiValueDict(), instance=organisation
     )
-    form = OrganisationLogosForm(QueryDict(), files, instance=organisation)
-    assert not form.is_valid()
 
-    form.ask_to_choose_again()
-
-    assert form.errors["logo"] == [INVALID_IMAGE_MESSAGE]
-    assert form.errors["logo_on_dark"] == [CHOOSE_AGAIN_MESSAGE]
-    assert "profile_logo" not in form.errors
+    assert form.errors["logo"] == ["Choose an image."]
 
 
-def test_logo_labels_name_the_surface_each_logo_is_for():
-    assert OrganisationLogosForm().fields["logo_on_dark"].label == (
+def test_logo_labels_name_the_surface_each_logo_is_for() -> None:
+    assert organisation_logo_form("logo_on_dark")().fields["logo_on_dark"].label == (
         "Logo for dark backgrounds"
+    )
+
+
+def test_logo_requirements_are_label_and_value_pairs_from_the_validators() -> None:
+    assert logo_requirements("logo") == [
+        ("Formats", "PNG, JPEG, WebP"),
+        ("Max size", "2 MiB"),
+        ("Min size", "64 \N{MULTIPLICATION SIGN} 32 px"),
+    ]
+    assert logo_requirements("profile_logo")[-1] == (
+        "Shape",
+        "Square, 128 \N{MULTIPLICATION SIGN} 128 px or more",
     )

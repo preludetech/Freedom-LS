@@ -59,7 +59,7 @@ class OtherPolicy(MessagingPolicy):
         return User.objects.none()
 
 
-PANEL = "organisation-settings/__panels/messaging"
+PANEL = "organisation-settings/__tabs/settings/__panels/messaging"
 ACTION = f"{PANEL}/__actions/save_messaging_settings"
 
 
@@ -91,15 +91,16 @@ def test_the_panel_renders_for_an_organisation_admin(
     organisation = OrganisationFactory()
     client = _holder_client(logged_in_client, organisation, "organisation_admin")
 
-    response = client.get(_url(organisation, "organisation-settings"))
+    response = client.get(_url(organisation, "organisation-settings/__tabs/settings"))
 
     document = lxml.html.fromstring(response.content.decode())
     assert response.status_code == 200
     assert "Messaging settings" in response.content.decode()
     (form,) = document.cssselect("form#organisation-messaging-form")
-    assert len(form.cssselect("fieldset")) == len(FLAG_NAMES)
-    assert len(form.cssselect("input[type=radio]")) == 3 * len(FLAG_NAMES)
-    assert "Use default: Closed, from the platform default" in response.content.decode()
+    assert len(form.cssselect("[data-messaging-flag]")) == len(FLAG_NAMES)
+    assert len(form.cssselect("select")) == len(FLAG_NAMES)
+    assert form.cssselect("input[type=radio]") == []
+    assert "Default: Closed (platform default)" in form.text_content()
 
 
 @pytest.mark.django_db
@@ -111,7 +112,7 @@ def test_the_organisation_messaging_form_carries_a_csrf_token(
     organisation = OrganisationFactory()
     client = _holder_client(logged_in_client, organisation, "organisation_admin")
 
-    response = client.get(_url(organisation, "organisation-settings"))
+    response = client.get(_url(organisation, "organisation-settings/__tabs/settings"))
 
     document = lxml.html.fromstring(response.content.decode())
     (form,) = document.cssselect("form#organisation-messaging-form")
@@ -120,7 +121,7 @@ def test_the_organisation_messaging_form_carries_a_csrf_token(
 
 
 @pytest.mark.django_db
-def test_the_use_default_label_names_the_site_row_that_supplies_the_value(
+def test_the_default_names_the_site_row_that_supplies_the_value(
     staff_client: Client,
 ) -> None:
     organisation = OrganisationFactory()
@@ -128,16 +129,16 @@ def test_the_use_default_label_names_the_site_row_that_supplies_the_value(
 
     response = staff_client.get(_url(organisation, PANEL))
 
-    assert "Use default: Open, from the site settings" in response.content.decode()
+    assert "Default: Open (site)" in response.content.decode()
 
 
 @pytest.mark.django_db
-def test_the_educator_flag_carries_its_note(staff_client: Client) -> None:
+def test_no_row_carries_a_note(staff_client: Client) -> None:
     organisation = OrganisationFactory()
 
     html = staff_client.get(_url(organisation, PANEL)).content.decode()
 
-    assert "never stops an educator starting a conversation" in html
+    assert "never stops an educator starting a conversation" not in html
 
 
 @pytest.mark.django_db
@@ -167,7 +168,7 @@ def test_the_panel_is_absent_under_another_policy(
 
 
 @pytest.mark.django_db
-def test_posting_the_radio_fields_alone_saves_the_flags(staff_client: Client) -> None:
+def test_posting_the_fields_alone_saves_the_flags(staff_client: Client) -> None:
     organisation = OrganisationFactory()
 
     response = _post(
@@ -260,40 +261,26 @@ def test_an_admin_of_another_organisation_can_neither_read_nor_post(
 
 
 @pytest.mark.django_db
-def test_each_row_carries_override_and_use_default_controls_naming_the_flag(
+def test_each_rows_select_is_named_for_its_setting_and_shows_the_stored_choice(
     staff_client: Client,
 ) -> None:
     organisation = OrganisationFactory()
+    OrganisationMessagingConfigFactory(
+        organisation=organisation, learner_to_cohort_peer="closed"
+    )
 
     document = lxml.html.fromstring(
         staff_client.get(_url(organisation, PANEL)).content.decode()
     )
 
+    assert document.cssselect("button[data-override], button[data-use-default]") == []
     for flag, label in FLAG_LABELS.items():
-        (fieldset,) = document.cssselect(f"fieldset[data-messaging-flag={flag}]")
-        (override,) = fieldset.cssselect("button[data-override]")
-        (use_default,) = fieldset.cssselect("button[data-use-default]")
-        assert override.get("aria-label") == f"Override {label}"
-        assert use_default.get("aria-label") == f"Use default for {label}"
-
-
-@pytest.mark.django_db
-def test_an_inheriting_row_shows_its_inherited_value_as_text(
-    staff_client: Client,
-) -> None:
-    organisation = OrganisationFactory()
-    SiteMessagingConfigFactory(learner_to_educator="open")
-
-    document = lxml.html.fromstring(
-        staff_client.get(_url(organisation, PANEL)).content.decode()
-    )
-
-    (fieldset,) = document.cssselect(
-        "fieldset[data-messaging-flag=learner_to_educator]"
-    )
-    (summary,) = fieldset.cssselect("[data-inherited-summary]")
-    assert "Use default: Open, from the site settings" in summary.text_content()
-    assert fieldset.cssselect("input[type=radio]")
+        (row,) = document.cssselect(f"[data-messaging-flag={flag}]")
+        (select,) = row.cssselect(f"select[name={flag}]")
+        (select_label,) = row.cssselect(f"label[for={select.get('id')}]")
+        assert select_label.text_content() == f"Current setting for {label}"
+        expected = "closed" if flag == "learner_to_cohort_peer" else "inherit"
+        assert select.cssselect("option[selected]")[0].get("value") == expected
 
 
 COHORT_PANEL = "__tabs/settings/__panels/messaging"
@@ -332,7 +319,7 @@ def test_the_cohort_default_names_the_organisation_that_supplies_it(
 
     html = staff_client.get(_cohort_url(cohort, COHORT_PANEL)).content.decode()
 
-    assert "Use default: Open, from organisation Acme" in html
+    assert "Default: Open (organisation Acme)" in html
 
 
 @pytest.mark.django_db
@@ -399,35 +386,9 @@ def test_an_inactive_cohort_shows_its_values_as_text_with_no_form_or_save(
     assert response.status_code == 200
     (panel,) = document.cssselect("section[data-panel=messaging]")
     assert not panel.cssselect("form, input, button")
-    choices = [
-        " ".join(c.text_content().split())
-        for c in document.cssselect("[data-current-choice]")
-    ]
-    assert len(choices) == 3
-    assert choices[0].startswith("Use default: ")
-    assert "from the platform default" in choices[0]
-    assert choices[1].startswith("Open")
-    assert choices[2].startswith("Use default: ")
-    # Each choice is stated once: an inheriting row never shows a bare
-    # "Use default" line above the "Use default: ..." line.
-    assert [c.count("Use default") for c in choices] == [1, 0, 1]
-
-
-@pytest.mark.django_db
-def test_read_only_messaging_labels_are_muted_terms_not_link_coloured(
-    staff_client: Client,
-) -> None:
-    """The read-only flag labels are not interactive, so they take the
-    definition list's muted term style, not the bare `dt` primary colour."""
-    cohort = CohortFactory(is_active=False)
-
-    response = staff_client.get(_cohort_url(cohort, COHORT_PANEL))
-
-    document = lxml.html.fromstring(response.content.decode())
-    (read_only,) = document.cssselect("[data-messaging-read-only]")
-    assert read_only.tag == "dl"
-    assert "[&>div>dt]:text-muted" in read_only.get("class", "")
-    assert not read_only.cssselect("dt[class*=primary]")
+    choices = [c.text_content() for c in document.cssselect("[data-current-choice]")]
+    assert choices == ["Use default", "Open", "Use default"]
+    assert "Default: Closed (platform default)" in panel.text_content()
 
 
 @pytest.mark.django_db
@@ -498,8 +459,8 @@ def test_a_learner_in_disagreeing_cohorts_sees_a_line_per_cohort(
 
     html = staff_client.get(_learner_url(learner, LEARNER_PANEL)).content.decode()
 
-    assert "Cohort &lt;A&gt;: Open, from cohort Cohort &lt;A&gt;" in html
-    assert "Cohort B: Closed, from cohort Cohort B" in html
+    assert "Cohort &lt;A&gt;: Open (cohort Cohort &lt;A&gt;)" in html
+    assert "Cohort B: Closed (cohort Cohort B)" in html
 
 
 @pytest.mark.django_db
@@ -570,12 +531,8 @@ def test_an_inactive_learner_shows_their_values_as_text_with_no_form_or_save(
     assert response.status_code == 200
     (panel,) = document.cssselect("section[data-panel=messaging]")
     assert not panel.cssselect("form, input, button")
-    choices = [
-        " ".join(c.text_content().split())
-        for c in document.cssselect("[data-current-choice]")
-    ]
-    assert [c.startswith("Use default: ") for c in choices] == [True, False, True]
-    assert choices[1] == "Open"
+    choices = [c.text_content() for c in document.cssselect("[data-current-choice]")]
+    assert choices == ["Use default", "Open", "Use default"]
 
 
 @pytest.mark.django_db
@@ -648,7 +605,7 @@ def test_a_cohort_admin_does_not_see_the_action_and_is_denied_its_url(
 
 
 @pytest.mark.django_db
-def test_the_cohort_dialog_carries_the_learner_beats_registration_note(
+def test_the_cohort_dialog_holds_the_course_peer_row_and_no_note(
     staff_client: Client,
 ) -> None:
     registration = CohortCourseRegistrationFactory()
@@ -661,12 +618,10 @@ def test_the_cohort_dialog_carries_the_learner_beats_registration_note(
 
     assert response.status_code == 200
     html = response.content.decode()
-    assert (
-        "A learner&#x27;s own messaging setting, set on their Settings tab, "
-        "beats this one." in html
-    )
-    (fieldset,) = lxml.html.fromstring(html).cssselect("fieldset")
-    assert fieldset.get("data-messaging-flag") == "learner_to_course_peer"
+    assert "beats this one" not in html
+    (row,) = lxml.html.fromstring(html).cssselect("[data-messaging-flag]")
+    assert row.get("data-messaging-flag") == "learner_to_course_peer"
+    assert row.cssselect("select[name=learner_to_course_peer]")
 
 
 @pytest.mark.django_db

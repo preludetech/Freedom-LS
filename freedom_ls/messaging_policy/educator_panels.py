@@ -55,11 +55,9 @@ from freedom_ls.messaging_policy.editing import save_messaging_settings
 from freedom_ls.messaging_policy.forms import (
     CHOICE_LABELS,
     MessagingSettingsForm,
-    describe_default,
 )
 from freedom_ls.messaging_policy.inherited import (
     MessagingConfigOwner,
-    inherited_values,
 )
 from freedom_ls.messaging_policy.models import FLAG_NAMES, MessagingFlag
 from freedom_ls.messaging_policy.policy import LayeredMessagingPolicy
@@ -78,12 +76,20 @@ __all__ = [
     "messaging_settings_apply",
 ]
 
-FLAG_NOTES: dict[str, str] = {
-    "learner_to_educator": (
-        "A cohort's setting covers only educators who hold a role on that cohort. "
-        "It never stops an educator starting a conversation."
-    ),
-}
+
+def setting_rows(
+    form: forms.BaseForm, flags: tuple[str, ...]
+) -> list[dict[str, object]]:
+    """Each flag's bound field with what its default is, for the row template."""
+    settings_form = cast(MessagingSettingsForm, form)
+    return [
+        {
+            "field": form[flag],
+            "default": settings_form.defaults[flag],
+            "default_lines": settings_form.default_lines[flag],
+        }
+        for flag in flags
+    ]
 
 
 def messaging_settings_apply() -> bool:
@@ -94,7 +100,7 @@ def messaging_settings_apply() -> bool:
 
 
 class SaveMessagingSettingsAction(FormPanelAction):
-    """The radio groups of a messaging settings panel, posted inline. A save
+    """The selects of a messaging settings panel, posted inline. A save
     answers 200 with the form re-rendered from what is now stored and a toast."""
 
     label = "Save messaging settings"
@@ -127,16 +133,7 @@ class SaveMessagingSettingsAction(FormPanelAction):
     ) -> dict[str, object]:
         return {
             **super().get_fragment_context(ctx, form),
-            "rows": [
-                {
-                    "field": form[flag],
-                    "note": FLAG_NOTES.get(flag, ""),
-                    "default_lines": cast(MessagingSettingsForm, form).default_lines[
-                        flag
-                    ],
-                }
-                for flag in self.flags
-            ],
+            "rows": setting_rows(form, self.flags),
         }
 
     def form_valid(self, ctx: PanelContext, form: forms.BaseForm) -> HttpResponse:
@@ -158,7 +155,7 @@ class SaveMessagingSettingsAction(FormPanelAction):
 
 
 class MessagingSettingsPanel(FormPanel):
-    """One radio group per flag with Save in the card footer. When the save
+    """One select per flag with Save in the card footer. When the save
     action is not offered to this request, the same rows render as text with no
     form and no Save."""
 
@@ -178,19 +175,16 @@ class MessagingSettingsPanel(FormPanel):
             "read_only_rows": self.read_only_rows(),
         }
 
-    def read_only_rows(self) -> list[dict[str, str | bool | list[str]]]:
-        """Each flag's label, its stored choice and what it inherits, as text."""
+    def read_only_rows(self) -> list[dict[str, str | list[str]]]:
+        """Each flag's label, its default and its current setting, as text."""
         owner = cast(MessagingConfigOwner, self.instance)
         form = MessagingSettingsForm(owner, self.flags)
         return [
             {
                 "label": str(form[flag].label),
                 "choice": CHOICE_LABELS[MessagingFlag(str(form[flag].initial))],
-                "inheriting": MessagingFlag(str(form[flag].initial))
-                == MessagingFlag.INHERIT,
-                "inherited": describe_default(inherited_values(owner, flag)),
+                "default": form.defaults[flag],
                 "default_lines": form.default_lines[flag],
-                "note": FLAG_NOTES.get(flag, ""),
             }
             for flag in self.flags
         ]
@@ -302,20 +296,7 @@ class RegistrationMessagingSettingsAction(FormPanelAction):
     ) -> dict[str, object]:
         return {
             **super().get_fragment_context(ctx, form),
-            "rows": [
-                {
-                    "field": form[flag],
-                    "note": "",
-                    "default_lines": cast(MessagingSettingsForm, form).default_lines[
-                        flag
-                    ],
-                }
-                for flag in self.flags
-            ],
-            "precedence_note": (
-                "A learner's own messaging setting, set on their Settings tab, "
-                "beats this one."
-            ),
+            "rows": setting_rows(form, self.flags),
         }
 
     def form_valid(self, ctx: PanelContext, form: forms.BaseForm) -> HttpResponse:

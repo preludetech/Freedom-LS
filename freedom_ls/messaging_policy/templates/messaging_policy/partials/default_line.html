@@ -1,0 +1,15 @@
+{% comment %}
+"Default: <value> (<source>)" under a messaging setting's label, or "Default:"
+over one line per context when the contexts disagree. Context: default (plain
+text, empty when the contexts disagree) and default_lines (plain-text strings).
+{% endcomment %}
+<div class="text-sm text-muted" data-default>
+    {% if default_lines %}
+        <p>Default:</p>
+        <ul class="ml-5 list-disc" data-default-lines>
+            {% for line in default_lines %}<li>{{ line }}</li>{% endfor %}
+        </ul>
+    {% else %}
+        <p>Default: {{ default }}</p>
+    {% endif %}
+</div>

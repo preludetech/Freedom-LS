@@ -1,22 +1,21 @@
 {% comment %}
 The dialog for one course registration's messaging settings. Context: form,
 action_url, form_title, hidden_fields (the registration), rows (as
-messaging_settings_form.html), precedence_note, submit_buttons.
+messaging_settings_form.html), submit_buttons.
 {% endcomment %}
 <c-modal-header>{{ form_title }}</c-modal-header>
 
 <form hx-post="{{ action_url }}"
       hx-target="#app-modal-body"
       hx-swap="innerHTML"
-      hx-disabled-elt="#app-modal-body button[type='submit']">
+      hx-disabled-elt="find button[type='submit']">
     {% for name, value in hidden_fields.items %}<input type="hidden" name="{{ name }}" value="{{ value }}">{% endfor %}
     <c-modal-body>
         {% include "panel_framework/partials/request_error.html" only %}
         {% include "panel_framework/partials/error_summary.html" %}
-        <p class="mb-4 text-sm text-muted">{{ precedence_note }}</p>
         <div class="flex flex-col gap-6" data-form-fields>
             {% for row in rows %}
-                {% include "messaging_policy/partials/messaging_setting_row.html" with field=row.field note=row.note default_lines=row.default_lines only %}
+                {% include "messaging_policy/partials/messaging_setting_row.html" with field=row.field default=row.default default_lines=row.default_lines only %}
             {% endfor %}
         </div>
     </c-modal-body>

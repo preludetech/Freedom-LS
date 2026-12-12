@@ -75,10 +75,7 @@ class Organisation(SiteAwareModel, TimestampedModel):
         storage=get_organisation_logo_storage,
         blank=True,
         validators=[validate_organisation_logo_extension, validate_organisation_logo],
-        help_text=_(
-            "The full-colour mark, for white and near-white surfaces. Used on "
-            "the report cover and anywhere the organisation appears on screen."
-        ),
+        help_text=_("For white and near-white surfaces."),
     )
     logo_on_dark = models.ImageField(
         _("logo (for dark backgrounds)"),
@@ -86,11 +83,7 @@ class Organisation(SiteAwareModel, TimestampedModel):
         storage=get_organisation_logo_storage,
         blank=True,
         validators=[validate_organisation_logo_extension, validate_organisation_logo],
-        help_text=_(
-            "The reversed mark, for surfaces painted in a strong colour. "
-            "Optional — a surface with no dark variant to reach for falls back "
-            "to the organisation's name."
-        ),
+        help_text=_("For surfaces painted in a strong colour."),
     )
     profile_logo = models.ImageField(
         _("profile logo"),
@@ -98,12 +91,7 @@ class Organisation(SiteAwareModel, TimestampedModel):
         storage=get_organisation_logo_storage,
         blank=True,
         validators=[validate_organisation_logo_extension, validate_organisation_logo],
-        help_text=_(
-            "Shown in a circle beside the organisation's name on course cards and "
-            "the course page. A square image of at least 128 by 128 pixels works "
-            "best; other shapes are scaled down to fit inside it. Without one, the "
-            "light-background logo is shown instead."
-        ),
+        help_text=_("Shown in a circle on course cards. Square works best."),
     )
     bio = models.CharField(
         _("bio"),
