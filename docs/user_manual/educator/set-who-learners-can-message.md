@@ -37,7 +37,7 @@ source_files:
   - freedom_ls/role_based_permissions/roles.py
   - freedom_ls/learner_management/capabilities.py
   - freedom_ls/learner_management/queries.py
-captured: 1f1978af1
+captured: 96b010157
 ---
 
 # How to set who learners can message
@@ -189,10 +189,10 @@ example opens it for the cohort's Workplace Health and Safety registration.
 
     *As Educator: each course the cohort is registered for has its own row.*
 
-12. In the **Messaging settings** dialog, choose a **Current setting**, then select **Save**.
-    This example chooses **Open**.
+12. The dialog's title names the course, such as **Messaging settings for Workplace Health and
+    Safety**. Choose a **Current setting**, then select **Save**. This example chooses **Open**.
 
-    ![The Messaging settings dialog for Learners can message others on their course, with Default: Closed (platform default). The select, set to Open, is outlined.](../images/educator-set-who-learners-can-message-12.png)
+    ![The dialog Messaging settings for Workplace Health and Safety, with Default: Closed (platform default). The select, set to Open, is outlined.](../images/educator-set-who-learners-can-message-12.png)
 
     *As Educator: Cancel closes the dialog without saving.*
 
@@ -229,7 +229,7 @@ study group across both her cohorts.
     them. Here Intake February 2027 is open and Evening Intake March 2027 is closed. **Open** on
     Lena applies to both.
 
-    ![Lena's Messaging settings. Under others in their cohort, Default lists Intake February 2027: Open and Evening Intake March 2027: Closed. The select, set to Open, is outlined.](../images/educator-set-who-learners-can-message-16.png)
+    ![Lena's Messaging settings. Under others in their cohort, Default lists Intake February 2027: Open (cohort) and Evening Intake March 2027: Closed. The select, set to Open, is outlined.](../images/educator-set-who-learners-can-message-16.png)
 
     *As Educator: the course setting lists one default per course for the same reason.*
 

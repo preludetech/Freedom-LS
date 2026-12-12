@@ -14,7 +14,7 @@ source_files:
   - freedom_ls/messaging_policy/editing.py
   - freedom_ls/audit_log/actions.py
   - freedom_ls/messaging_policy/templates/messaging_policy/partials/default_line.html
-captured: 1f1978af1
+captured: 96b010157
 ---
 
 # About messaging settings
