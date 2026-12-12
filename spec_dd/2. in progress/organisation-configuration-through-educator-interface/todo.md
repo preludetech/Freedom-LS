@@ -17,9 +17,9 @@ Checklist for taking this spec from idea to merged PR. Commands tick their own i
 
 - [x] (cmd) Run `/sdd:implement_plan` to execute the implementation plan
 - [x] (cmd) Run `/sdd:do_qa` to execute the QA plan
-- [ ] (cmd) Run `/sdd:qa_fix` to decide and fix what QA left open
+- [x] (cmd) Run `/sdd:qa_fix` to decide and fix what QA left open
 - [ ] (user) Review the code and the QA report
-- [ ] (user) Decide whether the organisation settings browser tab title should stop repeating the organisation name (it reads 'Northside — Northside — DemoDev'), then fix it where the page title is built, in the panel framework if that is where it comes from
+- [x] (user) Decide whether the organisation settings browser tab title should stop repeating the organisation name (it reads 'Northside — Northside — DemoDev'), then fix it where the page title is built, in the panel framework if that is where it comes from
 
 ## 4. Documentation and pull request
 

@@ -119,7 +119,7 @@ Actual: the value is stored and the toast shows. The 200 response carries `HX-Tr
 
 - **FIXED** (commit: 37e9fe788) — B1 Logo field headings are larger than the Logos panel title
 - **FIXED** (commit: 8a7b5a2a2) — B2 Messaging settings rows are drawn as bordered boxes inside the card
-- **FIXED** (commit: 5d4868095) — B3 Organisation settings page heading is only the organisation's name (the user chose the subtitle; the browser tab title still repeats the organisation name, which a separate framework mechanism sets)
+- **FIXED** (commit: 5d4868095, tab title: 286acd7e9 with django-panel-framework 85ffef2) — B3 Organisation settings page heading is only the organisation's name (the user chose the subtitle; the tab title now reads "Organisation settings — Northside — DemoDev" through the new `InstanceView.get_document_heading()`) — after the fix: ![](screenshots/fixed/page-2026-12-12T04-21-19-408Z.png)
 - **FIXED** (commit: 519c46190) — B4 Override and Use default drop keyboard focus to the page body
 - **FIXED** (commit: 7c7351000) — B5 Messaging settings form has no CSRF token, so the JavaScript-off save is refused (approved by the user)
 - **FIXED** (commit: 2ad8d9ad8) — B6 Read-only messaging settings look like links and repeat the choice
@@ -134,4 +134,4 @@ Actual: the value is stored and the toast shows. The 200 response carries `HX-Tr
 - At 375px the only control below 24px is the course-title link (22px tall), which predates this branch.
 - Settings changed during the run were reverted where the plan asked (site flag put back to inherit, Northside name change reverted).
 
-status: ok · reason: 7 bugs — 7 fixed, 0 unresolved; report rendered, screenshots verified
+status: ok · reason: 7 bugs — 7 fixed, 0 unresolved; tab-title follow-up fixed by /sdd:qa_fix; report rendered, screenshots verified
