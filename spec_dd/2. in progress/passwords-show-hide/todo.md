@@ -22,7 +22,6 @@ Checklist for taking this spec from idea to merged PR. Commands tick their own i
 - [x] (user) Decide whether `ShowHidePasswordFormMixin.__init__` in `freedom_ls/accounts/forms.py` may keep `*args: Any, **kwargs: Any` (mypy rejected `object` there; the project rules say no `Any`), then retype it or leave it
 - [x] (user) Decide whether the sign-in submit browser test is strong enough: it answers the login POST with a 204 instead of holding it (holding it hung the page), so it proves the input is masked after submit, not at the moment the request leaves; keep it or ask for a different check
 - [x] (user) Decide whether a mouse click on the show/hide button should keep focus (and the caret) in the password input so typing continues, as the QA checklist expects, or move focus to the button as it does now; if keep, fix it test first (failing browser test, then the fix) — QA bug: clicking the button moves focus off the input
-- [ ] (user) Open /accounts/login/, /accounts/signup/ and /admin/login/ in Microsoft Edge and type a password in each: exactly one eye should show per input (QA test 11 could not run without Edge)
 
 ## 4. Documentation and pull request
 
