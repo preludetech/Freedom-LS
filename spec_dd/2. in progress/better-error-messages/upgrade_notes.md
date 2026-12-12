@@ -6,6 +6,7 @@ changed_template_paths:
   - freedom_ls/accounts/templates/account/email_confirm.html
   - freedom_ls/base/templates/403_client_ip.html
   - freedom_ls/base/templates/partials/csrf_failure_callout.html
+  - freedom_ls/base/templates/_base.html
 requires_settings_change: true
 changed_settings:
   - CSRF_FAILURE_VIEW  # optional: only for a project that keeps its own settings instead of inheriting config/settings_base.py
@@ -28,5 +29,7 @@ requires_tailwind_rebuild: true
 
 - A project that inherits FLS's `config/settings_base.py` and `config/urls.py` needs nothing here. A project with its own settings adds `CSRF_FAILURE_VIEW = "freedom_ls.base.views.csrf_failure"`, and one with its own root URLconf adds `handler403 = "freedom_ls.base.views.permission_denied"`. Without them, HTMX forms keep the old behaviour and the client IP page never shows.
 - If you override `403_csrf.html` or `account/email_confirm.html`, merge in the new versions. `email_confirm.html` gains the expired, already-verified and broken-link states, and the expired state posts to the new `accounts:resend_email_verification_link` URL.
-- If you override `base/static/base/js/alpine-components.js`, merge in the `htmx:beforeSwap` handling for responses marked `data-htmx-csrf-failure`. It places the CSRF callout in front of the form instead of swapping it in.
+- If you override `base/static/base/js/alpine-components.js`, merge in the `htmx:beforeSwap` handling for responses marked `data-htmx-csrf-failure`. It retries a refused HTMX request once with a fresh token from the new `accounts:csrf_token` URL when that is safe, and otherwise places the CSRF callout in front of the form instead of swapping it in.
+- If you override `_base.html`, copy the new `data-page-user` and `data-csrf-token-url` attributes onto your `<body>`. Without them the retry never runs and every refusal shows the callout. If you override `partials/csrf_failure_callout.html`, keep its `data-csrf-retryable` attribute.
+- `accounts:csrf_token` (`accounts/csrf-token/`) is new and comes with `freedom_ls.accounts.urls`, so a project that includes those URLs needs nothing more. It is exempt from the registration-completion redirect.
 - Rebuild Tailwind (`npm run tailwind_build`): the new templates use classes such as `group-open:rotate-180`.

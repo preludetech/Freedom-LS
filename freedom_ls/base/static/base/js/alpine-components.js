@@ -13,15 +13,22 @@
 // messages still surface on errors. An unmarked 403 or 404 is a full page and
 // is never swapped in. What happens to it instead is the interface's call:
 // the panel framework's script reloads the page, and a page with a form the
-// user may be filling in leaves it alone. A 403 marked data-htmx-csrf-failure
-// is the exception to swapping: it is placed in front of the requesting form
-// instead, so typed values stay, and a repeat failure replaces the earlier
-// callout. Focus is not moved; the callout's role="alert" announces it.
+// user may be filling in leaves it alone.
+//
+// A 403 marked data-htmx-csrf-failure is the exception to swapping. When its
+// data-csrf-retryable is "true", the page fetches a fresh token and sends the
+// same request once more, so the person sees nothing. It shows the callout
+// instead when the cause is one a retry cannot fix, when the request was
+// already a retry, when the fresh token cannot be fetched, or when the person
+// now signed in is not the one the page was rendered for: signing in or out in
+// another tab changes the session, and a retry would act as someone else. The
+// callout is placed in front of the requesting form, so typed values stay, and
+// a repeat failure replaces the earlier callout. Focus is not moved; the
+// callout's role="alert" announces it.
 const CSRF_FAILURE_MARKER = "data-htmx-csrf-failure";
+const CSRF_RETRY_HEADER = "X-FLS-CSRF-Retry";
 
-function showCsrfFailure(event, body) {
-    // Swapping into the target would erase the form many requests target,
-    // so the callout goes in front of the form and the form keeps its values.
+function suppressSwap(event) {
     event.detail.shouldSwap = false;
     event.detail.isError = false;
     const config = event.detail.requestConfig;
@@ -29,23 +36,96 @@ function showCsrfFailure(event, body) {
     // The panel framework's own beforeSwap listener turns shouldSwap back on
     // for any marked 403 when it runs after this one.
     event.stopImmediatePropagation();
+}
+
+function showCsrfFailure(event, body) {
+    // Swapping into the target would erase the form many requests target,
+    // so the callout goes in front of the form and the form keeps its values.
+    suppressSwap(event);
+    placeCsrfCallout(event.detail.requestConfig, event.detail.elt, body);
+}
+
+function placeCsrfCallout(config, fallbackElt, body) {
     const template = document.createElement("template");
     template.innerHTML = body;
     // The response can also carry out-of-band toasts; only the callout is placed.
     const callout = template.content.querySelector(`[${CSRF_FAILURE_MARKER}]`);
-    const elt = (config && config.elt) || event.detail.elt;
+    const elt = (config && config.elt) || fallbackElt;
     if (!callout || !elt) return;
-    const anchor = elt.closest("form") || elt;
-    const previous = anchor.previousElementSibling;
+    removeCsrfCallout(elt);
+    (elt.closest("form") || elt).before(callout);
+}
+
+function removeCsrfCallout(elt) {
+    const previous = (elt.closest("form") || elt).previousElementSibling;
     if (previous && previous.hasAttribute(CSRF_FAILURE_MARKER)) previous.remove();
-    anchor.before(callout);
+}
+
+function useCsrfToken(token) {
+    const headers = JSON.parse(document.body.getAttribute("hx-headers") || "{}");
+    headers["X-CSRFToken"] = token;
+    document.body.setAttribute("hx-headers", JSON.stringify(headers));
+    // Django reads the form field before the header, so a stale hidden
+    // field would fail the retry too.
+    document
+        .querySelectorAll('input[name="csrfmiddlewaretoken"]')
+        .forEach((input) => {
+            input.value = token;
+        });
+}
+
+async function freshTokenForThisPage() {
+    const url = document.body.dataset.csrfTokenUrl;
+    if (!url) return null;
+    try {
+        const response = await fetch(url, {
+            credentials: "same-origin",
+            cache: "no-store",
+        });
+        if (!response.ok) return null;
+        const data = await response.json();
+        if (data.user !== (document.body.dataset.pageUser || "")) return null;
+        return data.token || null;
+    } catch (error) {
+        // A network failure or a body that is not JSON: fall back to the callout.
+        if (error instanceof TypeError || error instanceof SyntaxError) return null;
+        throw error;
+    }
+}
+
+function retryAfterCsrfFailure(event, body) {
+    suppressSwap(event);
+    const config = event.detail.requestConfig;
+    const fallbackElt = event.detail.elt;
+    freshTokenForThisPage().then((token) => {
+        if (!token || !config || !config.elt || !config.elt.isConnected) {
+            placeCsrfCallout(config, fallbackElt, body);
+            return;
+        }
+        useCsrfToken(token);
+        removeCsrfCallout(config.elt);
+        htmx.ajax(config.verb, config.path, {
+            source: config.elt,
+            target: config.target,
+            headers: { [CSRF_RETRY_HEADER]: "1" },
+        });
+    });
+}
+
+function isCsrfRetry(event) {
+    const config = event.detail.requestConfig;
+    return Boolean(config && config.headers && config.headers[CSRF_RETRY_HEADER]);
 }
 
 document.addEventListener("htmx:beforeSwap", (event) => {
     const status = event.detail.xhr.status;
     const body = event.detail.xhr.responseText || "";
     if (status === 403 && body.includes(CSRF_FAILURE_MARKER)) {
-        showCsrfFailure(event, body);
+        if (body.includes('data-csrf-retryable="true"') && !isCsrfRetry(event)) {
+            retryAfterCsrfFailure(event, body);
+        } else {
+            showCsrfFailure(event, body);
+        }
         return;
     }
     if (

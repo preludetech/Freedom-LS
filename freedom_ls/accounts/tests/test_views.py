@@ -1428,3 +1428,49 @@ def test_resend_rejects_get(db: None, mock_site_context: Site) -> None:
     response = Client().get(reverse("accounts:resend_email_verification_link"))
 
     assert response.status_code == 405
+
+
+@pytest.mark.django_db
+def test_csrf_token_gives_a_fresh_token_and_no_user_when_signed_out(
+    mock_site_context,
+):
+    response = Client().get(reverse("accounts:csrf_token"))
+
+    assert response.status_code == 200
+    assert "no-store" in response["Cache-Control"]
+    assert response.json()["user"] == ""
+    assert response.json()["token"]
+    assert response.cookies[settings.CSRF_COOKIE_NAME].value
+
+
+@pytest.mark.django_db
+def test_csrf_token_names_the_signed_in_user(mock_site_context):
+    user = UserFactory()
+    client = Client()
+    client.force_login(user)
+
+    response = client.get(reverse("accounts:csrf_token"))
+
+    assert response.json()["user"] == str(user.pk)
+
+
+@pytest.mark.django_db
+def test_csrf_token_answers_a_user_with_an_incomplete_registration(
+    mock_site_context, site
+):
+    SiteSignupPolicyFactory(site=site, additional_registration_forms=[PHONE_FORM_PATH])
+    user = UserFactory()
+    client = Client()
+    client.force_login(user)
+
+    response = client.get(reverse("accounts:csrf_token"))
+
+    assert response.status_code == 200
+    assert response.json()["user"] == str(user.pk)
+
+
+@pytest.mark.django_db
+def test_csrf_token_refuses_post(mock_site_context):
+    response = Client().post(reverse("accounts:csrf_token"))
+
+    assert response.status_code == 405

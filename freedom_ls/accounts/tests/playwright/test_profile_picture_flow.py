@@ -22,6 +22,7 @@ from freedom_ls.tests.playwright_helpers import (
     QA_VIEWPORTS,
     assert_canvas_holds_only_boxes,
     assert_csrf_failure_keeps_the_form,
+    assert_csrf_refusal_recovers,
     assert_no_horizontal_overflow,
     assert_no_space_below_field_row,
 )
@@ -250,22 +251,28 @@ def test_personal_details_flow(
     current_toggle.click()
     expect(current_input).to_have_attribute("type", "password")
 
+    # An out-of-date token is fixed by one retry with a fresh one.
+    name_form = page.locator("#account-name-form")
+    first_name = page.get_by_label("First name")
+    save_name = page.get_by_role("button", name="Save", exact=True)
+    first_name.fill("Ida")
+    assert_csrf_refusal_recovers(page, save_name, "**/personal-details/**")
+    assert User._base_manager.get(pk=logged_in_user.pk).first_name == "Ida"
+
     # Last of the posts, because it leaves the CSRF cookie cleared. A CSRF
     # refusal puts one callout in front of the name form and keeps the typed
     # value; the panel's own request error stays hidden.
-    name_form = page.locator("#account-name-form")
-    first_name = page.get_by_label("First name")
     first_name.fill("Augusta")
     assert_csrf_failure_keeps_the_form(
         page,
         name_form,
         first_name,
-        page.get_by_role("button", name="Save", exact=True),
+        save_name,
         "**/personal-details/**",
     )
     expect(name_form.locator("[data-request-error]")).to_be_hidden()
     assert_canvas_holds_only_boxes(page)
-    assert User._base_manager.get(pk=logged_in_user.pk).first_name == "Ada"
+    assert User._base_manager.get(pk=logged_in_user.pk).first_name == "Ida"
 
     assert page.evaluate(f"window.{NO_RELOAD_MARKER} === true")
 

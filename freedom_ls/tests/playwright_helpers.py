@@ -10,6 +10,7 @@ from playwright.sync_api import (
     ConsoleMessage,
     Locator,
     Page,
+    Response,
     Route,
     ViewportSize,
     expect,
@@ -206,32 +207,44 @@ def no_console_errors(page: Page) -> Iterator[None]:
     assert errors == [], errors
 
 
+CSRF_REFRESH_URL_GLOB = "**/accounts/csrf-token/"
+# The page's empty toast region is also an alert, so a CSRF callout is picked by its marker.
+CSRF_CALLOUT = "[data-htmx-csrf-failure]"
+
+
+def _spoil_csrf_token(route: Route) -> None:
+    # Django reads the form field before the header, so both are spoiled.
+    body = route.request.post_data or ""
+    route.continue_(
+        headers={**route.request.headers, "x-csrftoken": "garbage"},
+        post_data=re.sub(r"(csrfmiddlewaretoken=)[^&]*", r"\1garbage", body),
+    )
+
+
+def _is_csrf_retry(response: Response) -> bool:
+    return response.request.headers.get("x-fls-csrf-retry") == "1"
+
+
 def assert_csrf_failure_keeps_the_form(
     page: Page, form: Locator, field: Locator, submit: Locator, url_glob: str
 ) -> None:
-    """A CSRF refusal of an HTMX post puts one alert in front of the form, keeps
-    the typed value and does not reload the page; a repeat refusal replaces the
-    alert; and with the CSRF cookie gone the alert names cookies.
+    """A CSRF refusal the page's one retry cannot fix puts one alert in front
+    of the form, keeps the typed value and does not reload the page; a repeat
+    refusal replaces the alert; and when the cookie is gone and no fresh token
+    can be fetched, the alert names cookies.
 
     The field must already hold its value. `url_glob` matches the form's POST.
     """
     value = field.input_value()
     page.evaluate("window.csrfFailureMarker = true")
 
-    def spoil_token(route: Route) -> None:
-        # Django reads the form field before the header, so both are spoiled.
-        body = route.request.post_data or ""
-        route.continue_(
-            headers={**route.request.headers, "x-csrftoken": "garbage"},
-            post_data=re.sub(r"(csrfmiddlewaretoken=)[^&]*", r"\1garbage", body),
-        )
-
-    page.route(url_glob, spoil_token)
-    # The page's empty toast region is also an alert, so pick the callout by its marker.
-    alert = page.get_by_role("alert").and_(page.locator("[data-htmx-csrf-failure]"))
+    # Every request is spoiled, so the retry is refused as well.
+    page.route(url_glob, _spoil_csrf_token)
+    alert = page.get_by_role("alert").and_(page.locator(CSRF_CALLOUT))
     previous = form.locator("xpath=preceding-sibling::*[1]")
     for attempt in ("first", "repeat"):
-        submit.click()
+        with page.expect_response(_is_csrf_retry):
+            submit.click()
         expect(alert, f"{attempt} refusal: not exactly one alert").to_have_count(1)
         expect(previous).to_have_attribute("data-htmx-csrf-failure", "")
         expect(field, f"{attempt} refusal cleared the field").to_have_value(value)
@@ -240,10 +253,29 @@ def assert_csrf_failure_keeps_the_form(
         )
     expect(alert).not_to_contain_text("Allow cookies for this site")
 
-    page.unroute(url_glob, spoil_token)
+    page.unroute(url_glob, _spoil_csrf_token)
+    page.route(CSRF_REFRESH_URL_GLOB, lambda route: route.abort())
     page.context.clear_cookies(name="csrftoken")
     submit.click()
-    expect(alert).to_have_count(1)
     expect(alert).to_contain_text("Allow cookies for this site")
+    expect(alert).to_have_count(1)
     expect(field).to_have_value(value)
     assert page.evaluate("window.csrfFailureMarker") is True
+    page.unroute(CSRF_REFRESH_URL_GLOB)
+
+
+def assert_csrf_refusal_recovers(page: Page, submit: Locator, url_glob: str) -> None:
+    """A CSRF refusal the page can fix is retried once with a fresh token and
+    succeeds: no alert, no reload. The caller checks what was saved.
+
+    `url_glob` matches the form's POST.
+    """
+    page.evaluate("window.csrfRetryMarker = true")
+    page.route(url_glob, _spoil_csrf_token, times=1)
+    with page.expect_response(_is_csrf_retry) as retried:
+        submit.click()
+    assert retried.value.status < 400, f"retry was refused: {retried.value.status}"
+    expect(page.locator(CSRF_CALLOUT)).to_have_count(0)
+    assert page.evaluate("window.csrfRetryMarker") is True, (
+        "the retry reloaded the page"
+    )

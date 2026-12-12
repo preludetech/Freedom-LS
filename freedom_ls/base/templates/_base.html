@@ -124,8 +124,11 @@
     A full-height flex column with a growing <main> keeps the footer at the
     bottom of the viewport on pages shorter than the screen.
     {% endcomment %}
+    {% url "accounts:csrf_token" as csrf_token_url %}
     <body class="min-h-dvh flex flex-col"
-          hx-headers='{"X-CSRFToken": "{{ csrf_token }}"}'>
+          hx-headers='{"X-CSRFToken": "{{ csrf_token }}"}'
+          data-page-user="{{ request.user.pk|default_if_none:'' }}"
+          data-csrf-token-url="{{ csrf_token_url }}">
 
         {% block header %}
             {% include "partials/header_bar.html" %}

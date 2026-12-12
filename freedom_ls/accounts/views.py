@@ -24,11 +24,19 @@ from django.contrib.auth.base_user import AbstractBaseUser
 from django.contrib.auth.decorators import login_required
 from django.contrib.sites.models import Site
 from django.db.models import QuerySet
-from django.http import Http404, HttpRequest, HttpResponse, StreamingHttpResponse
+from django.http import (
+    Http404,
+    HttpRequest,
+    HttpResponse,
+    JsonResponse,
+    StreamingHttpResponse,
+)
+from django.middleware.csrf import get_token
 from django.shortcuts import redirect, render
 from django.urls import NoReverseMatch, reverse
+from django.utils.cache import patch_cache_control
 from django.utils.http import url_has_allowed_host_and_scheme
-from django.views.decorators.http import require_POST
+from django.views.decorators.http import require_GET, require_POST
 
 from freedom_ls.site_aware_models.models import get_cached_site
 
@@ -253,3 +261,14 @@ def resend_email_verification_link(request: HttpRequest) -> HttpResponse:
         },
         status=429,
     )
+
+
+@require_GET
+def csrf_token(request: HttpRequest) -> JsonResponse:
+    """A fresh form token and who it belongs to, for a page whose HTMX request
+    was refused with an out-of-date one. The page retries only when `user`
+    matches the person it was rendered for."""
+    user = str(request.user.pk) if request.user.is_authenticated else ""
+    response = JsonResponse({"token": get_token(request), "user": user})
+    patch_cache_control(response, no_store=True)
+    return response

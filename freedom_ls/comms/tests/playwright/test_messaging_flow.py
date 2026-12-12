@@ -31,6 +31,7 @@ from freedom_ls.conftest import reverse_url
 from freedom_ls.tests.playwright_helpers import (
     QA_VIEWPORTS,
     assert_csrf_failure_keeps_the_form,
+    assert_csrf_refusal_recovers,
     assert_no_horizontal_overflow,
 )
 
@@ -315,8 +316,9 @@ def test_thread_composer_flow(
     """The composer on a thread page: a double click posts once and returns
     focus to the box, Send is disabled while a request is in flight, Ctrl+Enter
     sends, the character counter shows only near the limit, a network failure
-    offers a Retry that sends once with the same client key, and a refused send
-    keeps the draft and shows the reason."""
+    offers a Retry that sends once with the same client key, an out-of-date
+    form token is retried once and sends, a CSRF refusal a retry cannot fix
+    keeps the draft, and a refused send keeps the draft and shows the reason."""
     page = logged_in_page
     conversation = _open_thread(live_server, page, logged_in_user, settings)
     box = page.get_by_label("Message to Kai Ngata")
@@ -381,6 +383,14 @@ def test_thread_composer_flow(
     assert page.locator("#composer input[name=client_key]").input_value() != key, (
         "client key was not rotated after the retry"
     )
+
+    # An out-of-date token is fixed by one retry with a fresh one, and the
+    # message is sent once.
+    box.fill("Sent through a stale token")
+    assert_csrf_refusal_recovers(page, send, "**/messages/*/send/")
+    expect(page.get_by_text("Sent through a stale token")).to_have_count(1)
+    sent.append("Sent through a stale token")
+    assert _sent_bodies(conversation) == sent, "the retry did not send exactly once"
 
     # A CSRF refusal puts one callout in front of the composer and keeps the draft.
     # Before the policy refusal, which leaves a different alert on the page.

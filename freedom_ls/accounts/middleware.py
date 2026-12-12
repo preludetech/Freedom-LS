@@ -50,6 +50,7 @@ EXEMPT_URL_NAMES: frozenset[str] = frozenset(
         "account_reset_password_from_key_done",
         "accounts:legal_doc",
         "accounts:complete_registration",
+        "accounts:csrf_token",
     }
 )
 

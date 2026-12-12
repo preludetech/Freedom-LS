@@ -6,7 +6,10 @@ It uses <c-callout>, not <c-panel-callout>, because one fragment serves plain
 pages and panel pages and the server cannot tell from an HTMX request which
 kind of page sent it.
 {% endcomment %}
-<c-callout tone="error" data-htmx-csrf-failure data-htmx-swap-error>
+<c-callout tone="error"
+           data-htmx-csrf-failure
+           data-htmx-swap-error
+           data-csrf-retryable="{% if category == "origin" %}false{% else %}true{% endif %}">
     {% if category == "cookie_missing" %}
         <p>Your browser may be blocking cookies, which this site needs to check that a form came from you.</p>
         <p>Allow cookies for this site, then reload.</p>

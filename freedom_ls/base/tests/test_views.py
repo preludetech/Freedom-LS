@@ -224,3 +224,15 @@ def test_permission_denied_for_any_other_denial_renders_the_403_page(
 
     assert response.status_code == 403
     assert spy.call_count == 1
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize(("reason", "category", "phrase"), REASON_CASES)
+def test_csrf_failure_htmx_callout_marks_retryable_causes(
+    mock_site_context, reason: str, category: str, phrase: str
+) -> None:
+    response = csrf_failure(_htmx_post(), reason)
+
+    root = html.fromstring(response.content.decode())
+    retryable = category in ("stale_token", "cookie_missing")
+    assert root.get("data-csrf-retryable") == ("true" if retryable else "false")

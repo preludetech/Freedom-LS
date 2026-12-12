@@ -37,6 +37,7 @@ urlpatterns = [
         views.resend_email_verification_link,
         name="resend_email_verification_link",
     ),
+    path("csrf-token/", views.csrf_token, name="csrf_token"),
     path(
         "complete-registration/",
         views.complete_registration_view,
