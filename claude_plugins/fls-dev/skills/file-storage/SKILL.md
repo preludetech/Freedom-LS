@@ -65,32 +65,19 @@ than the split into aliases. `public` and `certificates` share a bucket; `report
 `user_uploads` and `profile_pictures` share a bucket. A bare `upload_to="uploads/"` looks safe in development, where every
 alias resolves to its own `MEDIA_ROOT` subtree, and only collides in production, where two aliases
 land in the same bucket. Give every `upload_to` a prefix scoped to its own alias
-(`organisation_logo_upload_to` returning `organisations/{pk}{ext}` is the existing pattern to
-follow), and never write a bare prefix that another alias could also produce.
+(`organisation_logo_upload_to` returning `organisations/{pk}-{uuid}{ext}` is the existing pattern
+to follow), and never write a bare prefix that another alias could also produce.
 
-## Overwrite at a stable key
+## A new key for every upload
 
-`public` is the only alias that replaces the object at an existing key. Its one consumer,
-`Organisation.logo`, keys on the pk (`organisations/{pk}{ext}`), so re-uploading a logo has to land
-on the old object rather than beside it — and that mutability is why the alias carries
-`max-age=86400` rather than an immutable cache header. Every other alias refuses to overwrite: keys
-there are uuid-derived and already unique, so a write at an existing key means something has gone
-wrong and renaming is safer than clobbering.
+No alias overwrites an object at an existing key: `file_overwrite` is always `False`, and on local
+disk every alias is a plain `FileSystemStorage`. Give every upload a fresh key, with a uuid in it,
+as `organisation_logo_upload_to` and `profile_picture_upload_to` do. A replaced file then has a new
+URL, so no browser or CDN keeps serving the cached old one.
 
-The setting is `file_overwrite`, declared per purpose in `_OVERWRITE_PURPOSES`
-(`freedom_ls/deployment/storage.py`) and always written into the S3 options rather than left to the
-django-storages default. On local disk the same alias gets `allow_overwrite=True`, because stock
-`FileSystemStorage` suffixes a colliding name instead of replacing it — which would make
-development disagree with production about where a replaced logo lives.
-
-Overwriting only covers a replacement at the *same* key. `organisation_logo_upload_to` keys on the
-uploaded extension and four are allowed, so replacing a PNG logo with a JPEG writes a second object.
-`Organisation.save()` deletes the one it superseded — a field with a stable key whose extension can
-change needs the same, or the old object stays in the bucket, anonymously readable, for good.
-
-A new field wanting overwrite semantics needs a stable key *and* an entry in `_OVERWRITE_PURPOSES`
-for its purpose. Do not add an existing purpose to that set to suit one field: it changes the
-guarantee for every other field on that alias.
+A fresh key leaves the replaced object behind. When the bucket is anonymously readable, as
+`public` is, delete the superseded object after the save commits, as `Organisation.save()` does, or
+the old file stays fetchable for good.
 
 ## Mechanical rules for `storage=`
 

@@ -45,17 +45,9 @@ _OBJECT_PARAMETERS: dict[str, dict[str, str]] = {
     CERTIFICATES_PURPOSE: {"CacheControl": "public, max-age=31536000, immutable"},
 }
 
-#: Purposes whose upload_to returns a stable key and whose object is meant to
-#: change at that key. The logo purpose holds Organisation.logo at
-#: organisations/{pk}{ext}, so replacing a logo has to replace that object —
-#: which is also why it gets max-age=86400 rather than an immutable header.
-#: CERTIFICATES is deliberately absent: a uuid-keyed certificate is written once
-#: and must never be clobbered.
 # Signed purposes the shared AWS_S3_CUSTOM_DOMAIN never reaches, and that
 # E004 reports when given a custom domain of their own.
 OWN_CUSTOM_DOMAIN_ONLY_PURPOSES: frozenset[str] = frozenset({PROFILE_PICTURES_PURPOSE})
-
-_OVERWRITE_PURPOSES: frozenset[str] = frozenset({LOGO_PURPOSE})
 
 _FILE_SYSTEM_BACKEND = "django.core.files.storage.FileSystemStorage"
 
@@ -174,13 +166,9 @@ def _alias_entry(purpose: str) -> dict[str, object]:
     Falls back to the shared AWS_* variables, then to FileSystemStorage when
     neither names a bucket.
     """
-    overwrite = purpose in _OVERWRITE_PURPOSES
     bucket, _from_shared = bucket_name_for(purpose)
     if not bucket:
-        entry: dict[str, object] = {"BACKEND": _FILE_SYSTEM_BACKEND}
-        if overwrite:
-            entry["OPTIONS"] = {"allow_overwrite": True}
-        return entry
+        return {"BACKEND": _FILE_SYSTEM_BACKEND}
 
     access_key, secret_key = _credential_pair(purpose)
     return build_s3_media_storage(
@@ -202,7 +190,7 @@ def _alias_entry(purpose: str) -> dict[str, object]:
             3600,
         ),
         object_parameters=_OBJECT_PARAMETERS.get(purpose),
-        file_overwrite=overwrite,
+        file_overwrite=False,
     )
 
 

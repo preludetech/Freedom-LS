@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import unicodedata
+import uuid
 from functools import partial
 from pathlib import Path
 
@@ -19,18 +20,19 @@ from .validators import validate_organisation_logo, validate_organisation_logo_e
 
 
 def _logo_upload_path(instance: Organisation, filename: str, variant: str) -> str:
-    """Storage path from the pk, a variant suffix and the extension only.
+    """Storage path from the pk, a fresh uuid, a variant suffix and the
+    extension only.
 
     The uploaded filename is never interpolated — that is what prevents path
     traversal, overwrite collisions and leaking the uploader's local paths.
     SiteAwareModel.id defaults at instantiation, so the pk always exists here.
 
-    The variant suffix is what keeps the logo fields off each other's
-    paths: without it both would resolve to `organisations/<pk>.png` and the
-    second upload would overwrite the first.
+    The uuid gives every upload a new URL, so a changed logo shows at once
+    instead of a browser or CDN serving its cached copy of the old one. The
+    variant suffix keeps a logo field's objects recognisable by field.
     """
     ext = Path(filename).suffix.lower()
-    return f"organisations/{instance.pk}{variant}{ext}"
+    return f"organisations/{instance.pk}-{uuid.uuid4().hex}{variant}{ext}"
 
 
 def organisation_logo_upload_to(instance: Organisation, filename: str) -> str:
@@ -137,13 +139,9 @@ class Organisation(SiteAwareModel, TimestampedModel):
     def save(self, *args: object, **kwargs: object) -> None:
         """Save, then remove the logo objects this save superseded.
 
-        Overwriting only replaces an object at the same key, and the key carries
-        the uploaded file's extension. Four extensions are allowed, so replacing a
-        PNG logo with a JPEG writes a second object and abandons the first — in a
-        bucket whose whole purpose is anonymous read, which would leave the old
-        logo publicly fetchable indefinitely. Deleting is the fix rather than
-        normalising the extension away, because the key's extension is what gives
-        the object its Content-Type.
+        Every upload gets a new key, so a replaced logo leaves its old object
+        behind — in a bucket whose whole purpose is anonymous read, which would
+        leave the old logo publicly fetchable indefinitely.
 
         Every logo field goes to that same public bucket, so each needs the sweep.
         The delete waits for the commit, so a save that rolls back keeps the

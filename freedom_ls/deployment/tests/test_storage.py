@@ -125,10 +125,6 @@ def _options_of(entry: dict[str, object]) -> dict[str, object]:
 
 
 FILESYSTEM_ENTRY = {"BACKEND": "django.core.files.storage.FileSystemStorage"}
-OVERWRITING_FILESYSTEM_ENTRY = {
-    "BACKEND": "django.core.files.storage.FileSystemStorage",
-    "OPTIONS": {"allow_overwrite": True},
-}
 
 
 @pytest.mark.parametrize(
@@ -179,6 +175,7 @@ def test_unset_per_bucket_name_falls_back_to_shared_and_matches_default(
     "alias",
     [
         "default",
+        "public",
         "course_media",
         "user_uploads",
         "profile_pictures",
@@ -190,15 +187,6 @@ def test_no_bucket_name_set_falls_back_to_filesystem_storage(alias: str) -> None
     result = build_storages(staticfiles={"BACKEND": "some.backend"})
 
     assert result[alias] == FILESYSTEM_ENTRY
-
-
-def test_public_falls_back_to_the_overwriting_filesystem_storage() -> None:
-    # The alias keeps S3's replace-at-an-existing-key behaviour when it drops to
-    # local disk, so a replaced organisation logo does not accumulate suffixed
-    # copies in development.
-    result = build_storages(staticfiles={"BACKEND": "some.backend"})
-
-    assert result["public"] == OVERWRITING_FILESYSTEM_ENTRY
 
 
 def test_per_bucket_endpoint_overrides_the_shared_endpoint(
@@ -262,22 +250,11 @@ def test_other_media_aliases_carry_no_object_parameters(
 # for an object that can change at its key.
 
 
-def test_public_alias_overwrites_at_an_existing_key(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    monkeypatch.setenv("AWS_STORAGE_BUCKET_NAME", "fls-shared")
-
-    options = _options_of(
-        build_storages(staticfiles={"BACKEND": "some.backend"})["public"]
-    )
-
-    assert options["file_overwrite"] is True
-
-
 @pytest.mark.parametrize(
     "alias",
     [
         "default",
+        "public",
         "course_media",
         "user_uploads",
         "profile_pictures",
@@ -285,7 +262,7 @@ def test_public_alias_overwrites_at_an_existing_key(
         "certificates",
     ],
 )
-def test_other_aliases_never_overwrite_at_an_existing_key(
+def test_no_alias_overwrites_at_an_existing_key(
     alias: str, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     monkeypatch.setenv("AWS_STORAGE_BUCKET_NAME", "fls-shared")
@@ -509,7 +486,7 @@ def test_custom_logo_and_content_media_aliases_emit_under_their_own_names(
     assert {"public", "course_media", "reports"}.isdisjoint(result)
 
 
-def test_renamed_logo_alias_keeps_the_public_purpose_and_its_overwrite_rule(
+def test_renamed_logo_alias_keeps_the_public_purpose(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     monkeypatch.setenv("AWS_S3_PUBLIC_BUCKET_NAME", "fls-prod-public")
@@ -520,7 +497,6 @@ def test_renamed_logo_alias_keeps_the_public_purpose_and_its_overwrite_rule(
     options = _options_of(result["branding"])
 
     assert options["bucket_name"] == "fls-prod-public"
-    assert options["file_overwrite"] is True
     assert options["object_parameters"] == {"CacheControl": "public, max-age=86400"}
 
 

@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import io
+import re
+from collections.abc import Callable
 from pathlib import Path
 
 import pytest
@@ -51,57 +53,38 @@ class TestInitials:
 
 
 class TestLogoUploadPath:
-    """The stored path is built from the pk and extension only. Interpolating
-    the uploaded filename would allow path traversal."""
+    """The stored path is built from the pk, a fresh uuid and the extension
+    only. Interpolating the uploaded filename would allow path traversal, and
+    a key reused across uploads would keep serving a cached old logo."""
 
-    def test_path_is_the_pk_and_extension(self) -> None:
+    @pytest.mark.parametrize(
+        ("upload_to", "variant"),
+        [
+            (organisation_logo_upload_to, ""),
+            (organisation_logo_on_dark_upload_to, "-on-dark"),
+            (organisation_profile_logo_upload_to, "-profile"),
+        ],
+    )
+    @pytest.mark.parametrize("filename", ["whatever.PNG", "../../../etc/passwd.png"])
+    def test_path_is_the_pk_a_uuid_the_variant_and_extension(
+        self, upload_to: Callable[[Organisation, str], str], variant: str, filename: str
+    ) -> None:
         organisation = Organisation(name="Acme")
 
-        path = organisation_logo_upload_to(organisation, "whatever.PNG")
+        path = upload_to(organisation, filename)
 
-        assert path == f"organisations/{organisation.pk}.png"
-
-    def test_traversal_in_the_uploaded_filename_is_discarded(self) -> None:
-        organisation = Organisation(name="Acme")
-
-        path = organisation_logo_upload_to(organisation, "../../../etc/passwd.png")
-
-        assert path == f"organisations/{organisation.pk}.png"
-
-    def test_the_dark_variant_takes_a_suffix_of_its_own(self) -> None:
-        organisation = Organisation(name="Acme")
-
-        path = organisation_logo_on_dark_upload_to(organisation, "whatever.PNG")
-
-        assert path == f"organisations/{organisation.pk}-on-dark.png"
-
-    def test_traversal_in_the_dark_variants_filename_is_discarded(self) -> None:
-        organisation = Organisation(name="Acme")
-
-        path = organisation_logo_on_dark_upload_to(
-            organisation, "../../../etc/passwd.png"
+        assert re.fullmatch(
+            rf"organisations/{organisation.pk}-[0-9a-f]{{32}}{variant}\.png", path
         )
 
-        assert path == f"organisations/{organisation.pk}-on-dark.png"
-
-    def test_the_profile_logo_takes_a_suffix_of_its_own(self) -> None:
+    def test_each_upload_gets_a_new_path(self) -> None:
         organisation = Organisation(name="Acme")
 
-        path = organisation_profile_logo_upload_to(organisation, "whatever.PNG")
-
-        assert path == f"organisations/{organisation.pk}-profile.png"
-
-    def test_traversal_in_the_profile_logos_filename_is_discarded(self) -> None:
-        organisation = Organisation(name="Acme")
-
-        path = organisation_profile_logo_upload_to(
-            organisation, "../../../etc/passwd.png"
-        )
-
-        assert path == f"organisations/{organisation.pk}-profile.png"
+        assert organisation_logo_upload_to(
+            organisation, "logo.png"
+        ) != organisation_logo_upload_to(organisation, "logo.png")
 
     def test_the_three_variants_never_share_a_path(self) -> None:
-        """Without the suffix the second upload would overwrite the first."""
         organisation = Organisation(name="Acme")
 
         paths = {
@@ -116,22 +99,19 @@ class TestLogoUploadPath:
 # transaction=True: the superseded object is deleted on commit.
 @pytest.mark.django_db(transaction=True)
 class TestLogoReplacement:
-    """A re-uploaded logo replaces the object at the stable key.
+    """A re-uploaded logo is stored at a new key, so its URL changes and no
+    cache keeps serving the old one, and the superseded object is deleted."""
 
-    That mutability is what lets the public alias keep a guessable
-    organisations/{pk} key and a one-day cache header instead of an immutable
-    one, so it has to hold in development as well as on S3.
-    """
-
-    def test_replacing_a_logo_keeps_the_stable_key(
+    def test_replacing_a_logo_gives_it_a_new_url(
         self, mock_site_context: object
     ) -> None:
         organisation = OrganisationFactory()
         organisation.logo.save("first.png", ContentFile(b"first-logo"), save=True)
+        first_url = organisation.logo.url
 
         organisation.logo.save("second.png", ContentFile(b"second-logo"), save=True)
 
-        assert organisation.logo.name == f"organisations/{organisation.pk}.png"
+        assert organisation.logo.url != first_url
 
     def test_replacing_a_logo_leaves_one_file_on_disk(
         self, mock_site_context: object
@@ -142,8 +122,8 @@ class TestLogoReplacement:
         organisation.logo.save("second.png", ContentFile(b"second-logo"), save=True)
 
         directory = Path(organisation.logo.path).parent
-        assert sorted(path.name for path in directory.iterdir()) == [
-            f"{organisation.pk}.png"
+        assert [path.name for path in directory.iterdir()] == [
+            Path(organisation.logo.name).name
         ]
 
     def test_replacing_a_logo_serves_the_new_bytes(
@@ -156,7 +136,7 @@ class TestLogoReplacement:
 
         assert Path(organisation.logo.path).read_bytes() == b"second-logo"
 
-    def test_replacing_a_logo_with_another_extension_moves_the_key(
+    def test_replacing_a_logo_with_another_extension_keeps_that_extension(
         self, mock_site_context: object
     ) -> None:
         organisation = OrganisationFactory()
@@ -164,23 +144,21 @@ class TestLogoReplacement:
 
         organisation.logo.save("second.jpg", ContentFile(b"second-logo"), save=True)
 
-        assert organisation.logo.name == f"organisations/{organisation.pk}.jpg"
+        assert organisation.logo.name.endswith(".jpg")
 
     def test_replacing_a_logo_with_another_extension_leaves_one_file(
         self, mock_site_context: object
     ) -> None:
-        """Overwriting only covers a replacement at the same key. Four extensions
-        are allowed, so a PNG replaced by a JPEG writes a second object — and this
-        bucket is anonymously readable, which would leave the superseded logo
-        publicly fetchable for good."""
+        """This bucket is anonymously readable, so a superseded logo left
+        behind would stay publicly fetchable for good."""
         organisation = OrganisationFactory()
         organisation.logo.save("first.png", ContentFile(b"first-logo"), save=True)
 
         organisation.logo.save("second.jpg", ContentFile(b"second-logo"), save=True)
 
         directory = Path(organisation.logo.path).parent
-        assert sorted(path.name for path in directory.iterdir()) == [
-            f"{organisation.pk}.jpg"
+        assert [path.name for path in directory.iterdir()] == [
+            Path(organisation.logo.name).name
         ]
 
     def test_clearing_a_logo_removes_the_object(
@@ -224,10 +202,10 @@ class TestLogoReplacement:
             instance=Organisation.objects.get(pk=organisation.pk),
         )
         assert form.is_valid(), form.errors
-        form.save()
+        saved = form.save()
 
-        assert sorted(path.name for path in directory.iterdir()) == [
-            f"{organisation.pk}.jpg"
+        assert [path.name for path in directory.iterdir()] == [
+            Path(saved.logo.name).name
         ]
 
     def test_a_reloaded_instance_replaces_its_logo_cleanly(
@@ -240,8 +218,8 @@ class TestLogoReplacement:
         reloaded.logo.save("second.webp", ContentFile(b"second-logo"), save=True)
 
         directory = Path(reloaded.logo.path).parent
-        assert sorted(path.name for path in directory.iterdir()) == [
-            f"{organisation.pk}.webp"
+        assert [path.name for path in directory.iterdir()] == [
+            Path(reloaded.logo.name).name
         ]
 
     def test_replacing_the_dark_variant_leaves_no_superseded_object(
@@ -259,8 +237,8 @@ class TestLogoReplacement:
         )
 
         directory = Path(organisation.logo_on_dark.path).parent
-        assert sorted(path.name for path in directory.iterdir()) == [
-            f"{organisation.pk}-on-dark.jpg"
+        assert [path.name for path in directory.iterdir()] == [
+            Path(organisation.logo_on_dark.name).name
         ]
 
     def test_replacing_one_variant_leaves_the_other_alone(
@@ -288,8 +266,8 @@ class TestLogoReplacement:
         )
 
         directory = Path(organisation.profile_logo.path).parent
-        assert sorted(path.name for path in directory.iterdir()) == [
-            f"{organisation.pk}-profile.jpg"
+        assert [path.name for path in directory.iterdir()] == [
+            Path(organisation.profile_logo.name).name
         ]
 
     def test_replacing_the_profile_logo_leaves_the_other_logos_alone(
@@ -322,8 +300,8 @@ class TestLogoReplacement:
         organisation.profile_logo = None
         organisation.save()
 
-        assert sorted(path.name for path in directory.iterdir()) == [
-            f"{organisation.pk}.png"
+        assert [path.name for path in directory.iterdir()] == [
+            Path(organisation.logo.name).name
         ]
 
     def test_a_rolled_back_replacement_keeps_the_old_object(
@@ -332,6 +310,7 @@ class TestLogoReplacement:
         organisation = OrganisationFactory()
         organisation.logo.save("first.png", ContentFile(b"first-logo"), save=True)
         old_path = Path(organisation.logo.path)
+        old_name = organisation.logo.name
 
         def replace_then_fail() -> None:
             with transaction.atomic():
@@ -342,7 +321,7 @@ class TestLogoReplacement:
             replace_then_fail()
 
         stored = Organisation.objects.get(pk=organisation.pk)
-        assert stored.logo.name == f"organisations/{organisation.pk}.png"
+        assert stored.logo.name == old_name
         assert old_path.read_bytes() == b"first-logo"
 
 

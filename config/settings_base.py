@@ -322,17 +322,11 @@ REPORTS_STORAGE_ALIAS = "reports"
 # below pins an OPTIONS location: FileSystemStorage falls back to MEDIA_ROOT only
 # when it has no explicit location, which is what lets the test suite's tmp-dir
 # isolation of MEDIA_ROOT cover every alias here for free.
-#
-# The logo alias is the one entry that carries an OPTIONS key at all. Its keys are
-# stable (organisations/{pk}{ext}), so a replaced logo has to land on the old
-# object rather than beside it — which is what S3Storage does in production and
-# what allow_overwrite makes true here.
 STORAGES: dict[str, dict[str, object]] = {
     "default": {"BACKEND": "django.core.files.storage.FileSystemStorage"},
     "staticfiles": {"BACKEND": "django.contrib.staticfiles.storage.StaticFilesStorage"},
     ORGANISATION_LOGO_STORAGE_ALIAS: {
-        "BACKEND": "django.core.files.storage.FileSystemStorage",
-        "OPTIONS": {"allow_overwrite": True},
+        "BACKEND": "django.core.files.storage.FileSystemStorage"
     },
     CONTENT_MEDIA_STORAGE_ALIAS: {
         "BACKEND": "django.core.files.storage.FileSystemStorage"
