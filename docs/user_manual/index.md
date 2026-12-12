@@ -46,6 +46,8 @@ explanations the task pages rely on.
 ## Messaging
 
 - [How to read a learner's conversations](educator/read-a-learners-conversations.md): Read the messages a learner and their other educators have sent each other.
+- [How to set who learners can message](educator/set-who-learners-can-message.md): Choose who your learners can start a conversation with, for your organisation, a cohort, a learner or one course registration.
+- [About messaging settings](reference/about-messaging-settings.md): What each messaging setting allows, how the levels combine, and what the default beside each setting means.
 
 #### Message a learner
 

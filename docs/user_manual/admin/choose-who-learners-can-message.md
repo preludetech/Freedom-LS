@@ -48,34 +48,13 @@ educator from messaging their learners, and a learner can always reply to a mess
 - **Closed** stops it. The learner can still reply to people who message them.
 - **Inherit** makes no decision at this level. The system uses the next level that has decided.
 
-Each setting can be made at several levels. The system looks at them in this order and uses the
-first one that is **Open** or **Closed**:
-
-1. The learner.
-2. The course registration. Only **Learner to course peer** can be set here.
-3. The learner's cohort.
-4. The learner's organisation.
-5. The site.
-6. The built-in default.
-
-So a learner's own setting beats their cohort's, a cohort's beats its organisation's, and so on.
-A level nobody has set behaves like **Inherit**.
-
-The built-in default applies when every level is on **Inherit**. Unless whoever installed your
-system changed it, **Learner to educator** is **Open** and both peer settings are **Closed**.
-
-A cohort's **Learner to educator** setting covers educators who hold a role on that cohort. For
-an organisation admin or site admin, the system skips the cohort level.
-
-This page sets the site level, in the Admin Panel. The levels below it are set in the educator
-interface, by an organisation admin or site admin. Cohort admins cannot change them.
-
-- **Organisation:** the **Settings** tab of the **Organisation settings** page.
-- **Cohort** and **learner:** the **Settings** tab of the cohort or learner.
-- **Course registration:** the **Messaging settings** action on the registration's row.
-
-There the choice reads **Use default** instead of **Inherit**, and each setting shows the value it
-would take from the level above.
+Each setting can also be made for an organisation, a cohort, a learner or one course
+registration, by an organisation admin or site admin in the educator interface. The most
+specific level that is **Open** or **Closed** wins. When every level is on **Inherit**, the
+built-in default applies: unless whoever installed your system changed it, **Learner to
+educator** is **Open** and both peer settings are **Closed**.
+[About messaging settings](../reference/about-messaging-settings.md) explains the order of the
+levels and where each one is set.
 
 A common pattern is to close a setting for the site, then open it for the cohorts that need it.
 
@@ -94,10 +73,9 @@ Tick a role when the people who hold it should take questions from learners. For
 **Cohort viewer** if your cohort viewers are tutors, and leave it clear if they are observers.
 You cannot tick **Use the settings default** together with a role.
 
-An organisation can choose its own list in its organisation settings. Its list replaces yours
-for roles given on an organisation or a cohort, such as **Organisation admin**, **Cohort admin**
-and **Cohort viewer**, for that organisation's learners. Roles that cover the whole site, such as
-**Site admin**, always follow your list.
+An organisation can choose its own list in its organisation settings, which replaces yours for
+most roles. See "Which educators are offered" in
+[About messaging settings](../reference/about-messaging-settings.md).
 
 [About educator roles](../reference/about-educator-roles.md) explains what each role is. The list also shows
 any custom role your site has that can see learners. See [About custom roles](../reference/about-custom-roles.md).
@@ -149,7 +127,8 @@ delete it.
 
 In the example, learners across the site cannot start a conversation with an educator. In the
 next part, an organisation admin has opened **Learner to educator** and **Learner to cohort
-peer** for one cohort in the educator interface. Learners in that cohort can message their cohort
+peer** for one cohort in the educator interface (see
+[How to set who learners can message](../educator/set-who-learners-can-message.md)). Learners in that cohort can message their cohort
 admins, their cohort viewers and each other.
 
 ## What happens next
@@ -158,6 +137,7 @@ A learner in the open cohort starts a conversation: [How to start a conversation
 
 ## Related pages
 
+- [About messaging settings](../reference/about-messaging-settings.md)
 - [About educator roles](../reference/about-educator-roles.md)
 - [How to start a conversation](../learner/start-a-conversation.md)
 - [How to message a learner](../educator/message-a-learner.md)

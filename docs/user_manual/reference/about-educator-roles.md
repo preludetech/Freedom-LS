@@ -103,11 +103,11 @@ An organisation's settings are its logos, its bio and its messaging settings. Th
 **Organisation settings** page of the educator interface. Only **Organisation admin** and
 **Site admin** can open that page and change them.
 
-The same two roles set messaging for one cohort, one learner or one course registration. They do
-it on the cohort's or learner's **Settings** tab, or with the **Messaging settings** action on a
-registration's row. **Cohort admin** cannot change any messaging setting. The site's own
-messaging settings are in the Admin Panel. See
-[How to choose who learners can message](../admin/choose-who-learners-can-message.md).
+The same two roles set messaging for one cohort, one learner or one course registration.
+**Cohort admin** cannot change any messaging setting. The site's own messaging settings are in
+the Admin Panel. [About messaging settings](about-messaging-settings.md) says where each level is
+set, and [How to set who learners can message](../educator/set-who-learners-can-message.md)
+walks through each one.
 
 ## What each role means for messaging
 
@@ -132,7 +132,9 @@ messaging settings are in the Admin Panel. See
 
 ## Related pages
 
+- [How to set who learners can message](../educator/set-who-learners-can-message.md)
 - [How to choose who learners can message](../admin/choose-who-learners-can-message.md)
+- [About messaging settings](about-messaging-settings.md)
 - [About custom roles](about-custom-roles.md)
 - [How to message a learner](../educator/message-a-learner.md)
 - [How to read a learner's conversations](../educator/read-a-learners-conversations.md)

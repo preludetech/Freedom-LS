@@ -10,6 +10,7 @@ Pages for staff who run cohorts: following learners' progress, sending messages 
 - [How to open a learner's quiz attempt](open-a-quiz-attempt.md): Open one of a learner's completed quiz attempts in a quick view, beside the learner's course.
 - [How to message a learner](message-a-learner.md): Start a conversation with a learner you look after, and reply when a learner writes to you.
 - [How to read a learner's conversations](read-a-learners-conversations.md): Read the messages a learner and their other educators have sent each other.
+- [How to set who learners can message](set-who-learners-can-message.md): Choose who your learners can start a conversation with, for your organisation, a cohort, a learner or one course registration.
 - [How to change your organisation's logos and bio](change-your-organisations-logos-and-bio.md): Upload, replace or remove your organisation's logos, and write the bio learners read on course pages.
 - [How to give a staff role](give-a-staff-role.md): Give a staff member another role, so they can see or do more in the educator interface.
 - [How to give access to quiz questions](give-access-to-quiz-questions.md): Give a staff member the **Question bank viewer** role, so they can read quiz questions, options and correct answers in the educator interface.
@@ -27,6 +28,7 @@ Pages for staff who run cohorts: following learners' progress, sending messages 
 ## Reference
 
 - [About educator roles](../reference/about-educator-roles.md): Understand what each staff role lets a person see and do, so you can choose who gets which role.
+- [About messaging settings](../reference/about-messaging-settings.md): Understand what each messaging setting allows, how the levels combine, and what the default shown beside each setting means.
 - [About quiz attempt records](../reference/about-quiz-attempt-records.md): Understand what the learning system keeps about every quiz attempt, and where you can read it, so you can answer an auditor's question about who sat what.
 - [About audit log entries](../reference/about-audit-log-entries.md): Understand what each kind of audit log entry records, what its row shows, and which screens list it.
 - [About learner progress and at-risk flags](../reference/about-learner-progress-and-at-risk-flags.md): Understand how progress, status and completion dates are worked out, and what each at-risk flag means.

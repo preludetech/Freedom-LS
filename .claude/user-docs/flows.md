@@ -204,6 +204,7 @@
 - Uses:
   - ada | open-the-admin-panel
 - Concepts:
+  - reference/about-messaging-settings.md | messaging settings and how their levels combine | Messaging
   - reference/about-educator-roles.md | educator roles | Users and roles
 
 ## read-a-learners-conversations
@@ -232,6 +233,7 @@
 - Uses:
   - orla | navigate-to-educator-interface
 - Concepts:
+  - reference/about-messaging-settings.md | messaging settings and how their levels combine | Messaging
   - reference/about-educator-roles.md | educator roles | Users and roles
 
 ## organisation-settings
