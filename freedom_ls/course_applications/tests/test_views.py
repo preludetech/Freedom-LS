@@ -3742,6 +3742,36 @@ def test_claim_post_removes_the_applicant_from_the_session_map(
 
 
 @pytest.mark.django_db
+def test_claim_post_without_a_client_ip_changes_nothing(client, claimable, settings):
+    settings.TRUSTED_PROXY_IP_HEADER = "X-Real-IP"
+    settings.ALLAUTH_TRUSTED_CLIENT_IP_HEADER = "X-Real-IP"
+
+    response = _claim(client, claimable)
+
+    applicant = AnonymousApplicant.objects.get(pk=claimable.anonymous_applicant.pk)
+    assert (
+        response.status_code,
+        applicant.claimed_at,
+        User.objects.filter(email=applicant.email).exists(),
+        "_auth_user_id" in client.session,
+    ) == (403, None, False, False)
+
+
+@pytest.mark.django_db
+def test_claim_post_succeeds_once_the_client_ip_header_arrives(
+    client, claimable, settings
+):
+    settings.TRUSTED_PROXY_IP_HEADER = "X-Real-IP"
+    settings.ALLAUTH_TRUSTED_CLIENT_IP_HEADER = "X-Real-IP"
+    _claim(client, claimable)
+
+    client.post(_claim_url(claimable.anonymous_applicant), HTTP_X_REAL_IP="203.0.113.7")
+
+    applicant = AnonymousApplicant.objects.get(pk=claimable.anonymous_applicant.pk)
+    assert applicant.claimed_at is not None
+
+
+@pytest.mark.django_db
 def test_claim_post_fires_the_user_signed_up_webhook_once(client, claimable):
     with patch("freedom_ls.webhooks.events.fire_webhook_event") as fire:
         _claim(client, claimable)

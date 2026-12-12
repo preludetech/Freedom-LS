@@ -25,6 +25,10 @@ Checklist for taking this spec from idea to merged PR. Commands tick their own i
 - [x] (cmd) Retry a refused HTMX request once with a fresh token when it is safe: same user, not an origin failure, not already a retry (user request after QA)
 - [x] (cmd) Run `/sdd:do_qa` again for the retry
 - [x] (user) Decide what Test 6.2 in `3. frontend_qa.md` should check: `/educator/` returns a 404 to a signed-in learner and no learner-reachable page raises a 403, so the step has been skipped in three QA runs. Point it at a page that does refuse with a 403, or drop the step
+- [ ] (cmd) Code review PR 325: anchor the CSRF callout to a live element when the form left the page during the token fetch
+- [ ] (cmd) Code review PR 325: CSRF retry resends the original form values, including the clicked submit button
+- [ ] (cmd) Code review PR 325: CSRF retry keeps the original trusted triggering event so panel pages still reload on a real 403/404
+- [ ] (cmd) Code review PR 325: refuse the application claim before any state change when the client IP header is missing, and correct the docs
 
 ## 4. Documentation and pull request
 

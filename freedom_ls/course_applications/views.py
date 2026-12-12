@@ -27,6 +27,7 @@ from django.views.decorators.http import require_POST
 from freedom_ls.accounts.forms import tripped_honeypot
 from freedom_ls.accounts.models import User
 from freedom_ls.accounts.utils import (
+    get_client_ip,
     get_client_ip_or_none,
     redirect_to_acquisition_auth,
     redirect_to_auth,
@@ -1172,6 +1173,10 @@ def claim_application(request: HttpRequest, token: str) -> HttpResponse:
                 else ""
             ),
         )
+    # Claiming signs the person in, and sign-in refuses a request with no
+    # client IP. Refusing here, before anything changes, keeps the application
+    # in this session so the same link works once the edge sends the header.
+    get_client_ip(request)
     adapter = get_adapter(request)
     if _signed_in_as_somebody_else(request, owner):
         # The confirm page said this would happen. Before the claim, because
