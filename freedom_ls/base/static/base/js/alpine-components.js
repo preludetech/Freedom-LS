@@ -50,8 +50,15 @@ function placeCsrfCallout(config, fallbackElt, body) {
     template.innerHTML = body;
     // The response can also carry out-of-band toasts; only the callout is placed.
     const callout = template.content.querySelector(`[${CSRF_FAILURE_MARKER}]`);
-    const elt = (config && config.elt) || fallbackElt;
-    if (!callout || !elt) return;
+    if (!callout) return;
+    const elt = calloutAnchorSource(config, fallbackElt);
+    if (!elt) {
+        // The form and its target left the page while the token was fetched.
+        const region = document.getElementById("main-content") || document.body;
+        region.querySelectorAll(`:scope > [${CSRF_FAILURE_MARKER}]`).forEach((el) => el.remove());
+        region.prepend(callout);
+        return;
+    }
     const anchor = elt.closest("form") || elt;
     // The callout takes height from a flex-sized scroll container beside the
     // form, which would slide its newest content out of view.
@@ -63,7 +70,15 @@ function placeCsrfCallout(config, fallbackElt, body) {
     });
 }
 
+function calloutAnchorSource(config, fallbackElt) {
+    // A poll or out-of-band swap can replace the form during the token fetch,
+    // and a callout put in front of the detached form would never be seen.
+    const candidates = [config && config.elt, fallbackElt, config && config.target];
+    return candidates.find((el) => el && el.isConnected) || null;
+}
+
 function scrollContainersPinnedToBottom(anchor) {
+    if (!anchor.parentElement) return [];
     // The ancestors, and everything inside the form's parent: the scroll
     // container is around the form or in a block stacked beside it.
     const candidates = [...anchor.parentElement.querySelectorAll("*")];
@@ -115,6 +130,23 @@ async function freshTokenForThisPage() {
     }
 }
 
+function originalValues(config) {
+    // htmx collects the form again for the retry, and by then it may have
+    // forgotten which submit button was clicked, so the first request's own
+    // values are sent. The token field is left out: the fresh one is in the form.
+    const values = {};
+    if (!config.formData) return values;
+    for (const [name, value] of config.formData.entries()) {
+        if (name === "csrfmiddlewaretoken") continue;
+        if (name in values) {
+            values[name] = [].concat(values[name], value);
+        } else {
+            values[name] = value;
+        }
+    }
+    return values;
+}
+
 function retryAfterCsrfFailure(event, body) {
     suppressSwap(event);
     const config = event.detail.requestConfig;
@@ -129,6 +161,11 @@ function retryAfterCsrfFailure(event, body) {
         htmx.ajax(config.verb, config.path, {
             source: config.elt,
             target: config.target,
+            values: originalValues(config),
+            // The person's own click, so an interface that reacts only to a
+            // real user action (the panel framework's reload on a 403 or 404)
+            // treats the retry as that click.
+            event: config.triggeringEvent,
             headers: { [CSRF_RETRY_HEADER]: "1" },
         });
     });

@@ -1,9 +1,14 @@
-"""Browser flow for the cases where a page must not retry a CSRF refusal.
+"""Browser flow for the edges of the page's one retry of a CSRF refusal.
 
 The retry that succeeds, and the one that is refused again, are covered in the
-Personal details and messaging flows. These are the two cases the page must
-refuse to retry: the person signed in now is not the one the page was rendered
-for, and the cause is the site's origin setup, which a fresh token cannot fix.
+Personal details and messaging flows. Two cases here the page must refuse to
+retry: the person signed in now is not the one the page was rendered for, and
+the cause is the site's origin setup, which a fresh token cannot fix.
+
+The rest drive a probe form placed on the page, with its POST answered by the
+test: the retry sends the submit button that was clicked, a form replaced
+while the fresh token is fetched still gets a callout on the page, and a retry
+refused for a reason other than CSRF reloads the page as the click would have.
 """
 
 from __future__ import annotations
@@ -105,3 +110,105 @@ def test_a_refusal_for_a_foreign_origin_is_not_retried(
     assert token_requests == [], "a foreign-origin refusal fetched a fresh token"
     assert page.evaluate("window.csrfRetryFlowMarker") is True
     assert User._base_manager.get(pk=logged_in_user.pk).first_name != "Augusta"
+
+
+PROBE_POST_GLOB = "**/csrf-probe/"
+PROBE_FORM = """
+<form id="probe" hx-post="/csrf-probe/" hx-target="#probe-out">
+  <input name="note" value="kept">
+  <button name="action" value="save">Save probe</button>
+  <button name="action" value="publish">Publish probe</button>
+</form>
+<div id="probe-out"></div>
+"""
+
+
+def _stale_token_refusal() -> str:
+    refusal = csrf_failure(
+        RequestFactory().post("/", HTTP_HX_REQUEST="true"),
+        "CSRF token from POST incorrect.",
+    )
+    return refusal.content.decode()
+
+
+def _place_probe(page: Page, live_server: LiveServer, after_refusal: str) -> None:
+    """Put the probe form on a page that carries the panel framework script,
+    and run `after_refusal` (JS, with `form` bound) when the refusal lands,
+    before the fresh token comes back."""
+    _open_name_form(page, live_server)
+    page.evaluate(
+        """([html, afterRefusal]) => {
+            document.querySelector("main").insertAdjacentHTML("afterbegin", html);
+            htmx.process(document.getElementById("probe"));
+            const run = new Function("form", afterRefusal);
+            document.addEventListener("htmx:afterRequest", (event) => {
+                if (event.detail.xhr.status === 403) run(document.getElementById("probe"));
+            });
+        }""",
+        [PROBE_FORM, after_refusal],
+    )
+
+
+def _answer_probe(page: Page, retry_status: int, retry_body: str) -> list[str]:
+    """Refuse the probe's first POST as a stale token, answer the retry with
+    `retry_status`, and return the bodies the probe posted."""
+    bodies: list[str] = []
+    refusal = _stale_token_refusal()
+
+    def answer(route: Route) -> None:
+        bodies.append(route.request.post_data or "")
+        if len(bodies) == 1:
+            route.fulfill(status=403, content_type="text/html", body=refusal)
+        else:
+            route.fulfill(
+                status=retry_status, content_type="text/html", body=retry_body
+            )
+
+    page.route(PROBE_POST_GLOB, answer)
+    return bodies
+
+
+def test_the_retry_sends_the_submit_button_that_was_clicked(
+    live_server: LiveServer, logged_in_page: Page
+) -> None:
+    page = logged_in_page
+    # Focus leaving the button is what makes htmx forget which one was clicked.
+    _place_probe(page, live_server, 'form.querySelector("[name=note]").focus();')
+    bodies = _answer_probe(page, 200, "<p>Probe saved</p>")
+
+    page.get_by_role("button", name="Publish probe").click()
+
+    expect(page.locator("#probe-out")).to_have_text("Probe saved")
+    assert len(bodies) == 2
+    assert "action=publish" in bodies[1], bodies[1]
+    assert "note=kept" in bodies[1], bodies[1]
+
+
+def test_a_form_replaced_during_the_token_fetch_still_gets_a_callout(
+    live_server: LiveServer, logged_in_page: Page
+) -> None:
+    page = logged_in_page
+    errors: list[str] = []
+    page.on("pageerror", lambda error: errors.append(str(error)))
+    _place_probe(page, live_server, "form.replaceWith(form.cloneNode(true));")
+    _answer_probe(page, 200, "<p>Probe saved</p>")
+
+    page.get_by_role("button", name="Save probe").click()
+
+    callout = page.locator(CSRF_CALLOUT)
+    expect(callout).to_have_count(1)
+    expect(callout).to_be_visible()
+    assert errors == []
+    assert page.evaluate("window.csrfRetryFlowMarker") is True
+
+
+def test_a_retry_refused_for_another_reason_reloads_the_page(
+    live_server: LiveServer, logged_in_page: Page
+) -> None:
+    page = logged_in_page
+    _place_probe(page, live_server, "")
+    _answer_probe(page, 403, "<html><body>Forbidden</body></html>")
+
+    page.get_by_role("button", name="Save probe").click()
+
+    page.wait_for_function("window.csrfRetryFlowMarker === undefined")
