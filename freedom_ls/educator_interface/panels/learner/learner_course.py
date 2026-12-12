@@ -284,9 +284,7 @@ def _quiz_row(
         moderated=quiz.moderated,
         system_text=_percentage_text(quiz.system_percentage),
         best=_percentage_text(quiz.best_percentage),
-        pass_mark=(
-            "None" if quiz.pass_percentage is None else f"{quiz.pass_percentage}%"
-        ),
+        pass_mark="—" if quiz.pass_percentage is None else f"{quiz.pass_percentage}%",
         children=tuple(
             QuizResultRow(
                 kind="attempt",
