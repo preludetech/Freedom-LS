@@ -29,8 +29,8 @@ Checklist for taking this spec from idea to merged PR. Commands tick their own i
 - [x] (cmd) Code review PR 325: CSRF retry resends the original form values, including the clicked submit button
 - [x] (cmd) Code review PR 325: CSRF retry keeps the original trusted triggering event so panel pages still reload on a real 403/404
 - [x] (cmd) Code review PR 325: refuse the application claim before any state change when the client IP header is missing, and correct the docs
-- [ ] (cmd) Code review PR 325: the course-player swap fallback leaves CSRF refusals to the CSRF handler
-- [ ] (cmd) Code review PR 325: the CSRF retry targets only an element still on the page
+- [x] (cmd) Code review PR 325: the course-player swap fallback leaves CSRF refusals to the CSRF handler
+- [x] (cmd) Code review PR 325: the CSRF retry targets only an element still on the page
 - [x] (cmd) Code review PR 325: signup refuses a request with no client IP before the account is written, and correct the upgrade note
 
 ## 4. Documentation and pull request

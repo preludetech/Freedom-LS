@@ -160,7 +160,9 @@ function retryAfterCsrfFailure(event, body) {
         removeCsrfCallout(config.elt);
         htmx.ajax(config.verb, config.path, {
             source: config.elt,
-            target: config.target,
+            // htmx swaps into a detached target without complaint, so a target
+            // replaced during the token fetch is found again from the source.
+            target: config.target && config.target.isConnected ? config.target : undefined,
             values: originalValues(config),
             // The person's own click, so an interface that reacts only to a
             // real user action (the panel framework's reload on a 403 or 404)

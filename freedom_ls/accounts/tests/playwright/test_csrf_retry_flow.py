@@ -7,8 +7,11 @@ the cause is the site's origin setup, which a fresh token cannot fix.
 
 The rest drive a probe form placed on the page, with its POST answered by the
 test: the retry sends the submit button that was clicked, a form replaced
-while the fresh token is fetched still gets a callout on the page, and a retry
-refused for a reason other than CSRF reloads the page as the click would have.
+while the fresh token is fetched still gets a callout on the page, a target
+replaced in that time still gets the retry's response, a form aimed at the
+course player's #interface-main is retried in place rather than navigated
+away from, and a retry refused for a reason other than CSRF reloads the page
+as the click would have.
 """
 
 from __future__ import annotations
@@ -212,3 +215,45 @@ def test_a_retry_refused_for_another_reason_reloads_the_page(
     page.get_by_role("button", name="Save probe").click()
 
     page.wait_for_function("window.csrfRetryFlowMarker === undefined")
+
+
+def test_a_retry_lands_in_a_target_replaced_during_the_token_fetch(
+    live_server: LiveServer, logged_in_page: Page
+) -> None:
+    page = logged_in_page
+    _place_probe(
+        page,
+        live_server,
+        'const out = document.getElementById("probe-out");'
+        "out.replaceWith(out.cloneNode(true));",
+    )
+    _answer_probe(page, 200, "<p>Probe saved</p>")
+
+    page.get_by_role("button", name="Save probe").click()
+
+    expect(page.locator("#probe-out")).to_have_text("Probe saved")
+
+
+def test_a_refusal_of_a_course_player_form_is_retried_in_place(
+    live_server: LiveServer, logged_in_page: Page
+) -> None:
+    """The course player's own swap guard navigates away from a response without
+    the player shell, which must not happen to a CSRF refusal."""
+    page = logged_in_page
+    _place_probe(page, live_server, "")
+    page.evaluate(
+        """() => {
+            const form = document.getElementById("probe");
+            form.setAttribute("hx-target", "#interface-main");
+            if (!document.getElementById("interface-main")) {
+                form.insertAdjacentHTML("afterend", '<div id="interface-main"></div>');
+            }
+            htmx.process(form);
+        }"""
+    )
+    _answer_probe(page, 200, '<div id="interface-main"><p>Marked complete</p></div>')
+
+    page.get_by_role("button", name="Save probe").click()
+
+    expect(page.get_by_text("Marked complete")).to_be_visible()
+    assert page.evaluate("window.csrfRetryFlowMarker") is True

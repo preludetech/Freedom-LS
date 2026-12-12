@@ -4,9 +4,12 @@
 // would swap empty content. Fall back to a full navigation so the user lands on
 // the real page instead of a blank swap. htmx events bubble to document, so
 // listening here works regardless of where this script runs.
+// A CSRF refusal is left to the handler in base/js/alpine-components.js, which
+// retries the request or shows a callout; navigating away would lose both.
 document.addEventListener("htmx:beforeSwap", function (evt) {
     var target = evt.detail.target;
     if (!target || target.id !== "interface-main") return;
+    if (evt.detail.serverResponse.indexOf("data-htmx-csrf-failure") !== -1) return;
     if (evt.detail.serverResponse.indexOf('id="interface-main"') === -1) {
         evt.detail.shouldSwap = false;
         window.location.href =
