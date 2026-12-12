@@ -1,0 +1,218 @@
+- generic [active] [ref=f10e1]:
+  - banner [ref=f10e2]:
+    - heading "Page not found (404)" [level=1] [ref=f10e3]
+    - table [ref=f10e4]:
+      - rowgroup [ref=f10e5]:
+        - row [ref=f10e6]:
+          - rowheader "Request Method:" [ref=f10e7]
+          - cell "GET" [ref=f10e8]
+        - row [ref=f10e9]:
+          - rowheader "Request URL:" [ref=f10e10]
+          - cell "http://127.0.0.1:8127/accounts/3rdparty/" [ref=f10e11]
+  - main [ref=f10e12]:
+    - paragraph [ref=f10e13]:
+      - text: Using the URLconf defined in
+      - code [ref=f10e14]: config.urls
+      - text: ", Django tried these URL patterns, in this order:"
+    - list [ref=f10e15]:
+      - listitem [ref=f10e16]:
+        - code [ref=f10e17]: health/
+      - listitem [ref=f10e18]:
+        - code [ref=f10e19]: admin/
+      - listitem [ref=f10e20]:
+        - code [ref=f10e21]: robots.txt [name='robots_txt']
+      - listitem [ref=f10e22]:
+        - code [ref=f10e23]: sitemap.xml [name='sitemap']
+      - listitem [ref=f10e24]:
+        - code
+        - code [ref=f10e25]: "^[gG][oO]/(?P<code>[A-Za-z0-9-]{1,64})/?$ [name='follow_go']"
+      - listitem [ref=f10e26]:
+        - code
+        - code [ref=f10e27]: "^[dD]/(?P<code>[A-Za-z0-9-]{1,64})/?$ [name='follow_d']"
+      - listitem [ref=f10e28]:
+        - code [ref=f10e29]: educator/
+      - listitem [ref=f10e30]:
+        - code
+        - code [ref=f10e31]: sentry-debug/ [name='trigger_error']
+      - listitem [ref=f10e32]:
+        - code [ref=f10e33]: accounts/
+        - code [ref=f10e34]: email/
+      - listitem [ref=f10e35]:
+        - code [ref=f10e36]: accounts/
+        - code [ref=f10e37]: password/change/
+      - listitem [ref=f10e38]:
+        - code [ref=f10e39]: accounts/
+        - code [ref=f10e40]: profile/ [name='account_profile']
+      - listitem [ref=f10e41]:
+        - code [ref=f10e42]: accounts/
+        - code [ref=f10e43]: profile/<path:path_string> [name='account_profile']
+      - listitem [ref=f10e44]:
+        - code [ref=f10e45]: accounts/
+        - code [ref=f10e46]: legal/<str:doc_type>/ [name='legal_doc']
+      - listitem [ref=f10e47]:
+        - code [ref=f10e48]: accounts/
+        - code [ref=f10e49]: complete-registration/ [name='complete_registration']
+      - listitem [ref=f10e50]:
+        - code [ref=f10e51]: accounts/
+        - code
+        - code [ref=f10e52]: login/ [name='account_login']
+      - listitem [ref=f10e53]:
+        - code [ref=f10e54]: accounts/
+        - code
+        - code [ref=f10e55]: logout/ [name='account_logout']
+      - listitem [ref=f10e56]:
+        - code [ref=f10e57]: accounts/
+        - code
+        - code [ref=f10e58]: inactive/ [name='account_inactive']
+      - listitem [ref=f10e59]:
+        - code [ref=f10e60]: accounts/
+        - code
+        - code [ref=f10e61]: signup/ [name='account_signup']
+      - listitem [ref=f10e62]:
+        - code [ref=f10e63]: accounts/
+        - code
+        - code [ref=f10e64]: reauthenticate/ [name='account_reauthenticate']
+      - listitem [ref=f10e65]:
+        - code [ref=f10e66]: accounts/
+        - code
+        - code [ref=f10e67]: email/ [name='account_email']
+      - listitem [ref=f10e68]:
+        - code [ref=f10e69]: accounts/
+        - code
+        - code [ref=f10e70]: confirm-email/ [name='account_email_verification_sent']
+      - listitem [ref=f10e71]:
+        - code [ref=f10e72]: accounts/
+        - code
+        - code [ref=f10e73]: password/change/ [name='account_change_password']
+      - listitem [ref=f10e74]:
+        - code [ref=f10e75]: accounts/
+        - code
+        - code [ref=f10e76]: password/set/ [name='account_set_password']
+      - listitem [ref=f10e77]:
+        - code [ref=f10e78]: accounts/
+        - code
+        - code [ref=f10e79]: password/reset/ [name='account_reset_password']
+      - listitem [ref=f10e80]:
+        - code [ref=f10e81]: accounts/
+        - code
+        - code [ref=f10e82]: login/code/confirm/ [name='account_confirm_login_code']
+      - listitem [ref=f10e83]:
+        - code [ref=f10e84]: accounts/
+        - code
+        - code [ref=f10e85]: ^confirm-email/(?P<key>[-:\w]+)/$ [name='account_confirm_email']
+      - listitem [ref=f10e86]:
+        - code [ref=f10e87]: accounts/
+        - code
+        - code [ref=f10e88]: password/reset/key/done/ [name='account_reset_password_from_key_done']
+      - listitem [ref=f10e89]:
+        - code [ref=f10e90]: accounts/
+        - code
+        - code [ref=f10e91]: ^password/reset/key/(?P<uidb36>[0-9A-Za-z]+)-(?P<key>.+)/$ [name='account_reset_password_from_key']
+      - listitem [ref=f10e92]:
+        - code [ref=f10e93]: accounts/
+        - code
+        - code [ref=f10e94]: password/reset/done/ [name='account_reset_password_done']
+      - listitem [ref=f10e95]:
+        - code [ref=f10e96]: articles/
+      - listitem [ref=f10e97]:
+        - code [ref=f10e98]: api/v1/
+      - listitem [ref=f10e99]:
+        - code [ref=f10e100]: content/
+      - listitem [ref=f10e101]:
+        - code
+        - code [ref=f10e102]: "[name='dashboard']"
+      - listitem [ref=f10e103]:
+        - code
+        - code [ref=f10e104]: courses/ [name='courses']
+      - listitem [ref=f10e105]:
+        - code
+        - code [ref=f10e106]: courses/<slug:course_slug>/detail/ [name='course_detail']
+      - listitem [ref=f10e107]:
+        - code
+        - code [ref=f10e108]: courses/<slug:course_slug>/ [name='course_home']
+      - listitem [ref=f10e109]:
+        - code
+        - code [ref=f10e110]: courses/<slug:course_slug>/access/ [name='initiate_course_access']
+      - listitem [ref=f10e111]:
+        - code
+        - code [ref=f10e112]: courses/<slug:course_slug>/reference/ [name='course_reference']
+      - listitem [ref=f10e113]:
+        - code
+        - code [ref=f10e114]: courses/<slug:course_slug>/reference/<slug:part_slug>/<slug:topic_slug>/ [name='course_reference_topic']
+      - listitem [ref=f10e115]:
+        - code
+        - code [ref=f10e116]: courses/<slug:course_slug>/revision/ [name='course_revision']
+      - listitem [ref=f10e117]:
+        - code
+        - code [ref=f10e118]: courses/<slug:course_slug>/revision/start/ [name='course_revision_start']
+      - listitem [ref=f10e119]:
+        - code
+        - code [ref=f10e120]: courses/<slug:course_slug>/revision/answer/ [name='course_revision_answer']
+      - listitem [ref=f10e121]:
+        - code
+        - code [ref=f10e122]: courses/<slug:course_slug>/revision/next/ [name='course_revision_next']
+      - listitem [ref=f10e123]:
+        - code
+        - code [ref=f10e124]: courses/<slug:course_slug>/revision/guessed/ [name='course_revision_guessed']
+      - listitem [ref=f10e125]:
+        - code
+        - code [ref=f10e126]: courses/<slug:course_slug>/<int:index>/interaction [name='record_presence_interaction']
+      - listitem [ref=f10e127]:
+        - code
+        - code [ref=f10e128]: courses/<slug:course_slug>/<int:index>/auto-exit [name='presence_auto_exit']
+      - listitem [ref=f10e129]:
+        - code
+        - code [ref=f10e130]: courses/<slug:course_slug>/<int:index>/ [name='view_course_item']
+      - listitem [ref=f10e131]:
+        - code
+        - code [ref=f10e132]: courses/<slug:course_slug>/<int:index>/start_form [name='form_start']
+      - listitem [ref=f10e133]:
+        - code
+        - code [ref=f10e134]: courses/<slug:course_slug>/<int:index>/declaration [name='form_declaration']
+      - listitem [ref=f10e135]:
+        - code
+        - code [ref=f10e136]: courses/<slug:course_slug>/<int:index>/fill_form/<int:page_number> [name='form_fill_page']
+      - listitem [ref=f10e137]:
+        - code
+        - code [ref=f10e138]: courses/<slug:course_slug>/<int:index>/complete [name='course_form_complete']
+      - listitem [ref=f10e139]:
+        - code
+        - code [ref=f10e140]: courses/<slug:course_slug>/<int:index>/submit-and-exit [name='form_submit_and_exit']
+      - listitem [ref=f10e141]:
+        - code
+        - code [ref=f10e142]: courses/<slug:course_slug>/<int:index>/save-and-exit [name='form_save_and_exit']
+      - listitem [ref=f10e143]:
+        - code
+        - code [ref=f10e144]: courses/<slug:course_slug>/finish/ [name='course_finish']
+      - listitem [ref=f10e145]:
+        - code [ref=f10e146]: notifications/
+      - listitem [ref=f10e147]:
+        - code [ref=f10e148]: messages/
+      - listitem [ref=f10e149]:
+        - code [ref=f10e150]: applications/
+      - listitem [ref=f10e151]:
+        - code [ref=f10e152]: forms/
+      - listitem [ref=f10e153]:
+        - code [ref=f10e154]: interest/
+      - listitem [ref=f10e155]:
+        - code [ref=f10e156]: __reload__/
+      - listitem [ref=f10e157]:
+        - code [ref=f10e158]: qa/
+      - listitem [ref=f10e159]:
+        - code [ref=f10e160]: panel-framework/
+      - listitem [ref=f10e161]:
+        - code [ref=f10e162]: ^media/(?P<path>.*)$
+      - listitem [ref=f10e163]:
+        - code [ref=f10e164]: ^__debug__/
+    - paragraph [ref=f10e165]:
+      - text: The current path,
+      - code [ref=f10e166]: accounts/3rdparty/
+      - text: ", didn’t match any of these."
+  - contentinfo [ref=f10e167]:
+    - paragraph [ref=f10e168]:
+      - text: You’re seeing this error because you have
+      - code [ref=f10e169]: DEBUG = True
+      - text: in your Django settings file. Change that to
+      - code [ref=f10e170]: "False"
+      - text: ", and Django will display a standard 404 page."
+  - generic "Show toolbar" [ref=f10e172]: DJDT

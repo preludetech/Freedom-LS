@@ -1,0 +1,176 @@
+- generic [ref=f4e1]:
+  - banner [ref=f4e2]:
+    - link [ref=f4e3] [cursor=pointer]:
+      - /url: /
+      - img "FirstClass" [ref=f4e4]
+      - heading "FirstClass" [level=1] [ref=f4e5]
+    - navigation [ref=f4e6]:
+      - generic [ref=f4e7]:
+        - generic [ref=f4e8]:
+          - button "Messages, none unread" [ref=f4e158]
+          - status:
+            - generic [ref=f4e368]: Messages, none unread
+        - generic [ref=f4e14]:
+          - button "Notifications, 3 new" [ref=f4e15]
+          - status:
+            - generic [ref=f4e369]: Notifications, 3 new
+            - generic [aria-hidden] [ref=f4e370]: "3"
+        - button "Open user menu for demodev@email.com" [ref=f4e22] [cursor=pointer]:
+          - generic [ref=f4e23]:
+            - generic [ref=f4e24]: Open user menu for demodev@email.com
+            - generic [aria-hidden] [ref=f4e25]: DE
+  - generic:
+    - status
+    - alert
+  - generic [ref=f4e27]:
+    - dialog "Navigation" [ref=f4e28]:
+      - generic [ref=f4e30]:
+        - generic [ref=f4e371]:
+          - paragraph [ref=f4e372]: Organisation
+          - button "Switch organisation" [ref=f4e374] [cursor=pointer]:
+            - generic [aria-hidden] [ref=f4e375]: D
+            - generic "DemoDev" [ref=f4e376]
+        - navigation "Sections" [ref=f4e379]:
+          - heading "Teaching" [level=2] [ref=f4e380]
+          - list [ref=f4e381]:
+            - listitem [ref=f4e382]:
+              - link "Dashboard" [ref=f4e383] [cursor=pointer]:
+                - /url: /educator/organisations/demodev/dashboard
+            - listitem [ref=f4e388]:
+              - link "Cohorts" [ref=f4e389] [cursor=pointer]:
+                - /url: /educator/organisations/demodev/cohorts
+            - listitem [ref=f4e394]:
+              - link "Learners" [ref=f4e395] [cursor=pointer]:
+                - /url: /educator/organisations/demodev/learners
+            - listitem [ref=f4e400]:
+              - link "Courses" [ref=f4e401] [cursor=pointer]:
+                - /url: /educator/organisations/demodev/courses
+          - heading "Administration" [level=2] [ref=f4e406]
+          - list [ref=f4e407]:
+            - listitem [ref=f4e408]:
+              - link "Staff" [ref=f4e409] [cursor=pointer]:
+                - /url: /educator/organisations/demodev/staff
+            - listitem [ref=f4e414]:
+              - link "Audit log" [ref=f4e415] [cursor=pointer]:
+                - /url: /educator/organisations/demodev/audit-log
+        - generic [ref=f4e80]:
+          - generic [ref=f4e82]:
+            - generic [aria-hidden] [ref=f4e83]: DE
+            - generic [ref=f4e84]: demodev@email.com
+          - link "Account settings" [ref=f4e86] [cursor=pointer]:
+            - /url: /accounts/profile/
+    - main [ref=f4e91]:
+      - generic [active] [ref=f4e420]:
+        - generic [ref=f4e421]:
+          - navigation "Back" [ref=f4e422]:
+            - link "Cohorts" [ref=f4e423] [cursor=pointer]:
+              - /url: /educator/organisations/demodev/cohorts
+          - generic [ref=f4e427]:
+            - heading "QA cohort A" [level=1] [ref=f4e432]
+            - navigation "Cohort sections" [ref=f4e433]:
+              - list [ref=f4e434]:
+                - listitem [ref=f4e435]:
+                  - link "Overview" [ref=f4e436] [cursor=pointer]:
+                    - /url: /educator/organisations/demodev/cohorts/529c75ce-1e66-4ca0-ba4c-ee5c322089fe/__tabs/overview
+                - listitem [ref=f4e437]:
+                  - link "Learners 4" [ref=f4e438] [cursor=pointer]:
+                    - /url: /educator/organisations/demodev/cohorts/529c75ce-1e66-4ca0-ba4c-ee5c322089fe/__tabs/learners
+                    - text: Learners
+                    - generic [ref=f4e439]: "4"
+                - listitem [ref=f4e440]:
+                  - link "Courses 2" [ref=f4e441] [cursor=pointer]:
+                    - /url: /educator/organisations/demodev/cohorts/529c75ce-1e66-4ca0-ba4c-ee5c322089fe/__tabs/courses
+                    - text: Courses
+                    - generic [ref=f4e442]: "2"
+                - listitem [ref=f4e443]:
+                  - link "Report" [ref=f4e444] [cursor=pointer]:
+                    - /url: /educator/organisations/demodev/cohorts/529c75ce-1e66-4ca0-ba4c-ee5c322089fe/__tabs/report
+                - listitem [ref=f4e445]:
+                  - link "Settings" [ref=f4e446] [cursor=pointer]:
+                    - /url: /educator/organisations/demodev/cohorts/529c75ce-1e66-4ca0-ba4c-ee5c322089fe/__tabs/settings
+                - listitem [ref=f4e447]:
+                  - link "History" [ref=f4e448] [cursor=pointer]:
+                    - /url: /educator/organisations/demodev/cohorts/529c75ce-1e66-4ca0-ba4c-ee5c322089fe/__tabs/history
+        - generic [ref=f4e452]:
+          - generic [ref=f4e454]:
+            - heading "Details" [level=2] [ref=f4e457]
+            - generic [ref=f4e459]:
+              - generic [ref=f4e460]:
+                - term [ref=f4e461]: Name
+                - definition [ref=f4e462]: QA cohort A
+              - generic [ref=f4e463]:
+                - term [ref=f4e464]: Status
+                - definition [ref=f4e465]:
+                  - generic [ref=f4e466]: Active
+              - generic [ref=f4e467]:
+                - term [ref=f4e468]: Created
+                - definition [ref=f4e469]:
+                  - time [ref=f4e470]: 12 Dec 2026
+              - generic [ref=f4e471]:
+                - term [ref=f4e472]: Learners
+                - definition [ref=f4e473]: "4"
+              - generic [ref=f4e474]:
+                - term [ref=f4e475]: Courses
+                - definition [ref=f4e476]: "2"
+          - generic [ref=f4e478]:
+            - heading "Course completion" [level=2] [ref=f4e481]
+            - list [ref=f4e483]:
+              - listitem [ref=f4e484]:
+                - generic [ref=f4e485]:
+                  - text: Functionality Demo - show end with Topic
+                  - paragraph [ref=f4e486]: 0 of 4 completed
+                - generic [ref=f4e489]:
+                  - progressbar "Functionality Demo - show end with Topic completion" [ref=f4e490]: 0%
+                  - generic [ref=f4e491]: 0%
+              - listitem [ref=f4e492]:
+                - generic [ref=f4e493]:
+                  - text: Standard Markdown - Demo Finance
+                  - paragraph [ref=f4e494]: 0 of 4 completed
+                - generic [ref=f4e497]:
+                  - progressbar "Standard Markdown - Demo Finance completion" [ref=f4e498]: 0%
+                  - generic [ref=f4e499]: 0%
+          - generic [ref=f4e501]:
+            - heading "Needs attention" [level=2] [ref=f4e504]
+            - list [ref=f4e507]:
+              - listitem [ref=f4e508]:
+                - generic [ref=f4e509]:
+                  - link "Aaron Abrahams" [ref=f4e514] [cursor=pointer]:
+                    - /url: /educator/organisations/demodev/learners/5ff0ab27-a8e9-4544-8d36-a6926e979139
+                    - generic [ref=f4e515]:
+                      - generic [aria-hidden] [ref=f4e516]: AA
+                      - generic [ref=f4e517]: Aaron Abrahams
+                  - generic [ref=f4e519]: Not started
+              - listitem [ref=f4e522]:
+                - generic [ref=f4e523]:
+                  - link "Amy Achterberg" [ref=f4e528] [cursor=pointer]:
+                    - /url: /educator/organisations/demodev/learners/976d74e2-263e-4e9a-a437-7d10d3fe3a8e
+                    - generic [ref=f4e529]:
+                      - generic [aria-hidden] [ref=f4e530]: AA
+                      - generic [ref=f4e531]: Amy Achterberg
+                  - generic [ref=f4e533]: Not started
+              - listitem [ref=f4e536]:
+                - generic [ref=f4e537]:
+                  - link "Alice Adeyemi" [ref=f4e542] [cursor=pointer]:
+                    - /url: /educator/organisations/demodev/learners/31a35d35-7c56-4239-91e4-62b7392003c3
+                    - generic [ref=f4e543]:
+                      - generic [aria-hidden] [ref=f4e544]: AA
+                      - generic [ref=f4e545]: Alice Adeyemi
+                  - generic [ref=f4e547]: Not started
+              - listitem [ref=f4e550]:
+                - generic [ref=f4e551]:
+                  - link "Penny Pending" [ref=f4e556] [cursor=pointer]:
+                    - /url: /educator/organisations/demodev/learners/bec641b0-07c4-4566-be37-57d3fd243ab9
+                    - generic [ref=f4e557]:
+                      - generic [aria-hidden] [ref=f4e558]: PP
+                      - generic [ref=f4e559]: Penny Pending
+                  - generic [ref=f4e561]: Not started
+  - contentinfo [ref=f4e149]:
+    - generic [ref=f4e150]:
+      - paragraph [ref=f4e151]: © 2026 FirstClass
+      - navigation "Legal" [ref=f4e152]:
+        - link "Terms and Conditions" [ref=f4e153] [cursor=pointer]:
+          - /url: /accounts/legal/terms/
+        - link "Privacy Policy" [ref=f4e154] [cursor=pointer]:
+          - /url: /accounts/legal/privacy/
+  - generic [ref=f4e155] [cursor=pointer]: panel-framework-shell-adoption
+  - generic "Show toolbar" [ref=f4e157]: DJDT

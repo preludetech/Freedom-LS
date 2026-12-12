@@ -20,6 +20,7 @@ Checklist for taking this spec from idea to merged PR. Commands tick their own i
 - [ ] (cmd) Run `/sdd:qa_fix` to decide and fix what QA left open
 - [ ] (user) Review the code and the QA report
 - [ ] (user) Decide whether scripted controls outside the shell navigation (the site header's message, notification and user menus, the organisation switcher, a table's Sort button and the mobile Filter sheet's close button) must hide or keep working with JavaScript off, then fix them test first; the Filter sheet part is in django-panel-framework's partials/table_sheet.html (QA bug B1, qa_report.md)
+- [ ] (user) Decide whether a short shell page at 1920 and 768 should show the compact footer inside the viewport (canvas stops at the footer) or keep the full-height canvas with the footer just below the fold, then fix it test first and make the QA plan's two checklist lines agree (QA bug B1, qa_report.md)
 
 ## 4. Documentation and pull request
 

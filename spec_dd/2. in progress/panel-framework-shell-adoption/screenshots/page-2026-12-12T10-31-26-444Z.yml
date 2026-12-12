@@ -1,0 +1,40 @@
+- generic [active] [ref=f13e1]:
+  - banner [ref=f13e2]:
+    - link [ref=f13e3] [cursor=pointer]:
+      - /url: /
+      - img "FirstClass" [ref=f13e4]
+    - navigation [ref=f13e5]:
+      - generic [ref=f13e6]:
+        - generic [ref=f13e7]:
+          - button "Messages" [ref=f13e8]
+          - status:
+            - generic [ref=f13e12]: Messages
+        - generic [ref=f13e13]:
+          - button "Notifications, 3 new" [ref=f13e14]
+          - status:
+            - generic [ref=f13e18]: Notifications, 3 new
+            - generic [aria-hidden] [ref=f13e19]: "3"
+        - button "Open user menu for demodev@email.com" [ref=f13e21] [cursor=pointer]:
+          - generic [ref=f13e22]:
+            - generic [ref=f13e23]: Open user menu for demodev@email.com
+            - generic [aria-hidden] [ref=f13e24]: DE
+  - generic:
+    - status
+    - alert
+  - main [ref=f13e27]:
+    - generic [ref=f13e29]:
+      - button "Open navigation panel" [ref=f13e30] [cursor=pointer]
+      - heading "Sign Out" [level=1] [ref=f13e33]
+    - generic [ref=f13e36]:
+      - paragraph [ref=f13e39]: Are you sure you want to sign out?
+      - button "Sign Out" [ref=f13e42] [cursor=pointer]
+  - contentinfo [ref=f13e45]:
+    - generic [ref=f13e46]:
+      - paragraph [ref=f13e47]: © 2026 FirstClass
+      - navigation "Legal" [ref=f13e48]:
+        - link "Terms and Conditions" [ref=f13e49] [cursor=pointer]:
+          - /url: /accounts/legal/terms/
+        - link "Privacy Policy" [ref=f13e50] [cursor=pointer]:
+          - /url: /accounts/legal/privacy/
+  - generic [ref=f13e51] [cursor=pointer]: panel-framework-shell-adoption
+  - generic "Show toolbar" [ref=f13e53]: DJDT

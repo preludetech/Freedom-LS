@@ -1,0 +1,63 @@
+- generic [active] [ref=f24e1]:
+  - banner [ref=f24e2]:
+    - link [ref=f24e3] [cursor=pointer]:
+      - /url: /
+      - img "FirstClass" [ref=f24e4]
+      - heading "FirstClass" [level=1] [ref=f24e5]
+    - navigation [ref=f24e6]:
+      - generic [ref=f24e7]:
+        - generic [ref=f24e8]:
+          - button "Notifications, 1 new" [ref=f24e9]
+          - status:
+            - generic [ref=f24e13]: Notifications, 1 new
+            - generic [aria-hidden] [ref=f24e14]: "1"
+        - button "Open user menu for Eddie Ended" [ref=f24e16] [cursor=pointer]:
+          - generic [ref=f24e17]:
+            - generic [ref=f24e18]: Open user menu for Eddie Ended
+            - generic [aria-hidden] [ref=f24e19]: EE
+  - generic:
+    - status
+    - alert
+  - main [ref=f24e20]:
+    - generic [ref=f24e22]:
+      - link "Back" [ref=f24e23] [cursor=pointer]:
+        - /url: /
+      - generic [ref=f24e28]:
+        - heading "QA Ended Access Course" [level=1] [ref=f24e29]
+        - generic [ref=f24e31]:
+          - generic [ref=f24e35]:
+            - paragraph [ref=f24e36]: Lessons
+            - paragraph [ref=f24e37]: 0 lessons
+          - generic [ref=f24e41]:
+            - paragraph [ref=f24e42]: Time limit
+            - paragraph [ref=f24e43]: 30 days
+          - generic [ref=f24e47]:
+            - paragraph [ref=f24e48]: Enrolment
+            - paragraph [ref=f24e49]: Free · open
+      - generic [ref=f24e50]:
+        - complementary [ref=f24e51]:
+          - generic [ref=f24e53]:
+            - generic [ref=f24e58]:
+              - text: Your access to this course ended on
+              - time [ref=f24e59]: 11 Jan 2026, 23:59
+              - text: . Your progress is saved. Ask your educator to restore it.
+            - generic [ref=f24e60]:
+              - heading "This course includes" [level=3] [ref=f24e61]
+              - list [ref=f24e62]:
+                - listitem [ref=f24e63]: 0 lessons
+                - listitem [ref=f24e64]: Includes assessments
+        - generic [ref=f24e66]:
+          - heading "About this course" [level=2] [ref=f24e67]
+          - generic [ref=f24e68]:
+            - heading "QA Ended Access Course" [level=3] [ref=f24e69]
+            - paragraph [ref=f24e70]: A QA course whose access has ended.
+  - contentinfo [ref=f24e71]:
+    - generic [ref=f24e72]:
+      - paragraph [ref=f24e73]: © 2026 FirstClass
+      - navigation "Legal" [ref=f24e74]:
+        - link "Terms and Conditions" [ref=f24e75] [cursor=pointer]:
+          - /url: /accounts/legal/terms/
+        - link "Privacy Policy" [ref=f24e76] [cursor=pointer]:
+          - /url: /accounts/legal/privacy/
+  - generic [ref=f24e77] [cursor=pointer]: panel-framework-shell-adoption
+  - generic "Show toolbar" [ref=f24e79]: DJDT

@@ -1,0 +1,158 @@
+- generic [active] [ref=f5e1]:
+  - banner [ref=f5e2]:
+    - link [ref=f5e3] [cursor=pointer]:
+      - /url: /
+      - img "FirstClass" [ref=f5e4]
+    - navigation [ref=f5e5]:
+      - generic [ref=f5e6]:
+        - generic [ref=f5e7]:
+          - button "Messages" [ref=f5e8]
+          - status:
+            - generic [ref=f5e12]: Messages
+        - generic [ref=f5e13]:
+          - button "Notifications, 3 new" [ref=f5e14]
+          - status:
+            - generic [ref=f5e18]: Notifications, 3 new
+            - generic [aria-hidden] [ref=f5e19]: "3"
+        - button "Open user menu for demodev@email.com" [ref=f5e21] [cursor=pointer]:
+          - generic [ref=f5e22]:
+            - generic [ref=f5e23]: Open user menu for demodev@email.com
+            - generic [aria-hidden] [ref=f5e24]: DE
+  - generic:
+    - status
+    - alert
+  - main [ref=f5e27]:
+    - generic [ref=f5e28]:
+      - generic [ref=f5e30]:
+        - generic [ref=f5e32]:
+          - button "Open navigation panel" [ref=f5e33] [cursor=pointer]
+          - heading "Cohorts" [level=1] [ref=f5e37]
+        - button "Create cohort" [ref=f5e39] [cursor=pointer]
+      - generic [ref=f5e44]:
+        - generic [ref=f5e45]:
+          - generic [ref=f5e47]:
+            - generic [ref=f5e48]: Search
+            - searchbox "Search" [ref=f5e50]
+          - generic [ref=f5e52]:
+            - button "Filter" [ref=f5e53] [cursor=pointer]
+            - button "Sort" [ref=f5e58] [cursor=pointer]
+        - status [ref=f5e62]
+        - generic [ref=f5e64]:
+          - generic [ref=f5e66]:
+            - checkbox "Select all on this page" [ref=f5e67] [cursor=pointer]
+            - text: Select all on this page
+          - list [ref=f5e68]:
+            - listitem [ref=f5e69]:
+              - checkbox "Select Cohort 2025.03.04" [ref=f5e71] [cursor=pointer]
+              - generic [ref=f5e72]:
+                - generic [ref=f5e75]:
+                  - link "Cohort 2025.03.04" [ref=f5e76] [cursor=pointer]:
+                    - /url: /educator/organisations/demodev/cohorts/0c92b7ce-5c4a-449e-a0d9-61ab173ed96d
+                  - 'link "Quick view: Cohort 2025.03.04" [ref=f5e77] [cursor=pointer]':
+                    - /url: /educator/organisations/demodev/cohorts/0c92b7ce-5c4a-449e-a0d9-61ab173ed96d
+                - generic [ref=f5e85]:
+                  - generic [ref=f5e86]:
+                    - term [ref=f5e87]: Status
+                    - definition [ref=f5e88]:
+                      - generic [ref=f5e89]: Active
+                  - generic [ref=f5e90]:
+                    - term [ref=f5e91]: Learners
+                    - definition [ref=f5e92]: "50"
+                  - generic [ref=f5e93]:
+                    - term [ref=f5e94]: Courses
+                    - definition [ref=f5e95]:
+                      - img "None" [ref=f5e96]: —
+            - listitem [ref=f5e97]:
+              - checkbox "Select Cohort 2025.04.06" [ref=f5e99] [cursor=pointer]
+              - generic [ref=f5e100]:
+                - generic [ref=f5e103]:
+                  - link "Cohort 2025.04.06" [ref=f5e104] [cursor=pointer]:
+                    - /url: /educator/organisations/demodev/cohorts/f82c53aa-5bb2-403f-b4c0-b5421cf47e1f
+                  - 'link "Quick view: Cohort 2025.04.06" [ref=f5e105] [cursor=pointer]':
+                    - /url: /educator/organisations/demodev/cohorts/f82c53aa-5bb2-403f-b4c0-b5421cf47e1f
+                - generic [ref=f5e113]:
+                  - generic [ref=f5e114]:
+                    - term [ref=f5e115]: Status
+                    - definition [ref=f5e116]:
+                      - generic [ref=f5e117]: Active
+                  - generic [ref=f5e118]:
+                    - term [ref=f5e119]: Learners
+                    - definition [ref=f5e120]: "0"
+                  - generic [ref=f5e121]:
+                    - term [ref=f5e122]: Courses
+                    - definition [ref=f5e123]:
+                      - img "None" [ref=f5e124]: —
+            - listitem [ref=f5e125]:
+              - checkbox "Select QA cohort A" [ref=f5e127] [cursor=pointer]
+              - generic [ref=f5e128]:
+                - generic [ref=f5e131]:
+                  - link "QA cohort A" [ref=f5e132] [cursor=pointer]:
+                    - /url: /educator/organisations/demodev/cohorts/529c75ce-1e66-4ca0-ba4c-ee5c322089fe
+                  - 'link "Quick view: QA cohort A" [ref=f5e133] [cursor=pointer]':
+                    - /url: /educator/organisations/demodev/cohorts/529c75ce-1e66-4ca0-ba4c-ee5c322089fe
+                - generic [ref=f5e141]:
+                  - generic [ref=f5e142]:
+                    - term [ref=f5e143]: Status
+                    - definition [ref=f5e144]:
+                      - generic [ref=f5e145]: Active
+                  - generic [ref=f5e146]:
+                    - term [ref=f5e147]: Learners
+                    - definition [ref=f5e148]: "4"
+                  - generic [ref=f5e149]:
+                    - term [ref=f5e150]: Courses
+                    - definition [ref=f5e151]:
+                      - list [ref=f5e152]:
+                        - listitem [ref=f5e153]: Functionality Demo - show end with Topic
+                        - listitem [ref=f5e154]: Standard Markdown - Demo Finance
+            - listitem [ref=f5e155]:
+              - checkbox "Select QA cohort B" [ref=f5e157] [cursor=pointer]
+              - generic [ref=f5e158]:
+                - generic [ref=f5e161]:
+                  - link "QA cohort B" [ref=f5e162] [cursor=pointer]:
+                    - /url: /educator/organisations/demodev/cohorts/236cc26e-79a6-43f5-a5f8-6d9ba44f404b
+                  - 'link "Quick view: QA cohort B" [ref=f5e163] [cursor=pointer]':
+                    - /url: /educator/organisations/demodev/cohorts/236cc26e-79a6-43f5-a5f8-6d9ba44f404b
+                - generic [ref=f5e171]:
+                  - generic [ref=f5e172]:
+                    - term [ref=f5e173]: Status
+                    - definition [ref=f5e174]:
+                      - generic [ref=f5e175]: Active
+                  - generic [ref=f5e176]:
+                    - term [ref=f5e177]: Learners
+                    - definition [ref=f5e178]: "2"
+                  - generic [ref=f5e179]:
+                    - term [ref=f5e180]: Courses
+                    - definition [ref=f5e181]:
+                      - list [ref=f5e182]:
+                        - listitem [ref=f5e183]: Functionality Demo - Course Parts
+            - listitem [ref=f5e184]:
+              - checkbox "Select QA cohort empty" [ref=f5e186] [cursor=pointer]
+              - generic [ref=f5e187]:
+                - generic [ref=f5e190]:
+                  - link "QA cohort empty" [ref=f5e191] [cursor=pointer]:
+                    - /url: /educator/organisations/demodev/cohorts/ec833bf3-5a78-4aad-9ffd-77ac678e8f8f
+                  - 'link "Quick view: QA cohort empty" [ref=f5e192] [cursor=pointer]':
+                    - /url: /educator/organisations/demodev/cohorts/ec833bf3-5a78-4aad-9ffd-77ac678e8f8f
+                - generic [ref=f5e200]:
+                  - generic [ref=f5e201]:
+                    - term [ref=f5e202]: Status
+                    - definition [ref=f5e203]:
+                      - generic [ref=f5e204]: Active
+                  - generic [ref=f5e205]:
+                    - term [ref=f5e206]: Learners
+                    - definition [ref=f5e207]: "0"
+                  - generic [ref=f5e208]:
+                    - term [ref=f5e209]: Courses
+                    - definition [ref=f5e210]:
+                      - img "None" [ref=f5e211]: —
+        - paragraph [ref=f5e213]: 5 cohorts
+  - contentinfo [ref=f5e216]:
+    - generic [ref=f5e217]:
+      - paragraph [ref=f5e218]: © 2026 FirstClass
+      - navigation "Legal" [ref=f5e219]:
+        - link "Terms and Conditions" [ref=f5e220] [cursor=pointer]:
+          - /url: /accounts/legal/terms/
+        - link "Privacy Policy" [ref=f5e221] [cursor=pointer]:
+          - /url: /accounts/legal/privacy/
+  - generic [ref=f5e222] [cursor=pointer]: panel-framework-shell-adoption
+  - generic "Show toolbar" [ref=f5e224]: DJDT

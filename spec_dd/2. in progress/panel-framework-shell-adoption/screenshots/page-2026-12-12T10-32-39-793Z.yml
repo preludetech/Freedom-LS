@@ -1,0 +1,61 @@
+- generic [active] [ref=f18e1]:
+  - banner [ref=f18e2]:
+    - link [ref=f18e3] [cursor=pointer]:
+      - /url: /
+      - img "FirstClass" [ref=f18e4]
+      - heading "FirstClass" [level=1] [ref=f18e5]
+    - navigation [ref=f18e6]:
+      - generic [ref=f18e7]:
+        - generic [ref=f18e8]:
+          - button "Messages" [ref=f18e9]
+          - status:
+            - generic [ref=f18e13]: Messages
+        - generic [ref=f18e14]:
+          - button "Notifications, 3 new" [ref=f18e15]
+          - status:
+            - generic [ref=f18e19]: Notifications, 3 new
+            - generic [aria-hidden] [ref=f18e20]: "3"
+        - button "Open user menu for demodev@email.com" [ref=f18e22] [cursor=pointer]:
+          - generic [ref=f18e23]:
+            - generic [ref=f18e24]: Open user menu for demodev@email.com
+            - generic [aria-hidden] [ref=f18e25]: DE
+  - generic:
+    - status
+    - alert
+  - main [ref=f18e28]:
+    - generic [ref=f18e30]:
+      - generic [ref=f18e31]:
+        - button "Open course outline" [ref=f18e32] [cursor=pointer]
+        - navigation "Breadcrumb" [ref=f18e36]:
+          - list [ref=f18e37]:
+            - listitem [ref=f18e38]:
+              - link "Deadline Upcoming Course" [ref=f18e39] [cursor=pointer]:
+                - /url: /courses/deadline-upcoming-course/detail/
+            - listitem [ref=f18e40]:
+              - generic [aria-hidden] [ref=f18e41]: ">"
+              - generic "First Assignment" [ref=f18e42]
+      - generic [ref=f18e44]:
+        - progressbar "Progress for Deadline Upcoming Course" [ref=f18e45]: 50%
+        - generic [ref=f18e46]: 50%
+      - paragraph [ref=f18e48]:
+        - text: Deadline
+        - time [ref=f18e54]: 22 Dec 2026, 23:59
+      - heading "First Assignment" [level=1] [ref=f18e57]
+    - generic [ref=f18e59]:
+      - generic [ref=f18e60]:
+        - heading "First Assignment" [level=2] [ref=f18e61]
+        - paragraph [ref=f18e62]: "QA topic. Expected outline state: UPCOMING (ready)."
+      - generic [ref=f18e63]:
+        - link "Previous" [ref=f18e65] [cursor=pointer]:
+          - /url: /courses/deadline-upcoming-course/1/
+        - button "Finish Course" [ref=f18e70] [cursor=pointer]
+  - contentinfo [ref=f18e76]:
+    - generic [ref=f18e77]:
+      - paragraph [ref=f18e78]: © 2026 FirstClass
+      - navigation "Legal" [ref=f18e79]:
+        - link "Terms and Conditions" [ref=f18e80] [cursor=pointer]:
+          - /url: /accounts/legal/terms/
+        - link "Privacy Policy" [ref=f18e81] [cursor=pointer]:
+          - /url: /accounts/legal/privacy/
+  - generic [ref=f18e82] [cursor=pointer]: panel-framework-shell-adoption
+  - generic "Show toolbar" [ref=f18e84]: DJDT
