@@ -31,7 +31,7 @@ Checklist for taking this spec from idea to merged PR. Commands tick their own i
 - [x] (cmd) Run `/sdd:document` to run the project's documentation hooks
 - [x] (cmd) Refresh the manual flow create-an-account (affected by freedom_ls/base/templates/account/signup.html)
 - [x] (cmd) Add a `showHidePassword` row (file `base`) to the component table in `claude_plugins/fls-dev/skills/alpine-js/SKILL.md`, from the spec's "Documentation and downstream" section
-- [ ] (cmd) Run `/sdd:make_pr_quickly` to open the pull request
+- [x] (cmd) Run `/sdd:make_pr_quickly` to open the pull request
 
 ## 5. Cleanup
 
