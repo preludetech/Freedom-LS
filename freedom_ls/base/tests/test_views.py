@@ -254,3 +254,20 @@ def test_csrf_failure_htmx_callout_marks_retryable_causes(
     root = html.fromstring(response.content.decode())
     retryable = category in ("stale_token", "cookie_missing")
     assert root.get("data-csrf-retryable") == ("true" if retryable else "false")
+
+
+@pytest.mark.django_db
+def test_csrf_failure_cookie_page_vendor_links_have_no_side_padding(
+    mock_site_context,
+) -> None:
+    """The vendor links used to carry the button's side padding, so their text sat indented from the browser name above."""
+    request = RequestFactory().post("/accounts/login/")
+
+    response = csrf_failure(request, csrf.REASON_NO_CSRF_COOKIE)
+
+    links = html.fromstring(response.content.decode()).xpath(
+        "//details//a[starts-with(@href, 'https://')]"
+    )
+    assert len(links) == 4
+    for link in links:
+        assert "px-0" in link.get("class", "").split()
