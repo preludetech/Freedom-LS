@@ -91,7 +91,9 @@ level, and which level it comes from. For example, **Default: Open (cohort Intak
 | **registration** and a course | The **Messaging settings** of that course registration. |
 
 A learner in two cohorts, or on two courses, can get different defaults from each. The line
-then lists one default per cohort or course. A learner in a cohort also gets a line for
+then lists one default per cohort or course, such as **Intake February 2027: Open (cohort)**.
+Where the value comes from the line's own cohort or registration, the line names only the
+level. A learner in a cohort also gets a line for
 **Organisation and site educators** when that line differs, because those educators skip the
 cohort level. A setting you choose for the learner applies to all of them.
 

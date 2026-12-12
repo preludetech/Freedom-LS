@@ -111,6 +111,9 @@ SOURCE_PHRASES = {"site": "site", "settings": "platform default"}
 def _source_phrase(value: InheritedValue) -> str:
     if value.source in SOURCE_PHRASES:
         return SOURCE_PHRASES[value.source]
+    if value.source_name == value.context:
+        # The line already opens with this record's name.
+        return value.source
     return f"{value.source} {value.source_name}"
 
 

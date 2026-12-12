@@ -77,8 +77,37 @@ def test_contexts_that_disagree_give_no_single_default_and_list_each_context() -
 
     assert describe_default(values) == ""
     assert default_lines(values) == [
-        "Cohort A: Open (cohort Cohort A)",
+        "Cohort A: Open (cohort)",
         "Cohort B: Closed (platform default)",
+    ]
+
+
+def test_a_context_line_names_another_record_that_supplied_its_value() -> None:
+    values = [
+        InheritedValue("open", "organisation", "Acme", "Cohort A"),
+        InheritedValue("closed", "settings", "", "Cohort B"),
+    ]
+
+    assert default_lines(values) == [
+        "Cohort A: Open (organisation Acme)",
+        "Cohort B: Closed (platform default)",
+    ]
+
+
+def test_a_registration_context_line_does_not_repeat_its_own_name() -> None:
+    values = [
+        InheritedValue("closed", "settings", "", "Own course"),
+        InheritedValue(
+            "open",
+            "registration",
+            "Cohort course via Cohort A",
+            "Cohort course via Cohort A",
+        ),
+    ]
+
+    assert default_lines(values) == [
+        "Own course: Closed (platform default)",
+        "Cohort course via Cohort A: Open (registration)",
     ]
 
 

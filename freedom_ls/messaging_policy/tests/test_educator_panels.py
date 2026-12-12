@@ -561,8 +561,8 @@ def test_a_learner_in_disagreeing_cohorts_sees_a_line_per_cohort(
 
     html = staff_client.get(_learner_url(learner, LEARNER_PANEL)).content.decode()
 
-    assert "Cohort &lt;A&gt;: Open (cohort Cohort &lt;A&gt;)" in html
-    assert "Cohort B: Closed (cohort Cohort B)" in html
+    assert "Cohort &lt;A&gt;: Open (cohort)" in html
+    assert "Cohort B: Closed (cohort)" in html
 
 
 @pytest.mark.django_db
