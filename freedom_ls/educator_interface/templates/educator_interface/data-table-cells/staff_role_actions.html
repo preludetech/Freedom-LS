@@ -8,7 +8,7 @@ sit under their role instead (staff_card.html).
 {% if shows_roles %}
 <ul class="m-0 flex list-none flex-col gap-2 p-0">
     {% for entry in object.role_entries %}
-        <li class="flex min-h-12 items-center">
+        <li class="flex min-h-17 items-center">
             {% include "educator_interface/partials/staff_role_buttons.html" %}
         </li>
     {% endfor %}

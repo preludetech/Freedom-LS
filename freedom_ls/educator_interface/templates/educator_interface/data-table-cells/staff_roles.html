@@ -6,14 +6,16 @@ because a table cell's own max-width does not bind once the table has spare
 room, and the scope line would then fit on one line. The full list of cohorts
 is in the scope line's title, because the visible text names only the first
 two. Each line is the same height as its line in the Role actions column
-(staff_role_actions.html), so a role's buttons sit beside it. Who added a role
+(staff_role_actions.html), so a role's buttons sit beside it. Each line is
+tall enough for the role name and two scope lines, so a role with a one-line
+scope keeps a blank line under it. Who added a role
 and when is in the staff quick view. Empty for a viewer who may see names only.
 {% endcomment %}
 {% if shows_roles %}
 {% if not object.role_entries %}<span class="text-muted">No roles yet</span>{% endif %}
 <ul class="m-0 flex max-w-3xs list-none flex-col gap-2 p-0">
     {% for entry in object.role_entries %}
-        <li class="flex min-h-12 min-w-0 flex-col justify-center">
+        <li class="flex min-h-17 min-w-0 flex-col justify-center">
             <span class="block truncate font-semibold text-on-surface">{{ entry.display_name }}</span>
             <span class="line-clamp-2 text-on-surface" title="{{ entry.full_scope }}">{{ entry.scope }}</span>
         </li>
