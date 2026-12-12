@@ -1,4 +1,5 @@
 # Memory Index
+- [reference_staff_table_render_scenario_command.md](reference_staff_table_render_scenario_command.md) — qa_create_staff_table_render_scenario: QA Staff Org (qa-staff-org), demodev org_admin, multi/four/whole/bartholomew/inactive @qa.test; empty DB needs create_demo_data --yes first
 - [reference_db_main_demodev_renamed_first_class.md](reference_db_main_demodev_renamed_first_class.md) — db_main shared with First Class LMS: old DemoDev pk 3 renamed "First Class"; new DemoDev pk 7 (127.0.0.1:8004) from uuid-remapped content; demodev@ stuck on site 3 so cannot log in on DemoDev
 
 - [reference_admonition_scenarios_command.md](reference_admonition_scenarios_command.md) — qa_create_admonition_scenarios: paused/ended/quiz demodev registrations, qa-solo-org sole admin, delete cascade/blocked cohorts, refused-move race; where each callout's context comes from

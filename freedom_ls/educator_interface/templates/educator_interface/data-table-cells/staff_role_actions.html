@@ -1,15 +1,18 @@
 {% comment %}
-The Role actions column: one line per role, the same height as the role's
-line in the Roles column, holding the buttons that act on that role alone
-(staff_role_buttons.html). A role the viewer cannot act on keeps an empty
-line, so the lines below stay level with their roles. On a card the buttons
-sit under their role instead (staff_card.html).
+The Role actions column: one line per role, holding the buttons that act on
+that role alone (staff_role_buttons.html), stacked one above the other so the
+column stays narrow and leaves room for the staff member's name. Each line
+has the same minimum height as the role's line in the Roles column: two
+stacked buttons and the gap between them (88px), which is taller than the
+role name over two scope lines. A role the viewer cannot act on keeps an
+empty line, so the lines below stay level with their roles. On a card the
+buttons sit side by side under their role instead (staff_card.html).
 {% endcomment %}
 {% if shows_roles %}
 <ul class="m-0 flex list-none flex-col gap-2 p-0">
     {% for entry in object.role_entries %}
-        <li class="flex min-h-12 items-center">
-            {% include "educator_interface/partials/staff_role_buttons.html" %}
+        <li class="flex min-h-22 items-center">
+            {% include "educator_interface/partials/staff_role_buttons.html" with button_layout="stack" %}
         </li>
     {% endfor %}
 </ul>
