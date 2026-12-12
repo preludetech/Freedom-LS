@@ -18,7 +18,7 @@ Checklist for taking this spec from idea to merged PR. Commands tick their own i
 - [x] (cmd) Run `/sdd:implement_plan` to execute the implementation plan
 - [x] (cmd) Run `/sdd:do_qa` to execute the QA plan
 - [x] (cmd) Run `/sdd:qa_fix` to decide and fix what QA left open
-- [ ] (user) Review the code and the QA report
+- [x] (user) Review the code and the QA report
 - [x] (user) Decide what to do about QA bug: Staff member names and emails are cut off at 1280x800 (TDD: failing test first, then fix)
 - [x] (user) Decide which Staff table column gives up width at 1280px so short staff names and emails show in full: narrow Roles so long role names truncate, stack the role-action buttons, or accept cut names at 1280 and relax the spec's success criterion; then /sdd:qa_fix makes the fix and seeds realistic names in test_staff_table_layout.py
 
