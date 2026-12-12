@@ -21,8 +21,8 @@ Checklist for taking this spec from idea to merged PR. Commands tick their own i
 - [x] (user) Review the code and the QA report
 - [x] (user) Decide what to do about QA bug: Staff member names and emails are cut off at 1280x800 (TDD: failing test first, then fix)
 - [x] (user) Decide which Staff table column gives up width at 1280px so short staff names and emails show in full: narrow Roles so long role names truncate, stack the role-action buttons, or accept cut names at 1280 and relax the spec's success criterion; then /sdd:qa_fix makes the fix and seeds realistic names in test_staff_table_layout.py
-- [ ] (user) Decide whether give-a-staff-role needs /user-docs:document_flow (shares freedom_ls/educator_interface/templates/educator_interface/data-table-cells/staff_roles.html)
-- [ ] (user) Decide whether give-access-to-quiz-questions needs /user-docs:document_flow (shares freedom_ls/educator_interface/templates/educator_interface/data-table-cells/staff_roles.html)
+- [x] (user) Decide whether give-a-staff-role needs /user-docs:document_flow (shares freedom_ls/educator_interface/templates/educator_interface/data-table-cells/staff_roles.html)
+- [x] (user) Decide whether give-access-to-quiz-questions needs /user-docs:document_flow (shares freedom_ls/educator_interface/templates/educator_interface/data-table-cells/staff_roles.html)
 
 ## 4. Documentation and pull request
 
