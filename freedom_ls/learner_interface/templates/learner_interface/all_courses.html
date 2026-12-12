@@ -8,9 +8,9 @@
 
 {% block meta_description %}Browse all available courses on {{ site_name }}. Find the right course to expand your skills and knowledge.{% endblock meta_description %}
 
-{% block extra_head %}
+{% block head_extra %}
     {{ catalogue_json_ld|json_ld_script:"catalogue-jsonld" }}
-{% endblock extra_head %}
+{% endblock head_extra %}
 
 {% block content %}
     <c-page>

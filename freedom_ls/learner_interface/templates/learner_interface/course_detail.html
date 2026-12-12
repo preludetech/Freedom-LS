@@ -4,9 +4,9 @@
 {% load fls_base_filters %}
 {% load deadline_tags %}
 
-{% block extra_alpine_components %}
+{% block alpine_components %}
     <script defer src="{% static 'learner_interface/js/alpine-components.js' %}"></script>
-{% endblock extra_alpine_components %}
+{% endblock alpine_components %}
 
 {% block head_title %}
     {{ course.title }}
@@ -14,9 +14,9 @@
 
 {% block meta_description %}{{ meta_description }}{% endblock meta_description %}
 
-{% block extra_head %}
+{% block head_extra %}
     {{ json_ld|json_ld_script:"course-jsonld" }}
-{% endblock extra_head %}
+{% endblock head_extra %}
 
 {% block content %}
     {% comment %}Trim c-page's default top padding (py-8 lg:py-12) — the Back link

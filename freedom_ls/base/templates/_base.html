@@ -53,7 +53,7 @@
 
         <script src="https://cdn.jsdelivr.net/npm/htmx.org@2.0.8/dist/htmx.min.js"></script>
         {% comment %}
-        Loaded globally (not scoped to _base_interface) on purpose: it registers a
+        Loaded globally (not scoped to the interface shells) on purpose: it registers a
         document-level htmx:beforeSwap listener that guards #interface-main swaps.
         With hx-boost, htmx does not run <script> tags in a swapped-in <head>, so
         the listener must already be present from the current full page load no
@@ -73,8 +73,8 @@
         <script defer src="{% static 'panel_framework/js/shell-components.js' %}"></script>
         <script defer src="{% static 'base/js/alpine-components.js' %}"></script>
         <script defer src="{% static 'comms/js/alpine-components.js' %}"></script>
-        {% block extra_alpine_components %}
-        {% endblock extra_alpine_components %}
+        {% block alpine_components %}
+        {% endblock alpine_components %}
         <script defer
                 src="https://cdn.jsdelivr.net/npm/@alpinejs/csp@3.15.8/dist/cdn.min.js"></script>
         <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
@@ -93,8 +93,8 @@
                   href="{% static 'vendor/tailwind.output.css' %}" />
         {% endblock tailwind_css %}
 
-        {% block extra_head %}
-        {% endblock extra_head %}
+        {% block head_extra %}
+        {% endblock head_extra %}
 
         {% include "partials/posthog.html" %}
 
@@ -137,6 +137,11 @@
 
         {% include "partials/messages.html" %}
 
+        {% comment %}
+        The panel framework's shell fills this block with its own <main>, so the
+        block wraps <main> instead of sitting inside it.
+        {% endcomment %}
+        {% block document_body %}
         <main class="grow">
             {% block body %}
                 {% block pre-content %}
@@ -149,6 +154,7 @@
             {% block extra_body %}
             {% endblock extra_body %}
         </main>
+        {% endblock document_body %}
 
         {% comment %}
         A sibling of <main>, not nested inside it: <footer> maps to the

@@ -2,8 +2,10 @@
 
 from __future__ import annotations
 
+import pytest
+
 from django.conf import settings
-from django.core.checks import registry
+from django.core.checks import registry, run_checks
 from django.test import override_settings
 
 from freedom_ls.base.checks import (
@@ -128,3 +130,17 @@ def test_no_platform_app_installed_returns_no_errors() -> None:
         errors = check_analytics_events_context_processor(None)
 
     assert errors == []
+
+
+@pytest.mark.django_db
+def test_the_panel_framework_reports_no_check_messages() -> None:
+    """W001 is left out: the base settings use the immediate task backend that
+    the test suite needs, and production swaps in a durable one."""
+    messages = [
+        message
+        for message in run_checks(databases=["default"])
+        if (message.id or "").startswith("panel_framework.")
+        and message.id != "panel_framework.W001"
+    ]
+
+    assert messages == []

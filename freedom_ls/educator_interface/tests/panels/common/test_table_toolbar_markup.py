@@ -56,13 +56,13 @@ APPLIED_FILTER: list[str] = [
     'xmlns="http://www.w3.org/2000/svg"]',
     'path [d="m19.5 8.25l-7.5 7.5l-7.5-7.5" fill="none" stroke="currentColor" '
     'stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5"]',
-    'div [class="mt-1 max-h-96 min-w-40 space-y-1 overflow-y-auto surface bg-surface absolute z-10 p-2"]',
+    'div [class="mt-1 max-h-96 min-w-40 space-y-1 overflow-y-auto bg-surface border border-border rounded-md shadow-lg absolute z-10 p-2"]',
     'a [class="flex items-center gap-2 whitespace-nowrap rounded-md px-2 py-1 text-on-surface '
     'no-underline hover:bg-surface-2" data-filter-option="" data-label="show inactive" '
     'href="/educator/organisations/toolbar-org/cohorts?cohorts-sort=name" '
     'hx-get="/educator/organisations/toolbar-org/cohorts?cohorts-sort=name" hx-swap="outerHTML" '
     'hx-target="#cohorts-table"]',
-    'span [class="size-4 shrink-0"]',
+    'span [class="flex size-4 shrink-0 items-center justify-center"]',
     "text: Show inactive",
     'svg [aria-hidden="true" class="inline size-4" data-icon="check" height="24" viewbox="0 0 24 '
     '24" width="24" xmlns="http://www.w3.org/2000/svg"]',
@@ -213,7 +213,7 @@ NO_FILTER_APPLIED: list[str] = [
     'xmlns="http://www.w3.org/2000/svg"]',
     'path [d="m19.5 8.25l-7.5 7.5l-7.5-7.5" fill="none" stroke="currentColor" '
     'stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5"]',
-    'div [class="surface bg-surface absolute z-10 mt-1 min-w-40 space-y-2 p-2"]',
+    'div [class="bg-surface border border-border rounded-md shadow-lg absolute z-10 mt-1 min-w-40 space-y-2 p-2"]',
     'details [class="group"]',
     'summary [class="list-none marker:hidden [&::-webkit-details-marker]:hidden flex '
     'cursor-pointer items-center justify-between gap-2 rounded-md px-2 py-1 hover:bg-surface-2"] '
@@ -229,7 +229,7 @@ NO_FILTER_APPLIED: list[str] = [
     'href="/educator/organisations/toolbar-org/cohorts?cohorts-inactive=1" '
     'hx-get="/educator/organisations/toolbar-org/cohorts?cohorts-inactive=1" hx-swap="outerHTML" '
     'hx-target="#cohorts-table"]',
-    'span [class="size-4 shrink-0"]',
+    'span [class="flex size-4 shrink-0 items-center justify-center"]',
     "text: Show inactive",
     'div [class="flex flex-wrap items-center gap-2 px-4 py-3 md:hidden" '
     'data-mobile-only="true" data-storage-key="cohorts-sheet" x-data="sidePanel"]',

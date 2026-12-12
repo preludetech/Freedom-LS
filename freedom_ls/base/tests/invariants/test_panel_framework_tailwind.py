@@ -48,6 +48,8 @@ FRAMEWORK_ONLY_CLASS = r".shadow-\[inset_0_-1px_0_var\(--color-border\)\]"
         ".modal-backdrop-host::backdrop",
         ".bottom-sheet",
         ".bottom-sheet-bare",
+        ".side-panel-grid",
+        ".side-panel-dialog",
         "@keyframes selection-bar-in",
     ],
 )
@@ -56,6 +58,63 @@ def test_the_compiled_stylesheet_contains_the_framework_rule(selector: str) -> N
         f"{COMPILED_CSS} is missing: run `npm run tailwind_build` first."
     )
     assert selector in COMPILED_CSS.read_text()
+
+
+def _enclosing_at_rules(css: str, index: int) -> list[str]:
+    """The preludes of the at-rules whose braces enclose `index`, outermost first."""
+    stack: list[str] = []
+    prelude_start = 0
+    for position, char in enumerate(css[:index]):
+        if char == "{":
+            stack.append(css[prelude_start:position].strip())
+            prelude_start = position + 1
+        elif char == "}":
+            stack.pop()
+            prelude_start = position + 1
+        elif char == ";":
+            prelude_start = position + 1
+    return [prelude for prelude in stack if prelude.startswith("@")]
+
+
+def _rule_positions(css: str, selector_start: str) -> list[int]:
+    """Where each line starting with `selector_start` begins, ignoring indentation."""
+    positions: list[int] = []
+    offset = 0
+    for line in css.splitlines(keepends=True):
+        if line.lstrip().startswith(selector_start):
+            positions.append(offset + len(line) - len(line.lstrip()))
+        offset += len(line)
+    return positions
+
+
+def test_the_side_panel_grid_rules_sit_in_the_components_layer() -> None:
+    css = COMPILED_CSS.read_text()
+    layered = [
+        position
+        for position in _rule_positions(css, ".side-panel-grid")
+        if not any(
+            "scripting: none" in rule for rule in _enclosing_at_rules(css, position)
+        )
+    ]
+
+    assert layered
+    for position in layered:
+        assert "@layer components" in _enclosing_at_rules(css, position)
+
+
+def test_the_no_script_navigation_rules_sit_outside_every_layer() -> None:
+    css = COMPILED_CSS.read_text()
+    positions = [
+        position
+        for position in _rule_positions(css, "@media (scripting: none)")
+        if "data-shell-navigation" in css[position : css.index("\n}\n", position)]
+    ]
+
+    assert positions
+    for position in positions:
+        assert not any(
+            rule.startswith("@layer") for rule in _enclosing_at_rules(css, position)
+        )
 
 
 @pytest.fixture(scope="module")

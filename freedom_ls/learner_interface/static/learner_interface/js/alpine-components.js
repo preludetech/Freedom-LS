@@ -2,7 +2,7 @@
  * Alpine.js CSP-compatible component registrations for learner_interface.
  *
  * Load this script BEFORE the Alpine CSP script via the
- * extra_alpine_components block.
+ * alpine_components block.
  */
 
 document.addEventListener("alpine:init", () => {
