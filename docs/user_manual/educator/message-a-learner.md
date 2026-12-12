@@ -71,7 +71,7 @@ Educator.
 
 The table shows the standard roles. [About educator roles](../reference/about-educator-roles.md)
 says what each role covers. You can message every learner you can see in the educator interface.
-The site's messaging settings do not limit you: they only decide who learners can start a
+Messaging settings do not limit you: they only decide who learners can start a
 conversation with.
 
 ## Start a conversation
