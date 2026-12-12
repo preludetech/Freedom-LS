@@ -18,7 +18,7 @@ Checklist for taking this spec from idea to merged PR. Commands tick their own i
 - [x] (cmd) Run `/sdd:implement_plan` to execute the implementation plan
 - [x] (cmd) Run `/sdd:do_qa` to execute the QA plan
 - [x] (cmd) Run `/sdd:qa_fix` to decide and fix what QA left open
-- [x] (user) Review the code and the QA report
+- [x] (user) Review the QA report and ask for any further fixes
 - [x] (user) Decide what to do about QA bug: Staff member names and emails are cut off at 1280x800 (TDD: failing test first, then fix)
 - [x] (user) Decide which Staff table column gives up width at 1280px so short staff names and emails show in full: narrow Roles so long role names truncate, stack the role-action buttons, or accept cut names at 1280 and relax the spec's success criterion; then /sdd:qa_fix makes the fix and seeds realistic names in test_staff_table_layout.py
 - [x] (user) Decide whether give-a-staff-role needs /user-docs:document_flow (shares freedom_ls/educator_interface/templates/educator_interface/data-table-cells/staff_roles.html)
@@ -29,6 +29,13 @@ Checklist for taking this spec from idea to merged PR. Commands tick their own i
 - [x] (cmd) Run `/sdd:document` to run the project's documentation hooks
 - [x] (cmd) Run `/sdd:make_pr_quickly` to open the pull request
 
-## 5. Cleanup
+## 5. Review
 
+- [ ] (cmd) Run `/sdd:review_pr` to review the pull request with `/review`, fix the findings and review again
+- [ ] (user) Review the code
+- [ ] (cmd) Run `/sdd:do_qa` again, to re-check after the review fixes
+
+## 6. Cleanup
+
+- [ ] (user) Approve finishing the worktree
 - [ ] (cmd) Run `/sdd:finish_worktree` to close out the worktree, land it on main and remove the worktree
