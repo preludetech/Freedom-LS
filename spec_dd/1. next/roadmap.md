@@ -14,7 +14,6 @@ Priority: 🐞 Bug · 🔴 Urgent · 🟠 High · 🟡 Medium · 🟢 Low · ⚪
 - 🐞 Bug · `user-manual-bugs-render-2026-12-09-upstream` (Educator interface)
 - 🐞 Bug · `user-manual-bugs-render-2026-12-09-manual-render-3-upstream` (Learner interface features)
 - 🐞 Bug · `user-manual-bugs-render-2026-12-09-manual-render-4-upstream` (Educator interface)
-- 🐞 Bug · `better-error-messages` (Forms and applications)
 - 🟢 Low · `organisation-configuration-through-educator-interface` (Educator interface)
 - ⚪ Priority not set · `panel-framework-shell-adoption` (Panel framework)
 - ⚪ Priority not set · `mutation-testing` (Tooling and operations)
@@ -241,22 +240,6 @@ Test out of sections, revise with spaced repetition and flashcards, and watch ac
 - Out of scope: the other features in section 4 of `research_learner_features.md`.
 - References: `research_learner_features.md` and `research_question_model.md` in the parent.
 
-## Forms and applications
-
-Priority: 🐞 Bug
-
-Form engine features and the course application flow.
-
-### In progress
-
-- `better-error-messages` — **in progress** — Learners submitting forms get clear 403 messages and fixes for expired CSRF or email tokens, missing IP addresses and blocked cookies.
-
-### Ready to start
-
-- `form-engine-branch-logic-2-and-conditions` — **ready** — Show a page, question or content block only when several conditions all hold.
-
-![Forms and applications](roadmap_diagrams/forms-and-applications.svg)
-
 ## Learner public profiles
 
 Priority: 🟠 High
@@ -386,6 +369,18 @@ Due dates and course time limits, with consequences, pause, reminders and at-ris
   - reminder offsets and the educator rollup (`deadlines-5-reminders`);
   - the due-soon window (`deadlines-7-educator-at-risk`).
 - Out of scope: recertification, retakes, line-manager escalation, score penalties, SMS, calendar export.
+
+## Forms and applications
+
+Priority: 🟡 Medium
+
+Form engine features and the course application flow.
+
+### Ready to start
+
+- `form-engine-branch-logic-2-and-conditions` — **ready** — Show a page, question or content block only when several conditions all hold.
+
+![Forms and applications](roadmap_diagrams/forms-and-applications.svg)
 
 ## User communication
 
