@@ -77,7 +77,7 @@ The probe flags no problems, but it did not catch B1. Ellipsised text is not a p
 
 | Bug | Title | Status |
 |-----|-------|--------|
-| B1 | Staff member names and emails are cut off at 1280x800 | UNRESOLVED (red lane: needs a product decision on which column gives up width at 1280px) |
+| B1 | Staff member names and emails are cut off at 1280x800 | **FIXED** (commit: 341e7f1df) — role-action buttons stack in the table, shared row height `min-h-22`; decision: stack the buttons — after the fix: ![](screenshots/fixed/page-2026-12-12T10-43-39-482Z.png) ![](screenshots/fixed/page-2026-12-12T10-43-40-649Z.png) ![](screenshots/fixed/page-2026-12-12T10-43-49-105Z.png) |
 
 ## General notes
 
@@ -87,4 +87,4 @@ The probe flags no problems, but it did not catch B1. Ellipsised text is not a p
 - Test 5 has no screenshot, since it was checked through interaction.
 - An unreferenced screenshot (`page-2026-12-12T10-17-39-309Z.png`) sits in `screenshots/`. No record names it.
 
-status: ok · reason: report rendered, 1 bug documented
+status: ok · reason: 1 bug — 1 fixed, 0 unresolved; report rendered, screenshots verified
