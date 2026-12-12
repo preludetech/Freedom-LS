@@ -28,6 +28,7 @@ from freedom_ls.learner_interface.tests.helpers import (
     topic_completion,
 )
 from freedom_ls.learner_interface.utils import COMPLETE, PAUSED
+from freedom_ls.learner_progress.models import TopicProgress
 from freedom_ls.learner_progress.tests.helpers import course_progress_record
 
 COMPLETED_AT = datetime.datetime(2026, 3, 1, 10, 0, tzinfo=datetime.UTC)
@@ -396,3 +397,13 @@ def test_a_submit_on_exit_sitting_left_after_resume_is_finalised(mock_site_conte
 
     sitting.refresh_from_db()
     assert sitting.completed_time is not None
+
+
+@pytest.mark.django_db
+def test_view_course_item_paused_learner_writes_no_topic_progress(mock_site_context):
+    course, _form = _paused_course()
+    _user, record, client = _paused_learner(course)
+
+    client.get(_urls(course)["view_course_item"])
+
+    assert not TopicProgress.objects.filter(course_progress=record).exists()

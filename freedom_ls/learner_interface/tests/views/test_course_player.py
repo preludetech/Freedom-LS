@@ -1514,14 +1514,16 @@ def test_player_page_query_count_is_bounded(
     ``CoursePart.children`` memoize per instance, so the repeated chrome
     traversals share one resolution -- and (b) bulk-fetches all topic/form
     progress into maps via ``_fetch_player_progress_maps`` instead of one query
-    per item. The ceiling is 62, well below what a reintroduced full traversal
+    per item. The ceiling is 78, well below what a reintroduced full traversal
     or a per-item progress N+1 would cost. See
     ``test_player_page_query_count_does_not_grow_with_items``, which runs the
     same budget over a course three times the size.
 
-    62 is the cold number, which includes one retired-child check per content type the
-    deadline resolver meets, and the presence middleware's lookup of the learner's
-    last interaction, which every learner page navigation makes. Some of these queries are served from caches that
+    78 is the cold number of a first visit, which writes the topic's row and builds the
+    outline a second time so the open topic reads In progress; a revisit costs 62. It
+    includes one retired-child check per content type the deadline resolver meets, and
+    the presence middleware's lookup of the learner's last interaction, which every
+    learner page navigation makes. Some of these queries are served from caches that
     outlive a single test -- the header asks whether this user may enter the
     educator interface, and Django caches content types for the process -- so
     the same page costs fewer once an earlier test has warmed them. The ceiling is
@@ -1535,7 +1537,7 @@ def test_player_page_query_count_is_bounded(
         "learner_interface:view_course_item",
         kwargs={"course_slug": "resume-course", "index": 1},
     )
-    with django_assert_max_num_queries(62):
+    with django_assert_max_num_queries(78):
         response = client.get(url)
     assert response.status_code == 200
 
@@ -1570,12 +1572,14 @@ def test_player_page_query_count_does_not_grow_with_items(
     course's structure, not with item count read at request time. Seven more
     topics in the part cost nothing. The forms cost one query, not three: the
     retired-child checks run once per content type, and this fixture has forms
-    where the 4-item one above has only topics. So the ceiling is one above the
-    test above's 62. A per-item progress N+1 (or a per-caller re-traversal)
+    where the 4-item one above has only topics. So this ceiling matches the test
+    above's 78. A per-item progress N+1 (or a per-caller re-traversal)
     would put it well above this ceiling instead.
 
-    63 is the cold number -- see the test above's docstring for why the budget
-    is the cold figure rather than the warm one.
+    The learner has no progress yet, so this is a first visit: it writes the topic's
+    row and builds the outline a second time so the open topic reads In progress.
+    78 is the cold number -- see the test above's docstring for why the budget is
+    the cold figure rather than the warm one.
     """
     user = UserFactory()
     LearnerCourseRegistrationFactory(learner__user=user, course=big_course)
@@ -1585,7 +1589,7 @@ def test_player_page_query_count_does_not_grow_with_items(
         "learner_interface:view_course_item",
         kwargs={"course_slug": "big-course", "index": 1},
     )
-    with django_assert_max_num_queries(63):
+    with django_assert_max_num_queries(78):
         response = client.get(url)
     assert response.status_code == 200
 
@@ -4344,7 +4348,7 @@ def test_player_page_query_count_with_deadlines_does_not_grow_with_items(
         kwargs={"course_slug": course.slug, "index": 1},
     )
 
-    with django_assert_max_num_queries(64):
+    with django_assert_max_num_queries(76):
         response = client.get(url)
 
     assert response.status_code == 200
@@ -5586,3 +5590,84 @@ def test_outline_has_no_revision_entry_before_a_section_is_finished(
     _, region = _outline_with_bank(finish=False)
 
     assert region.cssselect('[data-testid="revision-link"]') == []
+
+
+# --- A topic's first visit reads In progress in its own outline ---
+
+
+def _item_response(client: Client, course: Course, index: int):
+    return client.get(
+        reverse(
+            "learner_interface:view_course_item",
+            kwargs={"course_slug": course.slug, "index": index},
+        )
+    )
+
+
+def _topic_rows(course: Course, user: User, topic: Topic):
+    return TopicProgress.objects.filter(
+        course_progress=course_progress_record(course, user),
+        collection_item=collection_item_for(course, topic),
+    )
+
+
+@pytest.mark.django_db
+def test_view_course_item_first_visit_to_a_topic_reads_in_progress(due_course):
+    course, first, second, user, client = due_course
+    topic_completion(course, user, first, complete_time=timezone.now())
+    set_due_date(course, second, due_date=date(2999, 1, 1))
+
+    response = _item_response(client, course, 2)
+
+    assert current_entry_status(response.context["course_index"]) == "IN_PROGRESS"
+    assert response.context["next_deadline_card"].due_at.year == 2999
+
+
+@pytest.mark.django_db
+def test_view_course_item_first_visit_to_the_first_topic_reads_in_progress(
+    due_course,
+):
+    course, _first, _second, _user, client = due_course
+
+    response = _item_response(client, course, 1)
+
+    assert current_entry_status(response.context["course_index"]) == "IN_PROGRESS"
+
+
+@pytest.mark.django_db
+def test_view_course_item_blocked_topic_writes_no_topic_progress(
+    gated_course, gated_learner, client
+):
+    _complete_topic(gated_course["course"], gated_learner, gated_course["topic_intro"])
+    _sit_gating_quiz(gated_learner, gated_course, correct=False)
+
+    response = client.get(_gated_item_url(3))
+
+    assert response.status_code == 302
+    assert not _topic_rows(
+        gated_course["course"], gated_learner, gated_course["topic_after"]
+    ).exists()
+
+
+@pytest.mark.django_db
+@time_machine.travel(AFTER_CLOSE, tick=False)
+def test_view_course_item_closed_topic_writes_no_topic_progress(closing_topic_course):
+    course, first, _second, user, client = closing_topic_course
+
+    html = _player_html(client, course)
+
+    assert CLOSED_NOTICE in html
+    assert not _topic_rows(course, user, first).exists()
+
+
+@pytest.mark.django_db
+def test_view_course_item_revisit_builds_the_outline_once(
+    due_course, django_assert_max_num_queries
+):
+    course, first, _second, user, client = due_course
+    topic_completion(course, user, first)
+
+    with django_assert_max_num_queries(64):
+        response = _item_response(client, course, 1)
+
+    assert response.status_code == 200
