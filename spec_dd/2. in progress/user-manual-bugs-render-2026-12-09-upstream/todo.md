@@ -33,8 +33,10 @@ Checklist for taking this spec from idea to merged PR. Commands tick their own i
 
 - [x] (cmd) Run `/sdd:review_pr` to review the pull request with `/review`, fix the findings and review again
 - [x] (user) Decide what to do about review finding: "+N more" is cut off when the two named cohorts are long (freedom_ls/educator_interface/templates/educator_interface/data-table-cells/staff_roles.html)
-- [ ] (user) Review the code
-- [ ] (cmd) Run `/sdd:do_qa` again, to re-check after the review fixes
+- [x] (user) Review the code
+- [x] (cmd) Run `/sdd:do_qa` again, to re-check after the review fixes
+- [ ] (cmd) Run `/sdd:qa_fix` to decide and fix what QA left open
+- [ ] (user) Decide whether the Staff table's person link keeps its max-w-56 cap, which cuts the admin's own email to 'demodev@email.c…' at 1280 and 1920: widen or drop the cap in staff_member.html (TDD: failing test first, then fix), or accept the cut and take the admin's row out of 3. frontend_qa.md Test 1's 'shows in full' check
 
 ## 6. Cleanup
 

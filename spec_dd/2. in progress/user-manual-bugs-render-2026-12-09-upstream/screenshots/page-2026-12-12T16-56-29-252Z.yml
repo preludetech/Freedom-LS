@@ -1,0 +1,167 @@
+- generic [active] [ref=f4e1]:
+  - banner [ref=f4e2]:
+    - link [ref=f4e3] [cursor=pointer]:
+      - /url: /
+      - img "FirstClass" [ref=f4e4]
+    - navigation [ref=f4e5]:
+      - generic [ref=f4e6]:
+        - generic [ref=f4e7]:
+          - button "Messages" [ref=f4e8]
+          - status:
+            - generic [ref=f4e12]: Messages
+        - generic [ref=f4e13]:
+          - button "Notifications, none new" [ref=f4e14]
+          - status:
+            - generic [ref=f4e18]: Notifications, none new
+        - button "Open user menu for demodev@email.com" [ref=f4e20] [cursor=pointer]:
+          - generic [ref=f4e21]:
+            - generic [ref=f4e22]: Open user menu for demodev@email.com
+            - generic [aria-hidden] [ref=f4e23]: DE
+  - generic:
+    - status
+    - alert
+  - main [ref=f4e26]:
+    - generic [ref=f4e27]:
+      - generic [ref=f4e29]:
+        - generic [ref=f4e31]:
+          - button "Open navigation panel" [ref=f4e32] [cursor=pointer]
+          - heading "Staff" [level=1] [ref=f4e36]
+        - button "Add staff member" [ref=f4e38] [cursor=pointer]
+      - generic [ref=f4e43]:
+        - generic [ref=f4e44]:
+          - generic [ref=f4e46]:
+            - generic [ref=f4e47]: Search
+            - searchbox "Search" [ref=f4e49]
+          - generic [ref=f4e50]:
+            - 'generic "Role: All roles" [ref=f4e52]'
+            - generic [ref=f4e53]:
+              - button "Filter" [ref=f4e54] [cursor=pointer]
+              - button "Sort" [ref=f4e59] [cursor=pointer]
+        - list [ref=f4e64]:
+          - listitem [ref=f4e65]:
+            - generic [ref=f4e66]:
+              - generic [ref=f4e68]:
+                - generic [ref=f4e69]:
+                  - generic [ref=f4e71]:
+                    - generic [aria-hidden] [ref=f4e72]: D
+                    - generic [ref=f4e73]: demodev@email.com
+                  - generic [ref=f4e75]: You
+                - 'link "Quick view: demodev@email.com" [ref=f4e77] [cursor=pointer]':
+                  - /url: /educator/organisations/qa-staff-org/staff/6/__quick-view
+              - list "Roles" [ref=f4e82]:
+                - listitem [ref=f4e83]:
+                  - generic [ref=f4e84]: Organisation admin
+                  - generic "Whole organisation" [ref=f4e85]
+                  - button "Deactivate Organisation admin for demodev@email.com" [ref=f4e87] [cursor=pointer]: Deactivate role
+              - button "Add role for demodev@email.com" [ref=f4e90] [cursor=pointer]: Add role
+          - listitem [ref=f4e91]:
+            - generic [ref=f4e92]:
+              - generic [ref=f4e94]:
+                - generic [ref=f4e97]:
+                  - generic [aria-hidden] [ref=f4e98]: BM
+                  - generic [ref=f4e99]:
+                    - generic [ref=f4e100]: Bartholomew Montgomery-Featherstonehaugh
+                    - generic [ref=f4e101]: bartholomew.featherstonehaugh@qa.test
+                - 'link "Quick view: Bartholomew Montgomery-Featherstonehaugh" [ref=f4e102] [cursor=pointer]':
+                  - /url: /educator/organisations/qa-staff-org/staff/72/__quick-view
+              - list "Roles" [ref=f4e107]:
+                - listitem [ref=f4e108]:
+                  - generic [ref=f4e109]: Organisation staff and roles viewer
+                  - generic "Whole organisation" [ref=f4e110]
+                  - button "Deactivate Organisation staff and roles viewer for Bartholomew Montgomery-Featherstonehaugh" [ref=f4e112] [cursor=pointer]: Deactivate role
+              - generic [ref=f4e114]:
+                - button "Add role for Bartholomew Montgomery-Featherstonehaugh" [ref=f4e115] [cursor=pointer]: Add role
+                - button "Deactivate Bartholomew Montgomery-Featherstonehaugh" [ref=f4e116] [cursor=pointer]: Deactivate staff member
+          - listitem [ref=f4e117]:
+            - generic [ref=f4e118]:
+              - generic [ref=f4e120]:
+                - generic [ref=f4e123]:
+                  - generic [aria-hidden] [ref=f4e124]: FC
+                  - generic [ref=f4e125]:
+                    - generic [ref=f4e126]: Four Cohorts
+                    - generic [ref=f4e127]: four@qa.test
+                - 'link "Quick view: Four Cohorts" [ref=f4e128] [cursor=pointer]':
+                  - /url: /educator/organisations/qa-staff-org/staff/70/__quick-view
+              - list "Roles" [ref=f4e133]:
+                - listitem [ref=f4e134]:
+                  - generic [ref=f4e135]: Cohort admin
+                  - generic "Long Named Evening Cohort Alpha 2027, Long Named Evening Cohort Bravo 2027, Long Named Evening Cohort Charlie 2027, Long Named Evening Cohort Delta 2027" [ref=f4e136]: Long Named Evening Cohort Alpha 2027, Long Named Evening Cohort Bravo 2027 +2 more
+                  - generic [ref=f4e137]:
+                    - button "Deactivate Cohort admin for Four Cohorts" [ref=f4e138] [cursor=pointer]: Deactivate role
+                    - button "Change Cohort admin cohorts for Four Cohorts" [ref=f4e139] [cursor=pointer]: Change cohorts
+              - generic [ref=f4e141]:
+                - button "Add role for Four Cohorts" [ref=f4e142] [cursor=pointer]: Add role
+                - button "Deactivate Four Cohorts" [ref=f4e143] [cursor=pointer]: Deactivate staff member
+          - listitem [ref=f4e144]:
+            - generic [ref=f4e145]:
+              - generic [ref=f4e147]:
+                - generic [ref=f4e148]:
+                  - generic [ref=f4e150]:
+                    - generic [aria-hidden] [ref=f4e151]: IM
+                    - generic [ref=f4e152]:
+                      - generic [ref=f4e153]: Inactive Member
+                      - generic [ref=f4e154]: inactive@qa.test
+                  - generic [ref=f4e155]: Inactive
+                - 'link "Quick view: Inactive Member" [ref=f4e157] [cursor=pointer]':
+                  - /url: /educator/organisations/qa-staff-org/staff/73/__quick-view
+              - list "Roles" [ref=f4e162]:
+                - listitem [ref=f4e163]:
+                  - generic [ref=f4e164]: Organisation staff viewer
+                  - generic "Whole organisation" [ref=f4e165]
+                  - button "Deactivate Organisation staff viewer for Inactive Member" [ref=f4e167] [cursor=pointer]: Deactivate role
+              - generic [ref=f4e169]:
+                - button "Add role for Inactive Member" [ref=f4e170] [cursor=pointer]: Add role
+                - button "Reactivate Inactive Member" [ref=f4e171] [cursor=pointer]: Reactivate staff member
+          - listitem [ref=f4e172]:
+            - generic [ref=f4e173]:
+              - generic [ref=f4e175]:
+                - generic [ref=f4e178]:
+                  - generic [aria-hidden] [ref=f4e179]: MC
+                  - generic [ref=f4e180]:
+                    - generic [ref=f4e181]: Multi Cohort
+                    - generic [ref=f4e182]: multi@qa.test
+                - 'link "Quick view: Multi Cohort" [ref=f4e183] [cursor=pointer]':
+                  - /url: /educator/organisations/qa-staff-org/staff/69/__quick-view
+              - list "Roles" [ref=f4e188]:
+                - listitem [ref=f4e189]:
+                  - generic [ref=f4e190]: Organisation staff viewer
+                  - generic "Whole organisation" [ref=f4e191]
+                  - button "Deactivate Organisation staff viewer for Multi Cohort" [ref=f4e193] [cursor=pointer]: Deactivate role
+                - listitem [ref=f4e194]:
+                  - generic [ref=f4e195]: Cohort admin
+                  - generic "RPL Intake February 2027, RPL Intake June 2026, RPL Intake September 2027" [ref=f4e196]: RPL Intake February 2027, RPL Intake June 2026 +1 more
+                  - generic [ref=f4e197]:
+                    - button "Deactivate Cohort admin for Multi Cohort" [ref=f4e198] [cursor=pointer]: Deactivate role
+                    - button "Change Cohort admin cohorts for Multi Cohort" [ref=f4e199] [cursor=pointer]: Change cohorts
+              - generic [ref=f4e201]:
+                - button "Add role for Multi Cohort" [ref=f4e202] [cursor=pointer]: Add role
+                - button "Deactivate Multi Cohort" [ref=f4e203] [cursor=pointer]: Deactivate staff member
+          - listitem [ref=f4e204]:
+            - generic [ref=f4e205]:
+              - generic [ref=f4e207]:
+                - generic [ref=f4e210]:
+                  - generic [aria-hidden] [ref=f4e211]: WO
+                  - generic [ref=f4e212]:
+                    - generic [ref=f4e213]: Whole Org
+                    - generic [ref=f4e214]: whole@qa.test
+                - 'link "Quick view: Whole Org" [ref=f4e215] [cursor=pointer]':
+                  - /url: /educator/organisations/qa-staff-org/staff/71/__quick-view
+              - list "Roles" [ref=f4e220]:
+                - listitem [ref=f4e221]:
+                  - generic [ref=f4e222]: Organisation staff viewer
+                  - generic "Whole organisation" [ref=f4e223]
+                  - button "Deactivate Organisation staff viewer for Whole Org" [ref=f4e225] [cursor=pointer]: Deactivate role
+              - generic [ref=f4e227]:
+                - button "Add role for Whole Org" [ref=f4e228] [cursor=pointer]: Add role
+                - button "Deactivate Whole Org" [ref=f4e229] [cursor=pointer]: Deactivate staff member
+        - paragraph [ref=f4e231]: 6 staff members
+  - contentinfo [ref=f4e234]:
+    - generic [ref=f4e235]:
+      - paragraph [ref=f4e236]: © 2026 FirstClass
+      - navigation "Legal" [ref=f4e237]:
+        - link "Terms and Conditions" [ref=f4e238] [cursor=pointer]:
+          - /url: /accounts/legal/terms/
+        - link "Privacy Policy" [ref=f4e239] [cursor=pointer]:
+          - /url: /accounts/legal/privacy/
+  - generic [ref=f4e240] [cursor=pointer]: user-manual-bugs-render-2026-12-09-upstream
+  - generic "Show toolbar" [ref=f4e242]: DJDT
