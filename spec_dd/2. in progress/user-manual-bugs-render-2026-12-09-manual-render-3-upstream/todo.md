@@ -18,12 +18,13 @@ Checklist for taking this spec from idea to merged PR. Commands tick their own i
 - [x] (cmd) Run `/sdd:implement_plan` to execute the implementation plan
 - [x] (cmd) Run `/sdd:do_qa` to execute the QA plan
 - [x] (cmd) Run `/sdd:qa_fix` to decide and fix what QA left open
-- [ ] (user) Review the code and the QA report
-- [ ] (user) After the next FLS pin bump in First Class, re-run the manual's continue-a-course flow (Next from Welcome to the Operator) and check the outline updates without a reload and no htmx:oobErrorNoTarget is logged; open a First Class bug with the recorded error entry only if it still happens (FLS could not reproduce it; test_outline_follows_next_and_previous covers the FLS side)
+- [x] (user) Review the code and the QA report
+- [x] (user) After the next FLS pin bump in First Class, re-run the manual's continue-a-course flow (Next from Welcome to the Operator) and check the outline updates without a reload and no htmx:oobErrorNoTarget is logged; open a First Class bug with the recorded error entry only if it still happens (FLS could not reproduce it; test_outline_follows_next_and_previous covers the FLS side)
+- [ ] (user) Decide whether continue-a-course needs /user-docs:document_flow (shares freedom_ls/learner_interface/views.py)
 
 ## 4. Documentation and pull request
 
-- [ ] (cmd) Run `/sdd:document` to run the project's documentation hooks
+- [x] (cmd) Run `/sdd:document` to run the project's documentation hooks
 - [ ] (cmd) Run `/sdd:make_pr_quickly` to open the pull request
 
 ## 5. Cleanup
