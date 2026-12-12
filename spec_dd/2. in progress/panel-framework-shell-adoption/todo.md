@@ -24,6 +24,21 @@ Checklist for taking this spec from idea to merged PR. Commands tick their own i
 ## 4. Documentation and pull request
 
 - [ ] (cmd) Run `/sdd:document` to run the project's documentation hooks
+- [ ] (user) Decide whether add-media-to-a-topic needs /user-docs:document_flow (shares config/settings_base.py)
+- [ ] (user) Decide whether message-a-learner needs /user-docs:document_flow (shares freedom_ls/base/templates/_base.html)
+- [ ] (user) Decide whether continue-a-course needs /user-docs:document_flow (shares freedom_ls/learner_interface/templates/learner_interface/_course_base.html; its source_files still lists the deleted _base_interface.html)
+- [ ] (user) Decide whether create-an-account needs /user-docs:document_flow (shares freedom_ls/learner_interface/templates/learner_interface/dashboard.html)
+- [ ] (user) Decide whether quiz-disturbance needs /user-docs:document_flow (shares freedom_ls/learner_interface/templates/learner_interface/_course_base.html)
+- [ ] (user) Decide whether open-a-course needs /user-docs:document_flow (shares freedom_ls/learner_interface/templates/learner_interface/_course_base.html)
+- [ ] (user) Decide whether read-a-course-details-page needs /user-docs:document_flow (shares freedom_ls/learner_interface/templates/learner_interface/course_detail.html)
+- [ ] (user) Decide whether reset-a-password needs /user-docs:document_flow (shares freedom_ls/learner_interface/templates/learner_interface/dashboard.html)
+- [ ] (user) Decide whether quiz-attempt-limits needs /user-docs:document_flow (shares freedom_ls/learner_interface/templates/learner_interface/_exam_runner_base.html)
+- [ ] (user) Decide whether quiz-declaration needs /user-docs:document_flow (shares freedom_ls/learner_interface/templates/learner_interface/_exam_runner_base.html)
+- [ ] (user) Decide whether configure-messaging needs /user-docs:document_flow (shares freedom_ls/base/templates/_base.html)
+- [ ] (user) Decide whether inactivity-auto-exit needs /user-docs:document_flow (shares freedom_ls/learner_interface/templates/learner_interface/_course_base.html)
+- [ ] (user) Decide whether draw-quiz-questions needs /user-docs:document_flow (shares freedom_ls/learner_interface/templates/learner_interface/_exam_runner_base.html)
+- [ ] (user) Decide whether shuffle-a-quiz needs /user-docs:document_flow (shares freedom_ls/learner_interface/templates/learner_interface/_exam_runner_base.html)
+- [ ] (user) Decide whether quiz-time-limit needs /user-docs:document_flow (shares freedom_ls/learner_interface/templates/learner_interface/_exam_runner_base.html)
 - [ ] (cmd) Run `/sdd:document`: in the paired package worktree, update `panel_framework/CUSTOMISING.md` "Your own shell" with the `PANEL_FRAMEWORK_SHELL_PARENT` setting, the `shell_parent` context processor, the `document_body` contract, the `site_header`/`site_footer` blocks, the shell hooks and `side_panel.css` (spec "Documentation and downstream", requirements 1 to 6)
 - [ ] (cmd) Run `/sdd:document`: in the paired package worktree, update the plugin skills `host-contract` (the setting, the processor, W004) and `components-and-templates` (`shell/document.html`, the hooks, `side_panel.css` and the generated import), keeping the text host-free (spec "Documentation and downstream")
 - [ ] (cmd) Run `/sdd:document`: rewrite FLS mentions of `_base_interface.html` and the old block names in `claude_plugins/fls-dev/skills/panel-framework/SKILL.md` ("Shells, scripts and CSS", the `side-panel-dialog` bullet, the visual checklist side-panel line), `claude_plugins/fls-dev/skills/alpine-js/SKILL.md` (`sidePanel` location), `docs/how tos/theme-fls.md` (`--color-sidepanel`), `docs/how tos/landing-pages.md` (`extra_head` → `head_extra`) and `.claude/skills/brand-guidelines/visual.md` (the interface shells) (spec "Documentation and downstream")
