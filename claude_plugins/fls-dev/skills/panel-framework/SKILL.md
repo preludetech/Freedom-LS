@@ -46,6 +46,11 @@ Rule: `Skill(panel-framework:host-contract)`, "The shell" and "Scripts".
   A layout fills the shell's blocks (`wrapper_class`, `grid_class`, `navigation_content`,
   `navigation_storage_key`, `navigation_variant`, `navigation_label`, `navigation_body_class`). A layout adds head and Alpine script tags in `_base.html`'s `head_extra` and
   `alpine_components` blocks.
+- On a page shorter than the screen, the compact footer sits at the bottom of the viewport and the
+  page does not scroll. The educator and account layouts' `wrapper_class` is `grow flex flex-col`
+  with no viewport min-height: `_base.html`'s flex-column `<body>` is `min-h-dvh`, so the wrapper
+  grows to fill the space between the site header and the footer, and the canvas stretches down to
+  meet the footer.
 - `_base.html` loads the package's `shell-components.js` (which holds `sidePanel`) and FLS's own
   component scripts.
 - FLS compiles the framework's CSS, side-panel rules included (`css/side_panel.css`), into its own
@@ -216,6 +221,8 @@ page at every viewport. These items are FLS's:
   short editable list is an `EditableListPanel`.
 - A preview dialog is titled "<title> (Preview)" with its type chip and carries no "this is a
   preview" callout; the dialog shows its scrollbar and a bottom fade while more content lies below.
+- On a shell page shorter than the screen, the compact footer sits at the bottom of the viewport
+  with the canvas reaching down to it; the page does not scroll.
 - The shell side panel has no header and no close control, and closes by a backdrop tap or Esc. A
   sheet on a phone has rounded top corners and a header with a close control.
 - The learner table's course rows are spaced at least 8px, with their thin bars and percentages
