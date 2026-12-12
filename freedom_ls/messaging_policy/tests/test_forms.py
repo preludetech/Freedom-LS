@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import lxml.html
 import pytest
 from pytest_django.fixtures import SettingsWrapper
 
@@ -24,51 +25,38 @@ from freedom_ls.messaging_policy.models import FLAG_NAMES
 from freedom_ls.organisations.factories import OrganisationFactory
 
 
-def test_the_default_label_names_the_platform_default() -> None:
+def test_the_default_names_the_platform_default() -> None:
     assert (
         describe_default([InheritedValue("closed", "settings", "", "")])
-        == "Use default: Closed, from the platform default"
+        == "Closed (platform default)"
     )
 
 
-def test_the_default_label_names_the_site_settings() -> None:
-    assert (
-        describe_default([InheritedValue("open", "site", "", "")])
-        == "Use default: Open, from the site settings"
-    )
+def test_the_default_names_the_site() -> None:
+    assert describe_default([InheritedValue("open", "site", "", "")]) == "Open (site)"
 
 
 @pytest.mark.parametrize(
     ("layer", "expected"),
     [
-        ("organisation", "Use default: Open, from organisation Acme"),
-        ("cohort", "Use default: Open, from cohort Acme"),
+        ("organisation", "Open (organisation Acme)"),
+        ("cohort", "Open (cohort Acme)"),
     ],
 )
-def test_the_default_label_names_the_record_that_supplied_the_value(
+def test_the_default_names_the_record_that_supplied_the_value(
     layer: str, expected: str
 ) -> None:
     assert describe_default([InheritedValue("open", layer, "Acme", "")]) == expected
 
 
 def test_contexts_that_agree_read_as_one_value_with_the_source_they_share() -> None:
-    label = describe_default(
-        [
-            InheritedValue("open", "organisation", "Acme", "Cohort A"),
-            InheritedValue("open", "organisation", "Acme", "Cohort B"),
-        ]
-    )
+    values = [
+        InheritedValue("open", "organisation", "Acme", "Cohort A"),
+        InheritedValue("open", "organisation", "Acme", "Cohort B"),
+    ]
 
-    assert label == "Use default: Open, from organisation Acme"
-    assert (
-        default_lines(
-            [
-                InheritedValue("open", "organisation", "Acme", "Cohort A"),
-                InheritedValue("open", "organisation", "Acme", "Cohort B"),
-            ]
-        )
-        == []
-    )
+    assert describe_default(values) == "Open (organisation Acme)"
+    assert default_lines(values) == []
 
 
 def test_contexts_that_agree_on_value_but_not_source_name_no_source() -> None:
@@ -77,20 +65,20 @@ def test_contexts_that_agree_on_value_but_not_source_name_no_source() -> None:
         InheritedValue("open", "site", "", "Cohort B"),
     ]
 
-    assert describe_default(values) == "Use default: Open"
+    assert describe_default(values) == "Open"
     assert default_lines(values) == []
 
 
-def test_contexts_that_disagree_leave_the_label_bare_and_list_each_context() -> None:
+def test_contexts_that_disagree_give_no_single_default_and_list_each_context() -> None:
     values = [
         InheritedValue("open", "cohort", "Cohort A", "Cohort A"),
         InheritedValue("closed", "settings", "", "Cohort B"),
     ]
 
-    assert describe_default(values) == "Use default:"
+    assert describe_default(values) == ""
     assert default_lines(values) == [
-        "Cohort A: Open, from cohort Cohort A",
-        "Cohort B: Closed, from the platform default",
+        "Cohort A: Open (cohort Cohort A)",
+        "Cohort B: Closed (platform default)",
     ]
 
 
@@ -119,17 +107,21 @@ def test_the_form_starts_at_the_owners_stored_choice(mock_site_context: Site) ->
 
 
 @pytest.mark.django_db
-def test_the_use_default_choice_carries_the_inherited_value(
+def test_each_flag_is_a_select_of_three_plain_choices_with_its_default_beside_it(
     mock_site_context: Site, settings: SettingsWrapper
 ) -> None:
     SiteMessagingConfigFactory(learner_to_educator="closed")
 
     form = MessagingSettingsForm(OrganisationFactory(), FLAG_NAMES)
 
-    choices = dict(form["learner_to_educator"].field.choices)
-    assert choices["inherit"] == "Use default: Closed, from the site settings"
-    assert choices["open"] == "Open"
-    assert choices["closed"] == "Closed"
+    field = form["learner_to_educator"].field
+    assert isinstance(field.widget, forms.Select)
+    assert dict(field.choices) == {
+        "inherit": "Use default",
+        "open": "Open",
+        "closed": "Closed",
+    }
+    assert form.defaults["learner_to_educator"] == "Closed (site)"
 
 
 @pytest.mark.django_db
@@ -144,28 +136,48 @@ def test_a_value_outside_the_three_choices_is_invalid(mock_site_context: Site) -
     assert list(form.errors) == ["learner_to_educator"]
 
 
-def test_a_record_name_with_markup_renders_escaped_in_the_radio_label() -> None:
-    class _Form(forms.Form):
-        learner_to_educator = forms.ChoiceField(
-            label="Flag",
-            widget=forms.RadioSelect,
-            choices=[
-                (
-                    "inherit",
-                    describe_default(
-                        [
-                            InheritedValue(
-                                "open", "cohort", "<script>alert(1)</script>", ""
-                            )
-                        ]
-                    ),
-                )
-            ],
-        )
+class _FlagForm(forms.Form):
+    learner_to_educator = forms.ChoiceField(
+        label="Flag",
+        choices=[("inherit", "Use default"), ("open", "Open"), ("closed", "Closed")],
+        initial="inherit",
+    )
 
-    html = render_to_string(
+
+def _row(default: str = "", lines: list[str] | None = None) -> str:
+    return render_to_string(
         "messaging_policy/partials/messaging_setting_row.html",
-        {"field": _Form()["learner_to_educator"], "note": ""},
+        {
+            "field": _FlagForm()["learner_to_educator"],
+            "default": default,
+            "default_lines": lines or [],
+        },
+    )
+
+
+def test_a_row_is_its_label_its_default_and_a_current_setting_select() -> None:
+    html = _row("Open (site)")
+    document = lxml.html.fromstring(html)
+
+    assert "Default: Open (site)" in document.text_content()
+    (label,) = document.cssselect("label[for=id_learner_to_educator]")
+    assert label.text_content() == "Current setting for Flag"
+    (select,) = document.cssselect("select#id_learner_to_educator")
+    assert [option.text for option in select.cssselect("option")] == [
+        "Use default",
+        "Open",
+        "Closed",
+    ]
+    assert select.cssselect("option[selected]")[0].get("value") == "inherit"
+    assert document.cssselect("button") == []
+    assert document.cssselect("input[type=radio]") == []
+
+
+def test_a_record_name_with_markup_renders_escaped_in_the_default() -> None:
+    html = _row(
+        describe_default(
+            [InheritedValue("open", "cohort", "<script>alert(1)</script>", "")]
+        )
     )
 
     assert "<script>alert(1)</script>" not in html
@@ -173,13 +185,6 @@ def test_a_record_name_with_markup_renders_escaped_in_the_radio_label() -> None:
 
 
 def test_a_cohort_named_with_markup_renders_escaped_in_the_per_context_list() -> None:
-    class _Form(forms.Form):
-        learner_to_educator = forms.ChoiceField(
-            label="Flag",
-            widget=forms.RadioSelect,
-            choices=[("inherit", "Use default:")],
-        )
-
     values = [
         InheritedValue(
             "open", "cohort", "<script>alert(1)</script>", "<script>alert(1)</script>"
@@ -187,39 +192,8 @@ def test_a_cohort_named_with_markup_renders_escaped_in_the_per_context_list() ->
         InheritedValue("closed", "settings", "", "Cohort B"),
     ]
 
-    html = render_to_string(
-        "messaging_policy/partials/messaging_setting_row.html",
-        {
-            "field": _Form()["learner_to_educator"],
-            "note": "",
-            "default_lines": default_lines(values),
-        },
-    )
+    html = _row(describe_default(values), default_lines(values))
 
     assert "<script>alert(1)</script>" not in html
     assert "&lt;script&gt;alert(1)&lt;/script&gt;: Open" in html
-    assert "Cohort B: Closed, from the platform default" in html
-
-
-def test_a_setting_row_fieldset_has_no_border_or_padding_so_it_is_not_a_box_in_the_card() -> (
-    None
-):
-    """The row fieldset used to keep the browser's default border and padding, so each row looked like a card inside the panel."""
-
-    class _Form(forms.Form):
-        learner_to_educator = forms.ChoiceField(
-            label="Flag",
-            widget=forms.RadioSelect,
-            choices=[("inherit", "Use default"), ("open", "Open")],
-        )
-
-    html = render_to_string(
-        "messaging_policy/partials/messaging_setting_row.html",
-        {"field": _Form()["learner_to_educator"], "note": ""},
-    )
-
-    fieldset_tag = html[
-        html.index("<fieldset") : html.index(">", html.index("<fieldset"))
-    ]
-    assert "border-0" in fieldset_tag.split('class="')[1].split('"')[0].split()
-    assert "p-0" in fieldset_tag.split('class="')[1].split('"')[0].split()
+    assert "Cohort B: Closed (platform default)" in html

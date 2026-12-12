@@ -1,19 +1,41 @@
 {% comment %}
-The stored logo on the surface it is made for, or "No logo uploaded". Context:
-field_name, label, stored. The light logo sits on the page surface, the dark
-logo on the primary colour the surfaces that use it paint, and the profile
-logo in the circle it is drawn in.
+One logo shown where a learner meets it, drawn with the learner side's own
+components so the preview cannot drift from them. Context: field_name and
+organisation (an OrganisationPreview, so an empty logo previews its
+fallback).
+- logo: the course page's organisation chip.
+- logo_on_dark: the report cover's band in the primary colour, with the
+  organisation's name when there is no dark logo.
+- profile_logo: a course card with the organisation mark in its circle.
+The preview is a picture of another page, so it is hidden from assistive
+technology; its caption says what it shows.
 {% endcomment %}
-{% if stored %}
-    {% if field_name == "profile_logo" %}
-        <span class="inline-flex size-16 items-center justify-center overflow-hidden rounded-full bg-surface ring-1 ring-border">
-            <img src="{{ stored.url }}" alt="Current {{ label|lower }}" class="size-full object-contain p-[8%]">
-        </span>
-    {% else %}
-        <span class="inline-flex h-20 w-fit max-w-full items-center justify-center rounded-lg p-3 ring-1 ring-border {% if field_name == "logo_on_dark" %}bg-primary{% else %}bg-surface{% endif %}">
-            <img src="{{ stored.url }}" alt="Current {{ label|lower }}" class="max-h-full max-w-full object-contain">
-        </span>
-    {% endif %}
-{% else %}
-    <p class="text-sm text-muted">No logo uploaded</p>
-{% endif %}
+<figure class="flex flex-col gap-2">
+    <div class="rounded-lg bg-surface-2 p-4" aria-hidden="true" data-logo-preview="{{ field_name }}">
+        {% if field_name == "logo" %}
+            <div class="mx-auto max-w-72 rounded-md bg-surface px-4 pt-4 ring-1 ring-border">
+                {% include "learner_interface/partials/course_organisation_chip.html" with course_organisation=organisation only %}
+            </div>
+        {% elif field_name == "logo_on_dark" %}
+            <div class="mx-auto flex h-20 max-w-80 items-center gap-3 rounded-md bg-primary px-4 text-on-primary">
+                {% if organisation.logo_on_dark %}
+                    <img src="{{ organisation.logo_on_dark.url }}" alt="" class="h-12 w-auto max-w-full object-contain">
+                {% else %}
+                    <span class="truncate font-semibold">{{ organisation.name }}</span>
+                {% endif %}
+            </div>
+        {% else %}
+            <div class="mx-auto max-w-60 overflow-hidden rounded-md bg-surface ring-1 ring-border">
+                <div class="h-12 bg-primary"></div>
+                <div class="flex flex-col gap-1 px-4 pb-4">
+                    <c-organisation-mark :organisation="organisation" size="lg" raised="true" class="-mt-6" />
+                    <span class="text-sm font-semibold">Course title</span>
+                    <span class="truncate text-xs text-muted">{{ organisation.name }}</span>
+                </div>
+            </div>
+        {% endif %}
+    </div>
+    <figcaption class="text-xs text-muted">
+        {% if field_name == "logo" %}On a course page{% elif field_name == "logo_on_dark" %}On the report cover{% else %}On a course card{% endif %}
+    </figcaption>
+</figure>

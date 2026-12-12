@@ -61,8 +61,14 @@ def _page(client: Client, organisation: Organisation, suffix: str = "") -> str:
     return response.content.decode()
 
 
+@pytest.fixture
+def nothing_contributed(restore_children: None) -> None:
+    OrganisationSettingsStack.children.clear()
+
+
 @pytest.mark.django_db
-def test_with_nothing_contributed_the_page_has_only_logos_and_about(
+@pytest.mark.usefixtures("nothing_contributed")
+def test_with_nothing_contributed_the_page_has_only_the_profile_tab(
     staff_client: Client,
 ) -> None:
     organisation = OrganisationFactory()
@@ -70,23 +76,27 @@ def test_with_nothing_contributed_the_page_has_only_logos_and_about(
 
     assert "Logos" in html
     assert "About" in html
-    assert "Stub contribution" not in html
+    assert "__tabs/settings" not in html
+    response = staff_client.get(
+        _interface_url(organisation.slug, "organisation-settings/__tabs/settings")
+    )
+    assert response.status_code == 404
 
 
 @pytest.mark.django_db
-@pytest.mark.usefixtures("restore_children")
-def test_a_contributed_panel_renders_after_the_stacks_own_panels(
+@pytest.mark.usefixtures("nothing_contributed")
+def test_a_contributed_panel_renders_on_the_settings_tab(
     mock_site_context: Site, staff_client: Client
 ) -> None:
     contribute_panel(OrganisationSettingsStack, "stub", _VisibleStubPanel)
     organisation = OrganisationFactory()
 
-    html = _page(staff_client, organisation)
+    profile = _page(staff_client, organisation)
+    settings = _page(staff_client, organisation, "/__tabs/settings")
 
-    children = list(OrganisationSettingsStack.children)
-    assert children[:2] == ["logos", "about"]
-    assert children[-1] == "stub"
-    assert html.index("Stub contribution") > html.index("About")
+    assert "Stub contribution" not in profile
+    assert "Stub contribution" in settings
+    assert "Logos" not in settings
 
 
 @pytest.mark.django_db
@@ -96,7 +106,9 @@ def test_a_contributed_panel_is_addressed_by_its_name(staff_client: Client) -> N
     organisation = OrganisationFactory()
 
     response = staff_client.get(
-        _interface_url(organisation.slug, "organisation-settings/__panels/stub")
+        _interface_url(
+            organisation.slug, "organisation-settings/__tabs/settings/__panels/stub"
+        )
     )
 
     assert response.status_code == 200
@@ -111,7 +123,9 @@ def test_a_contributed_panel_hidden_by_its_own_has_permission_is_not_rendered(
     organisation = OrganisationFactory()
 
     response = staff_client.get(
-        _interface_url(organisation.slug, "organisation-settings/__panels/hidden")
+        _interface_url(
+            organisation.slug, "organisation-settings/__tabs/settings/__panels/hidden"
+        )
     )
 
     assert response.status_code == 404
@@ -120,8 +134,9 @@ def test_a_contributed_panel_hidden_by_its_own_has_permission_is_not_rendered(
 
 @pytest.mark.usefixtures("restore_children")
 def test_a_clashing_name_raises_improperly_configured() -> None:
+    contribute_panel(OrganisationSettingsStack, "stub", _VisibleStubPanel)
     with pytest.raises(ImproperlyConfigured):
-        contribute_panel(OrganisationSettingsStack, "logos", _VisibleStubPanel)
+        contribute_panel(OrganisationSettingsStack, "stub", _VisibleStubPanel)
 
 
 class _StubRowAction(PanelAction):
