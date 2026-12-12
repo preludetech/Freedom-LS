@@ -1,12 +1,12 @@
 # Admin Interface
 
-_Last updated: 2026-11-28_
+_Last updated: 2026-12-12_
 
 ## Summary
 
 - The Django admin is enhanced with the Unfold UI framework, preserving all standard Django admin behaviour.
 - Educator roles are not assigned in the admin. An organisation's permissions tab governs admin access only; educator-interface and report access come from [role assignments](./educator-interface.md#access-control).
-- Organisations are created, renamed, and given a logo — optionally a second, reversed one for a dark background — entirely through the admin, with no delete and no merge. An organisation can also have a profile logo and a short bio, both optional.
+- Organisations are created and renamed in the admin, with no delete and no merge. Their logos, profile logo and bio are set in the educator interface's [Organisation settings](./educator-interface.md#organisation-settings).
 - The admin holds no learners, cohorts, course registrations, content or form definitions. Learners, cohorts and registrations are managed in the [educator interface](./educator-interface.md); content comes from the content repository only. See [Content and Forms Are Not in the Admin](#content-and-forms-are-not-in-the-admin).
 - Learner progress and form answers are view-only for every user, superusers included. Submitted answers to forms other than quizzes can be read and their files downloaded; answers to quizzes are not shown in the admin. See [Learner Progress](#learner-progress).
 - Deadline overrides, and pausing and extending a learner's course, have no screen anywhere in the product. Pauses and extensions already recorded stay readable, and a paused course can be resumed from its pause's page. See [Pausing and extending](#pausing-and-extending).
@@ -14,7 +14,7 @@ _Last updated: 2026-11-28_
 - A staff user generates a cohort's progress report from the admin by picking a cohort and triggering generation; the choice is limited to cohorts that user is allowed to see, generation runs in the background, and the finished PDF downloads through a permission-checked link rather than a public URL.
 - Course applications are read in the admin: a list to find one by applicant, course, state (Not submitted, Waiting for review, Approved, Declined or Withdrawn), verified or unverified email, and created date, and a page that shows the applicant's answers read-only, with any attached file downloadable. Applications from anonymous visitors appear as soon as they are submitted, flagged as unverified until the applicant follows their emailed link. Staff granted the standard view permissions can read them; nobody can add, edit or delete an application there. There is no review workflow yet.
 - The Users list and the Course applications list export to CSV, either the ticked rows or the whole filtered list, for staff who can view them. See [Exporting Users and Applications](#exporting-users-and-applications).
-- Messaging configuration sets whether learners may start conversations with their educators, cohort peers and course peers, and which staff roles learners can message. These settings take effect once [direct messaging](./messaging.md) is turned on. The messages themselves are not shown in the admin; oversight of learner-educator conversations is in the educator interface.
+- The admin holds the site's messaging configuration: whether learners may start conversations with their educators, cohort peers and course peers, and which educator roles they can message. Organisation, cohort, learner and course-registration settings are in the [educator interface](./educator-interface.md#organisation-settings). These settings take effect once [direct messaging](./messaging.md) is turned on. The messages themselves are not shown in the admin; oversight of learner-educator conversations is in the educator interface.
 - The admin path is configurable via `DJANGO_ADMIN_URL`, so production can move it off the default location.
 - Legal consent records are fully read-only — they cannot be added, changed, or deleted.
 - Signup attribution records and the daily first-touch tally are read-only too, filterable by source, medium and campaign, and exportable to CSV.
@@ -38,11 +38,9 @@ Each organisation's admin page carries a permissions tab. It governs what a staf
 
 ## Organisation Management
 
-Organisations are managed entirely through the Django admin: an administrator creates an organisation, renames it, and uploads a logo. An organisation can also supply a second, reversed logo for use on a strong colour fill; it is optional, and no screen draws it yet. Two further optional fields shape how the organisation appears to learners: a profile logo, shown in a circle beside its name on course cards and the course page (without one, the light-background logo is shown), and a bio of up to 500 plain-text characters, shown on the course page. See [learner experience](./learner-experience.md) for where these appear. What an organisation is, and where it sits relative to a site, is described in [multi-tenancy and isolation](./multi-tenancy-and-isolation.md#organisations). When the optional HR attributes app is installed, the page also carries an "HR settings" panel with one "Registration rules enabled" switch, off by default. With [registration rules](./registration-rules.md) installed, the switch decides whether the organisation's rules act at all. See [HR attributes](./hr-attributes.md).
+An administrator creates and renames organisations in the Django admin. How an organisation presents itself to learners (its logos, profile logo and bio) is edited by organisation admins and site admins on the educator interface's [Organisation settings](./educator-interface.md#organisation-settings) page; the admin has no fields for them. See [learner experience](./learner-experience.md) for where they appear. What an organisation is, and where it sits relative to a site, is described in [multi-tenancy and isolation](./multi-tenancy-and-isolation.md#organisations). When the optional HR attributes app is installed, the organisation's admin page also carries an "HR settings" panel with one "Registration rules enabled" switch, off by default. With [registration rules](./registration-rules.md) installed, the switch decides whether the organisation's rules act at all. See [HR attributes](./hr-attributes.md).
 
-There is no delete and no merge — both are refused outright. This is a deliberate limit for this release, not an oversight. There is also no bulk import, and no way to manage organisations outside the admin. An organisation's cohorts and learners are managed in the [educator interface](./educator-interface.md).
-
-Logo uploads accept PNG, JPEG, and WebP; SVG is rejected deliberately. A maximum file size and minimum and maximum pixel dimensions apply, and each upload is validated against its actual image bytes rather than trusted by filename — see [security and data handling](./security-and-data-handling.md).
+There is no delete and no merge — both are refused outright. This is a deliberate limit for this release, not an oversight. There is also no bulk import. An organisation's cohorts and learners are managed in the [educator interface](./educator-interface.md).
 
 ## Learner Progress
 
@@ -114,12 +112,12 @@ A staff user generates a cohort's progress report from the admin: they pick a co
 
 ## Messaging Configuration
 
-A site admin decides whether learners may start conversations with their **educators**, their **cohort peers** and their **course peers**. Each is open or closed, and can be set for the site, an organisation, a cohort or an individual learner, and course peers also for a single course registration. A level left to inherit defers to the next one up.
+The admin holds the site's messaging configuration. It decides whether learners may start conversations with their **educators**, their **cohort peers** and their **course peers**, each open or closed. Organisation admins and site admins set the same choices for an organisation, a cohort or an individual learner, and for course peers also a single course registration, in the [educator interface](./educator-interface.md#organisation-settings); the admin has no screens for those levels. A level left to inherit defers to the next one up.
 
 These settings take effect once [direct messaging](./messaging.md) is turned on, which it is not by default. Messages and conversations are deliberately not shown in the Django admin, so an administrator cannot read them there. Organisation admins and site admins can instead read a learner's conversations with their educators from the educator interface; see [messaging](./messaging.md).
 
 - **Out of the box:** educators may message the learners they teach, and learners may message their educators (by default their cohort admins). Colleagues may message each other. A learner cannot start a conversation with a cohort peer or course peer until an admin opens it. Educators and colleagues cannot be closed from here; to stop an educator, deactivate their role. The deployment-wide defaults are described in [configuration and extension](./configuration-and-extension.md#messaging-policy).
-- **Offered educators:** the site's messaging configuration chooses which educator roles a learner may message, which can be none. A superuser is an educator only through a role assignment.
+- **Offered educators:** the site's messaging configuration chooses which educator roles a learner may message, which can be none. An organisation can choose its own in the educator interface. A superuser is an educator only through a role assignment.
 
 ## Configurable Admin URL
 
