@@ -12,7 +12,6 @@ Priority: 🐞 Bug · 🔴 Urgent · 🟠 High · 🟡 Medium · 🟢 Low · ⚪
 ### In progress
 
 - 🐞 Bug · `user-manual-bugs-render-2026-12-09-upstream` (Educator interface)
-- 🐞 Bug · `user-manual-bugs-render-2026-12-09-manual-render-4-upstream` (Educator interface)
 - 🟡 Medium · `deadlines-4-learner-self-pause` (Deadlines)
 - 🟡 Medium · `deadlines-5-reminders` (Deadlines)
 - 🟢 Low · `organisation-configuration-through-educator-interface` (Educator interface)
@@ -95,7 +94,6 @@ Org admins manage learners, cohorts, registrations and staff. Parent: `educator-
 
 - `organisation-configuration-through-educator-interface` — **in progress** — Organisation admins configure messaging, logos and other organisation settings in the educator interface instead of the admin panel.
 - `user-manual-bugs-render-2026-12-09-upstream` — **in progress** — The Staff table fits its card at 1280px, and long cohort role lists wrap.
-- `user-manual-bugs-render-2026-12-09-manual-render-4-upstream` — **in progress** — Fix six manual-render bugs: cohort admin extra attempts, inactivity warning layout, pass mark text, admin group names, spelling, deadline labels.
 
 ### Ready to start
 

@@ -28,6 +28,6 @@ Checklist for taking this spec from idea to merged PR. Commands tick their own i
 
 ## 5. Cleanup
 
-- [ ] (cmd) Run `/sdd:finish_worktree` to close out the worktree, land it on main and remove the worktree
+- [x] (cmd) Run `/sdd:finish_worktree` to close out the worktree, land it on main and remove the worktree
 - [x] (cmd) Refresh the manual flow set-a-deadline-policy (affected by freedom_ls/deadlines/admin.py)
 - [x] (cmd) Refresh the manual flow give-extra-attempts roles table, by text (affected by freedom_ls/educator_interface/panels/learner/extra_attempts_actions.py)
