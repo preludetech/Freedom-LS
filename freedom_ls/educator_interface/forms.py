@@ -136,6 +136,17 @@ class OrganisationLogoForm(forms.ModelForm):
         # case.
         field.error_messages["invalid_image"] = INVALID_IMAGE_MESSAGE
 
+    def clean(self) -> dict[str, object] | None:
+        cleaned_data = super().clean()
+        # FileField.clean falls back to the stored file when nothing is
+        # uploaded, so `required` alone lets an empty Save over a stored logo
+        # through.
+        if self.field_name not in self.files and self.field_name not in self.errors:
+            self.add_error(
+                self.field_name, self.fields[self.field_name].error_messages["required"]
+            )
+        return cleaned_data
+
 
 def organisation_logo_form(field_name: str) -> type[OrganisationLogoForm]:
     """The Change form for one logo field."""

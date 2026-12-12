@@ -323,6 +323,21 @@ def test_saving_with_no_file_asks_for_one(staff_client: Client) -> None:
 
 
 @pytest.mark.django_db
+def test_saving_with_no_file_over_a_stored_logo_asks_for_one_and_records_nothing(
+    staff_client: Client,
+) -> None:
+    organisation = OrganisationFactory()
+    old_name = _logo_with_stored_file(organisation, "logo")
+
+    response = _post_files(staff_client, _change_url(organisation, "logo"), {})
+
+    assert response.status_code == 422
+    assert _field_errors(response, "logo") == ["Choose an image."]
+    assert _stored_organisation(organisation).logo.name == old_name
+    assert _entries(organisation) == []
+
+
+@pytest.mark.django_db
 def test_a_change_writes_one_entry_naming_the_logo_and_no_file_bytes(
     staff_client: Client,
 ) -> None:
