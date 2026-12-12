@@ -3,7 +3,7 @@ from __future__ import annotations
 from collections.abc import Sequence
 from datetime import timedelta
 from functools import partial
-from typing import ClassVar
+from typing import ClassVar, cast
 from zoneinfo import ZoneInfo
 
 from unfold.admin import ModelAdmin
@@ -26,6 +26,7 @@ from django.urls import URLPattern, URLResolver, path, reverse
 from django.utils import timezone
 from django.utils.html import format_html, format_html_join
 from django.utils.safestring import SafeString
+from django.utils.text import capfirst
 
 from freedom_ls.accounts.admin import USER_ERASURE_CASCADE_MODELS
 from freedom_ls.base.date_display import days_text, display_date
@@ -40,6 +41,7 @@ from freedom_ls.deadlines.models import (
     CohortDeadlineConfig,
     CourseDeadlineConfig,
     CoursePause,
+    DeadlineConfigFields,
     DeadlineExtension,
     LearnerCourseRegistrationDeadlineConfig,
     OrganisationDeadlineConfig,
@@ -132,6 +134,12 @@ def effective_deadlines(model_admin: ModelAdmin, record: CourseProgress) -> Safe
     )
 
 
+def _policy_field_label(field: str) -> str:
+    """The setting's name as the deadline config forms show it."""
+    config_field = cast(models.Field, DeadlineConfigFields._meta.get_field(field))
+    return capfirst(str(config_field.verbose_name))
+
+
 def _policy_value_text(field: str, value: bool | int | timedelta | str) -> str:
     if isinstance(value, bool):
         return "On" if value else "Off"
@@ -153,7 +161,7 @@ def effective_deadline_policy(
     policy = get_deadline_policy().resolve(record)
     lines = [
         (
-            field,
+            _policy_field_label(field),
             _policy_value_text(field, getattr(policy, field)),
             policy.sources[field],
         )
