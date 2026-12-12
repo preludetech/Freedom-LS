@@ -32,7 +32,7 @@ Checklist for taking this spec from idea to merged PR. Commands tick their own i
 - [x] (cmd) Code review PR 325: the course-player swap fallback leaves CSRF refusals to the CSRF handler
 - [x] (cmd) Code review PR 325: the CSRF retry targets only an element still on the page
 - [x] (cmd) Code review PR 325: signup refuses a request with no client IP before the account is written, and correct the upgrade note
-- [ ] (user) Decide what to do about QA bug: the spec (`1. spec.md` lines 108 and 132) and QA plan Test 5.2 say signup succeeds without the client IP header, but the code, upgrade notes and deployment checklist refuse it with the client IP page. Pick one, then update the spec and `3. frontend_qa.md` to match, or change the code (TDD: failing test first, then fix)
+- [x] (user) Decide what to do about QA bug: the spec (`1. spec.md` lines 108 and 132) and QA plan Test 5.2 say signup succeeds without the client IP header, but the code, upgrade notes and deployment checklist refuse it with the client IP page. Pick one, then update the spec and `3. frontend_qa.md` to match, or change the code (TDD: failing test first, then fix)
 
 ## 4. Documentation and pull request
 
