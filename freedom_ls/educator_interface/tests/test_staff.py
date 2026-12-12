@@ -750,9 +750,9 @@ def test_the_staff_name_width_cap_follows_the_container_not_the_viewport(
 
     document = _staff_page(staff_client, organisation)
 
-    capped = document.xpath("//*[contains(@class, 'max-w-56')]")
+    capped = document.xpath("//*[contains(@class, 'max-w-64')]")
     assert capped
     for element in capped:
         classes = element.get("class").split()
-        assert "md:max-w-56" not in classes
-        assert "@min-[58rem]:max-w-56" in classes
+        assert "md:max-w-64" not in classes
+        assert "@min-[58rem]:max-w-64" in classes

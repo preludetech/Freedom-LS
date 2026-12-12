@@ -45,9 +45,10 @@ def _seed_staff(educator_user: User) -> Organisation:
     below a whole-organisation role; one staff member with only a
     whole-organisation role. Both are active staff, so their rows show
     Deactivate staff member. Names and emails, the educator's own included,
-    are short, so any ellipsis on them comes from the table being too wide."""
+    are short or the 17-character demodev@email.com, so any ellipsis on them
+    comes from the table being too wide."""
     organisation: Organisation = OrganisationFactory(name="Org A")
-    educator_user.email = "ed@x.test"
+    educator_user.email = "demodev@email.com"
     educator_user.save(update_fields=["email"])
     grantor = LearnerFactory(user__superuser=True).user
     assign_role(grantor, educator_user, "organisation_admin", organisation)
