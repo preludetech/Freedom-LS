@@ -44,6 +44,7 @@ Checklist for taking this spec from idea to merged PR. Commands tick their own i
 - [x] (cmd) Run `/sdd:document`: rewrite FLS mentions of `_base_interface.html` and the old block names in `claude_plugins/fls-dev/skills/panel-framework/SKILL.md` ("Shells, scripts and CSS", the `side-panel-dialog` bullet, the visual checklist side-panel line), `claude_plugins/fls-dev/skills/alpine-js/SKILL.md` (`sidePanel` location), `docs/how tos/theme-fls.md` (`--color-sidepanel`), `docs/how tos/landing-pages.md` (`extra_head` → `head_extra`) and `.claude/skills/brand-guidelines/visual.md` (the interface shells) (spec "Documentation and downstream")
 - [ ] (cmd) Run `/sdd:document`: delete `spec_dd/1. next/panel-framework-back-link-in-header-band/` and refresh the roadmap (spec requirement 20)
 - [x] (cmd) Run `/sdd:make_pr_quickly` to open the pull request
+- [x] (cmd) Code review of PR 327: null `.focus()` after an htmx swap on course pages with no `#main-content` (package guard in the focus fallback, pinned to 9f2fc5b)
 
 ## 5. Cleanup
 
