@@ -91,7 +91,7 @@ No data changes. The existing `qa_create_staff_table_render_scenario` command wa
 
 | Bug | Title | Lane | Status |
 |---|---|---|---|
-| B1 | The admin's own email is cut to 'demodev@email.c…' in the Staff table | red | UNRESOLVED |
+| B1 | The admin's own email is cut to 'demodev@email.c…' in the Staff table | red | **FIXED** (commit: f923a2163) — The admin's own email is cut to 'demodev@email.c…' in the Staff table — after the fix: ![](screenshots/fixed/page-2026-12-12T17-19-28-086Z.png) ![](screenshots/fixed/page-2026-12-12T17-19-44-808Z.png) |
 
 ## General notes
 
@@ -99,4 +99,4 @@ No data changes. The existing `qa_create_staff_table_render_scenario` command wa
 - Test 3 passes with "…" on the long name, as the plan allows.
 - Everything else in the plan was tested; nothing was skipped.
 
-status: ok · reason: 1 bug — 0 fixed, 1 unresolved; report rendered, screenshots verified
+status: ok · reason: 1 bug — 1 fixed, 0 unresolved; report rendered, screenshots verified
