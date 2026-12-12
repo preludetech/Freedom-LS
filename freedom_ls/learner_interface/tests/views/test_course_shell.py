@@ -76,6 +76,23 @@ def test_a_course_topic_page_names_the_outline_and_its_toggle(
 
 
 @pytest.mark.django_db
+def test_a_course_topic_page_keeps_the_page_on_a_403_or_404(
+    course_and_learner: tuple[Course, User],
+) -> None:
+    """The shell wrapper carries data-htmx-no-reload, so a learner's request
+    that gets a plain 403 or 404 does not reload the page and lose a half-filled
+    form."""
+    course, user = course_and_learner
+    client = Client()
+    client.force_login(user)
+
+    page = lxml.html.fromstring(client.get(_topic_url(course)).content.decode())
+
+    wrapper = page.cssselect('[data-storage-key="sidebar-course-toc"]')
+    assert [element.get("data-htmx-no-reload") for element in wrapper] == [""]
+
+
+@pytest.mark.django_db
 @time_machine.travel(AFTER_END, tick=False)
 def test_a_page_with_no_outline_is_mobile_only_and_has_no_toggle(
     mock_site_context: object,

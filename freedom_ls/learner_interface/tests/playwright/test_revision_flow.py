@@ -237,6 +237,54 @@ def test_learner_works_through_a_revision_session(
     expect(page.get_by_role("heading", name="Write Errors")).to_be_visible()
 
 
+@pytest.mark.parametrize("status", [403, 404])
+def test_a_revision_answer_refused_by_the_server_keeps_the_page(
+    live_server: LiveServer,
+    logged_in_page: Page,
+    logged_in_user: User,
+    status: int,
+) -> None:
+    """A plain 403 or 404 on a learner's own submit does not reload the course
+    page: the chosen answer stays selected."""
+    page = logged_in_page
+    course = CourseFactory(slug="refused-revision-course")
+    topic = TopicFactory(slug="refused-topic")
+    ContentCollectionItemFactory(collection_object=course, child_object=topic, order=0)
+    LearnerCourseRegistrationFactory(
+        learner__user=logged_in_user, course=course, is_active=True
+    )
+    topic_completion(course, logged_in_user, topic, complete_time=timezone.now())
+    _bank_question(FormPageFactory(form=FormFactory()), topic, 1)
+    card = page.locator("#revision-card")
+
+    page.goto(
+        str(
+            reverse_url(
+                live_server,
+                "learner_interface:course_revision",
+                kwargs={"course_slug": course.slug},
+            )
+        )
+    )
+    card.get_by_role("button", name="Start revision").click()
+    expect(page.get_by_text("Question number 1?")).to_be_visible()
+    answer_multiple_choice_question(page, "Wrong 1")
+    page.evaluate("() => { window.__notReloaded = true; }")
+    answer_url = str(
+        reverse_url(
+            live_server,
+            "learner_interface:course_revision_answer",
+            kwargs={"course_slug": course.slug},
+        )
+    )
+    page.route(answer_url, lambda route: route.fulfill(status=status, body="Gone"))
+    with page.expect_response(answer_url):
+        _press_check_answer(page)
+
+    assert page.evaluate("() => window.__notReloaded === true"), "page reloaded"
+    expect(card.get_by_label("Wrong 1")).to_be_checked()
+
+
 def test_answering_and_moving_on_logs_no_errors(
     live_server: LiveServer,
     logged_in_page: Page,
