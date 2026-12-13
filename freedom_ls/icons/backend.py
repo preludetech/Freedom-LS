@@ -109,14 +109,22 @@ def build_svg(
 
 
 def variant_lookup_name(set_name: str, glyph: str, variant: str) -> str:
-    """The glyph name to look up for `variant`, after checking the set supports it."""
-    set_config = registry.icon_sets()[set_name]
-    if variant not in set_config.variants:
-        raise ValueError(
-            f"Variant {variant!r} is not supported by icon set {set_name!r}. "
-            f"Supported variants: {sorted(set_config.variants)}"
-        )
-    suffix = set_config.variants[variant]
+    """The glyph name to look up for `variant`.
+
+    A variant the set lacks but another set has draws the set's outline glyph, so a
+    template written for one set still renders on another. A variant no set has raises.
+    """
+    sets = registry.icon_sets()
+    variants = sets[set_name].variants
+    if variant not in variants:
+        known = any(variant in other.variants for other in sets.values())
+        if not known or "outline" not in variants:
+            raise ValueError(
+                f"Variant {variant!r} is not supported by icon set {set_name!r}. "
+                f"Supported variants: {sorted(variants)}"
+            )
+        variant = "outline"
+    suffix = variants[variant]
     return glyph + suffix if suffix else glyph
 
 

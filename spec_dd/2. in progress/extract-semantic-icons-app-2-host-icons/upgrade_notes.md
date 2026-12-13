@@ -31,11 +31,14 @@ three new settings default to `{}`, so a project that sets none of them sees no 
   `icons.E003`/`E004` check every glyph in the active set's merged mapping, and `icons.E005`
   and `icons.E006` accept an override for any registered name. A project whose settings were
   already valid gets no new errors.
+- A variant the active set lacks now draws the set's `outline` glyph. It used to raise
+  `ValueError`, so `variant="solid"` crashed on `lucide`. A variant no set has still raises.
 
 ## Manual steps
 
 - Run `manage.py check`. The new checks `icons.E009` to `icons.E017` report a malformed or
-  inconsistent `SEMANTIC_ICONS_NAMES`, `SEMANTIC_ICONS_SVG` or `SEMANTIC_ICONS_SETS`. With none of
+  inconsistent `SEMANTIC_ICONS_NAMES`, `SEMANTIC_ICONS_SVG` or `SEMANTIC_ICONS_SETS`, and
+  `icons.E017` also reports a `SEMANTIC_ICONS_OVERRIDES` that is not a dict of strings. With none of
   these settings and no app registrations they print nothing.
 - Code that tests whether a name exists against `freedom_ls.icons.semantic_names.SEMANTIC_ICON_NAMES`
   sees only the built-in names. Switch it to `freedom_ls.icons.registry.is_registered(name)`, which

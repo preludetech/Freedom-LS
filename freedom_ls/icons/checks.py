@@ -22,7 +22,8 @@ E013 — A SEMANTIC_ICONS_SVG key is not a registered icon name.
 E014 — A SEMANTIC_ICONS_NAMES key is already a built-in or app-registered name.
 E015 — A SEMANTIC_ICONS_SETS entry is malformed: a bad or shipped name, no data or
        mapping, a data file that is missing (inactive sets only; E002 reports the
-       active one) or is not Iconify JSON, or an icon the renderer cannot draw.
+       active one) or is not Iconify JSON, no root width and height, or an icon the
+       renderer cannot draw.
 E016 — A custom set misses built-in names that have no own SVG.
 E017 — SEMANTIC_ICONS_NAMES is not a dict of name -> {set: glyph},
        SEMANTIC_ICONS_SVG is not a dict of name -> file path,
@@ -442,6 +443,9 @@ def _iconify_problem(data: object) -> str | None:
                     f"{where} uses {transform!r}, which is not supported; "
                     "bake the transform into the icon body"
                 )
+    for key in ("width", "height"):
+        if key not in data:
+            return f"the file has no root {key!r}"
     return None
 
 
@@ -486,8 +490,9 @@ def check_custom_sets(**kwargs: object) -> list[CheckMessage]:
                 Error(
                     f"SEMANTIC_ICONS_SETS[{set_name!r}]: {problem}.",
                     hint=(
-                        "Point 'data' at an Iconify JSON file with a string 'prefix' "
-                        "and an 'icons' object. Each icon needs a string 'body' and "
+                        "Point 'data' at an Iconify JSON file with a string 'prefix', "
+                        "a root 'width' and 'height' and an 'icons' object. Each icon "
+                        "needs a string 'body' and "
                         "no rotate, hFlip or vFlip; any width or height must be a "
                         "positive integer, and any left or top an integer."
                     ),

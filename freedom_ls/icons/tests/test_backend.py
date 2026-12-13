@@ -196,9 +196,15 @@ class TestDefaultIconBackendRender:
         assert "&lt;script&gt;" in result
 
     @override_settings(SEMANTIC_ICONS_SET="lucide")
-    def test_unsupported_variant_raises_value_error(self) -> None:
+    def test_a_variant_the_active_set_lacks_draws_the_outline_glyph(self) -> None:
+        outline = render_icon("success")
+
+        assert render_icon("success", variant="solid") == outline
+
+    @override_settings(SEMANTIC_ICONS_SET="lucide")
+    def test_a_variant_no_set_has_raises_value_error(self) -> None:
         with pytest.raises(ValueError, match="not supported"):
-            render_icon("success", variant="solid")
+            render_icon("success", variant="no_such_variant")
 
 
 class TestBuildSvg:

@@ -574,7 +574,10 @@ def _custom_set(
     **extra: object,
 ) -> dict[str, object]:
     """A SEMANTIC_ICONS_SETS entry whose Iconify file holds `icons`."""
-    write_custom_set(path, {"prefix": "acme", "icons": icons or {}, **extra})
+    write_custom_set(
+        path,
+        {"prefix": "acme", "width": 24, "height": 24, "icons": icons or {}, **extra},
+    )
     return {"data": path, "mapping": mapping or {}}
 
 
@@ -784,6 +787,8 @@ class TestCheckCustomSets:
                 "height",
             ),
             ({"prefix": "acme", "icons": {}, "left": "4"}, "left"),
+            ({"prefix": "acme", "icons": {}, "height": 24}, "no root 'width'"),
+            ({"prefix": "acme", "icons": {}, "width": 24}, "no root 'height'"),
             (
                 {"prefix": "acme", "icons": {"star": {"body": "x", "top": 1.5}}},
                 "top",

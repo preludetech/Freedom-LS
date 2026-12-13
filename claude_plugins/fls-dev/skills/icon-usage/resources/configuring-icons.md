@@ -16,6 +16,8 @@ SEMANTIC_ICONS_SET = "lucide"
 - **Tabler**: `outline` (default), `solid`
 - **Phosphor**: `outline` (default), `solid`, `bold`, `light`, `thin`
 
+A variant the active set lacks draws the set's `outline` glyph, and `icons.W001` warns when the set lacks `outline` or `solid`. A variant no set has raises `ValueError`.
+
 ## Overriding individual icons
 
 Use `SEMANTIC_ICONS_OVERRIDES` to swap specific semantic names to different concrete icon names within the active set, without changing the entire set.
@@ -99,7 +101,7 @@ SEMANTIC_ICONS_SET = "acme"
 ```
 
 - The key uses lowercase letters, digits, `_` and `-`, and may not be a shipped set name (`heroicons`, `lucide`, `tabler`, `phosphor`).
-- `data` is a path to an Iconify JSON file, resolved like a `SEMANTIC_ICONS_SVG` path. The file is flat JSON: a `prefix` and an `icons` object whose entries have a string `body` and optional positive integer `width` and `height`.
+- `data` is a path to an Iconify JSON file, resolved like a `SEMANTIC_ICONS_SVG` path. The file is flat JSON: a `prefix`, a root `width` and `height` (positive integers) and an `icons` object whose entries have a string `body` and optional `width`, `height`, `left` and `top`.
 - No aliases and no transforms. `rotate`, `hFlip` and `vFlip` are refused; bake a transform into the icon body. Do not rely on `aliases`.
 - Keep the file to the glyphs the mapping uses. Do not ship a whole upstream set. The generator for the bundled data (`scripts/generate_icon_subset.py`) does the same for the shipped sets.
 - `mapping` is `name -> glyph`. It must cover every built-in name, except names that have their own entry in `SEMANTIC_ICONS_SVG` (and, for the active set, names in `SEMANTIC_ICONS_OVERRIDES`). A gap fails with `icons.E016`. Host and app names take their glyph from their own `{set: glyph}` entry, or fall back to the set's `mapping`.

@@ -58,7 +58,7 @@ def _render_literal(
     """
     if set_name not in registry.icon_sets():
         return None
-    # An unsupported variant is a programmer error, not authored-content error, so it
+    # A variant no set has is a programmer error, not authored-content error, so it
     # raises before any glyph lookup can degrade gracefully.
     lookup = variant_lookup_name(set_name, glyph, variant)
     data = load_iconify_data(set_name)
