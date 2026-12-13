@@ -222,3 +222,120 @@ def test_staff_table_fits_its_card(
         _assert_count_under_cut_names(page, where)
         _assert_role_lines_level(page, where)
         _assert_role_buttons_stacked(page, where)
+
+
+FOUR_COHORT_NAMES = (
+    "RPC (MR) Exam Revision November 2026",
+    "Commercial Refresher Group 2026",
+    "RPC (MR) Intake February 2027",
+    "RPC (MR) Exam Preparation January 2027",
+)
+
+
+def _seed_eight_staff(educator_user: User) -> Organisation:
+    """An organisation-admin educator and eight staff members: one cohort
+    viewer on four long-named cohorts, one holding three cohort roles and a
+    whole-organisation role, and six with one whole-organisation role each,
+    so every row offers Deactivate staff member. Names and emails are short,
+    so any ellipsis on them comes from the table being too wide."""
+    organisation: Organisation = OrganisationFactory(name="Org B")
+    grantor = LearnerFactory(user__superuser=True).user
+    assign_role(grantor, educator_user, "organisation_admin", organisation)
+
+    ayesha = UserFactory(first_name="Ayesha", last_name="Patel", email="ayesha@x.test")
+    StaffMemberFactory(user=ayesha, organisation=organisation)
+    for name in FOUR_COHORT_NAMES:
+        cohort = CohortFactory(organisation=organisation, name=name)
+        assign_role(grantor, ayesha, "cohort_viewer", cohort)
+
+    bianca = UserFactory(first_name="Bianca", last_name="Smit", email="bianca@x.test")
+    StaffMemberFactory(user=bianca, organisation=organisation)
+    viewer_cohort = CohortFactory(organisation=organisation, name="Viewer Cohort 2026")
+    assign_role(grantor, bianca, "cohort_viewer", viewer_cohort)
+    for name in ("Admin Cohort One 2026", "Admin Cohort Two 2027"):
+        cohort = CohortFactory(organisation=organisation, name=name)
+        assign_role(grantor, bianca, "cohort_admin", cohort)
+    assign_role(grantor, bianca, WHOLE_ORG_ROLE, organisation)
+
+    for first_name in ("Chidi", "Dana", "Efe", "Farah", "Gus", "Hana"):
+        user = UserFactory(
+            first_name=first_name,
+            last_name="Okoye",
+            email=f"{first_name.lower()}@x.test",
+        )
+        StaffMemberFactory(user=user, organisation=organisation)
+        assign_role(grantor, user, WHOLE_ORG_ROLE, organisation)
+    return organisation
+
+
+def _assert_fits(page: Page, where: str) -> None:
+    scroll_region = _staff_table(page).evaluate(
+        "el => [el.scrollWidth, el.parentElement.clientWidth]"
+    )
+    assert scroll_region[0] <= scroll_region[1], (
+        f"Staff table is {scroll_region[0] - scroll_region[1]}px wider than "
+        f"its scroll region {where}"
+    )
+
+
+def _assert_people_whole(page: Page, rows: int, where: str) -> None:
+    texts = _staff_table(page).locator("td:nth-child(1) span.truncate")
+    assert texts.count() >= rows, (
+        f"Found {texts.count()} name and email texts in {rows} Staff member "
+        f"cells {where}"
+    )
+    clipped = texts.evaluate_all(
+        """els => els.filter(s => s.scrollWidth - s.clientWidth > 1)
+        .map(s => s.textContent.trim())"""
+    )
+    assert not clipped, f"Staff member text is cut off {where}: {clipped}"
+
+
+def _assert_staff_buttons_inside(
+    page: Page, add_role_rows: int, deactivate_rows: int, where: str
+) -> None:
+    """The educator's own row offers Add role but no Deactivate staff member,
+    so the two counts differ when it is listed."""
+    table = _staff_table(page)
+    card_right = table.evaluate("el => el.parentElement.getBoundingClientRect().right")
+    for label, expected in (
+        ("Add role", add_role_rows),
+        ("Deactivate staff member", deactivate_rows),
+    ):
+        buttons = table.get_by_role("button").filter(has_text=label)
+        assert buttons.count() == expected, (
+            f"Expected {expected} {label} buttons, found {buttons.count()} {where}"
+        )
+        for index in range(expected):
+            box = buttons.nth(index).bounding_box()
+            assert box is not None, f"{label} button {index} hidden {where}"
+            right = box["x"] + box["width"]
+            assert right <= card_right, (
+                f"{label} button {index} ends {right - card_right}px past "
+                f"the card {where}"
+            )
+
+
+@requires_tailwind_bundle
+def test_staff_table_fits_its_card_with_eight_staff_and_a_four_cohort_viewer(
+    live_server: LiveServer, educator_logged_in_page: Page, educator_user: User
+) -> None:
+    page = educator_logged_in_page
+    organisation = _seed_eight_staff(educator_user)
+    page.set_viewport_size({"width": 1280, "height": 800})
+    page.goto(interface_url(live_server, organisation.slug, "staff"))
+    expect(_staff_table(page)).to_be_visible()
+
+    rows = _staff_table(page).locator("tbody tr").count()
+    assert rows == 9, f"Expected the educator and eight staff, found {rows} rows"
+    where = "unfiltered at 1280x800"
+    _assert_fits(page, where)
+    _assert_people_whole(page, rows, where)
+    _assert_staff_buttons_inside(page, rows, rows - 1, where)
+
+    page.locator("#main-content").get_by_role("searchbox").fill("Ayesha")
+    expect(_staff_table(page).locator("tbody tr")).to_have_count(1)
+    where = "searched to the four-cohort member at 1280x800"
+    _assert_fits(page, where)
+    _assert_people_whole(page, 1, where)
+    _assert_staff_buttons_inside(page, 1, 1, where)
