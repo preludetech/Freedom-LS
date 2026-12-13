@@ -11,13 +11,14 @@ source_files:
   - freedom_ls/learner_interface/templates/learner_interface/partials/learning_time_shortfall.html
   - freedom_ls/learner_progress/learning_time.py
   - freedom_ls/learner_progress/presence.py
-captured: 7d03c570c
+captured: 55b7ed80f
 ---
 
 # How to meet a minimum learning time
 
 Work through a page or course that asks for a minimum amount of learning time, and know when
-**Next** or a quiz will open.
+**Next** or a quiz will open. This example signs in as Mina Park, working through Functionality
+Demo - minimum learning time.
 
 Part 2 of 3. Previous: [How to set a minimum learning time](../author/set-a-minimum-learning-time.md).
 Next: [How to see a learner's learning time](../educator/see-a-learners-learning-time.md).
@@ -63,9 +64,9 @@ back until it is met.
    on this page, such as "Next opens after 40 seconds more learning time on this page", and how
    much you have spent so far. **Next** is greyed out until then.
 
-   ![A topic page with Next greyed out, outlined, under the sentence Next opens after 40 seconds more learning time on this page, You have 20 seconds of 1 minute.](../images/learner-meet-a-minimum-learning-time-02.png)
+   ![A topic page with Next greyed out, outlined, under the sentence Next opens after 37 seconds more learning time on this page.](../images/learner-meet-a-minimum-learning-time-02.png)
 
-   *As Learner: the page counts down the time left.*
+   *As Mina Park: the page counts down the time left.*
 
 3. Keep working on the page until the countdown ends, then select **Next**. The sentence goes
    away and **Next** turns from pale to solid blue. A screen reader announces **Next is now
@@ -73,7 +74,7 @@ back until it is met.
 
    ![The same page with the sentence gone and Next available, outlined.](../images/learner-meet-a-minimum-learning-time-03.png)
 
-   *As Learner: Next opens once the minimum is met.*
+   *As Mina Park: Next opens once the minimum is met.*
 
 4. On a quiz held back by a minimum, read the sentence above **Start Form**. It names the part,
    or the whole course, where you need more time. Go back to the course's pages to spend it, then
@@ -81,7 +82,7 @@ back until it is met.
 
    ![A quiz page with Start Form greyed out, outlined, under the sentence This quiz opens after 19 seconds more learning time in Part ending in a quiz.](../images/learner-meet-a-minimum-learning-time-04.png)
 
-   *As Learner: the quiz names where the missing time must be spent.*
+   *As Mina Park: the quiz names where the missing time must be spent.*
 
 ## Result
 

@@ -15,7 +15,7 @@ source_files:
   - freedom_ls/learner_interface/templates/learner_interface/course_form.html
   - freedom_ls/learner_interface/templates/learner_interface/partials/learning_time_shortfall.html
   - demo_content/functionality_demo_minimum_learning_time/course.md
-captured: 7d03c570c
+captured: 55b7ed80f
 ---
 
 # How to set a minimum learning time
@@ -115,15 +115,15 @@ passed. Learning time is only recorded on a course that sets a minimum somewhere
 On a topic with a minimum, **Next** is greyed out. The sentence above it says how much more time
 is needed and how much the learner has spent, counting down as they work.
 
-![A topic page with Next greyed out, outlined, under the sentence Next opens after 40 seconds more learning time on this page, You have 20 seconds of 1 minute.](../images/learner-meet-a-minimum-learning-time-02.png)
+![A topic page with Next greyed out, outlined, under the sentence Next opens after 37 seconds more learning time on this page.](../images/learner-meet-a-minimum-learning-time-02.png)
 
-*As Learner: a topic with a 1-minute minimum.*
+*As Mina Park (learner): a topic with a 1-minute minimum.*
 
 On a quiz held back by a minimum, **Start Form** is greyed out, with the same kind of sentence.
 
 ![A quiz page with Start Form greyed out, outlined, under the sentence This quiz opens after 19 seconds more learning time in Part ending in a quiz.](../images/learner-meet-a-minimum-learning-time-04.png)
 
-*As Learner: a quiz whose part has a minimum that is not yet met.*
+*As Mina Park (learner): a quiz whose part has a minimum that is not yet met.*
 
 [How to meet a minimum learning time](../learner/meet-a-minimum-learning-time.md) walks through
 it as a learner.
@@ -136,7 +136,7 @@ topics. See [How to see a learner's learning time](../educator/see-a-learners-le
 
 ![The Learning time panel. Rows for each topic, and rows marked Part for Part with a total and Part ending in a quiz, each beside its minimum.](../images/educator-see-a-learners-learning-time-06.png)
 
-*As Educator: a part's row sits above its topics.*
+*As Amara Okafor (educator): a part's row sits above its topics.*
 
 ## Result
 
