@@ -16,8 +16,8 @@ Checklist for taking this spec from idea to merged PR. Commands tick their own i
 ## 3. Implementation and QA
 
 - [x] (cmd) Run `/sdd:implement_plan` to execute the implementation plan
-- [ ] (cmd) Run `/sdd:do_qa` to execute the QA plan
-- [ ] (cmd) Run `/sdd:qa_fix` to decide and fix what QA left open
+- [x] (cmd) Run `/sdd:do_qa` to execute the QA plan
+- [x] (cmd) Run `/sdd:qa_fix` to decide and fix what QA left open
 - [ ] (user) Review the QA report and ask for any further fixes
 - [ ] (user) Add the `Phone audiences` key to FLS's user-docs config on `main`: the local user-docs plugin's `templates/config.md` now has it, so `tests/test_user_docs_fls_wiring.py::test_config_holds_every_template_key` and `::test_init_command_names_every_template_key` fail locally on every branch (CI passes). Once it's added, those two tests pass locally again
 
