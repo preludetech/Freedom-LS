@@ -18,13 +18,14 @@ source_files:
   - freedom_ls/learner_management/queries.py
   - freedom_ls/role_based_permissions/roles.py
   - docs/product/security-and-data-handling.md
-captured: 0e3d24e5b
+captured: 43a6b6199
 ---
 
 # How to give access to quiz questions
 
 Give a staff member the **Question bank viewer** role, so they can read quiz questions, options
-and correct answers in the educator interface.
+and correct answers in the educator interface. This example signs in as Nadia Hassan, an
+organisation admin at Your Brand, and gives the role to Hannah Weber.
 
 Part 1 of 2. Next: [How to view quiz questions](view-quiz-questions.md).
 
@@ -87,31 +88,61 @@ question detail without the role, and their views are logged the same way.
 
    ![The educator Dashboard. Staff in the sidebar under Administration is outlined.](../images/educator-give-access-to-quiz-questions-02.png)
 
-   *As Nolan Nonholder (Educator): Staff and Audit log sit under Administration.*
+   *As Nadia Hassan: Staff and Audit log sit under Administration.*
+
+   On a phone: select the **Open navigation panel** button, three lines beside the page title. The navigation panel opens from the bottom of the screen; select **Staff** in it.
+
+   ![The navigation panel open on a phone, with Staff outlined.](../images/educator-give-access-to-quiz-questions-02-phone.png)
+
+   *As Nadia Hassan, on a phone: the panel holds the same sections as the sidebar.*
 
 3. On the **Staff** page, find the staff member's row and select **Add role**. The eye icon beside their name opens a quick view instead. The **Add a role** dialog opens.
 
-   ![The Staff list with a row per staff member. Add role on Hana Holder's row is outlined.](../images/educator-give-access-to-quiz-questions-03.png)
+   ![The Staff list with a row per staff member. Add role on Hannah Weber's row is outlined.](../images/educator-give-access-to-quiz-questions-03.png)
 
-   *As Nolan Nonholder (Educator): each row lists the person's roles and the buttons to change them.*
+   *As Nadia Hassan: each row lists the person's roles and the buttons to change them.*
+
+   On a phone: each staff member is a card. **Add role** sits under the roles on their card.
+
+   ![A staff member's card on a phone, under Hannah Weber's Organisation admin role. Add role is outlined.](../images/educator-give-access-to-quiz-questions-03-phone.png)
+
+   *As Nadia Hassan, on a phone: Deactivate staff member sits under Add role.*
 
 4. In the dialog, under **Role**, choose **Question bank viewer**. Then select **Next**.
 
-   ![The Add a role for Hana Holder dialog. The Question bank viewer option, with its description, is chosen and outlined.](../images/educator-give-access-to-quiz-questions-04.png)
+   ![The Add a role for Hannah Weber dialog. The Question bank viewer option, with its description, is chosen and outlined.](../images/educator-give-access-to-quiz-questions-04.png)
 
-   *As Nolan Nonholder (Educator): a role the person already holds shows Already held and cannot be chosen.*
+   *As Nadia Hassan: a role the person already holds shows Already held and cannot be chosen.*
+
+   On a phone: the dialog opens from the bottom of the screen. Scroll the list of roles inside it; **Next** stays at its foot.
+
+   ![The Add a role dialog on a phone, with Question bank viewer chosen and outlined.](../images/educator-give-access-to-quiz-questions-04-phone.png)
+
+   *As Nadia Hassan, on a phone: each role's description wraps under its name.*
 
 5. Check the **Now** and **After** lists, then select **Confirm**.
 
    ![The confirmation dialog. After lists Organisation admin and Question bank viewer, both on the whole organisation. Confirm is outlined.](../images/educator-give-access-to-quiz-questions-05.png)
 
-   *As Nolan Nonholder (Educator): the dialog repeats the role's description and its scope.*
+   *As Nadia Hassan: the dialog repeats the role's description and its scope.*
+
+   On a phone: the confirmation opens from the bottom of the screen, with **Confirm** at its foot.
+
+   ![The confirmation dialog on a phone. Confirm is outlined.](../images/educator-give-access-to-quiz-questions-05-phone.png)
+
+   *As Nadia Hassan, on a phone: Now and After list the roles before and after.*
 
 6. On the **Staff** page, find the staff member's row again. It now lists **Question bank viewer**.
 
-   ![Hana Holder's row lists Organisation admin and Question bank viewer, each on the whole organisation, with a Deactivate role button beside each.](../images/educator-give-access-to-quiz-questions-06.png)
+   ![Hannah Weber's row, outlined, lists Organisation admin and Question bank viewer, each on the whole organisation, with a Deactivate role button beside each.](../images/educator-give-access-to-quiz-questions-06.png)
 
-   *As Nolan Nonholder (Educator): each role has its own Deactivate role button.*
+   *As Nadia Hassan: each role has its own Deactivate role button.*
+
+   On a phone: the staff member's card lists both roles, each with its own **Deactivate role** button.
+
+   ![Hannah Weber's card on a phone, outlined, listing Organisation admin and Question bank viewer.](../images/educator-give-access-to-quiz-questions-06-phone.png)
+
+   *As Nadia Hassan, on a phone: the new role sits under the one Hannah already held.*
 
 ## Result
 

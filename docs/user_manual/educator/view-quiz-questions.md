@@ -24,13 +24,14 @@ source_files:
   - freedom_ls/learner_management/queries.py
   - freedom_ls/role_based_permissions/roles.py
   - docs/product/security-and-data-handling.md
-captured: 0e3d24e5b
+captured: 43a6b6199
 ---
 
 # How to view quiz questions
 
-Read a course's quiz questions and correct answers, see which questions a cohort got wrong, and
-find the record of each time you looked.
+Read a course's quiz questions and correct answers in the course's content. This example signs in
+as Hannah Weber, a Your Brand organisation admin who now holds **Question bank viewer**, and
+previews the Warm-up quiz in Aviation Weather Basics.
 
 Part 2 of 2. Previous: [How to give access to quiz questions](give-access-to-quiz-questions.md).
 
@@ -68,37 +69,42 @@ page around it, such as a course's **Content** tab, is not logged.
 
 2. Under **Course content**, select the arrow beside a part to open it, if the quiz sits inside one. The quiz rows show **Preview**, not **Needs permission**.
 
-   ![The Course content table. Every row, quizzes included, has a Preview button. The arrow beside Module one is outlined.](../images/educator-view-quiz-questions-02.png)
+   ![The Course content table. Every row, quizzes included, has a Preview button. The arrow beside Clouds and fronts is outlined.](../images/educator-view-quiz-questions-02.png)
 
-   *As Hana Holder (Educator) with Question bank viewer: quiz rows show Preview, not Needs permission.*
+   *As Hannah Weber, with Question bank viewer: quiz rows show Preview, not Needs permission.*
+
+   On a phone: each item is a card. The arrow sits to the left of the part's number.
+
+   ![The course content cards on a phone. The arrow beside Clouds and fronts is outlined.](../images/educator-view-quiz-questions-02-phone.png)
+
+   *As Hannah Weber, on a phone: Weather and visibility quiz shows Preview on its card.*
 
 3. On the quiz's row, select **Preview**. A preview dialog opens.
 
-   ![Module one opened to show Inside the part and Module quiz. The Preview button on Module quiz is outlined.](../images/educator-view-quiz-questions-03.png)
+   ![Clouds and fronts opened to show Cloud types and Warm-up quiz. The Preview button on Warm-up quiz is outlined.](../images/educator-view-quiz-questions-03.png)
 
-   *As Hana Holder (Educator): the rows inside a part are numbered 3.1, 3.2 and so on.*
+   *As Hannah Weber: the rows inside a part are numbered 3.1, 3.2 and so on.*
+
+   On a phone: **Preview** sits under the type on the quiz's card.
+
+   ![The Warm-up quiz card on a phone. Its Preview button is outlined.](../images/educator-view-quiz-questions-03-phone.png)
+
+   *As Hannah Weber, on a phone: the cards inside a part are numbered 3.1, 3.2 and so on.*
 
 4. In the dialog, scroll past the quiz's settings to **Quiz questions**. Each correct option is marked **Correct answer**.
 
-   ![The Module quiz preview. Under Quiz questions, Mercury, Two and Seven are each marked Correct answer.](../images/educator-view-quiz-questions-04.png)
+   ![The Warm-up quiz preview with Quiz questions outlined. Mercury, Two and Seven are each marked Correct answer.](../images/educator-view-quiz-questions-04.png)
 
-   *As Hana Holder (Educator): Previous and Next step through the course's other items.*
+   *As Hannah Weber: Previous and Next step through the course's other items.*
+
+   On a phone: the preview fills the screen. Scroll inside it to reach **Quiz questions**.
+
+   ![The Warm-up quiz preview filling a phone screen, with Quiz questions outlined.](../images/educator-view-quiz-questions-04-phone.png)
+
+   *As Hannah Weber, on a phone: Previous and Next stay at the foot of the screen.*
 
 A quiz with more than one page opens on its settings first. Its questions are on its page rows,
 or one **Next** away in the dialog. Each quiz page you open is logged once.
-
-## See which questions a cohort got wrong
-
-5. Open the cohort's **Report** tab (see [How to open a cohort report](open-a-cohort-report.md)).
-
-6. Scroll to **Quiz confusions across the cohort**. Each quiz lists the questions learners got wrong, the correct answer in green and the wrong answers chosen in red.
-
-   ![Quiz confusions for Module quiz and QA Multi-page quiz. Each row shows a question, its correct answers, the incorrect answers chosen and how many learners got it wrong.](../images/educator-view-quiz-questions-06.png)
-
-   *As Hana Holder (Educator) with Question bank viewer: ×1 after an answer is how many learners chose it.*
-
-Each time the report loads or you refresh it, the **Audit log** records one view for the
-cohort. The PDF you download from the **Report** tab never includes questions.
 
 ## Read a learner's quiz attempt
 
@@ -106,33 +112,12 @@ With **Question bank viewer**, a learner's quiz attempt shows its whole **Paper*
 question, the learner's answer and the correct answer. See
 [How to review a quiz attempt](review-a-quiz-attempt.md).
 
-## Find the record of your views
-
-7. In the sidebar, select **Audit log**. The **Audit log** page lists what happened in the organisation, newest first.
-
-   ![The cohort page. Audit log in the sidebar under Administration is outlined.](../images/educator-view-quiz-questions-07.png)
-
-   *As Hana Holder (Educator): Audit log shows only to staff who may read it, such as an organisation admin.*
-
-8. On the **Audit log** page, find the entries labelled **Question detail viewed**. To list only those, select **Add filter**, then filter **What** by **Question detail viewed**.
-
-   ![The Audit log. The newest entries are Question detail viewed by Hana Holder, for a cohort report and a course preview. The first is outlined.](../images/educator-view-quiz-questions-08.png)
-
-   *As Hana Holder (Educator): the text after the label says where the view happened and which quizzes it showed.*
-
 ## Result
 
-You have read a quiz's questions and correct answers, and seen which ones a cohort got wrong.
-Each view is in the **Audit log** under **Question detail viewed**, with your name, the time and
-the place:
-
-| Where you looked | What the entry says | Target |
-| --- | --- | --- |
-| A course's **Content** tab | **Course preview:** and the quiz | The course |
-| A cohort's **Report** tab | **Cohort report:** and the quizzes | The cohort |
-| A learner's quiz attempt | **Attempt review:** and the quiz | The attempt |
-
-Anyone who can read your organisation's **Audit log** sees these entries.
+You have read a quiz's questions and correct answers. Each quiz page you open is recorded in the
+**Audit log** as **Question detail viewed**, with your name, the time and the place. The cohort
+report shows which questions a cohort got wrong, under **Quiz confusions across the cohort** (see
+[How to open a cohort report](open-a-cohort-report.md)).
 
 ## Related pages
 
