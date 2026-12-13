@@ -126,13 +126,16 @@ def _remind_record(record: CourseProgress, state: _BatchState, now: datetime) ->
         for deadline in unmet_deadlines(
             state.deadlines[record.pk], state.completed.get(record.pk, set())
         )
-        if (claim := reminder_for(deadline, now)) is not None
+        if (claim := reminder_for(deadline, now, state.deadlines[record.pk].zone))
+        is not None
         and _key(record, claim) not in state.existing
     ]
     with transaction.atomic():
         inserted = [claim for claim in claims if _claim(record, claim)]
         _raise_learner_notifications(record, inserted, state)
         for claim in inserted:
+            if claim.kind != DeadlineReminderKind.MISSED:
+                continue
             fire_webhook_event_on_commit(
                 "deadline.missed", _missed_payload(record, claim), record.site
             )
@@ -184,15 +187,19 @@ def _raise_learner_notifications(
     for claim in inserted:
         local_date = claim.due_at.astimezone(zone).date()
         groups[(claim.kind, local_date, claim.collection_item_id is None)].append(claim)
-    for (kind, local_date, time_limit), claims in groups.items():
+    for (kind, _local_date, time_limit), claims in groups.items():
+        first = claims[0]
         summary = learner_summary(
+            kind=kind,
             course_title=record.course.title,
-            item_titles=[
-                state.item_titles[claim.collection_item_id]
-                for claim in claims
-                if claim.collection_item_id is not None
-            ],
-            local_date=local_date,
+            item_title=(
+                state.item_titles[first.collection_item_id]
+                if len(claims) == 1 and first.collection_item_id is not None
+                else None
+            ),
+            count=len(claims),
+            due_at=first.due_at,
+            zone=zone,
             time_limit=time_limit,
         )
         raise_notification(

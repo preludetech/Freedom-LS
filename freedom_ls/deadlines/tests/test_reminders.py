@@ -1,8 +1,10 @@
 from __future__ import annotations
 
-from datetime import UTC, date, datetime, timedelta
+from datetime import UTC, datetime, timedelta
 from uuid import uuid4
 from zoneinfo import ZoneInfo
+
+import pytest
 
 from freedom_ls.deadlines.models import DeadlineReminderKind, ExtensionTarget
 from freedom_ls.deadlines.reminders import (
@@ -22,6 +24,10 @@ from freedom_ls.deadlines.resolver import (
 ZONE = ZoneInfo("Africa/Johannesburg")
 NOW = datetime(2026, 11, 4, 10, 0, tzinfo=UTC)
 PASSED = datetime(2026, 11, 3, 23, 59, 59, tzinfo=ZONE)
+END_OF_DAY = datetime(2026, 11, 3, tzinfo=ZONE).replace(
+    hour=23, minute=59, second=59, microsecond=999999
+)
+END_OF_TODAY = END_OF_DAY + timedelta(days=1)
 
 
 def _resolved(due_at: datetime | None) -> ResolvedDeadline:
@@ -69,46 +75,166 @@ class TestReminderFor:
     def test_a_passed_deadline_is_missed(self):
         item = uuid4()
 
-        claim = reminder_for(UnmetDeadline(item, PASSED), NOW)
+        claim = reminder_for(UnmetDeadline(item, PASSED), NOW, ZONE)
 
         assert claim == ReminderClaim(item, DeadlineReminderKind.MISSED, 0, PASSED)
 
-    def test_a_deadline_still_ahead_gets_nothing(self):
-        ahead = NOW + timedelta(minutes=1)
+    def test_a_deadline_still_ahead_on_a_later_day_gets_nothing(self):
+        tomorrow = NOW + timedelta(days=1)
 
-        assert reminder_for(UnmetDeadline(uuid4(), ahead), NOW) is None
+        assert reminder_for(UnmetDeadline(uuid4(), tomorrow), NOW, ZONE) is None
+
+    @pytest.mark.parametrize(
+        ("due_at", "kind"),
+        [
+            (datetime(2026, 11, 4, 12, 0, tzinfo=ZONE), DeadlineReminderKind.DUE_TODAY),
+            (END_OF_TODAY, DeadlineReminderKind.DUE_TODAY),
+            (datetime(2026, 11, 4, 11, 59, tzinfo=ZONE), DeadlineReminderKind.MISSED),
+        ],
+    )
+    def test_a_deadline_on_todays_date_is_due_today_until_its_instant_passes(
+        self, due_at, kind
+    ):
+        item = uuid4()
+        noon = datetime(2026, 11, 4, 12, 0, tzinfo=ZONE)
+
+        claim = reminder_for(UnmetDeadline(item, due_at), noon, ZONE)
+
+        assert claim == ReminderClaim(item, kind, 0, due_at)
+
+    def test_today_is_the_date_in_the_site_zone_not_the_server_zone(self):
+        # 23:30 UTC on 3 Nov is already 4 Nov at UTC+2.
+        now = datetime(2026, 11, 3, 23, 30, tzinfo=UTC)
+
+        claim = reminder_for(UnmetDeadline(uuid4(), END_OF_TODAY), now, ZONE)
+
+        assert claim is not None
+        assert claim.kind == DeadlineReminderKind.DUE_TODAY
+
+    def test_a_deadline_two_days_out_in_the_site_zone_gets_nothing(
+        self,
+    ):
+        now = datetime(2026, 11, 3, 23, 30, tzinfo=UTC)
+        due_at = datetime(2026, 11, 5, 23, 59, tzinfo=ZONE)
+
+        assert reminder_for(UnmetDeadline(uuid4(), due_at), now, ZONE) is None
 
 
-class TestLearnerSummaryMissed:
-    def test_one_item_names_it_and_the_course(self):
-        summary = learner_summary(
-            course_title="Python",
-            item_titles=["Loops"],
-            local_date=date(2026, 11, 3),
-            time_limit=False,
+def _summary(**overrides) -> str:
+    values = {
+        "kind": DeadlineReminderKind.MISSED,
+        "course_title": "Python",
+        "item_title": "Loops",
+        "count": 1,
+        "due_at": END_OF_DAY,
+        "zone": ZONE,
+        "time_limit": False,
+    }
+    return learner_summary(**{**values, **overrides})
+
+
+class TestLearnerSummary:
+    @pytest.mark.parametrize(
+        ("kind", "overrides", "expected"),
+        [
+            (
+                DeadlineReminderKind.MISSED,
+                {},
+                "The deadline for Loops in Python passed on 3 Nov 2026.",
+            ),
+            (
+                DeadlineReminderKind.MISSED,
+                {"item_title": None, "count": 3},
+                "The deadline for 3 items in Python passed on 3 Nov 2026.",
+            ),
+            (
+                DeadlineReminderKind.MISSED,
+                {"item_title": None, "count": 1},
+                "The deadline for 1 item in Python passed on 3 Nov 2026.",
+            ),
+            (
+                DeadlineReminderKind.MISSED,
+                {"item_title": None, "time_limit": True},
+                "Your time to finish Python ended on 3 Nov 2026.",
+            ),
+            (
+                DeadlineReminderKind.DUE_TODAY,
+                {},
+                "The deadline for Loops in Python is today, 3 Nov 2026.",
+            ),
+            (
+                DeadlineReminderKind.DUE_TODAY,
+                {"item_title": None, "count": 3},
+                "3 items in Python have a deadline today, 3 Nov 2026.",
+            ),
+            (
+                DeadlineReminderKind.DUE_TODAY,
+                {"item_title": None, "count": 1},
+                "1 item in Python has a deadline today, 3 Nov 2026.",
+            ),
+            (
+                DeadlineReminderKind.DUE_TODAY,
+                {"item_title": None, "time_limit": True},
+                "Your time to finish Python ends today, 3 Nov 2026.",
+            ),
+        ],
+    )
+    def test_the_sentence_for_each_kind_and_shape(self, kind, overrides, expected):
+        assert _summary(kind=kind, **overrides) == expected
+
+    def test_a_missed_item_with_a_time_adds_it(self):
+        due_at = datetime(2026, 11, 3, 17, 0, tzinfo=ZONE)
+
+        summary = _summary(due_at=due_at)
+
+        assert (
+            summary
+            == "The deadline for Loops in Python passed on 3 Nov 2026, at 17:00."
         )
 
-        assert summary == "The deadline for Loops in Python passed on 3 Nov 2026."
+    def test_a_due_today_item_with_a_time_adds_it(self):
+        due_at = datetime(2026, 11, 3, 17, 0, tzinfo=ZONE)
 
-    def test_several_items_are_counted(self):
-        summary = learner_summary(
-            course_title="Python",
-            item_titles=["Loops", "Sets", "Maps"],
-            local_date=date(2026, 11, 3),
-            time_limit=False,
+        summary = _summary(kind=DeadlineReminderKind.DUE_TODAY, due_at=due_at)
+
+        assert (
+            summary
+            == "The deadline for Loops in Python is today, 3 Nov 2026, at 17:00."
         )
 
-        assert summary == "The deadline for 3 items in Python passed on 3 Nov 2026."
+    def test_the_time_and_date_are_read_in_the_site_zone(self):
+        due_at = datetime(2026, 11, 3, 22, 30, tzinfo=UTC)
 
-    def test_the_time_limit_says_the_time_to_finish_ended(self):
-        summary = learner_summary(
-            course_title="Python",
-            item_titles=[],
-            local_date=date(2026, 11, 3),
-            time_limit=True,
+        summary = _summary(due_at=due_at)
+
+        assert (
+            summary
+            == "The deadline for Loops in Python passed on 4 Nov 2026, at 00:30."
         )
 
-        assert summary == "Your time to finish Python ended on 3 Nov 2026."
+    def test_several_items_never_carry_a_time(self):
+        due_at = datetime(2026, 11, 3, 17, 0, tzinfo=ZONE)
+
+        summary = _summary(item_title=None, count=2, due_at=due_at)
+
+        assert "17:00" not in summary
+
+    @pytest.mark.parametrize(
+        "kind", [DeadlineReminderKind.DUE_TODAY, DeadlineReminderKind.MISSED]
+    )
+    @pytest.mark.parametrize(
+        "shape",
+        [
+            {},
+            {"item_title": None, "count": 3},
+            {"item_title": None, "time_limit": True},
+        ],
+    )
+    def test_no_sentence_calls_a_deadline_due_or_overdue(self, kind, shape):
+        summary = _summary(kind=kind, **shape).lower()
+
+        assert " due " not in f" {summary} "
+        assert "overdue" not in summary
 
 
 class TestReminderClaimTargetKind:

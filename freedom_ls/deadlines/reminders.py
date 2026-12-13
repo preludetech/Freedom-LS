@@ -5,14 +5,16 @@ the sentence a learner reads about them."""
 
 from __future__ import annotations
 
-from datetime import date, datetime
+from datetime import datetime, time
 from typing import NamedTuple
 from uuid import UUID
+from zoneinfo import ZoneInfo
 
+from django.utils import timezone
 from django.utils.translation import gettext as _
 from django.utils.translation import ngettext
 
-from freedom_ls.base.date_display import display_date
+from freedom_ls.base.date_display import display_date, display_time
 from freedom_ls.deadlines.models import DeadlineReminderKind, ExtensionTarget
 from freedom_ls.deadlines.resolver import CourseDeadlines
 
@@ -50,43 +52,84 @@ def unmet_deadlines(
     return unmet
 
 
-def reminder_for(deadline: UnmetDeadline, now: datetime) -> ReminderClaim | None:
-    """The reminder this deadline gets at `now`, or None when it gets none."""
+def reminder_for(
+    deadline: UnmetDeadline, now: datetime, zone: ZoneInfo
+) -> ReminderClaim | None:
+    """The reminder this deadline gets at `now`, or None when it gets none.
+
+    A deadline that has passed is missed. One still ahead is due today when its date in the
+    site's `zone` is today's date there, which can differ from the server's date."""
     if now > deadline.due_at:
-        return ReminderClaim(
-            deadline.collection_item_id,
-            DeadlineReminderKind.MISSED,
-            0,
-            deadline.due_at,
-        )
-    return None
+        kind = DeadlineReminderKind.MISSED
+    elif deadline.due_at.astimezone(zone).date() == now.astimezone(zone).date():
+        kind = DeadlineReminderKind.DUE_TODAY
+    else:
+        return None
+    return ReminderClaim(deadline.collection_item_id, kind, 0, deadline.due_at)
 
 
 def learner_summary(
     *,
+    kind: DeadlineReminderKind,
     course_title: str,
-    item_titles: list[str],
-    local_date: date,
-    time_limit: bool,
+    item_title: str | None,
+    count: int,
+    due_at: datetime,
+    zone: ZoneInfo,
+    time_limit: bool = False,
 ) -> str:
-    """The sentence a learner reads about the missed deadlines that share a date.
+    """The sentence a learner reads about the deadlines of one kind that share a date.
 
-    Says "deadline" and never "due" or "overdue". `local_date` is the deadline's date in
-    the site's zone."""
-    date_text = display_date(local_date)
+    Says "deadline" and never "due" or "overdue". `item_title` names the item when the group
+    is a single collection item; `count` is the number of items otherwise. A single item
+    whose deadline carries a time of day gets that time, read in the site's `zone`."""
+    local = due_at.astimezone(zone)
+    values = {
+        "course": course_title,
+        "date": display_date(local.date()),
+        "item": item_title,
+        "count": count,
+    }
     if time_limit:
-        return _("Your time to finish %(course)s ended on %(date)s.") % {
-            "course": course_title,
-            "date": date_text,
-        }
-    if len(item_titles) == 1:
-        return _("The deadline for %(item)s in %(course)s passed on %(date)s.") % {
-            "item": item_titles[0],
-            "course": course_title,
-            "date": date_text,
-        }
+        return _time_limit_text(kind) % values
+    if item_title is None:
+        return _items_text(kind, count) % values
+    if local.time() == time.max:
+        return _item_text(kind, with_time=False) % values
+    with timezone.override(zone):
+        values["time"] = display_time(local)
+    return _item_text(kind, with_time=True) % values
+
+
+def _time_limit_text(kind: DeadlineReminderKind) -> str:
+    if kind == DeadlineReminderKind.DUE_TODAY:
+        return _("Your time to finish %(course)s ends today, %(date)s.")
+    return _("Your time to finish %(course)s ended on %(date)s.")
+
+
+def _items_text(kind: DeadlineReminderKind, count: int) -> str:
+    if kind == DeadlineReminderKind.DUE_TODAY:
+        return ngettext(
+            "%(count)d item in %(course)s has a deadline today, %(date)s.",
+            "%(count)d items in %(course)s have a deadline today, %(date)s.",
+            count,
+        )
     return ngettext(
         "The deadline for %(count)d item in %(course)s passed on %(date)s.",
         "The deadline for %(count)d items in %(course)s passed on %(date)s.",
-        len(item_titles),
-    ) % {"count": len(item_titles), "course": course_title, "date": date_text}
+        count,
+    )
+
+
+def _item_text(kind: DeadlineReminderKind, *, with_time: bool) -> str:
+    if kind == DeadlineReminderKind.DUE_TODAY:
+        if with_time:
+            return _(
+                "The deadline for %(item)s in %(course)s is today, %(date)s, at %(time)s."
+            )
+        return _("The deadline for %(item)s in %(course)s is today, %(date)s.")
+    if with_time:
+        return _(
+            "The deadline for %(item)s in %(course)s passed on %(date)s, at %(time)s."
+        )
+    return _("The deadline for %(item)s in %(course)s passed on %(date)s.")
