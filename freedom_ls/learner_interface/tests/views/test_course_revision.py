@@ -55,6 +55,10 @@ def _revision_url(course) -> str:
     )
 
 
+def _home_url(course) -> str:
+    return reverse("learner_interface:course_home", kwargs={"course_slug": course.slug})
+
+
 def _detail_url(course) -> str:
     return reverse(
         "learner_interface:course_detail", kwargs={"course_slug": course.slug}
@@ -81,7 +85,7 @@ def test_unregistered_learner_is_sent_to_the_course_detail_page(
 
 
 @pytest.mark.django_db
-def test_paused_course_sends_the_learner_to_the_course_detail_page(
+def test_paused_course_sends_the_learner_to_the_course_home(
     mock_site_context,
 ) -> None:
     course = CourseFactory()
@@ -91,7 +95,7 @@ def test_paused_course_sends_the_learner_to_the_course_detail_page(
     response = _client_for(user).get(_revision_url(course))
 
     assert response.status_code == 302
-    assert response.url == _detail_url(course)
+    assert response.url == _home_url(course)
 
 
 @pytest.mark.django_db
@@ -231,7 +235,7 @@ def test_post_routes_turn_away_a_paused_course(route, mock_site_context) -> None
 
     response = _client_for(user).post(_route_url(route, course))
 
-    assert (response.status_code, response.url) == (302, _detail_url(course))
+    assert (response.status_code, response.url) == (302, _home_url(course))
 
 
 @pytest.mark.django_db

@@ -1,0 +1,20 @@
+{% comment %}
+The learner's pause control, at the bottom of the player's outline. Pausing acts on the learner's
+run of the course, so it lives in the player and never on course detail. The link opens the pause
+page with the item the learner is on as the place Cancel returns to. At the pause count limit the
+refusal shows instead, so the learner knows why there is no link.
+
+The pause page itself carries the form, so the link is left off it.
+
+Context: self_pause (SelfPauseDecision or None), course, request.
+{% endcomment %}
+{% if request.resolver_match.url_name != "course_pause" %}{% if self_pause.may_pause or self_pause.refused_by_count %}
+    <div id="course-pause-link" class="mt-6 pt-4 border-t border-border">
+        {% if self_pause.may_pause %}
+            <c-button variant="link" class="px-0"
+                      href="{% url 'learner_interface:course_pause' course.slug %}?next={{ request.path|urlencode }}">Pause course</c-button>
+        {% else %}
+            <p class="text-sm text-muted">{{ self_pause.refusal }}</p>
+        {% endif %}
+    </div>
+{% endif %}{% endif %}

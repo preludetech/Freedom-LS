@@ -1,4 +1,8 @@
-"""The player and course detail page for a learner whose course is paused."""
+"""The player and course detail page for a learner whose course is paused.
+
+While paused the player shows the paused panel in place of every item, with an
+unlinked outline, and every other player route goes back to the course's home
+URL. Course detail keeps its CTA and shows one plain "Paused until" line."""
 
 from __future__ import annotations
 
@@ -58,6 +62,14 @@ def _detail_url(course) -> str:
     )
 
 
+def _home_url(course) -> str:
+    return reverse("learner_interface:course_home", kwargs={"course_slug": course.slug})
+
+
+def _text(html: str) -> str:
+    return " ".join(re.sub(r"<[^>]+>", " ", html).split())
+
+
 def _urls(course) -> dict[str, str]:
     kwargs = {"course_slug": course.slug}
     return {
@@ -95,25 +107,52 @@ def _complete_topic(course, user) -> None:
 
 
 @pytest.mark.django_db
+def test_the_course_home_of_a_paused_learner_opens_the_resume_item(mock_site_context):
+    course, _form = _paused_course()
+    _user, _record, client = _paused_learner(course)
+
+    response = client.get(_urls(course)["course_home"])
+
+    assert response.status_code == 302
+    assert response["Location"] == _urls(course)["view_course_item"]
+
+
+@pytest.mark.django_db
 @pytest.mark.parametrize(
-    "route",
-    [
-        "course_home",
-        "view_course_item",
-        "form_start",
-        "form_fill_page",
-        "course_finish",
-        "course_form_complete",
-    ],
+    "route", ["form_start", "form_fill_page", "course_finish", "course_form_complete"]
 )
-def test_a_paused_learner_is_sent_to_the_detail_page(mock_site_context, route):
+def test_a_paused_learner_is_sent_to_the_course_home(mock_site_context, route):
     course, _form = _paused_course()
     _user, _record, client = _paused_learner(course)
 
     response = client.get(_urls(course)[route])
 
     assert response.status_code == 302
-    assert response["Location"] == _detail_url(course)
+    assert response["Location"] == _home_url(course)
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("route", ["view_course_item", "form_item"])
+def test_every_item_of_a_paused_learner_shows_the_paused_panel(
+    mock_site_context, route
+):
+    course, form = _paused_course()
+    user, record, client = _paused_learner(course)
+    _complete_topic(course, user)
+    form_attempt(course, user, form, completed_time=COMPLETED_AT)
+
+    response = client.get(_urls(course)[route])
+
+    html = response.content.decode()
+    record.refresh_from_db()
+    assert response.status_code == 200
+    assert "learner_interface/course_paused.html" in [
+        t.name for t in response.templates
+    ]
+    assert 'data-testid="course-paused-panel"' in html
+    assert 'name="mark_complete"' not in html
+    assert record.last_accessed_item is None
+    assert record.started_at is None
 
 
 @pytest.mark.django_db
@@ -131,7 +170,7 @@ def test_a_paused_learner_posting_to_a_write_route_changes_nothing(
 
     attempt.refresh_from_db()
     record.refresh_from_db()
-    assert response["Location"] == _detail_url(course)
+    assert response["Location"] == _home_url(course)
     assert attempt.completed_time is None
     assert record.completed_time is None
 
@@ -145,7 +184,7 @@ def test_mark_complete_posted_to_an_unfinished_topic_writes_nothing_while_paused
 
     response = client.post(_urls(course)["view_course_item"], {"mark_complete": ""})
 
-    assert response["Location"] == _detail_url(course)
+    assert response["Location"] == _home_url(course)
     assert not record.topic_progress.exists()
 
 
@@ -162,7 +201,7 @@ def test_mark_complete_posted_to_a_completed_topic_redirects_and_keeps_its_time(
     response = client.post(_urls(course)["view_course_item"], {"mark_complete": ""})
 
     completion.refresh_from_db()
-    assert response["Location"] == _detail_url(course)
+    assert response["Location"] == _home_url(course)
     assert completion.complete_time == COMPLETED_AT
 
 
@@ -186,40 +225,6 @@ def test_an_open_attempt_keeps_its_answers_and_continues_after_resume(
     response = client.get(urls["form_fill_page"])
 
     assert response.status_code == 200
-
-
-@pytest.mark.django_db
-def test_a_completed_topic_opens_for_a_paused_learner_and_writes_nothing(
-    mock_site_context,
-):
-    course, _form = _paused_course()
-    user, record, client = _paused_learner(course)
-    _complete_topic(course, user)
-
-    response = client.get(_urls(course)["view_course_item"])
-
-    record.refresh_from_db()
-    assert response.status_code == 200
-    assert record.last_accessed_item is None
-    assert record.started_at is None
-    assert response.context["next_url"] is None
-    assert response.context["previous_url"] is None
-    assert b'name="mark_complete"' not in response.content
-
-
-@pytest.mark.django_db
-def test_a_completed_form_start_page_offers_no_buttons_while_paused(
-    mock_site_context,
-):
-    course, form = _paused_course()
-    user, _record, client = _paused_learner(course)
-    _complete_topic(course, user)
-    form_attempt(course, user, form, completed_time=COMPLETED_AT)
-
-    response = client.get(_urls(course)["form_item"])
-
-    assert response.status_code == 200
-    assert response.context["buttons"] == []
 
 
 @pytest.mark.django_db
@@ -260,37 +265,12 @@ def test_a_retake_of_a_completed_form_saves_no_answer_while_paused(
         {"page_number": "1", f"question_{question.id}": "An answer"},
     )
 
-    assert response["Location"] == _detail_url(course)
+    assert response["Location"] == _home_url(course)
     assert not retake.answers.exists()
 
 
 @pytest.mark.django_db
-def test_results_of_a_completed_attempt_open_without_retry_next_or_previous_while_paused(
-    mock_site_context,
-):
-    course, form = _paused_course()
-    user, _record, client = _paused_learner(course)
-    form_attempt(
-        course,
-        user,
-        form,
-        completed_time=COMPLETED_AT,
-        scores={"score": 1, "max_score": 2},
-    )
-
-    response = client.get(_urls(course)["course_form_complete"])
-
-    html = response.content.decode()
-    assert response.status_code == 200
-    assert response.context["paused"] is True
-    assert response.context["next_url"] is None
-    assert response.context["previous_url"] is None
-    assert f'href="{response.context["retry_url"]}"' not in html
-    assert "try again" not in html
-
-
-@pytest.mark.django_db
-def test_the_outline_of_a_paused_learner_marks_unfinished_rows_paused_without_deadlines(
+def test_the_outline_of_a_paused_learner_links_no_row_and_shows_no_deadline(
     mock_site_context,
 ):
     course, _form = _paused_course()
@@ -298,11 +278,11 @@ def test_the_outline_of_a_paused_learner_marks_unfinished_rows_paused_without_de
     _complete_topic(course, user)
     set_due_date(course, course.viewable_items()[1], due_date=datetime.date(2026, 5, 1))
 
-    response = client.get(_detail_url(course))
+    response = client.get(_urls(course)["view_course_item"])
 
-    done, todo = response.context["children"]
+    done, todo = response.context["course_index"]
     assert (done["status"], todo["status"]) == (COMPLETE, PAUSED)
-    assert done["url"] is not None
+    assert done["url"] is None
     assert todo["url"] is None
     assert todo["due_at"] is None
     assert todo["deadline_tier"] is None
@@ -311,7 +291,30 @@ def test_the_outline_of_a_paused_learner_marks_unfinished_rows_paused_without_de
 
 @pytest.mark.django_db
 @pytest.mark.parametrize("planned", [True, False])
-def test_the_detail_page_of_a_paused_learner_shows_the_callout_and_no_cta_or_reason(
+def test_the_paused_panel_of_a_staff_pause_names_the_educator_and_offers_no_resume(
+    mock_site_context, planned
+):
+    course, _form = _paused_course()
+    fields = {"planned_resume_on": datetime.date(2099, 1, 5)} if planned else {}
+    _user, _record, client = _paused_learner(
+        course, reason="private staff reason", **fields
+    )
+
+    response = client.get(_urls(course)["view_course_item"])
+
+    html = response.content.decode()
+    text = _text(html)
+    assert ("Paused until 5 Jan 2099" in text) is planned
+    assert "Paused by your educator." in text
+    assert ("You can continue when they resume it." in text) is not planned
+    assert "Your progress is saved. Your deadlines move by the time paused." in text
+    assert "Resume course" not in html
+    assert "private staff reason" not in html
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("planned", [True, False])
+def test_the_detail_page_of_a_paused_learner_keeps_the_cta_and_shows_one_line(
     mock_site_context, planned
 ):
     course, _form = _paused_course()
@@ -323,16 +326,15 @@ def test_the_detail_page_of_a_paused_learner_shows_the_callout_and_no_cta_or_rea
     response = client.get(_detail_url(course))
 
     html = response.content.decode()
-    assert response.context["start_url"] is None
-    assert response.context["cta_label"] is None
-    assert response.context["paused_at"] is not None
-    assert (response.context["planned_resume_on"] is not None) is planned
-    text = " ".join(re.sub(r"<[^>]+>", " ", html).split())
-    assert "Paused by your educator." in text
-    assert ("This course resumes on 5 Jan 2099 ." in text) is planned
-    assert "5 Jan 2099," not in text
-    assert 'data-testid="course-paused-callout"' in html
-    assert "Your deadlines move by the time paused." in html
+    text = _text(html)
+    assert response.context["start_url"] is not None
+    assert response.context["cta_label"] is not None
+    assert 'data-testid="course-paused-note"' in html
+    assert ("Paused until 5 Jan 2099" in text) is planned
+    assert 'data-testid="course-paused-callout"' not in html
+    assert 'data-testid="outline-row-paused"' not in html
+    assert "Resume course" not in html
+    assert "Pause course" not in html
     assert "private staff reason" not in html
 
 

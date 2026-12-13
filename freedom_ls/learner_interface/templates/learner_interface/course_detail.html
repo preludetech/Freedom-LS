@@ -71,30 +71,7 @@
                                 {% endif %}
                             </div>
                         {% endif %}
-                        {% if paused_at %}
-                            <div data-testid="course-paused-callout">
-                            <c-callout tone="info">
-                                {% if pause_is_own %}
-                                    You paused this course.
-                                    {% if planned_resume_on %}It resumes on <c-date :value="planned_resume_on" />.{% endif %}
-                                    Your progress is saved. Your deadlines move by the time paused.
-                                {% else %}
-                                    Paused by your educator.
-                                    {% if planned_resume_on %}This course resumes on <c-date :value="planned_resume_on" />. Your progress is saved.
-                                    {% else %}Your progress is saved. You can continue when they resume it.{% endif %}
-                                    Your deadlines move by the time paused.
-                                {% endif %}
-                                {% if pause_is_own %}
-                                    <form hx-post="{% url 'learner_interface:course_resume' course.slug %}"
-                                          hx-target="#course-resume-error" hx-swap="innerHTML"
-                                          hx-disabled-elt="find button" class="mt-3 flex items-center gap-3">
-                                        <c-button type="submit" variant="secondary">Resume course</c-button>
-                                        <p id="course-resume-error" role="alert" class="text-sm text-error"></p>
-                                    </form>
-                                {% endif %}
-                            </c-callout>
-                            </div>
-                        {% elif access_ended_at %}
+                        {% if access_ended_at %}
                             <c-callout tone="warning">
                                 Your access to this course ended on {% local_time access_ended_at %}. Your progress is saved. Ask your educator to restore it.
                             </c-callout>
@@ -113,8 +90,12 @@
                                     {{ secondary_cta_label }}
                                 </c-button>
                             {% endif %}
-                            {% if self_pause.may_pause or self_pause.refused_by_count %}
-                                {% include "learner_interface/partials/course_pause_control.html" %}
+                            {% comment %}Course detail shows the course's details and its CTA: a paused run is
+                            one plain line here, and pausing and resuming happen in the player.{% endcomment %}
+                            {% if paused_at %}
+                                <p class="text-sm text-muted flex items-center gap-1" data-testid="course-paused-note">
+                                    {% include "learner_interface/partials/course_status_label.html" with status="paused" planned_resume_on=planned_resume_on with_icon=True %}
+                                </p>
                             {% endif %}
                         {% endif %}
                         {% if not course.table_of_contents_in_development or includes_assessments %}
@@ -174,7 +155,7 @@
                             </h2>
                             {% if children or not access_ended_at %}
                                 <div class="mt-4">
-                                    {% include "learner_interface/partials/course_minimal_toc.html#course-children" with hide_deadlines=True %}
+                                    {% include "learner_interface/partials/course_minimal_toc.html#course-children" with hide_deadlines=True hide_paused=True %}
                                 </div>
                             {% endif %}
                             {% if reference_outline %}

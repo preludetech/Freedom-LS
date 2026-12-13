@@ -1,0 +1,36 @@
+{% extends "learner_interface/_course_base.html" %}
+
+{% comment %}
+The paused panel: what the player shows in place of every item while the course is paused. The
+outline beside it links nowhere. It names the planned resume date, says so when an educator
+paused the course, and offers Resume only on the learner's own pause. No pause reason shows.
+{% endcomment %}
+
+{% block item_head_title %}{{ item_title }}{% endblock %}
+
+{% block header_width %}max-w-reading{% endblock header_width %}
+
+{% block item_page_title %}{% include "partials/page_title.html" with page_title=item_title %}{% endblock item_page_title %}
+
+{% block content %}
+    <c-page flush="true" class="pt-0 lg:pt-0">
+        <div class="mx-auto max-w-reading flex flex-col items-center gap-3 py-12 text-center" data-testid="course-paused-panel">
+            <span aria-hidden="true" class="inline-flex text-muted"><c-icon name="paused" class="size-12" /></span>
+            <p class="font-semibold text-on-surface">{% if planned_resume_on %}Paused until <c-date :value="planned_resume_on" />{% else %}Paused{% endif %}</p>
+            {% if not pause_is_own %}
+                <p>Paused by your educator.{% if not planned_resume_on %} You can continue when they resume it.{% endif %}</p>
+            {% endif %}
+            <p class="text-muted">Your progress is saved. Your deadlines move by the time paused.</p>
+            {% if pause_is_own %}
+                <form hx-post="{% url 'learner_interface:course_resume' course.slug %}"
+                      hx-target="#course-resume-error"
+                      hx-swap="innerHTML"
+                      hx-disabled-elt="find button"
+                      class="mt-2 flex flex-col items-center gap-2">
+                    <c-button type="submit">Resume course</c-button>
+                    <p id="course-resume-error" role="alert" class="text-sm text-error"></p>
+                </form>
+            {% endif %}
+        </div>
+    </c-page>
+{% endblock %}

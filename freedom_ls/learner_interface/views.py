@@ -30,6 +30,7 @@ from django.template.loader import render_to_string
 from django.urls import reverse
 from django.utils import timezone
 from django.utils.html import escape
+from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.decorators.http import require_http_methods, require_POST
 from django.views.decorators.vary import vary_on_headers
 
@@ -1009,7 +1010,6 @@ def course_detail(request: HttpRequest, course_slug: str) -> HttpResponse:
     # only behind its own is_authenticated / can_access_content guards).
     course_progress = (
         course_progress_for(cast("User", request.user), course)
-        or _ensure_player_course_progress(request.user, course)
         if is_registered
         else None
     )
@@ -1020,8 +1020,11 @@ def course_detail(request: HttpRequest, course_slug: str) -> HttpResponse:
     # Only an open row can close, so the lookups are skipped where no row is open:
     # without content access every row is locked, and so is every unfinished row of
     # an ended learner's outline. A policy that closes nothing needs no deadlines.
-    policy = _deadline_policy_or_none(course_progress)
-    deadline_policy = policy if decision.can_access_content else None
+    deadline_policy = (
+        _deadline_policy_or_none(course_progress)
+        if decision.can_access_content
+        else None
+    )
     course_deadlines = (
         _deadlines_or_none(course_progress)
         if deadline_policy is not None and deadline_policy.close_items
@@ -1045,8 +1048,9 @@ def course_detail(request: HttpRequest, course_slug: str) -> HttpResponse:
     secondary_cta_label: str | None = None
     secondary_cta_url: str | None = None
     access_ended = decision.access_ended_at is not None
-    if access_ended or paused:
-        # An ended or paused learner is offered nothing to start, continue or register for.
+    if access_ended:
+        # An ended learner is offered nothing to start, continue or register for. A
+        # paused learner keeps the CTA: the player is where the pause shows and ends.
         start_url = None
         cta_label = None
     elif is_registered:
@@ -1060,6 +1064,11 @@ def course_detail(request: HttpRequest, course_slug: str) -> HttpResponse:
             course_progress=course_progress,
         )
         cta_label = _detail_cta_label(course_progress)
+        if paused:
+            # The paused outline links no row, and the player's home shows the pause.
+            start_url = reverse(
+                "learner_interface:course_home", kwargs={"course_slug": course.slug}
+            )
     else:
         # Not-registered: use the backend's acquisition affordance (e.g. "Enrol for free"
         # for free courses, "Apply now" for application-gated courses). May be None for
@@ -1139,13 +1148,6 @@ def course_detail(request: HttpRequest, course_slug: str) -> HttpResponse:
             "access_ended_at": decision.access_ended_at,
             "paused_at": decision.paused_at,
             "planned_resume_on": decision.planned_resume_on,
-            # No key for an anonymous or unregistered visitor, who has no record to pause.
-            **(
-                {"self_pause": self_pause_decision(course_progress, policy=policy)}
-                if course_progress is not None
-                else {}
-            ),
-            **_pause_ownership_context(decision.paused_at, course_progress),
             **_time_zone_context(request),
             # Acquisition-funnel copy is access-type-specific and comes from the
             # backend decision (not the CTA-state helpers above), so it is correct
@@ -1156,16 +1158,6 @@ def course_detail(request: HttpRequest, course_slug: str) -> HttpResponse:
             "json_ld": json_ld,
         },
     )
-
-
-def _pause_ownership_context(
-    paused_at: datetime | None, record: CourseProgress | None
-) -> dict[str, bool]:
-    """Whether the open pause is the learner's own, read only for a paused page."""
-    if paused_at is None or record is None:
-        return {}
-    pause = open_pause(record, timezone.now())
-    return {"pause_is_own": pause is not None and is_self_pause(pause, record)}
 
 
 def _self_pause_record(
@@ -1181,25 +1173,20 @@ def _self_pause_record(
     return course, record
 
 
+def _course_home_url(course: Course) -> str:
+    return reverse("learner_interface:course_home", kwargs={"course_slug": course.slug})
+
+
 @login_required
 @require_http_methods(["GET", "POST"])
 def course_pause(request: HttpRequest, course_slug: str) -> HttpResponse:
-    """The learner's own pause: GET serves the form or the control, POST pauses."""
+    """The learner's own pause: GET serves the pause page in the player, POST pauses."""
     course, record = _self_pause_record(request, course_slug)
-    detail_url = reverse(
-        "learner_interface:course_detail", kwargs={"course_slug": course.slug}
-    )
+    home_url = _course_home_url(course)
     if request.method == "GET":
-        if request.headers.get("HX-Request") != "true":
-            return redirect(detail_url)
-        decision = self_pause_decision(record)
-        if request.GET.get("cancel") or not decision.may_pause:
-            return render(
-                request,
-                "learner_interface/partials/course_pause_control.html",
-                {"course": course, "self_pause": decision},
-            )
-        return _partial_pause_form(request, course, record, SelfPauseForm())
+        if not self_pause_decision(record).may_pause:
+            return redirect(home_url)
+        return _pause_page(request, course, record)
     form = SelfPauseForm(request.POST)
     if form.is_valid():
         try:
@@ -1212,8 +1199,14 @@ def course_pause(request: HttpRequest, course_slug: str) -> HttpResponse:
             form.add_error(None, str(error))
         else:
             messages.success(request, "You paused this course.")
-            return _htmx_redirect(request, detail_url)
-    return _partial_pause_form(request, course, record, form, status=422)
+            # The course's home lands on the paused panel.
+            return _htmx_redirect(request, home_url)
+    return render(
+        request,
+        "learner_interface/partials/course_pause_form.html",
+        _pause_form_context(request, course, record, form),
+        status=422,
+    )
 
 
 @login_required
@@ -1233,30 +1226,99 @@ def course_resume(request: HttpRequest, course_slug: str) -> HttpResponse:
             request,
             f"You resumed this course. Your deadlines moved by {days_text(days)}.",
         )
-    return _htmx_redirect(
-        request,
-        reverse("learner_interface:course_detail", kwargs={"course_slug": course.slug}),
-    )
+    return _htmx_redirect(request, _course_home_url(course))
 
 
-def _partial_pause_form(
+def _pause_form_context(
     request: HttpRequest,
     course: Course,
     record: CourseProgress,
     form: SelfPauseForm,
-    status: int = 200,
+) -> dict[str, object]:
+    """What the pause form draws. The decision is read fresh, so a refused post shows
+    the limits as they now stand."""
+    next_url = request.POST.get("next") or request.GET.get("next") or ""
+    safe_next = url_has_allowed_host_and_scheme(
+        next_url,
+        allowed_hosts={request.get_host()},
+        require_https=request.is_secure(),
+    )
+    return {
+        "course": course,
+        "form": form,
+        "self_pause": self_pause_decision(record),
+        "tomorrow": local_today(record, timezone.now()) + timedelta(days=1),
+        "cancel_url": next_url if safe_next else _course_home_url(course),
+    }
+
+
+def _pause_page(
+    request: HttpRequest, course: Course, record: CourseProgress
 ) -> HttpResponse:
-    # The decision is read fresh, so a refused post shows the limits as they now stand.
+    """The pause form as a player page, with the outline beside it."""
+    # The chrome needs an item to read the course's parts from; the first will do.
+    current_item = cast("Topic | Form", get_collection_item_for_index(course, 1).child)
+    decision = _course_access_decision(request.user, course)
     return render(
         request,
-        "learner_interface/partials/course_pause_form.html",
+        "learner_interface/course_pause.html",
         {
-            "course": course,
-            "form": form,
-            "self_pause": self_pause_decision(record),
-            "tomorrow": local_today(record, timezone.now()) + timedelta(days=1),
+            **_player_chrome_context(
+                request,
+                course,
+                current_item,
+                # No outline row is the current one: the page is about the course.
+                0,
+                course_progress=record,
+                reference_linked=decision.can_access_content,
+                decision=decision,
+            ),
+            # Nor does it carry an item's title, deadline line or part crumb.
+            "item_title": "Pause course",
+            "current_entry": None,
+            "current_part": None,
+            **_pause_form_context(request, course, record, SelfPauseForm()),
         },
-        status=status,
+    )
+
+
+def _render_paused_panel(
+    request: HttpRequest,
+    course: Course,
+    collection_item: ContentCollectionItem,
+    index: int,
+    decision: CourseAccessDecision,
+) -> HttpResponse:
+    """The paused panel in place of the item, beside an outline that links nowhere.
+
+    A POST is sent to the course's home without being read: a pause opens nothing."""
+    if request.method != "GET":
+        return redirect("learner_interface:course_home", course_slug=course.slug)
+    record = course_progress_for(cast("User", request.user), course)
+    pause = open_pause(record, timezone.now()) if record is not None else None
+    return render(
+        request,
+        "learner_interface/course_paused.html",
+        {
+            **_player_chrome_context(
+                request,
+                course,
+                cast("Topic | Form", collection_item.child),
+                index,
+                course_progress=record,
+                outline_mode=OutlineMode.PAUSED,
+                reference_linked=False,
+                decision=decision,
+            ),
+            "course": course,
+            "item_title": "Course paused",
+            "planned_resume_on": decision.planned_resume_on,
+            "pause_is_own": (
+                pause is not None
+                and record is not None
+                and is_self_pause(pause, record)
+            ),
+        },
     )
 
 
@@ -1269,18 +1331,16 @@ def course_home(request, course_slug):
     backend) go to the loop-free detail page.
     Learners with content access 302 to their resume item (first item with no progress,
     last-accessed item otherwise) — a different canonical URL, with nothing in
-    the player linking back here, so the browser Back button cannot loop.
+    the player linking back here, so the browser Back button cannot loop. So does a
+    learner whose course is paused: their resume item shows the paused panel.
     """
     course = get_object_or_404(Course, slug=course_slug)
     # Hidden courses 404 for anyone not registered, matching every other slug
     # chokepoint — never leak existence via a 302-vs-404 divergence.
     raise_404_if_unavailable(request.user, course)
 
-    if (
-        not get_course_access_backend()
-        .get_access(user=request.user, course=course)
-        .can_access_content
-    ):
+    decision = get_course_access_backend().get_access(user=request.user, course=course)
+    if not decision.can_access_content and decision.paused_at is None:
         return redirect("learner_interface:course_detail", course_slug=course_slug)
 
     index = get_resume_index(request.user, course)
@@ -1604,23 +1664,24 @@ def _course_access_redirect(
 
     The same gate for every route that serves or accepts a course item: the access
     backend decides whether this learner may see content at all. A learner whose access
-    ended is turned away too, and so is a learner whose course is paused, except from the
-    routes ``_read_only_route_redirect`` leaves open to each.
+    ended is turned away too, except from the routes ``_read_only_route_redirect`` leaves
+    open. A learner whose course is paused is sent to the course's home, which shows the
+    paused panel: a pause opens nothing, not even finished items or results.
     """
     if decision.can_access_content:
         return None
-    paused = decision.paused_at is not None
-    if not paused and decision.access_ended_at is None:
+    if decision.paused_at is not None:
+        return redirect("learner_interface:course_home", course_slug=course.slug)
+    if decision.access_ended_at is None:
         return redirect("learner_interface:course_detail", course_slug=course.slug)
-    # A pause freezes work in flight, so nothing that writes stays open; a learner whose
-    # access ended may still finalise an open attempt.
+    # A learner whose access ended may still finalise an open attempt.
     return _read_only_route_redirect(
         course,
         route=route,
         collection_item=collection_item,
         course_progress=course_progress,
-        submit_open=not paused,
-        finished_items_open=paused or _shows_ended_outline(decision),
+        submit_open=True,
+        finished_items_open=_shows_ended_outline(decision),
     )
 
 
@@ -2088,17 +2149,24 @@ def view_course_item(request, course_slug, index):
         course, index, viewable_collection_items
     )
     if isinstance(current_collection_item.child, Form):
+        # A sitting whose time ran out completes even while paused. It redirects only
+        # the once, so a paused learner sent on from its results lands back here.
         expired = _ended_sitting_redirect(
             cast("User", request.user), course, current_collection_item, index
         )
         if expired is not None:
             return expired
-    paused = decision.paused_at is not None
-    # Only an ended or paused learner's gate reads the record; everyone else is
-    # decided by the decision alone, so nothing is fetched for them.
+    if decision.paused_at is not None:
+        # Ahead of the access gate, which sends a paused learner to the course's home
+        # and so back here.
+        return _render_paused_panel(
+            request, course, current_collection_item, index, decision
+        )
+    # Only an ended learner's gate reads the record; everyone else is decided by the
+    # decision alone, so nothing is fetched for them.
     gated_record = (
         course_progress_for(cast("User", request.user), course)
-        if decision.access_ended_at is not None or paused
+        if decision.access_ended_at is not None
         else None
     )
     no_access = _course_access_redirect(
@@ -2117,11 +2185,8 @@ def view_course_item(request, course_slug, index):
     # The record every write below lands in, minted from the registration if it
     # is missing. This is the self-healing path: a registration made before
     # course progress records existed gets one the first time the learner opens
-    # the course, which is why no backfill is needed. A paused learner's record
-    # exists already and nothing is written to it.
-    course_progress = (
-        gated_record if paused else _ensure_player_course_progress(request.user, course)
-    )
+    # the course, which is why no backfill is needed.
+    course_progress = _ensure_player_course_progress(request.user, course)
 
     # Sequential-unlock gate. Built here rather than inside _player_chrome_context
     # so the decision is made before anything is written, then handed on to the
@@ -2157,7 +2222,7 @@ def view_course_item(request, course_slug, index):
             "learner_interface:view_course_item",
             kwargs={"course_slug": course_slug, "index": index + 1},
         )
-        if index < total and not paused
+        if index < total
         else None
     )
     previous_url = (
@@ -2165,7 +2230,7 @@ def view_course_item(request, course_slug, index):
             "learner_interface:view_course_item",
             kwargs={"course_slug": course_slug, "index": index - 1},
         )
-        if index > 1 and not paused
+        if index > 1
         else None
     )
 
@@ -2178,7 +2243,6 @@ def view_course_item(request, course_slug, index):
     if (
         isinstance(current_item, Form)
         and course_progress is not None
-        and not paused
         and not closed
         and finalise_stale_incomplete(
             course_progress,
@@ -2240,7 +2304,7 @@ def view_course_item(request, course_slug, index):
     # last_accessed_time is written here rather than by auto_now, so a
     # background percentage recalculation never looks like a visit. started_at
     # is stamped once, on first content access, and never re-stamped.
-    if course_progress is not None and not paused:
+    if course_progress is not None:
         # The touch refuses a closed run, so it also stands before every write
         # view_topic and view_form make.
         now = timezone.now()
@@ -2265,16 +2329,16 @@ def view_course_item(request, course_slug, index):
         course,
         current_collection_item,
         course_progress,
-        paused=paused,
+        paused=False,
         closed=closed,
     )
     recording = records_learning_time(
-        course, current_collection_item, course_progress, paused=paused, closed=closed
+        course, current_collection_item, course_progress, paused=False, closed=closed
     )
 
     if isinstance(current_item, Topic):
         topic_progress, created = _topic_progress_for_visit(
-            course_progress, current_collection_item, current_item, paused=paused
+            course_progress, current_collection_item, current_item, paused=False
         )
         if created:
             # The outline reads In progress from this row, so a first visit
@@ -2298,7 +2362,7 @@ def view_course_item(request, course_slug, index):
             course_progress=course_progress,
             topic_progress=topic_progress,
             index=index,
-            paused=paused,
+            paused=False,
             presence_rule=presence_rule,
             recording=recording,
         )
@@ -2315,7 +2379,7 @@ def view_course_item(request, course_slug, index):
             player_context=player_chrome(player_index),
             collection_item=current_collection_item,
             course_progress=course_progress,
-            paused=paused,
+            paused=False,
             presence_rule=presence_rule,
         )
 
@@ -2444,6 +2508,7 @@ def _player_chrome_context(
         )
 
     rows = course_index.rows
+    paused = outline_mode is OutlineMode.PAUSED
 
     return {
         "course_index": rows,
@@ -2457,7 +2522,13 @@ def _player_chrome_context(
         "can_record_progress": course_progress is not None,
         "item_title": current_item.title,
         "index": index,
-        "paused": outline_mode is OutlineMode.PAUSED,
+        "paused": paused,
+        # The outline's pause link. A paused learner resumes from the paused panel.
+        "self_pause": (
+            self_pause_decision(course_progress, policy=course_index.deadline_policy)
+            if course_progress is not None and not paused
+            else None
+        ),
         "reference_linked": reference_linked,
         "revision_due_text": (
             _revision_due_text(
@@ -2749,9 +2820,14 @@ def _fill_gate(
     course, ended access, a locked item or a closed one. Anyone else gets the
     record and the outline the gates built."""
     # A write has no read-only exception, so the open routes
-    # _course_access_redirect keeps for a paused or ended learner never apply here.
+    # _course_access_redirect keeps for an ended learner never apply here.
     if not decision.can_access_content:
-        return redirect("learner_interface:course_detail", course_slug=course.slug)
+        return redirect(
+            "learner_interface:course_home"
+            if decision.paused_at is not None
+            else "learner_interface:course_detail",
+            course_slug=course.slug,
+        )
     course_progress = _ensure_player_course_progress(request.user, course)
 
     # Gated ahead of any save, which can complete the attempt: a refused page

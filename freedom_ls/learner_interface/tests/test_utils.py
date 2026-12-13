@@ -788,7 +788,7 @@ def test_access_ended_outline_leaves_a_part_without_complete_children_unlinked(
 
 
 @pytest.mark.django_db
-def test_paused_outline_marks_unfinished_rows_paused_and_keeps_complete_urls(
+def test_paused_outline_marks_unfinished_rows_paused_and_links_no_row(
     mock_site_context,
 ):
     user, course, record = _ended_outline_course()
@@ -803,13 +803,13 @@ def test_paused_outline_marks_unfinished_rows_paused_and_keeps_complete_urls(
 
     done_row, todo_row = part_row["children"]
     assert (done_row["status"], todo_row["status"]) == (COMPLETE, PAUSED)
-    assert done_row["url"] is not None
+    assert done_row["url"] is None
     assert todo_row["url"] is None
     assert (lone_row["status"], lone_row["url"]) == (BLOCKED, None)
 
 
 @pytest.mark.django_db
-def test_paused_part_reads_paused_and_links_its_first_complete_child(
+def test_paused_part_reads_paused_and_links_nowhere(
     mock_site_context,
 ):
     user, course, record = _ended_outline_course()
@@ -823,7 +823,7 @@ def test_paused_part_reads_paused_and_links_its_first_complete_child(
     )
 
     assert part_row["status"] == PAUSED
-    assert part_row["url"] == part_row["children"][0]["url"]
+    assert part_row["url"] is None
 
 
 @pytest.mark.django_db

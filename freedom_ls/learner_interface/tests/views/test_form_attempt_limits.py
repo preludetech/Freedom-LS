@@ -403,7 +403,7 @@ def test_the_start_page_after_the_wait_shows_the_try_again_link_and_no_wait_line
 
 
 @pytest.mark.django_db
-def test_a_paused_learner_mid_wait_is_sent_to_the_detail_page_with_no_wait_line_or_button(
+def test_a_paused_learner_mid_wait_sees_the_paused_panel_with_no_wait_line_or_button(
     mock_site_context: object, client: Client
 ) -> None:
     course, user = _waiting_course(client)
@@ -412,9 +412,10 @@ def test_a_paused_learner_mid_wait_is_sent_to_the_detail_page_with_no_wait_line_
     with _after(DURING_THE_WAIT):
         response = client.get(_start_page_url(course))
 
-    assert response.status_code == 302
-    assert _location(response) == reverse(
-        "learner_interface:course_detail", kwargs={"course_slug": course.slug}
+    assert response.status_code == 200
+    assert "course-paused-panel" in _testids(response)
+    assert _testids(response).isdisjoint(
+        {"attempt-wait-reason", "retry-quiz-button", "attempt-count"}
     )
 
 
@@ -475,7 +476,7 @@ def test_the_results_page_during_a_wait_shows_the_reason_and_a_disabled_retry_bu
 
 
 @pytest.mark.django_db
-def test_a_paused_learner_mid_wait_sees_no_wait_line_or_button_on_the_results_page(
+def test_a_paused_learner_mid_wait_is_sent_from_the_results_page_to_the_course_home(
     mock_site_context: object, client: Client
 ) -> None:
     course, user = _waiting_course(client)
@@ -484,10 +485,10 @@ def test_a_paused_learner_mid_wait_sees_no_wait_line_or_button_on_the_results_pa
     with _after(DURING_THE_WAIT):
         response = client.get(_results_url(course))
 
-    assert _testids(response).isdisjoint(
-        {"attempt-wait-reason", "retry-quiz-button", "attempt-count"}
+    assert response.status_code == 302
+    assert _location(response) == reverse(
+        "learner_interface:course_home", kwargs={"course_slug": course.slug}
     )
-    assert b"attempt-retry-button" not in response.content
 
 
 @pytest.mark.django_db

@@ -1,9 +1,10 @@
-"""Browser flow for a learner pausing and resuming their own course.
+"""Browser flow for a learner pausing and resuming their own course in the course player.
 
 The Django test client covers who may pause, the limits and each refusal
 (``views/test_course_self_pause.py``). What only a browser shows is covered here:
-the control swapping into the form and back, the focus move onto a field error,
-the full reload after the post and the paused card on the dashboard.
+the link at the bottom of the outline, Cancel returning to the item, the focus move
+onto a field error, the paused panel after the post, course detail keeping only its
+CTA, and the paused card on the dashboard.
 """
 
 from __future__ import annotations
@@ -23,18 +24,20 @@ from freedom_ls.learner_management.factories import LearnerCourseRegistrationFac
 pytestmark = [pytest.mark.playwright, pytest.mark.django_db(transaction=True)]
 
 
-def test_learner_pauses_and_resumes_their_course(
+def test_learner_pauses_and_resumes_their_course_in_the_player(
     live_server: LiveServer,
     logged_in_page: Page,
     logged_in_user: User,
 ) -> None:
-    """A learner pauses their own course and resumes it.
+    """A learner pauses their own course from the player and resumes it.
 
-    - The pause control opens a form that shows the pause limits, and Cancel closes it.
+    - "Pause course" at the bottom of the outline opens the pause page with the
+      limits, and Cancel returns to the item.
     - A reason of spaces is refused and focus lands on the reason field.
-    - A valid pause reloads the page with the paused callout and a toast.
+    - A valid pause shows the paused panel, a toast and an outline that links nowhere.
+    - Course detail keeps its CTA and one "Paused until" line, with no control.
     - The dashboard card reads "Paused until" the resume date.
-    - Resume course reloads the page with the course open again and a toast.
+    - Resume course on the panel opens the course again with a toast.
     """
     page = logged_in_page
     SiteDeadlineConfigFactory(learners_may_pause="on", max_pauses=2, max_pause_days=30)
@@ -44,40 +47,35 @@ def test_learner_pauses_and_resumes_their_course(
         file_path="courses/pausable/course.md",
         access_config={"access_type": "free"},
     )
-    course.items.create(child=TopicFactory(), order=0)
+    course.items.create(child=TopicFactory(title="First topic"), order=0)
+    course.items.create(child=TopicFactory(title="Second topic"), order=1)
     LearnerCourseRegistrationFactory(
         learner__user=logged_in_user, course=course, is_active=True
+    )
+    item_url = reverse_url(
+        live_server,
+        "learner_interface:view_course_item",
+        kwargs={"course_slug": course.slug, "index": 1},
     )
     detail_url = reverse_url(
         live_server,
         "learner_interface:course_detail",
         kwargs={"course_slug": course.slug},
     )
-    pause_button = page.get_by_role("button", name="Pause course")
+    pause_link = page.get_by_role("link", name="Pause course")
     reason = page.get_by_label("Reason")
+    panel = page.get_by_test_id("course-paused-panel")
 
-    # The control opens the form with the limits, and Cancel puts the control back.
-    page.goto(detail_url)
-    pause_button.click()
+    # The outline's link opens the pause page with the limits; Cancel returns to the item.
+    page.goto(item_url)
+    pause_link.click()
     expect(
         page.get_by_text("You have 2 of 2 pauses left."),
-        "the form shows the pause limits",
+        "the pause page shows the pause limits",
     ).to_be_visible()
-    console_errors: list[str] = []
-    page.on(
-        "console",
-        lambda message: console_errors.append(message.text)
-        if message.type in ("error", "warning")
-        else None,
-    )
-    page.get_by_role("button", name="Cancel").click()
-    # The form's own submit button has the same name, so wait for the form to go.
-    expect(reason, "Cancel closes the form").to_be_hidden()
-    expect(pause_button, "Cancel brings the pause control back").to_be_visible()
-    assert console_errors == [], (
-        "Cancel inherited the form's hx-disabled-elt and logged a console error"
-    )
-    pause_button.click()
+    page.get_by_role("link", name="Cancel").click()
+    expect(page, "Cancel returns to the item").to_have_url(item_url)
+    pause_link.click()
 
     # A reason of spaces passes the browser's required check and the form refuses it.
     reason.fill("   ")
@@ -87,17 +85,31 @@ def test_learner_pauses_and_resumes_their_course(
     ).to_be_visible()
     expect(reason, "focus lands on the reason field").to_be_focused()
 
-    # A valid pause reloads the page with the callout and the toast.
+    # A valid pause lands on the paused panel, and the outline links nowhere.
     reason.fill("Away on holiday")
     page.get_by_role("button", name="Pause course").click()
-    callout = page.get_by_test_id("course-paused-callout")
-    expect(callout, "the page reloads with the paused callout").to_contain_text(
-        "You paused this course."
-    )
+    expect(panel, "the player shows the paused panel").to_contain_text("Paused until")
     expect(
         page.get_by_text("You paused this course.").first,
         "the pause toast shows",
     ).to_be_visible()
+    expect(
+        page.locator("#course-toc-region").get_by_role("link", name="Second topic"),
+        "no outline row is a link while paused",
+    ).to_have_count(0)
+    expect(pause_link, "no pause link while paused").to_have_count(0)
+
+    # Course detail keeps its CTA and one plain line, and no pause or resume control.
+    page.goto(detail_url)
+    expect(
+        page.get_by_test_id("course-paused-note"),
+        "course detail names the pause in one line",
+    ).to_contain_text("Paused until")
+    expect(
+        page.get_by_role("button", name="Resume course"),
+        "course detail offers no resume",
+    ).to_have_count(0)
+    expect(pause_link, "course detail offers no pause").to_have_count(0)
 
     # The dashboard card shows the pause.
     page.goto(reverse_url(live_server, "learner_interface:dashboard"))
@@ -106,17 +118,12 @@ def test_learner_pauses_and_resumes_their_course(
         "the dashboard card shows the resume date",
     ).to_be_visible()
 
-    # Resuming reloads the page with the course open again.
-    page.goto(detail_url)
+    # Resuming from the paused panel opens the course again.
+    page.goto(item_url)
     page.get_by_role("button", name="Resume course").click()
     expect(
         page.get_by_text("You resumed this course.").first,
         "the resume toast shows",
     ).to_be_visible()
-    expect(callout, "the paused callout is gone").to_have_count(0)
-    expect(
-        page.get_by_role("link", name="Start Course").or_(
-            page.get_by_role("link", name="Continue Course")
-        ),
-        "the course call to action is back",
-    ).to_be_visible()
+    expect(panel, "the paused panel is gone").to_have_count(0)
+    expect(pause_link, "the pause link is back").to_be_visible()

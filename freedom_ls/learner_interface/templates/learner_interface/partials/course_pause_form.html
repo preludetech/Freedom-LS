@@ -1,13 +1,18 @@
-<div id="course-pause-control">
+{% comment %}
+The pause form, in the course player's content panel on the pause page. A 422 re-renders this
+partial alone in place. Cancel returns to cancel_url, the item the learner came from.
+{% endcomment %}
+<div id="course-pause-form">
     <form hx-post="{% url 'learner_interface:course_pause' course.slug %}"
-          hx-target="#course-pause-control"
+          hx-target="#course-pause-form"
           hx-swap="outerHTML"
           hx-disabled-elt="find button[type=submit]"
           class="space-y-4">
+        <input type="hidden" name="next" value="{{ cancel_url }}">
         {% if form.non_field_errors %}
             <c-callout tone="error" tabindex="-1" autofocus>{{ form.non_field_errors.0 }}</c-callout>
         {% endif %}
-        <p class="text-sm">While this course is paused you can't open its content. Your results stay visible. Your deadlines move by the time paused.</p>
+        <p class="text-sm">While this course is paused you can't open its content. Your deadlines move by the time paused.</p>
         <p class="text-sm">You have {{ self_pause.pauses_left }} of {{ self_pause.max_pauses }} pause{{ self_pause.max_pauses|pluralize }} left.{% if self_pause.max_pause_days %} Each pause can last up to {{ self_pause.max_pause_days }} day{{ self_pause.max_pause_days|pluralize }}.{% endif %}</p>
         <div class="space-y-2">
             <label for="id_reason">Reason</label>
@@ -41,11 +46,7 @@
         </div>
         <div class="flex items-center gap-3">
             <c-button type="submit">Pause course</c-button>
-            <c-button variant="secondary"
-                      hx-get="{% url 'learner_interface:course_pause' course.slug %}?cancel=1"
-                      hx-target="#course-pause-control"
-                      hx-swap="outerHTML"
-                      hx-disabled-elt="this">Cancel</c-button>
+            <c-button variant="secondary" href="{{ cancel_url }}">Cancel</c-button>
         </div>
     </form>
 </div>

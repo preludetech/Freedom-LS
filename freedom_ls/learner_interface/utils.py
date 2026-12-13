@@ -85,8 +85,9 @@ class OutlineMode(StrEnum):
 
     FULL follows content access alone. ENDED is a learner whose access ended but who keeps
     the outline: progress is read and only finished rows stay linked. PAUSED is a learner
-    whose course is paused: the same, with every other open row marked PAUSED and no
-    deadline on any row."""
+    whose course is paused: progress is read, every other open row is marked PAUSED, no
+    row carries a deadline and no row is linked, since the player shows no content
+    until the pause ends."""
 
     FULL = "full"
     ENDED = "ended"
@@ -101,6 +102,13 @@ def _status_in_outline(status: str, outline_mode: OutlineMode) -> str:
     if outline_mode is OutlineMode.PAUSED and status not in (COMPLETE, BLOCKED):
         return PAUSED
     return status
+
+
+def _row_url(url: str, status: str, outline_mode: OutlineMode) -> str | None:
+    """The link a row carries, or None for a row the learner cannot open from here."""
+    if outline_mode is OutlineMode.PAUSED or status in (BLOCKED, PAUSED):
+        return None
+    return url
 
 
 def derive_part_status(child_statuses: list[str]) -> str:
@@ -924,7 +932,7 @@ def create_child_dict_with_flattened_index(
             part_child_dict = {
                 "title": part_child.title,
                 "type": part_child.content_type,
-                "url": child_url if child_status not in (BLOCKED, PAUSED) else None,
+                "url": _row_url(child_url, child_status, outline_mode),
                 "status": child_status,
                 "is_current": current_index == part_child_index,
                 **keys,
@@ -959,8 +967,9 @@ def create_child_dict_with_flattened_index(
                 (c for c in part_children_dicts if c["status"] == FAILED), None
             )
             if outline_mode is not OutlineMode.FULL:
-                # Only COMPLETE children carry a url here, so the part opens the
-                # first finished one and nothing when none is.
+                # Only COMPLETE children can carry a url here, so the part opens the
+                # first finished one and nothing when none is, or when the outline is
+                # paused and no child is linked.
                 complete_child = next(
                     (c for c in part_children_dicts if c["status"] == COMPLETE), None
                 )
@@ -1015,7 +1024,7 @@ def create_child_dict_with_flattened_index(
         child_dict = {
             "title": content_item.title,
             "status": status,
-            "url": url if status not in (BLOCKED, PAUSED) else None,
+            "url": _row_url(url, status, outline_mode),
             "type": content_item.content_type,
             "is_current": current_index == start_index + 1,
             "out_of_attempts": status == FAILED

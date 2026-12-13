@@ -1,0 +1,20 @@
+{% extends "learner_interface/_course_base.html" %}
+
+{% comment %}
+The pause page: the pause form in the player's content panel, the outline beside it. Pausing acts
+on the learner's run of the course, so it is a player page and never part of course detail.
+{% endcomment %}
+
+{% block item_head_title %}{{ item_title }}{% endblock %}
+
+{% block header_width %}max-w-reading{% endblock header_width %}
+
+{% block item_page_title %}{% include "partials/page_title.html" with page_title=item_title %}{% endblock item_page_title %}
+
+{% block content %}
+    <c-page flush="true" class="pt-0 lg:pt-0">
+        <div class="mx-auto max-w-reading py-6">
+            {% include "learner_interface/partials/course_pause_form.html" %}
+        </div>
+    </c-page>
+{% endblock %}
