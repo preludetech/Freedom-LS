@@ -16,7 +16,7 @@ source_files:
   - freedom_ls/content_engine/validate.py
   - freedom_ls/educator_interface/panels/course/content_preview.py
   - freedom_ls/educator_interface/templates/educator_interface/modal/content_preview.html
-captured: 95e638627
+captured: cf35dcddc
 ---
 
 # How to draw quiz questions from a pool
@@ -108,19 +108,19 @@ how many questions the pool holds.
 
 ![Quiz start page reading 7 questions and 2 pages, with the Start Form button outlined.](../images/learner-take-a-quiz-with-a-question-pool-02.png)
 
-*As Learner: the question count is the number in one attempt, not the size of the pool.*
+*As Aisha Khan: the question count is the number in one attempt, not the size of the pool.*
 
 Each passage drawn comes with its own questions.
 
-![Second quiz page, Short passages, with a passage about solar eclipses and its two questions outlined.](../images/learner-take-a-quiz-with-a-question-pool-04.png)
+![Second quiz page, Short passages, with a passage about Earth's tilted axis and its two questions outlined.](../images/learner-take-a-quiz-with-a-question-pool-04.png)
 
-*As Learner: each passage comes with its own questions.*
+*As Aisha Khan: each passage comes with its own questions.*
 
 A re-sit can ask questions the first attempt did not.
 
-![First quiz page of the new attempt, with a question about the planet closest to the Sun, which the first attempt did not ask, outlined.](../images/learner-take-a-quiz-with-a-question-pool-08.png)
+![First quiz page of the new attempt, with the question What is the largest planet in the Solar System?, which the first attempt did not ask, outlined.](../images/learner-take-a-quiz-with-a-question-pool-08.png)
 
-*As Learner: the new attempt asks a question the first one did not.*
+*As Aisha Khan: the new attempt asks the three planet questions the first one did not.*
 
 ## What educators see
 

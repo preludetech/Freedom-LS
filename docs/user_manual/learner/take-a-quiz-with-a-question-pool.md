@@ -27,13 +27,13 @@ source_files:
   - freedom_ls/form_engine/served_paper.py
   - freedom_ls/form_engine/queries.py
   - freedom_ls/form_engine/models.py
-captured: 95e638627
+captured: cf35dcddc
 ---
 
 # How to take a quiz with a question pool
 
 Take a quiz that picks its questions from a larger set, so each attempt can ask different
-questions.
+questions. This example signs in as Aisha Khan, who takes the Question pool quiz twice.
 
 Part 2 of 2. Previous: [How to draw quiz questions from a pool](../author/draw-quiz-questions-from-a-pool.md).
 
@@ -63,19 +63,19 @@ way as any other quiz.
 
    ![Quiz start page reading 7 questions and 2 pages, with the Start Form button outlined.](../images/learner-take-a-quiz-with-a-question-pool-02.png)
 
-   *As Learner: the question count is the number in your attempt, not the size of the pool.*
+   *As Aisha Khan: the question count is the number in her attempt, not the size of the pool.*
 
 3. On the first page, answer each question, then select **Next**.
 
-   ![First quiz page, The planets, with three questions and the first one outlined.](../images/learner-take-a-quiz-with-a-question-pool-03.png)
+   ![First quiz page, The planets, with three questions and the first one, Which planet do we live on?, outlined.](../images/learner-take-a-quiz-with-a-question-pool-03.png)
 
-   *As Learner: this attempt asks three planet questions.*
+   *As Aisha Khan: this attempt asks three of the six planet questions.*
 
 4. On each page after it, answer the questions, then select **Next**.
 
-   ![Second quiz page, Short passages, with a passage about solar eclipses and its two questions outlined.](../images/learner-take-a-quiz-with-a-question-pool-04.png)
+   ![Second quiz page, Short passages, with a passage about Earth's tilted axis and its two questions outlined.](../images/learner-take-a-quiz-with-a-question-pool-04.png)
 
-   *As Learner: each passage comes with its own questions.*
+   *As Aisha Khan: each passage comes with its own questions.*
 
 5. On the last page, select **Next**. In the **Ready to submit?** dialog, check that every
    question is answered, then select **Submit**. To change an answer first, select **Go back and
@@ -83,13 +83,13 @@ way as any other quiz.
 
    ![Ready to submit dialog showing 7 answered of 7 total questions, with the Submit button outlined.](../images/learner-take-a-quiz-with-a-question-pool-05.png)
 
-   *As Learner: the total counts only the questions in your attempt.*
+   *As Aisha Khan: the total counts only the questions in her attempt.*
 
 6. On the result page, read your score.
 
-   ![Result page reading Quiz not passed, with a score of 0% and 0 of 7 correct, above the incorrect answers.](../images/learner-take-a-quiz-with-a-question-pool-06.png)
+   ![Result page reading Quiz not passed, with the score of 0% and 0 / 7 correct outlined, above the incorrect answers.](../images/learner-take-a-quiz-with-a-question-pool-06.png)
 
-   *As Learner: this example attempt did not pass.*
+   *As Aisha Khan: this example attempt did not pass.*
 
 ## Take the quiz again
 
@@ -100,20 +100,20 @@ all your attempts. A quiz you passed can't be taken again.
 
    ![The end of the incorrect answers list, with the Retry quiz button outlined.](../images/learner-take-a-quiz-with-a-question-pool-07.png)
 
-   *As Learner: Retry quiz starts a new attempt.*
+   *As Aisha Khan: Retry quiz starts a new attempt.*
 
 8. Answer the questions on each page, then submit as before. The new attempt draws its own
    questions.
 
-   ![First quiz page of the new attempt, with a question about the planet closest to the Sun, which the first attempt did not ask, outlined.](../images/learner-take-a-quiz-with-a-question-pool-08.png)
+   ![First quiz page of the new attempt, with the question What is the largest planet in the Solar System?, which the first attempt did not ask, outlined.](../images/learner-take-a-quiz-with-a-question-pool-08.png)
 
-   *As Learner: the new attempt asks a question the first one did not.*
+   *As Aisha Khan: the new attempt asks the three planet questions the first one did not.*
 
 9. On the result page, read your score, then select **Continue** to carry on with the course.
 
    ![Result page reading Quiz passed! with a score of 100% and 7 of 7 correct, and the Continue button outlined.](../images/learner-take-a-quiz-with-a-question-pool-09.png)
 
-   *As Learner: the new attempt is scored out of 7, the same as the first.*
+   *As Aisha Khan: the new attempt is scored out of 7, the same as the first.*
 
 ## Result
 
