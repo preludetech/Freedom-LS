@@ -25,12 +25,14 @@ source_files:
   - freedom_ls/role_based_permissions/roles.py
   - freedom_ls/learner_management/capabilities.py
   - freedom_ls/learner_management/queries.py
-captured: 03ce0df93
+captured: 3111ab96e
 ---
 
 # How to review a disturbed quiz attempt
 
-Read why a learner's quiz attempt ended when they left it, what made them leave, and when.
+Read why a learner's quiz attempt ended when they left it, what made them leave, and when. This
+example signs in as Amara Okafor, an administrator at Your Brand, and reads David Botha's attempts
+on the Crosswind Landings course.
 
 Part 3 of 3. Previous: [How to leave a timed quiz](../learner/leave-a-timed-quiz.md).
 
@@ -87,42 +89,49 @@ A disturbed attempt is listed like any other, with its score and result.
 
 2. In the quick view, select the **Open full page** icon at the top.
 
-   ![The quick view for Limited auto-fail quiz, attempt 1: Failed, 0/2, 0%. The Open full page icon is outlined.](../images/educator-review-a-disturbed-quiz-attempt-02.png)
+   ![The quick view for Crosswind final check, attempt 1: Failed, 0/2, 0%. The Open full page icon is outlined.](../images/educator-review-a-disturbed-quiz-attempt-02.png)
 
-   *As Educator: the quick view shows the result and times, but not why the attempt ended.*
+   *As Amara Okafor: the quick view shows the result and times, but not why the attempt ended.*
+
+   On a phone: the quick view opens as a sheet from the bottom of the screen. The **Open full
+   page** icon sits at its top right, beside the close button.
+
+   ![The quick view as a sheet at the bottom of a phone screen. The Open full page icon is outlined.](../images/educator-review-a-disturbed-quiz-attempt-02-phone.png)
+
+   *As Amara Okafor, on a phone: the attempt list stays above the sheet.*
 
 ## Read why it ended
 
 3. On the attempt's page, read **Completion reason**, **Triggered by** and **Disturbed at** in
    the **Summary**.
 
-   ![The Summary, outlined: Completion reason Disturbance: failed, Triggered by Away from the quiz, Disturbed at 8 Dec 2026, 18:55, and the attempt standing.](../images/educator-review-a-disturbed-quiz-attempt-03.png)
+   ![The Summary, outlined: Completion reason Disturbance: failed, Triggered by Away from the quiz, Disturbed at 13 Dec 2026, 10:18, and the attempt standing.](../images/educator-review-a-disturbed-quiz-attempt-03.png)
 
-   *As Educator: this learner stayed away from the quiz past the timeout, and the attempt failed.*
+   *As Amara Okafor: David stayed away from the quiz past the timeout, and the attempt failed.*
 
    A disturbed attempt uses one of the learner's attempts, like a submitted one. On a quiz with
    an attempt limit (the most attempts a learner can submit), staff who can change the learner's
    course registration see **Give extra attempts** in the **Summary**, and in the **Actions**
    column of **Quiz results**. It is offered until the learner passes, and never on your own
-   attempts, as in this example. See
+   attempts. See
    [About quiz attempt records](../reference/about-quiz-attempt-records.md).
 
 4. Scroll to **Paper**. On a failed attempt, read the note at the top before the marks. The
    line above each question names the version the learner answered; see
    [Check which version of a question the learner answered](review-a-quiz-attempt.md#check-which-version-of-a-question-the-learner-answered).
 
-   ![The Paper section with the note Failed because of a disturbance. These marks are not counted. outlined, above question 1 marked correct.](../images/educator-review-a-disturbed-quiz-attempt-04.png)
+   ![The Paper section. The note Failed because of a disturbance. These marks are not counted. is outlined, above question 1 marked correct.](../images/educator-review-a-disturbed-quiz-attempt-04.png)
 
-   *As Educator with the Question bank viewer role: question 1 is marked correct, but the score stays 0.*
+   *As Amara Okafor: question 1 is marked correct, but the score stays 0.*
 
 5. Open the attempt's quick view for an attempt that was marked (see [How to open a learner's quiz attempt](open-a-quiz-attempt.md)).
 
 6. In the quick view, select the **Open full page** icon. The attempt's **Summary** shows
    **Disturbance: marked**.
 
-   ![The Summary of Auto-mark quiz, attempt 1, outlined: Completion reason Disturbance: marked, Triggered by Signed out, Disturbed at 8 Dec 2026, 18:51.](../images/educator-review-a-disturbed-quiz-attempt-06.png)
+   ![The Summary of Crosswind theory quiz, attempt 1, outlined: Completion reason Disturbance: marked, Triggered by Signed out, Disturbed at 13 Dec 2026, 10:15.](../images/educator-review-a-disturbed-quiz-attempt-06.png)
 
-   *As Educator: this learner signed out, and their saved answers were marked.*
+   *As Amara Okafor: David signed out, and the answers saved by then were marked.*
 
 ## Result
 

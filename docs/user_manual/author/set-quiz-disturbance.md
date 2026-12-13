@@ -16,7 +16,7 @@ source_files:
   - freedom_ls/educator_interface/templates/educator_interface/panels/quiz_attempt_paper_region.html
   - docs/product/content-editing-workflow.md
   - docs/product/learner-experience.md
-captured: fa9bd93cb
+captured: 3111ab96e
 ---
 
 # How to end a quiz attempt when the learner leaves
@@ -105,31 +105,31 @@ A quiz placed straight under a course, with no course part, needs its own inacti
 
 The quiz's start page tells the learner what happens if they leave.
 
-![The Limited auto-fail quiz start page. A notice is outlined: If you sign out, or leave this quiz for more than 2 minutes 30 seconds, your attempt ends and is failed with a score of 0.](../images/learner-leave-a-timed-quiz-08.png)
+![The Crosswind final check start page. A notice is outlined: If you sign out, or leave this quiz for more than 2 minutes 30 seconds, your attempt ends and is failed with a score of 0.](../images/learner-leave-a-timed-quiz-08.png)
 
-*As Learner: an `auto_fail` quiz tells the learner to finish and submit before they leave.*
+*As David Botha: an `auto_fail` quiz tells the learner to finish and submit before they leave.*
 
 When the learner selects the close button to exit the quiz, the window that asks them to confirm
 repeats the rule.
 
 ![The Leave the test? window: Come back within 2 minutes 30 seconds, or your attempt ends and is marked with the answers you have saved. Leave and save is outlined.](../images/learner-leave-a-timed-quiz-04.png)
 
-*As Learner: an `auto_mark` quiz says the saved answers will be marked.*
+*As David Botha: an `auto_mark` quiz says the saved answers will be marked.*
 
 A learner who comes back sees the quiz's results page, which says how and when the attempt
 ended.
 
-![Quiz not passed. An outlined note reads: You were away from the quiz for more than 2 minutes 30 seconds, so it ended at 8 Dec 2026, 20:55. Your attempt was failed with a score of 0.](../images/learner-leave-a-timed-quiz-09.png)
+![Quiz not passed. An outlined note reads: You were away from the quiz for more than 2 minutes 30 seconds, so it ended at 13 Dec 2026, 12:18. Your attempt was failed with a score of 0.](../images/learner-leave-a-timed-quiz-09.png)
 
-*As Learner: an auto-failed attempt shows no list of incorrect answers.*
+*As David Botha: an auto-failed attempt shows no list of incorrect answers.*
 
 ## What educators see
 
 The attempt's **Summary** shows why it ended, what made the learner leave and when.
 
-![An attempt Summary with Completion reason Disturbance: failed, Triggered by Away from the quiz and Disturbed at 8 Dec 2026, 18:55.](../images/educator-review-a-disturbed-quiz-attempt-03.png)
+![An attempt Summary with Completion reason Disturbance: failed, Triggered by Away from the quiz and Disturbed at 13 Dec 2026, 10:18.](../images/educator-review-a-disturbed-quiz-attempt-03.png)
 
-*As Educator: the Summary of an auto-failed attempt.*
+*As Amara Okafor: the Summary of an auto-failed attempt.*
 
 ## Result
 
