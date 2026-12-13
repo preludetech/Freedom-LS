@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from datetime import UTC, date, datetime
+from datetime import UTC, date, datetime, timedelta
 from unittest import mock
 
 import pytest
@@ -12,11 +12,14 @@ from django.db import DatabaseError
 from freedom_ls.comms.models import Notification
 from freedom_ls.content_engine.factories import CourseFactory, TopicFactory
 from freedom_ls.deadlines import sweeps
-from freedom_ls.deadlines.models import DeadlineReminder
+from freedom_ls.deadlines.factories import CoursePauseFactory
+from freedom_ls.deadlines.models import CoursePause, DeadlineReminder
 from freedom_ls.deadlines.sweeps import DeadlineReminderSweep, send_deadline_reminders
 from freedom_ls.deadlines.tests.helpers import webhook_events
+from freedom_ls.learner_management.factories import LearnerCourseRegistrationFactory
 from freedom_ls.learner_progress.factories import CourseProgressFactory
 from freedom_ls.learner_progress.models import CourseProgress
+from freedom_ls.learner_progress.tests.helpers import earlier_run_record
 from freedom_ls.tests.factories import SiteFactory
 from freedom_ls.tests.site_context import drop_ambient_request, site_context
 
@@ -157,3 +160,106 @@ class TestSweepRaisesOncePerMissedDeadline:
             webhook_events().count(),
             DeadlineReminder._base_manager.count(),
         ) == after_first
+
+
+@pytest.mark.django_db
+class TestSweepAnnouncesPlannedResumes:
+    def _due_pause(
+        self, record: CourseProgress | None = None, **kwargs: object
+    ) -> CoursePause:
+        defaults: dict[str, object] = {
+            "course_progress": record or CourseProgressFactory(),
+            "started_at": NOW - timedelta(days=5),
+            "planned_resume_on": date(2026, 11, 9),
+        }
+        pause: CoursePause = CoursePauseFactory(**{**defaults, **kwargs})
+        return pause
+
+    def _resumed_notifications(self) -> int:
+        return Notification._base_manager.filter(category="course.resumed").count()
+
+    def test_a_pause_past_its_planned_resume_is_announced_once(
+        self, mock_site_context, django_capture_on_commit_callbacks
+    ):
+        self._due_pause()
+
+        with (
+            time_machine.travel(NOW, tick=False),
+            django_capture_on_commit_callbacks(execute=True),
+        ):
+            result = send_deadline_reminders()
+
+        assert (
+            result.announced,
+            self._resumed_notifications(),
+            webhook_events().filter(event_type="course.resumed").count(),
+        ) == (1, 1, 1)
+
+    def test_a_second_sweep_announces_nothing(
+        self, mock_site_context, django_capture_on_commit_callbacks
+    ):
+        self._due_pause()
+        with time_machine.travel(NOW, tick=False):
+            with django_capture_on_commit_callbacks(execute=True):
+                send_deadline_reminders()
+
+            with django_capture_on_commit_callbacks(execute=True):
+                result = send_deadline_reminders()
+
+        assert (result.announced, self._resumed_notifications()) == (0, 1)
+
+    def test_a_pause_staff_already_resumed_is_left_alone(
+        self, mock_site_context, django_capture_on_commit_callbacks
+    ):
+        self._due_pause(resume_announced_at=NOW - timedelta(days=1))
+
+        with (
+            time_machine.travel(NOW, tick=False),
+            django_capture_on_commit_callbacks(execute=True),
+        ):
+            result = send_deadline_reminders()
+
+        assert (result.announced, self._resumed_notifications()) == (0, 0)
+
+    def test_a_pause_on_an_earlier_run_is_left_alone(
+        self, mock_site_context, django_capture_on_commit_callbacks
+    ):
+        self._due_pause(earlier_run_record(cohort=False))
+
+        with (
+            time_machine.travel(NOW, tick=False),
+            django_capture_on_commit_callbacks(execute=True),
+        ):
+            result = send_deadline_reminders()
+
+        assert (result.announced, self._resumed_notifications()) == (0, 0)
+
+    def test_a_pause_on_a_completed_record_is_left_alone(
+        self, mock_site_context, django_capture_on_commit_callbacks
+    ):
+        self._due_pause(CourseProgressFactory(completed_time=NOW - timedelta(days=2)))
+
+        with (
+            time_machine.travel(NOW, tick=False),
+            django_capture_on_commit_callbacks(execute=True),
+        ):
+            result = send_deadline_reminders()
+
+        assert (result.announced, self._resumed_notifications()) == (0, 0)
+
+    @pytest.mark.django_db(transaction=True)
+    def test_the_announcement_is_made_before_the_reminder_task_is_enqueued(
+        self, mock_site_context, database_task_backend
+    ):
+        course = CourseFactory()
+        course.items.create(child=TopicFactory(), order=0, due_date=date(2026, 11, 3))
+        # With real commits the registration's receiver creates the progress record itself.
+        registration = LearnerCourseRegistrationFactory(course=course)
+        self._due_pause(CourseProgress.objects.get(learner_registration=registration))
+
+        with time_machine.travel(NOW, tick=True):
+            send_deadline_reminders()
+
+        task = DBTaskResult.objects.get(task_path__endswith="remind_deadlines")
+        notification = Notification._base_manager.get(category="course.resumed")
+        assert notification.created_at <= task.enqueued_at
