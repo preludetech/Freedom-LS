@@ -915,3 +915,12 @@ class TestCustomSetVariantWarning:
         settings.SEMANTIC_ICONS_SETS = {"acme": _custom_set(tmp_path / "acme.json")}
 
         assert check_variant_support() == []
+
+
+def test_every_registry_check_id_is_listed_in_the_module_docstring() -> None:
+    from freedom_ls.icons import checks
+
+    listed = checks.__doc__ or ""
+
+    for number in range(9, 18):
+        assert f"E{number:03d} " in listed

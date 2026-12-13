@@ -19,12 +19,12 @@ def test_active_theme_resolves() -> None:
 
 
 def test_active_icon_set_resolves() -> None:
+    from freedom_ls.icons import registry
     from freedom_ls.icons.config import config as icons_config
-    from freedom_ls.icons.mappings import ICON_SETS
     from freedom_ls.icons.render import render_icon
 
     icon_set = icons_config.SEMANTIC_ICONS_SET
-    assert icon_set in ICON_SETS
+    assert icon_set in registry.icon_sets()
 
     svg = render_icon("", default_semantic="home")
     assert "<svg" in svg

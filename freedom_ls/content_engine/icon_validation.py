@@ -15,9 +15,8 @@ import re
 
 from django.core.exceptions import ValidationError
 
+from freedom_ls.icons import registry
 from freedom_ls.icons.loader import load_iconify_data
-from freedom_ls.icons.mappings import ICON_SETS
-from freedom_ls.icons.semantic_names import SEMANTIC_ICON_NAMES
 
 _FALLBACK_RE = re.compile(r"^[a-z0-9_-]+:[a-z0-9_-]+$")
 
@@ -40,12 +39,13 @@ def _validate_fallback_shape_and_target(icon_fallback: str) -> None:
             }
         )
     set_name, glyph = icon_fallback.split(":", 1)
-    if set_name not in ICON_SETS:
+    icon_sets = registry.icon_sets()
+    if set_name not in icon_sets:
         raise ValidationError(
             {
                 "icon_fallback": (
                     f"icon_fallback names unknown icon set {set_name!r}. "
-                    f"Known sets: {sorted(ICON_SETS)}."
+                    f"Known sets: {sorted(icon_sets)}."
                 )
             }
         )
@@ -69,7 +69,7 @@ def _validate_fallback_shape_and_target(icon_fallback: str) -> None:
                 )
             }
         )
-    config = ICON_SETS[set_name]
+    config = icon_sets[set_name]
     missing = [
         variant
         for variant, suffix in config.variants.items()
@@ -122,7 +122,7 @@ def validate_course_icon_fields(icon: str, icon_fallback: str) -> None:
 
     # icon set: semantic OR must be a literal glyph in at least one
     # registered set.
-    if icon in SEMANTIC_ICON_NAMES:
+    if registry.is_registered(icon):
         if icon_fallback:
             _validate_fallback_shape_and_target(icon_fallback)
         return
@@ -132,7 +132,7 @@ def validate_course_icon_fields(icon: str, icon_fallback: str) -> None:
     # that ships this glyph.
     sets_with_glyph: list[str] = []
     variant_problems: list[str] = []
-    for set_name, config in ICON_SETS.items():
+    for set_name, config in registry.icon_sets().items():
         try:
             data = load_iconify_data(set_name)
         except (ValueError, FileNotFoundError):
@@ -152,9 +152,10 @@ def validate_course_icon_fields(icon: str, icon_fallback: str) -> None:
             {
                 "icon": (
                     f"icon {icon!r} is not a semantic name and is not present "
-                    f"in any registered icon set. Use one of "
-                    f"{sorted(SEMANTIC_ICON_NAMES)}, or a literal glyph name "
-                    f"that exists in at least one of {sorted(ICON_SETS)}."
+                    f"in any registered icon set. Use a registered semantic "
+                    f"name (see the icon-usage docs for the registered names) "
+                    f"or a literal glyph name that exists in at least one of "
+                    f"{sorted(registry.icon_sets())}."
                 )
             }
         )

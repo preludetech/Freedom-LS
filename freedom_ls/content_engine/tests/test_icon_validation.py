@@ -6,6 +6,7 @@ import tempfile
 from pathlib import Path
 
 import pytest
+from pytest_django.fixtures import SettingsWrapper
 
 from django.core.exceptions import ValidationError
 
@@ -15,8 +16,61 @@ from freedom_ls.content_engine.management.commands.content_save import (
 )
 from freedom_ls.content_engine.models import Course
 from freedom_ls.icons.loader import load_iconify_data
+from freedom_ls.icons.tests.helpers import write_custom_set
 
 # --- pure unit tests ---
+
+
+def test_host_added_semantic_name_is_ok(settings: SettingsWrapper) -> None:
+    settings.SEMANTIC_ICONS_NAMES = {"acme_badge": {"heroicons": "trophy"}}
+
+    validate_course_icon_fields("acme_badge", "")
+
+
+def test_custom_set_glyph_is_accepted_as_a_literal_glyph(
+    settings: SettingsWrapper, tmp_path: Path
+) -> None:
+    data_file = write_custom_set(
+        tmp_path / "acme.json",
+        {
+            "icons": {"acme-glyph": {"body": "<path d='M0 0'/>"}},
+            "width": 24,
+            "height": 24,
+        },
+    )
+    settings.SEMANTIC_ICONS_SETS = {
+        "acme": {"data": str(data_file), "mapping": {"home": "acme-glyph"}}
+    }
+
+    validate_course_icon_fields("acme-glyph", "")
+
+
+def test_custom_set_is_a_valid_fallback_set(
+    settings: SettingsWrapper, tmp_path: Path
+) -> None:
+    data_file = write_custom_set(
+        tmp_path / "acme.json",
+        {
+            "icons": {"acme-glyph": {"body": "<path d='M0 0'/>"}},
+            "width": 24,
+            "height": 24,
+        },
+    )
+    settings.SEMANTIC_ICONS_SETS = {
+        "acme": {"data": str(data_file), "mapping": {"home": "acme-glyph"}}
+    }
+
+    validate_course_icon_fields("notes", "acme:acme-glyph")
+
+
+def test_unknown_string_error_lists_no_names() -> None:
+    with pytest.raises(ValidationError) as excinfo:
+        validate_course_icon_fields("xx_zzz_definitely_not_a_glyph_xx", "")
+
+    message = str(excinfo.value)
+    assert "'course'" not in message
+    assert "'notes'" not in message
+    assert "icon-usage" in message
 
 
 def test_both_empty_is_ok() -> None:
