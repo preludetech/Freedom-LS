@@ -1,0 +1,113 @@
+# Mutation testing with mutmut
+
+Mutation testing finds tests that pass without checking what they should. mutmut makes one small
+change to the code (a **mutant**), runs the tests that reach it, and records whether any failed.
+A mutant no test catches is a **survivor**, and each survivor is a candidate test gap.
+
+It is set up for one app, `freedom_ls/form_engine`, and is run by hand. It is not part of the
+normal test runs or CI, and there is no score to meet: the survivors are a review list.
+
+## Run it
+
+Install the dev dependencies once after pulling:
+
+```
+uv sync --all-extras
+```
+
+Start every run with the script, from any directory:
+
+```
+scripts/mutation_test.sh
+```
+
+| Run | Time on form_engine |
+| --- | --- |
+| First full run, with no `mutants/` directory | about 4 hours 10 minutes |
+| Re-run with nothing changed | 1 to 2 minutes |
+| Re-run after changing one function | about 2 minutes |
+
+A first run is an overnight job. mutmut keeps its copy of the code and every verdict in
+`mutants/`, which git ignores, so later runs test only the mutants whose function changed.
+
+Then list the results:
+
+```
+uv run mutmut results
+```
+
+A healthy form_engine run reports 1 survivor (the known equivalent below) and 20 mutants with no
+tests: 19 in `render_form_page` and 1 in `FormContent.__str__`, which no test reaches.
+
+## Read and fix a survivor
+
+```
+uv run mutmut browse
+```
+
+`mutmut browse` opens a terminal viewer: modules and functions on the left, the selected mutant's
+diff on the right, and the available keys along the bottom. To see one diff without the viewer:
+
+```
+uv run mutmut show freedom_ls.form_engine.schema.x__check_group__mutmut_3
+```
+
+Sort each survivor into one of three bins:
+
+- **Real gap.** The change breaks behaviour and no test noticed. Write a test that passes on the
+  real code and would fail on the mutant. On form_engine, 13 of the first 14 survivors were real
+  gaps, and 12 of those were error messages that tests checked by a fragment instead of in full.
+- **Equivalent.** The change cannot alter behaviour, so no test can catch it. Leave it as a
+  survivor. The one known case is `declarations.x_declaration_text_hash__mutmut_4`, which
+  changes `.encode("utf-8")` to `.encode("UTF-8")`.
+- **Noise.** The change is real but not worth a test. None has turned up so far.
+
+Confirm a fix by re-running the mutant by name. It should now report killed:
+
+```
+scripts/mutation_test.sh "freedom_ls.form_engine.schema.x__check_group__mutmut_3"
+```
+
+When fixing several survivors, write all the tests first, then finish with one
+`scripts/mutation_test.sh` with no argument. Editing a test file resets the verdict of every
+function that file covers, and the no-argument run re-tests them in one pass.
+
+## One child only
+
+The script runs mutmut with `--max-children 1`, under `nice` and `ionice`. Do not raise the child
+count. With 8 children a run finishes in about an hour, but about 400 mutants that one child kills
+are reported as timeouts instead, and which ones changes from run to run. The cause is upstream
+bug [boxed/mutmut#545](https://github.com/boxed/mutmut/issues/545): the per-mutant time limit
+ignores how many children are running.
+
+## Gotchas
+
+- **A mutant name on the command line always re-tests.** Any name or glob re-tests every mutant
+  it matches, whatever `mutants/` already holds. `scripts/mutation_test.sh "freedom_ls.form_engine*"`
+  is a full 4-hour run. Start incremental runs with no argument.
+- **A changed function does not re-test its callers.** mutmut re-tests the mutants of the
+  function you edited, not of the functions that call it (upstream #597 and #657). After a change
+  to widely used code, delete `mutants/` and do a full run.
+- **Start cold after a config change.** Old verdicts, timeouts included, are replayed as final.
+  After editing `[tool.mutmut]`, run `rm -rf mutants/` first.
+- **Stopping a background run.** A run started in the background ignores Ctrl-C and SIGINT. Stop
+  it with `kill <pid>` (SIGTERM).
+- **The mypy exclude must stay.** `mutants/` is excluded from mypy in `pyproject.toml`. Without
+  the exclude, mypy and the pre-commit hook report about 150,000 errors from the generated code.
+- **Its own test database.** A mutmut run uses a test database with the suffix `_mutmut`, so it
+  does not collide with a normal `uv run pytest` in the same worktree.
+- **Playwright, migration and invariant tests are left out** of mutant runs by
+  `pytest_add_cli_args` in `[tool.mutmut]`.
+
+## Pointing it at another app
+
+Only form_engine has been measured. To try another app, change these `[tool.mutmut]` entries in
+`pyproject.toml` to the new app's paths, delete `mutants/`, and run the script:
+
+- `only_mutate`
+- the three `--ignore=` paths in `pytest_add_cli_args`
+- `pytest_add_cli_args_test_selection`
+
+`source_paths` stays `freedom_ls/`: the whole package is copied because a narrower path breaks its
+imports. Expect the run time to scale with the mutant count, at about 5 seconds a mutant with one
+child (form_engine has 2,962).
