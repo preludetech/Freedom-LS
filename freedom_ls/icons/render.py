@@ -22,7 +22,6 @@ from freedom_ls.icons import registry
 from freedom_ls.icons.backend import build_svg, get_icon_backend, variant_lookup_name
 from freedom_ls.icons.config import config
 from freedom_ls.icons.loader import load_iconify_data
-from freedom_ls.icons.mappings import ICON_SETS
 
 _FALLBACK_RE = re.compile(r"^[a-z0-9_-]+:[a-z0-9_-]+$")
 
@@ -57,7 +56,7 @@ def _render_literal(
     present but the suffixed form required by the variant is missing —
     a half-shipped icon set is loud, never silent.
     """
-    if set_name not in ICON_SETS:
+    if set_name not in registry.icon_sets():
         return None
     # An unsupported variant is a programmer error, not authored-content error, so it
     # raises before any glyph lookup can degrade gracefully.
@@ -153,7 +152,7 @@ def render_icon(
     # 4. explicit <iconset>:<glyph> fallback
     if icon_fallback and _FALLBACK_RE.match(icon_fallback):
         set_name, glyph = icon_fallback.split(":", 1)
-        if set_name in ICON_SETS:
+        if set_name in registry.icon_sets():
             rendered = _render_literal(
                 set_name,
                 glyph,

@@ -25,7 +25,7 @@ from freedom_ls.icons.checks import (
 )
 from freedom_ls.icons.config import DEPRECATED_SETTINGS
 
-from .helpers import write_icon_set, write_svg
+from .helpers import write_custom_set, write_icon_set, write_svg
 
 
 def _ids(messages: list[CheckMessage]) -> list[str | None]:
@@ -58,6 +58,35 @@ class TestCheckIconifyDir:
 
 
 class TestCheckIconifyJsonExists:
+    def test_a_custom_set_with_its_file_is_silent(
+        self, settings: SettingsWrapper, tmp_path: Path
+    ) -> None:
+        path = write_custom_set(tmp_path / "acme.json", {"icons": {}})
+        settings.SEMANTIC_ICONS_SETS = {"acme": {"data": path, "mapping": {}}}
+        settings.SEMANTIC_ICONS_SET = "acme"
+
+        assert check_iconify_json_exists() == []
+
+    def test_a_custom_set_with_a_missing_file_produces_e002(
+        self, settings: SettingsWrapper, tmp_path: Path
+    ) -> None:
+        missing = tmp_path / "missing.json"
+        settings.SEMANTIC_ICONS_SETS = {"acme": {"data": missing, "mapping": {}}}
+        settings.SEMANTIC_ICONS_SET = "acme"
+
+        errors = check_iconify_json_exists()
+
+        assert _ids(errors) == ["icons.E002"]
+        assert str(missing) in errors[0].msg
+
+    def test_an_active_name_that_is_a_malformed_custom_set_is_left_to_e015(
+        self, settings: SettingsWrapper
+    ) -> None:
+        settings.SEMANTIC_ICONS_SETS = {"acme": {"data": "a.json"}}
+        settings.SEMANTIC_ICONS_SET = "acme"
+
+        assert check_iconify_json_exists() == []
+
     def test_valid_config_no_errors(self, bundled_data_only: None) -> None:
         errors = check_iconify_json_exists()
         assert errors == []

@@ -14,7 +14,7 @@ from freedom_ls.icons.loader import (
     set_file,
 )
 
-from .helpers import write_icon_set
+from .helpers import write_custom_set, write_icon_set
 
 SET_NAMES = sorted(PACKAGE_MAP)
 
@@ -243,3 +243,51 @@ def test_clear_cache_drops_the_loaded_own_svgs(tmp_path: Path) -> None:
     clear_cache()
 
     assert svg.load_own_svg(path)["body"] == '<path d="M0 0" />'
+
+
+def test_a_custom_set_loads_the_hosts_file(
+    settings: SettingsWrapper, tmp_path: Path
+) -> None:
+    path = write_custom_set(tmp_path / "acme.json", {"icons": {"a": {"body": "<g/>"}}})
+    settings.SEMANTIC_ICONS_SETS = {"acme": {"data": path, "mapping": {}}}
+
+    assert load_iconify_data("acme")["icons"] == {"a": {"body": "<g/>"}}
+
+
+def test_a_custom_set_is_not_overlaid_by_the_iconify_dir(
+    settings: SettingsWrapper, iconify_dir: Path, tmp_path: Path
+) -> None:
+    path = write_custom_set(tmp_path / "acme.json", {"icons": {"a": {"body": "<g/>"}}})
+    settings.SEMANTIC_ICONS_SETS = {"acme": {"data": path, "mapping": {}}}
+
+    assert load_iconify_data("acme")["icons"] == {"a": {"body": "<g/>"}}
+
+
+def test_a_custom_set_with_a_missing_file_raises_host_file_error(
+    settings: SettingsWrapper, tmp_path: Path
+) -> None:
+    settings.SEMANTIC_ICONS_SETS = {
+        "acme": {"data": tmp_path / "missing.json", "mapping": {}}
+    }
+
+    with pytest.raises(HostFileError):
+        load_iconify_data("acme")
+
+
+def test_a_changed_data_path_is_not_served_from_the_cache(
+    settings: SettingsWrapper, tmp_path: Path
+) -> None:
+    first = write_custom_set(tmp_path / "a.json", {"icons": {"a": {"body": "<g/>"}}})
+    second = write_custom_set(tmp_path / "b.json", {"icons": {"b": {"body": "<g/>"}}})
+    settings.SEMANTIC_ICONS_SETS = {"acme": {"data": first, "mapping": {}}}
+    assert "a" in load_iconify_data("acme")["icons"]
+
+    settings.SEMANTIC_ICONS_SETS = {"acme": {"data": second, "mapping": {}}}
+    clear_cache()
+
+    assert "b" in load_iconify_data("acme")["icons"]
+
+
+def test_an_unknown_set_still_raises_value_error() -> None:
+    with pytest.raises(ValueError, match="Unknown icon set"):
+        load_iconify_data("nope")

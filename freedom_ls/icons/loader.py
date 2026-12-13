@@ -97,9 +97,7 @@ def _read(path: Path) -> IconifyData:
 def load_iconify_data(set_name: str) -> IconifyData:
     """The bundled data for the set, with the configured directory's entries laid over it."""
     if set_name not in PACKAGE_MAP:
-        raise ValueError(
-            f"Unknown icon set: {set_name!r}. Available: {sorted(PACKAGE_MAP)}"
-        )
+        return _load_custom_set(set_name)
     directory = usable_iconify_dir()
     # Keyed on the directory too, so a changed setting never serves data cached under another.
     key = (set_name, directory)
@@ -108,6 +106,22 @@ def load_iconify_data(set_name: str) -> IconifyData:
         if directory is not None and set_file(directory, set_name).is_file():
             data = _overlay(data, _read(set_file(directory, set_name)))
         _cache[key] = data
+    return _cache[key]
+
+
+def _load_custom_set(set_name: str) -> IconifyData:
+    """A host's own Iconify file, read as given: the configured directory never overlays it."""
+    from freedom_ls.icons import registry
+
+    custom = registry.icon_sets().get(set_name)
+    if custom is None or custom.data is None:
+        raise ValueError(
+            f"Unknown icon set: {set_name!r}. Available: {sorted(registry.icon_sets())}"
+        )
+    path = find_host_file(custom.data)
+    key = (set_name, path)
+    if key not in _cache:
+        _cache[key] = _read(path)
     return _cache[key]
 
 

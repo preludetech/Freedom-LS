@@ -12,6 +12,13 @@ def write_icon_set(root: Path, set_name: str, data: dict[str, object]) -> Path:
     return path
 
 
+def write_custom_set(path: Path, data: dict[str, object]) -> Path:
+    """Write `data` as a host's own Iconify JSON file at `path`."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(data))
+    return path
+
+
 def write_svg(path: Path, text: str) -> Path:
     """Write `text` as an SVG file at `path`."""
     path.parent.mkdir(parents=True, exist_ok=True)

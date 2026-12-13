@@ -17,7 +17,7 @@ from typing import Literal
 from django.core.exceptions import ImproperlyConfigured
 
 from freedom_ls.icons import svg
-from freedom_ls.icons.config import config
+from freedom_ls.icons.config import CustomSetDefinition, config
 from freedom_ls.icons.loader import IconEntry
 from freedom_ls.icons.mappings import ICON_SETS, IconSetConfig
 from freedom_ls.icons.semantic_names import SEMANTIC_ICON_NAMES
@@ -58,6 +58,7 @@ class _MergedView:
     names_shape_errors: list[str]
     unregistered_svg_keys: list[str]
     svg_shape_errors: list[str]
+    set_shape_errors: list[str]
 
 
 # name -> (app label, {set: glyph}); changed in place, never rebound.
@@ -123,8 +124,56 @@ def _valid_own_svg(value: object) -> tuple[dict[str, str | Path], list[str]]:
     return valid, errors
 
 
+def _valid_custom_sets(
+    value: object,
+) -> tuple[dict[str, IconSetConfig], list[str]]:
+    """The well-formed entries of SEMANTIC_ICONS_SETS, and a message per malformed part."""
+    if not isinstance(value, dict):
+        return {}, [
+            f"SEMANTIC_ICONS_SETS must be a dict of set name -> definition, "
+            f"not {type(value).__name__}."
+        ]
+    valid: dict[str, IconSetConfig] = {}
+    errors: list[str] = []
+    for set_name, definition in value.items():
+        problem = _custom_set_problem(set_name, definition)
+        if problem is not None:
+            errors.append(f"SEMANTIC_ICONS_SETS[{set_name!r}] {problem}")
+            continue
+        typed: CustomSetDefinition = definition
+        valid[set_name] = IconSetConfig(
+            mapping=dict(typed["mapping"]),
+            variants=dict(typed.get("variants", {"outline": None})),
+            data=typed["data"],
+        )
+    return valid, errors
+
+
+def _custom_set_problem(set_name: object, definition: object) -> str | None:
+    """What is wrong with one SEMANTIC_ICONS_SETS entry, or None when it is well formed."""
+    if not isinstance(set_name, str):
+        return "key must be a string."
+    if not isinstance(definition, dict):
+        return "must be a dict with 'data' and 'mapping'."
+    if not isinstance(definition.get("data"), str | Path):
+        return "needs 'data': the path to an Iconify JSON file."
+    mapping = definition.get("mapping")
+    if not isinstance(mapping, dict) or not all(
+        isinstance(k, str) and isinstance(v, str) for k, v in mapping.items()
+    ):
+        return "needs 'mapping': a dict of icon name -> glyph name."
+    variants = definition.get("variants", {"outline": None})
+    if not isinstance(variants, dict) or not all(
+        isinstance(k, str) and (v is None or isinstance(v, str))
+        for k, v in variants.items()
+    ):
+        return "'variants' must be a dict of variant name -> suffix or None."
+    return None
+
+
 def _build() -> _MergedView:
-    sets = dict(ICON_SETS)
+    custom_sets, set_errors = _valid_custom_sets(config.SEMANTIC_ICONS_SETS)
+    sets = {**ICON_SETS, **{k: v for k, v in custom_sets.items() if k not in ICON_SETS}}
     overrides = _valid_overrides(config.SEMANTIC_ICONS_OVERRIDES)
     names: dict[str, NameEntry] = {}
     for name in SEMANTIC_ICON_NAMES:
@@ -164,6 +213,7 @@ def _build() -> _MergedView:
         names_shape_errors=shape_errors,
         unregistered_svg_keys=unregistered,
         svg_shape_errors=svg_errors,
+        set_shape_errors=set_errors,
     )
 
 
@@ -283,6 +333,11 @@ def unregistered_svg_keys() -> list[str]:
 def svg_shape_errors() -> list[str]:
     """What is malformed in SEMANTIC_ICONS_SVG, found while building the registry."""
     return list(_view_or_build().svg_shape_errors)
+
+
+def set_shape_errors() -> list[str]:
+    """What is malformed in SEMANTIC_ICONS_SETS, found while building the registry."""
+    return list(_view_or_build().set_shape_errors)
 
 
 def glyph_for(name: str, set_name: str) -> str | None:

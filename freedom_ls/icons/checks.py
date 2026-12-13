@@ -4,8 +4,8 @@ Check IDs follow Django's convention: ``app_label.severity + number``.
 E = Error, W = Warning. Checks run automatically on runserver, migrate,
 test, and ``manage.py check``.
 
-E001 — Unknown icon set name.
-E002 — The active set's icons.json is missing: from the configured
+E001 — Unknown icon set name: not shipped and not a SEMANTIC_ICONS_SETS key.
+E002 — The active set's icons.json is missing: for a custom set, its data file; otherwise from the configured
        SEMANTIC_ICONS_ICONIFY_DIR when it is usable, otherwise from the bundled data.
 E003 — Mapping value (base icon name) not found in Iconify JSON.
 E004 — Variant-suffixed icon name not found in Iconify JSON.
@@ -29,6 +29,7 @@ W004 — FREEDOM_LS_ICON_BACKEND is still set; use SEMANTIC_ICONS_BACKEND.
 """
 
 from collections.abc import Iterable
+from pathlib import Path
 
 from django.core.checks import CheckMessage, Error, Warning, register
 
@@ -73,6 +74,29 @@ def _unknown_set_names() -> dict[str, list[str]]:
     }
 
 
+def _is_custom_set_key(set_name: str) -> bool:
+    value = config.SEMANTIC_ICONS_SETS
+    return isinstance(value, dict) and set_name in value
+
+
+def _custom_set_file_errors(set_name: str, data: str | Path) -> list[CheckMessage]:
+    """E002 for a custom set whose Iconify file the host's path does not reach."""
+    try:
+        find_host_file(data)
+    except HostFileError as error:
+        return [
+            Error(
+                f"Iconify JSON file not found for icon set {set_name!r}: {error}.",
+                hint=(
+                    "Give an absolute path to an existing file, or a path the "
+                    "staticfiles finders can find."
+                ),
+                id="icons.E002",
+            )
+        ]
+    return []
+
+
 @register()
 def check_iconify_dir(**kwargs: object) -> list[CheckMessage]:
     """E008: the configured directory is not an absolute path to an existing directory.
@@ -100,12 +124,17 @@ def check_iconify_dir(**kwargs: object) -> list[CheckMessage]:
 def check_iconify_json_exists(**kwargs: object) -> list[CheckMessage]:
     """E001/E002: Check that the icon set is known and its JSON file exists."""
     icon_set_name: str = config.SEMANTIC_ICONS_SET
+    custom = registry.icon_sets().get(icon_set_name)
+    if custom is not None and custom.data is not None:
+        return _custom_set_file_errors(icon_set_name, custom.data)
     pkg = PACKAGE_MAP.get(icon_set_name)
     if pkg is None:
+        if _is_custom_set_key(icon_set_name):
+            return []  # E015 reports the malformed definition
         return [
             Error(
                 f"Unknown icon set: {icon_set_name!r}",
-                hint=f"Available sets: {sorted(PACKAGE_MAP)}",
+                hint=f"Available sets: {sorted(registry.icon_sets())}",
                 id="icons.E001",
             )
         ]

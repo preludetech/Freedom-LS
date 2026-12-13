@@ -280,3 +280,44 @@ def test_a_malformed_svg_entry_is_reported_and_the_rest_still_apply(
     assert isinstance(registry.resolve("course", "heroicons"), registry.OwnSvg)
     assert not isinstance(registry.resolve("home", "heroicons"), registry.OwnSvg)
     assert "'home'" in registry.svg_shape_errors()[0]
+
+
+def test_a_well_formed_custom_set_joins_the_shipped_sets(
+    settings: SettingsWrapper,
+) -> None:
+    settings.SEMANTIC_ICONS_SETS = {
+        "acme": {
+            "data": "acme.json",
+            "mapping": {"home": "h"},
+            "variants": {"outline": None, "solid": "-s"},
+        }
+    }
+
+    acme = registry.icon_sets()["acme"]
+
+    assert acme.mapping == {"home": "h"}
+    assert acme.variants == {"outline": None, "solid": "-s"}
+    assert acme.data == "acme.json"
+    assert registry.resolve("home", "acme") == registry.Glyph("acme", "h")
+
+
+def test_a_custom_set_without_variants_has_outline_only(
+    settings: SettingsWrapper,
+) -> None:
+    settings.SEMANTIC_ICONS_SETS = {"acme": {"data": "a.json", "mapping": {}}}
+
+    assert registry.icon_sets()["acme"].variants == {"outline": None}
+
+
+@pytest.mark.parametrize(
+    "value", ["not a dict", {"acme": {"data": "a.json"}}, {"acme": {"mapping": {}}}]
+)
+def test_a_malformed_custom_sets_setting_leaves_the_build_working(
+    settings: SettingsWrapper, value: object
+) -> None:
+    settings.SEMANTIC_ICONS_SETS = value
+
+    assert "acme" not in registry.icon_sets()
+    assert registry.resolve("home", "heroicons") == registry.Glyph(
+        "heroicons", ICON_SETS["heroicons"].mapping["home"]
+    )

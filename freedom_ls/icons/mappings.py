@@ -1,10 +1,13 @@
 from dataclasses import dataclass
+from pathlib import Path
 
 
 @dataclass(frozen=True)
 class IconSetConfig:
     mapping: dict[str, str]
     variants: dict[str, str | None]
+    # A host's own Iconify JSON; None for the sets shipped with the app.
+    data: str | Path | None = None
 
 
 HEROICONS_MAPPING: dict[str, str] = {

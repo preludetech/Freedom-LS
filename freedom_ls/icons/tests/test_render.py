@@ -16,7 +16,7 @@ from freedom_ls.icons.backend import get_icon_backend
 from freedom_ls.icons.loader import load_iconify_data
 from freedom_ls.icons.render import IconResolutionError, render_icon
 
-from .helpers import write_svg
+from .helpers import write_custom_set, write_icon_set, write_svg
 
 
 @pytest.fixture(autouse=True)
@@ -380,3 +380,86 @@ class TestOwnSvg:
         out = render_icon("home", default_semantic="info")
 
         assert 'viewBox="-1 -2 10 12" width="10" height="12"' in out
+
+
+ACME_ICONS = {
+    "width": 24,
+    "height": 24,
+    "icons": {
+        "acme-home": {"body": '<path d="M1 1h4"/>'},
+        "acme-home-solid": {"body": '<path d="M2 2h4"/>'},
+        "acme-extra": {"body": '<path d="M3 3h4"/>'},
+        "acme-extra-solid": {"body": '<path d="M3 3h6"/>'},
+    },
+}
+
+
+@pytest.fixture
+def acme_set(settings: SettingsWrapper, tmp_path: Path) -> None:
+    path = write_custom_set(tmp_path / "acme.json", ACME_ICONS)
+    settings.SEMANTIC_ICONS_SETS = {
+        "acme": {
+            "data": path,
+            "mapping": dict.fromkeys(registry.registered_names(), "acme-home"),
+            "variants": {"outline": None, "solid": "-solid"},
+        }
+    }
+    settings.SEMANTIC_ICONS_SET = "acme"
+
+
+@pytest.mark.usefixtures("acme_set")
+class TestCustomSet:
+    def test_a_name_renders_in_outline_from_the_hosts_file(self) -> None:
+        out = render_icon("home", default_semantic="info")
+
+        _assert_full_attributes(out, "home", "home")
+        assert 'd="M1 1h4"' in out
+
+    def test_a_name_renders_in_a_suffixed_variant(self) -> None:
+        out = render_icon("home", default_semantic="info", variant="solid")
+
+        assert 'd="M2 2h4"' in out
+
+    def test_a_custom_glyph_renders_as_a_literal(self) -> None:
+        out = render_icon("acme-extra", default_semantic="info")
+
+        assert out == (
+            '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" '
+            'width="24" height="24" class="inline size-5" role="img" '
+            'aria-label="acme-extra"><path d="M3 3h4"/></svg>'
+        )
+
+    def test_a_custom_glyph_renders_through_the_set_prefixed_fallback(
+        self, settings: SettingsWrapper
+    ) -> None:
+        settings.SEMANTIC_ICONS_SET = "heroicons"
+
+        out = render_icon(
+            "nope", "acme:acme-extra", default_semantic="info", variant="solid"
+        )
+
+        assert 'd="M3 3h6"' in out
+        assert 'aria-label="acme-extra"' in out
+
+    def test_the_iconify_dir_does_not_overlay_the_custom_set(
+        self, settings: SettingsWrapper, tmp_path: Path
+    ) -> None:
+        overlay = tmp_path / "overlay"
+        write_icon_set(overlay, "heroicons", {"icons": {"acme-home": {"body": "<g/>"}}})
+        settings.SEMANTIC_ICONS_ICONIFY_DIR = overlay
+
+        assert 'd="M1 1h4"' in render_icon("home", default_semantic="info")
+
+
+@pytest.mark.parametrize(
+    "value", ["not a dict", {"acme": {"data": "x.json"}}, {"acme": "x.json"}]
+)
+def test_a_malformed_custom_sets_setting_leaves_the_shipped_sets_working(
+    settings: SettingsWrapper, value: object
+) -> None:
+    settings.SEMANTIC_ICONS_SETS = value
+
+    out = render_icon("home", default_semantic="info")
+
+    assert 'data-icon="home"' in out
+    assert "acme" not in registry.icon_sets()

@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from pathlib import Path
+from typing import Required, TypedDict
 
 from freedom_ls.icons.app_settings import AppSettings, Setting, project_value
 
@@ -13,11 +14,18 @@ DEPRECATED_SETTINGS: dict[str, str] = {
 }
 
 
+class CustomSetDefinition(TypedDict, total=False):
+    data: Required[str | Path]  # Iconify JSON, resolved as SEMANTIC_ICONS_SVG paths are
+    mapping: Required[dict[str, str]]  # {name: glyph}
+    variants: dict[str, str | None]  # default {"outline": None}
+
+
 class IconsConfig(AppSettings):
     SEMANTIC_ICONS_SET: str
     SEMANTIC_ICONS_OVERRIDES: dict[str, str]
     SEMANTIC_ICONS_NAMES: dict[str, dict[str, str]]
     SEMANTIC_ICONS_SVG: dict[str, str | Path]
+    SEMANTIC_ICONS_SETS: dict[str, CustomSetDefinition]
     SEMANTIC_ICONS_BACKEND: str | None
     SEMANTIC_ICONS_ICONIFY_DIR: str | Path | None
 
@@ -26,6 +34,7 @@ class IconsConfig(AppSettings):
         "SEMANTIC_ICONS_OVERRIDES": Setting(default={}),
         "SEMANTIC_ICONS_NAMES": Setting(default={}),
         "SEMANTIC_ICONS_SVG": Setting(default={}),
+        "SEMANTIC_ICONS_SETS": Setting(default={}),
         "SEMANTIC_ICONS_BACKEND": Setting(default=None),
         "SEMANTIC_ICONS_ICONIFY_DIR": Setting(default=None),
     }
