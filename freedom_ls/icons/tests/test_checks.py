@@ -25,7 +25,7 @@ from freedom_ls.icons.checks import (
 )
 from freedom_ls.icons.config import DEPRECATED_SETTINGS
 
-from .helpers import write_icon_set
+from .helpers import write_icon_set, write_svg
 
 
 def _ids(messages: list[CheckMessage]) -> list[str | None]:
@@ -451,6 +451,29 @@ class TestCheckOwnSvgs:
 
         assert _ids(errors) == ["icons.E017"]
         assert "SEMANTIC_ICONS_SVG" in errors[0].msg
+
+    def test_an_unsafe_file_produces_e012_with_the_first_reason(
+        self, settings: SettingsWrapper, tmp_path: Path
+    ) -> None:
+        path = write_svg(
+            tmp_path / "bad.svg",
+            '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 8 8">'
+            "<script>x</script></svg>",
+        )
+        settings.SEMANTIC_ICONS_SVG = {"home": path}
+
+        errors = check_own_svgs()
+
+        assert _ids(errors) == ["icons.E012"]
+        assert "'home'" in errors[0].msg
+        assert "script" in errors[0].msg
+
+    def test_an_unparseable_file_produces_e012(
+        self, settings: SettingsWrapper, tmp_path: Path
+    ) -> None:
+        settings.SEMANTIC_ICONS_SVG = {"home": write_svg(tmp_path / "a.svg", "<svg")}
+
+        assert _ids(check_own_svgs()) == ["icons.E012"]
 
     def test_a_valid_entry_produces_nothing(
         self, settings: SettingsWrapper, fixture_static: Path

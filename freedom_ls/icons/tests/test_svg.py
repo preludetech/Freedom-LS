@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import os
+import re
 from pathlib import Path
 
 import pytest
@@ -178,3 +179,159 @@ def test_a_changed_file_is_not_read_again_when_debug_is_off(
     write_svg(path, f'{SVG_OPEN} viewBox="0 0 8 8"><circle r="1"/></svg>')
 
     assert svg.load_own_svg(path)["body"] == "<g />"
+
+
+def _load(tmp_path: Path, inner: str, open_tag: str | None = None) -> str:
+    opening = open_tag or f'{SVG_OPEN} viewBox="0 0 8 8"'
+    path = write_svg(tmp_path / "a.svg", f"{opening}>{inner}</svg>")
+    return svg.load_own_svg(path)["body"]
+
+
+def _assert_rejected(tmp_path: Path, inner: str, open_tag: str | None = None) -> None:
+    with pytest.raises(svg.OwnSvgError):
+        _load(tmp_path, inner, open_tag)
+
+
+def test_title_desc_and_metadata_are_dropped(tmp_path: Path) -> None:
+    body = _load(
+        tmp_path,
+        "<title>Home</title><desc>d</desc><metadata/><path d='M0 0'/><!-- c -->",
+    )
+
+    assert "Home" not in body
+    assert "<desc" not in body
+    assert "<metadata" not in body
+    assert "c -->" not in body
+    assert "<path" in body
+
+
+def test_root_presentation_attributes_move_to_a_wrapping_group(
+    tmp_path: Path,
+) -> None:
+    body = _load(
+        tmp_path,
+        "<path d='M0 0'/>",
+        f'{SVG_OPEN} viewBox="0 0 8 8" fill="none" stroke="currentColor"'
+        ' stroke-width="2" class="big" id="x" style="color:red" role="img"'
+        ' aria-label="x" version="1.1" x="0" y="0"',
+    )
+
+    assert body.startswith("<g")
+    assert 'fill="none"' in body
+    assert 'stroke="currentColor"' in body
+    assert 'stroke-width="2"' in body
+    for stripped in ("class", "style", "role", "aria-label", "version", 'id="x"'):
+        assert stripped not in body
+
+
+def test_ids_and_their_references_are_rewritten_consistently(
+    tmp_path: Path,
+) -> None:
+    inner = (
+        '<defs><linearGradient id="g"><stop offset="0"/></linearGradient>'
+        '<clipPath id="c"><rect width="1" height="1"/></clipPath></defs>'
+        '<path d="M0 0" fill="url(#g)" clip-path="url(#c)"/>'
+        '<use href="#c"/><use xlink:href="#g"/>'
+    )
+    opening = f'{SVG_OPEN} xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 8 8"'
+
+    body = _load(tmp_path, inner, opening)
+
+    match = re.search(r'id="(si-[0-9a-f]{8}-)g"', body)
+    assert match is not None
+    prefix = match.group(1)
+    assert f'id="{prefix}c"' in body
+    assert f'fill="url(#{prefix}g)"' in body
+    assert f'clip-path="url(#{prefix}c)"' in body
+    assert f'href="#{prefix}c"' in body
+    assert f'xlink:href="#{prefix}g"' in body
+    assert "ns0:" not in body
+    assert "xmlns" not in body
+
+
+def test_the_same_file_gives_the_same_ids_twice(tmp_path: Path) -> None:
+    text = f'{SVG_OPEN} viewBox="0 0 8 8"><g id="a"/></svg>'
+    first = write_svg(tmp_path / "a.svg", text)
+    second = write_svg(tmp_path / "b.svg", text)
+
+    assert svg.load_own_svg(first)["body"] == svg.load_own_svg(second)["body"]
+
+
+def test_different_files_give_different_ids(tmp_path: Path) -> None:
+    first = write_svg(
+        tmp_path / "a.svg", f'{SVG_OPEN} viewBox="0 0 8 8"><g id="a"/></svg>'
+    )
+    second = write_svg(
+        tmp_path / "b.svg", f'{SVG_OPEN} viewBox="0 0 8 9"><g id="a"/></svg>'
+    )
+
+    assert svg.load_own_svg(first)["body"] != svg.load_own_svg(second)["body"]
+
+
+def test_mask_content_units_passes(tmp_path: Path) -> None:
+    body = _load(tmp_path, '<mask id="m" maskContentUnits="userSpaceOnUse"/>')
+
+    assert "maskContentUnits" in body
+
+
+def test_a_foreign_namespace_attribute_is_dropped(tmp_path: Path) -> None:
+    body = _load(
+        tmp_path,
+        '<path d="M0 0" inkscape:label="x"/>',
+        f'{SVG_OPEN} xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape"'
+        ' viewBox="0 0 8 8"',
+    )
+
+    assert "inkscape" not in body
+    assert "label" not in body
+
+
+@pytest.mark.parametrize(
+    "inner",
+    [
+        "<script>alert(1)</script>",
+        '<path d="M0 0" onclick="x()"/>',
+        '<path d="M0 0" ONLOAD="x()"/>',
+        '<use href="https://example.com/a.svg#x"/>',
+        '<use xlink:href="http://example.com/a.svg#x"/>',
+        '<use href="a.svg#x"/>',
+        '<path d="M0 0" fill="javascript:alert(1)"/>',
+        '<path d="M0 0" data-x="data:text/html,x"/>',
+        '<path d="M0 0" fill="url(https://example.com/x)"/>',
+        '<path d="M0 0" fill="url(x.svg#a)"/>',
+        "<foreignObject/>",
+        "<text>hi</text>",
+        "<style>path{}</style>",
+        "<image href='#a'/>",
+        '<p xmlns="http://www.w3.org/1999/xhtml">x</p>',
+        '<path xmlns="http://example.com/other" d="M0 0"/>',
+        '<g><g><path d="M0 0" onmouseover="x()"/></g></g>',
+    ],
+)
+def test_unsafe_content_fails(tmp_path: Path, inner: str) -> None:
+    opening = f'{SVG_OPEN} xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 8 8"'
+
+    _assert_rejected(tmp_path, inner, opening)
+
+
+@pytest.mark.parametrize(
+    "prolog",
+    [
+        '<!DOCTYPE svg [<!ENTITY a "b">]>',
+        "<!DOCTYPE svg>",
+        '<!ENTITY a "b">',
+    ],
+)
+def test_doctype_and_entity_declarations_fail_before_parsing(
+    tmp_path: Path, prolog: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def refuse(*args: object, **kwargs: object) -> None:
+        raise AssertionError("the text was parsed")
+
+    monkeypatch.setattr(svg.ET, "fromstring", refuse)
+    path = write_svg(
+        tmp_path / "a.svg", f'{prolog}{SVG_OPEN} viewBox="0 0 8 8"><g/></svg>'
+    )
+
+    with pytest.raises(svg.OwnSvgError, match="DOCTYPE"):
+        svg.load_own_svg(path)

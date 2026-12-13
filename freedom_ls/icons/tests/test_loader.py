@@ -237,9 +237,9 @@ def test_clear_cache_drops_the_loaded_own_svgs(tmp_path: Path) -> None:
     )
     svg.load_own_svg(path)
     path.write_text(
-        '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 8 8"><i/></svg>'
+        '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 8 8"><path d="M0 0"/></svg>'
     )
 
     clear_cache()
 
-    assert svg.load_own_svg(path)["body"] == "<i />"
+    assert svg.load_own_svg(path)["body"] == '<path d="M0 0" />'

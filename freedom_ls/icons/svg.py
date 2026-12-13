@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import re
 import xml.etree.ElementTree as ET  # nosec B405  # the files are the host's own
 from dataclasses import dataclass
@@ -12,10 +13,46 @@ from django.conf import settings
 from freedom_ls.icons.loader import IconEntry, find_host_file
 
 SVG_NS = "http://www.w3.org/2000/svg"
+XLINK_NS = "http://www.w3.org/1999/xlink"
 
-_DANGEROUS_SVG_PATTERN = re.compile(r"<script|<foreignObject|on\w+\s*=", re.IGNORECASE)
+_DANGEROUS_SVG_PATTERN = re.compile(
+    r"<script|<foreignObject|\bon[a-z]+\s*=", re.IGNORECASE
+)
 _NUMBER = r"-?\d+(?:\.\d+)?"
 _SIZE_PATTERN = re.compile(rf"^\s*({_NUMBER})(?:px)?\s*$")
+
+# Serialises the xlink namespace as `xlink:` so `xlink:href` survives in inline markup.
+ET.register_namespace("xlink", XLINK_NS)
+
+_ALLOWED_ELEMENTS = frozenset(
+    {
+        "g",
+        "path",
+        "circle",
+        "ellipse",
+        "line",
+        "polyline",
+        "polygon",
+        "rect",
+        "defs",
+        "linearGradient",
+        "radialGradient",
+        "stop",
+        "clipPath",
+        "mask",
+        "use",
+    }
+)
+_DROPPED_ELEMENTS = frozenset({"title", "desc", "metadata"})
+_CARRIED_ROOT_ATTRIBUTES = frozenset(
+    {"fill", "stroke", "fill-rule", "clip-rule", "opacity"}
+)
+_EVENT_HANDLER_PATTERN = re.compile(r"^on[a-z]+$", re.IGNORECASE)
+_URL_PATTERN = re.compile(r"""url\(\s*(['"]?)\s*([^)'"]*?)\s*\1\s*\)""", re.IGNORECASE)
+_ID_REFERENCE_PATTERN = re.compile(
+    r"""url\(\s*(['"]?)#([^)'"\s]*)\1\s*\)""", re.IGNORECASE
+)
+_XLINK_DECLARATION_PATTERN = re.compile(r' xmlns:xlink="[^"]*"')
 
 
 class OwnSvgError(ValueError):
@@ -44,15 +81,22 @@ def _validate_svg_body(body: str) -> str:
     return body
 
 
-def _parse(path: Path) -> ET.Element:
+def _parse(path: Path) -> tuple[str, ET.Element]:
+    try:
+        text = path.read_text()
+    except UnicodeDecodeError as error:
+        raise OwnSvgError(f"the file is not valid text: {error}") from error
+    # Declarations are refused before parsing so that no entity is ever expanded.
+    if "<!DOCTYPE" in text or "<!ENTITY" in text:
+        raise OwnSvgError("DOCTYPE and ENTITY declarations are not allowed")
     try:
         # Comments and processing instructions are dropped by the parser.
-        root = ET.fromstring(path.read_text())  # noqa: S314  # nosec B314  # the file is the host's own
+        root = ET.fromstring(text)  # noqa: S314  # nosec B314  # declarations were refused above
     except ET.ParseError as error:
         raise OwnSvgError(str(error)) from error
     if root.tag != f"{{{SVG_NS}}}svg":
         raise OwnSvgError(f"the root element is {root.tag!r}, not an svg element")
-    return root
+    return text, root
 
 
 def _number(text: str) -> float | None:
@@ -81,26 +125,117 @@ def _view_box(root: ET.Element) -> tuple[float, float, float, float]:
     return 0.0, 0.0, own_width, own_height
 
 
+def _local_name(name: str) -> str:
+    return name.rpartition("}")[2]
+
+
+def _drop_unwanted(root: ET.Element) -> None:
+    """Remove title, desc and metadata elements and attributes in other namespaces."""
+    for parent in list(root.iter()):
+        for child in list(parent):
+            if child.tag in {f"{{{SVG_NS}}}{name}" for name in _DROPPED_ELEMENTS}:
+                parent.remove(child)
+    for element in root.iter():
+        for key in list(element.attrib):
+            if key.startswith("{") and key != f"{{{XLINK_NS}}}href":
+                del element.attrib[key]
+
+
+def _check_value(owner: str, key: str, value: str) -> None:
+    lowered = value.lower()
+    if "javascript:" in lowered or "data:" in lowered:
+        raise OwnSvgError(f"the {key} attribute of {owner} holds a script or data URL")
+    for match in _URL_PATTERN.finditer(value):
+        if not match.group(2).startswith("#"):
+            raise OwnSvgError(
+                f"the {key} attribute of {owner} refers outside the file: {value!r}"
+            )
+
+
+def _check_attributes(element: ET.Element, owner: str) -> None:
+    for key, value in element.attrib.items():
+        local = _local_name(key)
+        if _EVENT_HANDLER_PATTERN.match(local):
+            raise OwnSvgError(f"the event handler {local!r} on {owner} is not allowed")
+        if local == "href" and not value.startswith("#"):
+            raise OwnSvgError(f"the href {value!r} on {owner} is not a #fragment")
+        _check_value(owner, local, value)
+
+
+def _check_tree(root: ET.Element) -> None:
+    """Fail on any element outside the allow-list and any unsafe attribute."""
+    for element in root.iter():
+        if element is root:
+            continue
+        tag = element.tag
+        if not (
+            isinstance(tag, str)
+            and tag.startswith(f"{{{SVG_NS}}}")
+            and _local_name(tag) in _ALLOWED_ELEMENTS
+        ):
+            raise OwnSvgError(f"the element {_local_name(str(tag))!r} is not allowed")
+        _check_attributes(element, f"<{_local_name(tag)}>")
+
+
+def _wrap_children(root: ET.Element) -> ET.Element | None:
+    """A group holding the root's children and its presentation attributes, if it has any."""
+    carried = {
+        key: value
+        for key, value in root.attrib.items()
+        if key in _CARRIED_ROOT_ATTRIBUTES or key.startswith("stroke-")
+    }
+    if not carried:
+        return None
+    group = ET.Element(f"{{{SVG_NS}}}g", carried)
+    group.extend(list(root))
+    _check_attributes(group, "the svg element")
+    return group
+
+
+def _prefix_references(value: str, prefix: str) -> str:
+    return _ID_REFERENCE_PATTERN.sub(
+        lambda match: f"url(#{prefix}{match.group(2)})", value
+    )
+
+
+def _rewrite_ids(container: ET.Element, prefix: str) -> None:
+    """Prefix every id and each reference to one, so inlined icons never share an id."""
+    for element in container.iter():
+        for key, value in list(element.attrib.items()):
+            if key == "id":
+                element.set(key, f"{prefix}{value}")
+            elif _local_name(key) == "href" and value.startswith("#"):
+                element.set(key, f"#{prefix}{value[1:]}")
+            else:
+                element.set(key, _prefix_references(value, prefix))
+
+
 def _serialise(child: ET.Element) -> str:
-    """The element as markup with svg elements unprefixed and no xmlns declaration."""
+    """The element as markup with svg elements unprefixed and no namespace declarations."""
     prefix = f"{{{SVG_NS}}}"
     for element in child.iter():
         if isinstance(element.tag, str) and element.tag.startswith(prefix):
             element.tag = element.tag[len(prefix) :]
-    return ET.tostring(child, encoding="unicode")
+    markup = ET.tostring(child, encoding="unicode")
+    return _XLINK_DECLARATION_PATTERN.sub("", markup)
 
 
 def _read(path: Path) -> IconEntry:
-    root = _parse(path)
+    text, root = _parse(path)
     left, top, width, height = _view_box(root)
-    body = "".join(_serialise(child) for child in root)
-    return {
-        "body": _validate_svg_body(body),
-        "left": left,
-        "top": top,
-        "width": width,
-        "height": height,
-    }
+    _drop_unwanted(root)
+    _check_tree(root)
+    group = _wrap_children(root)
+    container = group if group is not None else root
+    digest = hashlib.sha256(text.encode()).hexdigest()[:8]
+    _rewrite_ids(container, f"si-{digest}-")
+    children = [group] if group is not None else list(root)
+    body = "".join(_serialise(child) for child in children)
+    try:
+        body = _validate_svg_body(body)
+    except ValueError as error:
+        raise OwnSvgError(str(error)) from error
+    return {"body": body, "left": left, "top": top, "width": width, "height": height}
 
 
 def _is_stale(loaded: _Loaded) -> bool:

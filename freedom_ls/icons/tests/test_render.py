@@ -343,7 +343,8 @@ class TestOwnSvg:
             '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" '
             'width="16" height="16" class="inline size-6" role="img" '
             'aria-label="home" data-icon="home">'
-            '<path d="M2 8h12" /><circle cx="8" cy="8" r="3" /></svg>'
+            '<g fill="none" stroke="currentColor"><path d="M2 8h12" />'
+            '<circle cx="8" cy="8" r="3" /></g></svg>'
         )
 
     def test_an_own_svg_for_a_host_added_name_renders(

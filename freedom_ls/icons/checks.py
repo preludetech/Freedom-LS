@@ -16,6 +16,8 @@ E008 — SEMANTIC_ICONS_ICONIFY_DIR is not an absolute path to an existing direc
 E009 — A host or app name entry names an icon set that does not exist.
 E010 — A registered name has no glyph in the active set and no override.
 E011 — A SEMANTIC_ICONS_SVG value is empty or names a file that cannot be found.
+E012 — A SEMANTIC_ICONS_SVG file cannot be parsed or fails sanitising; the message gives
+       the first reason.
 E013 — A SEMANTIC_ICONS_SVG key is not a registered icon name.
 E014 — A SEMANTIC_ICONS_NAMES key is already a built-in or app-registered name.
 E017 — SEMANTIC_ICONS_NAMES is not a dict of name -> {set: glyph}, or
@@ -43,6 +45,7 @@ from freedom_ls.icons.loader import (
 )
 from freedom_ls.icons.mappings import ICON_SETS
 from freedom_ls.icons.semantic_names import SEMANTIC_ICON_NAMES
+from freedom_ls.icons.svg import OwnSvgError, load_own_svg
 
 
 def _name_hint(name: str) -> str:
@@ -317,7 +320,7 @@ def check_names_shape(**kwargs: object) -> list[CheckMessage]:
 
 @register()
 def check_own_svgs(**kwargs: object) -> list[CheckMessage]:
-    """E011/E013/E017: every SEMANTIC_ICONS_SVG entry names a registered icon and a file."""
+    """E011/E012/E013/E017: every SEMANTIC_ICONS_SVG entry names a registered icon and a safe file."""
     found: list[CheckMessage] = []
     for message in registry.svg_shape_errors():
         found.append(
@@ -351,6 +354,20 @@ def check_own_svgs(**kwargs: object) -> list[CheckMessage]:
                         "staticfiles finders can find, such as 'acme/icons/home.svg'."
                     ),
                     id="icons.E011",
+                )
+            )
+            continue
+        try:
+            load_own_svg(value)
+        except OwnSvgError as error:
+            found.append(
+                Error(
+                    f"SEMANTIC_ICONS_SVG[{name!r}]: {error}.",
+                    hint=(
+                        "Use a plain SVG drawing: paths and basic shapes, with no "
+                        "scripts, event handlers or references outside the file."
+                    ),
+                    id="icons.E012",
                 )
             )
     return found
