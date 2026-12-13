@@ -10,6 +10,7 @@ import time_machine
 from django.db import connection
 from django.test.utils import CaptureQueriesContext
 
+from freedom_ls.base.webhook_event_types import WEBHOOK_EVENT_TYPE_SAMPLES
 from freedom_ls.comms.models import Notification
 from freedom_ls.content_engine.factories import CourseFactory, TopicFactory
 from freedom_ls.content_engine.models import ContentCollectionItem, Course, Topic
@@ -18,6 +19,7 @@ from freedom_ls.deadlines.factories import DeadlineReminderFactory
 from freedom_ls.deadlines.models import DeadlineReminder, DeadlineReminderKind
 from freedom_ls.deadlines.reminders import reminder_for, unmet_deadlines
 from freedom_ls.deadlines.tasks import _remind_record, remind_deadlines
+from freedom_ls.deadlines.tests.helpers import webhook_events
 from freedom_ls.learner_progress.factories import (
     CourseProgressFactory,
     TopicProgressFactory,
@@ -227,8 +229,13 @@ class TestRemindDeadlinesMissed:
                 django_capture_on_commit_callbacks(execute=True),
             ):
                 remind_deadlines.call(records[0].site_id, ids)
+            # Dispatching a webhook event reads its endpoints once per event, which is
+            # the webhook app's own cost and grows with the events fired.
             return sum(
-                1 for query in queries if query["sql"].lstrip().startswith("SELECT")
+                1
+                for query in queries
+                if query["sql"].lstrip().startswith("SELECT")
+                and "webhooks_" not in query["sql"]
             )
 
         # The first run fills the content type and policy caches, which are not per record.
@@ -295,3 +302,70 @@ class TestRemindDeadlinesSurvivesFailures:
             sentry.capture_exception.call_count,
             list(Notification._base_manager.values_list("user_id", flat=True)),
         ) == (1, [healthy.learner.user_id])
+
+
+@pytest.mark.django_db
+class TestRemindDeadlinesFiresMissedWebhook:
+    def test_each_missed_item_fires_an_event_with_the_samples_keys(
+        self, mock_site_context, django_capture_on_commit_callbacks
+    ):
+        record, _ = _record_with_passed_deadlines(count=3)
+
+        _run(record, django_capture_on_commit_callbacks)
+
+        payloads = [
+            event.payload
+            for event in webhook_events().filter(event_type="deadline.missed")
+        ]
+        assert [set(payload) for payload in payloads] == [
+            set(WEBHOOK_EVENT_TYPE_SAMPLES["deadline.missed"])
+        ] * 3
+
+    def test_an_item_event_names_the_item_and_its_due_instant(
+        self, mock_site_context, django_capture_on_commit_callbacks
+    ):
+        record, [item] = _record_with_passed_deadlines()
+
+        _run(record, django_capture_on_commit_callbacks)
+
+        payload = webhook_events().get(event_type="deadline.missed").payload
+        assert (
+            payload["target_kind"],
+            payload["collection_item_id"],
+            payload["course_progress_id"],
+        ) == ("collection_item", str(item.pk), str(record.pk))
+
+    def test_a_time_limit_event_has_no_collection_item(
+        self, mock_site_context, django_capture_on_commit_callbacks
+    ):
+        course = CourseFactory(time_limit_days=7)
+        with time_machine.travel(datetime(2026, 10, 20, tzinfo=UTC), tick=False):
+            record = CourseProgressFactory(course=course)
+
+        _run(record, django_capture_on_commit_callbacks)
+
+        payload = webhook_events().get(event_type="deadline.missed").payload
+        assert (payload["target_kind"], payload["collection_item_id"]) == (
+            "time_limit",
+            None,
+        )
+
+    def test_a_second_run_fires_nothing_more(
+        self, mock_site_context, django_capture_on_commit_callbacks
+    ):
+        record, _ = _record_with_passed_deadlines(count=2)
+        _run(record, django_capture_on_commit_callbacks)
+
+        _run(record, django_capture_on_commit_callbacks)
+
+        assert webhook_events().count() == 2
+
+    def test_the_event_takes_the_records_site_without_a_request(
+        self, mock_site_context, django_capture_on_commit_callbacks
+    ):
+        record, _ = _record_with_passed_deadlines()
+        drop_ambient_request()
+
+        _run(record, django_capture_on_commit_callbacks)
+
+        assert webhook_events().get().site_id == record.site_id

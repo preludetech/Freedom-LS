@@ -4,7 +4,7 @@ from datetime import UTC, date, datetime, timedelta
 from uuid import uuid4
 from zoneinfo import ZoneInfo
 
-from freedom_ls.deadlines.models import DeadlineReminderKind
+from freedom_ls.deadlines.models import DeadlineReminderKind, ExtensionTarget
 from freedom_ls.deadlines.reminders import (
     ReminderClaim,
     UnmetDeadline,
@@ -109,3 +109,15 @@ class TestLearnerSummaryMissed:
         )
 
         assert summary == "Your time to finish Python ended on 3 Nov 2026."
+
+
+class TestReminderClaimTargetKind:
+    def test_a_claim_on_an_item_targets_the_collection_item(self):
+        claim = ReminderClaim(uuid4(), DeadlineReminderKind.MISSED, 0, PASSED)
+
+        assert claim.target_kind == ExtensionTarget.COLLECTION_ITEM
+
+    def test_a_claim_on_the_time_limit_targets_the_time_limit(self):
+        claim = ReminderClaim(None, DeadlineReminderKind.MISSED, 0, PASSED)
+
+        assert claim.target_kind == ExtensionTarget.TIME_LIMIT

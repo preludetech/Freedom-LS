@@ -12,7 +12,9 @@ from django.db import DatabaseError
 from freedom_ls.comms.models import Notification
 from freedom_ls.content_engine.factories import CourseFactory, TopicFactory
 from freedom_ls.deadlines import sweeps
+from freedom_ls.deadlines.models import DeadlineReminder
 from freedom_ls.deadlines.sweeps import DeadlineReminderSweep, send_deadline_reminders
+from freedom_ls.deadlines.tests.helpers import webhook_events
 from freedom_ls.learner_progress.factories import CourseProgressFactory
 from freedom_ls.learner_progress.models import CourseProgress
 from freedom_ls.tests.factories import SiteFactory
@@ -129,3 +131,29 @@ class TestSendDeadlineRemindersAcrossRecordsAndSites:
             (first_record.learner.user_id, first_record.site_id),
             (second_record.learner.user_id, second_record.site_id),
         }
+
+
+@pytest.mark.django_db
+class TestSweepRaisesOncePerMissedDeadline:
+    def test_a_second_sweep_adds_no_notification_event_or_reminder(
+        self, mock_site_context, django_capture_on_commit_callbacks
+    ):
+        _record_with_passed_deadline()
+        with time_machine.travel(NOW, tick=False):
+            with django_capture_on_commit_callbacks(execute=True):
+                send_deadline_reminders()
+            after_first = (
+                Notification._base_manager.count(),
+                webhook_events().count(),
+                DeadlineReminder._base_manager.count(),
+            )
+
+            with django_capture_on_commit_callbacks(execute=True):
+                send_deadline_reminders()
+
+        assert after_first == (1, 1, 1)
+        assert (
+            Notification._base_manager.count(),
+            webhook_events().count(),
+            DeadlineReminder._base_manager.count(),
+        ) == after_first

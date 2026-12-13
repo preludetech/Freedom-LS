@@ -1,9 +1,12 @@
-"""Course files written into a test directory, for tests that load content."""
+"""Course files written into a test directory, and the webhook events a run recorded."""
 
 from __future__ import annotations
 
 import uuid
 from pathlib import Path
+
+from django.apps import apps
+from django.db.models import QuerySet
 
 COURSE_UUID = "70000000-0000-0000-0000-000000000001"
 
@@ -44,3 +47,11 @@ def write_topic(part_dir: Path, name: str) -> Path:
         f"---\ncontent_type: TOPIC\ntitle: {name}\nuuid: {_uuid_for(name)}\n---\n\nBody.\n"
     )
     return topic_file
+
+
+def webhook_events() -> QuerySet:
+    """Every recorded webhook event. Resolved by name because deadlines does not depend
+    on the webhooks app at runtime, only on the event it fires."""
+    model = apps.get_model("freedom_ls_webhooks", "WebhookEvent")
+    events: QuerySet = model._base_manager.all()
+    return events

@@ -102,7 +102,7 @@ def _notify(
     )
 
 
-def _course_payload(record: CourseProgress) -> dict[str, object]:
+def course_webhook_payload(record: CourseProgress) -> dict[str, object]:
     return {
         **learner_webhook_payload(record.learner),
         "course_id": str(record.course_id),
@@ -162,7 +162,7 @@ def pause_course(
         fire_webhook_event_on_commit(
             "course.paused",
             {
-                **_course_payload(locked),
+                **course_webhook_payload(locked),
                 "pause_id": str(pause.pk),
                 "paused_at": now.isoformat(),
                 "planned_resume_at": planned_at.isoformat() if planned_at else None,
@@ -283,7 +283,7 @@ def _record_resumed(
     fire_webhook_event_on_commit(
         "course.resumed",
         {
-            **_course_payload(locked),
+            **course_webhook_payload(locked),
             "pause_id": str(pause.pk),
             "paused_at": pause.started_at.isoformat(),
             "planned_resume_at": planned_at.isoformat() if planned_at else None,
@@ -390,7 +390,7 @@ def extend_deadline(
         fire_webhook_event_on_commit(
             "deadline.extended",
             {
-                **_course_payload(locked),
+                **course_webhook_payload(locked),
                 "extension_id": str(extension.pk),
                 "target_kind": target_kind,
                 "collection_item_id": (

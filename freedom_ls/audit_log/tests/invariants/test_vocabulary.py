@@ -63,6 +63,7 @@ VERBS = frozenset(
         "moderated",
         "given",
         "changed",
+        "missed",
     }
 )
 
@@ -70,7 +71,7 @@ VERBS = frozenset(
 QUALIFIED_VERBS = frozenset({"setup_email_resent"})
 
 #: Events integrators hear about that no audit entry records.
-WEBHOOK_ONLY = frozenset({"user.signed_up", "course.completed"})
+WEBHOOK_ONLY = frozenset({"user.signed_up", "course.completed", "deadline.missed"})
 
 
 #: The "What" filter's heading for each noun, so a new action lands with its kind.

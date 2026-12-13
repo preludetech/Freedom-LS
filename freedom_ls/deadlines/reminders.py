@@ -13,7 +13,7 @@ from django.utils.translation import gettext as _
 from django.utils.translation import ngettext
 
 from freedom_ls.base.date_display import display_date
-from freedom_ls.deadlines.models import DeadlineReminderKind
+from freedom_ls.deadlines.models import DeadlineReminderKind, ExtensionTarget
 from freedom_ls.deadlines.resolver import CourseDeadlines
 
 
@@ -27,6 +27,13 @@ class ReminderClaim(NamedTuple):
     kind: DeadlineReminderKind
     days_before: int
     due_at: datetime
+
+    @property
+    def target_kind(self) -> ExtensionTarget:
+        """The payload's name for what the deadline is on: an item, or the time limit."""
+        if self.collection_item_id is not None:
+            return ExtensionTarget.COLLECTION_ITEM
+        return ExtensionTarget.TIME_LIMIT
 
 
 def unmet_deadlines(

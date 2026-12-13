@@ -19,6 +19,7 @@ from django.utils import timezone
 
 from freedom_ls.comms.notify import raise_notification
 from freedom_ls.content_engine.models import ContentCollectionItem
+from freedom_ls.deadlines.actions import course_webhook_payload
 from freedom_ls.deadlines.loader import get_deadline_policy
 from freedom_ls.deadlines.models import DeadlineReminder, DeadlineReminderKind
 from freedom_ls.deadlines.policy import ResolvedDeadlinePolicy
@@ -30,6 +31,7 @@ from freedom_ls.deadlines.reminders import (
     unmet_deadlines,
 )
 from freedom_ls.deadlines.resolver import CourseDeadlines, course_deadlines_for
+from freedom_ls.learner_management.utils import fire_webhook_event_on_commit
 from freedom_ls.learner_progress.models import CourseProgress
 from freedom_ls.learner_progress.queries import (
     completed_collection_item_ids_by_course_progress,
@@ -130,6 +132,21 @@ def _remind_record(record: CourseProgress, state: _BatchState, now: datetime) ->
     with transaction.atomic():
         inserted = [claim for claim in claims if _claim(record, claim)]
         _raise_learner_notifications(record, inserted, state)
+        for claim in inserted:
+            fire_webhook_event_on_commit(
+                "deadline.missed", _missed_payload(record, claim), record.site
+            )
+
+
+def _missed_payload(record: CourseProgress, claim: ReminderClaim) -> dict[str, object]:
+    return {
+        **course_webhook_payload(record),
+        "target_kind": claim.target_kind,
+        "collection_item_id": (
+            str(claim.collection_item_id) if claim.collection_item_id else None
+        ),
+        "due_at": claim.due_at.isoformat(),
+    }
 
 
 def _claim(record: CourseProgress, claim: ReminderClaim) -> bool:
