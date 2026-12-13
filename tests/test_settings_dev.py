@@ -142,3 +142,14 @@ def test_build_test_db_name_leaves_an_overlong_name_for_django_to_reject() -> No
     name = build_test_db_name(db_name=db_name, under_mutmut=False)
 
     assert name == f"test_{db_name}"
+
+
+def test_build_test_db_name_under_mutmut_keeps_two_cut_names_apart() -> None:
+    first = branch_to_db_name("fls_" + "a" * 44 + "a1")
+    second = branch_to_db_name("fls_" + "a" * 44 + "a2")
+
+    first_name = build_test_db_name(db_name=first, under_mutmut=True)
+    second_name = build_test_db_name(db_name=second, under_mutmut=True)
+
+    assert first_name != second_name
+    assert len(first_name) <= 63

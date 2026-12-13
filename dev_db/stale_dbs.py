@@ -18,7 +18,7 @@ import subprocess
 import sys
 from dataclasses import dataclass
 
-from config.settings_dev import DB_PREFIX
+from config.settings_dev import DB_PREFIX, build_test_db_name
 from dev_db import server
 from freedom_ls.base.git_utils import branch_to_db_name
 
@@ -83,8 +83,14 @@ def parse_worktree_list(porcelain: str) -> list[Worktree]:
     return worktrees
 
 
-def _test_db_parent(name: str) -> str | None:
-    """Return the `db_<name>` a `test_db_<name>` / `test_db_<name>_gwN` follows."""
+def _test_db_parent(name: str, mutmut_parents: dict[str, str]) -> str | None:
+    """Return the `db_<name>` a `test_db_<name>` / `test_db_<name>_gwN` follows.
+
+    A mutmut test database's name can end in a hash in place of part of its parent's
+    name, so it is looked up in `mutmut_parents`, built forward from every parent.
+    """
+    if name in mutmut_parents:
+        return mutmut_parents[name]
     if not name.startswith("test_"):
         return None
     candidate = _GW_SUFFIX.sub("", name.removeprefix("test_"))
@@ -129,9 +135,13 @@ def classify(
         elif stamp.repo == repo and _is_stale(stamp, name, worktrees_by_path, prefix):
             stale_parents.add(name)
 
+    mutmut_parents = {
+        build_test_db_name(db_name=parent, under_mutmut=True): parent
+        for parent in stamps
+    }
     stale = sorted(stale_parents)
     for name in comments:
-        parent = _test_db_parent(name)
+        parent = _test_db_parent(name, mutmut_parents)
         if parent is None:
             continue
         if parent in stale_parents:

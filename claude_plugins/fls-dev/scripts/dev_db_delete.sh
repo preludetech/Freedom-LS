@@ -28,15 +28,18 @@ drop_db() {
 # A sanitized name over 50 characters becomes its first 41 characters, an
 # underscore and 8 hex characters of its SHA-256, so long branches that share a
 # prefix still get distinct databases.
+short_digest() {
+    if command -v sha256sum >/dev/null 2>&1; then
+        printf '%s' "$1" | sha256sum | cut -c1-8
+    else
+        printf '%s' "$1" | shasum -a 256 | cut -c1-8
+    fi
+}
+
 sanitize_db_name() {
     SANITIZED=$(printf '%s' "$1" | tr '[:upper:]' '[:lower:]' | sed 's/[^a-z0-9]/_/g')
     if [ "${#SANITIZED}" -gt 50 ]; then
-        if command -v sha256sum >/dev/null 2>&1; then
-            DIGEST=$(printf '%s' "$SANITIZED" | sha256sum | cut -c1-8)
-        else
-            DIGEST=$(printf '%s' "$SANITIZED" | shasum -a 256 | cut -c1-8)
-        fi
-        SANITIZED="$(printf '%s' "$SANITIZED" | cut -c1-41)_${DIGEST}"
+        SANITIZED="$(printf '%s' "$SANITIZED" | cut -c1-41)_$(short_digest "$SANITIZED")"
     fi
     printf '%s' "$SANITIZED"
 }
@@ -49,9 +52,13 @@ if [ -z "$BRANCH" ]; then
 fi
 DB_NAME="db_$(sanitize_db_name "${DB_PREFIX}_${BRANCH}")"
 TEST_DB_NAME="test_${DB_NAME}"
-# Mirrors build_test_db_name in config/settings_dev.py: cut to 56 characters so the
-# name with its suffix fits PostgreSQL's 63.
-MUTMUT_DB_NAME="$(printf '%s' "$TEST_DB_NAME" | cut -c1-56)_mutmut"
+# Mirrors build_test_db_name in config/settings_dev.py: a name too long for the suffix
+# to fit PostgreSQL's 63 characters is cut to 47 and ends in a hash of the whole name.
+if [ "${#TEST_DB_NAME}" -gt 56 ]; then
+    MUTMUT_DB_NAME="$(printf '%s' "$TEST_DB_NAME" | cut -c1-47)_$(short_digest "$TEST_DB_NAME")_mutmut"
+else
+    MUTMUT_DB_NAME="${TEST_DB_NAME}_mutmut"
+fi
 
 # A plain assignment, so set -e stops the script if the query fails.
 WORKER_DBS=$(psql_cmd -Atc "SELECT datname FROM pg_database WHERE datname LIKE '${TEST_DB_NAME}\_gw%'")

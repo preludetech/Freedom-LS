@@ -102,6 +102,27 @@ def test_test_database_follows_its_stale_parent(name: str) -> None:
 
 
 @pytest.mark.parametrize(
+    ("parent", "mutmut_db"),
+    [
+        ("db_fls_feature_x", "test_db_fls_feature_x_mutmut"),
+        (
+            "db_fls_user_manual_bugs_render_2026_12_09_ma_75aa927b",
+            "test_db_fls_user_manual_bugs_render_2026_12_09__2852f562_mutmut",
+        ),
+    ],
+)
+def test_mutmut_test_database_follows_its_stale_parent(
+    parent: str, mutmut_db: str
+) -> None:
+    comments = {parent: _stamp(), mutmut_db: ""}
+
+    report = classify(comments, worktrees=[], repo=REPO, prefix="fls")
+
+    assert mutmut_db in report.stale
+    assert report.unstamped_count == 0
+
+
+@pytest.mark.parametrize(
     "name", ["db", "test_db", "postgres", "template0", "template1"]
 )
 def test_non_per_branch_database_is_kept(name: str) -> None:

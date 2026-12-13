@@ -258,7 +258,7 @@ def test_init_stamps_the_branch_database_with_its_repo_and_worktree(
         (
             DELETE_SCRIPT,
             "DROP DATABASE IF EXISTS "
-            "test_db_fls_user_manual_bugs_render_2026_12_09_ma_75aa92_mutmut ",
+            "test_db_fls_user_manual_bugs_render_2026_12_09__2852f562_mutmut ",
         ),
     ],
 )

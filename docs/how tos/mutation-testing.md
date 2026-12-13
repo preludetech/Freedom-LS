@@ -95,6 +95,10 @@ because mutmut 3.10 gives no hook to point each child at its own.
   to widely used code, delete `mutants/` and do a full run.
 - **Start cold after a config change.** Old verdicts, timeouts included, are replayed as final.
   After editing `[tool.mutmut]`, run `rm -rf mutants/` first.
+- **Start cold after editing a non-Python file, or deleting or renaming a module.** mutmut never
+  re-copies a file that `mutants/` already holds, except `.py` files. An edited template or YAML
+  file stays at its old version in the copy, and a deleted or renamed module or test file stays
+  in it and is still collected. Run `rm -rf mutants/` first.
 - **Stopping a background run.** A run started in the background ignores Ctrl-C and SIGINT. Stop
   it with `kill <pid>` (SIGTERM).
 - **The mypy exclude must stay.** `mutants/` is excluded from mypy in `pyproject.toml`. Without

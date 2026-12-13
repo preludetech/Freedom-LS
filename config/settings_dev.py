@@ -1,3 +1,4 @@
+import hashlib
 import os
 import sys
 from collections.abc import Mapping
@@ -132,13 +133,14 @@ def build_test_db_name(*, db_name: str, under_mutmut: bool) -> str:
     name = f"test_{db_name}"
     if not under_mutmut:
         return name
-    # The suffix would push a long branch's name past PostgreSQL's 63 characters. A db_name
-    # built from a long branch ends in a hash, and the cut takes at most two of its characters,
-    # so long branches still get distinct databases. A long DEV_DB_NAME has no hash, so two
-    # that share their first 56 characters share this database. dev_db_delete.sh mirrors the
-    # cut.
     suffix = "_mutmut"
-    return name[: 63 - len(suffix)] + suffix
+    if len(name) + len(suffix) <= 63:
+        return f"{name}{suffix}"
+    # The suffix would push the name past PostgreSQL's 63 characters. The cut name ends in a
+    # hash of the whole name, so two names that share a prefix still get distinct databases.
+    # dev_db_delete.sh mirrors this.
+    digest = hashlib.sha256(name.encode()).hexdigest()[:8]
+    return f"{name[: 63 - len(suffix) - 9]}_{digest}{suffix}"
 
 
 def build_application_name(
