@@ -3,6 +3,7 @@ import sys
 from pathlib import Path
 
 from freedom_ls.base.git_utils import branch_to_db_name, get_current_branch
+from freedom_ls.icons.mappings import HEROICONS_MAPPING
 
 from .settings_base import *  # noqa: F403
 
@@ -178,3 +179,17 @@ HEADER_TITLE_STYLE = "font-style: italic;"
 
 OVERRIDE_COURSE_VISIBILITY_TO_VISIBLE = False
 OVERRIDE_COURSE_ACCESS_TO_FREE = False
+
+# Exercises every host route of the icons app on the dev server and in pytest.
+SEMANTIC_ICONS_NAMES = {
+    "dev_demo_badge": {"heroicons": "trophy"},
+    "dev_demo_marker": {"heroicons": "bell"},
+}
+SEMANTIC_ICONS_SVG = {"dev_demo_badge": "icons/dev_demo_badge.svg"}
+SEMANTIC_ICONS_OVERRIDES = {"dev_demo_marker": "bookmark-square"}
+SEMANTIC_ICONS_SETS = {
+    "dev-demo": {
+        "data": "icons/dev_demo_set.json",
+        "mapping": {**HEROICONS_MAPPING, "dev_demo_marker": "bell"},
+    },
+}

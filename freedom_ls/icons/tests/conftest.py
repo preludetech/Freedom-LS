@@ -20,6 +20,7 @@ def _fresh_icon_cache(settings: SettingsWrapper) -> Iterator[None]:
     settings.SEMANTIC_ICONS_NAMES = {}
     settings.SEMANTIC_ICONS_SVG = {}
     settings.SEMANTIC_ICONS_SETS = {}
+    settings.SEMANTIC_ICONS_OVERRIDES = {}
     with isolated_registrations():
         clear_cache()
         yield
