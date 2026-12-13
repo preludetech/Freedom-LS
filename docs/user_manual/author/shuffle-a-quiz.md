@@ -13,7 +13,7 @@ source_files:
   - freedom_ls/form_engine/models.py
   - freedom_ls/form_engine/served_paper.py
   - freedom_ls/content_engine/validate.py
-captured: aee3b4a14
+captured: 56e98e767
 ---
 
 # How to shuffle a quiz
@@ -102,25 +102,25 @@ The quiz page shows the introduction text before the learner starts.
 
 ![Quiz start page with a note that the order changes for every sitting, 9 questions, 3 pages and the Start Form button outlined.](../images/learner-take-a-shuffled-quiz-02.png)
 
-*As Learner: the introduction tells learners the order changes for every sitting.*
+*As Aisha Khan: the introduction tells learners the order changes for every sitting.*
 
 The learner's first page can be any page of the quiz.
 
-![First quiz page, The sky, with question 1 outlined and Blue chosen.](../images/learner-take-a-shuffled-quiz-03.png)
+![First quiz page, Mixed questions, with question 1 outlined and Mars and Venus ticked.](../images/learner-take-a-shuffled-quiz-03.png)
 
-*As Learner: the first page of this attempt is The sky.*
+*As Aisha Khan: the first page of this attempt is Mixed questions.*
 
 Questions in a group come straight after their picture or passage.
 
-![The first page scrolled to the picture's two questions, both answered, with the Next button outlined.](../images/learner-take-a-shuffled-quiz-04.png)
+![The last quiz page, The sky, with its own question answered and the picture following it.](../images/learner-take-a-shuffled-quiz-06.png)
 
-*As Learner: the two questions about the picture come straight after it.*
+*As Aisha Khan: the picture and its two questions stay together at the end of The sky.*
 
 Options are shuffled, but a locked option stays where you wrote it.
 
 ![Second quiz page, The solar system, with a question outlined whose last option is All of the above.](../images/learner-take-a-shuffled-quiz-05.png)
 
-*As Learner: the options are shuffled, but All of the above stays last.*
+*As Aisha Khan: the options are shuffled, but All of the above stays last.*
 
 ## Result
 

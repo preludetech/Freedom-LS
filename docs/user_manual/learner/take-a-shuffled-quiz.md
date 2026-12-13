@@ -26,13 +26,13 @@ source_files:
   - freedom_ls/form_engine/templates/form_engine/question.html
   - freedom_ls/form_engine/served_paper.py
   - freedom_ls/form_engine/models.py
-captured: aee3b4a14
+captured: 56e98e767
 ---
 
 # How to take a shuffled quiz
 
 Take a quiz whose pages, questions and answer options come in an order of their own for each
-attempt.
+attempt. This example signs in as Aisha Khan, taking the Shuffled quiz.
 
 Part 2 of 2. Previous: [How to shuffle a quiz](../author/shuffle-a-quiz.md).
 
@@ -60,44 +60,44 @@ The course author decides whether a quiz shuffles. You take it the same way as a
 
    ![Quiz start page with a note that the order changes for every sitting, 9 questions, 3 pages and the Start Form button outlined.](../images/learner-take-a-shuffled-quiz-02.png)
 
-   *As Learner: the quiz page says how many questions and pages the quiz has.*
+   *As Aisha Khan: the quiz page says how many questions and pages the quiz has.*
 
 3. On the first page, answer each question.
 
-   ![First quiz page, The sky, with question 1 outlined and Blue chosen.](../images/learner-take-a-shuffled-quiz-03.png)
+   ![First quiz page, Mixed questions, with question 1, Which of these are planets?, outlined and Mars and Venus ticked.](../images/learner-take-a-shuffled-quiz-03.png)
 
-   *As Learner: your first page can be any page of the quiz. Here it is The sky.*
+   *As Aisha Khan: her first page can be any page of the quiz. Here it is Mixed questions.*
 
 4. At the bottom of the page, select **Next**.
 
-   ![The first page scrolled to the picture's two questions, both answered, with the Next button outlined.](../images/learner-take-a-shuffled-quiz-04.png)
+   ![The first page with both questions answered and the Next button outlined.](../images/learner-take-a-shuffled-quiz-04.png)
 
-   *As Learner: the counter at the top shows 4 of 9 answered. The two questions about the picture come straight after it.*
+   *As Aisha Khan: the counter at the top shows 2 of 9 answered.*
 
 5. On each page after it, answer the questions, then select **Next**.
 
    ![Second quiz page, The solar system, with a question outlined whose last option is All of the above.](../images/learner-take-a-shuffled-quiz-05.png)
 
-   *As Learner: the options are shuffled, but All of the above stays last.*
+   *As Aisha Khan: the options are shuffled, but All of the above stays last.*
 
 6. On the last page, answer the questions.
 
-   ![Last quiz page, Mixed questions, with the question that allows several answers outlined and Venus and Mars ticked.](../images/learner-take-a-shuffled-quiz-06.png)
+   ![Last quiz page, The sky, with the question What does the Moon orbit? outlined and The Earth chosen. A picture follows.](../images/learner-take-a-shuffled-quiz-06.png)
 
-   *As Learner: this page has a question that allows several answers and a question you answer from a list.*
+   *As Aisha Khan: the picture comes after the page's own questions, and the two questions about it follow straight after.*
 
 7. Select **Next**. In the **Ready to submit?** dialog, check that every question is answered,
    then select **Submit**. To change an answer first, select **Go back and review**.
 
    ![Ready to submit dialog showing 9 answered of 9 total questions, with the Submit button outlined.](../images/learner-take-a-shuffled-quiz-07.png)
 
-   *As Learner: the dialog counts your answered questions before you submit.*
+   *As Aisha Khan: the dialog counts her answered questions before she submits.*
 
 8. On the result page, read your score, then select **Continue** to carry on with the course.
 
-   ![Result page reading Quiz passed! with a score of 100% and 9 of 9 correct, and a Continue button.](../images/learner-take-a-shuffled-quiz-08.png)
+   ![Result page reading Quiz passed!, with the score of 100% and 9 / 9 correct outlined, and a Continue button.](../images/learner-take-a-shuffled-quiz-08.png)
 
-   *As Learner: the result page shows your score and whether you passed.*
+   *As Aisha Khan: the result page shows her score and whether she passed.*
 
 ## Result
 
