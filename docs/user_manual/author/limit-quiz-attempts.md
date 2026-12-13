@@ -20,7 +20,7 @@ source_files:
   - freedom_ls/educator_interface/panels/learner/quiz_attempt.py
   - freedom_ls/educator_interface/templates/educator_interface/partials/attempt_status_lines.html
   - freedom_ls/reports/at_risk.py
-captured: 03ce0df93
+captured: f115953dd
 ---
 
 # How to limit quiz attempts
@@ -109,27 +109,27 @@ The quiz page shows the attempts used and left before the learner starts, such a
 
 ![Quiz start page reading Attempts: 0 of 3 used, 3 left, with the Start Form button outlined.](../images/learner-retake-a-quiz-02.png)
 
-*As Learner: the quiz page shows the attempts left before the learner starts.*
+*As Aisha Khan: the quiz page shows the attempts left before the learner starts.*
 
 After a failed attempt with a retry wait, the result page says when the next attempt opens, in
 the learner's own time zone, with a countdown.
 
-![Result page reading Attempts: 1 of 3 used, 2 left, and You can try again at 20:44 (in 48 s), outlined.](../images/learner-retake-a-quiz-04.png)
+![Result page reading Attempts: 1 of 3 used, 2 left, and You can try again at 13 Dec 2026, 11:32 (in 58 s), outlined.](../images/learner-retake-a-quiz-04.png)
 
-*As Learner: the result page says when the next attempt opens.*
+*As Aisha Khan: the result page says when the next attempt opens.*
 
 The **Retry quiz** button stays greyed out until the wait ends, then turns on without a reload.
 
 ![Bottom of the result page with the greyed-out Retry quiz button outlined.](../images/learner-retake-a-quiz-05.png)
 
-*As Learner: Retry quiz stays off during the wait.*
+*As Aisha Khan: Retry quiz stays off during the wait.*
 
 Once every allowed attempt is used without a pass, a warning replaces the countdown, and there
 is no button to try again.
 
 ![Result page reading Quiz not passed, with the warning No attempts left. You have used all 3 attempts outlined.](../images/learner-retake-a-quiz-09.png)
 
-*As Learner: the warning shows when no attempts are left.*
+*As Aisha Khan: the warning shows when no attempts are left.*
 
 With no attempts left, the quiz stays locked and the learner's course stays where it is. Staff
 open the quiz again by giving extra attempts, or start the course over by restarting it. See
@@ -138,24 +138,12 @@ open the quiz again by giving extra attempts, or start the course over by restar
 
 A learner who passes sees **You passed this quiz, so it can't be retaken.**
 
-When staff give a learner extra attempts, the count shows that learner's raised attempt limit,
-such as **Attempts: 3 of 5 used, 2 left.** The learner gets no notification.
-
-![Quiz page listing three previous attempts at 0%, with Attempts: 3 of 5 used, 2 left outlined and an active Try Again button.](../images/learner-retake-a-quiz-10.png)
-
-*As Learner: a quiz with an attempt limit of 3, after staff gave 2 extra attempts.*
-
 ## What educators see
 
 Educators see **Attempts allowed** and **Waits after a failed attempt** when they preview the
 quiz in the course outline.
 
-Staff who can change a learner's course registration can give that learner extra attempts, with
-a reason. Extra attempts raise the attempt limit for that learner only, at that quiz, in their
-current run of the course. Staff can also end the retry wait before the learner's next attempt;
-the wait after any later failure applies as usual. They can revoke extra attempts the learner
-hasn't used. Extra attempts work only on a quiz with `max_attempts`, and never after a pass. The
-quiz's own settings don't change. See
+Staff can give a learner extra attempts at a quiz with `max_attempts`, or end a retry wait early. See
 [How to give a learner extra quiz attempts](../educator/give-extra-quiz-attempts.md).
 
 On a learner's course page, the **Attempts** column under **Quiz results** shows each learner's
@@ -166,7 +154,7 @@ learner hasn't passed.
 
 ![The Quiz results table with the Attempts column outlined, showing 3 of 3 used with No attempts left, and Give extra attempts in the Actions column.](../images/author-limit-quiz-attempts-01.png)
 
-*As Educator: each quiz shows the attempts used and left.*
+*As Amara Okafor, looking at Aisha Khan's course: each quiz shows the attempts used and left.*
 
 A learner with no attempts left also gets a **No attempts left** at-risk badge under the course,
 on the educator's **Learners** list. See
