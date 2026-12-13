@@ -13,8 +13,9 @@ from freedom_ls.icons.backend import (
     _validate_svg_body,
     build_svg,
     get_icon_backend,
+    svg_markup,
 )
-from freedom_ls.icons.loader import DEFAULT_ICON_SIZE, load_iconify_data
+from freedom_ls.icons.loader import DEFAULT_ICON_SIZE, IconEntry, load_iconify_data
 
 from .helpers import write_icon_set
 
@@ -229,6 +230,21 @@ class TestBuildSvg:
         svg = build_svg("phosphor", "shifted", "size-5", "")
 
         assert 'viewBox="-4 -2 32 32"' in svg
+
+
+class TestSvgMarkup:
+    def test_a_large_precise_view_box_is_written_in_full(self) -> None:
+        entry: IconEntry = {
+            "body": "<g/>",
+            "left": 100000.5,
+            "top": 0,
+            "width": 1000,
+            "height": 1234567.5,
+        }
+
+        markup = svg_markup(entry, "size-5", "")
+
+        assert 'viewBox="100000.5 0 1000 1234567.5"' in markup
 
 
 class TestValidateSvgBody:

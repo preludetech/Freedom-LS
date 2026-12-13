@@ -27,9 +27,9 @@ def test_host_added_semantic_name_is_ok(settings: SettingsWrapper) -> None:
     validate_course_icon_fields("acme_badge", "")
 
 
-def test_custom_set_glyph_is_accepted_as_a_literal_glyph(
-    settings: SettingsWrapper, tmp_path: Path
-) -> None:
+@pytest.fixture
+def acme_set(settings: SettingsWrapper, tmp_path: Path) -> None:
+    """A custom icon set named `acme` that holds the glyph `acme-glyph`."""
     data_file = write_custom_set(
         tmp_path / "acme.json",
         {
@@ -42,24 +42,12 @@ def test_custom_set_glyph_is_accepted_as_a_literal_glyph(
         "acme": {"data": str(data_file), "mapping": {"home": "acme-glyph"}}
     }
 
+
+def test_custom_set_glyph_is_accepted_as_a_literal_glyph(acme_set: None) -> None:
     validate_course_icon_fields("acme-glyph", "")
 
 
-def test_custom_set_is_a_valid_fallback_set(
-    settings: SettingsWrapper, tmp_path: Path
-) -> None:
-    data_file = write_custom_set(
-        tmp_path / "acme.json",
-        {
-            "icons": {"acme-glyph": {"body": "<path d='M0 0'/>"}},
-            "width": 24,
-            "height": 24,
-        },
-    )
-    settings.SEMANTIC_ICONS_SETS = {
-        "acme": {"data": str(data_file), "mapping": {"home": "acme-glyph"}}
-    }
-
+def test_custom_set_is_a_valid_fallback_set(acme_set: None) -> None:
     validate_course_icon_fields("notes", "acme:acme-glyph")
 
 

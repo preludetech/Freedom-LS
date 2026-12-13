@@ -41,7 +41,8 @@ class IconBackend:
 
 
 def _number(value: float) -> str:
-    return f"{value:g}"
+    # The default six significant digits would round a large or precise viewBox.
+    return f"{value:.12g}"
 
 
 def svg_markup(

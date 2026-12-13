@@ -10,7 +10,7 @@ E002 — The active set's icons.json is missing: for a custom set, its data file
 E003 — Mapping value (base icon name) not found in Iconify JSON.
 E004 — Variant-suffixed icon name not found in Iconify JSON.
 E005 — Override key is not a valid semantic icon name.
-E006 — Override icon name not found in Iconify JSON.
+E006 — Override icon name, or one of its variant-suffixed forms, not found in Iconify JSON.
 E007 — Mapping keys don't match SEMANTIC_ICON_NAMES.
 E008 — SEMANTIC_ICONS_ICONIFY_DIR is not an absolute path to an existing directory.
 E009 — A host or app name entry names an icon set that does not exist.
@@ -259,6 +259,7 @@ def check_overrides_exist(**kwargs: object) -> list[CheckMessage]:
     icons = _icons_of(data)
     if icons is None:
         return errors  # E015 reports the file
+    variants = registry.icon_sets()[icon_set_name].variants
     for semantic_name, icon_name in overrides.items():
         if not registry.is_registered(semantic_name):
             errors.append(
@@ -281,6 +282,17 @@ def check_overrides_exist(**kwargs: object) -> list[CheckMessage]:
                     id="icons.E006",
                 )
             )
+            continue
+        for variant_name, suffix in variants.items():
+            if suffix is not None and icon_name + suffix not in icons:
+                errors.append(
+                    Error(
+                        f"Variant {variant_name!r} of override {semantic_name!r} -> "
+                        f"{icon_name + suffix!r} not found in {icon_set_name!r} "
+                        "Iconify JSON",
+                        id="icons.E006",
+                    )
+                )
     return errors
 
 

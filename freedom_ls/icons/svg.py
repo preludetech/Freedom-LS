@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import hashlib
+import math
 import re
 import xml.etree.ElementTree as ET  # nosec B405  # the files are the host's own
 from dataclasses import dataclass
@@ -116,6 +117,8 @@ def _view_box(root: ET.Element) -> tuple[float, float, float, float]:
             left, top, width, height = (float(part) for part in parts)
         except ValueError:
             raise OwnSvgError(f"the viewBox {raw!r} is not four numbers") from None
+        if not all(math.isfinite(part) for part in (left, top, width, height)):
+            raise OwnSvgError(f"the viewBox {raw!r} is not four finite numbers")
         if width <= 0 or height <= 0:
             raise OwnSvgError(f"the viewBox {raw!r} has no area")
         return left, top, width, height

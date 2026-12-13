@@ -383,7 +383,11 @@ def glyph_for(name: str, set_name: str) -> str | None:
     entry = view.names.get(name)
     if entry is None or set_name not in view.sets:
         return None
-    return entry.glyphs.get(set_name) or view.sets[set_name].mapping.get(name)
+    return _mapped_glyph(view, entry, set_name)
+
+
+def _mapped_glyph(view: _MergedView, entry: NameEntry, set_name: str) -> str | None:
+    return entry.glyphs.get(set_name) or view.sets[set_name].mapping.get(entry.name)
 
 
 def suggest(word: str, candidates: Iterable[str]) -> list[str]:
@@ -404,7 +408,7 @@ def resolve(name: str, set_name: str) -> Resolution:
     # Overrides name glyphs in the active set, so they apply to that set alone.
     if set_name == config.SEMANTIC_ICONS_SET and name in view.overrides:
         return Glyph(set_name, view.overrides[name])
-    glyph = entry.glyphs.get(set_name) or view.sets[set_name].mapping.get(name)
+    glyph = _mapped_glyph(view, entry, set_name)
     if glyph is None:
         raise KeyError(f"{name!r} ({entry.source}) has nothing to draw in {set_name!r}")
     return Glyph(set_name, glyph)

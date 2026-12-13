@@ -4,6 +4,8 @@ from pathlib import Path
 import pytest
 from pytest_django.fixtures import SettingsWrapper
 
+from django.contrib.staticfiles import finders
+
 from freedom_ls.icons.loader import (
     BUNDLED_DATA_DIR,
     PACKAGE_MAP,
@@ -272,6 +274,29 @@ def test_a_custom_set_with_a_missing_file_raises_host_file_error(
 
     with pytest.raises(HostFileError):
         load_iconify_data("acme")
+
+
+def test_a_custom_sets_file_is_found_once_across_many_loads(
+    settings: SettingsWrapper, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    write_custom_set(tmp_path / "icons" / "found_once.json", {"icons": {}})
+    settings.STATICFILES_DIRS = [tmp_path]
+    settings.SEMANTIC_ICONS_SETS = {
+        "acme": {"data": "icons/found_once.json", "mapping": {}}
+    }
+    calls: list[str] = []
+    real_find = finders.find
+
+    def counting_find(path: str) -> str | None:
+        calls.append(path)
+        return real_find(path)
+
+    monkeypatch.setattr(finders, "find", counting_find)
+
+    for _ in range(5):
+        load_iconify_data("acme")
+
+    assert calls == ["icons/found_once.json"]
 
 
 def test_a_changed_data_path_is_not_served_from_the_cache(

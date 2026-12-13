@@ -153,7 +153,7 @@ A name drawn by `SEMANTIC_ICONS_SVG` or `SEMANTIC_ICONS_OVERRIDES` is restyled. 
 | `icons.E003` | A mapped glyph is not in the set's Iconify JSON |
 | `icons.E004` | A variant-suffixed glyph is not in the set's Iconify JSON |
 | `icons.E005` | An override key is not a registered name |
-| `icons.E006` | An override glyph is not in the active set's Iconify JSON |
+| `icons.E006` | An override glyph, or one of its variant-suffixed forms, is not in the active set's Iconify JSON |
 | `icons.E007` | A shipped set's mapping keys do not match the built-in names |
 | `icons.E008` | `SEMANTIC_ICONS_ICONIFY_DIR` is not an absolute path to an existing directory |
 | `icons.E009` | A host or app name entry names an icon set that does not exist |
@@ -177,6 +177,7 @@ Built-in names only:
 1. Add the name to `SEMANTIC_ICON_NAMES` in `freedom_ls/icons/semantic_names.py`
 2. Add a corresponding entry in **all four** mapping dicts in `freedom_ls/icons/mappings.py` (heroicons, lucide, tabler, phosphor)
 3. Regenerate the bundled data (see above) so the new glyphs are included
+4. Add the new heroicons glyph to `static/icons/dev_demo_set.json`. FLS's dev settings map every built-in name onto that file, so `manage.py check` fails with `icons.E003` under `config.settings_dev` until it holds the glyph
 
 ## Architecture reference
 

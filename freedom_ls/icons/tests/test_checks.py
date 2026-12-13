@@ -667,6 +667,21 @@ class TestCustomSetsInMappingChecks:
         assert check_mapping_values_exist() == []
         assert _ids(check_iconify_json_exists()) == ["icons.E002"]
 
+    def test_e006_reports_an_override_missing_a_variant_suffixed_form(
+        self, settings: SettingsWrapper, tmp_path: Path
+    ) -> None:
+        entry = _custom_set(tmp_path / "acme.json", {"lonely": {"body": "<path/>"}})
+        entry["variants"] = {"outline": None, "solid": "-solid"}
+        settings.SEMANTIC_ICONS_SETS = {"acme": entry}
+        settings.SEMANTIC_ICONS_SET = "acme"
+        settings.SEMANTIC_ICONS_OVERRIDES = {"home": "lonely"}
+
+        errors = check_overrides_exist()
+
+        assert _ids(errors) == ["icons.E006"]
+        assert "'lonely-solid'" in errors[0].msg
+        assert "'solid'" in errors[0].msg
+
 
 class TestCheckSetsShape:
     def test_a_non_dict_setting_produces_e017(self, settings: SettingsWrapper) -> None:

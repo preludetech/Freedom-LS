@@ -33,6 +33,10 @@ _cache: dict[tuple[str, Path | None], IconifyData] = {}
 # directory once per value rather than once per icon.
 _dir_cache: dict[str | Path | None, Path | None] = {}
 
+# Where each custom set's `data` value was found, so rendering runs the staticfiles finders
+# once per value rather than once per icon.
+_custom_path_cache: dict[str | Path, Path] = {}
+
 # Bundled data lives inside the app and uses node_modules/@iconify-json's layout, so one
 # lookup reads either root.
 BUNDLED_DATA_DIR = Path(__file__).resolve().parent / "data"
@@ -124,7 +128,9 @@ def _load_custom_set(set_name: str) -> IconifyData:
         raise ValueError(
             f"Unknown icon set: {set_name!r}. Available: {sorted(registry.icon_sets())}"
         )
-    path = find_host_file(custom.data)
+    if custom.data not in _custom_path_cache:
+        _custom_path_cache[custom.data] = find_host_file(custom.data)
+    path = _custom_path_cache[custom.data]
     key = (set_name, path)
     if key not in _cache:
         _cache[key] = _read(path)
@@ -164,4 +170,5 @@ def clear_cache() -> None:
     svg.clear_cache()
     _cache.clear()
     _dir_cache.clear()
+    _custom_path_cache.clear()
     registry.clear_cache()
