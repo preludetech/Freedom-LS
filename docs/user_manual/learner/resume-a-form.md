@@ -15,12 +15,13 @@ source_files:
   - freedom_ls/form_engine/page_flow.py
   - freedom_ls/form_engine/paging.py
   - freedom_ls/form_engine/models.py
-captured: fa9bd93cb
+captured: 03d62186a
 ---
 
 # How to resume a form
 
-Leave a form or quiz part-way through, and come back later to the answers you saved.
+Leave a form or quiz part-way through, and come back later to the answers you saved. This example
+signs in as Rachel Ndlovu, who stops part-way through the Shuffled quiz and comes back to it.
 
 ## Who this is for
 
@@ -50,48 +51,48 @@ Some quizzes run differently while you are away:
 
    ![The Shuffled quiz page, saying 9 questions and 3 pages, with the Start Form button outlined.](../images/learner-resume-a-form-02.png)
 
-   *As Learner: the form's page before you start.*
+   *As Rachel Ndlovu: the form's page before she starts.*
 
 3. Answer the questions on the first page, and select **Next**. The count at the top right shows
    how many questions you have answered.
 
-   ![Page 1 of 3 with three questions answered and the Next button outlined.](../images/learner-resume-a-form-03.png)
+   ![Page 1 of 3 with three questions answered, the count reading 3 of 9 answered, and the Next button outlined.](../images/learner-resume-a-form-03.png)
 
-   *As Learner: Next saves this page's answers and opens the next page.*
+   *As Rachel Ndlovu: Next saves this page's answers and opens the next page.*
 
 4. Answer the questions on page 2. To stop, select **Exit test**, the cross at the top left.
 
-   ![Page 2 of 3 answered, with the Exit test cross outlined at the top left. The count reads 5 of 9 answered.](../images/learner-resume-a-form-04.png)
+   ![Page 2 of 3 answered, with the Exit test cross outlined at the top left. The count reads 7 of 9 answered.](../images/learner-resume-a-form-04.png)
 
-   *As Learner: page 2 answered, but not yet saved with Next.*
+   *As Rachel Ndlovu: page 2 answered, but not yet saved with Next.*
 
 5. In **Leave the test?**, select **Leave and save**. The answers on the page you are on are saved,
    and you go back to the form's page. **Keep going** returns you to the page you were on.
 
    ![The Leave the test? dialog saying Your progress is saved — you can resume later, with Leave and save outlined.](../images/learner-resume-a-form-05.png)
 
-   *As Learner: the dialog for a form with no time limit.*
+   *As Rachel Ndlovu: the dialog for a form with no time limit.*
 
 6. When you come back, open the course page again, which opens at the form (see [How to open a course](open-a-course.md)).
 
-7. On the form's page, select **Continue Form**. The outline marks the form **In progress**.
+7. On the form's page, select **Continue Form**.
 
    ![The Shuffled quiz page with the Continue Form button outlined.](../images/learner-resume-a-form-07.png)
 
-   *As Learner: Continue Form takes the place of Start Form.*
+   *As Rachel Ndlovu: Continue Form takes the place of Start Form.*
 
 8. The form opens at the first page with questions still to answer. The count shows the answers
    you saved.
 
-   ![Page 3 of 3 with 5 of 9 answered outlined at the top right.](../images/learner-resume-a-form-08.png)
+   ![Page 3 of 3 with 7 of 9 answered outlined at the top right.](../images/learner-resume-a-form-08.png)
 
-   *As Learner: the form reopened on page 3, with 5 answers saved.*
+   *As Rachel Ndlovu: the form reopened on page 3, with 7 answers saved.*
 
 9. To check an earlier page, select **Previous**. Your saved answers are selected.
 
-   ![Page 2 of 3 with Venus, Mars and Earth selected, the answers outlined.](../images/learner-resume-a-form-09.png)
+   ![Page 2 of 3 with The Earth selected for What does the Moon orbit?, the question outlined.](../images/learner-resume-a-form-09.png)
 
-   *As Learner: page 2 keeps the answers saved when you left.*
+   *As Rachel Ndlovu: page 2 keeps the answers she saved when she left.*
 
 ## Result
 
