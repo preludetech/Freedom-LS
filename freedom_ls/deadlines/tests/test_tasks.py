@@ -38,6 +38,7 @@ from freedom_ls.learner_management.factories import (
     CohortCourseRegistrationFactory,
     CohortFactory,
     CohortMembershipFactory,
+    LearnerFactory,
 )
 from freedom_ls.learner_management.models import (
     Cohort,
@@ -49,6 +50,8 @@ from freedom_ls.learner_progress.factories import (
     TopicProgressFactory,
 )
 from freedom_ls.learner_progress.models import CourseProgress
+from freedom_ls.organisations.factories import OrganisationFactory
+from freedom_ls.organisations.models import Organisation
 from freedom_ls.site_aware_models.factories import SiteTimeZoneConfigFactory
 from freedom_ls.tests.site_context import drop_ambient_request
 
@@ -1014,5 +1017,126 @@ class TestNotifyEducatorsOfMissedDeadlines:
             tasks.notify_educators_of_missed_deadlines.call(
                 registration.site_id, cohort_registration_id=str(registration.pk)
             )
+
+        assert _educator_notifications(educator) == []
+
+
+def _course_with_passed_deadline(notify: str = "on", title: str = "Python") -> Course:
+    course: Course = CourseFactory(title=title)
+    CourseDeadlineConfigFactory(course=course, notify_educators=notify)
+    _place(course, TopicFactory(title="Loops"), PASSED)
+    return course
+
+
+def _individual_record(course: Course, organisation: Organisation) -> CourseProgress:
+    """A record granted through the learner's own registration, in `organisation`."""
+    record: CourseProgress = CourseProgressFactory(
+        course=course, learner=LearnerFactory(organisation=organisation)
+    )
+    return record
+
+
+@pytest.mark.django_db
+class TestNotifyEducatorsOfIndividuallyRegisteredLearners:
+    def test_an_organisation_grant_educator_gets_a_course_notification(
+        self, mock_site_context, django_capture_on_commit_callbacks
+    ):
+        course = _course_with_passed_deadline()
+        organisation = OrganisationFactory()
+        educator = UserFactory()
+        grant_object_role(educator, organisation, "organisation_admin")
+        record = _individual_record(course, organisation)
+
+        _run_for([record], django_capture_on_commit_callbacks)
+
+        [notification] = _educator_notifications(educator)
+        assert (notification.target, notification.data) == (
+            course,
+            {"summary": "1 learner has missed a deadline in Python."},
+        )
+
+    def test_a_site_grant_educator_gets_a_course_notification(
+        self, mock_site_context, django_capture_on_commit_callbacks
+    ):
+        course = _course_with_passed_deadline()
+        educator = UserFactory()
+        record = _individual_record(course, OrganisationFactory())
+        grant_object_role(educator, record.site, "site_admin")
+
+        _run_for([record], django_capture_on_commit_callbacks)
+
+        assert len(_educator_notifications(educator)) == 1
+
+    def test_each_organisations_educator_gets_their_own_count_and_the_site_educator_the_total(
+        self, mock_site_context, django_capture_on_commit_callbacks
+    ):
+        course = _course_with_passed_deadline()
+        first, second = OrganisationFactory(), OrganisationFactory()
+        first_educator, second_educator, site_educator = (
+            UserFactory(),
+            UserFactory(),
+            UserFactory(),
+        )
+        grant_object_role(first_educator, first, "organisation_admin")
+        grant_object_role(second_educator, second, "organisation_admin")
+        records = [
+            _individual_record(course, first),
+            _individual_record(course, first),
+            _individual_record(course, second),
+        ]
+        grant_object_role(site_educator, records[0].site, "site_admin")
+
+        _run_for(records, django_capture_on_commit_callbacks)
+
+        assert [
+            _educator_notifications(user)[0].data["summary"]
+            for user in (first_educator, second_educator, site_educator)
+        ] == [
+            "2 learners have missed a deadline in Python.",
+            "1 learner has missed a deadline in Python.",
+            "3 learners have missed a deadline in Python.",
+        ]
+
+    def test_the_task_is_enqueued_once_for_a_course_whatever_the_learner_count(
+        self, mock_site_context, django_capture_on_commit_callbacks
+    ):
+        course = _course_with_passed_deadline()
+        organisation = OrganisationFactory()
+        records = [_individual_record(course, organisation) for _ in range(3)]
+
+        with mock.patch.object(
+            tasks, "notify_educators_of_missed_deadlines"
+        ) as educator_task:
+            enqueue = educator_task.enqueue
+            _run_for(records, django_capture_on_commit_callbacks)
+
+        enqueue.assert_called_once_with(records[0].site_id, course_id=str(course.pk))
+
+    def test_a_cohort_learner_raises_no_course_notification(
+        self, mock_site_context, django_capture_on_commit_callbacks
+    ):
+        registration = _cohort_registration()
+        educator = UserFactory()
+        grant_object_role(
+            educator, registration.cohort.organisation, "organisation_admin"
+        )
+        record = _cohort_record(registration)
+
+        _run_for([record], django_capture_on_commit_callbacks)
+
+        assert [
+            notification.target for notification in _educator_notifications(educator)
+        ] == []
+
+    def test_the_default_policy_raises_nothing(
+        self, mock_site_context, django_capture_on_commit_callbacks
+    ):
+        course = _course_with_passed_deadline(notify="inherit")
+        organisation = OrganisationFactory()
+        educator = UserFactory()
+        grant_object_role(educator, organisation, "organisation_admin")
+        record = _individual_record(course, organisation)
+
+        _run_for([record], django_capture_on_commit_callbacks)
 
         assert _educator_notifications(educator) == []

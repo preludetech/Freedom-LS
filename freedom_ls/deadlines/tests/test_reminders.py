@@ -364,3 +364,13 @@ class TestEducatorSummary:
         summary = educator_summary(3, "Python", "Cohort A")
 
         assert summary == "3 learners in Cohort A have missed a deadline in Python."
+
+    def test_one_learner_in_a_course_reads_in_the_singular(self):
+        summary = educator_summary(1, "Python")
+
+        assert summary == "1 learner has missed a deadline in Python."
+
+    def test_several_learners_in_a_course_read_in_the_plural(self):
+        summary = educator_summary(3, "Python")
+
+        assert summary == "3 learners have missed a deadline in Python."

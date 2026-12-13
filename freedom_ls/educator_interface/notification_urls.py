@@ -31,9 +31,16 @@ def bulk_run_table_url(run: BulkActionRun) -> str | None:
 
 
 def missed_deadlines_url(target: CohortCourseRegistration | Course) -> str | None:
-    """The cohort page for a cohort registration; None for a course, which has no page
-    to link to yet."""
+    """The cohort page for a cohort registration, the course page under the course's one
+    organisation for a course, or None when it has none or several.
+
+    Read from the organisations themselves, not Course.single_organisation, which
+    returns None for the default organisation: a course in only that organisation still
+    has its page there."""
     if isinstance(target, CohortCourseRegistration):
         cohort = target.cohort
         return interface_path(cohort.organisation, f"cohorts/{cohort.pk}")
-    return None
+    organisations = list(target.organisations.all())
+    if len(organisations) != 1:
+        return None
+    return interface_path(organisations[0], f"courses/{target.pk}")

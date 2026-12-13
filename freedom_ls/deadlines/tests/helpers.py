@@ -6,6 +6,7 @@ import uuid
 from pathlib import Path
 
 from django.apps import apps
+from django.contrib.sites.models import Site
 from django.db.models import QuerySet
 
 from freedom_ls.accounts.factories import UserFactory
@@ -63,6 +64,8 @@ def webhook_events() -> QuerySet:
     return events
 
 
-def grant_object_role(user: User, target: Cohort | Organisation, role: str) -> None:
-    """Give `user` `role` on a cohort or organisation, granted by a superuser."""
+def grant_object_role(
+    user: User, target: Cohort | Organisation | Site, role: str
+) -> None:
+    """Give `user` `role` on a cohort, organisation or site, granted by a superuser."""
     assign_role(UserFactory(superuser=True), user, role, target)
