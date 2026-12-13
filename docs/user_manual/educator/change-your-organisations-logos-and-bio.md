@@ -26,14 +26,14 @@ source_files:
   - freedom_ls/role_based_permissions/roles.py
   - freedom_ls/learner_management/capabilities.py
   - freedom_ls/learner_management/queries.py
-captured: d979bb095
+captured: 6400c1112
 ---
 
 # How to change your organisation's logos and bio
 
 Upload, replace or remove your organisation's logos, and write the short bio learners read on
 course pages. Do this when your organisation joins, rebrands, or finds a logo that looks wrong
-somewhere.
+somewhere. This example signs in as Oliver Grant, the organisation admin at Your Brand.
 
 ## Who this is for
 
@@ -81,19 +81,26 @@ change.
    [How to navigate to the educator interface](navigate-to-the-educator-interface.md)).
 2. In the sidebar, under **Administration**, select **Organisation settings**.
 
-   ![The educator Dashboard. Organisation settings, under Administration in the sidebar, is outlined. The Northside logo sits beside its name above the menu.](../images/educator-change-your-organisations-logos-and-bio-02.png)
+   ![The educator Dashboard. Organisation settings, under Administration in the sidebar, is outlined. The Your Brand logo sits beside its name above the menu.](../images/educator-change-your-organisations-logos-and-bio-02.png)
 
-   *As Educator: your organisation's profile logo sits beside its name at the top of the sidebar.*
+   *As Oliver Grant: the organisation's profile logo sits beside its name at the top of the sidebar.*
+
+   On a phone: open the sidebar with the **Open navigation panel** button, three lines beside the
+   page title. It opens as a panel from the bottom of the screen.
+
+   ![The navigation panel open over the Dashboard on a phone. Organisation settings is outlined.](../images/educator-change-your-organisations-logos-and-bio-02-phone.png)
+
+   *As Oliver Grant, on a phone: the panel holds the same links as the sidebar.*
 
 3. The **Organisation settings** page opens on its **Profile** tab, with a **Logos** panel and an
    **About** panel. Under **Logo for dark backgrounds**, select **Change**.
 
-   This example replaces a dark-backgrounds logo that holds the light artwork by mistake. Its
-   dark lettering almost disappears on the blue band in the **On the report cover** preview.
+   This example uploads Your Brand's new artwork for dark backgrounds, made for the blue band
+   on the report cover.
 
-   ![The Profile tab of Organisation settings. The dark-backgrounds logo shows dark lettering on blue, and its Change button is outlined.](../images/educator-change-your-organisations-logos-and-bio-03.png)
+   ![The Profile tab of Organisation settings. The dark-backgrounds logo sits on a blue band in the On the report cover preview, and its Change button is outlined.](../images/educator-change-your-organisations-logos-and-bio-03.png)
 
-   *As Educator: the preview shows the logo where it appears, before learners see it.*
+   *As Oliver Grant: the preview shows the logo where it appears, before learners see it.*
 
    A logo with no file yet has **Upload** instead of **Change**. It works the same way.
 
@@ -102,15 +109,22 @@ change.
 
    The dialog lists the accepted formats and sizes, and shows your current logo in place.
 
-   ![The Logo for dark backgrounds dialog. northside-logo-dark-bg.png is chosen. Formats, Max size, Min size and the current logo are shown. Save is outlined.](../images/educator-change-your-organisations-logos-and-bio-04.png)
+   ![The Logo for dark backgrounds dialog. your-brand-logo-on-dark.png is chosen. Formats, Max size, Min size and the current logo are shown. Save is outlined.](../images/educator-change-your-organisations-logos-and-bio-04.png)
 
-   *As Educator: the chosen file's name and size show in the box.*
+   *As Oliver Grant: the chosen file's name and size show in the box.*
+
+   On a phone: the dialog opens as a sheet from the bottom of the screen, with **Cancel** and
+   **Save** at its foot.
+
+   ![The Logo for dark backgrounds sheet on a phone, with the file chosen and Save outlined.](../images/educator-change-your-organisations-logos-and-bio-04-phone.png)
+
+   *As Oliver Grant, on a phone: scroll the sheet to see the current logo above the buttons.*
 
 5. The dialog closes and **Logo saved** appears. The new logo and its previews show at once.
 
-   ![The Logo for dark backgrounds row with white lettering on the blue band, in the logo itself and in the On the report cover preview.](../images/educator-change-your-organisations-logos-and-bio-05.png)
+   ![The Logo for dark backgrounds row, outlined, with the new artwork in the logo itself and in the On the report cover preview. The toast Logo saved shows.](../images/educator-change-your-organisations-logos-and-bio-05.png)
 
-   *As Educator: the white lettering now reads clearly on the band.*
+   *As Oliver Grant: the new artwork shows in the preview straight away.*
 
 ## Remove a logo
 
@@ -119,21 +133,27 @@ back as the table above says. This example removes the profile logo.
 
 6. Under **Profile logo**, select **Remove**.
 
-   ![The Profile logo row with the round Northside mark and a course card preview. Remove is outlined.](../images/educator-change-your-organisations-logos-and-bio-06.png)
+   ![The Profile logo row with the round Your Brand mark and a course card preview. Remove is outlined.](../images/educator-change-your-organisations-logos-and-bio-06.png)
 
-   *As Educator: the course card preview shows the profile logo in its circle.*
+   *As Oliver Grant: the course card preview shows the profile logo in its circle.*
 
 7. The dialog says what learners will see instead. Select **Remove**.
 
    ![The dialog Remove the profile logo? It says the file will be deleted and course cards will show the logo for light backgrounds. Remove is outlined.](../images/educator-change-your-organisations-logos-and-bio-07.png)
 
-   *As Educator: Cancel keeps the logo.*
+   *As Oliver Grant: Cancel keeps the logo.*
+
+   On a phone: the dialog opens as a sheet from the bottom of the screen.
+
+   ![The Remove the profile logo? sheet on a phone. Remove is outlined.](../images/educator-change-your-organisations-logos-and-bio-07-phone.png)
+
+   *As Oliver Grant, on a phone: Remove sits at the bottom right, in red.*
 
 8. **Logo removed** appears. The row reads **No logo uploaded** and offers **Upload**.
 
-   ![The Profile logo row reading No logo uploaded, with an Upload button. The course card preview now shows the light-backgrounds logo in its circle.](../images/educator-change-your-organisations-logos-and-bio-08.png)
+   ![The Profile logo row, outlined, reading No logo uploaded, with an Upload button. The course card preview now shows the light-backgrounds logo in its circle.](../images/educator-change-your-organisations-logos-and-bio-08.png)
 
-   *As Educator: course cards now use the logo for light backgrounds.*
+   *As Oliver Grant: course cards now use the logo for light backgrounds.*
 
 ## Write the bio
 
@@ -143,11 +163,11 @@ course pages, under its name.
 9. In the **About** panel, type the bio in **Bio**, then select **Save**. Leave a blank line
    between paragraphs. Plain text only, up to 500 characters.
 
-   This example writes two short paragraphs about Northside's courses and trainers.
+   This example writes two short paragraphs about Your Brand's courses and instructors.
 
-   ![The About panel. The Bio box holds two short paragraphs about Northside. Save, at the bottom right, is outlined.](../images/educator-change-your-organisations-logos-and-bio-09.png)
+   ![The About panel. The Bio box holds two short paragraphs about Your Brand. Save, at the bottom right, is outlined.](../images/educator-change-your-organisations-logos-and-bio-09.png)
 
-   *As Educator: the limit shows under the box before you type.*
+   *As Oliver Grant: the limit shows under the box before you type.*
 
 ## Result
 
