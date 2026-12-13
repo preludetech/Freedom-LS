@@ -10,7 +10,7 @@ Every icon is a `<c-icon />` Cotton component referenced by **semantic name** (`
 
 ## Choosing a semantic name
 
-The full list is `SEMANTIC_ICON_NAMES` in `freedom_ls/icons/semantic_names.py`, grouped by purpose. Read it before choosing. If nothing fits, add a semantic name: see [resources/configuring-icons.md](resources/configuring-icons.md).
+The valid names are the registry's: the built-in `SEMANTIC_ICON_NAMES` in `freedom_ls/icons/semantic_names.py` (grouped by purpose) plus every name a host or app adds through `SEMANTIC_ICONS_NAMES` or `register_names`. `registered_names()` in `freedom_ls/icons/registry.py` returns the full set. Read the built-ins before choosing, and check the host's settings for more. If nothing fits, add a semantic name: see [resources/configuring-icons.md](resources/configuring-icons.md).
 
 An icon a panel-framework template draws by a fixed name is listed in `REQUIRED_ICON_NAMES` in `checks.py` of the installed `panel_framework` package. A template inside that package draws its icons with `<c-panel-icon>`, the framework's own primitive, and never with `<c-icon>`; every other FLS template uses `<c-icon>`. FLS's wrapper `freedom_ls/base/templates/cotton/panel-icon.html` forwards `<c-panel-icon>` to `<c-icon>`, so both draw from the active icon set. `uv run manage.py check` renders each listed name through `c-panel-icon` and reports E010 for a name it cannot render and W003 for one that renders empty. Renaming or removing a semantic name in that list fails the check.
 
@@ -59,7 +59,7 @@ For a directional flip, rotate a wrapper:
 
 ## Changing how icons render
 
-- Switching the icon set, overriding one icon, or adding a semantic name: [resources/configuring-icons.md](resources/configuring-icons.md)
+- Switching the icon set, overriding one icon, or adding a semantic name (host or built-in): [resources/configuring-icons.md](resources/configuring-icons.md)
 - Building a custom icon backend: [resources/custom-icon-backend.md](resources/custom-icon-backend.md)
 
 The icons app's tests also run on their own; `Skill(fls-dev:testing)` gives the command. Settings are named `SEMANTIC_ICONS_*`, and the data lookup is in the configuring page.
