@@ -145,6 +145,8 @@ EXPECTED_FLOWS = {
         "learner/start-a-conversation.md",
     ],
     "read-a-learners-conversations": ["educator/read-a-learners-conversations.md"],
+    "educator-messaging-settings": ["educator/set-who-learners-can-message.md"],
+    "organisation-settings": ["educator/change-your-organisations-logos-and-bio.md"],
     "resume-a-form": ["learner/resume-a-form.md"],
     "shuffle-a-quiz": ["author/shuffle-a-quiz.md", "learner/take-a-shuffled-quiz.md"],
     "draw-quiz-questions": [
