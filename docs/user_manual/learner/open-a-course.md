@@ -4,8 +4,6 @@ audience: learner
 url_paths:
   - /
   - /courses/<slug>/<id>/
-  - /accounts/login/
-  - /courses/<slug>/detail/
 source_files:
   - freedom_ls/learner_interface/views.py
   - freedom_ls/learner_interface/utils.py
@@ -14,18 +12,15 @@ source_files:
   - freedom_ls/learner_interface/templates/learner_interface/partials/course_card.html
   - freedom_ls/learner_interface/templates/learner_interface/course_topic.html
   - freedom_ls/learner_interface/templates/learner_interface/_course_base.html
-  - freedom_ls/learner_interface/templates/learner_interface/partials/locked_item_notice.html
-  - freedom_ls/learner_interface/templates/learner_interface/course_detail.html
-  - freedom_ls/base/templates/account/login.html
-  - config/settings_base.py
-captured: 7d03c570c
+captured: a42ea7952
 ends_on: course page
 ---
 
 # How to open a course
 
-Open a course you are registered on from your dashboard, at the item you have reached. You can
-also open a topic or quiz straight from its address, such as a link someone sent you.
+Open a course you are registered on from your dashboard. The course opens at the next item you
+have to do, so you carry on where your progress stands. This example signs in as Ines Duarte,
+who is part-way through Functionality Demo - show end with Topic.
 
 ## Who this is for
 
@@ -38,7 +33,7 @@ Learner.
 
 ## Steps
 
-1. On your **Dashboard**, find the course under **In progress**. Select the course card. Each card shows the course's status, the next item you will do and your progress. The **Details** link inside the card goes to the course's details page instead. The bar at the top of every page shows your organisation's name and logo.
+1. On your **Dashboard**, find the course under **In progress**. Select the course card. Each card shows the course's status, the next item you will do and your progress. The **Details** link inside the card goes to the course's details page instead.
 
    ![The Dashboard with the In progress section. The card for Functionality Demo - show end with Topic, at 43% with Next up: Pictures, is outlined.](../images/learner-open-a-course-01.png)
 
@@ -53,45 +48,16 @@ Learner.
 
    *As Learner: the course opens at Pictures, the item named under Next up on the card.*
 
-## Open a course item from a link
+   On a phone: the course outline is hidden. Select the **Open course outline** button, three
+   lines beside the breadcrumb, to see the outline.
 
-A topic or quiz has its own address, which you might have saved or been sent.
+   ![The topic Pictures on a phone, with the Open course outline button beside the breadcrumb outlined.](../images/learner-open-a-course-02-phone.png)
 
-3. If you open the address while signed out, the **Log in** page opens instead. Sign in with your
-   email address and password. Every topic and quiz page, and every page of a quiz attempt, asks
-   you to sign in first.
-
-   ![The Log in page, opened from the address of the topic Callouts, with the email and password filled in.](../images/learner-open-a-course-03.png)
-
-   *As Learner: the item stays closed until you sign in.*
-
-4. After you sign in, the item you opened appears.
-
-   ![The topic Callouts in Functionality Demo - show end with Topic, opened straight after signing in.](../images/learner-open-a-course-04.png)
-
-   *As Learner: signing in takes you back to the item whose address you opened.*
-
-5. Items still unlock in order. If the item you opened is locked, the course opens at the item
-   you have reached instead, with a callout that names both (see
-   [How to continue a course](continue-a-course.md)).
-
-   ![The topic Pictures, with a callout at the top: Markdown Tables is locked. Finish the items before it first. You're on Pictures.](../images/learner-open-a-course-05.png)
-
-   *As Learner: the address of Markdown Tables opens Pictures, because Markdown Tables is still locked.*
-
-6. If you are signed in but not registered on the course, the address opens the course's
-   details page instead of the item. To open the course, register from that page, such as with
-   **Enrol for free** on a free course. See
-   [How to read a course's details page](read-a-course-details-page.md).
-
-   ![The details page of Functionality Demo - Reference Material for a learner who is not registered, with the Enrol for free button outlined.](../images/learner-open-a-course-06.png)
-
-   *As Learner: a learner who isn't registered sees the details page, not the topic.*
+   *As Learner, on a phone: the outline button sits beside the breadcrumb.*
 
 ## Result
 
-You are on the course page, at the item you will do next. A topic or quiz opens only for a
-signed-in learner who is registered on the course.
+You are on the course page, at the item you will do next.
 
 ## Related pages
 

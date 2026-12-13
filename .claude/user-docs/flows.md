@@ -52,10 +52,10 @@
 
 - Topic: Getting around
 - Focus: Open a registered course from the dashboard at the next item; not opening an item from a saved link.
-- Seed: uv run python manage.py qa_create_report_cohort --cohort-name "QA Report Standard Cohort" --num-learners 9 --course-slug qa-report-medium-course --num-flagged 3
+- Seed: uv run python manage.py qa_create_fresh_course_learners DemoDev --email qa-open-course@example.com --course-slug functionality-demo-show-end-with-topic
 - Start: /
 - Personas:
-  - learner | learner | demodev_s1@email.com | demodev_s1@email.com | DemoDev Learner One  # pragma: allowlist secret
+  - learner | learner | qa-open-course@example.com | testpass123 | QA qa-open-course  # pragma: allowlist secret
 - Actors:
   1. learner -> learner/open-a-course.md
 

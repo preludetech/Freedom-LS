@@ -6,7 +6,6 @@ other personas move to `@yourbrand.test` addresses. `qa_apply_persona_map` appli
 after each flow's seed. The passwords are throwaway values for development only.
 
 - demodev@email.com | demodev@email.com | demodev@email.com | Amara Okafor  # pragma: allowlist secret
-- demodev_s1@email.com | demodev_s1@email.com | demodev_s1@email.com | Liam Peters  # pragma: allowlist secret
 - demodev_quizqa_pass@email.com | demodev_quizqa_pass@email.com | demodev_quizqa_pass@email.com | Grace Mokoena  # pragma: allowlist secret
 - demodev_quizqa_fail@email.com | demodev_quizqa_fail@email.com | demodev_quizqa_fail@email.com | Daniel Smit  # pragma: allowlist secret
 - edu@qa.test | elena.rossi@yourbrand.test | manual-pass-2026 | Elena Rossi  # pragma: allowlist secret
@@ -16,6 +15,7 @@ after each flow's seed. The passwords are throwaway values for development only.
 - qa.holder@qa.test | hannah.weber@yourbrand.test | manual-pass-2026 | Hannah Weber  # pragma: allowlist secret
 - qa-signup@example.com | sam.taylor@yourbrand.test | Learning-path-2026 | Sam Taylor  # pragma: allowlist secret
 - qa-reset@example.com | rory.flynn@yourbrand.test | manual-pass-2026 | Rory Flynn  # pragma: allowlist secret
+- qa-open-course@example.com | ines.duarte@yourbrand.test | manual-pass-2026 | Ines Duarte  # pragma: allowlist secret
 - qa-continue@example.com | chloe.martin@yourbrand.test | manual-pass-2026 | Chloe Martin  # pragma: allowlist secret
 - qa-course-details@example.com | kofi.mensah@yourbrand.test | manual-pass-2026 | Kofi Mensah  # pragma: allowlist secret
 - qa-media@example.com | maria.santos@yourbrand.test | manual-pass-2026 | Maria Santos  # pragma: allowlist secret
