@@ -26,7 +26,7 @@ the first two values.
 
 ### Skills (18)
 
-FLS-specific: `domain-glossary`, `educator-interface`, `file-storage`, `icon-usage` (+2 resources), `markdown-content`,
+FLS-specific: `domain-glossary`, `educator-interface`, `learner-interface`, `file-storage`, `icon-usage` (+2 resources), `markdown-content`,
 `multi-tenant`, `notifications`, `registration`.
 
 Thin overlays (reference the `ds`/`sdd` skill, add only the FLS delta): `admin-interface`, `alpine-js`,

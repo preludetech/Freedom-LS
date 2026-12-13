@@ -1,0 +1,44 @@
+---
+name: learner-interface
+description: "Where things sit in the FreedomLS learner interface: what the course detail page may hold, and which controls belong in the course player. Use when writing an idea, spec or plan that gives learners a new control or state, when adding or moving a learner page or control, and when capturing feedback on a learner page."
+allowed-tools: Read, Grep, Glob
+---
+
+# Learner interface
+
+`freedom_ls/learner_interface` serves the learner's pages: the dashboard, the course listing, the
+course detail page and the course player. This skill says which page holds what.
+
+## Course detail is a details page
+
+The course detail page (`course_detail.html`) describes the course and offers one way in.
+
+- It holds the course's details (hero, stats, outline, what the course includes) and its CTA:
+  enrol, apply or express interest for a visitor; Start, Continue or Review for a registered
+  learner.
+- A registered learner always gets a CTA into the player, whatever state their run is in (paused
+  included). Only ended access takes the CTA away.
+- A state the learner's run is in shows as one plain line under the CTA at most: no callout, no
+  button, no form, no status chips in the outline.
+- A spec that adds a learner control places it in the course player, never on course detail.
+
+## The course player holds every control over a run
+
+A control that acts on the learner's run of a course lives in the course player
+(`_course_base.html` and the pages that extend it): pause, resume, restart, per-course settings,
+and any control a later spec adds.
+
+- A control that is not about the current item sits at the bottom of the outline panel, after the
+  reference and revision entries, as a low-emphasis link. Its form opens as a player page in the
+  content panel, with the outline beside it.
+- A state that stops the learner working (paused, closed) replaces the item in the content panel
+  with a notice that names the state, its dates, who caused it when it was not the learner, and
+  the control that ends it when the learner may end it.
+
+## Visual checklist
+
+What QA checks in a screenshot of a learner page.
+
+- Course detail shows the course's details, one CTA and at most one plain status line: no link,
+  button or form that changes the learner's run.
+- A control over the learner's run (pause, resume and the like) appears only in the course player.
