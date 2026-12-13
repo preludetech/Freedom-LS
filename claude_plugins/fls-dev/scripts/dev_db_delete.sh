@@ -24,13 +24,29 @@ drop_db() {
     psql_cmd -c "DROP DATABASE IF EXISTS $1 WITH (FORCE);"
 }
 
+# A sanitized name over 50 characters becomes its first 41 characters, an
+# underscore and 8 hex characters of its SHA-256, so long branches that share a
+# prefix still get distinct databases.
+sanitize_db_name() {
+    SANITIZED=$(printf '%s' "$1" | tr '[:upper:]' '[:lower:]' | sed 's/[^a-z0-9]/_/g')
+    if [ "${#SANITIZED}" -gt 50 ]; then
+        if command -v sha256sum >/dev/null 2>&1; then
+            DIGEST=$(printf '%s' "$SANITIZED" | sha256sum | cut -c1-8)
+        else
+            DIGEST=$(printf '%s' "$SANITIZED" | shasum -a 256 | cut -c1-8)
+        fi
+        SANITIZED="$(printf '%s' "$SANITIZED" | cut -c1-41)_${DIGEST}"
+    fi
+    printf '%s' "$SANITIZED"
+}
+
 # Detect branch and sanitize
 BRANCH=$(git branch --show-current 2>/dev/null || true)
 if [ -z "$BRANCH" ]; then
     echo "Not on a branch. Nothing to delete."
     exit 0
 fi
-DB_NAME="db_$(echo "${DB_PREFIX}_${BRANCH}" | tr '[:upper:]' '[:lower:]' | sed 's/[^a-z0-9]/_/g' | cut -c1-50)"
+DB_NAME="db_$(sanitize_db_name "${DB_PREFIX}_${BRANCH}")"
 TEST_DB_NAME="test_${DB_NAME}"
 
 # A plain assignment, so set -e stops the script if the query fails.

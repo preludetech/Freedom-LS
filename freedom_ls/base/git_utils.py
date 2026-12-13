@@ -1,3 +1,4 @@
+import hashlib
 import os
 import re
 from contextlib import closing
@@ -160,11 +161,17 @@ def _read_branch(base_dir: Path) -> str | None:
 def branch_to_db_name(branch: str) -> str:
     """Sanitize a branch name for use as a PostgreSQL database name.
 
+    A sanitized name over 50 characters becomes its first 41 characters, an
+    underscore and 8 hex characters of its SHA-256, so long branches that share
+    a prefix still get distinct databases.
+
     NOTE: dev_db_init.sh and dev_db_delete.sh mirror this logic in shell.
     If you change the sanitization rules here, update those scripts too.
     """
     sanitized = re.sub(r"[^a-z0-9]", "_", branch.lower())
-    sanitized = sanitized[:50]
+    if len(sanitized) > 50:
+        digest = hashlib.sha256(sanitized.encode()).hexdigest()[:8]
+        sanitized = f"{sanitized[:41]}_{digest}"
     return f"db_{sanitized}"
 
 

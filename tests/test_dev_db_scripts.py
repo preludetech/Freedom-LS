@@ -239,6 +239,49 @@ def test_init_stamps_the_branch_database_with_its_repo_and_worktree(
     assert stamp["worktree"] == str(repo_on_branch.resolve())
 
 
+@pytest.mark.parametrize(
+    ("script", "expected_sql"),
+    [
+        (
+            INIT_SCRIPT,
+            "CREATE DATABASE db_fls_user_manual_bugs_render_2026_12_09_ma_75aa927b ",
+        ),
+        (
+            DELETE_SCRIPT,
+            "DROP DATABASE IF EXISTS "
+            "db_fls_user_manual_bugs_render_2026_12_09_ma_75aa927b ",
+        ),
+    ],
+)
+def test_long_branch_name_is_cut_to_a_prefix_and_a_hash_of_the_full_name(
+    stub_tools: StubTools, tmp_path: Path, script: Path, expected_sql: str
+) -> None:
+    # Arrange
+    repo = tmp_path / "repo"
+    subprocess.run(  # noqa: S603
+        [  # noqa: S607
+            "git",
+            "init",
+            "-q",
+            "-b",
+            "user-manual-bugs-render-2026-12-09-manual-render-1-upstream",
+            str(repo),
+        ],
+        env={**os.environ, **GIT_ENV_OVERRIDES, "HOME": str(tmp_path)},
+        capture_output=True,
+        text=True,
+        check=True,
+    )
+    env = stub_tools.env(**SCRIPT_ENV)
+
+    # Act
+    result = run_script(script, repo, env)
+
+    # Assert
+    assert result.returncode == 0
+    assert expected_sql in stub_tools.log_file.read_text()
+
+
 def test_init_does_not_stamp_the_fallback_database_with_no_branch(
     stub_tools: StubTools, tmp_path: Path
 ) -> None:

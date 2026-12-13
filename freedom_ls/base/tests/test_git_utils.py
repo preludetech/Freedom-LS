@@ -231,12 +231,25 @@ class TestBranchToDbName:
     def test_prefix_with_db(self) -> None:
         assert branch_to_db_name("main") == "db_main"
 
-    def test_truncates_to_50_chars(self) -> None:
-        long_branch = "a" * 60
-        result = branch_to_db_name(long_branch)
-        # db_ prefix + 50 chars = 53 total
-        assert result == "db_" + "a" * 50
-        assert len(result) == 53
+    def test_long_name_is_cut_to_a_prefix_and_a_hash_of_the_full_name(self) -> None:
+        assert branch_to_db_name("a" * 60) == "db_" + "a" * 41 + "_11ee3912"
+
+    def test_name_of_exactly_50_chars_is_unchanged(self) -> None:
+        assert branch_to_db_name("a" * 50) == "db_" + "a" * 50
+
+    def test_long_names_sharing_a_prefix_get_different_db_names(self) -> None:
+        assert (
+            branch_to_db_name(
+                "fls_user-manual-bugs-render-2026-12-09-manual-render-1-upstream"
+            )
+            == "db_fls_user_manual_bugs_render_2026_12_09_ma_75aa927b"
+        )
+        assert (
+            branch_to_db_name(
+                "fls_user-manual-bugs-render-2026-12-09-manual-render-2-upstream"
+            )
+            == "db_fls_user_manual_bugs_render_2026_12_09_ma_9b3c592c"
+        )
 
     def test_hotfix_with_dots(self) -> None:
         assert branch_to_db_name("hotfix-2.1") == "db_hotfix_2_1"
