@@ -8,8 +8,9 @@ from freedom_ls.icons.loader import clear_cache
 
 
 @pytest.fixture(autouse=True)
-def _fresh_icon_cache() -> Iterator[None]:
-    """Empty the loader's cache around each test so no test sees another's data."""
+def _fresh_icon_cache(settings: SettingsWrapper) -> Iterator[None]:
+    """Blank the host's icon settings and empty the caches around each test."""
+    settings.SEMANTIC_ICONS_NAMES = {}
     clear_cache()
     yield
     clear_cache()

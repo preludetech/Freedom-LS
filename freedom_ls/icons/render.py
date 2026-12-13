@@ -18,11 +18,11 @@ import re
 
 from django.utils.safestring import SafeString
 
-from freedom_ls.icons.backend import build_svg, get_icon_backend
+from freedom_ls.icons import registry
+from freedom_ls.icons.backend import build_svg, get_icon_backend, variant_lookup_name
 from freedom_ls.icons.config import config
 from freedom_ls.icons.loader import load_iconify_data
 from freedom_ls.icons.mappings import ICON_SETS
-from freedom_ls.icons.semantic_names import SEMANTIC_ICON_NAMES
 
 _FALLBACK_RE = re.compile(r"^[a-z0-9_-]+:[a-z0-9_-]+$")
 
@@ -59,20 +59,13 @@ def _render_literal(
     """
     if set_name not in ICON_SETS:
         return None
-    set_config = ICON_SETS[set_name]
-    if variant not in set_config.variants:
-        # Unknown variants don't gracefully degrade — that's a programmer
-        # error, not authored-content error.
-        raise ValueError(
-            f"Variant {variant!r} is not supported by icon set {set_name!r}. "
-            f"Supported variants: {sorted(set_config.variants)}"
-        )
+    # An unsupported variant is a programmer error, not authored-content error, so it
+    # raises before any glyph lookup can degrade gracefully.
+    lookup = variant_lookup_name(set_name, glyph, variant)
     data = load_iconify_data(set_name)
     icons = data["icons"]
     if glyph not in icons:
         return None
-    suffix = set_config.variants[variant]
-    lookup = glyph + suffix if suffix else glyph
     if lookup not in icons:
         raise IconResolutionError(
             f"Glyph {glyph!r} variant {variant!r} expected suffixed name "
@@ -135,7 +128,7 @@ def render_icon(
         )
 
     # 2. semantic name
-    if icon in SEMANTIC_ICON_NAMES:
+    if registry.is_registered(icon):
         return SafeString(  # nosec B703  # backend.render produces escaped SVG
             backend.render(
                 icon,

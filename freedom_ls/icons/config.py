@@ -16,12 +16,14 @@ DEPRECATED_SETTINGS: dict[str, str] = {
 class IconsConfig(AppSettings):
     SEMANTIC_ICONS_SET: str
     SEMANTIC_ICONS_OVERRIDES: dict[str, str]
+    SEMANTIC_ICONS_NAMES: dict[str, dict[str, str]]
     SEMANTIC_ICONS_BACKEND: str | None
     SEMANTIC_ICONS_ICONIFY_DIR: str | Path | None
 
     declared_settings = {
         "SEMANTIC_ICONS_SET": Setting(default="heroicons"),
         "SEMANTIC_ICONS_OVERRIDES": Setting(default={}),
+        "SEMANTIC_ICONS_NAMES": Setting(default={}),
         "SEMANTIC_ICONS_BACKEND": Setting(default=None),
         "SEMANTIC_ICONS_ICONIFY_DIR": Setting(default=None),
     }

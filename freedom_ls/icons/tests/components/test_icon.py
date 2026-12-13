@@ -58,3 +58,26 @@ class TestIconCottonComponent:
         result = self._render('<c-icon name="success" />')
         assert "<svg" in result
         assert "&lt;svg" not in result
+
+
+class TestHostAddedName(TestIconCottonComponent):
+    """A name the host registers renders like a built-in."""
+
+    @pytest.fixture(autouse=True)
+    def _host_name(self, settings) -> None:
+        settings.SEMANTIC_ICONS_NAMES = {"acme_badge": {"heroicons": "trophy"}}
+
+    def test_host_name_renders_decorative(self) -> None:
+        result = self._render('<c-icon name="acme_badge" />')
+        assert 'data-icon="acme_badge"' in result
+        assert 'aria-hidden="true"' in result
+        assert 'class="inline size-5"' in result
+
+    def test_host_name_renders_labelled(self) -> None:
+        result = self._render('<c-icon name="acme_badge" aria_label="Badge" />')
+        assert 'role="img" aria-label="Badge"' in result
+
+    def test_override_restyles_host_name(self, settings) -> None:
+        plain = self._render('<c-icon name="acme_badge" />')
+        settings.SEMANTIC_ICONS_OVERRIDES = {"acme_badge": "star"}
+        assert self._render('<c-icon name="acme_badge" />') != plain

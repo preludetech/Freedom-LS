@@ -108,5 +108,8 @@ def _size(node: IconifyData | IconEntry, fallback: tuple[int, int]) -> tuple[int
 
 def clear_cache() -> None:
     """Forget every loaded set, so the next read sees the current settings and files."""
+    from freedom_ls.icons import registry
+
     _cache.clear()
     _dir_cache.clear()
+    registry.clear_cache()

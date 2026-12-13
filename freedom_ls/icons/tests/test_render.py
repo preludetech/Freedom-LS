@@ -282,3 +282,33 @@ def test_unsupported_variant_raises_value_error(
         render_icon(
             "widget", default_semantic="course", variant="completely_unknown_variant"
         )
+
+
+# ---- Host-added names ----
+
+
+def _assert_full_attributes(out: str, name: str, label: str = "") -> None:
+    assert 'class="inline size-5"' in out
+    assert f'data-icon="{name}"' in out
+    if label:
+        assert f'role="img" aria-label="{label}"' in out
+    else:
+        assert 'aria-hidden="true"' in out
+
+
+def test_host_added_name_renders_through_step_two(settings) -> None:
+    settings.SEMANTIC_ICONS_NAMES = {"acme_badge": {"heroicons": "trophy"}}
+
+    out = render_icon("acme_badge", default_semantic="course")
+
+    _assert_full_attributes(out, "acme_badge", "acme_badge")
+
+
+def test_override_of_host_added_name_renders(settings) -> None:
+    settings.SEMANTIC_ICONS_NAMES = {"acme_badge": {"heroicons": "trophy"}}
+    settings.SEMANTIC_ICONS_OVERRIDES = {"acme_badge": "star"}
+
+    out = render_icon("acme_badge", default_semantic="course", aria_label="Badge")
+
+    _assert_full_attributes(out, "acme_badge", "Badge")
+    assert out != render_icon("star", default_semantic="course", aria_label="Badge")

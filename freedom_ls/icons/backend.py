@@ -4,9 +4,9 @@ import re
 from django.utils.html import escape
 from django.utils.module_loading import import_string
 
+from freedom_ls.icons import registry
 from freedom_ls.icons.config import config
 from freedom_ls.icons.loader import DEFAULT_ICON_SIZE, load_iconify_data
-from freedom_ls.icons.mappings import ICON_SETS
 
 _DANGEROUS_SVG_PATTERN = re.compile(r"<script|<foreignObject|on\w+\s*=", re.IGNORECASE)
 
@@ -78,6 +78,18 @@ def build_svg(
     )
 
 
+def variant_lookup_name(set_name: str, glyph: str, variant: str) -> str:
+    """The glyph name to look up for `variant`, after checking the set supports it."""
+    set_config = registry.icon_sets()[set_name]
+    if variant not in set_config.variants:
+        raise ValueError(
+            f"Variant {variant!r} is not supported by icon set {set_name!r}. "
+            f"Supported variants: {sorted(set_config.variants)}"
+        )
+    suffix = set_config.variants[variant]
+    return glyph + suffix if suffix else glyph
+
+
 class DefaultIconBackend(IconBackend):
     """Default backend that renders icons from iconify JSON data."""
 
@@ -91,23 +103,11 @@ class DefaultIconBackend(IconBackend):
         # No caching needed: attribute access on config is trivial, and
         # load_iconify_data() already caches its result.
         icon_set_name: str = config.SEMANTIC_ICONS_SET
-        overrides: dict[str, str] = config.SEMANTIC_ICONS_OVERRIDES
 
-        set_config = ICON_SETS[icon_set_name]
-        mapping = {**set_config.mapping, **overrides}
-        icon_name = mapping[semantic_name]
-
-        if variant not in set_config.variants:
-            supported = sorted(set_config.variants)
-            raise ValueError(
-                f"Variant {variant!r} is not supported by icon set {icon_set_name!r}. "
-                f"Supported variants: {supported}"
-            )
-
-        variant_suffix = set_config.variants[variant]
-        lookup_name = (
-            icon_name + variant_suffix if variant_suffix is not None else icon_name
-        )
+        resolution = registry.resolve(semantic_name, icon_set_name)
+        if not isinstance(resolution, registry.Glyph):
+            raise TypeError(f"{semantic_name!r} did not resolve to a glyph")
+        lookup_name = variant_lookup_name(icon_set_name, resolution.glyph, variant)
 
         try:
             return build_svg(
