@@ -7,6 +7,7 @@ from __future__ import annotations
 
 from collections import defaultdict
 from datetime import date, datetime
+from functools import partial
 from typing import NamedTuple
 from uuid import UUID
 
@@ -26,11 +27,14 @@ from freedom_ls.deadlines.policy import ResolvedDeadlinePolicy
 from freedom_ls.deadlines.queries import scanned_course_progress
 from freedom_ls.deadlines.reminders import (
     ReminderClaim,
+    educator_summary,
     learner_summary,
     reminder_for,
     unmet_deadlines,
 )
 from freedom_ls.deadlines.resolver import CourseDeadlines, course_deadlines_for
+from freedom_ls.learner_management.models import Cohort, CohortCourseRegistration
+from freedom_ls.learner_management.queries import educators_of
 from freedom_ls.learner_management.utils import fire_webhook_event_on_commit
 from freedom_ls.learner_progress.models import CourseProgress
 from freedom_ls.learner_progress.queries import (
@@ -111,19 +115,37 @@ def remind_deadlines(site_id: int, course_progress_ids: list[str]) -> None:
         ).select_related("site", "course", "learner__user", "learner__organisation")
     )
     state = _batch_state(records, now)
+    cohort_registration_ids: set[UUID] = set()
     for record in records:
         try:
-            _remind_record(record, state, now)
+            cohort_registration_id = _remind_record(record, state, now)
         # Broad on purpose: whatever goes wrong with one learner's record must not
         # stop the reminders of the rest of the batch. Sentry carries it.
         except Exception as exc:
             sentry_sdk.capture_exception(exc)
+        else:
+            if cohort_registration_id is not None:
+                cohort_registration_ids.add(cohort_registration_id)
+    # Enqueued after the batch so a registration with many learners in it gets one
+    # recount, and on commit so the recount never runs ahead of the claims it counts.
+    for cohort_registration_id in cohort_registration_ids:
+        transaction.on_commit(
+            partial(
+                notify_educators_of_missed_deadlines.enqueue,
+                site_id,
+                cohort_registration_id=str(cohort_registration_id),
+            )
+        )
 
 
-def _remind_record(record: CourseProgress, state: _BatchState, now: datetime) -> None:
+def _remind_record(
+    record: CourseProgress, state: _BatchState, now: datetime
+) -> UUID | None:
+    """Claim and raise this record's reminders. Returns the cohort registration whose
+    educators should hear of a newly missed deadline, or None when none should."""
     # A paused learner's clock is stopped: nothing about this record is approaching or missed.
     if state.deadlines[record.pk].pause is not None:
-        return
+        return None
     claims = [
         claim
         for deadline in unmet_deadlines(
@@ -143,12 +165,16 @@ def _remind_record(record: CourseProgress, state: _BatchState, now: datetime) ->
     with transaction.atomic():
         inserted = [claim for claim in claims if _claim(record, claim)]
         _raise_learner_notifications(record, inserted, state, now)
-        for claim in inserted:
-            if claim.kind != DeadlineReminderKind.MISSED:
-                continue
+        missed = [
+            claim for claim in inserted if claim.kind == DeadlineReminderKind.MISSED
+        ]
+        for claim in missed:
             fire_webhook_event_on_commit(
                 "deadline.missed", _missed_payload(record, claim), record.site
             )
+    if missed and state.policies[record.pk].notify_educators:
+        return record.cohort_registration_id
+    return None
 
 
 def _missed_payload(record: CourseProgress, claim: ReminderClaim) -> dict[str, object]:
@@ -228,5 +254,61 @@ def _raise_learner_notifications(
             category=f"deadline.{kind}",
             target=record.course,
             site_id=record.site_id,
+            data={"summary": summary},
+        )
+
+
+@task()
+def notify_educators_of_missed_deadlines(
+    site_id: int, cohort_registration_id: str
+) -> None:
+    """Recount, from scratch, the learners on one cohort registration who have missed a
+    deadline, and raise the cohort educators' rollup with that count.
+
+    Recounted, not incremented: the rollup replaces the data of an unread row, and this
+    task may run twice for the same registration."""
+    now = timezone.now()
+    site = Site.objects.get(pk=site_id)
+    registration = CohortCourseRegistration._base_manager.select_related(
+        "cohort__organisation", "course"
+    ).get(pk=UUID(cohort_registration_id), site=site)
+    records = list(
+        scanned_course_progress(site)
+        .filter(cohort_registration=registration)
+        .select_related("site", "course", "learner__user", "learner__organisation")
+    )
+    state = _batch_state(records, now)
+    counted = [
+        record
+        for record in records
+        if state.deadlines[record.pk].pause is None
+        and state.policies[record.pk].notify_educators
+        and any(
+            now > deadline.due_at
+            for deadline in unmet_deadlines(
+                state.deadlines[record.pk], state.completed.get(record.pk, set())
+            )
+        )
+    ]
+    if not counted:
+        return
+    summary = educator_summary(
+        len(counted), registration.course.title, registration.cohort.name
+    )
+    # A cohort grant reaches every member of the cohort alike, so any counted learner
+    # gives the same educators.
+    educators = educators_of(
+        counted[0].learner,
+        through_cohorts=Cohort._base_manager.filter(pk=registration.cohort_id).values(
+            "pk"
+        ),
+        through_organisation_and_site=False,
+    )
+    for educator in educators:
+        raise_notification(
+            user=educator,
+            category="deadline.learners_missed",
+            target=registration,
+            site_id=site_id,
             data={"summary": summary},
         )

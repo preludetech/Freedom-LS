@@ -10,6 +10,8 @@ import time_machine
 from django.db import connection
 from django.test.utils import CaptureQueriesContext
 
+from freedom_ls.accounts.factories import UserFactory
+from freedom_ls.accounts.models import User
 from freedom_ls.base.webhook_event_types import WEBHOOK_EVENT_TYPE_SAMPLES
 from freedom_ls.comms.models import Notification
 from freedom_ls.content_engine.factories import CourseFactory, TopicFactory
@@ -31,7 +33,17 @@ from freedom_ls.deadlines.models import (
 )
 from freedom_ls.deadlines.reminders import reminder_for, unmet_deadlines
 from freedom_ls.deadlines.tasks import _remind_record, remind_deadlines
-from freedom_ls.deadlines.tests.helpers import webhook_events
+from freedom_ls.deadlines.tests.helpers import grant_object_role, webhook_events
+from freedom_ls.learner_management.factories import (
+    CohortCourseRegistrationFactory,
+    CohortFactory,
+    CohortMembershipFactory,
+)
+from freedom_ls.learner_management.models import (
+    Cohort,
+    CohortCourseRegistration,
+    Learner,
+)
 from freedom_ls.learner_progress.factories import (
     CourseProgressFactory,
     TopicProgressFactory,
@@ -794,3 +806,213 @@ class TestRemindDeadlinesWithMarkOverdueOff:
         assert "deadline.missed" not in Notification._base_manager.values_list(
             "category", flat=True
         )
+
+
+def _cohort_record(
+    registration: CohortCourseRegistration,
+    learner: Learner | None = None,
+) -> CourseProgress:
+    """A record granted through the cohort registration, for a member of its cohort."""
+    learner = learner or CohortMembershipFactory(cohort=registration.cohort).learner
+    record: CourseProgress = CourseProgressFactory(
+        learner=learner,
+        course=registration.course,
+        learner_registration=None,
+        cohort_registration=registration,
+    )
+    return record
+
+
+def _cohort_registration(
+    notify: str = "on", title: str = "Python"
+) -> CohortCourseRegistration:
+    """A cohort registration on a course with a passed deadline; `notify` is the course's
+    notify_educators setting."""
+    course = CourseFactory(title=title)
+    CourseDeadlineConfigFactory(course=course, notify_educators=notify)
+    _place(course, TopicFactory(title="Loops"), PASSED)
+    registration: CohortCourseRegistration = CohortCourseRegistrationFactory(
+        course=course, cohort=CohortFactory(name="Cohort A")
+    )
+    return registration
+
+
+def _educator(cohort: Cohort, role: str = "cohort_admin") -> User:
+    user: User = UserFactory()
+    grant_object_role(user, cohort, role)
+    return user
+
+
+def _educator_notifications(user: User) -> list[Notification]:
+    return list(
+        Notification._base_manager.filter(
+            user=user, category="deadline.learners_missed"
+        )
+    )
+
+
+def _run_for(records: list[CourseProgress], capture) -> None:
+    with time_machine.travel(NOW, tick=False), capture(execute=True):
+        remind_deadlines.call(records[0].site_id, [str(r.pk) for r in records])
+
+
+@pytest.mark.django_db
+class TestNotifyEducatorsOfMissedDeadlines:
+    def test_the_default_policy_enqueues_and_raises_nothing(
+        self, mock_site_context, django_capture_on_commit_callbacks
+    ):
+        registration = _cohort_registration(notify="inherit")
+        educator = _educator(registration.cohort)
+        record = _cohort_record(registration)
+
+        with mock.patch.object(
+            tasks, "notify_educators_of_missed_deadlines"
+        ) as educator_task:
+            enqueue = educator_task.enqueue
+            _run_for([record], django_capture_on_commit_callbacks)
+
+        assert (enqueue.call_count, _educator_notifications(educator)) == (0, [])
+
+    def test_an_educator_through_a_cohort_grant_gets_one_rollup_for_the_registration(
+        self, mock_site_context, django_capture_on_commit_callbacks
+    ):
+        registration = _cohort_registration()
+        educator = _educator(registration.cohort)
+        record = _cohort_record(registration)
+
+        _run_for([record], django_capture_on_commit_callbacks)
+
+        [notification] = _educator_notifications(educator)
+        assert (notification.target, notification.data, notification.read_at) == (
+            registration,
+            {"summary": "1 learner in Cohort A has missed a deadline in Python."},
+            None,
+        )
+
+    def test_the_learner_is_not_notified_as_an_educator(
+        self, mock_site_context, django_capture_on_commit_callbacks
+    ):
+        registration = _cohort_registration()
+        _educator(registration.cohort)
+        record = _cohort_record(registration)
+
+        _run_for([record], django_capture_on_commit_callbacks)
+
+        assert not Notification._base_manager.filter(
+            user=record.learner.user, category="deadline.learners_missed"
+        ).exists()
+
+    def test_the_task_is_enqueued_once_for_a_registration_whatever_the_learner_count(
+        self, mock_site_context, django_capture_on_commit_callbacks
+    ):
+        registration = _cohort_registration()
+        records = [_cohort_record(registration) for _ in range(3)]
+
+        with mock.patch.object(
+            tasks, "notify_educators_of_missed_deadlines"
+        ) as educator_task:
+            enqueue = educator_task.enqueue
+            _run_for(records, django_capture_on_commit_callbacks)
+
+        enqueue.assert_called_once_with(
+            records[0].site_id, cohort_registration_id=str(registration.pk)
+        )
+
+    def test_a_second_learner_updates_the_unread_row_to_a_count_of_two(
+        self, mock_site_context, django_capture_on_commit_callbacks
+    ):
+        registration = _cohort_registration()
+        educator = _educator(registration.cohort)
+        first = _cohort_record(registration)
+        second = _cohort_record(registration)
+        _run_for([first], django_capture_on_commit_callbacks)
+
+        _run_for([second], django_capture_on_commit_callbacks)
+
+        [notification] = _educator_notifications(educator)
+        assert notification.data == {
+            "summary": "2 learners in Cohort A have missed a deadline in Python."
+        }
+
+    def test_a_learner_who_completed_drops_from_the_next_count(
+        self, mock_site_context, django_capture_on_commit_callbacks
+    ):
+        registration = _cohort_registration()
+        educator = _educator(registration.cohort)
+        first = _cohort_record(registration)
+        second = _cohort_record(registration)
+        _run_for([first, second], django_capture_on_commit_callbacks)
+        CourseProgress._base_manager.filter(pk=first.pk).update(completed_time=NOW)
+
+        with (
+            time_machine.travel(NOW, tick=False),
+            django_capture_on_commit_callbacks(execute=True),
+        ):
+            tasks.notify_educators_of_missed_deadlines.call(
+                first.site_id, cohort_registration_id=str(registration.pk)
+            )
+
+        [notification] = _educator_notifications(educator)
+        assert notification.data == {
+            "summary": "1 learner in Cohort A has missed a deadline in Python."
+        }
+
+    def test_a_paused_learner_is_not_counted(
+        self, mock_site_context, django_capture_on_commit_callbacks
+    ):
+        registration = _cohort_registration()
+        educator = _educator(registration.cohort)
+        counted = _cohort_record(registration)
+        paused = _cohort_record(registration)
+        with time_machine.travel(NOW, tick=False):
+            CoursePauseFactory(
+                course_progress=paused, started_at=NOW - timedelta(hours=1)
+            )
+
+        _run_for([counted, paused], django_capture_on_commit_callbacks)
+
+        [notification] = _educator_notifications(educator)
+        assert notification.data["summary"].startswith("1 learner in")
+
+    def test_an_educator_through_an_organisation_grant_gets_no_cohort_notification(
+        self, mock_site_context, django_capture_on_commit_callbacks
+    ):
+        registration = _cohort_registration()
+        organisation_educator = UserFactory()
+        grant_object_role(
+            organisation_educator,
+            registration.cohort.organisation,
+            "organisation_admin",
+        )
+        record = _cohort_record(registration)
+
+        _run_for([record], django_capture_on_commit_callbacks)
+
+        assert _educator_notifications(organisation_educator) == []
+
+    def test_mark_overdue_off_still_notifies_the_educator(
+        self, mock_site_context, django_capture_on_commit_callbacks
+    ):
+        registration = _cohort_registration()
+        CourseDeadlineConfig.objects.filter(course=registration.course).update(
+            mark_overdue="off"
+        )
+        educator = _educator(registration.cohort)
+        record = _cohort_record(registration)
+
+        _run_for([record], django_capture_on_commit_callbacks)
+
+        assert len(_educator_notifications(educator)) == 1
+
+    def test_a_count_of_zero_raises_nothing(
+        self, mock_site_context, django_capture_on_commit_callbacks
+    ):
+        registration = _cohort_registration()
+        educator = _educator(registration.cohort)
+
+        with django_capture_on_commit_callbacks(execute=True):
+            tasks.notify_educators_of_missed_deadlines.call(
+                registration.site_id, cohort_registration_id=str(registration.pk)
+            )
+
+        assert _educator_notifications(educator) == []

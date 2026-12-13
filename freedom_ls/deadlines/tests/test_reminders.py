@@ -10,6 +10,7 @@ from freedom_ls.deadlines.models import DeadlineReminderKind, ExtensionTarget
 from freedom_ls.deadlines.reminders import (
     ReminderClaim,
     UnmetDeadline,
+    educator_summary,
     learner_summary,
     reminder_for,
     unmet_deadlines,
@@ -351,3 +352,15 @@ class TestReminderClaimTargetKind:
         claim = ReminderClaim(None, DeadlineReminderKind.MISSED, 0, PASSED)
 
         assert claim.target_kind == ExtensionTarget.TIME_LIMIT
+
+
+class TestEducatorSummary:
+    def test_one_learner_reads_in_the_singular(self):
+        summary = educator_summary(1, "Python", "Cohort A")
+
+        assert summary == "1 learner in Cohort A has missed a deadline in Python."
+
+    def test_several_learners_read_in_the_plural(self):
+        summary = educator_summary(3, "Python", "Cohort A")
+
+        assert summary == "3 learners in Cohort A have missed a deadline in Python."

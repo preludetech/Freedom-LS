@@ -6,6 +6,9 @@ from typing import TYPE_CHECKING, cast
 
 from django.urls import reverse
 
+from freedom_ls.content_engine.models import Course
+from freedom_ls.educator_interface.paths import interface_path
+from freedom_ls.learner_management.models import CohortCourseRegistration
 from freedom_ls.organisations.models import Organisation
 
 if TYPE_CHECKING:
@@ -25,3 +28,12 @@ def bulk_run_table_url(run: BulkActionRun) -> str | None:
             "path_string": run.table_key,
         },
     )
+
+
+def missed_deadlines_url(target: CohortCourseRegistration | Course) -> str | None:
+    """The cohort page for a cohort registration; None for a course, which has no page
+    to link to yet."""
+    if isinstance(target, CohortCourseRegistration):
+        cohort = target.cohort
+        return interface_path(cohort.organisation, f"cohorts/{cohort.pk}")
+    return None

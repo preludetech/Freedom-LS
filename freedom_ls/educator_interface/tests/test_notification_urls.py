@@ -8,7 +8,11 @@ from panel_framework.models import BulkActionRun
 from django.urls import reverse
 
 from freedom_ls.accounts.factories import UserFactory
-from freedom_ls.educator_interface.notification_urls import bulk_run_table_url
+from freedom_ls.educator_interface.notification_urls import (
+    bulk_run_table_url,
+    missed_deadlines_url,
+)
+from freedom_ls.learner_management.factories import CohortCourseRegistrationFactory
 from freedom_ls.organisations.factories import OrganisationFactory
 
 
@@ -44,3 +48,21 @@ def test_a_run_whose_organisation_was_deleted_links_nowhere(mock_site_context) -
 
     run = BulkActionRun.objects.get(pk=run.pk)
     assert bulk_run_table_url(run) is None
+
+
+@pytest.mark.django_db
+def test_missed_deadlines_url_for_a_cohort_registration_is_the_cohort_page(
+    mock_site_context,
+) -> None:
+    registration = CohortCourseRegistrationFactory()
+    cohort = registration.cohort
+
+    url = missed_deadlines_url(registration)
+
+    assert url == reverse(
+        "educator_interface:interface",
+        kwargs={
+            "organisation_slug": cohort.organisation.slug,
+            "path_string": f"cohorts/{cohort.pk}",
+        },
+    )

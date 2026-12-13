@@ -189,3 +189,13 @@ def _item_text(kind: DeadlineReminderKind, *, with_time: bool) -> str:
             "The deadline for %(item)s in %(course)s passed on %(date)s, at %(time)s."
         )
     return _("The deadline for %(item)s in %(course)s passed on %(date)s.")
+
+
+def educator_summary(count: int, course_title: str, cohort_name: str) -> str:
+    """The sentence an educator reads about the learners of one cohort who have missed a
+    deadline in a course."""
+    return ngettext(
+        "%(count)d learner in %(cohort)s has missed a deadline in %(course)s.",
+        "%(count)d learners in %(cohort)s have missed a deadline in %(course)s.",
+        count,
+    ) % {"count": count, "cohort": cohort_name, "course": course_title}
