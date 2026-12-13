@@ -175,3 +175,12 @@ Built in a shell with the seed's `_ensure_user` / `_learner` / `_individual_regi
 `qa_set_item_completion --item Welcome`. Also deleted every CourseDeadlineConfig on DemoDev (the run adds the
 parts one in the admin). Resolver import: `freedom_ls.deadlines.loader.get_deadline_policy` (not .policy).
 If asked again, promote to a qa_helpers command.
+
+## Deadline reminder educators (deadlines-5, Dec 2026)
+Cohort + org educators for the missed-deadline notifications come from the existing
+`qa_create_single_org_educator` (no new code): `--site DemoDev --organisation-slug qa-deadlines-org
+--email qa_deadline_educator@email.com --password <email> --cohort-name "QA Deadlines Cohort"` (cohort_admin)
+and the same without `--cohort-name` for qa_deadline_org_educator@email.com (organisation_admin).
+The StaffMember row appears automatically on grant. All qa_deadline_* learners (except none, who has no
+Learner row) are in QA Deadlines Org, so the org educator is educators_of every one of them; the cohort
+notification path uses through_organisation_and_site=False, so only the cohort educator gets that one.
