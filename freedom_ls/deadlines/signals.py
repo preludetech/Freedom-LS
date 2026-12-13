@@ -10,6 +10,7 @@ from collections import Counter
 
 from django.contrib.contenttypes.models import ContentType
 from django.contrib.sites.models import Site
+from django.db.models import Exists, OuterRef
 from django.dispatch import receiver
 
 from freedom_ls.accounts.models import User
@@ -52,35 +53,39 @@ def carry_over_deadline_overrides(
     the new row keeps it; its row on the stale item stays where it is rather than clash.
     """
     for move in moved:
-        for model, parent, unique_per_parent in _CARRIED_PARENTS:
+        for model, clash_fields in _CARRIED_PARENTS:
             stale_rows = model._base_manager.filter(
                 site=site, collection_item=move.stale
             )
-            if unique_per_parent:
-                already_on_new_row = model._base_manager.filter(
-                    collection_item=move.new_row
-                ).values(parent)
-                stale_rows = stale_rows.exclude(**{f"{parent}__in": already_on_new_row})
+            if clash_fields:
+                stale_rows = stale_rows.exclude(
+                    Exists(
+                        model._base_manager.filter(
+                            collection_item=move.new_row,
+                            **{field: OuterRef(field) for field in clash_fields},
+                        )
+                    )
+                )
             stale_rows.update(collection_item=move.new_row)
 
 
-# Each model whose rows follow a moved child, with the field that names whose row it is,
-# which the unique constraints pair with the collection item, and whether the model holds at
-# most one row per parent and item. A model that does not (stacked extensions) never clashes,
-# so every stale row moves.
+# Each model whose rows follow a moved child, with the fields that, together with the
+# collection item, make one of its rows unique. A stale row stays behind only when a row
+# with the same values in those fields is already on the new row, so the move cannot clash.
+# An empty tuple means the model never clashes (stacked extensions), so every stale row
+# moves.
 _CARRIED_PARENTS: tuple[
     tuple[
         type[CohortDeadlineOverride]
         | type[LearnerDeadlineOverride]
         | type[DeadlineExtension],
-        str,
-        bool,
+        tuple[str, ...],
     ],
     ...,
 ] = (
-    (CohortDeadlineOverride, "cohort_registration", True),
-    (LearnerDeadlineOverride, "course_progress", True),
-    (DeadlineExtension, "course_progress", False),
+    (CohortDeadlineOverride, ("cohort_registration",)),
+    (LearnerDeadlineOverride, ("course_progress",)),
+    (DeadlineExtension, ()),
 )
 
 
