@@ -9,10 +9,10 @@ normal test runs or CI, and there is no score to meet: the survivors are a revie
 
 ## Run it
 
-Install the dev dependencies once after pulling:
+Install the dev dependency group, which holds mutmut, once after pulling:
 
 ```
-uv sync --all-extras
+uv sync --group dev
 ```
 
 Start every run with the script, from any directory:
@@ -74,7 +74,7 @@ function that file covers, and the no-argument run re-tests them in one pass.
 
 ## One child only
 
-The script runs mutmut with `--max-children 1`, under `nice` and `ionice`. Do not raise the child
+The script runs mutmut with `--max-children 1`, under `nice`, and `ionice` on Linux. Do not raise the child
 count. With 8 children a run finishes in about an hour, but about 400 mutants that one child kills
 are reported as timeouts instead, and which ones changes from run to run. The cause is upstream
 bug [boxed/mutmut#545](https://github.com/boxed/mutmut/issues/545): the per-mutant time limit

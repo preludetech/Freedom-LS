@@ -15,6 +15,7 @@ reaches these assertions.
 from __future__ import annotations
 
 import importlib.util
+from pathlib import Path
 from types import ModuleType
 from typing import cast
 
@@ -23,7 +24,11 @@ import pytest
 from django.conf import settings
 
 from config import settings_dev
-from config.settings_dev import build_application_name, build_test_db_name
+from config.settings_dev import (
+    build_application_name,
+    build_test_db_name,
+    is_mutmut_run,
+)
 from freedom_ls.base.git_utils import branch_to_db_name
 
 pytestmark = pytest.mark.dev_tooling
@@ -103,3 +108,29 @@ def test_build_test_db_name_prefixes_test() -> None:
 
 def test_build_test_db_name_under_mutmut_is_its_own_database() -> None:
     assert build_test_db_name(db_name="db_x", under_mutmut=True) == "test_db_x_mutmut"
+
+
+def test_build_test_db_name_under_mutmut_fits_postgres_limit_for_a_long_branch() -> (
+    None
+):
+    db_name = branch_to_db_name("fls_" + "a" * 50)
+
+    name = build_test_db_name(db_name=db_name, under_mutmut=True)
+
+    assert len(name) == 63
+    assert name.startswith("test_db_fls_")
+    assert name.endswith("_mutmut")
+
+
+def test_a_run_from_the_mutants_copy_with_a_mutant_set_is_a_mutmut_run() -> None:
+    assert is_mutmut_run(
+        environ={"MUTANT_UNDER_TEST": "x"}, base_dir=Path("/repo/mutants")
+    )
+
+
+def test_a_mutant_set_in_the_checkout_itself_is_not_a_mutmut_run() -> None:
+    assert not is_mutmut_run(environ={"MUTANT_UNDER_TEST": "x"}, base_dir=Path("/repo"))
+
+
+def test_the_mutants_copy_without_a_mutant_set_is_not_a_mutmut_run() -> None:
+    assert not is_mutmut_run(environ={}, base_dir=Path("/repo/mutants"))

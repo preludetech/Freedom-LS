@@ -537,17 +537,17 @@ def test_a_form_with_a_bare_sections_key_is_rejected() -> None:
         )
 
 
-def test_a_bare_sections_key_error_says_how_to_fix_it() -> None:
+_QUESTION = {
+    "content_type": "FORM_QUESTION",
+    "file_path": "forms/quiz/1. page.yaml",
+    "question": "What is a part?",
+    "type": "short_text",
+}
+
+
+def test_a_question_with_a_bare_sections_key_is_rejected() -> None:
     with pytest.raises(ValidationError) as error:
-        FormQuestion.model_validate(
-            {
-                "content_type": "FORM_QUESTION",
-                "file_path": "forms/quiz/1. page.yaml",
-                "question": "What is a part?",
-                "type": "short_text",
-                "sections": None,
-            }
-        )
+        FormQuestion.model_validate({**_QUESTION, "sections": None})
 
     assert error.value.errors()[0]["msg"] == (
         "Value error, sections: has no entries. Write `sections: []` for none; on a "
@@ -555,28 +555,8 @@ def test_a_bare_sections_key_error_says_how_to_fix_it() -> None:
     )
 
 
-def test_a_question_with_a_bare_sections_key_is_rejected() -> None:
-    with pytest.raises(ValidationError, match="sections: has no entries"):
-        FormQuestion.model_validate(
-            {
-                "content_type": "FORM_QUESTION",
-                "file_path": "forms/quiz/1. page.yaml",
-                "question": "What is a part?",
-                "type": "short_text",
-                "sections": None,
-            }
-        )
-
-
 def test_a_question_without_the_sections_key_parses() -> None:
-    question = FormQuestion.model_validate(
-        {
-            "content_type": "FORM_QUESTION",
-            "file_path": "forms/quiz/1. page.yaml",
-            "question": "What is a part?",
-            "type": "short_text",
-        }
-    )
+    question = FormQuestion.model_validate(_QUESTION)
 
     assert question.sections is None
 
@@ -636,12 +616,7 @@ def test_a_shuffle_knob_in_a_page_header_is_rejected(knob: str) -> None:
 _GROUPABLE = [
     pytest.param(
         FormQuestion,
-        {
-            "content_type": "FORM_QUESTION",
-            "file_path": "forms/quiz/1. page.yaml",
-            "question": "What is a part?",
-            "type": "short_text",
-        },
+        _QUESTION,
         id="question",
     ),
     pytest.param(
@@ -667,15 +642,7 @@ def test_a_blank_padded_or_overlong_group_is_rejected(
 
 def test_a_blank_group_error_says_how_to_fix_it() -> None:
     with pytest.raises(ValidationError) as error:
-        FormQuestion.model_validate(
-            {
-                "content_type": "FORM_QUESTION",
-                "file_path": "forms/quiz/1. page.yaml",
-                "question": "What is a part?",
-                "type": "short_text",
-                "group": "  ",
-            }
-        )
+        FormQuestion.model_validate({**_QUESTION, "group": "  "})
 
     assert error.value.errors()[0]["msg"] == (
         "Value error, group is empty. Give it a name, or remove the key."
@@ -684,15 +651,7 @@ def test_a_blank_group_error_says_how_to_fix_it() -> None:
 
 def test_a_padded_group_error_names_the_group() -> None:
     with pytest.raises(ValidationError) as error:
-        FormQuestion.model_validate(
-            {
-                "content_type": "FORM_QUESTION",
-                "file_path": "forms/quiz/1. page.yaml",
-                "question": "What is a part?",
-                "type": "short_text",
-                "group": " a",
-            }
-        )
+        FormQuestion.model_validate({**_QUESTION, "group": " a"})
 
     assert error.value.errors()[0]["msg"] == (
         'Value error, group " a" has leading or trailing spaces. Remove them.'

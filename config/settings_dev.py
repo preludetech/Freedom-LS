@@ -1,5 +1,6 @@
 import os
 import sys
+from collections.abc import Mapping
 from pathlib import Path
 
 from freedom_ls.base.git_utils import branch_to_db_name, get_current_branch
@@ -105,9 +106,16 @@ EMAIL_PORT = 1025
 # dev_db_init.sh and dev_db_delete.sh scripts read the same prefix from DB_PREFIX.
 DB_PREFIX = "fls"
 
-# mutmut sets MUTANT_UNDER_TEST in every test run it starts, and runs the tests from a copy of
-# the project in mutants/, so the branch is read from the checkout that holds that copy.
-_under_mutmut = "MUTANT_UNDER_TEST" in os.environ
+
+def is_mutmut_run(*, environ: Mapping[str, str], base_dir: Path) -> bool:
+    # mutmut sets MUTANT_UNDER_TEST in every test run it starts, and runs the tests from a copy
+    # of the project in mutants/. The variable alone is not enough: someone can export it in
+    # the checkout itself to reproduce one mutant.
+    return "MUTANT_UNDER_TEST" in environ and base_dir.name == "mutants"
+
+
+# A mutmut run reads the branch from the checkout that holds mutants/.
+_under_mutmut = is_mutmut_run(environ=os.environ, base_dir=BASE_DIR)  # noqa: F405
 _branch = get_current_branch(
     base_dir=BASE_DIR.parent if _under_mutmut else BASE_DIR  # noqa: F405
 )
@@ -122,7 +130,9 @@ def build_test_db_name(*, db_name: str, under_mutmut: bool) -> str:
     # A mutation run lasts hours, so it gets a test database that an ordinary pytest run on
     # the same branch never creates or drops.
     suffix = "_mutmut" if under_mutmut else ""
-    return f"test_{db_name}{suffix}"
+    # PostgreSQL caps names at 63 characters. A long db_name ends in a hash, and the cut takes
+    # at most two of its characters, so long branches still get distinct databases.
+    return f"test_{db_name}"[: 63 - len(suffix)] + suffix
 
 
 def build_application_name(
