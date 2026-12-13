@@ -615,8 +615,9 @@ def test_the_page_stays_under_its_query_bound(
     # the title, the back link and the subtitle. Binding the paper panel asks
     # whether the viewer may use its moderate-mark action, and binding the
     # summary panel asks the same of its give-extra-attempts action; each
-    # costs the capability lookup.
-    with django_assert_max_num_queries(53):
+    # costs the capability lookup. The Administration menu asks whether the
+    # viewer may change the organisation's settings, which costs one more.
+    with django_assert_max_num_queries(55):
         response = client.get(url)
 
     assert response.status_code == 200
