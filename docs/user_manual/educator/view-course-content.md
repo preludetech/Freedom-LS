@@ -17,13 +17,15 @@ source_files:
   - freedom_ls/role_based_permissions/roles.py
   - freedom_ls/learner_management/capabilities.py
   - freedom_ls/learner_management/queries.py
-captured: 7cde8a5a6
+captured: e70ccd0a6
 ends_on: Content
 ---
 
 # How to view course content
 
-Open a course's **Content** tab, where you see every part, topic and quiz in the course.
+Open a course's **Content** tab, where you see every part, topic and quiz in the course, in the
+order learners meet them. This example signs in as Nadia Hassan, an educator at Your Brand, and
+opens the course Aviation Weather Basics.
 
 ## Who this is for
 
@@ -53,27 +55,48 @@ says what each role covers.
 
    ![The educator Dashboard. Courses in the sidebar under Teaching is outlined.](../images/educator-view-course-content-02.png)
 
-   *As Nolan Nonholder (Educator): Courses sits under Learners, above Staff and Audit log.*
+   *As Nadia Hassan: Courses sits under Learners in the sidebar.*
+
+   On a phone: the sidebar is hidden. Select the **Open navigation panel** button, three lines
+   beside the page title, then select **Courses**.
+
+   ![The navigation panel open on a phone, with Courses outlined.](../images/educator-view-course-content-02-phone.png)
+
+   *As Nadia Hassan, on a phone: the navigation panel holds the same sections as the sidebar.*
 
 3. On the **Courses** page, select the course's name. Use the page numbers below the list if the course is not on the first page. The cohort names in the row open each cohort instead. The course's page opens with tabs under its name.
 
-   ![The Courses list. The course name QA Preview Course is outlined.](../images/educator-view-course-content-03.png)
+   ![The Courses list. The course name Aviation Weather Basics is outlined.](../images/educator-view-course-content-03.png)
 
-   *As Nolan Nonholder (Educator): each row shows the course's visibility, learners and cohorts.*
+   *As Nadia Hassan: each row shows the course's visibility, learners and cohorts.*
+
+   On a phone: each course is a card instead of a table row. Select the course's name at the top
+   of its card.
+
+   ![The Courses list on a phone, shown as cards. The name Aviation Weather Basics on its card is outlined.](../images/educator-view-course-content-03-phone.png)
+
+   *As Nadia Hassan, on a phone: the card lists the course's visibility, active learners and cohorts.*
 
 4. On the course's page, select the **Content** tab. The **Content** tab lists the course's parts, topics and quizzes in order, each with a **Preview** button.
 
-   ![The QA Preview Course page on its Content tab, with the Course content table below the tabs. The Content tab is outlined.](../images/educator-view-course-content-04.png)
+   ![The Aviation Weather Basics page on its Overview tab. The Content tab, beside Overview, is outlined.](../images/educator-view-course-content-04.png)
 
-   *As Nolan Nonholder (Educator): the tabs sit under the course name.*
+   *As Nadia Hassan: the tabs sit under the course name.*
 
 5. Under **Course content**, read the quiz rows. Each one shows a greyed-out **Needs permission** button where other rows show **Preview**. Select the arrow beside a part to see the rows inside it.
 
    The quiz rows show **Needs permission** until someone gives you the **Question bank viewer** role. A holder sees **Preview** there instead. To get the role, ask an organisation admin to follow [How to give a staff role](give-a-staff-role.md).
 
-   ![The Course content table. Topics and a survey have Preview buttons. The greyed-out Needs permission button on QA Multi-page quiz is outlined.](../images/educator-view-course-content-05.png)
+   ![The Course content table. Topics and a survey have Preview buttons. The greyed-out Needs permission button on Weather and visibility quiz is outlined.](../images/educator-view-course-content-05.png)
 
-   *As Nolan Nonholder (Educator): topics and surveys still preview, quizzes do not.*
+   *As Nadia Hassan: topics and surveys still preview, quizzes do not.*
+
+   On a phone: each item is a card, with its **Preview** or **Needs permission** button under its
+   type.
+
+   ![The Course content cards on a phone. The greyed-out Needs permission button on Weather and visibility quiz is outlined.](../images/educator-view-course-content-05-phone.png)
+
+   *As Nadia Hassan, on a phone: the quiz card shows Needs permission.*
 
 ## Result
 
