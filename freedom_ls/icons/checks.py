@@ -13,14 +13,21 @@ E005 — Override key is not a valid semantic icon name.
 E006 — Override icon name not found in Iconify JSON.
 E007 — Mapping keys don't match SEMANTIC_ICON_NAMES.
 E008 — SEMANTIC_ICONS_ICONIFY_DIR is not an absolute path to an existing directory.
+E009 — A SEMANTIC_ICONS_NAMES entry names an icon set that does not exist.
+E010 — A registered name has no glyph in the active set and no override.
+E014 — A SEMANTIC_ICONS_NAMES key is already a built-in or app-registered name.
+E017 — SEMANTIC_ICONS_NAMES is not a dict of name -> {set: glyph}.
 W001 — Warn if commonly used variants (outline, solid) are unsupported.
 W002 — FREEDOM_LS_ICON_SET is still set; use SEMANTIC_ICONS_SET.
 W003 — FREEDOM_LS_ICON_OVERRIDES is still set; use SEMANTIC_ICONS_OVERRIDES.
 W004 — FREEDOM_LS_ICON_BACKEND is still set; use SEMANTIC_ICONS_BACKEND.
 """
 
+from collections.abc import Iterable
+
 from django.core.checks import CheckMessage, Error, Warning, register
 
+from freedom_ls.icons import registry
 from freedom_ls.icons.app_settings import project_value
 from freedom_ls.icons.config import DEPRECATED_SETTINGS, config
 from freedom_ls.icons.loader import (
@@ -31,6 +38,31 @@ from freedom_ls.icons.loader import (
 )
 from freedom_ls.icons.mappings import ICON_SETS
 from freedom_ls.icons.semantic_names import SEMANTIC_ICON_NAMES
+
+
+def _name_hint(name: str) -> str:
+    matches = registry.suggest(name, registry.registered_names())
+    return f"Did you mean: {', '.join(matches)}?" if matches else ""
+
+
+def _glyph_suggestions(glyph: str, icons: Iterable[str]) -> str:
+    matches = registry.suggest(glyph, icons)
+    return f" Did you mean: {', '.join(matches)}?" if matches else ""
+
+
+def _glyph_hint(glyph: str, icons: Iterable[str]) -> str | None:
+    return _glyph_suggestions(glyph, icons).strip() or None
+
+
+def _unknown_set_names() -> dict[str, list[str]]:
+    """Host-added names mapped to the set names they give that do not exist."""
+    sets = registry.icon_sets()
+    return {
+        name: bad
+        for name, entry in registry.entries().items()
+        if entry.source == "host"
+        and (bad := [set_name for set_name in entry.glyphs if set_name not in sets])
+    }
 
 
 @register()
@@ -97,7 +129,7 @@ def check_mapping_values_exist(**kwargs: object) -> list[CheckMessage]:
     """E003/E004: Check that every mapping value and variant-suffixed name exists."""
     errors: list[CheckMessage] = []
     icon_set_name: str = config.SEMANTIC_ICONS_SET
-    if icon_set_name not in ICON_SETS:
+    if icon_set_name not in registry.icon_sets():
         return errors  # E001 will catch this
 
     try:
@@ -108,13 +140,17 @@ def check_mapping_values_exist(**kwargs: object) -> list[CheckMessage]:
         return errors  # E002 will catch this
 
     icons = data.get("icons", {})
-    set_config = ICON_SETS[icon_set_name]
-    for semantic_name, icon_name in set_config.mapping.items():
+    set_config = registry.icon_sets()[icon_set_name]
+    for semantic_name in registry.registered_names():
+        icon_name = registry.glyph_for(semantic_name, icon_set_name)
+        if icon_name is None:
+            continue  # E010 reports a name with no glyph
         if icon_name not in icons:
             errors.append(
                 Error(
                     f"Mapping {semantic_name!r} -> {icon_name!r} not found in "
                     f"{icon_set_name!r} Iconify JSON",
+                    hint=_glyph_hint(icon_name, icons),
                     id="icons.E003",
                 )
             )
@@ -151,10 +187,11 @@ def check_overrides_exist(**kwargs: object) -> list[CheckMessage]:
 
     icons = data.get("icons", {})
     for semantic_name, icon_name in overrides.items():
-        if semantic_name not in SEMANTIC_ICON_NAMES:
+        if not registry.is_registered(semantic_name):
             errors.append(
                 Error(
-                    f"Override key {semantic_name!r} is not a valid semantic icon name",
+                    f"Override key {semantic_name!r} is not a registered icon name",
+                    hint=_name_hint(semantic_name),
                     id="icons.E005",
                 )
             )
@@ -166,11 +203,95 @@ def check_overrides_exist(**kwargs: object) -> list[CheckMessage]:
                     hint=(
                         "Pick a glyph in the active set's bundled data, or point "
                         "SEMANTIC_ICONS_ICONIFY_DIR at full data that has it."
+                        + _glyph_suggestions(icon_name, icons)
                     ),
                     id="icons.E006",
                 )
             )
     return errors
+
+
+@register()
+def check_host_name_sets(**kwargs: object) -> list[CheckMessage]:
+    """E009: a SEMANTIC_ICONS_NAMES entry names an icon set that does not exist."""
+    sets = registry.icon_sets()
+    found: list[CheckMessage] = []
+    for name, bad_sets in _unknown_set_names().items():
+        for set_name in bad_sets:
+            matches = registry.suggest(set_name, sets)
+            found.append(
+                Error(
+                    f"SEMANTIC_ICONS_NAMES[{name!r}] names unknown icon set {set_name!r}.",
+                    hint=(
+                        f"Available sets: {sorted(sets)}."
+                        + (f" Did you mean: {', '.join(matches)}?" if matches else "")
+                    ),
+                    id="icons.E009",
+                )
+            )
+    return found
+
+
+@register()
+def check_names_have_glyphs(**kwargs: object) -> list[CheckMessage]:
+    """E010: a registered name has no glyph in the active set and no override."""
+    icon_set_name: str = config.SEMANTIC_ICONS_SET
+    if icon_set_name not in registry.icon_sets():
+        return []  # E001 reports it
+    overrides: dict[str, str] = config.SEMANTIC_ICONS_OVERRIDES or {}
+    reported_by_e009 = _unknown_set_names()
+    entries = registry.entries()
+    found: list[CheckMessage] = []
+    for name, entry in entries.items():
+        if (
+            registry.glyph_for(name, icon_set_name) is not None
+            or name in overrides
+            or name in reported_by_e009
+        ):
+            continue
+        found.append(
+            Error(
+                f"Icon name {name!r} ({entry.source}) has no glyph in the active "
+                f"icon set {icon_set_name!r}.",
+                hint=(
+                    f"Add a {icon_set_name!r} glyph to its SEMANTIC_ICONS_NAMES entry, "
+                    f"or add {name!r} to SEMANTIC_ICONS_OVERRIDES."
+                ),
+                id="icons.E010",
+            )
+        )
+    return found
+
+
+@register()
+def check_host_name_conflicts(**kwargs: object) -> list[CheckMessage]:
+    """E014: a SEMANTIC_ICONS_NAMES key is already registered by another owner."""
+    return [
+        Error(
+            f"SEMANTIC_ICONS_NAMES key {name!r} is already a registered icon name "
+            f"({registry.entries()[name].source}), so the entry is ignored.",
+            hint=(
+                "Restyle an existing name with SEMANTIC_ICONS_OVERRIDES (another glyph "
+                "in the active set) or SEMANTIC_ICONS_SVG (your own SVG), or choose a "
+                "different name."
+            ),
+            id="icons.E014",
+        )
+        for name in registry.host_name_conflicts()
+    ]
+
+
+@register()
+def check_names_shape(**kwargs: object) -> list[CheckMessage]:
+    """E017: SEMANTIC_ICONS_NAMES is not a dict of name -> {set: glyph}."""
+    return [
+        Error(
+            message,
+            hint='Use the shape {"my_name": {"heroicons": "trophy"}}.',
+            id="icons.E017",
+        )
+        for message in registry.names_shape_errors()
+    ]
 
 
 @register()

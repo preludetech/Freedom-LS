@@ -11,9 +11,13 @@ from django.test import override_settings
 
 from freedom_ls.icons.checks import (
     check_deprecated_settings,
+    check_host_name_conflicts,
+    check_host_name_sets,
     check_iconify_dir,
     check_iconify_json_exists,
     check_mapping_values_exist,
+    check_names_have_glyphs,
+    check_names_shape,
     check_overrides_exist,
     check_variant_support,
 )
@@ -169,6 +173,112 @@ class TestCheckOverridesExist:
         assert any(e.id == "icons.E005" for e in errors)
 
 
+class TestHostAddedNames:
+    def test_e003_catches_a_host_glyph_missing_from_the_set(
+        self, settings: SettingsWrapper, bundled_data_only: None
+    ) -> None:
+        settings.SEMANTIC_ICONS_SET = "heroicons"
+        settings.SEMANTIC_ICONS_NAMES = {"acme_badge": {"heroicons": "no-such-glyph"}}
+
+        errors = check_mapping_values_exist()
+
+        assert _ids(errors) == ["icons.E003"]
+        assert "'acme_badge'" in errors[0].msg
+
+    def test_e006_applies_to_an_override_of_a_host_name(
+        self, settings: SettingsWrapper, bundled_data_only: None
+    ) -> None:
+        settings.SEMANTIC_ICONS_NAMES = {"acme_badge": {"heroicons": "trophy"}}
+        settings.SEMANTIC_ICONS_OVERRIDES = {"acme_badge": "no-such-glyph"}
+
+        assert _ids(check_overrides_exist()) == ["icons.E006"]
+
+    def test_e005_accepts_a_host_name_and_rejects_an_unregistered_one(
+        self, settings: SettingsWrapper, bundled_data_only: None
+    ) -> None:
+        settings.SEMANTIC_ICONS_NAMES = {"acme_badge": {"heroicons": "trophy"}}
+        settings.SEMANTIC_ICONS_OVERRIDES = {"acme_badge": "star", "acme_badg": "star"}
+
+        errors = check_overrides_exist()
+
+        assert _ids(errors) == ["icons.E005"]
+        assert "'acme_badg'" in errors[0].msg
+        assert "acme_badge" in (errors[0].hint or "")
+
+    def test_e009_names_the_setting_key_and_unknown_set(
+        self, settings: SettingsWrapper
+    ) -> None:
+        settings.SEMANTIC_ICONS_NAMES = {"acme_badge": {"heroicon": "trophy"}}
+
+        errors = check_host_name_sets()
+
+        assert _ids(errors) == ["icons.E009"]
+        assert "'acme_badge'" in errors[0].msg
+        assert "'heroicon'" in errors[0].msg
+        assert "heroicons" in (errors[0].hint or "")
+
+    def test_e010_names_the_source_of_a_name_with_no_glyph_for_the_active_set(
+        self, settings: SettingsWrapper
+    ) -> None:
+        settings.SEMANTIC_ICONS_SET = "heroicons"
+        settings.SEMANTIC_ICONS_NAMES = {"acme_badge": {"lucide": "trophy"}}
+
+        errors = check_names_have_glyphs()
+
+        assert _ids(errors) == ["icons.E010"]
+        assert "'acme_badge' (host)" in errors[0].msg
+
+    def test_e010_is_satisfied_by_an_override_alone(
+        self, settings: SettingsWrapper
+    ) -> None:
+        settings.SEMANTIC_ICONS_SET = "heroicons"
+        settings.SEMANTIC_ICONS_NAMES = {"acme_badge": {"lucide": "trophy"}}
+        settings.SEMANTIC_ICONS_OVERRIDES = {"acme_badge": "trophy"}
+
+        assert check_names_have_glyphs() == []
+
+    def test_e010_says_nothing_for_a_name_e009_reports(
+        self, settings: SettingsWrapper
+    ) -> None:
+        settings.SEMANTIC_ICONS_NAMES = {"acme_badge": {"heroicon": "trophy"}}
+
+        assert check_names_have_glyphs() == []
+
+    def test_e014_names_the_key_and_points_to_overrides_and_svg(
+        self, settings: SettingsWrapper
+    ) -> None:
+        settings.SEMANTIC_ICONS_NAMES = {"success": {"heroicons": "trophy"}}
+
+        errors = check_host_name_conflicts()
+
+        assert _ids(errors) == ["icons.E014"]
+        assert "'success'" in errors[0].msg
+        assert "SEMANTIC_ICONS_OVERRIDES" in (errors[0].hint or "")
+        assert "SEMANTIC_ICONS_SVG" in (errors[0].hint or "")
+
+    @pytest.mark.parametrize("value", [["acme_badge"], {"acme_badge": "trophy"}])
+    def test_e017_reports_a_malformed_names_setting(
+        self, settings: SettingsWrapper, value: object
+    ) -> None:
+        settings.SEMANTIC_ICONS_NAMES = value
+
+        errors = check_names_shape()
+
+        assert _ids(errors) == ["icons.E017"]
+        assert "SEMANTIC_ICONS_NAMES" in errors[0].msg
+
+    def test_a_well_formed_names_setting_gives_no_check_output(
+        self, settings: SettingsWrapper, bundled_data_only: None
+    ) -> None:
+        settings.SEMANTIC_ICONS_NAMES = {"acme_badge": {"heroicons": "trophy"}}
+
+        assert check_names_shape() == []
+        assert check_host_name_sets() == []
+        assert check_names_have_glyphs() == []
+        assert check_host_name_conflicts() == []
+        assert check_mapping_values_exist() == []
+
+
 class TestCheckVariantSupport:
     @override_settings(SEMANTIC_ICONS_SET="heroicons")
     def test_heroicons_supports_common_variants(self) -> None:
@@ -255,5 +365,5 @@ def test_default_settings_produce_no_icons_check_output(
 
     found = [message for check in icons_checks for message in check(app_configs=None)]
 
-    assert len(icons_checks) == 7
+    assert len(icons_checks) == 11
     assert found == []
