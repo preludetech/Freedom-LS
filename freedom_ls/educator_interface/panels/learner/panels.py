@@ -2,13 +2,15 @@
 
 from __future__ import annotations
 
-from typing import cast
+from typing import NamedTuple, cast
+from uuid import UUID
 
 from panel_framework.actions import PanelAction
 from panel_framework.panels import FormPanel, InstanceDetailsPanel, Panel
 
 from django.http import HttpRequest
 
+from freedom_ls.content_engine.models import Course
 from freedom_ls.educator_interface.contributions import (
     LEARNER_REGISTRATION_ROW_ACTIONS,
     contributed_row_triggers,
@@ -35,7 +37,10 @@ from freedom_ls.educator_interface.panels.learner.quick_view import (
 )
 from freedom_ls.learner_management.models import Learner, LearnerCourseRegistration
 from freedom_ls.learner_management.queries import learner_status
-from freedom_ls.reports.gather import gather_learner_course_details
+from freedom_ls.reports.gather import (
+    LearnerCourseDetail,
+    gather_learner_course_details,
+)
 
 __all__ = [
     "LearnerAccountPanel",
@@ -104,6 +109,15 @@ class LearnerAccountPanel(Panel):
         context["learner"] = learner
         context["status"] = learner_status(learner)
         return context
+
+
+class _CourseRow(NamedTuple):
+    """One row of the Courses table, unpacked positionally by the template."""
+
+    detail: LearnerCourseDetail
+    course: Course
+    sharers: str | None
+    individual_registration_pk: UUID | None
 
 
 class LearnerCoursesPanel(Panel):
@@ -175,16 +189,20 @@ class LearnerCoursesPanel(Panel):
         # Each course's detail beside who shares the course, when another
         # organisation owns it, and its individual registration's pk when a
         # contributed row action applies to the row.
-        context["details"] = [
-            (
-                detail,
-                courses[detail.course_id].shared_by(request.organisation),
-                (
-                    individual_pks.get(detail.course_id)
-                    if detail.run.is_current and detail.cohort_name is None
-                    else None
-                ),
+        rows: list[_CourseRow] = []
+        for detail in details:
+            course = courses[detail.course_id]
+            rows.append(
+                _CourseRow(
+                    detail=detail,
+                    course=course,
+                    sharers=course.shared_by(request.organisation),
+                    individual_registration_pk=(
+                        individual_pks.get(detail.course_id)
+                        if detail.run.is_current and detail.cohort_name is None
+                        else None
+                    ),
+                )
             )
-            for detail in details
-        ]
+        context["details"] = rows
         return context

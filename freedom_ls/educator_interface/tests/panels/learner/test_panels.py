@@ -65,6 +65,7 @@ from freedom_ls.reports.tests.helpers import (
     topic_progress,
 )
 from freedom_ls.role_based_permissions.utils import assign_object_role
+from freedom_ls.tests.retire import retired
 
 
 @pytest.fixture(autouse=True)
@@ -154,6 +155,50 @@ class TestLearnerCoursesPanel:
         )
 
         assert text.index("Algebra") < text.index("Zoology")
+
+    def test_a_retired_course_shows_the_retired_badge_in_its_row_and_its_card(
+        self, logged_in_client: Callable[[User], Client]
+    ) -> None:
+        learner = LearnerFactory()
+        LearnerCourseRegistrationFactory(
+            learner=learner, course=CourseFactory(title="Algebra")
+        )
+        course = CourseFactory(title="Geometry")
+        LearnerCourseRegistrationFactory(learner=learner, course=course)
+        retired(course)
+
+        document = lxml.html.fromstring(
+            _courses_panel_html(
+                logged_in_client(_org_admin(learner.organisation)),
+                learner.organisation.slug,
+                learner,
+            )
+        )
+
+        (row_badge,) = document.cssselect("tbody [data-testid='retired-badge']")
+        (card_badge,) = document.cssselect(
+            "ul[data-row-cards] [data-testid='retired-badge']"
+        )
+        assert row_badge.text_content().strip() == "Retired"
+        assert card_badge.text_content().strip() == "Retired"
+
+    def test_a_live_course_shows_no_retired_badge(
+        self, logged_in_client: Callable[[User], Client]
+    ) -> None:
+        learner = LearnerFactory()
+        LearnerCourseRegistrationFactory(
+            learner=learner, course=CourseFactory(title="Algebra")
+        )
+
+        document = lxml.html.fromstring(
+            _courses_panel_html(
+                logged_in_client(_org_admin(learner.organisation)),
+                learner.organisation.slug,
+                learner,
+            )
+        )
+
+        assert document.cssselect("[data-testid='retired-badge']") == []
 
     def test_the_course_cards_list_shows_no_list_markers(self, logged_in_client):
         """The theme bullets bare lists, so each course card had a stray marker."""

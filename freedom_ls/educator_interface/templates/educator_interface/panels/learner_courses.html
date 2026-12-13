@@ -18,6 +18,7 @@ with one run shows neither its run number nor how it started.
                 {% else %}
                     <p class="font-medium">{{ detail.course_title }}</p>
                 {% endif %}
+                {% course_retired_badge course as retired %}{% if retired %}<c-panel-status-badge :badge="retired" data-testid="retired-badge" />{% endif %}
                 <p class="text-sm text-muted">{% if detail.cohort_name %}via {{ detail.cohort_name }}{% else %}Individual{% endif %}</p>
                 {% include "educator_interface/partials/course_shared_by.html" %}
                 {% if detail.run.course_has_several_runs %}
@@ -60,7 +61,7 @@ with one run shows neither its run number nor how it started.
                         <th scope="col"><span class="sr-only">Actions</span></th>
                     </tr>
                 </c-slot>
-                {% for detail, sharers, individual_registration_pk in details %}
+                {% for detail, course, sharers, individual_registration_pk in details %}
                     <tr>
                         <td>{% partial course-cell %}</td>
                         <td>{% partial status-cell %}</td>
@@ -72,7 +73,7 @@ with one run shows neither its run number nor how it started.
                     </tr>
                 {% endfor %}
                 <c-slot name="card_rows">
-                    {% for detail, sharers, individual_registration_pk in details %}
+                    {% for detail, course, sharers, individual_registration_pk in details %}
                         <c-panel-table-card>
                             <c-slot name="content">{% partial course-cell %}</c-slot>
                             {% if detail.run.is_current and row_action_urls.restart_course or individual_registration_pk %}<c-slot name="footer"><c-data-table-actions>{% partial restart-trigger %}</c-data-table-actions></c-slot>{% endif %}
