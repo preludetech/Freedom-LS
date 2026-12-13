@@ -6,11 +6,11 @@ Checklist for taking this spec from idea to merged PR. Commands tick their own i
 ## 1. Spec
 
 - [x] (cmd) Run `/sdd:spec_from_idea` to research the idea and write the spec
-- [ ] (user) Review the spec and edit where needed; after substantial hand edits, run `/sdd:spec_review`
+- [x] (user) Review the spec and edit where needed; after substantial hand edits, run `/sdd:spec_review`
 
 ## 2. Plan
 
-- [ ] (cmd) Run `/sdd:plan_from_spec` to generate the implementation plan and QA plan
+- [x] (cmd) Run `/sdd:plan_from_spec` to generate the implementation plan and QA plan
 - [ ] (user) Review both plans and edit where needed
 
 ## 3. Implementation and QA
@@ -23,6 +23,10 @@ Checklist for taking this spec from idea to merged PR. Commands tick their own i
 ## 4. Documentation and pull request
 
 - [ ] (cmd) Run `/sdd:document` to run the project's documentation hooks
+- [ ] (cmd) In the django-panel-framework paired worktree, record in the package's `visual_checklist.md` the rule that a tab row with tabs past an edge fades that edge, the page never scrolls sideways at 375px and tab labels stay on one line; commit and `/xpkg:sync_pin` before the package is released (spec R1)
+- [ ] (cmd) `.claude/user-docs/config.md`: replace the line naming `freedom_ls/qa_helpers/fixtures/northside-*.png` with the demo organisations' logos now in `freedom_ls/dev_tools/fixtures/` and Your Brand's in `freedom_ls/qa_helpers/fixtures/` (spec "Documentation and downstream")
+- [ ] (cmd) `claude_plugins/fls-dev/resources/qa_data_helper.md`: give the R9 seeds' new identities (Your Brand and Northwind Logistics, `@yourbrand.test` people, the persona-map identities they now create) (spec "Documentation and downstream")
+- [ ] (cmd) `claude_plugins/fls-dev/skills/panel-framework/SKILL.md`: document the `ScopeConfig.refuse` hook as FLS uses it (`refuse_role_without_staff_member`, `RoleWithoutStaffMember`) and the tab-row edge fade (spec "Documentation and downstream")
 - [ ] (cmd) Run `/sdd:make_pr_quickly` to open the pull request
 
 ## 5. Review
