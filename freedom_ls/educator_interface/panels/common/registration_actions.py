@@ -313,8 +313,10 @@ class LearnerRestart(ReasonMixin, ConfirmAction):
 
     def get_row_queryset(self, ctx: PanelContext) -> QuerySet[Course]:
         # The courses of the learner's current runs that this viewer may see:
-        # the registrations the Courses tab lists for them, and no others.
-        return Course.objects.filter(
+        # the registrations the Courses tab lists for them, and no others. A
+        # retired course cannot be restarted, so it is never a row this action
+        # opens for.
+        return Course.objects.not_retired().filter(
             pk__in=[entry.course.pk for entry in self._visible_runs(ctx)]
         )
 

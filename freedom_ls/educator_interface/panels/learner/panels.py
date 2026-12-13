@@ -118,6 +118,8 @@ class _CourseRow(NamedTuple):
     course: Course
     sharers: str | None
     individual_registration_pk: UUID | None
+    restartable: bool
+    has_actions: bool
 
 
 class LearnerCoursesPanel(Panel):
@@ -189,19 +191,30 @@ class LearnerCoursesPanel(Panel):
         # Each course's detail beside who shares the course, when another
         # organisation owns it, and its individual registration's pk when a
         # contributed row action applies to the row.
+        restart_url = cast("dict[str, str]", context["row_action_urls"]).get(
+            "restart_course"
+        )
         rows: list[_CourseRow] = []
         for detail in details:
             course = courses[detail.course_id]
+            individual_registration_pk = (
+                individual_pks.get(detail.course_id)
+                if detail.run.is_current and detail.cohort_name is None
+                else None
+            )
+            # A retired course cannot be restarted, so its row offers no
+            # restart; restart_course would refuse it anyway.
+            restartable = bool(
+                detail.run.is_current and restart_url and not course.is_retired
+            )
             rows.append(
                 _CourseRow(
                     detail=detail,
                     course=course,
                     sharers=course.shared_by(request.organisation),
-                    individual_registration_pk=(
-                        individual_pks.get(detail.course_id)
-                        if detail.run.is_current and detail.cohort_name is None
-                        else None
-                    ),
+                    individual_registration_pk=individual_registration_pk,
+                    restartable=restartable,
+                    has_actions=restartable or individual_registration_pk is not None,
                 )
             )
         context["details"] = rows

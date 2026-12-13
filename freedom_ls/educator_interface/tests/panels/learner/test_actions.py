@@ -2493,6 +2493,20 @@ def test_restart_dialog_carries_the_current_registration_and_a_reason_field(
 
 
 @pytest.mark.django_db
+def test_restart_dialog_of_a_retired_course_is_not_found(staff_client: Client) -> None:
+    organisation = OrganisationFactory()
+    learner, course = _individual_run(organisation)
+    retire(course)
+
+    response = staff_client.get(
+        _learner_restart_url(organisation, learner) + f"?course={course.pk}",
+        HTTP_HX_REQUEST="true",
+    )
+
+    assert response.status_code == 404
+
+
+@pytest.mark.django_db
 def test_restart_dialog_names_the_learner_and_the_course(staff_client: Client) -> None:
     organisation = OrganisationFactory()
     learner = cast(Learner, LearnerFactory(organisation=organisation))
@@ -2706,7 +2720,7 @@ def test_restart_of_a_course_the_learner_has_no_current_run_on_answers_404(
 
 
 @pytest.mark.django_db
-def test_restart_of_a_retired_course_is_refused_and_restarts_nothing(
+def test_restart_post_for_a_retired_course_is_not_found_and_restarts_nothing(
     staff_client: Client,
 ) -> None:
     organisation = OrganisationFactory()
@@ -2716,8 +2730,7 @@ def test_restart_of_a_retired_course_is_refused_and_restarts_nothing(
 
     response = _post(staff_client, _learner_restart_url(organisation, learner), data)
 
-    assert response.status_code == 422
-    assert "Cannot restart this course" in response.content.decode()
+    assert response.status_code == 404
     assert _current_registration_pk(learner, course) == data["current_registration"]
 
 

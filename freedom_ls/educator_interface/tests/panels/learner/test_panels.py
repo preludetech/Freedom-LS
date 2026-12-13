@@ -200,6 +200,58 @@ class TestLearnerCoursesPanel:
 
         assert document.cssselect("[data-testid='retired-badge']") == []
 
+    def test_a_retired_course_through_a_cohort_offers_no_restart_in_its_row_or_card(
+        self, logged_in_client: Callable[[User], Client]
+    ) -> None:
+        organisation = OrganisationFactory()
+        learner = LearnerFactory(organisation=organisation)
+        cohort = CohortFactory(organisation=organisation)
+        CohortMembershipFactory(cohort=cohort, learner=learner)
+        CohortCourseRegistrationFactory(
+            cohort=cohort, course=CourseFactory(title="Algebra")
+        )
+        retired_course = CourseFactory(title="Geometry")
+        CohortCourseRegistrationFactory(cohort=cohort, course=retired_course)
+        retired(retired_course)
+
+        document = lxml.html.fromstring(
+            _courses_panel_html(
+                logged_in_client(_org_admin(organisation)), organisation.slug, learner
+            )
+        )
+
+        restart_labels = [
+            button.get("aria-label")
+            for button in document.cssselect("a, button")
+            if button.get("aria-label", "").startswith("Restart ")
+        ]
+        assert sorted(restart_labels) == ["Restart Algebra"] * 2
+        assert len(document.cssselect("ul[data-row-cards] li")) == 2
+        assert len(document.cssselect("ul[data-row-cards] [data-item-footer]")) == 1
+
+    def test_a_retired_course_with_an_individual_registration_keeps_its_registration_actions(
+        self, logged_in_client: Callable[[User], Client]
+    ) -> None:
+        learner = LearnerFactory()
+        course = CourseFactory(title="Geometry")
+        LearnerCourseRegistrationFactory(learner=learner, course=course)
+        retired(course)
+
+        document = lxml.html.fromstring(
+            _courses_panel_html(
+                logged_in_client(_org_admin(learner.organisation)),
+                learner.organisation.slug,
+                learner,
+            )
+        )
+
+        (row,) = document.cssselect("tbody tr")
+        labels = [
+            button.get("aria-label")
+            for button in row.cssselect("td:last-child a, td:last-child button")
+        ]
+        assert labels == ["Messaging settings for Geometry"]
+
     def test_the_course_cards_list_shows_no_list_markers(self, logged_in_client):
         """The theme bullets bare lists, so each course card had a stray marker."""
         learner = LearnerFactory()
