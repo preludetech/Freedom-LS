@@ -163,7 +163,7 @@
 
 - Topic: Learner progress
 - Focus: Find a learner and read their progress on one course: the Progress card, Quiz results and the dated Completed items. Leaves out opening a quiz attempt.
-- Seed: uv run python manage.py qa_create_report_cohort --cohort-name "QA Report Standard Cohort" --num-learners 9 --course-slug qa-report-medium-course --num-flagged 3
+- Seed: uv run python manage.py qa_create_report_cohort --cohort-name "Intake October 2027" --num-learners 9 --course-slug functionality-demo-course-parts --num-flagged 3 --organisation-slug your-brand
 - Start: /educator/learners
 - Personas:
   - ada | educator | demodev@email.com | demodev@email.com | DemoDev Admin  # pragma: allowlist secret

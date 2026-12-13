@@ -25,13 +25,14 @@ source_files:
   - freedom_ls/role_based_permissions/roles.py
   - freedom_ls/learner_management/capabilities.py
   - freedom_ls/learner_management/queries.py
-captured: b4c9bddbd
+captured: df4a06443
 ---
 
 # How to follow a learner's progress
 
 See how far a learner is through each course, which topics and quizzes they have completed and
-when, and any at-risk flags they carry.
+when, and any at-risk flags they carry. This example signs in as Amara Okafor and follows Haruki
+Nakamura, a Your Brand learner in Intake October 2027 who failed his latest quiz.
 
 ## Who this is for
 
@@ -74,47 +75,93 @@ explains how each figure and each flag is worked out.
 
 1. Open the educator **Dashboard** (see [How to navigate to the educator interface](navigate-to-the-educator-interface.md)).
 
-2. In the sidebar, under **Organisation**, check that your learner's organisation is shown. If it isn't, select the organisation name and choose your learner's organisation from the list. The educator interface remembers the last organisation you opened while you stay signed in.
+2. In the sidebar, under **Organisation**, check that your learner's organisation is shown. If it
+   isn't, select the organisation name and choose your learner's organisation from the list. The
+   educator interface remembers the last organisation you opened while you stay signed in.
 
-   ![The educator Dashboard with the Organisation list open. DemoDev, in the list of organisations, is outlined.](../images/educator-follow-a-learners-progress-02.png)
+   ![The educator Dashboard with the Organisation list open. Your Brand, ticked in the list of organisations, is outlined.](../images/educator-follow-a-learners-progress-02.png)
 
-   *As DemoDev Admin (Educator): the list shows every organisation you can open.*
+   *As Amara Okafor: the list shows every organisation she can open.*
 
-3. In the sidebar, select **Learners**. The Dashboard's **Needs attention** list already shows each learner who carries an at-risk flag, with the flag beside their course.
+   On a phone: the organisation list is in the navigation panel. Select the **Open navigation panel** button, three lines
+   beside the page title, then select the organisation name.
 
-   ![The educator Dashboard. Learners in the sidebar is outlined. The Needs attention list shows learners with Not started and Failed most recent quiz badges.](../images/educator-follow-a-learners-progress-03.png)
+   ![The navigation panel open on a phone, with the Organisation list open and Your Brand outlined.](../images/educator-follow-a-learners-progress-02-phone.png)
 
-   *As DemoDev Admin (Educator): Needs attention lists learners with at-risk flags.*
+   *As Amara Okafor, on a phone: the organisation list opens inside the navigation panel.*
 
-4. On the **Learners** page, select the learner's name. To find them in a long list, type their name in **Search** first. The eye icon beside the name opens the learner's quick view instead. The **Learners** page shows each learner's courses, a progress bar for each course and any at-risk flag above the bar.
+3. In the sidebar, select **Learners**. The Dashboard's **Needs attention** list already shows
+   each learner who carries an at-risk flag, with the flag beside their course.
 
-   ![The Learners page with nine learners. Their Courses column shows progress bars and flags such as Failed most recent quiz. Haruki Nakamura's name is outlined.](../images/educator-follow-a-learners-progress-04.png)
+   ![The educator Dashboard. Learners in the sidebar is outlined. The Needs attention list shows learners with Not started badges.](../images/educator-follow-a-learners-progress-03.png)
 
-   *As DemoDev Admin (Educator): each course shows its progress bar, with any at-risk flag above it.*
+   *As Amara Okafor: Needs attention lists learners with at-risk flags.*
 
-5. On the learner's page, select the **Courses** tab. The learner's page opens on its **Overview** tab, with the tabs under their name.
+   On a phone: open the navigation panel with the **Open navigation panel** button first, then select
+   **Learners**.
+
+   ![The navigation panel open on a phone, with Learners outlined.](../images/educator-follow-a-learners-progress-03-phone.png)
+
+   *As Amara Okafor, on a phone: the navigation panel holds the same sections as the sidebar.*
+
+4. On the **Learners** page, select the learner's name. To find them in a long list, type their
+   name in **Search** first. The eye icon beside the name opens the learner's quick view instead.
+   The **Learners** page shows each learner's courses, a progress bar for each course and any
+   at-risk flag above the bar.
+
+   ![The Learners page. Each learner's Courses column shows progress bars and flags such as Failed most recent quiz. Haruki Nakamura's name is outlined.](../images/educator-follow-a-learners-progress-04.png)
+
+   *As Amara Okafor: each course shows its progress bar, with any at-risk flag above it.*
+
+   On a phone: each learner is a card instead of a table row. Select the learner's name at the top of
+   their card.
+
+   ![The Learners list on a phone, shown as cards. The name Haruki Nakamura on his card is outlined.](../images/educator-follow-a-learners-progress-04-phone.png)
+
+   *As Amara Okafor, on a phone: each card shows the learner's status, cohorts and courses.*
+
+5. On the learner's page, select the **Courses** tab. The learner's page opens on its **Overview**
+   tab, with the tabs under their name.
 
    ![Haruki Nakamura's page on the Overview tab. The Courses tab is outlined.](../images/educator-follow-a-learners-progress-05.png)
 
-   *As DemoDev Admin (Educator): the tabs sit under the learner's name.*
+   *As Amara Okafor: the tabs sit under the learner's name.*
 
-6. On the **Courses** tab, select the course name. The eye icon beside it opens a quick view instead. The **Courses** tab lists each course with its status, at-risk flags, progress, items completed and the last item completed.
+6. On the **Courses** tab, select the course name. The eye icon beside it opens a quick view
+   instead. The **Courses** tab lists each course with its status, at-risk flags, progress, items
+   completed and the last item completed.
 
-   ![The Courses tab for QA Report Medium Course: In progress, Failed most recent quiz, 83%, 10 of 12 items, last completed Alloys Quiz 04. The course name is outlined.](../images/educator-follow-a-learners-progress-06.png)
+   ![The Courses tab for Functionality Demo - Course Parts: In progress, Failed most recent quiz, 57%, 4 of 7 items, last completed Knowledge Check. The course name is outlined.](../images/educator-follow-a-learners-progress-06.png)
 
-   *As DemoDev Admin (Educator): the course shows its status, flags, progress and items.*
+   *As Amara Okafor: the course shows its status, flags, progress and items.*
 
-7. Read the **Progress** card at the top of the learner's course page. It shows the status and flags, the progress percentage, items completed, quizzes passed and the last item completed. Under it, **Quiz results** lists each quiz with its attempts, scores and result.
+7. Read the **Progress** card at the top of the learner's course page. It shows the status and
+   flags, the progress percentage, items completed, quizzes passed and the last item completed.
+   Under it, **Quiz results** lists each quiz with its attempts, scores and result.
 
-   ![The learner's course page. The Progress card shows In progress, Failed most recent quiz, 83%, 10 of 12 items, 3 of 4 quizzes passed and 7 Dec 2026.](../images/educator-follow-a-learners-progress-07.png)
+   ![The learner's course page. The Progress card, outlined, shows In progress, Failed most recent quiz, 57%, 4 of 7 items, 0 of 1 quizzes passed and Knowledge Check on 11 Dec 2026.](../images/educator-follow-a-learners-progress-07.png)
 
-   *As DemoDev Admin (Educator): the Progress card sums up the learner's standing on the course.*
+   *As Amara Okafor: Haruki scored 67% on Knowledge Check against a pass mark of 80%.*
 
-8. Scroll down to **Completed items**. It lists each topic and quiz the learner has completed, newest first, with the date they completed it.
+   On a phone: the figures on the **Progress** card stack in two columns, and each quiz in **Quiz
+   results** is a card listing its attempts, best and latest score, pass mark and result.
 
-   ![The Completed items table listing ten lessons and quizzes, each completed on 7 Dec 2026, newest first.](../images/educator-follow-a-learners-progress-08.png)
+   ![The Progress card on a phone, outlined, with its figures in two columns.](../images/educator-follow-a-learners-progress-07-phone.png)
 
-   *As DemoDev Admin (Educator): one row for each completed topic or quiz, with its date.*
+   *As Amara Okafor, on a phone: the card holds the same figures as on a larger screen.*
+
+8. Scroll down to **Completed items**. It lists each topic and quiz the learner has completed,
+   newest first, with the date they completed it.
+
+   ![The Completed items table, outlined, listing Going Deeper, Key Ideas, What to Expect and Welcome, each completed on 11 Dec 2026.](../images/educator-follow-a-learners-progress-08.png)
+
+   *As Amara Okafor: one row for each completed topic or quiz, with its date.*
+
+   On a phone: each completed item is a card, with its completion date under its name.
+
+   ![The Completed items list on a phone, outlined, with a card for each item.](../images/educator-follow-a-learners-progress-08-phone.png)
+
+   *As Amara Okafor, on a phone: the newest item comes first.*
 
 To see when a quiz attempt started and ended, open the attempt (see
 [How to open a learner's quiz attempt](open-a-quiz-attempt.md)).
