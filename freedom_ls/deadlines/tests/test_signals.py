@@ -15,6 +15,7 @@ from django.db import connection
 from django.test.utils import CaptureQueriesContext
 
 from freedom_ls.accounts.factories import UserFactory
+from freedom_ls.comms.models import Notification
 from freedom_ls.content_engine.factories import (
     CourseFactory,
     CoursePartFactory,
@@ -29,7 +30,7 @@ from freedom_ls.content_engine.models import (
     CoursePart,
     Topic,
 )
-from freedom_ls.content_engine.moved_children import moved_children
+from freedom_ls.content_engine.moved_children import MovedChild, moved_children
 from freedom_ls.content_engine.signals import collection_items_synced
 from freedom_ls.content_engine.tests.helpers import collection_item_for
 from freedom_ls.deadlines.factories import (
@@ -38,6 +39,7 @@ from freedom_ls.deadlines.factories import (
     CohortDeadlineOverrideFactory,
     CoursePauseFactory,
     DeadlineExtensionFactory,
+    DeadlineReminderFactory,
     LearnerCourseRegistrationDeadlineConfigFactory,
     LearnerDeadlineOverrideFactory,
 )
@@ -47,6 +49,8 @@ from freedom_ls.deadlines.models import (
     CoursePause,
     DeadlineExtension,
     DeadlineKind,
+    DeadlineReminder,
+    DeadlineReminderKind,
     DeadlineSwitch,
     ExtensionTarget,
     LearnerCourseRegistrationDeadlineConfig,
@@ -57,6 +61,7 @@ from freedom_ls.deadlines.signals import (
     carry_over_deadline_overrides,
     delete_deadlines_on_removed_part_topics,
 )
+from freedom_ls.deadlines.tasks import remind_deadlines
 from freedom_ls.deadlines.tests.helpers import (
     write_course,
     write_part,
@@ -449,6 +454,129 @@ def test_removing_one_of_two_placements_keeps_an_override_on_a_retired_topic(
     )
 
     assert LearnerDeadlineOverride.objects.filter(pk=override.pk).exists()
+
+
+REMINDER_DUE_AT = datetime(2026, 11, 3, 23, 59, tzinfo=UTC)
+
+
+def _carry(
+    site: Site, stale: ContentCollectionItem, new_row: ContentCollectionItem
+) -> None:
+    carry_over_deadline_overrides(
+        sender=ContentCollectionItem,
+        site=site,
+        moved=[MovedChild(course=Course.objects.get(), stale=stale, new_row=new_row)],
+    )
+
+
+def _reminder_item(reminder: DeadlineReminder) -> UUID | None:
+    return DeadlineReminder._base_manager.get(pk=reminder.pk).collection_item_id
+
+
+@pytest.mark.django_db
+def test_moving_a_topic_carries_its_reminder_rows_to_the_new_row(
+    site, mock_site_context, tmp_path
+):
+    old_row, _, learner_override = _first_load_with_overrides(tmp_path, site)
+    reminder = DeadlineReminderFactory(
+        site=site,
+        course_progress=learner_override.course_progress,
+        collection_item=old_row,
+    )
+    _move_topic_to_part_b(tmp_path)
+
+    _load(tmp_path, site)
+
+    assert _reminder_item(reminder) == _row_in_part(_topic(), PART_B).pk
+
+
+@pytest.mark.django_db
+def test_a_moved_placement_does_not_remind_again_for_the_same_deadline(
+    site, mock_site_context, tmp_path, django_capture_on_commit_callbacks
+):
+    old_row, _, learner_override = _first_load_with_overrides(tmp_path, site)
+    record = learner_override.course_progress
+    due = date(2026, 11, 3)
+    now = datetime(2026, 11, 10, 10, 0, tzinfo=UTC)
+    ContentCollectionItem._base_manager.filter(pk=old_row.pk).update(due_date=due)
+    LearnerDeadlineOverride._base_manager.filter(pk=learner_override.pk).delete()
+    with (
+        time_machine.travel(now, tick=False),
+        django_capture_on_commit_callbacks(execute=True),
+    ):
+        remind_deadlines.call(record.site_id, [str(record.pk)])
+    assert Notification._base_manager.count() == 1
+    _move_topic_to_part_b(tmp_path)
+    _load(tmp_path, site)
+    new_row = _row_in_part(_topic(), PART_B)
+    ContentCollectionItem._base_manager.filter(pk=old_row.pk).update(due_date=None)
+    ContentCollectionItem._base_manager.filter(pk=new_row.pk).update(due_date=due)
+
+    with (
+        time_machine.travel(now, tick=False),
+        django_capture_on_commit_callbacks(execute=True),
+    ):
+        remind_deadlines.call(record.site_id, [str(record.pk)])
+
+    assert Notification._base_manager.count() == 1
+
+
+@pytest.mark.django_db
+def test_a_stale_reminder_already_on_the_new_row_stays_behind(
+    site, mock_site_context, tmp_path
+):
+    old_row, _, learner_override = _first_load_with_overrides(tmp_path, site)
+    record = learner_override.course_progress
+    _move_topic_to_part_b(tmp_path)
+    _load(tmp_path, site)
+    new_row = _row_in_part(_topic(), PART_B)
+    on_new_row = DeadlineReminderFactory(
+        site=site,
+        course_progress=record,
+        collection_item=new_row,
+        due_at=REMINDER_DUE_AT,
+    )
+    stale = DeadlineReminderFactory(
+        site=site,
+        course_progress=record,
+        collection_item=old_row,
+        due_at=REMINDER_DUE_AT,
+    )
+
+    _carry(site, old_row, new_row)
+
+    assert (_reminder_item(stale), _reminder_item(on_new_row)) == (
+        old_row.pk,
+        new_row.pk,
+    )
+
+
+@pytest.mark.django_db
+def test_a_stale_reminder_with_a_different_due_instant_moves_to_the_new_row(
+    site, mock_site_context, tmp_path
+):
+    old_row, _, learner_override = _first_load_with_overrides(tmp_path, site)
+    record = learner_override.course_progress
+    _move_topic_to_part_b(tmp_path)
+    _load(tmp_path, site)
+    new_row = _row_in_part(_topic(), PART_B)
+    DeadlineReminderFactory(
+        site=site,
+        course_progress=record,
+        collection_item=new_row,
+        due_at=REMINDER_DUE_AT,
+    )
+    stale = DeadlineReminderFactory(
+        site=site,
+        course_progress=record,
+        collection_item=old_row,
+        due_at=REMINDER_DUE_AT - timedelta(days=2),
+        kind=DeadlineReminderKind.MISSED,
+    )
+
+    _carry(site, old_row, new_row)
+
+    assert _reminder_item(stale) == new_row.pk
 
 
 RUN_STARTED = datetime(2026, 3, 1, 9, 0, tzinfo=UTC)

@@ -26,6 +26,7 @@ from freedom_ls.deadlines.models import (
     CohortDeadlineOverride,
     DeadlineConfigFields,
     DeadlineExtension,
+    DeadlineReminder,
     LearnerCourseRegistrationDeadlineConfig,
     LearnerDeadlineOverride,
 )
@@ -45,12 +46,15 @@ def carry_over_deadline_overrides(
     moved: list[MovedChild],
     **kwargs: object,
 ) -> None:
-    """Move deadline override rows from a moved child's stale collection item to the one the
-    load wrote.
+    """Move deadline override, extension and reminder rows from a moved child's stale
+    collection item to the one the load wrote.
 
     A sync never removes the row a moved child left behind, so the overrides pointing at it
-    would otherwise stop applying. A registration or record that already has an override on
-    the new row keeps it; its row on the stale item stays where it is rather than clash.
+    would otherwise stop applying, and a reminder row left there would let the moved
+    placement remind again for a deadline the learner was already told about. A registration
+    or record that already has an override on the new row keeps it, and a reminder the new
+    row already holds for the same due instant stays too; their rows on the stale item stay
+    where they are rather than clash.
     """
     for move in moved:
         for model, clash_fields in _CARRIED_PARENTS:
@@ -78,7 +82,8 @@ _CARRIED_PARENTS: tuple[
     tuple[
         type[CohortDeadlineOverride]
         | type[LearnerDeadlineOverride]
-        | type[DeadlineExtension],
+        | type[DeadlineExtension]
+        | type[DeadlineReminder],
         tuple[str, ...],
     ],
     ...,
@@ -86,6 +91,7 @@ _CARRIED_PARENTS: tuple[
     (CohortDeadlineOverride, ("cohort_registration",)),
     (LearnerDeadlineOverride, ("course_progress",)),
     (DeadlineExtension, ()),
+    (DeadlineReminder, ("course_progress", "kind", "days_before", "due_at")),
 )
 
 
