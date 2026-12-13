@@ -11,6 +11,7 @@ from django.test import override_settings
 
 from freedom_ls.icons import registry as icon_registry
 from freedom_ls.icons.checks import (
+    check_custom_sets,
     check_deprecated_settings,
     check_host_name_conflicts,
     check_host_name_sets,
@@ -21,6 +22,8 @@ from freedom_ls.icons.checks import (
     check_names_shape,
     check_overrides_exist,
     check_own_svgs,
+    check_set_coverage,
+    check_sets_shape,
     check_variant_support,
 )
 from freedom_ls.icons.config import DEPRECATED_SETTINGS
@@ -434,7 +437,7 @@ def test_default_settings_produce_no_icons_check_output(
 
     found = [message for check in icons_checks for message in check(app_configs=None)]
 
-    assert len(icons_checks) == 12
+    assert len(icons_checks) == 15
     assert found == []
 
 
@@ -529,3 +532,344 @@ class TestCheckOwnSvgs:
         icon_registry.clear_cache()
 
         assert check_names_have_glyphs() == []
+
+
+def _custom_set(
+    path: Path,
+    icons: dict[str, object] | None = None,
+    mapping: dict[str, str] | None = None,
+    **extra: object,
+) -> dict[str, object]:
+    """A SEMANTIC_ICONS_SETS entry whose Iconify file holds `icons`."""
+    write_custom_set(path, {"prefix": "acme", "icons": icons or {}, **extra})
+    return {"data": path, "mapping": mapping or {}}
+
+
+class TestCustomSetsInMappingChecks:
+    def test_e003_walks_an_inactive_custom_sets_mapping(
+        self, settings: SettingsWrapper, tmp_path: Path
+    ) -> None:
+        settings.SEMANTIC_ICONS_SETS = {
+            "acme": _custom_set(
+                tmp_path / "acme.json",
+                {"house": {"body": "<path/>"}},
+                {"home": "hose"},
+            )
+        }
+
+        errors = [e for e in check_mapping_values_exist() if "'acme'" in e.msg]
+
+        assert _ids(errors) == ["icons.E003"]
+        assert "'hose'" in errors[0].msg
+        assert "house" in (errors[0].hint or "")
+
+    def test_e004_walks_a_custom_sets_variant_suffixes(
+        self, settings: SettingsWrapper, tmp_path: Path
+    ) -> None:
+        definition = _custom_set(
+            tmp_path / "acme.json",
+            {"house": {"body": "<path/>"}},
+            {"home": "house"},
+        )
+        definition["variants"] = {"outline": None, "solid": "-solid"}
+        settings.SEMANTIC_ICONS_SETS = {"acme": definition}
+
+        errors = [e for e in check_mapping_values_exist() if "'acme'" in e.msg]
+
+        assert _ids(errors) == ["icons.E004"]
+        assert "'house-solid'" in errors[0].msg
+
+    def test_e003_skips_a_custom_set_name_with_an_own_svg(
+        self, settings: SettingsWrapper, tmp_path: Path
+    ) -> None:
+        settings.SEMANTIC_ICONS_SETS = {
+            "acme": _custom_set(tmp_path / "acme.json", {}, {"home": "nothing"})
+        }
+        settings.SEMANTIC_ICONS_SVG = {
+            "home": write_svg(
+                tmp_path / "home.svg",
+                '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 8 8"><path d="M0 0"/></svg>',
+            )
+        }
+
+        assert [e for e in check_mapping_values_exist() if "'acme'" in e.msg] == []
+
+    def test_e003_covers_a_host_name_in_the_active_custom_set(
+        self, settings: SettingsWrapper, tmp_path: Path
+    ) -> None:
+        settings.SEMANTIC_ICONS_SETS = {
+            "acme": _custom_set(tmp_path / "acme.json", {"star": {"body": "<path/>"}})
+        }
+        settings.SEMANTIC_ICONS_SET = "acme"
+        settings.SEMANTIC_ICONS_NAMES = {"acme_badge": {"acme": "starr"}}
+
+        errors = [e for e in check_mapping_values_exist() if "'acme_badge'" in e.msg]
+
+        assert _ids(errors) == ["icons.E003"]
+
+    def test_e006_checks_an_override_against_the_active_custom_set(
+        self, settings: SettingsWrapper, tmp_path: Path
+    ) -> None:
+        settings.SEMANTIC_ICONS_SETS = {
+            "acme": _custom_set(tmp_path / "acme.json", {"star": {"body": "<path/>"}})
+        }
+        settings.SEMANTIC_ICONS_SET = "acme"
+        settings.SEMANTIC_ICONS_OVERRIDES = {"home": "house", "check": "star"}
+
+        errors = check_overrides_exist()
+
+        assert _ids(errors) == ["icons.E006"]
+        assert "'house'" in errors[0].msg
+        assert "'acme'" in errors[0].msg
+
+
+class TestCheckSetsShape:
+    def test_a_non_dict_setting_produces_e017(self, settings: SettingsWrapper) -> None:
+        settings.SEMANTIC_ICONS_SETS = ["acme"]
+
+        errors = check_sets_shape()
+
+        assert _ids(errors) == ["icons.E017"]
+        assert "SEMANTIC_ICONS_SETS" in errors[0].msg
+
+    def test_a_dict_with_a_malformed_entry_is_left_to_e015(
+        self, settings: SettingsWrapper
+    ) -> None:
+        settings.SEMANTIC_ICONS_SETS = {"acme": "nope"}
+
+        assert check_sets_shape() == []
+        assert _ids(check_custom_sets()) == ["icons.E015"]
+
+
+MALFORMED_SETS = {
+    "uppercase name": ("Acme", {"data": "a.json", "mapping": {}}, "'Acme'"),
+    "name with a space": ("my set", {"data": "a.json", "mapping": {}}, "'my set'"),
+    "shipped name": ("lucide", {"data": "a.json", "mapping": {}}, "shipped"),
+    "entry not a dict": ("acme", "a.json", "'acme'"),
+    "missing data": ("acme", {"mapping": {}}, "data"),
+    "missing mapping": ("acme", {"data": "a.json"}, "mapping"),
+    "variants not a dict": (
+        "acme",
+        {"data": "a.json", "mapping": {}, "variants": ["solid"]},
+        "variants",
+    ),
+}
+
+
+class TestCheckCustomSets:
+    @pytest.mark.parametrize(
+        ("set_name", "definition", "expected"),
+        list(MALFORMED_SETS.values()),
+        ids=list(MALFORMED_SETS),
+    )
+    def test_a_malformed_definition_produces_e015_naming_the_set(
+        self,
+        settings: SettingsWrapper,
+        set_name: str,
+        definition: object,
+        expected: str,
+    ) -> None:
+        settings.SEMANTIC_ICONS_SETS = {set_name: definition}
+
+        errors = check_custom_sets()
+
+        assert _ids(errors) == ["icons.E015"]
+        assert expected in errors[0].msg
+        assert set_name in errors[0].msg
+
+    def test_a_missing_data_file_on_an_inactive_set_produces_e015(
+        self, settings: SettingsWrapper, tmp_path: Path
+    ) -> None:
+        missing = tmp_path / "missing.json"
+        settings.SEMANTIC_ICONS_SETS = {"acme": {"data": missing, "mapping": {}}}
+
+        errors = check_custom_sets()
+
+        assert _ids(errors) == ["icons.E015"]
+        assert str(missing) in errors[0].msg
+
+    def test_a_missing_data_file_on_the_active_set_is_left_to_e002(
+        self, settings: SettingsWrapper, tmp_path: Path
+    ) -> None:
+        settings.SEMANTIC_ICONS_SETS = {
+            "acme": {"data": tmp_path / "missing.json", "mapping": {}}
+        }
+        settings.SEMANTIC_ICONS_SET = "acme"
+
+        assert check_custom_sets() == []
+        assert _ids(check_iconify_json_exists()) == ["icons.E002"]
+
+    def test_data_that_is_not_json_produces_e015(
+        self, settings: SettingsWrapper, tmp_path: Path
+    ) -> None:
+        path = write_svg(tmp_path / "acme.json", "{not json")
+        settings.SEMANTIC_ICONS_SETS = {"acme": {"data": path, "mapping": {}}}
+
+        errors = check_custom_sets()
+
+        assert _ids(errors) == ["icons.E015"]
+        assert "JSON" in errors[0].msg
+
+    def test_json_that_is_not_an_object_produces_e015(
+        self, settings: SettingsWrapper, tmp_path: Path
+    ) -> None:
+        path = write_svg(tmp_path / "acme.json", "[]")
+        settings.SEMANTIC_ICONS_SETS = {"acme": {"data": path, "mapping": {}}}
+
+        assert _ids(check_custom_sets()) == ["icons.E015"]
+
+    @pytest.mark.parametrize(
+        ("data", "expected"),
+        [
+            ({"icons": {}}, "prefix"),
+            ({"prefix": 3, "icons": {}}, "prefix"),
+            ({"prefix": "acme"}, "icons"),
+            ({"prefix": "acme", "icons": []}, "icons"),
+            ({"prefix": "acme", "icons": {"star": {}}}, "'star'"),
+            ({"prefix": "acme", "icons": {"star": {"body": 1}}}, "body"),
+            ({"prefix": "acme", "icons": {"star": "<path/>"}}, "'star'"),
+            ({"prefix": "acme", "icons": {}, "width": 0}, "width"),
+            ({"prefix": "acme", "icons": {}, "height": -4}, "height"),
+            ({"prefix": "acme", "icons": {}, "width": 24.5}, "width"),
+            ({"prefix": "acme", "icons": {}, "height": "24"}, "height"),
+            ({"prefix": "acme", "icons": {}, "width": True}, "width"),
+            (
+                {"prefix": "acme", "icons": {"star": {"body": "x", "width": 0}}},
+                "width",
+            ),
+            (
+                {"prefix": "acme", "icons": {"star": {"body": "x", "height": 1.5}}},
+                "height",
+            ),
+            (
+                {"prefix": "acme", "icons": {"star": {"body": "x", "rotate": 1}}},
+                "rotate",
+            ),
+            (
+                {"prefix": "acme", "icons": {"star": {"body": "x", "hFlip": True}}},
+                "hFlip",
+            ),
+            (
+                {"prefix": "acme", "icons": {"star": {"body": "x", "vFlip": True}}},
+                "vFlip",
+            ),
+        ],
+    )
+    def test_malformed_json_content_produces_e015(
+        self,
+        settings: SettingsWrapper,
+        tmp_path: Path,
+        data: dict[str, object],
+        expected: str,
+    ) -> None:
+        path = write_custom_set(tmp_path / "acme.json", data)
+        settings.SEMANTIC_ICONS_SETS = {"acme": {"data": path, "mapping": {}}}
+
+        errors = check_custom_sets()
+
+        assert _ids(errors) == ["icons.E015"]
+        assert "'acme'" in errors[0].msg
+        assert expected in errors[0].msg
+
+    def test_a_well_formed_set_is_silent(
+        self, settings: SettingsWrapper, tmp_path: Path
+    ) -> None:
+        settings.SEMANTIC_ICONS_SETS = {
+            "acme-set_2": _custom_set(
+                tmp_path / "acme.json",
+                {"star": {"body": "<path/>", "width": 16, "height": 16}},
+                width=24,
+                height=24,
+            )
+        }
+
+        assert check_custom_sets() == []
+
+
+class TestCheckSetCoverage:
+    def test_a_short_mapping_produces_e016_listing_names_and_a_count(
+        self, settings: SettingsWrapper, tmp_path: Path
+    ) -> None:
+        settings.SEMANTIC_ICONS_SETS = {
+            "acme": _custom_set(tmp_path / "acme.json", {}, {"home": "house"})
+        }
+
+        errors = check_set_coverage()
+
+        assert _ids(errors) == ["icons.E016"]
+        total = len(icon_registry.registered_names())
+        assert f"{total - 1} " in errors[0].msg
+        assert "'acme'" in errors[0].msg
+        assert "'home'" not in errors[0].msg
+
+    def test_the_message_lists_only_the_first_missing_names(
+        self, settings: SettingsWrapper, tmp_path: Path
+    ) -> None:
+        settings.SEMANTIC_ICONS_SETS = {"acme": _custom_set(tmp_path / "a.json")}
+
+        errors = check_set_coverage()
+
+        listed = errors[0].msg.count("'") // 2 - 1
+        assert 0 < listed < len(icon_registry.registered_names())
+
+    def test_gaps_that_are_own_svg_names_are_silent(
+        self, settings: SettingsWrapper, tmp_path: Path
+    ) -> None:
+        names = icon_registry.registered_names()
+        svg_path = write_svg(
+            tmp_path / "x.svg",
+            '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 8 8"><path d="M0 0"/></svg>',
+        )
+        settings.SEMANTIC_ICONS_SETS = {
+            "acme": _custom_set(
+                tmp_path / "acme.json", {}, dict.fromkeys(names[1:], "g")
+            )
+        }
+        settings.SEMANTIC_ICONS_SVG = {names[0]: svg_path}
+
+        assert check_set_coverage() == []
+
+    def test_a_host_added_name_is_required_of_a_custom_set(
+        self, settings: SettingsWrapper, tmp_path: Path
+    ) -> None:
+        names = list(icon_registry.registered_names())
+        settings.SEMANTIC_ICONS_NAMES = {"acme_badge": {"heroicons": "trophy"}}
+        settings.SEMANTIC_ICONS_SETS = {
+            "acme": _custom_set(tmp_path / "acme.json", {}, dict.fromkeys(names, "g"))
+        }
+
+        errors = check_set_coverage()
+
+        assert _ids(errors) == ["icons.E016"]
+        assert "'acme_badge'" in errors[0].msg
+
+    def test_a_fully_covered_set_is_silent(
+        self, settings: SettingsWrapper, tmp_path: Path
+    ) -> None:
+        mapping = dict.fromkeys(icon_registry.registered_names(), "g")
+        settings.SEMANTIC_ICONS_SETS = {
+            "acme": _custom_set(tmp_path / "acme.json", {}, mapping)
+        }
+
+        assert check_set_coverage() == []
+
+
+class TestCustomSetVariantWarning:
+    def test_an_active_custom_set_without_solid_produces_w001(
+        self, settings: SettingsWrapper, tmp_path: Path
+    ) -> None:
+        settings.SEMANTIC_ICONS_SETS = {"acme": _custom_set(tmp_path / "acme.json")}
+        settings.SEMANTIC_ICONS_SET = "acme"
+
+        warnings = check_variant_support()
+
+        assert _ids(warnings) == ["icons.W001"]
+        assert "'solid'" in warnings[0].msg
+        assert "'acme'" in warnings[0].msg
+
+    def test_an_inactive_custom_set_without_solid_is_silent(
+        self, settings: SettingsWrapper, tmp_path: Path
+    ) -> None:
+        settings.SEMANTIC_ICONS_SETS = {"acme": _custom_set(tmp_path / "acme.json")}
+
+        assert check_variant_support() == []

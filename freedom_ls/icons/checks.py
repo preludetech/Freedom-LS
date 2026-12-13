@@ -20,14 +20,20 @@ E012 — A SEMANTIC_ICONS_SVG file cannot be parsed or fails sanitising; the mes
        the first reason.
 E013 — A SEMANTIC_ICONS_SVG key is not a registered icon name.
 E014 — A SEMANTIC_ICONS_NAMES key is already a built-in or app-registered name.
-E017 — SEMANTIC_ICONS_NAMES is not a dict of name -> {set: glyph}, or
-       SEMANTIC_ICONS_SVG is not a dict of name -> file path.
+E015 — A SEMANTIC_ICONS_SETS entry is malformed: a bad or shipped name, no data or
+       mapping, a data file that is missing (inactive sets only; E002 reports the
+       active one) or is not Iconify JSON, or an icon the renderer cannot draw.
+E016 — A custom set misses registered names that have no own SVG.
+E017 — SEMANTIC_ICONS_NAMES is not a dict of name -> {set: glyph},
+       SEMANTIC_ICONS_SVG is not a dict of name -> file path, or
+       SEMANTIC_ICONS_SETS is not a dict of set name -> definition.
 W001 — Warn if commonly used variants (outline, solid) are unsupported.
 W002 — FREEDOM_LS_ICON_SET is still set; use SEMANTIC_ICONS_SET.
 W003 — FREEDOM_LS_ICON_OVERRIDES is still set; use SEMANTIC_ICONS_OVERRIDES.
 W004 — FREEDOM_LS_ICON_BACKEND is still set; use SEMANTIC_ICONS_BACKEND.
 """
 
+import json
 from collections.abc import Iterable
 from pathlib import Path
 
@@ -41,6 +47,7 @@ from freedom_ls.icons.loader import (
     PACKAGE_MAP,
     HostFileError,
     find_host_file,
+    load_iconify_data,
     set_file,
     usable_iconify_dir,
 )
@@ -161,22 +168,30 @@ def check_iconify_json_exists(**kwargs: object) -> list[CheckMessage]:
     ]
 
 
-@register()
-def check_mapping_values_exist(**kwargs: object) -> list[CheckMessage]:
-    """E003/E004: Check that every mapping value and variant-suffixed name exists."""
-    errors: list[CheckMessage] = []
-    icon_set_name: str = config.SEMANTIC_ICONS_SET
-    if icon_set_name not in registry.icon_sets():
-        return errors  # E001 will catch this
+def _icons_of(data: object) -> dict[str, object] | None:
+    """The `icons` object of loaded Iconify data, or None when the file is malformed."""
+    icons = data.get("icons", {}) if isinstance(data, dict) else None
+    return icons if isinstance(icons, dict) else None
 
+
+def _custom_set_names() -> list[str]:
+    return [
+        set_name
+        for set_name, set_config in registry.icon_sets().items()
+        if set_config.data is not None
+    ]
+
+
+def _glyph_errors(icon_set_name: str) -> list[CheckMessage]:
+    """E003/E004 for every mapped glyph of one set, skipping names with an own SVG."""
     try:
-        from freedom_ls.icons.loader import load_iconify_data
-
         data = load_iconify_data(icon_set_name)
     except (ValueError, FileNotFoundError):
-        return errors  # E002 will catch this
-
-    icons = data.get("icons", {})
+        return []  # E002 or E015 will catch this
+    icons = _icons_of(data)
+    if icons is None:
+        return []  # E015 reports the file
+    errors: list[CheckMessage] = []
     set_config = registry.icon_sets()[icon_set_name]
     own_svg = registry.own_svg_values()
     for semantic_name in registry.registered_names():
@@ -184,7 +199,7 @@ def check_mapping_values_exist(**kwargs: object) -> list[CheckMessage]:
             continue  # drawn from the host's file, never from a glyph
         icon_name = registry.glyph_for(semantic_name, icon_set_name)
         if icon_name is None:
-            continue  # E010 reports a name with no glyph
+            continue  # E010 and E016 report a name with no glyph
         if icon_name not in icons:
             errors.append(
                 Error(
@@ -194,19 +209,28 @@ def check_mapping_values_exist(**kwargs: object) -> list[CheckMessage]:
                     id="icons.E003",
                 )
             )
-        else:
-            for variant_name, suffix in set_config.variants.items():
-                if suffix is not None:
-                    lookup = icon_name + suffix
-                    if lookup not in icons:
-                        errors.append(
-                            Error(
-                                f"Variant {variant_name!r} of {semantic_name!r} -> "
-                                f"{lookup!r} not found in {icon_set_name!r} Iconify JSON",
-                                id="icons.E004",
-                            )
-                        )
+            continue
+        for variant_name, suffix in set_config.variants.items():
+            if suffix is not None and icon_name + suffix not in icons:
+                errors.append(
+                    Error(
+                        f"Variant {variant_name!r} of {semantic_name!r} -> "
+                        f"{icon_name + suffix!r} not found in {icon_set_name!r} "
+                        "Iconify JSON",
+                        id="icons.E004",
+                    )
+                )
     return errors
+
+
+@register()
+def check_mapping_values_exist(**kwargs: object) -> list[CheckMessage]:
+    """E003/E004: every mapped glyph and variant-suffixed name exists, in the active and every custom set."""
+    active: str = config.SEMANTIC_ICONS_SET
+    if active not in registry.icon_sets():
+        return []  # E001 will catch this
+    to_check = [active, *(name for name in _custom_set_names() if name != active)]
+    return [error for set_name in to_check for error in _glyph_errors(set_name)]
 
 
 @register()
@@ -219,13 +243,13 @@ def check_overrides_exist(**kwargs: object) -> list[CheckMessage]:
 
     icon_set_name: str = config.SEMANTIC_ICONS_SET
     try:
-        from freedom_ls.icons.loader import load_iconify_data
-
         data = load_iconify_data(icon_set_name)
     except (ValueError, FileNotFoundError):
         return errors
 
-    icons = data.get("icons", {})
+    icons = _icons_of(data)
+    if icons is None:
+        return errors  # E015 reports the file
     for semantic_name, icon_name in overrides.items():
         if not registry.is_registered(semantic_name):
             errors.append(
@@ -348,6 +372,143 @@ def check_names_shape(**kwargs: object) -> list[CheckMessage]:
 
 
 @register()
+def check_sets_shape(**kwargs: object) -> list[CheckMessage]:
+    """E017: SEMANTIC_ICONS_SETS is not a dict of set name -> definition."""
+    return [
+        Error(
+            message,
+            hint='Use the shape {"acme": {"data": "acme/icons.json", "mapping": {...}}}.',
+            id="icons.E017",
+        )
+        for message in registry.set_shape_errors()
+        if not message.startswith("SEMANTIC_ICONS_SETS[")
+    ]
+
+
+def _positive_int_problem(node: dict[str, object], where: str) -> str | None:
+    for key in ("width", "height"):
+        if key not in node:
+            continue
+        value = node[key]
+        if isinstance(value, bool) or not isinstance(value, int) or value <= 0:
+            return f"{where} has {key} {value!r}, which is not a positive integer"
+    return None
+
+
+def _iconify_problem(data: object) -> str | None:
+    """The first reason `data` is not Iconify JSON this app can draw, or None."""
+    if not isinstance(data, dict):
+        return "the JSON is not an object"
+    if not isinstance(data.get("prefix"), str):
+        return "the JSON has no string 'prefix'"
+    icons = data.get("icons")
+    if not isinstance(icons, dict):
+        return "the JSON has no 'icons' object"
+    if problem := _positive_int_problem(data, "the file"):
+        return problem
+    for glyph, entry in icons.items():
+        where = f"icon {glyph!r}"
+        if not isinstance(entry, dict) or not isinstance(entry.get("body"), str):
+            return f"{where} has no string 'body'"
+        if problem := _positive_int_problem(entry, where):
+            return problem
+        for transform in ("rotate", "hFlip", "vFlip"):
+            if transform in entry:
+                return (
+                    f"{where} uses {transform!r}, which is not supported; "
+                    "bake the transform into the icon body"
+                )
+    return None
+
+
+def _custom_set_file_problem(set_name: str, data: str | Path) -> str | None:
+    try:
+        path = find_host_file(data)
+    except HostFileError as error:
+        if set_name == config.SEMANTIC_ICONS_SET:
+            return None  # E002 reports the active set's file
+        return f"data file not found: {error}"
+    try:
+        parsed = json.loads(path.read_text())
+    except (OSError, UnicodeDecodeError) as error:
+        return f"data file {str(path)!r} cannot be read: {error}"
+    except json.JSONDecodeError as error:
+        return f"data file {str(path)!r} is not valid JSON: {error}"
+    return _iconify_problem(parsed)
+
+
+@register()
+def check_custom_sets(**kwargs: object) -> list[CheckMessage]:
+    """E015: a SEMANTIC_ICONS_SETS entry is malformed or its data file is not usable Iconify JSON."""
+    found: list[CheckMessage] = [
+        Error(
+            message,
+            hint=(
+                "Use a lowercase name that is not a shipped set, and a dict with "
+                "'data' (an Iconify JSON file) and 'mapping' (icon name -> glyph name)."
+            ),
+            id="icons.E015",
+        )
+        for message in registry.set_shape_errors()
+        if message.startswith("SEMANTIC_ICONS_SETS[")
+    ]
+    for set_name, set_config in registry.icon_sets().items():
+        data = set_config.data
+        if data is None:
+            continue
+        problem = _custom_set_file_problem(set_name, data)
+        if problem is not None:
+            found.append(
+                Error(
+                    f"SEMANTIC_ICONS_SETS[{set_name!r}]: {problem}.",
+                    hint=(
+                        "Point 'data' at an Iconify JSON file with a string 'prefix' "
+                        "and an 'icons' object. Each icon needs a string 'body' and "
+                        "no rotate, hFlip or vFlip; any width or height must be a "
+                        "positive integer."
+                    ),
+                    id="icons.E015",
+                )
+            )
+    return found
+
+
+MISSING_NAMES_SHOWN = 5
+
+
+@register()
+def check_set_coverage(**kwargs: object) -> list[CheckMessage]:
+    """E016: a custom set misses registered names that have no own SVG.
+
+    A custom set can be made active at any time, so every registered name needs a glyph in
+    it, active or not.
+    """
+    own_svg = registry.own_svg_values()
+    found: list[CheckMessage] = []
+    for set_name in _custom_set_names():
+        missing = [
+            name
+            for name in registry.registered_names()
+            if name not in own_svg and registry.glyph_for(name, set_name) is None
+        ]
+        if not missing:
+            continue
+        shown = ", ".join(repr(name) for name in missing[:MISSING_NAMES_SHOWN])
+        found.append(
+            Error(
+                f"Custom icon set {set_name!r} has no glyph for {len(missing)} "
+                f"registered icon names, starting with: {shown}.",
+                hint=(
+                    f"Add them to the 'mapping' of SEMANTIC_ICONS_SETS[{set_name!r}], "
+                    "or give each an own SVG in SEMANTIC_ICONS_SVG."
+                ),
+                id="icons.E016",
+            )
+        )
+    return found
+
+
+@register()
 def check_own_svgs(**kwargs: object) -> list[CheckMessage]:
     """E011/E012/E013/E017: every SEMANTIC_ICONS_SVG entry names a registered icon and a safe file."""
     found: list[CheckMessage] = []
@@ -426,10 +587,9 @@ def check_variant_support(**kwargs: object) -> list[CheckMessage]:
     """W001: Warn if commonly used variants are not supported by the active icon set."""
     warnings: list[CheckMessage] = []
     icon_set_name: str = config.SEMANTIC_ICONS_SET
-    if icon_set_name not in ICON_SETS:
+    set_config = registry.icon_sets().get(icon_set_name)
+    if set_config is None:
         return warnings
-
-    set_config = ICON_SETS[icon_set_name]
     common_variants = {"outline", "solid"}
     for variant in common_variants:
         if variant not in set_config.variants:

@@ -8,6 +8,7 @@ dropped by `clear_cache()`; app registrations survive it.
 from __future__ import annotations
 
 import difflib
+import re
 from collections.abc import Iterable, Iterator, Mapping
 from contextlib import contextmanager
 from dataclasses import dataclass
@@ -21,6 +22,8 @@ from freedom_ls.icons.config import CustomSetDefinition, config
 from freedom_ls.icons.loader import IconEntry
 from freedom_ls.icons.mappings import ICON_SETS, IconSetConfig
 from freedom_ls.icons.semantic_names import SEMANTIC_ICON_NAMES
+
+SET_NAME_PATTERN = re.compile(r"[a-z0-9_-]+")
 
 Source = str  # "builtin", "host" or "app:<label>"
 RestyledBy = Literal["SEMANTIC_ICONS_SVG", "SEMANTIC_ICONS_OVERRIDES"]
@@ -153,6 +156,10 @@ def _custom_set_problem(set_name: object, definition: object) -> str | None:
     """What is wrong with one SEMANTIC_ICONS_SETS entry, or None when it is well formed."""
     if not isinstance(set_name, str):
         return "key must be a string."
+    if not SET_NAME_PATTERN.fullmatch(set_name):
+        return "name may use only lowercase letters, digits, '_' and '-'."
+    if set_name in ICON_SETS:
+        return "name is a shipped icon set; choose a different name."
     if not isinstance(definition, dict):
         return "must be a dict with 'data' and 'mapping'."
     if not isinstance(definition.get("data"), str | Path):
@@ -336,7 +343,11 @@ def svg_shape_errors() -> list[str]:
 
 
 def set_shape_errors() -> list[str]:
-    """What is malformed in SEMANTIC_ICONS_SETS, found while building the registry."""
+    """What is malformed in SEMANTIC_ICONS_SETS, found while building the registry.
+
+    A message for one entry starts with `SEMANTIC_ICONS_SETS[`; any other message is
+    about the setting as a whole.
+    """
     return list(_view_or_build().set_shape_errors)
 
 
