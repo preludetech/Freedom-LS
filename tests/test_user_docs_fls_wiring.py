@@ -117,14 +117,25 @@ EXPECTED_FLOWS = {
     "create-an-account": ["learner/create-an-account.md"],
     "reset-a-password": ["learner/reset-a-password.md"],
     "navigate-to-educator-interface": [
-        "educator/navigate-to-the-educator-interface.md"
+        "educator/navigate-to-the-educator-interface.md",
     ],
     "open-the-admin-panel": ["admin/open-the-admin-panel.md"],
     "open-a-course": ["learner/open-a-course.md"],
     "open-a-cohort-report": ["educator/open-a-cohort-report.md"],
     "continue-a-course": ["learner/continue-a-course.md"],
+    "read-a-course-details-page": ["learner/read-a-course-details-page.md"],
     "view-course-content": ["educator/view-course-content.md"],
     "add-media-to-a-topic": ["author/add-media-to-a-topic.md"],
+    "minimum-learning-time": [
+        "author/set-a-minimum-learning-time.md",
+        "learner/meet-a-minimum-learning-time.md",
+        "educator/see-a-learners-learning-time.md",
+    ],
+    "retire-content": [
+        "author/retire-course-content.md",
+        "educator/spot-retired-content.md",
+    ],
+    "follow-a-learners-progress": ["educator/follow-a-learners-progress.md"],
     "message-a-learner": [
         "educator/message-a-learner.md",
         "learner/reply-to-a-message.md",
@@ -153,7 +164,15 @@ EXPECTED_FLOWS = {
         "author/limit-quiz-attempts.md",
         "learner/retake-a-quiz.md",
     ],
+    "quiz-show-incorrect": ["author/show-incorrect-answers-after-a-quiz.md"],
     "open-a-quiz-attempt": ["educator/open-a-quiz-attempt.md"],
+    "review-a-quiz-attempt": ["educator/review-a-quiz-attempt.md"],
+    "moderate-a-quiz-mark": ["educator/moderate-a-quiz-mark.md"],
+    "give-extra-attempts": ["educator/give-extra-quiz-attempts.md"],
+    "question-bank-access": [
+        "educator/give-access-to-quiz-questions.md",
+        "educator/view-quiz-questions.md",
+    ],
     "inactivity-auto-exit": [
         "author/set-an-inactivity-rule.md",
         "learner/stay-active-on-a-timed-page.md",
@@ -164,34 +183,16 @@ EXPECTED_FLOWS = {
         "learner/leave-a-timed-quiz.md",
         "educator/review-a-disturbed-quiz-attempt.md",
     ],
-    "review-a-quiz-attempt": ["educator/review-a-quiz-attempt.md"],
     "give-a-staff-role": ["educator/give-a-staff-role.md"],
-    "question-bank-access": [
-        "educator/give-access-to-quiz-questions.md",
-        "educator/view-quiz-questions.md",
-    ],
-    "moderate-a-quiz-mark": ["educator/moderate-a-quiz-mark.md"],
-    "give-extra-attempts": ["educator/give-extra-quiz-attempts.md"],
     "force-delete-a-user": ["admin/force-delete-a-user.md"],
-    "retire-content": [
-        "author/retire-course-content.md",
-        "educator/spot-retired-content.md",
-    ],
-    "read-the-audit-log-and-history": ["educator/read-the-audit-log-and-history.md"],
-    "follow-a-learners-progress": ["educator/follow-a-learners-progress.md"],
     "deactivate-a-learner": ["educator/deactivate-a-learner.md"],
     "restart-a-learners-course": [
         "educator/restart-a-learners-course.md",
         "educator/read-an-earlier-course-run.md",
     ],
-    "quiz-show-incorrect": ["author/show-incorrect-answers-after-a-quiz.md"],
-    "minimum-learning-time": [
-        "author/set-a-minimum-learning-time.md",
-        "learner/meet-a-minimum-learning-time.md",
-        "educator/see-a-learners-learning-time.md",
-    ],
+    "read-the-audit-log": ["educator/read-the-audit-log.md"],
+    "read-a-learners-history": ["educator/read-a-learners-history.md"],
     "set-a-deadline-policy": ["admin/set-a-deadline-policy.md"],
-    "read-a-course-details-page": ["learner/read-a-course-details-page.md"],
 }
 
 
@@ -213,12 +214,15 @@ def _project_data_keys() -> set[str]:
     return set(KEY_LINE.findall(section))
 
 
-def test_every_key_is_filled_except_upstream_and_project_data_keys() -> None:
+FILLED_PROJECT_DATA_KEYS = {"After seed", "Example organisation", "Persona map"}
+
+
+def test_every_key_is_filled_except_upstream_keys_and_the_baseline_seed() -> None:
     values = _config_values()
 
     blank = {key for key, value in values.items() if not value}
-    assert blank == UPSTREAM_KEYS | _project_data_keys()
-    assert "Persona map" in _project_data_keys()
+    assert _project_data_keys() >= FILLED_PROJECT_DATA_KEYS
+    assert blank == UPSTREAM_KEYS | (_project_data_keys() - FILLED_PROJECT_DATA_KEYS)
 
 
 def _configured_path(key: str) -> Path:
@@ -336,8 +340,8 @@ def test_question_access_seeds_pass_the_your_brand_organisation() -> None:
     assert seeding_flows == [
         "open-a-cohort-report",
         "view-course-content",
-        "give-a-staff-role",
         "question-bank-access",
+        "give-a-staff-role",
     ]
     for flow in seeding_flows:
         assert "qa_create_question_access_scenario --organisation-slug your-brand" in (

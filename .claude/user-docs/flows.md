@@ -3,7 +3,8 @@
 ## create-an-account
 
 - Topic: Signing in
-- Seed: uv run python manage.py shell -c "from freedom_ls.accounts.models import User; User.objects.filter(email='qa-signup@example.com').delete()"
+- Focus: Sign up with an email address and a password, confirm the email, and reach the dashboard.
+- Seed: uv run python manage.py shell -c "from freedom_ls.accounts.models import User; User.objects.filter(email__in=['qa-signup@example.com', 'sam.taylor@yourbrand.test']).delete()"
 - Start: /accounts/signup/
 - Personas:
   - sam | learner | qa-signup@example.com | Learning-path-2026 | Sam Signup  # pragma: allowlist secret
@@ -15,6 +16,7 @@
 ## reset-a-password
 
 - Topic: Signing in
+- Focus: Choose a new password through the link emailed to the learner.
 - Seed: uv run python manage.py qa_create_fresh_course_learners DemoDev --email qa-reset@example.com --course-slug functionality-demo-course-parts
 - Start: /accounts/login/
 - Personas:
@@ -27,6 +29,7 @@
 ## navigate-to-educator-interface
 
 - Topic: Getting around
+- Focus: Open the educator Dashboard from the user menu; not what the Dashboard's panels show.
 - Seed: uv run python manage.py qa_create_direct_messaging_scenario
 - Start: /
 - Personas:
@@ -37,6 +40,7 @@
 ## open-the-admin-panel
 
 - Topic: Getting around
+- Focus: Open the Admin Panel from the user menu; not what the dashboard cards count.
 - Seed: none
 - Start: /
 - Personas:
@@ -47,6 +51,7 @@
 ## open-a-course
 
 - Topic: Getting around
+- Focus: Open a registered course from the dashboard at the next item; not opening an item from a saved link.
 - Seed: uv run python manage.py qa_create_report_cohort --cohort-name "QA Report Standard Cohort" --num-learners 9 --course-slug qa-report-medium-course --num-flagged 3
 - Start: /
 - Personas:
@@ -57,6 +62,7 @@
 ## open-a-cohort-report
 
 - Topic: Getting around
+- Focus: Make a cohort's PDF report, download it, and read each of its pages.
 - Seed: uv run python manage.py qa_create_question_access_scenario --organisation-slug your-brand
 - Start: /educator/cohorts
 - Personas:
@@ -69,6 +75,7 @@
 ## continue-a-course
 
 - Topic: Courses and content
+- Focus: Work through a course's items in order and read the Course outline; not a locked item opened from a saved link, and not retrying a failed quiz.
 - Seed: uv run python manage.py qa_create_fresh_course_learners DemoDev --email qa-continue@example.com --course-slug functionality-demo-course-parts
 - Start: /courses/functionality-demo-course-parts/
 - Personas:
@@ -78,9 +85,21 @@
 - Uses:
   - learner | open-a-course
 
+## read-a-course-details-page
+
+- Topic: Courses and content
+- Focus: Read what a course covers on its details page; not its reference material.
+- Seed: uv run python manage.py qa_create_fresh_course_learners DemoDev --email qa-course-details@example.com --course-slug standard-markdown-demo-finance --course-slug functionality-demo-reference-material
+- Start: /
+- Personas:
+  - learner | learner | qa-course-details@example.com | testpass123 | QA qa-course-details  # pragma: allowlist secret
+- Actors:
+  1. learner -> learner/read-a-course-details-page.md
+
 ## view-course-content
 
 - Topic: Courses and content
+- Focus: Open a course's Content tab and see its parts, topics and quizzes; not the Courses list's other columns.
 - Seed: uv run python manage.py qa_create_question_access_scenario --organisation-slug your-brand
 - Start: /educator/courses
 - Personas:
@@ -93,6 +112,7 @@
 ## add-media-to-a-topic
 
 - Topic: Courses and content
+- Focus: Write each media widget into a topic and see what learners get; the course files and how they are loaded are linked to About loading course content, not repeated.
 - Seed: uv run python manage.py qa_create_fresh_course_learners DemoDev --email qa-media@example.com --course-slug content-widgets-demo-reference --course-slug functionality-demo-show-end-with-topic
 - Start: /courses/content-widgets-demo-reference/2/
 - Personas:
@@ -103,9 +123,61 @@
 - Concepts:
   - reference/about-loading-course-content.md | how course files are loaded
 
+## minimum-learning-time
+
+- Topic: Courses and content
+- Focus: Set a minimum learning time, meet one as a learner, and read a learner's learning time on their course page; reaching that page is one linked step.
+- Seed: uv run python manage.py qa_create_fresh_course_learners DemoDev --email qa-learning-time@example.com --course-slug functionality-demo-minimum-learning-time
+- Start: /courses/functionality-demo-minimum-learning-time/
+- Personas:
+  - author | author | none | none | Course author
+  - mina | learner | qa-learning-time@example.com | testpass123 | QA qa-learning-time  # pragma: allowlist secret
+  - ada | educator | demodev@email.com | demodev@email.com | DemoDev Admin  # pragma: allowlist secret
+- Actors:
+  1. author -> author/set-a-minimum-learning-time.md
+  2. mina -> learner/meet-a-minimum-learning-time.md
+  3. ada -> educator/see-a-learners-learning-time.md
+- Uses:
+  - mina | open-a-course
+  - ada | navigate-to-educator-interface
+
+## retire-content
+
+- Topic: Courses and content
+- Focus: Retire a topic, a quiz question or a whole course, and spot the retired content in a cohort's report and on a learner's page.
+- Seed: uv run python manage.py qa_create_retire_walkthrough_scenario
+- Start: /educator/learners
+- Personas:
+  - author | author | none | none | Course author
+  - ada | educator | demodev@email.com | demodev@email.com | DemoDev Admin  # pragma: allowlist secret
+- Actors:
+  1. author -> author/retire-course-content.md
+  2. ada -> educator/spot-retired-content.md
+- Uses:
+  - ada | open-a-cohort-report
+- Concepts:
+  - reference/about-content-ids.md | why content keeps an id
+  - reference/about-loading-course-content.md | how content is loaded
+
+## follow-a-learners-progress
+
+- Topic: Learner progress
+- Focus: Find a learner and read their progress on one course: the Progress card, Quiz results and the dated Completed items. Leaves out opening a quiz attempt.
+- Seed: uv run python manage.py qa_create_report_cohort --cohort-name "QA Report Standard Cohort" --num-learners 9 --course-slug qa-report-medium-course --num-flagged 3
+- Start: /educator/learners
+- Personas:
+  - ada | educator | demodev@email.com | demodev@email.com | DemoDev Admin  # pragma: allowlist secret
+- Actors:
+  1. ada -> educator/follow-a-learners-progress.md
+- Uses:
+  - ada | navigate-to-educator-interface
+- Concepts:
+  - reference/about-learner-progress-and-at-risk-flags.md | how progress, status and at-risk flags are worked out
+
 ## message-a-learner
 
 - Topic: Messaging
+- Focus: Start a conversation with a learner from their Messages tab, and as the learner reply to it; the Read only and admin-oversight notes are left out.
 - Seed: uv run python manage.py qa_create_direct_messaging_scenario
 - Start: /educator/learners
 - Personas:
@@ -120,6 +192,7 @@
 ## configure-messaging
 
 - Topic: Messaging
+- Focus: Choose who learners can start a conversation with in the Admin Panel; how the site, cohort and learner levels combine is left to About educator roles. Part 2: a learner starts a conversation with an educator the settings allow.
 - Seed: uv run python manage.py qa_create_direct_messaging_scenario
 - Start: /admin/freedom_ls_messaging_policy/sitemessagingconfig/
 - Personas:
@@ -136,6 +209,7 @@
 ## read-a-learners-conversations
 
 - Topic: Messaging
+- Focus: Read a learner's conversations with their other educators from the learner's Messages tab; the History tab record of each reading is left to the audit log pages.
 - Seed: uv run python manage.py qa_create_direct_messaging_scenario
 - Start: /educator/learners
 - Personas:
@@ -148,6 +222,7 @@
 ## resume-a-form
 
 - Topic: Quizzes
+- Focus: Leave a form part-way through and come back to the saved answers.
 - Seed: uv run python manage.py qa_create_fresh_course_learners DemoDev --email qa-resume@example.com --course-slug functionality-demo-shuffled-quiz
 - Start: /courses/functionality-demo-shuffled-quiz/
 - Personas:
@@ -160,6 +235,7 @@
 ## shuffle-a-quiz
 
 - Topic: Quizzes
+- Focus: Shuffle a quiz's pages, questions and answer options, and keep an option or a passage with its questions in place; how content reaches the site is a link to About loading course content.
 - Seed: uv run python manage.py qa_create_quiz_declaration_scenario --extra-course-slug functionality-demo-shuffled-quiz
 - Start: /courses/functionality-demo-shuffled-quiz/
 - Personas:
@@ -176,6 +252,7 @@
 ## draw-quiz-questions
 
 - Topic: Quizzes
+- Focus: Make each attempt draw a set number of questions, or grouped passages, from a quiz page; how content reaches the site is a link to About loading course content.
 - Seed: uv run python manage.py qa_create_quiz_declaration_scenario --extra-course-slug functionality-demo-question-pools
 - Start: /courses/functionality-demo-question-pools/
 - Personas:
@@ -192,6 +269,7 @@
 ## quiz-declaration
 
 - Topic: Quizzes
+- Focus: Require learners to sign a declaration before each quiz attempt, with your own wording or the site's default; the learner page signs once, on one quiz.
 - Seed: uv run python manage.py qa_create_quiz_declaration_scenario
 - Start: /courses/functionality-demo-quiz-declaration/
 - Personas:
@@ -208,6 +286,7 @@
 ## quiz-time-limit
 
 - Topic: Quizzes
+- Focus: Set a time limit on a quiz and see what learners see when it runs out.
 - Seed: uv run python manage.py qa_create_quiz_declaration_scenario --extra-course-slug functionality-demo-timed-quiz
 - Start: /courses/functionality-demo-timed-quiz/
 - Personas:
@@ -222,6 +301,7 @@
 ## quiz-pass-mark
 
 - Topic: Quizzes
+- Focus: Set the pass mark a quiz attempt must reach, and see what learners see when an attempt passes, fails or the quiz has no pass mark.
 - Seed: uv run python manage.py qa_create_multiselect_quiz_scoring
 - Start: /courses/qa-question-types-course/1/complete
 - Personas:
@@ -234,6 +314,7 @@
 ## quiz-attempt-limits
 
 - Topic: Quizzes
+- Focus: Limit how many attempts a learner has at a quiz and how long they wait after a failed one; extra attempts are left to the give-extra-quiz-attempts page.
 - Seed: uv run python manage.py qa_create_quiz_declaration_scenario --extra-course-slug functionality-demo-show-end-with-quiz
 - Start: /courses/functionality-demo-show-end-with-quiz/
 - Personas:
@@ -245,9 +326,25 @@
 - Uses:
   - ana | open-a-course
 
+## quiz-show-incorrect
+
+- Topic: Quizzes
+- Focus: Choose whether learners see their incorrect answers, with the correct ones, after a quiz attempt.
+- Seed: uv run python manage.py qa_create_course_restart_scenario
+- Start: /courses/functionality-demo-show-end-with-quiz/
+- Personas:
+  - author | author | none | none | Course author
+  - cleo | learner | qa-restart-c@example.com | qa-password-123 | Cleo Restart  # pragma: allowlist secret
+  - ivy | learner | qa-restart-i@example.com | qa-password-123 | Ivy Restart  # pragma: allowlist secret
+- Actors:
+  1. author -> author/show-incorrect-answers-after-a-quiz.md
+- Concepts:
+  - reference/about-quiz-attempt-records.md | what a quiz attempt keeps
+
 ## open-a-quiz-attempt
 
 - Topic: Quizzes
+- Focus: Open one of a learner's completed quiz attempts in its quick view, from the Learners page. Leaves out the attempt's paper, attempts left and moderation.
 - Seed: uv run python manage.py qa_create_attempt_review_scenario
 - Start: /educator/learners
 - Personas:
@@ -257,9 +354,76 @@
 - Uses:
   - ada | navigate-to-educator-interface
 
+## review-a-quiz-attempt
+
+- Topic: Quizzes
+- Focus: Open a learner's quiz attempt on its own page and read its result, its Summary, its Paper and the version line above each question. Leaves out extra attempts and moderated attempts.
+- Seed: uv run python manage.py qa_create_attempt_review_scenario
+- Start: /educator/learners
+- Personas:
+  - ada | educator | demodev@email.com | demodev@email.com | DemoDev Admin  # pragma: allowlist secret
+- Actors:
+  1. ada -> educator/review-a-quiz-attempt.md
+- Uses:
+  - ada | open-a-quiz-attempt
+- Concepts:
+  - reference/about-quiz-attempt-records.md | what a quiz attempt keeps
+
+## moderate-a-quiz-mark
+
+- Topic: Quizzes
+- Focus: Award the mark for one question in a learner's failed quiz attempt, reverse it, and read the question's mark history.
+- Seed: uv run python manage.py qa_create_mark_moderation_scenario
+- Start: /educator/learners
+- Personas:
+  - mo | educator | qa-mark-moderator@example.com | qa-mark-moderator@example.com | Mo Moderator  # pragma: allowlist secret
+- Actors:
+  1. mo -> educator/moderate-a-quiz-mark.md
+- Uses:
+  - mo | open-a-quiz-attempt
+- Concepts:
+  - reference/about-educator-roles.md | educator roles | Users and roles
+  - reference/about-quiz-attempt-records.md | what a quiz attempt keeps
+
+## give-extra-attempts
+
+- Topic: Quizzes
+- Focus: Give a learner extra attempts at a quiz with an attempt limit, let a waiting learner start now, and revoke unused extra attempts.
+- Seed: uv run python manage.py qa_create_extra_attempts_scenario
+- Start: /educator/learners
+- Personas:
+  - ada | educator | demodev@email.com | demodev@email.com | DemoDev Admin  # pragma: allowlist secret
+- Actors:
+  1. ada -> educator/give-extra-quiz-attempts.md
+- Uses:
+  - ada | open-a-quiz-attempt
+- Concepts:
+  - reference/about-educator-roles.md | educator roles | Users and roles
+  - reference/about-quiz-attempt-records.md | what a quiz attempt keeps
+
+## question-bank-access
+
+- Topic: Quizzes
+- Focus: Give a staff member the Question bank viewer role, then, as that staff member, preview a quiz's questions. Leaves out finding the record of those views in the Audit log.
+- Seed: uv run python manage.py qa_create_question_access_scenario --organisation-slug your-brand
+- Start: /educator/learners
+- Personas:
+  - nina | educator | qa.nonholder@qa.test | testpass123 | QA Non-holder  # pragma: allowlist secret
+  - hal | educator | qa.holder@qa.test | testpass123 | QA Holder  # pragma: allowlist secret
+- Actors:
+  1. nina -> educator/give-access-to-quiz-questions.md
+  2. hal -> educator/view-quiz-questions.md
+- Uses:
+  - nina | navigate-to-educator-interface
+  - hal | view-course-content
+- Concepts:
+  - reference/about-educator-roles.md | educator roles | Users and roles
+  - reference/about-quiz-attempt-records.md | what a quiz attempt keeps
+
 ## inactivity-auto-exit
 
 - Topic: Presence and inactivity
+- Focus: Set an inactivity rule, stay active on a page that has one, and read the records of automatic exits; what a rule does to a quiz attempt is only linked, to the quiz disturbance pages.
 - Seed: uv run python manage.py qa_create_quiz_declaration_scenario --extra-course-slug functionality-demo-presence-rule
 - Start: /courses/functionality-demo-presence-rule/
 - Personas:
@@ -279,11 +443,12 @@
 ## quiz-disturbance
 
 - Topic: Presence and inactivity
-- Seed: uv run python manage.py qa_create_disturbance_quizzes
+- Focus: Choose what happens to a quiz attempt the learner leaves, leave such a quiz as a learner, and read why a learner's attempt ended; giving extra attempts is left out.
+- Seed: uv run python manage.py qa_create_disturbance_quizzes; uv run python manage.py qa_create_fresh_course_learners DemoDev --email qa-disturb@example.com --course-slug qa-disturbance-quizzes
 - Start: /courses/qa-disturbance-quizzes/
 - Personas:
   - author | author | none | none | Course author
-  - dee | learner | demodev@email.com | demodev@email.com | DemoDev learner  # pragma: allowlist secret
+  - dee | learner | qa-disturb@example.com | testpass123 | QA qa-disturb  # pragma: allowlist secret
   - ada | educator | demodev@email.com | demodev@email.com | DemoDev Admin  # pragma: allowlist secret
 - Actors:
   1. author -> author/set-quiz-disturbance.md
@@ -295,23 +460,10 @@
 - Concepts:
   - reference/about-quiz-attempt-records.md | what a quiz attempt keeps
 
-## review-a-quiz-attempt
-
-- Topic: Quizzes
-- Seed: uv run python manage.py qa_create_attempt_review_scenario
-- Start: /educator/learners
-- Personas:
-  - ada | educator | demodev@email.com | demodev@email.com | DemoDev Admin  # pragma: allowlist secret
-- Actors:
-  1. ada -> educator/review-a-quiz-attempt.md
-- Uses:
-  - ada | open-a-quiz-attempt
-- Concepts:
-  - reference/about-quiz-attempt-records.md | what a quiz attempt keeps
-
 ## give-a-staff-role
 
 - Topic: Users and roles
+- Focus: Give a staff member one more role from the Staff page. Leaves out Question bank viewer (the give-access-to-quiz-questions page owns it).
 - Seed: uv run python manage.py qa_create_question_access_scenario --organisation-slug your-brand
 - Start: /educator/staff
 - Personas:
@@ -323,57 +475,10 @@
 - Concepts:
   - reference/about-educator-roles.md | educator roles | Users and roles
 
-## question-bank-access
-
-- Topic: Quizzes
-- Seed: uv run python manage.py qa_create_question_access_scenario --organisation-slug your-brand
-- Start: /educator/learners
-- Personas:
-  - nina | educator | qa.nonholder@qa.test | testpass123 | QA Non-holder  # pragma: allowlist secret
-  - hal | educator | qa.holder@qa.test | testpass123 | QA Holder  # pragma: allowlist secret
-- Actors:
-  1. nina -> educator/give-access-to-quiz-questions.md
-  2. hal -> educator/view-quiz-questions.md
-- Uses:
-  - nina | navigate-to-educator-interface
-  - hal | view-course-content
-- Concepts:
-  - reference/about-educator-roles.md | educator roles | Users and roles
-  - reference/about-quiz-attempt-records.md | what a quiz attempt keeps
-
-## moderate-a-quiz-mark
-
-- Topic: Quizzes
-- Seed: uv run python manage.py qa_create_mark_moderation_scenario
-- Start: /educator/learners
-- Personas:
-  - mo | educator | qa-mark-moderator@example.com | qa-mark-moderator@example.com | Mo Moderator  # pragma: allowlist secret
-- Actors:
-  1. mo -> educator/moderate-a-quiz-mark.md
-- Uses:
-  - mo | open-a-quiz-attempt
-- Concepts:
-  - reference/about-educator-roles.md | educator roles | Users and roles
-  - reference/about-quiz-attempt-records.md | what a quiz attempt keeps
-
-## give-extra-attempts
-
-- Topic: Quizzes
-- Seed: uv run python manage.py qa_create_extra_attempts_scenario
-- Start: /educator/learners
-- Personas:
-  - ada | educator | demodev@email.com | demodev@email.com | DemoDev Admin  # pragma: allowlist secret
-- Actors:
-  1. ada -> educator/give-extra-quiz-attempts.md
-- Uses:
-  - ada | open-a-quiz-attempt
-- Concepts:
-  - reference/about-educator-roles.md | educator roles | Users and roles
-  - reference/about-quiz-attempt-records.md | what a quiz attempt keeps
-
 ## force-delete-a-user
 
 - Topic: Users and roles
+- Focus: Force delete a user, several users at once, or a learner in one organisation, from the admin, and read the admin's audit entries.
 - Seed: uv run python manage.py qa_create_force_delete_users
 - Start: /admin/freedom_ls_accounts/user/
 - Personas:
@@ -386,54 +491,10 @@
   - reference/about-custom-roles.md | custom roles
   - reference/about-quiz-attempt-records.md | what a quiz attempt keeps
 
-## retire-content
-
-- Topic: Courses and content
-- Seed: uv run python manage.py qa_create_retire_walkthrough_scenario
-- Start: /educator/learners
-- Personas:
-  - author | author | none | none | Course author
-  - ada | educator | demodev@email.com | demodev@email.com | DemoDev Admin  # pragma: allowlist secret
-- Actors:
-  1. author -> author/retire-course-content.md
-  2. ada -> educator/spot-retired-content.md
-- Uses:
-  - ada | open-a-cohort-report
-- Concepts:
-  - reference/about-content-ids.md | why content keeps an id
-  - reference/about-loading-course-content.md | how content is loaded
-
-## read-the-audit-log-and-history
-
-- Topic: Audit and history
-- Seed: uv run python manage.py qa_create_audit_log_history; uv run python manage.py qa_create_mark_moderation_scenario; uv run python manage.py qa_create_extra_attempts_scenario
-- Start: /educator/
-- Personas:
-  - ada | educator | demodev@email.com | demodev@email.com | DemoDev Admin  # pragma: allowlist secret
-- Actors:
-  1. ada -> educator/read-the-audit-log-and-history.md
-- Uses:
-  - ada | navigate-to-educator-interface
-- Concepts:
-  - reference/about-audit-log-entries.md | what each audit log entry records
-
-## follow-a-learners-progress
-
-- Topic: Learner progress
-- Seed: uv run python manage.py qa_create_report_cohort --cohort-name "QA Report Standard Cohort" --num-learners 9 --course-slug qa-report-medium-course --num-flagged 3
-- Start: /educator/learners
-- Personas:
-  - ada | educator | demodev@email.com | demodev@email.com | DemoDev Admin  # pragma: allowlist secret
-- Actors:
-  1. ada -> educator/follow-a-learners-progress.md
-- Uses:
-  - ada | navigate-to-educator-interface
-- Concepts:
-  - reference/about-learner-progress-and-at-risk-flags.md | how progress, status and at-risk flags are worked out
-
 ## deactivate-a-learner
 
 - Topic: Learner administration
+- Focus: Deactivate one learner, reactivate them, and deactivate several at once.
 - Seed: uv run python manage.py qa_create_learner_administration_scenario
 - Start: /educator/learners
 - Personas:
@@ -448,6 +509,7 @@
 ## restart-a-learners-course
 
 - Topic: Learner administration
+- Focus: Restart a learner's course with a reason, then read the run it closed.
 - Seed: uv run python manage.py qa_create_course_restart_scenario
 - Start: /educator/learners
 - Personas:
@@ -460,40 +522,40 @@
 - Concepts:
   - reference/about-quiz-attempt-records.md | what a quiz attempt keeps
 
-## quiz-show-incorrect
+## read-the-audit-log
 
-- Topic: Quizzes
-- Seed: uv run python manage.py qa_create_course_restart_scenario
-- Start: /courses/functionality-demo-show-end-with-quiz/
+- Topic: Audit and history
+- Focus: Open the organisation's Audit log, filter it by the kind of change, and open a row to read its description and reason. Leaves out what each kind of entry records (the audit log entries concept page owns that) and learner and cohort History tabs.
+- Seed: uv run python manage.py qa_create_audit_log_history; uv run python manage.py qa_create_mark_moderation_scenario; uv run python manage.py qa_create_extra_attempts_scenario
+- Start: /educator/
 - Personas:
-  - author | author | none | none | Course author
-  - cleo | learner | qa-restart-c@example.com | qa-password-123 | Cleo Restart  # pragma: allowlist secret
-  - ivy | learner | qa-restart-i@example.com | qa-password-123 | Ivy Restart  # pragma: allowlist secret
-- Actors:
-  1. author -> author/show-incorrect-answers-after-a-quiz.md
-- Concepts:
-  - reference/about-quiz-attempt-records.md | what a quiz attempt keeps
-
-## minimum-learning-time
-
-- Topic: Courses and content
-- Seed: uv run python manage.py qa_create_fresh_course_learners DemoDev --email qa-learning-time@example.com --course-slug functionality-demo-minimum-learning-time
-- Start: /courses/functionality-demo-minimum-learning-time/
-- Personas:
-  - author | author | none | none | Course author
-  - mina | learner | qa-learning-time@example.com | testpass123 | QA qa-learning-time  # pragma: allowlist secret
   - ada | educator | demodev@email.com | demodev@email.com | DemoDev Admin  # pragma: allowlist secret
 - Actors:
-  1. author -> author/set-a-minimum-learning-time.md
-  2. mina -> learner/meet-a-minimum-learning-time.md
-  3. ada -> educator/see-a-learners-learning-time.md
+  1. ada -> educator/read-the-audit-log.md
 - Uses:
-  - mina | open-a-course
   - ada | navigate-to-educator-interface
+- Concepts:
+  - reference/about-audit-log-entries.md | what each audit log entry records
+
+## read-a-learners-history
+
+- Topic: Audit and history
+- Focus: Open a learner's History tab and read who changed what about them, when and why. Leaves out the organisation's Audit log and what each kind of entry records.
+- Seed: uv run python manage.py qa_create_audit_log_history; uv run python manage.py qa_create_mark_moderation_scenario; uv run python manage.py qa_create_extra_attempts_scenario
+- Start: /educator/
+- Personas:
+  - ada | educator | demodev@email.com | demodev@email.com | DemoDev Admin  # pragma: allowlist secret
+- Actors:
+  1. ada -> educator/read-a-learners-history.md
+- Uses:
+  - ada | navigate-to-educator-interface
+- Concepts:
+  - reference/about-audit-log-entries.md | what each audit log entry records
 
 ## set-a-deadline-policy
 
 - Topic: Deadlines
+- Focus: Add a deadline policy for one course and read the policy one named learner then gets; settings are named by their form labels, and pauses and extensions are left out.
 - Seed: uv run python manage.py qa_create_deadlines_seed
 - Start: /admin/
 - Personas:
@@ -502,13 +564,3 @@
   1. ada -> admin/set-a-deadline-policy.md
 - Uses:
   - ada | open-the-admin-panel
-
-## read-a-course-details-page
-
-- Topic: Courses and content
-- Seed: uv run python manage.py qa_create_fresh_course_learners DemoDev --email qa-course-details@example.com --course-slug standard-markdown-demo-finance --course-slug functionality-demo-reference-material
-- Start: /
-- Personas:
-  - learner | learner | qa-course-details@example.com | testpass123 | QA qa-course-details  # pragma: allowlist secret
-- Actors:
-  1. learner -> learner/read-a-course-details-page.md

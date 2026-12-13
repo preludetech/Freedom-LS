@@ -17,6 +17,9 @@ The branch a change's diff is taken against.
 Paths of the project's user-facing term lists, comma-separated. Pages use these terms.
 - Vocabulary: claude_plugins/fls-dev/skills/domain-glossary/SKILL.md
 
+Comma-separated audience folders whose task pages also show each step that looks different on a phone. Blank: no phone pass.
+- Phone audiences: learner, educator
+
 Comma-separated audience folders whose task pages carry a roles table. Blank: no page gets one.
 - Role table audiences: educator
 
@@ -101,13 +104,13 @@ Command that builds the project's data. A run executes it once, before any flow'
 - Baseline seed:
 
 Command run after every flow's seed, and for a flow whose seed is `none` too. It must be safe to re-run. Use `<PERSONA_MAP>` and `<FLOW_ID>` as placeholders, written bare, never inside quotes. Blank: no after-seed step.
-- After seed:
+- After seed: uv run python manage.py qa_apply_persona_map <PERSONA_MAP>
 
 Name of the organisation the manual shows wherever a screen or document carries the using organisation's branding, then how the data gets it, as `<name> | <how a seed creates or selects it>`. Blank: a page that shows such branding ends `status: blocked`.
-- Example organisation:
+- Example organisation: Your Brand | a flow's seed calls `ensure_your_brand_organisation` (freedom_ls/qa_helpers/your_brand.py), as `qa_create_question_access_scenario --organisation-slug your-brand` does; the Data helper puts other flows' branded data in that organisation
 
 Path of the project's persona map, which replaces personas' emails, passwords and display names in the effective flow map. Blank: personas are used as the flow map gives them.
-- Persona map:
+- Persona map: .claude/user-docs/personas.md
 
 ## Upstream
 

@@ -111,6 +111,7 @@ non-blank key stays as it is.
 | `Data helper` | `sdd:qa-data-helper \| <plugin>/resources/qa_data_helper.md` |
 | `Page sources guide` | `<plugin>/resources/user_manual_page_sources.md` |
 | `Vocabulary` | `<plugin>/skills/domain-glossary/SKILL.md` |
+| `Phone audiences` | `learner, educator` |
 | `Role table audiences` | `educator` |
 | `Permission sources guide` | `<plugin>/resources/user_manual_permission_sources.md` |
 | `Commit command` | `git commit` |
