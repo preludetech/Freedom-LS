@@ -3,6 +3,7 @@ that pages outside the panel interface use."""
 
 from __future__ import annotations
 
+import re
 from collections.abc import Callable
 
 import pytest
@@ -176,3 +177,30 @@ def test_the_switcher_shows_the_organisations_profile_logo(
     assert f'data-scope-image src="{organisation.profile_logo.url}"' in (
         response.content.decode()
     )
+
+
+@pytest.mark.django_db
+@pytest.mark.usefixtures("_site_context")
+def test_the_switcher_shows_a_logo_or_initials_per_organisation(
+    logged_in_client: Callable[[AbstractBaseUser], Client],
+) -> None:
+    northside = OrganisationFactory(name="Northside", logo="organisations/n.png")
+    river_valley = OrganisationFactory(name="River Valley")
+    user = UserFactory(staff=True)
+    assign_object_role(user, northside, "organisation_admin")
+    assign_object_role(user, river_valley, "organisation_admin")
+
+    response = logged_in_client(user).get(
+        reverse(
+            INTERFACE_URL_NAME,
+            kwargs={"organisation_slug": northside.slug, "path_string": "dashboard"},
+        )
+    )
+
+    assert response.status_code == 200
+    content = response.content.decode()
+    assert content.count('id="scope-switcher"') == 1
+    # The trigger and Northside's option both draw the logo, so it is not counted.
+    assert f'data-scope-image src="{northside.logo.url}"' in content
+    # Only River Valley, which has no logo, draws an initials tile.
+    assert re.findall(r"data-scope-initials[^>]*>([^<]*)<", content) == ["RV"]
