@@ -20,8 +20,10 @@ from freedom_ls.deadlines.config import config
 from freedom_ls.deadlines.models import (
     CONFIG_FIELDS,
     LIMIT_FIELDS,
+    MAX_REMINDER_DAYS,
     SWITCH_FIELDS,
     AfterAccessEnded,
+    reminder_days_errors,
 )
 from freedom_ls.deadlines.policy import DeadlinePolicy
 
@@ -46,6 +48,13 @@ def _default_errors(defaults: dict[str, object]) -> list[str]:
         ):
             problems.append(
                 f"{field} must be a non-negative whole number, not {value!r}"
+            )
+    if "reminder_days_before" in defaults:
+        days = defaults["reminder_days_before"]
+        if not isinstance(days, list) or reminder_days_errors(days):
+            problems.append(
+                "reminder_days_before must be a list of at most "
+                f"{MAX_REMINDER_DAYS} distinct whole numbers of at least 1, not {days!r}"
             )
     grace_window = defaults.get("grace_window")
     if "grace_window" in defaults and (

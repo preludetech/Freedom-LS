@@ -16,11 +16,14 @@ from freedom_ls.content_engine.factories import CourseFactory, TopicFactory
 from freedom_ls.content_engine.models import ContentCollectionItem, Course, Topic
 from freedom_ls.deadlines import tasks
 from freedom_ls.deadlines.factories import (
+    CourseDeadlineConfigFactory,
+    CoursePauseFactory,
     DeadlineExtensionFactory,
     DeadlineReminderFactory,
     SiteDeadlineConfigFactory,
 )
 from freedom_ls.deadlines.models import (
+    DeadlineExtension,
     DeadlineReminder,
     DeadlineReminderKind,
     ExtensionTarget,
@@ -265,7 +268,14 @@ class TestRemindDeadlinesSurvivesFailures:
         [claim] = [
             claim
             for deadline in unmet_deadlines(state.deadlines[record.pk], set())
-            if (claim := reminder_for(deadline, NOW, state.deadlines[record.pk].zone))
+            if (
+                claim := reminder_for(
+                    deadline,
+                    state.policies[record.pk].reminder_days_before,
+                    NOW,
+                    state.deadlines[record.pk].zone,
+                )
+            )
             is not None
         ]
         # Another run inserts the row after this batch read its state.
@@ -535,3 +545,173 @@ class TestRemindDeadlinesWhateverTheConsequences:
         assert _summaries(record) == [
             "The deadline for Loops in Python passed on 5 Nov 2026."
         ]
+
+
+def _approaching_in(days: int) -> date:
+    return NOW.date() + timedelta(days=days)
+
+
+@pytest.mark.django_db
+class TestRemindDeadlinesApproaching:
+    def test_a_deadline_seven_days_out_raises_an_approaching_notification(
+        self, mock_site_context, django_capture_on_commit_callbacks
+    ):
+        course = CourseFactory(title="Python")
+        _place(course, TopicFactory(title="Loops"), _approaching_in(7))
+        record = CourseProgressFactory(course=course)
+
+        _run(record, django_capture_on_commit_callbacks)
+
+        notification = Notification._base_manager.get()
+        assert (
+            notification.category,
+            notification.target,
+            notification.data["summary"],
+        ) == (
+            "deadline.approaching",
+            course,
+            "The deadline for Loops in Python is 17 Nov 2026, in 7 days.",
+        )
+
+    def test_a_deadline_seven_days_out_inserts_a_row_for_the_seven_day_value(
+        self, mock_site_context, django_capture_on_commit_callbacks
+    ):
+        course = CourseFactory()
+        _place(course, TopicFactory(), _approaching_in(7))
+        record = CourseProgressFactory(course=course)
+
+        _run(record, django_capture_on_commit_callbacks)
+
+        row = DeadlineReminder._base_manager.get()
+        assert (row.kind, row.days_before) == (DeadlineReminderKind.APPROACHING, 7)
+
+    def test_an_approaching_reminder_fires_no_missed_webhook_event(
+        self, mock_site_context, django_capture_on_commit_callbacks
+    ):
+        course = CourseFactory()
+        _place(course, TopicFactory(), _approaching_in(7))
+        record = CourseProgressFactory(course=course)
+
+        _run(record, django_capture_on_commit_callbacks)
+
+        assert webhook_events().filter(event_type="deadline.missed").count() == 0
+
+    def test_a_run_between_two_values_raises_nothing_more(
+        self, mock_site_context, django_capture_on_commit_callbacks
+    ):
+        course = CourseFactory()
+        _place(course, TopicFactory(), _approaching_in(7))
+        record = CourseProgressFactory(course=course)
+        _run(record, django_capture_on_commit_callbacks)
+
+        with (
+            time_machine.travel(NOW + timedelta(days=3), tick=False),
+            django_capture_on_commit_callbacks(execute=True),
+        ):
+            remind_deadlines.call(record.site_id, [str(record.pk)])
+
+        assert DeadlineReminder._base_manager.count() == 1
+
+    def test_a_deadline_ahead_today_and_passed_raise_one_notification_each(
+        self, mock_site_context, django_capture_on_commit_callbacks
+    ):
+        course = CourseFactory()
+        _place(course, TopicFactory(), _approaching_in(7))
+        _place(course, TopicFactory(), NOW.date())
+        _place(course, TopicFactory(), PASSED)
+        record = CourseProgressFactory(course=course)
+
+        _run(record, django_capture_on_commit_callbacks)
+
+        assert sorted(
+            Notification._base_manager.values_list("category", flat=True)
+        ) == ["deadline.approaching", "deadline.due_today", "deadline.missed"]
+
+    def test_a_course_layer_value_replaces_the_default(
+        self, mock_site_context, django_capture_on_commit_callbacks
+    ):
+        course = CourseFactory()
+        CourseDeadlineConfigFactory(course=course, reminder_days_before=[3])
+        _place(course, TopicFactory(), _approaching_in(7))
+        record = CourseProgressFactory(course=course)
+
+        _run(record, django_capture_on_commit_callbacks)
+
+        assert Notification._base_manager.count() == 0
+
+    def test_an_extension_that_moves_the_date_reminds_again_for_the_new_date(
+        self, mock_site_context, django_capture_on_commit_callbacks
+    ):
+        course = CourseFactory()
+        item = _place(course, TopicFactory(), _approaching_in(7))
+        record = CourseProgressFactory(course=course)
+        _run(record, django_capture_on_commit_callbacks)
+        _extend(record, item, days=3)
+
+        _run_later(record, 3, django_capture_on_commit_callbacks)
+
+        assert (
+            DeadlineReminder._base_manager.filter(
+                kind=DeadlineReminderKind.APPROACHING
+            ).count()
+            == 2
+        )
+
+    def test_a_date_that_returns_to_an_earlier_value_stays_quiet(
+        self, mock_site_context, django_capture_on_commit_callbacks
+    ):
+        course = CourseFactory()
+        item = _place(course, TopicFactory(), _approaching_in(7))
+        record = CourseProgressFactory(course=course)
+        _run(record, django_capture_on_commit_callbacks)
+        extension = _extend(record, item, days=3)
+        _run_later(record, 3, django_capture_on_commit_callbacks)
+        extension.delete()
+
+        _run_later(record, 3, django_capture_on_commit_callbacks)
+
+        assert DeadlineReminder._base_manager.count() == 2
+
+
+def _extend(
+    record: CourseProgress, item: ContentCollectionItem, days: int
+) -> DeadlineExtension:
+    extension: DeadlineExtension = DeadlineExtensionFactory(
+        course_progress=record,
+        target_kind=ExtensionTarget.COLLECTION_ITEM,
+        collection_item=item,
+        days=days,
+    )
+    return extension
+
+
+def _run_later(record: CourseProgress, days: int, capture) -> None:
+    with (
+        time_machine.travel(NOW + timedelta(days=days), tick=False),
+        capture(execute=True),
+    ):
+        remind_deadlines.call(record.site_id, [str(record.pk)])
+
+
+@pytest.mark.django_db
+def test_a_pause_that_has_ended_reminds_again_for_the_shifted_date(
+    mock_site_context, django_capture_on_commit_callbacks
+) -> None:
+    course = CourseFactory()
+    _place(course, TopicFactory(), _approaching_in(7))
+    record = CourseProgressFactory(course=course)
+    _run(record, django_capture_on_commit_callbacks)
+    CoursePauseFactory(
+        course_progress=record,
+        started_at=NOW - timedelta(hours=1),
+        ended_at=NOW + timedelta(days=2) - timedelta(hours=1),
+    )
+
+    _run_later(record, 2, django_capture_on_commit_callbacks)
+
+    assert (
+        DeadlineReminder._base_manager.filter(
+            kind=DeadlineReminderKind.APPROACHING
+        ).count()
+        == 2
+    )

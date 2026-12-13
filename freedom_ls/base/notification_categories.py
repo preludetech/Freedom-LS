@@ -83,6 +83,15 @@ FLS_NOTIFICATION_CATEGORIES: list[NotificationCategory] = [
         rollup=False,
     ),
     NotificationCategory(
+        key="deadline.approaching",
+        label=_("Deadline approaching"),
+        icon="deadline",
+        message=_("%(summary)s"),
+        url_builder="freedom_ls.learner_interface.notification_urls.course_home_url",
+        colour=NotificationColour.INFO,
+        rollup=False,
+    ),
+    NotificationCategory(
         key="deadline.due_today",
         label=_("Deadline today"),
         icon="deadline",

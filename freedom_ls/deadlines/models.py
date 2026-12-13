@@ -5,6 +5,7 @@ from typing import TYPE_CHECKING, cast
 from zoneinfo import ZoneInfo
 
 from django.conf import settings
+from django.contrib.postgres.fields import ArrayField
 from django.contrib.sites.models import Site
 from django.core.exceptions import ValidationError
 from django.db import models
@@ -254,7 +255,33 @@ CONFIG_FIELDS: tuple[str, ...] = (
     "grace_window",
     "after_access_ended",
     *LIMIT_FIELDS,
+    "reminder_days_before",
 )
+MAX_REMINDER_DAYS = 4
+
+
+def reminder_days_errors(values: object) -> list[str]:
+    """What is wrong with a days-before list: it holds at most four distinct whole
+    numbers of at least 1. One definition for the model field, the admin form and the
+    settings check, so they cannot disagree."""
+    if not isinstance(values, (list, tuple)):
+        return ["must be a list of whole numbers"]
+    problems: list[str] = []
+    if len(values) > MAX_REMINDER_DAYS:
+        problems.append(f"holds at most {MAX_REMINDER_DAYS} numbers")
+    if not all(
+        isinstance(value, int) and not isinstance(value, bool) and value >= 1
+        for value in values
+    ):
+        problems.append("holds only whole numbers of at least 1")
+    if len(set(values)) != len(values):
+        problems.append("holds no number twice")
+    return problems
+
+
+def validate_reminder_days(values: object) -> None:
+    if problems := reminder_days_errors(values):
+        raise ValidationError("The days before " + "; ".join(problems) + ".")
 
 
 def _switch_field(help_text: str) -> models.CharField:
@@ -308,6 +335,18 @@ class DeadlineConfigFields(models.Model):
         null=True,
         blank=True,
         help_text="Empty uses the next layer up; 0 means no limit.",
+    )
+
+    reminder_days_before = ArrayField(
+        models.PositiveSmallIntegerField(),
+        size=MAX_REMINDER_DAYS,
+        null=True,
+        blank=True,
+        validators=[validate_reminder_days],
+        help_text=(
+            'Days before a deadline to remind the learner, such as "7, 1". Empty uses the '
+            'next layer up; "none" sends no early reminder.'
+        ),
     )
 
     class Meta:

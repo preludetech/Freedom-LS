@@ -106,6 +106,7 @@ SET_VALUES: dict[str, object] = {
     "learners_may_pause": "on",
     "max_pauses": 3,
     "max_pause_days": 30,
+    "reminder_days_before": [3],
 }
 EXPECTED: dict[str, object] = {
     "mark_overdue": False,
@@ -117,6 +118,7 @@ EXPECTED: dict[str, object] = {
     "learners_may_pause": True,
     "max_pauses": 3,
     "max_pause_days": 30,
+    "reminder_days_before": (3,),
 }
 
 
@@ -136,6 +138,47 @@ def test_each_layer_alone_sets_each_field(mock_site_context, layer, field) -> No
 
     assert getattr(policy, field) == EXPECTED[field]
     assert policy.sources[field] == source
+
+
+@pytest.mark.django_db
+def test_the_settings_default_resolves_to_seven_and_one(mock_site_context) -> None:
+    policy = _resolve(_cohort_record())
+
+    assert policy.reminder_days_before == (7, 1)
+    assert policy.sources["reminder_days_before"] == "settings"
+
+
+@pytest.mark.django_db
+def test_a_course_layers_days_before_beat_the_default(mock_site_context) -> None:
+    record = _cohort_record()
+    _course_row(record, {"reminder_days_before": [3]})
+
+    assert _resolve(record).reminder_days_before == (3,)
+
+
+@pytest.mark.django_db
+def test_a_registration_layers_empty_list_beats_a_course_layers_list(
+    mock_site_context,
+) -> None:
+    record = _cohort_record()
+    _course_row(record, {"reminder_days_before": [3]})
+    _registration_row(record, {"reminder_days_before": []})
+
+    policy = _resolve(record)
+
+    assert (policy.reminder_days_before, policy.sources["reminder_days_before"]) == (
+        (),
+        "registration",
+    )
+
+
+@pytest.mark.django_db
+def test_a_null_days_before_inherits_from_the_layer_above(mock_site_context) -> None:
+    record = _cohort_record()
+    _course_row(record, {"reminder_days_before": [3]})
+    _registration_row(record, {"reminder_days_before": None})
+
+    assert _resolve(record).reminder_days_before == (3,)
 
 
 @pytest.mark.django_db

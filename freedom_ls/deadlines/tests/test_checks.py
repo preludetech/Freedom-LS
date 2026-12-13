@@ -43,6 +43,12 @@ def test_the_default_defaults_produce_no_error() -> None:
         _defaults(max_pause_days="3"),
         _defaults(max_pauses=True),
         _defaults(max_pause_days=None),
+        _without("reminder_days_before"),
+        _defaults(reminder_days_before=[7, 7]),
+        _defaults(reminder_days_before=[0]),
+        _defaults(reminder_days_before=[5, 4, 3, 2, 1]),
+        _defaults(reminder_days_before=(7, 1)),
+        _defaults(reminder_days_before=None),
     ],
 )
 def test_invalid_defaults_produce_an_error(defaults) -> None:
@@ -50,6 +56,14 @@ def test_invalid_defaults_produce_an_error(defaults) -> None:
         errors = check_policy_defaults(None)
 
     assert {error.id for error in errors} == {"freedom_ls_deadlines.E001"}
+
+
+@pytest.mark.parametrize("days", [[7, 1], []])
+def test_valid_reminder_days_produce_no_error(days) -> None:
+    with override_settings(
+        DEADLINE_POLICY_DEFAULTS=_defaults(reminder_days_before=days)
+    ):
+        assert check_policy_defaults(None) == []
 
 
 def test_zero_is_a_valid_default_limit() -> None:

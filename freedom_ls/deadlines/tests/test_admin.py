@@ -175,6 +175,7 @@ INHERIT_POST = {
     "learners_may_pause": "inherit",
     "max_pauses": "",
     "max_pause_days": "",
+    "reminder_days_before": "",
 }
 
 
@@ -189,6 +190,7 @@ def test_site_config_add_with_every_select_at_inherit_stores_inherit_and_none(
     assert row.close_items == "inherit"
     assert row.grace_window is None
     assert (row.max_pauses, row.max_pause_days) == (None, None)
+    assert row.reminder_days_before is None
 
 
 @pytest.mark.django_db
@@ -233,6 +235,18 @@ def test_the_course_progress_page_shows_the_layer_that_set_each_value(
     content = response.content.decode()
     assert "<li>Close items: On (course)</li>" in content
     assert "<li>Mark overdue: On (settings)</li>" in content
+
+
+@pytest.mark.django_db
+def test_the_effective_policy_lists_the_reminder_days_and_their_layer(
+    staff_client, mock_site_context
+) -> None:
+    record, _ = _record_with_item()
+    CourseDeadlineConfigFactory(course=record.course, reminder_days_before=[5, 2])
+
+    content = _progress_page(staff_client, record).content.decode()
+
+    assert "<li>Reminder days before: 5, 2 (course)</li>" in content
 
 
 @pytest.mark.django_db
@@ -922,3 +936,15 @@ def test_the_changelist_filters_to_the_rows_of_one_course(
 
     assert response.status_code == 200
     assert [row.pk for row in response.context["cl"].result_list] == [wanted.pk]
+
+
+@pytest.mark.django_db
+def test_a_course_config_saved_with_the_days_blank_stores_none_not_an_empty_list(
+    staff_client, mock_site_context
+) -> None:
+    course = CourseFactory()
+    url = reverse("admin:freedom_ls_deadlines_coursedeadlineconfig_add")
+
+    staff_client.post(url, {**INHERIT_POST, "course": course.pk})
+
+    assert CourseDeadlineConfig.objects.get().reminder_days_before is None

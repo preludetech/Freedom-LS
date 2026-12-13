@@ -43,6 +43,7 @@ class ResolvedDeadlinePolicy:
     learners_may_pause: bool = False
     max_pauses: int = 0  # 0 means no limit
     max_pause_days: int = 0  # 0 means no limit
+    reminder_days_before: tuple[int, ...] = ()
 
 
 class DeadlinePolicy:
@@ -224,6 +225,17 @@ class LayeredDeadlinePolicy(DeadlinePolicy):
             sources[field] = SETTINGS_LAYER
             return cast(int, defaults[field])
 
+        def reminder_days_before() -> tuple[int, ...]:
+            # None inherits; an empty list is a value and means no early reminders, so
+            # it stops the walk.
+            for layer, row in layers:
+                value = row.reminder_days_before if row is not None else None
+                if value is not None:
+                    sources["reminder_days_before"] = layer
+                    return tuple(value)
+            sources["reminder_days_before"] = SETTINGS_LAYER
+            return tuple(cast(list[int], defaults["reminder_days_before"]))
+
         return ResolvedDeadlinePolicy(
             mark_overdue=switch("mark_overdue"),
             close_items=switch("close_items"),
@@ -235,4 +247,5 @@ class LayeredDeadlinePolicy(DeadlinePolicy):
             learners_may_pause=switch("learners_may_pause"),
             max_pauses=limit("max_pauses"),
             max_pause_days=limit("max_pause_days"),
+            reminder_days_before=reminder_days_before(),
         )

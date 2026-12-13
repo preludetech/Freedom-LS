@@ -126,13 +126,20 @@ def _remind_record(record: CourseProgress, state: _BatchState, now: datetime) ->
         for deadline in unmet_deadlines(
             state.deadlines[record.pk], state.completed.get(record.pk, set())
         )
-        if (claim := reminder_for(deadline, now, state.deadlines[record.pk].zone))
+        if (
+            claim := reminder_for(
+                deadline,
+                state.policies[record.pk].reminder_days_before,
+                now,
+                state.deadlines[record.pk].zone,
+            )
+        )
         is not None
         and _key(record, claim) not in state.existing
     ]
     with transaction.atomic():
         inserted = [claim for claim in claims if _claim(record, claim)]
-        _raise_learner_notifications(record, inserted, state)
+        _raise_learner_notifications(record, inserted, state, now)
         for claim in inserted:
             if claim.kind != DeadlineReminderKind.MISSED:
                 continue
@@ -174,7 +181,10 @@ def _claim(record: CourseProgress, claim: ReminderClaim) -> bool:
 
 
 def _raise_learner_notifications(
-    record: CourseProgress, inserted: list[ReminderClaim], state: _BatchState
+    record: CourseProgress,
+    inserted: list[ReminderClaim],
+    state: _BatchState,
+    now: datetime,
 ) -> None:
     """One notification per kind, per local date, for the items apart from the time limit.
 
@@ -199,6 +209,7 @@ def _raise_learner_notifications(
             ),
             count=len(claims),
             due_at=first.due_at,
+            now=now,
             zone=zone,
             time_limit=time_limit,
         )

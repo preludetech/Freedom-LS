@@ -32,6 +32,7 @@ from freedom_ls.accounts.admin import USER_ERASURE_CASCADE_MODELS
 from freedom_ls.base.date_display import days_text, display_date
 from freedom_ls.deadlines.admin_views import resume_view
 from freedom_ls.deadlines.consequences import access_end_instant
+from freedom_ls.deadlines.forms import ReminderDaysField
 from freedom_ls.deadlines.loader import get_deadline_policy
 from freedom_ls.deadlines.models import (
     CONFIG_FIELDS,
@@ -140,7 +141,11 @@ def _policy_field_label(field: str) -> str:
     return capfirst(str(config_field.verbose_name))
 
 
-def _policy_value_text(field: str, value: bool | int | timedelta | str) -> str:
+def _policy_value_text(
+    field: str, value: bool | int | timedelta | str | tuple[int, ...]
+) -> str:
+    if isinstance(value, tuple):
+        return ", ".join(str(day) for day in value) if value else "None"
     if isinstance(value, bool):
         return "On" if value else "Off"
     if isinstance(value, int):
@@ -433,7 +438,15 @@ setattr(  # noqa: B010
 
 class DeadlineConfigForm(forms.ModelForm):
     """Refuses a negative grace window as an error on that field, in place of the
-    database constraint's name."""
+    database constraint's name, and reads the days-before text as a list."""
+
+    reminder_days_before = ReminderDaysField(
+        required=False,
+        label="Reminder days before",
+        help_text=str(
+            DeadlineConfigFields._meta.get_field("reminder_days_before").help_text
+        ),
+    )
 
     def clean_grace_window(self) -> timedelta | None:
         grace_window: timedelta | None = self.cleaned_data["grace_window"]

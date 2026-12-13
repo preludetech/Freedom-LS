@@ -25,6 +25,7 @@ class DeadlinesConfig(AppSettings):
                 "after_access_ended": "outline_and_results",
                 "max_pauses": 0,
                 "max_pause_days": 0,
+                "reminder_days_before": [7, 1],
             }
         ),
     }

@@ -14,7 +14,7 @@ from django.utils import timezone
 from django.utils.translation import gettext as _
 from django.utils.translation import ngettext
 
-from freedom_ls.base.date_display import display_date, display_time
+from freedom_ls.base.date_display import days_text, display_date, display_time
 from freedom_ls.deadlines.models import DeadlineReminderKind, ExtensionTarget
 from freedom_ls.deadlines.resolver import CourseDeadlines
 
@@ -52,20 +52,37 @@ def unmet_deadlines(
     return unmet
 
 
-def reminder_for(
-    deadline: UnmetDeadline, now: datetime, zone: ZoneInfo
-) -> ReminderClaim | None:
-    """The reminder this deadline gets at `now`, or None when it gets none.
+def days_until(due_at: datetime, now: datetime, zone: ZoneInfo) -> int:
+    """Whole calendar days from today to the deadline's date, both read in the site's `zone`,
+    which can differ from the server's date."""
+    return (due_at.astimezone(zone).date() - now.astimezone(zone).date()).days
 
-    A deadline that has passed is missed. One still ahead is due today when its date in the
-    site's `zone` is today's date there, which can differ from the server's date."""
+
+def reminder_for(
+    deadline: UnmetDeadline,
+    days_before: tuple[int, ...],
+    now: datetime,
+    zone: ZoneInfo,
+) -> ReminderClaim | None:
+    """The one reminder this deadline gets at `now`, the most relevant, or None.
+
+    Missed once it has passed, due today on its date, otherwise approaching at the smallest
+    days-before value that reaches it: a run between two values waits for the next, and a
+    late run never raises an earlier kind than the current one."""
+    item_id = deadline.collection_item_id
     if now > deadline.due_at:
-        kind = DeadlineReminderKind.MISSED
-    elif deadline.due_at.astimezone(zone).date() == now.astimezone(zone).date():
-        kind = DeadlineReminderKind.DUE_TODAY
-    else:
+        return ReminderClaim(item_id, DeadlineReminderKind.MISSED, 0, deadline.due_at)
+    days = days_until(deadline.due_at, now, zone)
+    if days == 0:
+        return ReminderClaim(
+            item_id, DeadlineReminderKind.DUE_TODAY, 0, deadline.due_at
+        )
+    reaching = [value for value in days_before if value >= days]
+    if not reaching:
         return None
-    return ReminderClaim(deadline.collection_item_id, kind, 0, deadline.due_at)
+    return ReminderClaim(
+        item_id, DeadlineReminderKind.APPROACHING, min(reaching), deadline.due_at
+    )
 
 
 def learner_summary(
@@ -75,6 +92,7 @@ def learner_summary(
     item_title: str | None,
     count: int,
     due_at: datetime,
+    now: datetime,
     zone: ZoneInfo,
     time_limit: bool = False,
 ) -> str:
@@ -82,23 +100,61 @@ def learner_summary(
 
     Says "deadline" and never "due" or "overdue". `item_title` names the item when the group
     is a single collection item; `count` is the number of items otherwise. A single item
-    whose deadline carries a time of day gets that time, read in the site's `zone`."""
+    whose deadline carries a time of day gets that time, read in the site's `zone`. An
+    approaching deadline says how far away it is, counted from `now`: the real distance,
+    not the days-before value that triggered the reminder."""
     local = due_at.astimezone(zone)
-    values = {
+    with_time = not time_limit and item_title is not None and local.time() != time.max
+    values: dict[str, object] = {
         "course": course_title,
         "date": display_date(local.date()),
         "item": item_title,
         "count": count,
     }
+    if with_time:
+        with timezone.override(zone):
+            values["time"] = display_time(local)
+    if kind == DeadlineReminderKind.APPROACHING:
+        days = days_until(due_at, now, zone)
+        when = _approaching_when(local, zone, days, with_time=with_time)
+        values["when"] = when
+        # "tomorrow" stands without a preposition; a dated day takes "on".
+        values["on_when"] = when if days == 1 else _("on %(when)s") % {"when": when}
+        return _approaching_text(item_title, time_limit, count) % values
     if time_limit:
         return _time_limit_text(kind) % values
     if item_title is None:
         return _items_text(kind, count) % values
-    if local.time() == time.max:
-        return _item_text(kind, with_time=False) % values
-    with timezone.override(zone):
-        values["time"] = display_time(local)
-    return _item_text(kind, with_time=True) % values
+    return _item_text(kind, with_time=with_time) % values
+
+
+def _approaching_when(
+    local: datetime, zone: ZoneInfo, days: int, *, with_time: bool
+) -> str:
+    """The date a future deadline falls on, with how far away it is: "3 Nov 2026, in 5
+    days", or "tomorrow, 3 Nov 2026" one day out."""
+    date_text = display_date(local.date())
+    if with_time:
+        with timezone.override(zone):
+            date_text = _("%(date)s, at %(time)s") % {
+                "date": date_text,
+                "time": display_time(local),
+            }
+    if days == 1:
+        return _("tomorrow, %(date)s") % {"date": date_text}
+    return _("%(date)s, in %(days)s") % {"date": date_text, "days": days_text(days)}
+
+
+def _approaching_text(item_title: str | None, time_limit: bool, count: int) -> str:
+    if time_limit:
+        return _("Your time to finish %(course)s ends %(on_when)s.")
+    if item_title is None:
+        return ngettext(
+            "%(count)d item in %(course)s has a deadline %(on_when)s.",
+            "%(count)d items in %(course)s have a deadline %(on_when)s.",
+            count,
+        )
+    return _("The deadline for %(item)s in %(course)s is %(when)s.")
 
 
 def _time_limit_text(kind: DeadlineReminderKind) -> str:

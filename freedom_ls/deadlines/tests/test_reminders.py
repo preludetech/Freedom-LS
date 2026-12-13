@@ -75,14 +75,14 @@ class TestReminderFor:
     def test_a_passed_deadline_is_missed(self):
         item = uuid4()
 
-        claim = reminder_for(UnmetDeadline(item, PASSED), NOW, ZONE)
+        claim = reminder_for(UnmetDeadline(item, PASSED), (), NOW, ZONE)
 
         assert claim == ReminderClaim(item, DeadlineReminderKind.MISSED, 0, PASSED)
 
     def test_a_deadline_still_ahead_on_a_later_day_gets_nothing(self):
         tomorrow = NOW + timedelta(days=1)
 
-        assert reminder_for(UnmetDeadline(uuid4(), tomorrow), NOW, ZONE) is None
+        assert reminder_for(UnmetDeadline(uuid4(), tomorrow), (), NOW, ZONE) is None
 
     @pytest.mark.parametrize(
         ("due_at", "kind"),
@@ -98,7 +98,7 @@ class TestReminderFor:
         item = uuid4()
         noon = datetime(2026, 11, 4, 12, 0, tzinfo=ZONE)
 
-        claim = reminder_for(UnmetDeadline(item, due_at), noon, ZONE)
+        claim = reminder_for(UnmetDeadline(item, due_at), (), noon, ZONE)
 
         assert claim == ReminderClaim(item, kind, 0, due_at)
 
@@ -106,7 +106,7 @@ class TestReminderFor:
         # 23:30 UTC on 3 Nov is already 4 Nov at UTC+2.
         now = datetime(2026, 11, 3, 23, 30, tzinfo=UTC)
 
-        claim = reminder_for(UnmetDeadline(uuid4(), END_OF_TODAY), now, ZONE)
+        claim = reminder_for(UnmetDeadline(uuid4(), END_OF_TODAY), (), now, ZONE)
 
         assert claim is not None
         assert claim.kind == DeadlineReminderKind.DUE_TODAY
@@ -117,7 +117,12 @@ class TestReminderFor:
         now = datetime(2026, 11, 3, 23, 30, tzinfo=UTC)
         due_at = datetime(2026, 11, 5, 23, 59, tzinfo=ZONE)
 
-        assert reminder_for(UnmetDeadline(uuid4(), due_at), now, ZONE) is None
+        assert reminder_for(UnmetDeadline(uuid4(), due_at), (), now, ZONE) is None
+
+
+def _days_out(days: int) -> datetime:
+    """The end of the local day `days` after NOW's local date."""
+    return END_OF_TODAY + timedelta(days=days)
 
 
 def _summary(**overrides) -> str:
@@ -127,6 +132,7 @@ def _summary(**overrides) -> str:
         "item_title": "Loops",
         "count": 1,
         "due_at": END_OF_DAY,
+        "now": NOW,
         "zone": ZONE,
         "time_limit": False,
     }
@@ -235,6 +241,104 @@ class TestLearnerSummary:
 
         assert " due " not in f" {summary} "
         assert "overdue" not in summary
+
+
+class TestReminderForApproaching:
+    def test_a_deadline_further_out_than_every_value_gets_nothing(self):
+        due_at = _days_out(8)
+
+        assert reminder_for(UnmetDeadline(uuid4(), due_at), (7, 1), NOW, ZONE) is None
+
+    def test_three_days_out_gets_the_seven_day_claim(self):
+        item = uuid4()
+        due_at = _days_out(3)
+
+        claim = reminder_for(UnmetDeadline(item, due_at), (7, 1), NOW, ZONE)
+
+        assert claim == ReminderClaim(item, DeadlineReminderKind.APPROACHING, 7, due_at)
+
+    def test_one_day_out_gets_the_one_day_claim(self):
+        item = uuid4()
+        due_at = _days_out(1)
+
+        claim = reminder_for(UnmetDeadline(item, due_at), (7, 1), NOW, ZONE)
+
+        assert claim == ReminderClaim(item, DeadlineReminderKind.APPROACHING, 1, due_at)
+
+    def test_first_seen_five_days_out_gets_the_seven_day_claim(self):
+        claim = reminder_for(UnmetDeadline(uuid4(), _days_out(5)), (1, 7), NOW, ZONE)
+
+        assert claim is not None
+        assert claim.days_before == 7
+
+    def test_an_empty_list_gives_no_approaching_reminder(self):
+        assert reminder_for(UnmetDeadline(uuid4(), _days_out(3)), (), NOW, ZONE) is None
+
+    def test_an_empty_list_still_gives_due_today(self):
+        claim = reminder_for(UnmetDeadline(uuid4(), END_OF_TODAY), (), NOW, ZONE)
+
+        assert claim is not None
+        assert claim.kind == DeadlineReminderKind.DUE_TODAY
+
+
+class TestApproachingSummary:
+    @pytest.mark.parametrize(
+        ("overrides", "expected"),
+        [
+            (
+                {},
+                "The deadline for Loops in Python is 9 Nov 2026, in 5 days.",
+            ),
+            (
+                {"item_title": None, "count": 3},
+                "3 items in Python have a deadline on 9 Nov 2026, in 5 days.",
+            ),
+            (
+                {"item_title": None, "count": 1},
+                "1 item in Python has a deadline on 9 Nov 2026, in 5 days.",
+            ),
+            (
+                {"item_title": None, "time_limit": True},
+                "Your time to finish Python ends on 9 Nov 2026, in 5 days.",
+            ),
+        ],
+    )
+    def test_the_sentence_for_each_shape(self, overrides, expected):
+        summary = _summary(
+            kind=DeadlineReminderKind.APPROACHING, due_at=_days_out(5), **overrides
+        )
+
+        assert summary == expected
+
+    @pytest.mark.parametrize(
+        ("overrides", "expected"),
+        [
+            ({}, "The deadline for Loops in Python is tomorrow, 5 Nov 2026."),
+            (
+                {"item_title": None, "count": 3},
+                "3 items in Python have a deadline tomorrow, 5 Nov 2026.",
+            ),
+            (
+                {"item_title": None, "time_limit": True},
+                "Your time to finish Python ends tomorrow, 5 Nov 2026.",
+            ),
+        ],
+    )
+    def test_one_day_out_reads_tomorrow(self, overrides, expected):
+        summary = _summary(
+            kind=DeadlineReminderKind.APPROACHING, due_at=_days_out(1), **overrides
+        )
+
+        assert summary == expected
+
+    def test_an_item_with_a_time_names_the_time(self):
+        due_at = datetime(2026, 11, 9, 17, 0, tzinfo=ZONE)
+
+        summary = _summary(kind=DeadlineReminderKind.APPROACHING, due_at=due_at)
+
+        assert summary == (
+            "The deadline for Loops in Python is 9 Nov 2026, at 17:00, in 5 days."
+        )
 
 
 class TestReminderClaimTargetKind:
