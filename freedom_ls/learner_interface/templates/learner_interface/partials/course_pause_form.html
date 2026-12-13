@@ -12,7 +12,7 @@ partial alone in place. Cancel returns to cancel_url, the item the learner came 
         {% if form.non_field_errors %}
             <c-callout tone="error" tabindex="-1" autofocus>{{ form.non_field_errors.0 }}</c-callout>
         {% endif %}
-        <p class="text-sm">While this course is paused you can't open its content. Your deadlines move by the time paused.</p>
+        <p class="text-sm">While this course is paused you can't open its content. Your results stay visible. Your deadlines move by the time paused.</p>
         <p class="text-sm">You have {{ self_pause.pauses_left }} of {{ self_pause.max_pauses }} pause{{ self_pause.max_pauses|pluralize }} left.{% if self_pause.max_pause_days %} Each pause can last up to {{ self_pause.max_pause_days }} day{{ self_pause.max_pause_days|pluralize }}.{% endif %}</p>
         <div class="space-y-2">
             <label for="id_reason">Reason</label>

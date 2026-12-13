@@ -4,6 +4,8 @@
 The paused panel: what the player shows in place of every item while the course is paused. The
 outline beside it links nowhere. It names the planned resume date, says so when an educator
 paused the course, and offers Resume only on the learner's own pause. No pause reason shows.
+A pause closes the content but not the learner's results: "Your results" lists each completed
+form, its latest score and verdict, linking to its read-only results page.
 {% endcomment %}
 
 {% block item_head_title %}{{ item_title }}{% endblock %}
@@ -32,5 +34,18 @@ paused the course, and offers Resume only on the learner's own pause. No pause r
                 </form>
             {% endif %}
         </div>
+        {% if paused_results %}
+            <section class="mx-auto max-w-reading border-t border-border pt-6" data-testid="paused-results" aria-labelledby="paused-results-heading">
+                <h2 id="paused-results-heading" class="text-lg font-semibold text-on-surface">Your results</h2>
+                <ul class="list-none ml-0 mt-3 divide-y divide-border">
+                    {% for result in paused_results %}
+                        <li class="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 py-3">
+                            <a href="{{ result.url }}" class="text-primary hover:underline">{{ result.title }}</a>
+                            <span class="text-sm text-muted">{{ result.summary }}</span>
+                        </li>
+                    {% endfor %}
+                </ul>
+            </section>
+        {% endif %}
     </c-page>
 {% endblock %}

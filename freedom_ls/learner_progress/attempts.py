@@ -590,6 +590,30 @@ def completed_attempts(
     )
 
 
+def latest_completed_attempts(
+    course_progress: CourseProgress,
+) -> dict[UUID, FormProgress]:
+    """This record's newest finished attempt at each placement, keyed by collection item id.
+
+    One query for the whole record, so a page listing every result in the course
+    does not read each placement on its own."""
+    latest: dict[UUID, FormProgress] = {}
+    attempts = (
+        FormProgress.objects.filter(
+            course_attempt__course_progress=course_progress,
+            course_attempt__collection_item__isnull=False,
+            completed_time__isnull=False,
+        )
+        .select_related("form", "course_attempt")
+        .order_by("-completed_time")
+    )
+    for attempt in attempts:
+        item_id = attempt.course_attempt.collection_item_id
+        if item_id is not None:
+            latest.setdefault(item_id, attempt)
+    return latest
+
+
 def unused_extra_attempts(
     decision: AttemptDecision, extra: ExtraAttempts, has_open: bool
 ) -> int:

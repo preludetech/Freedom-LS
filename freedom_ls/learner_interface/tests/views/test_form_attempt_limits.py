@@ -476,7 +476,7 @@ def test_the_results_page_during_a_wait_shows_the_reason_and_a_disabled_retry_bu
 
 
 @pytest.mark.django_db
-def test_a_paused_learner_mid_wait_is_sent_from_the_results_page_to_the_course_home(
+def test_a_paused_learner_mid_wait_sees_no_wait_line_or_button_on_the_results_page(
     mock_site_context: object, client: Client
 ) -> None:
     course, user = _waiting_course(client)
@@ -485,10 +485,11 @@ def test_a_paused_learner_mid_wait_is_sent_from_the_results_page_to_the_course_h
     with _after(DURING_THE_WAIT):
         response = client.get(_results_url(course))
 
-    assert response.status_code == 302
-    assert _location(response) == reverse(
-        "learner_interface:course_home", kwargs={"course_slug": course.slug}
+    assert response.status_code == 200
+    assert _testids(response).isdisjoint(
+        {"attempt-wait-reason", "retry-quiz-button", "attempt-count"}
     )
+    assert b"attempt-retry-button" not in response.content
 
 
 @pytest.mark.django_db

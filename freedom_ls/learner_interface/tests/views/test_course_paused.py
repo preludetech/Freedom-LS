@@ -270,6 +270,69 @@ def test_a_retake_of_a_completed_form_saves_no_answer_while_paused(
 
 
 @pytest.mark.django_db
+def test_results_of_a_completed_attempt_open_read_only_while_paused(mock_site_context):
+    course, form = _paused_course()
+    user, _record, client = _paused_learner(course)
+    form_attempt(
+        course,
+        user,
+        form,
+        completed_time=COMPLETED_AT,
+        scores={"score": 1, "max_score": 2},
+    )
+
+    response = client.get(_urls(course)["course_form_complete"])
+
+    html = response.content.decode()
+    assert response.status_code == 200
+    assert response.context["paused"] is True
+    assert response.context["next_url"] is None
+    assert response.context["previous_url"] is None
+    assert f'href="{response.context["retry_url"]}"' not in html
+    assert f'href="{_home_url(course)}"' in html
+    assert "Back to your paused course" in html
+    assert all(row["url"] is None for row in response.context["course_index"])
+
+
+@pytest.mark.django_db
+def test_the_paused_panel_lists_completed_results_with_their_scores(
+    mock_site_context,
+):
+    course, form = _paused_course()
+    user, _record, client = _paused_learner(course)
+    form_attempt(
+        course,
+        user,
+        form,
+        completed_time=COMPLETED_AT,
+        scores={"score": 1, "max_score": 2},
+    )
+
+    response = client.get(_urls(course)["view_course_item"])
+
+    html = response.content.decode()
+    text = _text(html)
+    assert 'data-testid="paused-results"' in html
+    assert "Your results" in text
+    assert f'href="{_urls(course)["course_form_complete"]}"' in html
+    assert form.title in text
+    assert "50% · Not passed" in text
+
+
+@pytest.mark.django_db
+def test_the_paused_panel_lists_no_results_when_nothing_is_complete(
+    mock_site_context,
+):
+    course, form = _paused_course()
+    user, _record, client = _paused_learner(course)
+    form_attempt(course, user, form)
+
+    response = client.get(_urls(course)["view_course_item"])
+
+    assert b'data-testid="paused-results"' not in response.content
+
+
+@pytest.mark.django_db
 def test_the_outline_of_a_paused_learner_links_no_row_and_shows_no_deadline(
     mock_site_context,
 ):

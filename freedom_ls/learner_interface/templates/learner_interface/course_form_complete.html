@@ -8,6 +8,12 @@
 {% block content %}
     <c-page width="narrow" flush="true" class="pt-2 lg:pt-4">
 
+        {% comment %}A paused learner reaches these results from the paused panel and has no
+        footer or linked outline to leave by, so a back link returns them to it.{% endcomment %}
+        {% if paused %}
+            <c-back-link href="{% url 'learner_interface:course_home' course.slug %}" class="mb-4">Back to your paused course</c-back-link>
+        {% endif %}
+
         {% if form.strategy == "QUIZ" %}
 
             {% comment %}=== QUIZ RESULTS ==={% endcomment %}

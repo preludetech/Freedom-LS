@@ -67,6 +67,7 @@ from freedom_ls.learner_progress.attempts import (
     finalise_stale_incomplete,
     get_open_course_form_attempt,
     get_or_create_incomplete,
+    latest_completed_attempts,
     load_attempt_standings,
     load_extra_attempts,
     sittings_at_placement,
@@ -2000,3 +2001,38 @@ def test_attempt_standing_exists_for_a_placement_with_no_sitting_and_no_entry(
     standing = attempt_standing(record, placement, DECIDED_AT)
 
     assert (standing.form, standing.unused, standing.has_open) == (form, 0, False)
+
+
+@pytest.mark.django_db
+def test_latest_completed_attempts_keeps_the_newest_finished_attempt_per_placement(
+    mock_site_context,
+) -> None:
+    course = CourseFactory()
+    first, second = FormFactory(), FormFactory()
+    first_item = course.items.create(child=first, order=0)
+    second_item = course.items.create(child=second, order=1)
+    user = UserFactory()
+    record = course_progress_record(course, user)
+    early = datetime(2026, 1, 1, tzinfo=UTC)
+
+    def sit(form, item, completed_time):
+        return CourseFormAttemptFactory(
+            course_progress=record,
+            collection_item=item,
+            form=form,
+            form_progress__completed_time=completed_time,
+        ).form_progress
+
+    sit(first, first_item, early)
+    newest = sit(first, first_item, early + timedelta(days=1))
+    sit(second, second_item, None)
+    CourseFormAttemptFactory(
+        course_progress=course_progress_record(course, UserFactory()),
+        collection_item=second_item,
+        form=second,
+        form_progress__completed_time=early,
+    )
+
+    latest = latest_completed_attempts(record)
+
+    assert latest == {first_item.pk: newest}

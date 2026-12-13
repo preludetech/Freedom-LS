@@ -9,6 +9,8 @@ CTA, and the paused card on the dashboard.
 
 from __future__ import annotations
 
+from datetime import UTC, datetime
+
 import pytest
 from playwright.sync_api import Page, expect
 from pytest_django.live_server_helper import LiveServer
@@ -17,6 +19,9 @@ from freedom_ls.accounts.models import User
 from freedom_ls.conftest import reverse_url
 from freedom_ls.content_engine.factories import CourseFactory, TopicFactory
 from freedom_ls.deadlines.factories import SiteDeadlineConfigFactory
+from freedom_ls.form_engine.factories import FormFactory
+from freedom_ls.form_engine.models import FormStrategy
+from freedom_ls.learner_interface.tests.helpers import form_attempt
 from freedom_ls.learner_management.factories import LearnerCourseRegistrationFactory
 
 # transaction=True so the live server's own DB connection sees the fixture
@@ -35,6 +40,8 @@ def test_learner_pauses_and_resumes_their_course_in_the_player(
       limits, and Cancel returns to the item.
     - A reason of spaces is refused and focus lands on the reason field.
     - A valid pause shows the paused panel, a toast and an outline that links nowhere.
+    - The panel's "Your results" opens a completed quiz's results, and its back link
+      returns to the panel.
     - Course detail keeps its CTA and one "Paused until" line, with no control.
     - The dashboard card reads "Paused until" the resume date.
     - Resume course on the panel opens the course again with a toast.
@@ -49,8 +56,19 @@ def test_learner_pauses_and_resumes_their_course_in_the_player(
     )
     course.items.create(child=TopicFactory(title="First topic"), order=0)
     course.items.create(child=TopicFactory(title="Second topic"), order=1)
+    quiz = FormFactory(
+        title="Safety quiz", strategy=FormStrategy.QUIZ, quiz_pass_percentage=70
+    )
+    course.items.create(child=quiz, order=2)
     LearnerCourseRegistrationFactory(
         learner__user=logged_in_user, course=course, is_active=True
+    )
+    form_attempt(
+        course,
+        logged_in_user,
+        quiz,
+        completed_time=datetime(2026, 3, 1, 10, 0, tzinfo=UTC),
+        scores={"score": 4, "max_score": 5},
     )
     item_url = reverse_url(
         live_server,
@@ -98,6 +116,19 @@ def test_learner_pauses_and_resumes_their_course_in_the_player(
         "no outline row is a link while paused",
     ).to_have_count(0)
     expect(pause_link, "no pause link while paused").to_have_count(0)
+
+    # The learner's results stay visible from the panel, read-only.
+    results = page.get_by_test_id("paused-results")
+    expect(results, "the panel lists the completed quiz").to_contain_text(
+        "80% · Passed"
+    )
+    results.get_by_role("link", name="Safety quiz").click()
+    expect(page.get_by_text("Quiz passed!"), "the results page opens").to_be_visible()
+    expect(
+        page.get_by_role("link", name="Retry quiz"), "a paused result offers no retry"
+    ).to_have_count(0)
+    page.get_by_role("link", name="Back to your paused course").click()
+    expect(panel, "the back link returns to the paused panel").to_be_visible()
 
     # Course detail keeps its CTA and one plain line, and no pause or resume control.
     page.goto(detail_url)

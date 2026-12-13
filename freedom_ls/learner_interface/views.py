@@ -137,6 +137,7 @@ from freedom_ls.learner_progress.attempts import (
     finalise_stale_incomplete,
     get_latest_incomplete,
     get_open_course_form_attempt,
+    latest_completed_attempts,
     latest_sitting_was_disturbed,
     sittings_at_placement,
     start_attempt,
@@ -1288,10 +1289,13 @@ def _render_paused_panel(
     collection_item: ContentCollectionItem,
     index: int,
     decision: CourseAccessDecision,
+    viewable_collection_items: list[ContentCollectionItem],
 ) -> HttpResponse:
     """The paused panel in place of the item, beside an outline that links nowhere.
 
-    A POST is sent to the course's home without being read: a pause opens nothing."""
+    A pause closes the course's content but not the learner's results, so the panel
+    lists each completed form with a link to its read-only results. A POST is sent to
+    the course's home without being read."""
     if request.method != "GET":
         return redirect("learner_interface:course_home", course_slug=course.slug)
     record = course_progress_for(cast("User", request.user), course)
@@ -1318,8 +1322,63 @@ def _render_paused_panel(
                 and record is not None
                 and is_self_pause(pause, record)
             ),
+            "paused_results": (
+                _paused_results(course, record, viewable_collection_items)
+                if record is not None
+                else []
+            ),
         },
     )
+
+
+@dataclass(frozen=True)
+class PausedResult:
+    """One completed form as the paused panel lists it."""
+
+    title: str
+    url: str
+    summary: str
+
+
+def _paused_results(
+    course: Course,
+    record: CourseProgress,
+    viewable_collection_items: list[ContentCollectionItem],
+) -> list[PausedResult]:
+    """Each completed form in course order, with its latest score and verdict."""
+    latest = latest_completed_attempts(record)
+    results: list[PausedResult] = []
+    for index, item in enumerate(viewable_collection_items, start=1):
+        attempt = latest.get(item.pk)
+        if attempt is None:
+            continue
+        form = attempt.form
+        results.append(
+            PausedResult(
+                title=cast("Form", item.child).title,
+                url=reverse(
+                    "learner_interface:course_form_complete",
+                    kwargs={"course_slug": course.slug, "index": index},
+                ),
+                summary=_result_summary(form, attempt),
+            )
+        )
+    return results
+
+
+def _result_summary(form: Form, attempt: FormProgress) -> str:
+    """ "80% · Passed" for a quiz, the verdict left off when it has no pass mark, as on
+    its results page; "Submitted" for any other form."""
+    if form.strategy != FormStrategy.QUIZ:
+        return "Submitted"
+    try:
+        percentage = attempt.quiz_percentage()
+    except ValueError:
+        return "Submitted"
+    score = f"{percentage}%"
+    if form.quiz_pass_percentage is None:
+        return score
+    return f"{score} · {'Passed' if attempt.passed() else 'Not passed'}"
 
 
 @login_required
@@ -1665,13 +1724,22 @@ def _course_access_redirect(
     The same gate for every route that serves or accepts a course item: the access
     backend decides whether this learner may see content at all. A learner whose access
     ended is turned away too, except from the routes ``_read_only_route_redirect`` leaves
-    open. A learner whose course is paused is sent to the course's home, which shows the
-    paused panel: a pause opens nothing, not even finished items or results.
+    open. A learner whose course is paused keeps only the results of a completed attempt,
+    read-only; everything else sends them to the course's home, which shows the paused
+    panel.
     """
     if decision.can_access_content:
         return None
     if decision.paused_at is not None:
-        return redirect("learner_interface:course_home", course_slug=course.slug)
+        return _read_only_route_redirect(
+            course,
+            route=route,
+            collection_item=collection_item,
+            course_progress=course_progress,
+            submit_open=False,
+            finished_items_open=False,
+            fallback="learner_interface:course_home",
+        )
     if decision.access_ended_at is None:
         return redirect("learner_interface:course_detail", course_slug=course.slug)
     # A learner whose access ended may still finalise an open attempt.
@@ -1723,9 +1791,10 @@ def _read_only_route_redirect(
     course_progress: CourseProgress | None,
     submit_open: bool,
     finished_items_open: bool,
+    fallback: str = "learner_interface:course_detail",
 ) -> HttpResponseRedirect | None:
-    """What a learner without content access may still reach, else a redirect to the
-    detail page.
+    """What a learner without content access may still reach, else a redirect to
+    ``fallback``.
 
     The results of a completed attempt always stay open: a learner is entitled to the
     score they earned, and a completed attempt is not the same as a completed item (a
@@ -1749,7 +1818,7 @@ def _read_only_route_redirect(
         and _is_complete_for_learner(course_progress, collection_item)
     ):
         return None
-    return redirect("learner_interface:course_detail", course_slug=course.slug)
+    return redirect(fallback, course_slug=course.slug)
 
 
 def _outline_mode(decision: CourseAccessDecision) -> OutlineMode:
@@ -2160,7 +2229,12 @@ def view_course_item(request, course_slug, index):
         # Ahead of the access gate, which sends a paused learner to the course's home
         # and so back here.
         return _render_paused_panel(
-            request, course, current_collection_item, index, decision
+            request,
+            course,
+            current_collection_item,
+            index,
+            decision,
+            viewable_collection_items,
         )
     # Only an ended learner's gate reads the record; everyone else is decided by the
     # decision alone, so nothing is fetched for them.

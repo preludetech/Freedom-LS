@@ -267,8 +267,8 @@ class TestCoursePauseGet:
         assert 'id="course-toc-region"' in html
         assert 'name="reason"' in html
         assert (
-            "While this course is paused you can't open its content. Your deadlines"
-            " move by the time paused." in _text(html)
+            "While this course is paused you can't open its content. Your results"
+            " stay visible. Your deadlines move by the time paused." in _text(html)
         )
 
     def test_cancel_links_back_to_a_same_site_next(self, mock_site_context):

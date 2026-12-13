@@ -19,6 +19,7 @@ Checklist for taking this spec from idea to merged PR. Commands tick their own i
 - [x] (cmd) Run `/sdd:do_qa` to execute the QA plan
 - [x] (cmd) Run `/sdd:qa_fix` to decide and fix what QA left open
 - [x] (cmd) QA fix: move pause and resume from course detail into the course player (paused panel, unlinked outline, pause link at the bottom of the outline, course detail keeps CTA + Paused until line) — plan Slice 4
+- [x] (cmd) QA fix: paused course keeps results visible (lessons closed, "Your results" on the paused panel, read-only results page with a back link) — plan Slice 5
 - [ ] (user) Review the code and the QA report
 
 ## 4. Documentation and pull request
