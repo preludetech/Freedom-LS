@@ -7,13 +7,15 @@ url_paths:
 source_files:
   - freedom_ls/base/templates/partials/header_bar_user_menu.html
   - freedom_ls/base/templates/partials/header_avatar.html
-captured: 19aa9abc6
+captured: bdd93de29
 ends_on: Site administration
 ---
 
 # How to open the Admin Panel
 
-Open the Admin Panel from the page you land on after you sign in.
+Open the Admin Panel from the page you land on after you sign in. At the end you are on the
+**Site administration** page, where every administration task starts. This example signs in as
+Amara Okafor.
 
 ## Who this is for
 
@@ -23,7 +25,7 @@ Administrator. The user menu shows **Admin Panel** only to people whose account 
 
 1. On the page you land on after signing in, select your initials at the top right. The user menu opens.
 
-   ![The Dashboard page after sign-in. The circle with the initials DE at the top right of the header is outlined.](../images/admin-open-the-admin-panel-01.png)
+   ![The Dashboard page after sign-in. The circle with the initials AO at the top right of the header is outlined.](../images/admin-open-the-admin-panel-01.png)
 
    *As Administrator: your initials sit beside the bell icon.*
 
@@ -36,6 +38,10 @@ Administrator. The user menu shows **Admin Panel** only to people whose account 
 ## Result
 
 You are on the **Site administration** page, ready to open the area you need.
+
+![The Site administration page listing the areas you can manage, grouped under headings such as Accounts and Audit log.](../images/admin-open-the-admin-panel-03.png)
+
+*As Administrator: each heading groups the areas one part of the learning system owns.*
 
 ## Related pages
 
