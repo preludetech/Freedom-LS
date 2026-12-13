@@ -100,6 +100,20 @@ def test_a_non_svg_root_fails(tmp_path: Path) -> None:
         svg.load_own_svg(path)
 
 
+def test_an_svg_root_without_the_namespace_fails_naming_the_xmlns_attribute(
+    tmp_path: Path,
+) -> None:
+    path = write_svg(tmp_path / "a.svg", '<svg viewBox="0 0 8 8"><g/></svg>')
+
+    with pytest.raises(svg.OwnSvgError, match="xmlns"):
+        svg.load_own_svg(path)
+
+
+def test_a_path_that_is_a_directory_fails(fixture_static: Path) -> None:
+    with pytest.raises(HostFileError, match="not a file"):
+        svg.load_own_svg("icons")
+
+
 def test_a_file_that_is_not_xml_fails(tmp_path: Path) -> None:
     path = write_svg(tmp_path / "a.svg", "<svg")
 
@@ -274,6 +288,20 @@ def test_mask_content_units_passes(tmp_path: Path) -> None:
     assert "maskContentUnits" in body
 
 
+def test_an_attribute_whose_name_ends_in_a_hyphen_and_on_word_passes(
+    tmp_path: Path,
+) -> None:
+    body = _load(tmp_path, '<path data-only="1" d="M0 0"/>')
+
+    assert 'data-only="1"' in body
+
+
+def test_a_spaced_reference_to_an_id_in_the_file_is_rewritten(tmp_path: Path) -> None:
+    body = _load(tmp_path, '<path d="M0 0" fill="url( #a )"/>')
+
+    assert re.search(r'fill="url\(#si-[0-9a-f]{8}-a\)"', body)
+
+
 def test_a_foreign_namespace_attribute_is_dropped(tmp_path: Path) -> None:
     body = _load(
         tmp_path,
@@ -299,6 +327,9 @@ def test_a_foreign_namespace_attribute_is_dropped(tmp_path: Path) -> None:
         '<path d="M0 0" data-x="data:text/html,x"/>',
         '<path d="M0 0" fill="url(https://example.com/x)"/>',
         '<path d="M0 0" fill="url(x.svg#a)"/>',
+        '<path d="M0 0" mask="url(http://example.com/x"/>',
+        '<path d="M0 0" style="mask:u\\72l(http://example.com/x)"/>',
+        """<path d="M0 0" style="mask-image:image-set('http://example.com/x' 1x)"/>""",
         "<foreignObject/>",
         "<text>hi</text>",
         "<style>path{}</style>",

@@ -100,6 +100,8 @@ def build_svg(
 
     entry: IconEntry = {
         "body": _validate_svg_body(icon_data["body"]),
+        "left": icon_data.get("left", data.get("left", 0)),
+        "top": icon_data.get("top", data.get("top", 0)),
         "width": int(icon_data.get("width", data.get("width", DEFAULT_ICON_SIZE))),
         "height": int(icon_data.get("height", data.get("height", DEFAULT_ICON_SIZE))),
     }

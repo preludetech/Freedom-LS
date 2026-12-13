@@ -155,14 +155,14 @@ A name drawn by `SEMANTIC_ICONS_SVG` or `SEMANTIC_ICONS_OVERRIDES` is restyled. 
 | `icons.E007` | A shipped set's mapping keys do not match the built-in names |
 | `icons.E008` | `SEMANTIC_ICONS_ICONIFY_DIR` is not an absolute path to an existing directory |
 | `icons.E009` | A host or app name entry names an icon set that does not exist |
-| `icons.E010` | A registered name has no glyph in the active set and no override or own SVG |
+| `icons.E010` | A host-added or app-registered name has no glyph in the active set and no override or own SVG |
 | `icons.E011` | A `SEMANTIC_ICONS_SVG` value is empty or names a file that cannot be found |
 | `icons.E012` | A `SEMANTIC_ICONS_SVG` file cannot be parsed or fails sanitising |
 | `icons.E013` | A `SEMANTIC_ICONS_SVG` key is not a registered name |
 | `icons.E014` | A `SEMANTIC_ICONS_NAMES` key is already a built-in or app-registered name |
 | `icons.E015` | A `SEMANTIC_ICONS_SETS` entry is malformed or its data is not usable Iconify JSON |
 | `icons.E016` | A custom set misses built-in names that have no own SVG |
-| `icons.E017` | `SEMANTIC_ICONS_NAMES`, `SEMANTIC_ICONS_SVG` or `SEMANTIC_ICONS_SETS` has the wrong shape |
+| `icons.E017` | `SEMANTIC_ICONS_NAMES`, `SEMANTIC_ICONS_SVG`, `SEMANTIC_ICONS_SETS` or `SEMANTIC_ICONS_OVERRIDES` has the wrong shape |
 | `icons.W001` | The active set does not support the common variants (`outline`, `solid`) |
 | `icons.W002` to `icons.W004` | An old `FREEDOM_LS_ICON_*` setting name is still set |
 

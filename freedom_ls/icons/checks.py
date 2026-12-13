@@ -14,8 +14,8 @@ E006 — Override icon name not found in Iconify JSON.
 E007 — Mapping keys don't match SEMANTIC_ICON_NAMES.
 E008 — SEMANTIC_ICONS_ICONIFY_DIR is not an absolute path to an existing directory.
 E009 — A host or app name entry names an icon set that does not exist.
-E010 — A registered name has no glyph in the active set and no override.
-E011 — A SEMANTIC_ICONS_SVG value is empty or names a file that cannot be found.
+E010 — A host or app name has no glyph in the active set, no override and no own SVG.
+E011 — A SEMANTIC_ICONS_SVG value is empty or names no file that can be found.
 E012 — A SEMANTIC_ICONS_SVG file cannot be parsed or fails sanitising; the message gives
        the first reason.
 E013 — A SEMANTIC_ICONS_SVG key is not a registered icon name.
@@ -25,8 +25,9 @@ E015 — A SEMANTIC_ICONS_SETS entry is malformed: a bad or shipped name, no dat
        active one) or is not Iconify JSON, or an icon the renderer cannot draw.
 E016 — A custom set misses built-in names that have no own SVG.
 E017 — SEMANTIC_ICONS_NAMES is not a dict of name -> {set: glyph},
-       SEMANTIC_ICONS_SVG is not a dict of name -> file path, or
-       SEMANTIC_ICONS_SETS is not a dict of set name -> definition.
+       SEMANTIC_ICONS_SVG is not a dict of name -> file path,
+       SEMANTIC_ICONS_SETS is not a dict of set name -> definition, or
+       SEMANTIC_ICONS_OVERRIDES is not a dict of name -> glyph name.
 W001 — Warn if commonly used variants (outline, solid) are unsupported.
 W002 — FREEDOM_LS_ICON_SET is still set; use SEMANTIC_ICONS_SET.
 W003 — FREEDOM_LS_ICON_OVERRIDES is still set; use SEMANTIC_ICONS_OVERRIDES.
@@ -186,7 +187,7 @@ def _glyph_errors(icon_set_name: str) -> list[CheckMessage]:
     """E003/E004 for every mapped glyph of one set, skipping names with an own SVG."""
     try:
         data = load_iconify_data(icon_set_name)
-    except (ValueError, FileNotFoundError):
+    except (ValueError, OSError):
         return []  # E002 or E015 will catch this
     icons = _icons_of(data)
     if icons is None:
@@ -235,16 +236,23 @@ def check_mapping_values_exist(**kwargs: object) -> list[CheckMessage]:
 
 @register()
 def check_overrides_exist(**kwargs: object) -> list[CheckMessage]:
-    """E005/E006: Check that override icon names exist in the Iconify JSON data."""
-    errors: list[CheckMessage] = []
-    overrides: dict[str, str] = config.SEMANTIC_ICONS_OVERRIDES
+    """E005/E006/E017: the overrides setting is well formed and its glyphs exist in the active set."""
+    errors: list[CheckMessage] = [
+        Error(
+            message,
+            hint='Use the shape {"home": "house"}.',
+            id="icons.E017",
+        )
+        for message in registry.override_shape_errors()
+    ]
+    overrides = registry.overrides()
     if not overrides:
         return errors
 
     icon_set_name: str = config.SEMANTIC_ICONS_SET
     try:
         data = load_iconify_data(icon_set_name)
-    except (ValueError, FileNotFoundError):
+    except (ValueError, OSError):
         return errors
 
     icons = _icons_of(data)
@@ -304,18 +312,22 @@ def check_host_name_sets(**kwargs: object) -> list[CheckMessage]:
 
 @register()
 def check_names_have_glyphs(**kwargs: object) -> list[CheckMessage]:
-    """E010: a registered name has no glyph in the active set and no override."""
+    """E010: a host or app name has no glyph in the active set and no override.
+
+    Built-in names are left out: E007 covers them for a shipped set and E016 for a custom set.
+    """
     icon_set_name: str = config.SEMANTIC_ICONS_SET
     if icon_set_name not in registry.icon_sets():
         return []  # E001 reports it
-    overrides: dict[str, str] = config.SEMANTIC_ICONS_OVERRIDES or {}
+    overrides = registry.overrides()
     reported_by_e009 = _unknown_set_names()
     own_svg = registry.own_svg_values()
     entries = registry.entries()
     found: list[CheckMessage] = []
     for name, entry in entries.items():
         if (
-            registry.glyph_for(name, icon_set_name) is not None
+            entry.source == "builtin"
+            or registry.glyph_for(name, icon_set_name) is not None
             or name in overrides
             or name in own_svg
             or name in reported_by_e009
@@ -330,7 +342,7 @@ def check_names_have_glyphs(**kwargs: object) -> list[CheckMessage]:
                     + (
                         "SEMANTIC_ICONS_NAMES entry"
                         if entry.source == "host"
-                        else f"register_names() entry in {entry.source[4:]!r}"
+                        else f"register_names() entry in {entry.source.removeprefix('app:')!r}"
                     )
                     + f", or add {name!r} to SEMANTIC_ICONS_OVERRIDES or SEMANTIC_ICONS_SVG."
                 ),
@@ -395,6 +407,14 @@ def _positive_int_problem(node: dict[str, object], where: str) -> str | None:
     return None
 
 
+def _offset_problem(node: dict[str, object], where: str) -> str | None:
+    for key in ("left", "top"):
+        value = node.get(key, 0)
+        if isinstance(value, bool) or not isinstance(value, int):
+            return f"{where} has {key} {value!r}, which is not an integer"
+    return None
+
+
 def _iconify_problem(data: object) -> str | None:
     """The first reason `data` is not Iconify JSON this app can draw, or None."""
     if not isinstance(data, dict):
@@ -406,11 +426,15 @@ def _iconify_problem(data: object) -> str | None:
         return "the JSON has no 'icons' object"
     if problem := _positive_int_problem(data, "the file"):
         return problem
+    if problem := _offset_problem(data, "the file"):
+        return problem
     for glyph, entry in icons.items():
         where = f"icon {glyph!r}"
         if not isinstance(entry, dict) or not isinstance(entry.get("body"), str):
             return f"{where} has no string 'body'"
         if problem := _positive_int_problem(entry, where):
+            return problem
+        if problem := _offset_problem(entry, where):
             return problem
         for transform in ("rotate", "hFlip", "vFlip"):
             if transform in entry:
@@ -465,7 +489,7 @@ def check_custom_sets(**kwargs: object) -> list[CheckMessage]:
                         "Point 'data' at an Iconify JSON file with a string 'prefix' "
                         "and an 'icons' object. Each icon needs a string 'body' and "
                         "no rotate, hFlip or vFlip; any width or height must be a "
-                        "positive integer."
+                        "positive integer, and any left or top an integer."
                     ),
                     id="icons.E015",
                 )
@@ -487,7 +511,7 @@ def check_set_coverage(**kwargs: object) -> list[CheckMessage]:
     and E010 reports them then, so reporting them here would repeat E010.
     """
     own_svg = registry.own_svg_values()
-    overrides: dict[str, str] = config.SEMANTIC_ICONS_OVERRIDES or {}
+    overrides = registry.overrides()
     active_set: str = config.SEMANTIC_ICONS_SET
     builtin_names = [
         name for name, entry in registry.entries().items() if entry.source == "builtin"

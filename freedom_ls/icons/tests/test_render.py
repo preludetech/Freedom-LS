@@ -298,7 +298,7 @@ def _assert_full_attributes(out: str, name: str, label: str = "") -> None:
         assert 'aria-hidden="true"' in out
 
 
-def test_host_added_name_renders_through_step_two(settings) -> None:
+def test_host_added_name_renders_through_step_two(settings: SettingsWrapper) -> None:
     settings.SEMANTIC_ICONS_NAMES = {"acme_badge": {"heroicons": "trophy"}}
 
     out = render_icon("acme_badge", default_semantic="course")
@@ -306,7 +306,7 @@ def test_host_added_name_renders_through_step_two(settings) -> None:
     _assert_full_attributes(out, "acme_badge", "acme_badge")
 
 
-def test_override_of_host_added_name_renders(settings) -> None:
+def test_override_of_host_added_name_renders(settings: SettingsWrapper) -> None:
     settings.SEMANTIC_ICONS_NAMES = {"acme_badge": {"heroicons": "trophy"}}
     settings.SEMANTIC_ICONS_OVERRIDES = {"acme_badge": "star"}
 

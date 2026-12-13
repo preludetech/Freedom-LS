@@ -18,6 +18,8 @@ class IconEntry(TypedDict, total=False):
 class IconifyData(TypedDict, total=False):
     prefix: str
     icons: dict[str, IconEntry]
+    left: int
+    top: int
     width: int
     height: int
 
@@ -65,7 +67,11 @@ def find_host_file(value: str | Path) -> Path:
     found = finders.find(text)
     if not found:
         raise HostFileError(f"{text!r} was not found by the staticfiles finders")
-    return Path(found)
+    found_path = Path(found)
+    # The finders also return directories.
+    if not found_path.is_file():
+        raise HostFileError(f"{text!r} is not a file")
+    return found_path
 
 
 def set_file(root: Path, set_name: str) -> Path:

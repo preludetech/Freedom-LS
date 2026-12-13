@@ -214,6 +214,16 @@ class TestBuildSvg:
         assert f'width="{DEFAULT_ICON_SIZE}" height="{DEFAULT_ICON_SIZE}"' in svg
         assert DEFAULT_ICON_SIZE == 24
 
+    def test_an_entrys_left_and_top_offsets_reach_the_view_box(
+        self, iconify_dir: Path
+    ) -> None:
+        entry = {"body": "<g/>", "left": -4, "top": -2, "width": 32, "height": 32}
+        write_icon_set(iconify_dir, "phosphor", {"icons": {"shifted": entry}})
+
+        svg = build_svg("phosphor", "shifted", "size-5", "")
+
+        assert 'viewBox="-4 -2 32 32"' in svg
+
 
 class TestValidateSvgBody:
     def test_clean_body_passes(self) -> None:
@@ -231,3 +241,7 @@ class TestValidateSvgBody:
     def test_event_handler_rejected(self) -> None:
         with pytest.raises(ValueError, match="dangerous"):
             _validate_svg_body('<path onload="alert(1)" d="M0 0"/>')
+
+    def test_event_handler_after_a_slash_rejected(self) -> None:
+        with pytest.raises(ValueError, match="dangerous"):
+            _validate_svg_body('<path/onload="alert(1)" d="M0 0"/>')

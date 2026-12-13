@@ -2,6 +2,7 @@
 
 import pytest
 from django_cotton.compiler_regex import CottonCompiler
+from pytest_django.fixtures import SettingsWrapper
 
 from django.template import Context, Template
 
@@ -74,7 +75,7 @@ class TestHostAddedName(TestIconCottonComponent):
     """A name the host registers renders like a built-in."""
 
     @pytest.fixture(autouse=True)
-    def _host_name(self, settings) -> None:
+    def _host_name(self, settings: SettingsWrapper) -> None:
         settings.SEMANTIC_ICONS_NAMES = {"acme_badge": {"heroicons": "trophy"}}
 
     def test_host_name_renders_decorative(self) -> None:
@@ -87,7 +88,7 @@ class TestHostAddedName(TestIconCottonComponent):
         result = self._render('<c-icon name="acme_badge" aria_label="Badge" />')
         assert 'role="img" aria-label="Badge"' in result
 
-    def test_override_restyles_host_name(self, settings) -> None:
+    def test_override_restyles_host_name(self, settings: SettingsWrapper) -> None:
         plain = self._render('<c-icon name="acme_badge" />')
         settings.SEMANTIC_ICONS_OVERRIDES = {"acme_badge": "star"}
         assert self._render('<c-icon name="acme_badge" />') != plain

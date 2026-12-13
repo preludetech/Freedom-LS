@@ -16,7 +16,7 @@ SVG_NS = "http://www.w3.org/2000/svg"
 XLINK_NS = "http://www.w3.org/1999/xlink"
 
 _DANGEROUS_SVG_PATTERN = re.compile(
-    r"<script|<foreignObject|\bon[a-z]+\s*=", re.IGNORECASE
+    r"<script|<foreignObject|(?<![\w-])on[a-z]+\s*=", re.IGNORECASE
 )
 _NUMBER = r"-?\d+(?:\.\d+)?"
 _SIZE_PATTERN = re.compile(rf"^\s*({_NUMBER})(?:px)?\s*$")
@@ -48,9 +48,8 @@ _CARRIED_ROOT_ATTRIBUTES = frozenset(
     {"fill", "stroke", "fill-rule", "clip-rule", "opacity"}
 )
 _EVENT_HANDLER_PATTERN = re.compile(r"^on[a-z]+$", re.IGNORECASE)
-_URL_PATTERN = re.compile(r"""url\(\s*(['"]?)\s*([^)'"]*?)\s*\1\s*\)""", re.IGNORECASE)
 _ID_REFERENCE_PATTERN = re.compile(
-    r"""url\(\s*(['"]?)#([^)'"\s]*)\1\s*\)""", re.IGNORECASE
+    r"""url\(\s*(['"]?)\s*#([^)'"\s]*)\s*\1\s*\)""", re.IGNORECASE
 )
 _XLINK_DECLARATION_PATTERN = re.compile(r' xmlns:xlink="[^"]*"')
 
@@ -86,6 +85,8 @@ def _parse(path: Path) -> tuple[str, ET.Element]:
         text = path.read_text()
     except UnicodeDecodeError as error:
         raise OwnSvgError(f"the file is not valid text: {error}") from error
+    except OSError as error:
+        raise OwnSvgError(f"the file cannot be read: {error}") from error
     # Declarations are refused before parsing so that no entity is ever expanded.
     if "<!DOCTYPE" in text or "<!ENTITY" in text:
         raise OwnSvgError("DOCTYPE and ENTITY declarations are not allowed")
@@ -94,6 +95,8 @@ def _parse(path: Path) -> tuple[str, ET.Element]:
         root = ET.fromstring(text)  # noqa: S314  # nosec B314  # declarations were refused above
     except ET.ParseError as error:
         raise OwnSvgError(str(error)) from error
+    if root.tag == "svg":
+        raise OwnSvgError(f'the svg element has no xmlns="{SVG_NS}" attribute')
     if root.tag != f"{{{SVG_NS}}}svg":
         raise OwnSvgError(f"the root element is {root.tag!r}, not an svg element")
     return text, root
@@ -145,11 +148,15 @@ def _check_value(owner: str, key: str, value: str) -> None:
     lowered = value.lower()
     if "javascript:" in lowered or "data:" in lowered:
         raise OwnSvgError(f"the {key} attribute of {owner} holds a script or data URL")
-    for match in _URL_PATTERN.finditer(value):
-        if not match.group(2).startswith("#"):
-            raise OwnSvgError(
-                f"the {key} attribute of {owner} refers outside the file: {value!r}"
-            )
+    # A backslash can spell `url(` as a CSS escape, so no value may hold one.
+    if (
+        "\\" in value
+        or "image-set(" in lowered
+        or "url(" in _ID_REFERENCE_PATTERN.sub("", lowered)
+    ):
+        raise OwnSvgError(
+            f"the {key} attribute of {owner} refers outside the file: {value!r}"
+        )
 
 
 def _check_attributes(element: ET.Element, owner: str) -> None:

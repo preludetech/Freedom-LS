@@ -62,6 +62,7 @@ class _MergedView:
     unregistered_svg_keys: list[str]
     svg_shape_errors: list[str]
     set_shape_errors: list[str]
+    override_shape_errors: list[str]
 
 
 # name -> (app label, {set: glyph}); changed in place, never rebound.
@@ -99,10 +100,24 @@ def _valid_host_names(value: object) -> tuple[dict[str, dict[str, str]], list[st
     return valid, errors
 
 
-def _valid_overrides(value: object) -> dict[str, str]:
+def _valid_overrides(value: object) -> tuple[dict[str, str], list[str]]:
+    """The well-formed entries of SEMANTIC_ICONS_OVERRIDES, and a message per malformed part."""
     if not isinstance(value, dict):
-        return {}
-    return {k: v for k, v in value.items() if isinstance(k, str) and isinstance(v, str)}
+        return {}, [
+            f"SEMANTIC_ICONS_OVERRIDES must be a dict of name -> glyph name, "
+            f"not {type(value).__name__}."
+        ]
+    valid: dict[str, str] = {}
+    errors: list[str] = []
+    for name, glyph in value.items():
+        if isinstance(name, str) and isinstance(glyph, str):
+            valid[name] = glyph
+        else:
+            errors.append(
+                f"SEMANTIC_ICONS_OVERRIDES[{name!r}] must map a name to a glyph "
+                "name, both strings."
+            )
+    return valid, errors
 
 
 def _valid_own_svg(value: object) -> tuple[dict[str, str | Path], list[str]]:
@@ -181,7 +196,7 @@ def _custom_set_problem(set_name: object, definition: object) -> str | None:
 def _build() -> _MergedView:
     custom_sets, set_errors = _valid_custom_sets(config.SEMANTIC_ICONS_SETS)
     sets = {**ICON_SETS, **{k: v for k, v in custom_sets.items() if k not in ICON_SETS}}
-    overrides = _valid_overrides(config.SEMANTIC_ICONS_OVERRIDES)
+    overrides, override_errors = _valid_overrides(config.SEMANTIC_ICONS_OVERRIDES)
     names: dict[str, NameEntry] = {}
     for name in SEMANTIC_ICON_NAMES:
         glyphs = {
@@ -221,6 +236,7 @@ def _build() -> _MergedView:
         unregistered_svg_keys=unregistered,
         svg_shape_errors=svg_errors,
         set_shape_errors=set_errors,
+        override_shape_errors=override_errors,
     )
 
 
@@ -349,6 +365,16 @@ def set_shape_errors() -> list[str]:
     about the setting as a whole.
     """
     return list(_view_or_build().set_shape_errors)
+
+
+def overrides() -> dict[str, str]:
+    """The well-formed SEMANTIC_ICONS_OVERRIDES entries."""
+    return dict(_view_or_build().overrides)
+
+
+def override_shape_errors() -> list[str]:
+    """What is malformed in SEMANTIC_ICONS_OVERRIDES, found while building the registry."""
+    return list(_view_or_build().override_shape_errors)
 
 
 def glyph_for(name: str, set_name: str) -> str | None:

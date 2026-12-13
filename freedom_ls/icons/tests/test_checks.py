@@ -206,6 +206,17 @@ class TestCheckOverridesExist:
         errors = check_overrides_exist()
         assert any(e.id == "icons.E005" for e in errors)
 
+    @pytest.mark.parametrize("value", [["home"], {"home": 3}])
+    def test_a_malformed_overrides_setting_produces_e017(
+        self, settings: SettingsWrapper, bundled_data_only: None, value: object
+    ) -> None:
+        settings.SEMANTIC_ICONS_OVERRIDES = value
+
+        errors = check_overrides_exist()
+
+        assert _ids(errors) == ["icons.E017"]
+        assert "SEMANTIC_ICONS_OVERRIDES" in errors[0].msg
+
 
 class TestHostAddedNames:
     def test_e003_catches_a_host_glyph_missing_from_the_set(
@@ -533,6 +544,28 @@ class TestCheckOwnSvgs:
 
         assert check_names_have_glyphs() == []
 
+    def test_a_path_that_is_a_directory_produces_e011(
+        self, settings: SettingsWrapper, fixture_static: Path
+    ) -> None:
+        settings.SEMANTIC_ICONS_SVG = {"home": "icons"}
+
+        errors = check_own_svgs()
+
+        assert _ids(errors) == ["icons.E011"]
+        assert "'icons'" in errors[0].msg
+
+    def test_an_unreadable_file_produces_e012(
+        self, settings: SettingsWrapper, tmp_path: Path
+    ) -> None:
+        path = write_svg(tmp_path / "a.svg", "<svg/>")
+        path.chmod(0)
+        settings.SEMANTIC_ICONS_SVG = {"home": path}
+
+        errors = check_own_svgs()
+
+        assert _ids(errors) == ["icons.E012"]
+        assert "cannot be read" in errors[0].msg
+
 
 def _custom_set(
     path: Path,
@@ -621,6 +654,15 @@ class TestCustomSetsInMappingChecks:
         assert _ids(errors) == ["icons.E006"]
         assert "'house'" in errors[0].msg
         assert "'acme'" in errors[0].msg
+
+    def test_a_data_path_that_is_a_directory_is_left_to_the_file_checks(
+        self, settings: SettingsWrapper, fixture_static: Path
+    ) -> None:
+        settings.SEMANTIC_ICONS_SETS = {"acme": {"data": "icons", "mapping": {}}}
+        settings.SEMANTIC_ICONS_SET = "acme"
+
+        assert check_mapping_values_exist() == []
+        assert _ids(check_iconify_json_exists()) == ["icons.E002"]
 
 
 class TestCheckSetsShape:
@@ -740,6 +782,11 @@ class TestCheckCustomSets:
             (
                 {"prefix": "acme", "icons": {"star": {"body": "x", "height": 1.5}}},
                 "height",
+            ),
+            ({"prefix": "acme", "icons": {}, "left": "4"}, "left"),
+            (
+                {"prefix": "acme", "icons": {"star": {"body": "x", "top": 1.5}}},
+                "top",
             ),
             (
                 {"prefix": "acme", "icons": {"star": {"body": "x", "rotate": 1}}},
@@ -894,6 +941,17 @@ class TestCheckSetCoverage:
         }
 
         assert check_set_coverage() == []
+
+    def test_an_active_set_missing_built_in_names_gets_e016_and_no_e010(
+        self, settings: SettingsWrapper, tmp_path: Path
+    ) -> None:
+        settings.SEMANTIC_ICONS_SETS = {
+            "acme": _custom_set(tmp_path / "acme.json", {}, {"home": "g"})
+        }
+        settings.SEMANTIC_ICONS_SET = "acme"
+
+        assert _ids(check_set_coverage()) == ["icons.E016"]
+        assert check_names_have_glyphs() == []
 
 
 class TestCustomSetVariantWarning:
