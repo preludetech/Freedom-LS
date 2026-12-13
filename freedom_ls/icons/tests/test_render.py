@@ -284,9 +284,6 @@ def test_unsupported_variant_raises_value_error(
         )
 
 
-# ---- Host-added names ----
-
-
 def _assert_full_attributes(out: str, name: str, label: str = "") -> None:
     assert 'class="inline size-5"' in out
     assert f'data-icon="{name}"' in out
