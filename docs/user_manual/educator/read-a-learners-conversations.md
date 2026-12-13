@@ -6,7 +6,6 @@ url_paths:
   - /educator/organisations/<id>/learners
   - /educator/organisations/<id>/learners/<id>
   - /educator/organisations/<id>/learners/<id>/__tabs/messages
-  - /educator/organisations/<id>/learners/<id>/__tabs/history
 source_files:
   - freedom_ls/base/templates/partials/header_bar_user_menu.html
   - freedom_ls/educator_interface/panels/learner/instance_view.py
@@ -22,12 +21,14 @@ source_files:
   - freedom_ls/learner_management/queries.py
   - freedom_ls/learner_management/role_assignment.py
   - freedom_ls/messaging_policy/policy.py
-captured: e80027c67
+captured: 6432666cf
 ---
 
 # How to read a learner's conversations
 
-Read the messages a learner and their other educators have sent each other.
+Read the messages a learner and their other educators have sent each other. This example signs in
+as Oliver Grant, the organisation admin at Your Brand, and reads Lerato Molefe's conversation
+with her cohort admin, Elena Rossi.
 
 ## Who this is for
 
@@ -57,8 +58,7 @@ says what each role covers. Staff with other roles see only their own conversati
 - You read one learner at a time. There is no single list of every conversation on the site.
 - You cannot reply in someone else's conversation. To write to the learner yourself, use your own
   conversation with them on the same tab.
-- Each conversation you open is recorded in the learner's history, with your name and the time.
-  Anyone who can open the learner's **History** tab can see that record.
+- Each conversation you open is recorded against the learner, with your name and the time.
 
 Use this to check that a learner is getting answers, or to follow up a concern. Open only the
 conversations you need, because every opening is on the record.
@@ -69,40 +69,49 @@ conversations you need, because every opening is on the record.
 
 2. In the sidebar, select **Learners**. Then select the learner's name. The learner's page opens.
 
-   ![The Learners page listing the learners in the organisation. The name Lena Learner is outlined.](../images/educator-read-a-learners-conversations-02.png)
+   ![The Learners page listing the learners in the organisation. The name Lerato Molefe is outlined.](../images/educator-read-a-learners-conversations-02.png)
 
-   *As Educator: the list holds every learner in your organisation.*
+   *As Oliver Grant: the list holds every learner in Your Brand.*
+
+   On a phone: open the sidebar with the **Open navigation panel** button, three lines beside the
+   page title, to reach **Learners**. Each learner is then a card: select the learner's name at
+   the top of their card.
+
+   ![The Learners list on a phone, shown as cards. The name Lerato Molefe on her card is outlined.](../images/educator-read-a-learners-conversations-02-phone.png)
+
+   *As Oliver Grant, on a phone: scroll down the cards to find the learner, or search for them.*
 
 3. On the learner's page, select the **Messages** tab. Find **Other educator conversations**, under
    your own conversation with the learner.
 
-   ![Lena Learner's Messages tab. The Other educator conversations panel, outlined, lists Eve Educator and Vic Viewer.](../images/educator-read-a-learners-conversations-03.png)
+   ![Lerato Molefe's Messages tab. The Other educator conversations panel, outlined, lists Priya Raman and Elena Rossi.](../images/educator-read-a-learners-conversations-03.png)
 
-   *As Educator: each row shows the educator, the start of the latest message and when it was sent.*
+   *As Oliver Grant: each row shows the educator, the start of the latest message and when it was sent.*
 
 4. Select the conversation you want to read.
 
-   ![The Other educator conversations panel. The row for Eve Educator is outlined.](../images/educator-read-a-learners-conversations-04.png)
+   ![The Other educator conversations panel. The row for Elena Rossi is outlined.](../images/educator-read-a-learners-conversations-04.png)
 
-   *As Educator: the whole row opens the conversation.*
+   *As Oliver Grant: the whole row opens the conversation.*
 
 5. Read the conversation. To see older messages, select **Load earlier messages**. When you have
    finished, select **Close**.
 
-   ![The Conversation with Eve Educator dialog, showing messages between Lena Learner and Eve Educator, a Read only notice and a Close button.](../images/educator-read-a-learners-conversations-05.png)
+   ![The Conversation with Elena Rossi dialog, showing messages between Lerato Molefe and Elena Rossi, a Read only notice and an outlined Close button.](../images/educator-read-a-learners-conversations-05.png)
 
-   *As Educator: the notice at the bottom says you are reading as an organisation admin, and there is no message box.*
+   *As Oliver Grant: the notice at the bottom says he is reading as an organisation admin, and there is no message box.*
 
-6. To see who has read the learner's conversations, select the **History** tab. The tab lists each change and each reading of the learner's records, newest first.
+   On a phone: the conversation opens as a sheet from the bottom of the screen, with **Close** at
+   the bottom left.
 
-   ![Lena Learner's History tab. The newest entry, outlined, reads Conversation viewed, by Orla Admin, with the date and time.](../images/educator-read-a-learners-conversations-06.png)
+   ![The conversation on a phone, as a sheet over the learner's page. The Close button is outlined.](../images/educator-read-a-learners-conversations-05-phone.png)
 
-   *As Educator: every opening of a conversation adds a Conversation viewed entry.*
+   *As Oliver Grant, on a phone: the cross at the top right closes the sheet too.*
 
 ## Result
 
-You have read the conversation, and nothing in it changed. The learner's **History** tab holds a
-**Conversation viewed** entry with your name.
+You have read the conversation, and nothing in it changed. Your reading is recorded against the
+learner, with your name and the time.
 
 If **Other educator conversations** is missing, your role does not include reading other
 educators' conversations. If it says **No other educator conversations.**, no other current
