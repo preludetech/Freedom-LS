@@ -29,12 +29,13 @@ source_files:
   - freedom_ls/form_engine/config.py
   - freedom_ls/form_engine/models.py
   - freedom_ls/learner_progress/attempts.py
-captured: 8471334fd
+captured: 009e141c1
 ---
 
 # How to sign a quiz declaration
 
-Sign the declaration some quizzes ask for, so you can start the attempt.
+Sign the declaration some quizzes ask for, so you can start the attempt. This example signs in as
+Aisha Khan, who signs the declaration on Quiz with its own declaration.
 
 Part 2 of 2. Previous: [How to require a quiz declaration](../author/require-a-quiz-declaration.md).
 
@@ -63,51 +64,34 @@ use wording of their own. Others use your site's standard wording.
 
    ![Quiz start page for Quiz with its own declaration, showing 2 questions and 1 page, with the Start Form button outlined.](../images/learner-sign-a-quiz-declaration-02.png)
 
-   *As Learner: the quiz page looks the same as any other quiz.*
+   *As Aisha Khan: the quiz page looks the same as any other quiz.*
 
 3. On the declaration page, read the declaration. To go back without signing, select the quiz
    name above the title.
 
    ![Declaration page with a two-paragraph declaration, an I make this declaration tick box, a Full name box and a Sign and start button.](../images/learner-sign-a-quiz-declaration-03.png)
 
-   *As Learner: this quiz shows a declaration of its own.*
+   *As Aisha Khan: this quiz shows a declaration of its own.*
 
 4. If you select **Sign and start** without ticking the box or typing your name, the page stays
    open and says what is missing under each field. Nothing is saved.
 
-   ![Declaration form with two red messages: Tick the box to make the declaration, and Type your full name to sign.](../images/learner-sign-a-quiz-declaration-04.png)
+   ![Declaration form outlined, with two red messages: Tick the box to make the declaration, and Type your full name to sign.](../images/learner-sign-a-quiz-declaration-04.png)
 
-   *As Learner: each missing part has its own message.*
+   *As Aisha Khan: each missing part has its own message.*
 
 5. Tick **I make this declaration.**, type your full name in **Full name**, then select **Sign
-   and start**. This example types **QA Declaration A**.
+   and start**. This example types **Aisha Khan**.
 
-   ![Declaration form with the box ticked, QA Declaration A in Full name, and the Sign and start button outlined.](../images/learner-sign-a-quiz-declaration-05.png)
+   ![Declaration form with the box ticked, Aisha Khan in Full name, and the Sign and start button outlined.](../images/learner-sign-a-quiz-declaration-05.png)
 
-   *As Learner: both parts are filled in, ready to sign.*
+   *As Aisha Khan: both parts are filled in, ready to sign. The messages from the last try stay until the page reloads.*
 
 6. Answer the questions on the first page.
 
-   ![First quiz page, Questions, with two unanswered questions and 0 of 2 answered at the top.](../images/learner-sign-a-quiz-declaration-06.png)
+   ![First quiz page, Questions, with two unanswered questions and 0 of 2 answered outlined at the top.](../images/learner-sign-a-quiz-declaration-06.png)
 
-   *As Learner: the quiz opens as soon as you sign.*
-
-7. Finish the quiz as usual. On the result page, select **Continue** to go on to the next item.
-
-8. On the next quiz's page, select **Start Form**, then read its declaration.
-
-   ![Declaration page for Quiz with the default declaration, with the site's standard one-paragraph declaration outlined.](../images/learner-sign-a-quiz-declaration-08.png)
-
-   *As Learner: this quiz uses the site's standard declaration.*
-
-9. If you tick the box but leave **Full name** empty, the page keeps your tick and asks only for
-   your name.
-
-   ![Declaration form with the box still ticked and Type your full name to sign under an empty, outlined Full name box.](../images/learner-sign-a-quiz-declaration-09.png)
-
-   *As Learner: only the missing part is flagged.*
-
-10. Type your full name, then select **Sign and start**. The quiz opens on its first page.
+   *As Aisha Khan: the quiz opens as soon as she signs.*
 
 If the page says **The declaration has changed. Read it again and sign.**, the author changed the
 wording while you had the page open. Read the new wording, then tick the box and type your name

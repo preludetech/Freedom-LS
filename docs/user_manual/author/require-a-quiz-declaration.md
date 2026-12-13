@@ -15,7 +15,7 @@ source_files:
   - freedom_ls/form_engine/declarations.py
   - freedom_ls/form_engine/admin.py
   - freedom_ls/content_engine/validate.py
-captured: 8471334fd
+captured: 009e141c1
 ---
 
 # How to require a quiz declaration
@@ -88,13 +88,13 @@ A declaration page comes before the first question. The learner ticks
 
 ![Declaration page with a two-paragraph declaration, an I make this declaration tick box, a Full name box and a Sign and start button.](../images/learner-sign-a-quiz-declaration-03.png)
 
-*As Learner: this quiz shows a declaration of its own.*
+*As Aisha Khan: this quiz shows a declaration of its own.*
 
 A quiz without its own wording shows the site's default declaration.
 
 ![Declaration page for Quiz with the default declaration, with the site's standard one-paragraph declaration outlined.](../images/learner-sign-a-quiz-declaration-08.png)
 
-*As Learner: this quiz uses the site's standard declaration.*
+*As Aisha Khan: this quiz uses the site's standard declaration.*
 
 ## What administrators see
 
