@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections import Counter
 from collections.abc import Collection, Iterable, Mapping
 from datetime import datetime
 from uuid import UUID
@@ -33,7 +34,10 @@ from freedom_ls.learner_management.queries import (
     LEARNER_REGISTRATION_GRANTS_ACCESS,
 )
 from freedom_ls.learner_progress.models import CourseProgress
-from freedom_ls.learner_progress.queries import earlier_run_expression
+from freedom_ls.learner_progress.queries import (
+    course_progress_ids_for_learners,
+    earlier_run_expression,
+)
 from freedom_ls.site_aware_models.time_zones import site_time_zone
 
 ContentDefaults = Mapping[UUID, DeadlineValue | None]
@@ -172,7 +176,9 @@ def scanned_course_progress(
     site: Site, ids: Collection[UUID] | None = None
 ) -> QuerySet[CourseProgress]:
     """The records whose unmet deadlines the reminder sweep reads: incomplete current runs
-    whose registration grants access, for an active learner and user.
+    whose registration grants access, for an active learner and user. A learner holding
+    several such records for one course is scanned on the one course_progress_for resolves
+    to, so they are reminded once.
 
     _base_manager with an explicit site: the sweep and its tasks run with no request."""
     records = (
@@ -200,4 +206,18 @@ def scanned_course_progress(
     )
     if ids is not None:
         records = records.filter(pk__in=ids)
+    # Only a (learner, course) pair with more than one candidate needs the resolver, so the
+    # common case costs no extra read.
+    candidates = list(records.values_list("pk", "learner_id", "course_id"))
+    pairs = Counter((learner_id, course_id) for _, learner_id, course_id in candidates)
+    shared = {pair for pair, count in pairs.items() if count > 1}
+    if shared:
+        live = course_progress_ids_for_learners(site, shared)
+        losing = [
+            pk
+            for pk, learner_id, course_id in candidates
+            if (learner_id, course_id) in shared
+            and live.get((learner_id, course_id)) != pk
+        ]
+        records = records.exclude(pk__in=losing)
     return records.order_by("pk")

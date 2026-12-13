@@ -1,10 +1,11 @@
 from __future__ import annotations
 
-from collections.abc import Iterable
+from collections.abc import Collection, Hashable, Iterable
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
 from uuid import UUID
 
+from django.contrib.sites.models import Site
 from django.db.models import Exists, F, OuterRef, Q
 
 from freedom_ls.form_engine.models import FormProgress
@@ -283,6 +284,40 @@ _COHORT_GRANT = "cohort_registration_id"
 _INDIVIDUAL_GRANT = "learner_registration_id"
 
 
+def _winning_grants(
+    individual_rows: Iterable[tuple[Hashable, UUID, UUID, str]],
+    cohort_rows: Iterable[tuple[Hashable, UUID, UUID]],
+) -> dict[Hashable, tuple[str, UUID, UUID]]:
+    """The registration that decides each key's live record, as (grant column,
+    registration id, learner id).
+
+    learner_for_course's order, restated in bulk: a restart registration beats
+    everything, a cohort registration beats an individual one, and within each
+    kind the first row seen per key wins. Callers pass rows ordered by
+    (-is_active, -registered_at) within each key; ordering by key first only
+    groups the rows and does not change which comes first per key.
+
+    individual_rows are (key, registration id, learner id, start reason);
+    cohort_rows are (key, registration id, member learner id). The individual
+    rows are walked twice: restart registrations seed the winners before the
+    cohort rows, the rest follow them.
+    """
+    from freedom_ls.learner_management.models import RunStartReason
+
+    individual_rows = list(individual_rows)
+    winning_grant: dict[Hashable, tuple[str, UUID, UUID]] = {}
+    for key, registration_id, learner_id, start_reason in individual_rows:
+        if start_reason == RunStartReason.RESTARTED:
+            winning_grant.setdefault(
+                key, (_INDIVIDUAL_GRANT, registration_id, learner_id)
+            )
+    for key, registration_id, learner_id in cohort_rows:
+        winning_grant.setdefault(key, (_COHORT_GRANT, registration_id, learner_id))
+    for key, registration_id, learner_id, _ in individual_rows:
+        winning_grant.setdefault(key, (_INDIVIDUAL_GRANT, registration_id, learner_id))
+    return winning_grant
+
+
 def course_progress_by_course_for(
     user: User, courses: Iterable[Course]
 ) -> dict[UUID, CourseProgress]:
@@ -296,10 +331,7 @@ def course_progress_by_course_for(
     Courses with no registration, or with a registration that has not minted a
     record, are simply absent from the result.
     """
-    from freedom_ls.learner_management.models import (
-        LearnerCourseRegistration,
-        RunStartReason,
-    )
+    from freedom_ls.learner_management.models import LearnerCourseRegistration
     from freedom_ls.learner_management.queries import (
         NOT_SUPERSEDED,
         access_granting_cohort_registrations,
@@ -310,15 +342,6 @@ def course_progress_by_course_for(
     if not course_ids:
         return {}
 
-    # learner_for_course's order, restated in bulk: a restart registration
-    # beats everything, a cohort registration beats an individual one, and
-    # within each kind the first row seen per course wins under
-    # (-is_active, -registered_at). Sorting by course_id first only groups the
-    # rows; it does not change which one comes first per course.
-    winning_grant: dict[UUID, tuple[str, UUID, UUID]] = {}
-
-    # Read once and walked twice: restart registrations seed the winners
-    # before the cohort rows, the rest follow them.
     individual_rows = list(
         LearnerCourseRegistration.objects.filter(
             NOT_SUPERSEDED, learner__user=user, course_id__in=course_ids
@@ -326,13 +349,8 @@ def course_progress_by_course_for(
         .order_by("course_id", "-is_active", "-registered_at")
         .values_list("course_id", "id", "learner_id", "start_reason")
     )
-    for course_id, registration_id, learner_id, start_reason in individual_rows:
-        if start_reason == RunStartReason.RESTARTED:
-            winning_grant.setdefault(
-                course_id, (_INDIVIDUAL_GRANT, registration_id, learner_id)
-            )
 
-    cohort_rows = (
+    cohort_rows = list(
         access_granting_cohort_registrations()
         .filter(
             # A cohort registration a restart closed for this member grants
@@ -359,15 +377,7 @@ def course_progress_by_course_for(
         .order_by("course_id", "-is_active", "-registered_at")
         .values_list("course_id", "id", "member_learner_id")
     )
-    for course_id, registration_id, learner_id in cohort_rows:
-        winning_grant.setdefault(
-            course_id, (_COHORT_GRANT, registration_id, learner_id)
-        )
-
-    for course_id, registration_id, learner_id, _ in individual_rows:
-        winning_grant.setdefault(
-            course_id, (_INDIVIDUAL_GRANT, registration_id, learner_id)
-        )
+    winning_grant = _winning_grants(individual_rows, cohort_rows)
 
     if not winning_grant:
         return {}
@@ -401,6 +411,92 @@ def course_progress_by_course_for(
         ):
             by_course[record.course_id] = record
     return by_course
+
+
+def course_progress_ids_for_learners(
+    site: Site, learner_course_pairs: Collection[tuple[UUID, UUID]]
+) -> dict[tuple[UUID, UUID], UUID]:
+    """The live record id for each (learner id, course id), resolved as
+    course_progress_for resolves it, for many learners at once. A fixed number
+    of queries.
+
+    Reads through the base manager with an explicit site, because callers such
+    as the reminder sweep run with no request. Pairs with no registration, or
+    with one that has not minted a record, are absent from the result.
+    """
+    from freedom_ls.learner_management.models import (
+        CohortCourseRegistration,
+        LearnerCourseRegistration,
+    )
+    from freedom_ls.learner_management.queries import (
+        COHORT_REGISTRATION_GRANTS_ACCESS,
+        NOT_SUPERSEDED,
+        closed_for_learner_expression,
+    )
+
+    if not learner_course_pairs:
+        return {}
+    learner_ids = {learner_id for learner_id, _ in learner_course_pairs}
+    course_ids = {course_id for _, course_id in learner_course_pairs}
+
+    # learner_id__in x course_id__in selects a cross product; the pair check
+    # in Python trims it back to the pairs asked for.
+    individual_rows = [
+        ((learner_id, course_id), registration_id, learner_id, start_reason)
+        for course_id, learner_id, registration_id, start_reason in (
+            LearnerCourseRegistration._base_manager.filter(
+                NOT_SUPERSEDED,
+                site=site,
+                learner_id__in=learner_ids,
+                course_id__in=course_ids,
+            )
+            .order_by("learner_id", "course_id", "-is_active", "-registered_at")
+            .values_list("course_id", "learner_id", "id", "start_reason")
+        )
+        if (learner_id, course_id) in learner_course_pairs
+    ]
+    cohort_rows = [
+        ((member_learner_id, course_id), registration_id, member_learner_id)
+        for course_id, registration_id, member_learner_id in (
+            CohortCourseRegistration._base_manager.filter(
+                COHORT_REGISTRATION_GRANTS_ACCESS,
+                ~closed_for_learner_expression(
+                    OuterRef("cohort__cohortmembership__learner"), OuterRef("pk")
+                ),
+                site=site,
+                course_id__in=course_ids,
+                cohort__cohortmembership__learner_id__in=learner_ids,
+                cohort__cohortmembership__learner__is_active=True,
+            )
+            .annotate(member_learner_id=F("cohort__cohortmembership__learner_id"))
+            .order_by("-is_active", "-registered_at")
+            .values_list("course_id", "id", "member_learner_id")
+        )
+        if (member_learner_id, course_id) in learner_course_pairs
+    ]
+    winning_grant = _winning_grants(individual_rows, cohort_rows)
+    if not winning_grant:
+        return {}
+
+    grant_ids: dict[str, list[UUID]] = {_COHORT_GRANT: [], _INDIVIDUAL_GRANT: []}
+    for grant_field, registration_id, _ in winning_grant.values():
+        grant_ids[grant_field].append(registration_id)
+
+    records = CourseProgress._base_manager.filter(
+        Q(cohort_registration_id__in=grant_ids[_COHORT_GRANT])
+        | Q(learner_registration_id__in=grant_ids[_INDIVIDUAL_GRANT]),
+        site=site,
+        learner_id__in=learner_ids,
+    ).values_list("pk", "learner_id", "course_id", *grant_ids)
+    live: dict[tuple[UUID, UUID], UUID] = {}
+    for pk, learner_id, course_id, *grant_values in records:
+        grant = winning_grant.get((learner_id, course_id))
+        if grant is None:
+            continue
+        grant_field, registration_id, _ = grant
+        if grant_values[list(grant_ids).index(grant_field)] == registration_id:
+            live[(learner_id, course_id)] = pk
+    return live
 
 
 @dataclass(frozen=True)

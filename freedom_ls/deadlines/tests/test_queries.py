@@ -49,7 +49,9 @@ from freedom_ls.deadlines.resolver import (
 from freedom_ls.learner_management.factories import (
     CohortCourseRegistrationFactory,
     CohortFactory,
+    CohortMembershipFactory,
     LearnerCourseRegistrationFactory,
+    LearnerFactory,
 )
 from freedom_ls.learner_progress.factories import CourseProgressFactory
 from freedom_ls.learner_progress.models import CourseProgress
@@ -57,6 +59,7 @@ from freedom_ls.learner_progress.tests.helpers import (
     course_progress_record,
     earlier_run_record,
 )
+from freedom_ls.learner_progress.utils import ensure_course_progress_record
 from freedom_ls.tests.factories import SiteFactory
 from freedom_ls.tests.site_context import site_context
 
@@ -592,3 +595,31 @@ class TestScannedCourseProgress:
         scanned = scanned_course_progress(mock_site_context, [wanted.pk])
 
         assert list(scanned) == [wanted]
+
+    def test_the_losing_record_of_a_cohort_and_individual_pair_is_not_scanned(
+        self, mock_site_context
+    ):
+        course = CourseFactory()
+        learner = LearnerFactory()
+        cohort = CohortFactory(organisation=learner.organisation)
+        CohortMembershipFactory(learner=learner, cohort=cohort)
+        cohort_record = ensure_course_progress_record(
+            learner,
+            course,
+            CohortCourseRegistrationFactory(cohort=cohort, course=course),
+        )
+        ensure_course_progress_record(
+            learner,
+            course,
+            LearnerCourseRegistrationFactory(learner=learner, course=course),
+        )
+
+        assert list(scanned_course_progress(mock_site_context)) == [cohort_record]
+
+    def test_a_learner_with_one_record_costs_no_resolver_read(
+        self, mock_site_context, django_assert_num_queries
+    ):
+        CourseProgressFactory()
+
+        with django_assert_num_queries(2):
+            list(scanned_course_progress(mock_site_context))

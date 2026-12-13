@@ -18,6 +18,7 @@ from freedom_ls.learner_management.factories import (
     LearnerCourseRegistrationFactory,
     LearnerFactory,
 )
+from freedom_ls.learner_management.learner_actions import restart_course
 from freedom_ls.learner_management.models import (
     CohortCourseRegistration,
     Learner,
@@ -36,6 +37,7 @@ from freedom_ls.learner_progress.queries import (
     completion_instants,
     course_progress_by_course_for,
     course_progress_for,
+    course_progress_ids_for_learners,
     earlier_run_expression,
     earlier_runs_for_learner,
     is_earlier_run,
@@ -841,3 +843,72 @@ def test_bulk_completion_leaves_out_records_not_asked_for(mock_site_context):
     )
 
     assert list(result) == [asked.course_progress_id]
+
+
+def _learner_with_cohort_and_individual_record(
+    course: Course,
+) -> tuple[Learner, CourseProgress, CourseProgress]:
+    learner: Learner = LearnerFactory()
+    cohort = CohortFactory(organisation=learner.organisation)
+    CohortMembershipFactory(learner=learner, cohort=cohort)
+    cohort_record = ensure_course_progress_record(
+        learner,
+        course,
+        CohortCourseRegistrationFactory(cohort=cohort, course=course),
+    )
+    individual_record = ensure_course_progress_record(
+        learner,
+        course,
+        LearnerCourseRegistrationFactory(learner=learner, course=course),
+    )
+    return learner, cohort_record, individual_record
+
+
+@pytest.mark.django_db
+def test_record_ids_for_a_learner_with_cohort_and_individual_resolve_to_the_cohort_record(
+    mock_site_context,
+):
+    course: Course = CourseFactory()
+    learner, cohort_record, _ = _learner_with_cohort_and_individual_record(course)
+
+    result = course_progress_ids_for_learners(
+        mock_site_context, {(learner.pk, course.pk)}
+    )
+
+    assert result == {(learner.pk, course.pk): cohort_record.pk}
+
+
+@pytest.mark.django_db
+def test_record_ids_for_a_restarted_learner_resolve_to_the_restart_record(
+    mock_site_context,
+):
+    course: Course = CourseFactory()
+    learner, _, _ = _learner_with_cohort_and_individual_record(course)
+    restart_course(learner, course, actor=UserFactory(), reason="Fresh start")
+    expected = course_progress_for(learner.user, course)
+
+    result = course_progress_ids_for_learners(
+        mock_site_context, {(learner.pk, course.pk)}
+    )
+
+    assert expected is not None
+    assert result == {(learner.pk, course.pk): expected.pk}
+
+
+@pytest.mark.django_db
+def test_record_ids_for_two_learners_resolve_in_a_fixed_number_of_queries(
+    mock_site_context, django_assert_max_num_queries
+):
+    course: Course = CourseFactory()
+    first, first_cohort_record, _ = _learner_with_cohort_and_individual_record(course)
+    second, second_cohort_record, _ = _learner_with_cohort_and_individual_record(course)
+
+    with django_assert_max_num_queries(4):
+        result = course_progress_ids_for_learners(
+            mock_site_context, {(first.pk, course.pk), (second.pk, course.pk)}
+        )
+
+    assert result == {
+        (first.pk, course.pk): first_cohort_record.pk,
+        (second.pk, course.pk): second_cohort_record.pk,
+    }
