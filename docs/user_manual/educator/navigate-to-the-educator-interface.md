@@ -14,13 +14,15 @@ source_files:
   - freedom_ls/role_based_permissions/roles.py
   - freedom_ls/learner_management/capabilities.py
   - freedom_ls/learner_management/queries.py
-captured: 19aa9abc6
+captured: 670096466
 ends_on: Dashboard
 ---
 
 # How to navigate to the educator interface
 
-Open the educator interface from the page you land on after you sign in.
+Open the educator interface from the page you land on after you sign in. At the end you are on
+the educator **Dashboard**, where every educator task starts. This example signs in as Elena
+Rossi.
 
 ## Who this is for
 
@@ -46,7 +48,7 @@ says what each role covers.
 
 1. On the page you land on after signing in, select your initials at the top right. The user menu opens.
 
-   ![The Dashboard page after sign-in. The circle with the initials EE at the top right of the header is outlined.](../images/educator-navigate-to-the-educator-interface-01.png)
+   ![The Dashboard page after sign-in. The circle with the initials ER at the top right of the header is outlined.](../images/educator-navigate-to-the-educator-interface-01.png)
 
    *As Educator: your initials sit beside the speech bubble and bell icons.*
 
@@ -59,6 +61,18 @@ says what each role covers.
 ## Result
 
 You are on the educator **Dashboard**, and the sidebar lists the sections you can open from here.
+Your organisation's name and logo sit at the top of the sidebar, under **Organisation**.
+
+![The educator Dashboard with the sidebar on the left: Your Brand's logo and name under Organisation, then Dashboard, Cohorts, Learners and Courses.](../images/educator-navigate-to-the-educator-interface-03.png)
+
+*As Educator: the Dashboard for Your Brand, with the learners who need attention.*
+
+On a phone: the sidebar is hidden. Select the menu button, three lines beside the page title, to
+open it.
+
+![The Dashboard on a phone, with the menu button beside the Dashboard title outlined.](../images/educator-navigate-to-the-educator-interface-03-phone.png)
+
+*As Educator, on a phone: the menu button opens the sidebar.*
 With only an organisation staff viewer role, you are on the **Staff** page instead, and it is the
 only section in the sidebar.
 
