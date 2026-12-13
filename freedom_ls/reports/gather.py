@@ -1623,6 +1623,7 @@ def _build_course_detail(
 ) -> LearnerCourseDetail:
     items = catalogue.course_items[registration.course_id]
     retired_item_ids = catalogue.retired_item_ids_by_course[registration.course_id]
+    uncounted_item_ids = catalogue.uncounted_item_ids_by_course[registration.course_id]
     quiz_forms = [
         item
         for item in items
@@ -1632,13 +1633,13 @@ def _build_course_detail(
         # No course progress record yet: nothing to look up, so the entry is
         # built as not started rather than searching the indexes for nothing.
         completed_count, last_title, last_at = 0, None, None
-        total_count = len(_counted_items(items, retired_item_ids))
+        total_count = len(_counted_items(items, uncounted_item_ids))
         completed_items: list[CompletedItem] = []
         quiz_results: list[QuizResult] = []
         has_any_progress = False
     else:
         completed_count, total_count = _completion_counts(
-            items, record_id, progress, retired_item_ids
+            items, record_id, progress, uncounted_item_ids
         )
         last_title, last_at, _last_retired = _latest_completion(
             items, record_id, progress, retired_item_ids
@@ -1683,7 +1684,10 @@ def _build_course_detail(
         quiz_results=quiz_results,
         last_completed_title=last_title,
         last_completed_at=last_at,
-        flags=_evaluate_at_risk_flags(risk_input),
+        # A flag on a retired course asks for action nobody can take any more.
+        flags=[]
+        if registration.course.is_retired
+        else _evaluate_at_risk_flags(risk_input),
         progress_status=progress_status(completion),
         run=run,
         course_progress_id=record_id,

@@ -3913,6 +3913,88 @@ class TestRetiredContentInTheReport:
         row = section.learner_rows[0]
         assert (row.completed_item_count, row.total_item_count) == (1, 3)
 
+    def test_a_retired_course_detail_counts_a_learner_over_the_items_retired_with_it(
+        self, mock_site_context: Site
+    ) -> None:
+        course, live_topic, gone_topic, live_quiz, gone_quiz = (
+            _course_with_a_topic_and_quiz_each_to_retire()
+        )
+        registration, record = _cohort_member(course)
+        topic_progress(record, live_topic, complete_time=timezone.now())
+        topic_progress(record, gone_topic, complete_time=timezone.now())
+        saved_at = datetime(2026, 12, 8, 10, 0, tzinfo=UTC)
+        for content in (gone_topic, live_quiz, gone_quiz, course):
+            retire(content, at=saved_at)
+
+        (detail,) = gather_learner_course_details(
+            record.learner, [registration], mock_site_context.pk
+        )
+
+        assert (detail.completed_item_count, detail.total_item_count) == (2, 4)
+
+    def test_a_retired_course_detail_with_no_progress_record_reads_nothing_of_all_items(
+        self, mock_site_context: Site
+    ) -> None:
+        course, _live_topic, gone_topic, live_quiz, gone_quiz = (
+            _course_with_a_topic_and_quiz_each_to_retire()
+        )
+        learner = LearnerFactory()
+        cohort = CohortFactory()
+        CohortMembershipFactory(cohort=cohort, learner=learner)
+        registration: CohortCourseRegistration = CohortCourseRegistrationFactory(
+            cohort=cohort, course=course
+        )
+        saved_at = datetime(2026, 12, 8, 10, 0, tzinfo=UTC)
+        for content in (gone_topic, live_quiz, gone_quiz, course):
+            retire(content, at=saved_at)
+
+        (detail,) = gather_learner_course_details(
+            learner, [registration], mock_site_context.pk
+        )
+
+        assert (detail.completed_item_count, detail.total_item_count) == (0, 4)
+
+    def test_a_retired_course_detail_raises_no_flags_for_progress_that_flags_while_live(
+        self, mock_site_context: Site
+    ) -> None:
+        course, live_topic, gone_topic, live_quiz, gone_quiz = (
+            _course_with_a_topic_and_quiz_each_to_retire()
+        )
+        registration, record = _cohort_member(course)
+        long_ago = timezone.now() - timedelta(days=30)
+        topic_progress(record, live_topic, complete_time=long_ago)
+        (live_detail,) = gather_learner_course_details(
+            record.learner, [registration], mock_site_context.pk
+        )
+        for content in (gone_topic, live_quiz, gone_quiz, course):
+            retire(content)
+
+        (detail,) = gather_learner_course_details(
+            record.learner, [registration], mock_site_context.pk
+        )
+
+        assert [flag.rule_id for flag in live_detail.flags] == ["inactive"]
+        assert detail.flags == []
+
+    def test_a_live_course_with_a_retired_topic_gives_the_same_detail_counts_and_flags(
+        self, mock_site_context: Site
+    ) -> None:
+        course, live_topic, gone_topic, _live_quiz, _gone_quiz = (
+            _course_with_a_topic_and_quiz_each_to_retire()
+        )
+        registration, record = _cohort_member(course)
+        long_ago = timezone.now() - timedelta(days=30)
+        topic_progress(record, live_topic, complete_time=long_ago)
+        topic_progress(record, gone_topic, complete_time=long_ago)
+        retired(gone_topic)
+
+        (detail,) = gather_learner_course_details(
+            record.learner, [registration], mock_site_context.pk
+        )
+
+        assert (detail.completed_item_count, detail.total_item_count) == (1, 3)
+        assert [flag.rule_id for flag in detail.flags] == ["inactive"]
+
     def test_a_retired_quiz_column_still_shows_the_recorded_result(
         self, mock_site_context: Site
     ) -> None:
