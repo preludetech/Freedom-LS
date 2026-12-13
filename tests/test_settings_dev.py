@@ -134,3 +134,11 @@ def test_a_mutant_set_in_the_checkout_itself_is_not_a_mutmut_run() -> None:
 
 def test_the_mutants_copy_without_a_mutant_set_is_not_a_mutmut_run() -> None:
     assert not is_mutmut_run(environ={}, base_dir=Path("/repo/mutants"))
+
+
+def test_build_test_db_name_leaves_an_overlong_name_for_django_to_reject() -> None:
+    db_name = "db_" + "a" * 60
+
+    name = build_test_db_name(db_name=db_name, under_mutmut=False)
+
+    assert name == f"test_{db_name}"

@@ -30,7 +30,8 @@ scripts/mutation_test.sh
 A first run is an overnight job. mutmut keeps its copy of the code and every verdict in
 `mutants/`, which git ignores, so later runs test only the mutants whose function changed.
 
-Then list the results:
+Then list the results. Run `mutmut results`, `browse` and `show` from the repo root: unlike the
+script, they read `mutants/` from the current directory.
 
 ```
 uv run mutmut results
@@ -46,7 +47,10 @@ uv run mutmut browse
 ```
 
 `mutmut browse` opens a terminal viewer: modules and functions on the left, the selected mutant's
-diff on the right, and the available keys along the bottom. To see one diff without the viewer:
+diff on the right, and the available keys along the bottom. Do not use its retest keys (`r`, `f`
+and `m`): they start `mutmut run` without the script, which runs one child per CPU and brings
+back the false timeouts described under "One child only". Retest with the script instead, as
+shown below. To see one diff without the viewer:
 
 ```
 uv run mutmut show freedom_ls.form_engine.schema.x__check_group__mutmut_3
@@ -76,9 +80,10 @@ function that file covers, and the no-argument run re-tests them in one pass.
 
 The script runs mutmut with `--max-children 1`, under `nice`, and `ionice` on Linux. Do not raise the child
 count. With 8 children a run finishes in about an hour, but about 400 mutants that one child kills
-are reported as timeouts instead, and which ones changes from run to run. The cause is upstream
-bug [boxed/mutmut#545](https://github.com/boxed/mutmut/issues/545): the per-mutant time limit
-ignores how many children are running.
+are reported as timeouts instead, and which ones changes from run to run. Two causes are likely.
+Upstream bug [boxed/mutmut#545](https://github.com/boxed/mutmut/issues/545) makes the per-mutant
+time limit ignore how many children are running. And every child uses the same test database,
+because mutmut 3.10 gives no hook to point each child at its own.
 
 ## Gotchas
 

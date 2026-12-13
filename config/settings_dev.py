@@ -129,10 +129,16 @@ _db_name = os.environ.get("DEV_DB_NAME") or (
 def build_test_db_name(*, db_name: str, under_mutmut: bool) -> str:
     # A mutation run lasts hours, so it gets a test database that an ordinary pytest run on
     # the same branch never creates or drops.
-    suffix = "_mutmut" if under_mutmut else ""
-    # PostgreSQL caps names at 63 characters. A long db_name ends in a hash, and the cut takes
-    # at most two of its characters, so long branches still get distinct databases.
-    return f"test_{db_name}"[: 63 - len(suffix)] + suffix
+    name = f"test_{db_name}"
+    if not under_mutmut:
+        return name
+    # The suffix would push a long branch's name past PostgreSQL's 63 characters. A db_name
+    # built from a long branch ends in a hash, and the cut takes at most two of its characters,
+    # so long branches still get distinct databases. A long DEV_DB_NAME has no hash, so two
+    # that share their first 56 characters share this database. dev_db_delete.sh mirrors the
+    # cut.
+    suffix = "_mutmut"
+    return name[: 63 - len(suffix)] + suffix
 
 
 def build_application_name(

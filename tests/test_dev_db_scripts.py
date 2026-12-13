@@ -83,7 +83,10 @@ def test_worker_test_databases_are_dropped_with_force(
     )
 
 
-@pytest.mark.parametrize("db_name", ["db_fls_feature_x", "test_db_fls_feature_x"])
+@pytest.mark.parametrize(
+    "db_name",
+    ["db_fls_feature_x", "test_db_fls_feature_x", "test_db_fls_feature_x_mutmut"],
+)
 def test_branch_databases_are_dropped_with_force(
     stub_tools: StubTools, repo_on_branch: Path, db_name: str
 ) -> None:
@@ -120,6 +123,7 @@ def test_summary_line_lists_all_dropped_databases_on_one_line(
     ]
     assert summary_lines == [
         "Dropped: db_fls_feature_x, test_db_fls_feature_x, "
+        "test_db_fls_feature_x_mutmut, "
         "test_db_fls_feature_x_gw0, test_db_fls_feature_x_gw1"
     ]
 
@@ -250,6 +254,11 @@ def test_init_stamps_the_branch_database_with_its_repo_and_worktree(
             DELETE_SCRIPT,
             "DROP DATABASE IF EXISTS "
             "db_fls_user_manual_bugs_render_2026_12_09_ma_75aa927b ",
+        ),
+        (
+            DELETE_SCRIPT,
+            "DROP DATABASE IF EXISTS "
+            "test_db_fls_user_manual_bugs_render_2026_12_09_ma_75aa92_mutmut ",
         ),
     ],
 )

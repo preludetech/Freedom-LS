@@ -1,6 +1,7 @@
 #!/bin/sh
-# Drops per-branch dev and test databases, and any worker test databases xdist
-# left behind, from the shared PostgreSQL container.
+# Drops per-branch dev and test databases, the test database a mutmut run uses,
+# and any worker test databases xdist left behind, from the shared PostgreSQL
+# container.
 # DROP DATABASE ... WITH (FORCE) terminates active connections and drops the
 # database in one statement (Postgres 13+).
 #
@@ -48,15 +49,19 @@ if [ -z "$BRANCH" ]; then
 fi
 DB_NAME="db_$(sanitize_db_name "${DB_PREFIX}_${BRANCH}")"
 TEST_DB_NAME="test_${DB_NAME}"
+# Mirrors build_test_db_name in config/settings_dev.py: cut to 56 characters so the
+# name with its suffix fits PostgreSQL's 63.
+MUTMUT_DB_NAME="$(printf '%s' "$TEST_DB_NAME" | cut -c1-56)_mutmut"
 
 # A plain assignment, so set -e stops the script if the query fails.
 WORKER_DBS=$(psql_cmd -Atc "SELECT datname FROM pg_database WHERE datname LIKE '${TEST_DB_NAME}\_gw%'")
 
 drop_db "$DB_NAME"
 drop_db "$TEST_DB_NAME"
+drop_db "$MUTMUT_DB_NAME"
 for WORKER_DB in $WORKER_DBS; do
     drop_db "$WORKER_DB"
 done
 
 WORKER_DBS_CSV=$(echo "$WORKER_DBS" | tr '\n' ',' | sed 's/,/, /g; s/, $//')
-echo "Dropped: ${DB_NAME}, ${TEST_DB_NAME}${WORKER_DBS_CSV:+, $WORKER_DBS_CSV}"
+echo "Dropped: ${DB_NAME}, ${TEST_DB_NAME}, ${MUTMUT_DB_NAME}${WORKER_DBS_CSV:+, $WORKER_DBS_CSV}"
