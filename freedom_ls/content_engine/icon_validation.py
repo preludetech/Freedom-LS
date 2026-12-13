@@ -69,11 +69,8 @@ def _validate_fallback_shape_and_target(icon_fallback: str) -> None:
                 )
             }
         )
-    config = icon_sets[set_name]
     missing = [
-        variant
-        for variant, suffix in config.variants.items()
-        if suffix is not None and (glyph + suffix) not in icons
+        variant for variant, _ in registry.missing_variant_forms(set_name, glyph, icons)
     ]
     if missing:
         raise ValidationError(
@@ -132,7 +129,7 @@ def validate_course_icon_fields(icon: str, icon_fallback: str) -> None:
     # that ships this glyph.
     sets_with_glyph: list[str] = []
     variant_problems: list[str] = []
-    for set_name, config in registry.icon_sets().items():
+    for set_name in registry.icon_sets():
         try:
             data = load_iconify_data(set_name)
         except (ValueError, FileNotFoundError):
@@ -141,11 +138,10 @@ def validate_course_icon_fields(icon: str, icon_fallback: str) -> None:
         if icon not in icons:
             continue
         sets_with_glyph.append(set_name)
-        for variant_name, suffix in config.variants.items():
-            if suffix is None:
-                continue
-            if (icon + suffix) not in icons:
-                variant_problems.append(f"{set_name}:{variant_name}")
+        variant_problems.extend(
+            f"{set_name}:{variant_name}"
+            for variant_name, _ in registry.missing_variant_forms(set_name, icon, icons)
+        )
 
     if not sets_with_glyph:
         raise ValidationError(

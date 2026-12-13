@@ -133,7 +133,11 @@ def _load_custom_set(set_name: str) -> IconifyData:
     path = _custom_path_cache[custom.data]
     key = (set_name, path)
     if key not in _cache:
-        _cache[key] = _read(path)
+        data = _read(path)
+        loaded: object = data
+        if not isinstance(loaded, dict) or not isinstance(loaded.get("icons"), dict):
+            raise ValueError(f"{str(path)!r} is not Iconify JSON")
+        _cache[key] = data
     return _cache[key]
 
 

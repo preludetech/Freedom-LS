@@ -1,6 +1,7 @@
 import re
 from collections.abc import Iterator
 from pathlib import Path
+from typing import cast
 
 import pytest
 
@@ -179,6 +180,10 @@ class TestDefaultIconBackendRender:
         outline = render_icon("success")
 
         assert render_icon("success", variant="solid") != outline
+
+    def test_a_name_that_is_not_a_string_raises_unknown_icon_error(self) -> None:
+        with pytest.raises(UnknownIconError):
+            get_icon_backend().render(cast(str, None))
 
     def test_missing_semantic_name_raises_unknown_icon_error(self) -> None:
         with pytest.raises(UnknownIconError):

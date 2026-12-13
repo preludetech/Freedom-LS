@@ -817,6 +817,10 @@ class TestCheckCustomSets:
                 "height",
             ),
             ({"prefix": "acme", "icons": {}, "left": "4"}, "left"),
+            (
+                {"prefix": "acme", "icons": {"star": {"body": '<g onclick="x()"/>'}}},
+                "'star'",
+            ),
             ({"prefix": "acme", "icons": {}, "height": 24}, "no root 'width'"),
             ({"prefix": "acme", "icons": {}, "width": 24}, "no root 'height'"),
             (
@@ -852,6 +856,18 @@ class TestCheckCustomSets:
         assert _ids(errors) == ["icons.E015"]
         assert "'acme'" in errors[0].msg
         assert expected in errors[0].msg
+
+    def test_variants_without_outline_produce_e015(
+        self, settings: SettingsWrapper, tmp_path: Path
+    ) -> None:
+        entry = _custom_set(tmp_path / "acme.json")
+        entry["variants"] = {"solid": "-solid"}
+        settings.SEMANTIC_ICONS_SETS = {"acme": entry}
+
+        errors = check_custom_sets()
+
+        assert _ids(errors) == ["icons.E015"]
+        assert "'outline'" in errors[0].msg
 
     def test_a_well_formed_set_is_silent(
         self, settings: SettingsWrapper, tmp_path: Path

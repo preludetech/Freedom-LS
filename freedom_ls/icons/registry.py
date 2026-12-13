@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import difflib
 import re
-from collections.abc import Iterable, Iterator, Mapping
+from collections.abc import Collection, Iterable, Iterator, Mapping
 from contextlib import contextmanager
 from dataclasses import dataclass
 from pathlib import Path
@@ -190,6 +190,8 @@ def _custom_set_problem(set_name: object, definition: object) -> str | None:
         for k, v in variants.items()
     ):
         return "'variants' must be a dict of variant name -> suffix or None."
+    if "outline" not in variants:
+        return "'variants' must include 'outline', the variant drawn by default."
     return None
 
 
@@ -388,6 +390,23 @@ def glyph_for(name: str, set_name: str) -> str | None:
 
 def _mapped_glyph(view: _MergedView, entry: NameEntry, set_name: str) -> str | None:
     return entry.glyphs.get(set_name) or view.sets[set_name].mapping.get(entry.name)
+
+
+def missing_variant_forms(
+    set_name: str, glyph: str, icons: Collection[str]
+) -> list[tuple[str, str]]:
+    """Each (variant, suffixed glyph) of `glyph` that `icons` lacks in `set_name`.
+
+    A partial variant is left out: the set draws the outline glyph for it.
+    """
+    set_config = _view_or_build().sets[set_name]
+    return [
+        (variant, glyph + suffix)
+        for variant, suffix in set_config.variants.items()
+        if suffix is not None
+        and variant not in set_config.partial_variants
+        and glyph + suffix not in icons
+    ]
 
 
 def suggest(word: str, candidates: Iterable[str]) -> list[str]:

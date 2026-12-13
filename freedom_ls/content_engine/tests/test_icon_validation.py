@@ -51,6 +51,25 @@ def test_custom_set_is_a_valid_fallback_set(acme_set: None) -> None:
     validate_course_icon_fields("notes", "acme:acme-glyph")
 
 
+def test_a_custom_set_file_that_is_not_iconify_json_is_skipped(
+    settings: SettingsWrapper, tmp_path: Path
+) -> None:
+    data_file = tmp_path / "acme.json"
+    data_file.write_text("[]")
+    settings.SEMANTIC_ICONS_SETS = {"acme": {"data": str(data_file), "mapping": {}}}
+
+    with pytest.raises(ValidationError, match="not present in any registered"):
+        validate_course_icon_fields("xx_zzz_definitely_not_a_glyph_xx", "")
+
+
+def test_a_tabler_fallback_glyph_with_no_filled_form_is_ok() -> None:
+    validate_course_icon_fields("notes", "tabler:arrow-left")
+
+
+def test_a_literal_glyph_with_no_filled_form_in_tabler_is_ok() -> None:
+    validate_course_icon_fields("arrow-left", "")
+
+
 def test_unknown_string_error_lists_no_names() -> None:
     with pytest.raises(ValidationError) as excinfo:
         validate_course_icon_fields("xx_zzz_definitely_not_a_glyph_xx", "")

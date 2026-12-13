@@ -299,6 +299,18 @@ def test_a_custom_sets_file_is_found_once_across_many_loads(
     assert calls == ["icons/found_once.json"]
 
 
+@pytest.mark.parametrize("content", ["[]", '{"icons": []}', '{"prefix": "acme"}'])
+def test_a_custom_set_file_that_is_not_iconify_json_raises_value_error(
+    settings: SettingsWrapper, tmp_path: Path, content: str
+) -> None:
+    path = tmp_path / "acme.json"
+    path.write_text(content)
+    settings.SEMANTIC_ICONS_SETS = {"acme": {"data": path, "mapping": {}}}
+
+    with pytest.raises(ValueError, match="not Iconify JSON"):
+        load_iconify_data("acme")
+
+
 def test_a_changed_data_path_is_not_served_from_the_cache(
     settings: SettingsWrapper, tmp_path: Path
 ) -> None:

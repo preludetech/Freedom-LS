@@ -56,7 +56,7 @@ from freedom_ls.icons.loader import (
 )
 from freedom_ls.icons.mappings import ICON_SETS
 from freedom_ls.icons.semantic_names import SEMANTIC_ICON_NAMES
-from freedom_ls.icons.svg import OwnSvgError, load_own_svg
+from freedom_ls.icons.svg import OwnSvgError, _validate_svg_body, load_own_svg
 
 
 def _name_hint(name: str) -> str:
@@ -195,7 +195,6 @@ def _glyph_errors(icon_set_name: str) -> list[CheckMessage]:
     if icons is None:
         return []  # E015 reports the file
     errors: list[CheckMessage] = []
-    set_config = registry.icon_sets()[icon_set_name]
     own_svg = registry.own_svg_values()
     for semantic_name in registry.registered_names():
         if semantic_name in own_svg:
@@ -213,20 +212,16 @@ def _glyph_errors(icon_set_name: str) -> list[CheckMessage]:
                 )
             )
             continue
-        for variant_name, suffix in set_config.variants.items():
-            if (
-                suffix is not None
-                and variant_name not in set_config.partial_variants
-                and icon_name + suffix not in icons
-            ):
-                errors.append(
-                    Error(
-                        f"Variant {variant_name!r} of {semantic_name!r} -> "
-                        f"{icon_name + suffix!r} not found in {icon_set_name!r} "
-                        "Iconify JSON",
-                        id="icons.E004",
-                    )
-                )
+        errors.extend(
+            Error(
+                f"Variant {variant_name!r} of {semantic_name!r} -> "
+                f"{suffixed!r} not found in {icon_set_name!r} Iconify JSON",
+                id="icons.E004",
+            )
+            for variant_name, suffixed in registry.missing_variant_forms(
+                icon_set_name, icon_name, icons
+            )
+        )
     return errors
 
 
@@ -264,7 +259,6 @@ def check_overrides_exist(**kwargs: object) -> list[CheckMessage]:
     icons = _icons_of(data)
     if icons is None:
         return errors  # E015 reports the file
-    set_config = registry.icon_sets()[icon_set_name]
     for semantic_name, icon_name in overrides.items():
         if not registry.is_registered(semantic_name):
             errors.append(
@@ -288,20 +282,16 @@ def check_overrides_exist(**kwargs: object) -> list[CheckMessage]:
                 )
             )
             continue
-        for variant_name, suffix in set_config.variants.items():
-            if (
-                suffix is not None
-                and variant_name not in set_config.partial_variants
-                and icon_name + suffix not in icons
-            ):
-                errors.append(
-                    Error(
-                        f"Variant {variant_name!r} of override {semantic_name!r} -> "
-                        f"{icon_name + suffix!r} not found in {icon_set_name!r} "
-                        "Iconify JSON",
-                        id="icons.E006",
-                    )
-                )
+        errors.extend(
+            Error(
+                f"Variant {variant_name!r} of override {semantic_name!r} -> "
+                f"{suffixed!r} not found in {icon_set_name!r} Iconify JSON",
+                id="icons.E006",
+            )
+            for variant_name, suffixed in registry.missing_variant_forms(
+                icon_set_name, icon_name, icons
+            )
+        )
     return errors
 
 
@@ -454,6 +444,10 @@ def _iconify_problem(data: object) -> str | None:
         where = f"icon {glyph!r}"
         if not isinstance(entry, dict) or not isinstance(entry.get("body"), str):
             return f"{where} has no string 'body'"
+        try:
+            _validate_svg_body(entry["body"])
+        except ValueError as error:
+            return f"{where} cannot be drawn: {error}"
         if problem := _positive_int_problem(entry, where):
             return problem
         if problem := _offset_problem(entry, where):
@@ -513,7 +507,7 @@ def check_custom_sets(**kwargs: object) -> list[CheckMessage]:
                     hint=(
                         "Point 'data' at an Iconify JSON file with a string 'prefix', "
                         "a root 'width' and 'height' and an 'icons' object. Each icon "
-                        "needs a string 'body' and "
+                        "needs a string 'body' with no script or event handler, and "
                         "no rotate, hFlip or vFlip; any width or height must be a "
                         "positive integer, and any left or top an integer."
                     ),

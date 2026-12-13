@@ -105,7 +105,7 @@ SEMANTIC_ICONS_SET = "acme"
 - No aliases and no transforms. `rotate`, `hFlip` and `vFlip` are refused; bake a transform into the icon body. Do not rely on `aliases`.
 - Keep the file to the glyphs the mapping uses. Do not ship a whole upstream set. The generator for the bundled data (`scripts/generate_icon_subset.py`) does the same for the shipped sets.
 - `mapping` is `name -> glyph`. It must cover every built-in name, except names that have their own entry in `SEMANTIC_ICONS_SVG` (and, for the active set, names in `SEMANTIC_ICONS_OVERRIDES`). A gap fails with `icons.E016`. Host and app names take their glyph from their own `{set: glyph}` entry, or fall back to the set's `mapping`.
-- `variants` maps a variant name to a glyph-name suffix, or `None` for no suffix.
+- `variants` maps a variant name to a glyph-name suffix, or `None` for no suffix. It must include `outline`, the variant drawn by default.
 - `SEMANTIC_ICONS_ICONIFY_DIR` does not apply to a custom set. A missing data file for the active set fails with `icons.E002`.
 
 A malformed entry (bad or shipped name, no `data` or `mapping`, a missing data file on an inactive set, a file that is not Iconify JSON, or a glyph the renderer cannot draw) fails with `icons.E015`. A mapped glyph missing from the data fails with `icons.E003`, and a variant-suffixed one with `icons.E004`. A value that is not a dict of `set name -> definition` fails with `icons.E017`.

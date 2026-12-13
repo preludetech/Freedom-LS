@@ -29,8 +29,10 @@ three new settings default to `{}`, so a project that sets none of them sees no 
   instead.
 - The `icons.*` system checks now also cover names added by the host or by apps.
   `icons.E003`/`E004` check every glyph in the active set's merged mapping, and `icons.E005`
-  and `icons.E006` accept an override for any registered name. A project whose settings were
-  already valid gets no new errors.
+  and `icons.E006` accept an override for any registered name. `icons.E006` now also requires
+  every variant-suffixed form of an override's glyph, as `icons.E004` does for mapped glyphs.
+  An override that names a variant-specific glyph, such as phosphor's `star-fill`, now fails
+  with `icons.E006`: point the override at the base glyph (`star`) instead.
 - A variant the active set lacks now draws the set's `outline` glyph. It used to raise
   `ValueError`, so `variant="solid"` crashed on `lucide`. A variant no set has still raises.
 - The `tabler` set now passes `manage.py check`. A tabler glyph with no `-filled` form draws its

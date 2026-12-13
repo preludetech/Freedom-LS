@@ -20,7 +20,8 @@ class UnknownIconError(LookupError):
         cls, name: str, set_name: str, registered: Iterable[str]
     ) -> UnknownIconError:
         message = f"Unknown icon name {name!r} (active icon set {set_name!r})."
-        matches = registry.suggest(name, registered)
+        # A template can pass None or another non-string as the name.
+        matches = registry.suggest(name, registered) if isinstance(name, str) else []
         if matches:
             message += f" Did you mean: {', '.join(matches)}?"
         message += " Add it with SEMANTIC_ICONS_NAMES, or register_names() in an AppConfig.ready()."

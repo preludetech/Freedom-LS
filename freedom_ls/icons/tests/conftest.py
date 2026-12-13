@@ -14,9 +14,10 @@ from .helpers import FIXTURE_STATIC_DIR
 def _fresh_icon_cache(settings: SettingsWrapper) -> Iterator[None]:
     """Blank the host's icon settings and empty the caches around each test.
 
-    Each test also starts with no app-registered names, so the main and standalone runs
-    see the same registry.
+    Each test also starts with no app-registered names and with heroicons active, so the
+    main and standalone runs and a project with another active set see the same registry.
     """
+    settings.SEMANTIC_ICONS_SET = "heroicons"
     settings.SEMANTIC_ICONS_NAMES = {}
     settings.SEMANTIC_ICONS_SVG = {}
     settings.SEMANTIC_ICONS_SETS = {}
