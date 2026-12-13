@@ -16,12 +16,14 @@ source_files:
   - freedom_ls/base/templates/account/login.html
   - freedom_ls/base/templates/allauth/layouts/base.html
   - freedom_ls/learner_interface/templates/learner_interface/dashboard.html
-captured: fd169e883
+captured: 47fa737f1
 ---
 
 # How to create an account
 
 Sign up with your email address and a password, confirm your email, and reach your dashboard.
+At the end you have an account you can sign in with, and your dashboard lists the courses you
+can open. This example signs up Sam Taylor.
 
 ## Who this is for
 
@@ -88,7 +90,7 @@ each rule.
 6. On the **Confirm Email Address** page, check that the email address shown is yours, and select
    **Confirm**.
 
-   ![The Confirm Email Address page naming qa-signup@example.com, with the Confirm button outlined.](../images/learner-create-an-account-06.png)
+   ![The Confirm Email Address page naming sam.taylor@yourbrand.test, with the Confirm button outlined.](../images/learner-create-an-account-06.png)
 
    *As Learner: the page names the address you are confirming.*
 
@@ -98,7 +100,7 @@ Your dashboard opens, and your initials show at the top right. You are signed in
 confirmation link in the same browser you signed up in. Otherwise, select **Login** and sign in
 with your email address and password.
 
-![The dashboard welcoming Sam, with the user menu SS at the top right.](../images/learner-create-an-account-07.png)
+![The dashboard welcoming Sam, with the user menu ST at the top right.](../images/learner-create-an-account-07.png)
 
 *As Learner: the dashboard after confirming. It lists courses you can open.*
 
