@@ -2,9 +2,11 @@
 
 from __future__ import annotations
 
+from pathlib import Path
 from typing import Any
 
 import pytest
+from pytest_django.fixtures import SettingsWrapper
 
 from django.test import override_settings
 from django.utils.safestring import SafeString
@@ -13,6 +15,8 @@ from freedom_ls.icons import registry
 from freedom_ls.icons.backend import get_icon_backend
 from freedom_ls.icons.loader import load_iconify_data
 from freedom_ls.icons.render import IconResolutionError, render_icon
+
+from .helpers import write_svg
 
 
 @pytest.fixture(autouse=True)
@@ -325,3 +329,53 @@ def test_app_registered_name_renders_through_step_two() -> None:
         out = render_icon("acme_badge", default_semantic="course")
 
     _assert_full_attributes(out, "acme_badge", "acme_badge")
+
+
+class TestOwnSvg:
+    def test_an_own_svg_for_a_builtin_name_has_the_full_attribute_set(
+        self, settings: SettingsWrapper, fixture_static: Path
+    ) -> None:
+        settings.SEMANTIC_ICONS_SVG = {"home": "icons/outline.svg"}
+
+        out = render_icon("home", default_semantic="info", css_class="size-6")
+
+        assert out == (
+            '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" '
+            'width="16" height="16" class="inline size-6" role="img" '
+            'aria-label="home" data-icon="home">'
+            '<path d="M2 8h12" /><circle cx="8" cy="8" r="3" /></svg>'
+        )
+
+    def test_an_own_svg_for_a_host_added_name_renders(
+        self, settings: SettingsWrapper, fixture_static: Path
+    ) -> None:
+        settings.SEMANTIC_ICONS_NAMES = {"acme_badge": {"heroicons": "trophy"}}
+        settings.SEMANTIC_ICONS_SVG = {"acme_badge": "icons/outline.svg"}
+
+        out = render_icon("acme_badge", default_semantic="info")
+
+        assert 'data-icon="acme_badge"' in out
+        assert '<circle cx="8"' in out
+
+    def test_every_variant_renders_the_same_markup(
+        self, settings: SettingsWrapper, fixture_static: Path
+    ) -> None:
+        settings.SEMANTIC_ICONS_SVG = {"home": "icons/outline.svg"}
+
+        outline = render_icon("home", default_semantic="info", variant="outline")
+        solid = render_icon("home", default_semantic="info", variant="solid")
+
+        assert outline == solid
+
+    def test_a_non_zero_origin_is_written_into_the_view_box(
+        self, settings: SettingsWrapper, tmp_path: Path
+    ) -> None:
+        path = write_svg(
+            tmp_path / "a.svg",
+            '<svg xmlns="http://www.w3.org/2000/svg" viewBox="-1 -2 10 12"><g/></svg>',
+        )
+        settings.SEMANTIC_ICONS_SVG = {"home": path}
+
+        out = render_icon("home", default_semantic="info")
+
+        assert 'viewBox="-1 -2 10 12" width="10" height="12"' in out

@@ -20,6 +20,7 @@ from freedom_ls.icons.checks import (
     check_names_have_glyphs,
     check_names_shape,
     check_overrides_exist,
+    check_own_svgs,
     check_variant_support,
 )
 from freedom_ls.icons.config import DEPRECATED_SETTINGS
@@ -393,6 +394,7 @@ def test_default_settings_produce_no_icons_check_output(
         setattr(settings, new_name, None)
         setattr(settings, old_name, None)
     settings.SEMANTIC_ICONS_ICONIFY_DIR = None
+    settings.SEMANTIC_ICONS_SVG = None
     # Only the icons app's own checks are run: Django's other checks need a database or
     # other installed apps, which a host with no database does not have.
     icons_checks = [
@@ -403,5 +405,75 @@ def test_default_settings_produce_no_icons_check_output(
 
     found = [message for check in icons_checks for message in check(app_configs=None)]
 
-    assert len(icons_checks) == 11
+    assert len(icons_checks) == 12
     assert found == []
+
+
+class TestCheckOwnSvgs:
+    def test_a_missing_file_produces_e011_naming_the_finders(
+        self, settings: SettingsWrapper, fixture_static: Path
+    ) -> None:
+        settings.SEMANTIC_ICONS_SVG = {"home": "icons/missing.svg"}
+
+        errors = check_own_svgs()
+
+        assert _ids(errors) == ["icons.E011"]
+        assert "'home'" in errors[0].msg
+        assert "staticfiles finders" in errors[0].msg
+
+    def test_an_empty_value_produces_e011(self, settings: SettingsWrapper) -> None:
+        settings.SEMANTIC_ICONS_SVG = {"home": ""}
+
+        assert _ids(check_own_svgs()) == ["icons.E011"]
+
+    def test_a_missing_absolute_file_produces_e011(
+        self, settings: SettingsWrapper, tmp_path: Path
+    ) -> None:
+        settings.SEMANTIC_ICONS_SVG = {"home": tmp_path / "missing.svg"}
+
+        assert _ids(check_own_svgs()) == ["icons.E011"]
+
+    def test_an_unregistered_key_produces_e013_with_a_suggestion(
+        self, settings: SettingsWrapper, fixture_static: Path
+    ) -> None:
+        settings.SEMANTIC_ICONS_SVG = {"hom": "icons/outline.svg"}
+
+        errors = check_own_svgs()
+
+        assert _ids(errors) == ["icons.E013"]
+        assert "'hom'" in errors[0].msg
+        assert "home" in (errors[0].hint or "")
+
+    def test_a_non_dict_setting_produces_e017(self, settings: SettingsWrapper) -> None:
+        settings.SEMANTIC_ICONS_SVG = ["home"]
+
+        errors = check_own_svgs()
+
+        assert _ids(errors) == ["icons.E017"]
+        assert "SEMANTIC_ICONS_SVG" in errors[0].msg
+
+    def test_a_valid_entry_produces_nothing(
+        self, settings: SettingsWrapper, fixture_static: Path
+    ) -> None:
+        settings.SEMANTIC_ICONS_SVG = {"home": "icons/outline.svg"}
+
+        assert check_own_svgs() == []
+
+    def test_e003_and_e004_skip_a_name_whose_glyph_is_missing_but_has_an_own_svg(
+        self, settings: SettingsWrapper, fixture_static: Path
+    ) -> None:
+        settings.SEMANTIC_ICONS_OVERRIDES = {}
+        settings.SEMANTIC_ICONS_NAMES = {"acme_badge": {"heroicons": "no-such-glyph"}}
+        settings.SEMANTIC_ICONS_SVG = {"acme_badge": "icons/outline.svg"}
+
+        assert check_mapping_values_exist() == []
+
+    def test_e010_is_satisfied_by_an_own_svg_alone(
+        self, settings: SettingsWrapper, fixture_static: Path
+    ) -> None:
+        settings.SEMANTIC_ICONS_NAMES = {"acme_badge": {"lucide": "trophy"}}
+        assert _ids(check_names_have_glyphs()) == ["icons.E010"]
+        settings.SEMANTIC_ICONS_SVG = {"acme_badge": "icons/outline.svg"}
+        icon_registry.clear_cache()
+
+        assert check_names_have_glyphs() == []

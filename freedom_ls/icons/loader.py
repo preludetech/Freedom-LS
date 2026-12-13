@@ -2,13 +2,17 @@ import json
 from pathlib import Path
 from typing import TypedDict
 
+from django.contrib.staticfiles import finders
+
 from freedom_ls.icons.config import config
 
 
 class IconEntry(TypedDict, total=False):
     body: str
-    width: int
-    height: int
+    left: float
+    top: float
+    width: float
+    height: float
 
 
 class IconifyData(TypedDict, total=False):
@@ -37,6 +41,31 @@ PACKAGE_MAP: dict[str, str] = {
     "tabler": "tabler",
     "phosphor": "ph",
 }
+
+
+class HostFileError(ValueError):
+    """A host-supplied file path that is empty, unsafe or not found."""
+
+
+def find_host_file(value: str | Path) -> Path:
+    """An absolute path as given; a relative path or string through the staticfiles finders.
+
+    Template loaders are not used because they would parse `{{`.
+    """
+    text = str(value).strip()
+    if not text:
+        raise HostFileError("the path is empty")
+    path = Path(text)
+    if path.is_absolute():
+        if not path.is_file():
+            raise HostFileError(f"{text!r} does not exist")
+        return path
+    if ".." in path.parts:
+        raise HostFileError(f"{text!r} may not contain '..'")
+    found = finders.find(text)
+    if not found:
+        raise HostFileError(f"{text!r} was not found by the staticfiles finders")
+    return Path(found)
 
 
 def set_file(root: Path, set_name: str) -> Path:
@@ -101,15 +130,18 @@ def _overlay(bundled: IconifyData, full: IconifyData) -> IconifyData:
     return {**bundled, "icons": icons}
 
 
-def _size(node: IconifyData | IconEntry, fallback: tuple[int, int]) -> tuple[int, int]:
+def _size(
+    node: IconifyData | IconEntry, fallback: tuple[float, float]
+) -> tuple[float, float]:
     """A file's or entry's own (width, height), each falling back to `fallback`."""
     return (node.get("width", fallback[0]), node.get("height", fallback[1]))
 
 
 def clear_cache() -> None:
     """Forget every loaded set, so the next read sees the current settings and files."""
-    from freedom_ls.icons import registry
+    from freedom_ls.icons import registry, svg
 
+    svg.clear_cache()
     _cache.clear()
     _dir_cache.clear()
     registry.clear_cache()

@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from pathlib import Path
+
 import pytest
 from pytest_django.fixtures import SettingsWrapper
 
@@ -225,3 +227,56 @@ def test_isolated_registrations_restores_the_earlier_registrations() -> None:
         assert not registry.is_registered("acme_badge")
 
     assert registry.is_registered("acme_badge")
+
+
+def test_own_svg_beats_override_and_glyph(
+    settings: SettingsWrapper, fixture_static: Path
+) -> None:
+    settings.SEMANTIC_ICONS_OVERRIDES = {"home": "star"}
+    settings.SEMANTIC_ICONS_SVG = {"home": "icons/outline.svg"}
+
+    resolution = registry.resolve("home", "heroicons")
+
+    assert isinstance(resolution, registry.OwnSvg)
+    assert resolution.entry["width"] == 16
+    assert registry.entries()["home"].restyled_by == "SEMANTIC_ICONS_SVG"
+
+
+def test_own_svg_applies_to_a_host_added_name(
+    settings: SettingsWrapper, fixture_static: Path
+) -> None:
+    settings.SEMANTIC_ICONS_NAMES = {"acme_badge": {"heroicons": "trophy"}}
+    settings.SEMANTIC_ICONS_SVG = {"acme_badge": "icons/outline.svg"}
+
+    assert isinstance(registry.resolve("acme_badge", "heroicons"), registry.OwnSvg)
+
+
+def test_an_unregistered_svg_key_is_reported_and_ignored(
+    settings: SettingsWrapper,
+) -> None:
+    settings.SEMANTIC_ICONS_SVG = {"hom": "icons/outline.svg"}
+
+    assert registry.unregistered_svg_keys() == ["hom"]
+    assert not registry.is_registered("hom")
+
+
+@pytest.mark.parametrize("value", ["not a dict", ["home"]])
+def test_a_non_dict_svg_setting_leaves_the_build_working(
+    settings: SettingsWrapper, value: object
+) -> None:
+    settings.SEMANTIC_ICONS_SVG = value
+
+    assert registry.resolve("home", "heroicons") == registry.Glyph(
+        "heroicons", ICON_SETS["heroicons"].mapping["home"]
+    )
+    assert len(registry.svg_shape_errors()) == 1
+
+
+def test_a_malformed_svg_entry_is_reported_and_the_rest_still_apply(
+    settings: SettingsWrapper, fixture_static: Path
+) -> None:
+    settings.SEMANTIC_ICONS_SVG = {"home": 3, "course": "icons/outline.svg"}
+
+    assert isinstance(registry.resolve("course", "heroicons"), registry.OwnSvg)
+    assert not isinstance(registry.resolve("home", "heroicons"), registry.OwnSvg)
+    assert "'home'" in registry.svg_shape_errors()[0]

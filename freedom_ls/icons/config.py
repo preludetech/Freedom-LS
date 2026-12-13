@@ -17,6 +17,7 @@ class IconsConfig(AppSettings):
     SEMANTIC_ICONS_SET: str
     SEMANTIC_ICONS_OVERRIDES: dict[str, str]
     SEMANTIC_ICONS_NAMES: dict[str, dict[str, str]]
+    SEMANTIC_ICONS_SVG: dict[str, str | Path]
     SEMANTIC_ICONS_BACKEND: str | None
     SEMANTIC_ICONS_ICONIFY_DIR: str | Path | None
 
@@ -24,6 +25,7 @@ class IconsConfig(AppSettings):
         "SEMANTIC_ICONS_SET": Setting(default="heroicons"),
         "SEMANTIC_ICONS_OVERRIDES": Setting(default={}),
         "SEMANTIC_ICONS_NAMES": Setting(default={}),
+        "SEMANTIC_ICONS_SVG": Setting(default={}),
         "SEMANTIC_ICONS_BACKEND": Setting(default=None),
         "SEMANTIC_ICONS_ICONIFY_DIR": Setting(default=None),
     }

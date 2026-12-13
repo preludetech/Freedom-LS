@@ -7,7 +7,9 @@ from pytest_django.fixtures import SettingsWrapper
 from freedom_ls.icons.loader import (
     BUNDLED_DATA_DIR,
     PACKAGE_MAP,
+    HostFileError,
     clear_cache,
+    find_host_file,
     load_iconify_data,
     set_file,
 )
@@ -196,3 +198,48 @@ def test_a_repeat_read_under_the_same_setting_does_not_touch_the_disk(
 def test_an_unknown_set_raises_value_error() -> None:
     with pytest.raises(ValueError, match="Unknown icon set"):
         load_iconify_data("nonexistent")
+
+
+def test_an_absolute_host_file_is_returned_as_given(tmp_path: Path) -> None:
+    path = tmp_path / "a.svg"
+    path.write_text("x")
+
+    assert find_host_file(path) == path
+    assert find_host_file(str(path)) == path
+
+
+def test_a_relative_host_file_is_found_by_the_finders(fixture_static: Path) -> None:
+    assert find_host_file("icons/outline.svg") == fixture_static / "icons/outline.svg"
+
+
+@pytest.mark.parametrize(
+    ("value", "message"),
+    [
+        ("", "empty"),
+        ("  ", "empty"),
+        ("../x.svg", r"\.\."),
+        ("icons/missing.svg", "staticfiles finders"),
+    ],
+)
+def test_an_unusable_host_file_raises(
+    fixture_static: Path, value: str, message: str
+) -> None:
+    with pytest.raises(HostFileError, match=message):
+        find_host_file(value)
+
+
+def test_clear_cache_drops_the_loaded_own_svgs(tmp_path: Path) -> None:
+    from freedom_ls.icons import svg
+
+    path = tmp_path / "a.svg"
+    path.write_text(
+        '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 8 8"><g/></svg>'
+    )
+    svg.load_own_svg(path)
+    path.write_text(
+        '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 8 8"><i/></svg>'
+    )
+
+    clear_cache()
+
+    assert svg.load_own_svg(path)["body"] == "<i />"

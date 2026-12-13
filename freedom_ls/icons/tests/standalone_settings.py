@@ -1,5 +1,7 @@
 """Minimal Django settings for running the icons app's tests with no host project."""
 
+from pathlib import Path
+
 SECRET_KEY = "semantic-icons-standalone-tests"  # noqa: S105  # pragma: allowlist secret
 DATABASES: dict[str, dict[str, str]] = {}
 INSTALLED_APPS = [
@@ -27,3 +29,6 @@ TEMPLATES = [
 # The components are named with hyphens, as in a host project that keeps hyphenated file names.
 COTTON_SNAKE_CASED_NAMES = False
 # SEMANTIC_ICONS_ICONIFY_DIR is left unset: these tests prove the bundled data alone works.
+
+# The staticfiles finders read STATICFILES_DIRS without django.contrib.staticfiles installed.
+STATICFILES_DIRS = [Path(__file__).parent / "fixtures" / "static"]

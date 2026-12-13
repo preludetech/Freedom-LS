@@ -7,6 +7,8 @@ from pytest_django.fixtures import SettingsWrapper
 from freedom_ls.icons.loader import clear_cache
 from freedom_ls.icons.registry import isolated_registrations
 
+from .helpers import FIXTURE_STATIC_DIR
+
 
 @pytest.fixture(autouse=True)
 def _fresh_icon_cache(settings: SettingsWrapper) -> Iterator[None]:
@@ -16,6 +18,7 @@ def _fresh_icon_cache(settings: SettingsWrapper) -> Iterator[None]:
     see the same registry.
     """
     settings.SEMANTIC_ICONS_NAMES = {}
+    settings.SEMANTIC_ICONS_SVG = {}
     with isolated_registrations():
         clear_cache()
         yield
@@ -33,3 +36,10 @@ def iconify_dir(settings: SettingsWrapper, tmp_path: Path) -> Path:
     """An empty directory configured as SEMANTIC_ICONS_ICONIFY_DIR."""
     settings.SEMANTIC_ICONS_ICONIFY_DIR = tmp_path
     return tmp_path
+
+
+@pytest.fixture
+def fixture_static(settings: SettingsWrapper) -> Path:
+    """Point the staticfiles finders at the tests' own static directory."""
+    settings.STATICFILES_DIRS = [FIXTURE_STATIC_DIR]
+    return FIXTURE_STATIC_DIR

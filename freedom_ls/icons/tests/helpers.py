@@ -10,3 +10,13 @@ def write_icon_set(root: Path, set_name: str, data: dict[str, object]) -> Path:
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps(data))
     return path
+
+
+def write_svg(path: Path, text: str) -> Path:
+    """Write `text` as an SVG file at `path`."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(text)
+    return path
+
+
+FIXTURE_STATIC_DIR = Path(__file__).parent / "fixtures" / "static"

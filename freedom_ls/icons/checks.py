@@ -15,8 +15,11 @@ E007 — Mapping keys don't match SEMANTIC_ICON_NAMES.
 E008 — SEMANTIC_ICONS_ICONIFY_DIR is not an absolute path to an existing directory.
 E009 — A host or app name entry names an icon set that does not exist.
 E010 — A registered name has no glyph in the active set and no override.
+E011 — A SEMANTIC_ICONS_SVG value is empty or names a file that cannot be found.
+E013 — A SEMANTIC_ICONS_SVG key is not a registered icon name.
 E014 — A SEMANTIC_ICONS_NAMES key is already a built-in or app-registered name.
-E017 — SEMANTIC_ICONS_NAMES is not a dict of name -> {set: glyph}.
+E017 — SEMANTIC_ICONS_NAMES is not a dict of name -> {set: glyph}, or
+       SEMANTIC_ICONS_SVG is not a dict of name -> file path.
 W001 — Warn if commonly used variants (outline, solid) are unsupported.
 W002 — FREEDOM_LS_ICON_SET is still set; use SEMANTIC_ICONS_SET.
 W003 — FREEDOM_LS_ICON_OVERRIDES is still set; use SEMANTIC_ICONS_OVERRIDES.
@@ -33,6 +36,8 @@ from freedom_ls.icons.config import DEPRECATED_SETTINGS, config
 from freedom_ls.icons.loader import (
     BUNDLED_DATA_DIR,
     PACKAGE_MAP,
+    HostFileError,
+    find_host_file,
     set_file,
     usable_iconify_dir,
 )
@@ -141,7 +146,10 @@ def check_mapping_values_exist(**kwargs: object) -> list[CheckMessage]:
 
     icons = data.get("icons", {})
     set_config = registry.icon_sets()[icon_set_name]
+    own_svg = registry.own_svg_values()
     for semantic_name in registry.registered_names():
+        if semantic_name in own_svg:
+            continue  # drawn from the host's file, never from a glyph
         icon_name = registry.glyph_for(semantic_name, icon_set_name)
         if icon_name is None:
             continue  # E010 reports a name with no glyph
@@ -246,12 +254,14 @@ def check_names_have_glyphs(**kwargs: object) -> list[CheckMessage]:
         return []  # E001 reports it
     overrides: dict[str, str] = config.SEMANTIC_ICONS_OVERRIDES or {}
     reported_by_e009 = _unknown_set_names()
+    own_svg = registry.own_svg_values()
     entries = registry.entries()
     found: list[CheckMessage] = []
     for name, entry in entries.items():
         if (
             registry.glyph_for(name, icon_set_name) is not None
             or name in overrides
+            or name in own_svg
             or name in reported_by_e009
         ):
             continue
@@ -266,7 +276,7 @@ def check_names_have_glyphs(**kwargs: object) -> list[CheckMessage]:
                         if entry.source == "host"
                         else f"register_names() entry in {entry.source[4:]!r}"
                     )
-                    + f", or add {name!r} to SEMANTIC_ICONS_OVERRIDES."
+                    + f", or add {name!r} to SEMANTIC_ICONS_OVERRIDES or SEMANTIC_ICONS_SVG."
                 ),
                 id="icons.E010",
             )
@@ -303,6 +313,47 @@ def check_names_shape(**kwargs: object) -> list[CheckMessage]:
         )
         for message in registry.names_shape_errors()
     ]
+
+
+@register()
+def check_own_svgs(**kwargs: object) -> list[CheckMessage]:
+    """E011/E013/E017: every SEMANTIC_ICONS_SVG entry names a registered icon and a file."""
+    found: list[CheckMessage] = []
+    for message in registry.svg_shape_errors():
+        found.append(
+            Error(
+                message,
+                hint='Use the shape {"home": "acme/icons/home.svg"}.',
+                id="icons.E017",
+            )
+        )
+    for name in registry.unregistered_svg_keys():
+        found.append(
+            Error(
+                f"SEMANTIC_ICONS_SVG key {name!r} is not a registered icon name, so "
+                "the entry is ignored.",
+                hint=(
+                    _name_hint(name)
+                    or "Register the name with SEMANTIC_ICONS_NAMES first."
+                ),
+                id="icons.E013",
+            )
+        )
+    for name, value in registry.own_svg_values().items():
+        try:
+            find_host_file(value)
+        except HostFileError as error:
+            found.append(
+                Error(
+                    f"SEMANTIC_ICONS_SVG[{name!r}]: {error}.",
+                    hint=(
+                        "Give an absolute path to an existing file, or a path the "
+                        "staticfiles finders can find, such as 'acme/icons/home.svg'."
+                    ),
+                    id="icons.E011",
+                )
+            )
+    return found
 
 
 @register()

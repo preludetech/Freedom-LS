@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import functools
-import re
 from collections.abc import Iterable
 
 from django.utils.html import escape
@@ -9,7 +8,8 @@ from django.utils.module_loading import import_string
 
 from freedom_ls.icons import registry
 from freedom_ls.icons.config import config
-from freedom_ls.icons.loader import DEFAULT_ICON_SIZE, load_iconify_data
+from freedom_ls.icons.loader import DEFAULT_ICON_SIZE, IconEntry, load_iconify_data
+from freedom_ls.icons.svg import _validate_svg_body
 
 
 class UnknownIconError(LookupError):
@@ -27,16 +27,6 @@ class UnknownIconError(LookupError):
         return cls(message)
 
 
-_DANGEROUS_SVG_PATTERN = re.compile(r"<script|<foreignObject|on\w+\s*=", re.IGNORECASE)
-
-
-def _validate_svg_body(body: str) -> str:
-    """Reject SVG bodies that contain potentially dangerous content."""
-    if _DANGEROUS_SVG_PATTERN.search(body):
-        raise ValueError("SVG body contains potentially dangerous content")
-    return body
-
-
 class IconBackend:
     """Base class for custom icon backends."""
 
@@ -48,6 +38,45 @@ class IconBackend:
         aria_label: str = "",
     ) -> str:
         raise NotImplementedError("Subclasses must implement render()")
+
+
+def _number(value: float) -> str:
+    return f"{value:g}"
+
+
+def svg_markup(
+    entry: IconEntry, css_class: str, aria_label: str, data_name: str = ""
+) -> str:
+    """The inline `<svg>` for an icon entry whose body has been validated.
+
+    An icon with an `aria_label` is an image with that name. One without is
+    decorative and hidden from assistive technology, so an icon beside a label
+    or inside a named control adds nothing to what is read out. `data_name`,
+    when given, is written as `data-icon` so markup can be checked for which
+    icon it drew without reading the path data.
+    """
+    left = entry.get("left", 0)
+    top = entry.get("top", 0)
+    width = entry.get("width", DEFAULT_ICON_SIZE)
+    height = entry.get("height", DEFAULT_ICON_SIZE)
+
+    if aria_label:
+        accessibility = f'role="img" aria-label="{escape(aria_label)}"'
+    else:
+        accessibility = 'aria-hidden="true"'
+    data_attribute = f' data-icon="{escape(data_name)}"' if data_name else ""
+
+    # width/height are the icon's only intrinsic size. Without them a
+    # viewBox-only svg falls back to width:100% and fills its container
+    # whenever the size-* class is unavailable. CSS beats these attributes,
+    # so the class still wins once the stylesheet loads.
+    return (
+        f'<svg xmlns="http://www.w3.org/2000/svg" '
+        f'viewBox="{_number(left)} {_number(top)} {_number(width)} {_number(height)}" '
+        f'width="{_number(width)}" height="{_number(height)}" '
+        f'class="inline {escape(css_class)}" {accessibility}{data_attribute}>'
+        f"{entry['body']}</svg>"
+    )
 
 
 def build_svg(
@@ -62,12 +91,6 @@ def build_svg(
     Shared between :class:`DefaultIconBackend` (semantic-name path) and
     :func:`~freedom_ls.icons.render.render_icon` (literal-glyph path). Caller is
     responsible for having already determined the suffixed `lookup_name` to use.
-
-    An icon with an `aria_label` is an image with that name. One without is
-    decorative and hidden from assistive technology, so an icon beside a label
-    or inside a named control adds nothing to what is read out. `data_name`,
-    when given, is written as `data-icon` so markup can be checked for which
-    icon it drew without reading the path data.
     """
     data = load_iconify_data(set_name)
     icons = data["icons"]
@@ -75,26 +98,12 @@ def build_svg(
         raise KeyError(f"Icon '{lookup_name}' not found in '{set_name}' Iconify JSON")
     icon_data = icons[lookup_name]
 
-    body = _validate_svg_body(icon_data["body"])
-    width = int(icon_data.get("width", data.get("width", DEFAULT_ICON_SIZE)))
-    height = int(icon_data.get("height", data.get("height", DEFAULT_ICON_SIZE)))
-
-    if aria_label:
-        accessibility = f'role="img" aria-label="{escape(aria_label)}"'
-    else:
-        accessibility = 'aria-hidden="true"'
-    data_attribute = f' data-icon="{escape(data_name)}"' if data_name else ""
-
-    # width/height are the icon's only intrinsic size. Without them a
-    # viewBox-only svg falls back to width:100% and fills its container
-    # whenever the size-* class is unavailable. CSS beats these attributes,
-    # so the class still wins once the stylesheet loads.
-    return (
-        f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {width} {height}" '
-        f'width="{width}" height="{height}" '
-        f'class="inline {escape(css_class)}" {accessibility}{data_attribute}>'
-        f"{body}</svg>"
-    )
+    entry: IconEntry = {
+        "body": _validate_svg_body(icon_data["body"]),
+        "width": int(icon_data.get("width", data.get("width", DEFAULT_ICON_SIZE))),
+        "height": int(icon_data.get("height", data.get("height", DEFAULT_ICON_SIZE))),
+    }
+    return svg_markup(entry, css_class, aria_label, data_name)
 
 
 def variant_lookup_name(set_name: str, glyph: str, variant: str) -> str:
@@ -124,8 +133,10 @@ class DefaultIconBackend(IconBackend):
         icon_set_name: str = config.SEMANTIC_ICONS_SET
 
         resolution = registry.resolve(semantic_name, icon_set_name)
-        if not isinstance(resolution, registry.Glyph):
-            raise TypeError(f"{semantic_name!r} did not resolve to a glyph")
+        if isinstance(resolution, registry.OwnSvg):
+            return svg_markup(
+                resolution.entry, css_class, aria_label, data_name=semantic_name
+            )
         lookup_name = variant_lookup_name(icon_set_name, resolution.glyph, variant)
 
         try:

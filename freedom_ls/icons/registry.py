@@ -11,10 +11,12 @@ import difflib
 from collections.abc import Iterable, Iterator, Mapping
 from contextlib import contextmanager
 from dataclasses import dataclass
+from pathlib import Path
 from typing import Literal
 
 from django.core.exceptions import ImproperlyConfigured
 
+from freedom_ls.icons import svg
 from freedom_ls.icons.config import config
 from freedom_ls.icons.loader import IconEntry
 from freedom_ls.icons.mappings import ICON_SETS, IconSetConfig
@@ -50,9 +52,12 @@ class NameEntry:
 class _MergedView:
     names: dict[str, NameEntry]
     sets: dict[str, IconSetConfig]
+    own_svg: dict[str, str | Path]
     overrides: dict[str, str]
     host_conflicts: list[str]
     names_shape_errors: list[str]
+    unregistered_svg_keys: list[str]
+    svg_shape_errors: list[str]
 
 
 # name -> (app label, {set: glyph}); changed in place, never rebound.
@@ -96,6 +101,28 @@ def _valid_overrides(value: object) -> dict[str, str]:
     return {k: v for k, v in value.items() if isinstance(k, str) and isinstance(v, str)}
 
 
+def _valid_own_svg(value: object) -> tuple[dict[str, str | Path], list[str]]:
+    """The well-formed entries of SEMANTIC_ICONS_SVG, and a message per malformed part."""
+    if not isinstance(value, dict):
+        return {}, [
+            f"SEMANTIC_ICONS_SVG must be a dict of name -> file path, "
+            f"not {type(value).__name__}."
+        ]
+    valid: dict[str, str | Path] = {}
+    errors: list[str] = []
+    for name, path in value.items():
+        if not isinstance(name, str):
+            errors.append(f"SEMANTIC_ICONS_SVG key {name!r} must be a string.")
+        elif not isinstance(path, str | Path):
+            errors.append(
+                f"SEMANTIC_ICONS_SVG[{name!r}] must be a file path, a string or a "
+                f"Path, not {type(path).__name__}."
+            )
+        else:
+            valid[name] = path
+    return valid, errors
+
+
 def _build() -> _MergedView:
     sets = dict(ICON_SETS)
     overrides = _valid_overrides(config.SEMANTIC_ICONS_OVERRIDES)
@@ -117,17 +144,26 @@ def _build() -> _MergedView:
             conflicts.append(name)
         else:
             names[name] = NameEntry(name, "host", glyphs, None)
+    svg_values, svg_errors = _valid_own_svg(config.SEMANTIC_ICONS_SVG)
+    own_svg = {name: path for name, path in svg_values.items() if name in names}
+    unregistered = [name for name in svg_values if name not in names]
     for name, entry in names.items():
-        if name in overrides:
-            names[name] = NameEntry(
-                entry.name, entry.source, entry.glyphs, "SEMANTIC_ICONS_OVERRIDES"
-            )
+        restyled_by: RestyledBy | None = None
+        if name in own_svg:
+            restyled_by = "SEMANTIC_ICONS_SVG"
+        elif name in overrides:
+            restyled_by = "SEMANTIC_ICONS_OVERRIDES"
+        if restyled_by is not None:
+            names[name] = NameEntry(entry.name, entry.source, entry.glyphs, restyled_by)
     return _MergedView(
         names=names,
         sets=sets,
+        own_svg=own_svg,
         overrides=overrides,
         host_conflicts=conflicts,
         names_shape_errors=shape_errors,
+        unregistered_svg_keys=unregistered,
+        svg_shape_errors=svg_errors,
     )
 
 
@@ -234,6 +270,21 @@ def names_shape_errors() -> list[str]:
     return list(_view_or_build().names_shape_errors)
 
 
+def own_svg_values() -> dict[str, str | Path]:
+    """SEMANTIC_ICONS_SVG entries for registered names, as the host wrote them."""
+    return dict(_view_or_build().own_svg)
+
+
+def unregistered_svg_keys() -> list[str]:
+    """SEMANTIC_ICONS_SVG keys that are not registered icon names."""
+    return list(_view_or_build().unregistered_svg_keys)
+
+
+def svg_shape_errors() -> list[str]:
+    """What is malformed in SEMANTIC_ICONS_SVG, found while building the registry."""
+    return list(_view_or_build().svg_shape_errors)
+
+
 def glyph_for(name: str, set_name: str) -> str | None:
     """The glyph `name` has in `set_name` before overrides, or None when it has none."""
     view = _view_or_build()
@@ -249,13 +300,15 @@ def suggest(word: str, candidates: Iterable[str]) -> list[str]:
 
 
 def resolve(name: str, set_name: str) -> Resolution:
-    """What to draw for `name` in `set_name`: the active set's override, else the glyph."""
+    """What to draw for `name` in `set_name`: the host's own SVG, the active set's override, else the glyph."""
     from freedom_ls.icons.backend import UnknownIconError
 
     view = _view_or_build()
     entry = view.names.get(name)
     if entry is None:
         raise UnknownIconError.for_name(name, set_name, view.names)
+    if name in view.own_svg:
+        return OwnSvg(svg.load_own_svg(view.own_svg[name]))
     # Overrides name glyphs in the active set, so they apply to that set alone.
     if set_name == config.SEMANTIC_ICONS_SET and name in view.overrides:
         return Glyph(set_name, view.overrides[name])
