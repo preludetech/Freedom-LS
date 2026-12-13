@@ -67,3 +67,16 @@ def test_a_read_in_a_tests_directory_is_ignored(tmp_path: Path) -> None:
     (tmp_path / "tests" / "test_x.py").write_text("x = SEMANTIC_ICON_NAMES\n")
 
     assert name_reads(tmp_path) == []
+
+
+CONFIGURING_ICONS_DOC = (
+    FREEDOM_LS.parent
+    / "claude_plugins/fls-dev/skills/icon-usage/resources/configuring-icons.md"
+)
+
+
+@pytest.mark.parametrize("number", range(9, 18))
+def test_the_icon_configuration_doc_names_every_host_facing_check(
+    number: int,
+) -> None:
+    assert f"icons.E{number:03d}" in CONFIGURING_ICONS_DOC.read_text()
