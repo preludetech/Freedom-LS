@@ -16,31 +16,31 @@
 <text x="40.0" y="166.0" fill="#111827">user-manual-bugs-open-a-</text>
 <text x="40.0" y="181.0" fill="#111827">cohort-report-2026-12-09-</text>
 <text x="40.0" y="196.0" fill="#111827">upstream</text>
-<rect x="354.0" y="144.0" width="250" height="35" rx="6" fill="#dcfce7" stroke="#16a34a" stroke-width="1.5"/>
-<path d="M362.0,144.0 H360.0 A6,6 0 0 0 354.0,150.0 V173.0 A6,6 0 0 0 360.0,179.0 H362.0 Z" fill="#16a34a"/>
-<text x="370.0" y="166.0" fill="#111827">audit-log-coverage-gaps</text>
+<rect x="354.0" y="144.0" width="250" height="50" rx="6" fill="#dbeafe" stroke="#2563eb" stroke-width="1.5"/>
+<path d="M362.0,144.0 H360.0 A6,6 0 0 0 354.0,150.0 V188.0 A6,6 0 0 0 360.0,194.0 H362.0 Z" fill="#450a0a"/>
+<text x="370.0" y="166.0" fill="#111827">user-manual-bugs-render-2026-</text>
+<text x="370.0" y="181.0" fill="#111827">12-09-manual-render-1-upstream</text>
 <rect x="684.0" y="144.0" width="250" height="35" rx="6" fill="#dcfce7" stroke="#16a34a" stroke-width="1.5"/>
 <path d="M692.0,144.0 H690.0 A6,6 0 0 0 684.0,150.0 V173.0 A6,6 0 0 0 690.0,179.0 H692.0 Z" fill="#16a34a"/>
-<text x="700.0" y="166.0" fill="#111827">bulk-run-audit-summary</text>
+<text x="700.0" y="166.0" fill="#111827">audit-log-coverage-gaps</text>
 <rect x="24.0" y="227.0" width="250" height="35" rx="6" fill="#dcfce7" stroke="#16a34a" stroke-width="1.5"/>
 <path d="M32.0,227.0 H30.0 A6,6 0 0 0 24.0,233.0 V256.0 A6,6 0 0 0 30.0,262.0 H32.0 Z" fill="#16a34a"/>
-<text x="40.0" y="249.0" fill="#111827">admin-dashboard-signal-cards</text>
-<rect x="354.0" y="227.0" width="250" height="50" rx="6" fill="#dcfce7" stroke="#16a34a" stroke-width="1.5"/>
-<path d="M362.0,227.0 H360.0 A6,6 0 0 0 354.0,233.0 V271.0 A6,6 0 0 0 360.0,277.0 H362.0 Z" fill="#450a0a"/>
-<text x="370.0" y="249.0" fill="#111827">deactivated-learner-self-</text>
-<text x="370.0" y="264.0" fill="#111827">registration</text>
-<rect x="684.0" y="227.0" width="250" height="35" rx="6" fill="#dcfce7" stroke="#16a34a" stroke-width="1.5"/>
-<path d="M692.0,227.0 H690.0 A6,6 0 0 0 684.0,233.0 V256.0 A6,6 0 0 0 690.0,262.0 H692.0 Z" fill="#16a34a"/>
-<text x="700.0" y="249.0" fill="#111827">staff-person-profile-by-email</text>
-<rect x="24.0" y="295.0" width="250" height="50" rx="6" fill="#dcfce7" stroke="#16a34a" stroke-width="1.5"/>
-<path d="M32.0,295.0 H30.0 A6,6 0 0 0 24.0,301.0 V339.0 A6,6 0 0 0 30.0,345.0 H32.0 Z" fill="#16a34a"/>
-<text x="40.0" y="317.0" fill="#111827">educator-interface-data-table-</text>
-<text x="40.0" y="332.0" fill="#111827">columns-and-filters</text>
-<rect x="354.0" y="295.0" width="250" height="50" rx="6" fill="#dbeafe" stroke="#2563eb" stroke-width="1.5"/>
-<path d="M362.0,295.0 H360.0 A6,6 0 0 0 354.0,301.0 V339.0 A6,6 0 0 0 360.0,345.0 H362.0 Z" fill="#450a0a"/>
-<text x="370.0" y="317.0" fill="#111827">user-manual-bugs-render-2026-</text>
-<text x="370.0" y="332.0" fill="#111827">12-09-manual-render-1-upstream</text>
-<rect x="684.0" y="295.0" width="250" height="50" rx="6" fill="#fef3c7" stroke="#d97706" stroke-width="1.5"/>
+<text x="40.0" y="249.0" fill="#111827">bulk-run-audit-summary</text>
+<rect x="354.0" y="227.0" width="250" height="35" rx="6" fill="#dcfce7" stroke="#16a34a" stroke-width="1.5"/>
+<path d="M362.0,227.0 H360.0 A6,6 0 0 0 354.0,233.0 V256.0 A6,6 0 0 0 360.0,262.0 H362.0 Z" fill="#16a34a"/>
+<text x="370.0" y="249.0" fill="#111827">admin-dashboard-signal-cards</text>
+<rect x="684.0" y="227.0" width="250" height="50" rx="6" fill="#dcfce7" stroke="#16a34a" stroke-width="1.5"/>
+<path d="M692.0,227.0 H690.0 A6,6 0 0 0 684.0,233.0 V271.0 A6,6 0 0 0 690.0,277.0 H692.0 Z" fill="#450a0a"/>
+<text x="700.0" y="249.0" fill="#111827">deactivated-learner-self-</text>
+<text x="700.0" y="264.0" fill="#111827">registration</text>
+<rect x="24.0" y="295.0" width="250" height="35" rx="6" fill="#dcfce7" stroke="#16a34a" stroke-width="1.5"/>
+<path d="M32.0,295.0 H30.0 A6,6 0 0 0 24.0,301.0 V324.0 A6,6 0 0 0 30.0,330.0 H32.0 Z" fill="#16a34a"/>
+<text x="40.0" y="317.0" fill="#111827">staff-person-profile-by-email</text>
+<rect x="354.0" y="295.0" width="250" height="50" rx="6" fill="#dcfce7" stroke="#16a34a" stroke-width="1.5"/>
+<path d="M362.0,295.0 H360.0 A6,6 0 0 0 354.0,301.0 V339.0 A6,6 0 0 0 360.0,345.0 H362.0 Z" fill="#16a34a"/>
+<text x="370.0" y="317.0" fill="#111827">educator-interface-data-table-</text>
+<text x="370.0" y="332.0" fill="#111827">columns-and-filters</text>
+<rect x="684.0" y="295.0" width="250" height="50" rx="6" fill="#dbeafe" stroke="#2563eb" stroke-width="1.5"/>
 <path d="M692.0,295.0 H690.0 A6,6 0 0 0 684.0,301.0 V339.0 A6,6 0 0 0 690.0,345.0 H692.0 Z" fill="#450a0a"/>
 <text x="700.0" y="317.0" fill="#111827">user-manual-bugs-render-2026-</text>
 <text x="700.0" y="332.0" fill="#111827">12-09-manual-render-2-upstream</text>

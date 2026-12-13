@@ -12,6 +12,7 @@ Priority: 🐞 Bug · 🔴 Urgent · 🟠 High · 🟡 Medium · 🟢 Low · ⚪
 ### In progress
 
 - 🐞 Bug · `user-manual-bugs-render-2026-12-09-manual-render-1-upstream` (Educator interface)
+- 🐞 Bug · `user-manual-bugs-render-2026-12-09-manual-render-2-upstream` (Educator interface)
 - 🟡 Medium · `deadlines-4-learner-self-pause` (Deadlines)
 - 🟡 Medium · `deadlines-5-reminders` (Deadlines)
 - 🟡 Medium · `extract-semantic-icons-app-2-host-icons` (Semantic icons extraction)
@@ -79,7 +80,7 @@ None.
 
 ### Needs work on main first
 
-- 🐞 Bug · `user-manual-bugs-render-2026-12-09-manual-render-2-upstream` (Educator interface): cut it with `/sdd:roadmap user-manual-bugs-render-2026-12-09-manual-render-2-upstream` (three unrelated bugs on different screens).
+None.
 
 ![Up next](roadmap_diagrams/up-next.svg)
 
@@ -93,6 +94,7 @@ Org admins manage learners, cohorts, registrations and staff. Parent: `educator-
 
 - `user-manual-bugs-open-a-cohort-report-2026-12-09-upstream` — **in progress** — The organisation switcher shows each organisation's logo, falling back to initials only when it has none.
 - `user-manual-bugs-render-2026-12-09-manual-render-1-upstream` — **in progress** — Fix the Learners table cutting off names, "Not started" for learners who sat quizzes, and cohort admin access to History. Before starting: cut it with `/sdd:roadmap user-manual-bugs-render-2026-12-09-manual-render-1-upstream` (three unrelated fixes, two need product decisions).
+- `user-manual-bugs-render-2026-12-09-manual-render-2-upstream` — **in progress** — Fix Staff table overflow, the missing Retired badge on the learner Courses tab, and "Not started" reports for retired courses. Before starting: cut it with `/sdd:roadmap user-manual-bugs-render-2026-12-09-manual-render-2-upstream` (three unrelated bugs on different screens).
 
 ### Ready to start
 
@@ -103,10 +105,6 @@ Org admins manage learners, cohorts, registrations and staff. Parent: `educator-
 - `deactivated-learner-self-registration` — **ready** — A deactivated learner stays deactivated when they sign up for an open course; only staff reactivate them.
 - `staff-person-profile-by-email` — **ready** — Staff look up one person by email and see account, attribution, applications, interests, recommendations and registrations with progress.
 - `educator-interface-data-table-columns-and-filters` — **ready** — Data tables get a show and hide Columns control saved per user, and faster filter controls.
-
-### Needs work on main first
-
-- `user-manual-bugs-render-2026-12-09-manual-render-2-upstream` — **ready** — Fix Staff table overflow, the missing Retired badge on the learner Courses tab, and "Not started" reports for retired courses. Before starting: cut it with `/sdd:roadmap user-manual-bugs-render-2026-12-09-manual-render-2-upstream` (three unrelated bugs on different screens).
 
 ### Blocked
 
