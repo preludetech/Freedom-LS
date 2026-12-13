@@ -18,12 +18,14 @@ source_files:
   - freedom_ls/educator_interface/panels/learner/quiz_attempt.py
   - freedom_ls/reports/at_risk.py
   - freedom_ls/reports/templates/reports/partials/methodology.html
-captured: e4d05b176
+captured: bd049582d
 ---
 
 # How to set a quiz pass mark
 
 Set the score a learner needs to pass a quiz, and see what learners get when they pass or fail.
+The examples show two learners on the Flight Basics course: Daniel Smit, who fails its quiz, and
+Grace Mokoena, who passes it.
 
 ## Who this is for
 
@@ -86,22 +88,22 @@ The setting is refused on a form that is not a quiz.
 The results page opens when the learner submits an attempt. A learner below the pass mark sees
 **Quiz not passed**, with the pass mark they needed and an invitation to try again.
 
-![Results page reading Quiz not passed, You need 50% to pass, outlined, above a score of 0% and 0 of 4 correct.](../images/author-set-a-quiz-pass-mark-01.png)
+![Results page for Flight basics check reading Quiz not passed, You need 50% to pass, outlined, above a score of 0% and 0 / 4 correct.](../images/author-set-a-quiz-pass-mark-01.png)
 
-*As Learner: a score below the pass mark shows Quiz not passed.*
+*As Daniel Smit: a score below the pass mark shows Quiz not passed.*
 
 A learner at or above the pass mark sees **Quiz passed!** and can continue.
 
-![Results page reading Quiz passed! Well done for completing the quiz, outlined, above a score of 50% and 2 of 4 correct.](../images/author-set-a-quiz-pass-mark-02.png)
+![Results page reading Quiz passed! Well done for completing Flight basics check, outlined, above a score of 50% and 2 / 4 correct.](../images/author-set-a-quiz-pass-mark-02.png)
 
-*As Learner: a score of 50% passes a quiz whose pass mark is 50.*
+*As Grace Mokoena: a score of 50% passes a quiz whose pass mark is 50.*
 
 A learner who sat a quiz with no pass mark sees **Quiz complete** and their score, with a line
 that says there is no pass or fail.
 
-![Results page reading Quiz complete, the quiz has no pass mark so there is no pass or fail, outlined, above a score of 100%.](../images/author-set-a-quiz-pass-mark-03.png)
+![Results page for Weather practice quiz reading Quiz complete, the quiz has no pass mark so there is no pass or fail, outlined, above a score of 100%.](../images/author-set-a-quiz-pass-mark-03.png)
 
-*As Learner: a quiz with no pass mark shows the score and no verdict.*
+*As Grace Mokoena: a quiz with no pass mark shows the score and no verdict.*
 
 ## What educators see
 
