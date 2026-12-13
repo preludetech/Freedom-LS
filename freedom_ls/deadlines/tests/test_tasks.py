@@ -23,6 +23,7 @@ from freedom_ls.deadlines.factories import (
     SiteDeadlineConfigFactory,
 )
 from freedom_ls.deadlines.models import (
+    CourseDeadlineConfig,
     DeadlineExtension,
     DeadlineReminder,
     DeadlineReminderKind,
@@ -715,3 +716,81 @@ def test_a_pause_that_has_ended_reminds_again_for_the_shifted_date(
         ).count()
         == 2
     )
+
+
+@pytest.mark.django_db
+class TestRemindDeadlinesSkipsRecordsAndChildren:
+    def test_a_paused_record_raises_nothing(
+        self, mock_site_context, django_capture_on_commit_callbacks
+    ):
+        record, _ = _record_with_passed_deadlines()
+        CoursePauseFactory(course_progress=record)
+
+        _run(record, django_capture_on_commit_callbacks)
+
+        assert (
+            DeadlineReminder._base_manager.count(),
+            Notification._base_manager.count(),
+            webhook_events().count(),
+        ) == (0, 0, 0)
+
+    def test_a_retired_child_raises_nothing(
+        self, mock_site_context, django_capture_on_commit_callbacks
+    ):
+        course = CourseFactory()
+        topic = TopicFactory(retired_at=NOW - timedelta(days=1))
+        _place(course, topic, PASSED)
+        record = CourseProgressFactory(course=course)
+
+        _run(record, django_capture_on_commit_callbacks)
+
+        assert DeadlineReminder._base_manager.count() == 0
+
+
+@pytest.mark.django_db
+class TestRemindDeadlinesWithMarkOverdueOff:
+    def _record(self):
+        course = CourseFactory()
+        CourseDeadlineConfigFactory(course=course, mark_overdue="off")
+        _place(course, TopicFactory(), PASSED)
+        _place(course, TopicFactory(), NOW.date())
+        _place(course, TopicFactory(), _approaching_in(7))
+        return CourseProgressFactory(course=course)
+
+    def test_no_missed_notification_is_raised_but_the_other_kinds_are(
+        self, mock_site_context, django_capture_on_commit_callbacks
+    ):
+        record = self._record()
+
+        _run(record, django_capture_on_commit_callbacks)
+
+        assert sorted(
+            Notification._base_manager.values_list("category", flat=True)
+        ) == ["deadline.approaching", "deadline.due_today"]
+
+    def test_the_missed_row_is_claimed_and_the_webhook_fires(
+        self, mock_site_context, django_capture_on_commit_callbacks
+    ):
+        record = self._record()
+
+        _run(record, django_capture_on_commit_callbacks)
+
+        assert (
+            DeadlineReminder._base_manager.filter(
+                kind=DeadlineReminderKind.MISSED
+            ).count(),
+            webhook_events().filter(event_type="deadline.missed").count(),
+        ) == (1, 1)
+
+    def test_turning_it_on_afterwards_raises_nothing_for_the_claimed_row(
+        self, mock_site_context, django_capture_on_commit_callbacks
+    ):
+        record = self._record()
+        _run(record, django_capture_on_commit_callbacks)
+        CourseDeadlineConfig.objects.update(mark_overdue="on")
+
+        _run(record, django_capture_on_commit_callbacks)
+
+        assert "deadline.missed" not in Notification._base_manager.values_list(
+            "category", flat=True
+        )

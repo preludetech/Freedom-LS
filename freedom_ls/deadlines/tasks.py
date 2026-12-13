@@ -121,6 +121,9 @@ def remind_deadlines(site_id: int, course_progress_ids: list[str]) -> None:
 
 
 def _remind_record(record: CourseProgress, state: _BatchState, now: datetime) -> None:
+    # A paused learner's clock is stopped: nothing about this record is approaching or missed.
+    if state.deadlines[record.pk].pause is not None:
+        return
     claims = [
         claim
         for deadline in unmet_deadlines(
@@ -195,6 +198,13 @@ def _raise_learner_notifications(
         defaultdict(list)
     )
     for claim in inserted:
+        # The row is claimed either way, so switching the marker on later does not
+        # announce deadlines that passed while it was off.
+        if (
+            claim.kind == DeadlineReminderKind.MISSED
+            and not state.policies[record.pk].mark_overdue
+        ):
+            continue
         local_date = claim.due_at.astimezone(zone).date()
         groups[(claim.kind, local_date, claim.collection_item_id is None)].append(claim)
     for (kind, _local_date, time_limit), claims in groups.items():
