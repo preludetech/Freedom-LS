@@ -23,13 +23,14 @@ source_files:
   - freedom_ls/role_based_permissions/roles.py
   - freedom_ls/learner_management/capabilities.py
   - freedom_ls/learner_management/queries.py
-captured: 2ad2f9088
+captured: cf2bd0ab8
 ---
 
 # How to deactivate a learner
 
 Stop a learner's access to your organisation's courses without losing anything they have done,
-and give the access back when they return.
+and give the access back when they return. This example signs in as Amara Okafor, an
+administrator, and deactivates learners at Your Brand.
 
 ## Who this is for
 
@@ -86,46 +87,71 @@ course is reactivated. The dialog says so when it applies.
 
 2. In the sidebar, under **Organisation**, check that your learner's organisation is shown. If it
    isn't, select the organisation name and choose your learner's organisation from the list. This
-   example chooses **Northside**.
+   example chooses **Your Brand**.
 
-   ![The educator Dashboard with the Organisation list open. Northside, in the list of organisations, is outlined.](../images/educator-deactivate-a-learner-02.png)
+   ![The educator Dashboard with the Organisation list open. Your Brand, in the list of organisations, is outlined.](../images/educator-deactivate-a-learner-02.png)
 
-   *As DemoDev Admin (Educator): the list shows every organisation you can open.*
+   *As Amara Okafor: the list shows every organisation you can open.*
+
+   On a phone: the sidebar is hidden. Select the **Open navigation panel** button, three lines beside
+   the page title. The **Organisation** list is at the top of the panel.
+
+   ![The navigation panel open on a phone with the Organisation list open. Your Brand is outlined.](../images/educator-deactivate-a-learner-02-phone.png)
+
+   *As Amara Okafor, on a phone: the organisation list sits at the top of the panel.*
 
 3. In the sidebar, select **Learners**.
 
-   ![The Northside Dashboard. Learners in the sidebar is outlined.](../images/educator-deactivate-a-learner-03.png)
+   ![The Your Brand Dashboard. Learners in the sidebar is outlined.](../images/educator-deactivate-a-learner-03.png)
 
-   *As DemoDev Admin (Educator): the sidebar lists the organisation's sections.*
+   *As Amara Okafor: the sidebar lists the organisation's sections.*
+
+   On a phone: select **Learners** in the navigation panel.
+
+   ![The navigation panel open on a phone, with Learners under Teaching outlined.](../images/educator-deactivate-a-learner-03-phone.png)
+
+   *As Amara Okafor, on a phone: the panel lists the same sections as the sidebar.*
 
 4. On the **Learners** page, select the learner's name. To find them in a long list, type their
    name in **Search** first. The eye icon beside the name opens the learner's quick view instead.
    The **Learners** page lists each learner with their status, cohorts and courses.
 
-   ![The Learners page. Ben Brown's name and email are outlined. His row shows Active, Cohort B and two courses.](../images/educator-deactivate-a-learner-04.png)
+   ![The Learners page. Carla Botha's name and email are outlined. The row shows Active, Intake August 2027 and Pre-flight Checks.](../images/educator-deactivate-a-learner-04.png)
 
-   *As DemoDev Admin (Educator): each row shows the learner's status, cohorts and courses.*
+   *As Amara Okafor: each row shows the learner's status, cohorts and courses.*
+
+   On a phone: each learner is a card. Select the name at the top of the card.
+
+   ![The Learners list on a phone, shown as cards. Carla Botha's name at the top of the card is outlined.](../images/educator-deactivate-a-learner-04-phone.png)
+
+   *As Amara Okafor, on a phone: each card shows the learner's status, cohorts and courses.*
 
 5. On the learner's page, select the **Settings** tab. The learner's page opens on its
    **Overview** tab, with the tabs under their name.
 
-   ![Ben Brown's page on the Overview tab, with his details and cohorts. The Settings tab is outlined.](../images/educator-deactivate-a-learner-05.png)
+   ![Carla Botha's page on the Overview tab, with the learner's details and cohorts. The Settings tab is outlined.](../images/educator-deactivate-a-learner-05.png)
 
-   *As DemoDev Admin (Educator): the tabs sit under the learner's name.*
+   *As Amara Okafor: the tabs sit under the learner's name.*
 
 6. On the **Settings** tab, in the **Account** card, select **Deactivate**. The **Settings** tab
    holds the learner's name and their **Account** card.
 
    ![The Settings tab. The Account card says deactivating stops access and keeps progress. Its Deactivate button is outlined.](../images/educator-deactivate-a-learner-06.png)
 
-   *As DemoDev Admin (Educator): the Account card says what deactivating does.*
+   *As Amara Okafor: the Account card says what deactivating does.*
 
 7. In the dialog, type a reason if you want one, then select **Deactivate**. This example types
    **Left the programme**.
 
-   ![The Deactivate Ben Brown dialog, with the reason Left the programme typed. The Deactivate button is outlined.](../images/educator-deactivate-a-learner-07.png)
+   ![The Deactivate Carla Botha dialog, with the reason Left the programme typed. The Deactivate button is outlined.](../images/educator-deactivate-a-learner-07.png)
 
-   *As DemoDev Admin (Educator): the dialog says the learner's cohorts, registrations and progress are kept.*
+   *As Amara Okafor: the dialog says the learner's cohorts, registrations and progress are kept.*
+
+   On a phone: the dialog opens as a sheet from the bottom of the screen.
+
+   ![The Deactivate Carla Botha sheet at the bottom of a phone screen, with the reason typed and Deactivate outlined.](../images/educator-deactivate-a-learner-07-phone.png)
+
+   *As Amara Okafor, on a phone: the buttons sit at the bottom of the sheet.*
 
 The learner's page now shows an **Inactive** badge beside their name. The **Account** card offers
 **Reactivate** in place of **Deactivate**.
@@ -140,27 +166,40 @@ The **Learners** page hides inactive learners until you add them to the **Status
 
    ![The Learners page with the Status filter open. Active and Pending are ticked. Inactive is outlined.](../images/educator-deactivate-a-learner-08.png)
 
-   *As DemoDev Admin (Educator): the Status filter starts on Active and Pending.*
+   *As Amara Okafor: the Status filter starts on Active and Pending.*
+
+   On a phone: select **Filter** under the search box. In the sheet, select **Inactive** under
+   **Status**, then select **Show results**.
+
+   ![The Filter sheet on a phone. Active and Pending are chosen, and Inactive is outlined.](../images/educator-deactivate-a-learner-08-phone.png)
+
+   *As Amara Okafor, on a phone: choose Inactive, then select Show results.*
 
 9. Select the learner's name. Their row shows **Inactive**, with the cohorts and courses they
    kept.
 
-   ![The Learners page with inactive learners shown. Ben Brown's row shows Inactive, Cohort B and two courses. His name is outlined.](../images/educator-deactivate-a-learner-09.png)
+   ![The Learners page searched for Carla, with inactive learners shown. Carla Botha's row shows Inactive, Intake August 2027 and Pre-flight Checks. The name is outlined.](../images/educator-deactivate-a-learner-09.png)
 
-   *As DemoDev Admin (Educator): an inactive learner keeps their cohorts and courses.*
+   *As Amara Okafor: an inactive learner keeps their cohorts and courses.*
 
 10. On the learner's page, select the **Settings** tab. In the **Account** card, select
     **Reactivate**.
 
-    ![Ben Brown's Settings tab, with an Inactive badge beside his name. The Account card's Reactivate button is outlined.](../images/educator-deactivate-a-learner-10.png)
+    ![Carla Botha's Settings tab, with an Inactive badge beside the name. The Account card's Reactivate button is outlined.](../images/educator-deactivate-a-learner-10.png)
 
-    *As DemoDev Admin (Educator): the Account card says reactivating restores access.*
+    *As Amara Okafor: the Account card says reactivating restores access.*
 
 11. In the dialog, select **Reactivate**.
 
-    ![The Reactivate Ben Brown dialog. It says access returns through existing cohorts and registrations. Reactivate is outlined.](../images/educator-deactivate-a-learner-11.png)
+    ![The Reactivate Carla Botha dialog. It says access returns through existing cohorts and registrations. Reactivate is outlined.](../images/educator-deactivate-a-learner-11.png)
 
-    *As DemoDev Admin (Educator): access returns through the learner's existing cohorts and registrations.*
+    *As Amara Okafor: access returns through the learner's existing cohorts and registrations.*
+
+    On a phone: the dialog opens as a sheet from the bottom of the screen.
+
+    ![The Reactivate Ruth Okeke sheet at the bottom of a phone screen. Reactivate is outlined.](../images/educator-deactivate-a-learner-11-phone.png)
+
+    *As Amara Okafor, on a phone: this example shows another inactive learner, Ruth Okeke.*
 
 The **Inactive** badge goes, and the **Account** card offers **Deactivate** again.
 
@@ -169,22 +208,35 @@ The **Inactive** badge goes, and the **Account** card offers **Deactivate** agai
 12. On the **Learners** page, tick the box at the start of each learner's row. A bar above the
     table counts the learners you have selected and lists what you can do to them.
 
-    ![The Learners page with Pat Pick and Sol Solo ticked and outlined. The bar above the table says 2 selected.](../images/educator-deactivate-a-learner-12.png)
+    ![The Learners page searched for harbourmail, with Ruth Okeke and Tom Fischer ticked and outlined. The bar above the table says 2 selected.](../images/educator-deactivate-a-learner-12.png)
 
-    *As DemoDev Admin (Educator): the bar counts your selection.*
+    *As Amara Okafor: the bar counts your selection.*
 
 13. In the bar above the table, select **Deactivate**. To reactivate several learners, show
     inactive learners as in step 8, tick them, and select **Reactivate** instead.
 
     ![The selection bar with 2 selected. Deactivate is outlined, beside Add to cohort, Reactivate and Register for a course.](../images/educator-deactivate-a-learner-13.png)
 
-    *As DemoDev Admin (Educator): Deactivate and Reactivate sit side by side in the bar.*
+    *As Amara Okafor: Deactivate and Reactivate sit side by side in the bar.*
+
+    On a phone: tick the box at the top left of each learner's card. The bar lists its actions one
+    under another above the cards.
+
+    ![The selection bar on a phone, listing its actions one under another, with Deactivate outlined.](../images/educator-deactivate-a-learner-13-phone.png)
+
+    *As Amara Okafor, on a phone: this example ticks two other learners, Aisha Khan and Amara Okonkwo.*
 
 14. In the dialog, select **Deactivate**. A learner who is already inactive is skipped.
 
     ![The Deactivate 2 learners dialog. It says their cohorts, registrations and progress are kept. Deactivate is outlined.](../images/educator-deactivate-a-learner-14.png)
 
-    *As DemoDev Admin (Educator): the dialog names how many learners change.*
+    *As Amara Okafor: the dialog names how many learners change.*
+
+    On a phone: the dialog opens as a sheet from the bottom of the screen.
+
+    ![The Deactivate 2 learners sheet at the bottom of a phone screen. Deactivate is outlined.](../images/educator-deactivate-a-learner-14-phone.png)
+
+    *As Amara Okafor, on a phone: the sheet says the same as the dialog.*
 
 The dialog then says how many learners changed. Select **Close**.
 
