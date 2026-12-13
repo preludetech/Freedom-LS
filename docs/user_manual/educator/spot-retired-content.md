@@ -34,13 +34,14 @@ source_files:
   - freedom_ls/learner_management/capabilities.py
   - freedom_ls/learner_management/queries.py
   - freedom_ls/learner_management/role_assignment.py
-captured: 179bfd855
+captured: 1cf7ee413
 ---
 
 # How to spot retired content
 
 Find the course content a course author has retired, in your cohort's report and on a learner's
-page, and read what your learners did with it.
+page, and read what your learners did with it. This example signs in as Amara Okafor, an
+administrator at Your Brand, and checks the cohort Intake January 2028 and its learner Noah Jacobs.
 
 Part 2 of 2. Previous: [How to retire course content](../author/retire-course-content.md).
 
@@ -75,7 +76,9 @@ Where the badge appears:
 
 | Where | What it marks |
 | --- | --- |
-| The cohort **Report** tab | A topic or quiz in **Last item completed**, a quiz column, a question in **Quiz confusions**, and its options |
+| The cohort **Report** tab | A course's heading, a topic or quiz in **Last item completed**, a quiz column, a question in **Quiz confusions**, and its options |
+| The **Cohorts** page | A course in a cohort's list of courses |
+| A cohort's **Overview** tab | A course under **Course completion** |
 | The **Learners** page | A course in a learner's list of courses |
 | A learner's **Registrations** panel | A registered course |
 | A cohort's **Courses** tab | A registered course |
@@ -91,9 +94,6 @@ What retiring changes in the numbers:
 - **Registrations** stay active. A learner registered on a retired course keeps the
   registration, but can't open the course.
 
-The badge doesn't show everywhere yet. The cohort list, the cohort's **Overview** tab and the
-course headings in the report show a retired course without it.
-
 ## Check the cohort report
 
 1. Open the cohort's **Report** tab (see [How to open a cohort report](open-a-cohort-report.md)).
@@ -101,41 +101,68 @@ course headings in the report show a retired course without it.
 2. Under **Summary of learner progress**, find each course's table. Read **Last item completed**
    for a **Retired** badge. Each table lists the cohort's learners with how far they got.
 
-   ![The Course Parts summary table. The last item completed for Cohort 1, What to Expect, is outlined with a Retired badge.](../images/educator-spot-retired-content-02.png)
+   ![The Course Parts summary table. The last item completed for Noah Jacobs, What to Expect, is outlined with a Retired badge.](../images/educator-spot-retired-content-02.png)
 
-   *As Educator: the retired topic What to Expect is out of the item count, so Cohort 1 shows 1 of 6 items.*
+   *As Amara Okafor: the retired topic What to Expect is out of the item count, so Noah Jacobs shows 1 of 6 items.*
+
+   On a phone: the table is wider than the screen. Swipe it to the left to reach **Last item
+   completed**.
+
+   ![The Course Parts table on a phone, swiped to the left. What to Expect with its Retired badge is outlined.](../images/educator-spot-retired-content-02-phone.png)
+
+   *As Amara Okafor, on a phone: the learner's name scrolls out of view as you swipe.*
 
 3. Scroll to **Quiz confusions across the cohort**, which lists the questions learners got wrong.
    A retired question has a **Retired** badge after its wording. A retired option has one inside its chip, under the question or under
    **Incorrect answers chosen**.
 
-   ![The Shuffled quiz confusions table. The Retired badges on What colour is the sky at midday?, its answer Blue and the chosen option Green are outlined.](../images/educator-spot-retired-content-03.png)
+   ![The Shuffled quiz confusions table. The row for What colour is the sky at midday?, with Retired badges on the question, its answer Blue and the chosen option Green, is outlined.](../images/educator-spot-retired-content-03.png)
 
-   *As Educator: Green ×1 means one learner chose Green on the retired question.*
+   *As Amara Okafor: Green ×1 means one learner chose Green on the retired question.*
+
+   On a phone: swipe the table to the left to reach **Incorrect answers chosen**.
+
+   ![The quiz confusions table on a phone, swiped to the left. The chip Green Retired ×1 is outlined.](../images/educator-spot-retired-content-03-phone.png)
+
+   *As Amara Okafor, on a phone: the question's wording is cut off at the left once the table is swiped.*
 
 ## Check a learner's courses
 
 4. In the sidebar, select **Learners**. The **Learners** page lists every learner you can see.
 
-   ![The QA Retire Cohort Report tab. Learners in the sidebar under Teaching is outlined.](../images/educator-spot-retired-content-04.png)
+   ![The Intake January 2028 Report tab. Learners in the sidebar under Teaching is outlined.](../images/educator-spot-retired-content-04.png)
 
-   *As Educator: Learners sits between Cohorts and Courses.*
+   *As Amara Okafor: Learners sits between Cohorts and Courses.*
+
+   On a phone: the sidebar is hidden. Select the **Open navigation panel** button, three lines
+   beside the page title, then **Learners**.
+
+   ![The navigation panel open on a phone. Learners under Teaching is outlined.](../images/educator-spot-retired-content-04-phone.png)
+
+   *As Amara Okafor, on a phone: the panel lists the same sections as the sidebar.*
 
 5. On the **Learners** page, find the **Retired** badge beside a course in the courses column.
-   Then select the learner's name. This example searches for **qa-cohort** and selects **Cohort
-   1**. The eye icon beside the name opens the learner's quick view instead, and the cohort's
+   Then select the learner's name. This example searches for **Noah Jacobs**.
+   The eye icon beside the name opens the learner's quick view instead, and the cohort's
    name opens the cohort's page.
 
-   ![The Learners page searched for qa-cohort. Cohort 1 and Cohort 2 each list Functionality Demo - show end with Topic with a Retired badge. The name Cohort 1 is outlined.](../images/educator-spot-retired-content-05.png)
+   ![The Learners page searched for Noah Jacobs. The courses column lists Functionality Demo - show end with Topic with a Retired badge. The name Noah Jacobs is outlined.](../images/educator-spot-retired-content-05.png)
 
-   *As Educator: the retired course keeps its progress bar.*
+   *As Amara Okafor: the retired course keeps its progress bar.*
+
+   On a phone: each learner is a card, with the courses and their badges under **Courses**.
+   Select the name at the top of the card.
+
+   ![The Learners list on a phone, searched for Noah Jacobs. The name at the top of the card is outlined, and the last course carries a Retired badge.](../images/educator-spot-retired-content-05-phone.png)
+
+   *As Amara Okafor, on a phone: long course names are cut short on the card.*
 
 6. On the learner's **Overview** tab, read the **Registrations** panel. A retired course has a
    **Retired** badge beside its **Active** status.
 
-   ![The Registrations panel listing three courses via QA Retire Cohort. The Retired badge on Functionality Demo - show end with Topic is outlined.](../images/educator-spot-retired-content-06.png)
+   ![The Registrations panel listing three courses via Intake January 2028. The row for Functionality Demo - show end with Topic, with its Retired and Active badges, is outlined.](../images/educator-spot-retired-content-06.png)
 
-   *As Educator: the registration stays active, but the learner can't open the course.*
+   *As Amara Okafor: the registration stays active, but Noah Jacobs can't open the course.*
 
 ## Result
 
