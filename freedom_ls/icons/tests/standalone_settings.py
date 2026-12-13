@@ -2,7 +2,11 @@
 
 SECRET_KEY = "semantic-icons-standalone-tests"  # noqa: S105  # pragma: allowlist secret
 DATABASES: dict[str, dict[str, str]] = {}
-INSTALLED_APPS = ["django_cotton.apps.SimpleAppConfig", "freedom_ls.icons"]
+INSTALLED_APPS = [
+    "django_cotton.apps.SimpleAppConfig",
+    "freedom_ls.icons",
+    "freedom_ls.icons.tests.registering_app",
+]
 
 TEMPLATES = [
     {

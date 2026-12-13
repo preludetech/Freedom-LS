@@ -13,7 +13,7 @@ E005 — Override key is not a valid semantic icon name.
 E006 — Override icon name not found in Iconify JSON.
 E007 — Mapping keys don't match SEMANTIC_ICON_NAMES.
 E008 — SEMANTIC_ICONS_ICONIFY_DIR is not an absolute path to an existing directory.
-E009 — A SEMANTIC_ICONS_NAMES entry names an icon set that does not exist.
+E009 — A host or app name entry names an icon set that does not exist.
 E010 — A registered name has no glyph in the active set and no override.
 E014 — A SEMANTIC_ICONS_NAMES key is already a built-in or app-registered name.
 E017 — SEMANTIC_ICONS_NAMES is not a dict of name -> {set: glyph}.
@@ -55,12 +55,12 @@ def _glyph_hint(glyph: str, icons: Iterable[str]) -> str | None:
 
 
 def _unknown_set_names() -> dict[str, list[str]]:
-    """Host-added names mapped to the set names they give that do not exist."""
+    """Host and app names mapped to the set names they give that do not exist."""
     sets = registry.icon_sets()
     return {
         name: bad
         for name, entry in registry.entries().items()
-        if entry.source == "host"
+        if entry.source != "builtin"
         and (bad := [set_name for set_name in entry.glyphs if set_name not in sets])
     }
 
@@ -213,15 +213,21 @@ def check_overrides_exist(**kwargs: object) -> list[CheckMessage]:
 
 @register()
 def check_host_name_sets(**kwargs: object) -> list[CheckMessage]:
-    """E009: a SEMANTIC_ICONS_NAMES entry names an icon set that does not exist."""
+    """E009: a host or app name entry names an icon set that does not exist."""
     sets = registry.icon_sets()
+    entries = registry.entries()
     found: list[CheckMessage] = []
     for name, bad_sets in _unknown_set_names().items():
+        where = (
+            f"SEMANTIC_ICONS_NAMES[{name!r}]"
+            if entries[name].source == "host"
+            else f"Icon name {name!r} ({entries[name].source})"
+        )
         for set_name in bad_sets:
             matches = registry.suggest(set_name, sets)
             found.append(
                 Error(
-                    f"SEMANTIC_ICONS_NAMES[{name!r}] names unknown icon set {set_name!r}.",
+                    f"{where} names unknown icon set {set_name!r}.",
                     hint=(
                         f"Available sets: {sorted(sets)}."
                         + (f" Did you mean: {', '.join(matches)}?" if matches else "")
@@ -254,8 +260,13 @@ def check_names_have_glyphs(**kwargs: object) -> list[CheckMessage]:
                 f"Icon name {name!r} ({entry.source}) has no glyph in the active "
                 f"icon set {icon_set_name!r}.",
                 hint=(
-                    f"Add a {icon_set_name!r} glyph to its SEMANTIC_ICONS_NAMES entry, "
-                    f"or add {name!r} to SEMANTIC_ICONS_OVERRIDES."
+                    f"Add a {icon_set_name!r} glyph to its "
+                    + (
+                        "SEMANTIC_ICONS_NAMES entry"
+                        if entry.source == "host"
+                        else f"register_names() entry in {entry.source[4:]!r}"
+                    )
+                    + f", or add {name!r} to SEMANTIC_ICONS_OVERRIDES."
                 ),
                 id="icons.E010",
             )

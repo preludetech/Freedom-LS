@@ -9,6 +9,7 @@ from django.core.checks import CheckMessage
 from django.core.checks.registry import registry
 from django.test import override_settings
 
+from freedom_ls.icons import registry as icon_registry
 from freedom_ls.icons.checks import (
     check_deprecated_settings,
     check_host_name_conflicts,
@@ -255,6 +256,43 @@ class TestHostAddedNames:
         assert "'success'" in errors[0].msg
         assert "SEMANTIC_ICONS_OVERRIDES" in (errors[0].hint or "")
         assert "SEMANTIC_ICONS_SVG" in (errors[0].hint or "")
+
+    def test_e009_reports_an_app_registered_name_with_an_unknown_set(self) -> None:
+        with icon_registry.isolated_registrations(
+            {"acme": {"acme_badge": {"heroicon": "trophy"}}}
+        ):
+            errors = check_host_name_sets()
+
+        assert _ids(errors) == ["icons.E009"]
+        assert "'acme_badge'" in errors[0].msg
+        assert "'heroicon'" in errors[0].msg
+        assert "app:acme" in errors[0].msg
+
+    def test_e010_names_the_app_source_of_a_name_with_no_glyph_for_the_active_set(
+        self, settings: SettingsWrapper
+    ) -> None:
+        settings.SEMANTIC_ICONS_SET = "heroicons"
+
+        with icon_registry.isolated_registrations(
+            {"acme": {"acme_badge": {"lucide": "trophy"}}}
+        ):
+            errors = check_names_have_glyphs()
+
+        assert _ids(errors) == ["icons.E010"]
+        assert "'acme_badge' (app:acme)" in errors[0].msg
+
+    def test_e014_names_the_app_that_owns_a_clashing_host_key(
+        self, settings: SettingsWrapper
+    ) -> None:
+        settings.SEMANTIC_ICONS_NAMES = {"acme_badge": {"heroicons": "star"}}
+
+        with icon_registry.isolated_registrations(
+            {"acme": {"acme_badge": {"heroicons": "trophy"}}}
+        ):
+            errors = check_host_name_conflicts()
+
+        assert _ids(errors) == ["icons.E014"]
+        assert "(app:acme)" in errors[0].msg
 
     @pytest.mark.parametrize("value", [["acme_badge"], {"acme_badge": "trophy"}])
     def test_e017_reports_a_malformed_names_setting(

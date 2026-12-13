@@ -5,14 +5,20 @@ import pytest
 from pytest_django.fixtures import SettingsWrapper
 
 from freedom_ls.icons.loader import clear_cache
+from freedom_ls.icons.registry import isolated_registrations
 
 
 @pytest.fixture(autouse=True)
 def _fresh_icon_cache(settings: SettingsWrapper) -> Iterator[None]:
-    """Blank the host's icon settings and empty the caches around each test."""
+    """Blank the host's icon settings and empty the caches around each test.
+
+    Each test also starts with no app-registered names, so the main and standalone runs
+    see the same registry.
+    """
     settings.SEMANTIC_ICONS_NAMES = {}
-    clear_cache()
-    yield
+    with isolated_registrations():
+        clear_cache()
+        yield
     clear_cache()
 
 

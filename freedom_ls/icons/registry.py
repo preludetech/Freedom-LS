@@ -1,22 +1,26 @@
 """The registry of every icon name the app can draw, and how each name resolves.
 
-Names come from the built-in table and from the host's SEMANTIC_ICONS_NAMES. The
-merged view is built on first read and dropped by `clear_cache()`.
+Names come from the built-in table, from reusable apps that call `register_names()`
+and from the host's SEMANTIC_ICONS_NAMES. The merged view is built on first read and
+dropped by `clear_cache()`; app registrations survive it.
 """
 
 from __future__ import annotations
 
 import difflib
-from collections.abc import Iterable, Mapping
+from collections.abc import Iterable, Iterator, Mapping
+from contextlib import contextmanager
 from dataclasses import dataclass
 from typing import Literal
+
+from django.core.exceptions import ImproperlyConfigured
 
 from freedom_ls.icons.config import config
 from freedom_ls.icons.loader import IconEntry
 from freedom_ls.icons.mappings import ICON_SETS, IconSetConfig
 from freedom_ls.icons.semantic_names import SEMANTIC_ICON_NAMES
 
-Source = str  # "builtin" or "host"
+Source = str  # "builtin", "host" or "app:<label>"
 RestyledBy = Literal["SEMANTIC_ICONS_SVG", "SEMANTIC_ICONS_OVERRIDES"]
 
 
@@ -51,7 +55,12 @@ class _MergedView:
     names_shape_errors: list[str]
 
 
+# name -> (app label, {set: glyph}); changed in place, never rebound.
+_app_log: dict[str, tuple[str, dict[str, str]]] = {}
 _view: _MergedView | None = None
+# Set once the first read has built a view; never reset by clear_cache().
+_built_once = False
+_isolated = False
 
 
 def _valid_host_names(value: object) -> tuple[dict[str, dict[str, str]], list[str]]:
@@ -98,6 +107,8 @@ def _build() -> _MergedView:
             if name in set_config.mapping
         }
         names[name] = NameEntry(name, "builtin", glyphs, None)
+    for name, (app_label, app_glyphs) in _app_log.items():
+        names[name] = NameEntry(name, f"app:{app_label}", dict(app_glyphs), None)
     host_names, shape_errors = _valid_host_names(config.SEMANTIC_ICONS_NAMES)
     conflicts: list[str] = []
     # A host name that is already registered keeps its existing owner.
@@ -121,9 +132,10 @@ def _build() -> _MergedView:
 
 
 def _view_or_build() -> _MergedView:
-    global _view
+    global _view, _built_once
     if _view is None:
         _view = _build()
+        _built_once = True
     return _view
 
 
@@ -131,6 +143,69 @@ def clear_cache() -> None:
     """Drop the merged view so the next read sees the current settings."""
     global _view
     _view = None
+
+
+def register_names(app_label: str, names: dict[str, dict[str, str]]) -> None:
+    """Register icon names for a reusable app, from its `AppConfig.ready()`.
+
+    `names` maps each new name to `{set name: glyph}`. Either every name is registered
+    or, on a conflict, none is. Registering the same names again is accepted, because
+    the autoreloader can import a module twice.
+    """
+    global _view
+    new = {
+        name: dict(glyphs)
+        for name, glyphs in names.items()
+        if _app_log.get(name) != (app_label, glyphs)
+    }
+    if not new:
+        return
+    if _built_once and not _isolated:
+        raise ImproperlyConfigured(
+            f"register_names({app_label!r}, ...) ran after the icon registry was built. "
+            "Call it from AppConfig.ready()."
+        )
+    for name in new:
+        if name in SEMANTIC_ICON_NAMES:
+            owner = "a built-in name"
+        elif name in _app_log:
+            owner = f"app {_app_log[name][0]!r}"
+        else:
+            continue
+        raise ImproperlyConfigured(
+            f"{name!r} is already {owner}; {app_label!r} cannot register it. "
+            f"Prefix your names with the app label, e.g. '{app_label}_{name}'."
+        )
+    _app_log.update({name: (app_label, glyphs) for name, glyphs in new.items()})
+    _view = None
+
+
+@contextmanager
+def isolated_registrations(
+    registrations: dict[str, dict[str, dict[str, str]]] | None = None,
+) -> Iterator[None]:
+    """Swap the app registrations for `registrations` (keyed by app label) inside the block.
+
+    Registrations made inside the block are allowed after the registry is built, and the
+    earlier registrations come back on exit.
+    """
+    global _view, _isolated
+    saved = dict(_app_log)
+    was_isolated = _isolated
+    _app_log.clear()
+    for app_label, app_names in (registrations or {}).items():
+        _app_log.update(
+            {name: (app_label, dict(glyphs)) for name, glyphs in app_names.items()}
+        )
+    _isolated = True
+    _view = None
+    try:
+        yield
+    finally:
+        _app_log.clear()
+        _app_log.update(saved)
+        _isolated = was_isolated
+        _view = None
 
 
 def is_registered(name: str) -> bool:

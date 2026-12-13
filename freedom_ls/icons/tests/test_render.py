@@ -9,6 +9,7 @@ import pytest
 from django.test import override_settings
 from django.utils.safestring import SafeString
 
+from freedom_ls.icons import registry
 from freedom_ls.icons.backend import get_icon_backend
 from freedom_ls.icons.loader import load_iconify_data
 from freedom_ls.icons.render import IconResolutionError, render_icon
@@ -315,3 +316,12 @@ def test_misspelt_name_falls_back_to_the_default_semantic() -> None:
     out = render_icon("cuorse", default_semantic="course")
 
     assert 'data-icon="course"' in out
+
+
+def test_app_registered_name_renders_through_step_two() -> None:
+    with registry.isolated_registrations(
+        {"acme": {"acme_badge": {"heroicons": "trophy"}}}
+    ):
+        out = render_icon("acme_badge", default_semantic="course")
+
+    _assert_full_attributes(out, "acme_badge", "acme_badge")

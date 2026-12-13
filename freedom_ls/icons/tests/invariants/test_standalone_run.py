@@ -3,6 +3,11 @@ from pathlib import Path
 
 import pytest
 
+from django.apps import apps
+
+from freedom_ls.icons import registry
+from freedom_ls.icons.render import render_icon
+
 
 @pytest.fixture
 def standalone_run(request: pytest.FixtureRequest) -> None:
@@ -34,3 +39,15 @@ def test_the_standalone_run_loads_no_other_freedom_ls_module(
     ]
 
     assert foreign == []
+
+
+def test_an_installed_apps_ready_registers_its_names(standalone_run: None) -> None:
+    config = apps.get_app_config("icontest")
+
+    with registry.isolated_registrations():
+        config.ready()
+
+        assert registry.entries()["icontest_badge"].source == "app:icontest"
+        assert 'data-icon="icontest_badge"' in render_icon(
+            "icontest_badge", default_semantic="course"
+        )
