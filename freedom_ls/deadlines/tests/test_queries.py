@@ -6,6 +6,7 @@ import pytest
 
 from django.db import connection
 from django.test.utils import CaptureQueriesContext
+from django.utils import timezone
 
 from freedom_ls.accounts.factories import UserFactory
 from freedom_ls.content_engine.factories import (
@@ -36,6 +37,7 @@ from freedom_ls.deadlines.queries import (
     open_pause,
     open_pauses_for,
     pauses_for,
+    scanned_course_progress,
 )
 from freedom_ls.deadlines.resolver import (
     DeadlineLayer,
@@ -46,12 +48,17 @@ from freedom_ls.deadlines.resolver import (
 )
 from freedom_ls.learner_management.factories import (
     CohortCourseRegistrationFactory,
+    CohortFactory,
     LearnerCourseRegistrationFactory,
 )
 from freedom_ls.learner_progress.factories import CourseProgressFactory
 from freedom_ls.learner_progress.models import CourseProgress
-from freedom_ls.learner_progress.tests.helpers import course_progress_record
+from freedom_ls.learner_progress.tests.helpers import (
+    course_progress_record,
+    earlier_run_record,
+)
 from freedom_ls.tests.factories import SiteFactory
+from freedom_ls.tests.site_context import site_context
 
 
 def _item_override(**item_columns: object) -> CohortDeadlineOverride:
@@ -506,3 +513,82 @@ def test_open_pauses_for_reads_no_pause_rows_when_given_them(mock_site_context):
 
     assert result == {record.pk: pause}
     assert not [q for q in queries if "coursepause" in q["sql"]]
+
+
+def _cohort_record(**registration_fields: object) -> CourseProgress:
+    registration = CohortCourseRegistrationFactory(**registration_fields)
+    record: CourseProgress = CourseProgressFactory(
+        course=registration.course,
+        cohort_registration=registration,
+        learner_registration=None,
+    )
+    return record
+
+
+@pytest.mark.django_db
+class TestScannedCourseProgress:
+    def test_an_incomplete_current_run_is_scanned(self, mock_site_context):
+        record = CourseProgressFactory()
+
+        assert list(scanned_course_progress(mock_site_context)) == [record]
+
+    def test_a_cohort_run_is_scanned(self, mock_site_context):
+        record = _cohort_record()
+
+        assert list(scanned_course_progress(mock_site_context)) == [record]
+
+    @pytest.mark.parametrize(
+        "make",
+        [
+            pytest.param(
+                lambda: CourseProgressFactory(completed_time=timezone.now()),
+                id="completed",
+            ),
+            pytest.param(
+                lambda: CourseProgressFactory(learner_registration__is_active=False),
+                id="inactive-individual-registration",
+            ),
+            pytest.param(
+                lambda: _cohort_record(is_active=False),
+                id="inactive-cohort-registration",
+            ),
+            pytest.param(
+                lambda: _cohort_record(cohort=CohortFactory(is_active=False)),
+                id="inactive-cohort",
+            ),
+            pytest.param(
+                lambda: CourseProgressFactory(learner__is_active=False),
+                id="inactive-learner",
+            ),
+            pytest.param(
+                lambda: CourseProgressFactory(learner__user__is_active=False),
+                id="inactive-user",
+            ),
+        ],
+    )
+    def test_a_record_that_is_not_live_is_not_scanned(self, mock_site_context, make):
+        make()
+
+        assert list(scanned_course_progress(mock_site_context)) == []
+
+    def test_an_earlier_run_is_not_scanned(self, mock_site_context):
+        earlier = earlier_run_record(cohort=False)
+
+        scanned = scanned_course_progress(mock_site_context)
+
+        assert earlier.pk not in [record.pk for record in scanned]
+
+    def test_another_sites_record_is_not_scanned(self, mock_site_context):
+        other = SiteFactory(name="Other", domain="other")
+        with site_context(other):
+            CourseProgressFactory()
+
+        assert list(scanned_course_progress(mock_site_context)) == []
+
+    def test_ids_narrow_the_scan(self, mock_site_context):
+        wanted = CourseProgressFactory()
+        CourseProgressFactory()
+
+        scanned = scanned_course_progress(mock_site_context, [wanted.pk])
+
+        assert list(scanned) == [wanted]

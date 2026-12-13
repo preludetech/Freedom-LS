@@ -36,6 +36,7 @@ from django.db.models import Model
 from django.utils import timezone
 
 from freedom_ls.accounts.factories import UserFactory
+from freedom_ls.deadlines.sweeps import DeadlineReminderSweep
 from freedom_ls.deployment.housekeeping import (
     ORPHANED_OPERATOR_MESSAGE,
     UNPICKED_OPERATOR_MESSAGE,
@@ -1478,6 +1479,70 @@ class TestDisturbedSittingSweep:
         outcome = run_housekeeping_sweeps()
 
         assert outcome.sweep_failures == ["disturbed sitting sweep failed: down"]
+
+
+@pytest.mark.django_db
+class TestDeadlineReminderSweep:
+    def test_enqueued_batches_are_a_note(
+        self, mocker: MockerFixture, database_task_backend: None
+    ) -> None:
+        mocker.patch(
+            "freedom_ls.deployment.housekeeping.send_deadline_reminders",
+            return_value=DeadlineReminderSweep(announced=0, enqueued=2, failed=0),
+        )
+
+        outcome = run_housekeeping_sweeps()
+
+        assert "Queued 2 deadline reminder batch(es)." in outcome.notes
+
+    def test_announced_resumes_are_a_note(
+        self, mocker: MockerFixture, database_task_backend: None
+    ) -> None:
+        mocker.patch(
+            "freedom_ls.deployment.housekeeping.send_deadline_reminders",
+            return_value=DeadlineReminderSweep(announced=3, enqueued=0, failed=0),
+        )
+
+        outcome = run_housekeeping_sweeps()
+
+        assert "Announced 3 planned course resume(s)." in outcome.notes
+
+    def test_a_sweep_that_did_nothing_adds_no_note(
+        self, mocker: MockerFixture, database_task_backend: None
+    ) -> None:
+        mocker.patch(
+            "freedom_ls.deployment.housekeeping.send_deadline_reminders",
+            return_value=DeadlineReminderSweep(announced=0, enqueued=0, failed=0),
+        )
+
+        outcome = run_housekeeping_sweeps()
+
+        assert not [note for note in outcome.notes if "deadline" in note]
+
+    def test_failed_sites_are_a_sweep_failure(
+        self, mocker: MockerFixture, database_task_backend: None
+    ) -> None:
+        mocker.patch(
+            "freedom_ls.deployment.housekeeping.send_deadline_reminders",
+            return_value=DeadlineReminderSweep(announced=0, enqueued=0, failed=2),
+        )
+
+        outcome = run_housekeeping_sweeps()
+
+        assert outcome.sweep_failures == ["deadline reminder sweep failed on 2 site(s)"]
+
+    def test_database_error_from_the_sweep_is_a_sweep_failure(
+        self, mocker: MockerFixture, database_task_backend: None
+    ) -> None:
+        mocker.patch("freedom_ls.deployment.housekeeping.sentry_sdk")
+        mocker.patch(
+            "freedom_ls.deployment.housekeeping.send_deadline_reminders",
+            side_effect=DatabaseError("down"),
+        )
+
+        outcome = run_housekeeping_sweeps()
+
+        assert outcome.sweep_failures == ["deadline reminder sweep failed: down"]
 
 
 class TestHousekeepingCommandHelp:

@@ -207,25 +207,40 @@ def completion_instants(
     return instants
 
 
-def completed_collection_item_ids(record: CourseProgress) -> set[UUID]:
-    """The placements one record has finished, topics and forms together.
+def completed_collection_item_ids_by_course_progress(
+    course_progress_ids: Iterable[UUID],
+) -> dict[UUID, set[UUID]]:
+    """The placements each record has finished, topics and forms together, in two queries.
 
     Collection item ids, not topic or form ids: completion is counted by
     position, so a topic placed twice in one course is two placements to finish
-    and completing one of them credits one.
+    and completing one of them credits one. Records that have finished nothing
+    are absent from the result.
+    """
+    ids = list(course_progress_ids)
+    completed: dict[UUID, set[UUID]] = {}
+    topic_rows = TopicProgress.objects.filter(
+        course_progress_id__in=ids,
+        complete_time__isnull=False,
+        collection_item__isnull=False,
+    ).values_list("course_progress_id", "collection_item_id")
+    for course_progress_id, collection_item_id in topic_rows:
+        completed.setdefault(course_progress_id, set()).add(collection_item_id)
+    for course_progress_id, item_ids in completed_form_item_ids_by_course_progress(
+        ids
+    ).items():
+        completed.setdefault(course_progress_id, set()).update(item_ids)
+    return completed
+
+
+def completed_collection_item_ids(record: CourseProgress) -> set[UUID]:
+    """The placements one record has finished, topics and forms together.
 
     The single definition of "done" for a placement. The stored percentage and
     the finish page's outstanding list both read it, so neither can come to a
     different view of what the learner has left.
     """
-    completed = set(
-        TopicProgress.objects.filter(
-            course_progress=record,
-            complete_time__isnull=False,
-            collection_item__isnull=False,
-        ).values_list("collection_item_id", flat=True)
-    )
-    return completed | completed_form_item_ids_by_course_progress([record.pk]).get(
+    return completed_collection_item_ids_by_course_progress([record.pk]).get(
         record.pk, set()
     )
 

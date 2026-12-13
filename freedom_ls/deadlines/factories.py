@@ -15,6 +15,8 @@ from freedom_ls.deadlines.models import (
     CoursePause,
     DeadlineExtension,
     DeadlineKind,
+    DeadlineReminder,
+    DeadlineReminderKind,
     ExtensionTarget,
     LearnerCourseRegistrationDeadlineConfig,
     LearnerDeadlineOverride,
@@ -124,3 +126,16 @@ class DeadlineExtensionFactory(SiteAwareFactory):
     target_kind = ExtensionTarget.TIME_LIMIT
     days = 7
     reason = "Learner was ill."
+
+
+class DeadlineReminderFactory(SiteAwareFactory):
+    """A missed reminder for the time limit, due an hour ago."""
+
+    class Meta:
+        model = DeadlineReminder
+
+    course_progress = factory.SubFactory(CourseProgressFactory)
+    collection_item = None
+    kind = DeadlineReminderKind.MISSED
+    days_before = 0
+    due_at = factory.LazyFunction(lambda: timezone.now() - timedelta(hours=1))

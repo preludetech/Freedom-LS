@@ -29,6 +29,7 @@ from django.db import DatabaseError
 from django.db.models import Model, Q, QuerySet
 from django.utils import timezone
 
+from freedom_ls.deadlines.sweeps import send_deadline_reminders
 from freedom_ls.deployment.config import config
 from freedom_ls.form_engine.sweeps import complete_expired_sittings
 from freedom_ls.learner_interface.disturbance import complete_disturbed_sittings
@@ -293,8 +294,8 @@ SWEEP_FAILURES = (CommandError, DatabaseError)
 
 def run_housekeeping_sweeps() -> HousekeepingOutcome:
     """Run both sweeps, the late-task check, the orphan reap, the mail sweeps and
-    the referral tracking prunes, the expired sitting sweep and the away sitting
-    sweep.
+    the referral tracking prunes, the expired sitting sweep, the away sitting
+    sweep and the deadline reminder sweep.
 
     The mail sweeps enqueue outgoing email that is past due and re-drive email a
     dead worker left in sending. The prune deletes old
@@ -528,6 +529,21 @@ def run_housekeeping_sweeps() -> HousekeepingOutcome:
             sweep_failures.append(
                 f"disturbed sitting sweep could not complete "
                 f"{disturbed_sittings.failed} sitting(s)"
+            )
+
+    try:
+        reminders = send_deadline_reminders()
+    except DatabaseError as exc:
+        sentry_sdk.capture_exception(exc)
+        sweep_failures.append(f"deadline reminder sweep failed: {exc}")
+    else:
+        if reminders.announced:
+            notes.append(f"Announced {reminders.announced} planned course resume(s).")
+        if reminders.enqueued:
+            notes.append(f"Queued {reminders.enqueued} deadline reminder batch(es).")
+        if reminders.failed:
+            sweep_failures.append(
+                f"deadline reminder sweep failed on {reminders.failed} site(s)"
             )
 
     return HousekeepingOutcome(

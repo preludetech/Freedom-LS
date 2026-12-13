@@ -2,10 +2,13 @@
 
 from __future__ import annotations
 
-from collections.abc import Iterable, Mapping
+from collections.abc import Collection, Iterable, Mapping
 from datetime import datetime
 from uuid import UUID
 from zoneinfo import ZoneInfo
+
+from django.contrib.sites.models import Site
+from django.db.models import Exists, OuterRef, QuerySet
 
 from freedom_ls.deadlines.models import (
     CohortDeadlineOverride,
@@ -21,7 +24,16 @@ from freedom_ls.deadlines.resolver import (
     content_layer_value,
     time_limit_value,
 )
+from freedom_ls.learner_management.models import (
+    CohortCourseRegistration,
+    LearnerCourseRegistration,
+)
+from freedom_ls.learner_management.queries import (
+    COHORT_REGISTRATION_GRANTS_ACCESS,
+    LEARNER_REGISTRATION_GRANTS_ACCESS,
+)
 from freedom_ls.learner_progress.models import CourseProgress
+from freedom_ls.learner_progress.queries import earlier_run_expression
 from freedom_ls.site_aware_models.time_zones import site_time_zone
 
 ContentDefaults = Mapping[UUID, DeadlineValue | None]
@@ -154,3 +166,38 @@ def open_pause(
     pauses: Mapping[UUID, list[CoursePause]] | None = None,
 ) -> CoursePause | None:
     return open_pauses_for([record], now, pauses).get(record.pk)
+
+
+def scanned_course_progress(
+    site: Site, ids: Collection[UUID] | None = None
+) -> QuerySet[CourseProgress]:
+    """The records whose unmet deadlines the reminder sweep reads: incomplete current runs
+    whose registration grants access, for an active learner and user.
+
+    _base_manager with an explicit site: the sweep and its tasks run with no request."""
+    records = (
+        CourseProgress._base_manager.filter(
+            site=site,
+            completed_time__isnull=True,
+            learner__is_active=True,
+            learner__user__is_active=True,
+        )
+        .exclude(earlier_run_expression())
+        .filter(
+            Exists(
+                LearnerCourseRegistration._base_manager.filter(
+                    LEARNER_REGISTRATION_GRANTS_ACCESS,
+                    pk=OuterRef("learner_registration_id"),
+                )
+            )
+            | Exists(
+                CohortCourseRegistration._base_manager.filter(
+                    COHORT_REGISTRATION_GRANTS_ACCESS,
+                    pk=OuterRef("cohort_registration_id"),
+                )
+            )
+        )
+    )
+    if ids is not None:
+        records = records.filter(pk__in=ids)
+    return records.order_by("pk")

@@ -1,0 +1,234 @@
+from __future__ import annotations
+
+from datetime import UTC, date, datetime
+from uuid import uuid4
+
+import pytest
+import time_machine
+
+from django.db import connection
+from django.test.utils import CaptureQueriesContext
+
+from freedom_ls.comms.models import Notification
+from freedom_ls.content_engine.factories import CourseFactory, TopicFactory
+from freedom_ls.content_engine.models import ContentCollectionItem, Course, Topic
+from freedom_ls.deadlines.factories import DeadlineReminderFactory
+from freedom_ls.deadlines.models import DeadlineReminder, DeadlineReminderKind
+from freedom_ls.deadlines.tasks import remind_deadlines
+from freedom_ls.learner_progress.factories import (
+    CourseProgressFactory,
+    TopicProgressFactory,
+)
+from freedom_ls.learner_progress.models import CourseProgress
+from freedom_ls.tests.site_context import drop_ambient_request
+
+NOW = datetime(2026, 11, 10, 10, 0, tzinfo=UTC)
+PASSED = date(2026, 11, 3)
+
+
+def _place(course: Course, topic: Topic, due: date | None) -> ContentCollectionItem:
+    """Place the topic in the course with a fixed deadline."""
+    item: ContentCollectionItem = course.items.create(
+        child=topic, order=course.items.count(), due_date=due
+    )
+    return item
+
+
+def _record_with_passed_deadlines(
+    count: int = 1,
+    due: date = PASSED,
+    title: str = "Loops",
+    course_title: str = "Python",
+) -> tuple[CourseProgress, list[ContentCollectionItem]]:
+    course = CourseFactory(title=course_title)
+    items = [
+        _place(course, TopicFactory(title=title if count == 1 else f"{title} {n}"), due)
+        for n in range(count)
+    ]
+    record: CourseProgress = CourseProgressFactory(course=course)
+    return record, items
+
+
+def _run(record: CourseProgress, capture) -> None:
+    with time_machine.travel(NOW, tick=False), capture(execute=True):
+        remind_deadlines.call(record.site_id, [str(record.pk)])
+
+
+def _summaries(record: CourseProgress) -> list[str]:
+    return [
+        notification.data["summary"]
+        for notification in Notification._base_manager.filter(
+            user=record.learner.user
+        ).order_by("created_at")
+    ]
+
+
+@pytest.mark.django_db
+class TestRemindDeadlinesMissed:
+    def test_a_passed_deadline_inserts_one_reminder_row(
+        self, mock_site_context, django_capture_on_commit_callbacks
+    ):
+        record, [item] = _record_with_passed_deadlines()
+
+        _run(record, django_capture_on_commit_callbacks)
+
+        row = DeadlineReminder._base_manager.get()
+        assert (
+            row.course_progress_id,
+            row.collection_item_id,
+            row.kind,
+            row.days_before,
+        ) == (record.pk, item.pk, DeadlineReminderKind.MISSED, 0)
+
+    def test_a_passed_deadline_notifies_the_learner_about_the_course(
+        self, mock_site_context, django_capture_on_commit_callbacks
+    ):
+        record, _ = _record_with_passed_deadlines()
+
+        _run(record, django_capture_on_commit_callbacks)
+
+        notification = Notification._base_manager.get()
+        assert (
+            notification.user_id,
+            notification.category,
+            notification.target,
+            notification.data,
+        ) == (
+            record.learner.user_id,
+            "deadline.missed",
+            record.course,
+            {"summary": "The deadline for Loops in Python passed on 3 Nov 2026."},
+        )
+
+    def test_the_row_and_notification_take_the_records_site_without_a_request(
+        self, mock_site_context, django_capture_on_commit_callbacks
+    ):
+        record, _ = _record_with_passed_deadlines()
+        drop_ambient_request()
+
+        _run(record, django_capture_on_commit_callbacks)
+
+        assert (
+            DeadlineReminder._base_manager.get().site_id,
+            Notification._base_manager.get().site_id,
+        ) == (record.site_id, record.site_id)
+
+    def test_a_second_run_raises_nothing(
+        self, mock_site_context, django_capture_on_commit_callbacks
+    ):
+        record, _ = _record_with_passed_deadlines()
+        _run(record, django_capture_on_commit_callbacks)
+
+        _run(record, django_capture_on_commit_callbacks)
+
+        assert (
+            DeadlineReminder._base_manager.count(),
+            Notification._base_manager.count(),
+        ) == (1, 1)
+
+    def test_a_reminder_already_claimed_raises_no_notification(
+        self, mock_site_context, django_capture_on_commit_callbacks
+    ):
+        record, [item] = _record_with_passed_deadlines()
+        DeadlineReminderFactory(
+            course_progress=record,
+            collection_item=item,
+            due_at=datetime(2026, 11, 3, 23, 59, 59, 999999, tzinfo=UTC),
+        )
+
+        _run(record, django_capture_on_commit_callbacks)
+
+        assert Notification._base_manager.count() == 0
+
+    def test_items_sharing_a_date_raise_one_notification_with_the_count(
+        self, mock_site_context, django_capture_on_commit_callbacks
+    ):
+        record, _ = _record_with_passed_deadlines(count=3)
+
+        _run(record, django_capture_on_commit_callbacks)
+
+        assert _summaries(record) == [
+            "The deadline for 3 items in Python passed on 3 Nov 2026."
+        ]
+
+    def test_items_on_two_dates_raise_two_notifications(
+        self, mock_site_context, django_capture_on_commit_callbacks
+    ):
+        course = CourseFactory(title="Python")
+        _place(course, TopicFactory(title="Loops"), date(2026, 11, 3))
+        _place(course, TopicFactory(title="Sets"), date(2026, 11, 5))
+        record = CourseProgressFactory(course=course)
+
+        _run(record, django_capture_on_commit_callbacks)
+
+        assert sorted(_summaries(record)) == [
+            "The deadline for Loops in Python passed on 3 Nov 2026.",
+            "The deadline for Sets in Python passed on 5 Nov 2026.",
+        ]
+
+    def test_a_topic_placed_twice_has_a_deadline_for_each_placement(
+        self, mock_site_context, django_capture_on_commit_callbacks
+    ):
+        course = CourseFactory(title="Python")
+        topic = TopicFactory(title="Loops")
+        _place(course, topic, PASSED)
+        _place(course, topic, PASSED)
+        record = CourseProgressFactory(course=course)
+
+        _run(record, django_capture_on_commit_callbacks)
+
+        assert DeadlineReminder._base_manager.count() == 2
+
+    def test_a_completed_item_raises_nothing(
+        self, mock_site_context, django_capture_on_commit_callbacks
+    ):
+        record, [item] = _record_with_passed_deadlines()
+        TopicProgressFactory(
+            course_progress=record,
+            topic=item.child,
+            collection_item=item,
+            complete_time=datetime(2026, 11, 1, tzinfo=UTC),
+        )
+
+        _run(record, django_capture_on_commit_callbacks)
+
+        assert DeadlineReminder._base_manager.count() == 0
+
+    def test_a_course_time_limit_that_has_passed_names_the_course(
+        self, mock_site_context, django_capture_on_commit_callbacks
+    ):
+        course = CourseFactory(title="Python", time_limit_days=7)
+        with time_machine.travel(datetime(2026, 10, 20, tzinfo=UTC), tick=False):
+            record = CourseProgressFactory(course=course)
+
+        _run(record, django_capture_on_commit_callbacks)
+
+        assert _summaries(record) == [
+            "Your time to finish Python ended on 27 Oct 2026."
+        ]
+
+    def test_the_selects_do_not_grow_with_the_number_of_records(
+        self, mock_site_context, django_capture_on_commit_callbacks
+    ):
+        def selects(record_count: int) -> int:
+            records = [
+                _record_with_passed_deadlines(
+                    title=f"Topic {uuid4()}", course_title=f"Course {uuid4()}"
+                )[0]
+                for _ in range(record_count)
+            ]
+            ids = [str(record.pk) for record in records]
+            with (
+                time_machine.travel(NOW, tick=False),
+                CaptureQueriesContext(connection) as queries,
+                django_capture_on_commit_callbacks(execute=True),
+            ):
+                remind_deadlines.call(records[0].site_id, ids)
+            return sum(
+                1 for query in queries if query["sql"].lstrip().startswith("SELECT")
+            )
+
+        # The first run fills the content type and policy caches, which are not per record.
+        selects(1)
+
+        assert selects(20) == selects(1)

@@ -32,6 +32,7 @@ from freedom_ls.learner_progress.models import CourseProgress
 from freedom_ls.learner_progress.queries import (
     EarlierRunError,
     LearnerRegistrationProgress,
+    completed_collection_item_ids_by_course_progress,
     completion_instants,
     course_progress_by_course_for,
     course_progress_for,
@@ -810,3 +811,33 @@ def test_a_cohort_joined_after_a_restart_adds_no_second_current_run(
         ).count()
         == 0
     )
+
+
+@pytest.mark.django_db
+def test_bulk_completion_reads_topic_and_form_placements_per_record(mock_site_context):
+    topic_done = TopicProgressFactory(complete_time=datetime(2026, 3, 5, tzinfo=UTC))
+    TopicProgressFactory(course_progress=topic_done.course_progress, complete_time=None)
+    form_done = CourseFormAttemptFactory(
+        form_progress__completed_time=datetime(2026, 3, 6, tzinfo=UTC)
+    )
+
+    result = completed_collection_item_ids_by_course_progress(
+        [topic_done.course_progress_id, form_done.course_progress_id]
+    )
+
+    assert result == {
+        topic_done.course_progress_id: {topic_done.collection_item_id},
+        form_done.course_progress_id: {form_done.collection_item_id},
+    }
+
+
+@pytest.mark.django_db
+def test_bulk_completion_leaves_out_records_not_asked_for(mock_site_context):
+    asked = TopicProgressFactory(complete_time=datetime(2026, 3, 5, tzinfo=UTC))
+    TopicProgressFactory(complete_time=datetime(2026, 3, 5, tzinfo=UTC))
+
+    result = completed_collection_item_ids_by_course_progress(
+        [asked.course_progress_id]
+    )
+
+    assert list(result) == [asked.course_progress_id]

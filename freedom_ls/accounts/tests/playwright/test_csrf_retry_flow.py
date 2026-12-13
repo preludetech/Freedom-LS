@@ -52,9 +52,11 @@ def _token_requests(page: Page) -> list[Request]:
     requests: list[Request] = []
     page.on(
         "request",
-        lambda request: requests.append(request)
-        if request.url.endswith("/accounts/csrf-token/")
-        else None,
+        lambda request: (
+            requests.append(request)
+            if request.url.endswith("/accounts/csrf-token/")
+            else None
+        ),
     )
     return requests
 

@@ -18,6 +18,7 @@ from freedom_ls.deadlines.factories import (
     CourseDeadlineConfigFactory,
     CoursePauseFactory,
     DeadlineExtensionFactory,
+    DeadlineReminderFactory,
     LearnerCourseRegistrationDeadlineConfigFactory,
     LearnerDeadlineOverrideFactory,
     OrganisationDeadlineConfigFactory,
@@ -30,6 +31,8 @@ from freedom_ls.deadlines.models import (
     CoursePause,
     DeadlineExtension,
     DeadlineKind,
+    DeadlineReminder,
+    DeadlineReminderKind,
     ExtensionTarget,
     LearnerDeadlineOverride,
 )
@@ -783,3 +786,52 @@ def test_extension_clean_accepts_a_stored_extension_on_a_retired_item(
         collection_item=item,
         days=3,
     ).clean()
+
+
+@pytest.mark.django_db
+class TestDeadlineReminder:
+    def test_a_second_row_for_the_same_item_and_due_instant_is_refused(
+        self, mock_site_context
+    ):
+        _, _, item = _course_item()
+        first = DeadlineReminderFactory(collection_item=item)
+
+        with pytest.raises(IntegrityError), transaction.atomic():
+            DeadlineReminderFactory(
+                course_progress=first.course_progress,
+                collection_item=item,
+                due_at=first.due_at,
+            )
+
+    def test_a_second_time_limit_row_for_the_same_due_instant_is_refused(
+        self, mock_site_context
+    ):
+        first = DeadlineReminderFactory(collection_item=None)
+
+        with pytest.raises(IntegrityError), transaction.atomic():
+            DeadlineReminderFactory(
+                course_progress=first.course_progress,
+                collection_item=None,
+                due_at=first.due_at,
+            )
+
+    def test_a_moved_due_instant_is_a_new_row(self, mock_site_context):
+        first: DeadlineReminder = DeadlineReminderFactory()
+
+        DeadlineReminderFactory(
+            course_progress=first.course_progress,
+            due_at=first.due_at + timedelta(days=3),
+        )
+
+        assert DeadlineReminder._base_manager.count() == 2
+
+    def test_another_kind_is_a_new_row(self, mock_site_context):
+        first = DeadlineReminderFactory()
+
+        DeadlineReminderFactory(
+            course_progress=first.course_progress,
+            due_at=first.due_at,
+            kind=DeadlineReminderKind.DUE_TODAY,
+        )
+
+        assert DeadlineReminder._base_manager.count() == 2

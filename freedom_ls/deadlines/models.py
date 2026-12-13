@@ -582,3 +582,52 @@ class DeadlineExtension(SiteAwareModel, TimestampedModel):
             self.course_progress.course.viewable_collection_items(include_retired=True)
         ):
             raise ValidationError({"collection_item": "Pick an item of this course."})
+
+
+class DeadlineReminderKind(models.TextChoices):
+    APPROACHING = "approaching", "Approaching"
+    DUE_TODAY = "due_today", "Today"
+    MISSED = "missed", "Missed"
+
+
+class DeadlineReminder(SiteAwareModel, TimestampedModel):
+    """One reminder the sweep raised about one unmet deadline at one due instant.
+
+    Inserting the row is the claim: whoever wins the unique constraint raises the
+    notification and the webhook, so a second run or a racing task raises nothing.
+    The due instant is part of the key, so a deadline that moves gets fresh rows.
+    """
+
+    course_progress = models.ForeignKey(
+        CourseProgress, on_delete=models.CASCADE, related_name="deadline_reminders"
+    )
+    # Null is the course time limit.
+    collection_item = models.ForeignKey(
+        ContentCollectionItem,
+        null=True,
+        blank=True,
+        on_delete=models.CASCADE,
+        related_name="+",
+    )
+    kind = models.CharField(max_length=11, choices=DeadlineReminderKind.choices)
+    # The days-before value an approaching reminder was raised for; 0 for the other kinds.
+    days_before = models.PositiveSmallIntegerField(default=0)
+    due_at = models.DateTimeField()
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=[
+                    "course_progress",
+                    "collection_item",
+                    "kind",
+                    "days_before",
+                    "due_at",
+                ],
+                nulls_distinct=False,
+                name="unique_deadline_reminder",
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.kind} reminder for {self.course_progress_id} due {self.due_at}"

@@ -83,6 +83,15 @@ FLS_NOTIFICATION_CATEGORIES: list[NotificationCategory] = [
         rollup=False,
     ),
     NotificationCategory(
+        key="deadline.missed",
+        label=_("Missed deadline"),
+        icon="deadline",
+        message=_("%(summary)s"),
+        url_builder="freedom_ls.learner_interface.notification_urls.course_home_url",
+        colour=NotificationColour.WARNING,
+        rollup=False,
+    ),
+    NotificationCategory(
         key="mark.moderated",
         label=_("Quiz result changed"),
         icon="form",
