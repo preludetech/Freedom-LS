@@ -23,12 +23,13 @@ source_files:
   - freedom_ls/comms/templates/comms/partials/participant_avatar.html
   - freedom_ls/base/templates/partials/header_bar.html
   - freedom_ls/base/templates/_base.html
-captured: 5fa35e357
+captured: f2efc42e3
 ---
 
 # How to reply to a message
 
-Read a new message from an educator and send your reply.
+Read a new message from an educator and send your reply. This example signs in as Lerato Molefe,
+replying to a message from her educator, Elena Rossi.
 
 Part 2 of 2. Previous: [How to message a learner](../educator/message-a-learner.md).
 
@@ -45,25 +46,38 @@ conversation with them yourself.
 
    ![The Dashboard page. The speech bubble icon in the header is outlined and carries a red badge showing 2.](../images/learner-reply-to-a-message-01.png)
 
-   *As Learner: the red badge shows two conversations with unread messages.*
+   *As Lerato Molefe: the red badge shows two conversations with unread messages.*
 
 2. In the **Messages** panel, select the conversation marked **Unread**. The panel lists your latest conversations, each with the start of its newest message.
 
-   ![The Messages panel listing two unread conversations. The one from Eve Educator is outlined.](../images/learner-reply-to-a-message-02.png)
+   ![The Messages panel listing two unread conversations. The one from Elena Rossi is outlined.](../images/learner-reply-to-a-message-02.png)
 
-   *As Learner: each row shows the person, the start of the latest message and when it arrived.*
+   *As Lerato Molefe: each row shows the person, the start of the latest message and when it arrived.*
+
+   On a phone: the **Messages** panel fills the screen. Select the conversation, or the cross at
+   the top right to close the panel.
+
+   ![The Messages panel filling a phone screen. An unread conversation, from Priya Raman, is outlined.](../images/learner-reply-to-a-message-02-phone.png)
+
+   *As Lerato Molefe, on a phone: after she has read Elena's message, only Priya Raman's is still marked Unread.*
 
 3. The conversation opens with the newest message at the bottom. Type your reply in the box under it, then select **Send**.
 
-   ![The conversation with Eve Educator. A reply is typed in the box at the bottom and the Send button is outlined.](../images/learner-reply-to-a-message-03.png)
+   ![The conversation with Elena Rossi. A reply is typed in the box at the bottom and the Send button is outlined.](../images/learner-reply-to-a-message-03.png)
 
-   *As Learner: the message you are answering sits just above the message box.*
+   *As Lerato Molefe: the message she is answering sits just above the message box.*
+
+   On a phone: **Send** is a button with a paper plane on it, under the message box.
+
+   ![The conversation on a phone, with a reply typed and the paper plane Send button outlined.](../images/learner-reply-to-a-message-03-phone.png)
+
+   *As Lerato Molefe, on a phone: the button sits at the bottom right, beside Ctrl+Enter to send.*
 
 4. Check that your reply shows at the bottom of the conversation.
 
    ![The conversation with the reply outlined at the bottom, under the line You, Just now.](../images/learner-reply-to-a-message-04.png)
 
-   *As Learner: your reply sits under the educator's message, and the conversation moves to the top of your list.*
+   *As Lerato Molefe: her reply sits under Elena's message, and the conversation moves to the top of her list.*
 
 ## Result
 
