@@ -6,7 +6,8 @@ merged view is built on first read and dropped by `clear_cache()`.
 
 from __future__ import annotations
 
-from collections.abc import Mapping
+import difflib
+from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 from typing import Literal
 
@@ -122,12 +123,19 @@ def entries() -> dict[str, NameEntry]:
     return dict(_view_or_build().names)
 
 
+def suggest(word: str, candidates: Iterable[str]) -> list[str]:
+    """Up to three of `candidates` that are close to `word`, best match first."""
+    return difflib.get_close_matches(word, list(candidates), n=3)
+
+
 def resolve(name: str, set_name: str) -> Resolution:
     """What to draw for `name` in `set_name`: the active set's override, else the glyph."""
+    from freedom_ls.icons.backend import UnknownIconError
+
     view = _view_or_build()
     entry = view.names.get(name)
     if entry is None:
-        raise KeyError(f"{name!r} is not a registered icon name")
+        raise UnknownIconError.for_name(name, set_name, view.names)
     # Overrides name glyphs in the active set, so they apply to that set alone.
     if set_name == config.SEMANTIC_ICONS_SET and name in view.overrides:
         return Glyph(set_name, view.overrides[name])

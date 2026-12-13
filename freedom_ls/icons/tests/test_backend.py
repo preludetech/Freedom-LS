@@ -9,6 +9,7 @@ from django.test import override_settings
 from freedom_ls.icons.backend import (
     DefaultIconBackend,
     IconBackend,
+    UnknownIconError,
     _validate_svg_body,
     build_svg,
     get_icon_backend,
@@ -164,8 +165,8 @@ class TestDefaultIconBackendRender:
         assert outline != solid
         assert "<svg" in solid
 
-    def test_missing_semantic_name_raises_key_error(self) -> None:
-        with pytest.raises(KeyError):
+    def test_missing_semantic_name_raises_unknown_icon_error(self) -> None:
+        with pytest.raises(UnknownIconError):
             render_icon("nonexistent_icon_xyz")
 
     @override_settings(SEMANTIC_ICONS_OVERRIDES={"success": "star"})

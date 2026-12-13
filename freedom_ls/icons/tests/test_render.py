@@ -309,3 +309,9 @@ def test_override_of_host_added_name_renders(settings) -> None:
 
     _assert_full_attributes(out, "acme_badge", "Badge")
     assert out != render_icon("star", default_semantic="course", aria_label="Badge")
+
+
+def test_misspelt_name_falls_back_to_the_default_semantic() -> None:
+    out = render_icon("cuorse", default_semantic="course")
+
+    assert 'data-icon="course"' in out

@@ -6,6 +6,7 @@ import pytest
 from pytest_django.fixtures import SettingsWrapper
 
 from freedom_ls.icons import registry
+from freedom_ls.icons.backend import UnknownIconError
 from freedom_ls.icons.mappings import ICON_SETS
 
 
@@ -86,3 +87,28 @@ def test_changing_a_setting_clears_the_merged_view(settings: SettingsWrapper) ->
     settings.SEMANTIC_ICONS_NAMES = {"acme_badge": {"heroicons": "trophy"}}
 
     assert registry.is_registered("acme_badge")
+
+
+def test_unknown_name_raises_unknown_icon_error_with_suggestion() -> None:
+    with pytest.raises(UnknownIconError) as error:
+        registry.resolve("cuorse", "heroicons")
+
+    assert isinstance(error.value, LookupError)
+    message = str(error.value)
+    assert "'cuorse'" in message
+    assert "course" in message
+    assert "SEMANTIC_ICONS_NAMES" in message
+    assert "register_names()" in message
+
+
+def test_unknown_name_with_no_close_match_omits_suggestions() -> None:
+    with pytest.raises(UnknownIconError) as error:
+        registry.resolve("zzzzzzzzzz", "heroicons")
+
+    assert "Did you mean" not in str(error.value)
+
+
+def test_suggest_returns_at_most_three_matches() -> None:
+    candidates = ["course1", "course2", "course3", "course4", "course5"]
+
+    assert len(registry.suggest("course", candidates)) == 3

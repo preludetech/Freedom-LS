@@ -5,6 +5,8 @@ from django_cotton.compiler_regex import CottonCompiler
 
 from django.template import Context, Template
 
+from freedom_ls.icons.backend import UnknownIconError
+
 _cotton_compiler = CottonCompiler()
 
 
@@ -51,8 +53,16 @@ class TestIconCottonComponent:
         assert 'class="inline size-6 text-red-500"' in result
 
     def test_unknown_name_raises(self) -> None:
-        with pytest.raises(KeyError):
+        with pytest.raises(UnknownIconError):
             self._render('<c-icon name="nonexistent_xyz" />')
+
+    def test_misspelt_name_suggests_the_close_match(self) -> None:
+        with pytest.raises(UnknownIconError) as error:
+            self._render('<c-icon name="cuorse" />')
+
+        assert isinstance(error.value, LookupError)
+        assert "'cuorse'" in str(error.value)
+        assert "course" in str(error.value)
 
     def test_output_is_not_auto_escaped(self) -> None:
         result = self._render('<c-icon name="success" />')

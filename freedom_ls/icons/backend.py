@@ -1,5 +1,8 @@
+from __future__ import annotations
+
 import functools
 import re
+from collections.abc import Iterable
 
 from django.utils.html import escape
 from django.utils.module_loading import import_string
@@ -7,6 +10,22 @@ from django.utils.module_loading import import_string
 from freedom_ls.icons import registry
 from freedom_ls.icons.config import config
 from freedom_ls.icons.loader import DEFAULT_ICON_SIZE, load_iconify_data
+
+
+class UnknownIconError(LookupError):
+    """An icon name that no source has registered."""
+
+    @classmethod
+    def for_name(
+        cls, name: str, set_name: str, registered: Iterable[str]
+    ) -> UnknownIconError:
+        message = f"Unknown icon name {name!r} (active icon set {set_name!r})."
+        matches = registry.suggest(name, registered)
+        if matches:
+            message += f" Did you mean: {', '.join(matches)}?"
+        message += " Add it with SEMANTIC_ICONS_NAMES, or register_names() in an AppConfig.ready()."
+        return cls(message)
+
 
 _DANGEROUS_SVG_PATTERN = re.compile(r"<script|<foreignObject|on\w+\s*=", re.IGNORECASE)
 
