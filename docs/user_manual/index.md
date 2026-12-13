@@ -127,7 +127,8 @@ explanations the task pages rely on.
 
 ## Audit and history
 
-- [How to read the audit log and history](educator/read-the-audit-log-and-history.md): Find who changed what, when and why, on every audit log and history screen in the educator interface.
+- [How to read the audit log](educator/read-the-audit-log.md): Find who changed what in your organisation, when, and why.
+- [How to read a learner's history](educator/read-a-learners-history.md): See who changed what about one learner, when, and why.
 - [About audit log entries](reference/about-audit-log-entries.md): What each kind of audit log entry records, what its row shows, and which screens list it.
 
 ## Learner administration

@@ -178,7 +178,7 @@ the **Audit log** as **Organisation settings changed**.
 ## Related pages
 
 - [How to navigate to the educator interface](navigate-to-the-educator-interface.md)
-- [How to read the audit log and history](read-the-audit-log-and-history.md)
+- [How to read the audit log](read-the-audit-log.md)
 - [About educator roles](../reference/about-educator-roles.md)
 - [How to give a staff role](give-a-staff-role.md)
 - [Educator pages](index.md)

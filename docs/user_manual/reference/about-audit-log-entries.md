@@ -182,6 +182,7 @@ Two panels keep their own history beside the audit log:
 
 ## Related pages
 
-- [How to read the audit log and history](../educator/read-the-audit-log-and-history.md)
+- [How to read the audit log](../educator/read-the-audit-log.md)
+- [How to read a learner's history](../educator/read-a-learners-history.md)
 - [About quiz attempt records](about-quiz-attempt-records.md)
 - [How to force delete a user](../admin/force-delete-a-user.md)

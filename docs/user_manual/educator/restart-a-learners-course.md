@@ -194,7 +194,7 @@ restarted the course, and when.
    *As Amara Okafor, on a phone: each card shows when and who; the arrow opens the description and reason.*
 
 The same entry is in the organisation's audit log. See
-[How to read the audit log and history](read-the-audit-log-and-history.md).
+[How to read the audit log](read-the-audit-log.md).
 
 ## Result
 
@@ -212,6 +212,6 @@ run still holds, and how to open its quiz attempts.
 - [How to read a learner's earlier course run](read-an-earlier-course-run.md)
 - [How to follow a learner's progress](follow-a-learners-progress.md)
 - [How to give extra quiz attempts](give-extra-quiz-attempts.md)
-- [How to read the audit log and history](read-the-audit-log-and-history.md)
+- [How to read a learner's history](read-a-learners-history.md)
 - [About quiz attempt records](../reference/about-quiz-attempt-records.md)
 - [About educator roles](../reference/about-educator-roles.md)
