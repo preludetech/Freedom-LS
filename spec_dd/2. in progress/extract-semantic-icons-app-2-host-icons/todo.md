@@ -28,14 +28,14 @@ Checklist for taking this spec from idea to merged PR. Commands tick their own i
 - [x] (cmd) Re-read `claude_plugins/fls-dev/skills/icon-usage/resources/custom-icon-backend.md` for reads of `ICON_SETS` and point them at `registry.icon_sets()` (spec "Documentation and downstream")
 - [x] (cmd) In `claude_plugins/fls-dev/skills/icon-usage/SKILL.md` say semantic names come from the registry (built-in names plus host and app registrations), not only `SEMANTIC_ICON_NAMES` (spec "Documentation and downstream")
 - [x] (cmd) Run `/sdd:make_pr_quickly` to open the pull request
-- [ ] (user) Decide whether quiz-declaration needs /user-docs:document_flow (shares claude_plugins/fls-content/validate/schema.py)
-- [ ] (user) Decide whether quiz-time-limit needs /user-docs:document_flow (shares claude_plugins/fls-content/validate/schema.py)
-- [ ] (user) Decide whether draw-quiz-questions needs /user-docs:document_flow (shares claude_plugins/fls-content/validate/schema.py)
-- [ ] (user) Decide whether minimum-learning-time needs /user-docs:document_flow (shares freedom_ls/content_engine/schema.py)
-- [ ] (user) Decide whether inactivity-auto-exit needs /user-docs:document_flow (shares claude_plugins/fls-content/validate/schema.py)
-- [ ] (user) Decide whether shuffle-a-quiz needs /user-docs:document_flow (shares claude_plugins/fls-content/validate/schema.py)
-- [ ] (user) Decide whether quiz-pass-mark needs /user-docs:document_flow (shares claude_plugins/fls-content/validate/schema.py)
-- [ ] (user) Decide whether quiz-attempt-limits needs /user-docs:document_flow (shares claude_plugins/fls-content/validate/schema.py)
+- [x] (user) Decide whether quiz-declaration needs /user-docs:document_flow (shares claude_plugins/fls-content/validate/schema.py)
+- [x] (user) Decide whether quiz-time-limit needs /user-docs:document_flow (shares claude_plugins/fls-content/validate/schema.py)
+- [x] (user) Decide whether draw-quiz-questions needs /user-docs:document_flow (shares claude_plugins/fls-content/validate/schema.py)
+- [x] (user) Decide whether minimum-learning-time needs /user-docs:document_flow (shares freedom_ls/content_engine/schema.py)
+- [x] (user) Decide whether inactivity-auto-exit needs /user-docs:document_flow (shares claude_plugins/fls-content/validate/schema.py)
+- [x] (user) Decide whether shuffle-a-quiz needs /user-docs:document_flow (shares claude_plugins/fls-content/validate/schema.py)
+- [x] (user) Decide whether quiz-pass-mark needs /user-docs:document_flow (shares claude_plugins/fls-content/validate/schema.py)
+- [x] (user) Decide whether quiz-attempt-limits needs /user-docs:document_flow (shares claude_plugins/fls-content/validate/schema.py)
 
 ## 5. Review
 
