@@ -95,4 +95,4 @@ Red flags need attention now. The amber **No activity recently** flag is a warni
 - [How to follow a learner's progress](../educator/follow-a-learners-progress.md)
 - [How to open a cohort report](../educator/open-a-cohort-report.md)
 - [How to give a learner extra quiz attempts](../educator/give-extra-quiz-attempts.md)
-- [How to read the audit log and history](../educator/read-the-audit-log-and-history.md)
+- [How to read a learner's history](../educator/read-a-learners-history.md)

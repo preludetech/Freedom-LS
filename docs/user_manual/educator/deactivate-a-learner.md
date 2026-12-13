@@ -249,6 +249,6 @@ their access back through the same cohorts and registrations.
 ## Related pages
 
 - [How to follow a learner's progress](follow-a-learners-progress.md)
-- [How to read the audit log and history](read-the-audit-log-and-history.md)
+- [How to read a learner's history](read-a-learners-history.md)
 - [How to give a staff role](give-a-staff-role.md)
 - [About educator roles](../reference/about-educator-roles.md)
