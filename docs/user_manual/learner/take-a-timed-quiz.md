@@ -25,12 +25,13 @@ source_files:
   - freedom_ls/form_engine/templates/form_engine/partials/page_children.html
   - freedom_ls/form_engine/templates/form_engine/question.html
   - freedom_ls/form_engine/models.py
-captured: fa9bd93cb
+captured: 6c3fa9620
 ---
 
 # How to take a timed quiz
 
-Take a quiz that has a time limit, and know what happens when the time runs out.
+Take a quiz that has a time limit, and know what happens when the time runs out. This example
+signs in as Aisha Khan, who runs out of time on the Timed quiz's second page.
 
 Part 2 of 2. Previous: [How to set a quiz time limit](../author/set-a-quiz-time-limit.md).
 
@@ -71,26 +72,26 @@ activity.
 
    ![Quiz start page showing 4 questions, 2 pages, 10 minutes, a time limit note and the Start Form button outlined.](../images/learner-take-a-timed-quiz-02.png)
 
-   *As Learner: the quiz page shows the time limit before you start.*
+   *As Aisha Khan: the quiz page shows the time limit before she starts.*
 
 3. On each page, answer the questions, then select **Next**. The countdown at the top right shows
    the time left.
 
    ![First quiz page with two answered questions and the countdown outlined in the top bar.](../images/learner-take-a-timed-quiz-03.png)
 
-   *As Learner: the countdown sits beside the number of questions you have answered.*
+   *As Aisha Khan: the countdown sits beside the number of questions she has answered.*
 
 4. When 5 minutes are left, a warning appears under the top bar. Keep working.
 
    ![Quiz page with the warning 5 minutes left outlined. When time runs out, your quiz is submitted with your saved answers.](../images/learner-take-a-timed-quiz-04.png)
 
-   *As Learner: the 5-minute warning reminds you that saved answers are submitted.*
+   *As Aisha Khan: the 5-minute warning says saved answers are submitted.*
 
 5. When 1 minute is left, a second warning appears. Answer what you can on the page.
 
    ![Quiz page with the warning 1 minute left outlined. This page is saved and submitted when time runs out.](../images/learner-take-a-timed-quiz-05.png)
 
-   *As Learner: the 1-minute warning says the open page will be saved.*
+   *As Aisha Khan: she picks Lightning; the 1-minute warning says the open page will be saved.*
 
 6. If you finish in time, select **Next** on the last page, then **Submit**. If time runs out
    first, the quiz submits itself and opens the result page. Read your score, then select
@@ -98,7 +99,7 @@ activity.
 
    ![Result page reading Quiz passed! with the line Time ran out outlined, a score of 75% and 3 of 4 correct.](../images/learner-take-a-timed-quiz-06.png)
 
-   *As Learner: when the clock ran out, the result page says so.*
+   *As Aisha Khan: when the clock ran out, the result page says so.*
 
 ## Result
 
