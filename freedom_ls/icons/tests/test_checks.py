@@ -829,7 +829,7 @@ class TestCheckSetCoverage:
 
         assert check_set_coverage() == []
 
-    def test_a_host_added_name_is_required_of_a_custom_set(
+    def test_an_inactive_set_missing_a_host_added_name_is_silent(
         self, settings: SettingsWrapper, tmp_path: Path
     ) -> None:
         names = list(icon_registry.registered_names())
@@ -838,10 +838,52 @@ class TestCheckSetCoverage:
             "acme": _custom_set(tmp_path / "acme.json", {}, dict.fromkeys(names, "g"))
         }
 
+        assert check_set_coverage() == []
+
+    def test_an_active_set_missing_a_host_added_name_gets_e010_and_no_e016(
+        self, settings: SettingsWrapper, tmp_path: Path
+    ) -> None:
+        names = list(icon_registry.registered_names())
+        settings.SEMANTIC_ICONS_NAMES = {"acme_badge": {"heroicons": "trophy"}}
+        settings.SEMANTIC_ICONS_SETS = {
+            "acme": _custom_set(tmp_path / "acme.json", {}, dict.fromkeys(names, "g"))
+        }
+        settings.SEMANTIC_ICONS_SET = "acme"
+
+        assert check_set_coverage() == []
+        errors = check_names_have_glyphs()
+        assert _ids(errors) == ["icons.E010"]
+        assert "'acme_badge'" in errors[0].msg
+
+    def test_an_active_set_missing_a_built_in_with_an_override_is_silent(
+        self, settings: SettingsWrapper, tmp_path: Path
+    ) -> None:
+        names = list(icon_registry.registered_names())
+        settings.SEMANTIC_ICONS_SETS = {
+            "acme": _custom_set(
+                tmp_path / "acme.json", {}, dict.fromkeys(names[1:], "g")
+            )
+        }
+        settings.SEMANTIC_ICONS_SET = "acme"
+        settings.SEMANTIC_ICONS_OVERRIDES = {names[0]: "star"}
+
+        assert check_set_coverage() == []
+
+    def test_an_inactive_set_missing_a_built_in_with_an_override_still_gets_e016(
+        self, settings: SettingsWrapper, tmp_path: Path
+    ) -> None:
+        names = list(icon_registry.registered_names())
+        settings.SEMANTIC_ICONS_SETS = {
+            "acme": _custom_set(
+                tmp_path / "acme.json", {}, dict.fromkeys(names[1:], "g")
+            )
+        }
+        settings.SEMANTIC_ICONS_OVERRIDES = {names[0]: "star"}
+
         errors = check_set_coverage()
 
         assert _ids(errors) == ["icons.E016"]
-        assert "'acme_badge'" in errors[0].msg
+        assert repr(names[0]) in errors[0].msg
 
     def test_a_fully_covered_set_is_silent(
         self, settings: SettingsWrapper, tmp_path: Path

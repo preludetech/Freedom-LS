@@ -23,7 +23,7 @@ E014 — A SEMANTIC_ICONS_NAMES key is already a built-in or app-registered name
 E015 — A SEMANTIC_ICONS_SETS entry is malformed: a bad or shipped name, no data or
        mapping, a data file that is missing (inactive sets only; E002 reports the
        active one) or is not Iconify JSON, or an icon the renderer cannot draw.
-E016 — A custom set misses registered names that have no own SVG.
+E016 — A custom set misses built-in names that have no own SVG.
 E017 — SEMANTIC_ICONS_NAMES is not a dict of name -> {set: glyph},
        SEMANTIC_ICONS_SVG is not a dict of name -> file path, or
        SEMANTIC_ICONS_SETS is not a dict of set name -> definition.
@@ -478,18 +478,29 @@ MISSING_NAMES_SHOWN = 5
 
 @register()
 def check_set_coverage(**kwargs: object) -> list[CheckMessage]:
-    """E016: a custom set misses registered names that have no own SVG.
+    """E016: a custom set misses built-in names that have no own SVG.
 
-    A custom set can be made active at any time, so every registered name needs a glyph in
-    it, active or not.
+    A custom set can be made active at any time, so every set, active or not, must already
+    hold a glyph for each built-in name. An override covers a built-in name only for the
+    active set, because overrides apply to the active set alone. Host-added and
+    app-registered names are not checked here: they matter only once their set is active,
+    and E010 reports them then, so reporting them here would repeat E010.
     """
     own_svg = registry.own_svg_values()
+    overrides: dict[str, str] = config.SEMANTIC_ICONS_OVERRIDES or {}
+    active_set: str = config.SEMANTIC_ICONS_SET
+    builtin_names = [
+        name for name, entry in registry.entries().items() if entry.source == "builtin"
+    ]
     found: list[CheckMessage] = []
     for set_name in _custom_set_names():
+        is_active = set_name == active_set
         missing = [
             name
-            for name in registry.registered_names()
-            if name not in own_svg and registry.glyph_for(name, set_name) is None
+            for name in builtin_names
+            if name not in own_svg
+            and not (is_active and name in overrides)
+            and registry.glyph_for(name, set_name) is None
         ]
         if not missing:
             continue
@@ -497,7 +508,7 @@ def check_set_coverage(**kwargs: object) -> list[CheckMessage]:
         found.append(
             Error(
                 f"Custom icon set {set_name!r} has no glyph for {len(missing)} "
-                f"registered icon names, starting with: {shown}.",
+                f"built-in icon names, starting with: {shown}.",
                 hint=(
                     f"Add them to the 'mapping' of SEMANTIC_ICONS_SETS[{set_name!r}], "
                     "or give each an own SVG in SEMANTIC_ICONS_SVG."
