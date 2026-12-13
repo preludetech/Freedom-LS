@@ -63,7 +63,7 @@
 
 - Topic: Getting around
 - Focus: Make a cohort's PDF report, download it, and read each of its pages.
-- Seed: uv run python manage.py qa_create_question_access_scenario --organisation-slug your-brand
+- Seed: uv run python manage.py qa_create_course_content_preview; uv run python manage.py qa_create_question_access_scenario --organisation-slug your-brand
 - Start: /educator/cohorts
 - Personas:
   - nina | educator | qa.nonholder@qa.test | testpass123 | QA Non-holder  # pragma: allowlist secret
@@ -100,7 +100,7 @@
 
 - Topic: Courses and content
 - Focus: Open a course's Content tab and see its parts, topics and quizzes; not the Courses list's other columns.
-- Seed: uv run python manage.py qa_create_question_access_scenario --organisation-slug your-brand
+- Seed: uv run python manage.py qa_create_course_content_preview; uv run python manage.py qa_create_question_access_scenario --organisation-slug your-brand
 - Start: /educator/courses
 - Personas:
   - nina | educator | qa.nonholder@qa.test | testpass123 | QA Non-holder  # pragma: allowlist secret
@@ -435,7 +435,7 @@
 
 - Topic: Quizzes
 - Focus: Give a staff member the Question bank viewer role, then, as that staff member, preview a quiz's questions. Leaves out finding the record of those views in the Audit log.
-- Seed: uv run python manage.py qa_create_question_access_scenario --organisation-slug your-brand
+- Seed: uv run python manage.py qa_create_course_content_preview; uv run python manage.py qa_create_question_access_scenario --organisation-slug your-brand
 - Start: /educator/learners
 - Personas:
   - nina | educator | qa.nonholder@qa.test | testpass123 | QA Non-holder  # pragma: allowlist secret
@@ -494,7 +494,7 @@
 
 - Topic: Users and roles
 - Focus: Give a staff member one more role from the Staff page. Leaves out Question bank viewer (the give-access-to-quiz-questions page owns it).
-- Seed: uv run python manage.py qa_create_question_access_scenario --organisation-slug your-brand
+- Seed: uv run python manage.py qa_create_course_content_preview; uv run python manage.py qa_create_question_access_scenario --organisation-slug your-brand
 - Start: /educator/staff
 - Personas:
   - nina | educator | qa.nonholder@qa.test | testpass123 | QA Non-holder  # pragma: allowlist secret
