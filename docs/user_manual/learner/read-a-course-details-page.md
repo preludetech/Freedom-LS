@@ -4,8 +4,6 @@ audience: learner
 url_paths:
   - /
   - /courses/<slug>/detail/
-  - /courses/<slug>/reference/
-  - /courses/<slug>/reference/<part>/<item>/
 source_files:
   - freedom_ls/learner_interface/views.py
   - freedom_ls/learner_interface/utils.py
@@ -13,30 +11,30 @@ source_files:
   - freedom_ls/learner_interface/templates/learner_interface/course_detail.html
   - freedom_ls/learner_interface/templates/learner_interface/partials/course_card.html
   - docs/product/learner-experience.md
-captured: 7d03c570c
+captured: c485aeda3
 ---
 
 # How to read a course's details page
 
-Find out what a course covers, how long it takes and what it contains, and read its reference
-material, before or while you take it.
+Find out what a course covers, how long it takes and what it contains, before or while you take
+it. This example signs in as Kofi Mensah, who is registered on Standard Markdown - Demo Finance
+but hasn't started it.
 
 ## Who this is for
 
 Learner. Anyone can read a course's details page, signed in or not. Only a signed-in learner who
-is registered on the course can open its topics, quizzes and reference material (see
+is registered on the course can open its topics and quizzes (see
 [How to open a course](open-a-course.md)).
 
 ## Steps
 
 1. On your **Dashboard**, find the course's card and select **Details**. Every course card has a
    **Details** link, on any section of the dashboard and on the all courses list. Selecting the
-   card itself opens the course instead. The bar at the top of every page shows your organisation's
-   name and logo.
+   card itself opens the course instead.
 
    ![The Dashboard with the In progress section. The Details link on the Standard Markdown - Demo Finance card is outlined.](../images/learner-read-a-course-details-page-01.png)
 
-   *As Learner: this example opens the details of Standard Markdown - Demo Finance.*
+   *As Kofi Mensah: this example opens the details of Standard Markdown - Demo Finance.*
 
 2. Read the details page. It shows:
 
@@ -56,41 +54,18 @@ is registered on the course can open its topics, quizzes and reference material 
 
    ![The details page of Standard Markdown - Demo Finance: 3 lessons, Beginner, about 1 hour 30 minutes, Free · open, About this course, What you'll learn, Course content, and the Start course button.](../images/learner-read-a-course-details-page-02.png)
 
-   *As Learner: a course you have not started offers Start course.*
+   *As Kofi Mensah: a course he has not started offers Start course.*
 
-3. If the course has reference material, such as a glossary or rules, it is listed under
-   **Reference**, below **Course content**. This example is the details page of Functionality Demo -
-   Reference Material, which has two reference parts: **Airspace Rules** and **Glossary**. Select a
-   part's name to show or hide its pages.
+   On a phone: the page is one column, and the box with the course's button sits straight under
+   the title, above **About this course**.
 
-   ![The details page of Functionality Demo - Reference Material. The Reference list, with Airspace Rules (Airspace Classes, No-fly Zones) and Glossary (Terms), is outlined.](../images/learner-read-a-course-details-page-03.png)
+   ![The details page on a phone. The box with the Start course button and This course includes, below the course's facts, is outlined.](../images/learner-read-a-course-details-page-02-phone.png)
 
-   *As Learner: reference material sits outside the course's lessons.*
-
-4. Select a reference page to read it. This example selects **Terms**.
-
-   ![The Reference list. The Terms link under Glossary is outlined.](../images/learner-read-a-course-details-page-04.png)
-
-   *As Learner: you don't have to finish any lesson first.*
-
-5. The page opens in the course, with the course outline on the left. The outline lists the
-   reference material under **Reference**, so you can open it from the course at any time. Reading
-   it doesn't count towards your progress. Select **Back to reference** to see all the course's
-   reference material.
-
-   ![The Terms page in the course: a short list of words used across the flying courses. Back to reference is outlined. The outline shows the course at 0% complete.](../images/learner-read-a-course-details-page-05.png)
-
-   *As Learner: the course is still at 0% complete after reading Terms.*
-
-6. The **Reference** page lists every reference page in the course, grouped by part.
-
-   ![The Reference page of Functionality Demo - Reference Material, listing Airspace Rules with Airspace Classes and No-fly Zones, and Glossary with Terms.](../images/learner-read-a-course-details-page-06.png)
-
-   *As Learner: select any page to read it.*
+   *As Kofi Mensah, on a phone: Start course comes before the description.*
 
 ## Result
 
-You know what the course covers and how long it takes, and you have read its reference material.
+You know what the course covers, how long it takes and how to start it.
 
 ## Related pages
 
