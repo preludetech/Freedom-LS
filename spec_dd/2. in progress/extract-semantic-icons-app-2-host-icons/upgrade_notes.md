@@ -33,6 +33,8 @@ three new settings default to `{}`, so a project that sets none of them sees no 
   already valid gets no new errors.
 - A variant the active set lacks now draws the set's `outline` glyph. It used to raise
   `ValueError`, so `variant="solid"` crashed on `lucide`. A variant no set has still raises.
+- The `tabler` set now passes `manage.py check`. A tabler glyph with no `-filled` form draws its
+  outline for `variant="solid"`; it used to fail with `icons.E004` and raise `KeyError`.
 
 ## Manual steps
 

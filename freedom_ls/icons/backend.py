@@ -113,10 +113,12 @@ def variant_lookup_name(set_name: str, glyph: str, variant: str) -> str:
     """The glyph name to look up for `variant`.
 
     A variant the set lacks but another set has draws the set's outline glyph, so a
-    template written for one set still renders on another. A variant no set has raises.
+    template written for one set still renders on another. So does a glyph with no form
+    for one of the set's partial variants. A variant no set has raises.
     """
     sets = registry.icon_sets()
-    variants = sets[set_name].variants
+    set_config = sets[set_name]
+    variants = set_config.variants
     if variant not in variants:
         known = any(variant in other.variants for other in sets.values())
         if not known or "outline" not in variants:
@@ -126,7 +128,14 @@ def variant_lookup_name(set_name: str, glyph: str, variant: str) -> str:
             )
         variant = "outline"
     suffix = variants[variant]
-    return glyph + suffix if suffix else glyph
+    if not suffix:
+        return glyph
+    if (
+        variant in set_config.partial_variants
+        and glyph + suffix not in load_iconify_data(set_name)["icons"]
+    ):
+        return glyph
+    return glyph + suffix
 
 
 class DefaultIconBackend(IconBackend):

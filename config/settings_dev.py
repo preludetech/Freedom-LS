@@ -3,7 +3,7 @@ import sys
 from pathlib import Path
 
 from freedom_ls.base.git_utils import branch_to_db_name, get_current_branch
-from freedom_ls.icons.mappings import HEROICONS_MAPPING
+from freedom_ls.icons.mappings import HEROICONS_MAPPING, ICON_SETS
 
 from .settings_base import *  # noqa: F403
 
@@ -181,12 +181,25 @@ OVERRIDE_COURSE_VISIBILITY_TO_VISIBLE = False
 OVERRIDE_COURSE_ACCESS_TO_FREE = False
 
 # Exercises every host route of the icons app on the dev server and in pytest.
+# Each name has a glyph in every shipped set, and the override comes from the active set,
+# so the icons checks pass whichever set SEMANTIC_ICONS_SET names above this block.
 SEMANTIC_ICONS_NAMES = {
-    "dev_demo_badge": {"heroicons": "trophy"},
-    "dev_demo_marker": {"heroicons": "bell"},
+    "dev_demo_badge": {
+        set_name: icon_set.mapping["achievement"]
+        for set_name, icon_set in ICON_SETS.items()
+    },
+    "dev_demo_marker": {
+        set_name: icon_set.mapping["notifications"]
+        for set_name, icon_set in ICON_SETS.items()
+    },
 }
 SEMANTIC_ICONS_SVG = {"dev_demo_badge": "icons/dev_demo_badge.svg"}
-SEMANTIC_ICONS_OVERRIDES = {"dev_demo_marker": "bookmark-square"}
+# The dev-demo set is not a shipped set; it holds the heroicons glyphs.
+_ACTIVE_ICON_MAPPING = ICON_SETS.get(
+    SEMANTIC_ICONS_SET,  # noqa: F405
+    ICON_SETS["heroicons"],
+).mapping
+SEMANTIC_ICONS_OVERRIDES = {"dev_demo_marker": _ACTIVE_ICON_MAPPING["reference"]}
 SEMANTIC_ICONS_SETS = {
     "dev-demo": {
         "data": "icons/dev_demo_set.json",

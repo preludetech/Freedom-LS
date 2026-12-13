@@ -8,7 +8,8 @@ E001 — Unknown icon set name: not shipped and not a SEMANTIC_ICONS_SETS key.
 E002 — The active set's icons.json is missing: for a custom set, its data file; otherwise from the configured
        SEMANTIC_ICONS_ICONIFY_DIR when it is usable, otherwise from the bundled data.
 E003 — Mapping value (base icon name) not found in Iconify JSON.
-E004 — Variant-suffixed icon name not found in Iconify JSON.
+E004 — Variant-suffixed icon name not found in Iconify JSON, unless the set draws that
+       variant for only some glyphs.
 E005 — Override key is not a valid semantic icon name.
 E006 — Override icon name, or one of its variant-suffixed forms, not found in Iconify JSON.
 E007 — Mapping keys don't match SEMANTIC_ICON_NAMES.
@@ -213,7 +214,11 @@ def _glyph_errors(icon_set_name: str) -> list[CheckMessage]:
             )
             continue
         for variant_name, suffix in set_config.variants.items():
-            if suffix is not None and icon_name + suffix not in icons:
+            if (
+                suffix is not None
+                and variant_name not in set_config.partial_variants
+                and icon_name + suffix not in icons
+            ):
                 errors.append(
                     Error(
                         f"Variant {variant_name!r} of {semantic_name!r} -> "
@@ -259,7 +264,7 @@ def check_overrides_exist(**kwargs: object) -> list[CheckMessage]:
     icons = _icons_of(data)
     if icons is None:
         return errors  # E015 reports the file
-    variants = registry.icon_sets()[icon_set_name].variants
+    set_config = registry.icon_sets()[icon_set_name]
     for semantic_name, icon_name in overrides.items():
         if not registry.is_registered(semantic_name):
             errors.append(
@@ -283,8 +288,12 @@ def check_overrides_exist(**kwargs: object) -> list[CheckMessage]:
                 )
             )
             continue
-        for variant_name, suffix in variants.items():
-            if suffix is not None and icon_name + suffix not in icons:
+        for variant_name, suffix in set_config.variants.items():
+            if (
+                suffix is not None
+                and variant_name not in set_config.partial_variants
+                and icon_name + suffix not in icons
+            ):
                 errors.append(
                     Error(
                         f"Variant {variant_name!r} of override {semantic_name!r} -> "

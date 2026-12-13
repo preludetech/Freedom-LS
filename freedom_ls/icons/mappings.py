@@ -8,6 +8,9 @@ class IconSetConfig:
     variants: dict[str, str | None]
     # A host's own Iconify JSON; None for the sets shipped with the app.
     data: str | Path | None = None
+    # Variants the set draws for only some glyphs. A glyph with no such form draws its
+    # outline, and the checks do not ask for the form.
+    partial_variants: frozenset[str] = frozenset()
 
 
 HEROICONS_MAPPING: dict[str, str] = {
@@ -342,6 +345,7 @@ ICON_SETS: dict[str, IconSetConfig] = {
     "tabler": IconSetConfig(
         mapping=TABLER_MAPPING,
         variants=TABLER_VARIANTS,
+        partial_variants=frozenset({"solid"}),
     ),
     "phosphor": IconSetConfig(
         mapping=PHOSPHOR_MAPPING,

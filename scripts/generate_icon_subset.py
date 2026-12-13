@@ -58,7 +58,7 @@ def missing_base_glyphs(set_name: str, upstream: IconifyData) -> list[str]:
 def missing_variant_glyphs(set_name: str, upstream: IconifyData) -> list[str]:
     """Sorted required variant glyphs upstream lacks. They are recorded in the manifest.
 
-    icons.E004 still reports them when the set is active.
+    A set that lists the variant in `partial_variants` draws the outline glyph for them.
     """
     base = set(ICON_SETS[set_name].mapping.values())
     return sorted(

@@ -177,6 +177,13 @@ class TestCheckMappingValuesExist:
 
         assert errors == []
 
+    def test_the_tabler_set_passes_with_its_glyphs_that_have_no_filled_form(
+        self, settings: SettingsWrapper, bundled_data_only: None
+    ) -> None:
+        settings.SEMANTIC_ICONS_SET = "tabler"
+
+        assert check_mapping_values_exist() == []
+
 
 class TestCheckOverridesExist:
     def test_no_overrides_no_errors(self) -> None:
@@ -200,6 +207,14 @@ class TestCheckOverridesExist:
         errors = check_overrides_exist()
 
         assert "SEMANTIC_ICONS_ICONIFY_DIR" in (errors[0].hint or "")
+
+    def test_a_tabler_override_with_no_filled_form_is_accepted(
+        self, settings: SettingsWrapper, bundled_data_only: None
+    ) -> None:
+        settings.SEMANTIC_ICONS_SET = "tabler"
+        settings.SEMANTIC_ICONS_OVERRIDES = {"home": "arrow-left"}
+
+        assert check_overrides_exist() == []
 
     @override_settings(SEMANTIC_ICONS_OVERRIDES={"not_a_semantic_name": "star"})
     def test_bad_override_key_produces_e005(self, bundled_data_only: None) -> None:

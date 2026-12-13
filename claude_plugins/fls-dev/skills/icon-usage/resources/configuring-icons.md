@@ -13,7 +13,7 @@ SEMANTIC_ICONS_SET = "lucide"
 ### Supported variants per icon set
 - **Heroicons**: `outline` (default), `solid`, `mini`, `micro`
 - **Lucide**: `outline` only
-- **Tabler**: `outline` (default), `solid`
+- **Tabler**: `outline` (default), `solid`. A glyph with no filled form draws its outline for `solid`
 - **Phosphor**: `outline` (default), `solid`, `bold`, `light`, `thin`
 
 A variant the active set lacks draws the set's `outline` glyph, and `icons.W001` warns when the set lacks `outline` or `solid`. A variant no set has raises `ValueError`.
@@ -151,7 +151,7 @@ A name drawn by `SEMANTIC_ICONS_SVG` or `SEMANTIC_ICONS_OVERRIDES` is restyled. 
 | `icons.E001` | The active set is neither shipped nor a `SEMANTIC_ICONS_SETS` key |
 | `icons.E002` | The active set's `icons.json` is missing (a custom set's `data` file, or the shipped file in the configured directory and the bundled data) |
 | `icons.E003` | A mapped glyph is not in the set's Iconify JSON |
-| `icons.E004` | A variant-suffixed glyph is not in the set's Iconify JSON |
+| `icons.E004` | A variant-suffixed glyph is not in the set's Iconify JSON. Tabler's `solid` is exempt |
 | `icons.E005` | An override key is not a registered name |
 | `icons.E006` | An override glyph, or one of its variant-suffixed forms, is not in the active set's Iconify JSON |
 | `icons.E007` | A shipped set's mapping keys do not match the built-in names |

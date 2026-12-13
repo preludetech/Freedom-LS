@@ -166,6 +166,20 @@ class TestDefaultIconBackendRender:
         assert outline != solid
         assert "<svg" in solid
 
+    @override_settings(SEMANTIC_ICONS_SET="tabler")
+    def test_a_tabler_glyph_with_no_filled_form_draws_its_outline_for_solid(
+        self,
+    ) -> None:
+        outline = render_icon("previous")
+
+        assert render_icon("previous", variant="solid") == outline
+
+    @override_settings(SEMANTIC_ICONS_SET="tabler")
+    def test_a_tabler_glyph_with_a_filled_form_draws_it_for_solid(self) -> None:
+        outline = render_icon("success")
+
+        assert render_icon("success", variant="solid") != outline
+
     def test_missing_semantic_name_raises_unknown_icon_error(self) -> None:
         with pytest.raises(UnknownIconError):
             render_icon("nonexistent_icon_xyz")
