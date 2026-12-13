@@ -31,13 +31,14 @@ source_files:
   - freedom_ls/learner_management/capabilities.py
   - freedom_ls/learner_management/queries.py
   - freedom_ls/learner_management/role_assignment.py
-captured: 03ce0df93
+captured: d956d9216
 ---
 
 # How to moderate a quiz mark
 
 Award or remove the mark for one question in a learner's completed quiz attempt, give your
-reason, and see the moderated result beside the system's.
+reason, and see the moderated result beside the system's. This example signs in as Moses Banda, a
+mark moderator at Your Brand, and moderates Fatima Osei's attempt at the Emergency Calls Quiz.
 
 ## Who this is for
 
@@ -100,15 +101,22 @@ What stays the same, whichever button you choose:
 
 2. In the quick view, select the **Open full page** icon at the top.
 
-   ![The quick view for QA Mark Moderation Quiz M, attempt 1: Failed, 3/5, 60%. The Open full page icon is outlined.](../images/educator-moderate-a-quiz-mark-02.png)
+   ![The quick view for Emergency Calls Quiz, attempt 1: Failed, 3/5, 60%. The Open full page icon is outlined.](../images/educator-moderate-a-quiz-mark-02.png)
 
-   *As Educator with the Mark moderator role: the quick view shows the result and times, but not the paper.*
+   *As Moses Banda, mark moderator: the quick view shows the result and times, but not the paper.*
+
+   On a phone: the quick view opens from the bottom of the screen, with the **Open full page**
+   icon at its top right.
+
+   ![The attempt's quick view on a phone, covering the lower part of the screen. The Open full page icon is outlined.](../images/educator-moderate-a-quiz-mark-02-phone.png)
+
+   *As Moses Banda, on a phone: the cross beside the icon closes the quick view.*
 
 3. On the attempt's page, read the **Score**, **Percentage** and **Result** at the top.
 
-   ![The attempt page for Fiona Fresh: Score 3/5, Percentage 60% and Result Failed are outlined, above a Summary with Pass mark (current setting) 80%.](../images/educator-moderate-a-quiz-mark-03.png)
+   ![The attempt page for Fatima Osei: Score 3/5, Percentage 60% and Result Failed are outlined, above a Summary with Pass mark (current setting) 80%.](../images/educator-moderate-a-quiz-mark-03.png)
 
-   *As Educator with the Mark moderator role: this attempt is one question short of the pass mark.*
+   *As Moses Banda, mark moderator: Fatima's attempt is one question short of the pass mark.*
 
 ## Award a mark
 
@@ -118,7 +126,7 @@ What stays the same, whichever button you choose:
 
    ![Question 4 of the paper, with Mayday as the learner's answer and Marked incorrect. The eye icon after the mark is outlined.](../images/educator-moderate-a-quiz-mark-04.png)
 
-   *As Educator with the Mark moderator role: the eye icon opens the question's mark details.*
+   *As Moses Banda, mark moderator: the eye icon opens the question's mark details.*
 
 5. In the question's quick view, select **Award mark**. Without the **Mark moderator** role, the
    quick view shows the mark and no **Award mark** button. Ask an organisation admin to give you
@@ -126,7 +134,14 @@ What stays the same, whichever button you choose:
 
    ![The Question 4 quick view: the question, Mark Marked incorrect, and the Award mark button outlined.](../images/educator-moderate-a-quiz-mark-05.png)
 
-   *As Educator with the Mark moderator role: a question nobody has changed shows one mark.*
+   *As Moses Banda, mark moderator: a question nobody has changed shows one mark.*
+
+   On a phone: the question's quick view opens from the bottom of the screen, with **Award mark**
+   under the mark.
+
+   ![The Question 4 quick view on a phone, covering the lower part of the screen. The Award mark button is outlined.](../images/educator-moderate-a-quiz-mark-05-phone.png)
+
+   *As Moses Banda, on a phone: the question stays visible above the quick view.*
 
 6. In the **Award the mark for question 4?** dialog, check the next quiz score and status. Type
    your reason in **Reason**, then select **Award mark**. This example gives the reason "The
@@ -134,7 +149,14 @@ What stays the same, whichever button you choose:
 
    ![The Award the mark dialog with the Reason field outlined and filled in, under the score change 3/5 to 4/5 and the status change Failed to Passed.](../images/educator-moderate-a-quiz-mark-06.png)
 
-   *As Educator with the Mark moderator role: the dialog says the learner will be notified, because the result changes.*
+   *As Moses Banda, mark moderator: the dialog says Fatima will be notified, because the result changes.*
+
+   On a phone: the dialog opens from the bottom of the screen, with **Cancel** and **Award mark**
+   at its foot.
+
+   ![The Award the mark dialog on a phone, with the Reason field outlined and filled in.](../images/educator-moderate-a-quiz-mark-06-phone.png)
+
+   *As Moses Banda, on a phone: the dialog shows the same score and status changes.*
 
    Selecting **Award mark** with an empty **Reason** shows "This field is required." and changes
    nothing.
@@ -144,7 +166,7 @@ What stays the same, whichever button you choose:
 
    ![The attempt with a Moderated label: Score 4/5, Percentage 80%, Result Passed and System score 3/5 outlined. The Summary shows System result Failed.](../images/educator-moderate-a-quiz-mark-07.png)
 
-   *As Educator with the Mark moderator role: the moderated result counts; the system's stays beside it.*
+   *As Moses Banda, mark moderator: the moderated result counts; the system's stays beside it.*
 
 ## Remove a mark or reverse a change
 
@@ -155,21 +177,35 @@ Removing a mark works the same way. Here it reverses the change made above.
 
    ![Question 4, now Marked correct with a Moderated label. The eye icon after the mark is outlined.](../images/educator-moderate-a-quiz-mark-08.png)
 
-   *As Educator with the Mark moderator role: the Moderated label shows the mark was changed.*
+   *As Moses Banda, mark moderator: the Moderated label shows the mark was changed.*
 
 9. In the quick view, select **Remove mark**.
 
    ![The Question 4 quick view: System mark Marked incorrect, Moderated mark Marked correct, a Remove mark button outlined, and a History entry.](../images/educator-moderate-a-quiz-mark-09.png)
 
-   *As Educator with the Mark moderator role: a changed question shows both marks and its history.*
+   *As Moses Banda, mark moderator: a changed question shows both marks and its history.*
+
+   On a phone: the quick view opens from the bottom of the screen. **Remove mark** sits under the
+   moderated mark.
+
+   ![The Question 4 quick view on a phone, showing System mark and Moderated mark. The Remove mark button is outlined.](../images/educator-moderate-a-quiz-mark-09-phone.png)
+
+   *As Moses Banda, on a phone: the History follows below the button.*
 
 10. In the **Remove the mark for question 4?** dialog, type your reason in **Reason**, then
     select **Remove mark**. This example gives the reason "Awarded on the wrong attempt; setting
     it back to the system mark."
 
-    ![The Remove the mark dialog with the Reason field outlined and filled in, under the score change 4/5 to 3/5 and Last moderated by Mo Moderator.](../images/educator-moderate-a-quiz-mark-10.png)
+    ![The Remove the mark dialog with the Reason field outlined and filled in, under the score change 4/5 to 3/5 and Last moderated by Moses Banda.](../images/educator-moderate-a-quiz-mark-10.png)
 
-    *As Educator with the Mark moderator role: the dialog names who changed the mark last, and when.*
+    *As Moses Banda, mark moderator: the dialog names who changed the mark last, and when.*
+
+   On a phone: the dialog opens from the bottom of the screen, with **Cancel** and **Remove mark**
+   at its foot.
+
+   ![The Remove the mark dialog on a phone, with the Reason field outlined and filled in.](../images/educator-moderate-a-quiz-mark-10-phone.png)
+
+   *As Moses Banda, on a phone: Last moderated by and Last moderated at sit above the reason.*
 
 ## Read a question's mark history
 
@@ -177,7 +213,13 @@ Removing a mark works the same way. Here it reverses the change made above.
 
     ![The Question 4 quick view with its History outlined: Current, Set back to the system mark, and Superseded, Marked correct, each with a name, time and reason.](../images/educator-moderate-a-quiz-mark-11.png)
 
-    *As Educator with the Mark moderator role: the latest change is Current; each earlier one is Superseded.*
+    *As Moses Banda, mark moderator: the latest change is Current; each earlier one is Superseded.*
+
+   On a phone: scroll down inside the quick view to reach the **History**.
+
+   ![The Question 4 quick view on a phone, scrolled down to its History, which is outlined.](../images/educator-moderate-a-quiz-mark-11-phone.png)
+
+   *As Moses Banda, on a phone: each entry shows the mark, the name, the time and the reason.*
 
     Each entry lists the mark, who changed it, when, and their reason. An entry that matches the
     system mark reads **Set back to the system mark**.
