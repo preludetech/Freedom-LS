@@ -3,13 +3,16 @@
 from __future__ import annotations
 
 import uuid
-from importlib import import_module
 from pathlib import Path
 
 from django.apps import apps
-from django.db.models import Model, QuerySet
+from django.db.models import QuerySet
 
+from freedom_ls.accounts.factories import UserFactory
 from freedom_ls.accounts.models import User
+from freedom_ls.learner_management.models import Cohort
+from freedom_ls.learner_management.role_assignment import assign_role
+from freedom_ls.organisations.models import Organisation
 
 COURSE_UUID = "70000000-0000-0000-0000-000000000001"
 
@@ -60,10 +63,6 @@ def webhook_events() -> QuerySet:
     return events
 
 
-def grant_object_role(user: User, target: Model, role: str) -> None:
-    """Give `user` an object-level role on `target`. Resolved by import path because
-    deadlines does not depend on role_based_permissions at runtime, only its tests grant
-    educators their access."""
-    import_module("freedom_ls.role_based_permissions.utils").assign_object_role(
-        user, target, role
-    )
+def grant_object_role(user: User, target: Cohort | Organisation, role: str) -> None:
+    """Give `user` `role` on a cohort or organisation, granted by a superuser."""
+    assign_role(UserFactory(superuser=True), user, role, target)
