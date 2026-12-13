@@ -37,7 +37,7 @@ source_files:
   - freedom_ls/role_based_permissions/roles.py
   - freedom_ls/learner_management/capabilities.py
   - freedom_ls/learner_management/queries.py
-captured: 96b010157
+captured: 96bcbf1fb
 ---
 
 # How to set who learners can message
@@ -45,6 +45,9 @@ captured: 96b010157
 Choose who your learners can start a conversation with: their educators, others in their cohort,
 or others on their course. Set it for your whole organisation, then change it for one cohort, one
 learner or one course registration where they need something different.
+
+This example signs in as Oliver Grant, the organisation admin at Your Brand. His learners include
+Lerato Molefe, who is in two cohorts: Intake February 2027 and Intake March 2027.
 
 ## Who this is for
 
@@ -105,42 +108,49 @@ in the list: it always follows the site's choice.
 
 ## Set your organisation's messaging settings
 
-This example offers learners their tutors as well as their cohort admins. Northside's tutors
-hold **Cohort viewer**.
+The site already offers learners their cohort admins and cohort viewers. This example adds Your
+Brand's senior teaching assistants, who also take learners' questions.
 
 1. Open the educator interface's **Dashboard** (see
    [How to navigate to the educator interface](navigate-to-the-educator-interface.md)).
 2. In the sidebar, under **Administration**, select **Organisation settings**.
 
-   ![The educator Dashboard. Organisation settings, under Administration in the sidebar, is outlined. Northside's logo sits beside its name above the menu.](../images/educator-set-who-learners-can-message-02.png)
+   ![The educator Dashboard. Organisation settings, under Administration in the sidebar, is outlined. Your Brand's logo sits beside its name above the menu.](../images/educator-set-who-learners-can-message-02.png)
 
-   *As Educator: your organisation's logo and name sit at the top of the sidebar.*
+   *As Oliver Grant: the organisation's logo and name sit at the top of the sidebar.*
+
+   On a phone: open the sidebar with the **Open navigation panel** button, three lines beside the
+   page title. It opens as a panel from the bottom of the screen.
+
+   ![The navigation panel open over the Dashboard on a phone. Organisation settings is outlined.](../images/educator-set-who-learners-can-message-02-phone.png)
+
+   *As Oliver Grant, on a phone: the panel holds the same links as the sidebar.*
 
 3. The **Organisation settings** page opens on its **Profile** tab. Select the **Settings** tab.
 
-   ![The Profile tab of Northside's Organisation settings, showing the Logos panel. The Settings tab is outlined.](../images/educator-set-who-learners-can-message-03.png)
+   ![The Profile tab of Your Brand's Organisation settings, showing the Logos panel. The Settings tab is outlined.](../images/educator-set-who-learners-can-message-03.png)
 
-   *As Educator: Profile holds the logos and bio; Settings holds messaging.*
+   *As Oliver Grant: Profile holds the logos and bio; Settings holds messaging.*
 
 4. The **Settings** tab holds the **Messaging settings** panel. Under **Educators learners can
    message**, choose **Choose roles**.
 
-   ![The Messaging settings panel. Three settings on Use default, and Educators learners can message with Default: Cohort admin. Choose roles is outlined.](../images/educator-set-who-learners-can-message-04.png)
+   ![The Messaging settings panel. Three settings on Use default, and Educators learners can message with Default: Cohort admin, Cohort viewer (site). Choose roles is outlined.](../images/educator-set-who-learners-can-message-04.png)
 
-   *As Educator: every setting starts on Use default, which follows the site.*
+   *As Oliver Grant: every setting starts on Use default, which follows the site.*
 
 5. The roles your organisation can offer appear. Tick each role learners should be offered.
-   This example ticks **Cohort admin** and **Cohort viewer**.
+   This example ticks **Cohort admin**, **Cohort viewer** and **Senior Teaching Assistant**.
 
-   ![Choose roles is selected. The role list is outlined, with Cohort admin and Cohort viewer ticked.](../images/educator-set-who-learners-can-message-05.png)
+   ![Choose roles is selected. The role list is outlined, with Cohort admin, Cohort viewer and Senior Teaching Assistant ticked.](../images/educator-set-who-learners-can-message-05.png)
 
-   *As Educator: the list shows every role that can see learners, custom roles included.*
+   *As Oliver Grant: the list shows every role that can see learners, custom roles such as Senior Teaching Assistant included.*
 
 6. Select **Save**. **Messaging settings saved** appears, and the panel shows what is now stored.
 
-   ![The Messaging settings panel after saving, with Choose roles selected and the toast Messaging settings saved.](../images/educator-set-who-learners-can-message-06.png)
+   ![The Messaging settings panel after saving, with Choose roles selected. The toast Messaging settings saved is outlined.](../images/educator-set-who-learners-can-message-06.png)
 
-   *As Educator: Northside's learners can now message their cohort admins and cohort viewers.*
+   *As Oliver Grant: Your Brand's learners can now message their cohort admins, cohort viewers and senior teaching assistants.*
 
 ## Set a cohort's messaging settings
 
@@ -150,15 +160,27 @@ groups.
 7. In the sidebar, select **Cohorts**. On the **Cohorts** page, select the cohort's name. The eye
    beside it opens a quick view instead.
 
-   ![The Cohorts page listing Evening Intake March 2027 and Intake February 2027. The name Intake February 2027 is outlined.](../images/educator-set-who-learners-can-message-07.png)
+   ![The Cohorts page listing six cohorts. The name Intake February 2027 is outlined.](../images/educator-set-who-learners-can-message-07.png)
 
-   *As Educator: the Cohorts page lists every cohort in your organisation.*
+   *As Oliver Grant: the Cohorts page lists every cohort in Your Brand.*
+
+   On a phone: each cohort is a card. Select the cohort's name at the top of its card.
+
+   ![The Cohorts list on a phone, shown as cards. The name Intake February 2027 is outlined.](../images/educator-set-who-learners-can-message-07-phone.png)
+
+   *As Oliver Grant, on a phone: each card shows the cohort's status, learners and courses.*
 
 8. The cohort's page opens on its **Overview** tab. Select the **Settings** tab.
 
    ![The Intake February 2027 cohort page on its Overview tab. The Settings tab is outlined.](../images/educator-set-who-learners-can-message-08.png)
 
-   *As Educator: the tabs run from Overview to History.*
+   *As Oliver Grant: the tabs run from Overview to History.*
+
+   On a phone: the tabs do not all fit. Swipe the row of tabs to the left to reach **Settings**.
+
+   ![The cohort page on a phone, with the tab row swiped left. The Settings tab is outlined.](../images/educator-set-who-learners-can-message-08-phone.png)
+
+   *As Oliver Grant, on a phone: Settings and History sit past the right edge until you swipe.*
 
 9. Scroll to the **Messaging settings** panel, below the cohort's name, staff and status. For
    **Learners can message others in their cohort**, choose a **Current setting**. This example
@@ -166,13 +188,13 @@ groups.
 
    ![The cohort's Messaging settings panel. Learners can message others in their cohort shows Default: Closed (platform default). Its select, set to Open, is outlined.](../images/educator-set-who-learners-can-message-09.png)
 
-   *As Educator: the default line shows what the cohort gets if you leave it on Use default.*
+   *As Oliver Grant: the default line shows what the cohort gets if he leaves it on Use default.*
 
 10. Select **Save**. **Messaging settings saved** appears.
 
-    ![The cohort's Messaging settings panel with Open saved for others in their cohort, and the toast Messaging settings saved.](../images/educator-set-who-learners-can-message-10.png)
+    ![The cohort's Messaging settings panel with Open saved for others in their cohort. The toast Messaging settings saved is outlined.](../images/educator-set-who-learners-can-message-10.png)
 
-    *As Educator: learners in Intake February 2027 can now message each other.*
+    *As Oliver Grant: learners in Intake February 2027 can now message each other.*
 
 An inactive cohort or learner shows its settings as text, with no **Save**. Reactivate it to
 change them.
@@ -180,67 +202,81 @@ change them.
 ## Set one course registration's messaging settings
 
 A course registration has one setting, **Learners can message others on their course**. This
-example opens it for the cohort's Workplace Health and Safety registration.
+example opens it for the cohort's Functionality Demo - Course Parts registration.
 
 11. On the cohort's page, select the **Courses** tab. On the course's row, select **Messaging
     settings**.
 
-    ![The cohort's Courses tab, with one row for Workplace Health and Safety. Its Messaging settings button is outlined.](../images/educator-set-who-learners-can-message-11.png)
+    ![The cohort's Courses tab, with one row for Functionality Demo - Course Parts. Its Messaging settings button is outlined.](../images/educator-set-who-learners-can-message-11.png)
 
-    *As Educator: each course the cohort is registered for has its own row.*
+    *As Oliver Grant: each course the cohort is registered for has its own row.*
 
-12. The dialog's title names the course, such as **Messaging settings for Workplace Health and
-    Safety**. Choose a **Current setting**, then select **Save**. This example chooses **Open**.
+12. The dialog's title names the course, such as **Messaging settings for Functionality Demo -
+    Course Parts**. Choose a **Current setting**, then select **Save**. This example chooses
+    **Open**.
 
-    ![The dialog Messaging settings for Workplace Health and Safety, with Default: Closed (platform default). The select, set to Open, is outlined.](../images/educator-set-who-learners-can-message-12.png)
+    ![The dialog Messaging settings for Functionality Demo - Course Parts, with Default: Closed (platform default). The select, set to Open, is outlined.](../images/educator-set-who-learners-can-message-12.png)
 
-    *As Educator: Cancel closes the dialog without saving.*
+    *As Oliver Grant: Cancel closes the dialog without saving.*
+
+    On a phone: the dialog opens as a sheet from the bottom of the screen, with **Cancel** and
+    **Save** at its foot.
+
+    ![The messaging settings sheet on a phone. The select, set to Open, is outlined.](../images/educator-set-who-learners-can-message-12-phone.png)
+
+    *As Oliver Grant, on a phone: the cross at the top right closes the sheet without saving.*
 
 13. The dialog closes and **Messaging settings saved** appears.
 
-    ![The cohort's Courses tab after saving, with the toast Messaging settings saved.](../images/educator-set-who-learners-can-message-13.png)
+    ![The cohort's Courses tab after saving. The toast Messaging settings saved is outlined.](../images/educator-set-who-learners-can-message-13.png)
 
-    *As Educator: the row looks the same; the setting is inside the dialog.*
+    *As Oliver Grant: the row looks the same; the setting is inside the dialog.*
 
 A learner's own course registrations have the same **Messaging settings** button, on the
 learner's **Courses** tab.
 
 ## Set a learner's messaging settings
 
-This example opens **Learners can message others in their cohort** for Lena Learner, who runs a
+This example opens **Learners can message others in their cohort** for Lerato Molefe, who runs a
 study group across both her cohorts.
 
 14. In the sidebar, select **Learners**. On the **Learners** page, select the learner's name.
 
-    ![The Learners page listing four learners. Lena Learner's name, in the Learner column, is outlined.](../images/educator-set-who-learners-can-message-14.png)
+    ![The Learners page listing Your Brand's learners. Lerato Molefe's name is outlined.](../images/educator-set-who-learners-can-message-14.png)
 
-    *As Educator: Lena is in both Intake February 2027 and Evening Intake March 2027.*
+    *As Oliver Grant: Lerato is in both Intake February 2027 and Intake March 2027.*
+
+    On a phone: each learner is a card. Select the learner's name at the top of their card.
+
+    ![The Learners list on a phone, shown as cards. Lerato Molefe's name is outlined.](../images/educator-set-who-learners-can-message-14-phone.png)
+
+    *As Oliver Grant, on a phone: scroll down the cards to find the learner, or search for them.*
 
 15. The learner's page opens on its **Overview** tab. Select the **Settings** tab.
 
-    ![Lena Learner's page on its Overview tab. The Settings tab is outlined.](../images/educator-set-who-learners-can-message-15.png)
+    ![Lerato Molefe's page on its Overview tab. The Settings tab is outlined.](../images/educator-set-who-learners-can-message-15.png)
 
-    *As Educator: the tabs run from Overview to History.*
+    *As Oliver Grant: the tabs run from Overview to History.*
 
 16. Scroll to the **Messaging settings** panel. For **Learners can message others in their
     cohort**, choose a **Current setting**. This example chooses **Open**.
 
     A learner in two cohorts can get a different default from each, so the default line lists
-    them. Here Intake February 2027 is open and Evening Intake March 2027 is closed. **Open** on
-    Lena applies to both.
+    them. Here Intake February 2027 is open and Intake March 2027 is closed. **Open** on Lerato
+    applies to both.
 
-    ![Lena's Messaging settings. Under others in their cohort, Default lists Intake February 2027: Open (cohort) and Evening Intake March 2027: Closed. The select, set to Open, is outlined.](../images/educator-set-who-learners-can-message-16.png)
+    ![Lerato's Messaging settings. Under others in their cohort, Default lists Intake February 2027: Open (cohort) and Intake March 2027: Closed (platform default). The select, set to Open, is outlined.](../images/educator-set-who-learners-can-message-16.png)
 
-    *As Educator: the course setting lists one default per course for the same reason.*
+    *As Oliver Grant: the course setting lists one default per course for the same reason.*
 
 17. Select **Save**. **Messaging settings saved** appears.
 
 ## Result
 
 Each save shows **Messaging settings saved**, and each select keeps the value you chose. In the
-example, Northside's learners are offered their cohort admins and cohort viewers. Learners in
-Intake February 2027 can message each other and others on Workplace Health and Safety. Lena can
-message the learners in both her cohorts.
+example, Your Brand's learners are offered their cohort admins, cohort viewers and senior
+teaching assistants. Learners in Intake February 2027 can message each other and others on
+Functionality Demo - Course Parts. Lerato can message the learners in both her cohorts.
 
 Each save is recorded in the **Audit log** as **Messaging settings changed**. A change to a
 cohort, a learner or a registration also shows on the cohort's or learner's **History** tab.
