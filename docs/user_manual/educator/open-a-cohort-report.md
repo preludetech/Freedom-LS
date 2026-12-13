@@ -21,13 +21,16 @@ source_files:
   - freedom_ls/role_based_permissions/roles.py
   - freedom_ls/learner_management/capabilities.py
   - freedom_ls/learner_management/queries.py
-captured: 5ef913bc0
+captured: f098ebc4b
 ends_on: Report
 ---
 
 # How to open a cohort report
 
-Open a cohort's **Report** tab, where you see how its learners are getting on.
+Make a cohort's PDF progress report, download it, and read it. The report records how every
+learner in the cohort stood at the moment it was made, so you can keep it or send it on. This
+example signs in as Nadia Hassan, an educator at Your Brand, and reports on the cohort Intake
+January 2027.
 
 ## Who this is for
 
@@ -53,65 +56,121 @@ says what each role covers.
 
 1. Open the educator **Dashboard** (see [How to navigate to the educator interface](navigate-to-the-educator-interface.md)).
 
-2. In the sidebar, select **Cohorts**. The **Cohorts** page lists every cohort you can open, with its status, learners and courses.
+2. In the sidebar, select **Cohorts**. The **Cohorts** page lists every cohort you can open, with
+   its status, learners and courses.
 
    ![The educator Dashboard. Cohorts in the sidebar under Teaching is outlined.](../images/educator-open-a-cohort-report-02.png)
 
-   *As Nolan Nonholder (Educator): Cohorts sits between Dashboard and Learners.*
+   *As Nadia Hassan: the sidebar lists the sections of Your Brand she can open.*
 
-3. On the **Cohorts** page, select the cohort's name. The eye icon beside it opens a quick view instead. The cohort's page opens with tabs under its name.
+   On a phone: the sidebar is hidden. Select the **Open navigation panel** button, three lines
+   beside the page title, then select **Cohorts**.
 
-   ![The Cohorts list. The cohort name QA Report Cohort is outlined.](../images/educator-open-a-cohort-report-03.png)
+   ![The navigation panel open on a phone, with Cohorts outlined.](../images/educator-open-a-cohort-report-02-phone.png)
 
-   *As Nolan Nonholder (Educator): each row shows the cohort's status, learners and courses.*
+   *As Nadia Hassan, on a phone: the navigation panel holds the same sections as the sidebar.*
 
-4. On the cohort's page, select the **Report** tab. The **Report** tab shows the cohort at a glance, the learners needing attention, a summary of learner progress for each course and, further down, the quiz confusions across the cohort.
+3. On the **Cohorts** page, select the cohort's name. The eye icon beside it opens a quick view
+   instead. The cohort's page opens with tabs under its name.
 
-   ![The QA Report Cohort page on its Report tab, which shows Downloads, then Cohort report and Cohort at a glance. The Report tab is outlined.](../images/educator-open-a-cohort-report-04.png)
+   ![The Cohorts list. The cohort name Intake January 2027 is outlined.](../images/educator-open-a-cohort-report-03.png)
 
-   *As Nolan Nonholder (Educator): the tabs sit under the cohort name.*
+   *As Nadia Hassan: this example opens Intake January 2027, which has 6 learners.*
 
-## See moderated marks
+   On a phone: each cohort is a card instead of a table row. Select the cohort's name at the top
+   of its card.
 
-A mark moderator can change the mark for one question in a learner's quiz attempt (see
-[How to moderate a quiz mark](moderate-a-quiz-mark.md)). The report then counts the moderated
-mark, and keeps the system mark (the mark the learning system gave) beside it.
+   ![The Cohorts list on a phone, shown as cards. The name Intake January 2027 on its card is outlined.](../images/educator-open-a-cohort-report-03-phone.png)
 
-5. Under the course's name, find the quiz column for the learner. A quiz cell with a moderated
-   mark shows **Moderated**, then the moderated score with the system score in brackets. On a
-   narrow screen, scroll the table sideways to reach the quiz columns.
+   *As Nadia Hassan, on a phone: each card shows the cohort's status, learners and courses.*
 
-   ![The QA Preview Course table. Giulia Marchetti's cell is outlined: 75%, Passed, Moderated, 3/4 (system 2/4), ×1.](../images/educator-open-a-cohort-report-05.png)
+4. On the cohort's page, select the **Report** tab. It shows the cohort at a glance, the learners
+   needing attention and a summary of learner progress for each course.
 
-   *As Nolan Nonholder (Educator): the percentage and Passed follow the moderated score of 3/4.*
+   ![The Intake January 2027 page on its Overview tab. The Report tab is outlined.](../images/educator-open-a-cohort-report-04.png)
 
-6. On the **Downloads** card, select **Generate report**. The PDF report is built while you wait.
+   *As Nadia Hassan: the tabs sit under the cohort's name.*
+
+5. On the **Downloads** card, select **Generate report**. The PDF report is built while you wait.
    The **Downloads** card shows only to the roles that can download the report. A mark moderator
    sees the **Report** tab without it.
 
-   ![The Downloads card with the Generate report button outlined.](../images/educator-open-a-cohort-report-06.png)
+   ![The Report tab. The Downloads card says No reports yet, and its Generate report button is outlined.](../images/educator-open-a-cohort-report-05.png)
 
-   *As Nolan Nonholder (Educator): the card says No reports yet until the first one is made.*
+   *As Nadia Hassan: the card says No reports yet until the first one is made.*
 
-7. When the report is listed, select **Download** on its row.
+6. When the report is listed, select **Download** on its row. The PDF is saved to your device.
 
-   ![The Downloads card listing a report generated 9 Dec 2026 by Nolan Nonholder. The Download button is outlined.](../images/educator-open-a-cohort-report-07.png)
+   ![The Downloads card listing a report generated 13 Dec 2026 by Nadia Hassan. The Download button is outlined.](../images/educator-open-a-cohort-report-06.png)
 
-   *As Nolan Nonholder (Educator): each report shows when it was made and by whom.*
+   *As Nadia Hassan: each report shows when it was made and by whom.*
 
-8. Open the PDF and go to the **Moderation record** section. It lists every current moderated
-   mark in the cohort: the learner, quiz, attempt, question, the system mark and the moderated
-   mark, who moderated it, when, and their reason. The section is left out when no mark has been
-   moderated.
+## What the cohort report shows
 
-   ![The Moderation record page of the PDF: Giulia Marchetti, Module quiz, attempt 1, question 1, system mark Incorrect, moderated mark Correct, with a reason.](../images/educator-open-a-cohort-report-08.png)
+The report opens with a cover and a summary, then gives one page to each learner. Every page
+carries the organisation's name and the cohort's name.
 
-   *As Nolan Nonholder (Educator): moderated marks replace system marks everywhere else in the PDF.*
+### Cover page
+
+The cover names the cohort, the courses the report covers, who made the report and when, and how
+many learners the cohort had. Its figures are a snapshot: they don't change when the cohort does.
+
+![The cover page: Your Brand's logo, Cohort progress report, Intake January 2027, the course Aviation Weather Basics with 6 items and 2 quizzes, and when and by whom it was generated.](../images/educator-open-a-cohort-report-07.png)
+
+*As Nadia Hassan: the report made for Intake January 2027.*
+
+### Cohort at a glance
+
+Four headline numbers: learners in the cohort, the median completion, how many haven't started
+and how many have completed everything. Under them, **Learners needing attention** lists the
+learners the at-risk rules flagged, with the count flagged out of the cohort's size.
+
+![The Cohort at a glance page: 6 learners in cohort, 50% median completion, 1 not started, 1 completed everything, and No learners currently flagged.](../images/educator-open-a-cohort-report-08.png)
+
+*As Nadia Hassan: no learner in this cohort needed attention when the report was made.*
+
+### Contents and definitions
+
+The contents list the report's sections and each learner's page. The definitions page says how
+each figure is worked out: completion is recounted from progress records each time, a quiz score
+is the learner's latest completed attempt, and abandoned attempts don't count. Its status legend
+explains the marks used in the tables, such as ✓ for a passed quiz or full completion, ✗ for a
+failed quiz or not started, ● for in progress and ▲ for an at-risk flag.
+
+![The Contents and definitions page, listing Cohort at a glance, Summary of learner progress and one entry per learner with page numbers.](../images/educator-open-a-cohort-report-09.png)
+
+*As Nadia Hassan: the contents give the page of each learner.*
+
+![The Definitions and method page, with the status legend at the bottom.](../images/educator-open-a-cohort-report-10.png)
+
+*As Nadia Hassan: the legend explains each mark the tables use.*
+
+### Summary of learner progress
+
+One table per course, one row per learner: completion, the last item completed and when, then a
+column for each quiz in course order. Quiz columns use short codes, explained above the table,
+such as MQ for Module quiz. A score is the latest attempt, and ×n under it is the number of
+attempts.
+
+![The Summary of learner progress table for Aviation Weather Basics, with a row for each of the 6 learners and columns MQ and WAVQ.](../images/educator-open-a-cohort-report-11.png)
+
+*As Nadia Hassan: Chidi Abara has completed everything; Amara Okonkwo hasn't started.*
+
+### Details per learner
+
+Each learner gets a page, in surname order: their completion, any at-risk flags, every item they
+completed with its date, and every completed quiz attempt with its score. When a mark moderator
+has changed a quiz mark in the cohort, the report ends with a **Moderation record** page listing
+each moderated mark beside the system mark (see [How to moderate a quiz mark](moderate-a-quiz-mark.md)).
+
+![The details page for Chidi Abara: no flags, 100% with 6 of 6, the items completed, and four quiz attempts with their scores.](../images/educator-open-a-cohort-report-12.png)
+
+*As Nadia Hassan: Chidi Abara's page lists three attempts at Module quiz.*
 
 ## Result
 
-You are on the cohort's **Report** tab. Each moderated quiz mark shows **Moderated** with the
-system score beside it, and the PDF report lists each one in its **Moderation record**.
+You have a PDF of the cohort's progress at the moment you made it. Earlier reports stay listed on
+the **Downloads** card, so you can download one again later.
 
 ## Related pages
 
