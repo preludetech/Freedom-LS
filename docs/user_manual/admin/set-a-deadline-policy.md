@@ -16,13 +16,14 @@ source_files:
   - freedom_ls/learner_progress/admin.py
   - docs/product/admin-interface.md
   - docs/product/learner-experience.md
-captured: e9bbfb347
+captured: 00c8bb841
 ---
 
 # How to set a deadline policy
 
 Decide what happens when learners miss a deadline: whether items close, whether course access ends
-and how much time they get first.
+and how much time they get first. This example signs in as Amara Okafor, an administrator, sets a
+policy for one course, then reads the policy the learner Lerato Molefe gets.
 
 ## Who this is for
 
@@ -99,14 +100,14 @@ empty, at every level takes the value in the last column of the table above.
 
    ![The Deadlines group on Site administration. The Course deadline configs row is outlined.](../images/admin-set-a-deadline-policy-02.png)
 
-   *As Administrator: each level has its own list.*
+   *As Amara Okafor: each level has its own list.*
 
 3. Select **Add course deadline config**. The list shows every course that has a policy of its
    own. This example's list is empty.
 
    ![An empty Course deadline configs list. Add course deadline config is outlined.](../images/admin-set-a-deadline-policy-03.png)
 
-   *As Administrator: a course with no config inherits from the site.*
+   *As Amara Okafor: a course with no config inherits from the site.*
 
 4. Choose the **Course** at the top of the form, then the value for each setting below it, then
    select **Save**. This example chooses the course **Functionality Demo - Course Parts**, **On**
@@ -114,26 +115,27 @@ empty, at every level takes the value in the last column of the table above.
 
    ![The add form. Course is Functionality Demo - Course Parts, Close items is On, Grace window is 3 00:00:00. Save is outlined.](../images/admin-set-a-deadline-policy-04.png)
 
-   *As Administrator: each setting carries its own help text.*
+   *As Amara Okafor: each setting carries its own help text.*
 
 5. Check the list. It shows the new config with each setting's value.
 
-   ![The Course deadline configs list with one row for Functionality Demo - Course Parts: Close items On, Grace window 3 days.](../images/admin-set-a-deadline-policy-05.png)
+   ![The Course deadline configs list under a message that the config was added. The row for Functionality Demo - Course Parts, with Close items On and Grace window 3 days, is outlined.](../images/admin-set-a-deadline-policy-05.png)
 
-   *As Administrator: Inherit means the next level up decides.*
+   *As Amara Okafor: Inherit means the next level up decides.*
 
 6. To see the policy a learner gets, select **Course progress records** under **Learner progress**
-   in the sidebar.
+   in the sidebar. If the sidebar is hidden, open it with the panel icon at the top left, beside
+   the page's breadcrumbs.
 
    ![The Admin Panel sidebar. Course progress records under Learner progress is outlined.](../images/admin-set-a-deadline-policy-06.png)
 
-   *As Administrator: course progress records are read-only.*
+   *As Amara Okafor: course progress records are read-only.*
 
 7. Search for the learner's email, then select their record for the course.
 
-   ![Course progress records searched for thandiwe.nkosi@example.com. The row for Functionality Demo - Course Parts is outlined.](../images/admin-set-a-deadline-policy-07.png)
+   ![Course progress records searched for lerato.molefe@yourbrand.test. The row for Functionality Demo - Course Parts, through the cohort Intake February 2027, is outlined.](../images/admin-set-a-deadline-policy-07.png)
 
-   *As Administrator: each of the learner's courses has its own record.*
+   *As Amara Okafor: each of the learner's courses has its own record.*
 
 8. Read **Effective deadline policy**. It gives each setting's value and, in brackets, the level
    that set it: **registration**, **cohort**, **organisation**, **course**, **site**, or
@@ -141,7 +143,7 @@ empty, at every level takes the value in the last column of the table above.
 
    ![Effective deadline policy, outlined: Close items On (course), Grace window 3 days (course), Mark overdue On (settings), the rest Off or No limit (settings).](../images/admin-set-a-deadline-policy-08.png)
 
-   *As Administrator: this learner's items close three days after their deadline, set by the course.*
+   *As Amara Okafor: Lerato Molefe's items close three days after their deadline, set by the course.*
 
 ## Result
 
