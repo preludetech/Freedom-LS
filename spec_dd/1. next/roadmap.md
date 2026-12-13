@@ -14,6 +14,7 @@ Priority: 🐞 Bug · 🔴 Urgent · 🟠 High · 🟡 Medium · 🟢 Low · ⚪
 - 🟡 Medium · `deadlines-4-learner-self-pause` (Deadlines)
 - 🟡 Medium · `deadlines-5-reminders` (Deadlines)
 - 🟡 Medium · `extract-semantic-icons-app-2-host-icons` (Semantic icons extraction)
+- 🟢 Low · `user-manual-bugs-open-a-cohort-report-2026-12-09-upstream` (Educator interface)
 - ⚪ Priority not set · `mutation-testing` (Tooling and operations)
 
 ### Ready to start
@@ -55,7 +56,6 @@ Priority: 🐞 Bug · 🔴 Urgent · 🟠 High · 🟡 Medium · 🟢 Low · ⚪
 - 🟢 Low · `educator-interface-data-table-columns-and-filters` (Educator interface)
 - 🟢 Low · `educator-interface-staff-invitations-and-cohort-staff` (Educator interface)
 - 🟢 Low · `staff-person-profile-by-email` (Educator interface)
-- 🟢 Low · `user-manual-bugs-open-a-cohort-report-2026-12-09-upstream` (Educator interface)
 - 🟢 Low · `landing-page-component-kit` (Referral tracking and marketing)
 - 🟢 Low · `lead-capture-forms` (Referral tracking and marketing)
 - 🟢 Low · `dev-site-bootstrap-command` (Tooling and operations)
@@ -89,6 +89,10 @@ Priority: 🐞 Bug
 
 Org admins manage learners, cohorts, registrations and staff. Parent: `educator-interface-full-polish`.
 
+### In progress
+
+- `user-manual-bugs-open-a-cohort-report-2026-12-09-upstream` — **in progress** — The organisation switcher shows each organisation's logo, falling back to initials only when it has none.
+
 ### Ready to start
 
 - `educator-interface-staff-invitations-and-cohort-staff` — **ready** — Staff page shows pending invitations and resends them; cohorts get a Staff tab anyone seeing the cohort can read.
@@ -98,7 +102,6 @@ Org admins manage learners, cohorts, registrations and staff. Parent: `educator-
 - `deactivated-learner-self-registration` — **ready** — A deactivated learner stays deactivated when they sign up for an open course; only staff reactivate them.
 - `staff-person-profile-by-email` — **ready** — Staff look up one person by email and see account, attribution, applications, interests, recommendations and registrations with progress.
 - `educator-interface-data-table-columns-and-filters` — **ready** — Data tables get a show and hide Columns control saved per user, and faster filter controls.
-- `user-manual-bugs-open-a-cohort-report-2026-12-09-upstream` — **ready** — The organisation switcher shows each organisation's logo, falling back to initials only when it has none.
 
 ### Needs work on main first
 
