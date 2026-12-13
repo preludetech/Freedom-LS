@@ -10,6 +10,8 @@ from datetime import date, datetime
 from typing import NamedTuple
 from uuid import UUID
 
+import sentry_sdk
+
 from django.contrib.sites.models import Site
 from django.db import IntegrityError, transaction
 from django.tasks import task
@@ -108,7 +110,12 @@ def remind_deadlines(site_id: int, course_progress_ids: list[str]) -> None:
     )
     state = _batch_state(records, now)
     for record in records:
-        _remind_record(record, state, now)
+        try:
+            _remind_record(record, state, now)
+        # Broad on purpose: whatever goes wrong with one learner's record must not
+        # stop the reminders of the rest of the batch. Sentry carries it.
+        except Exception as exc:
+            sentry_sdk.capture_exception(exc)
 
 
 def _remind_record(record: CourseProgress, state: _BatchState, now: datetime) -> None:

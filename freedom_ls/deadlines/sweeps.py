@@ -8,7 +8,10 @@ from __future__ import annotations
 from itertools import batched
 from typing import NamedTuple
 
+import sentry_sdk
+
 from django.contrib.sites.models import Site
+from django.db import DatabaseError
 
 from freedom_ls.deadlines.queries import scanned_course_progress
 from freedom_ls.deadlines.tasks import REMINDER_BATCH_SIZE, remind_deadlines
@@ -21,13 +24,20 @@ class DeadlineReminderSweep(NamedTuple):
 
 
 def send_deadline_reminders() -> DeadlineReminderSweep:
-    """Enqueue the reminder tasks for every site."""
+    """Enqueue the reminder tasks for every site.
+
+    One site's database error is reported and counted, and the other sites still run."""
     announced = enqueued = failed = 0
     for site in Site.objects.order_by("pk"):
-        ids = [
-            str(pk) for pk in scanned_course_progress(site).values_list("pk", flat=True)
-        ]
-        for chunk in batched(ids, REMINDER_BATCH_SIZE, strict=False):
-            remind_deadlines.enqueue(site.pk, list(chunk))
-            enqueued += 1
+        try:
+            ids = [
+                str(pk)
+                for pk in scanned_course_progress(site).values_list("pk", flat=True)
+            ]
+            for chunk in batched(ids, REMINDER_BATCH_SIZE, strict=False):
+                remind_deadlines.enqueue(site.pk, list(chunk))
+                enqueued += 1
+        except DatabaseError as exc:
+            sentry_sdk.capture_exception(exc)
+            failed += 1
     return DeadlineReminderSweep(announced, enqueued, failed)

@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from datetime import UTC, date, datetime
+from unittest import mock
 from uuid import uuid4
 
 import pytest
@@ -12,9 +13,11 @@ from django.test.utils import CaptureQueriesContext
 from freedom_ls.comms.models import Notification
 from freedom_ls.content_engine.factories import CourseFactory, TopicFactory
 from freedom_ls.content_engine.models import ContentCollectionItem, Course, Topic
+from freedom_ls.deadlines import tasks
 from freedom_ls.deadlines.factories import DeadlineReminderFactory
 from freedom_ls.deadlines.models import DeadlineReminder, DeadlineReminderKind
-from freedom_ls.deadlines.tasks import remind_deadlines
+from freedom_ls.deadlines.reminders import reminder_for, unmet_deadlines
+from freedom_ls.deadlines.tasks import _remind_record, remind_deadlines
 from freedom_ls.learner_progress.factories import (
     CourseProgressFactory,
     TopicProgressFactory,
@@ -232,3 +235,63 @@ class TestRemindDeadlinesMissed:
         selects(1)
 
         assert selects(20) == selects(1)
+
+
+@pytest.mark.django_db
+class TestRemindDeadlinesSurvivesFailures:
+    def test_a_claim_lost_to_another_run_raises_no_notification(
+        self, mock_site_context
+    ):
+        record, _ = _record_with_passed_deadlines()
+        state = tasks._batch_state([record], NOW)
+        [claim] = [
+            claim
+            for deadline in unmet_deadlines(state.deadlines[record.pk], set())
+            if (claim := reminder_for(deadline, NOW)) is not None
+        ]
+        # Another run inserts the row after this batch read its state.
+        DeadlineReminderFactory(
+            course_progress=record,
+            collection_item_id=claim.collection_item_id,
+            kind=claim.kind,
+            days_before=claim.days_before,
+            due_at=claim.due_at,
+        )
+
+        _remind_record(record, state, NOW)
+
+        assert (
+            DeadlineReminder._base_manager.count(),
+            Notification._base_manager.count(),
+        ) == (1, 0)
+
+    def test_a_record_that_raises_is_reported_and_the_next_record_is_reminded(
+        self, mock_site_context, django_capture_on_commit_callbacks
+    ):
+        failing, _ = _record_with_passed_deadlines(
+            title="Broken topic", course_title="Broken"
+        )
+        healthy, _ = _record_with_passed_deadlines(
+            title="Fine topic", course_title="Fine"
+        )
+        real_remind_record = tasks._remind_record
+
+        # No record data makes the reminder raise, so the failure is injected at the
+        # per-record step, the narrowest seam the batch loop calls.
+        def fail_for_first(record, state, now):
+            if record.pk == failing.pk:
+                raise ValueError("bad record")
+            real_remind_record(record, state, now)
+
+        with (
+            time_machine.travel(NOW, tick=False),
+            django_capture_on_commit_callbacks(execute=True),
+            mock.patch.object(tasks, "_remind_record", side_effect=fail_for_first),
+            mock.patch.object(tasks, "sentry_sdk") as sentry,
+        ):
+            remind_deadlines.call(healthy.site_id, [str(failing.pk), str(healthy.pk)])
+
+        assert (
+            sentry.capture_exception.call_count,
+            list(Notification._base_manager.values_list("user_id", flat=True)),
+        ) == (1, [healthy.learner.user_id])
