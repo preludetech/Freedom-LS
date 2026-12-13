@@ -24,12 +24,13 @@ source_files:
   - freedom_ls/learner_interface/static/learner_interface/js/alpine-components.js
   - freedom_ls/base/templates/account/login.html
   - freedom_ls/base/templates/partials/auto_exit_callout.html
-captured: 5337d1c0e
+captured: 6e858759e
 ---
 
 # How to stay active on a timed page
 
-Keep working on a page that needs your activity, and know what happens if you step away.
+Keep working on a page that needs your activity, and know what happens if you step away. This
+example signs in as Aisha Khan, a learner on the Flight Safety Briefing course.
 
 Part 2 of 3. Previous: [How to set an inactivity rule](../author/set-an-inactivity-rule.md).
 
@@ -67,39 +68,46 @@ marked on the answers you saved. See [How to leave a timed quiz](leave-a-timed-q
 
 1. Open your course at its course page (see [How to open a course](open-a-course.md)).
 
-2. In the **Course outline** on the left, select the page you want to work on. This example opens
-   **Start here**. The outline lists every page of the course, and the page you are on is shown
-   in bold.
+2. In the **Course outline** on the left, select the page you want to work on. This example goes
+   back to **Safety briefing**. The outline lists every page of the course, and the page you are on
+   is shown in bold.
 
-   ![The Course outline with Start here outlined at the top. Presence quiz, the current page, is in bold.](../images/learner-stay-active-on-a-timed-page-02.png)
+   ![The Course outline with Safety briefing outlined at the top. Engine start video, the current page, is in bold.](../images/learner-stay-active-on-a-timed-page-02.png)
 
-   *As Learner: the outline lists every page of the course.*
+   *As Aisha Khan: the outline lists every page of the course.*
+
+   On a phone: the outline is hidden. Select the **Open course outline** button, three lines
+   beside the page name, and the outline opens from the bottom of the screen.
+
+   ![The course outline open from the bottom of a phone screen, with Safety briefing outlined.](../images/learner-stay-active-on-a-timed-page-02-phone.png)
+
+   *As Aisha Khan, on a phone: the outline covers the lower part of the page.*
 
 3. Under the page title, read how often the page needs your activity. Then work through the page.
 
-   ![The Start here topic. The line This page needs some activity at least every 45 seconds is outlined under the title.](../images/learner-stay-active-on-a-timed-page-03.png)
+   ![The Safety briefing topic. The line This page needs some activity at least every 45 seconds is outlined under the title.](../images/learner-stay-active-on-a-timed-page-03.png)
 
-   *As Learner: this example page needs activity at least every 45 seconds.*
+   *As Aisha Khan: this example page needs activity at least every 45 seconds.*
 
 4. If the **Are you still there?** window opens, select **I'm still here**, or move the pointer or
    press a key. The window closes and the time starts again.
 
-   ![The Are you still there? window reading We'll sign you out in 0:18 unless you carry on, with I'm still here outlined.](../images/learner-stay-active-on-a-timed-page-04.png)
+   ![The Are you still there? window reading We'll sign you out in 0:17 unless you carry on, with I'm still here outlined.](../images/learner-stay-active-on-a-timed-page-04.png)
 
-   *As Learner: the countdown shows how long you have left.*
+   *As Aisha Khan: the countdown shows how long you have left.*
 
 5. If you were signed out, the sign-in page says why. Sign in to go back to the course.
 
-   ![Log in page with a notice: You were signed out because there was no activity on Start here for 45 seconds. Sign in to carry on.](../images/learner-stay-active-on-a-timed-page-05.png)
+   ![Log in page with a notice: You were signed out because there was no activity on Safety briefing for 45 seconds. Sign in to carry on.](../images/learner-stay-active-on-a-timed-page-05.png)
 
-   *As Learner: the notice names the page and the time.*
+   *As Aisha Khan: the notice names the page and the time.*
 
 6. If you were taken to your dashboard, a notice at the top says why. Select **Go back to**
    followed by the course name to return to the course.
 
-   ![Dashboard with a notice: There was no activity on Inherits the part rule for 2 minutes 30 seconds, so we brought you back here.](../images/learner-stay-active-on-a-timed-page-06.png)
+   ![Dashboard with a notice: There was no activity on Pre-start checklist for 2 minutes 30 seconds, so we brought you back here.](../images/learner-stay-active-on-a-timed-page-06.png)
 
-   *As Learner: the notice links back to your course.*
+   *As Aisha Khan: the notice links back to your course.*
 
 ## Result
 

@@ -15,12 +15,13 @@ source_files:
   - freedom_ls/learner_interface/middleware.py
   - freedom_ls/learner_progress/disturbance.py
   - freedom_ls/site_aware_models/admin.py
-captured: 5337d1c0e
+captured: 6e858759e
 ---
 
 # How to review automatic exits
 
-Find each time a presence rule took a learner off a page, and read what the record holds.
+Find each time a presence rule took a learner off a page, and read what the record holds. This
+example signs in as Amara Okafor, an administrator, and reads Aisha Khan's exits.
 
 Part 3 of 3. Previous: [How to stay active on a timed page](../learner/stay-active-on-a-timed-page.md).
 
@@ -60,18 +61,18 @@ see [About quiz attempt records](../reference/about-quiz-attempt-records.md).
 
 1. Open the **Site administration** page (see [How to open the Admin Panel](open-the-admin-panel.md)).
 
-2. In the admin sidebar, under **Learner progress**, select **Auto exits**. The **Auto exits** page lists every automatic exit on your site.
+2. On the **Site administration** page, under **Learner progress**, select **Auto exits**. The **Auto exits** page lists every automatic exit on your site.
 
-   ![The Site administration page. The sidebar is scrolled to Learner progress, and Auto exits is outlined.](../images/admin-review-automatic-exits-02.png)
+   ![The Site administration page scrolled to Learner progress, with Auto exits outlined.](../images/admin-review-automatic-exits-02.png)
 
-   *As Administrator: Learner progress holds the auto exit records.*
+   *As Amara Okafor: Learner progress holds the auto exit records.*
 
 3. On the **Auto exits** page, find the record you need. The newest exits come first. Each row
    shows the learner, the course, the page, when the exit happened, the exit and the trigger.
 
-   ![The Auto exits list with two rows for one learner. The newest row, a Dashboard exit by Page countdown, is outlined.](../images/admin-review-automatic-exits-03.png)
+   ![The Auto exits list with three rows for one learner. The newest row, a Dashboard exit by Page countdown, is outlined.](../images/admin-review-automatic-exits-03.png)
 
-   *As Administrator: each row is one automatic exit.*
+   *As Amara Okafor: each row is one automatic exit.*
 
 4. To narrow the list, select **Filters**. Choose an exit, a trigger or a range of dates, then
    select **Apply Filters**. For example, choose **Server check** to see exits caught after the
@@ -79,13 +80,13 @@ see [About quiz attempt records](../reference/about-quiz-attempt-records.md).
 
    ![The Filters panel with By exit, By trigger and By exited at, and the Apply Filters button outlined.](../images/admin-review-automatic-exits-04.png)
 
-   *As Administrator: filters narrow the list by exit, trigger and date.*
+   *As Amara Okafor: filters narrow the list by exit, trigger and date.*
 
 5. Select the learner's email in a row. The record opens, read-only.
 
    ![An auto exit record, outlined: timeout 150 seconds, warning 60 seconds, exit Dashboard, trigger Page countdown.](../images/admin-review-automatic-exits-05.png)
 
-   *As Administrator: the record keeps the rule that applied and both times.*
+   *As Amara Okafor: the record keeps the rule that applied and both times.*
 
 ## Result
 
