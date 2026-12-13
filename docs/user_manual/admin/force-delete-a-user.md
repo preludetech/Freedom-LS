@@ -31,12 +31,14 @@ source_files:
   - freedom_ls/educator_interface/panels/audit_log/data_tables.py
   - freedom_ls/site_aware_models/admin.py
   - freedom_ls/form_engine/models.py
-captured: a9addd016
+captured: eac7ad624
 ---
 
 # How to force delete a user
 
 Erase a person's account and every record that hangs off it, with a reason the audit log keeps.
+This example signs in as Samuel Adeyemi, a superuser, and erases the records of learners who
+asked for it.
 
 ## Who this is for
 
@@ -111,39 +113,39 @@ someone you believe has left.
 
 1. Open the **Site administration** page (see [How to open the Admin Panel](open-the-admin-panel.md)).
 
-2. In the admin sidebar, under **Accounts**, select **Users**.
+2. On the **Site administration** page, under **Accounts**, select **Users**.
 
-   ![The Site administration page. Users, under the second Accounts heading in the sidebar, is outlined.](../images/admin-force-delete-a-user-02.png)
+   ![The Site administration page. Users, under Accounts, is outlined.](../images/admin-force-delete-a-user-02.png)
 
-   *As Administrator: the second Accounts group holds the Users page.*
+   *As Samuel Adeyemi: the Accounts group holds the Users page.*
 
 3. On the **Users** page, type part of the person's email address in the search box and press
-   `Enter`. This example searches for `qa_fd`. The page lists the matching users, with **Is staff**,
+   `Enter`. This example searches for `harbourmail`. The page lists the matching users, with **Is staff**,
    **Is active** and **Last active** columns.
 
-   ![The Users list filtered to six email addresses. The search box is outlined.](../images/admin-force-delete-a-user-03.png)
+   ![The Users list filtered to five email addresses. The search box is outlined.](../images/admin-force-delete-a-user-03.png)
 
-   *As Administrator: Last active shows when each person last used the site.*
+   *As Samuel Adeyemi: Last active shows when each person last used the site.*
 
 4. Select the person's email address. Their user page opens. The tick box at the start of the
    row selects the row for an action instead.
 
-   ![The users table. The email address qa_fd_two_orgs@email.com in the last row is outlined.](../images/admin-force-delete-a-user-04.png)
+   ![The users table. The email address jonas.berg@harbourmail.test in the first row is outlined.](../images/admin-force-delete-a-user-04.png)
 
-   *As Administrator: the email address opens the user's page.*
+   *As Samuel Adeyemi: the email address opens the user's page.*
 
 5. On the user's page, select **Force delete** at the top right.
 
    ![A user's page with History and a red Force delete button at the top right. Force delete is outlined. There is no Delete button.](../images/admin-force-delete-a-user-05.png)
 
-   *As Administrator: Force delete shows only to superusers.*
+   *As Samuel Adeyemi: Force delete shows only to superusers.*
 
 6. On the **Force delete users** page, read **What will be deleted**. Each line names a kind of
    record and how many will go. Select a line to list the records.
 
    ![The Force delete users page. What will be deleted is outlined and lists record kinds with counts, such as Learners (2) and Question answers (5).](../images/admin-force-delete-a-user-06.png)
 
-   *As Administrator: the page lists every record the force delete erases.*
+   *As Samuel Adeyemi: the page lists every record the force delete erases.*
 
    To keep the records, select **deactivate the user** at the top and clear **Is active**
    instead.
@@ -153,13 +155,13 @@ someone you believe has left.
 
    ![The Reason box holding an example reason, outlined, above the red Force delete button and Cancel.](../images/admin-force-delete-a-user-07.png)
 
-   *As Administrator: the reason is required.*
+   *As Samuel Adeyemi: the reason is required.*
 
 8. Select **Force delete**. The **Users** list opens with the message **Force deleted 1 user.**
 
    ![The Users list with the message Force deleted 1 user. outlined at the top.](../images/admin-force-delete-a-user-08.png)
 
-   *As Administrator: the person no longer appears in the list.*
+   *As Samuel Adeyemi: the person no longer appears in the list.*
 
 ## Find the audit entries
 
@@ -169,7 +171,7 @@ someone you believe has left.
 
    ![Audit log entries. Three rows are outlined: two learner.removed rows with an organisation each, and one user.deleted row with none.](../images/admin-force-delete-a-user-09.png)
 
-   *As Administrator: one entry for the account, and one for each organisation.*
+   *As Samuel Adeyemi: one entry for the account, and one for each organisation.*
 
 10. Select the date in the **user.deleted** row. The entry opens, read-only. It shows the
     **Reason** and, under **Details**, how many of each record went and the person's
@@ -177,16 +179,16 @@ someone you believe has left.
 
     ![A user.deleted entry scrolled to its Reason field, outlined, with Details listing record counts below it.](../images/admin-force-delete-a-user-10.png)
 
-    *As Administrator: the entry keeps the reason and the counts.*
+    *As Samuel Adeyemi: the entry keeps the reason and the counts.*
 
 11. To see what an organisation's admins see, select your initials, then **Educator Interface**.
     The sidebar names the organisation at the top. Choose another one there if you need it.
     Select **Audit log** under **Administration**. The **Learner force deleted** row is at the
     top. Select its arrow to read the reason.
 
-    ![The educator Audit log for DemoDev. The top row, Learner force deleted by qa_fd_super@email.com, is outlined and open on its reason.](../images/admin-force-delete-a-user-11.png)
+    ![The educator Audit log for Your Brand. The top row, Learner force deleted by Samuel Adeyemi, is outlined and open on its reason.](../images/admin-force-delete-a-user-11.png)
 
-    *As Administrator: each organisation's audit log shows its own loss.*
+    *As Samuel Adeyemi: each organisation's audit log shows its own loss.*
 
 ## Force delete several users at once
 
@@ -196,9 +198,9 @@ to 500 users at a time.
 12. On the **Users** page, tick the box at the start of each person's row. In the bar at the
     bottom, choose **Force delete selected users**, then select **Run**.
 
-    ![The Users list with two rows ticked. The bottom bar, outlined, shows Force delete selected users, Run and 2 of 5 selected.](../images/admin-force-delete-a-user-12.png)
+    ![The Users list with two rows ticked. The bottom bar, outlined, shows Force delete selected users, Run and 2 of 4 selected.](../images/admin-force-delete-a-user-12.png)
 
-    *As Administrator: the action opens the same confirmation page for all the selected users.*
+    *As Samuel Adeyemi: the action opens the same confirmation page for all the selected users.*
 
 13. On the **Force delete users** page, check **What will be deleted** and **Also erased, found
     by email address**. Enter one reason, then select **Force delete**, or select **Cancel** to
@@ -206,7 +208,7 @@ to 500 users at a time.
 
     ![The confirmation page for two users. Also erased, found by email address, outlined, lists Anonymous applicants (1).](../images/admin-force-delete-a-user-13.png)
 
-    *As Administrator: records found by email address go too.*
+    *As Samuel Adeyemi: records found by email address go too.*
 
 If your own account is among those selected, the page warns you. You are signed out when it goes.
 
@@ -216,22 +218,22 @@ If your own account is among those selected, the page warns you. You are signed 
     person. They have one row for each organisation. Select the email address in the row for the
     organisation whose records must go.
 
-    ![The Learners list with two rows for one email address, one for DemoDev and one for Harbour College. The DemoDev email is outlined.](../images/admin-force-delete-a-user-14.png)
+    ![The Learners list with two rows for one email address, one for Your Brand and one for Harbour College. The Your Brand email is outlined.](../images/admin-force-delete-a-user-14.png)
 
-    *As Administrator: each row is one person in one organisation.*
+    *As Samuel Adeyemi: each row is one person in one organisation.*
 
 15. On the learner's page, select **Force delete** at the top right.
 
-    ![A read-only learner page showing email, organisation DemoDev and Is active. The Force delete button is outlined.](../images/admin-force-delete-a-user-15.png)
+    ![A read-only learner page showing email, organisation Your Brand and Is active. The Force delete button is outlined.](../images/admin-force-delete-a-user-15.png)
 
-    *As Administrator: the learner's page changes nothing else.*
+    *As Samuel Adeyemi: the learner's page changes nothing else.*
 
 16. On the **Force delete learners** page, read what stays and what goes. Enter a reason and
     select **Force delete**.
 
     ![Force delete learners. The line saying the user account and other organisations stay is outlined, above What will be deleted.](../images/admin-force-delete-a-user-16.png)
 
-    *As Administrator: the account and the person's other organisations stay.*
+    *As Samuel Adeyemi: the account and the person's other organisations stay.*
 
 ## Result
 
