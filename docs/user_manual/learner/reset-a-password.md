@@ -14,12 +14,14 @@ source_files:
   - freedom_ls/accounts/templates/account/email/unknown_account_message.txt
   - freedom_ls/accounts/allauth_account_adapter.py
   - freedom_ls/learner_interface/templates/learner_interface/dashboard.html
-captured: 616dd262a
+captured: 278c68f1f
 ---
 
 # How to reset a password
 
 Choose a new password when you have forgotten yours, through a link sent to your email address.
+At the end you are signed in with the new password, and the old one no longer works. This
+example resets the password of Rory Flynn.
 
 ## Who this is for
 
@@ -42,7 +44,7 @@ Learner.
 3. On the **Password Reset** page, type the email address you sign in with, and select **Reset My
    Password**.
 
-   ![The Password Reset form with qa-reset@example.com typed in and the Reset My Password button outlined.](../images/learner-reset-a-password-03.png)
+   ![The Password Reset form with rory.flynn@yourbrand.test typed in and the Reset My Password button outlined.](../images/learner-reset-a-password-03.png)
 
    *As Learner: the page asks only for your email address.*
 
@@ -56,7 +58,7 @@ Learner.
 5. Open the email, titled **Reset your password**, and select **Reset Password**. If you didn't
    ask for a reset, ignore the email: your password stays the same.
 
-   ![The reset email greeting QA, with the Reset Password button outlined.](../images/learner-reset-a-password-05.png)
+   ![The reset email greeting Rory, with the Reset Password button outlined.](../images/learner-reset-a-password-05.png)
 
    *As Learner: the email also carries the link as text, to copy into your browser.*
 
@@ -75,7 +77,7 @@ Your dashboard opens and you are signed in. Two messages confirm it: **Password 
 changed.** and **Successfully signed in as** your email address. Your old password no longer
 works.
 
-![The dashboard with the messages Password successfully changed. and Successfully signed in as qa-reset@example.com at the bottom right.](../images/learner-reset-a-password-07.png)
+![The dashboard with the messages Password successfully changed. and Successfully signed in as rory.flynn@yourbrand.test at the bottom right.](../images/learner-reset-a-password-07.png)
 
 *As Learner: the dashboard straight after the reset.*
 
