@@ -9,6 +9,7 @@ did.
 
 from __future__ import annotations
 
+from datetime import UTC, datetime
 from typing import cast
 from uuid import UUID
 
@@ -32,7 +33,7 @@ from freedom_ls.content_engine.factories import (
     CoursePartFactory,
     TopicFactory,
 )
-from freedom_ls.content_engine.models import Course, Topic
+from freedom_ls.content_engine.models import Course, CoursePart, Topic
 from freedom_ls.form_engine.enums import CompletionReason
 from freedom_ls.form_engine.factories import (
     FormFactory,
@@ -477,6 +478,55 @@ class TestBuildCourseCatalogue:
             live_in.id: frozenset(),
         }
         assert catalogue.retired_item_ids == frozenset()
+
+    def test_a_retired_course_leaves_out_only_the_items_retired_before_it(
+        self, mock_site_context: object
+    ) -> None:
+        cohort = CohortFactory()
+        course: Course = CourseFactory()
+        CohortCourseRegistrationFactory(cohort=cohort, course=course)
+        earlier_item: Topic = TopicFactory()
+        same_save_item: Topic = TopicFactory()
+        part_item: Topic = TopicFactory()
+        live_item: Topic = TopicFactory()
+        part: CoursePart = CoursePartFactory()
+        for order, child in enumerate([earlier_item, same_save_item, part, live_item]):
+            _attach(course, child, order=order)
+        _attach(part, part_item, order=0)
+        retire(earlier_item, at=datetime(2026, 12, 1, 10, 0, tzinfo=UTC))
+        retire(part, at=datetime(2026, 12, 2, 10, 0, tzinfo=UTC))
+        saved_at = datetime(2026, 12, 8, 10, 0, tzinfo=UTC)
+        retire(same_save_item, at=saved_at)
+        retire(course, at=saved_at)
+
+        catalogue = build_course_catalogue(
+            load_registrations(cohort, mock_site_context.pk)
+        )
+
+        assert catalogue.uncounted_item_ids_by_course == {
+            course.id: {earlier_item.id, part_item.id}
+        }
+        assert catalogue.retired_item_ids_by_course == {
+            course.id: {earlier_item.id, same_save_item.id, part_item.id}
+        }
+
+    def test_a_live_course_leaves_out_its_retired_items(
+        self, mock_site_context: object
+    ) -> None:
+        cohort = CohortFactory()
+        course = CourseFactory()
+        CohortCourseRegistrationFactory(cohort=cohort, course=course)
+        gone: Topic = TopicFactory()
+        kept: Topic = TopicFactory()
+        _attach(course, gone, order=0)
+        _attach(course, kept, order=1)
+        retire(gone)
+
+        catalogue = build_course_catalogue(
+            load_registrations(cohort, mock_site_context.pk)
+        )
+
+        assert catalogue.uncounted_item_ids_by_course == {course.id: {gone.id}}
 
     def test_the_query_count_does_not_grow_with_the_number_of_courses(
         self, mock_site_context, django_assert_max_num_queries

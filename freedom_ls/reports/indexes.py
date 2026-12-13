@@ -29,7 +29,7 @@ from django.db.models import Count, F, OuterRef, Q, QuerySet, Window
 from django.db.models.functions import RowNumber
 
 from freedom_ls.accounts.models import User
-from freedom_ls.content_engine.models import Topic
+from freedom_ls.content_engine.models import Course, CoursePart, Topic
 from freedom_ls.content_engine.models.courses import prefetch_collection_items
 from freedom_ls.form_engine.enums import CompletionReason
 from freedom_ls.form_engine.models import (
@@ -109,6 +109,13 @@ class CourseCatalogue:
     # reach. Kept per course because one item can be unreachable in one course
     # and live in another.
     retired_item_ids_by_course: dict[UUID, frozenset[UUID]]
+    # Per course, the items left out of that course's completion figures. For a
+    # live course these are its retired items. A retired course is counted as it
+    # stood when it was retired: an item stays out only if it, or the CoursePart
+    # it sits under, was retired before the course was. A content save stamps a
+    # course and the children it retires with one time, and a retired course is
+    # closed to learners, so nothing is recorded after that moment.
+    uncounted_item_ids_by_course: dict[UUID, frozenset[UUID]]
     # The items retired in every course of the catalogue that holds them: the
     # set for figures taken over `all_items`, which spans courses.
     retired_item_ids: frozenset[UUID]
@@ -273,6 +280,32 @@ def load_roster(cohort: Cohort, site_id: int) -> CohortRoster:
     )
 
 
+def _retired_before(course: Course, cutoff: datetime) -> frozenset[UUID]:
+    """The course's items that were already out of it when it was retired at `cutoff`.
+
+    An item is out if it, or the CoursePart it sits under, was retired before
+    `cutoff`. Items under a retired part carry no stamp of their own, so the
+    walk keeps track of the part each one sits under.
+    """
+
+    def earlier(row: CoursePart | Topic | Form) -> bool:
+        return row.retired_at is not None and row.retired_at < cutoff
+
+    out: set[UUID] = set()
+    for placement in course.collection_items():
+        child = placement.child
+        if isinstance(child, CoursePart):
+            part_out = earlier(child)
+            for nested in child.collection_items():
+                if isinstance(nested.child, Topic | Form) and (
+                    part_out or earlier(nested.child)
+                ):
+                    out.add(nested.child.id)
+        elif isinstance(child, Topic | Form) and earlier(child):
+            out.add(child.id)
+    return frozenset(out)
+
+
 def build_course_catalogue(
     registrations: Sequence[CohortCourseRegistration | LearnerCourseRegistration],
 ) -> CourseCatalogue:
@@ -295,6 +328,7 @@ def build_course_catalogue(
     quiz_form_ids: set[UUID] = set()
     ordered_quiz_form_ids: list[UUID] = []
     retired_item_ids_by_course: dict[UUID, frozenset[UUID]] = {}
+    uncounted_item_ids_by_course: dict[UUID, frozenset[UUID]] = {}
     live_anywhere: set[UUID] = set()
     # One Course instance per course, so a course registered several times
     # is prefetched once and every registration reads the same memo.
@@ -318,6 +352,13 @@ def build_course_catalogue(
         retired_item_ids_by_course[reg.course_id] = frozenset(
             item.id for item in items if item.id not in live_ids
         )
+        if reg.course_id not in uncounted_item_ids_by_course:
+            retired_at = reg.course.retired_at
+            uncounted_item_ids_by_course[reg.course_id] = (
+                _retired_before(reg.course, retired_at)
+                if retired_at is not None
+                else retired_item_ids_by_course[reg.course_id]
+            )
         live_anywhere.update(item.id for item in items if item.id in live_ids)
         for item in items:
             if isinstance(item, Topic):
@@ -338,6 +379,7 @@ def build_course_catalogue(
         quiz_form_ids=quiz_form_ids,
         ordered_quiz_form_ids=ordered_quiz_form_ids,
         retired_item_ids_by_course=retired_item_ids_by_course,
+        uncounted_item_ids_by_course=uncounted_item_ids_by_course,
         retired_item_ids=frozenset(
             item_id
             for retired_ids in retired_item_ids_by_course.values()

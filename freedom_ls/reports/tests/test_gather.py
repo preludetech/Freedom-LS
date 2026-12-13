@@ -133,7 +133,7 @@ from freedom_ls.reports.report_data import (
     QuizColumn,
     QuizResult,
 )
-from freedom_ls.reports.statuses import ProgressStatus
+from freedom_ls.reports.statuses import ProgressStatus, progress_status
 from freedom_ls.reports.tests.gather_input_builders import (
     JAN_1,
     JAN_2,
@@ -156,7 +156,7 @@ from freedom_ls.reports.tests.gather_input_builders import (
 )
 from freedom_ls.reports.tests.helpers import form_progress, topic_progress
 from freedom_ls.tests.factories import SiteFactory
-from freedom_ls.tests.retire import retired
+from freedom_ls.tests.retire import retire, retired
 
 # Organisation.name allows 150 characters, and this is one of exactly that
 # length, so both the wordmark and the footer budget have to cut it.
@@ -3059,6 +3059,7 @@ class TestBuildLearnerRow:
             a_catalogue(course_items={a_quiz().id: [topic, quiz]}),
             progress,
             frozenset(),
+            frozenset(),
             DECIDED_AT,
         )
 
@@ -3081,6 +3082,7 @@ class TestBuildLearnerRow:
             a_roster((LEARNER_ID, learner)),
             a_catalogue(course_items={a_quiz().id: [quiz]}),
             a_progress_index(),
+            frozenset(),
             frozenset(),
             DECIDED_AT,
         )
@@ -3774,6 +3776,142 @@ class TestRetiredContentInTheReport:
         data = gather_cohort_report_data(str(cohort.id), mock_site_context.pk)
 
         assert [section.retired for section in data.courses] == [True]
+
+    def test_a_retired_course_counts_a_learner_over_the_items_retired_with_it(
+        self, mock_site_context: Site
+    ) -> None:
+        course, live_topic, gone_topic, live_quiz, gone_quiz = (
+            _course_with_a_topic_and_quiz_each_to_retire()
+        )
+        cohort, record = _one_learner_cohort(course)
+        topic_progress(record, live_topic, complete_time=timezone.now())
+        topic_progress(record, gone_topic, complete_time=timezone.now())
+        saved_at = datetime(2026, 12, 8, 10, 0, tzinfo=UTC)
+        for content in (gone_topic, live_quiz, gone_quiz, course):
+            retire(content, at=saved_at)
+
+        data = gather_cohort_report_data(str(cohort.id), mock_site_context.pk)
+
+        row = data.courses[0].learner_rows[0]
+        assert (row.completed_item_count, row.total_item_count) == (2, 4)
+
+    def test_a_retired_course_section_counts_the_items_retired_with_it(
+        self, mock_site_context: Site
+    ) -> None:
+        course, _live_topic, gone_topic, live_quiz, gone_quiz = (
+            _course_with_a_topic_and_quiz_each_to_retire()
+        )
+        cohort, _record = _one_learner_cohort(course)
+        saved_at = datetime(2026, 12, 8, 10, 0, tzinfo=UTC)
+        for content in (gone_topic, live_quiz, gone_quiz, course):
+            retire(content, at=saved_at)
+
+        data = gather_cohort_report_data(str(cohort.id), mock_site_context.pk)
+
+        assert data.courses[0].item_count == 4
+
+    def test_a_learner_with_work_on_a_retired_course_reads_in_progress(
+        self, mock_site_context: Site
+    ) -> None:
+        course, live_topic, gone_topic, live_quiz, gone_quiz = (
+            _course_with_a_topic_and_quiz_each_to_retire()
+        )
+        cohort, record = _one_learner_cohort(course)
+        topic_progress(record, live_topic, complete_time=timezone.now())
+        topic_progress(record, gone_topic, complete_time=timezone.now())
+        saved_at = datetime(2026, 12, 8, 10, 0, tzinfo=UTC)
+        for content in (gone_topic, live_quiz, gone_quiz, course):
+            retire(content, at=saved_at)
+
+        data = gather_cohort_report_data(str(cohort.id), mock_site_context.pk)
+
+        row = data.courses[0].learner_rows[0]
+        assert row.completion_percentage == 50
+        assert progress_status(row.completion_percentage) is ProgressStatus.IN_PROGRESS
+
+    def test_an_item_retired_before_its_course_stays_out_of_the_retired_course_counts(
+        self, mock_site_context: Site
+    ) -> None:
+        course, live_topic, gone_topic, live_quiz, gone_quiz = (
+            _course_with_a_topic_and_quiz_each_to_retire()
+        )
+        cohort, record = _one_learner_cohort(course)
+        topic_progress(record, live_topic, complete_time=timezone.now())
+        topic_progress(record, gone_topic, complete_time=timezone.now())
+        retire(gone_topic, at=datetime(2026, 12, 1, 10, 0, tzinfo=UTC))
+        later = datetime(2026, 12, 8, 10, 0, tzinfo=UTC)
+        for content in (live_quiz, gone_quiz, course):
+            retire(content, at=later)
+
+        data = gather_cohort_report_data(str(cohort.id), mock_site_context.pk)
+
+        section = data.courses[0]
+        assert section.item_count == 3
+        row = section.learner_rows[0]
+        assert (row.completed_item_count, row.total_item_count) == (1, 3)
+
+    def test_an_item_under_a_part_retired_before_its_course_stays_out_of_the_counts(
+        self, mock_site_context: Site
+    ) -> None:
+        course: Course = CourseFactory()
+        first: Topic = TopicFactory()
+        in_part: Topic = TopicFactory()
+        third: Topic = TopicFactory()
+        fourth: Topic = TopicFactory()
+        part: CoursePart = CoursePartFactory()
+        _attach(course, first, order=0)
+        _attach(course, part, order=1)
+        _attach(part, in_part, order=0)
+        _attach(course, third, order=2)
+        _attach(course, fourth, order=3)
+        cohort, record = _one_learner_cohort(course)
+        topic_progress(record, first, complete_time=timezone.now())
+        topic_progress(record, in_part, complete_time=timezone.now())
+        topic_progress(record, third, complete_time=timezone.now())
+        retire(part, at=datetime(2026, 12, 1, 10, 0, tzinfo=UTC))
+        retire(course, at=datetime(2026, 12, 8, 10, 0, tzinfo=UTC))
+
+        data = gather_cohort_report_data(str(cohort.id), mock_site_context.pk)
+
+        section = data.courses[0]
+        assert section.item_count == 3
+        row = section.learner_rows[0]
+        assert (row.completed_item_count, row.total_item_count) == (2, 3)
+
+    def test_a_learner_with_no_progress_on_a_retired_course_reads_not_started_of_all_items(
+        self, mock_site_context: Site
+    ) -> None:
+        course, _live_topic, gone_topic, live_quiz, gone_quiz = (
+            _course_with_a_topic_and_quiz_each_to_retire()
+        )
+        cohort, _record = _one_learner_cohort(course)
+        saved_at = datetime(2026, 12, 8, 10, 0, tzinfo=UTC)
+        for content in (gone_topic, live_quiz, gone_quiz, course):
+            retire(content, at=saved_at)
+
+        data = gather_cohort_report_data(str(cohort.id), mock_site_context.pk)
+
+        row = data.courses[0].learner_rows[0]
+        assert (row.completed_item_count, row.total_item_count) == (0, 4)
+        assert progress_status(row.completion_percentage) is ProgressStatus.NOT_STARTED
+
+    def test_a_live_course_with_a_retired_topic_leaves_it_out_of_both_numbers(
+        self, mock_site_context: Site
+    ) -> None:
+        course, live_topic, gone_topic, _live_quiz, _gone_quiz = (
+            _course_with_a_topic_and_quiz_each_to_retire()
+        )
+        cohort, record = _one_learner_cohort(course)
+        topic_progress(record, live_topic, complete_time=timezone.now())
+        topic_progress(record, gone_topic, complete_time=timezone.now())
+        retired(gone_topic)
+
+        data = gather_cohort_report_data(str(cohort.id), mock_site_context.pk)
+
+        section = data.courses[0]
+        assert section.item_count == 3
+        row = section.learner_rows[0]
+        assert (row.completed_item_count, row.total_item_count) == (1, 3)
 
     def test_a_retired_quiz_column_still_shows_the_recorded_result(
         self, mock_site_context: Site

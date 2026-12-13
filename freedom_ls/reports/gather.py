@@ -297,26 +297,30 @@ def _completion_percentage(completed_count: int, total_count: int) -> int:
     return min(99, max(1, round(completed_count / total_count * 100)))
 
 
-def _live_items(
-    items: list[Topic | Form], retired_item_ids: frozenset[UUID]
+def _counted_items(
+    items: list[Topic | Form], uncounted_item_ids: frozenset[UUID]
 ) -> list[Topic | Form]:
-    """The items that count toward completion: everything not retired."""
-    return [item for item in items if item.id not in retired_item_ids]
+    """The items that count toward completion: everything not in `uncounted_item_ids`.
+
+    Those ids are a live course's retired items, or for a retired course the
+    items that were already out of it when it was retired.
+    """
+    return [item for item in items if item.id not in uncounted_item_ids]
 
 
 def _completion_counts(
     items: list[Topic | Form],
     learner_id: UUID,
     progress: ProgressIndex,
-    retired_item_ids: frozenset[UUID] = frozenset(),
+    uncounted_item_ids: frozenset[UUID] = frozenset(),
 ) -> tuple[int, int]:
     """(completed_count, total_count) for one learner over the given items.
 
-    Retired items are in neither number, so a learner who finished a topic that
-    was later retired is not shown as having completed more than the course now
-    holds.
+    The uncounted items are in neither number, so a learner who finished a topic
+    that was later retired is not shown as having completed more than the course
+    now holds.
     """
-    items = _live_items(items, retired_item_ids)
+    items = _counted_items(items, uncounted_item_ids)
     completed_topic_ids = progress.topics.completed_topic_ids_by_learner.get(
         learner_id, set()
     )
@@ -721,11 +725,12 @@ def _build_learner_row(
     catalogue: CourseCatalogue,
     progress: ProgressIndex,
     retired_item_ids: frozenset[UUID],
+    uncounted_item_ids: frozenset[UUID],
     now: datetime,
     restarted: bool = False,
 ) -> LearnerRow:
     completed_count, total_count = _completion_counts(
-        items, learner_id, progress, retired_item_ids
+        items, learner_id, progress, uncounted_item_ids
     )
     last_title, last_at, last_retired = _latest_completion(
         items, learner_id, progress, retired_item_ids
@@ -794,6 +799,7 @@ def _build_course_section(
     course = reg.course
     items = catalogue.course_items[reg.course_id]
     retired_item_ids = catalogue.retired_item_ids_by_course[reg.course_id]
+    uncounted_item_ids = catalogue.uncounted_item_ids_by_course[reg.course_id]
     quiz_columns = _build_quiz_columns(items, retired_item_ids)
     restarted_course_ids = restarted_course_ids or {}
     learner_rows = [
@@ -805,6 +811,7 @@ def _build_course_section(
             catalogue,
             progress,
             retired_item_ids,
+            uncounted_item_ids,
             now,
             restarted=reg.course_id in restarted_course_ids.get(learner_id, ()),
         )
@@ -815,7 +822,7 @@ def _build_course_section(
         title=course.title,
         is_active=reg.is_active,
         retired=course.is_retired,
-        item_count=len(_live_items(items, retired_item_ids)),
+        item_count=len(_counted_items(items, uncounted_item_ids)),
         quizzes=quiz_columns,
         learner_rows=learner_rows,
         summary_tables=_build_summary_tables(
@@ -1625,7 +1632,7 @@ def _build_course_detail(
         # No course progress record yet: nothing to look up, so the entry is
         # built as not started rather than searching the indexes for nothing.
         completed_count, last_title, last_at = 0, None, None
-        total_count = len(_live_items(items, retired_item_ids))
+        total_count = len(_counted_items(items, retired_item_ids))
         completed_items: list[CompletedItem] = []
         quiz_results: list[QuizResult] = []
         has_any_progress = False

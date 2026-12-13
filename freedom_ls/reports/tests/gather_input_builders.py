@@ -210,6 +210,12 @@ def a_catalogue(
             )
             for course_id, course in items.items()
         },
+        uncounted_item_ids_by_course={
+            course_id: frozenset(
+                item.id for item in course if item.id in retired_item_ids
+            )
+            for course_id, course in items.items()
+        },
         retired_item_ids=retired_item_ids,
     )
 
