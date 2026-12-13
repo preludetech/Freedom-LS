@@ -20,7 +20,7 @@ source_files:
   - claude_plugins/fls-content/skills/widget-reference/resources/c-audio-clip.md
   - demo_content/functionality_demo_content_widgets/2. media/content.md
   - demo_content/functionality_demo_end_with_topic/1. topic/content.md
-captured: 616dd262a
+captured: ea1a974ea
 ---
 
 # How to add media to a topic
@@ -125,50 +125,52 @@ place of the widget.
 
 ## What learners see
 
+The pictures below show the demo courses as Maria Santos, a learner, sees them.
+
 A YouTube video plays inside the page, with the caption under it.
 
 ![A YouTube player in the page, with a caption under it.](../images/author-add-media-to-a-topic-01.png)
 
-*As Learner: a YouTube video with a caption.*
+*As Maria Santos (learner): a YouTube video with a caption.*
 
 A picture shows its number, title and description. **Expand** opens it full screen, with the
 title above and the description below. Escape or the close button returns to the topic.
 
 ![A picture labelled Figure 1 with its title and description, and the Expand button outlined.](../images/author-add-media-to-a-topic-02.png)
 
-*As Learner: a numbered picture with a title and a description.*
+*As Maria Santos (learner): a numbered picture with a title and a description.*
 
 ![The same picture full screen, with Figure 1 and the title at the top and the description at the bottom.](../images/author-add-media-to-a-topic-03.png)
 
-*As Learner: the picture after Expand.*
+*As Maria Santos (learner): the picture after Expand.*
 
 A short recording is a card with the word, its respelling and a play button. Nothing loads until
 the learner presses play, and pressing another play button stops the first.
 
 ![Four cards for Bravo, Charlie, Oscar and Romeo, each with a letter tile, a respelling and a play button. The Bravo play button is outlined.](../images/author-add-media-to-a-topic-04.png)
 
-*As Learner: short recordings lined up in two columns.*
+*As Maria Santos (learner): short recordings lined up in two columns.*
 
 A longer recording has a play button, a seek bar and its length. With a transcript, **Show
 transcript** sits under the seek bar.
 
 ![The Gettysburg Address player, labelled Listening exercise, with 0:00 / 2:13 and the Show transcript button outlined.](../images/author-add-media-to-a-topic-05.png)
 
-*As Learner: a longer recording with a transcript, before it is opened.*
+*As Maria Santos (learner): a longer recording with a transcript, before it is opened.*
 
 Selecting **Show transcript** opens the text under the player, and the button changes to **Hide
 transcript**. The learner can read it before, during or after listening.
 
 ![The same player with the transcript open under it and the button reading Hide transcript.](../images/author-add-media-to-a-topic-06.png)
 
-*As Learner: the transcript, opened.*
+*As Maria Santos (learner): the transcript, opened.*
 
 A PDF shows in a viewer inside the page, with the caption under it. The learner scrolls through
 its pages in the viewer.
 
 ![A two-page PDF in a viewer in the page, with the caption Sample PDF Document under it.](../images/author-add-media-to-a-topic-07.png)
 
-*As Learner: a PDF in its viewer. The viewer's buttons come from the learner's browser.*
+*As Maria Santos (learner): a PDF in its viewer. The viewer's buttons come from the learner's browser.*
 
 ## Result
 
