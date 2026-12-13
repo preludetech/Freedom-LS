@@ -910,7 +910,7 @@ class Course(BaseContentModel, content_type=ContentType.COURSE):
     icon: str | None = Field(
         None,
         description=(
-            "Semantic icon name from SEMANTIC_ICON_NAMES, or a literal glyph "
+            "A registered semantic icon name, or a literal glyph "
             "name (e.g. 'drone') resolved against the active icon set."
         ),
     )
