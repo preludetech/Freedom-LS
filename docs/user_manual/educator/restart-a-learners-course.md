@@ -29,12 +29,14 @@ source_files:
   - freedom_ls/role_based_permissions/roles.py
   - freedom_ls/learner_management/capabilities.py
   - freedom_ls/learner_management/queries.py
-captured: 39c8bae2d
+captured: d7269fe52
 ---
 
 # How to restart a learner's course
 
-Start a learner on a course again from the beginning, and keep their earlier run on record.
+Start a learner on a course again from the beginning, and keep their earlier run on record. This
+example signs in as Amara Okafor, an administrator at Your Brand, and restarts Claire Dubois's
+course.
 
 ## Who this is for
 
@@ -106,40 +108,67 @@ registration that is deactivated.
 
 3. In the sidebar, select **Learners**.
 
-   ![The DemoDev Dashboard. Learners in the sidebar is outlined.](../images/educator-restart-a-learners-course-03.png)
+   ![The Your Brand Dashboard. Learners in the sidebar is outlined.](../images/educator-restart-a-learners-course-03.png)
 
-   *As DemoDev Admin (Educator): the sidebar lists the organisation's sections.*
+   *As Amara Okafor: the sidebar lists the organisation's sections.*
+
+   On a phone: the sidebar is hidden. Select the **Open navigation panel** button, three lines beside
+   the page title, then select **Learners**.
+
+   ![The navigation panel open on a phone, with Learners under Teaching outlined.](../images/educator-restart-a-learners-course-03-phone.png)
+
+   *As Amara Okafor, on a phone: the panel lists the same sections as the sidebar.*
 
 4. On the **Learners** page, select the learner's name. To find them in a long list, type their
    name in **Search** first. The eye icon beside the name opens the learner's quick view instead.
    The **Learners** page lists each learner with their status, cohorts and courses.
 
-   ![The Learners page. Ben Restart's name and email are outlined. His row shows a course at 50%.](../images/educator-restart-a-learners-course-04.png)
+   ![The Learners page. Claire Dubois's name and email are outlined. The row shows a course at 25%.](../images/educator-restart-a-learners-course-04.png)
 
-   *As DemoDev Admin (Educator): each row shows how far the learner is through each course.*
+   *As Amara Okafor: each row shows how far the learner is through each course.*
+
+   On a phone: each learner is a card. Select the name at the top of the card.
+
+   ![The Learners list on a phone, shown as cards. Claire Dubois's name is outlined.](../images/educator-restart-a-learners-course-04-phone.png)
+
+   *As Amara Okafor, on a phone: each card shows the learner's courses and progress.*
 
 5. On the learner's page, select the **Courses** tab. The learner's page opens on its
    **Overview** tab, with the tabs under their name.
 
-   ![Ben Restart's page on the Overview tab. The Courses tab is outlined.](../images/educator-restart-a-learners-course-05.png)
+   ![Claire Dubois's page on the Overview tab. The Courses tab is outlined.](../images/educator-restart-a-learners-course-05.png)
 
-   *As DemoDev Admin (Educator): the tabs sit under the learner's name.*
+   *As Amara Okafor: the tabs sit under the learner's name.*
 
 6. On the **Courses** tab, find the course and select **Restart course**. The **Courses** tab
    lists each course the learner is registered for, with their status and progress.
 
-   ![The Courses tab. Functionality Demo - show end with Quiz is In progress at 50%, 2 of 4 items. Restart course is outlined.](../images/educator-restart-a-learners-course-06.png)
+   ![The Courses tab. Functionality Demo - show end with Quiz is In progress at 25%, 1 of 4 items. Restart course is outlined.](../images/educator-restart-a-learners-course-06.png)
 
-   *As DemoDev Admin (Educator): Restart course sits under the course's current run.*
+   *As Amara Okafor: Restart course sits under the course's current run.*
+
+   On a phone: each run of a course is a card. **Restart course** sits near the bottom of the current
+   run's card.
+
+   ![The Courses tab on a phone, with each run as a card. Restart course on the current run is outlined.](../images/educator-restart-a-learners-course-06-phone.png)
+
+   *As Amara Okafor, on a phone: this image was taken after the restart, so the current run is Run 2.*
 
 7. In the dialog, type a **Reason**, then select **Restart course**. The dialog says how far
    through the course the learner is, and what the restart changes. This example types **Asked to
    start again after a long break**. With no reason, the dialog shows **This field is required.**
    and nothing changes.
 
-   ![The restart dialog. Ben Restart is 50% through. The text says the run stays readable and this cannot be undone. Restart course is outlined.](../images/educator-restart-a-learners-course-07.png)
+   ![The restart dialog. Claire Dubois is 25% through. The text says the run stays readable and this cannot be undone. Restart course is outlined.](../images/educator-restart-a-learners-course-07.png)
 
-   *As DemoDev Admin (Educator): the dialog says the earlier run stays readable and the restart can't be undone.*
+   *As Amara Okafor: the dialog says the earlier run stays readable and the restart can't be undone.*
+
+   On a phone: the dialog opens as a sheet that covers most of the screen. Scroll it to reach
+   **Reason** and the buttons.
+
+   ![The restart sheet on a phone, with the reason typed. Restart course is outlined.](../images/educator-restart-a-learners-course-07-phone.png)
+
+   *As Amara Okafor, on a phone: this image was taken on the new run, so the sheet says Claire has not started.*
 
 The **Courses** tab now shows the new run first, at 0%, marked **Run 2** and **Staff restart**,
 with your reason. The earlier run follows it, with an **Earlier run** badge. See
@@ -155,7 +184,14 @@ restarted the course, and when.
 
    ![The History tab. The Learner course registration restarted row is open, with the course and the reason Asked to start again after a long break.](../images/educator-restart-a-learners-course-08.png)
 
-   *As DemoDev Admin (Educator): the history records who restarted the course, when and why.*
+   *As Amara Okafor: the history records who restarted the course, when and why.*
+
+   On a phone: each entry is a card. Select the arrow beside the entry's name to read its
+   **Description** and **Reason**.
+
+   ![The History tab on a phone, with each entry as a card. The Learner course registration restarted card is outlined.](../images/educator-restart-a-learners-course-08-phone.png)
+
+   *As Amara Okafor, on a phone: each card shows when and who; the arrow opens the description and reason.*
 
 The same entry is in the organisation's audit log. See
 [How to read the audit log and history](read-the-audit-log-and-history.md).
