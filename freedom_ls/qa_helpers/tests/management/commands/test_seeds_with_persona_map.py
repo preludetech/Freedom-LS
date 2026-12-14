@@ -88,7 +88,7 @@ def test_seeds_and_persona_map_leave_no_test_data_and_no_shared_email(
     loaded_demo_content: Site,  # noqa: F811
     mock_site_context: object,
 ) -> None:
-    UserFactory(email=SHARED_ACCOUNT_EMAIL, site=site)
+    UserFactory(email=SHARED_ACCOUNT_EMAIL)
 
     with override_settings(FORCE_SITE_NAME=site.name):
         for prerequisite in PREREQUISITES:
