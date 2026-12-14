@@ -52,7 +52,7 @@ When the user's action worked and they need to know, show it where they are:
 | Cohort registered for a course / learner added to a cohort | Yes, once built | Same reason: an educator acted. Not raised yet (deferred to the educator-interface specs). |
 | Learner finishes a course | No | They're looking at the completion page. |
 | A direct message arrives, in any direction (educator to learner, learner to educator, peer to peer) | No | The Messages badge in the header already shows unread conversations, so a bell row would say the same thing twice. |
-| Deadline approaching on a course not yet complete | Yes, if built | A time-sensitive reminder with a real cost. |
+| Deadline approaching on a course not yet complete | Yes (`deadline.approaching`) | A time-sensitive reminder with a real cost. |
 | Coming-soon course the learner expressed interest in launches | Yes, if built | The system did something they asked to hear about. |
 | A mark moderator flips a verdict (`mark.moderated`) | Yes (`mark.moderated`) | Someone else acted and the learner's pass or fail changed, which they would not otherwise see. A moderation that leaves the verdict unchanged raises nothing. |
 | Progress recalculated, record minted, sync finished | No | Background work that needs nothing from anyone. |
@@ -74,8 +74,8 @@ When the user's action worked and they need to know, show it where they are:
   (the Messages badge counts unread conversations), the indicator is the notification. A bell row
   on top of it doubles every alert.
 - **A burst of events about one thing is one notification.** A category that can fire many times
-  for the same target sets `NotificationCategory.rollup=True`. No FLS category does today; the
-  machinery is kept and tested against a test-only category. While the user has an unread
+  for the same target sets `NotificationCategory.rollup=True`. `deadline.learners_missed` does: the
+  educator's missed-deadlines row, one per target. While the user has an unread
   notification for that target, the next event updates that row (new data, `created_at` bumped to
   mean "last changed", `seen_at` cleared so the badge lights again) and enqueues no delivery. Once
   the row is read, the next event creates a fresh row and delivers it. Reading the target marks the
