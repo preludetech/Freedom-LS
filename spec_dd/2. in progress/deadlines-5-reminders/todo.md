@@ -27,13 +27,13 @@ Checklist for taking this spec from idea to merged PR. Commands tick their own i
 - [x] (cmd) In `claude_plugins/fls-dev/skills/domain-glossary/SKILL.md`, add `DeadlineReminder` and `reminder_days_before` on the deadline policy; under "Changes", widen the noun `deadline` to "a deadline extension, or one unmet deadline" and add a row for the verb `missed` (webhook-only; not `overdue`, `expired` or `lapsed`) (spec "Documentation and downstream")
 - [x] (cmd) In `claude_plugins/fls-dev/skills/notifications/SKILL.md`, mark the "Deadline approaching" row built and correct "No FLS category does today" about rollups, now that `deadline.learners_missed` is one (spec "Documentation and downstream")
 - [x] (cmd) Run `/sdd:make_pr_quickly` to open the pull request
-- [ ] (user) Decide whether restart-a-learners-course needs /user-docs:document_flow (shares freedom_ls/deadlines/signals.py)
-- [ ] (user) Decide whether continue-a-course needs /user-docs:document_flow (shares freedom_ls/learner_progress/queries.py)
-- [ ] (user) Decide whether read-a-course-details-page needs /user-docs:document_flow (shares docs/product/learner-experience.md)
-- [ ] (user) Decide whether quiz-disturbance needs /user-docs:document_flow (shares docs/product/learner-experience.md)
-- [ ] (user) Decide whether quiz-declaration needs /user-docs:document_flow (shares docs/product/learner-experience.md)
-- [ ] (user) Decide whether quiz-time-limit needs /user-docs:document_flow (shares docs/product/deployment.md)
-- [ ] (cmd) Fix the manual bug: the deadline policy form's Notify educators help text still reads "Record that educators should be told about missed deadlines", though the setting now sends educators a missed-deadlines notification (set-a-deadline-policy)
+- [x] (user) Decide whether restart-a-learners-course needs /user-docs:document_flow (shares freedom_ls/deadlines/signals.py)
+- [x] (user) Decide whether continue-a-course needs /user-docs:document_flow (shares freedom_ls/learner_progress/queries.py)
+- [x] (user) Decide whether read-a-course-details-page needs /user-docs:document_flow (shares docs/product/learner-experience.md)
+- [x] (user) Decide whether quiz-disturbance needs /user-docs:document_flow (shares docs/product/learner-experience.md)
+- [x] (user) Decide whether quiz-declaration needs /user-docs:document_flow (shares docs/product/learner-experience.md)
+- [x] (user) Decide whether quiz-time-limit needs /user-docs:document_flow (shares docs/product/deployment.md)
+- [x] (cmd) Fix the manual bug: the deadline policy form's Notify educators help text still reads "Record that educators should be told about missed deadlines", though the setting now sends educators a missed-deadlines notification (set-a-deadline-policy)
 
 ## 5. Review
 

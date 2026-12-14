@@ -306,7 +306,7 @@ class DeadlineConfigFields(models.Model):
         "End a learner's access to the course once the time limit and grace window pass."
     )
     notify_educators = _switch_field(
-        "Record that educators should be told about missed deadlines."
+        "Send educators a notification when their learners miss a deadline."
     )
     learners_may_pause = _switch_field("Let learners pause this course themselves.")
     grace_window = models.DurationField(
