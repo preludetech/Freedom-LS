@@ -12,6 +12,11 @@ learner with both a cohort and an individual registration gets the one the playe
   a form, at that placement, printing each row first. The record's percentage is
   recalculated, and its course ``completed_time`` cleared when it drops below 100%.
 
+``--completed-at`` (with ``complete``) dates each newly completed item at that ISO
+datetime instead of now, and moves its ``start_time`` to ten minutes earlier, so work can
+be placed before a course's ``retired_at``. A form sitting is still completed through
+``complete()`` and then re-dated.
+
 ``--finish-course`` (with ``complete``) then stamps the record's course ``completed_time``
 when ``outstanding_items`` is empty, as the course finish page does, but without firing
 the ``course.completed`` webhook.
@@ -26,6 +31,7 @@ Usage:
     ... --action undo
 """
 
+from datetime import datetime, timedelta
 from typing import cast
 
 import djclick as click
@@ -33,6 +39,7 @@ import djclick as click
 from django.contrib.sites.models import Site
 from django.http import QueryDict
 from django.utils import timezone
+from django.utils.dateparse import parse_datetime
 
 from freedom_ls.accounts.models import User
 from freedom_ls.content_engine.models import ContentCollectionItem, Course, Topic
@@ -52,6 +59,18 @@ from freedom_ls.qa_helpers.seed_defaults import seed_site_name_option
 
 COMPLETE = "complete"
 UNDO = "undo"
+START_BEFORE_COMPLETION = timedelta(minutes=10)
+
+
+def _parse_completed_at(value: str | None) -> datetime | None:
+    if value is None:
+        return None
+    parsed = parse_datetime(value)
+    if parsed is None:
+        raise click.ClickException(f"--completed-at {value!r} is not an ISO datetime.")
+    if timezone.is_naive(parsed):
+        parsed = timezone.make_aware(parsed)
+    return parsed
 
 
 def _get_site(site_name: str) -> Site:
@@ -78,7 +97,10 @@ def _items(course: Course, titles: tuple[str, ...]) -> list[ContentCollectionIte
 
 
 def _complete_topic(
-    site: Site, record: CourseProgress, item: ContentCollectionItem
+    site: Site,
+    record: CourseProgress,
+    item: ContentCollectionItem,
+    completed_at: datetime | None = None,
 ) -> None:
     progress, created = TopicProgress._base_manager.get_or_create(
         course_progress=record,
@@ -86,9 +108,14 @@ def _complete_topic(
         defaults={"site": site, "topic": cast(Topic, item.child)},
     )
     if progress.complete_time is None:
-        progress.complete_time = timezone.now()
+        progress.complete_time = completed_at or timezone.now()
         # save() fires the signal that recalculates the record's percentage.
         progress.save()
+        if completed_at is not None:
+            # start_time is auto_now_add, so only an update() can move it back.
+            TopicProgress._base_manager.filter(pk=progress.pk).update(
+                start_time=completed_at - START_BEFORE_COMPLETION
+            )
     click.echo(
         f"  TopicProgress {progress.pk} complete_time {progress.complete_time}"
         f"{' (created)' if created else ''}"
@@ -117,7 +144,10 @@ def _answer_correctly(sitting: FormProgress) -> None:
 
 
 def _complete_form(
-    site: Site, record: CourseProgress, item: ContentCollectionItem
+    site: Site,
+    record: CourseProgress,
+    item: ContentCollectionItem,
+    completed_at: datetime | None = None,
 ) -> None:
     attempt = (
         CourseFormAttempt._base_manager.filter(
@@ -143,6 +173,13 @@ def _complete_form(
     _answer_correctly(sitting)
     # complete() scores the sitting and fires the signal that moves the percentage.
     sitting.complete()
+    if completed_at is not None:
+        # start_time is auto_now_add and complete() stamps now, so re-date both.
+        FormProgress._base_manager.filter(pk=sitting.pk).update(
+            start_time=completed_at - START_BEFORE_COMPLETION,
+            completed_time=completed_at,
+        )
+        sitting.refresh_from_db()
     click.echo(
         f"  FormProgress {sitting.pk} completed {sitting.completed_time} "
         f"scores {sitting.scores}"
@@ -180,6 +217,11 @@ def _undo(record: CourseProgress, item: ContentCollectionItem) -> None:
 )
 @click.option("--action", type=click.Choice([COMPLETE, UNDO]), required=True)
 @click.option(
+    "--completed-at",
+    default=None,
+    help="ISO datetime to date newly completed items at (default: now).",
+)
+@click.option(
     "--finish-course",
     is_flag=True,
     default=False,
@@ -192,10 +234,12 @@ def command(
     course_slug: str,
     titles: tuple[str, ...],
     action: str,
+    completed_at: str | None,
     finish_course: bool,
     site_name: str,
 ) -> None:
     """Complete or undo named items of COURSE_SLUG for one learner."""
+    completion_time = _parse_completed_at(completed_at)
     site = _get_site(site_name)
     user = User._base_manager.filter(email=email).first()
     if user is None:
@@ -216,9 +260,9 @@ def command(
         if action == UNDO:
             _undo(record, item)
         elif isinstance(item.child, Form):
-            _complete_form(site, record, item)
+            _complete_form(site, record, item, completion_time)
         else:
-            _complete_topic(site, record, item)
+            _complete_topic(site, record, item, completion_time)
 
     recalculate_progress_percentage(record)
     if record.progress_percentage < 100 and record.completed_time is not None:
