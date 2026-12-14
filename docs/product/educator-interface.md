@@ -1,6 +1,6 @@
 # Educator Interface
 
-_Last updated: 2026-12-12_
+_Last updated: 2026-12-14_
 
 ## Summary
 
@@ -250,7 +250,7 @@ These are not available in the educator interface:
 - **Email changes**: a learner's email is changed in the [Django admin](./admin-interface.md).
 - **Deleting a learner**: learners are deactivated, never deleted, here.
 - **Site admin**: the role is not assigned or deactivated from the educator interface, nor from the Django admin.
-- **Deadlines**: due dates, time limits, deadline overrides and overdue status are not shown or set here, and overdue learners do not appear in needs-attention lists. Overrides, pauses and extensions cannot be set anywhere yet; see [roadmap](./roadmap.md#deadlines).
+- **Deadlines**: due dates, time limits, deadline overrides and overdue status are not shown or set here, and overdue learners do not appear in needs-attention lists. When the deadline policy's notify-educators setting is on, educators get a rolled-up "Missed deadlines" in-app notification that opens the cohort page, or the course page for individually registered learners; see [notifications](./notifications.md). Overrides, pauses and extensions cannot be set anywhere yet; see [roadmap](./roadmap.md#deadlines).
 - **Quiz attempts**: a learner's attempt count cannot be reset, extra attempts cannot be given to many learners at once or at a quiz with a wait but no attempt limit, and an organisation cannot turn extra attempts off; see [quiz attempt limits](./learner-experience.md#quiz-attempt-limits).
 - **Mark moderation**: marks change one question at a time in one attempt; a quiz's total cannot be overridden, one change cannot cover several attempts, and a learner cannot appeal a mark from FLS.
 - **Restarting a course**: a restart cannot be undone or done to many learners at once, and learners have no way to restart a course themselves.

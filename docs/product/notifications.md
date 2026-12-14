@@ -5,7 +5,7 @@ _Last updated: 2026-12-14_
 ## Summary
 
 - Signed-in users get an in-app bell with an unread badge in the header, a panel of recent notifications, and a notification centre page.
-- These events raise a notification today: a learner is registered for a course by someone else, staff restart a learner's course, a mark moderator's change flips a learner's quiz attempt between passed and failed, a [bulk action](./educator-interface.md) an educator started finishes in the background. Notifications for staff pausing, resuming or extending a learner's course are defined but cannot fire, because staff have no screen to pause or extend (see [roadmap](./roadmap.md#deadlines)). A learner who pauses or resumes their own course is not notified, since they did it themselves. [Direct messages](./messaging.md) do not; the unread count on the header Messages button is their signal.
+- These events raise a notification today: a learner is registered for a course by someone else, staff restart a learner's course, a mark moderator's change flips a learner's quiz attempt between passed and failed, a [bulk action](./educator-interface.md) an educator started finishes in the background, a learner's deadline is approaching, due today or missed, and a paused course resumes. Educators can also be told about missed deadlines. Notifications for staff pausing or extending a learner's course are defined but cannot fire, because staff have no screen to pause or extend (see [roadmap](./roadmap.md#deadlines)). A learner who pauses or resumes their own course is not notified, since they did it themselves. [Direct messages](./messaging.md) do not; the unread count on the header Messages button is their signal.
 - The bell is **off by default**. Notifications are recorded either way.
 - A project can add its own notification categories.
 - Not built: email or any other delivery, preferences, pop-up alerts, retention, and backfill.
@@ -24,7 +24,7 @@ A learner is notified when a [mark moderator's change](./educator-interface.md) 
 
 An educator whose bulk action ran in the background is notified when it finishes, with a summary of the result; following it opens the table the action was run from. An action that finishes within the request reports on screen instead, and a finished learner import raises no notification.
 
-A learner who [pauses or resumes their own course](./learner-experience.md#deadlines) is not notified, because they did it themselves. Staff cannot pause a learner's course or extend a deadline from any screen; see [roadmap](./roadmap.md#deadlines).
+A learner is notified when a deadline is approaching, when it falls due today and when it has been missed. The approaching reminders go out a set number of days before the deadline, by default 7 and 1, and an administrator can change that, or turn the early reminders off, in the [deadline policy](./admin-interface.md). Each reminder is sent once per deadline; an extension or an ended pause that moves the date lets them be sent again. When the policy's notify-educators setting is on, the learner's educators also get one rolled-up "Missed deadlines" notification, linking to the cohort or course page. These are found by the scheduled housekeeping run, not at the instant a date passes, so a missed deadline is announced on the next run (see [deployment](./deployment.md)). A learner is also notified when a paused course resumes, whether staff resumed it in the admin or its planned resume day has passed. A learner who [pauses or resumes their own course](./learner-experience.md#deadlines) is not notified, because they did it themselves. Staff cannot pause a learner's course or extend a deadline from any screen; see [roadmap](./roadmap.md#deadlines).
 
 ## Turning It On and Extending It
 
@@ -37,5 +37,6 @@ The bell is hidden until a project sets `NOTIFICATIONS_ENABLED`. Notifications a
 - **Pop-up alerts.** A new notification appears only in the bell and the centre.
 - **Retention.** Every notification is kept indefinitely.
 - **Backfill.** Nothing that happened before the feature existed produces a notification.
+- **Deadline reminder extras.** Deadline reminders are in-app only: no email, digests, quiet hours or repeat reminders.
 
 See the [roadmap](./roadmap.md#notification-system) for what else is missing.

@@ -73,7 +73,7 @@ The Users list shows when each user was last active, which helps find accounts t
 
 ## Pausing and extending
 
-Deadline overrides for a cohort's registration or a single learner, and staff pausing and extending a learner's course, cannot be done anywhere in the product: there is no screen for them in the admin or the [educator interface](./educator-interface.md). A learner can pause and resume their own course within the limits of the [deadline policy](#deadline-policy). Pauses and extensions already recorded stay visible, read-only, on the learner's course progress page, with who made each and why, and the learner's current deadlines include them. A course that is still paused can be resumed: its pause's page in the admin offers "Resume course", which asks for a reason, ends the pause and moves the learner's deadlines forward by the days paused. A pause that staff or the system started with no planned resume day can be ended only this way. What the learner sees is in [learner experience](./learner-experience.md#deadlines).
+Deadline overrides for a cohort's registration or a single learner, and staff pausing and extending a learner's course, cannot be done anywhere in the product: there is no screen for them in the admin or the [educator interface](./educator-interface.md). A learner can pause and resume their own course within the limits of the [deadline policy](#deadline-policy). Pauses and extensions already recorded stay visible, read-only, on the learner's course progress page, with who made each and why, and the learner's current deadlines include them. A course that is still paused can be resumed: its pause's page in the admin offers "Resume course", which asks for a reason, ends the pause and moves the learner's deadlines forward by the days paused. A pause that staff or the system started with no planned resume day can be ended only this way; a pause with one ends by itself once that day has passed. What the learner sees is in [learner experience](./learner-experience.md#deadlines).
 
 ## Deadline policy
 
@@ -84,7 +84,8 @@ A deadline policy decides what a missed deadline leads to. Administrators set it
 - **Missed deadline mark.** Whether a past due date is flagged to the learner.
 - **Closing items.** Whether incomplete items close once a grace window after their deadline has passed.
 - **Ending access.** Whether course access ends once the same grace window after the time limit has passed, and what the learner can still see of the course afterwards.
-- **Notify educators.** The setting can be saved, but nothing is sent yet; see [roadmap](./roadmap.md#deadlines).
+- **Notify educators.** Whether a learner's educators are told, in a rolled-up in-app notification, when that learner misses deadlines.
+- **Reminder days.** How many days before a deadline the learner is reminded: 7 and 1 by default, or "none" for no early reminder. See [notifications](./notifications.md).
 - **Learner pausing.** Whether learners may pause their own course, how many times, and for how many days at most per pause. Learners can pause only where pausing is on and the maximum number of pauses is at least one; by default it is off. Every pause counts toward that maximum, staff pauses included, but the maximum never limits staff. What the learner sees is in [learner experience](./learner-experience.md#deadlines).
 
 A learner's course progress page shows the policy that applies to them and which level set each value. With no policy set anywhere, nothing closes and no access ends; the deployment-wide default is described in [configuration and extension](./configuration-and-extension.md#deadline-policy). What learners see is covered in [learner experience](./learner-experience.md#deadlines).
