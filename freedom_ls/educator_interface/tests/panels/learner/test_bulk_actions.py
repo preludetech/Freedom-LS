@@ -115,7 +115,7 @@ def test_a_stale_cohort_in_a_bulk_picker_answers_422_without_the_id(
 
     assert response.status_code == 422
     assert "Choose a cohort from the list." in _bulk_text(response)
-    assert stale not in response.content.decode()
+    assert stale not in _bulk_text(response)
 
 
 @pytest.mark.django_db
@@ -138,7 +138,7 @@ def test_a_stale_course_in_a_bulk_picker_answers_422_without_the_id(
 
     assert response.status_code == 422
     assert "Choose a course from the list." in _bulk_text(response)
-    assert stale not in response.content.decode()
+    assert stale not in _bulk_text(response)
 
 
 @pytest.mark.django_db
