@@ -24,10 +24,10 @@ from freedom_ls.role_based_permissions.models import ObjectRoleAssignment
 # test database must really commit.
 pytestmark = [pytest.mark.django_db(transaction=True), pytest.mark.dev_tooling]
 
-LEARNER_EMAIL = "qa-mm-learner@example.com"
-PASSER_EMAIL = "qa-mm-passer@example.com"
-SELF_MODERATOR_EMAIL = "qa-mm-self@example.com"
-FRESH_EMAIL = "qa-mm-fresh@example.com"
+LEARNER_EMAIL = "mara.jacobs@yourbrand.test"
+PASSER_EMAIL = "pieter.venter@yourbrand.test"
+SELF_MODERATOR_EMAIL = "sam.khumalo@yourbrand.test"
+FRESH_EMAIL = "fiona.ferreira@yourbrand.test"
 
 
 @pytest.fixture
@@ -77,7 +77,7 @@ def test_the_course_places_a_topic_the_quiz_and_a_topic_after_it(
 
 
 def test_the_four_learners_are_in_the_cohort(seeded: Site) -> None:
-    cohort = Cohort.objects.get(name="QA MM Cohort")
+    cohort = Cohort.objects.get(name="Moderation Practice Cohort")
 
     emails = set(
         cohort.cohortmembership_set.values_list("learner__user__email", flat=True)
@@ -87,7 +87,7 @@ def test_the_four_learners_are_in_the_cohort(seeded: Site) -> None:
 
 
 def test_the_mark_moderator_holds_only_the_mark_moderator_role(seeded: Site) -> None:
-    user = User.objects.get(email="qa-mark-moderator@example.com")
+    user = User.objects.get(email="moses.banda@yourbrand.test")
 
     roles = list(
         ObjectRoleAssignment.objects.filter(user=user, is_active=True).values_list(
@@ -99,7 +99,7 @@ def test_the_mark_moderator_holds_only_the_mark_moderator_role(seeded: Site) -> 
 
 
 def test_the_question_viewer_cannot_moderate_marks(seeded: Site) -> None:
-    user = User.objects.get(email="qa-question-viewer@example.com")
+    user = User.objects.get(email="quentin.abrahams@yourbrand.test")
 
     roles = set(
         ObjectRoleAssignment.objects.filter(user=user, is_active=True).values_list(
@@ -130,7 +130,7 @@ def test_the_self_moderating_learner_is_a_mark_moderator_with_a_completed_sittin
 def test_the_educator_without_question_access_is_only_a_cohort_viewer(
     seeded: Site,
 ) -> None:
-    assert _active_roles("qa-no-questions@example.com") == {"cohort_viewer"}
+    assert _active_roles("nora.petersen@yourbrand.test") == {"cohort_viewer"}
 
 
 def test_a_second_run_creates_nothing_twice(seeded: Site) -> None:
@@ -170,7 +170,7 @@ def test_a_rerun_clears_the_fresh_learners_mark_moderations_in_place(
         sitting=sitting,
         question=question,
         awarded=True,
-        moderator=User.objects.get(email="qa-mark-moderator@example.com"),
+        moderator=User.objects.get(email="moses.banda@yourbrand.test"),
         reason="Accepted as correct",
         expected_current_id=None,
     )

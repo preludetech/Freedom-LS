@@ -2,32 +2,32 @@
 
 Creates, idempotently, on one site (default: FORCE_SITE_NAME, else DemoDev):
 
-1. "QA Mark Moderation Course": a topic, Quiz M, then a topic that stays locked
+1. "Assessment Moderation Practice": a topic, Quiz M, then a topic that stays locked
    until Quiz M is passed. Quiz M is a QUIZ with pass mark 80 and five
    questions: four option-backed (one correct option each) and one long-text
    question with no correct option, which counts toward the maximum score and
    never scores.
-2. Three learners in the cohort "QA MM Cohort", each with one completed Quiz M
+2. Three learners in the cohort "Moderation Practice Cohort", each with one completed Quiz M
    sitting made through the product's own attempt, serving and completion code:
 
-   - ``qa-mm-learner@example.com``: 3/5 (60%), failed, one question short of
+   - ``mara.jacobs@yourbrand.test``: 3/5 (60%), failed, one question short of
      the pass mark, so the topic after the quiz is locked.
-   - ``qa-mm-passer@example.com``: 4/5 (80%), passed.
-   - ``qa-mm-fresh@example.com`` (Fiona Fresh): 3/5 (60%), failed, the learner
+   - ``pieter.venter@yourbrand.test``: 4/5 (80%), passed.
+   - ``fiona.ferreira@yourbrand.test`` (Fiona Fresh): 3/5 (60%), failed, the learner
      the user manual moderates. Every run clears her sitting's mark
      moderations, so it is unmoderated again and keeps its pk. The audit log
      entries and notifications a moderation wrote stay as history.
 
-3. Staff, each holding a role on the default organisation unless noted:
+3. Staff, each holding a role on the Your Brand organisation unless noted:
 
-   - ``qa-mark-moderator@example.com``: ``mark_moderator`` only.
-   - ``qa-question-viewer@example.com``: ``question_bank_viewer`` on the
+   - ``moses.banda@yourbrand.test``: ``mark_moderator`` only.
+   - ``quentin.abrahams@yourbrand.test``: ``question_bank_viewer`` on the
      organisation and ``cohort_viewer`` on the cohort, so it sees the paper
      and the learners but not the control to change a mark.
-   - ``qa-mm-self@example.com`` (Sam Self): ``mark_moderator`` AND a learner
+   - ``sam.khumalo@yourbrand.test`` (Sam Khumalo): ``mark_moderator`` AND a learner
      in the cohort with one completed 3/5 Quiz M sitting, to try moderating
      their own mark.
-   - ``qa-no-questions@example.com`` (Nora NoQuestions): ``cohort_viewer`` on
+   - ``nora.petersen@yourbrand.test`` (Nora Petersen): ``cohort_viewer`` on
      the cohort only, so they open the attempt reviews without
      ``view_course_questions``.
    - the admin (``demodev@email.com``): ``organisation_admin``.
@@ -58,7 +58,6 @@ from freedom_ls.learner_management.models import Cohort
 from freedom_ls.learner_progress.models import CourseProgress
 from freedom_ls.learner_progress.signals import recalculate_progress_percentage
 from freedom_ls.organisations.models import Organisation
-from freedom_ls.organisations.utils import get_default_organisation
 from freedom_ls.qa_helpers.management.commands.qa_create_attempt_review_scenario import (
     AnswerPlan,
     BuiltForm,
@@ -93,37 +92,40 @@ from freedom_ls.qa_helpers.management.commands.qa_create_report_course import (
     _lay_out_course,
 )
 from freedom_ls.qa_helpers.seed_defaults import seed_site_name_option
+from freedom_ls.qa_helpers.your_brand import ensure_your_brand_organisation
 from freedom_ls.reports.screen_cache import forget_cohort
 from freedom_ls.role_based_permissions.utils import assign_object_role
 
 ADMIN_EMAIL = "demodev@email.com"
-COURSE_TITLE = "QA Mark Moderation Course"
+COURSE_TITLE = "Assessment Moderation Practice"
 COURSE_SLUG = "qa-mark-moderation-course"
-COHORT_NAME = "QA MM Cohort"
+COHORT_NAME = "Moderation Practice Cohort"
 FILE_PATH_ROOT = "qa/mark_moderation"
 
-FIRST_TOPIC_TITLE = "QA Mark Moderation: Before The Quiz"
+FIRST_TOPIC_TITLE = "Moderation Practice: Before The Quiz"
 FIRST_TOPIC_SLUG = "qa-mark-moderation-topic-01"
-NEXT_TOPIC_TITLE = "QA Mark Moderation: After The Quiz"
+NEXT_TOPIC_TITLE = "Moderation Practice: After The Quiz"
 NEXT_TOPIC_SLUG = "qa-mark-moderation-topic-02"
 
-LEARNER = PersonSpec("Failing learner", "qa-mm-learner@example.com", "Mara", "Failing")
-PASSER = PersonSpec("Passing learner", "qa-mm-passer@example.com", "Pieter", "Passing")
-MODERATOR = PersonSpec(
-    "Mark moderator", "qa-mark-moderator@example.com", "Mo", "Moderator"
+LEARNER = PersonSpec("Failing learner", "mara.jacobs@yourbrand.test", "Mara", "Jacobs")
+PASSER = PersonSpec(
+    "Passing learner", "pieter.venter@yourbrand.test", "Pieter", "Venter"
 )
+MODERATOR = PersonSpec("Mark moderator", "moses.banda@yourbrand.test", "Moses", "Banda")
 QUESTION_VIEWER = PersonSpec(
-    "Question viewer", "qa-question-viewer@example.com", "Quentin", "Viewer"
+    "Question viewer", "quentin.abrahams@yourbrand.test", "Quentin", "Abrahams"
 )
-FRESH = PersonSpec("Fresh learner", "qa-mm-fresh@example.com", "Fiona", "Fresh")
+FRESH = PersonSpec(
+    "Fresh learner", "fiona.ferreira@yourbrand.test", "Fiona", "Ferreira"
+)
 SELF_MODERATOR = PersonSpec(
-    "Self-moderating learner", "qa-mm-self@example.com", "Sam", "Self"
+    "Self-moderating learner", "sam.khumalo@yourbrand.test", "Sam", "Khumalo"
 )
 NO_QUESTIONS_VIEWER = PersonSpec(
     "Cohort viewer without questions",
-    "qa-no-questions@example.com",
+    "nora.petersen@yourbrand.test",
     "Nora",
-    "NoQuestions",
+    "Petersen",
 )
 
 
@@ -137,7 +139,7 @@ def _mc(slot: str, text: str, correct: str, *wrong: str) -> QuestionSpec:
 
 
 QUIZ_M = FormSpec(
-    title="QA Mark Moderation Quiz M",
+    title="Moderation Practice Quiz M",
     slug="qa-mark-moderation-quiz-m",
     strategy=FormStrategy.QUIZ,
     quiz_pass_percentage=80,
@@ -200,7 +202,7 @@ def _get_or_create_course(site: Site) -> Course:
         CourseFactory(
             title=COURSE_TITLE,
             slug=COURSE_SLUG,
-            description="QA course for moderating a quiz mark.",
+            description="A course for moderating a quiz mark.",
             file_path=f"{FILE_PATH_ROOT}/courses/{COURSE_SLUG}.md",
             site=site,
         ),
@@ -218,7 +220,7 @@ def command(site_name: str) -> None:
 
 
 def _seed_and_report(site: Site) -> None:
-    organisation = get_default_organisation(site)
+    organisation = ensure_your_brand_organisation(site)
     admin = User.objects.get(email=ADMIN_EMAIL)
     assign_object_role(admin, organisation, "organisation_admin", assigned_by=admin)
 
@@ -312,7 +314,7 @@ def _report(
     cohort: Cohort,
     next_topic: Topic,
 ) -> None:
-    click.secho("\n--- Mark moderation QA data ---", fg="cyan", bold=True)
+    click.secho("\n--- Mark moderation data ---", fg="cyan", bold=True)
     click.echo(f"Site: {site.name} ({site.domain}) [id {site.pk}]")
     click.echo(
         f"Organisation: {organisation.name} /educator/organisations/{organisation.slug}/"

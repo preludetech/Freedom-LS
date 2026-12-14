@@ -2,7 +2,7 @@
 
 Creates, idempotently, on one site (default: FORCE_SITE_NAME, else DemoDev):
 
-1. "QA Attempt Review Course", placing in order:
+1. "Aviation Safety Fundamentals", placing in order:
 
    1. Quiz A - QUIZ, pass mark 60, shuffle pages/questions/options on. Page 1
       holds a content block, a multiple-choice question and a checkboxes
@@ -13,18 +13,18 @@ Creates, idempotently, on one site (default: FORCE_SITE_NAME, else DemoDev):
    4. Quiz D - QUIZ, pass mark 50, its third question optional.
    5. A survey - UNSCORED.
 
-2. The admin (demodev@email.com) as organisation admin of the site's default
-   organisation and of a second organisation.
-3. Learner L1 in the default organisation, registered individually, with:
+2. The admin (demodev@email.com) as organisation admin of Your Brand
+   and of Northwind Logistics.
+3. Learner L1 in Your Brand, registered individually, with:
    three completed sittings of Quiz A (failed, passed, one with the optional
    dropdown left unanswered) and one in progress, each served a paper whose
    page, question and option order differs from the authored order; a legacy
    Quiz B sitting (``served_paper`` and ``asked`` nulled); a Quiz C sitting
    after which the correct option of one question moved; a Quiz D sitting
    after which its unanswered served question was deleted; a completed survey.
-4. Learner L2 in the second organisation, registered individually, with one
+4. Learner L2 in Northwind Logistics, registered individually, with one
    completed Quiz A sitting.
-5. Cohorts C1 and C2 in the default organisation, both registered on the
+5. Cohorts C1 and C2 in Your Brand, both registered on the
    course; a learner in each (the C2 one is L3) with one completed Quiz A
    sitting; educator E holding ``cohort_viewer`` on C1 only.
 
@@ -58,6 +58,7 @@ from freedom_ls.content_engine.factories import (
     CourseFactory,
 )
 from freedom_ls.content_engine.models import Course
+from freedom_ls.dev_tools.demo_organisations import ensure_northwind_logistics
 from freedom_ls.form_engine.conditions import ServedPaper
 from freedom_ls.form_engine.factories import (
     FormContentFactory,
@@ -77,6 +78,8 @@ from freedom_ls.form_engine.models import (
     QuestionAnswer,
     QuestionOption,
     QuestionType,
+    latest_versions,
+    save_question_version,
 )
 from freedom_ls.form_engine.served_paper import build_served_paper
 from freedom_ls.learner_management.factories import (
@@ -92,7 +95,6 @@ from freedom_ls.learner_management.models import (
 from freedom_ls.learner_progress.attempts import get_or_create_incomplete
 from freedom_ls.learner_progress.models import CourseFormAttempt
 from freedom_ls.organisations.models import Organisation
-from freedom_ls.organisations.utils import get_default_organisation
 from freedom_ls.qa_helpers.management.commands.qa_create_multiselect_quiz_scoring import (
     _add_member,
     _collection_item_for,
@@ -106,12 +108,13 @@ from freedom_ls.qa_helpers.management.commands.qa_create_organisation_scenarios 
     _pin_current_site,
     _site_context,
 )
+from freedom_ls.qa_helpers.question_versions import save_missing_question_versions
 from freedom_ls.qa_helpers.seed_defaults import seed_site_name_option
+from freedom_ls.qa_helpers.your_brand import ensure_your_brand_organisation
 from freedom_ls.role_based_permissions.utils import assign_object_role
 
 ADMIN_EMAIL = "demodev@email.com"
-SECOND_ORGANISATION_SLUG = "harbour-college"
-COURSE_TITLE = "QA Attempt Review Course"
+COURSE_TITLE = "Aviation Safety Fundamentals"
 COURSE_SLUG = "qa-attempt-review-course"
 FILE_PATH_ROOT = "qa/attempt_review"
 SERVED_PAPER_TRIES = 1000
@@ -175,7 +178,7 @@ AnswerPlan = dict[str, tuple[str, ...] | str]
 
 
 QUIZ_A = FormSpec(
-    title="QA Attempt Review Quiz A",
+    title="Aviation Safety Quiz A",
     slug="qa-attempt-review-quiz-a",
     strategy=FormStrategy.QUIZ,
     quiz_pass_percentage=60,
@@ -235,7 +238,7 @@ QUIZ_A = FormSpec(
 )
 
 QUIZ_B = FormSpec(
-    title="QA Attempt Review Quiz B (legacy)",
+    title="Aviation Safety Quiz B (legacy)",
     slug="qa-attempt-review-quiz-b",
     strategy=FormStrategy.QUIZ,
     pages=(
@@ -268,7 +271,7 @@ QUIZ_B = FormSpec(
 )
 
 QUIZ_C = FormSpec(
-    title="QA Attempt Review Quiz C (changed)",
+    title="Aviation Safety Quiz C (revised)",
     slug="qa-attempt-review-quiz-c",
     strategy=FormStrategy.QUIZ,
     quiz_pass_percentage=50,
@@ -306,7 +309,7 @@ QUIZ_C_OLD_CORRECT = "7600"
 QUIZ_C_NEW_CORRECT = "7700"
 
 QUIZ_D = FormSpec(
-    title="QA Attempt Review Quiz D (deleted item)",
+    title="Aviation Safety Quiz D (item removed)",
     slug="qa-attempt-review-quiz-d",
     strategy=FormStrategy.QUIZ,
     quiz_pass_percentage=50,
@@ -354,7 +357,7 @@ QUIZ_D = FormSpec(
 QUIZ_D_DELETED_SLOT = "d3"
 
 SURVEY = FormSpec(
-    title="QA Attempt Review Survey",
+    title="Aviation Safety Survey",
     slug="qa-attempt-review-survey",
     strategy=FormStrategy.UNSCORED,
     pages=(
@@ -407,13 +410,13 @@ SURVEY_ANSWERS: AnswerPlan = {
     "s2": "More practice questions, please.",
 }
 
-L1 = PersonSpec("L1", "qa_review_l1@email.com", "Lerato", "Mokoena")
-L2 = PersonSpec("L2", "qa_review_l2@email.com", "Liam", "Naidoo")
-L3 = PersonSpec("L3", "qa_review_l3@email.com", "Lungi", "Dube")
-C1_LEARNER = PersonSpec("C1 learner", "qa_review_c1@email.com", "Carla", "Botha")
-EDUCATOR = PersonSpec("E", "qa_review_educator@email.com", "Esi", "Mensah")
-C1_NAME = "QA Attempt Review C1"
-C2_NAME = "QA Attempt Review C2"
+L1 = PersonSpec("L1", "lerato.mokoena@yourbrand.test", "Lerato", "Mokoena")
+L2 = PersonSpec("L2", "liam.naidoo@yourbrand.test", "Liam", "Naidoo")
+L3 = PersonSpec("L3", "lungi.dube@yourbrand.test", "Lungi", "Dube")
+C1_LEARNER = PersonSpec("C1 learner", "carla.botha@yourbrand.test", "Carla", "Botha")
+EDUCATOR = PersonSpec("E", "esi.mensah@yourbrand.test", "Esi", "Mensah")
+C1_NAME = "Aviation Safety Cohort 1"
+C2_NAME = "Aviation Safety Cohort 2"
 
 
 def _file_path(*parts: str, root: str = FILE_PATH_ROOT) -> str:
@@ -496,6 +499,7 @@ def _create_form(spec: FormSpec, site: Site) -> Form:
                     ),
                     site=site,
                 )
+            save_question_version(question, list(question.options.all()), "")
     return form
 
 
@@ -504,6 +508,8 @@ def _build_form(spec: FormSpec, site: Site) -> BuiltForm:
     form: Form | None = Form.objects.filter(slug=spec.slug, site=site).first()
     if form is None:
         form = _create_form(spec, site)
+    else:
+        save_missing_question_versions(form)
     by_text = {q.question: q for q in FormQuestion.objects.filter(form_page__form=form)}
     questions = {
         question_spec.slot: by_text[question_spec.text]
@@ -523,7 +529,7 @@ def _get_or_create_course(site: Site) -> Course:
         CourseFactory(
             title=COURSE_TITLE,
             slug=COURSE_SLUG,
-            description="QA course for the educator quiz attempt review page.",
+            description="A course for the educator quiz attempt review page.",
             file_path=_file_path("courses", f"{COURSE_SLUG}.md"),
             site=site,
         ),
@@ -540,7 +546,9 @@ def _place_forms(course: Course, forms: list[Form], site: Site) -> None:
 
 
 def _ensure_cohort(site: Site, organisation: Organisation, name: str) -> Cohort:
-    existing: Cohort | None = Cohort.objects.filter(name=name, site=site).first()
+    existing: Cohort | None = Cohort.objects.filter(
+        name=name, site=site, organisation=organisation
+    ).first()
     if existing is not None:
         return existing
     return cast(Cohort, CohortFactory(name=name, site=site, organisation=organisation))
@@ -610,11 +618,16 @@ def _write_served_paper(
 def _answer(
     sitting: FormProgress, built: BuiltForm, plan: AnswerPlan, site: Site
 ) -> None:
+    versions = latest_versions(built.questions[slot].pk for slot in plan)
     for slot, value in plan.items():
+        question = built.questions[slot]
         answer = cast(
             QuestionAnswer,
             QuestionAnswerFactory(
-                form_progress=sitting, question=built.questions[slot], site=site
+                form_progress=sitting,
+                question=question,
+                question_version=versions.get(question.pk),
+                site=site,
             ),
         )
         if isinstance(value, str):
@@ -721,7 +734,11 @@ def _seed_l1(
     changed.options.filter(text=QUIZ_C_NEW_CORRECT).update(correct=True)
 
     _sit(user, course, forms["D"], QUIZ_D_ANSWERS, site, started_days_ago=4)
-    forms["D"].questions.pop(QUIZ_D_DELETED_SLOT).delete()
+    # A versioned question cannot be deleted; a content save retires one that left
+    # the source, which is what the sitting's served paper then points at.
+    removed = forms["D"].questions.pop(QUIZ_D_DELETED_SLOT)
+    removed.retired_at = timezone.now()
+    removed.save(update_fields=["retired_at"])
 
     _sit(user, course, forms["S"], SURVEY_ANSWERS, site, started_days_ago=2)
 
@@ -737,8 +754,8 @@ def command(site_name: str) -> None:
 
 
 def _seed_and_report(site: Site) -> None:
-    first_org = get_default_organisation(site)
-    second_org = Organisation.objects.get(site=site, slug=SECOND_ORGANISATION_SLUG)
+    first_org = ensure_your_brand_organisation(site)
+    second_org = ensure_northwind_logistics(site)
     admin = User.objects.get(email=ADMIN_EMAIL)
     for organisation in (first_org, second_org):
         assign_object_role(admin, organisation, "organisation_admin", assigned_by=admin)
@@ -862,7 +879,7 @@ def _report(
     users: dict[str, User],
     cohorts: tuple[Cohort, Cohort],
 ) -> None:
-    click.secho("\n--- Attempt review QA data ---", fg="cyan", bold=True)
+    click.secho("\n--- Attempt review data ---", fg="cyan", bold=True)
     click.echo(f"Site: {site.name} ({site.domain}) [id {site.pk}]")
     for label, organisation in zip(("First", "Second"), organisations, strict=True):
         click.echo(
