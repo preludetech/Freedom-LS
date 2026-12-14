@@ -20,7 +20,7 @@ Checklist for taking this spec from idea to merged PR. Commands tick their own i
 - [x] (cmd) Run `/sdd:qa_fix` to decide and fix what QA left open
 - [x] (cmd) QA fix: move pause and resume from course detail into the course player (paused panel, unlinked outline, pause link at the bottom of the outline, course detail keeps CTA + Paused until line) — plan Slice 4
 - [x] (cmd) QA fix: paused course keeps results visible (lessons closed, "Your results" on the paused panel, read-only results page with a back link) — plan Slice 5
-- [ ] (user) Review the QA report and ask for any further fixes
+- [x] (user) Review the QA report and ask for any further fixes
 
 ## 4. Documentation and pull request
 
@@ -35,7 +35,10 @@ Checklist for taking this spec from idea to merged PR. Commands tick their own i
 
 ## 5. Review
 
-- [ ] (cmd) Run `/sdd:review_pr` to review the pull request with `/review`, fix the findings and review again
+- [x] (cmd) Run `/sdd:review_pr` to review the pull request with `/review`, fix the findings and review again
+- [ ] (user) Decide what to do about review finding: a learner the access backend denies content to can still pause and resume (freedom_ls/learner_interface/views.py)
+- [ ] (user) Decide what to do about review finding: reference pages send a paused learner to course detail, not the paused panel (freedom_ls/learner_interface/views.py)
+- [ ] (user) Decide what to do about review finding: a timed quiz sitting left open keeps its clock running through a self-pause and is auto-submitted (freedom_ls/deadlines/self_pause.py)
 - [ ] (user) Review the code
 - [x] (cmd) Run `/sdd:do_qa` again, to re-check after the review fixes
 
