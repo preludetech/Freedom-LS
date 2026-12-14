@@ -1,5 +1,6 @@
-"""The educator Learners table in a real browser: a learner's ordinary name
-and email show whole beside wide Cohorts and Courses cells."""
+"""The educator tables with a Learner column in a real browser: a learner's
+ordinary name and email show whole beside wide Cohorts and Courses cells, on
+the Learners page, a cohort's Learners tab and a course's registrations."""
 
 from __future__ import annotations
 
@@ -12,12 +13,14 @@ from pytest_django.live_server_helper import LiveServer
 from freedom_ls.accounts.factories import UserFactory
 from freedom_ls.accounts.models import User
 from freedom_ls.content_engine.factories import CourseFactory
+from freedom_ls.content_engine.models import Course
 from freedom_ls.learner_management.factories import (
     CohortFactory,
     CohortMembershipFactory,
     LearnerCourseRegistrationFactory,
     LearnerFactory,
 )
+from freedom_ls.learner_management.models import Cohort
 from freedom_ls.learner_management.role_assignment import assign_role
 from freedom_ls.organisations.factories import OrganisationFactory
 from freedom_ls.organisations.models import Organisation
@@ -52,19 +55,21 @@ COURSE_TITLES = (
     "Introduction to Workplace Safety and Compliance Practice",
     "Advanced Logistics Operations and Supply Chain Management",
 )
-# The Learner column follows the selection checkbox column.
-LEARNER_COLUMN = 2
 
 
-def _seed_learners(educator_user: User) -> Organisation:
+def _seed_learners(
+    educator_user: User,
+) -> tuple[Organisation, list[Cohort], list[Course]]:
     """An organisation-admin educator and six learners with ordinary two-word
     names and 30-character emails, each in two cohorts and registered for two
     courses with long titles, so the Cohorts and Courses cells are wide."""
     organisation: Organisation = OrganisationFactory(name="Org A")
     grantor = LearnerFactory(user__superuser=True).user
     assign_role(grantor, educator_user, "organisation_admin", organisation)
-    cohorts = [CohortFactory(organisation=organisation, name=n) for n in COHORT_NAMES]
-    courses = [CourseFactory(title=title) for title in COURSE_TITLES]
+    cohorts: list[Cohort] = [
+        CohortFactory(organisation=organisation, name=n) for n in COHORT_NAMES
+    ]
+    courses: list[Course] = [CourseFactory(title=title) for title in COURSE_TITLES]
     for first_name, last_name in LEARNER_NAMES:
         user = UserFactory(
             first_name=first_name,
@@ -76,25 +81,30 @@ def _seed_learners(educator_user: User) -> Organisation:
             CohortMembershipFactory(learner=learner, cohort=cohort)
         for course in courses:
             LearnerCourseRegistrationFactory(learner=learner, course=course)
-    return organisation
+    return organisation, cohorts, courses
 
 
-@requires_tailwind_bundle
-def test_learners_table_shows_every_name_and_email_whole(
-    live_server: LiveServer, educator_logged_in_page: Page, educator_user: User
+def _assert_learners_whole(
+    page: Page, live_server: LiveServer, url: str, expected_rows: int
 ) -> None:
-    page = educator_logged_in_page
-    organisation = _seed_learners(educator_user)
+    """On every viewport, the page at `url` does not scroll sideways and no
+    ordinary learner name or email is cut off, in the table or in the cards."""
     main = page.locator("#main-content")
     for viewport in (*QA_VIEWPORTS, *TABLE_VIEWPORTS):
         where = f"at {viewport['width']}x{viewport['height']}"
         page.set_viewport_size(viewport)
-        page.goto(interface_url(live_server, organisation.slug, "learners"))
+        page.goto(url)
         assert_no_horizontal_overflow(page)
-        table = main.get_by_role("table")
+        table = main.get_by_role("table").filter(
+            has=page.get_by_role("columnheader", name="Learner")
+        )
         if table.is_visible():
-            expect(table.locator("tbody tr")).to_have_count(len(LEARNER_NAMES))
-            assert_names_whole(table, LEARNER_COLUMN, "Learner", where)
+            expect(table.locator("tbody tr")).to_have_count(expected_rows)
+            column = table.locator("th").evaluate_all(
+                "ths => ths.findIndex(t => t.textContent.includes('Learner')) + 1"
+            )
+            assert column, f"No Learner column {where}"
+            assert_names_whole(table, column, "Learner", where)
             continue
         # A phone card spends its width on the checkbox, the open-page icon and
         # the quick-view trigger, so a 30-character email cannot fit and keeps
@@ -105,9 +115,44 @@ def test_learners_table_shows_every_name_and_email_whole(
             )
         )
         expect(names.first, f"neither a table nor cards {where}").to_be_visible()
-        assert names.count() == len(LEARNER_NAMES), f"Learner cards missing {where}"
+        assert names.count() == expected_rows, f"Learner cards missing {where}"
         clipped = names.evaluate_all(
             """els => els.filter(s => s.scrollWidth - s.clientWidth > 1)
             .map(s => s.textContent.trim())"""
         )
         assert not clipped, f"Learner name is cut off {where}: {clipped}"
+
+
+@requires_tailwind_bundle
+def test_learners_table_shows_every_name_and_email_whole(
+    live_server: LiveServer, educator_logged_in_page: Page, educator_user: User
+) -> None:
+    organisation, _cohorts, _courses = _seed_learners(educator_user)
+    url = interface_url(live_server, organisation.slug, "learners")
+    _assert_learners_whole(
+        educator_logged_in_page, live_server, url, len(LEARNER_NAMES)
+    )
+
+
+@requires_tailwind_bundle
+def test_cohort_learners_tab_shows_every_name_and_email_whole(
+    live_server: LiveServer, educator_logged_in_page: Page, educator_user: User
+) -> None:
+    organisation, cohorts, _courses = _seed_learners(educator_user)
+    url = interface_url(
+        live_server, organisation.slug, f"cohorts/{cohorts[0].pk}/__tabs/learners"
+    )
+    _assert_learners_whole(
+        educator_logged_in_page, live_server, url, len(LEARNER_NAMES)
+    )
+
+
+@requires_tailwind_bundle
+def test_course_registrations_show_every_name_and_email_whole(
+    live_server: LiveServer, educator_logged_in_page: Page, educator_user: User
+) -> None:
+    organisation, _cohorts, courses = _seed_learners(educator_user)
+    url = interface_url(live_server, organisation.slug, f"courses/{courses[0].pk}")
+    _assert_learners_whole(
+        educator_logged_in_page, live_server, url, len(LEARNER_NAMES)
+    )
