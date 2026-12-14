@@ -5,15 +5,17 @@ Course detail holds the course's details and its CTA only, so none of this shows
 from __future__ import annotations
 
 import re
+from dataclasses import replace
 from datetime import UTC, date, datetime, timedelta
 from typing import cast
 
 import pytest
 import time_machine
 
+from django.contrib.auth.models import AnonymousUser
 from django.contrib.messages import get_messages
 from django.contrib.sites.models import Site
-from django.test import Client
+from django.test import Client, override_settings
 from django.urls import reverse
 from django.utils import timezone
 
@@ -21,6 +23,10 @@ from freedom_ls.accounts.factories import UserFactory
 from freedom_ls.accounts.models import User
 from freedom_ls.content_engine.factories import CourseFactory, TopicFactory
 from freedom_ls.content_engine.models import Course
+from freedom_ls.course_access.backends import (
+    CourseAccessDecision,
+    FreeOnlyCourseAccessBackend,
+)
 from freedom_ls.deadlines.factories import (
     CoursePauseFactory,
     OrganisationDeadlineConfigFactory,
@@ -89,6 +95,21 @@ def _resume_url(course: Course) -> str:
 
 
 HTMX = {"HX-Request": "true"}
+
+
+class ContentWithheldBackend(FreeOnlyCourseAccessBackend):
+    """The free backend with content withdrawn from everyone, as a downstream
+    subscription backend would do for a lapsed learner."""
+
+    def get_access(
+        self, *, user: User | AnonymousUser, course: Course
+    ) -> CourseAccessDecision:
+        return replace(
+            super().get_access(user=user, course=course), can_access_content=False
+        )
+
+
+WITHHELD = override_settings(COURSE_ACCESS_BACKEND=f"{__name__}.ContentWithheldBackend")
 
 
 CONTROLS = ("Pause course", "course-pause-link", "Resume course", "course-pause-form")
@@ -707,3 +728,56 @@ def test_two_organisations_follow_their_own_policy(mock_site_context: Site) -> N
     assert "Pause course" in allowed_html
     assert "Pause course" not in refused_html
     assert (allowed_post.status_code, refused_post.status_code) == (204, 422)
+
+
+@pytest.mark.django_db
+class TestContentWithheld:
+    @WITHHELD
+    def test_the_pause_page_sends_the_learner_to_course_detail(
+        self, mock_site_context: Site
+    ) -> None:
+        _allow_pausing()
+        course = _course()
+        _, client = _learner(course)
+
+        response = client.get(_pause_url(course))
+
+        assert (response.status_code, response["Location"]) == (302, _detail(course))
+
+    @WITHHELD
+    def test_a_pause_post_redirects_to_course_detail_and_writes_nothing(
+        self, mock_site_context: Site
+    ) -> None:
+        _allow_pausing()
+        course = _course()
+        _, client = _learner(course)
+
+        response = client.post(_pause_url(course), {"reason": "Holiday"}, headers=HTMX)
+
+        assert (response.status_code, response["HX-Redirect"]) == (204, _detail(course))
+        assert not CoursePause._base_manager.exists()
+
+    @WITHHELD
+    def test_a_registered_learner_with_no_record_gets_none(
+        self, mock_site_context: Site
+    ) -> None:
+        _allow_pausing()
+        course = _course()
+        user = register_user_for_course(course)
+        client = Client()
+        client.force_login(user)
+
+        client.get(_pause_url(course))
+
+        assert not CourseProgress._base_manager.filter(course=course).exists()
+
+    @WITHHELD
+    def test_a_resume_post_with_nothing_paused_redirects_to_course_detail(
+        self, mock_site_context: Site
+    ) -> None:
+        course = _course()
+        _, client = _learner(course)
+
+        response = client.post(_resume_url(course), headers=HTMX)
+
+        assert (response.status_code, response["HX-Redirect"]) == (204, _detail(course))

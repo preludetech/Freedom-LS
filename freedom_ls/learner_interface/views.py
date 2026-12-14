@@ -1160,21 +1160,34 @@ def course_detail(request: HttpRequest, course_slug: str) -> HttpResponse:
 
 def _self_pause_record(
     request: HttpRequest, course_slug: str
-) -> tuple[Course, CourseProgress]:
+) -> tuple[Course, CourseProgress | None]:
     """The course and the signed-in learner's record for it; 404 when the course is
     unavailable to them or nothing registers them.
 
+    The record is None for a learner the access backend withholds content from
+    while the course is not paused: like every other player page, the controls
+    send them to course detail, and no record is made for them.
     The record always comes from request.user, so no learner can act on another's."""
     course = get_object_or_404(Course, slug=course_slug)
-    raise_404_if_unavailable(request.user, course)
-    record = _ensure_player_course_progress(request.user, course)
-    if record is None:
+    decision = _course_access_decision(request.user, course)
+    resolved = learner_for_course(cast("User", request.user), course)
+    if resolved is None:
         raise Http404("No course progress record for this learner and course.")
-    return course, record
+    if not decision.can_access_content and decision.paused_at is None:
+        return course, None
+    return course, ensure_course_progress_record(
+        resolved.learner, course, resolved.registration
+    )
 
 
 def _course_home_url(course: Course) -> str:
     return reverse("learner_interface:course_home", kwargs={"course_slug": course.slug})
+
+
+def _course_detail_url(course: Course) -> str:
+    return reverse(
+        "learner_interface:course_detail", kwargs={"course_slug": course.slug}
+    )
 
 
 @login_required
@@ -1182,6 +1195,8 @@ def _course_home_url(course: Course) -> str:
 def course_pause(request: HttpRequest, course_slug: str) -> HttpResponse:
     """The learner's own pause: GET serves the pause page in the player, POST pauses."""
     course, record = _self_pause_record(request, course_slug)
+    if record is None:
+        return _htmx_redirect(request, _course_detail_url(course))
     home_url = _course_home_url(course)
     if request.method == "GET":
         if not self_pause_decision(record).may_pause:
@@ -1214,6 +1229,8 @@ def course_pause(request: HttpRequest, course_slug: str) -> HttpResponse:
 def course_resume(request: HttpRequest, course_slug: str) -> HttpResponse:
     """The learner ends their own pause; a pause staff started is refused."""
     course, record = _self_pause_record(request, course_slug)
+    if record is None:
+        return _htmx_redirect(request, _course_detail_url(course))
     try:
         pause = self_resume_course(record)
     except DeadlineActionError as error:
@@ -3569,13 +3586,16 @@ def _reference_access_redirect(
     """Where to send a learner who may not read this course's reference pages, or None.
 
     Reference pages follow the same gate as a closed item: whoever cannot see
-    the course's content goes to its detail page. There are no read-only
-    exceptions, because reading reference material records nothing.
+    the course's content goes to its detail page, and a paused learner to the
+    course's home, which shows the pause. There are no read-only exceptions,
+    because reading reference material records nothing.
     """
     decision = _course_access_decision(request.user, course)
     if decision.can_access_content:
         return None
-    return redirect("learner_interface:course_detail", course_slug=course.slug)
+    if decision.paused_at is not None:
+        return redirect(_course_home_url(course))
+    return redirect(_course_detail_url(course))
 
 
 def _reference_sidebar_context(

@@ -76,6 +76,7 @@ the same page still fails it.
 | Message contains | Source file ends with | Why it passes |
 |---|---|---|
 | `Permissions policy violation: unload is not allowed` | `admin/js/admin/RelatedObjectLookups.js` | Chromium blocks the deprecated `unload` event; Django's admin script still registers a listener for it. The fix belongs upstream. |
+| `Failed to load resource` (status 404) | `/favicon.ico` | Chromium requests `/favicon.ico` once per browser session on its own. FLS ships no default favicon (`FAVICON_STATIC_PATH` is unset), and the admin links none. |
 
 ## Step 4: Fix
 

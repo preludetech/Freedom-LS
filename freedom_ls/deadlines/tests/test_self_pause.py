@@ -35,13 +35,17 @@ from freedom_ls.deadlines.policy import ResolvedDeadlinePolicy
 from freedom_ls.deadlines.self_pause import (
     ACCESS_ENDED_MESSAGE,
     NOT_ENABLED_MESSAGE,
+    OPEN_TIMED_SITTING_MESSAGE,
     SELF_RESUME_REASON,
     self_pause_course,
     self_pause_decision,
     self_resume_course,
     used_up_message,
 )
-from freedom_ls.learner_progress.factories import CourseProgressFactory
+from freedom_ls.learner_progress.factories import (
+    CourseFormAttemptFactory,
+    CourseProgressFactory,
+)
 from freedom_ls.learner_progress.models import CourseProgress
 from freedom_ls.learner_progress.tests.helpers import (
     course_progress_record,
@@ -238,6 +242,35 @@ class TestDecisionRefusals:
         free = self_pause_decision(record, now=NOW, policy=_policy(max_pauses=2))
 
         assert (used_up.refused_by_count, free.refused_by_count) == (True, False)
+
+    @pytest.mark.parametrize(
+        ("time_limit_minutes", "completed", "refused"),
+        [(60, False, True), (None, False, False), (60, True, False)],
+        ids=["open-timed", "open-untimed", "completed-timed"],
+    )
+    def test_only_an_open_timed_sitting_is_refused(
+        self,
+        mock_site_context: Site,
+        time_limit_minutes: int | None,
+        completed: bool,
+        refused: bool,
+    ) -> None:
+        record = CourseProgressFactory()
+        CourseFormAttemptFactory(
+            course_progress=record,
+            form__time_limit_minutes=time_limit_minutes,
+            form_progress__start_time=NOW - timedelta(minutes=10),
+            form_progress__completed_time=(
+                NOW - timedelta(minutes=5) if completed else None
+            ),
+        )
+
+        decision = self_pause_decision(record, now=NOW, policy=_policy())
+
+        assert (decision.may_pause, decision.refusal) == (
+            not refused,
+            str(OPEN_TIMED_SITTING_MESSAGE) if refused else "",
+        )
 
     def test_the_used_up_copy_matches_the_helper(self) -> None:
         assert used_up_message(1) == "You have used your only pause."

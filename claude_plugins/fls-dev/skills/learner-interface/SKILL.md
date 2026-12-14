@@ -34,6 +34,11 @@ and any control a later spec adds.
 - A state that stops the learner working (paused, closed) replaces the item in the content panel
   with a notice that names the state, its dates, who caused it when it was not the learner, and
   the control that ends it when the learner may end it.
+- While such a state holds, every player route leads to the course home that shows it, reference
+  pages included. None of them sends the learner to course detail.
+- The player offers and accepts a run control only from a learner who can open the course's
+  content, or whose run is in the state that control ends. Anyone else goes to course detail, as
+  on every other player page.
 
 ## Visual checklist
 

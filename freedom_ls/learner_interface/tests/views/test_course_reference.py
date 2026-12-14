@@ -173,19 +173,30 @@ def test_an_anonymous_visitor_is_sent_to_login(
 
 @pytest.mark.django_db
 @pytest.mark.parametrize("route", ["listing", "topic"])
-@pytest.mark.parametrize("state", ["unregistered", "paused", "ended"])
+def test_a_paused_learner_is_sent_to_the_course_home(
+    mock_site_context: Site, route: str
+) -> None:
+    course = _course_with_reference_topic()
+    client = _paused(course)
+
+    response = client.get(_reference_url(course, route))
+
+    assert response.status_code == 302
+    assert response["Location"] == reverse(
+        "learner_interface:course_home", kwargs={"course_slug": course.slug}
+    )
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("route", ["listing", "topic"])
+@pytest.mark.parametrize("state", ["unregistered", "ended"])
 @time_machine.travel(AFTER_END, tick=False)
 def test_a_learner_without_content_access_is_sent_to_the_detail_page(
     mock_site_context: Site, route: str, state: str
 ) -> None:
     course = _ended_course()
     _reference_part(course, TopicFactory(), order=0)
-    if state == "ended":
-        client = _ended(course)
-    elif state == "paused":
-        client = _paused(course)
-    else:
-        client = _unregistered(course)
+    client = _ended(course) if state == "ended" else _unregistered(course)
 
     response = client.get(_reference_url(course, route))
 

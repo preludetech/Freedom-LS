@@ -30,7 +30,7 @@ from freedom_ls.deadlines.models import CoursePause
 from freedom_ls.deadlines.policy import ResolvedDeadlinePolicy
 from freedom_ls.deadlines.queries import open_pause
 from freedom_ls.deadlines.resolver import course_deadlines
-from freedom_ls.learner_progress.models import CourseProgress
+from freedom_ls.learner_progress.models import CourseFormAttempt, CourseProgress
 from freedom_ls.learner_progress.queries import is_earlier_run
 
 # Lazy because they are built at import time, before any language is active.
@@ -39,6 +39,9 @@ NOT_ENABLED_MESSAGE = gettext_lazy(
 )
 ACCESS_ENDED_MESSAGE = gettext_lazy(
     "Your access to this course has ended. Ask your educator to restore it."
+)
+OPEN_TIMED_SITTING_MESSAGE = gettext_lazy(
+    "Finish or submit your open quiz before pausing."
 )
 
 
@@ -136,7 +139,23 @@ def _first_refusal(
         return str(ACCESS_ENDED_MESSAGE)
     if pauses_used >= policy.max_pauses:
         return used_up_message(policy.max_pauses)
+    if _has_open_timed_sitting(record, now):
+        return str(OPEN_TIMED_SITTING_MESSAGE)
     return ""
+
+
+def _has_open_timed_sitting(record: CourseProgress, now: datetime) -> bool:
+    """Whether a timed quiz sitting on the record is still running.
+
+    Its clock keeps running through a pause, and the pause closes the routes
+    that would finish it, so the sitting would be submitted with whatever was
+    saved."""
+    open_timed = CourseFormAttempt._base_manager.filter(
+        course_progress=record,
+        form_progress__completed_time__isnull=True,
+        form_progress__form__time_limit_minutes__isnull=False,
+    ).select_related("form_progress__form")
+    return any(not attempt.form_progress.is_expired(now) for attempt in open_timed)
 
 
 def self_pause_course(
