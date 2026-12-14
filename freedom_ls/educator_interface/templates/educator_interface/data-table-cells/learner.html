@@ -6,9 +6,6 @@ link always has text. The quick-view trigger sits at the cell's end edge.
 The avatar colour is keyed on the learner's user pk, as the audit log and
 the staff member cells key it, so a person keeps one colour across the interface.
 column.attr names the row's learner; empty means the row is the learner.
-The link has a width floor in a table: the table sizes its columns to their
-content, so without it a Cohorts or Courses cell that wraps squeezes this
-column until a short name is cut to a few letters.
 {% endcomment %}
 {% with learner=object|getattr_str:column.attr %}
     {% resolve_url_path_template learner 'educator_interface:interface' 'learners/{pk}' as resolved_url %}
@@ -16,5 +13,5 @@ column until a short name is cut to a few letters.
                          :picture_url="learner.user.profile_picture_url"
                          href="{{ resolved_url }}"
                          quick_view_url="{{ resolved_url }}/__quick-view"
-                         hx_nav="true" class="min-w-0 @min-[58rem]:min-w-72" />
+                         hx_nav="true" />
 {% endwith %}
