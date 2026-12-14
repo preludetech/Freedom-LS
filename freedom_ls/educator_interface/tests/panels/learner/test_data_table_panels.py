@@ -1103,3 +1103,26 @@ def test_a_cohort_admin_with_no_matching_entries_sees_the_empty_message_and_the_
         True,
         True,
     )
+
+
+@pytest.mark.django_db
+def test_the_history_scope_line_pads_like_the_card_header(
+    mock_site_context, logged_in_client
+):
+    """The scope line sat 8px left of the card heading at desktop width: it
+    padded with px-4 alone while the card header widens to sm:px-6."""
+    organisation = OrganisationFactory()
+    cohort = cast(Cohort, CohortFactory(organisation=organisation))
+    learner = LearnerFactory(organisation=organisation)
+    CohortMembershipFactory(cohort=cohort, learner=learner)
+    _scoped_entry(learner, "mine", cohort)
+    client = logged_in_client(_cohort_educator(organisation, "cohort_admin", cohort))
+
+    tree = lxml.html.fromstring(_history_tab_html(client, learner))
+    (line,) = tree.cssselect('[data-testid="history-scope-line"]')
+    header = tree.cssselect("[data-panel] header")[0]
+
+    def padding(element: lxml.html.HtmlElement) -> set[str]:
+        return {c for c in element.get("class", "").split() if "px-" in c}
+
+    assert padding(line) == padding(header)
