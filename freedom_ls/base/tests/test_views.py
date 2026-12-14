@@ -11,7 +11,7 @@ from django.test import Client, RequestFactory
 from django.urls import reverse
 from django.views import defaults
 
-from freedom_ls.base.exceptions import ClientIPUnavailable
+from freedom_ls.base.exceptions import ClientIPUnavailable, RoleWithoutStaffMember
 from freedom_ls.base.views import (
     csrf_failure,
     csrf_failure_category,
@@ -225,6 +225,23 @@ def test_permission_denied_for_a_missing_client_ip_renders_its_own_page(
 
     assert response.status_code == 403
     assert spy.call_args.args[1] == "403_client_ip.html"
+
+
+@pytest.mark.django_db
+def test_permission_denied_for_a_role_without_staff_member_renders_its_own_page(
+    mock_site_context,
+) -> None:
+    with mock.patch("freedom_ls.base.views.render", wraps=render) as spy:
+        response = permission_denied(
+            RequestFactory().get("/"),
+            RoleWithoutStaffMember("<b>Alpha</b>", ["Mark moderator"]),
+        )
+
+    assert response.status_code == 403
+    assert spy.call_args.args[1] == "403_role_without_staff_member.html"
+    body = response.content.decode()
+    assert "Mark moderator" in body
+    assert "&lt;b&gt;Alpha&lt;/b&gt;" in body
 
 
 @pytest.mark.django_db

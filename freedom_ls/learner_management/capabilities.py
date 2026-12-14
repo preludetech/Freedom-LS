@@ -220,22 +220,27 @@ def _role_grants(user: User, site: Site) -> RoleGrants:
 
 
 def _granted_organisations(
-    user: Holder, roles: frozenset[str]
+    user: Holder, roles: frozenset[str], *, gated: bool = True
 ) -> QuerySet[Organisation]:
     """Organisations `user` holds an active grant of `roles` on, gated on an
-    active StaffMember for each one."""
-    return Organisation.objects.filter(
-        _grant_exists(Organisation, user, roles), pk__in=_staff_organisations(user)
+    active StaffMember for each one unless `gated` is False."""
+    organisations = Organisation.objects.filter(
+        _grant_exists(Organisation, user, roles)
     )
+    if gated:
+        organisations = organisations.filter(pk__in=_staff_organisations(user))
+    return organisations
 
 
-def _granted_cohorts(user: Holder, roles: frozenset[str]) -> QuerySet[Cohort]:
+def _granted_cohorts(
+    user: Holder, roles: frozenset[str], *, gated: bool = True
+) -> QuerySet[Cohort]:
     """Cohorts `user` holds an active grant of `roles` on, gated on an active
-    StaffMember for the cohort's organisation."""
-    return Cohort.objects.filter(
-        _grant_exists(Cohort, user, roles),
-        organisation_id__in=_staff_organisations(user),
-    )
+    StaffMember for the cohort's organisation unless `gated` is False."""
+    cohorts = Cohort.objects.filter(_grant_exists(Cohort, user, roles))
+    if gated:
+        cohorts = cohorts.filter(organisation_id__in=_staff_organisations(user))
+    return cohorts
 
 
 def can(user: RequestUser, capability: str, scope: Model) -> bool:

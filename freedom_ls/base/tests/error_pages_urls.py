@@ -19,9 +19,15 @@ from django.core.exceptions import BadRequest, PermissionDenied
 from django.http import HttpRequest, HttpResponse
 from django.urls import include, path
 
+from freedom_ls.base.exceptions import RoleWithoutStaffMember
+
 
 def _raise_permission_denied(request: HttpRequest) -> HttpResponse:
     raise PermissionDenied
+
+
+def _raise_role_without_staff_member(request: HttpRequest) -> HttpResponse:
+    raise RoleWithoutStaffMember("Example Organisation", ["Mark moderator"])
 
 
 def _raise_bad_request(request: HttpRequest) -> HttpResponse:
@@ -32,8 +38,15 @@ def _raise_server_error(request: HttpRequest) -> HttpResponse:
     raise RuntimeError("deliberate failure for the 500.html contract test")
 
 
+handler403 = "freedom_ls.base.views.permission_denied"
+
 urlpatterns = [
     path("test-403/", _raise_permission_denied, name="test_403"),
+    path(
+        "test-403-role-without-staff-member/",
+        _raise_role_without_staff_member,
+        name="test_403_role_without_staff_member",
+    ),
     path("test-400/", _raise_bad_request, name="test_400"),
     path("test-500/", _raise_server_error, name="test_500"),
     # admin:index is only reversed behind {% if user.is_staff %}, so no test

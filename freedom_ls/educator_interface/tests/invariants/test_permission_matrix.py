@@ -27,6 +27,7 @@ from guardian.shortcuts import get_perms
 from panel_framework.context import PanelContext
 
 from django.contrib.auth.models import AbstractBaseUser
+from django.contrib.sessions.backends.db import SessionStore
 from django.contrib.sites.models import Site
 from django.db.models import Model
 from django.http import Http404
@@ -35,6 +36,7 @@ from django.utils import timezone
 
 from freedom_ls.accounts.factories import UserFactory
 from freedom_ls.accounts.models import User
+from freedom_ls.base.exceptions import RoleWithoutStaffMember
 from freedom_ls.content_engine.factories import CourseFactory
 from freedom_ls.content_engine.models import Course
 from freedom_ls.educator_interface.learner_import import check_import_gate
@@ -53,6 +55,7 @@ from freedom_ls.educator_interface.panels.learner.mark_moderation_action import 
     ModerateMarkAction,
 )
 from freedom_ls.educator_interface.panels.learner.quiz_attempt import QuizAttemptConfig
+from freedom_ls.educator_interface.scoping import resolve_organisation
 from freedom_ls.educator_interface.tests.interface_walk import (
     WalkedAction,
     WalkedBulkAction,
@@ -1109,6 +1112,20 @@ def _check_snapshots(
         )
 
 
+#: The gated roles whose permissions let their holder into an organisation's
+#: educator pages.
+ENTRY_ROLES = tuple(
+    role
+    for role in GATED_ROLES
+    if {
+        "freedom_ls_organisations.view_organisation",
+        "freedom_ls_learner_management.view_organisation_staff",
+        "freedom_ls_learner_management.view_cohort",
+    }
+    & set(BASE_ROLES[role].permissions)
+)
+
+
 @pytest.mark.django_db
 @pytest.mark.parametrize("role", GATED_ROLES)
 def test_deactivating_the_staff_member_row_withdraws_the_grant(
@@ -1124,6 +1141,29 @@ def test_deactivating_the_staff_member_row_withdraws_the_grant(
     walk = _walk_deactivation(world, role)
 
     walk.report()
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("role", ENTRY_ROLES)
+def test_deactivating_the_staff_member_row_explains_the_refusal_to_enter(
+    mock_site_context: Site, role: str
+) -> None:
+    """A role that opened the organisation's educator pages gives its holder a
+    reason, not a 404, once the StaffMember row is deactivated."""
+    world = _build_world(mock_site_context)
+    user = world.users[role]
+    organisation = cast(Organisation, world.scopes[("organisation", OWN)])
+
+    def resolve() -> None:
+        request = RequestFactory().get("/")
+        request.user = user
+        request.session = SessionStore()
+        resolve_organisation(request, organisation.slug)
+
+    StaffMember.objects.filter(user=user).update(is_active=False)
+
+    with pytest.raises(RoleWithoutStaffMember):
+        resolve()
 
 
 @pytest.mark.django_db

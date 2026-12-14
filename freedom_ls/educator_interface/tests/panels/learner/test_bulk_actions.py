@@ -96,7 +96,7 @@ def _deactivate_dialog(staff_client: Client, count: int = 2) -> lxml.html.HtmlEl
 
 
 @pytest.mark.django_db
-def test_a_stale_cohort_in_a_bulk_picker_answers_422_without_the_id(
+def test_a_stale_cohort_in_a_bulk_picker_answers_422_without_showing_the_id(
     staff_client: Client,
 ):
     organisation = OrganisationFactory()
@@ -119,7 +119,7 @@ def test_a_stale_cohort_in_a_bulk_picker_answers_422_without_the_id(
 
 
 @pytest.mark.django_db
-def test_a_stale_course_in_a_bulk_picker_answers_422_without_the_id(
+def test_a_stale_course_in_a_bulk_picker_answers_422_without_showing_the_id(
     staff_client: Client,
 ):
     organisation = OrganisationFactory()

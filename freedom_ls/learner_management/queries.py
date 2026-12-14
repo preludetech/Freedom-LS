@@ -31,6 +31,7 @@ from freedom_ls.learner_management.capabilities import (
     _granted_cohorts,
     _granted_organisations,
     _site_grants,
+    _staff_organisations,
     can,
     roles_granting,
 )
@@ -659,6 +660,24 @@ def _resolved_or_none[ModelT: Model](
     return None
 
 
+class _EntryRoles(NamedTuple):
+    site: frozenset[str]  # view_organisation | view_cohort, for _site_grants
+    organisation: frozenset[str]  # site | view_organisation_staff
+    cohort: frozenset[str]  # view_cohort
+
+
+def _educator_entry_roles(site: Site) -> _EntryRoles:
+    """The role keys on `site` that admit their holder to an organisation's
+    educator interface, split by the level they are granted at."""
+    cohort_roles = roles_granting(VIEW_COHORT, site)
+    site_roles = roles_granting(VIEW_ORGANISATION, site) | cohort_roles
+    return _EntryRoles(
+        site=site_roles,
+        organisation=site_roles | roles_granting(VIEW_ORGANISATION_STAFF, site),
+        cohort=cohort_roles,
+    )
+
+
 def organisations_accessible_to(user: RequestUser) -> QuerySet[Organisation]:
     """Organisations this user may enter.
 
@@ -683,16 +702,76 @@ def organisations_accessible_to(user: RequestUser) -> QuerySet[Organisation]:
     if site is None:
         return Organisation.objects.none()
 
-    cohort_roles = roles_granting(VIEW_COHORT, site)
-    site_roles = roles_granting(VIEW_ORGANISATION, site) | cohort_roles
-    if _site_grants(user, site_roles, site).exists():
+    roles = _educator_entry_roles(site)
+    if _site_grants(user, roles.site, site).exists():
         return Organisation.objects.filter(site=site).order_by("name")
 
-    granted_roles = site_roles | roles_granting(VIEW_ORGANISATION_STAFF, site)
     return Organisation.objects.filter(
-        Q(pk__in=_granted_organisations(user, granted_roles).values("pk"))
-        | Q(pk__in=_granted_cohorts(user, cohort_roles).values("organisation_id"))
+        Q(pk__in=_granted_organisations(user, roles.organisation).values("pk"))
+        | Q(pk__in=_granted_cohorts(user, roles.cohort).values("organisation_id"))
     ).order_by("name")
+
+
+def organisations_with_role_without_staff_membership(
+    user: RequestUser,
+) -> QuerySet[Organisation]:
+    """Organisations where `user` holds a role that would let them enter the
+    educator interface, but has no active StaffMember row, so can() ignores
+    the role.
+
+    The same organisation- and cohort-level role paths as
+    organisations_accessible_to, without its StaffMember gate. A site-level
+    role is never gated, so it never puts an organisation here.
+    """
+    resolved = _resolved_or_none(user, Organisation.objects.none())
+    if resolved is not None:
+        return resolved
+    user = cast("User", user)
+
+    site = _current_site()
+    if site is None:
+        return Organisation.objects.none()
+
+    roles = _educator_entry_roles(site)
+    return Organisation.objects.filter(
+        Q(
+            pk__in=_granted_organisations(user, roles.organisation, gated=False).values(
+                "pk"
+            )
+        )
+        | Q(
+            pk__in=_granted_cohorts(user, roles.cohort, gated=False).values(
+                "organisation_id"
+            )
+        ),
+        site=site,
+    ).exclude(pk__in=_staff_organisations(user))
+
+
+def roles_without_staff_membership(
+    user: RequestUser, organisation: Organisation
+) -> list[str]:
+    """Display names of the roles `user` holds in `organisation`, on it or on a cohort
+    in it, that its missing StaffMember row leaves without effect. Sorted, no repeats."""
+    holder = cast("User", user)
+    roles = _educator_entry_roles(organisation.site)
+    cohort_ids = [
+        str(pk)
+        for pk in Cohort.objects.filter(organisation=organisation).values_list(
+            "pk", flat=True
+        )
+    ]
+    held = set(
+        _active_role_assignments(Organisation, roles.organisation)
+        .filter(user=holder, object_id=str(organisation.pk))
+        .values_list("role", flat=True)
+    ) | set(
+        _active_role_assignments(Cohort, roles.cohort)
+        .filter(user=holder, object_id__in=cohort_ids)
+        .values_list("role", flat=True)
+    )
+    config = get_role_config(organisation.site.name)
+    return sorted({config[role].display_name for role in held if role in config})
 
 
 def cohorts_visible_to(

@@ -85,6 +85,7 @@ from freedom_ls.learner_management.queries import (
     open_to_organisation_expression,
     organisation_for_learner_course,
     organisations_accessible_to,
+    organisations_with_role_without_staff_membership,
     other_grants_for,
     own_organisation_for_course,
     peers_of,
@@ -94,6 +95,7 @@ from freedom_ls.learner_management.queries import (
     registerable_courses_for,
     registerable_courses_for_learner,
     registered_course_pairs,
+    roles_without_staff_membership,
     run_numbers,
     site_level_admins,
     staff_of,
@@ -423,6 +425,136 @@ class TestOrganisationsAccessibleTo:
             organisation_b,
             default_organisation,
         }
+
+
+ROLE_PATHS = [
+    pytest.param(
+        "organisation_admin", "organisation", id="organisation-view_organisation"
+    ),
+    pytest.param(
+        "organisation_staff_viewer", "organisation", id="organisation-view_staff"
+    ),
+    pytest.param("mark_moderator", "organisation", id="organisation-view_cohort"),
+    pytest.param("cohort_admin", "cohort", id="cohort-view_cohort"),
+]
+
+
+def _grant_without_staff_member(
+    user: User, organisation: Organisation, role: str, level: str
+) -> None:
+    """Grant `role` on the organisation or on one of its cohorts, then remove the
+    StaffMember row the grant creates, leaving the role switched off."""
+    target = (
+        organisation
+        if level == "organisation"
+        else _make_cohort(organisation=organisation)
+    )
+    assign_object_role(user, target, role)
+    StaffMember.objects.filter(user=user, organisation=organisation).delete()
+
+
+@pytest.mark.django_db
+class TestOrganisationsWithRoleWithoutStaffMembership:
+    @pytest.mark.parametrize(("role", "level"), ROLE_PATHS)
+    def test_a_role_without_a_staff_member_row_puts_the_organisation_here(
+        self, mock_site_context, role: str, level: str
+    ):
+        organisation = OrganisationFactory()
+        OrganisationFactory()  # decoy: held by nobody
+        user = UserFactory()
+        _grant_without_staff_member(user, organisation, role, level)
+
+        assert list(organisations_with_role_without_staff_membership(user)) == [
+            organisation
+        ]
+        assert list(organisations_accessible_to(user)) == []
+
+    @pytest.mark.parametrize(("role", "level"), ROLE_PATHS)
+    def test_an_inactive_staff_member_row_puts_the_organisation_here(
+        self, mock_site_context, role: str, level: str
+    ):
+        organisation = OrganisationFactory()
+        user = UserFactory()
+        _grant_without_staff_member(user, organisation, role, level)
+        StaffMember.objects.create(
+            user=user, organisation=organisation, is_active=False
+        )
+
+        assert list(organisations_with_role_without_staff_membership(user)) == [
+            organisation
+        ]
+
+    @pytest.mark.parametrize(("role", "level"), ROLE_PATHS)
+    def test_an_active_staff_member_row_moves_it_to_the_accessible_organisations(
+        self, mock_site_context, role: str, level: str
+    ):
+        organisation = OrganisationFactory()
+        user = UserFactory()
+        _grant_without_staff_member(user, organisation, role, level)
+        StaffMember.objects.create(user=user, organisation=organisation)
+
+        assert list(organisations_with_role_without_staff_membership(user)) == []
+        assert list(organisations_accessible_to(user)) == [organisation]
+
+    def test_a_site_level_role_gives_none(self, mock_site_context):
+        OrganisationFactory()
+        user = UserFactory()
+        assign_site_role(user, "site_admin", site=mock_site_context)
+
+        assert list(organisations_with_role_without_staff_membership(user)) == []
+
+    def test_a_superuser_gives_none(self, mock_site_context):
+        OrganisationFactory()
+
+        assert (
+            list(
+                organisations_with_role_without_staff_membership(
+                    UserFactory(superuser=True)
+                )
+            )
+            == []
+        )
+
+    def test_an_anonymous_user_gives_none(self, mock_site_context):
+        assert (
+            list(organisations_with_role_without_staff_membership(AnonymousUser()))
+            == []
+        )
+
+
+@pytest.mark.django_db
+class TestRolesWithoutStaffMembership:
+    def test_names_the_role_by_its_display_name(self, mock_site_context):
+        organisation = OrganisationFactory()
+        user = UserFactory()
+        _grant_without_staff_member(
+            user, organisation, "mark_moderator", "organisation"
+        )
+
+        assert roles_without_staff_membership(user, organisation) == ["Mark moderator"]
+
+    def test_a_role_held_on_a_cohort_is_named(self, mock_site_context):
+        organisation = OrganisationFactory()
+        user = UserFactory()
+        _grant_without_staff_member(user, organisation, "cohort_admin", "cohort")
+
+        assert len(roles_without_staff_membership(user, organisation)) == 1
+
+    def test_a_role_held_twice_is_named_once(self, mock_site_context):
+        organisation = OrganisationFactory()
+        user = UserFactory()
+        _grant_without_staff_member(user, organisation, "cohort_admin", "cohort")
+        _grant_without_staff_member(user, organisation, "cohort_admin", "cohort")
+
+        assert len(roles_without_staff_membership(user, organisation)) == 1
+
+    def test_roles_held_in_another_organisation_are_not_named(self, mock_site_context):
+        organisation = OrganisationFactory()
+        other = OrganisationFactory()
+        user = UserFactory()
+        _grant_without_staff_member(user, other, "mark_moderator", "organisation")
+
+        assert roles_without_staff_membership(user, organisation) == []
 
 
 @pytest.mark.django_db

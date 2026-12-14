@@ -87,7 +87,7 @@ def test_cohort_admin_gets_404_for_a_cohort_in_their_organisation_they_hold_no_g
 
 
 @pytest.mark.django_db
-def test_organisation_admin_with_an_inactive_staff_member_gets_404(
+def test_organisation_admin_with_an_inactive_staff_member_gets_403(
     mock_site_context: Site, logged_in_client
 ) -> None:
     organisation = OrganisationFactory()
@@ -100,7 +100,10 @@ def test_organisation_admin_with_an_inactive_staff_member_gets_404(
 
     response = client.get(_interface_url(organisation.slug, "dashboard"))
 
-    assert response.status_code == 404
+    assert response.status_code == 403
+    assert "403_role_without_staff_member.html" in [
+        template.name for template in response.templates
+    ]
 
 
 @pytest.mark.django_db

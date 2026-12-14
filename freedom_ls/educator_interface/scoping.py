@@ -10,10 +10,15 @@ from django.contrib.auth.base_user import AbstractBaseUser
 from django.db.models import Model
 from django.http import HttpRequest
 
+from freedom_ls.base.exceptions import RoleWithoutStaffMember
 from freedom_ls.educator_interface.panels.common.request import (
     OrganisationScopedRequest,
 )
-from freedom_ls.learner_management.queries import organisations_accessible_to
+from freedom_ls.learner_management.queries import (
+    organisations_accessible_to,
+    organisations_with_role_without_staff_membership,
+    roles_without_staff_membership,
+)
 from freedom_ls.organisations.forms import OrganisationCreateForm
 from freedom_ls.organisations.models import Organisation
 
@@ -44,6 +49,22 @@ def organisation_mark_url(scope: Model) -> str | None:
     return None
 
 
+def refuse_role_without_staff_member(request: HttpRequest, slug: str | None) -> None:
+    """Explain a refusal to someone whose role here is switched off by a missing
+    StaffMember row. Anyone else gets the framework's 404, so a slug the user
+    holds no role in still cannot be told apart from one that does not exist."""
+    organisations = organisations_with_role_without_staff_membership(request.user)
+    if slug is not None:
+        organisations = organisations.filter(slug=slug)
+    organisation = organisations.select_related("site").order_by("name").first()
+    if organisation is None:
+        return
+    raise RoleWithoutStaffMember(
+        organisation.name,
+        roles_without_staff_membership(request.user, organisation),
+    )
+
+
 EDUCATOR_SCOPE = ScopeConfig(
     model=Organisation,
     accessible_to=organisations_accessible_to,
@@ -56,6 +77,7 @@ EDUCATOR_SCOPE = ScopeConfig(
     create_form_class=OrganisationCreateForm,
     create_url_name="educator_interface:scope_create",
     image_url_of=organisation_mark_url,
+    refuse=refuse_role_without_staff_member,
 )
 
 
@@ -68,9 +90,10 @@ def resolve_organisation(
     Selecting an organisation is an authorisation decision, not a filter:
     unlike Site, which is derived from the request host and cannot be
     forged, an organisation comes from user-supplied URL input. "No such
-    slug" and "slug exists but you have no access" both 404 identically; a
-    403 would confirm the slug is real and let an attacker enumerate a
-    Site's organisation names.
+    slug" and "slug exists but you have no role in it" both 404 identically,
+    so a Site's organisation names cannot be enumerated. A slug where the
+    user holds a role without staff membership raises RoleWithoutStaffMember,
+    which names only an organisation the user already has a role in.
     """
     resolve_scope(
         request, EDUCATOR_SCOPE, organisation_slug, url_name=INTERFACE_URL_NAME

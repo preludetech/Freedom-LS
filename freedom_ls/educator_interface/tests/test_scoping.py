@@ -5,12 +5,13 @@ from __future__ import annotations
 
 import re
 from collections.abc import Callable
+from typing import cast
 
 import pytest
 
 from django.contrib.auth.models import AbstractBaseUser, AnonymousUser
 from django.contrib.sessions.backends.db import SessionStore
-from django.http import Http404, HttpRequest
+from django.http import Http404, HttpRequest, HttpResponse
 from django.test import Client, RequestFactory
 from django.urls import reverse
 
@@ -22,6 +23,7 @@ from freedom_ls.educator_interface.scoping import (
     organisation_mark_url,
     resolve_organisation,
 )
+from freedom_ls.learner_management.models import StaffMember
 from freedom_ls.organisations.factories import OrganisationFactory
 from freedom_ls.organisations.models import Organisation
 from freedom_ls.role_based_permissions.utils import assign_object_role
@@ -204,3 +206,132 @@ def test_the_switcher_shows_a_logo_or_initials_per_organisation(
     assert f'data-scope-image src="{northside.logo.url}"' in content
     # Only River Valley, which has no logo, draws an initials tile.
     assert re.findall(r"data-scope-initials[^>]*>([^<]*)<", content) == ["RV"]
+
+
+@pytest.mark.django_db
+@pytest.mark.usefixtures("_site_context")
+class TestRoleWithoutStaffMember:
+    TEMPLATE = "403_role_without_staff_member.html"
+
+    def _moderator_without_staff_member(
+        self, organisation: Organisation, *, deactivate: bool = False
+    ) -> AbstractBaseUser:
+        user = UserFactory()
+        assign_object_role(user, organisation, "mark_moderator")
+        rows = StaffMember.objects.filter(user=user, organisation=organisation)
+        if deactivate:
+            rows.update(is_active=False)
+        else:
+            rows.delete()
+        return cast(AbstractBaseUser, user)
+
+    def _template_names(self, response: HttpResponse) -> list[str]:
+        return [template.name for template in response.templates]
+
+    def test_the_root_explains_a_role_that_reaches_no_organisation(
+        self, logged_in_client: Callable[[AbstractBaseUser], Client]
+    ) -> None:
+        organisation = OrganisationFactory(name="Alpha Academy")
+        client = logged_in_client(self._moderator_without_staff_member(organisation))
+
+        response = client.get(reverse("educator_interface:root"))
+
+        assert response.status_code == 403
+        assert self.TEMPLATE in self._template_names(response)
+        body = response.content.decode()
+        assert "Mark moderator" in body
+        assert "Alpha Academy" in body
+
+    def test_the_organisations_url_explains_the_role(
+        self, logged_in_client: Callable[[AbstractBaseUser], Client]
+    ) -> None:
+        organisation = OrganisationFactory(name="Alpha Academy")
+        client = logged_in_client(self._moderator_without_staff_member(organisation))
+
+        response = client.get(
+            reverse(
+                INTERFACE_URL_NAME,
+                kwargs={
+                    "organisation_slug": organisation.slug,
+                    "path_string": "learners",
+                },
+            )
+        )
+
+        assert response.status_code == 403
+        assert self.TEMPLATE in self._template_names(response)
+        body = response.content.decode()
+        assert "Mark moderator" in body
+        assert "Alpha Academy" in body
+
+    def test_the_root_redirects_to_a_working_organisation_while_the_other_is_a_403(
+        self, logged_in_client: Callable[[AbstractBaseUser], Client]
+    ) -> None:
+        refused = OrganisationFactory(name="Alpha Academy")
+        working = OrganisationFactory(name="Beta Academy")
+        user = self._moderator_without_staff_member(refused)
+        assign_object_role(user, working, "organisation_admin")
+        client = logged_in_client(user)
+
+        root = client.get(reverse("educator_interface:root"))
+        refused_page = client.get(
+            reverse(
+                INTERFACE_URL_NAME,
+                kwargs={
+                    "organisation_slug": refused.slug,
+                    "path_string": "learners",
+                },
+            )
+        )
+
+        assert root.status_code == 302
+        assert f"/{working.slug}/" in root["Location"]
+        assert refused_page.status_code == 403
+        assert self.TEMPLATE in self._template_names(refused_page)
+
+    def test_an_inactive_staff_member_row_is_a_403(
+        self, logged_in_client: Callable[[AbstractBaseUser], Client]
+    ) -> None:
+        organisation = OrganisationFactory()
+        user = self._moderator_without_staff_member(organisation, deactivate=True)
+        client = logged_in_client(user)
+
+        response = client.get(reverse("educator_interface:root"))
+
+        assert response.status_code == 403
+        assert self.TEMPLATE in self._template_names(response)
+
+    def test_a_slug_the_user_holds_no_role_in_is_a_404(
+        self, logged_in_client: Callable[[AbstractBaseUser], Client]
+    ) -> None:
+        held = OrganisationFactory()
+        other = OrganisationFactory()
+        client = logged_in_client(self._moderator_without_staff_member(held))
+
+        response = client.get(
+            reverse(
+                INTERFACE_URL_NAME,
+                kwargs={"organisation_slug": other.slug, "path_string": "learners"},
+            )
+        )
+
+        assert response.status_code == 404
+
+    def test_an_unknown_slug_is_a_404(
+        self, logged_in_client: Callable[[AbstractBaseUser], Client]
+    ) -> None:
+        client = logged_in_client(
+            self._moderator_without_staff_member(OrganisationFactory())
+        )
+
+        response = client.get(
+            reverse(
+                INTERFACE_URL_NAME,
+                kwargs={
+                    "organisation_slug": "no-such-organisation",
+                    "path_string": "learners",
+                },
+            )
+        )
+
+        assert response.status_code == 404

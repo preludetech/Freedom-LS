@@ -7,7 +7,7 @@ from django.utils.cache import patch_cache_control
 from django.utils.http import url_has_allowed_host_and_scheme
 from django.views import defaults
 
-from .exceptions import ClientIPUnavailable
+from .exceptions import ClientIPUnavailable, RoleWithoutStaffMember
 
 CsrfFailureCategory = Literal["cookie_missing", "origin", "stale_token"]
 
@@ -64,7 +64,18 @@ def csrf_failure(request: HttpRequest, reason: str = "") -> HttpResponse:
 
 
 def permission_denied(request: HttpRequest, exception: Exception) -> HttpResponse:
-    """403s, with their own page when the site could not read the client IP."""
+    """403s, with their own page when the site could not read the client IP and
+    when a role does nothing because its holder is not a staff member."""
     if isinstance(exception, ClientIPUnavailable):
         return render(request, "403_client_ip.html", status=403)
+    if isinstance(exception, RoleWithoutStaffMember):
+        return render(
+            request,
+            "403_role_without_staff_member.html",
+            {
+                "organisation_name": exception.organisation_name,
+                "role_names": exception.role_names,
+            },
+            status=403,
+        )
     return defaults.permission_denied(request, exception)
