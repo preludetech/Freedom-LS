@@ -74,6 +74,7 @@ from freedom_ls.learner_management.models import (
 from freedom_ls.learner_progress.attempts import ensure_attempt, latest_attempt
 from freedom_ls.learner_progress.models import CourseProgress
 from freedom_ls.learner_progress.queries import course_progress_for
+from freedom_ls.organisations.models import Organisation
 from freedom_ls.organisations.utils import get_default_organisation
 from freedom_ls.qa_helpers.management.commands.qa_create_form_question_types import (
     _attach_form_to_course,
@@ -85,17 +86,18 @@ from freedom_ls.qa_helpers.management.commands.qa_create_organisation_scenarios 
     _site_context,
 )
 from freedom_ls.qa_helpers.seed_defaults import seed_site_name_option
+from freedom_ls.qa_helpers.your_brand import ensure_your_brand_organisation
 from freedom_ls.role_based_permissions.utils import assign_object_role
 
 LEARNER_EMAIL = "demodev_quizqa@email.com"
 
-NO_PCT_COURSE_TITLE = "QA Quiz Without Pass Percentage"
+NO_PCT_COURSE_TITLE = "Quiz Without Pass Percentage"
 NO_PCT_COURSE_SLUG = "qa-quiz-no-pass-pct-course"
 
-NO_PCT_FORM_TITLE = "QA Quiz Without Pass Percentage Form"
+NO_PCT_FORM_TITLE = "Quiz Without Pass Percentage Form"
 NO_PCT_FORM_SLUG = "qa-quiz-no-pass-pct-form"
 
-NO_PCT_PAGE_TITLE = "QA No Pass Percentage Page"
+NO_PCT_PAGE_TITLE = "No Pass Percentage Page"
 NO_PCT_PAGE_SLUG = "qa-no-pass-pct-page"
 
 NO_PCT_CHECKBOX_QUESTION = "Which two of these are correct? (no pass mark set)"
@@ -106,13 +108,13 @@ NO_PCT_CHECKBOX_OPTIONS: list[tuple[str, bool]] = [
     ("No-pct checkbox option B", True),
     ("No-pct checkbox option C", False),
 ]
-COHORT_NAME = "QA Multi-Select Quiz Scoring Cohort"
-EDUCATOR_EMAIL = "demodev_quizqa_educator@email.com"
+COHORT_NAME = "Multi-Select Quiz Scoring Cohort"
+EDUCATOR_EMAIL = "thandi.mahlangu@yourbrand.test"
 
 # (email, first name, last name, answer every option-question correctly?)
 COHORT_LEARNERS: list[tuple[str, str, str, bool]] = [
-    ("demodev_quizqa_pass@email.com", "Priya", "Passer", True),
-    ("demodev_quizqa_fail@email.com", "Fred", "Failer", False),
+    ("grace.mokoena@yourbrand.test", "Grace", "Mokoena", True),
+    ("daniel.smit@yourbrand.test", "Daniel", "Smit", False),
 ]
 
 NO_PCT_MC_OPTIONS: list[tuple[str, bool]] = [
@@ -135,7 +137,7 @@ def _get_site(site_name: str) -> Site:
 def _get_or_create_user(
     site: Site, email: str, first_name: str, last_name: str
 ) -> tuple[User, bool]:
-    """Create a login-ready QA user (password == email), or reuse an existing one."""
+    """Create a login-ready user (password == email), or reuse an existing one."""
     existing: User | None = User.objects.filter(email=email).first()
     if existing is not None:
         existing.is_active = True
@@ -259,13 +261,20 @@ def _build_no_pct_form(site: Site) -> Form:
     return form
 
 
-def _register(learner: User, course: Course, site: Site) -> None:
+def _register(
+    learner: User,
+    course: Course,
+    site: Site,
+    *,
+    organisation: Organisation | None = None,
+) -> None:
+    """Register `learner` for `course` under `organisation`, or the default one."""
     if not LearnerCourseRegistration.objects.filter(
         learner__user=learner, course=course, site=site
     ).exists():
         LearnerCourseRegistrationFactory(
             learner__user=learner,
-            learner__organisation=get_default_organisation(site),
+            learner__organisation=organisation or get_default_organisation(site),
             course=course,
             site=site,
         )
@@ -339,15 +348,19 @@ def _complete_quiz_attempt(
     return attempt
 
 
-def _get_or_create_cohort(site: Site) -> Cohort:
-    existing: Cohort | None = Cohort.objects.filter(name=COHORT_NAME, site=site).first()
+def _get_or_create_cohort(
+    site: Site, *, organisation: Organisation | None = None
+) -> Cohort:
+    """The cohort named `COHORT_NAME` in `organisation`, or the default one."""
+    organisation = organisation or get_default_organisation(site)
+    existing: Cohort | None = Cohort.objects.filter(
+        name=COHORT_NAME, site=site, organisation=organisation
+    ).first()
     if existing is not None:
         return existing
     return cast(
         Cohort,
-        CohortFactory(
-            name=COHORT_NAME, site=site, organisation=get_default_organisation(site)
-        ),
+        CohortFactory(name=COHORT_NAME, site=site, organisation=organisation),
     )
 
 
@@ -384,31 +397,32 @@ def _item_index(course: Course, form: Form) -> int:
 def command(site_name: str) -> None:
     """Seed the checkbox-quiz scoring browser-QA fixtures and their learner."""
     site = _get_site(site_name)
-    learner, created = _get_or_create_user(site, LEARNER_EMAIL, "Quiz", "Scoring QA")
+    organisation = ensure_your_brand_organisation(site)
+    learner, created = _get_or_create_user(site, LEARNER_EMAIL, "Sipho", "Nkosi")
 
     # Course 1: the existing all-question-types QUIZ (pass percentage 50).
     types_course = _get_or_create_course(site)
     types_form = _build_form(site)
     _attach_form_to_course(types_course, types_form, site)
-    _register(learner, types_course, site)
+    _register(learner, types_course, site, organisation=organisation)
     types_index = _item_index(types_course, types_form)
 
     # Course 2: QUIZ with no pass percentage.
     no_pct_course = _get_or_create_no_pct_course(site)
     no_pct_form = _build_no_pct_form(site)
     _attach_form_to_course(no_pct_course, no_pct_form, site)
-    _register(learner, no_pct_course, site)
+    _register(learner, no_pct_course, site, organisation=organisation)
     no_pct_index = _item_index(no_pct_course, no_pct_form)
 
     # A cohort registered for both courses, so one cohort holds attempts at the
     # pass-mark and the no-pass-mark quiz.
-    cohort = _get_or_create_cohort(site)
+    cohort = _get_or_create_cohort(site, organisation=organisation)
     for course in (types_course, no_pct_course):
         _register_cohort(cohort, course, site)
     _add_member(learner, cohort, site)
 
     educator, educator_created = _get_or_create_user(
-        site, EDUCATOR_EMAIL, "Quinn", "QuizQA Educator"
+        site, EDUCATOR_EMAIL, "Thandi", "Mahlangu"
     )
     _pin_current_site(site)
     with _site_context(site):
@@ -419,7 +433,7 @@ def command(site_name: str) -> None:
         learner, _ = _get_or_create_user(site, email, first_name, last_name)
         _add_member(learner, cohort, site)
         for course, form in ((types_course, types_form), (no_pct_course, no_pct_form)):
-            _register(learner, course, site)
+            _register(learner, course, site, organisation=organisation)
             attempt = _complete_quiz_attempt(
                 learner, course, form, site, answer_correctly=answer_correctly
             )
