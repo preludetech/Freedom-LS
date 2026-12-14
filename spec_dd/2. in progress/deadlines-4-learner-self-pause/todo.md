@@ -28,7 +28,7 @@ Checklist for taking this spec from idea to merged PR. Commands tick their own i
 - [x] (cmd) Run `/sdd:document`: in `claude_plugins/fls-dev/skills/domain-glossary/SKILL.md`, add **self-pause**, **staff pause** and `SelfPauseDecision` (spec, "Documentation and downstream" and Terminology)
 - [x] (cmd) Run `/sdd:document`: in `spec_dd/1. next/roadmap.md`, Deadlines notes, change "enforced by nobody yet" to "enforced for learners by `self_pause.py`; staff are not limited" (spec, "Documentation and downstream")
 - [x] (cmd) Run `/sdd:document`: in the `deadlines-5-reminders` spec (`spec_dd/2. in progress/deadlines-5-reminders/`), note that a self-pause under a maximum length always has a planned resume date for its sweep to announce (spec, "Documentation and downstream")
-- [ ] (cmd) Run `/sdd:make_pr_quickly` to open the pull request
+- [x] (cmd) Run `/sdd:make_pr_quickly` to open the pull request
 - [ ] wait for human review
 - [x] Refresh the manual flow set-a-deadline-policy (affected by docs/product/admin-interface.md)
 - [ ] Document pause-a-course (learner pauses and resumes their own course: the pause page, the paused panel and its results) with /user-docs:document_flow
