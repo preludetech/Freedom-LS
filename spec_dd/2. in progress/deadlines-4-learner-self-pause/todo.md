@@ -39,7 +39,7 @@ Checklist for taking this spec from idea to merged PR. Commands tick their own i
 - [x] (user) Decide what to do about review finding: a learner the access backend denies content to can still pause and resume (freedom_ls/learner_interface/views.py)
 - [x] (user) Decide what to do about review finding: reference pages send a paused learner to course detail, not the paused panel (freedom_ls/learner_interface/views.py)
 - [x] (user) Decide what to do about review finding: a timed quiz sitting left open keeps its clock running through a self-pause and is auto-submitted (freedom_ls/deadlines/self_pause.py)
-- [ ] (user) Review the code
+- [x] (user) Review the code
 - [x] (cmd) Run `/sdd:do_qa` again, to re-check after the review fixes
 
 ## 6. Cleanup
