@@ -16,7 +16,7 @@ Priority: 🐞 Bug · 🔴 Urgent · 🟠 High · 🟡 Medium · 🟢 Low · ⚪
 - 🟡 Medium · `deadlines-4-learner-self-pause` (Deadlines)
 - 🟡 Medium · `deadlines-5-reminders` (Deadlines)
 - 🟢 Low · `user-manual-bugs-open-a-cohort-report-2026-12-09-upstream` (Educator interface)
-- ⚪ Priority not set · `mutation-testing` (Tooling and operations)
+- ⚪ Priority not set · `mutation-testing` (Mutation testing)
 
 ### Ready to start
 
@@ -139,10 +139,6 @@ Gaps in the panel framework's dialogs and responses.
 Priority: 🐞 Bug
 
 Developer tooling, deployment and downstream fixes.
-
-### In progress
-
-- `mutation-testing` — **in progress** — Spike: run mutmut 3 on form_engine, measure its cost and signal, and report go or no-go.
 
 ### Ready to start
 
@@ -521,3 +517,28 @@ Help icons that explain confusing parts of a page, and the plugins for writing h
 - Open: how a control-plane spec runs from an FLS worktree, and how a control-plane plugin gets `plugin-base` outside FLS (both owned by `educator-interface-helptext-and-plugin-hygene-2-domain-knowledge-plugin`).
 - Out of scope: animations and diagrams in help, a help centre, guided tours, learner interface help.
 - References: `design_brief.md`, `research_plugins_and_vocabulary.md` and `research_help_patterns.md` in the parent.
+
+## Mutation testing
+
+Priority: ⚪ Priority not set
+
+Find tests that pass without checking what they should, by mutating code with mutmut.
+
+### In progress
+
+- `mutation-testing` — **in progress** — Spike: run mutmut 3 on form_engine, measure its cost and signal, and report go or no-go.
+
+### Blocked
+
+- `mutation-testing-2-scoped-runs` — **blocked** by `mutation-testing` — The mutation script targets one app or a list of files, keeping a warm cache per target.
+- `mutation-testing-3-changed-files-per-spec` — **blocked** by `mutation-testing-2-scoped-runs` — Each SDD run mutation-tests the logic files its branch changed and triages the survivors before review.
+- `mutation-testing-4-app-sweep` — **blocked** by `mutation-testing-2-scoped-runs` — A weekly overnight run mutation-tests the next app on a sweep list and records its survivors.
+
+![Mutation testing](roadmap_diagrams/mutation-testing.svg)
+
+**Notes**
+- Build order: `mutation-testing-2-scoped-runs` first, then `mutation-testing-3-changed-files-per-spec` and `mutation-testing-4-app-sweep` in parallel.
+- The norm they implement is "When to run it" in `docs/how tos/mutation-testing.md`: per spec on changed logic, plus a weekly one-app sweep.
+- Settled: one child only, never in CI or the normal test runs, no mutation-score threshold.
+- Out of scope: django-panel-framework, control_plane_plugins scripts, parallel children.
+- References: `spec_dd/2. in progress/mutation-testing/findings.md`.

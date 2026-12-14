@@ -62,3 +62,6 @@ in.
 - `educator-interface-helptext-and-plugin-hygene`
 - `mutation-testing`
 - `social-icon-component`
+- `mutation-testing-2-scoped-runs`
+- `mutation-testing-3-changed-files-per-spec`
+- `mutation-testing-4-app-sweep`

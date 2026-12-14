@@ -7,6 +7,25 @@ A mutant no test catches is a **survivor**, and each survivor is a candidate tes
 It is set up for one app, `freedom_ls/form_engine`, and is run by hand. It is not part of the
 normal test runs or CI, and there is no score to meet: the survivors are a review list.
 
+## When to run it
+
+A cold run costs about 5 seconds a mutant, about 4 hours for form_engine, and about 60 hours for
+the whole package. So no run covers everything, and none is a gate.
+
+- **Each spec, on the logic it changed.** When a branch changes non-test, non-migration `.py`
+  files in `freedom_ls/`, run mutmut on just those files once, after `implement_plan` and before
+  the review. Leave out views, admin, `qa_helpers` and `dev_tools`. Sort the survivors into the
+  three bins below: write a test for each real gap on the branch, and list the equivalents in the
+  spec's todo. Skip the run when no such file changed. Until the script can target files
+  (`spec_dd/1. next/mutation-testing-2-scoped-runs/idea.md`), this means pointing `[tool.mutmut]`
+  at the files by hand, as described under "Pointing it at another app".
+- **A sweep, one app at a time.** About once a week, start a cold full run of the next app on the
+  sweep list overnight on `main`. Fix small gaps as a hotfix and turn larger ones into an idea.
+  The list and the record of past sweeps come with
+  `spec_dd/1. next/mutation-testing-4-app-sweep/idea.md`.
+- **Never** in CI or the normal test runs, never with more than one child, and never against a
+  mutation-score threshold.
+
 ## Run it
 
 Install the dev dependency group, which holds mutmut, once after pulling:
@@ -110,7 +129,8 @@ because mutmut 3.10 gives no hook to point each child at its own.
 
 ## Pointing it at another app
 
-Only form_engine has been measured. To try another app, change these `[tool.mutmut]` entries in
+Only form_engine has been measured. Until the script takes a target
+(`spec_dd/1. next/mutation-testing-2-scoped-runs/idea.md`), try another app by changing these `[tool.mutmut]` entries in
 `pyproject.toml` to the new app's paths, delete `mutants/`, and run the script:
 
 - `only_mutate`
