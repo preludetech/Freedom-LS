@@ -4896,6 +4896,24 @@ def test_outline_missed_deadline_icon_is_hidden_from_assistive_technology(
     assert 'aria-label="warning"' not in html
 
 
+@pytest.mark.django_db
+def test_outline_shows_in_progress_chip_and_date_on_a_started_form_with_a_deadline(
+    mock_site_context,
+):
+    course = course_with_single_question_form("Started Course", "started-course")
+    form = course.viewable_items()[0]
+    set_due_date(course, form, due_date=date(2999, 1, 1))
+    user = UserFactory()
+    form_attempt(course, user, form)
+    client = Client()
+    client.force_login(user)
+
+    row = _outline_row(_player_html(client, course), str(form.title))
+
+    assert len(row.cssselect('[data-testid="outline-row-in-progress"]')) == 1
+    assert len(row.cssselect('[data-testid="outline-row-date"]')) == 1
+
+
 TODAY_MOMENT = datetime(2026, 3, 15, 8, 0, tzinfo=UTC)
 
 

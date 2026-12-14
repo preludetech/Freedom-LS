@@ -317,6 +317,39 @@ def test_answered_count_reflects_only_persisted_answers_after_page_advance(
 
 
 @pytest.mark.django_db
+def test_saving_the_first_page_of_a_two_page_form_leaves_the_attempt_in_progress(
+    mock_site_context, client
+):
+    user = UserFactory()
+    form, _pages, questions = _make_two_page_form()
+    course = course_with_form(form)
+    register_user_for_course(course, user)
+    client.force_login(user)
+    client.get(
+        reverse(
+            "learner_interface:form_start",
+            kwargs={"course_slug": course.slug, "index": 1},
+        )
+    )
+    option = questions[0].options.filter(correct=True).first()
+
+    client.post(
+        reverse(
+            "learner_interface:form_fill_page",
+            kwargs={"course_slug": course.slug, "index": 1, "page_number": 1},
+        ),
+        {f"question_{questions[0].id}": str(option.id)},
+    )
+
+    (attempt,) = CourseFormAttempt.objects.filter(
+        course_progress=course_progress_record(course, user)
+    )
+    (row,) = get_course_index(user, course, can_access_content=True)
+    assert attempt.form_progress.completed_time is None
+    assert row["status"] == "IN_PROGRESS"
+
+
+@pytest.mark.django_db
 def test_runner_page_title_names_the_form_and_course(mock_site_context, client):
     """The runner page's <title> used to render empty; it now names the form and course."""
     user = UserFactory()
