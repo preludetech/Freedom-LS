@@ -30,7 +30,7 @@ pytestmark = pytest.mark.dev_tooling
 
 
 @pytest.fixture
-def qa_site(mock_site_context) -> Site:
+def qa_site(mock_site_context: Site) -> Site:
     site: Site = Site.objects.get_current()
     site.name = "DemoDev"
     site.save()
@@ -51,7 +51,7 @@ def _complete(record: CourseProgress, *titles: str) -> None:
 
 
 @pytest.mark.django_db
-def test_undo_removes_only_the_named_items_of_the_named_learner(qa_site):
+def test_undo_removes_only_the_named_items_of_the_named_learner(qa_site: Site) -> None:
     course = cast(Course, CourseFactory(slug="qa-completion-course"))
     for title in ("Intro", "Outro"):
         ContentCollectionItemFactory(
@@ -93,7 +93,9 @@ def test_undo_removes_only_the_named_items_of_the_named_learner(qa_site):
 
 
 @pytest.mark.django_db
-def test_finish_course_stamps_the_course_at_the_given_completion_time(qa_site):
+def test_finish_course_stamps_the_course_at_the_given_completion_time(
+    qa_site: Site,
+) -> None:
     """The course completion was stamped now, after a backdated item's time."""
     course = cast(Course, CourseFactory(slug="qa-completion-course"))
     ContentCollectionItemFactory(
@@ -119,10 +121,13 @@ def test_finish_course_stamps_the_course_at_the_given_completion_time(qa_site):
 
     record.refresh_from_db()
     assert record.completed_time == completed_at
+    assert record.created_at < completed_at
+    assert record.started_at is not None
+    assert record.started_at < completed_at
 
 
 @pytest.mark.django_db
-def test_a_completion_time_is_refused_with_undo(qa_site):
+def test_a_completion_time_is_refused_with_undo(qa_site: Site) -> None:
     """--completed-at was silently ignored when undoing."""
     course = cast(Course, CourseFactory(slug="qa-completion-course"))
     ContentCollectionItemFactory(
@@ -147,7 +152,7 @@ def test_a_completion_time_is_refused_with_undo(qa_site):
 
 
 @pytest.mark.django_db
-def test_a_completion_time_that_is_not_a_real_date_is_refused(qa_site):
+def test_a_completion_time_that_is_not_a_real_date_is_refused(qa_site: Site) -> None:
     """A well-formed but impossible date crashed with a traceback."""
     course = cast(Course, CourseFactory(slug="qa-completion-course"))
     ContentCollectionItemFactory(

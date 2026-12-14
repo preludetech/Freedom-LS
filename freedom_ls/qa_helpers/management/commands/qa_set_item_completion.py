@@ -20,7 +20,7 @@ be placed before a course's ``retired_at``. A form sitting is still completed th
 ``--finish-course`` (with ``complete``) then stamps the record's course ``completed_time``
 when ``outstanding_items`` is empty, as the course finish page does, but without firing
 the ``course.completed`` webhook. The stamp takes the ``--completed-at`` time when one is
-given.
+given, and the record's ``created_at`` and ``started_at`` move back before it when later.
 
 Items are matched by title among the course's viewable items (parts flattened).
 
@@ -38,6 +38,7 @@ from typing import cast
 import djclick as click
 
 from django.contrib.sites.models import Site
+from django.db.models import Q
 from django.http import QueryDict
 from django.utils import timezone
 from django.utils.dateparse import parse_datetime
@@ -76,6 +77,19 @@ def _parse_completed_at(value: str | None) -> datetime | None:
     if timezone.is_naive(parsed):
         parsed = timezone.make_aware(parsed)
     return parsed
+
+
+def _start_course_before(record: CourseProgress, completed_at: datetime) -> None:
+    """Move the record's registration and first-access times before `completed_at`,
+    so a backdated course completion does not come before the record began."""
+    start = completed_at - START_BEFORE_COMPLETION
+    # created_at is auto_now_add, so only an update() can move it back.
+    records = CourseProgress._base_manager.filter(pk=record.pk)
+    records.filter(created_at__gt=start).update(created_at=start)
+    records.filter(Q(started_at__isnull=True) | Q(started_at__gt=start)).update(
+        started_at=start
+    )
+    record.refresh_from_db(fields=["created_at", "started_at"])
 
 
 def _get_site(site_name: str) -> Site:
@@ -284,6 +298,8 @@ def command(
         else:
             record.completed_time = completion_time or timezone.now()
             record.save(update_fields=["completed_time"])
+            if completion_time is not None:
+                _start_course_before(record, completion_time)
     click.secho(
         f"Record {record.pk} now {record.progress_percentage}%, "
         f"completed_time {record.completed_time}",
