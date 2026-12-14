@@ -84,6 +84,9 @@ children. Do not add a third sense. To be unambiguous, say **collection item** f
 | **paused days** | `CoursePause` | The length of one pause in whole days, rounded up. An open pause counts up to now. |
 | **planned resume** | `CoursePause.planned_resume_on` | A date. The pause ends at 00:00 of that day in the site time zone. |
 | **paused** | `CourseProgress` with an open `CoursePause` | The state of a `CourseProgress` with an open pause. Not the sign-in lockout's "paused" in `accounts/lockout.html`. |
+| **self-pause** | `is_self_pause` in `freedom_ls/deadlines/self_pause.py` | A `CoursePause` whose `started_by` is the user of the record's own learner. Only the learner ends it from the player (`self_resume_course`). Counts toward the policy's Max pauses, like a staff pause. |
+| **staff pause** | `CoursePause` | Every `CoursePause` that is not a self-pause, including one with `started_by` null (the system). Staff end it with `resume_course`, or its `planned_resume_on` does. Counts toward Max pauses. |
+| `SelfPauseDecision` | `freedom_ls/deadlines/self_pause.py` | What `self_pause_decision(record)` returns: whether the learner may pause now (`may_pause`, with a learner-copy `refusal`) and the pause limits to show (`max_pauses`, `pauses_used`, `pauses_left`, `max_pause_days`, `latest_resume_on`). A learner starts a pause with `self_pause_course`. |
 | **unmet deadline** | `CourseDeadlines` | The resolved deadline of a collection item that is incomplete when read, and the time limit while the course is incomplete. |
 | **target kind** | `DeadlineExtension.target_kind` | `collection_item`, `time_limit` or `course` (every unmet deadline and the time limit). |
 | **overdue** | `is_overdue` in `freedom_ls/deadlines/resolver.py` | An incomplete item past its due instant. Deadlines are shown and flagged, never enforced. Learner-facing copy says "Deadline" and "Missed deadline", never "Due" or "Overdue". |
