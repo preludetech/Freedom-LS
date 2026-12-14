@@ -1,16 +1,16 @@
-"""Seed courses with unusual outline shapes for educator-interface QA.
+"""Seed courses with unusual outline shapes for educator-interface checks.
 
 Delete-and-recreate by slug, so it can be re-run. Run
-``qa_create_course_content_preview`` first: it creates "QA Preview Cohort",
-which every course here is registered to, so each one shows in the dev
-organisation's educator Courses list.
+``qa_create_course_content_preview`` first: it creates "Foundations Cohort" in
+Your Brand, which every course here is registered to, so each one shows in
+Your Brand's educator Courses list.
 
 Builds on the site (default FORCE_SITE_NAME, else DemoDev):
 
-- "QA Multi Page Course": topic "Introduction", form "Three page survey"
+- "Customer Surveys": topic "Introduction", form "Three page survey"
   (three unconditional pages "First page", "Second page", "Third page") and
   form "One page survey" (one page "Only page").
-- "QA Long Course": 13 top-level items. Items 1-8 and 10-12 are topics
+- "Annual Compliance Training": 13 top-level items. Items 1-8 and 10-12 are topics
   "Topic 1".."Topic 11"; item 9 is part "Long part" holding "Part topic A",
   "Part topic B", "Part topic C"; item 13 is part "Outer part" holding part
   "Inner part" holding topic "Nested topic".
@@ -64,10 +64,8 @@ from freedom_ls.qa_helpers.management.commands.qa_create_organisation_scenarios 
     _pin_current_site,
     _site_context,
 )
-from freedom_ls.qa_helpers.seed_defaults import (
-    seed_organisation,
-    seed_site_name_option,
-)
+from freedom_ls.qa_helpers.seed_defaults import seed_site_name_option
+from freedom_ls.qa_helpers.your_brand import ensure_your_brand_organisation
 
 MULTI_PAGE_SLUG = "qa-multi-page-course"
 LONG_SLUG = "qa-long-course"
@@ -167,7 +165,7 @@ def _unscored_form(
 
 
 def _build_multi_page(site: Site) -> Course:
-    course = _course(site, "QA Multi Page Course", MULTI_PAGE_SLUG)
+    course = _course(site, "Customer Surveys", MULTI_PAGE_SLUG)
     prefix = course.slug
     intro = _topic(site, prefix, "01_intro", "Introduction", "Welcome to the course.")
     _place(site, course, intro, 0)
@@ -187,7 +185,7 @@ def _build_multi_page(site: Site) -> Course:
 
 
 def _build_long(site: Site) -> Course:
-    course = _course(site, "QA Long Course", LONG_SLUG)
+    course = _course(site, "Annual Compliance Training", LONG_SLUG)
     prefix = course.slug
     order = 0
     for n in range(1, LONG_TOPIC_COUNT + 1):
@@ -234,12 +232,12 @@ def _outline(collection_id: UUID, depth: int = 1) -> None:
 @click.command()
 @seed_site_name_option()
 def command(site_name: str) -> None:
-    """Seed the course structure variants QA scenario."""
+    """Seed the course structure variants scenario."""
     site = Site.objects.get(name=site_name)
     _pin_current_site(site)
     with _site_context(site), transaction.atomic():
         _purge(site)
-        org = seed_organisation(site, None)
+        org = ensure_your_brand_organisation(site)
         cohort = Cohort._base_manager.filter(
             site=site, organisation=org, name=DEMODEV_COHORT
         ).first()
@@ -252,7 +250,7 @@ def command(site_name: str) -> None:
         for course in courses:
             CohortCourseRegistrationFactory(cohort=cohort, course=course, site=site)
 
-    click.secho("\n--- Course structure variants QA ---", fg="cyan", bold=True)
+    click.secho("\n--- Course structure variants ---", fg="cyan", bold=True)
     click.echo(f"Site: {site.name} ({site.domain}); cohort {cohort.name} [{cohort.pk}]")
     for course in courses:
         click.echo(f"Course '{course.title}': pk {course.pk} slug {course.slug}")

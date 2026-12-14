@@ -1,27 +1,28 @@
-"""Seed the educator course content preview QA scenario (frontend QA §0.3).
+"""Seed the educator course content preview scenario.
 
 Delete-and-recreate by slug, so it can be re-run: every course below, its
 parts, topics, forms, uploaded files, registrations and progress rows are
 removed first, then rebuilt. Users, organisations and cohorts are reused.
 
-Builds on the site (default FORCE_SITE_NAME, else DemoDev):
+Builds on the site (default FORCE_SITE_NAME, else DemoDev), in the Your Brand
+organisation, with Northwind Logistics as the second organisation:
 
-- "QA Preview Course" (published, priced, category, difficulty, duration,
-  time limit, two learning outcomes, About markdown) with the outline
-  Welcome / Reading / Part "Module one" (Inside the part, Module quiz) /
-  Part "Empty module" / Feedback survey. Welcome holds a picture (a real
+- "Workplace Communication" (published, priced, category, difficulty,
+  duration, time limit, two learning outcomes, About markdown) with the outline
+  Welcome / Reading / Part "Giving feedback" (Inside the part, Module quiz) /
+  Part "Further reading" / Feedback survey. Welcome holds a picture (a real
   uploaded PNG), a file download, a flashcard, a 10-column table and a code
   block with a 200-character line. Reading holds a content-link to Welcome.
-- "QA Empty Course" (published, no items).
-- "QA Draft Outline" (the preview course's shape, own copies of every child,
-  ``table_of_contents_in_development=True``, published).
-- "QA Other Org Course" (published, one topic), an organisation course of
-  "QA Other Org" only, registered to a cohort there and nowhere in the site's default organisation.
-- Cohort "QA Preview Cohort" in the site's default organisation, registered for the first three.
-- Learner qa-learner@example.com / testpass123 in that cohort.
-- Educator qa-other-educator@example.com / testpass123, organisation_admin
-  of "QA Other Org" only (via qa_create_single_org_educator).
-- Learner qa-other-learner@example.com / testpass123 in "QA Other Org Cohort".
+- "Customer Service Essentials" (published, no items).
+- "Workplace Communication Redesign" (the preview course's shape, own copies of
+  every child, ``table_of_contents_in_development=True``, published).
+- "Warehouse Safety Basics" (published, one topic), an organisation course of
+  Northwind Logistics only, registered to a cohort there and nowhere in Your Brand.
+- Cohort "Foundations Cohort" in Your Brand, registered for the first three.
+- Learner thando.mabaso@yourbrand.test / testpass123 in that cohort.
+- Educator anika.jansen@yourbrand.test / testpass123, organisation_admin
+  of Northwind Logistics only (via qa_create_single_org_educator).
+- Learner lindiwe.dlamini@yourbrand.test / testpass123 in "Northwind Drivers Cohort".
 
 Usage:
     uv run python manage.py qa_create_course_content_preview [--site-name DemoDev]
@@ -65,6 +66,10 @@ from freedom_ls.content_engine.models import (
     PriceKind,
     Topic,
 )
+from freedom_ls.dev_tools.demo_organisations import (
+    NORTHWIND_LOGISTICS_SLUG,
+    ensure_northwind_logistics,
+)
 from freedom_ls.form_engine.factories import (
     FormFactory,
     FormPageFactory,
@@ -95,7 +100,6 @@ from freedom_ls.learner_management.models import (
     LearnerCourseRegistration,
 )
 from freedom_ls.learner_progress.models import CourseProgress, TopicProgress
-from freedom_ls.organisations.factories import OrganisationFactory
 from freedom_ls.organisations.models import Organisation
 from freedom_ls.qa_helpers.management.commands.qa_create_organisation_scenarios import (
     _pin_current_site,
@@ -104,19 +108,15 @@ from freedom_ls.qa_helpers.management.commands.qa_create_organisation_scenarios 
 from freedom_ls.qa_helpers.management.commands.qa_create_single_org_educator import (
     _ensure_consents,
 )
-from freedom_ls.qa_helpers.seed_defaults import (
-    seed_organisation,
-    seed_site_name_option,
-)
+from freedom_ls.qa_helpers.seed_defaults import seed_site_name_option
+from freedom_ls.qa_helpers.your_brand import ensure_your_brand_organisation
 
 PASSWORD = "testpass123"  # noqa: S105  # pragma: allowlist secret  # dev-only QA credential
-DEMODEV_COHORT = "QA Preview Cohort"
-OTHER_ORG_NAME = "QA Other Org"
-OTHER_ORG_SLUG = "qa-other-org"
-OTHER_ORG_COHORT = "QA Other Org Cohort"
-LEARNER_EMAIL = "qa-learner@example.com"
-OTHER_EDUCATOR_EMAIL = "qa-other-educator@example.com"
-OTHER_LEARNER_EMAIL = "qa-other-learner@example.com"
+DEMODEV_COHORT = "Foundations Cohort"
+OTHER_ORG_COHORT = "Northwind Drivers Cohort"
+LEARNER_EMAIL = "thando.mabaso@yourbrand.test"
+OTHER_EDUCATOR_EMAIL = "anika.jansen@yourbrand.test"
+OTHER_LEARNER_EMAIL = "lindiwe.dlamini@yourbrand.test"
 CATEGORY_SLUG = "qa-preview-category"
 
 PREVIEW_SLUG = "qa-preview-course"
@@ -222,16 +222,6 @@ def _ensure_user(site: Site, email: str, first: str, last: str) -> User:
     return user
 
 
-def _ensure_other_org(site: Site) -> Organisation:
-    org = Organisation._base_manager.filter(site=site, slug=OTHER_ORG_SLUG).first()
-    if org is None:
-        org = cast(
-            Organisation,
-            OrganisationFactory(name=OTHER_ORG_NAME, slug=OTHER_ORG_SLUG, site=site),
-        )
-    return org
-
-
 def _ensure_cohort(site: Site, org: Organisation, name: str) -> Cohort:
     cohort = Cohort._base_manager.filter(site=site, organisation=org, name=name).first()
     if cohort is None:
@@ -262,7 +252,7 @@ def _png_bytes() -> bytes:
     draw = ImageDraw.Draw(image)
     draw.rectangle((80, 80, 1120, 620), outline=(250, 200, 60), width=12)
     draw.ellipse((420, 170, 780, 530), fill=(250, 200, 60))
-    draw.text((100, 100), "QA Preview Course picture", fill=(255, 255, 255))
+    draw.text((100, 100), "Workplace Communication", fill=(255, 255, 255))
     buffer = io.BytesIO()
     image.save(buffer, format="PNG")
     return buffer.getvalue()
@@ -274,7 +264,7 @@ def _pdf_bytes() -> bytes:
         b"2 0 obj<</Type/Pages/Kids[3 0 R]/Count 1>>endobj\n"
         b"3 0 obj<</Type/Page/Parent 2 0 R/MediaBox[0 0 300 144]/Contents 4 0 R"
         b"/Resources<</Font<</F1 5 0 R>>>>>>endobj\n"
-        b"4 0 obj<</Length 52>>stream\nBT /F1 18 Tf 20 70 Td (QA preview handout) Tj ET\n"
+        b"4 0 obj<</Length 52>>stream\nBT /F1 18 Tf 20 70 Td (Workplace Communication handout) Tj ET\n"
         b"endstream endobj\n5 0 obj<</Type/Font/Subtype/Type1/BaseFont/Helvetica>>endobj\n"
         b"trailer<</Root 1 0 R>>\n%%EOF\n"
     )
@@ -314,9 +304,9 @@ def _welcome_markdown() -> str:
             *("| " + " | ".join(row) + " |" for row in rows),
         ]
     )
-    return f"""Welcome to the QA preview course. This topic exercises every widget the preview has to render.
+    return f"""Welcome to the Workplace Communication course. This topic exercises every widget the preview has to render.
 
-<c-picture src="../qa-preview-files/{PICTURE_NAME}" alt="A gold circle inside a gold frame on a dark blue background" title="The QA preview picture" description="Click the picture to open it in the lightbox."></c-picture>
+<c-picture src="../qa-preview-files/{PICTURE_NAME}" alt="A gold circle inside a gold frame on a dark blue background" title="The course picture" description="Click the picture to open it in the lightbox."></c-picture>
 
 <c-file-download src="../qa-preview-files/{HANDOUT_NAME}" text="Download the course handout"></c-file-download>
 
@@ -543,20 +533,20 @@ def _build_outline(site: Site, course: Course) -> Built:
     module_one = cast(
         CoursePart,
         CoursePartFactory(
-            title="Module one",
+            title="Giving feedback",
             slug=f"{prefix}-module-one",
             file_path=f"{prefix}/module_one",
             site=site,
         ),
     )
-    built.items["Module one"] = _place(site, course, module_one, 2)
+    built.items["Giving feedback"] = _place(site, course, module_one, 2)
     inside = cast(
         Topic,
         TopicFactory(
             title="Inside the part",
             slug=f"{prefix}-inside-the-part",
             file_path=f"{prefix}/module_one/01_inside.md",
-            content="This topic lives **inside** Module one.",
+            content="This topic lives **inside** Giving feedback.",
             site=site,
         ),
     )
@@ -566,13 +556,13 @@ def _build_outline(site: Site, course: Course) -> Built:
     empty = cast(
         CoursePart,
         CoursePartFactory(
-            title="Empty module",
+            title="Further reading",
             slug=f"{prefix}-empty-module",
             file_path=f"{prefix}/empty_module",
             site=site,
         ),
     )
-    built.items["Empty module"] = _place(site, course, empty, 3)
+    built.items["Further reading"] = _place(site, course, empty, 3)
     built.items["Feedback survey"] = _place(site, course, _survey(site, prefix), 4)
     return built
 
@@ -613,14 +603,14 @@ def _rich_fields(category: CourseCategory) -> dict[str, object]:
 @click.command()
 @seed_site_name_option()
 def command(site_name: str) -> None:
-    """Seed the course content preview QA scenario."""
+    """Seed the course content preview scenario."""
     site = Site.objects.get(name=site_name)
     _pin_current_site(site)
     with _site_context(site), transaction.atomic():
         _purge(site)
 
-        home_org = seed_organisation(site, None)
-        other_org = _ensure_other_org(site)
+        home_org = ensure_your_brand_organisation(site)
+        other_org = ensure_northwind_logistics(site)
         home_cohort = _ensure_cohort(site, home_org, DEMODEV_COHORT)
         other_cohort = _ensure_cohort(site, other_org, OTHER_ORG_COHORT)
 
@@ -631,7 +621,7 @@ def command(site_name: str) -> None:
             category = cast(
                 CourseCategory,
                 CourseCategoryFactory(
-                    title="QA Preview Category", slug=CATEGORY_SLUG, site=site
+                    title="Workplace Skills", slug=CATEGORY_SLUG, site=site
                 ),
             )
 
@@ -639,7 +629,7 @@ def command(site_name: str) -> None:
 
         preview = _course(
             site,
-            "QA Preview Course",
+            "Workplace Communication",
             PREVIEW_SLUG,
             price_kind=PriceKind.FIXED,
             price_amount=Decimal("49.00"),
@@ -649,11 +639,11 @@ def command(site_name: str) -> None:
         preview.categories.add(category)
         preview_built = _build_outline(site, preview)
 
-        empty = _course(site, "QA Empty Course", EMPTY_SLUG)
+        empty = _course(site, "Customer Service Essentials", EMPTY_SLUG)
 
         draft = _course(
             site,
-            "QA Draft Outline",
+            "Workplace Communication Redesign",
             DRAFT_SLUG,
             table_of_contents_in_development=True,
             **_rich_fields(category),
@@ -663,9 +653,9 @@ def command(site_name: str) -> None:
 
         other = _course(
             site,
-            "QA Other Org Course",
+            "Warehouse Safety Basics",
             OTHER_SLUG,
-            subtitle="Belongs to QA Other Org only",
+            subtitle="Belongs to Northwind Logistics only",
             audience=CourseAudience.ORGANISATION_LEARNERS,
         )
         other.organisations.set([other_org])
@@ -674,7 +664,7 @@ def command(site_name: str) -> None:
             OTHER_SLUG,
             "01_other_topic",
             "Other org topic",
-            "Only QA Other Org sees this.",
+            "Only Northwind Logistics sees this.",
         )
         other_item = _place(site, other, other_topic, 0)
 
@@ -684,9 +674,9 @@ def command(site_name: str) -> None:
             )
         CohortCourseRegistrationFactory(cohort=other_cohort, course=other, site=site)
 
-        learner = _ensure_user(site, LEARNER_EMAIL, "Quill", "Learner")
+        learner = _ensure_user(site, LEARNER_EMAIL, "Thando", "Mabaso")
         _ensure_member(site, home_cohort, learner)
-        other_learner = _ensure_user(site, OTHER_LEARNER_EMAIL, "Otto", "Learner")
+        other_learner = _ensure_user(site, OTHER_LEARNER_EMAIL, "Lindiwe", "Dlamini")
         _ensure_member(site, other_cohort, other_learner)
 
     call_command(
@@ -694,18 +684,18 @@ def command(site_name: str) -> None:
         "--site",
         site_name,
         "--organisation-slug",
-        OTHER_ORG_SLUG,
+        NORTHWIND_LOGISTICS_SLUG,
         "--email",
         OTHER_EDUCATOR_EMAIL,
         "--first-name",
-        "Olu",
+        "Anika",
         "--last-name",
-        "Educator",
+        "Jansen",
         "--password",
         PASSWORD,
     )
 
-    click.secho("\n--- Course content preview QA ---", fg="cyan", bold=True)
+    click.secho("\n--- Course content preview ---", fg="cyan", bold=True)
     click.echo(f"Site: {site.name} ({site.domain}) [id {site.pk}]")
     click.echo(
         f"Organisations: {home_org.slug} [{home_org.pk}], {other_org.slug} [{other_org.pk}]"
