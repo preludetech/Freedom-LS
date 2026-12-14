@@ -127,9 +127,8 @@ PEOPLE_NAMES: dict[str, tuple[str, str]] = {
     NEVER_EMAIL: ("Willem", "van Wyk"),
 }
 
-#: The two organisations are Your Brand and Northwind Logistics. A superuser sees
-#: every organisation and `/educator/` opens on the first by name, which need not
-#: be Your Brand: the report says which it is.
+#: Created once in each of the two organisations, so each learner's cohort
+#: membership sits in an organisation that has no course registrations.
 COHORT_NAME = "Logistics Onboarding Cohort"
 
 #: Its two topics and two quizzes give each organisation its own placements.
@@ -440,6 +439,8 @@ def command() -> None:
     site = _get_site(default_seed_site_name())
 
     with _site_context(site), transaction.atomic():
+        # A superuser sees every organisation, so `/educator/` opens on the first by
+        # name, which need not be Your Brand; the report says which it is.
         home = ensure_your_brand_organisation(site)
         second = ensure_northwind_logistics(site)
         two_org_course = _get_course(site, TWO_ORG_COURSE_SLUG, [home, second])
