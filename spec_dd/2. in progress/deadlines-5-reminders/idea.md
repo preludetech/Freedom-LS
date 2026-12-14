@@ -19,6 +19,9 @@ resume has passed, found with `CoursePause.objects.due_for_announcement(now, sit
 pause, writes the audit entry, fires `course.resumed` and notifies the learner, once, and returns
 whether it announced. It reads `CourseDeadlines.pause` to skip a paused record.
 
+A learner's self-pause under a policy with a maximum pause length always has a planned resume date,
+so the sweep can rely on one to announce; with no maximum, a self-pause may have none.
+
 ## Why
 
 A deadline nobody is reminded of is a trap. The research found reminders are the norm in
