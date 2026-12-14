@@ -8,7 +8,7 @@
                 {% resolve_url_path_template learner 'educator_interface:interface' 'learners/{learner_id}' as learner_url %}
                 {% learner_avatar avatars learner.learner_id as avatar %}
                 <c-panel-attention-row :subject="learner.full_name" :href="learner_url" :user_id="avatar.user_id" :picture_url="avatar.picture_url">
-                    {% include "educator_interface/partials/learner_badges.html" with completion_percentage=learner.completion_percentage flags=learner.flags %}
+                    {% include "educator_interface/partials/learner_badges.html" with completion_percentage=learner.completion_percentage has_any_progress=learner.has_any_progress flags=learner.flags %}
                 </c-panel-attention-row>
             {% endfor %}
         </c-panel-attention-list>

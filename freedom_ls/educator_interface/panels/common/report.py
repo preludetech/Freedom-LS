@@ -26,9 +26,12 @@ PROGRESS_STATUS_TONES = {
 }
 
 
-def progress_status_badge(completion_percentage: int) -> StatusBadge:
-    """The badge for a learner's progress status, from a recomputed completion."""
-    status = progress_status(completion_percentage)
+def progress_status_badge(
+    completion_percentage: int, has_any_progress: bool
+) -> StatusBadge:
+    """The badge for a learner's progress status, from a recomputed completion
+    and whether the learner has any recorded activity."""
+    status = progress_status(completion_percentage, has_any_progress)
     return StatusBadge(tone=PROGRESS_STATUS_TONES[status], label=status.label)
 
 
@@ -39,14 +42,17 @@ def flag_badge(flag: AtRiskFlag) -> StatusBadge:
 
 
 def flags_beside_status(
-    completion_percentage: int, flags: list[AtRiskFlag]
+    completion_percentage: int, has_any_progress: bool, flags: list[AtRiskFlag]
 ) -> list[AtRiskFlag]:
     """The flags to badge beside a learner's progress status badge.
 
     "Not started" already says the learner has no recorded activity, so that
     flag gets no second badge. The learner stays flagged everywhere else.
     """
-    if progress_status(completion_percentage) is not ProgressStatus.NOT_STARTED:
+    if (
+        progress_status(completion_percentage, has_any_progress)
+        is not ProgressStatus.NOT_STARTED
+    ):
         return flags
     return [flag for flag in flags if flag.rule_id != NoRecordedActivityRule.id]
 

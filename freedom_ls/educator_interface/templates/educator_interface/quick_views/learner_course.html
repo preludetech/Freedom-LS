@@ -7,7 +7,7 @@ Required context: detail (LearnerCourseDetail).
 {% endcomment %}
 <c-panel-definition-list columns="2">
     <c-panel-definition-row label="Status" class="col-span-2">
-        {% include "educator_interface/partials/learner_badges.html" with completion_percentage=detail.completion_percentage flags=detail.flags %}
+        {% include "educator_interface/partials/learner_badges.html" with completion_percentage=detail.completion_percentage has_any_progress=detail.has_any_progress flags=detail.flags %}
     </c-panel-definition-row>
     <c-panel-definition-row label="Progress">{{ detail.completion_percentage }}%</c-panel-definition-row>
     <c-panel-definition-row label="Items completed">{{ detail.completed_item_count }} of {{ detail.total_item_count }}</c-panel-definition-row>

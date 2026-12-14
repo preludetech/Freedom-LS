@@ -8,18 +8,19 @@ from freedom_ls.reports.statuses import ProgressStatus, progress_status
 
 
 @pytest.mark.parametrize(
-    ("completion", "expected"),
+    ("completion", "has_any_progress", "expected"),
     [
-        (0, ProgressStatus.NOT_STARTED),
-        (1, ProgressStatus.IN_PROGRESS),
-        (99, ProgressStatus.IN_PROGRESS),
-        (100, ProgressStatus.COMPLETE),
+        (0, False, ProgressStatus.NOT_STARTED),
+        (0, True, ProgressStatus.IN_PROGRESS),
+        (50, False, ProgressStatus.IN_PROGRESS),
+        (50, True, ProgressStatus.IN_PROGRESS),
+        (100, True, ProgressStatus.COMPLETE),
     ],
 )
-def test_a_completion_percentage_maps_to_its_status(
-    completion: int, expected: ProgressStatus
+def test_a_completion_percentage_and_recorded_activity_map_to_a_status(
+    completion: int, has_any_progress: bool, expected: ProgressStatus
 ) -> None:
-    assert progress_status(completion) is expected
+    assert progress_status(completion, has_any_progress) is expected
 
 
 def test_the_status_labels_are_the_words_educators_read() -> None:

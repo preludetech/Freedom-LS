@@ -748,6 +748,7 @@ def _build_learner_row(
         learner_id=learner_id,
         full_name=roster.learners_by_id[learner_id].display_name,
         completion_percentage=_completion_percentage(completed_count, total_count),
+        has_any_progress=learner_id in progress.learner_ids_with_any_progress,
         completed_item_count=completed_count,
         total_item_count=total_count,
         last_completed_title=last_title,
@@ -770,6 +771,7 @@ def _build_summary_tables(
                     learner_id=row.learner_id,
                     full_name=row.full_name,
                     completion_percentage=row.completion_percentage,
+                    has_any_progress=row.has_any_progress,
                     completed_item_count=row.completed_item_count,
                     total_item_count=row.total_item_count,
                     last_completed_title=row.last_completed_title,
@@ -939,13 +941,15 @@ def cohort_figures[LearnerT: FlaggedLearnerLike](
         median_completion=round(statistics.median(completions)) if completions else 0,
         not_started_count=sum(
             1
-            for value in completions
-            if progress_status(value) is ProgressStatus.NOT_STARTED
+            for learner in learners
+            if progress_status(learner.completion_percentage, learner.has_any_progress)
+            is ProgressStatus.NOT_STARTED
         ),
         complete_count=sum(
             1
-            for value in completions
-            if progress_status(value) is ProgressStatus.COMPLETE
+            for learner in learners
+            if progress_status(learner.completion_percentage, learner.has_any_progress)
+            is ProgressStatus.COMPLETE
         ),
     )
 
@@ -997,6 +1001,7 @@ def _summarise(detail: LearnerDetail) -> LearnerSummary:
         full_name=detail.full_name,
         sort_key=detail.sort_key,
         completion_percentage=detail.completion_percentage,
+        has_any_progress=detail.has_any_progress,
         last_completed_title=detail.last_completed_title,
         last_completed_at=detail.last_completed_at,
         flags=detail.flags,
@@ -1679,6 +1684,7 @@ def _build_course_detail(
             else None
         ),
         completion_percentage=completion,
+        has_any_progress=has_any_progress,
         completed_item_count=completed_count,
         total_item_count=total_count,
         completed_items=completed_items,
@@ -1689,7 +1695,7 @@ def _build_course_detail(
         flags=[]
         if registration.course.is_retired
         else _evaluate_at_risk_flags(risk_input),
-        progress_status=progress_status(completion),
+        progress_status=progress_status(completion, has_any_progress),
         run=run,
         course_progress_id=record_id,
         passable_quiz_count=len(passable_quiz_ids),

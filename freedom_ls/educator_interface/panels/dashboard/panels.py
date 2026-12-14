@@ -79,6 +79,7 @@ class CohortFlags:
 
     cohort: Cohort
     completion_percentage: int
+    has_any_progress: bool
     flags: list[AtRiskFlag]
 
 
@@ -201,7 +202,12 @@ def _flagged_learner_rows(gathers: list[CohortGather]) -> list[FlaggedLearnerRow
         for learner in data.learners:
             if not learner.flags:
                 continue
-            entry = CohortFlags(cohort, learner.completion_percentage, learner.flags)
+            entry = CohortFlags(
+                cohort,
+                learner.completion_percentage,
+                learner.has_any_progress,
+                learner.flags,
+            )
             row = by_learner.get(learner.learner_id)
             by_learner[learner.learner_id] = (
                 FlaggedLearnerRow(

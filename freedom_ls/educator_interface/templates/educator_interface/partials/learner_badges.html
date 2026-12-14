@@ -3,12 +3,12 @@
 A learner's progress status badge, then one badge per at-risk flag the status
 does not already state, with the flag's reason beside it only when the reason
 says more than the badge.
-Required context: completion_percentage, flags. Every surface that shows a
+Required context: completion_percentage, has_any_progress, flags. Every surface that shows a
 learner includes this, so the status and the flags read the same wherever the
 learner appears.
 {% endcomment %}
-{% progress_status_badge completion_percentage as status_badge %}
-{% flags_beside_status completion_percentage flags as shown_flags %}
+{% progress_status_badge completion_percentage has_any_progress as status_badge %}
+{% flags_beside_status completion_percentage has_any_progress flags as shown_flags %}
 <div class="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm">
     <c-panel-status-badge :badge="status_badge" />
     {% for flag in shown_flags %}

@@ -27,7 +27,7 @@ class TestProgressBadges:
         ]
 
     def test_a_completion_percentage_becomes_its_status_badge(self) -> None:
-        badge = progress_status_badge(50)
+        badge = progress_status_badge(50, has_any_progress=True)
 
         assert (badge.tone, badge.label) == ("info", "In progress")
 
@@ -44,10 +44,18 @@ class TestProgressBadges:
         assert (badge.tone, badge.label) == ("warning", "No activity recently")
 
 
-def _badges_html(flag: AtRiskFlag, completion_percentage: int = 50) -> str:
+def _badges_html(
+    flag: AtRiskFlag,
+    completion_percentage: int = 50,
+    has_any_progress: bool = True,
+) -> str:
     return render_to_string(
         "educator_interface/partials/learner_badges.html",
-        {"completion_percentage": completion_percentage, "flags": [flag]},
+        {
+            "completion_percentage": completion_percentage,
+            "has_any_progress": has_any_progress,
+            "flags": [flag],
+        },
     )
 
 
@@ -78,7 +86,7 @@ class TestLearnerBadgesReason:
             reason_adds_information=False,
         )
 
-        html = _badges_html(flag, completion_percentage=0)
+        html = _badges_html(flag, completion_percentage=0, has_any_progress=False)
 
         assert "Not started" in html
         assert "No recorded activity" not in html
@@ -91,7 +99,7 @@ class TestLearnerBadgesReason:
             severity="warning",
         )
 
-        assert flags_beside_status(0, [flag]) == [flag]
+        assert flags_beside_status(0, False, [flag]) == [flag]
 
     def test_a_reason_that_adds_information_prints_beside_the_label(self) -> None:
         flag = AtRiskFlag(
@@ -106,3 +114,37 @@ class TestLearnerBadgesReason:
 
         assert "No activity recently" in html
         assert "No activity recorded in over 7 days." in html
+
+
+class TestStatusFromRecordedActivity:
+    def test_zero_percent_with_activity_reads_in_progress(self) -> None:
+        badge = progress_status_badge(0, has_any_progress=True)
+
+        assert (badge.tone, badge.label) == ("info", "In progress")
+
+    def test_zero_percent_without_activity_reads_not_started(self) -> None:
+        badge = progress_status_badge(0, has_any_progress=False)
+
+        assert (badge.tone, badge.label) == ("muted", "Not started")
+
+    def test_a_learner_with_activity_at_zero_percent_keeps_every_flag(self) -> None:
+        flag = AtRiskFlag(
+            rule_id=NoRecordedActivityRule.id,
+            label="No recorded activity",
+            reason="Has not started any course item.",
+            severity="error",
+            reason_adds_information=False,
+        )
+
+        assert flags_beside_status(0, True, [flag]) == [flag]
+
+    def test_a_learner_without_activity_drops_the_no_activity_flag(self) -> None:
+        flag = AtRiskFlag(
+            rule_id=NoRecordedActivityRule.id,
+            label="No recorded activity",
+            reason="Has not started any course item.",
+            severity="error",
+            reason_adds_information=False,
+        )
+
+        assert flags_beside_status(0, False, [flag]) == []

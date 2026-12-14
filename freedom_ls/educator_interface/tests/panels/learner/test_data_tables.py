@@ -1427,6 +1427,7 @@ def _detail(course: Course, flags: list[AtRiskFlag]) -> LearnerCourseDetail:
         course_title=course.title,
         cohort_name=None,
         completion_percentage=10,
+        has_any_progress=True,
         completed_item_count=0,
         total_item_count=0,
         completed_items=[],

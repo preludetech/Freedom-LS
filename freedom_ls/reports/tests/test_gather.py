@@ -1667,6 +1667,7 @@ def _a_learner_row(
         learner_id=learner_id,
         full_name="A Learner",
         completion_percentage=completion,
+        has_any_progress=completion > 0,
         completed_item_count=0,
         total_item_count=0,
         last_completed_title=None,
@@ -1676,7 +1677,10 @@ def _a_learner_row(
 
 
 def _a_detail(
-    *, completion: int = 0, flags: list[AtRiskFlag] | None = None
+    *,
+    completion: int = 0,
+    flags: list[AtRiskFlag] | None = None,
+    has_any_progress: bool = False,
 ) -> LearnerDetail:
     return LearnerDetail(
         learner_id=LEARNER_ID,
@@ -1687,7 +1691,7 @@ def _a_detail(
         total_item_count=1,
         last_completed_title=None,
         last_completed_at=None,
-        has_any_progress=False,
+        has_any_progress=has_any_progress,
         completed_items=[],
         quiz_results=[],
         report_generated_at=JAN_1,
@@ -3212,6 +3216,18 @@ class TestCohortFigures:
     def test_not_started_counts_only_zero_percent_learners(self) -> None:
         assert self._of(0, 0, 1, 100).not_started_count == 2
 
+    def test_a_learner_with_only_a_failed_quiz_is_in_progress_not_not_started(
+        self,
+    ) -> None:
+        figures = cohort_figures(
+            [
+                _a_detail(completion=0, has_any_progress=True),
+                _a_detail(completion=0, has_any_progress=False),
+            ]
+        )
+
+        assert figures.not_started_count == 1
+
     def test_complete_counts_only_fully_finished_learners(self) -> None:
         assert self._of(0, 99, 100, 100).complete_count == 2
 
@@ -3301,6 +3317,7 @@ class TestGatherCohortProgress:
                 full_name=detail.full_name,
                 sort_key=detail.sort_key,
                 completion_percentage=detail.completion_percentage,
+                has_any_progress=detail.has_any_progress,
                 last_completed_title=detail.last_completed_title,
                 last_completed_at=detail.last_completed_at,
                 flags=detail.flags,
@@ -3373,6 +3390,7 @@ class TestBuildProgressData:
                 full_name="A Learner",
                 sort_key=("Learner", "A"),
                 completion_percentage=value,
+                has_any_progress=value > 0,
                 last_completed_title=None,
                 last_completed_at=None,
                 flags=[],

@@ -37,7 +37,7 @@ question_detail_note (what to show in their place when they may not).
                         {% resolve_url_path_template learner 'educator_interface:interface' 'learners/{learner_id}' as learner_url %}
                         {% learner_avatar avatars learner.learner_id as avatar %}
                         <c-panel-attention-row :subject="learner.full_name" :href="learner_url" :user_id="avatar.user_id" :picture_url="avatar.picture_url">
-                            {% include "educator_interface/partials/learner_badges.html" with completion_percentage=learner.completion_percentage flags=learner.flags %}
+                            {% include "educator_interface/partials/learner_badges.html" with completion_percentage=learner.completion_percentage has_any_progress=learner.has_any_progress flags=learner.flags %}
                         </c-panel-attention-row>
                     {% endfor %}
                 </c-panel-attention-list>
@@ -81,7 +81,7 @@ question_detail_note (what to show in their place when they may not).
                                         <th scope="row" class="min-w-64 bg-surface text-left whitespace-nowrap sm:sticky sm:left-0">{% learner_avatar avatars row.learner_id as avatar %}<c-panel-person-link :name="row.full_name" :user_id="avatar.user_id" :picture_url="avatar.picture_url" :href="learner_url" />{% if row.restarted %} <c-panel-status-badge label="Staff restart" />{% endif %}</th>
                                         {% if not table.continued %}
                                             <td class="whitespace-nowrap">
-                                                {% progress_status_badge row.completion_percentage as status_badge %}
+                                                {% progress_status_badge row.completion_percentage row.has_any_progress as status_badge %}
                                                 <c-panel-status-badge :badge="status_badge" />
                                             </td>
                                             <td class="min-w-40">

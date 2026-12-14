@@ -75,7 +75,7 @@ is paged; a page link refetches this region with its page number.
                                         <dd class="min-w-0 text-muted">{% for registration in entry.cohort.course_registrations.all %}{% course_label registration.course as label %}{% if registration.course_id in visible_course_ids %}{% resolve_url_path_template registration 'educator_interface:interface' 'courses/{course_id}' as course_url %}<a href="{{ course_url }}" class="relative z-10 no-underline text-on-surface hover:text-primary">{{ label }}</a>{% else %}{{ label }}{% endif %}{% if not forloop.last %}, {% endif %}{% empty %}<span aria-hidden="true">—</span><span class="sr-only">None</span>{% endfor %}</dd>
                                     </dl>
                                     <div class="mt-1">
-                                        {% include "educator_interface/partials/learner_badges.html" with completion_percentage=entry.completion_percentage flags=entry.flags %}
+                                        {% include "educator_interface/partials/learner_badges.html" with completion_percentage=entry.completion_percentage has_any_progress=entry.has_any_progress flags=entry.flags %}
                                     </div>
                                 </li>
                             {% endfor %}

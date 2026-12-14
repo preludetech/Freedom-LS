@@ -17,7 +17,7 @@ run carries the Earlier run badge. Required context: detail (LearnerCourseDetail
                 <span>Run {{ detail.run.number }}</span><span>{{ detail.run.start_reason|run_start_label }}</span>
             </div>
         {% endif %}
-        {% include "educator_interface/partials/learner_badges.html" with completion_percentage=detail.completion_percentage flags=detail.flags %}
+        {% include "educator_interface/partials/learner_badges.html" with completion_percentage=detail.completion_percentage has_any_progress=detail.has_any_progress flags=detail.flags %}
         <c-panel-stat-row variant="inline">
             <c-panel-stat-tile variant="inline" label="Progress" value="{{ detail.completion_percentage }}%" />
             <c-panel-stat-tile variant="inline" label="Items completed" value="{{ detail.completed_item_count }} of {{ detail.total_item_count }}" />

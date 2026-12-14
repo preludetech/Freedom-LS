@@ -30,11 +30,11 @@ with one run shows neither its run number nor how it started.
             {% endpartialdef %}
             {% partialdef status-cell %}
                 {% if detail.run.is_current %}
-                    {% include "educator_interface/partials/learner_badges.html" with completion_percentage=detail.completion_percentage flags=detail.flags %}
+                    {% include "educator_interface/partials/learner_badges.html" with completion_percentage=detail.completion_percentage has_any_progress=detail.has_any_progress flags=detail.flags %}
                 {% else %}
                     <div class="flex flex-col gap-1">
                         <div><c-panel-status-badge label="Earlier run" tone="muted" /></div>
-                        {% include "educator_interface/partials/learner_badges.html" with completion_percentage=detail.completion_percentage flags="" %}
+                        {% include "educator_interface/partials/learner_badges.html" with completion_percentage=detail.completion_percentage has_any_progress=detail.has_any_progress flags="" %}
                         <p class="text-sm text-muted">Started: <c-date :value="detail.run.started_at" /></p>
                         <p class="text-sm text-muted">Closed: <c-date :value="detail.run.closed_at" /></p>
                     </div>

@@ -30,6 +30,7 @@ from freedom_ls.educator_interface.tests.helpers import (
     IDLE_REASON,
     cohort_with_idle_and_failed_learners,
 )
+from freedom_ls.form_engine.models import Form
 from freedom_ls.learner_management.factories import (
     CohortCourseRegistrationFactory,
     CohortFactory,
@@ -984,3 +985,44 @@ def test_an_over_limit_row_links_the_cohort_and_offers_its_quick_view(
     assert link.get("href") == cohort_path
     (trigger,) = document.xpath("//a[@aria-label='Quick view: Big']")
     assert trigger.get("hx-get") == f"{cohort_path}/__quick-view"
+
+
+@pytest.mark.django_db
+def test_a_learner_whose_only_activity_is_a_spent_failed_quiz_reads_in_progress(
+    educator: tuple[Organisation, AbstractBaseUser],
+    logged_in_client: Callable[[AbstractBaseUser], Client],
+) -> None:
+    organisation, user = educator
+    _cohort, _idle, failed = cohort_with_idle_and_failed_learners(organisation)
+    Form.objects.filter(title="Unit quiz").update(max_attempts=1)
+    row = _flagged_row_text(logged_in_client(user), organisation, failed)
+
+    assert "In progress" in row
+    assert "Failed most recent quiz" in row
+    assert "No attempts left" in row
+    assert "Not started" not in row
+
+
+@pytest.mark.django_db
+def test_a_learner_with_no_records_reads_not_started_without_a_no_activity_badge(
+    educator: tuple[Organisation, AbstractBaseUser],
+    logged_in_client: Callable[[AbstractBaseUser], Client],
+) -> None:
+    organisation, user = educator
+    _cohort, idle, _failed = cohort_with_idle_and_failed_learners(organisation)
+
+    row = _flagged_row_text(logged_in_client(user), organisation, idle)
+
+    assert "Not started" in row
+    assert "In progress" not in row
+    assert "No recorded activity" not in row
+
+
+def _flagged_row_text(
+    client: Client, organisation: Organisation, learner: Learner
+) -> str:
+    """The text of the Needs attention row that links to `learner`."""
+    document = lxml.html.fromstring(_load_region(client, organisation).content.decode())
+    links = document.xpath(f"//li//a[contains(@href, 'learners/{learner.pk}')]")
+    assert links, "the learner has no Needs attention row"
+    return " ".join(links[0].xpath("ancestor::li[1]")[0].text_content().split())

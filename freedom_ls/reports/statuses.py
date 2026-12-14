@@ -11,14 +11,18 @@ class ProgressStatus(TextChoices):
     COMPLETE = "complete", "Complete"
 
 
-def progress_status(completion_percentage: int) -> ProgressStatus:
-    """The status a recomputed completion percentage falls in.
+def progress_status(
+    completion_percentage: int, has_any_progress: bool
+) -> ProgressStatus:
+    """The status a recomputed completion percentage and the learner's
+    recorded activity fall in.
 
-    1 to 99 is in progress, so a learner is never "not started" once they have
-    completed anything and never "complete" before every item is done.
+    "Not started" means nothing recorded at all: a failed quiz sitting or an
+    opened topic completes nothing, yet the learner has begun, so any record
+    reads in progress even at 0%. Never "complete" before every item is done.
     """
-    if completion_percentage <= 0:
-        return ProgressStatus.NOT_STARTED
     if completion_percentage >= 100:
         return ProgressStatus.COMPLETE
+    if completion_percentage <= 0 and not has_any_progress:
+        return ProgressStatus.NOT_STARTED
     return ProgressStatus.IN_PROGRESS

@@ -38,18 +38,21 @@ register = template.Library()
 
 
 @register.simple_tag(name="progress_status_badge")
-def progress_status_badge_tag(completion_percentage: int) -> StatusBadge:
-    """The progress status badge, for `{% progress_status_badge completion as badge %}`."""
-    return progress_status_badge(completion_percentage)
+def progress_status_badge_tag(
+    completion_percentage: int, has_any_progress: bool
+) -> StatusBadge:
+    """The progress status badge, for
+    `{% progress_status_badge completion has_any_progress as badge %}`."""
+    return progress_status_badge(completion_percentage, has_any_progress)
 
 
 @register.simple_tag(name="flags_beside_status")
 def flags_beside_status_tag(
-    completion_percentage: int, flags: list[AtRiskFlag]
+    completion_percentage: int, has_any_progress: bool, flags: list[AtRiskFlag]
 ) -> list[AtRiskFlag]:
     """The flags badged beside the status badge, for
-    `{% flags_beside_status completion flags as shown_flags %}`."""
-    return flags_beside_status(completion_percentage, flags)
+    `{% flags_beside_status completion has_any_progress flags as shown_flags %}`."""
+    return flags_beside_status(completion_percentage, has_any_progress, flags)
 
 
 @register.simple_tag(name="flag_badge")

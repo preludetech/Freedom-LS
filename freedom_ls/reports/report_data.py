@@ -170,6 +170,7 @@ class LearnerRow:
     learner_id: UUID
     full_name: str
     completion_percentage: int
+    has_any_progress: bool
     completed_item_count: int
     total_item_count: int
     last_completed_title: str | None
@@ -186,6 +187,7 @@ class SummaryRow:
     learner_id: UUID
     full_name: str
     completion_percentage: int
+    has_any_progress: bool
     completed_item_count: int
     total_item_count: int
     last_completed_title: str | None
@@ -273,6 +275,7 @@ class LearnerCourseDetail:
     course_title: str
     cohort_name: str | None  # None for an individual registration
     completion_percentage: int
+    has_any_progress: bool
     completed_item_count: int
     total_item_count: int
     completed_items: list[CompletedItem]
@@ -381,6 +384,8 @@ class FlaggedLearnerLike(Protocol):
     @property
     def completion_percentage(self) -> int: ...
     @property
+    def has_any_progress(self) -> bool: ...
+    @property
     def flags(self) -> Sequence[AtRiskFlag]: ...
 
 
@@ -392,6 +397,7 @@ class LearnerSummary:
     full_name: str
     sort_key: tuple[str, str]
     completion_percentage: int
+    has_any_progress: bool
     last_completed_title: str | None
     last_completed_at: datetime | None
     flags: list[AtRiskFlag]

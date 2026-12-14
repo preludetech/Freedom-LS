@@ -11,7 +11,8 @@ What the distribution is tuned for (see ``freedom_ls/reports/gather.py``):
 - Completion is recomputed from ``TopicProgress.complete_time`` /
   ``FormProgress.completed_time``; ``CourseProgress.progress_percentage`` is
   never read. Learners are spread across a completion ladder so median
-  completion, "not started" and "complete" are all non-degenerate.
+  completion, "not started" (only the learners with no rows at all) and
+  "complete" are all non-degenerate.
 - A quiz cell needs ``completed_time`` AND ``scores``, so attempts are completed
   through ``FormProgress.complete()`` rather than by setting a timestamp.
 - ``--num-flagged`` is met by mixing all three base at-risk rules: learners with
@@ -187,7 +188,8 @@ FIRST_NAMES = [
 
 # Fraction of the course each unflagged learner has completed. "started" means
 # one item opened but nothing completed: has_any_progress is True (so the
-# no_activity rule stays quiet) while completion is still 0%.
+# no_activity rule stays quiet) while completion is still 0%. An opened item is
+# recorded activity, so these learners read In progress at 0%.
 LADDER: list[str | float] = ["started", 0.2, 0.4, 0.6, 0.8, 1.0]
 
 STATE_NORMAL = "normal"
@@ -525,6 +527,7 @@ def _generate_course_progress(
 
     if ladder_value == "started":
         # One item opened, nothing completed: has_any_progress True, 0% complete.
+        # The learner reads In progress, since an opened item is recorded activity.
         first = collection_items[0]
         if isinstance(first.child, Topic):
             TopicProgress.objects.get_or_create(
