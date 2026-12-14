@@ -52,7 +52,7 @@ def seeded(mock_site_context: Site) -> Site:
     site: Site = Site.objects.get_current()
     site.name = "DemoDev"
     site.save()
-    UserFactory(email="demodev@email.com", is_superuser=True, site=site)
+    UserFactory(email="demodev@email.com", is_superuser=True)
     call_command(COMMAND)
     return site
 
