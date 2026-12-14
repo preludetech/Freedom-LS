@@ -1,17 +1,17 @@
 """Seed the browser-QA data set for direct messaging.
 
-Organisations, cohorts and personas: Northside (Cohort A with l1/l2/l3
-registered for one published demo course, Cohort B with b1, and gone@ whose
-Northside Learner row is inactive and who is no longer in Cohort A),
-Southside (Cohort S with s1), and the educator accounts edu, edu2, viewer,
+Organisations, cohorts and personas: Your Brand (Spring Intake with
+l1/l2/l3 registered for one published demo course, Evening Class with b1, and
+gone@ whose Your Brand Learner row is inactive and who is no longer in Spring
+Intake), Northwind Logistics (Depot Drivers with s1), and the educator accounts edu, edu2, viewer,
 south.admin and org.admin. Every persona's password is its own email address,
 with a verified primary EmailAddress.
 
 The seed clears every role assignment and StaffMember row the personas
-hold, then grants: edu cohort_admin on Cohort A, edu2 cohort_admin on Cohort B,
-viewer cohort_viewer on Cohort A, south.admin organisation_admin on
-Southside and org.admin organisation_admin on Northside. It also deletes the
-personas' notifications, and resets the seeded site / Northside / Southside
+hold, then grants: edu cohort_admin on Spring Intake, edu2 cohort_admin on Evening Class,
+viewer cohort_viewer on Spring Intake, south.admin organisation_admin on
+Northwind Logistics and org.admin organisation_admin on Your Brand. It also deletes the
+personas' notifications, and resets the seeded site / Your Brand / Northwind Logistics
 messaging configuration to the defaults.
 
 Conversations (times relative to the run), written directly by factories:
@@ -67,6 +67,7 @@ from freedom_ls.comms.models import (
     Notification,
 )
 from freedom_ls.content_engine.models import Course
+from freedom_ls.dev_tools.demo_organisations import ensure_northwind_logistics
 from freedom_ls.learner_management.factories import LearnerFactory
 from freedom_ls.learner_management.models import (
     Cohort,
@@ -87,13 +88,13 @@ from freedom_ls.qa_helpers.management.commands.qa_create_cohort_administration_s
     _ensure_cohort,
     _ensure_cohort_registration,
     _ensure_member,
-    _ensure_organisation,
 )
 from freedom_ls.qa_helpers.management.commands.qa_create_organisation_scenarios import (
     _pin_current_site,
     _site_context,
 )
 from freedom_ls.qa_helpers.seed_defaults import seed_site_name_option
+from freedom_ls.qa_helpers.your_brand import ensure_your_brand_organisation
 from freedom_ls.role_based_permissions.models import (
     ObjectRoleAssignment,
     SiteRoleAssignment,
@@ -102,22 +103,22 @@ from freedom_ls.role_based_permissions.models import (
 from freedom_ls.role_based_permissions.utils import assign_object_role
 
 COURSE_SLUG = "functionality-demo-course-parts"
-DELETED_EMAIL = "deleted.partner@qa.test"
-ORG_ADMIN_EMAIL = "org.admin@qa.test"
+DELETED_EMAIL = "dana.pillay@yourbrand.test"
+ORG_ADMIN_EMAIL = "oliver.grant@yourbrand.test"
 KEY_NAMESPACE = uuid.UUID("6f1b8a52-3c1e-4d55-9a0e-0d6c1f4e2b11")
 
 PERSONAS: dict[str, tuple[str, str]] = {
-    "l1@qa.test": ("Lena", "Learner"),
-    "l2@qa.test": ("Luis", "Learner"),
-    "l3@qa.test": ("Lara", "Learner"),
-    "b1@qa.test": ("Bea", "Learner"),
-    "s1@qa.test": ("Sam", "South"),
-    "gone@qa.test": ("Gus", "Gone"),
-    "edu@qa.test": ("Eve", "Educator"),
-    "edu2@qa.test": ("Eli", "Educator"),
-    "viewer@qa.test": ("Vic", "Viewer"),
-    "south.admin@qa.test": ("Sid", "South"),
-    ORG_ADMIN_EMAIL: ("Orla", "Admin"),
+    "lerato.molefe@yourbrand.test": ("Lerato", "Molefe"),
+    "luis.ferreira@yourbrand.test": ("Luis", "Ferreira"),
+    "lara.petersen@yourbrand.test": ("Lara", "Petersen"),
+    "bea.nkosi@yourbrand.test": ("Bea", "Nkosi"),
+    "sam.dube@yourbrand.test": ("Sam", "Dube"),
+    "gus.herrera@yourbrand.test": ("Gus", "Herrera"),
+    "elena.rossi@yourbrand.test": ("Elena", "Rossi"),
+    "eli.thompson@yourbrand.test": ("Eli", "Thompson"),
+    "victor.ahmed@yourbrand.test": ("Victor", "Ahmed"),
+    "sidra.patel@yourbrand.test": ("Sidra", "Patel"),
+    ORG_ADMIN_EMAIL: ("Oliver", "Grant"),
 }
 
 
@@ -234,14 +235,14 @@ def _deleted_partner_conversation(
     site: Site, users: dict[str, User], now: datetime
 ) -> Conversation:
     key = "edu-deleted"
-    edu = users["edu@qa.test"]
+    edu = users["elena.rossi@yourbrand.test"]
     first = Message._base_manager.filter(
         site=site, client_key=_client_key(key, 0)
     ).first()
     if first is not None:
         conversation = cast(Conversation, first.conversation)
     else:
-        partner = _ensure_user(site, DELETED_EMAIL, "Dee", "Deleted")
+        partner = _ensure_user(site, DELETED_EMAIL, "Dana", "Pillay")
         users[DELETED_EMAIL] = partner
         conversation = _ensure_conversation(site, edu, partner)
         _write_messages(
@@ -249,8 +250,10 @@ def _deleted_partner_conversation(
             conversation,
             key,
             [
-                _Msg(DELETED_EMAIL, timedelta(days=4, hours=2), "Hi Eve, quick one."),
-                _Msg("edu@qa.test", timedelta(days=4), "Sure, go ahead."),
+                _Msg(DELETED_EMAIL, timedelta(days=4, hours=2), "Hi Elena, quick one."),
+                _Msg(
+                    "elena.rossi@yourbrand.test", timedelta(days=4), "Sure, go ahead."
+                ),
             ],
             users,
             now,
@@ -285,13 +288,13 @@ def _edu_l1_messages() -> list[_Msg]:
     for index in range(count):
         if index % 2 == 0:
             sender, body = (
-                "l1@qa.test",
-                f"Lena, message {index + 1}: a question on part {index // 2 + 1}.",
+                "lerato.molefe@yourbrand.test",
+                f"Lerato, message {index + 1}: a question on part {index // 2 + 1}.",
             )
         else:
             sender, body = (
-                "edu@qa.test",
-                f"Eve, message {index + 1}: here is a pointer.",
+                "elena.rossi@yourbrand.test",
+                f"Elena, message {index + 1}: here is a pointer.",
             )
         messages.append(_Msg(sender, oldest - step * index, body))
     return messages
@@ -390,11 +393,11 @@ def _seed(site: Site) -> None:
         raise click.ClickException(
             f"Course {COURSE_SLUG!r} not on {site.name}; run content_save first."
         )
-    north = _ensure_organisation(site, "Northside", "northside")
-    south = _ensure_organisation(site, "Southside", "southside")
-    cohort_a = _ensure_cohort(site, north, "Cohort A")
-    cohort_b = _ensure_cohort(site, north, "Cohort B")
-    cohort_s = _ensure_cohort(site, south, "Cohort S")
+    north = ensure_your_brand_organisation(site)
+    south = ensure_northwind_logistics(site)
+    cohort_a = _ensure_cohort(site, north, "Spring Intake")
+    cohort_b = _ensure_cohort(site, north, "Evening Class")
+    cohort_s = _ensure_cohort(site, south, "Depot Drivers")
 
     users = {
         email: _ensure_user(site, email, first, last)
@@ -405,22 +408,26 @@ def _seed(site: Site) -> None:
     _echo_delete(
         "notification(s)", Notification._base_manager.filter(user__in=personas)
     )
-    assign_object_role(users["edu@qa.test"], cohort_a, "cohort_admin")
-    assign_object_role(users["edu2@qa.test"], cohort_b, "cohort_admin")
-    assign_object_role(users["viewer@qa.test"], cohort_a, "cohort_viewer")
-    assign_object_role(users["south.admin@qa.test"], south, "organisation_admin")
+    assign_object_role(users["elena.rossi@yourbrand.test"], cohort_a, "cohort_admin")
+    assign_object_role(users["eli.thompson@yourbrand.test"], cohort_b, "cohort_admin")
+    assign_object_role(users["victor.ahmed@yourbrand.test"], cohort_a, "cohort_viewer")
+    assign_object_role(users["sidra.patel@yourbrand.test"], south, "organisation_admin")
     assign_object_role(users[ORG_ADMIN_EMAIL], north, "organisation_admin")
 
-    for email in ("l1@qa.test", "l2@qa.test", "l3@qa.test"):
+    for email in (
+        "lerato.molefe@yourbrand.test",
+        "luis.ferreira@yourbrand.test",
+        "lara.petersen@yourbrand.test",
+    ):
         _ensure_member(site, cohort_a, users[email])
-    _ensure_member(site, cohort_b, users["b1@qa.test"])
-    _ensure_member(site, cohort_s, users["s1@qa.test"])
+    _ensure_member(site, cohort_b, users["bea.nkosi@yourbrand.test"])
+    _ensure_member(site, cohort_s, users["sam.dube@yourbrand.test"])
     _ensure_cohort_registration(site, cohort_a, course)
     Learner._base_manager.filter(user__in=personas).exclude(
-        user=users["gone@qa.test"]
+        user=users["gus.herrera@yourbrand.test"]
     ).update(is_active=True)
-    # gone@ was in Cohort A: no membership now, and the Learner row is inactive.
-    gone = users["gone@qa.test"]
+    # gone@ was in Spring Intake: no membership now, and the Learner row is inactive.
+    gone = users["gus.herrera@yourbrand.test"]
     _echo_delete(
         "gone@ cohort membership(s)",
         CohortMembership._base_manager.filter(learner__user=gone),
@@ -431,7 +438,12 @@ def _seed(site: Site) -> None:
     _reset_messaging_config(site, [north, south], [cohort_a, cohort_b, cohort_s])
 
     now = timezone.now()
-    edu, edu2, l1, l2 = "edu@qa.test", "edu2@qa.test", "l1@qa.test", "l2@qa.test"
+    edu, edu2, l1, l2 = (
+        "elena.rossi@yourbrand.test",
+        "eli.thompson@yourbrand.test",
+        "lerato.molefe@yourbrand.test",
+        "luis.ferreira@yourbrand.test",
+    )
     conversations: dict[str, Conversation] = {
         "edu <-> l1": _pair(
             site, users, "edu-l1", edu, l1, _edu_l1_messages(), {l1: 34, edu: 33}, now
@@ -443,7 +455,9 @@ def _seed(site: Site) -> None:
             edu,
             l2,
             [
-                _Msg(edu, timedelta(hours=26), "Hi Luis, welcome to Cohort A."),
+                _Msg(
+                    edu, timedelta(hours=26), "Hi Luis, welcome to the Spring Intake."
+                ),
                 _Msg(edu, timedelta(hours=25), "Start with the first part."),
             ],
             {edu: 1, l2: None},
@@ -454,12 +468,16 @@ def _seed(site: Site) -> None:
             users,
             "edu-gone",
             edu,
-            "gone@qa.test",
+            "gus.herrera@yourbrand.test",
             [
                 _Msg(edu, timedelta(days=8), "Hi Gus, are you still with us?"),
-                _Msg("gone@qa.test", timedelta(days=7), "Leaving the programme."),
+                _Msg(
+                    "gus.herrera@yourbrand.test",
+                    timedelta(days=7),
+                    "Leaving the programme.",
+                ),
             ],
-            {edu: 1, "gone@qa.test": 1},
+            {edu: 1, "gus.herrera@yourbrand.test": 1},
             now,
         ),
         "edu <-> edu2": _pair(
@@ -468,7 +486,7 @@ def _seed(site: Site) -> None:
             "edu-edu2",
             edu,
             edu2,
-            [_Msg(edu2, timedelta(hours=1), "Eve, can you cover my Friday session?")],
+            [_Msg(edu2, timedelta(hours=1), "Elena, can you cover my Friday session?")],
             {edu2: 0, edu: 0},
             now,
         ),
@@ -477,20 +495,26 @@ def _seed(site: Site) -> None:
             site,
             users,
             "south-s1",
-            "south.admin@qa.test",
-            "s1@qa.test",
-            [_Msg("south.admin@qa.test", timedelta(days=2), "Welcome, Sam.")],
-            {"south.admin@qa.test": 0, "s1@qa.test": None},
+            "sidra.patel@yourbrand.test",
+            "sam.dube@yourbrand.test",
+            [_Msg("sidra.patel@yourbrand.test", timedelta(days=2), "Welcome, Sam.")],
+            {"sidra.patel@yourbrand.test": 0, "sam.dube@yourbrand.test": None},
             now,
         ),
         "viewer <-> l1": _pair(
             site,
             users,
             "viewer-l1",
-            "viewer@qa.test",
+            "victor.ahmed@yourbrand.test",
             l1,
-            [_Msg("viewer@qa.test", timedelta(hours=2), "Hi Lena, I'm Vic.")],
-            {"viewer@qa.test": 0, l1: None},
+            [
+                _Msg(
+                    "victor.ahmed@yourbrand.test",
+                    timedelta(hours=2),
+                    "Hi Lerato, I'm Victor.",
+                )
+            ],
+            {"victor.ahmed@yourbrand.test": 0, l1: None},
             now,
         ),
     }

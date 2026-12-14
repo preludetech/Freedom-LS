@@ -16,6 +16,7 @@ import pytest
 from guardian.models import UserObjectPermission
 from guardian.shortcuts import assign_perm
 
+from django.contrib.sites.models import Site
 from django.core.management import call_command
 from django.test import override_settings
 
@@ -25,17 +26,24 @@ from freedom_ls.comms.factories import ConversationFactory
 from freedom_ls.comms.models import Conversation, ConversationParticipant, Message
 from freedom_ls.content_engine.factories import CourseFactory
 from freedom_ls.learner_management.factories import CohortFactory
-from freedom_ls.learner_management.models import StaffMember
+from freedom_ls.learner_management.models import Cohort, StaffMember
+from freedom_ls.organisations.models import Organisation
 from freedom_ls.qa_helpers.management.commands.qa_create_direct_messaging_scenario import (
     COURSE_SLUG,
     DELETED_EMAIL,
+    PERSONAS,
     _deleted_partner_conversation,
     _prune_conversations,
     _strip_roles,
 )
+from freedom_ls.qa_helpers.tests.seed_identity import (
+    identities_that_read_as_test_data,
+)
 from freedom_ls.role_based_permissions.factories import ObjectRoleAssignmentFactory
 from freedom_ls.role_based_permissions.models import ObjectRoleAssignment
 from freedom_ls.tests.factories import SiteFactory
+
+EDU_EMAIL = "elena.rossi@yourbrand.test"
 
 pytestmark = [pytest.mark.fls_internal, pytest.mark.dev_tooling]
 
@@ -44,11 +52,11 @@ NOW = datetime(2026, 10, 12, 12, 0, tzinfo=UTC)
 
 @pytest.mark.django_db
 def test_the_deleted_partner_is_the_only_user_removed(mock_site_context) -> None:
-    edu = cast(User, UserFactory(email="edu@qa.test", site=mock_site_context))
-    bystander = UserFactory(email="bystander@qa.test", site=mock_site_context)
+    edu = cast(User, UserFactory(email=EDU_EMAIL, site=mock_site_context))
+    bystander = UserFactory(email="bystander@yourbrand.test", site=mock_site_context)
 
     conversation = _deleted_partner_conversation(
-        mock_site_context, {"edu@qa.test": edu}, NOW
+        mock_site_context, {EDU_EMAIL: edu}, NOW
     )
 
     assert not User._base_manager.filter(email=DELETED_EMAIL).exists()
@@ -70,11 +78,11 @@ def test_the_deleted_partner_is_the_only_user_removed(mock_site_context) -> None
 def test_a_rerun_reuses_the_conversation_and_deletes_nothing(
     mock_site_context,
 ) -> None:
-    edu = cast(User, UserFactory(email="edu@qa.test", site=mock_site_context))
-    first = _deleted_partner_conversation(mock_site_context, {"edu@qa.test": edu}, NOW)
+    edu = cast(User, UserFactory(email=EDU_EMAIL, site=mock_site_context))
+    first = _deleted_partner_conversation(mock_site_context, {EDU_EMAIL: edu}, NOW)
     users_before = User._base_manager.count()
 
-    second = _deleted_partner_conversation(mock_site_context, {"edu@qa.test": edu}, NOW)
+    second = _deleted_partner_conversation(mock_site_context, {EDU_EMAIL: edu}, NOW)
 
     assert second.pk == first.pk
     assert Conversation._base_manager.count() == 1
@@ -142,9 +150,7 @@ def _site_with_course(name: str) -> None:
 def _seeded_persona_sites() -> list[str]:
     return [
         user.site.name
-        for user in User._base_manager.filter(email="edu@qa.test").select_related(
-            "site"
-        )
+        for user in User._base_manager.filter(email=EDU_EMAIL).select_related("site")
     ]
 
 
@@ -180,3 +186,59 @@ def test_forced_site_that_does_not_exist_is_reported(mock_site_context) -> None:
         pytest.raises(click.ClickException, match="Site 'Missing' not found"),
     ):
         call_command("qa_create_direct_messaging_scenario")
+
+
+@pytest.fixture
+def seeded_site(mock_site_context):
+    _site_with_course("DemoDev")
+    with override_settings(FORCE_SITE_NAME=None):
+        call_command("qa_create_direct_messaging_scenario")
+        call_command("qa_create_direct_messaging_scenario")
+    return Site.objects.get(name="DemoDev")
+
+
+@pytest.mark.django_db
+def test_a_double_run_makes_one_row_per_person_and_cohort(seeded_site) -> None:
+    assert User._base_manager.filter(email__in=PERSONAS).count() == len(PERSONAS)
+    assert (
+        Cohort._base_manager.filter(
+            name__in=["Spring Intake", "Evening Class", "Depot Drivers"]
+        ).count()
+        == 3
+    )
+    assert Conversation._base_manager.filter(site=seeded_site).count() == 7
+
+
+@pytest.mark.django_db
+def test_the_data_is_in_your_brand_and_northwind_logistics(seeded_site) -> None:
+    organisations = {
+        cohort.name: cohort.organisation.name
+        for cohort in Cohort._base_manager.select_related("organisation").all()
+    }
+    assert organisations == {
+        "Spring Intake": "Your Brand",
+        "Evening Class": "Your Brand",
+        "Depot Drivers": "Northwind Logistics",
+    }
+
+
+@pytest.mark.django_db
+def test_the_persona_map_people_are_created_as_named(seeded_site) -> None:
+    elena = User._base_manager.get(email=EDU_EMAIL)
+    assert (elena.first_name, elena.last_name) == ("Elena", "Rossi")
+    lerato = User._base_manager.get(email="lerato.molefe@yourbrand.test")
+    assert (lerato.first_name, lerato.last_name) == ("Lerato", "Molefe")
+    oliver = User._base_manager.get(email="oliver.grant@yourbrand.test")
+    assert (oliver.first_name, oliver.last_name) == ("Oliver", "Grant")
+
+
+@pytest.mark.django_db
+def test_nothing_the_seed_created_reads_as_test_data(seeded_site) -> None:
+    users = User._base_manager.filter(email__in=PERSONAS)
+    cohorts = Cohort._base_manager.filter(
+        name__in=["Spring Intake", "Evening Class", "Depot Drivers"]
+    )
+    organisations = Organisation._base_manager.filter(
+        name__in=["Your Brand", "Northwind Logistics"]
+    )
+    assert identities_that_read_as_test_data(users, cohorts, organisations) == []
