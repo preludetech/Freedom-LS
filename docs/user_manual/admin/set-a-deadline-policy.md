@@ -13,10 +13,11 @@ source_files:
   - freedom_ls/deadlines/config.py
   - freedom_ls/deadlines/policy.py
   - freedom_ls/deadlines/consequences.py
+  - freedom_ls/deadlines/self_pause.py
   - freedom_ls/learner_progress/admin.py
   - docs/product/admin-interface.md
   - docs/product/learner-experience.md
-captured: 00c8bb841
+captured: b3526c124
 ---
 
 # How to set a deadline policy
@@ -58,8 +59,10 @@ up (see "Where a policy applies" below).
 **Mark overdue** is the only setting that is on when nobody has set anything.
 
 The form also offers **Notify educators**, **Learners may pause**, **Max pauses** and **Max pause
-days**. They can be saved, but have no effect yet: nothing is sent to educators, and learners
-can't pause their own course.
+days**. **Notify educators** can be saved, but has no effect yet: nothing is sent to educators.
+The other three let learners pause their own course. A learner can pause only when **Learners may
+pause** is **On** and **Max pauses** is 1 or more; **Max pause days** limits how long each pause
+lasts. Every pause counts toward **Max pauses**, including one staff made.
 
 ### Progress is never removed
 

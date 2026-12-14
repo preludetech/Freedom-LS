@@ -30,6 +30,8 @@ Checklist for taking this spec from idea to merged PR. Commands tick their own i
 - [ ] (cmd) Run `/sdd:document`: in the `deadlines-5-reminders` spec (`spec_dd/2. in progress/deadlines-5-reminders/`), note that a self-pause under a maximum length always has a planned resume date for its sweep to announce (spec, "Documentation and downstream")
 - [ ] (cmd) Run `/sdd:make_pr_quickly` to open the pull request
 - [ ] wait for human review
+- [x] Refresh the manual flow set-a-deadline-policy (affected by docs/product/admin-interface.md)
+- [ ] Document pause-a-course (learner pauses and resumes their own course: the pause page, the paused panel and its results) with /user-docs:document_flow
 
 ## 5. Review
 
