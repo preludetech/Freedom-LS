@@ -41,6 +41,7 @@ from freedom_ls.tests.factories import SiteFactory
 from freedom_ls.tests.retire import retire
 
 if TYPE_CHECKING:
+    from django.contrib.sites.models import Site
     from django.test.client import _MonkeyPatchedWSGIResponse
 
 # The dashboard issues the same queries however many questions are due: the
@@ -55,7 +56,7 @@ def _revision_url(course) -> str:
     )
 
 
-def _home_url(course) -> str:
+def _home_url(course: Course) -> str:
     return reverse("learner_interface:course_home", kwargs={"course_slug": course.slug})
 
 
@@ -86,7 +87,7 @@ def test_unregistered_learner_is_sent_to_the_course_detail_page(
 
 @pytest.mark.django_db
 def test_paused_course_sends_the_learner_to_the_course_home(
-    mock_site_context,
+    mock_site_context: Site,
 ) -> None:
     course = CourseFactory()
     user = UserFactory()

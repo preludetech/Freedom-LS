@@ -789,8 +789,8 @@ def test_access_ended_outline_leaves_a_part_without_complete_children_unlinked(
 
 @pytest.mark.django_db
 def test_paused_outline_marks_unfinished_rows_paused_and_links_no_row(
-    mock_site_context,
-):
+    mock_site_context: Site,
+) -> None:
     user, course, record = _ended_outline_course()
 
     part_row, lone_row = get_course_index(
@@ -810,8 +810,8 @@ def test_paused_outline_marks_unfinished_rows_paused_and_links_no_row(
 
 @pytest.mark.django_db
 def test_paused_part_reads_paused_and_links_nowhere(
-    mock_site_context,
-):
+    mock_site_context: Site,
+) -> None:
     user, course, record = _ended_outline_course()
 
     part_row, _lone_row = get_course_index(

@@ -12,12 +12,14 @@ import re
 import pytest
 import time_machine
 
+from django.contrib.sites.models import Site
 from django.test import Client
 from django.urls import reverse
 from django.utils import timezone
 
 from freedom_ls.accounts.factories import UserFactory
 from freedom_ls.content_engine.factories import CourseFactory, TopicFactory
+from freedom_ls.content_engine.models import Course
 from freedom_ls.deadlines.actions import resume_course
 from freedom_ls.deadlines.factories import CoursePauseFactory
 from freedom_ls.form_engine.factories import (
@@ -62,7 +64,7 @@ def _detail_url(course) -> str:
     )
 
 
-def _home_url(course) -> str:
+def _home_url(course: Course) -> str:
     return reverse("learner_interface:course_home", kwargs={"course_slug": course.slug})
 
 
@@ -107,7 +109,9 @@ def _complete_topic(course, user) -> None:
 
 
 @pytest.mark.django_db
-def test_the_course_home_of_a_paused_learner_opens_the_resume_item(mock_site_context):
+def test_the_course_home_of_a_paused_learner_opens_the_resume_item(
+    mock_site_context: Site,
+) -> None:
     course, _form = _paused_course()
     _user, _record, client = _paused_learner(course)
 
@@ -121,7 +125,9 @@ def test_the_course_home_of_a_paused_learner_opens_the_resume_item(mock_site_con
 @pytest.mark.parametrize(
     "route", ["form_start", "form_fill_page", "course_finish", "course_form_complete"]
 )
-def test_a_paused_learner_is_sent_to_the_course_home(mock_site_context, route):
+def test_a_paused_learner_is_sent_to_the_course_home(
+    mock_site_context: Site, route: str
+) -> None:
     course, _form = _paused_course()
     _user, _record, client = _paused_learner(course)
 
@@ -134,8 +140,8 @@ def test_a_paused_learner_is_sent_to_the_course_home(mock_site_context, route):
 @pytest.mark.django_db
 @pytest.mark.parametrize("route", ["view_course_item", "form_item"])
 def test_every_item_of_a_paused_learner_shows_the_paused_panel(
-    mock_site_context, route
-):
+    mock_site_context: Site, route: str
+) -> None:
     course, form = _paused_course()
     user, record, client = _paused_learner(course)
     _complete_topic(course, user)
@@ -270,7 +276,9 @@ def test_a_retake_of_a_completed_form_saves_no_answer_while_paused(
 
 
 @pytest.mark.django_db
-def test_results_of_a_completed_attempt_open_read_only_while_paused(mock_site_context):
+def test_results_of_a_completed_attempt_open_read_only_while_paused(
+    mock_site_context: Site,
+) -> None:
     course, form = _paused_course()
     user, _record, client = _paused_learner(course)
     form_attempt(
@@ -296,8 +304,8 @@ def test_results_of_a_completed_attempt_open_read_only_while_paused(mock_site_co
 
 @pytest.mark.django_db
 def test_the_paused_panel_lists_completed_results_with_their_scores(
-    mock_site_context,
-):
+    mock_site_context: Site,
+) -> None:
     course, form = _paused_course()
     user, _record, client = _paused_learner(course)
     form_attempt(
@@ -321,8 +329,8 @@ def test_the_paused_panel_lists_completed_results_with_their_scores(
 
 @pytest.mark.django_db
 def test_the_paused_panel_lists_no_results_when_nothing_is_complete(
-    mock_site_context,
-):
+    mock_site_context: Site,
+) -> None:
     course, form = _paused_course()
     user, _record, client = _paused_learner(course)
     form_attempt(course, user, form)
@@ -334,8 +342,8 @@ def test_the_paused_panel_lists_no_results_when_nothing_is_complete(
 
 @pytest.mark.django_db
 def test_the_outline_of_a_paused_learner_links_no_row_and_shows_no_deadline(
-    mock_site_context,
-):
+    mock_site_context: Site,
+) -> None:
     course, _form = _paused_course()
     user, _record, client = _paused_learner(course)
     _complete_topic(course, user)
@@ -355,8 +363,8 @@ def test_the_outline_of_a_paused_learner_links_no_row_and_shows_no_deadline(
 @pytest.mark.django_db
 @pytest.mark.parametrize("planned", [True, False])
 def test_the_paused_panel_of_a_staff_pause_names_the_educator_and_offers_no_resume(
-    mock_site_context, planned
-):
+    mock_site_context: Site, planned: bool
+) -> None:
     course, _form = _paused_course()
     fields = {"planned_resume_on": datetime.date(2099, 1, 5)} if planned else {}
     _user, _record, client = _paused_learner(
@@ -378,8 +386,8 @@ def test_the_paused_panel_of_a_staff_pause_names_the_educator_and_offers_no_resu
 @pytest.mark.django_db
 @pytest.mark.parametrize("planned", [True, False])
 def test_the_detail_page_of_a_paused_learner_keeps_the_cta_and_shows_one_line(
-    mock_site_context, planned
-):
+    mock_site_context: Site, planned: bool
+) -> None:
     course, _form = _paused_course()
     fields = {"planned_resume_on": datetime.date(2099, 1, 5)} if planned else {}
     _user, _record, client = _paused_learner(

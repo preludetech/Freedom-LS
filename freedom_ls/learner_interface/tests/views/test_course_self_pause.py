@@ -12,6 +12,7 @@ import pytest
 import time_machine
 
 from django.contrib.messages import get_messages
+from django.contrib.sites.models import Site
 from django.test import Client
 from django.urls import reverse
 from django.utils import timezone
@@ -102,8 +103,8 @@ def _assert_no_pause_controls(html: str) -> None:
 class TestCourseDetailHasNoControls:
     @pytest.mark.parametrize("state", ["fresh", "own_pause", "staff_pause", "used_up"])
     def test_course_detail_never_shows_a_pause_or_resume_control(
-        self, mock_site_context, state
-    ):
+        self, mock_site_context: Site, state: str
+    ) -> None:
         _allow_pausing(max_pauses=1)
         course = _course()
         user, client = _learner(course)
@@ -124,7 +125,7 @@ class TestCourseDetailHasNoControls:
         _assert_no_pause_controls(html)
         assert "You have used your only pause." not in html
 
-    def test_course_detail_creates_no_record(self, mock_site_context):
+    def test_course_detail_creates_no_record(self, mock_site_context: Site) -> None:
         _allow_pausing()
         course = _course()
         user = register_user_for_course(course)
@@ -139,7 +140,9 @@ class TestCourseDetailHasNoControls:
 
 @pytest.mark.django_db
 class TestPlayerPauseLink:
-    def test_shows_the_link_at_the_bottom_of_the_outline(self, mock_site_context):
+    def test_shows_the_link_at_the_bottom_of_the_outline(
+        self, mock_site_context: Site
+    ) -> None:
         _allow_pausing()
         course = _course()
         _, client = _learner(course)
@@ -153,7 +156,9 @@ class TestPlayerPauseLink:
             'id="course-toc-region"'
         )
 
-    def test_at_the_limit_shows_the_count_copy_and_no_link(self, mock_site_context):
+    def test_at_the_limit_shows_the_count_copy_and_no_link(
+        self, mock_site_context: Site
+    ) -> None:
         _allow_pausing(max_pauses=3)
         course = _course()
         _, client = _learner(course)
@@ -170,7 +175,9 @@ class TestPlayerPauseLink:
         assert "You have used all 3 of your pauses." in html
         assert "Pause course" not in html
 
-    def test_with_one_pause_allowed_shows_the_only_pause_copy(self, mock_site_context):
+    def test_with_one_pause_allowed_shows_the_only_pause_copy(
+        self, mock_site_context: Site
+    ) -> None:
         _allow_pausing(max_pauses=1)
         course = _course()
         _, client = _learner(course)
@@ -192,8 +199,8 @@ class TestPlayerPauseLink:
         ],
     )
     def test_shows_nothing_when_self_pause_is_not_enabled(
-        self, mock_site_context, config
-    ):
+        self, mock_site_context: Site, config: dict[str, object]
+    ) -> None:
         SiteDeadlineConfigFactory(**config)
         course = _course()
         _, client = _learner(course)
@@ -202,7 +209,9 @@ class TestPlayerPauseLink:
 
         _assert_no_pause_controls(html)
 
-    def test_shows_nothing_with_the_default_policy(self, mock_site_context):
+    def test_shows_nothing_with_the_default_policy(
+        self, mock_site_context: Site
+    ) -> None:
         course = _course()
         _, client = _learner(course)
 
@@ -210,7 +219,7 @@ class TestPlayerPauseLink:
 
         _assert_no_pause_controls(html)
 
-    def test_shows_nothing_for_a_complete_course(self, mock_site_context):
+    def test_shows_nothing_for_a_complete_course(self, mock_site_context: Site) -> None:
         _allow_pausing()
         course = _course()
         _, client = _learner(course, completed_time=NOW)
@@ -220,8 +229,8 @@ class TestPlayerPauseLink:
         _assert_no_pause_controls(html)
 
     def test_a_learner_who_has_not_started_sees_the_link_and_can_pause(
-        self, mock_site_context
-    ):
+        self, mock_site_context: Site
+    ) -> None:
         _allow_pausing()
         course = _course()
         _, client = _learner(course, started_at=None)
@@ -234,8 +243,8 @@ class TestPlayerPauseLink:
         assert CoursePause._base_manager.count() == 1
 
     def test_a_registered_learner_with_no_record_gets_one_and_can_pause(
-        self, mock_site_context
-    ):
+        self, mock_site_context: Site
+    ) -> None:
         _allow_pausing()
         course = _course()
         user = register_user_for_course(course)
@@ -252,7 +261,9 @@ class TestPlayerPauseLink:
 
 @pytest.mark.django_db
 class TestCoursePauseGet:
-    def test_serves_the_pause_page_with_the_outline(self, mock_site_context):
+    def test_serves_the_pause_page_with_the_outline(
+        self, mock_site_context: Site
+    ) -> None:
         _allow_pausing()
         course = _course()
         _, client = _learner(course)
@@ -271,7 +282,9 @@ class TestCoursePauseGet:
             " stay visible. Your deadlines move by the time paused." in _text(html)
         )
 
-    def test_cancel_links_back_to_a_same_site_next(self, mock_site_context):
+    def test_cancel_links_back_to_a_same_site_next(
+        self, mock_site_context: Site
+    ) -> None:
         _allow_pausing()
         course = _course()
         _, client = _learner(course)
@@ -282,7 +295,7 @@ class TestCoursePauseGet:
 
         assert re.search(rf'href="{re.escape(_item(course))}"[^>]*>\s*Cancel', html)
 
-    def test_cancel_ignores_an_off_site_next(self, mock_site_context):
+    def test_cancel_ignores_an_off_site_next(self, mock_site_context: Site) -> None:
         _allow_pausing()
         course = _course()
         _, client = _learner(course)
@@ -296,8 +309,8 @@ class TestCoursePauseGet:
         assert re.search(rf'href="{re.escape(_home(course))}"[^>]*>\s*Cancel', html)
 
     def test_redirects_to_the_course_home_when_the_learner_may_not_pause(
-        self, mock_site_context
-    ):
+        self, mock_site_context: Site
+    ) -> None:
         course = _course()
         _, client = _learner(course)
 
@@ -308,7 +321,9 @@ class TestCoursePauseGet:
 
 @pytest.mark.django_db
 class TestCoursePausePost:
-    def test_with_htmx_pauses_and_redirects_with_a_toast(self, mock_site_context):
+    def test_with_htmx_pauses_and_redirects_with_a_toast(
+        self, mock_site_context: Site
+    ) -> None:
         _allow_pausing()
         course = _course()
         user, client = _learner(course)
@@ -322,7 +337,7 @@ class TestCoursePausePost:
             "You paused this course."
         ]
 
-    def test_without_htmx_redirects_plainly(self, mock_site_context):
+    def test_without_htmx_redirects_plainly(self, mock_site_context: Site) -> None:
         _allow_pausing()
         course = _course()
         _, client = _learner(course)
@@ -332,8 +347,8 @@ class TestCoursePausePost:
         assert (response.status_code, response["Location"]) == (302, _home(course))
 
     def test_a_whitespace_reason_is_a_field_error_and_keeps_the_input(
-        self, mock_site_context
-    ):
+        self, mock_site_context: Site
+    ) -> None:
         _allow_pausing()
         course = _course()
         _, client = _learner(course)
@@ -347,8 +362,8 @@ class TestCoursePausePost:
         assert CoursePause._base_manager.count() == 0
 
     def test_a_service_refusal_is_an_error_callout_that_keeps_the_input(
-        self, mock_site_context
-    ):
+        self, mock_site_context: Site
+    ) -> None:
         _allow_pausing()
         course = _course()
         _, client = _learner(course, completed_time=NOW)
@@ -362,8 +377,8 @@ class TestCoursePausePost:
         assert ">Holiday</textarea>" in html
 
     def test_a_second_post_while_paused_is_refused_and_leaves_one_pause(
-        self, mock_site_context
-    ):
+        self, mock_site_context: Site
+    ) -> None:
         _allow_pausing()
         course = _course()
         _, client = _learner(course)
@@ -375,7 +390,7 @@ class TestCoursePausePost:
         assert "This course is already paused." in response.content.decode()
         assert CoursePause._base_manager.count() == 1
 
-    def test_the_default_policy_refuses_the_post(self, mock_site_context):
+    def test_the_default_policy_refuses_the_post(self, mock_site_context: Site) -> None:
         course = _course()
         _, client = _learner(course)
 
@@ -387,7 +402,7 @@ class TestCoursePausePost:
             in response.content.decode()
         )
 
-    def test_anonymous_is_sent_to_login(self, mock_site_context):
+    def test_anonymous_is_sent_to_login(self, mock_site_context: Site) -> None:
         course = _course()
 
         response = Client().post(_pause_url(course), {"reason": "Holiday"})
@@ -395,7 +410,9 @@ class TestCoursePausePost:
         assert response.status_code == 302
         assert "login" in response["Location"]
 
-    def test_a_user_with_no_registration_gets_404(self, mock_site_context):
+    def test_a_user_with_no_registration_gets_404(
+        self, mock_site_context: Site
+    ) -> None:
         _allow_pausing()
         course = _course()
         client = Client()
@@ -405,7 +422,22 @@ class TestCoursePausePost:
 
         assert response.status_code == 404
 
-    def test_the_record_paused_is_the_requesting_users(self, mock_site_context):
+    def test_a_retired_course_gets_404_and_is_not_paused(
+        self, mock_site_context: None
+    ) -> None:
+        _allow_pausing()
+        course = _course()
+        _, client = _learner(course)
+        Course.objects.filter(pk=course.pk).update(retired_at=timezone.now())
+
+        response = client.post(_pause_url(course), {"reason": "Holiday"})
+
+        assert response.status_code == 404
+        assert not CoursePause._base_manager.exists()
+
+    def test_the_record_paused_is_the_requesting_users(
+        self, mock_site_context: Site
+    ) -> None:
         _allow_pausing()
         course = _course()
         user, client = _learner(course)
@@ -421,7 +453,9 @@ class TestCoursePausePost:
 @pytest.mark.django_db
 class TestPauseFormLimits:
     @time_machine.travel(NOW, tick=False)
-    def test_shows_the_pauses_left_and_the_maximum_length(self, mock_site_context):
+    def test_shows_the_pauses_left_and_the_maximum_length(
+        self, mock_site_context: Site
+    ) -> None:
         _allow_pausing(max_pauses=3, max_pause_days=30)
         course = _course()
         _, client = _learner(course)
@@ -436,7 +470,9 @@ class TestPauseFormLimits:
         assert "You have 2 of 3 pauses left." in html
         assert "Each pause can last up to 30 days." in html
 
-    def test_shows_only_the_count_without_a_maximum_length(self, mock_site_context):
+    def test_shows_only_the_count_without_a_maximum_length(
+        self, mock_site_context: Site
+    ) -> None:
         _allow_pausing(max_pauses=3)
         course = _course()
         _, client = _learner(course)
@@ -449,8 +485,8 @@ class TestPauseFormLimits:
 
     @time_machine.travel(NOW, tick=False)
     def test_the_date_input_is_bounded_and_explains_the_blank_date(
-        self, mock_site_context
-    ):
+        self, mock_site_context: Site
+    ) -> None:
         _allow_pausing(max_pause_days=30)
         course = _course()
         _, client = _learner(course)
@@ -464,7 +500,9 @@ class TestPauseFormLimits:
         assert "1 Oct 2026" in html
 
     @time_machine.travel(NOW, tick=False)
-    def test_a_blank_date_pauses_until_the_latest_date(self, mock_site_context):
+    def test_a_blank_date_pauses_until_the_latest_date(
+        self, mock_site_context: Site
+    ) -> None:
         _allow_pausing(max_pause_days=30)
         course = _course()
         _, client = _learner(course)
@@ -475,8 +513,8 @@ class TestPauseFormLimits:
 
     @time_machine.travel(NOW, tick=False)
     def test_a_late_date_is_refused_keeping_the_input_and_refreshing_the_limits(
-        self, mock_site_context
-    ):
+        self, mock_site_context: Site
+    ) -> None:
         _allow_pausing(max_pauses=3, max_pause_days=30)
         course = _course()
         _, client = _learner(course)
@@ -522,8 +560,8 @@ def _text(html: str) -> str:
 @pytest.mark.django_db
 class TestPausedPanel:
     def test_the_own_pause_panel_offers_resume_and_hides_the_reason(
-        self, mock_site_context
-    ):
+        self, mock_site_context: Site
+    ) -> None:
         course = _course()
         client = _paused_by(course, own=True)
 
@@ -538,7 +576,9 @@ class TestPausedPanel:
         assert "private reason" not in html
         assert "Pause course" not in html
 
-    def test_the_own_pause_panel_names_the_planned_resume_date(self, mock_site_context):
+    def test_the_own_pause_panel_names_the_planned_resume_date(
+        self, mock_site_context: Site
+    ) -> None:
         course = _course()
         client = _paused_by(course, own=True, planned_resume_on=date(2099, 1, 5))
 
@@ -547,8 +587,8 @@ class TestPausedPanel:
         assert "Paused until 5 Jan 2099" in text
 
     def test_a_staff_pause_panel_has_no_button_and_hides_the_reason(
-        self, mock_site_context
-    ):
+        self, mock_site_context: Site
+    ) -> None:
         course = _course()
         client = _paused_by(course, own=False)
 
@@ -563,8 +603,8 @@ class TestPausedPanel:
 @pytest.mark.django_db
 class TestCourseResume:
     def test_with_htmx_ends_the_pause_and_toasts_the_days_moved(
-        self, mock_site_context
-    ):
+        self, mock_site_context: Site
+    ) -> None:
         course = _course()
         client = _paused_by(
             course, own=True, started_at=timezone.now() - timedelta(days=2, hours=1)
@@ -580,8 +620,8 @@ class TestCourseResume:
         ]
 
     def test_a_staff_pause_is_refused_with_the_refusal_as_the_body(
-        self, mock_site_context
-    ):
+        self, mock_site_context: Site
+    ) -> None:
         course = _course()
         client = _paused_by(course, own=False)
 
@@ -591,7 +631,9 @@ class TestCourseResume:
         assert "Your educator paused this course." in response.content.decode()
         assert CoursePause._base_manager.get().ended_at is None
 
-    def test_nothing_paused_redirects_and_queues_no_message(self, mock_site_context):
+    def test_nothing_paused_redirects_and_queues_no_message(
+        self, mock_site_context: Site
+    ) -> None:
         course = _course()
         _, client = _learner(course)
 
@@ -600,13 +642,13 @@ class TestCourseResume:
         assert (response.status_code, response["HX-Redirect"]) == (204, _home(course))
         assert list(get_messages(response.wsgi_request)) == []
 
-    def test_get_is_not_allowed(self, mock_site_context):
+    def test_get_is_not_allowed(self, mock_site_context: Site) -> None:
         course = _course()
         _, client = _learner(course)
 
         assert client.get(_resume_url(course)).status_code == 405
 
-    def test_anonymous_is_sent_to_login(self, mock_site_context):
+    def test_anonymous_is_sent_to_login(self, mock_site_context: Site) -> None:
         course = _course()
 
         response = Client().post(_resume_url(course))
@@ -614,16 +656,28 @@ class TestCourseResume:
         assert response.status_code == 302
         assert "login" in response["Location"]
 
-    def test_a_user_with_no_registration_gets_404(self, mock_site_context):
+    def test_a_user_with_no_registration_gets_404(
+        self, mock_site_context: Site
+    ) -> None:
         course = _course()
         client = Client()
         client.force_login(UserFactory())
 
         assert client.post(_resume_url(course)).status_code == 404
 
+    def test_a_retired_course_gets_404_and_stays_paused(
+        self, mock_site_context: None
+    ) -> None:
+        course = _course()
+        client = _paused_by(course, own=True)
+        Course.objects.filter(pk=course.pk).update(retired_at=timezone.now())
+
+        assert client.post(_resume_url(course), headers=HTMX).status_code == 404
+        assert CoursePause._base_manager.get().ended_at is None
+
 
 @pytest.mark.django_db
-def test_two_organisations_follow_their_own_policy(mock_site_context):
+def test_two_organisations_follow_their_own_policy(mock_site_context: Site) -> None:
     allowing, refusing = OrganisationFactory(), OrganisationFactory()
     OrganisationDeadlineConfigFactory(
         organisation=allowing, learners_may_pause="on", max_pauses=2

@@ -1164,10 +1164,12 @@ def course_detail(request: HttpRequest, course_slug: str) -> HttpResponse:
 def _self_pause_record(
     request: HttpRequest, course_slug: str
 ) -> tuple[Course, CourseProgress]:
-    """The course and the signed-in learner's record for it; 404 when nothing registers them.
+    """The course and the signed-in learner's record for it; 404 when the course is
+    unavailable to them or nothing registers them.
 
     The record always comes from request.user, so no learner can act on another's."""
     course = get_object_or_404(Course, slug=course_slug)
+    raise_404_if_unavailable(request.user, course)
     record = _ensure_player_course_progress(request.user, course)
     if record is None:
         raise Http404("No course progress record for this learner and course.")

@@ -65,7 +65,8 @@ class SelfPauseDecision:
 
     @property
     def pauses_left(self) -> int:
-        return self.max_pauses - self.pauses_used
+        # Staff pauses count too and are not limited, so the count can pass the maximum.
+        return max(0, self.max_pauses - self.pauses_used)
 
     @property
     def refused_by_count(self) -> bool:

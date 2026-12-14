@@ -2005,7 +2005,7 @@ def test_attempt_standing_exists_for_a_placement_with_no_sitting_and_no_entry(
 
 @pytest.mark.django_db
 def test_latest_completed_attempts_keeps_the_newest_finished_attempt_per_placement(
-    mock_site_context,
+    mock_site_context: Site,
 ) -> None:
     course = CourseFactory()
     first, second = FormFactory(), FormFactory()
@@ -2015,13 +2015,18 @@ def test_latest_completed_attempts_keeps_the_newest_finished_attempt_per_placeme
     record = course_progress_record(course, user)
     early = datetime(2026, 1, 1, tzinfo=UTC)
 
-    def sit(form, item, completed_time):
-        return CourseFormAttemptFactory(
-            course_progress=record,
-            collection_item=item,
-            form=form,
-            form_progress__completed_time=completed_time,
-        ).form_progress
+    def sit(
+        form: Form, item: ContentCollectionItem, completed_time: datetime | None
+    ) -> FormProgress:
+        return cast(
+            "FormProgress",
+            CourseFormAttemptFactory(
+                course_progress=record,
+                collection_item=item,
+                form=form,
+                form_progress__completed_time=completed_time,
+            ).form_progress,
+        )
 
     sit(first, first_item, early)
     newest = sit(first, first_item, early + timedelta(days=1))
