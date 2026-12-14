@@ -22,10 +22,10 @@ Checklist for taking this spec from idea to merged PR. Commands tick their own i
 
 ## 4. Documentation and pull request
 
-- [ ] (cmd) Run `/sdd:document` to run the project's documentation hooks
+- [x] (cmd) Run `/sdd:document` to run the project's documentation hooks
 - [x] (cmd) Refresh the manual flow set-a-deadline-policy (affected by freedom_ls/deadlines/admin.py)
-- [ ] (cmd) In `claude_plugins/fls-dev/skills/domain-glossary/SKILL.md`, add `DeadlineReminder` and `reminder_days_before` on the deadline policy; under "Changes", widen the noun `deadline` to "a deadline extension, or one unmet deadline" and add a row for the verb `missed` (webhook-only; not `overdue`, `expired` or `lapsed`) (spec "Documentation and downstream")
-- [ ] (cmd) In `claude_plugins/fls-dev/skills/notifications/SKILL.md`, mark the "Deadline approaching" row built and correct "No FLS category does today" about rollups, now that `deadline.learners_missed` is one (spec "Documentation and downstream")
+- [x] (cmd) In `claude_plugins/fls-dev/skills/domain-glossary/SKILL.md`, add `DeadlineReminder` and `reminder_days_before` on the deadline policy; under "Changes", widen the noun `deadline` to "a deadline extension, or one unmet deadline" and add a row for the verb `missed` (webhook-only; not `overdue`, `expired` or `lapsed`) (spec "Documentation and downstream")
+- [x] (cmd) In `claude_plugins/fls-dev/skills/notifications/SKILL.md`, mark the "Deadline approaching" row built and correct "No FLS category does today" about rollups, now that `deadline.learners_missed` is one (spec "Documentation and downstream")
 - [ ] (cmd) Run `/sdd:make_pr_quickly` to open the pull request
 - [ ] (user) Decide whether restart-a-learners-course needs /user-docs:document_flow (shares freedom_ls/deadlines/signals.py)
 - [ ] (user) Decide whether continue-a-course needs /user-docs:document_flow (shares freedom_ls/learner_progress/queries.py)
