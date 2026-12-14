@@ -17,12 +17,19 @@ from pytest_django.live_server_helper import LiveServer
 from django.contrib.auth.base_user import AbstractBaseUser
 
 from freedom_ls.accounts.factories import UserFactory
+from freedom_ls.content_engine.factories import CourseFactory
 from freedom_ls.educator_interface.panels.learner.data_tables import LearnerDataTable
 from freedom_ls.educator_interface.tests.helpers import register_with_spent_quiz
-from freedom_ls.learner_management.factories import CohortFactory, LearnerFactory
+from freedom_ls.learner_management.factories import (
+    CohortFactory,
+    CohortMembershipFactory,
+    LearnerCourseRegistrationFactory,
+    LearnerFactory,
+)
 from freedom_ls.learner_management.models import CohortMembership, Learner
 from freedom_ls.learner_management.role_assignment import assign_role
 from freedom_ls.organisations.factories import OrganisationFactory
+from freedom_ls.reports.tests.helpers import requires_tailwind_bundle
 from freedom_ls.tests.playwright_fixtures import sign_in
 from freedom_ls.tests.playwright_helpers import (
     QA_VIEWPORTS,
@@ -530,3 +537,48 @@ def test_learners_list_selection_flow(
     expect(trigger, "More actions menu stayed open on scroll").to_have_attribute(
         "aria-expanded", "false"
     )
+
+
+@requires_tailwind_bundle
+def test_learners_table_keeps_short_names_whole_when_a_learner_is_in_two_cohorts(
+    live_server: LiveServer,
+    educator_logged_in_page: Page,
+    educator_user: AbstractBaseUser,
+) -> None:
+    """A learner in two long-named cohorts used to wrap the Cohorts cell over
+    three lines and squeeze the Learner column, cutting a short name to
+    "Liam Br...". The name and email show whole and the table fits its card."""
+    page = educator_logged_in_page
+    organisation = OrganisationFactory(name="Org A")
+    grantor = LearnerFactory(user__superuser=True).user
+    assign_role(grantor, educator_user, "organisation_admin", organisation)
+    cohorts = [
+        CohortFactory(organisation=organisation, name=name)
+        for name in ("Intake January 2028", "QA Retire Cohort")
+    ]
+    course = CourseFactory(title="Commercial Law Refresher Course")
+    for first_name, last_name in (("Liam", "Brennan"), ("Fatima", "Patel")):
+        learner = LearnerFactory(
+            organisation=organisation,
+            user__first_name=first_name,
+            user__last_name=last_name,
+            user__email=f"qa.retire.{first_name.lower()}@example.test",
+        )
+        for cohort in cohorts:
+            CohortMembershipFactory(learner=learner, cohort=cohort)
+        LearnerCourseRegistrationFactory(learner=learner, course=course)
+
+    page.set_viewport_size({"width": 1280, "height": 800})
+    page.goto(interface_url(live_server, organisation.slug, "learners"))
+    table = page.locator("#main-content").get_by_role("table")
+    expect(table).to_be_visible()
+
+    overflow = table.evaluate("el => el.scrollWidth - el.parentElement.clientWidth")
+    assert overflow <= 0, f"Learners table is {overflow}px wider than its card"
+    texts = table.locator("td a span.truncate")
+    assert texts.count() >= 4, "Expected a name and an email for each learner"
+    clipped = texts.evaluate_all(
+        """els => els.filter(s => s.scrollWidth - s.clientWidth > 1)
+        .map(s => s.textContent.trim())"""
+    )
+    assert not clipped, f"Learner name or email is cut off: {clipped}"
