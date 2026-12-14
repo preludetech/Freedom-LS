@@ -4,7 +4,7 @@ On the target site's default organisation it makes, idempotently:
 
 * "QA Cohort A" (active, two learners), "QA Cohort B" (active, empty) and
   "QA Cohort Inactive" (inactive). None is registered for
-  "Functionality Demo - Course Parts".
+  ``functionality-demo-course-parts``.
 * "QA Learner One": an active learner of the organisation, in no QA cohort
   and with no direct registration for Course Parts.
 * "QA Cohort Admin": ``cohort_admin`` on QA Cohort A only, no organisation

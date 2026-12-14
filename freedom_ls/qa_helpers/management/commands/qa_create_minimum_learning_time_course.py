@@ -1,6 +1,6 @@
 """Seed a course that exercises minimum learning time, without loading demo content.
 
-Builds the same items as the ``Functionality Demo - minimum learning time`` demo course
+Builds the same items as the ``functionality-demo-minimum-learning-time`` demo course
 straight into the database, so a project that cannot run ``content_save ./demo_content``
 (it would retire the project's own content) can still walk the feature:
 

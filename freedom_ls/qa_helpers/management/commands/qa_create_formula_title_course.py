@@ -2,8 +2,7 @@
 
 For CSV-injection checks on any export that writes a course title: the title
 starts with ``=`` so an unescaped export cell would be evaluated by a
-spreadsheet. The course mirrors the demo course "Functionality Demo - show end
-with Topic": published, ``access_type`` free, audience organisation_learners
+spreadsheet. The course mirrors the demo course ``functionality-demo-show-end-with-topic``: published, ``access_type`` free, audience organisation_learners
 with no organisation links (so open to every signed-in learner), no
 application form, no price. It holds one Topic so the player opens.
 

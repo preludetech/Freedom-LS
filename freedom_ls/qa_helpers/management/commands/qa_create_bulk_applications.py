@@ -5,8 +5,7 @@ Creates (idempotently) on a single site (default: FORCE_SITE_NAME, else DemoDev)
 - Forty users ``qa_bulk_01@email.com`` ... ``qa_bulk_40@email.com`` (password
   equals the email, verified+primary allauth EmailAddress, a Learner in the
   site's default organisation).
-- For each, a submitted CourseApplication to "Functionality Demo - Application
-  gated course" whose completed FormProgress sitting of the course's
+- For each, a submitted CourseApplication to ``functionality-demo-application-gated-course`` whose completed FormProgress sitting of the course's
   application form holds exactly two answers: the full-name question
   ("Bulk Applicant NN") and the date-of-birth question (1990-01-01 + NN days).
   Every other question is left unanswered.

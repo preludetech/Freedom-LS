@@ -6,11 +6,11 @@ educator interface uses (``register_for_course``, ``add_to_cohort``,
 ``register_cohort_for_course``, ``deactivate_registration``):
 
 * C1, ``functionality-demo-show-end-with-quiz`` (two topics, two quizzes), with
-  a time limit set on its "End course Quiz".
+  a time limit set on its end quiz (the fifth item).
 * C2, ``functionality-demo-course-parts``.
 * Individual C1 registrations: Ada (100%, passed quizzes), Ben (50%: a failed
-  then a passed "Mid course Quiz" sitting), Cleo (untouched), Gia (75%, an open
-  timed "End course Quiz" sitting with one answer saved, started now), Hal
+  then a passed sitting of the mid quiz), Cleo (untouched), Gia (75%, an open
+  timed end quiz sitting with one answer saved, started now), Hal
   (deactivated), Ivy (part way on C1 and C2).
 * Cohort "QA restart K1" on C1 with Dev (100%), Eve (part way) and Finn (not
   started); cohort "QA restart K2" on C1 with no members.
@@ -34,6 +34,7 @@ Usage:
 from __future__ import annotations
 
 from typing import cast
+from uuid import UUID
 
 import djclick as click
 from allauth.account.models import EmailAddress
@@ -98,7 +99,6 @@ from freedom_ls.qa_helpers.management.commands.qa_create_organisation_scenarios 
 from freedom_ls.qa_helpers.management.commands.qa_set_item_completion import (
     _complete_form,
     _complete_topic,
-    _items,
 )
 from freedom_ls.qa_helpers.seed_defaults import seed_site_name_option
 from freedom_ls.role_based_permissions.utils import assign_object_role
@@ -110,14 +110,19 @@ PASSWORD = "qa-password-123"  # noqa: S105  # pragma: allowlist secret  # dev-on
 ADMIN_EMAIL = "demodev@email.com"
 C1_SLUG = "functionality-demo-show-end-with-quiz"
 C2_SLUG = "functionality-demo-course-parts"
+# Items are found by the content uuid in the demo files' front matter, so a
+# title change in the demo content does not break the seed.
 TOPIC_1, MID_QUIZ, TOPIC_2, END_QUIZ = (
-    "Content title 2 - Before Quiz",
-    "Mid course Quiz",
-    "Content title 4 - After quiz",
-    "End course Quiz",
+    UUID("4d833e14-c954-4879-80c3-d841528fa2da"),
+    UUID("9d27cbca-7111-4571-8389-3399645f73d5"),
+    UUID("af88edc9-edd6-4f81-b0d5-7ea452f3fcd2"),
+    UUID("14d26cf3-4f47-4814-8eeb-eacfa1ef09d0"),
 )
 C1_ALL = (TOPIC_1, MID_QUIZ, TOPIC_2, END_QUIZ)
-C2_PART_WAY = ("Welcome", "What to Expect")
+C2_PART_WAY = (
+    UUID("0eb87da8-da75-48ee-9477-25a497526ca2"),
+    UUID("bf056825-d56f-4407-a6a2-4442ef4f2938"),
+)
 K1_NAME, K2_NAME = "QA restart K1", "QA restart K2"
 EDUCATOR_EMAIL = "qa-cohort-educator@example.com"
 WEBHOOK_DESCRIPTION = "QA course restart: all events"
@@ -176,6 +181,20 @@ def _was_restarted(learner: Learner, course: Course) -> bool:
     ).exists()
 
 
+def _items(
+    course: Course, content_ids: tuple[UUID, ...]
+) -> list[ContentCollectionItem]:
+    """The course's viewable items whose content has these uuids, in the order given."""
+    by_id = {item.child_id: item for item in course.viewable_collection_items()}
+    missing = [str(content_id) for content_id in content_ids if content_id not in by_id]
+    if missing:
+        raise click.ClickException(
+            f"{course.slug} has no item(s) with content uuid {missing}. "
+            f"Items: {[str(content_id) for content_id in by_id]}"
+        )
+    return [by_id[content_id] for content_id in content_ids]
+
+
 def _record(learner: Learner, course: Course) -> CourseProgress:
     record = course_progress_for(learner.user, course)
     if record is None:
@@ -197,13 +216,13 @@ def _progress(
     site: Site,
     learner: Learner,
     course: Course,
-    titles: tuple[str, ...],
+    content_ids: tuple[UUID, ...],
     *,
     finish: bool = False,
 ) -> CourseProgress:
-    """Complete the named items in order (quizzes passed), skipping done ones."""
+    """Complete the items with these content uuids in order (quizzes passed), skipping done ones."""
     record = _record(learner, course)
-    for item in _items(course, titles):
+    for item in _items(course, content_ids):
         if isinstance(item.child, Form):
             if not _completed_sittings(record, item):
                 _complete_form(site, record, item)

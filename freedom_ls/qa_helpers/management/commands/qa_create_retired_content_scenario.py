@@ -1,15 +1,15 @@
 """Seed the browser-QA scenario for retired content: learners whose records point at
 content that a content save has since retired.
 
-Needs the demo content loaded (the "Functionality Demo" courses) with some of it
+Needs the demo content loaded (the ``functionality-demo-*`` courses) with some of it
 already retired. Creates (idempotently) on one site (default: FORCE_SITE_NAME, else DemoDev):
 
 1. Cohort "QA Retire Cohort" in the site's default organisation.
 2. Learners A and B (``qa.retire.a@example.com``, ``qa.retire.b@example.com``;
    password equals the email), both members of the cohort.
-3. Active cohort registrations on "Functionality Demo - Course Parts",
-   "Functionality Demo - shuffled quiz" and the RETIRED "Functionality Demo - show
-   end with Topic". The retired course refuses registrations through the app, so
+3. Active cohort registrations on ``functionality-demo-course-parts``,
+   ``functionality-demo-shuffled-quiz`` and the RETIRED
+   ``functionality-demo-show-end-with-topic``. The retired course refuses registrations through the app, so
    the row is written directly with the factory (no ``clean()``).
 4. Course Parts progress. Learner A has completed "Welcome", the retired topic
    "What to Expect" and every other live item (topics plus the two forms, sat

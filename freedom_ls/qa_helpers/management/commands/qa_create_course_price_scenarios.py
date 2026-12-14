@@ -5,7 +5,7 @@ Idempotent. Creates (or resets) on a single site (default: FORCE_SITE_NAME, else
 - Superuser ``demodev@email.com``.
 - Learner A ``qa.learner.a@email.com``: no course registrations.
 - Learner B ``qa.learner.b@email.com``: actively registered to
-  "Functionality Demo - Application gated course" (from ``content_save``).
+  ``functionality-demo-application-gated-course`` (from ``content_save``).
 - One published course per price shape, plus a coming-soon priced course,
   each with a single topic and ``access_type: free``.
 
@@ -51,7 +51,7 @@ from freedom_ls.qa_helpers.seed_defaults import seed_site_name_option
 SUPERUSER_EMAIL = "demodev@email.com"
 LEARNER_A_EMAIL = "qa.learner.a@email.com"
 LEARNER_B_EMAIL = "qa.learner.b@email.com"
-LEARNER_B_COURSE_TITLE = "Functionality Demo - Application gated course"
+LEARNER_B_COURSE_SLUG = "functionality-demo-application-gated-course"
 
 PriceFields = dict[str, object]
 
@@ -183,7 +183,7 @@ def command(site_name: str) -> None:
     learner_a = _ensure_user(LEARNER_A_EMAIL, site, superuser=False)
     learner_b = _ensure_user(LEARNER_B_EMAIL, site, superuser=False)
 
-    gated = Course.objects.get(title=LEARNER_B_COURSE_TITLE, site=site)
+    gated = Course.objects.get(slug=LEARNER_B_COURSE_SLUG, site=site)
     existing = LearnerCourseRegistration.objects.filter(
         superseded_at__isnull=True, learner__user=learner_b, course=gated
     ).first()

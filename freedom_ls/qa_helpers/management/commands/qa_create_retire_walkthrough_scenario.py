@@ -2,16 +2,16 @@
 tester retires anything: learners whose records will point at content that a
 later content save retires.
 
-Needs the demo content loaded (the "Functionality Demo" courses). Creates
+Needs the demo content loaded (the ``functionality-demo-*`` courses). Creates
 (idempotently) on one site (default: FORCE_SITE_NAME, else DemoDev):
 
 1. Learners ``qa-retire-a@example.com`` and ``qa-retire-b@example.com``
    (password equals the email), each individually registered on
-   "Functionality Demo - shuffled quiz" with its first item, the topic
+   ``functionality-demo-shuffled-quiz`` with its first item, the topic
    "Planets and the sky", complete. So the "Shuffled quiz" at index 2 is open
    to them, and neither has sat it.
 2. Cohort "QA Retire Cohort" in organisation ``demodev``, registered on
-   "Functionality Demo - Course Parts" and "Functionality Demo - shuffled quiz",
+   ``functionality-demo-course-parts`` and ``functionality-demo-shuffled-quiz``,
    with members ``qa-cohort-1@example.com`` and ``qa-cohort-2@example.com``
    (password equals the email).
 3. Course Parts progress: both members have completed "Welcome" and "What to
