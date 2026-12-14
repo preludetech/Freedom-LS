@@ -259,7 +259,7 @@ class TestPausesUsed:
         assert (decision.pauses_used, decision.pauses_left) == (3, 0)
 
     def test_pauses_left_stops_at_zero_when_staff_pauses_pass_the_limit(
-        self, mock_site_context: None
+        self, mock_site_context: Site
     ) -> None:
         record = CourseProgressFactory()
         for _ in range(4):

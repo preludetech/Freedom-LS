@@ -423,7 +423,7 @@ class TestCoursePausePost:
         assert response.status_code == 404
 
     def test_a_retired_course_gets_404_and_is_not_paused(
-        self, mock_site_context: None
+        self, mock_site_context: Site
     ) -> None:
         _allow_pausing()
         course = _course()
@@ -666,7 +666,7 @@ class TestCourseResume:
         assert client.post(_resume_url(course)).status_code == 404
 
     def test_a_retired_course_gets_404_and_stays_paused(
-        self, mock_site_context: None
+        self, mock_site_context: Site
     ) -> None:
         course = _course()
         client = _paused_by(course, own=True)

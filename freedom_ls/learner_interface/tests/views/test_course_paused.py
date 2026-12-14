@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import datetime
 import re
+from unittest.mock import patch
 
 import pytest
 import time_machine
@@ -381,6 +382,20 @@ def test_the_paused_panel_of_a_staff_pause_names_the_educator_and_offers_no_resu
     assert "Your progress is saved. Your deadlines move by the time paused." in text
     assert "Resume course" not in html
     assert "private staff reason" not in html
+
+
+@pytest.mark.django_db
+def test_the_paused_panel_names_no_educator_when_the_pause_ends_as_it_renders(
+    mock_site_context: Site,
+) -> None:
+    course, _form = _paused_course()
+    _user, _record, client = _paused_learner(course)
+
+    # The access backend saw the pause; the panel's own read finds it ended.
+    with patch("freedom_ls.learner_interface.views.open_pause", return_value=None):
+        response = client.get(_urls(course)["view_course_item"])
+
+    assert "Paused by your educator." not in _text(response.content.decode())
 
 
 @pytest.mark.django_db

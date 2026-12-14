@@ -1324,6 +1324,12 @@ def _render_paused_panel(
                 and record is not None
                 and is_self_pause(pause, record)
             ),
+            # Its own flag: a pause that ended as the page rendered is neither.
+            "pause_is_staff": (
+                pause is not None
+                and record is not None
+                and not is_self_pause(pause, record)
+            ),
             "paused_results": (
                 _paused_results(course, record, viewable_collection_items)
                 if record is not None
@@ -2414,7 +2420,7 @@ def view_course_item(request, course_slug, index):
 
     if isinstance(current_item, Topic):
         topic_progress, created = _topic_progress_for_visit(
-            course_progress, current_collection_item, current_item, paused=False
+            course_progress, current_collection_item, current_item
         )
         if created:
             # The outline reads In progress from this row, so a first visit
@@ -2438,7 +2444,6 @@ def view_course_item(request, course_slug, index):
             course_progress=course_progress,
             topic_progress=topic_progress,
             index=index,
-            paused=False,
             presence_rule=presence_rule,
             recording=recording,
         )
@@ -2455,7 +2460,6 @@ def view_course_item(request, course_slug, index):
             player_context=player_chrome(player_index),
             collection_item=current_collection_item,
             course_progress=course_progress,
-            paused=False,
             presence_rule=presence_rule,
         )
 
@@ -2621,20 +2625,10 @@ def _topic_progress_for_visit(
     course_progress: CourseProgress | None,
     collection_item: ContentCollectionItem,
     topic: Topic,
-    *,
-    paused: bool,
 ) -> tuple[TopicProgress | None, bool]:
-    """The learner's row for this topic, and whether this visit created it.
-
-    A paused learner reads a finished topic without writing, not even a touch.
-    """
+    """The learner's row for this topic, and whether this visit created it."""
     if course_progress is None:
         return None, False
-    if paused:
-        row = TopicProgress.objects.filter(
-            course_progress=course_progress, collection_item=collection_item
-        ).first()
-        return row, False
     row, created = TopicProgress.objects.get_or_create(
         course_progress=course_progress,
         collection_item=collection_item,
@@ -2660,7 +2654,6 @@ def view_topic(
     course_progress: CourseProgress | None,
     topic_progress: TopicProgress | None,
     index: int,
-    paused: bool = False,
     presence_rule: PresenceRule | None = None,
     recording: bool = False,
 ):
@@ -2669,13 +2662,10 @@ def view_topic(
         if course_progress is not None
         and topic_progress is not None
         and topic_progress.complete_time is None
-        and not paused
         else None
     )
 
     if request.method == "POST" and "mark_complete" in request.POST:
-        if paused:
-            return redirect("learner_interface:course_detail", course_slug=course.slug)
         if topic_progress is None:
             raise Http404("No course progress record to record this completion in.")
         if shortfall is not None:
@@ -2744,7 +2734,6 @@ def view_form(
     *,
     collection_item: ContentCollectionItem,
     course_progress: CourseProgress | None,
-    paused: bool = False,
     presence_rule: PresenceRule | None = None,
 ):
     """Show the front page of the form"""
@@ -2776,16 +2765,12 @@ def view_form(
     decision = _page_attempt_decision(course_progress, collection_item, form)
 
     # Determine which buttons to show
-    buttons = (
-        []
-        if paused
-        else form_start_page_buttons(
-            form=form,
-            incomplete_form_progress=incomplete_form_progress,
-            completed_form_progress=completed_form_progress,
-            is_last_item=is_last_item,
-            decision=decision,
-        )
+    buttons = form_start_page_buttons(
+        form=form,
+        incomplete_form_progress=incomplete_form_progress,
+        completed_form_progress=completed_form_progress,
+        is_last_item=is_last_item,
+        decision=decision,
     )
     # The open-sitting rule lives in start_shortfall, so this page and the start
     # gate agree on who waits. Only a button that starts a new sitting waits, so a
