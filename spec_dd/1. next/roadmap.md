@@ -347,7 +347,7 @@ Due dates and course time limits, with consequences, pause, reminders and at-ris
 - Settled in code:
   - Records: `CoursePause` (one open per course progress record, with a reason, optional planned resume date and the resume fields) and `DeadlineExtension` (`days` on a collection item, the time limit or the whole course). Staff act on the course progress record through `pause_course`, `resume_course`, `announce_planned_resume` and `extend_deadline` in `freedom_ls/deadlines/actions.py`.
   - Shift rule: whole days, rounded up, added to the deadline's local date. It is computed when read, never stored, and an open pause counts up to now. It applies to an item only if the item was unmet when the shift began. Extensions stack by addition.
-  - Pause limits (`learners_may_pause`, `max_pauses`, `max_pause_days`) are stored and resolved in the policy but enforced by nobody yet (`deadlines-4-learner-self-pause`).
+  - Pause limits (`learners_may_pause`, `max_pauses`, `max_pause_days`) are stored and resolved in the policy but enforced for learners by `self_pause.py`; staff are not limited (`deadlines-4-learner-self-pause`).
 - Open questions:
   - reminder offsets and the educator rollup (`deadlines-5-reminders`);
   - the due-soon window (`deadlines-7-educator-at-risk`).
