@@ -4,19 +4,20 @@ Every user is plain, active, has a verified primary email and the site's
 terms and privacy consents, and logs in with its own email as the password
 (the DemoDev convention). The superuser is the only staff account.
 
-* ``qa_fd_two_orgs@email.com`` and ``qa_fd_two_orgs_b@email.com``: a ``Learner``
-  in two organisations each. Per learner: one membership of a QA cohort that
+* ``nomvula.dlamini@yourbrand.test`` and ``kagiso.mahlangu@yourbrand.test``: a
+  ``Learner`` in Your Brand and in Northwind Logistics each. Per learner: one
+  membership of a cohort that
   has no course registrations (so the membership mints no extra progress
   record), one ``LearnerCourseRegistration``, its ``CourseProgress`` with one
   ``TopicProgress``, and one quiz ``CourseFormAttempt`` whose ``FormProgress``
   holds one ``QuestionAnswer`` carrying a ``QuestionAnswerFile``. Plus one
   standalone, completed ``FormProgress`` no course attempt points at.
-* ``qa_fd_applicant@email.com``: a plain user, plus an unclaimed
+* ``quinn.abrahams@yourbrand.test``: a plain user, plus an unclaimed
   ``AnonymousApplicant`` with the same email whose application is submitted.
-* ``qa_fd_super@email.com``: superuser and staff.
-* ``qa_fd_stale@email.com``: a learner in the educator-facing organisation,
+* ``samuel.adeyemi@yourbrand.test``: superuser and staff.
+* ``busisiwe.ndlovu@yourbrand.test``: a learner in Your Brand,
   ``last_active`` 30 days ago, one ``CourseProgress`` last accessed yesterday.
-* ``qa_fd_never@email.com``: a learner in the same organisation whose
+* ``willem.vanwyk@yourbrand.test``: a learner in Your Brand whose
   ``last_active`` is NULL.
 
 The quiz forms in the demo content have no file-upload question, so the file
@@ -54,6 +55,7 @@ from freedom_ls.course_applications.factories import (
     CourseApplicationFactory,
 )
 from freedom_ls.course_applications.models import AnonymousApplicant, CourseApplication
+from freedom_ls.dev_tools.demo_organisations import ensure_northwind_logistics
 from freedom_ls.form_engine.factories import (
     FormProgressFactory,
     QuestionAnswerFactory,
@@ -90,7 +92,6 @@ from freedom_ls.learner_progress.models import (
 )
 from freedom_ls.learner_progress.utils import ensure_course_progress_record
 from freedom_ls.organisations.models import Organisation
-from freedom_ls.organisations.utils import get_default_organisation
 from freedom_ls.qa_helpers.management.commands.qa_create_clean_applicant import (
     _get_site,
 )
@@ -105,18 +106,31 @@ from freedom_ls.qa_helpers.management.commands.qa_create_standalone_form_sitting
     _sit_standalone,
 )
 from freedom_ls.qa_helpers.seed_defaults import default_seed_site_name
+from freedom_ls.qa_helpers.your_brand import ensure_your_brand_organisation
 
-TWO_ORG_EMAILS = ("qa_fd_two_orgs@email.com", "qa_fd_two_orgs_b@email.com")
-APPLICANT_EMAIL = "qa_fd_applicant@email.com"
-SUPER_EMAIL = "qa_fd_super@email.com"
-STALE_EMAIL = "qa_fd_stale@email.com"
-NEVER_EMAIL = "qa_fd_never@email.com"
+TWO_ORG_EMAILS = (
+    "nomvula.dlamini@yourbrand.test",
+    "kagiso.mahlangu@yourbrand.test",
+)
+APPLICANT_EMAIL = "quinn.abrahams@yourbrand.test"
+SUPER_EMAIL = "samuel.adeyemi@yourbrand.test"
+STALE_EMAIL = "busisiwe.ndlovu@yourbrand.test"
+NEVER_EMAIL = "willem.vanwyk@yourbrand.test"
 
-#: The second organisation. The first is the site's default organisation. A
-#: superuser sees every organisation and `/educator/` opens on the first by
-#: name, which need not be the default one: the report says which it is.
-SECOND_ORG_SLUG = "harbour-college"
-COHORT_NAME = "QA Force Delete Cohort"
+#: (first name, last name) of every user the seed makes.
+PEOPLE_NAMES: dict[str, tuple[str, str]] = {
+    TWO_ORG_EMAILS[0]: ("Nomvula", "Dlamini"),
+    TWO_ORG_EMAILS[1]: ("Kagiso", "Mahlangu"),
+    APPLICANT_EMAIL: ("Quinn", "Abrahams"),
+    SUPER_EMAIL: ("Samuel", "Adeyemi"),
+    STALE_EMAIL: ("Busisiwe", "Ndlovu"),
+    NEVER_EMAIL: ("Willem", "van Wyk"),
+}
+
+#: The two organisations are Your Brand and Northwind Logistics. A superuser sees
+#: every organisation and `/educator/` opens on the first by name, which need not
+#: be Your Brand: the report says which it is.
+COHORT_NAME = "Logistics Onboarding Cohort"
 
 #: Its two topics and two quizzes give each organisation its own placements.
 TWO_ORG_COURSE_SLUG = "functionality-demo-show-end-with-quiz"
@@ -139,11 +153,23 @@ class Placements:
 
 def _ensure_user(email: str, site: Site, *, superuser: bool = False) -> User:
     """Get or create the user, then set flags, password, email and consents."""
+    first_name, last_name = PEOPLE_NAMES[email]
     user = User._base_manager.filter(email=email).first()
     if user is None:
-        user = cast(User, UserFactory(email=email, site=site, superuser=superuser))
+        user = cast(
+            User,
+            UserFactory(
+                email=email,
+                site=site,
+                superuser=superuser,
+                first_name=first_name,
+                last_name=last_name,
+            ),
+        )
     else:
         user.site = site
+        user.first_name = first_name
+        user.last_name = last_name
         user.is_active = True
         user.is_staff = superuser
         user.is_superuser = superuser
@@ -154,13 +180,6 @@ def _ensure_user(email: str, site: Site, *, superuser: bool = False) -> User:
     )
     _ensure_consents(site, user)
     return user
-
-
-def _get_organisation(site: Site, slug: str) -> Organisation:
-    organisation = Organisation._base_manager.filter(site=site, slug=slug).first()
-    if organisation is None:
-        raise click.ClickException(f"No organisation '{slug}' on site '{site.name}'.")
-    return organisation
 
 
 def _get_course(site: Site, slug: str, organisations: list[Organisation]) -> Course:
@@ -318,8 +337,8 @@ def _ensure_anonymous_application(site: Site, email: str) -> CourseApplication:
                 site=site,
                 course=course,
                 email=normalise_email(email),
-                first_name="Quinn",
-                last_name="Applicant",
+                first_name=PEOPLE_NAMES[email][0],
+                last_name=PEOPLE_NAMES[email][1],
                 consented_at=timezone.now(),
             ),
         )
@@ -417,16 +436,17 @@ def _landing_lines(site: Site, home: Organisation) -> list[tuple[str, str]]:
 
 @click.command()
 def command() -> None:
-    """Create or top up the force-delete QA users on the default seed site."""
+    """Create or top up the force-delete users on the default seed site."""
     site = _get_site(default_seed_site_name())
-    home = get_default_organisation(site)
-    second = _get_organisation(site, SECOND_ORG_SLUG)
-    two_org_course = _get_course(site, TWO_ORG_COURSE_SLUG, [home, second])
-    stale_course = _get_course(site, STALE_COURSE_SLUG, [home])
-    placements = _placements(two_org_course, 2)
-    standalone_form = _get_form(STANDALONE_FORM_SLUG, site)
 
     with _site_context(site), transaction.atomic():
+        home = ensure_your_brand_organisation(site)
+        second = ensure_northwind_logistics(site)
+        two_org_course = _get_course(site, TWO_ORG_COURSE_SLUG, [home, second])
+        stale_course = _get_course(site, STALE_COURSE_SLUG, [home])
+        placements = _placements(two_org_course, 2)
+        standalone_form = _get_form(STANDALONE_FORM_SLUG, site)
+
         two_org_users = []
         for email in TWO_ORG_EMAILS:
             user = _ensure_user(email, site)
