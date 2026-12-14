@@ -25,6 +25,20 @@ Checklist for taking this spec from idea to merged PR. Commands tick their own i
 - [ ] (cmd) Run `/sdd:document` to run the project's documentation hooks
 - [ ] (cmd) Run `/sdd:document`: in `claude_plugins/fls-dev/skills/educator-interface/SKILL.md`, say in the Courses tab action table and the "Learner Courses tab" section that Restart course is not on a retired course's row and that the row shows the Retired badge (spec "Documentation and downstream", third bullet)
 - [ ] (cmd) Run `/sdd:make_pr_quickly` to open the pull request
+- [x] Refresh the manual flow retire-content (affected by freedom_ls/reports/gather.py)
+- [ ] Decide whether open-a-cohort-report needs /user-docs:document_flow (shares freedom_ls/educator_interface/templates/educator_interface/panels/cohort_report_body_region.html)
+- [ ] Decide whether follow-a-learners-progress needs /user-docs:document_flow (shares freedom_ls/educator_interface/templates/educator_interface/panels/learner_courses.html)
+- [ ] Decide whether restart-a-learners-course needs /user-docs:document_flow (shares freedom_ls/educator_interface/templates/educator_interface/panels/learner_courses.html)
+- [ ] Decide whether give-extra-attempts needs /user-docs:document_flow (shares freedom_ls/educator_interface/panels/common/registration_actions.py)
+- [ ] Decide whether deactivate-a-learner needs /user-docs:document_flow (shares freedom_ls/educator_interface/panels/learner/panels.py)
+- [ ] Decide whether quiz-disturbance needs /user-docs:document_flow (shares freedom_ls/educator_interface/templates/educator_interface/panels/learner_courses.html)
+- [ ] Decide whether minimum-learning-time needs /user-docs:document_flow (shares freedom_ls/educator_interface/templates/educator_interface/panels/learner_courses.html)
+- [ ] Decide whether open-a-quiz-attempt needs /user-docs:document_flow (shares freedom_ls/educator_interface/templates/educator_interface/panels/learner_courses.html)
+- [ ] Decide whether review-a-quiz-attempt needs /user-docs:document_flow (shares freedom_ls/educator_interface/templates/educator_interface/panels/learner_courses.html)
+- [ ] Decide whether moderate-a-quiz-mark needs /user-docs:document_flow (shares freedom_ls/educator_interface/panels/learner/panels.py)
+- [ ] Decide whether educator-messaging-settings needs /user-docs:document_flow (shares freedom_ls/educator_interface/panels/learner/panels.py)
+- [ ] Decide whether question-bank-access needs /user-docs:document_flow (shares freedom_ls/educator_interface/templates/educator_interface/panels/cohort_report_body_region.html)
+- [ ] Fix the manual bug: a retired course's report table, with no quiz columns, still prints the quiz footnote "Score is the latest attempt · ×n is the number of attempts · quiz columns follow course order." (retire-content)
 
 ## 5. Review
 

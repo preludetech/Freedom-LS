@@ -10,11 +10,12 @@ source_files:
   - freedom_ls/revision/signals.py
   - freedom_ls/content_base/models.py
   - freedom_ls/form_engine/models.py
+  - freedom_ls/reports/gather.py
   - docs/product/content-editing-workflow.md
   - claude_plugins/fls-content/skills/content-types/resources/file-layout.md
   - demo_content/functionality_demo_course_parts/01. Getting Started/02. what-to-expect/content.md
   - demo_content/functionality_demo_shuffled_quiz/2. quiz/2. the sky.yaml
-captured: 1cf7ee413
+captured: 2faf5ef82
 ---
 
 # How to retire course content
@@ -74,6 +75,13 @@ learner's page.
 ![The Course Parts summary table. The last item completed for Noah Jacobs, What to Expect, is outlined with a Retired badge.](../images/educator-spot-retired-content-02.png)
 
 *As Amara Okafor, an educator: a retired topic keeps its place in the cohort report, with a Retired badge.*
+
+A retired whole course keeps its section in the cohort report, with a **Retired** badge. Its
+figures stay as they were on the day it was retired, and the report says that date.
+
+![The show end with Topic summary table. Its heading, with a Retired badge and the line Progress as of 14 Dec 2026, is outlined.](../images/educator-spot-retired-content-03.png)
+
+*As Amara Okafor, an educator: each learner's progress on the retired course, as it stood when it was retired.*
 
 ## Bring content back
 

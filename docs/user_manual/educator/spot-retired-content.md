@@ -9,6 +9,7 @@ url_paths:
   - /educator/organisations/<id>/cohorts/<id>/__tabs/report
   - /educator/organisations/<id>/learners
   - /educator/organisations/<id>/learners/<id>
+  - /educator/organisations/<id>/learners/<id>/__tabs/courses
 source_files:
   - freedom_ls/educator_interface/panels/common/badges.py
   - freedom_ls/educator_interface/panels/learner/quiz_attempt.py
@@ -22,19 +23,22 @@ source_files:
   - freedom_ls/educator_interface/panels/learner/panels.py
   - freedom_ls/educator_interface/templates/educator_interface/panels/learner_registrations.html
   - freedom_ls/educator_interface/templates/educator_interface/data-table-cells/learner_courses.html
+  - freedom_ls/educator_interface/templates/educator_interface/panels/learner_courses.html
+  - freedom_ls/educator_interface/panels/common/registration_actions.py
   - freedom_ls/educator_interface/templates/educator_interface/data-table-cells/course_title.html
   - freedom_ls/educator_interface/panels/course/data_tables.py
   - freedom_ls/educator_interface/panels/course/instance_view.py
   - freedom_ls/educator_interface/panels/course/content_preview.py
   - freedom_ls/reports/indexes.py
   - freedom_ls/reports/gather.py
+  - freedom_ls/reports/report_data.py
   - freedom_ls/reports/templates/reports/partials/course_summary_table.html
   - freedom_ls/reports/templates/reports/partials/learner_detail.html
   - freedom_ls/role_based_permissions/roles.py
   - freedom_ls/learner_management/capabilities.py
   - freedom_ls/learner_management/queries.py
   - freedom_ls/learner_management/role_assignment.py
-captured: 1cf7ee413
+captured: 2faf5ef82
 ---
 
 # How to spot retired content
@@ -81,6 +85,7 @@ Where the badge appears:
 | A cohort's **Overview** tab | A course under **Course completion** |
 | The **Learners** page | A course in a learner's list of courses |
 | A learner's **Registrations** panel | A registered course |
+| A learner's **Courses** tab | A course. Its row offers no **Restart course** |
 | A cohort's **Courses** tab | A registered course |
 | A quiz attempt's **Paper** | A question, in its version line: **Version 1 · Retired**. The paper still shows the wording the learner answered |
 | The **Courses** page and a course's page | The course, and its retired parts, topics, quizzes, questions and options in the content preview |
@@ -89,6 +94,9 @@ What retiring changes in the numbers:
 
 - **Completion** counts only live content. A retired topic or quiz drops out of the item count,
   so a learner's percentage can rise when the author retires something they had not done.
+- **A retired course** keeps the figures it had on the day it was retired. Its items count as the
+  course held them then, and it raises no at-risk flags. See
+  [About learner progress and at-risk flags](../reference/about-learner-progress-and-at-risk-flags.md).
 - **Quiz scores** stay as recorded. A retired question still shows in **Quiz confusions**, with
   the answers learners chose.
 - **Registrations** stay active. A learner registered on a retired course keeps the
@@ -112,57 +120,84 @@ What retiring changes in the numbers:
 
    *As Amara Okafor, on a phone: the learner's name scrolls out of view as you swipe.*
 
-3. Scroll to **Quiz confusions across the cohort**, which lists the questions learners got wrong.
+3. Find the table of a retired course. Its heading has a **Retired** badge, and the line under it
+   reads **Progress as of**, then the day the course was retired. Every figure in the table is
+   as it stood that day.
+
+   ![The show end with Topic summary table. Its heading, with a Retired badge and the line Progress as of 14 Dec 2026, is outlined.](../images/educator-spot-retired-content-03.png)
+
+   *As Amara Okafor: Noah Jacobs had finished 2 of the course's 7 items when it was retired.*
+
+   The item count is the items the course held when it was retired, so a learner who had started
+   keeps their figure. Every item in a retired course is retired too, so each **Last item
+   completed** carries a **Retired** badge.
+
+4. Scroll to **Quiz confusions across the cohort**, which lists the questions learners got wrong.
    A retired question has a **Retired** badge after its wording. A retired option has one inside its chip, under the question or under
    **Incorrect answers chosen**.
 
-   ![The Shuffled quiz confusions table. The row for What colour is the sky at midday?, with Retired badges on the question, its answer Blue and the chosen option Green, is outlined.](../images/educator-spot-retired-content-03.png)
+   ![The Shuffled quiz confusions table. The row for What colour is the sky at midday?, with Retired badges on the question, its answer Blue and the chosen option Green, is outlined.](../images/educator-spot-retired-content-04.png)
 
-   *As Amara Okafor: Green ×1 means one learner chose Green on the retired question.*
+   *As Amara Okafor: Green ×2 means two learners chose Green on the retired question.*
 
    On a phone: swipe the table to the left to reach **Incorrect answers chosen**.
 
-   ![The quiz confusions table on a phone, swiped to the left. The chip Green Retired ×1 is outlined.](../images/educator-spot-retired-content-03-phone.png)
+   ![The quiz confusions table on a phone, swiped to the left. The chip Green Retired ×2 is outlined.](../images/educator-spot-retired-content-04-phone.png)
 
    *As Amara Okafor, on a phone: the question's wording is cut off at the left once the table is swiped.*
 
 ## Check a learner's courses
 
-4. In the sidebar, select **Learners**. The **Learners** page lists every learner you can see.
+5. In the sidebar, select **Learners**. The **Learners** page lists every learner you can see.
 
-   ![The Intake January 2028 Report tab. Learners in the sidebar under Teaching is outlined.](../images/educator-spot-retired-content-04.png)
+   ![The Intake January 2028 Report tab. Learners in the sidebar under Teaching is outlined.](../images/educator-spot-retired-content-05.png)
 
    *As Amara Okafor: Learners sits between Cohorts and Courses.*
 
    On a phone: the sidebar is hidden. Select the **Open navigation panel** button, three lines
    beside the page title, then **Learners**.
 
-   ![The navigation panel open on a phone. Learners under Teaching is outlined.](../images/educator-spot-retired-content-04-phone.png)
+   ![The navigation panel open on a phone. Learners under Teaching is outlined.](../images/educator-spot-retired-content-05-phone.png)
 
    *As Amara Okafor, on a phone: the panel lists the same sections as the sidebar.*
 
-5. On the **Learners** page, find the **Retired** badge beside a course in the courses column.
+6. On the **Learners** page, find the **Retired** badge beside a course in the courses column.
    Then select the learner's name. This example searches for **Noah Jacobs**.
    The eye icon beside the name opens the learner's quick view instead, and the cohort's
    name opens the cohort's page.
 
-   ![The Learners page searched for Noah Jacobs. The courses column lists Functionality Demo - show end with Topic with a Retired badge. The name Noah Jacobs is outlined.](../images/educator-spot-retired-content-05.png)
+   ![The Learners page searched for Noah Jacobs. The courses column lists Functionality Demo - show end with Topic with a Retired badge. The name Noah Jacobs is outlined.](../images/educator-spot-retired-content-06.png)
 
-   *As Amara Okafor: the retired course keeps its progress bar.*
+   *As Amara Okafor: the retired course keeps its progress bar, at 29%.*
 
    On a phone: each learner is a card, with the courses and their badges under **Courses**.
    Select the name at the top of the card.
 
-   ![The Learners list on a phone, searched for Noah Jacobs. The name at the top of the card is outlined, and the last course carries a Retired badge.](../images/educator-spot-retired-content-05-phone.png)
+   ![The Learners list on a phone, searched for Noah Jacobs. The name at the top of the card is outlined, and the first course carries a Retired badge.](../images/educator-spot-retired-content-06-phone.png)
 
    *As Amara Okafor, on a phone: long course names are cut short on the card.*
 
-6. On the learner's **Overview** tab, read the **Registrations** panel. A retired course has a
+7. On the learner's **Overview** tab, read the **Registrations** panel. A retired course has a
    **Retired** badge beside its **Active** status.
 
-   ![The Registrations panel listing three courses via Intake January 2028. The row for Functionality Demo - show end with Topic, with its Retired and Active badges, is outlined.](../images/educator-spot-retired-content-06.png)
+   ![The Registrations panel listing three courses via Intake January 2028. The row for Functionality Demo - show end with Topic, with its Retired and Active badges, is outlined.](../images/educator-spot-retired-content-07.png)
 
    *As Amara Okafor: the registration stays active, but Noah Jacobs can't open the course.*
+
+8. Select the **Courses** tab. It shows the learner's progress on each course they are
+   registered on.
+
+   ![Noah Jacobs's Overview tab. The Courses tab beside Overview is outlined.](../images/educator-spot-retired-content-08.png)
+
+   *As Amara Okafor: the tabs sit under the learner's name and email.*
+
+9. On the **Courses** tab, find the course with a **Retired** badge beside its name. Its
+   **Items** and **Progress** are as they stood when the course was retired. It has no
+   **Restart course** button, because the learner can't go back into a retired course.
+
+   ![The Courses panel. The row for Functionality Demo - show end with Topic, with a Retired badge, 2 of 7 items and no Restart course button, is outlined.](../images/educator-spot-retired-content-09.png)
+
+   *As Amara Okafor: the live courses above and below it each offer Restart course.*
 
 ## Result
 
@@ -178,5 +213,5 @@ the badge goes. See [How to retire course content](../author/retire-course-conte
 - [How to open a cohort report](open-a-cohort-report.md)
 - [How to retire course content](../author/retire-course-content.md)
 - [How to review a quiz attempt](review-a-quiz-attempt.md)
-- [How to view quiz questions](view-quiz-questions.md)
+- [About learner progress and at-risk flags](../reference/about-learner-progress-and-at-risk-flags.md)
 - [About quiz attempt records](../reference/about-quiz-attempt-records.md)

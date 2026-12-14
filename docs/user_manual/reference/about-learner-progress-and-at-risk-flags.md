@@ -16,7 +16,7 @@ source_files:
   - freedom_ls/audit_log/models.py
   - freedom_ls/educator_interface/panels/audit_log/data_tables.py
   - freedom_ls/educator_interface/panels/learner/quiz_attempt.py
-captured: e9bbfb347
+captured: 2faf5ef82
 ---
 
 # About learner progress and at-risk flags
@@ -38,6 +38,8 @@ A course is made of items: its topics and its quizzes and forms.
   form such as a survey, is completed once the learner finishes it.
 - Content a course author has retired stays listed, so you can still read what the learner did,
   but it counts toward no figure.
+- A course that is itself retired shows the learner's progress as it stood on the day it was
+  retired. The cohort report says that date beside the course.
 
 The date beside a completed item is the day the learner completed it. Progress screens and reports
 show the day only, and no date for when the learner first opened an item.
@@ -89,6 +91,8 @@ learner's course page and the cohort report.
 | **No attempts left** | The learner has used every attempt at a quiz with a pass mark, without passing it. The quiz's name shows beside the badge. |
 
 Red flags need attention now. The amber **No activity recently** flag is a warning.
+
+A retired course raises no flags on the learner's **Courses** tab, because no one can act on it.
 
 ## Related pages
 
