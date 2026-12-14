@@ -14,7 +14,7 @@ needs side by side:
 Each quiz has a pass mark of 50 and two pages of one single-choice question each. The
 course outline unlocks items in order, so quiz 2 opens once quiz 1 is passed, and so on.
 
-Optionally (``--cohort-name``) a cohort on the site's default organisation is created
+Optionally (``--cohort-name``) a cohort in the Your Brand organisation is created
 holding the learner and registered on ``--cohort-course-slug``, so the educator cohort
 report for that course can be produced.
 
@@ -24,7 +24,7 @@ login convention in this project is password == email address. Idempotent.
 Usage:
     uv run python manage.py qa_create_disturbance_quizzes
     uv run python manage.py qa_create_disturbance_quizzes \
-        --cohort-name "QA disturbance cohort" \
+        --cohort-name "Timed Quiz Practice Cohort" \
         --cohort-course-slug functionality-demo-presence-rule
 """
 
@@ -53,7 +53,6 @@ from freedom_ls.form_engine.models import (
 )
 from freedom_ls.learner_management.factories import CohortFactory
 from freedom_ls.learner_management.models import Cohort, CohortMembership
-from freedom_ls.organisations.utils import get_default_organisation
 from freedom_ls.qa_helpers.management.commands.qa_create_form_question_types import (
     LEARNER_EMAIL,
     _get_learner,
@@ -69,9 +68,11 @@ from freedom_ls.qa_helpers.management.commands.qa_create_multiselect_quiz_scorin
 from freedom_ls.qa_helpers.management.commands.qa_create_report_course import (
     _lay_out_course,
 )
+from freedom_ls.qa_helpers.question_versions import save_missing_question_versions
 from freedom_ls.qa_helpers.seed_defaults import seed_site_name_option
+from freedom_ls.qa_helpers.your_brand import ensure_your_brand_organisation
 
-COURSE_TITLE = "QA disturbance quizzes"
+COURSE_TITLE = "Timed Quiz Practice"
 COURSE_SLUG = "qa-disturbance-quizzes"
 COURSE_ACCESS_CONFIG: dict[str, str] = {"access_type": "free"}
 
@@ -130,13 +131,16 @@ QUIZZES: list[QuizSpec] = [
 def _get_or_create_course(site: Site) -> Course:
     existing: Course | None = Course.objects.filter(slug=COURSE_SLUG, site=site).first()
     if existing is not None:
+        if existing.title != COURSE_TITLE:
+            existing.title = COURSE_TITLE
+            existing.save(update_fields=["title"])
         return existing
     return cast(
         Course,
         CourseFactory(
             title=COURSE_TITLE,
             slug=COURSE_SLUG,
-            description="QA course: one quiz per disturbance setting under a timed part.",
+            description="One quiz per disturbance setting under a timed part.",
             access_config=COURSE_ACCESS_CONFIG,
             site=site,
         ),
@@ -194,6 +198,7 @@ def _build_quiz(site: Site, spec: QuizSpec) -> Form:
                 ),
             )
             _add_options(question, options, site)
+    save_missing_question_versions(form)
     form.quiz_pass_percentage = PASS_PERCENTAGE
     form.disturbance = spec.disturbance
     form.submit_on_exit = spec.submit_on_exit
@@ -217,7 +222,7 @@ def _build_cohort(site: Site, name: str, course_slug: str) -> Cohort:
         raise click.ClickException(
             f"Course '{course_slug}' not found on site '{site.name}'."
         )
-    organisation = get_default_organisation(site)
+    organisation = ensure_your_brand_organisation(site)
     cohort = cast(
         Cohort,
         Cohort.objects.filter(name=name, site=site, organisation=organisation).first()
@@ -253,7 +258,7 @@ def command(site_name: str, cohort_name: str | None, cohort_course_slug: str) ->
     _lay_out_course(course, [part], site)
     _lay_out_course(part, forms, site)
     course = Course.objects.get(pk=course.pk)
-    _register(learner, course, site)
+    _register(learner, course, site, organisation=ensure_your_brand_organisation(site))
 
     click.secho("\n--- Disturbance quizzes QA course ---", fg="cyan", bold=True)
     click.secho(f"Site:   {site.name} ({site.domain}) [id {site.pk}]", fg="cyan")
