@@ -1,8 +1,8 @@
 """Seed the browser-QA scenario for giving learners extra quiz attempts.
 
-Creates on one site (default: FORCE_SITE_NAME, else DemoDev), in the site's default organisation:
+Creates on one site (default: FORCE_SITE_NAME, else DemoDev), in the Your Brand organisation:
 
-1. Course "Extra attempts QA course" with four quizzes, each with a pass mark
+1. Course "Extra attempts practice course" with four quizzes, each with a pass mark
    of 80%:
 
    =====================  ============  ===================
@@ -14,21 +14,21 @@ Creates on one site (default: FORCE_SITE_NAME, else DemoDev), in the site's defa
    Second capped quiz     2             none
    =====================  ============  ===================
 
-2. Cohort "Extra attempts QA cohort", registered on the course, with these
+2. Cohort "Extra attempts practice cohort", registered on the course, with these
    learners (every password equals the email):
 
-   * extra-spent -- failed Capped quiz twice: 2 of 2 used.
-   * extra-waiting -- failed Capped quiz with wait once, a minute ago, and
+   * Sam Dlamini -- failed Capped quiz twice: 2 of 2 used.
+   * Wren Fraser -- failed Capped quiz with wait once, a minute ago, and
      Wait-only quiz once.
-   * extra-passed -- passed Capped quiz on the first sitting.
-   * extra-given -- failed Capped quiz twice, was given 3 extra attempts, then
+   * Pat Nkosi -- passed Capped quiz on the first sitting.
+   * Gail Peters -- failed Capped quiz twice, was given 3 extra attempts, then
      failed once more (2 unused); failed Second capped quiz once.
-   * extra-restarted -- failed Capped quiz twice, was given 1 extra attempt,
+   * Rae Jacobs -- failed Capped quiz twice, was given 1 extra attempt,
      then had the course restarted.
-   * extra-staff -- an organisation admin who is also a learner in the cohort,
+   * Stan Naidoo -- an organisation admin who is also a learner in the cohort,
      at 2 of 2 used on Capped quiz.
 
-3. extra-viewer, a staff member whose role cannot change learner
+3. Vic Moyo, a staff member whose role cannot change learner
    registrations.
 
 The admin (demodev@email.com) gives the extra attempts and restarts the course.
@@ -82,7 +82,6 @@ from freedom_ls.learner_progress.utils import (
     ensure_course_progress_records_for_cohort_registration,
 )
 from freedom_ls.organisations.models import Organisation
-from freedom_ls.organisations.utils import get_default_organisation
 from freedom_ls.qa_helpers.management.commands.qa_create_multiselect_quiz_scoring import (
     _collection_item_for,
     _get_site,
@@ -103,14 +102,15 @@ from freedom_ls.qa_helpers.management.commands.qa_seed_attempt_status import (
     sit,
 )
 from freedom_ls.qa_helpers.seed_defaults import seed_site_name_option
+from freedom_ls.qa_helpers.your_brand import ensure_your_brand_organisation
 from freedom_ls.role_based_permissions.utils import assign_object_role
 
 PASS_MARK = 80
 SLUG_PREFIX = "extra-attempts-qa"
-COURSE_TITLE = "Extra attempts QA course"
+COURSE_TITLE = "Extra attempts practice course"
 COURSE_SLUG = "extra-attempts-qa-course"
-COHORT_NAME = "Extra attempts QA cohort"
-REASON = "QA: extra attempts scenario"
+COHORT_NAME = "Extra attempts practice cohort"
+REASON = "Extra attempts scenario"
 
 
 def _quiz(
@@ -133,17 +133,21 @@ SECOND_CAPPED = _quiz("second-capped", "Second capped quiz", 2)
 QUIZZES = (CAPPED, CAPPED_WITH_WAIT, WAIT_ONLY, SECOND_CAPPED)
 
 
-def _person(handle: str, first_name: str) -> PersonSpec:
-    return PersonSpec(f"extra-{handle}@example.com", first_name, "Extra")
+def _person(first_name: str, last_name: str) -> PersonSpec:
+    return PersonSpec(
+        f"{first_name.lower()}.{last_name.lower()}@yourbrand.test",
+        first_name,
+        last_name,
+    )
 
 
-SPENT = _person("spent", "Sam")
-WAITING = _person("waiting", "Wren")
-PASSED = _person("passed", "Pat")
-GIVEN = _person("given", "Gail")
-RESTARTED = _person("restarted", "Rae")
-STAFF = _person("staff", "Stan")
-VIEWER = _person("viewer", "Vic")
+SPENT = _person("Sam", "Dlamini")
+WAITING = _person("Wren", "Fraser")
+PASSED = _person("Pat", "Nkosi")
+GIVEN = _person("Gail", "Peters")
+RESTARTED = _person("Rae", "Jacobs")
+STAFF = _person("Stan", "Naidoo")
+VIEWER = _person("Vic", "Moyo")
 LEARNERS = (SPENT, WAITING, PASSED, GIVEN, RESTARTED, STAFF)
 PEOPLE = (*LEARNERS, VIEWER)
 
@@ -243,7 +247,7 @@ def _create_course(site: Site) -> tuple[Course, dict[str, Form]]:
         CourseFactory(
             title=COURSE_TITLE,
             slug=COURSE_SLUG,
-            description="QA course for giving learners extra quiz attempts.",
+            description="A course for giving learners extra quiz attempts.",
             file_path=file_path_for("courses", f"{COURSE_SLUG}.md"),
             site=site,
         ),
@@ -273,7 +277,7 @@ def command(site_name: str) -> None:
 
 
 def _seed_and_report(site: Site) -> None:
-    organisation = get_default_organisation(site)
+    organisation = ensure_your_brand_organisation(site)
     admin = User.objects.get(email=ADMIN_EMAIL)
     course, forms = _create_course(site)
     users = {
@@ -355,7 +359,7 @@ def _report(
     learners: dict[str, Learner],
 ) -> None:
     educator = f"/educator/organisations/{organisation.slug}"
-    click.secho("\n--- Extra attempts QA data ---", fg="cyan", bold=True)
+    click.secho("\n--- Extra attempts data ---", fg="cyan", bold=True)
     click.echo(f"Site: {site.name} ({site.domain}) [id {site.pk}]")
     click.echo(f"Organisation: {organisation.name} slug={organisation.slug}")
     click.echo(f"Course: '{course.title}' pk={course.pk}")

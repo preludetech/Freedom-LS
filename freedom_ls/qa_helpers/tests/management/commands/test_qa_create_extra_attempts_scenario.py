@@ -22,6 +22,7 @@ from freedom_ls.educator_interface.panels.common.registration_actions import (
 from freedom_ls.form_engine.models import Form
 from freedom_ls.learner_management.capabilities import can
 from freedom_ls.learner_management.models import (
+    Cohort,
     Learner,
     LearnerCourseRegistration,
     RunStartReason,
@@ -30,19 +31,23 @@ from freedom_ls.learner_management.queries import VIEW_LEARNER
 from freedom_ls.learner_progress.attempts import AttemptDecision, attempt_standing
 from freedom_ls.learner_progress.models import ExtraAttemptEntry
 from freedom_ls.learner_progress.queries import course_progress_for
-from freedom_ls.organisations.utils import get_default_organisation
+from freedom_ls.qa_helpers.tests.seed_identity import (
+    identities_that_read_as_test_data,
+)
+from freedom_ls.qa_helpers.your_brand import ensure_your_brand_organisation
 
 pytestmark = pytest.mark.dev_tooling
 
 COMMAND = "qa_create_extra_attempts_scenario"
+COURSE_SLUG = "extra-attempts-qa-course"
 EMAILS = (
-    "extra-spent@example.com",
-    "extra-waiting@example.com",
-    "extra-passed@example.com",
-    "extra-given@example.com",
-    "extra-restarted@example.com",
-    "extra-staff@example.com",
-    "extra-viewer@example.com",
+    "sam.dlamini@yourbrand.test",
+    "wren.fraser@yourbrand.test",
+    "pat.nkosi@yourbrand.test",
+    "gail.peters@yourbrand.test",
+    "rae.jacobs@yourbrand.test",
+    "stan.naidoo@yourbrand.test",
+    "vic.moyo@yourbrand.test",
 )
 
 
@@ -56,7 +61,7 @@ def qa_site(mock_site_context: Site) -> Site:
 
 
 def _standings(email: str) -> dict[str, AttemptDecision]:
-    course = Course.objects.get(title="Extra attempts QA course")
+    course = Course.objects.get(slug=COURSE_SLUG)
     record = course_progress_for(User.objects.get(email=email), course)
     assert record is not None
     now = timezone.now()
@@ -73,7 +78,7 @@ def test_the_course_holds_four_quizzes_with_an_80_percent_pass_mark(
 ) -> None:
     call_command(COMMAND)
 
-    course = Course.objects.get(title="Extra attempts QA course")
+    course = Course.objects.get(slug=COURSE_SLUG)
     quizzes = {
         item.child.title: (
             item.child.max_attempts,
@@ -97,25 +102,25 @@ def test_a_rerun_leaves_one_of_each_user_and_course(qa_site: Site) -> None:
     call_command(COMMAND)
 
     assert User.objects.filter(email__in=EMAILS).count() == len(EMAILS)
-    assert Course.objects.filter(title="Extra attempts QA course").count() == 1
+    assert Course.objects.filter(slug=COURSE_SLUG).count() == 1
 
 
 @pytest.mark.django_db
 def test_the_learners_hold_the_standings_the_scenario_names(qa_site: Site) -> None:
     call_command(COMMAND)
 
-    spent = _standings("extra-spent@example.com")["Capped quiz"]
+    spent = _standings("sam.dlamini@yourbrand.test")["Capped quiz"]
     assert (spent.used, spent.max_attempts) == (2, 2)
-    waiting = _standings("extra-waiting@example.com")
+    waiting = _standings("wren.fraser@yourbrand.test")
     assert waiting["Capped quiz with wait"].used == 1
     assert waiting["Wait-only quiz"].used == 1
-    passed = _standings("extra-passed@example.com")["Capped quiz"]
+    passed = _standings("pat.nkosi@yourbrand.test")["Capped quiz"]
     assert passed.used == 1
-    given = _standings("extra-given@example.com")
+    given = _standings("gail.peters@yourbrand.test")
     assert given["Capped quiz"].used == 3
     assert given["Capped quiz"].max_attempts == 5
     assert given["Second capped quiz"].used == 1
-    staff = _standings("extra-staff@example.com")["Capped quiz"]
+    staff = _standings("stan.naidoo@yourbrand.test")["Capped quiz"]
     assert (staff.used, staff.max_attempts) == (2, 2)
 
 
@@ -125,8 +130,8 @@ def test_the_restarted_learner_holds_a_new_run_with_no_attempts_used(
 ) -> None:
     call_command(COMMAND)
 
-    restarted = User.objects.get(email="extra-restarted@example.com")
-    course = Course.objects.get(title="Extra attempts QA course")
+    restarted = User.objects.get(email="rae.jacobs@yourbrand.test")
+    course = Course.objects.get(slug=COURSE_SLUG)
     assert LearnerCourseRegistration.objects.filter(
         learner__user=restarted,
         course=course,
@@ -142,8 +147,8 @@ def test_the_restarted_learner_holds_a_new_run_with_no_attempts_used(
 def test_the_staff_learner_may_change_registrations(qa_site: Site) -> None:
     call_command(COMMAND)
 
-    organisation = get_default_organisation(qa_site)
-    staff = User.objects.get(email="extra-staff@example.com")
+    organisation = ensure_your_brand_organisation(qa_site)
+    staff = User.objects.get(email="stan.naidoo@yourbrand.test")
     assert can(staff, CHANGE_LEARNER_REGISTRATION, organisation)
 
 
@@ -151,8 +156,8 @@ def test_the_staff_learner_may_change_registrations(qa_site: Site) -> None:
 def test_the_viewer_may_not_change_registrations(qa_site: Site) -> None:
     call_command(COMMAND)
 
-    organisation = get_default_organisation(qa_site)
-    viewer = User.objects.get(email="extra-viewer@example.com")
+    organisation = ensure_your_brand_organisation(qa_site)
+    viewer = User.objects.get(email="vic.moyo@yourbrand.test")
     assert not can(viewer, CHANGE_LEARNER_REGISTRATION, organisation)
 
 
@@ -162,6 +167,38 @@ def test_the_viewer_may_view_a_cohort_learner(qa_site: Site) -> None:
     page was a 404 for them."""
     call_command(COMMAND)
 
-    viewer = User.objects.get(email="extra-viewer@example.com")
-    learner = Learner.objects.get(user__email="extra-spent@example.com")
+    viewer = User.objects.get(email="vic.moyo@yourbrand.test")
+    learner = Learner.objects.get(user__email="sam.dlamini@yourbrand.test")
     assert can(viewer, VIEW_LEARNER, learner)
+
+
+@pytest.mark.django_db
+def test_a_rerun_leaves_one_cohort_in_your_brand(qa_site: Site) -> None:
+    call_command(COMMAND)
+    call_command(COMMAND)
+
+    organisation = ensure_your_brand_organisation(qa_site)
+    cohorts = Cohort.objects.filter(name="Extra attempts practice cohort")
+    assert [cohort.organisation for cohort in cohorts] == [organisation]
+
+
+@pytest.mark.django_db
+def test_the_learners_are_in_your_brand(qa_site: Site) -> None:
+    call_command(COMMAND)
+
+    organisation = ensure_your_brand_organisation(qa_site)
+    learner = Learner.objects.get(user__email="sam.dlamini@yourbrand.test")
+    assert learner.organisation == organisation
+
+
+@pytest.mark.django_db
+def test_no_person_or_cohort_reads_as_test_data(qa_site: Site) -> None:
+    call_command(COMMAND)
+
+    assert (
+        identities_that_read_as_test_data(
+            User.objects.filter(email__in=EMAILS),
+            Cohort.objects.filter(name="Extra attempts practice cohort"),
+        )
+        == []
+    )
