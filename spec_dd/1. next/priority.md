@@ -60,7 +60,6 @@ in.
 - `demo-cohorts-seed-command`
 - `qa-delete-all-courses-command`
 - `educator-interface-helptext-and-plugin-hygene`
-- `mutation-testing`
 - `social-icon-component`
 - `mutation-testing-2-scoped-runs`
 - `mutation-testing-3-changed-files-per-spec`

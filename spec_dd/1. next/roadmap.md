@@ -16,7 +16,6 @@ Priority: 🐞 Bug · 🔴 Urgent · 🟠 High · 🟡 Medium · 🟢 Low · ⚪
 - 🟡 Medium · `deadlines-4-learner-self-pause` (Deadlines)
 - 🟡 Medium · `deadlines-5-reminders` (Deadlines)
 - 🟢 Low · `user-manual-bugs-open-a-cohort-report-2026-12-09-upstream` (Educator interface)
-- ⚪ Priority not set · `mutation-testing` (Mutation testing)
 
 ### Ready to start
 
@@ -73,6 +72,7 @@ Priority: 🐞 Bug · 🔴 Urgent · 🟠 High · 🟡 Medium · 🟢 Low · ⚪
 - ⚪ Priority not set · `educator-interface-helptext-and-plugin-hygene-1-help-widget` (Contextual help)
 - ⚪ Priority not set · `educator-interface-helptext-and-plugin-hygene-2-domain-knowledge-plugin` (Contextual help)
 - ⚪ Priority not set · `social-icon-component` (Tooling and operations)
+- ⚪ Priority not set · `mutation-testing-2-scoped-runs` (Mutation testing)
 
 ### Waiting on a collision
 
@@ -524,13 +524,12 @@ Priority: ⚪ Priority not set
 
 Find tests that pass without checking what they should, by mutating code with mutmut.
 
-### In progress
+### Ready to start
 
-- `mutation-testing` — **in progress** — Spike: run mutmut 3 on form_engine, measure its cost and signal, and report go or no-go.
+- `mutation-testing-2-scoped-runs` — **ready** — The mutation script targets one app or a list of files, keeping a warm cache per target.
 
 ### Blocked
 
-- `mutation-testing-2-scoped-runs` — **blocked** by `mutation-testing` — The mutation script targets one app or a list of files, keeping a warm cache per target.
 - `mutation-testing-3-changed-files-per-spec` — **blocked** by `mutation-testing-2-scoped-runs` — Each SDD run mutation-tests the logic files its branch changed and triages the survivors before review.
 - `mutation-testing-4-app-sweep` — **blocked** by `mutation-testing-2-scoped-runs` — A weekly overnight run mutation-tests the next app on a sweep list and records its survivors.
 
