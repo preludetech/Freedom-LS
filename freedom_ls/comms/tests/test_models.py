@@ -53,6 +53,16 @@ class TestNotificationRendering:
 
         assert notification.url == "/courses/new-slug/"
 
+    def test_url_is_none_when_the_data_turns_the_link_off(
+        self, mock_site_context
+    ) -> None:
+        course = CourseFactory()
+        notification = NotificationFactory(
+            target=course, data={"course_title": course.title, "link": "off"}
+        )
+
+        assert notification.url is None
+
     def test_url_is_none_when_the_target_has_been_deleted(
         self, mock_site_context
     ) -> None:

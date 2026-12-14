@@ -6,8 +6,9 @@ explicit site and every notification is given its `site_id`."""
 from __future__ import annotations
 
 from collections import Counter, defaultdict
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 from functools import partial
+from itertools import batched
 from typing import NamedTuple
 from uuid import UUID
 
@@ -20,11 +21,16 @@ from django.tasks import task
 from django.utils import timezone
 
 from freedom_ls.accounts.models import User
+from freedom_ls.comms.models import NO_LINK
 from freedom_ls.comms.notify import raise_notification
 from freedom_ls.content_engine.models import ContentCollectionItem, Course
 from freedom_ls.deadlines.actions import course_webhook_payload
 from freedom_ls.deadlines.loader import get_deadline_policy
-from freedom_ls.deadlines.models import DeadlineReminder, DeadlineReminderKind
+from freedom_ls.deadlines.models import (
+    DeadlineReminder,
+    DeadlineReminderKind,
+    PendingEducatorRecount,
+)
 from freedom_ls.deadlines.policy import ResolvedDeadlinePolicy
 from freedom_ls.deadlines.queries import scanned_course_progress
 from freedom_ls.deadlines.reminders import (
@@ -46,6 +52,8 @@ from freedom_ls.learner_progress.queries import (
 
 # Records per remind_deadlines task, so one task stays well inside the worker's time limit.
 REMINDER_BATCH_SIZE = 200
+# How long a queued educator recount may wait before a new miss queues another.
+RECOUNT_MARKER_MAX_AGE = timedelta(hours=1)
 
 ReminderKey = tuple[UUID, UUID | None, str, int, datetime]
 
@@ -155,19 +163,45 @@ def remind_deadlines(site_id: int, course_progress_ids: list[str]) -> None:
     for cohort_registration_id in cohort_registration_ids:
         transaction.on_commit(
             partial(
-                notify_educators_of_missed_deadlines.enqueue,
+                _enqueue_recount,
                 site_id,
-                cohort_registration_id=str(cohort_registration_id),
+                cohort_registration_id=cohort_registration_id,
             )
         )
     for course_id in course_ids:
-        transaction.on_commit(
-            partial(
-                notify_educators_of_missed_deadlines.enqueue,
-                site_id,
-                course_id=str(course_id),
-            )
+        transaction.on_commit(partial(_enqueue_recount, site_id, course_id=course_id))
+
+
+def _enqueue_recount(
+    site_id: int,
+    *,
+    cohort_registration_id: UUID | None = None,
+    course_id: UUID | None = None,
+) -> None:
+    """Queue the educator recount unless one is already queued and not yet started, so the
+    many batches of one sweep queue one recount per registration or course. A marker older
+    than RECOUNT_MARKER_MAX_AGE is taken for a recount that was lost, and queues afresh."""
+    now = timezone.now()
+    # One transaction: an enqueue that raises leaves no marker to block the next one.
+    with transaction.atomic():
+        marker, created = PendingEducatorRecount._base_manager.get_or_create(
+            site_id=site_id,
+            cohort_registration_id=cohort_registration_id,
+            course_id=course_id,
         )
+        if not created:
+            if now - marker.created_at < RECOUNT_MARKER_MAX_AGE:
+                return
+            marker.created_at = now
+            marker.save(update_fields=["created_at"])
+        if cohort_registration_id is not None:
+            notify_educators_of_missed_deadlines.enqueue(
+                site_id, cohort_registration_id=str(cohort_registration_id)
+            )
+        else:
+            notify_educators_of_missed_deadlines.enqueue(
+                site_id, course_id=str(course_id)
+            )
 
 
 def _live_unmet_deadlines(
@@ -319,6 +353,25 @@ def _counted_records(
     ]
 
 
+def _counted_in_chunks(
+    records: QuerySet[CourseProgress], now: datetime
+) -> list[CourseProgress]:
+    """_counted_records over the scanned records, REMINDER_BATCH_SIZE at a time, so a large
+    course or registration is never resolved in one piece."""
+    counted: list[CourseProgress] = []
+    ids = list(records.values_list("pk", flat=True))
+    for chunk in batched(ids, REMINDER_BATCH_SIZE, strict=False):
+        chunk_records = list(
+            _with_reminder_relations(
+                CourseProgress._base_manager.filter(pk__in=chunk).order_by("pk")
+            )
+        )
+        counted += _counted_records(
+            chunk_records, _batch_state(chunk_records, now), now
+        )
+    return counted
+
+
 @task()
 def notify_educators_of_missed_deadlines(
     site_id: int,
@@ -334,10 +387,16 @@ def notify_educators_of_missed_deadlines(
     task may run twice for the same registration."""
     now = timezone.now()
     site = Site.objects.get(pk=site_id)
-    if cohort_registration_id is not None:
-        _notify_cohort_educators(site, UUID(cohort_registration_id), now)
-    elif course_id is not None:
-        _notify_course_educators(site, UUID(course_id), now)
+    registration_pk = UUID(cohort_registration_id) if cohort_registration_id else None
+    course_pk = UUID(course_id) if course_id else None
+    # Cleared before counting, so a miss claimed while this runs queues a fresh recount.
+    markers = PendingEducatorRecount._base_manager.filter(site=site)
+    if registration_pk is not None:
+        markers.filter(cohort_registration_id=registration_pk).delete()
+        _notify_cohort_educators(site, registration_pk, now)
+    elif course_pk is not None:
+        markers.filter(course_id=course_pk).delete()
+        _notify_course_educators(site, course_pk, now)
 
 
 def _notify_cohort_educators(
@@ -353,14 +412,12 @@ def _notify_cohort_educators(
     )
     if registration is None:
         return
-    records = list(
-        _with_reminder_relations(
-            scanned_course_progress(site, course_id=registration.course_id).filter(
-                cohort_registration=registration
-            )
-        )
+    counted = _counted_in_chunks(
+        scanned_course_progress(site, course_id=registration.course_id).filter(
+            cohort_registration=registration
+        ),
+        now,
     )
-    counted = _counted_records(records, _batch_state(records, now), now)
     if not counted:
         return
     summary = educator_summary(
@@ -390,14 +447,12 @@ def _notify_course_educators(site: Site, course_id: UUID, now: datetime) -> None
     course = Course._base_manager.filter(pk=course_id, site=site).first()
     if course is None:
         return
-    records = list(
-        _with_reminder_relations(
-            scanned_course_progress(site, course_id=course.pk).filter(
-                learner_registration__isnull=False
-            )
-        )
+    counted = _counted_in_chunks(
+        scanned_course_progress(site, course_id=course.pk).filter(
+            learner_registration__isnull=False
+        ),
+        now,
     )
-    counted = _counted_records(records, _batch_state(records, now), now)
     by_organisation: dict[UUID, list[CourseProgress]] = defaultdict(list)
     for record in counted:
         by_organisation[record.learner.organisation_id].append(record)
@@ -405,7 +460,11 @@ def _notify_course_educators(site: Site, course_id: UUID, now: datetime) -> None
     # so one learner of an organisation gives all of that organisation's educators. A
     # site-grant educator appears under every organisation and so gets the total.
     totals: Counter[int] = Counter()
-    for organisation_records in by_organisation.values():
+    # The course page sits in the course's organisation, so it is only a link for an
+    # educator counted for one of that organisation's learners.
+    course_organisation_ids = list(course.organisations.values_list("pk", flat=True))
+    linked: set[int] = set()
+    for organisation_id, organisation_records in by_organisation.items():
         educators = educators_of(
             organisation_records[0].learner,
             through_cohorts=Cohort._base_manager.none().values("pk"),
@@ -413,11 +472,16 @@ def _notify_course_educators(site: Site, course_id: UUID, now: datetime) -> None
         )
         for educator_id in educators.values_list("pk", flat=True):
             totals[educator_id] += len(organisation_records)
+            if organisation_id in course_organisation_ids:
+                linked.add(educator_id)
     for educator in User._base_manager.filter(pk__in=totals):
+        data = {"summary": educator_summary(totals[educator.pk], course.title)}
+        if len(course_organisation_ids) == 1 and educator.pk not in linked:
+            data[NO_LINK[0]] = NO_LINK[1]
         raise_notification(
             user=educator,
             category="deadline.learners_missed",
             target=course,
             site_id=site.pk,
-            data={"summary": educator_summary(totals[educator.pk], course.title)},
+            data=data,
         )

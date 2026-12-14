@@ -80,6 +80,10 @@ class NotificationManager(SiteAwareManager):
         return cast("NotificationQuerySet", self.get_queryset()).unseen()
 
 
+#: The data entry that turns a notification's link off for its recipient.
+NO_LINK = ("link", "off")
+
+
 class Notification(SiteAwareModel):
     """One stored message to one user on one site about something that happened
     to them."""
@@ -149,8 +153,12 @@ class Notification(SiteAwareModel):
 
     @property
     def url(self) -> str | None:
+        """The page the notification opens, or None. A raiser writes NO_LINK into the data
+        when the category's page is not one this recipient can open."""
         builder = get_notification_category(self.category).url_builder
         if builder is None or self.target is None:
+            return None
+        if self.data.get(NO_LINK[0]) == NO_LINK[1]:
             return None
         return cast("str | None", import_string(builder)(self.target))
 

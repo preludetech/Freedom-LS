@@ -671,3 +671,39 @@ class DeadlineReminder(SiteAwareModel, TimestampedModel):
 
     def __str__(self) -> str:
         return f"{self.kind} reminder for {self.course_progress_id} due {self.due_at}"
+
+
+class PendingEducatorRecount(SiteAwareModel, TimestampedModel):
+    """An educator recount queued and not yet started, for one cohort registration or one
+    course. While it exists, a reminder batch that sees a new miss queues no second recount;
+    the recount deletes it as it starts."""
+
+    cohort_registration = models.ForeignKey(
+        CohortCourseRegistration,
+        null=True,
+        blank=True,
+        on_delete=models.CASCADE,
+        related_name="+",
+    )
+    course = models.ForeignKey(
+        Course, null=True, blank=True, on_delete=models.CASCADE, related_name="+"
+    )
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=["cohort_registration"],
+                name="unique_pending_cohort_recount",
+            ),
+            models.UniqueConstraint(
+                fields=["course"],
+                name="unique_pending_course_recount",
+            ),
+            models.CheckConstraint(
+                condition=Q(cohort_registration__isnull=True) ^ Q(course__isnull=True),
+                name="pending_recount_has_one_target",
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"Pending recount for {self.cohort_registration_id or self.course_id}"

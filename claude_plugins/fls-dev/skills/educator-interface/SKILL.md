@@ -214,6 +214,12 @@ courses with one title stay apart.
   alone.
 - One label helper on `Course` writes every one of these labels; no surface formats its own.
 
+## Notification links
+
+A notification opens a page only in an organisation whose learners it counts for that educator.
+An educator reached through another organisation's learners would land in an interface they
+cannot open, so for them the notification carries no link.
+
 ## Visual checklist
 
 What QA checks in a screenshot of an educator page, on top of the panel framework's checklist.
@@ -234,6 +240,8 @@ What QA checks in a screenshot of an educator page, on top of the panel framewor
 - A course another organisation owns shows its owner: "(<organisation>)" after the title in a
   picker, filter or dialog title, a muted "Shared by <organisation>" line in a table cell; the
   viewing organisation's own courses show the title alone, and no label wraps out of its control.
+- An educator's notification opens a page in an organisation whose learners it counts; one about
+  another organisation's course is plain text, not a link.
 - A page showing submitted answers has no form fields: text answers read as text under "Learner's
   answer" in a thin-bordered box like a chosen option row (no thick start bar), and every choice
   question, a dropdown included, lists its options as rows. Each question heading is "n. text"

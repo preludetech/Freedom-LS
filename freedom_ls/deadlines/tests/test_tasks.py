@@ -1135,6 +1135,37 @@ class TestNotifyEducatorsOfIndividuallyRegisteredLearners:
             "3 learners have missed a deadline in Python.",
         ]
 
+    def test_an_educator_of_another_organisations_learner_gets_no_link(
+        self, mock_site_context, django_capture_on_commit_callbacks
+    ):
+        course = _course_with_passed_deadline()
+        course.organisations.add(OrganisationFactory())
+        learners_organisation = OrganisationFactory()
+        educator = UserFactory()
+        grant_object_role(educator, learners_organisation, "organisation_admin")
+        record = _individual_record(course, learners_organisation)
+
+        _run_for([record], django_capture_on_commit_callbacks)
+
+        [notification] = _educator_notifications(educator)
+        assert notification.url is None
+
+    def test_an_educator_of_the_courses_organisations_learner_gets_the_course_page(
+        self, mock_site_context, django_capture_on_commit_callbacks
+    ):
+        course = _course_with_passed_deadline()
+        organisation = OrganisationFactory()
+        course.organisations.add(organisation)
+        educator = UserFactory()
+        grant_object_role(educator, organisation, "organisation_admin")
+        record = _individual_record(course, organisation)
+
+        _run_for([record], django_capture_on_commit_callbacks)
+
+        [notification] = _educator_notifications(educator)
+        assert notification.url is not None
+        assert notification.url.endswith(f"/{organisation.slug}/courses/{course.pk}")
+
     def test_the_task_is_enqueued_once_for_a_course_whatever_the_learner_count(
         self, mock_site_context, django_capture_on_commit_callbacks
     ):
@@ -1149,6 +1180,67 @@ class TestNotifyEducatorsOfIndividuallyRegisteredLearners:
             _run_for(records, django_capture_on_commit_callbacks)
 
         enqueue.assert_called_once_with(records[0].site_id, course_id=str(course.pk))
+
+    def test_a_second_batch_while_the_recount_is_queued_queues_no_other(
+        self, mock_site_context, django_capture_on_commit_callbacks
+    ):
+        course = _course_with_passed_deadline()
+        organisation = OrganisationFactory()
+        first, second = (_individual_record(course, organisation) for _ in range(2))
+
+        with mock.patch.object(
+            tasks, "notify_educators_of_missed_deadlines"
+        ) as educator_task:
+            _run_for([first], django_capture_on_commit_callbacks)
+            _run_for([second], django_capture_on_commit_callbacks)
+
+        educator_task.enqueue.assert_called_once_with(
+            first.site_id, course_id=str(course.pk)
+        )
+
+    def test_a_batch_after_the_recount_started_queues_another(
+        self, mock_site_context, django_capture_on_commit_callbacks
+    ):
+        course = _course_with_passed_deadline()
+        organisation = OrganisationFactory()
+        first, second = (_individual_record(course, organisation) for _ in range(2))
+        _run_for([first], django_capture_on_commit_callbacks)
+
+        with mock.patch.object(
+            tasks, "notify_educators_of_missed_deadlines"
+        ) as educator_task:
+            _run_for([second], django_capture_on_commit_callbacks)
+
+        educator_task.enqueue.assert_called_once_with(
+            first.site_id, course_id=str(course.pk)
+        )
+
+    def test_the_recount_counts_every_learner_across_several_chunks(
+        self, mock_site_context, django_capture_on_commit_callbacks
+    ):
+        course = _course_with_passed_deadline()
+        organisation = OrganisationFactory()
+        educator = UserFactory()
+        grant_object_role(educator, organisation, "organisation_admin")
+        records = [_individual_record(course, organisation) for _ in range(3)]
+
+        with (
+            mock.patch.object(tasks, "REMINDER_BATCH_SIZE", 2),
+            mock.patch.object(
+                tasks, "_batch_state", wraps=tasks._batch_state
+            ) as batch_state,
+            django_capture_on_commit_callbacks(execute=True),
+            time_machine.travel(NOW, tick=False),
+        ):
+            tasks.notify_educators_of_missed_deadlines.call(
+                records[0].site_id, course_id=str(course.pk)
+            )
+
+        assert [len(call.args[0]) for call in batch_state.call_args_list] == [2, 1]
+        [notification] = _educator_notifications(educator)
+        assert notification.data["summary"] == (
+            "3 learners have missed a deadline in Python."
+        )
 
     def test_a_cohort_learner_raises_no_course_notification(
         self, mock_site_context, django_capture_on_commit_callbacks

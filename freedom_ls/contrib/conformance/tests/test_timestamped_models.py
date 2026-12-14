@@ -48,6 +48,7 @@ TIMESTAMPED_MODELS = frozenset(
         "freedom_ls_deadlines.LearnerCourseRegistrationDeadlineConfig",
         "freedom_ls_deadlines.LearnerDeadlineOverride",
         "freedom_ls_deadlines.OrganisationDeadlineConfig",
+        "freedom_ls_deadlines.PendingEducatorRecount",
         "freedom_ls_deadlines.SiteDeadlineConfig",
         "freedom_ls_form_engine.Form",
         "freedom_ls_form_engine.FormContent",
