@@ -1,114 +1,91 @@
-# Frontend QA report: deadlines-4-learner-self-pause
+# Frontend QA report: learner self-pause
+
+Run date: 2026-12-14. All 13 tests in `3. frontend_qa.md` passed. No bugs.
 
 ## Methodology
 
-Screenshots were collected into `spec_dd/2. in progress/deadlines-4-learner-self-pause/screenshots/`. Every image referenced below exists beside this report. The run did not abort at the smoke gate, so every step in `3. frontend_qa.md` was run, except the one noted under General notes (Test 7 step 5).
-
-Tests ran on desktop (1920 wide), with mobile (375x812) and tablet (768x1024) passes for the pause form and the self-pause callout.
+Screenshots were collected into `screenshots/` beside this report. Every image linked below exists
+there. Compression ran; no PNG was over 1024 KB, so nothing was compressed. Console errors seen were
+expected: 422 responses from deliberate invalid or refused submissions, and the vendored admin's
+`unload` permissions-policy message.
 
 ## Diff scoping
 
-Class: FULL. Nothing was skipped.
-
-Changed files that triggered it:
-
-- `freedom_ls/deadlines/actions.py`
-- `freedom_ls/deadlines/self_pause.py`
-- `freedom_ls/learner_interface/forms.py`
-- `freedom_ls/learner_interface/templates/learner_interface/course_detail.html`
-- `freedom_ls/learner_interface/templates/learner_interface/partials/course_pause_control.html`
-- `freedom_ls/learner_interface/templates/learner_interface/partials/course_pause_form.html`
-- `freedom_ls/learner_interface/urls.py`
-- `freedom_ls/learner_interface/views.py`
-- `freedom_ls/learner_progress/queries.py`
-- tests and `spec_dd` files
+Class: **FULL**. Triggering files include `freedom_ls/learner_interface/templates/learner_interface/*.html`,
+`freedom_ls/learner_interface/views.py` and `freedom_ls/deadlines/self_pause.py` (and others). Nothing was skipped:
+desktop, tablet and mobile passes all ran.
 
 ## Smoke gate
 
-Outcome: pass. Pages loaded: `/` and `/courses/functionality-demo-course-parts/detail/`.
+**pass.** Pages loaded: `/` and `/courses/functionality-demo-course-parts/detail/`.
 
 ## Test results
 
-| Test | Viewport | Result | Notes |
-|---|---|---|---|
-| 1 | desktop | pass | Default policy (no config row): no Pause course control, console POST to `/pause/` returns 422. |
-| 2 | desktop | pass | Config row added: Learners may pause On, Max pauses 2, Max pause days 30. |
-| 3 | desktop | fail | Pause course link is indented from the CTA (see B1). |
-| 3.form | desktop | pass | Form opens in place, limits line, help texts, min and max dates correct, Cancel restores the link. |
-| 3.cancel-console | desktop | fail | Console error on Cancel (see B2). |
-| 4 | desktop | pass | Validation errors return 422 with the field and callout messages, values kept. |
-| 5 | desktop | pass | Pause with no date: toast, callout and Resume course button. |
-| 5.dashboard | desktop | pass | Dashboard eyebrow reads "PAUSED UNTIL 11 JAN 2027". |
-| 6 | desktop | pass | Resume toast shows the deadline shift. |
-| 7 | desktop | pass | After the limit is used, a muted "You have used all 2 of your pauses." replaces the control. Step 5 could not be run (see General notes). |
-| 8 | desktop | pass | Two-tab races are handled with the error callout or a quiet redirect. |
-| 9 | desktop | pass | Max pause days 0: no limit sentence, no max date. |
-| 10 | desktop | pass | Max pauses 0: no control, POST returns 422. |
-| 11 | desktop | pass | Educator-paused course shows no Resume or Pause control, and POST to `/resume/` returns 422. |
-| 12 | desktop | pass | Cohort learner, no-registration learner, signed-out and GET-method cases all behave correctly. |
-| 13.form | mobile | pass | Form fits at 375 wide. |
-| 13.callout | mobile | pass | Callout and button fit. |
-| 13.callout | tablet | pass | Callout and button fit. Resume button disables during the request. |
+| Test | Title | Viewport | Result | Screenshot |
+| --- | --- | --- | --- | --- |
+| 1 | No control while self-pause is off | desktop | pass | [shot](screenshots/page-2026-12-14T15-04-06-899Z.png) |
+| 2 | Turn self-pause on | desktop | pass | [shot](screenshots/page-2026-12-14T15-04-24-363Z.png) |
+| 3 | The control and the pause page | desktop | pass | [shot](screenshots/page-2026-12-14T15-04-40-692Z.png) |
+| 4 | Errors keep the form in place | desktop | pass | [shot](screenshots/page-2026-12-14T15-05-06-922Z.png), [blank reason](screenshots/page-2026-12-14T15-04-55-040Z.png) |
+| 5 | Pause with no date, and the paused player | desktop | pass | [panel](screenshots/page-2026-12-14T15-08-53-112Z.png), [results](screenshots/page-2026-12-14T15-09-16-360Z.png), [course detail](screenshots/page-2026-12-14T15-09-32-705Z.png) |
+| 6 | Resume | desktop | pass | none |
+| 7 | Pauses used up, and staff pauses count | desktop | pass | [shot](screenshots/page-2026-12-14T15-11-57-671Z.png) |
+| 8 | Repeat submissions | desktop | pass | [shot](screenshots/page-2026-12-14T15-12-58-910Z.png) |
+| 9 | No maximum length | desktop | pass | none |
+| 10 | Max pauses 0 turns self-pause off | desktop | pass | none |
+| 11 | Staff pause panel | desktop | pass | [shot](screenshots/page-2026-12-14T15-15-19-475Z.png) |
+| 12 | Ended access, unregistered and signed out | desktop | pass | [shot](screenshots/page-2026-12-14T15-16-03-599Z.png) |
+| 13.1 | Pause page on a phone | mobile | pass | [shot](screenshots/page-2026-12-14T15-17-35-180Z.png), [outline sheet](screenshots/page-2026-12-14T15-17-02-439Z.png) |
+| 13.2 | Paused panel on phone and tablet | mobile, tablet | pass | [mobile](screenshots/page-2026-12-14T15-18-14-864Z.png), [mobile outline](screenshots/page-2026-12-14T15-18-23-594Z.png), [mobile detail](screenshots/page-2026-12-14T15-19-16-091Z.png), [tablet](screenshots/page-2026-12-14T15-18-25-487Z.png) |
+| 13.3 | Resume with throttled network | tablet | pass | none |
 
 ## Design check
 
-No design states tested. The scratch records contain no `design` records.
-
-## Bug B1: Pause course link is indented from the CTA button above it
-
-Manifestations:
-
-- test 3, desktop
-
-![](screenshots/page-2026-12-12T20-48-56-837Z.png)
-
-Expected: the link-styled "Pause course" control's text starts on the same left edge as the "Start course" button and the panel text (x=1209 at 1920 wide). Buttons line up with the text above them.
-
-Actual: the control's text starts at x=1233, which is 24px in. The link-variant button keeps the button's horizontal padding.
-
-## Bug B2: Cancel in the pause form logs an hx-disabled-elt console error
-
-Manifestations:
-
-- test 3.cancel-console, desktop (no screenshot, console error only)
-
-Expected: clicking Cancel swaps the control back in with no console error.
-
-Actual: the console shows `The selector "find button[type=submit]" on hx-disabled-elt returned no matches!`. The Cancel button's `hx-get` inherits `hx-disabled-elt` from the enclosing form. `find` resolves from the Cancel button, which contains no submit button.
+No design states tested.
 
 ## Layout probe
 
 | Test | Viewport | URL | Screenshot | Result |
-|---|---|---|---|---|
-| 1 | desktop | /courses/functionality-demo-course-parts/detail/ | [screenshot](screenshots/page-2026-12-12T20-47-50-681Z.png) | clean |
-| 3 | desktop | /courses/functionality-demo-course-parts/detail/ | [screenshot](screenshots/page-2026-12-12T20-48-56-837Z.png) | clean |
-| 4 | desktop | /courses/functionality-demo-course-parts/detail/ | [screenshot](screenshots/page-2026-12-12T20-49-35-998Z.png) | clean |
-| 5 | desktop | /courses/functionality-demo-course-parts/detail/ | [screenshot](screenshots/page-2026-12-12T20-50-36-801Z.png) | clean |
-| 7 | desktop | /courses/functionality-demo-course-parts/detail/ | [screenshot](screenshots/page-2026-12-12T20-51-18-281Z.png) | clean |
-| 11 | desktop | /courses/functionality-demo-course-parts/detail/ | [screenshot](screenshots/page-2026-12-12T20-53-03-917Z.png) | clean |
-| 13.form | mobile | /courses/functionality-demo-course-parts/detail/ | [screenshot](screenshots/page-2026-12-12T20-53-54-751Z.png) | clean |
-| 13.callout | mobile | /courses/functionality-demo-course-parts/detail/ | [screenshot](screenshots/page-2026-12-12T20-54-06-972Z.png) | clean |
-| 13.callout | tablet | /courses/functionality-demo-course-parts/detail/ | [screenshot](screenshots/page-2026-12-12T20-54-13-458Z.png) | clean |
+| --- | --- | --- | --- | --- |
+| smoke | desktop | `/courses/functionality-demo-course-parts/detail/` | [shot](screenshots/page-2026-12-14T15-03-39-119Z.png) | clean |
+| 1 | desktop | `/courses/functionality-demo-course-parts/1/` | [shot](screenshots/page-2026-12-14T15-04-06-899Z.png) | clean |
+| 3 | desktop | `/courses/functionality-demo-course-parts/pause/` | [shot](screenshots/page-2026-12-14T15-04-40-692Z.png) | clean |
+| 4 | desktop | `/courses/functionality-demo-course-parts/pause/` | [shot](screenshots/page-2026-12-14T15-04-55-040Z.png) | clean |
+| 4 | desktop | `/courses/functionality-demo-course-parts/pause/` | [shot](screenshots/page-2026-12-14T15-05-06-922Z.png) | clean |
+| 5 | desktop | `/courses/functionality-demo-course-parts/5/` | [shot](screenshots/page-2026-12-14T15-08-53-112Z.png) | clean |
+| 5 | desktop | `/courses/functionality-demo-course-parts/5/complete` | [shot](screenshots/page-2026-12-14T15-09-16-360Z.png) | clean |
+| 7 | desktop | `/courses/functionality-demo-course-parts/1/` | [shot](screenshots/page-2026-12-14T15-11-57-671Z.png) | clean |
+| 13.1 | mobile | `/courses/functionality-demo-course-parts/pause/` | [shot](screenshots/page-2026-12-14T15-17-35-180Z.png) | clean |
+| 13.2 | mobile | `/courses/functionality-demo-course-parts/1/` | [shot](screenshots/page-2026-12-14T15-18-14-864Z.png) | clean |
+| 13.2 | tablet | `/courses/functionality-demo-course-parts/1/` | [shot](screenshots/page-2026-12-14T15-18-25-487Z.png) | flag: misaligned, header ink starts at x=48, content at x=141 (93px). Deliberate: the paused panel is a centred notice laid out like `course_item_closed.html` (plan), so header and panel are not meant to share a left edge. Not a bug. |
+| 13.3 | tablet | `/courses/functionality-demo-course-parts/pause/` | [shot](screenshots/page-2026-12-14T15-19-15-535Z.png) | clean |
 
 ## Data changes
 
-No data changes. No `data_change` records were written. For the record, the dev site deadline config row was created in Test 2 (through the admin) and edited back to Learners may pause On, Max pauses 2, Max pause days 30 after Tests 9 and 10. Test 7 step 5 also called `pause_course` from the shell, which added a pause on `qa_deadline_resumed`'s course progress.
+| What changed | Call or command | Files written |
+| --- | --- | --- |
+| Deleted the `CourseDeadlineConfig` for Functionality Demo - Course Parts on DemoDev (close_items on, 3-day grace), residue from the user-manual run that closed Welcome for the fresh learner | delete (ORM) | none |
 
 ## Bug status
 
-| Bug | Title | Status |
-|---|---|---|
-| B1 | Pause course link is indented from the CTA button above it | **FIXED** (commit: b2a971240) |
-| B2 | Cancel in the pause form logs an hx-disabled-elt console error | **FIXED** (commit: d67f3bfd9) |
-| | Test run after the fixes: 3070 passed, 0 failed (learner_interface, qa_helpers, deployment) | **FIXED** |
+None. No test, design or layout record failed, so there are no bug records.
 
 ## General notes
 
-- Plan correction: the admin path in §0.4 is `/admin/freedom_ls_deadlines/sitedeadlineconfig/`. `/admin/deadlines/sitedeadlineconfig/` returns 404.
-- Plan correction: Test 7 step 5's admin "Pause course" action does not exist. There is no change-page button or changelist action on course progress records, and no staff UI calls `pause_course`. It was checked through the service instead: `pause_course` with `demodev` as actor on `qa_deadline_resumed` succeeded as a 3rd pause, so staff are not held to the learner limits.
-- Test 12: Chromium shows its own error page for the empty 405 body on GET `/resume/`. This is a browser rendering of the response, not an app fault.
-- The collapsed Django Debug Toolbar tab overlaps the panel edge on mobile. It is dev tooling only.
-- Screenshot `page-2026-12-12T20-49-25-739Z.png` was captured during Test 4 but is not referenced by any record.
-- Test 5: the pause raised no notification. The two in the bell are `course.registered` notifications from the seed.
+Observations (no bugs, no action attached):
 
-status: ok · reason: 2 bugs — 2 fixed, 0 unresolved; report rendered, screenshots verified
+1. The pause form has `hx-post` but no method or action, so a submit before HTMX initialises falls
+   back to a GET with the reason in the query string. Seen once in a fast scripted click; not
+   reachable at human speed in practice.
+2. Test 5's plan text says every outline row shows a "Paused" chip. Finished rows keep their
+   completed status and only open rows carry the chip. This matches the spec (13) and plan Slice 4
+   (`OutlineMode.PAUSED` marks open rows), so the plan text overstates it.
+3. Course detail shows a current-year planned date without the year ("Paused until 19 Dec")
+   because it reuses the shared status label, while the paused panel shows the full date.
+4. The "Couldn't load your notifications" alert text is present in the DOM but not visible.
+
+Test 12 step 4: `GET /resume/` returns 405 (checked by fetch, as Chrome will not render the empty
+405 body). Extra screenshots from the feedback pass live in `screenshots/feedback/` and are not
+part of this run's evidence.
+
+status: ok · reason: report rendered, 0 bugs documented

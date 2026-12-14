@@ -37,7 +37,7 @@ Checklist for taking this spec from idea to merged PR. Commands tick their own i
 
 - [ ] (cmd) Run `/sdd:review_pr` to review the pull request with `/review`, fix the findings and review again
 - [ ] (user) Review the code
-- [ ] (cmd) Run `/sdd:do_qa` again, to re-check after the review fixes
+- [x] (cmd) Run `/sdd:do_qa` again, to re-check after the review fixes
 
 ## 6. Cleanup
 
