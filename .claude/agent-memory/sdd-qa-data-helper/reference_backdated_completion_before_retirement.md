@@ -30,3 +30,14 @@ scores 0 (no correct options) but still counts as complete.
 `LearnerCourseRegistrationFactory.build(site=..., ...)` + `_base_manager.bulk_create([obj])` to skip
 the signal. qa.retire.b is also in QA Retire Cohort, whose active CCR on the same course already
 gave it a 0% cohort-grant CourseProgress; leave that alone and mention it in the report.
+
+**Completions on an ALREADY-retired course, on a chosen run** (Dec 2026, qa.retire.a has two
+cohort runs: Intake January 2028 a7b58458 and QA Retire Cohort 43434220). Retired course =
+its Topic/Form children retired too, so `viewable_collection_items()` and `completable_items()`
+are empty: the command can't match items, and any recalc writes 0% (the retirement handler
+skips recalc when nothing is completable, so stored percentages survive). Use
+`qa_backdate_completions_on_retired_course_script.py` (this dir): snapshots retired_at on the
+children + form pages/contents/questions/options (27 rows), clears it, runs
+`qa_set_item_completion ... --course-progress <pk>` (option added this run; bypasses
+`course_progress_for`), restores exact retired_at, sends `course_retirement_changed`. Course
+row stays retired, so its retired_at does not move.

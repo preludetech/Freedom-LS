@@ -43,8 +43,11 @@ Checklist for taking this spec from idea to merged PR. Commands tick their own i
 ## 5. Review
 
 - [x] (cmd) Run `/sdd:review_pr` to review the pull request with `/review`, fix the findings and review again
-- [ ] (user) Review the code
-- [ ] (cmd) Run `/sdd:do_qa` again, to re-check after the review fixes
+- [x] (user) Review the code
+- [x] (cmd) Run `/sdd:do_qa` again, to re-check after the review fixes
+- [ ] (cmd) Run `/sdd:qa_fix` to decide and fix what QA left open
+- [ ] (user) Decide what to do about QA bug: Restart course dialog names a different cohort than the row clicked when two cohorts grant a learner the same course (which run should Restart target, and should each row carry its own registration? TDD: failing test first, then fix)
+- [ ] (user) Decide what to do about QA bug: Learners list cuts short learner names (e.g. 'Liam Br…') at 1280 when the Cohorts cell lists two cohorts; a min-w-72 floor on the name overflowed the table, so decide which column gives way (TDD: failing test first, then fix)
 
 ## 6. Cleanup
 

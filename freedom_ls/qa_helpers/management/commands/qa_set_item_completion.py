@@ -17,6 +17,10 @@ datetime instead of now, and moves its ``start_time`` to ten minutes earlier, so
 be placed before a course's ``retired_at``. A form sitting is still completed through
 ``complete()`` and then re-dated.
 
+``--course-progress`` names the record to write to instead, for a learner holding two runs
+of one course (say two cohort registrations) whose other run ``course_progress_for`` picks.
+It must belong to that learner and course.
+
 ``--finish-course`` (with ``complete``) then stamps the record's course ``completed_time``
 when ``outstanding_items`` is empty, as the course finish page does, but without firing
 the ``course.completed`` webhook. The stamp takes the ``--completed-at`` time when one is
@@ -90,6 +94,31 @@ def _start_course_before(record: CourseProgress, completed_at: datetime) -> None
         started_at=start
     )
     record.refresh_from_db(fields=["created_at", "started_at"])
+
+
+def _get_record(
+    user: User, course: Course, course_progress_pk: str | None
+) -> CourseProgress:
+    """The record to write to: the named one, else the one the learner interface uses."""
+    if course_progress_pk is None:
+        record = course_progress_for(user, course)
+        if record is None:
+            raise click.ClickException(
+                f"{user.email} has no live record for {course.slug}."
+            )
+        return record
+    record = (
+        CourseProgress._base_manager.filter(
+            pk=course_progress_pk, course=course, learner__user=user
+        )
+        .select_related("learner__organisation", "course")
+        .first()
+    )
+    if record is None:
+        raise click.ClickException(
+            f"No CourseProgress {course_progress_pk} for {user.email} on {course.slug}."
+        )
+    return record
 
 
 def _get_site(site_name: str) -> Site:
@@ -248,6 +277,13 @@ def _undo(record: CourseProgress, item: ContentCollectionItem) -> None:
     help="After completing, stamp the course completed_time if nothing is outstanding "
     "(as the finish page does, without its webhook).",
 )
+@click.option(
+    "--course-progress",
+    "course_progress_pk",
+    default=None,
+    help="CourseProgress pk to write to (default: the record the learner interface "
+    "uses). Must belong to the learner and course.",
+)
 @seed_site_name_option(help="Site the course lives on.")
 def command(
     email: str,
@@ -256,6 +292,7 @@ def command(
     action: str,
     completed_at: str | None,
     finish_course: bool,
+    course_progress_pk: str | None,
     site_name: str,
 ) -> None:
     """Complete or undo named items of COURSE_SLUG for one learner."""
@@ -269,9 +306,7 @@ def command(
     course = Course._base_manager.filter(site=site, slug=course_slug).first()
     if course is None:
         raise click.ClickException(f"Course '{course_slug}' not on '{site_name}'.")
-    record = course_progress_for(user, course)
-    if record is None:
-        raise click.ClickException(f"{email} has no live record for {course_slug}.")
+    record = _get_record(user, course, course_progress_pk)
     click.echo(f"Record {record.pk} ({email} / {course_slug}) on {site.name}")
 
     for item in _items(course, titles):
