@@ -87,7 +87,7 @@ def _place(course: Course, child: object) -> None:
     ContentCollectionItemFactory(collection_object=course, child_object=child)
 
 
-def _build_demo_content() -> None:
+def _build_course_content() -> None:
     UserFactory(email="demodev@email.com", superuser=True)
     quiz_course = cast(Course, CourseFactory(slug=QUIZ_COURSE_SLUG))
     _place(quiz_course, TopicFactory(id=QUIZ_FIRST_TOPIC_ID, title="Renamed opener"))
@@ -118,7 +118,7 @@ def _build_demo_content() -> None:
 
 @pytest.fixture
 def seeded_site(qa_site: Site) -> Site:
-    _build_demo_content()
+    _build_course_content()
     call_command("qa_create_retire_walkthrough_scenario", "--site-name", "DemoDev")
     call_command("qa_create_retire_walkthrough_scenario", "--site-name", "DemoDev")
     return qa_site

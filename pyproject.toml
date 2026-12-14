@@ -169,7 +169,7 @@ tests = ["tests/test_rank_test_costs.py"]
 glob = "freedom_ls/icons/data/**"
 tests = ["tests/test_generate_icon_subset.py"]
 
-# The demo content is read by five test targets and by nothing else.
+# The demo content is read by six test targets and by nothing else.
 [[tool.test_tiers.tooling]]
 glob = "demo_content/**"
 tests = [
@@ -178,6 +178,7 @@ tests = [
     "freedom_ls/blog/tests/demo_content",
     "freedom_ls/content_engine/tests/test_validate.py",
     "claude_plugins/fls-content/validate/tests/test_validator.py",
+    "freedom_ls/qa_helpers/tests/management/commands/test_seeds_with_persona_map.py",
 ]
 
 # The course content plugin carries its own tests and is exercised by content_engine's

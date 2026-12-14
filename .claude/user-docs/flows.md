@@ -33,7 +33,7 @@
 - Seed: uv run python manage.py qa_create_direct_messaging_scenario
 - Start: /
 - Personas:
-  - eve | educator | edu@qa.test | edu@qa.test | Eve Educator  # pragma: allowlist secret
+  - eve | educator | elena.rossi@yourbrand.test | manual-pass-2026 | Elena Rossi  # pragma: allowlist secret
 - Actors:
   1. eve -> educator/navigate-to-the-educator-interface.md
 
@@ -66,7 +66,7 @@
 - Seed: uv run python manage.py qa_create_course_content_preview; uv run python manage.py qa_create_question_access_scenario --organisation-slug your-brand
 - Start: /educator/cohorts
 - Personas:
-  - nina | educator | qa.nonholder@qa.test | testpass123 | QA Non-holder  # pragma: allowlist secret
+  - nina | educator | nadia.hassan@yourbrand.test | manual-pass-2026 | Nadia Hassan  # pragma: allowlist secret
 - Actors:
   1. nina -> educator/open-a-cohort-report.md
 - Uses:
@@ -103,7 +103,7 @@
 - Seed: uv run python manage.py qa_create_course_content_preview; uv run python manage.py qa_create_question_access_scenario --organisation-slug your-brand
 - Start: /educator/courses
 - Personas:
-  - nina | educator | qa.nonholder@qa.test | testpass123 | QA Non-holder  # pragma: allowlist secret
+  - nina | educator | nadia.hassan@yourbrand.test | manual-pass-2026 | Nadia Hassan  # pragma: allowlist secret
 - Actors:
   1. nina -> educator/view-course-content.md
 - Uses:
@@ -181,8 +181,8 @@
 - Seed: uv run python manage.py qa_create_direct_messaging_scenario
 - Start: /educator/learners
 - Personas:
-  - eve | educator | edu@qa.test | edu@qa.test | Eve Educator  # pragma: allowlist secret
-  - lena | learner | l1@qa.test | l1@qa.test | Lena Learner  # pragma: allowlist secret
+  - eve | educator | elena.rossi@yourbrand.test | manual-pass-2026 | Elena Rossi  # pragma: allowlist secret
+  - lena | learner | lerato.molefe@yourbrand.test | manual-pass-2026 | Lerato Molefe  # pragma: allowlist secret
 - Actors:
   1. eve -> educator/message-a-learner.md
   2. lena -> learner/reply-to-a-message.md
@@ -197,7 +197,7 @@
 - Start: /admin/freedom_ls_messaging_policy/sitemessagingconfig/
 - Personas:
   - ada | admin | demodev@email.com | demodev@email.com | DemoDev Admin  # pragma: allowlist secret
-  - lena | learner | l1@qa.test | l1@qa.test | Lena Learner  # pragma: allowlist secret
+  - lena | learner | lerato.molefe@yourbrand.test | manual-pass-2026 | Lerato Molefe  # pragma: allowlist secret
 - Actors:
   1. ada -> admin/choose-who-learners-can-message.md
   2. lena -> learner/start-a-conversation.md
@@ -214,7 +214,7 @@
 - Seed: uv run python manage.py qa_create_direct_messaging_scenario
 - Start: /educator/learners
 - Personas:
-  - orla | educator | org.admin@qa.test | org.admin@qa.test | Orla Admin  # pragma: allowlist secret
+  - orla | educator | oliver.grant@yourbrand.test | manual-pass-2026 | Oliver Grant  # pragma: allowlist secret
 - Actors:
   1. orla -> educator/read-a-learners-conversations.md
 - Uses:
@@ -227,7 +227,7 @@
 - Seed: uv run python manage.py qa_create_direct_messaging_scenario
 - Start: /educator/organisations/northside/organisation-settings
 - Personas:
-  - orla | educator | org.admin@qa.test | org.admin@qa.test | Orla Admin  # pragma: allowlist secret
+  - orla | educator | oliver.grant@yourbrand.test | manual-pass-2026 | Oliver Grant  # pragma: allowlist secret
 - Actors:
   1. orla -> educator/set-who-learners-can-message.md
 - Uses:
@@ -243,7 +243,7 @@
 - Seed: uv run python manage.py qa_create_direct_messaging_scenario
 - Start: /educator/organisations/northside/organisation-settings
 - Personas:
-  - orla | educator | org.admin@qa.test | org.admin@qa.test | Orla Admin  # pragma: allowlist secret
+  - orla | educator | oliver.grant@yourbrand.test | manual-pass-2026 | Oliver Grant  # pragma: allowlist secret
 - Actors:
   1. orla -> educator/change-your-organisations-logos-and-bio.md
 - Uses:
@@ -336,8 +336,8 @@
 - Start: /courses/qa-question-types-course/1/complete
 - Personas:
   - author | author | none | none | Course author
-  - quinn | learner | demodev_quizqa_pass@email.com | demodev_quizqa_pass@email.com | QA Quiz Pass  # pragma: allowlist secret
-  - fran | learner | demodev_quizqa_fail@email.com | demodev_quizqa_fail@email.com | QA Quiz Fail  # pragma: allowlist secret
+  - quinn | learner | grace.mokoena@yourbrand.test | grace.mokoena@yourbrand.test | Grace Mokoena  # pragma: allowlist secret
+  - fran | learner | daniel.smit@yourbrand.test | daniel.smit@yourbrand.test | Daniel Smit  # pragma: allowlist secret
 - Actors:
   1. author -> author/set-a-quiz-pass-mark.md
 
@@ -364,8 +364,8 @@
 - Start: /courses/functionality-demo-show-end-with-quiz/
 - Personas:
   - author | author | none | none | Course author
-  - cleo | learner | qa-restart-c@example.com | qa-password-123 | Cleo Restart  # pragma: allowlist secret
-  - ivy | learner | qa-restart-i@example.com | qa-password-123 | Ivy Restart  # pragma: allowlist secret
+  - cleo | learner | claire.dubois@yourbrand.test | manual-pass-2026 | Claire Dubois  # pragma: allowlist secret
+  - ivy | learner | isaac.cohen@yourbrand.test | manual-pass-2026 | Isaac Cohen  # pragma: allowlist secret
 - Actors:
   1. author -> author/show-incorrect-answers-after-a-quiz.md
 - Concepts:
@@ -406,7 +406,7 @@
 - Seed: uv run python manage.py qa_create_mark_moderation_scenario
 - Start: /educator/learners
 - Personas:
-  - mo | educator | qa-mark-moderator@example.com | qa-mark-moderator@example.com | Mo Moderator  # pragma: allowlist secret
+  - mo | educator | moses.banda@yourbrand.test | manual-pass-2026 | Moses Banda  # pragma: allowlist secret
 - Actors:
   1. mo -> educator/moderate-a-quiz-mark.md
 - Uses:
@@ -438,8 +438,8 @@
 - Seed: uv run python manage.py qa_create_course_content_preview; uv run python manage.py qa_create_question_access_scenario --organisation-slug your-brand
 - Start: /educator/learners
 - Personas:
-  - nina | educator | qa.nonholder@qa.test | testpass123 | QA Non-holder  # pragma: allowlist secret
-  - hal | educator | qa.holder@qa.test | testpass123 | QA Holder  # pragma: allowlist secret
+  - nina | educator | nadia.hassan@yourbrand.test | manual-pass-2026 | Nadia Hassan  # pragma: allowlist secret
+  - hal | educator | hannah.weber@yourbrand.test | manual-pass-2026 | Hannah Weber  # pragma: allowlist secret
 - Actors:
   1. nina -> educator/give-access-to-quiz-questions.md
   2. hal -> educator/view-quiz-questions.md
@@ -497,7 +497,7 @@
 - Seed: uv run python manage.py qa_create_course_content_preview; uv run python manage.py qa_create_question_access_scenario --organisation-slug your-brand
 - Start: /educator/staff
 - Personas:
-  - nina | educator | qa.nonholder@qa.test | testpass123 | QA Non-holder  # pragma: allowlist secret
+  - nina | educator | nadia.hassan@yourbrand.test | manual-pass-2026 | Nadia Hassan  # pragma: allowlist secret
 - Actors:
   1. nina -> educator/give-a-staff-role.md
 - Uses:
@@ -512,7 +512,7 @@
 - Seed: uv run python manage.py qa_create_force_delete_users
 - Start: /admin/freedom_ls_accounts/user/
 - Personas:
-  - sam | admin | qa_fd_super@email.com | qa_fd_super@email.com | QA Force-delete Superuser  # pragma: allowlist secret
+  - sam | admin | samuel.adeyemi@yourbrand.test | manual-pass-2026 | Samuel Adeyemi  # pragma: allowlist secret
 - Actors:
   1. sam -> admin/force-delete-a-user.md
 - Uses:

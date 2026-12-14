@@ -137,7 +137,7 @@ def _course(slug: str, children: list) -> Course:
     return course
 
 
-def _build_demo_content() -> None:
+def _build_course_content() -> None:
     _course(
         qa_create_force_delete_users.TWO_ORG_COURSE_SLUG,
         [TopicFactory(), _quiz("first-quiz"), TopicFactory(), _quiz("second-quiz")],
@@ -155,7 +155,7 @@ def _build_demo_content() -> None:
 
 @pytest.fixture
 def seeded_site(qa_site: Site) -> Site:
-    _build_demo_content()
+    _build_course_content()
     call_command("qa_create_force_delete_users")
     call_command("qa_create_force_delete_users")
     return qa_site

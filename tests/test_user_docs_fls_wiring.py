@@ -98,6 +98,20 @@ def test_gitignore_lists_the_local_config() -> None:
 INIT = ROOT / "claude_plugins/fls-dev/resources/init_steps.md"
 SDD_CONFIG = ROOT / ".claude/sdd/config.md"
 FLOW_MAP = ROOT / ".claude/user-docs/flows.md"
+PERSONA_MAP = ROOT / ".claude/user-docs/personas.md"
+SEED_COMMANDS = ROOT / "freedom_ls/qa_helpers/management/commands"
+SHARED_ACCOUNT_EMAIL = "demodev@email.com"
+FLOW_CREATED_EMAILS = [
+    "qa-signup@example.com",
+    "qa-reset@example.com",
+    "qa-open-course@example.com",
+    "qa-continue@example.com",
+    "qa-course-details@example.com",
+    "qa-media@example.com",
+    "qa-resume@example.com",
+    "qa-disturb@example.com",
+    "qa-learning-time@example.com",
+]
 UPSTREAM_KEYS = {
     "Upstream name",
     "Upstream path",
@@ -522,3 +536,26 @@ def test_every_source_path_the_permission_guide_names_exists() -> None:
 
     assert paths >= set(PERMISSION_SOURCE_FILES)
     assert [path for path in paths if not (ROOT / path).is_file()] == []
+
+
+def _persona_map_source_emails() -> list[str]:
+    return [
+        line[2:].split("|")[0].strip()
+        for line in PERSONA_MAP.read_text().splitlines()
+        if line.startswith("- ")
+    ]
+
+
+@pytest.mark.parametrize("email", _persona_map_source_emails())
+def test_each_persona_map_line_names_an_email_something_still_creates(
+    email: str,
+) -> None:
+    seed_text = "\n".join(
+        path.read_text() for path in sorted(SEED_COMMANDS.glob("*.py"))
+    )
+
+    assert (
+        email == SHARED_ACCOUNT_EMAIL
+        or email in FLOW_CREATED_EMAILS
+        or email in seed_text
+    )

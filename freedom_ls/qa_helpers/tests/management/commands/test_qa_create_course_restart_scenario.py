@@ -93,7 +93,7 @@ def _course(slug: str, children: list) -> Course:
 SEED_EMAILS = [*LEARNER_EMAILS, EDUCATOR_EMAIL]
 
 
-def _build_demo_content() -> None:
+def _build_course_content() -> None:
     UserFactory(email="demodev@email.com", superuser=True)
     _course(
         C1_SLUG,
@@ -115,7 +115,7 @@ def _build_demo_content() -> None:
 
 @pytest.fixture
 def seeded_site(qa_site: Site) -> Site:
-    _build_demo_content()
+    _build_course_content()
     call_command("qa_create_course_restart_scenario", "--site-name", "DemoDev")
     call_command("qa_create_course_restart_scenario", "--site-name", "DemoDev")
     return qa_site

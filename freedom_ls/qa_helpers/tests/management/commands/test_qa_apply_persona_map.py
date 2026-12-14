@@ -123,3 +123,27 @@ def test_a_malformed_map_is_refused(mock_site_context, tmp_path, text):
 
     with pytest.raises(ClickException):
         call_command("qa_apply_persona_map", str(path))
+
+
+@pytest.mark.django_db
+def test_a_line_from_an_email_to_itself_renames_and_sets_the_password(
+    mock_site_context, tmp_path
+):
+    user = UserFactory(
+        email="elena.rossi@yourbrand.test", first_name="Eve", last_name="Educator"
+    )
+    bystander = UserFactory(email="someone@yourbrand.test")
+    path = tmp_path / "personas.md"
+    path.write_text(
+        "- elena.rossi@yourbrand.test | elena.rossi@yourbrand.test | manual-pass-2026 "
+        "| Elena Rossi  # pragma: allowlist secret\n"
+    )
+
+    call_command("qa_apply_persona_map", str(path))
+
+    kept = _user("elena.rossi@yourbrand.test")
+    assert kept.pk == user.pk
+    assert (kept.first_name, kept.last_name) == ("Elena", "Rossi")
+    assert kept.check_password("manual-pass-2026")
+    assert User._base_manager.filter(pk=bystander.pk).exists()
+    assert User._base_manager.filter(email__iendswith="@yourbrand.test").count() == 2

@@ -26,6 +26,7 @@ DEMO_CONTENT_TARGETS = (
     "freedom_ls/blog/tests/demo_content",
     "freedom_ls/content_engine/tests/test_validate.py",
     "claude_plugins/fls-content/validate/tests/test_validator.py",
+    "freedom_ls/qa_helpers/tests/management/commands/test_seeds_with_persona_map.py",
 )
 RECENT_COMMIT_COUNT = 5
 NARROW_SETTING = "narrow = true\n"
@@ -97,7 +98,7 @@ def clone(tmp_path: Path) -> Path:
     return destination
 
 
-def test_demo_content_path_selects_exactly_the_five_targets() -> None:
+def test_demo_content_path_selects_exactly_the_six_targets() -> None:
     # Arrange
     path = tracked_demo_content_file()
 

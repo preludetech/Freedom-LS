@@ -35,3 +35,4 @@ freedom_ls/learner_progress/tests/test_restart.py  # restarts a course through l
 freedom_ls/learner_management/tests/invariants/  # reads source files for registration lookups that name no run; mirrors no module
 freedom_ls/qa_helpers/tests/seed_conventions/  # scans every QA seed command module for a hardcoded default site; mirrors no single module
 freedom_ls/educator_interface/tests/playwright/test_tab_row_overflow.py  # lays out the tab rows of the learner and cohort pages, both rendered by the panel_framework package; mirrors no single module
+freedom_ls/qa_helpers/tests/management/commands/test_seeds_with_persona_map.py  # runs every seed over the shipped demo content and the persona map, so it tests no single module
