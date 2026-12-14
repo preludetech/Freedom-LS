@@ -27,3 +27,12 @@ None.
 ## Bug status
 
 No bugs.
+
+## Re-run after the review fixes (2026-12-14)
+
+No browser QA was run this time either. The spec folder still has no `3. frontend_qa.md`, and
+the branch still changes only the same two non-spec files compared with `main`
+(`freedom_ls/educator_interface/tests/test_scoping.py` and
+`claude_plugins/fls-dev/resources/mockup_shells.md`). Neither changes a page.
+
+No bugs.
