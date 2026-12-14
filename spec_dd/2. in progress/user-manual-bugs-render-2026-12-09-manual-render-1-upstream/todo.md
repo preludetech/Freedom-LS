@@ -16,10 +16,12 @@ Checklist for taking this spec from idea to merged PR. Commands tick their own i
 ## 3. Implementation and QA
 
 - [x] (cmd) Run `/sdd:implement_plan` to execute the implementation plan
-- [ ] (cmd) Run `/sdd:do_qa` to execute the QA plan
+- [x] (cmd) Run `/sdd:do_qa` to execute the QA plan
 - [ ] (cmd) Run `/sdd:qa_fix` to decide and fix what QA left open
 - [ ] (user) Review the QA report and ask for any further fixes
 - [ ] (user) Decide whether a cohort admin's learner History may cost 44 fixed queries against an organisation admin's 13 (its test in `panels/audit_log/test_config.py` only checks the count does not grow with rows), then accept it or ask for the repeated permission lookups in `LearnerHistoryPanel` to be cut
+- [ ] (user) Decide which column gives up width so Learner tables fit their card at 1280px (ordinary 31-33 character emails are cut and a cohort's Remove column sits off the card; a quick fix adding an FLS `min-w-96` to the learner column and capping Courses at `max-w-32` was reverted because the plan wants no FLS classes and it cut course titles to 'QA Progress Cour…'), then fix QA bug B1 (TDD: failing test first, then fix)
+- [ ] (user) Decide whether a ~30-character email must show whole on 375px learner cards (today it is cut; the spec asks only for 1024 and 1280), then either change the card layout or correct the QA plan's Test 1 step 4 (QA bug B2)
 
 ## 4. Documentation and pull request
 
