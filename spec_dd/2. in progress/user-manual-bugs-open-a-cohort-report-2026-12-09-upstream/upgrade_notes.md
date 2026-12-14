@@ -37,12 +37,13 @@ that looks for `data-scope-logo` fails until it is updated.
 
 1. Install django-panel-framework 0.12.0 (`uv sync`) and rebuild the Tailwind CSS bundle.
 2. If your project shadows `panel_framework/partials/scope_switcher.html` to draw organisation
-   logos, delete that override and the template tag that supplied the logo URL. The framework
-   partial now draws the logo itself, from the `ScopeConfig`'s `image_url_of`. FLS's
-   `EDUCATOR_SCOPE` sets it. A project that builds its own `ScopeConfig` sets
-   `image_url_of=organisation_mark_url` (from `freedom_ls.educator_interface.scoping`), or its own
-   function, before deleting the override; without it every organisation falls back to initials. Change any test that checks for `data-scope-logo` to check
-   for `data-scope-image`.
+   logos, the framework partial now draws the logo itself, from the `ScopeConfig`'s
+   `image_url_of`. FLS's `EDUCATOR_SCOPE` sets it. If your project builds its own `ScopeConfig`,
+   first set `image_url_of=organisation_mark_url` (from `freedom_ls.educator_interface.scoping`)
+   or your own function; without it every organisation falls back to initials. Then delete the
+   override and the template tag that supplied the logo URL. Delete them; do not merge the 0.12.0
+   partial into the override. Change any test that checks for `data-scope-logo` to check for
+   `data-scope-image`.
 3. If your project shadows `panel_framework/partials/scope_switcher.html` for another reason, diff
    your override against the 0.12.0 partial and re-apply your changes to it.
 
