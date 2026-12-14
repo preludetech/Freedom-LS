@@ -4,30 +4,30 @@ Builds, on the named site:
 
 * the superuser ``demodev@email.com`` (password = email);
 * one ``SiteTimeZoneConfig``: ``Africa/Johannesburg``, zone label hidden;
-* ``QA Deadlines Org`` > ``QA Deadlines Cohort`` with an active
+* ``Your Brand`` > ``Warehouse Induction Cohort`` with an active
   ``CohortCourseRegistration`` for the parts course and no cohort deadline overrides;
 * nine verified learners (password = email):
 
-  - ``qa_deadline_cohort@email.com``: cohort member, parts-course record created
+  - ``tumelo.sithole@yourbrand.test``: cohort member, parts-course record created
     2026-03-01 10:00 UTC;
-  - ``qa_deadline_solo@email.com``: individual registration for the parts course, its
+  - ``anele.zulu@yourbrand.test``: individual registration for the parts course, its
     record created 100 days before now; plus an individual registration for the plain course;
-  - ``qa_deadline_fresh@email.com``: an individual parts-course registration made now (its
+  - ``megan.pretorius@yourbrand.test``: an individual parts-course registration made now (its
     registration and record are deleted and rebuilt on every run);
-  - ``qa_deadline_none@email.com``: no registrations or memberships at all;
-  - ``qa_deadline_restored@email.com``: individual parts-course registration, its record
+  - ``jabu.mkhize@yourbrand.test``: no registrations or memberships at all;
+  - ``ruth.kgosana@yourbrand.test``: individual parts-course registration, its record
     created 100 days before now;
   - four learners with an individual parts-course registration, the record created 10 days
     before now and "Welcome" completed 9 days before now, whose states are made through
     the pause and extension services with the superuser as actor:
 
-    - ``qa_deadline_paused@email.com``: paused 2 days ago with a planned resume 5 days
+    - ``kabelo.moloi@yourbrand.test``: paused 2 days ago with a planned resume 5 days
       from today; "What to Expect" is also completed and "Knowledge Check" holds an open
       attempt;
-    - ``qa_deadline_paused_open@email.com``: paused 2 days ago with no planned resume;
-    - ``qa_deadline_resumed@email.com``: paused 6 days ago and resumed 3 days ago, so its
+    - ``zanele.cele@yourbrand.test``: paused 2 days ago with no planned resume;
+    - ``henri.joubert@yourbrand.test``: paused 6 days ago and resumed 3 days ago, so its
       deadlines moved by 3 days;
-    - ``qa_deadline_extended@email.com``: two extensions on "Key Ideas" (7 and 5 days) and
+    - ``farai.chikwanha@yourbrand.test``: two extensions on "Key Ideas" (7 and 5 days) and
       one whole-course extension of 2 days.
 
 Every run deletes and rebuilds the deadline config rows it owns (the cohort's, the
@@ -54,7 +54,7 @@ their records and rebuilt, so their pauses and extensions are rebuilt too.
 The demo content must already be loaded (``content_save demo_content <SITE>``); the
 command checks the parts course's defaults and refuses to seed if they differ.
 
-Re-running is idempotent and destructive for the ``qa_deadline_*`` accounts only.
+Re-running is idempotent and destructive for the nine deadlines learners only.
 
 Usage:
     uv run python manage.py qa_create_deadlines_seed [--site-name DemoDev]
@@ -62,6 +62,7 @@ Usage:
 
 from datetime import UTC, date, datetime, time, timedelta
 from typing import cast
+from uuid import UUID
 from zoneinfo import ZoneInfo
 
 import djclick as click
@@ -111,9 +112,12 @@ from freedom_ls.learner_progress.models import (
     CourseProgress,
     TopicProgress,
 )
-from freedom_ls.organisations.factories import OrganisationFactory
 from freedom_ls.organisations.models import Organisation
 from freedom_ls.qa_helpers.seed_defaults import seed_site_name_option
+from freedom_ls.qa_helpers.your_brand import (
+    YOUR_BRAND_NAME,
+    ensure_your_brand_organisation,
+)
 from freedom_ls.site_aware_models.factories import SiteTimeZoneConfigFactory
 from freedom_ls.site_aware_models.models import SiteTimeZoneConfig
 
@@ -121,32 +125,51 @@ SUPERUSER_EMAIL = "demodev@email.com"
 PARTS_SLUG = "functionality-demo-course-parts"
 PLAIN_SLUG = "functionality-demo-show-end-with-topic"
 TIME_ZONE = "Africa/Johannesburg"
-ORG_NAME = "QA Deadlines Org"
-COHORT_NAME = "QA Deadlines Cohort"
-COHORT_EMAIL = "qa_deadline_cohort@email.com"
-SOLO_EMAIL = "qa_deadline_solo@email.com"
-FRESH_EMAIL = "qa_deadline_fresh@email.com"
-NONE_EMAIL = "qa_deadline_none@email.com"
-RESTORED_EMAIL = "qa_deadline_restored@email.com"
-PAUSED_EMAIL = "qa_deadline_paused@email.com"
-PAUSED_OPEN_EMAIL = "qa_deadline_paused_open@email.com"
-RESUMED_EMAIL = "qa_deadline_resumed@email.com"
-EXTENDED_EMAIL = "qa_deadline_extended@email.com"
+ORG_NAME = YOUR_BRAND_NAME
+COHORT_NAME = "Warehouse Induction Cohort"
+COHORT_EMAIL = "tumelo.sithole@yourbrand.test"
+SOLO_EMAIL = "anele.zulu@yourbrand.test"
+FRESH_EMAIL = "megan.pretorius@yourbrand.test"
+NONE_EMAIL = "jabu.mkhize@yourbrand.test"
+RESTORED_EMAIL = "ruth.kgosana@yourbrand.test"
+PAUSED_EMAIL = "kabelo.moloi@yourbrand.test"
+PAUSED_OPEN_EMAIL = "zanele.cele@yourbrand.test"
+RESUMED_EMAIL = "henri.joubert@yourbrand.test"
+EXTENDED_EMAIL = "farai.chikwanha@yourbrand.test"
 PAUSE_RECORD_AGE = timedelta(days=10)
 WELCOME_COMPLETED_AGO = timedelta(days=9)
-SEED_REASON = "QA seed"
+SEED_REASON = "Learner request"
 GRACE_WINDOW = timedelta(days=3)
 COHORT_REG_DATE = datetime(2026, 3, 1, 10, 0, tzinfo=UTC)
 SOLO_DAYS_AGO = 100
 
-#: (child title, due_date, due_time, due_days_after_registration) the content must carry.
-EXPECTED_DUE_DEFAULTS: list[tuple[str, date | None, time | None, int | None]] = [
-    ("Welcome", None, None, 3),
-    ("What to Expect", None, None, 7),
-    ("Key Ideas", None, time(17, 0), 14),
-    ("Knowledge Check", None, None, 21),
-    ("Course Feedback", None, None, 30),
+WELCOME_ID = UUID("0eb87da8-da75-48ee-9477-25a497526ca2")
+WHAT_TO_EXPECT_ID = UUID("bf056825-d56f-4407-a6a2-4442ef4f2938")
+KEY_IDEAS_ID = UUID("bc4c9f84-01a3-4edd-b376-cbc9df2b12a4")
+KNOWLEDGE_CHECK_ID = UUID("eec5dcb1-9f14-4c37-a2a2-df11c3789fea")
+COURSE_FEEDBACK_ID = UUID("bf7051e3-c6b0-417a-b0d0-0c5c2f9f1e66")
+
+#: (child uuid, due_date, due_time, due_days_after_registration) the content must carry.
+EXPECTED_DUE_DEFAULTS: list[tuple[UUID, date | None, time | None, int | None]] = [
+    (WELCOME_ID, None, None, 3),
+    (WHAT_TO_EXPECT_ID, None, None, 7),
+    (KEY_IDEAS_ID, None, time(17, 0), 14),
+    (KNOWLEDGE_CHECK_ID, None, None, 21),
+    (COURSE_FEEDBACK_ID, None, None, 30),
 ]
+
+#: (email, first name, last name) of every learner the seed makes.
+PEOPLE_NAMES: dict[str, tuple[str, str]] = {
+    COHORT_EMAIL: ("Tumelo", "Sithole"),
+    SOLO_EMAIL: ("Anele", "Zulu"),
+    FRESH_EMAIL: ("Megan", "Pretorius"),
+    NONE_EMAIL: ("Jabu", "Mkhize"),
+    RESTORED_EMAIL: ("Ruth", "Kgosana"),
+    PAUSED_EMAIL: ("Kabelo", "Moloi"),
+    PAUSED_OPEN_EMAIL: ("Zanele", "Cele"),
+    RESUMED_EMAIL: ("Henri", "Joubert"),
+    EXTENDED_EMAIL: ("Farai", "Chikwanha"),
+}
 
 
 def _get_site(site_name: str) -> Site:
@@ -175,12 +198,9 @@ def _check_content_defaults(course: Course) -> None:
         raise click.ClickException(
             f"{course.slug} time_limit_days is {course.time_limit_days}, expected 90."
         )
-    by_title = {
-        str(getattr(item.child, "title", "")): item
-        for item in course.viewable_collection_items()
-    }
-    for title, due_date, due_time, days in EXPECTED_DUE_DEFAULTS:
-        item = by_title.get(title)
+    by_child_id = {item.child_id: item for item in course.viewable_collection_items()}
+    for child_id, due_date, due_time, days in EXPECTED_DUE_DEFAULTS:
+        item = by_child_id.get(child_id)
         actual = (
             (item.due_date, item.due_time, item.due_days_after_registration)
             if item
@@ -188,7 +208,7 @@ def _check_content_defaults(course: Course) -> None:
         )
         if actual != (due_date, due_time, days):
             raise click.ClickException(
-                f"{course.slug} item '{title}' due settings {actual}, "
+                f"{course.slug} item {child_id} due settings {actual}, "
                 f"expected {(due_date, due_time, days)}."
             )
     click.echo(f"Content defaults OK on {course.slug} (time limit 90 days).")
@@ -196,10 +216,14 @@ def _check_content_defaults(course: Course) -> None:
 
 def _ensure_user(email: str, site: Site, superuser: bool = False) -> User:
     """A login-ready user: password = email, verified primary address, on `site`."""
+    first_name, last_name = PEOPLE_NAMES.get(email, ("", ""))
     user = User._base_manager.filter(email=email).first()
     if user is None:
         user = cast(User, UserFactory(email=email, site=site, superuser=superuser))
         click.echo(f"Created user {email} (pk {user.pk}).")
+    if first_name:
+        user.first_name = first_name
+        user.last_name = last_name
     user.site = site
     user.is_active = True
     user.is_staff = superuser
@@ -228,9 +252,7 @@ def _ensure_time_zone(site: Site) -> SiteTimeZoneConfig:
 
 
 def _ensure_cohort_registration(site: Site, course: Course) -> CohortCourseRegistration:
-    organisation = Organisation._base_manager.filter(site=site, name=ORG_NAME).first()
-    if organisation is None:
-        organisation = cast(Organisation, OrganisationFactory(site=site, name=ORG_NAME))
+    organisation = ensure_your_brand_organisation(site)
     cohort = Cohort._base_manager.filter(
         site=site, organisation=organisation, name=COHORT_NAME
     ).first()
@@ -381,11 +403,11 @@ def _delete_owned_configs(
         click.echo(f"{label} removed: {_delete(queryset)}")
 
 
-def _item_titled(course: Course, title: str) -> ContentCollectionItem:
+def _item_with_child(course: Course, child_id: UUID) -> ContentCollectionItem:
     for item in course.viewable_collection_items():
-        if getattr(item.child, "title", None) == title:
+        if item.child_id == child_id:
             return item
-    raise click.ClickException(f"{course.slug} has no item '{title}'.")
+    raise click.ClickException(f"{course.slug} has no item {child_id}.")
 
 
 def _fixed_override(
@@ -464,7 +486,9 @@ def _seed_states(
         end_course_access=DeadlineSwitch.ON,
         after_access_ended=AfterAccessEnded.OUTLINE_AND_RESULTS,
     )
-    _complete_topic(cohort_record, _item_titled(parts, "Welcome"), site, timezone.now())
+    _complete_topic(
+        cohort_record, _item_with_child(parts, WELCOME_ID), site, timezone.now()
+    )
 
     solo_parts_registration, solo_parts_record = solo_parts
     LearnerCourseRegistrationDeadlineConfig._base_manager.create(
@@ -478,9 +502,9 @@ def _seed_states(
         solo_parts_record,
         site,
         today - timedelta(days=1),
-        _item_titled(parts, "Course Feedback"),
+        _item_with_child(parts, COURSE_FEEDBACK_ID),
     )
-    _open_attempt(solo_parts_record, _item_titled(parts, "Knowledge Check"), site)
+    _open_attempt(solo_parts_record, _item_with_child(parts, KNOWLEDGE_CHECK_ID), site)
 
     solo_plain_registration, solo_plain_record = solo_plain
     LearnerCourseRegistrationDeadlineConfig._base_manager.create(
@@ -519,13 +543,16 @@ def _seed_pause_and_extension_states(
         record = _record_for(learner, parts, site, learner_registration=registration)
         _set_created_at(record, now - PAUSE_RECORD_AGE)
         _complete_topic(
-            record, _item_titled(parts, "Welcome"), site, now - WELCOME_COMPLETED_AGO
+            record,
+            _item_with_child(parts, WELCOME_ID),
+            site,
+            now - WELCOME_COMPLETED_AGO,
         )
         records[email] = record
 
     paused = records[PAUSED_EMAIL]
-    _complete_topic(paused, _item_titled(parts, "What to Expect"), site, now)
-    _open_attempt(paused, _item_titled(parts, "Knowledge Check"), site)
+    _complete_topic(paused, _item_with_child(parts, WHAT_TO_EXPECT_ID), site, now)
+    _open_attempt(paused, _item_with_child(parts, KNOWLEDGE_CHECK_ID), site)
     pause_course(
         paused,
         actor=actor,
@@ -544,7 +571,7 @@ def _seed_pause_and_extension_states(
     resume_course(resumed, actor=actor, reason=SEED_REASON, now=now - timedelta(days=3))
 
     extended = records[EXTENDED_EMAIL]
-    key_ideas = _item_titled(parts, "Key Ideas")
+    key_ideas = _item_with_child(parts, KEY_IDEAS_ID)
     for days in (7, 5):
         extend_deadline(
             extended,

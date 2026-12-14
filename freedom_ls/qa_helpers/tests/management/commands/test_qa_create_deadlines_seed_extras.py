@@ -36,7 +36,10 @@ from freedom_ls.deadlines.models import (
 from freedom_ls.learner_management.factories import LearnerFactory
 from freedom_ls.learner_progress.factories import CourseProgressFactory
 from freedom_ls.learner_progress.models import CourseProgress
-from freedom_ls.organisations.factories import OrganisationFactory
+from freedom_ls.qa_helpers.management.commands.qa_create_deadlines_seed import (
+    WHAT_TO_EXPECT_ID,
+)
+from freedom_ls.qa_helpers.your_brand import ensure_your_brand_organisation
 
 pytestmark = pytest.mark.dev_tooling
 
@@ -56,13 +59,14 @@ def test_extras_build_today_item_and_long_course_and_strip_only_scoped_configs(
     parts = cast(Course, CourseFactory(slug="functionality-demo-course-parts"))
     what_to_expect = ContentCollectionItemFactory(
         collection_object=parts,
-        child_object=TopicFactory(title="What to Expect"),
+        child_object=TopicFactory(id=WHAT_TO_EXPECT_ID, title="What to Expect"),
         due_days_after_registration=7,
     )
     plain = CourseFactory(slug="functionality-demo-show-end-with-topic")
-    organisation = OrganisationFactory(name="QA Deadlines Org")
+    organisation = ensure_your_brand_organisation(qa_site)
     fresh = LearnerFactory(
-        user=UserFactory(email="qa_deadline_fresh@email.com"), organisation=organisation
+        user=UserFactory(email="megan.pretorius@yourbrand.test"),
+        organisation=organisation,
     )
     CourseProgressFactory(learner=fresh, course=parts)
 
@@ -97,6 +101,7 @@ def test_extras_build_today_item_and_long_course_and_strip_only_scoped_configs(
     assert override.due_time == time(23, 59)
 
     long_course = Course._base_manager.get(slug="qa-long-deadline-titles")
+    assert long_course.title == "Long Deadline Titles"
     assert list(long_course.organisations.all()) == [organisation]
     items = long_course.viewable_collection_items()
     assert [item.due_date for item in items] == [date(2020, 1, 1), None]

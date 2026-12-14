@@ -17,6 +17,7 @@ if "freedom_ls.qa_helpers" not in settings.INSTALLED_APPS:  # pragma: no cover
     pytest.skip("qa_helpers not installed", allow_module_level=True)
 
 from freedom_ls.accounts.factories import UserFactory
+from freedom_ls.accounts.models import User
 from freedom_ls.content_engine.factories import (
     ContentCollectionItemFactory,
     CourseFactory,
@@ -45,13 +46,30 @@ from freedom_ls.learner_management.factories import (
     CohortFactory,
     LearnerFactory,
 )
-from freedom_ls.learner_management.models import LearnerCourseRegistration
+from freedom_ls.learner_management.models import (
+    Cohort,
+    Learner,
+    LearnerCourseRegistration,
+)
 from freedom_ls.learner_progress.factories import (
     CourseProgressFactory,
     TopicProgressFactory,
 )
 from freedom_ls.learner_progress.models import CourseProgress, TopicProgress
-from freedom_ls.organisations.factories import OrganisationFactory
+from freedom_ls.organisations.models import Organisation
+from freedom_ls.qa_helpers.management.commands.qa_create_deadlines_seed import (
+    COHORT_NAME,
+    COURSE_FEEDBACK_ID,
+    KEY_IDEAS_ID,
+    KNOWLEDGE_CHECK_ID,
+    PEOPLE_NAMES,
+    WELCOME_ID,
+    WHAT_TO_EXPECT_ID,
+)
+from freedom_ls.qa_helpers.tests.seed_identity import (
+    identities_that_read_as_test_data,
+)
+from freedom_ls.qa_helpers.your_brand import ensure_your_brand_organisation
 from freedom_ls.site_aware_models.models import SiteTimeZoneConfig
 
 pytestmark = pytest.mark.dev_tooling
@@ -70,19 +88,19 @@ def _parts_course() -> Course:
         Course,
         CourseFactory(slug="functionality-demo-course-parts", time_limit_days=90),
     )
-    for title, due_date, due_time, days in (
-        ("Welcome", None, None, 3),
-        ("What to Expect", None, None, 7),
-        ("Key Ideas", None, time(17, 0), 14),
-        ("Knowledge Check", None, None, 21),
-        ("Course Feedback", None, None, 30),
+    for title, child_id, due_date, due_time, days in (
+        ("Welcome", WELCOME_ID, None, None, 3),
+        ("What to Expect", WHAT_TO_EXPECT_ID, None, None, 7),
+        ("Key Ideas", KEY_IDEAS_ID, None, time(17, 0), 14),
+        ("Knowledge Check", KNOWLEDGE_CHECK_ID, None, None, 21),
+        ("Course Feedback", COURSE_FEEDBACK_ID, None, None, 30),
     ):
         ContentCollectionItemFactory(
             collection_object=course,
             child_object=(
-                FormFactory(title=title)
+                FormFactory(id=child_id, title=title)
                 if title == "Knowledge Check"
-                else TopicFactory(title=title)
+                else TopicFactory(id=child_id, title=title)
             ),
             due_date=due_date,
             due_time=due_time,
@@ -95,9 +113,9 @@ def _parts_course() -> Course:
 def test_seed_strips_qa_residue_and_spares_other_learners(qa_site):
     parts = _parts_course()
     CourseFactory(slug="functionality-demo-show-end-with-topic")
-    organisation = OrganisationFactory(name="QA Deadlines Org")
+    organisation = ensure_your_brand_organisation(qa_site)
     cohort_registration = CohortCourseRegistrationFactory(
-        cohort=CohortFactory(organisation=organisation, name="QA Deadlines Cohort"),
+        cohort=CohortFactory(organisation=organisation, name=COHORT_NAME),
         course=parts,
     )
     cohort_override = CohortDeadlineOverrideFactory(
@@ -105,7 +123,8 @@ def test_seed_strips_qa_residue_and_spares_other_learners(qa_site):
     )
 
     fresh = LearnerFactory(
-        user=UserFactory(email="qa_deadline_fresh@email.com"), organisation=organisation
+        user=UserFactory(email="megan.pretorius@yourbrand.test"),
+        organisation=organisation,
     )
     old_record = CourseProgressFactory(learner=fresh, course=parts)
     old_registration = old_record.learner_registration
@@ -136,16 +155,16 @@ def test_seed_strips_qa_residue_and_spares_other_learners(qa_site):
     ).exists()
 
     fresh_record = CourseProgress._base_manager.get(
-        learner__user__email="qa_deadline_fresh@email.com", course=parts
+        learner__user__email="megan.pretorius@yourbrand.test", course=parts
     )
     assert timezone.now() - fresh_record.created_at < timedelta(minutes=1)
     cohort_record = CourseProgress._base_manager.get(
-        learner__user__email="qa_deadline_cohort@email.com", course=parts
+        learner__user__email="tumelo.sithole@yourbrand.test", course=parts
     )
     assert cohort_record.cohort_registration == cohort_registration
     assert cohort_record.created_at == datetime(2026, 3, 1, 10, 0, tzinfo=UTC)
     assert not CourseProgress._base_manager.filter(
-        learner__user__email="qa_deadline_none@email.com"
+        learner__user__email="jabu.mkhize@yourbrand.test"
     ).exists()
     config = SiteTimeZoneConfig._base_manager.get(site=qa_site)
     assert config.time_zone == "Africa/Johannesburg"
@@ -168,7 +187,7 @@ def test_seed_twice_leaves_one_config_row_and_one_override_per_owner(qa_site):
     assert LearnerDeadlineOverride._base_manager.count() == 3
     assert (
         LearnerDeadlineOverride._base_manager.filter(
-            course_progress__learner__user__email="qa_deadline_solo@email.com",
+            course_progress__learner__user__email="anele.zulu@yourbrand.test",
             collection_item__isnull=True,
         ).count()
         == 1
@@ -183,26 +202,26 @@ def test_seed_resolves_the_documented_policies_and_restored_time_limit(qa_site):
     call_command("qa_create_deadlines_seed")
 
     policy = get_deadline_policy()
-    solo = policy.resolve(_seed_record("qa_deadline_solo@email.com", parts))
+    solo = policy.resolve(_seed_record("anele.zulu@yourbrand.test", parts))
     assert solo.close_items is True
     assert solo.grace_window == timedelta(days=3)
     assert solo.end_course_access is False
-    cohort = policy.resolve(_seed_record("qa_deadline_cohort@email.com", parts))
+    cohort = policy.resolve(_seed_record("tumelo.sithole@yourbrand.test", parts))
     assert cohort.end_course_access is True
     assert cohort.after_access_ended == AfterAccessEnded.OUTLINE_AND_RESULTS
-    solo_plain = policy.resolve(_seed_record("qa_deadline_solo@email.com", plain))
+    solo_plain = policy.resolve(_seed_record("anele.zulu@yourbrand.test", plain))
     assert solo_plain.end_course_access is True
     assert solo_plain.after_access_ended == AfterAccessEnded.NOTHING
-    fresh = policy.resolve(_seed_record("qa_deadline_fresh@email.com", parts))
+    fresh = policy.resolve(_seed_record("megan.pretorius@yourbrand.test", parts))
     assert fresh.close_items is False
     assert fresh.end_course_access is False
 
-    restored = _seed_record("qa_deadline_restored@email.com", parts)
+    restored = _seed_record("ruth.kgosana@yourbrand.test", parts)
     restored_limit = course_deadlines(restored).time_limit.due_at
     assert restored_limit is not None
     assert restored_limit - timezone.now() > timedelta(days=29)
     assert policy.resolve(restored).end_course_access is True
-    ended = course_deadlines(_seed_record("qa_deadline_solo@email.com", plain))
+    ended = course_deadlines(_seed_record("anele.zulu@yourbrand.test", plain))
     assert ended.time_limit.due_at is not None
     assert ended.time_limit.due_at < timezone.now()
 
@@ -216,7 +235,7 @@ def test_seed_builds_solo_feedback_override_open_attempt_and_cohort_completion(
 
     call_command("qa_create_deadlines_seed")
 
-    solo = _seed_record("qa_deadline_solo@email.com", parts)
+    solo = _seed_record("anele.zulu@yourbrand.test", parts)
     feedback = LearnerDeadlineOverride._base_manager.get(
         course_progress=solo, collection_item__isnull=False
     )
@@ -226,7 +245,7 @@ def test_seed_builds_solo_feedback_override_open_attempt_and_cohort_completion(
     assert attempt.form_progress.completed_time is None
     assert attempt.collection_item is not None
     assert getattr(attempt.collection_item.child, "title", None) == "Knowledge Check"
-    cohort = _seed_record("qa_deadline_cohort@email.com", parts)
+    cohort = _seed_record("tumelo.sithole@yourbrand.test", parts)
     welcome = TopicProgress._base_manager.get(course_progress=cohort)
     assert welcome.topic.title == "Welcome"
     assert welcome.complete_time is not None
@@ -242,10 +261,10 @@ def _item_deadline(record: CourseProgress, title: str) -> datetime | None:
 
 
 PAUSE_AND_EXTENSION_EMAILS = (
-    "qa_deadline_paused@email.com",
-    "qa_deadline_paused_open@email.com",
-    "qa_deadline_resumed@email.com",
-    "qa_deadline_extended@email.com",
+    "kabelo.moloi@yourbrand.test",
+    "zanele.cele@yourbrand.test",
+    "henri.joubert@yourbrand.test",
+    "farai.chikwanha@yourbrand.test",
 )
 
 
@@ -264,7 +283,7 @@ def test_rerun_keeps_the_paused_learner_paused_with_a_planned_resume(seeded_once
 
     # Assert
     now = timezone.now()
-    paused = _seed_record("qa_deadline_paused@email.com", seeded_once)
+    paused = _seed_record("kabelo.moloi@yourbrand.test", seeded_once)
     paused_open = open_pause(paused, now)
     assert paused_open is not None
     assert paused_open.planned_resume_on is not None
@@ -278,7 +297,7 @@ def test_rerun_keeps_the_paused_learners_form_attempt_and_topic_progress(seeded_
     call_command("qa_create_deadlines_seed")
 
     # Assert
-    paused = _seed_record("qa_deadline_paused@email.com", seeded_once)
+    paused = _seed_record("kabelo.moloi@yourbrand.test", seeded_once)
     assert paused.form_attempts.count() == 1
     assert paused.topic_progress.count() == 2
 
@@ -289,7 +308,7 @@ def test_rerun_keeps_the_open_ended_pause_without_a_planned_resume(seeded_once):
     call_command("qa_create_deadlines_seed")
 
     # Assert
-    no_resume = _seed_record("qa_deadline_paused_open@email.com", seeded_once)
+    no_resume = _seed_record("zanele.cele@yourbrand.test", seeded_once)
     no_resume_pause = open_pause(no_resume, timezone.now())
     assert no_resume_pause is not None
     assert no_resume_pause.planned_resume_on is None
@@ -302,7 +321,7 @@ def test_rerun_keeps_the_resumed_learners_ended_pause(seeded_once):
 
     # Assert
     now = timezone.now()
-    resumed = _seed_record("qa_deadline_resumed@email.com", seeded_once)
+    resumed = _seed_record("henri.joubert@yourbrand.test", seeded_once)
     assert open_pause(resumed, now) is None
     pause = CoursePause._base_manager.get(course_progress=resumed)
     assert pause.ended_at is not None
@@ -315,7 +334,7 @@ def test_rerun_keeps_the_extended_learner_unpaused(seeded_once):
     call_command("qa_create_deadlines_seed")
 
     # Assert
-    extended = _seed_record("qa_deadline_extended@email.com", seeded_once)
+    extended = _seed_record("farai.chikwanha@yourbrand.test", seeded_once)
     assert open_pause(extended, timezone.now()) is None
 
 
@@ -325,7 +344,7 @@ def test_rerun_keeps_the_extended_learners_extensions(seeded_once):
     call_command("qa_create_deadlines_seed")
 
     # Assert
-    extended = _seed_record("qa_deadline_extended@email.com", seeded_once)
+    extended = _seed_record("farai.chikwanha@yourbrand.test", seeded_once)
     assert sorted(
         DeadlineExtension._base_manager.filter(course_progress=extended).values_list(
             "days", flat=True
@@ -341,7 +360,7 @@ def test_rerun_shifts_the_extended_learners_key_ideas_due_date_by_the_extensions
     call_command("qa_create_deadlines_seed")
 
     # Assert
-    extended = _seed_record("qa_deadline_extended@email.com", seeded_once)
+    extended = _seed_record("farai.chikwanha@yourbrand.test", seeded_once)
     key_ideas_due = _item_deadline(extended, "Key Ideas")
     assert key_ideas_due is not None
     assert timedelta(days=27) < key_ideas_due - extended.created_at < timedelta(days=29)
@@ -396,3 +415,50 @@ def test_rerun_leaves_three_pause_records_in_total(seeded_once):
 
     # Assert
     assert CoursePause._base_manager.count() == 3
+
+
+@pytest.mark.django_db
+def test_seed_twice_makes_one_person_per_email_and_one_cohort(qa_site):
+    _parts_course()
+    CourseFactory(slug="functionality-demo-show-end-with-topic")
+
+    call_command("qa_create_deadlines_seed")
+    call_command("qa_create_deadlines_seed")
+
+    emails = list(PEOPLE_NAMES)
+    assert User.objects.filter(email__in=emails).count() == len(emails)
+    assert Cohort._base_manager.filter(name=COHORT_NAME).count() == 1
+
+
+@pytest.mark.django_db
+def test_seed_builds_its_cohort_and_learners_in_your_brand(qa_site):
+    _parts_course()
+    CourseFactory(slug="functionality-demo-show-end-with-topic")
+
+    call_command("qa_create_deadlines_seed")
+
+    your_brand = Organisation._base_manager.get(name="Your Brand")
+    assert Cohort._base_manager.get(name=COHORT_NAME).organisation == your_brand
+    assert (
+        Learner._base_manager.filter(user__email__in=list(PEOPLE_NAMES))
+        .exclude(organisation=your_brand)
+        .count()
+        == 0
+    )
+
+
+@pytest.mark.django_db
+def test_seed_names_every_person_and_nothing_reads_as_test_data(qa_site):
+    _parts_course()
+    CourseFactory(slug="functionality-demo-show-end-with-topic")
+
+    call_command("qa_create_deadlines_seed")
+
+    users = list(User.objects.filter(email__in=list(PEOPLE_NAMES)))
+    assert all(user.first_name and user.last_name for user in users)
+    assert (
+        identities_that_read_as_test_data(
+            users, Cohort._base_manager.filter(name=COHORT_NAME)
+        )
+        == []
+    )

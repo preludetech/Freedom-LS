@@ -6,14 +6,14 @@ command's override and registration with them.
 
 On the named site it:
 
-* gives ``qa_deadline_fresh@email.com`` a fixed ``LearnerDeadlineOverride`` on the parts
+* gives ``megan.pretorius@yourbrand.test`` a fixed ``LearnerDeadlineOverride`` on the parts
   course's "What to Expect" placement, due today (site zone) at 23:59 (*the today item*);
-* builds ``QA Long Deadline Titles`` (slug ``qa-long-deadline-titles``): a long-titled
+* builds ``Long Deadline Titles`` (slug ``qa-long-deadline-titles``): a long-titled
   topic due 2020-01-01, then "Second topic" with no due date, belonging to
-  ``QA Deadlines Org``, and registers the fresh learner on it individually through their
-  ``QA Deadlines Org`` learner, so the dashboard card carries the organisation byline;
+  ``Your Brand``, and registers the fresh learner on it individually through their
+  ``Your Brand`` learner, so the dashboard card carries the organisation byline;
 * deletes any ``SiteDeadlineConfig`` on the site, any ``OrganisationDeadlineConfig`` on
-  ``QA Deadlines Org`` and any ``CourseDeadlineConfig`` on the parts, plain and long-title
+  ``Your Brand`` and any ``CourseDeadlineConfig`` on the parts, plain and long-title
   courses, printing each row before it goes.
 
 Idempotent.
@@ -57,20 +57,20 @@ from freedom_ls.qa_helpers.management.commands.qa_create_deadlines_seed import (
     ORG_NAME,
     PARTS_SLUG,
     PLAIN_SLUG,
+    WHAT_TO_EXPECT_ID,
     _get_course,
     _get_site,
-    _item_titled,
+    _item_with_child,
 )
 from freedom_ls.qa_helpers.seed_defaults import seed_site_name_option
 from freedom_ls.site_aware_models.time_zones import site_time_zone
 
-TODAY_ITEM_TITLE = "What to Expect"
 END_OF_DAY = time(23, 59)
 LONG_SLUG = "qa-long-deadline-titles"
 LONG_TOPIC_DUE = date(2020, 1, 1)
 LONG_COURSE = CourseSpec(
     slug=LONG_SLUG,
-    title="QA Long Deadline Titles",
+    title="Long Deadline Titles",
     in_default_organisation=False,
     items=(
         TopicSpec(
@@ -123,7 +123,7 @@ def _today_override(
     today = timezone.now().astimezone(site_time_zone(site)).date()
     override, created = LearnerDeadlineOverride._base_manager.update_or_create(
         course_progress=record,
-        collection_item=_item_titled(parts, TODAY_ITEM_TITLE),
+        collection_item=_item_with_child(parts, WHAT_TO_EXPECT_ID),
         defaults={
             "site": site,
             "kind": DeadlineKind.FIXED,
@@ -135,7 +135,7 @@ def _today_override(
     override.full_clean()
     click.echo(
         f"{'Created' if created else 'Updated'} today override {override.pk}: "
-        f"{TODAY_ITEM_TITLE!r} due {today} {END_OF_DAY} (record {record.pk})."
+        f"{override.collection_item} due {today} {END_OF_DAY} (record {record.pk})."
     )
     return override
 
@@ -143,7 +143,7 @@ def _today_override(
 def _long_course(site: Site, learner: Learner) -> Course:
     course = _course(site, LONG_COURSE)
     # The course detail page names Course.organisations; the dashboard card names the
-    # record's learner organisation. Both are QA Deadlines Org.
+    # record's learner organisation. Both are Your Brand.
     course.organisations.set([learner.organisation])
     for order, spec in enumerate(LONG_COURSE.items):
         topic_spec = cast(TopicSpec, spec)

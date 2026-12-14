@@ -30,7 +30,7 @@ Items are matched by title among the course's viewable items (parts flattened).
 
 Usage:
     uv run python manage.py qa_set_item_completion \\
-        --learner qa_deadline_fresh@email.com \\
+        --learner megan.pretorius@yourbrand.test \\
         --course-slug functionality-demo-course-parts \\
         --item "Welcome" --item "Knowledge Check" --action complete
     ... --action undo
