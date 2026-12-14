@@ -901,6 +901,38 @@ def test_desktop_outline_stays_viewport_height_after_reloading_a_scrolled_page(
     assert _box(outline)["y"] >= 0
 
 
+def test_desktop_outline_row_keeps_its_title_readable_beside_a_chip_and_date(
+    live_server: LiveServer,
+    logged_in_page: Page,
+    logged_in_user: User,
+) -> None:
+    """A row with an In progress chip and a date used to squeeze its title to one letter."""
+    page = logged_in_page
+    course = CourseFactory(title="Chip Course", slug="chip-course")
+    form = FormFactory(title="Knowledge Check")
+    ContentCollectionItemFactory(collection_object=course, child_object=form, order=0)
+    ContentCollectionItemFactory(
+        collection_object=course,
+        child_object=TopicFactory(title="Intro Topic", slug="intro-topic"),
+        order=1,
+    )
+    LearnerCourseRegistrationFactory(
+        learner__user=logged_in_user, course=course, is_active=True
+    )
+    set_due_date(course, form, due_date=date(2999, 1, 1))
+    form_attempt(course, logged_in_user, form)
+
+    page.set_viewport_size({"width": 1280, "height": 800})
+    page.goto(_item_url(live_server, course, 2))
+
+    outline = page.locator("dialog.side-panel-dialog").first
+    row = _outline_row(outline, "Knowledge Check")
+    expect(row.get_by_test_id("outline-row-in-progress")).to_be_visible()
+    expect(row.get_by_test_id("outline-row-date")).to_be_visible()
+    title = row.locator("span.truncate").filter(has_text="Knowledge Check")
+    assert _box(title)["width"] >= 100, _box(title)
+
+
 def test_learner_reads_reference_topics_from_the_mobile_outline(
     live_server: LiveServer,
     logged_in_page: Page,
