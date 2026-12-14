@@ -7836,11 +7836,6 @@ def test_resaving_after_the_text_changes_replaces_the_estimate(
     assert resaved.estimated_learning_seconds == 60
 
 
-# ---------------------------------------------------------------------------
-# Course slug in front matter
-# ---------------------------------------------------------------------------
-
-
 def _write_course(repo_dir: Path, directory: str, front_matter: str) -> Path:
     course_file = repo_dir / directory / "course.md"
     course_file.parent.mkdir(parents=True, exist_ok=True)
