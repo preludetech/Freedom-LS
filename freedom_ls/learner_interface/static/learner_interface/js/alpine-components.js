@@ -5,6 +5,16 @@
  * alpine_components block.
  */
 
+function clearFieldError(input, errorId) {
+    document.getElementById(errorId)?.setAttribute("hidden", "");
+    input.removeAttribute("aria-invalid");
+    const describedBy = (input.getAttribute("aria-describedby") ?? "")
+        .split(/\s+/)
+        .filter((id) => id && id !== errorId);
+    if (describedBy.length) input.setAttribute("aria-describedby", describedBy.join(" "));
+    else input.removeAttribute("aria-describedby");
+}
+
 document.addEventListener("alpine:init", () => {
     // Shared between examRunner (owns the beforeunload guard) and examRunnerForm
     // (owns submit). Set true when the user triggers a DELIBERATE in-runner
@@ -1125,6 +1135,18 @@ document.addEventListener("alpine:init", () => {
             if (referrer.pathname === location.pathname) return false;
             const forwardPath = this.$el.dataset.forwardPath;
             return !(forwardPath && referrer.pathname.startsWith(forwardPath));
+        },
+    }));
+
+    // Server-rendered declaration errors. A fixed field drops its error at once, so the
+    // learner is not left reading a message that no longer applies. Emptying the field
+    // again brings nothing back: the server says what is wrong on the next submit.
+    Alpine.data("declarationErrors", () => ({
+        clearAgreedError() {
+            if (this.$el.checked) clearFieldError(this.$el, "agreed-error");
+        },
+        clearTypedNameError() {
+            if (this.$el.value.trim() !== "") clearFieldError(this.$el, "typed_name-error");
         },
     }));
 });

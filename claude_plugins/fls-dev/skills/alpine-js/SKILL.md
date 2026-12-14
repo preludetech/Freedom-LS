@@ -43,6 +43,7 @@ Reuse these registered components before writing a new one. Each app registers i
 | `courseSectionPagination` | `learner_interface` | `learner_interface/partials/course_list.html`, `course_applications/partials/dashboard_applications.html` | Returns focus to the matching pager control after a swap, or to the section heading |
 | `historyBackLink` | `learner_interface` | `learner_interface/course_detail.html` | Back link steps back through history, falling back to its `href` when there is no sending page or it would bounce |
 | `revisionFeedback` | `learner_interface` | `learner_interface/partials/revision_feedback.html` | Focuses the feedback's root element (`tabindex="-1"`) when it is swapped in, so a screen reader reads the result |
+| `declarationErrors` | `learner_interface` | `learner_interface/form_declaration.html` | Hides a field's server-rendered error and its invalid state as soon as the learner fixes the field; the next submit still validates on the server |
 | `memberRoleChooser` | `educator_interface` | `educator_interface/modal/add_staff_member.html` | Shows the cohorts block only for a role given on cohorts and tells `cohortChecklist` which role is chosen |
 | `cohortChecklist` | `educator_interface` | `educator_interface/modal/add_staff_member.html`, `educator_interface/modal/change_cohorts.html` | Filters cohort rows by search text and by the chosen role; rows not offered are hidden and disabled |
 | `equation` | `content_engine` | `cotton/equation.html` | Client-side KaTeX typesetting (widget-scoped) |

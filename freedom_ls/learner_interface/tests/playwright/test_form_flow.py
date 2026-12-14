@@ -823,6 +823,68 @@ def test_a_declaration_quiz_asks_for_a_signature_before_page_one(
     expect(page.get_by_text("Which option is right?")).to_be_visible()
 
 
+def test_declaration_errors_clear_once_the_field_is_fixed(
+    live_server: LiveServer,
+    logged_in_page: Page,
+    logged_in_user: User,
+) -> None:
+    page = logged_in_page
+    course = _declaration_quiz_course()
+    register_user_for_course(course, logged_in_user)
+    navigate_to_form(page, live_server, course)
+    page.get_by_role("link", name="Start Form").click()
+    page.get_by_test_id("sign-declaration-button").click()
+
+    agreed_error = page.get_by_test_id("agreed-error")
+    name_error = page.get_by_test_id("typed_name-error")
+    checkbox = page.get_by_role("checkbox", name="I make this declaration.")
+    name_field = page.get_by_label("Full name")
+    expect(agreed_error).to_be_visible()
+    expect(name_error).to_be_visible()
+    declaration_url = page.url
+
+    requests: list[str] = []
+    page.on("request", lambda request: requests.append(request.url))
+    checkbox.check()
+    expect(agreed_error).to_be_hidden()
+    expect(checkbox).not_to_have_attribute("aria-invalid", "true")
+    expect(checkbox).to_have_attribute("aria-describedby", "declaration-text")
+    expect(name_error).to_be_visible()
+    assert requests == []
+    assert page.url == declaration_url
+
+    name_field.fill("Sheena O'Connell")
+    expect(name_error).to_be_hidden()
+    expect(name_field).not_to_have_attribute("aria-invalid", "true")
+    expect(name_field).not_to_have_attribute("aria-describedby", re.compile(".*"))
+
+
+def test_an_unticked_declaration_is_rejected_again_on_submit(
+    live_server: LiveServer,
+    logged_in_page: Page,
+    logged_in_user: User,
+) -> None:
+    page = logged_in_page
+    course = _declaration_quiz_course()
+    register_user_for_course(course, logged_in_user)
+    navigate_to_form(page, live_server, course)
+    page.get_by_role("link", name="Start Form").click()
+    page.get_by_test_id("sign-declaration-button").click()
+
+    checkbox = page.get_by_role("checkbox", name="I make this declaration.")
+    checkbox.check()
+    expect(page.get_by_test_id("agreed-error")).to_be_hidden()
+    checkbox.uncheck()
+    expect(page.get_by_test_id("agreed-error")).to_be_hidden()
+
+    with page.expect_response(
+        lambda response: response.request.method == "POST"
+    ) as submitted:
+        page.get_by_test_id("sign-declaration-button").click()
+    assert submitted.value.status == 422
+    expect(page.get_by_test_id("agreed-error")).to_be_visible()
+
+
 def _timed_quiz_course(limit_minutes: int = 1) -> Course:
     """A timed quiz with two required multiple-choice questions."""
     form = FormFactory(
