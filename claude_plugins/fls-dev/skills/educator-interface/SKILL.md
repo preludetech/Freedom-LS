@@ -19,7 +19,7 @@ instance pages that puts each action here:
 | Thing shown | Control beside it |
 |---|---|
 | A learner's Cohorts panel (Overview tab) | Add to cohort (header), Remove, Move |
-| A learner's Courses tab | Register for a course (header); Restart course on each current run's row (not on an earlier run's row) |
+| A learner's Courses tab | Register for a course (header); Restart course on each current run's row (not on an earlier run's row, nor a retired course's row, which shows the Retired badge) |
 | A learner's Courses tab registrations table | The course name opens the learner course page (quick view; full page) |
 | A learner course page's Quiz results table | The attempt number on an attempt row opens the attempt (quick view; full attempt review page) |
 | A learner course page's Quiz results table | Give extra attempts, in an Actions column on each quiz row (an attempt row's cell is empty; the card shows it in its footer), on a quiz with a cap in the learner's current run, for a viewer who is not the learner |
@@ -53,7 +53,8 @@ completed, Actions) and nothing after it: a course's current run first, then a r
 marked "Earlier run". Quiz results and completed items are on the learner course page.
 
 - Restart course is on the current run's row (the card footer when shown as cards), never on an
-  earlier run's row.
+  earlier run's row or a retired course's row. A retired course's row shows the Retired badge, and
+  a row with no action has no actions cell or card footer.
 - An earlier run's course name opens the learner course page for that run's own course progress
   record, read-only, under the same rule as a current run.
 
