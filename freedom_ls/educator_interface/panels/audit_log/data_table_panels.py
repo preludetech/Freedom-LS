@@ -24,6 +24,7 @@ class HistoryPanel(DataTablePanel):
     """The History tab of one learner or cohort: every entry whose subjects name it."""
 
     title = "History"
+    template_name = "educator_interface/panels/history.html"
     data_table = AuditLogEntryTable
     table_key = "history"
     capability = "freedom_ls_audit_log.view_auditlogentry"

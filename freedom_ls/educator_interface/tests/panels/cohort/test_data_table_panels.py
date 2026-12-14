@@ -906,3 +906,23 @@ def test_the_cohort_history_export_target_names_the_learner(
     )
 
     assert row[5] == "Capped quiz, extra attempts for Ada Able"
+
+
+@pytest.mark.django_db
+def test_a_cohort_history_tab_shows_no_scope_line(
+    mock_site_context: Site, logged_in_client: Callable[[AbstractBaseUser], Client]
+) -> None:
+    organisation = OrganisationFactory()
+    cohort = cast(Cohort, CohortFactory(organisation=organisation))
+    grantor = LearnerFactory(user__superuser=True).user
+    educator = LearnerFactory(user__staff=True, organisation=organisation).user
+    assign_role(grantor, educator, "cohort_admin", cohort)
+    client = logged_in_client(educator)
+
+    history = client.get(
+        _interface_url(organisation.slug, f"cohorts/{cohort.pk}/__tabs/history")
+    )
+
+    assert "Showing entries about the cohorts you administer." not in (
+        history.content.decode()
+    )

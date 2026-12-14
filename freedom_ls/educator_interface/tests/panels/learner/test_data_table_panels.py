@@ -1053,3 +1053,53 @@ def test_the_registration_dialogs_answer_404_for_a_superseded_row(
     )
 
     assert response.status_code == 404
+
+
+SCOPE_LINE = "Showing entries about the cohorts you administer."
+
+
+def _history_tab_html(client: Client, learner: Learner) -> str:
+    return client.get(_history_export_url(learner)).content.decode()
+
+
+@pytest.mark.django_db
+def test_a_cohort_admins_history_tab_shows_the_scope_line(
+    mock_site_context, logged_in_client
+):
+    organisation = OrganisationFactory()
+    cohort = cast(Cohort, CohortFactory(organisation=organisation))
+    learner = LearnerFactory(organisation=organisation)
+    CohortMembershipFactory(cohort=cohort, learner=learner)
+    _scoped_entry(learner, "mine", cohort)
+    client = logged_in_client(_cohort_educator(organisation, "cohort_admin", cohort))
+
+    assert SCOPE_LINE in _history_tab_html(client, learner)
+
+
+@pytest.mark.django_db
+def test_an_organisation_admins_history_tab_shows_no_scope_line(
+    staff_client: Client,
+):
+    learner = LearnerFactory(organisation=OrganisationFactory())
+    _history_entry(learner)
+
+    assert SCOPE_LINE not in _history_tab_html(staff_client, learner)
+
+
+@pytest.mark.django_db
+def test_a_cohort_admin_with_no_matching_entries_sees_the_empty_message_and_the_line(
+    mock_site_context, logged_in_client
+):
+    organisation = OrganisationFactory()
+    cohort = cast(Cohort, CohortFactory(organisation=organisation))
+    learner = LearnerFactory(organisation=organisation)
+    CohortMembershipFactory(cohort=cohort, learner=learner)
+    _scoped_entry(learner, "no cohort")
+    client = logged_in_client(_cohort_educator(organisation, "cohort_admin", cohort))
+
+    html = _history_tab_html(client, learner)
+
+    assert (SCOPE_LINE in html, "No history for this learner yet" in html) == (
+        True,
+        True,
+    )

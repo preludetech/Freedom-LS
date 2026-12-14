@@ -259,6 +259,13 @@ class LearnerHistoryPanel(HistoryPanel):
             request, self.capability, learner.organisation
         ) or self.ctx.config.has_capability(request, self.capability, learner)
 
+    def get_context_data(self) -> dict[str, object]:
+        context = super().get_context_data()
+        context[
+            "history_filtered_to_cohorts"
+        ] = not self.history_scope.organisation_wide
+        return context
+
     @cached_property
     def history_scope(self) -> HistoryScope:
         # Read by the queryset and the export, so the permission and cohort
