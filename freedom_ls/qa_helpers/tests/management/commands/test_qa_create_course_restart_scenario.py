@@ -15,6 +15,7 @@ if "freedom_ls.qa_helpers" not in settings.INSTALLED_APPS:  # pragma: no cover
     pytest.skip("qa_helpers not installed", allow_module_level=True)
 
 from freedom_ls.accounts.factories import UserFactory
+from freedom_ls.accounts.models import User
 from freedom_ls.content_engine.factories import (
     ContentCollectionItemFactory,
     CourseFactory,
@@ -28,11 +29,24 @@ from freedom_ls.form_engine.factories import (
     QuestionOptionFactory,
 )
 from freedom_ls.form_engine.models import Form, FormStrategy
-from freedom_ls.learner_management.models import LearnerCourseRegistration
+from freedom_ls.learner_management.models import (
+    Cohort,
+    CohortMembership,
+    Learner,
+    LearnerCourseRegistration,
+)
 from freedom_ls.qa_helpers.management.commands.qa_create_course_restart_scenario import (
     C1_SLUG,
     C2_SLUG,
+    EDUCATOR_EMAIL,
+    K1_NAME,
+    K2_NAME,
+    LEARNER_EMAILS,
 )
+from freedom_ls.qa_helpers.tests.seed_identity import (
+    identities_that_read_as_test_data,
+)
+from freedom_ls.qa_helpers.your_brand import YOUR_BRAND_SLUG
 
 pytestmark = pytest.mark.dev_tooling
 
@@ -76,9 +90,10 @@ def _course(slug: str, children: list) -> Course:
     return course
 
 
-# transaction=True so commit hooks run inside the command, as they do on a real database.
-@pytest.mark.django_db(transaction=True)
-def test_seed_finds_items_by_uuid_whatever_their_titles(qa_site: Site) -> None:
+SEED_EMAILS = [*LEARNER_EMAILS, EDUCATOR_EMAIL]
+
+
+def _build_demo_content() -> None:
     UserFactory(email="demodev@email.com", superuser=True)
     _course(
         C1_SLUG,
@@ -97,9 +112,63 @@ def test_seed_finds_items_by_uuid_whatever_their_titles(qa_site: Site) -> None:
         ],
     )
 
-    call_command("qa_create_course_restart_scenario", "--site-name", "DemoDev")
 
+@pytest.fixture
+def seeded_site(qa_site: Site) -> Site:
+    _build_demo_content()
+    call_command("qa_create_course_restart_scenario", "--site-name", "DemoDev")
+    call_command("qa_create_course_restart_scenario", "--site-name", "DemoDev")
+    return qa_site
+
+
+# transaction=True so commit hooks run inside the command, as they do on a real database.
+@pytest.mark.django_db(transaction=True)
+def test_seed_finds_items_by_uuid_whatever_their_titles(seeded_site: Site) -> None:
     assert Form.objects.get(pk=END_QUIZ).time_limit_minutes == 5
     assert LearnerCourseRegistration._base_manager.filter(
-        learner__user__email="qa-restart-a@example.com"
+        learner__user__email="ada.nwosu@yourbrand.test"
     ).exists()
+
+
+@pytest.mark.django_db(transaction=True)
+def test_claire_and_isaac_are_created_under_the_persona_map_identities(
+    seeded_site: Site,
+) -> None:
+    names = {
+        user.email: f"{user.first_name} {user.last_name}"
+        for user in User.objects.filter(
+            email__in=["claire.dubois@yourbrand.test", "isaac.cohen@yourbrand.test"]
+        )
+    }
+
+    assert names == {
+        "claire.dubois@yourbrand.test": "Claire Dubois",
+        "isaac.cohen@yourbrand.test": "Isaac Cohen",
+    }
+
+
+@pytest.mark.django_db(transaction=True)
+def test_a_second_run_makes_one_row_per_person_and_cohort(seeded_site: Site) -> None:
+    assert User.objects.filter(email__in=SEED_EMAILS).count() == len(SEED_EMAILS)
+    assert Learner.objects.filter(user__email__in=LEARNER_EMAILS).count() == len(
+        LEARNER_EMAILS
+    )
+    assert Cohort.objects.filter(name__in=[K1_NAME, K2_NAME]).count() == 2
+    assert CohortMembership.objects.filter(cohort__name=K1_NAME).count() == 3
+
+
+@pytest.mark.django_db(transaction=True)
+def test_the_data_is_in_your_brand(seeded_site: Site) -> None:
+    cohorts = Cohort.objects.filter(name__in=[K1_NAME, K2_NAME])
+    learners = Learner.objects.filter(user__email__in=LEARNER_EMAILS)
+
+    assert {cohort.organisation.slug for cohort in cohorts} == {YOUR_BRAND_SLUG}
+    assert {learner.organisation.slug for learner in learners} == {YOUR_BRAND_SLUG}
+
+
+@pytest.mark.django_db(transaction=True)
+def test_no_name_or_email_reads_as_test_data(seeded_site: Site) -> None:
+    users = User.objects.filter(email__in=SEED_EMAILS)
+    cohorts = Cohort.objects.filter(name__in=[K1_NAME, K2_NAME])
+
+    assert identities_that_read_as_test_data(users, cohorts) == []

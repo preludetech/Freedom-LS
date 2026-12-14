@@ -1,7 +1,7 @@
 """Seed the browser-QA data set for restarting a learner's course.
 
-Run ``content_save ./demo_content DemoDev`` first. On the site's default
-organisation (``demodev`` on DemoDev) this builds, through the services the
+Run ``content_save ./demo_content DemoDev`` first. In the Your Brand
+organisation this builds, through the services the
 educator interface uses (``register_for_course``, ``add_to_cohort``,
 ``register_cohort_for_course``, ``deactivate_registration``):
 
@@ -12,8 +12,8 @@ educator interface uses (``register_for_course``, ``add_to_cohort``,
   then a passed sitting of the mid quiz), Cleo (untouched), Gia (75%, an open
   timed end quiz sitting with one answer saved, started now), Hal
   (deactivated), Ivy (part way on C1 and C2).
-* Cohort "QA restart K1" on C1 with Dev (100%), Eve (part way) and Finn (not
-  started); cohort "QA restart K2" on C1 with no members.
+* Cohort "Autumn Intake" (K1) on C1 with Dev (100%), Eve (part way) and Finn
+  (not started); cohort "Spring Intake" (K2) on C1 with no members.
 * A cohort-only educator holding ``cohort_viewer`` on K1.
 * Deadline config and a 30-day relative time-limit override on Ben's C1 run;
   deadline config on K1 and a 45-day relative override on K1's C1 registration.
@@ -85,7 +85,6 @@ from freedom_ls.learner_progress.attempts import get_or_create_incomplete
 from freedom_ls.learner_progress.models import CourseFormAttempt, CourseProgress
 from freedom_ls.learner_progress.queries import course_progress_for
 from freedom_ls.organisations.models import Organisation
-from freedom_ls.organisations.utils import get_default_organisation
 from freedom_ls.qa_helpers.management.commands.qa_create_cohort_administration_scenario import (
     _ensure_cohort,
 )
@@ -101,6 +100,7 @@ from freedom_ls.qa_helpers.management.commands.qa_set_item_completion import (
     _complete_topic,
 )
 from freedom_ls.qa_helpers.seed_defaults import seed_site_name_option
+from freedom_ls.qa_helpers.your_brand import ensure_your_brand_organisation
 from freedom_ls.role_based_permissions.utils import assign_object_role
 from freedom_ls.webhooks.config import config as webhooks_config
 from freedom_ls.webhooks.factories import WebhookEndpointFactory
@@ -123,8 +123,8 @@ C2_PART_WAY = (
     UUID("0eb87da8-da75-48ee-9477-25a497526ca2"),
     UUID("bf056825-d56f-4407-a6a2-4442ef4f2938"),
 )
-K1_NAME, K2_NAME = "QA restart K1", "QA restart K2"
-EDUCATOR_EMAIL = "qa-cohort-educator@example.com"
+K1_NAME, K2_NAME = "Autumn Intake", "Spring Intake"
+EDUCATOR_EMAIL = "kim.tanaka@yourbrand.test"
 WEBHOOK_DESCRIPTION = "QA course restart: all events"
 # .invalid is reserved (RFC 2606) and never resolves: deliveries are logged, never sent.
 WEBHOOK_URL = "https://qa-course-restart.example.invalid/hook"
@@ -132,18 +132,19 @@ LEARNER_DEADLINE_DAYS = 30
 COHORT_DEADLINE_DAYS = 45
 REASON = "QA: course restart scenario"
 
-#: letter -> first name; every learner is "<first> Restart", qa-restart-<letter>@example.com.
+#: letter -> (email, first name, last name).
 LEARNERS = {
-    "a": "Ada",
-    "b": "Ben",
-    "c": "Cleo",
-    "d": "Dev",
-    "e": "Eve",
-    "f": "Finn",
-    "g": "Gia",
-    "h": "Hal",
-    "i": "Ivy",
+    "a": ("ada.nwosu@yourbrand.test", "Ada", "Nwosu"),
+    "b": ("ben.kruger@yourbrand.test", "Ben", "Kruger"),
+    "c": ("claire.dubois@yourbrand.test", "Claire", "Dubois"),
+    "d": ("dev.kapoor@yourbrand.test", "Dev", "Kapoor"),
+    "e": ("eve.hansen@yourbrand.test", "Eve", "Hansen"),
+    "f": ("finn.murphy@yourbrand.test", "Finn", "Murphy"),
+    "g": ("gia.bianchi@yourbrand.test", "Gia", "Bianchi"),
+    "h": ("hal.jensen@yourbrand.test", "Hal", "Jensen"),
+    "i": ("isaac.cohen@yourbrand.test", "Isaac", "Cohen"),
 }
+LEARNER_EMAILS = [email for email, _first, _last in LEARNERS.values()]
 
 
 def _user(site: Site, email: str, first: str, last: str) -> User:
@@ -171,7 +172,8 @@ def _user(site: Site, email: str, first: str, last: str) -> User:
 
 
 def _learner(site: Site, org: Organisation, letter: str) -> Learner:
-    user = _user(site, f"qa-restart-{letter}@example.com", LEARNERS[letter], "Restart")
+    email, first, last = LEARNERS[letter]
+    user = _user(site, email, first, last)
     return cast(Learner, LearnerFactory(user=user, organisation=org, site=org.site))
 
 
@@ -354,7 +356,7 @@ def _webhook(site: Site) -> WebhookEndpoint:
 
 
 def _seed(site: Site, time_limit: int) -> None:
-    org = get_default_organisation(site)
+    org = ensure_your_brand_organisation(site)
     admin = User._base_manager.get(email=ADMIN_EMAIL)
     c1 = _course(site, C1_SLUG)
     c2 = _course(site, C2_SLUG)
@@ -383,7 +385,8 @@ def _seed(site: Site, time_limit: int) -> None:
     def fresh(letter: str) -> bool:
         if _was_restarted(learners[letter], c1):
             click.secho(
-                f"  {LEARNERS[letter]}'s C1 run was restarted; left alone.", fg="yellow"
+                f"  {LEARNERS[letter][1]}'s C1 run was restarted; left alone.",
+                fg="yellow",
             )
             return False
         return True
@@ -414,7 +417,7 @@ def _seed(site: Site, time_limit: int) -> None:
 
     _deadlines(site, admin, learners["b"], c1, k1, k1_reg)
 
-    educator = _user(site, EDUCATOR_EMAIL, "Kim", "Cohortviewer")
+    educator = _user(site, EDUCATOR_EMAIL, "Kim", "Tanaka")
     ensure_staff_member(educator, org)
     assign_object_role(educator, k1, "cohort_viewer", assigned_by=admin)
 
