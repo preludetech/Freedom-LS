@@ -822,6 +822,7 @@ def _build_course_section(
         title=course.title,
         is_active=reg.is_active,
         retired=course.is_retired,
+        retired_at=course.retired_at,
         item_count=len(_counted_items(items, uncounted_item_ids)),
         quizzes=quiz_columns,
         learner_rows=learner_rows,

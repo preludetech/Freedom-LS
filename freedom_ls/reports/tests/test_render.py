@@ -15,7 +15,7 @@ import dataclasses
 import io
 import re
 from collections.abc import Callable
-from datetime import datetime
+from datetime import UTC, datetime
 from html import unescape
 from pathlib import Path
 from uuid import UUID, uuid4
@@ -2193,6 +2193,40 @@ class TestRetiredContentInThePdf:
         pdf = render_report_pdf(_with_a_retired_quiz_and_question())
 
         assert "Retired" in _joined_text(_reader(pdf))
+
+
+def _with_a_course_retired_at_a_known_time() -> CohortReportData:
+    """`full_report_data()` whose first course is retired, with the row at 2 of 4."""
+    data = full_report_data()
+    course = data.courses[0]
+    row = dataclasses.replace(
+        course.learner_rows[0], completed_item_count=2, total_item_count=4
+    )
+    table = course.summary_tables[0]
+    retired_course = dataclasses.replace(
+        course,
+        retired=True,
+        retired_at=datetime(2026, 12, 8, 10, 0, tzinfo=UTC),
+        learner_rows=[row],
+        summary_tables=[
+            dataclasses.replace(table, rows=[summary_row(row, course.quizzes)])
+        ],
+    )
+    return dataclasses.replace(data, courses=[retired_course, *data.courses[1:]])
+
+
+@pytest.mark.weasyprint
+@requires_tailwind_bundle
+class TestRetiredCourseHeadingInThePdf:
+    def test_a_retired_course_carries_a_retired_chip_and_the_date_its_progress_is_as_of(
+        self,
+    ) -> None:
+        pdf = render_report_pdf(_with_a_course_retired_at_a_known_time())
+
+        (summary_page,) = _landscape_page_texts(_reader(pdf))
+        assert "Astronomy Retired" in summary_page
+        assert "Progress as of 8 Dec 2026" in summary_page
+        assert "2 of 4" in summary_page
 
 
 @pytest.mark.weasyprint

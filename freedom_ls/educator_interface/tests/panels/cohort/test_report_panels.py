@@ -1333,6 +1333,86 @@ class TestCohortReportBody:
         )
         assert badge.text_content().strip() == "Retired"
 
+    def test_a_retired_course_section_states_the_date_its_progress_is_as_of(
+        self, logged_in_client: Callable[[AbstractBaseUser], Client]
+    ) -> None:
+        cohort = CohortFactory()
+        client = logged_in_client(_org_admin(cohort.organisation))
+        cache.set(
+            _cache_key(cohort.site_id, cohort.pk, "report"),
+            cohort_report_data(
+                courses=[
+                    course_section(
+                        title="Astronomy",
+                        retired=True,
+                        retired_at=datetime(2026, 12, 8, 10, 0, tzinfo=UTC),
+                    )
+                ]
+            ),
+        )
+
+        region = _body_region(client, _body_url(cohort.organisation.slug, cohort.pk))
+
+        section = region.cssselect("section[aria-labelledby='report-course-1-title']")[
+            0
+        ]
+        assert "Progress as of 8 Dec 2026" in _visible_text(section)
+
+    def test_a_learner_who_finished_every_counted_item_of_a_retired_course_reads_complete(
+        self, logged_in_client: Callable[[AbstractBaseUser], Client]
+    ) -> None:
+        cohort = CohortFactory()
+        client = logged_in_client(_org_admin(cohort.organisation))
+        row = LearnerRow(
+            learner_id=uuid4(),
+            full_name="Ada Able",
+            completion_percentage=100,
+            completed_item_count=4,
+            total_item_count=4,
+            last_completed_title=None,
+            last_completed_at=None,
+            quiz_cells={},
+        )
+        cache.set(
+            _cache_key(cohort.site_id, cohort.pk, "report"),
+            cohort_report_data(
+                courses=[
+                    course_section(
+                        title="Astronomy",
+                        retired=True,
+                        retired_at=datetime(2026, 12, 8, 10, 0, tzinfo=UTC),
+                        item_count=4,
+                        learner_rows=[row],
+                        summary_tables=[
+                            SummaryTable(
+                                quizzes=[], rows=[summary_row(row, [])], continued=False
+                            )
+                        ],
+                    )
+                ]
+            ),
+        )
+
+        region = _body_region(client, _body_url(cohort.organisation.slug, cohort.pk))
+
+        row_text = " ".join(region.cssselect("tbody tr")[0].text_content().split())
+        assert "Complete" in row_text
+        assert "4 of 4 items" in row_text
+
+    def test_a_live_course_section_has_no_progress_as_of_line(
+        self, logged_in_client: Callable[[AbstractBaseUser], Client]
+    ) -> None:
+        cohort = CohortFactory()
+        client = logged_in_client(_org_admin(cohort.organisation))
+        cache.set(
+            _cache_key(cohort.site_id, cohort.pk, "report"),
+            cohort_report_data(courses=[course_section(title="Astronomy")]),
+        )
+
+        region = _body_region(client, _body_url(cohort.organisation.slug, cohort.pk))
+
+        assert "Progress as of" not in _visible_text(region)
+
     def test_a_live_quiz_column_carries_no_retired_badge(
         self, logged_in_client: Callable[[AbstractBaseUser], Client]
     ) -> None:

@@ -420,6 +420,9 @@ class CourseSection:
     # The course is one a content save retired. Its section stays so recorded
     # progress is still readable.
     retired: bool = False
+    # When the course was retired. A retired course's figures are read as of this
+    # moment, so the report states it beside the course heading.
+    retired_at: datetime | None = None
 
 
 @dataclasses.dataclass(frozen=True)

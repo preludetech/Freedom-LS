@@ -5,7 +5,8 @@ an attempts column would halve the number of quizzes a landscape page can carry,
 and the column budget is the constraint that decides whether a table splits.
 {% endcomment %}
 <div class="course-summary-table" id="course-{{ section.course_id }}">
-  <h2 class="course-heading">{{ section.title }}{% if not section.is_active %} <span class="inactive-marker">(inactive registration)</span>{% endif %}</h2>
+  <h2 class="course-heading">{{ section.title }}{% if section.retired %} <span class="chip chip-neutral">Retired</span>{% endif %}{% if not section.is_active %} <span class="inactive-marker">(inactive registration)</span>{% endif %}</h2>
+  {% if section.retired_at %}<p class="table-caption">Progress as of <c-date :value="section.retired_at" /></p>{% endif %}
   {% if not section.learner_rows %}
   <p class="empty-state" data-empty-state="course-learners">This cohort has no learners.</p>
   {% else %}

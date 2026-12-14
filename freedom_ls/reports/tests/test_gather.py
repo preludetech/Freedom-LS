@@ -3777,6 +3777,29 @@ class TestRetiredContentInTheReport:
 
         assert [section.retired for section in data.courses] == [True]
 
+    def test_a_retired_course_section_carries_the_time_it_was_retired(
+        self, mock_site_context: Site
+    ) -> None:
+        course, *_ = _course_with_a_topic_and_quiz_each_to_retire()
+        cohort, _record = _one_learner_cohort(course)
+        retire(course, at=datetime(2026, 12, 8, 10, 0, tzinfo=UTC))
+
+        data = gather_cohort_report_data(str(cohort.id), mock_site_context.pk)
+
+        assert [section.retired_at for section in data.courses] == [
+            datetime(2026, 12, 8, 10, 0, tzinfo=UTC)
+        ]
+
+    def test_a_live_course_section_carries_no_retirement_time(
+        self, mock_site_context: Site
+    ) -> None:
+        course, *_ = _course_with_a_topic_and_quiz_each_to_retire()
+        cohort, _record = _one_learner_cohort(course)
+
+        data = gather_cohort_report_data(str(cohort.id), mock_site_context.pk)
+
+        assert [section.retired_at for section in data.courses] == [None]
+
     def test_a_retired_course_counts_a_learner_over_the_items_retired_with_it(
         self, mock_site_context: Site
     ) -> None:
