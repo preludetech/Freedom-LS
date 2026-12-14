@@ -64,7 +64,6 @@ def _learner_column(attr: str = "") -> Column:
         sortable=True,
         sort_field=f"{prefix}user__first_name",
         card="primary",
-        cell_class="min-w-96",
     )
 
 
