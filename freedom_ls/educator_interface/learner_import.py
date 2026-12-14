@@ -54,7 +54,9 @@ NAME_MAX_LENGTH = 150
 #: addresses copied from web pages and documents.
 EMAIL_NOISE = ("​", "﻿", "\xa0")
 
-#: What the template download shows an educator how to fill in.
+#: What the template download shows an educator how to fill in. The addresses
+#: stay on example.com, which is reserved (RFC 2606): a template imported with
+#: its example rows still in it can never email a real person.
 TEMPLATE_EXAMPLE_ROWS = (
     ("ada@example.com", "Ada", "Lovelace", ""),
     ("grace@example.com", "Grace", "Hopper", "Cohort name"),

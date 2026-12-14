@@ -4,9 +4,12 @@ from __future__ import annotations
 
 import pytest
 
+from django.core.files.base import ContentFile
+
 from freedom_ls.dev_tools.demo_organisations import (
     DEMO_ORGANISATIONS,
     ensure_demo_organisations,
+    ensure_northwind_logistics,
 )
 from freedom_ls.organisations.models import Organisation
 
@@ -67,3 +70,40 @@ def test_a_changed_demo_bio_is_refreshed(mock_site_context):
 
     harbour.refresh_from_db()
     assert harbour.bio == DEMO_ORGANISATIONS[0][2]
+
+
+@pytest.mark.parametrize("field_name", ["logo", "logo_on_dark", "profile_logo"])
+@pytest.mark.parametrize("index", [0, 1])
+def test_demo_organisations_have_every_logo(mock_site_context, index, field_name):
+    organisation = ensure_demo_organisations(mock_site_context)[index]
+
+    assert getattr(organisation, field_name)
+
+
+def test_a_replaced_demo_logo_survives_a_second_run(mock_site_context):
+    site = mock_site_context
+    harbour = ensure_demo_organisations(site)[0]
+    harbour.logo.save("replacement.png", ContentFile(b"replacement"), save=True)
+    replaced_name = harbour.logo.name
+
+    ensure_demo_organisations(site)
+
+    harbour.refresh_from_db()
+    assert harbour.logo.name == replaced_name
+
+
+def test_ensure_northwind_logistics_returns_that_organisation(mock_site_context):
+    organisation = ensure_northwind_logistics(mock_site_context)
+
+    assert organisation.slug == "northwind-logistics"
+
+
+def test_ensure_northwind_logistics_twice_leaves_one_row(mock_site_context):
+    site = mock_site_context
+    ensure_northwind_logistics(site)
+
+    ensure_northwind_logistics(site)
+
+    assert (
+        Organisation.objects.filter(site=site, slug="northwind-logistics").count() == 1
+    )
