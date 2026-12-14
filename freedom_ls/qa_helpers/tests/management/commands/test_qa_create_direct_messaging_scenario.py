@@ -52,8 +52,8 @@ NOW = datetime(2026, 10, 12, 12, 0, tzinfo=UTC)
 
 @pytest.mark.django_db
 def test_the_deleted_partner_is_the_only_user_removed(mock_site_context) -> None:
-    edu = cast(User, UserFactory(email=EDU_EMAIL, site=mock_site_context))
-    bystander = UserFactory(email="bystander@yourbrand.test", site=mock_site_context)
+    edu = cast(User, UserFactory(email=EDU_EMAIL))
+    bystander = UserFactory(email="bystander@yourbrand.test")
 
     conversation = _deleted_partner_conversation(
         mock_site_context, {EDU_EMAIL: edu}, NOW
@@ -78,7 +78,7 @@ def test_the_deleted_partner_is_the_only_user_removed(mock_site_context) -> None
 def test_a_rerun_reuses_the_conversation_and_deletes_nothing(
     mock_site_context,
 ) -> None:
-    edu = cast(User, UserFactory(email=EDU_EMAIL, site=mock_site_context))
+    edu = cast(User, UserFactory(email=EDU_EMAIL))
     first = _deleted_partner_conversation(mock_site_context, {EDU_EMAIL: edu}, NOW)
     users_before = User._base_manager.count()
 

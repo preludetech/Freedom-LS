@@ -2,7 +2,7 @@
 
 Organisations, cohorts and personas: Your Brand (Spring Intake with
 l1/l2/l3 registered for one published demo course, Evening Class with b1, and
-gone@ whose Your Brand Learner row is inactive and who is no longer in Spring
+gus.herrera@yourbrand.test whose Your Brand Learner row is inactive and who is no longer in Spring
 Intake), Northwind Logistics (Depot Drivers with s1), and the educator accounts edu, edu2, viewer,
 south.admin and org.admin. Every persona's password is its own email address,
 with a verified primary EmailAddress.
@@ -426,10 +426,10 @@ def _seed(site: Site) -> None:
     Learner._base_manager.filter(user__in=personas).exclude(
         user=users["gus.herrera@yourbrand.test"]
     ).update(is_active=True)
-    # gone@ was in Spring Intake: no membership now, and the Learner row is inactive.
+    # gus.herrera was in Spring Intake: no membership now, and the Learner row is inactive.
     gone = users["gus.herrera@yourbrand.test"]
     _echo_delete(
-        "gone@ cohort membership(s)",
+        "gus.herrera cohort membership(s)",
         CohortMembership._base_manager.filter(learner__user=gone),
     )
     if not Learner._base_manager.filter(user=gone, organisation=north).exists():
