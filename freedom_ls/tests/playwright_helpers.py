@@ -30,6 +30,25 @@ def assert_no_horizontal_overflow(page: Page) -> None:
     page.wait_for_function("document.documentElement.scrollWidth <= window.innerWidth")
 
 
+def assert_names_whole(table: Locator, column: int, subject: str, where: str) -> None:
+    """Every person in a table column shows a whole name and email: no
+    ellipsised text span in the 1-based ``column``'s cells.
+
+    ``subject`` names the people in the failure message ("Learner") and
+    ``where`` says at which viewport the check ran.
+    """
+    texts = table.locator(f"td:nth-child({column}) span.truncate")
+    rows = table.locator("tbody tr").count()
+    assert texts.count() >= rows, (
+        f"Found {texts.count()} name and email texts in {rows} {subject} cells {where}"
+    )
+    clipped = texts.evaluate_all(
+        """els => els.filter(s => s.scrollWidth - s.clientWidth > 1)
+        .map(s => s.textContent.trim())"""
+    )
+    assert not clipped, f"{subject} text is cut off {where}: {clipped}"
+
+
 # The left edge of what is drawn inside the elements a selector matches: text and
 # anything with a border, background or replaced content. Empty wrappers are
 # ignored, so a centred narrow column inside a wide wrapper reports the column.

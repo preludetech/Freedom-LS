@@ -20,6 +20,7 @@ from freedom_ls.learner_management.role_assignment import assign_role
 from freedom_ls.organisations.factories import OrganisationFactory
 from freedom_ls.organisations.models import Organisation
 from freedom_ls.reports.tests.helpers import requires_tailwind_bundle
+from freedom_ls.tests.playwright_helpers import assert_names_whole
 
 from .helpers import interface_url
 
@@ -73,21 +74,6 @@ def _assert_table_fits(page: Page, where: str) -> None:
     table = _staff_table(page)
     overflow = table.evaluate("el => el.scrollWidth - el.parentElement.clientWidth")
     assert overflow <= 0, f"Staff table is {overflow}px wider than its card {where}"
-
-
-def _assert_names_whole(page: Page, where: str) -> None:
-    table = _staff_table(page)
-    texts = table.locator("td:nth-child(1) span.truncate")
-    rows = table.locator("tbody tr").count()
-    assert texts.count() >= rows, (
-        f"Found {texts.count()} name and email texts in {rows} Staff member "
-        f"cells {where}"
-    )
-    clipped = texts.evaluate_all(
-        """els => els.filter(s => s.scrollWidth - s.clientWidth > 1)
-        .map(s => s.textContent.trim())"""
-    )
-    assert not clipped, f"Staff member text is cut off {where}: {clipped}"
 
 
 def _assert_buttons_inside(page: Page, label: str, expected: int, where: str) -> None:
@@ -213,7 +199,7 @@ def test_staff_table_fits_its_card(
         # A table, not cards, at both widths.
         expect(_staff_table(page)).to_be_visible()
         _assert_table_fits(page, where)
-        _assert_names_whole(page, where)
+        assert_names_whole(_staff_table(page), 1, "Staff member", where)
         _assert_buttons_inside(page, "Deactivate staff member", 2, where)
         _assert_count_under_cut_names(page, where)
         _assert_role_lines_level(page, where)
@@ -278,7 +264,7 @@ def test_staff_table_fits_its_card_with_eight_staff_and_a_four_cohort_viewer(
     assert rows == 9, f"Expected the educator and eight staff, found {rows} rows"
     where = "unfiltered at 1280x800"
     _assert_table_fits(page, where)
-    _assert_names_whole(page, where)
+    assert_names_whole(_staff_table(page), 1, "Staff member", where)
     # The educator's own row offers Add role but no Deactivate staff member.
     _assert_buttons_inside(page, "Add role", rows, where)
     _assert_buttons_inside(page, "Deactivate staff member", rows - 1, where)
@@ -287,6 +273,6 @@ def test_staff_table_fits_its_card_with_eight_staff_and_a_four_cohort_viewer(
     expect(_staff_table(page).locator("tbody tr")).to_have_count(1)
     where = "searched to the four-cohort member at 1280x800"
     _assert_table_fits(page, where)
-    _assert_names_whole(page, where)
+    assert_names_whole(_staff_table(page), 1, "Staff member", where)
     _assert_buttons_inside(page, "Add role", 1, where)
     _assert_buttons_inside(page, "Deactivate staff member", 1, where)
