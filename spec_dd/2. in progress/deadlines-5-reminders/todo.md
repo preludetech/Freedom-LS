@@ -18,7 +18,7 @@ Checklist for taking this spec from idea to merged PR. Commands tick their own i
 - [x] (cmd) Run `/sdd:implement_plan` to execute the implementation plan
 - [x] (cmd) Run `/sdd:do_qa` to execute the QA plan
 - [x] (cmd) Run `/sdd:qa_fix` to decide and fix what QA left open
-- [ ] (user) Review the code and the QA report
+- [ ] (user) Review the QA report and ask for any further fixes
 
 ## 4. Documentation and pull request
 
@@ -26,7 +26,15 @@ Checklist for taking this spec from idea to merged PR. Commands tick their own i
 - [ ] (cmd) In `claude_plugins/fls-dev/skills/domain-glossary/SKILL.md`, add `DeadlineReminder` and `reminder_days_before` on the deadline policy; under "Changes", widen the noun `deadline` to "a deadline extension, or one unmet deadline" and add a row for the verb `missed` (webhook-only; not `overdue`, `expired` or `lapsed`) (spec "Documentation and downstream")
 - [ ] (cmd) In `claude_plugins/fls-dev/skills/notifications/SKILL.md`, mark the "Deadline approaching" row built and correct "No FLS category does today" about rollups, now that `deadline.learners_missed` is one (spec "Documentation and downstream")
 - [ ] (cmd) Run `/sdd:make_pr_quickly` to open the pull request
+- [ ] add extra steps
 
-## 5. Cleanup
+## 5. Review
 
+- [ ] (cmd) Run `/sdd:review_pr` to review the pull request with `/review`, fix the findings and review again
+- [ ] (user) Review the code
+- [ ] (cmd) Run `/sdd:do_qa` again, to re-check after the review fixes
+
+## 6. Cleanup
+
+- [ ] (user) Approve finishing the worktree
 - [ ] (cmd) Run `/sdd:finish_worktree` to close out the worktree, land it on main and remove the worktree
