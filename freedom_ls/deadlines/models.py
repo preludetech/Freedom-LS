@@ -273,8 +273,9 @@ def reminder_days_errors(values: object) -> list[str]:
         isinstance(value, int) and not isinstance(value, bool) and value >= 1
         for value in values
     ):
+        # A value that is not a number may not be hashable, so the duplicate check waits.
         problems.append("holds only whole numbers of at least 1")
-    if len(set(values)) != len(values):
+    elif len(set(values)) != len(values):
         problems.append("holds no number twice")
     return problems
 

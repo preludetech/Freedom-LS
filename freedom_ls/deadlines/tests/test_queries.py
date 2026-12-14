@@ -55,11 +55,13 @@ from freedom_ls.learner_management.factories import (
 )
 from freedom_ls.learner_progress.factories import CourseProgressFactory
 from freedom_ls.learner_progress.models import CourseProgress
+from freedom_ls.learner_progress.queries import course_progress_for
 from freedom_ls.learner_progress.tests.helpers import (
     course_progress_record,
     earlier_run_record,
 )
 from freedom_ls.learner_progress.utils import ensure_course_progress_record
+from freedom_ls.organisations.factories import OrganisationFactory
 from freedom_ls.tests.factories import SiteFactory
 from freedom_ls.tests.site_context import site_context
 
@@ -638,6 +640,54 @@ class TestScannedCourseProgress:
         )
 
         assert list(scanned_course_progress(mock_site_context)) == [cohort_record]
+
+    def test_ids_naming_a_record_that_lost_to_a_newer_one_scan_nothing(
+        self, mock_site_context
+    ):
+        course = CourseFactory()
+        learner = LearnerFactory()
+        individual_record = ensure_course_progress_record(
+            learner,
+            course,
+            LearnerCourseRegistrationFactory(learner=learner, course=course),
+        )
+        cohort = CohortFactory(organisation=learner.organisation)
+        CohortMembershipFactory(learner=learner, cohort=cohort)
+        ensure_course_progress_record(
+            learner,
+            course,
+            CohortCourseRegistrationFactory(cohort=cohort, course=course),
+        )
+
+        assert (
+            list(scanned_course_progress(mock_site_context, [individual_record.pk]))
+            == []
+        )
+
+    def test_a_user_with_a_learner_in_two_organisations_is_scanned_once(
+        self, mock_site_context
+    ):
+        course = CourseFactory()
+        in_cohort = LearnerFactory()
+        individual = LearnerFactory(
+            user=in_cohort.user, organisation=OrganisationFactory()
+        )
+        cohort = CohortFactory(organisation=in_cohort.organisation)
+        CohortMembershipFactory(learner=in_cohort, cohort=cohort)
+        ensure_course_progress_record(
+            in_cohort,
+            course,
+            CohortCourseRegistrationFactory(cohort=cohort, course=course),
+        )
+        ensure_course_progress_record(
+            individual,
+            course,
+            LearnerCourseRegistrationFactory(learner=individual, course=course),
+        )
+        live = course_progress_for(in_cohort.user, course)
+
+        assert live is not None
+        assert list(scanned_course_progress(mock_site_context)) == [live]
 
     def test_a_learner_with_one_record_costs_no_resolver_read(
         self, mock_site_context, django_assert_num_queries

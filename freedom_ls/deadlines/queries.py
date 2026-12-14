@@ -35,7 +35,7 @@ from freedom_ls.learner_management.queries import (
 )
 from freedom_ls.learner_progress.models import CourseProgress
 from freedom_ls.learner_progress.queries import (
-    course_progress_ids_for_learners,
+    course_progress_ids_for_users,
     earlier_run_expression,
 )
 from freedom_ls.site_aware_models.time_zones import site_time_zone
@@ -183,9 +183,10 @@ def scanned_course_progress(
     several such records for one course is scanned on the one course_progress_for resolves
     to, so they are reminded once.
 
-    `course_id` narrows the scan to one course before any candidate is read. A caller that
-    wants a narrower set filters the result, so a learner's records for the course are
-    all weighed against each other first.
+    `ids` keeps only the named records, once each has been weighed against every other
+    record of its user and course. `course_id` narrows the scan to one course before any
+    candidate is read; a caller that wants a narrower set filters the result, for the
+    same reason.
 
     _base_manager with an explicit site: the sweep and its tasks run with no request."""
     records = (
@@ -214,21 +215,33 @@ def scanned_course_progress(
         )
     )
     if ids is not None:
-        records = records.filter(pk__in=ids)
+        # Every record of the named records' (user, course) pairs, so one that has
+        # since replaced a named record still wins below.
+        records = records.filter(
+            Exists(
+                CourseProgress._base_manager.filter(
+                    pk__in=ids,
+                    learner__user_id=OuterRef("learner__user_id"),
+                    course_id=OuterRef("course_id"),
+                )
+            )
+        )
     if course_id is not None:
         records = records.filter(course_id=course_id)
-    # Only a (learner, course) pair with more than one candidate needs the resolver, so the
-    # common case costs no extra read.
-    candidates = list(records.values_list("pk", "learner_id", "course_id"))
-    pairs = Counter((learner_id, course_id) for _, learner_id, course_id in candidates)
+    # Only a (user, course) pair with more than one candidate needs the resolver, so the
+    # common case costs no extra read. Keyed on the user, as course_progress_for is: one
+    # person can hold a Learner in two organisations.
+    candidates = list(records.values_list("pk", "learner__user_id", "course_id"))
+    pairs = Counter((user_id, course_id) for _, user_id, course_id in candidates)
     shared = {pair for pair, count in pairs.items() if count > 1}
     if shared:
-        live = course_progress_ids_for_learners(site, shared)
+        live = course_progress_ids_for_users(site, shared)
         losing = [
             pk
-            for pk, learner_id, course_id in candidates
-            if (learner_id, course_id) in shared
-            and live.get((learner_id, course_id)) != pk
+            for pk, user_id, course_id in candidates
+            if (user_id, course_id) in shared and live.get((user_id, course_id)) != pk
         ]
         records = records.exclude(pk__in=losing)
+    if ids is not None:
+        records = records.filter(pk__in=ids)
     return records.order_by("pk")

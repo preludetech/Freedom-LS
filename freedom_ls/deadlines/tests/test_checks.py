@@ -49,6 +49,7 @@ def test_the_default_defaults_produce_no_error() -> None:
         _defaults(reminder_days_before=[5, 4, 3, 2, 1]),
         _defaults(reminder_days_before=(7, 1)),
         _defaults(reminder_days_before=None),
+        _defaults(reminder_days_before=[[7], 1]),
     ],
 )
 def test_invalid_defaults_produce_an_error(defaults) -> None:

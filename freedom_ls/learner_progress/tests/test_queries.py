@@ -37,7 +37,7 @@ from freedom_ls.learner_progress.queries import (
     completion_instants,
     course_progress_by_course_for,
     course_progress_for,
-    course_progress_ids_for_learners,
+    course_progress_ids_for_users,
     earlier_run_expression,
     earlier_runs_for_learner,
     is_earlier_run,
@@ -871,11 +871,11 @@ def test_record_ids_for_a_learner_with_cohort_and_individual_resolve_to_the_coho
     course: Course = CourseFactory()
     learner, cohort_record, _ = _learner_with_cohort_and_individual_record(course)
 
-    result = course_progress_ids_for_learners(
-        mock_site_context, {(learner.pk, course.pk)}
+    result = course_progress_ids_for_users(
+        mock_site_context, {(learner.user_id, course.pk)}
     )
 
-    assert result == {(learner.pk, course.pk): cohort_record.pk}
+    assert result == {(learner.user_id, course.pk): cohort_record.pk}
 
 
 @pytest.mark.django_db
@@ -887,12 +887,12 @@ def test_record_ids_for_a_restarted_learner_resolve_to_the_restart_record(
     restart_course(learner, course, actor=UserFactory(), reason="Fresh start")
     expected = course_progress_for(learner.user, course)
 
-    result = course_progress_ids_for_learners(
-        mock_site_context, {(learner.pk, course.pk)}
+    result = course_progress_ids_for_users(
+        mock_site_context, {(learner.user_id, course.pk)}
     )
 
     assert expected is not None
-    assert result == {(learner.pk, course.pk): expected.pk}
+    assert result == {(learner.user_id, course.pk): expected.pk}
 
 
 @pytest.mark.django_db
@@ -904,11 +904,11 @@ def test_record_ids_for_two_learners_resolve_in_a_fixed_number_of_queries(
     second, second_cohort_record, _ = _learner_with_cohort_and_individual_record(course)
 
     with django_assert_max_num_queries(4):
-        result = course_progress_ids_for_learners(
-            mock_site_context, {(first.pk, course.pk), (second.pk, course.pk)}
+        result = course_progress_ids_for_users(
+            mock_site_context, {(first.user_id, course.pk), (second.user_id, course.pk)}
         )
 
     assert result == {
-        (first.pk, course.pk): first_cohort_record.pk,
-        (second.pk, course.pk): second_cohort_record.pk,
+        (first.user_id, course.pk): first_cohort_record.pk,
+        (second.user_id, course.pk): second_cohort_record.pk,
     }

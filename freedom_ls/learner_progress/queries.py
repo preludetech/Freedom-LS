@@ -413,12 +413,16 @@ def course_progress_by_course_for(
     return by_course
 
 
-def course_progress_ids_for_learners(
-    site: Site, learner_course_pairs: Collection[tuple[UUID, UUID]]
-) -> dict[tuple[UUID, UUID], UUID]:
-    """The live record id for each (learner id, course id), resolved as
-    course_progress_for resolves it, for many learners at once. A fixed number
-    of queries.
+def course_progress_ids_for_users(
+    site: Site, user_course_pairs: Collection[tuple[int, UUID]]
+) -> dict[tuple[int, UUID], UUID]:
+    """The live record id for each (user id, course id), resolved as
+    course_progress_for resolves it, for many users at once. A fixed number of
+    queries.
+
+    Keyed on the user, as course_progress_for is: a user holding a Learner in
+    two organisations has one live record per course, whichever Learner it
+    sits under.
 
     Reads through the base manager with an explicit site, because callers such
     as the reminder sweep run with no request. Pairs with no registration, or
@@ -434,30 +438,39 @@ def course_progress_ids_for_learners(
         closed_for_learner_expression,
     )
 
-    if not learner_course_pairs:
+    if not user_course_pairs:
         return {}
-    learner_ids = {learner_id for learner_id, _ in learner_course_pairs}
-    course_ids = {course_id for _, course_id in learner_course_pairs}
+    user_ids = {user_id for user_id, _ in user_course_pairs}
+    course_ids = {course_id for _, course_id in user_course_pairs}
 
-    # learner_id__in x course_id__in selects a cross product; the pair check
-    # in Python trims it back to the pairs asked for.
+    # user_id__in x course_id__in selects a cross product; the pair check in
+    # Python trims it back to the pairs asked for. The individual order is
+    # latest_registration's.
     individual_rows = [
-        ((learner_id, course_id), registration_id, learner_id, start_reason)
-        for course_id, learner_id, registration_id, start_reason in (
+        ((user_id, course_id), registration_id, learner_id, start_reason)
+        for course_id, user_id, learner_id, registration_id, start_reason in (
             LearnerCourseRegistration._base_manager.filter(
                 NOT_SUPERSEDED,
                 site=site,
-                learner_id__in=learner_ids,
+                learner__user_id__in=user_ids,
                 course_id__in=course_ids,
             )
-            .order_by("learner_id", "course_id", "-is_active", "-registered_at")
-            .values_list("course_id", "learner_id", "id", "start_reason")
+            .order_by(
+                "learner__user_id",
+                "course_id",
+                "-is_active",
+                "-learner__is_active",
+                "-registered_at",
+            )
+            .values_list(
+                "course_id", "learner__user_id", "learner_id", "id", "start_reason"
+            )
         )
-        if (learner_id, course_id) in learner_course_pairs
+        if (user_id, course_id) in user_course_pairs
     ]
     cohort_rows = [
-        ((member_learner_id, course_id), registration_id, member_learner_id)
-        for course_id, registration_id, member_learner_id in (
+        ((member_user_id, course_id), registration_id, member_learner_id)
+        for course_id, registration_id, member_learner_id, member_user_id in (
             CohortCourseRegistration._base_manager.filter(
                 COHORT_REGISTRATION_GRANTS_ACCESS,
                 ~closed_for_learner_expression(
@@ -465,37 +478,45 @@ def course_progress_ids_for_learners(
                 ),
                 site=site,
                 course_id__in=course_ids,
-                cohort__cohortmembership__learner_id__in=learner_ids,
+                cohort__cohortmembership__learner__user_id__in=user_ids,
                 cohort__cohortmembership__learner__is_active=True,
             )
-            .annotate(member_learner_id=F("cohort__cohortmembership__learner_id"))
+            .annotate(
+                member_learner_id=F("cohort__cohortmembership__learner_id"),
+                member_user_id=F("cohort__cohortmembership__learner__user_id"),
+            )
             .order_by("-is_active", "-registered_at")
-            .values_list("course_id", "id", "member_learner_id")
+            .values_list("course_id", "id", "member_learner_id", "member_user_id")
         )
-        if (member_learner_id, course_id) in learner_course_pairs
+        if (member_user_id, course_id) in user_course_pairs
     ]
     winning_grant = _winning_grants(individual_rows, cohort_rows)
     if not winning_grant:
         return {}
 
     grant_ids: dict[str, list[UUID]] = {_COHORT_GRANT: [], _INDIVIDUAL_GRANT: []}
-    for grant_field, registration_id, _ in winning_grant.values():
+    winning_learner_ids: set[UUID] = set()
+    for grant_field, registration_id, learner_id in winning_grant.values():
         grant_ids[grant_field].append(registration_id)
+        winning_learner_ids.add(learner_id)
 
     records = CourseProgress._base_manager.filter(
         Q(cohort_registration_id__in=grant_ids[_COHORT_GRANT])
         | Q(learner_registration_id__in=grant_ids[_INDIVIDUAL_GRANT]),
         site=site,
-        learner_id__in=learner_ids,
-    ).values_list("pk", "learner_id", "course_id", *grant_ids)
-    live: dict[tuple[UUID, UUID], UUID] = {}
-    for pk, learner_id, course_id, *grant_values in records:
-        grant = winning_grant.get((learner_id, course_id))
+        learner_id__in=winning_learner_ids,
+    ).values_list("pk", "learner_id", "learner__user_id", "course_id", *grant_ids)
+    live: dict[tuple[int, UUID], UUID] = {}
+    for pk, learner_id, user_id, course_id, *grant_values in records:
+        grant = winning_grant.get((user_id, course_id))
         if grant is None:
             continue
-        grant_field, registration_id, _ = grant
-        if grant_values[list(grant_ids).index(grant_field)] == registration_id:
-            live[(learner_id, course_id)] = pk
+        grant_field, registration_id, winning_learner_id = grant
+        if (
+            grant_values[list(grant_ids).index(grant_field)] == registration_id
+            and learner_id == winning_learner_id
+        ):
+            live[(user_id, course_id)] = pk
     return live
 
 

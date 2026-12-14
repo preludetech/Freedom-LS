@@ -28,8 +28,10 @@ Nothing else breaks.
 ## Manual steps
 
 - Run `manage.py migrate`. It applies `freedom_ls_deadlines.0008_deadlinereminder` (the new
-  `DeadlineReminder` table) and `freedom_ls_deadlines.0009_reminder_days_before` (a nullable
-  `reminder_days_before` column on each deadline config layer).
+  `DeadlineReminder` table), `freedom_ls_deadlines.0009_reminder_days_before` (a nullable
+  `reminder_days_before` column on each deadline config layer) and
+  `freedom_ls_deadlines.0010_notify_educators_help_text` (new help text on `notify_educators`;
+  no schema change).
 - If you override `DEADLINE_POLICY_DEFAULTS`, add `reminder_days_before` (see above), then run
   `manage.py check`.
 - If you override `NOTIFICATION_CATEGORIES`, the new FLS categories are opt-in: add the ones you
