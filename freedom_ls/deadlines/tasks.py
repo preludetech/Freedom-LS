@@ -15,6 +15,7 @@ import sentry_sdk
 
 from django.contrib.sites.models import Site
 from django.db import IntegrityError, transaction
+from django.db.models import QuerySet
 from django.tasks import task
 from django.utils import timezone
 
@@ -114,15 +115,24 @@ def _batch_state(records: list[CourseProgress], now: datetime) -> _BatchState:
     )
 
 
+def _with_reminder_relations(
+    records: QuerySet[CourseProgress],
+) -> QuerySet[CourseProgress]:
+    """The relations the reminder and recount tasks read from every record."""
+    return records.select_related(
+        "site", "course", "learner__user", "learner__organisation"
+    )
+
+
 @task()
 def remind_deadlines(site_id: int, course_progress_ids: list[str]) -> None:
     """Claim and raise the reminders the given records have earned at this moment."""
     now = timezone.now()
     site = Site.objects.get(pk=site_id)
     records = list(
-        scanned_course_progress(
-            site, [UUID(pk) for pk in course_progress_ids]
-        ).select_related("site", "course", "learner__user", "learner__organisation")
+        _with_reminder_relations(
+            scanned_course_progress(site, [UUID(pk) for pk in course_progress_ids])
+        )
     )
     state = _batch_state(records, now)
     cohort_registration_ids: set[UUID] = set()
@@ -333,13 +343,22 @@ def notify_educators_of_missed_deadlines(
 def _notify_cohort_educators(
     site: Site, cohort_registration_id: UUID, now: datetime
 ) -> None:
-    registration = CohortCourseRegistration._base_manager.select_related(
-        "cohort__organisation", "course"
-    ).get(pk=cohort_registration_id, site=site)
+    # The registration may have been deleted since the task was enqueued.
+    registration = (
+        CohortCourseRegistration._base_manager.select_related(
+            "cohort__organisation", "course"
+        )
+        .filter(pk=cohort_registration_id, site=site)
+        .first()
+    )
+    if registration is None:
+        return
     records = list(
-        scanned_course_progress(site, course_id=registration.course_id)
-        .filter(cohort_registration=registration)
-        .select_related("site", "course", "learner__user", "learner__organisation")
+        _with_reminder_relations(
+            scanned_course_progress(site, course_id=registration.course_id).filter(
+                cohort_registration=registration
+            )
+        )
     )
     counted = _counted_records(records, _batch_state(records, now), now)
     if not counted:
@@ -367,11 +386,16 @@ def _notify_cohort_educators(
 
 
 def _notify_course_educators(site: Site, course_id: UUID, now: datetime) -> None:
-    course = Course._base_manager.get(pk=course_id, site=site)
+    # The course may have been deleted since the task was enqueued.
+    course = Course._base_manager.filter(pk=course_id, site=site).first()
+    if course is None:
+        return
     records = list(
-        scanned_course_progress(site, course_id=course.pk)
-        .filter(learner_registration__isnull=False)
-        .select_related("site", "course", "learner__user", "learner__organisation")
+        _with_reminder_relations(
+            scanned_course_progress(site, course_id=course.pk).filter(
+                learner_registration__isnull=False
+            )
+        )
     )
     counted = _counted_records(records, _batch_state(records, now), now)
     by_organisation: dict[UUID, list[CourseProgress]] = defaultdict(list)

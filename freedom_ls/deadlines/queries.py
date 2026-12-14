@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-from collections import Counter
 from collections.abc import Collection, Iterable, Mapping
 from datetime import datetime
 from uuid import UUID
@@ -228,18 +227,32 @@ def scanned_course_progress(
         )
     if course_id is not None:
         records = records.filter(course_id=course_id)
-    # Only a (user, course) pair with more than one candidate needs the resolver, so the
-    # common case costs no extra read. Keyed on the user, as course_progress_for is: one
-    # person can hold a Learner in two organisations.
-    candidates = list(records.values_list("pk", "learner__user_id", "course_id"))
-    pairs = Counter((user_id, course_id) for _, user_id, course_id in candidates)
-    shared = {pair for pair, count in pairs.items() if count > 1}
+    # Only a (user, course) pair with another record needs the resolver, so the common
+    # case costs no extra read. Keyed on the user, as course_progress_for is: one person
+    # can hold a Learner in two organisations. The other record may be one the scan
+    # skips, such as a completed live record, so it is looked for among all of them.
+    candidates = list(
+        records.annotate(
+            has_other_record=Exists(
+                CourseProgress._base_manager.filter(
+                    learner__user_id=OuterRef("learner__user_id"),
+                    course_id=OuterRef("course_id"),
+                ).exclude(pk=OuterRef("pk"))
+            )
+        ).values_list("pk", "learner__user_id", "course_id", "has_other_record")
+    )
+    shared = {
+        (user_id, pair_course_id)
+        for _, user_id, pair_course_id, has_other_record in candidates
+        if has_other_record
+    }
     if shared:
         live = course_progress_ids_for_users(site, shared)
         losing = [
             pk
-            for pk, user_id, course_id in candidates
-            if (user_id, course_id) in shared and live.get((user_id, course_id)) != pk
+            for pk, user_id, pair_course_id, _ in candidates
+            if (user_id, pair_course_id) in shared
+            and live.get((user_id, pair_course_id)) != pk
         ]
         records = records.exclude(pk__in=losing)
     if ids is not None:

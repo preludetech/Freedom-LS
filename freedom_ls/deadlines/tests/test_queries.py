@@ -641,6 +641,28 @@ class TestScannedCourseProgress:
 
         assert list(scanned_course_progress(mock_site_context)) == [cohort_record]
 
+    def test_the_other_record_is_not_scanned_once_the_live_one_is_completed(
+        self, mock_site_context
+    ):
+        course = CourseFactory()
+        learner = LearnerFactory()
+        cohort = CohortFactory(organisation=learner.organisation)
+        CohortMembershipFactory(learner=learner, cohort=cohort)
+        cohort_record = ensure_course_progress_record(
+            learner,
+            course,
+            CohortCourseRegistrationFactory(cohort=cohort, course=course),
+        )
+        ensure_course_progress_record(
+            learner,
+            course,
+            LearnerCourseRegistrationFactory(learner=learner, course=course),
+        )
+        cohort_record.completed_time = timezone.now()
+        cohort_record.save()
+
+        assert list(scanned_course_progress(mock_site_context)) == []
+
     def test_ids_naming_a_record_that_lost_to_a_newer_one_scan_nothing(
         self, mock_site_context
     ):

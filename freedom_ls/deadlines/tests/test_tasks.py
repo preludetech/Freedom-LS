@@ -32,7 +32,11 @@ from freedom_ls.deadlines.models import (
     ExtensionTarget,
 )
 from freedom_ls.deadlines.reminders import reminder_for, unmet_deadlines
-from freedom_ls.deadlines.tasks import _remind_record, remind_deadlines
+from freedom_ls.deadlines.tasks import (
+    _remind_record,
+    notify_educators_of_missed_deadlines,
+    remind_deadlines,
+)
 from freedom_ls.deadlines.tests.helpers import grant_object_role, webhook_events
 from freedom_ls.learner_management.factories import (
     CohortCourseRegistrationFactory,
@@ -879,6 +883,18 @@ def _educator_notifications(user: User) -> list[Notification]:
 def _run_for(records: list[CourseProgress], capture) -> None:
     with time_machine.travel(NOW, tick=False), capture(execute=True):
         remind_deadlines.call(records[0].site_id, [str(r.pk) for r in records])
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("target", ["cohort_registration_id", "course_id"])
+def test_a_recount_for_a_target_deleted_since_it_was_enqueued_raises_nothing(
+    mock_site_context, target: str
+) -> None:
+    notify_educators_of_missed_deadlines.call(
+        mock_site_context.pk, **{target: str(uuid4())}
+    )
+
+    assert Notification._base_manager.count() == 0
 
 
 @pytest.mark.django_db
