@@ -2043,8 +2043,6 @@ def test_detail_outline_shows_no_deadline_label_on_a_closed_row(due_topic_course
     assert row.cssselect("span.truncate")[0].getnext() is None
 
 
-# --- The course detail outline: In progress chip on a started form ---
-
 IN_PROGRESS_CHIP = '[data-testid="outline-row-in-progress"]'
 
 
