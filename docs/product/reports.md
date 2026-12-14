@@ -1,6 +1,6 @@
 # Cohort Reports
 
-_Last updated: 2026-12-09_
+_Last updated: 2026-12-14_
 
 ## Summary
 
@@ -73,7 +73,7 @@ See [admin interface](./admin-interface.md#cohort-progress-reports) for the admi
 
 **Activities and free-text answers are excluded** from completion figures and from the quiz analyses, because FLS records no completion data for activities and no correctness concept for free-text answers.
 
-**Retired content stays in the report but not in completion.** A topic, quiz, question or option removed from the course source (see [retiring removed content](./content-editing-workflow.md#retiring-removed-content)) keeps the progress and answers learners recorded on it and is marked as retired, but no longer counts toward a learner's completion percentage.
+**Retired content stays in the report but not in completion.** A topic, quiz, question or option removed from the course source (see [retiring removed content](./content-editing-workflow.md#retiring-removed-content)) keeps the progress and answers learners recorded on it and is marked as retired, but no longer counts toward a learner's completion percentage. A course that is itself retired keeps its section, marked as retired, and reports each learner's progress as it stood on the date it was retired, which the section states.
 
 **Reports follow the current question, not the version a learner saw.** A report counts answers against the question as it reads now, so after a question is revised partway through a cohort's run, one row can mix answers given to the earlier and the revised wording. See [learner tracking](./learner-tracking.md) for how question versions are recorded.
 
