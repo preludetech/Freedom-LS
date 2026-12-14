@@ -1,6 +1,7 @@
 ---
 categories:
   - reference-demo
+slug: functionality-demo-course-parts
 time_limit_days: 90
 content_type: COURSE
 description: This course demonstrates how content can be organised into parts (chapters/modules).

@@ -10,6 +10,7 @@ price:
   sale_amount: "999.00"
   currency: ZAR
   tax_note: incl. VAT
+slug: functionality-demo-application-gated-course
 subtitle: A course you have to apply for
 title: Functionality Demo - Application gated course
 uuid: 271eeb30-94db-4261-b409-19888b0ead7d

@@ -14,6 +14,7 @@ A course can contain COURSE_PARTs (sections that group topics and forms), but th
 |---|---|---|---|
 | `content_type` | `COURSE` | Yes | Must be exactly `COURSE` |
 | `title` | `str` | Yes | Course display title |
+| `slug` | `str` | No | The course URL. Letters, digits, hyphens and underscores. Omit on new files: `content_save` derives it from the title and writes it back, and it then stays put when the title changes. Another course on the site cannot hold the same slug |
 | `subtitle` | `str` | No | Optional subtitle |
 | `description` | `str` | No | Optional course description |
 | `categories` | `list[str]` | No | Slugs of the categories (declared in `course_categories.yaml`) this course belongs to. Defaults to `[]`. See [Course categories](#course-categories) below. |

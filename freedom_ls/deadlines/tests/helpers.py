@@ -26,7 +26,7 @@ def write_course(root: Path) -> None:
     """Write the course file that the parts below sit in."""
     root.mkdir(parents=True, exist_ok=True)
     (root / "course.md").write_text(
-        f"---\ncontent_type: COURSE\ntitle: Moving Course\nuuid: {COURSE_UUID}\n---\n"
+        f"---\ncontent_type: COURSE\ntitle: Moving Course\nslug: moving-course\nuuid: {COURSE_UUID}\n---\n"
     )
 
 

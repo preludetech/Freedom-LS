@@ -11,6 +11,7 @@ price:
   kind: discounted
   sale_amount: '500.00'
   sale_ends_on: 2020-01-01
+slug: functionality-demo-price-expired-sale
 subtitle: A discounted price whose sale has ended.
 title: 'Functionality Demo - Price: expired sale'
 uuid: 5bf97798-9176-427a-97b7-6acec9ad650f

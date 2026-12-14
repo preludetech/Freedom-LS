@@ -595,6 +595,17 @@ def _course_data(**extra: object) -> dict[str, object]:
     }
 
 
+def test_a_course_with_a_valid_slug_validates():
+    course = Course.model_validate(_course_data(slug="data-science_101"))
+
+    assert course.slug == "data-science_101"
+
+
+def test_a_course_with_an_invalid_slug_is_rejected_naming_a_course_slug():
+    with pytest.raises(ValidationError, match="Invalid course slug 'bad slug!'"):
+        Course.model_validate(_course_data(slug="bad slug!"))
+
+
 def test_a_course_may_name_an_application_form():
     course = Course.model_validate(
         _course_data(

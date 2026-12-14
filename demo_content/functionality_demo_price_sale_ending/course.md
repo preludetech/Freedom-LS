@@ -12,6 +12,7 @@ price:
   sale_amount: '300.00'
   sale_ends_on: 2099-12-31
   tax_note: incl. VAT
+slug: functionality-demo-price-sale-with-an-end-date
 subtitle: A discounted price that runs until a set date.
 title: 'Functionality Demo - Price: sale with an end date'
 uuid: b84611bc-091d-410d-b70a-df3382969eec

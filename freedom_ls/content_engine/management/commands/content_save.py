@@ -329,14 +329,17 @@ def update_file_with_uuid(file_path, item_uuid):
 
         logger.info(f"Updated {file_path} with UUID: {item_uuid}")
     else:
-        # Handle markdown file
-        post = frontmatter.load(file_path)
-        post.metadata["uuid"] = str(item_uuid)
-
-        with open(file_path, "w", encoding="utf-8") as f:
-            f.write(frontmatter.dumps(post))
-
+        update_frontmatter_field(file_path, "uuid", str(item_uuid))
         logger.info(f"Updated {file_path} with UUID: {item_uuid}")
+
+
+def update_frontmatter_field(file_path, key, value):
+    """Write one key into a markdown file's front matter, leaving the rest as it is."""
+    post = frontmatter.load(file_path)
+    post.metadata[key] = value
+
+    with open(file_path, "w", encoding="utf-8") as f:
+        f.write(frontmatter.dumps(post))
 
 
 def update_file_with_option_uuids(file_path, question_uuid, option_uuids):
@@ -684,17 +687,20 @@ def _refuse_category_slug_collisions(item, site, relative_path):
         raise ValueError("\n".join(errors))
 
 
-def _refuse_article_slug_collisions(item, site, relative_path):
-    """Refuse an article whose slug already belongs to a different row on this site.
+def _refuse_slug_collisions(model, noun, item, site, relative_path):
+    """Refuse an item whose slug already belongs to a different row on this site.
 
     The slug is the public URL, so it is never suffixed to make room.
     """
-    owner = Article._base_manager.filter(site=site, slug=item.slug).first()
+    # content_save runs outside a request, so the explicit site filter is what
+    # keeps the check on one site. The base manager is used because the default
+    # one hides retired rows, and a retired row's slug still blocks reuse.
+    owner = model._base_manager.filter(site=site, slug=item.slug).first()
     if owner is not None and str(owner.id) != item.uuid:
         raise ValueError(
-            f"\n❌ Article slug '{item.slug}' in {relative_path} already belongs "
-            f"to another {_retired_prefix(owner)}Article on site '{site.name}' (uuid {owner.id}). To edit "
-            f"that article, give this file `uuid: {owner.id}`; to add a new one, "
+            f"\n❌ {noun.capitalize()} slug '{item.slug}' in {relative_path} already belongs "
+            f"to another {_retired_prefix(owner)}{model.__name__} on site '{site.name}' (uuid {owner.id}). To edit "
+            f"that {noun}, give this file `uuid: {owner.id}`; to add a new one, "
             "choose a different slug."
         )
 
@@ -707,7 +713,7 @@ def save_article(item, site, base_path):
     when a key is removed from the file.
     """
     relative_path = item.file_path.relative_to(base_path)
-    _refuse_article_slug_collisions(item, site, relative_path)
+    _refuse_slug_collisions(Article, "article", item, site, relative_path)
     return save_with_uuid(
         Article,
         item,
@@ -846,6 +852,24 @@ def save_course(item, site, base_path):
     shared_with = _resolve_organisations(
         item.shared_with, "shared_with", item.file_path, site
     )
+    relative_path = item.file_path.relative_to(base_path)
+    slug_written = item.slug is not None
+    if slug_written:
+        _refuse_slug_collisions(Course, "course", item, site, relative_path)
+    else:
+        # The slug is the course's URL and what seeds and links find it by, so it
+        # never follows a title change. An existing course keeps the one it has.
+        current_slug = (
+            Course._base_manager.filter(site=site, pk=item.uuid)
+            .values_list("slug", flat=True)
+            .first()
+            if item.uuid
+            else None
+        )
+        item.slug = current_slug or get_unique_slug(
+            Course, site, slugify(item.title), item.uuid
+        )
+
     # Written on every load, None included, so that deleting `time_limit_days`
     # from the file removes the limit; a None in the dump would be dropped. The
     # same holds for `minimum_course_learning_minutes`.
@@ -854,6 +878,7 @@ def save_course(item, site, base_path):
         item,
         site,
         base_path,
+        derive_slug=False,
         exclude_fields={
             "children",
             "reference",
@@ -873,6 +898,8 @@ def save_course(item, site, base_path):
     # is shared with.
     course.organisations.set(organisations)
     course.shared_with.set(shared_with)
+    if not slug_written:
+        update_frontmatter_field(item.file_path, "slug", course.slug)
     return course
 
 

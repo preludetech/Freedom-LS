@@ -7834,3 +7834,81 @@ def test_resaving_after_the_text_changes_replaces_the_estimate(
     resaved = cast(Topic, save_topic(item, mock_site_context, temp_file.parent))
 
     assert resaved.estimated_learning_seconds == 60
+
+
+# ---------------------------------------------------------------------------
+# Course slug in front matter
+# ---------------------------------------------------------------------------
+
+
+def _write_course(repo_dir: Path, directory: str, front_matter: str) -> Path:
+    course_file = repo_dir / directory / "course.md"
+    course_file.parent.mkdir(parents=True, exist_ok=True)
+    course_file.write_text(f"---\ncontent_type: COURSE\n{front_matter}---\n")
+    return course_file
+
+
+@pytest.mark.django_db
+def test_a_course_front_matter_slug_survives_a_title_change(
+    site, mock_site_context, tmp_path
+):
+    course_file = _write_course(tmp_path, "intro", "title: Intro\nslug: my-intro\n")
+    save_content_to_db(tmp_path, site.name)
+    course_uuid = _front_matter(course_file)["uuid"]
+
+    _write_course(
+        tmp_path,
+        "intro",
+        f"title: Intro, Revised\nslug: my-intro\nuuid: {course_uuid}\n",
+    )
+    save_content_to_db(tmp_path, site.name)
+
+    course = Course.objects.get(site=site, id=course_uuid)
+    assert course.title == "Intro, Revised"
+    assert course.slug == "my-intro"
+
+
+@pytest.mark.django_db
+def test_a_course_slug_another_course_holds_is_refused(
+    site, mock_site_context, tmp_path
+):
+    _write_course(tmp_path, "first", "title: First\nslug: taken\n")
+    save_content_to_db(tmp_path, site.name)
+    owner = Course.objects.get(site=site)
+    _write_course(tmp_path, "second", "title: Second\nslug: taken\n")
+
+    with pytest.raises(ValueError, match=f"Course slug 'taken'.*{owner.id}"):
+        save_content_to_db(tmp_path, site.name)
+
+    assert list(Course.objects.filter(site=site)) == [owner]
+
+
+@pytest.mark.django_db
+def test_an_existing_course_without_a_slug_keeps_its_slug_and_the_file_gains_it(
+    site, mock_site_context, tmp_path
+):
+    course = CourseFactory(site=site, title="Old title", slug="held-slug")
+    course_file = _write_course(
+        tmp_path, "intro", f"title: A New Title\nuuid: {course.id}\n"
+    )
+
+    save_content_to_db(tmp_path, site.name)
+
+    course.refresh_from_db()
+    assert course.slug == "held-slug"
+    assert _front_matter(course_file)["slug"] == "held-slug"
+
+
+@pytest.mark.django_db
+def test_a_new_course_without_a_slug_derives_one_and_the_file_gains_uuid_and_slug(
+    site, mock_site_context, tmp_path
+):
+    course_file = _write_course(tmp_path, "intro", "title: Brand New Course\n")
+
+    save_content_to_db(tmp_path, site.name)
+
+    course = Course.objects.get(site=site)
+    assert course.slug == "brand-new-course"
+    front_matter = _front_matter(course_file)
+    assert front_matter["slug"] == "brand-new-course"
+    assert front_matter["uuid"] == str(course.id)

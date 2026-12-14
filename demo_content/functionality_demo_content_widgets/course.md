@@ -2,6 +2,7 @@
 content_type: COURSE
 description: Every content widget, every option, shown and explained.
 icon: notes
+slug: content-widgets-demo-reference
 subtitle: A working reference for content authors
 title: Content Widgets - Demo Reference
 uuid: 8bc127c1-edf1-4997-b7fc-35fdf8604f30

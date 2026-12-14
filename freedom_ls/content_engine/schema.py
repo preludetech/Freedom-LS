@@ -128,11 +128,20 @@ class ArticleVisibility(StrEnum):
     HIDDEN = "hidden"
 
 
-def _invalid_slug_message(slug: str, file_path: Path | None) -> str:
+def _invalid_slug_message(noun: str, slug: str, file_path: Path | None) -> str:
     return (
-        f"Invalid article slug '{slug}' in {file_path}: "
+        f"Invalid {noun} slug '{slug}' in {file_path}: "
         "a slug may only contain letters, digits, hyphens and underscores."
     )
+
+
+def _check_written_slug(
+    noun: str, value: str | None, info: ValidationInfo
+) -> str | None:
+    # Runs only for a slug the file wrote, so the error is located at "slug".
+    if value is not None and not SLUG_PATTERN.fullmatch(value):
+        raise ValueError(_invalid_slug_message(noun, value, info.data.get("file_path")))
+    return value
 
 
 class Article(BaseContentModel, MarkdownContentModel, content_type=ContentType.ARTICLE):
@@ -158,11 +167,8 @@ class Article(BaseContentModel, MarkdownContentModel, content_type=ContentType.A
 
     @field_validator("slug")
     @classmethod
-    def _check_written_slug(cls, value: str | None, info: ValidationInfo) -> str | None:
-        # Runs only for a slug the file wrote, so the error is located at "slug".
-        if value is not None and not SLUG_PATTERN.fullmatch(value):
-            raise ValueError(_invalid_slug_message(value, info.data.get("file_path")))
-        return value
+    def _check_slug(cls, value: str | None, info: ValidationInfo) -> str | None:
+        return _check_written_slug("article", value, info)
 
     @model_validator(mode="after")
     def _image_needs_alt(self) -> "Article":
@@ -185,7 +191,9 @@ class Article(BaseContentModel, MarkdownContentModel, content_type=ContentType.A
             )
             self.slug = slugify(name_source)
         if not SLUG_PATTERN.fullmatch(self.slug):
-            raise ValueError(_invalid_slug_message(self.slug, self.file_path))
+            raise ValueError(
+                _invalid_slug_message("article", self.slug, self.file_path)
+            )
         return self
 
 
@@ -416,6 +424,8 @@ class Course(BaseContentModel, content_type=ContentType.COURSE):
 
     model_config = ConfigDict(extra="forbid", use_enum_values=True)
 
+    slug: str | None = None
+
     children: list[Child] = Field(
         default_factory=list,
         description="List of child content references",
@@ -514,6 +524,11 @@ class Course(BaseContentModel, content_type=ContentType.COURSE):
     price: FixedPrice | RangePrice | DiscountedPrice | OnRequestPrice | None = Field(
         None, discriminator="kind", description="What the course costs. Display only."
     )
+
+    @field_validator("slug")
+    @classmethod
+    def _check_slug(cls, value: str | None, info: ValidationInfo) -> str | None:
+        return _check_written_slug("course", value, info)
 
     @field_validator("category", mode="before")
     @classmethod

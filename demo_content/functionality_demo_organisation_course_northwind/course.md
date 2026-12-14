@@ -9,6 +9,7 @@ organisations:
   - northwind-logistics
 shared_with:
   - harbour-college
+slug: workplace-safety-essentials-2
 subtitle: An organisation course
 title: Workplace Safety Essentials
 uuid: 26c2e0d5-534f-40dc-86de-8218355233e5
