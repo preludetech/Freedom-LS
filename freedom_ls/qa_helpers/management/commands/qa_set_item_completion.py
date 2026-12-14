@@ -19,7 +19,8 @@ be placed before a course's ``retired_at``. A form sitting is still completed th
 
 ``--finish-course`` (with ``complete``) then stamps the record's course ``completed_time``
 when ``outstanding_items`` is empty, as the course finish page does, but without firing
-the ``course.completed`` webhook.
+the ``course.completed`` webhook. The stamp takes the ``--completed-at`` time when one is
+given.
 
 Items are matched by title among the course's viewable items (parts flattened).
 
@@ -219,7 +220,8 @@ def _undo(record: CourseProgress, item: ContentCollectionItem) -> None:
 @click.option(
     "--completed-at",
     default=None,
-    help="ISO datetime to date newly completed items at (default: now).",
+    help="ISO datetime to date newly completed items and a --finish-course stamp at "
+    "(default: now). Only with --action complete.",
 )
 @click.option(
     "--finish-course",
@@ -239,6 +241,8 @@ def command(
     site_name: str,
 ) -> None:
     """Complete or undo named items of COURSE_SLUG for one learner."""
+    if completed_at is not None and action != COMPLETE:
+        raise click.ClickException("--completed-at only applies to --action complete.")
     completion_time = _parse_completed_at(completed_at)
     site = _get_site(site_name)
     user = User._base_manager.filter(email=email).first()
@@ -274,7 +278,7 @@ def command(
         if still_to_do:
             click.secho(f"Not finished; outstanding: {still_to_do}", fg="yellow")
         else:
-            record.completed_time = timezone.now()
+            record.completed_time = completion_time or timezone.now()
             record.save(update_fields=["completed_time"])
     click.secho(
         f"Record {record.pk} now {record.progress_percentage}%, "

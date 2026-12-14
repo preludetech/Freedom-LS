@@ -203,7 +203,7 @@ class LearnerCoursesPanel(Panel):
                 else None
             )
             # A retired course cannot be restarted, so its row offers no
-            # restart; restart_course would refuse it anyway.
+            # restart; the restart action's row queryset leaves it out too.
             restartable = bool(
                 detail.run.is_current and restart_url and not course.is_retired
             )

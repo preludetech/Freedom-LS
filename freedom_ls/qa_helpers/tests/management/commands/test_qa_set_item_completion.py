@@ -1,9 +1,11 @@
-"""Undo deletes only the named item's completion for the named learner."""
+"""Complete and undo the named items' completion for the named learner."""
 
 from __future__ import annotations
 
+from datetime import UTC, datetime
 from typing import cast
 
+import djclick as click
 import pytest
 
 from django.conf import settings
@@ -88,3 +90,57 @@ def test_undo_removes_only_the_named_items_of_the_named_learner(qa_site):
     assert FormProgress._base_manager.filter(user=bystander.learner.user).count() == 1
     record.refresh_from_db()
     assert 0 < record.progress_percentage < 100
+
+
+@pytest.mark.django_db
+def test_finish_course_stamps_the_course_at_the_given_completion_time(qa_site):
+    """The course completion was stamped now, after a backdated item's time."""
+    course = cast(Course, CourseFactory(slug="qa-completion-course"))
+    ContentCollectionItemFactory(
+        collection_object=course, child_object=TopicFactory(title="Intro")
+    )
+    record = cast(CourseProgress, CourseProgressFactory(course=course))
+    completed_at = datetime(2026, 12, 1, 10, 0, tzinfo=UTC)
+
+    call_command(
+        "qa_set_item_completion",
+        "--learner",
+        record.learner.user.email,
+        "--course-slug",
+        course.slug,
+        "--item",
+        "Intro",
+        "--action",
+        "complete",
+        "--completed-at",
+        completed_at.isoformat(),
+        "--finish-course",
+    )
+
+    record.refresh_from_db()
+    assert record.completed_time == completed_at
+
+
+@pytest.mark.django_db
+def test_a_completion_time_is_refused_with_undo(qa_site):
+    """--completed-at was silently ignored when undoing."""
+    course = cast(Course, CourseFactory(slug="qa-completion-course"))
+    ContentCollectionItemFactory(
+        collection_object=course, child_object=TopicFactory(title="Intro")
+    )
+    record = cast(CourseProgress, CourseProgressFactory(course=course))
+
+    with pytest.raises(click.ClickException, match="--completed-at"):
+        call_command(
+            "qa_set_item_completion",
+            "--learner",
+            record.learner.user.email,
+            "--course-slug",
+            course.slug,
+            "--item",
+            "Intro",
+            "--action",
+            "undo",
+            "--completed-at",
+            "2026-12-01T10:00:00+00:00",
+        )

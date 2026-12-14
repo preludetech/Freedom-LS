@@ -510,6 +510,27 @@ class TestBuildCourseCatalogue:
             course.id: {earlier_item.id, same_save_item.id, part_item.id}
         }
 
+    def test_a_retired_course_counts_a_topic_still_placed_live_beside_an_earlier_retired_part(
+        self, mock_site_context: object
+    ) -> None:
+        """A topic placed twice dropped out when only one placement had gone."""
+        cohort = CohortFactory()
+        course: Course = CourseFactory()
+        CohortCourseRegistrationFactory(cohort=cohort, course=course)
+        shared: Topic = TopicFactory()
+        part: CoursePart = CoursePartFactory()
+        _attach(course, shared, order=0)
+        _attach(course, part, order=1)
+        _attach(part, shared, order=0)
+        retire(part, at=datetime(2026, 12, 2, 10, 0, tzinfo=UTC))
+        retire(course, at=datetime(2026, 12, 8, 10, 0, tzinfo=UTC))
+
+        catalogue = build_course_catalogue(
+            load_registrations(cohort, mock_site_context.pk)
+        )
+
+        assert catalogue.uncounted_item_ids_by_course == {course.id: frozenset()}
+
     def test_a_live_course_leaves_out_its_retired_items(
         self, mock_site_context: object
     ) -> None:

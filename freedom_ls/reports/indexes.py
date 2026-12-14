@@ -283,27 +283,31 @@ def load_roster(cohort: Cohort, site_id: int) -> CohortRoster:
 def _retired_before(course: Course, cutoff: datetime) -> frozenset[UUID]:
     """The course's items that were already out of it when it was retired at `cutoff`.
 
-    An item is out if it, or the CoursePart it sits under, was retired before
-    `cutoff`. Items under a retired part carry no stamp of their own, so the
-    walk keeps track of the part each one sits under.
+    A placement is out if its item, or the CoursePart it sits under, was retired
+    before `cutoff`. Items under a retired part carry no stamp of their own, so
+    the walk keeps track of the part each one sits under. An item placed more
+    than once is out only when every placement is, as a live course counts it.
     """
 
     def earlier(row: CoursePart | Topic | Form) -> bool:
         return row.retired_at is not None and row.retired_at < cutoff
 
     out: set[UUID] = set()
+    kept: set[UUID] = set()
+
+    def place(item: Topic | Form, placement_out: bool) -> None:
+        (out if placement_out else kept).add(item.id)
+
     for placement in course.collection_items():
         child = placement.child
         if isinstance(child, CoursePart):
             part_out = earlier(child)
             for nested in child.collection_items():
-                if isinstance(nested.child, Topic | Form) and (
-                    part_out or earlier(nested.child)
-                ):
-                    out.add(nested.child.id)
-        elif isinstance(child, Topic | Form) and earlier(child):
-            out.add(child.id)
-    return frozenset(out)
+                if isinstance(nested.child, Topic | Form):
+                    place(nested.child, part_out or earlier(nested.child))
+        elif isinstance(child, Topic | Form):
+            place(child, earlier(child))
+    return frozenset(out - kept)
 
 
 def build_course_catalogue(
