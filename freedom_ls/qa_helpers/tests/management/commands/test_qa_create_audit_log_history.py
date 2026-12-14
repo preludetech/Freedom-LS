@@ -1,6 +1,6 @@
-"""A named organisation slug is looked up on the default seed site only."""
+"""The audit log history seed builds in Your Brand, runs twice without writing again,
+and looks up a named organisation slug on the default seed site only."""
 
-import djclick as click
 import pytest
 
 from django.contrib.sites.models import Site
@@ -12,11 +12,71 @@ from freedom_ls.tests.app_guards import app_not_installed
 if app_not_installed("freedom_ls.qa_helpers"):
     pytest.skip("qa_helpers not installed", allow_module_level=True)
 
+from freedom_ls.accounts.factories import UserFactory
+from freedom_ls.accounts.models import User
+from freedom_ls.audit_log.models import AuditLogEntry
 from freedom_ls.learner_management.factories import CohortFactory
+from freedom_ls.learner_management.models import Cohort, Learner
 from freedom_ls.organisations.factories import OrganisationFactory
 from freedom_ls.qa_helpers.management.commands import qa_create_audit_log_history
+from freedom_ls.qa_helpers.tests.seed_identity import (
+    identities_that_read_as_test_data,
+)
+from freedom_ls.qa_helpers.your_brand import YOUR_BRAND_SLUG
 
 pytestmark = [pytest.mark.django_db, pytest.mark.dev_tooling]
+
+COHORT_NAMES = [
+    qa_create_audit_log_history.COHORT_NAME,
+    qa_create_audit_log_history.OTHER_COHORT_NAME,
+]
+# Marcus Ellis is deleted by the seed, so he is never found again.
+PEOPLE = [("Priya", "Naidoo"), ("Zinhle", "Dlamini"), ("Tomas", "Berg")]
+
+
+@pytest.fixture
+def seed_site(mock_site_context: object) -> Site:
+    site: Site = Site.objects.get_current()
+    site.name = "DemoDev"
+    site.save()
+    UserFactory(email="demodev@email.com")
+    return site
+
+
+def _emails() -> list[str]:
+    return [qa_create_audit_log_history._email_for(*name) for name in PEOPLE]
+
+
+def test_a_second_run_writes_no_second_copy_of_anything(seed_site: Site) -> None:
+    call_command("qa_create_audit_log_history")
+    entries = AuditLogEntry.objects.count()
+    users = User.objects.count()
+
+    call_command("qa_create_audit_log_history")
+
+    assert (
+        AuditLogEntry.objects.count(),
+        User.objects.count(),
+        Cohort.objects.filter(name__in=COHORT_NAMES).count(),
+        User.objects.filter(email__in=_emails()).count(),
+    ) == (entries, users, 2, len(PEOPLE))
+
+
+def test_the_data_is_in_your_brand(seed_site: Site) -> None:
+    call_command("qa_create_audit_log_history")
+
+    cohorts = Cohort.objects.filter(name__in=COHORT_NAMES)
+    learners = Learner.objects.filter(user__email__in=_emails())
+    assert {c.organisation.slug for c in cohorts} == {YOUR_BRAND_SLUG}
+    assert {learner.organisation.slug for learner in learners} == {YOUR_BRAND_SLUG}
+
+
+def test_no_name_or_email_reads_as_test_data(seed_site: Site) -> None:
+    call_command("qa_create_audit_log_history")
+
+    users = User.objects.exclude(email="demodev@email.com")
+    cohorts = Cohort.objects.filter(name__in=COHORT_NAMES)
+    assert identities_that_read_as_test_data(users, cohorts) == []
 
 
 def test_slug_shared_with_another_site_names_the_seed_sites_organisation() -> None:
@@ -24,13 +84,12 @@ def test_slug_shared_with_another_site_names_the_seed_sites_organisation() -> No
     elsewhere = Site.objects.create(name="Elsewhere", domain="elsewhere.example.com")
     OrganisationFactory(site=elsewhere, slug="shared")
     seeded = OrganisationFactory(site=pinned, slug="shared")
-    # An existing cohort makes the command stop right after picking the organisation.
+    # An existing cohort makes the command return right after picking the organisation.
     CohortFactory(
         site=pinned, organisation=seeded, name=qa_create_audit_log_history.COHORT_NAME
     )
 
-    with (
-        override_settings(FORCE_SITE_NAME="Pinned"),
-        pytest.raises(click.ClickException, match="already exists in shared"),
-    ):
+    with override_settings(FORCE_SITE_NAME="Pinned"):
         call_command("qa_create_audit_log_history", organisation_slug="shared")
+
+    assert not AuditLogEntry.objects.exists()

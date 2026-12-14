@@ -6,16 +6,17 @@ reactivate_learner) and through the audit writer for the rest (a setup email
 resend, and a bulk run of per-object entries plus its summary).
 
 Builds, in one organisation:
-- "Audit QA Cohort" and "Audit QA Cohort B"
-- learner Amara Okafor with 5 history entries (description, reason, neither,
+- "Spring Intake Cohort" and "Summer Intake Cohort"
+- learner Zinhle Dlamini with 5 history entries (description, reason, neither,
   and a system reactivation)
-- 56 bulk learners added to Audit QA Cohort in one bulk run with a reason,
+- 56 bulk learners added to Spring Intake Cohort in one bulk run with a reason,
   so the audit log row lists 50 entries and "and 6 more"
 - two more cohort members, one later removed
-- an entry by "Gone Person", whose user is then deleted
+- an entry by Marcus Ellis, whose user is then deleted
 
-Audit entries are append-only, so this refuses to run twice: it stops when
-"Audit QA Cohort" already exists in the organisation.
+Without ``--organisation-slug`` everything is built in Your Brand. Audit entries are
+append-only, so a second run writes nothing: it reports that the history is already
+seeded when "Spring Intake Cohort" already exists in the organisation.
 
 Usage:
     uv run python manage.py qa_create_audit_log_history
@@ -24,6 +25,8 @@ Usage:
 
 from __future__ import annotations
 
+import re
+import unicodedata
 from typing import cast
 from uuid import UUID, uuid4
 
@@ -47,21 +50,47 @@ from freedom_ls.learner_management.learner_actions import (
 )
 from freedom_ls.learner_management.models import Cohort, Learner
 from freedom_ls.organisations.models import Organisation
+from freedom_ls.qa_helpers.management.commands.qa_create_report_cohort import (
+    _name_for,
+)
 from freedom_ls.qa_helpers.seed_defaults import (
     SEED_ORGANISATION_DEFAULT_LABEL,
     default_seed_site,
     seed_organisation,
 )
+from freedom_ls.qa_helpers.your_brand import ensure_your_brand_organisation
 
 PASSWORD = "testpass123"  # noqa: S105  # pragma: allowlist secret  # dev-only QA credential
-COHORT_NAME = "Audit QA Cohort"
-OTHER_COHORT_NAME = "Audit QA Cohort B"
+COHORT_NAME = "Spring Intake Cohort"
+OTHER_COHORT_NAME = "Summer Intake Cohort"
+EMAIL_DOMAIN = "yourbrand.test"
 BULK_COUNT = 56
 BULK_REASON = "Spring intake enrolment from the registrar's list"
 DEACTIVATION_REASON = "Left the programme after the March intake"
 
 
-def _user(organisation: Organisation, email: str, first: str, last: str) -> User:
+def _email_for(first: str, last: str) -> str:
+    """first.last@yourbrand.test, with accents and spaces removed."""
+    ascii_parts = [
+        re.sub(
+            r"[^a-z0-9-]",
+            "",
+            unicodedata.normalize("NFKD", part)
+            .encode("ascii", "ignore")
+            .decode()
+            .lower(),
+        )
+        for part in (first, last)
+    ]
+    return f"{ascii_parts[0]}.{ascii_parts[1]}@{EMAIL_DOMAIN}"
+
+
+def _user(organisation: Organisation, first: str, last: str) -> User:
+    """The user with this name's email, created with a verified address when absent."""
+    email = _email_for(first, last)
+    existing = User._base_manager.filter(site=organisation.site, email=email).first()
+    if existing is not None:
+        return existing
     user = cast(
         User,
         UserFactory(
@@ -76,11 +105,11 @@ def _user(organisation: Organisation, email: str, first: str, last: str) -> User
     return user
 
 
-def _learner(organisation: Organisation, email: str, first: str, last: str) -> Learner:
+def _learner(organisation: Organisation, first: str, last: str) -> Learner:
     return cast(
         Learner,
         LearnerFactory(
-            user=_user(organisation, email, first, last),
+            user=_user(organisation, first, last),
             organisation=organisation,
             site=organisation.site,
         ),
@@ -109,19 +138,25 @@ def _record_run_entry(
 )
 @click.option("--admin-email", default="demodev@email.com", show_default=True)
 def command(organisation_slug: str | None, admin_email: str) -> None:
-    organisation = seed_organisation(default_seed_site(), organisation_slug)
+    seed_site = default_seed_site()
+    organisation = (
+        ensure_your_brand_organisation(seed_site)
+        if organisation_slug is None
+        else seed_organisation(seed_site, organisation_slug)
+    )
     site = organisation.site
     if Cohort._base_manager.filter(
         organisation=organisation, name=COHORT_NAME
     ).exists():
-        raise click.ClickException(
-            f"{COHORT_NAME!r} already exists in {organisation.slug}; audit entries "
-            "are append-only, so this command does not run twice."
+        click.echo(
+            f"The audit log history is already seeded in {organisation.slug}: "
+            f"{COHORT_NAME!r} exists and audit entries are append-only."
         )
+        return
     admin = User._base_manager.get(email=admin_email, site=site)
 
     with transaction.atomic():
-        educator = _user(organisation, "audit.priya@email.com", "Priya", "Naidoo")
+        educator = _user(organisation, "Priya", "Naidoo")
         cohort = cast(
             Cohort,
             CohortFactory(site=site, organisation=organisation, name=COHORT_NAME),
@@ -132,31 +167,29 @@ def command(organisation_slug: str | None, admin_email: str) -> None:
         )
 
         # The learner: description, neither, move, reason, system.
-        amara = _learner(organisation, "audit.amara@email.com", "Amara", "Okafor")
-        add_to_cohort(amara, cohort, actor=admin)
-        record_learner_entry(amara, "learner.setup_email_resent", admin)
-        move_between_cohorts(amara, cohort, other, actor=educator)
-        deactivate_learner(amara, actor=educator, reason=DEACTIVATION_REASON)
-        reactivate_learner(amara, actor=None)
+        zinhle = _learner(organisation, "Zinhle", "Dlamini")
+        add_to_cohort(zinhle, cohort, actor=admin)
+        record_learner_entry(zinhle, "learner.setup_email_resent", admin)
+        move_between_cohorts(zinhle, cohort, other, actor=educator)
+        deactivate_learner(zinhle, actor=educator, reason=DEACTIVATION_REASON)
+        reactivate_learner(zinhle, actor=None)
 
         # Two more members by hand, one later removed.
-        tomas = _learner(organisation, "audit.tomas@email.com", "Tomas", "Berg")
-        lina = _learner(organisation, "audit.lina@email.com", "Lina", "Haddad")
+        tomas = _learner(organisation, "Tomas", "Berg")
+        lina = _learner(organisation, "Lina", "Haddad")
         add_to_cohort(tomas, cohort, actor=educator)
         add_to_cohort(lina, cohort, actor=admin)
         remove_from_cohort(lina, cohort, actor=admin, reason="Enrolled in error")
 
         # An actor whose account is later deleted.
-        gone = _user(organisation, "audit.gone@email.com", "Gone", "Person")
-        kofi = _learner(organisation, "audit.kofi@email.com", "Kofi", "Mensah")
-        add_to_cohort(kofi, cohort, actor=gone)
+        gone = _user(organisation, "Marcus", "Ellis")
+        kwesi = _learner(organisation, "Kwesi", "Asante")
+        add_to_cohort(kwesi, cohort, actor=gone)
 
         # One bulk run: per-object entries sharing a run_id, then the summary.
         run_id = uuid4()
         for n in range(1, BULK_COUNT + 1):
-            learner = _learner(
-                organisation, f"audit.bulk{n:02d}@email.com", "Bulk", f"Learner {n:02d}"
-            )
+            learner = _learner(organisation, *_name_for(n))
             _add_membership(learner, cohort)
             _record_run_entry(learner, cohort, admin, run_id)
         record_run_summary(
@@ -170,8 +203,8 @@ def command(organisation_slug: str | None, admin_email: str) -> None:
         )
 
     deleted = gone.delete()
-    click.echo(f"Deleted Gone Person's user: {deleted}")
-    click.echo(f"Learner Amara Okafor pk={amara.pk}")
+    click.echo(f"Deleted Marcus Ellis's user: {deleted}")
+    click.echo(f"Learner Zinhle Dlamini pk={zinhle.pk}")
     click.echo(
         f"Cohort {COHORT_NAME} pk={cohort.pk}; {OTHER_COHORT_NAME} pk={other.pk}"
     )
