@@ -37,7 +37,9 @@ Checklist for taking this spec from idea to merged PR. Commands tick their own i
 
 ## 5. Review
 
-- [ ] (cmd) Run `/sdd:review_pr` to review the pull request with `/review`, fix the findings and review again
+- [x] (cmd) Run `/sdd:review_pr` to review the pull request with `/review`, fix the findings and review again
+- [ ] (user) Decide what to do about review finding: the educator missed-deadlines link for individually registered learners points at the course's organisation, which may not be the educator's (freedom_ls/educator_interface/notification_urls.py)
+- [ ] (user) Decide what to do about review finding: the educator recount resolves every learner on a course or cohort registration in one task, enqueued once per reminder batch (freedom_ls/deadlines/tasks.py)
 - [ ] (user) Review the code
 - [ ] (cmd) Run `/sdd:do_qa` again, to re-check after the review fixes
 
