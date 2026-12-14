@@ -18,7 +18,7 @@ Checklist for taking this spec from idea to merged PR. Commands tick their own i
 - [x] (cmd) Run `/sdd:implement_plan` to execute the implementation plan
 - [x] (cmd) Run `/sdd:do_qa` to execute the QA plan
 - [x] (cmd) Run `/sdd:qa_fix` to decide and fix what QA left open
-- [ ] (user) Review the QA report and ask for any further fixes
+- [x] (user) Review the QA report and ask for any further fixes
 
 ## 4. Documentation and pull request
 
@@ -34,7 +34,6 @@ Checklist for taking this spec from idea to merged PR. Commands tick their own i
 - [ ] (user) Decide whether quiz-declaration needs /user-docs:document_flow (shares docs/product/learner-experience.md)
 - [ ] (user) Decide whether quiz-time-limit needs /user-docs:document_flow (shares docs/product/deployment.md)
 - [ ] (cmd) Fix the manual bug: the deadline policy form's Notify educators help text still reads "Record that educators should be told about missed deadlines", though the setting now sends educators a missed-deadlines notification (set-a-deadline-policy)
-- [ ] add extra steps
 
 ## 5. Review
 

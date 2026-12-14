@@ -184,3 +184,11 @@ and the same without `--cohort-name` for qa_deadline_org_educator@email.com (org
 The StaffMember row appears automatically on grant. All qa_deadline_* learners (except none, who has no
 Learner row) are in QA Deadlines Org, so the org educator is educators_of every one of them; the cohort
 notification path uses through_organisation_and_site=False, so only the cohort educator gets that one.
+
+## Realistic names for the set-a-deadline-policy manual (Dec 14 2026)
+After seed + qa_apply_persona_map: cohort learner (user pk 75) -> lerato.molefe@yourbrand.test / Lerato Molefe /
+manual-pass-2026 via `apply_persona(Persona(...), set())` from qa_apply_persona_map (an empty renamed set means it
+never deletes a clash; check the clash yourself first). It replaces the EmailAddress row (new pk). Cohort -> "Intake
+February 2027", org "QA Deadlines Org" -> "Your Brand" (slug stays qa-deadlines-org). No CourseDeadlineConfig existed.
+The seed's CohortDeadlineConfig (end_course_access=on, after_access_ended=outline_and_results) overrides the course
+layer for this learner: tell the caller. Ask again -> promote to a qa_helpers command.
