@@ -3,7 +3,7 @@ learner's registration as of now, and leaves other learners' rows alone."""
 
 from __future__ import annotations
 
-from datetime import UTC, date, datetime, time, timedelta
+from datetime import UTC, datetime, time, timedelta
 from typing import cast
 
 import pytest
@@ -71,7 +71,7 @@ def _parts_course() -> Course:
         CourseFactory(slug="functionality-demo-course-parts", time_limit_days=90),
     )
     for title, due_date, due_time, days in (
-        ("Welcome", date(2024, 1, 31), None, None),
+        ("Welcome", None, None, 3),
         ("What to Expect", None, None, 7),
         ("Key Ideas", None, time(17, 0), 14),
         ("Knowledge Check", None, None, 21),

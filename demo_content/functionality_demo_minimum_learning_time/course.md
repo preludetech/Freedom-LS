@@ -6,7 +6,7 @@ description: Pages, parts and a quiz that hold the learner until enough learning
   has passed.
 slug: functionality-demo-minimum-learning-time
 subtitle: A course that counts the time a learner spends
-title: Functionality Demo - minimum learning time
+title: Safe Manual Handling
 uuid: ee4db1cc-6322-465f-9598-7c64e417482a
 ---
 

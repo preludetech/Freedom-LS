@@ -1,11 +1,13 @@
 ---
 content_type: TOPIC
-description: A topic with its own rule that signs the learner out
+description: Why attention matters at the loading bay
 presence_exit: logout
 presence_timeout_seconds: 45
 presence_warning_seconds: 20
-title: Start here
+title: Before you enter the bay
 uuid: 22e0bb4c-f9e2-44a1-81f4-d241b40d2043
 ---
 
-This page signs you out after 45 seconds without interaction, with a warning 20 seconds before. Leave it alone to see the warning dialog and the sign-out.
+Before you step onto a loading bay, stop and look. Check where the trucks are, where the forklifts are working and which doors are open. A few seconds of attention at the edge of the bay prevents most accidents.
+
+This page signs you out after 45 seconds without interaction, with a warning 20 seconds before, so keep reading and scrolling as you go.

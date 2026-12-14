@@ -9,4 +9,4 @@ quiz_show_incorrect: false
 quiz_pass_percentage: 50
 ---
 
-Nice things
+Check what you have learned about changes on the route and the final checks before leaving the depot.

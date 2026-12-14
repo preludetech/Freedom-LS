@@ -29,8 +29,8 @@ pytestmark = pytest.mark.fls_internal
 OVERRIDING_QUESTION = "What is a course part?"
 KEY_IDEAS_TOPIC = "Key Ideas"
 CORE_CONCEPTS_PART = "Core Concepts"
-BEFORE_MID_QUIZ_TOPIC = "Content title 2 - Before Quiz"
-BEFORE_END_QUIZ_TOPIC = "Content title 4 - After quiz"
+BEFORE_MID_QUIZ_TOPIC = "Reading a delivery schedule"
+BEFORE_END_QUIZ_TOPIC = "Handling changes on the route"
 
 
 def _section_titles(question: FormQuestion) -> tuple[set[str], set[str]]:

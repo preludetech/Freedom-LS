@@ -21,7 +21,7 @@ from freedom_ls.learner_interface.presence import (
 
 pytestmark = pytest.mark.fls_internal
 
-COURSE_TITLE = "Functionality Demo - presence rule"
+COURSE_TITLE = "Loading Bay Safety"
 
 
 def _rules_by_title(course: Course) -> dict[str, PresenceRule | None]:
@@ -49,13 +49,13 @@ def test_demo_course_gives_each_placement_its_intended_rule(
 
     part_rule = PresenceRule(150, 60, PresenceExit.DASHBOARD)
     assert rules == {
-        "Start here": PresenceRule(45, 20, PresenceExit.LOGOUT),
-        "Enforced part": part_rule,
-        "Inherits the part rule": part_rule,
-        "Rule switched off": None,
-        "Presence quiz": part_rule,
-        "Disturbance quiz": part_rule,
-        "No rule here": None,
+        "Before you enter the bay": PresenceRule(45, 20, PresenceExit.LOGOUT),
+        "Working in the bay": part_rule,
+        "Right of way": part_rule,
+        "Bay marking reference": None,
+        "Bay safety quiz": part_rule,
+        "Bay assessment": part_rule,
+        "Reporting a hazard": None,
     }
 
 
@@ -65,7 +65,7 @@ def test_demo_course_has_a_quiz_that_fails_a_disturbed_sitting(
     loaded_demo_content: Site,
     mock_site_context: object,
 ) -> None:
-    form = Form.objects.get(title="Disturbance quiz", site=site)
+    form = Form.objects.get(title="Bay assessment", site=site)
 
     assert form.disturbance == Disturbance.AUTO_FAIL
 
@@ -77,7 +77,7 @@ def test_disturbance_quiz_last_page_marks_yes_correct(
     mock_site_context: object,
 ) -> None:
     """The last-page question marked 'No' correct, so a truthful 'Yes' was scored wrong."""
-    form = Form.objects.get(title="Disturbance quiz", site=site)
+    form = Form.objects.get(title="Bay assessment", site=site)
     last_page = form.pages.order_by("order").last()
     assert last_page is not None
     question = last_page.questions.get()

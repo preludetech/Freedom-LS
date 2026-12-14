@@ -1,63 +1,38 @@
 ---
 content_type: TOPIC
-description: Something something
+description: What to do when the day does not go to plan
 meta:
   arbitrary: key-value pairs
 subtitle: null
-title: Content title 4 - After quiz
+title: Handling changes on the route
 uuid: af88edc9-edd6-4f81-b0d5-7ea452f3fcd2
 ---
 
-This is perfectly normal markdown content.
+Few days go exactly to the schedule. A receiver closes early, a road is blocked or a load is not ready. This topic covers how to adjust without losing track of the other stops.
 
-# H1
+# When a stop cannot be served
 
-## H2
+## Tell dispatch first
 
-### H3
+Dispatch can move the stop to another day or hand it to another driver. They can only do that while there is still time, so call as soon as you know.
 
-- an
-- ordered
-- list
+### Then
 
-South Africa is beautiful.
+- Note the reason on the schedule.
+- Keep the load secure for the next stop.
+- Return the undelivered goods to the depot.
 
-1. a
-2. numbered
-3. list
+# The same route, adjusted
 
-# Custom components
+The route diagram shows the original order of the stops. If a stop is dropped, the driver goes straight to the next one.
 
-These are defined using Cotton components.
-Add it to the `MARKDOWN_ALLOWED_TAGS` setting.
-
-To make a new component you need to:
-- make a new cotton component
-
-<c-picture src="../images/graph1.drawio.svg" alt="Graph example" title="Example of a graph">
+<c-picture src="../images/graph1.drawio.svg" alt="A route from the depot through three stops" title="Route from the depot to three stops">
 </c-picture>
 
+<c-admonition type="note" title="Before you leave the depot">
 
-And a video.
+Check that **every load matches its stop** on the schedule.
 
-
-<c-youtube video_id="IjfSA3kMQP0" video_title="What is a Graph?">
-</c-youtube>
-
-
-
-<c-content-link path="01-what-is-git-for.md">last chapter</c-content-link>
-
-
-
-
-<c-admonition type="note" title="Callout">
-
-You can put  normal markdown content in here.
-
-**This is bold.**
-
-
-*This is italic.*
+*A load on the wrong truck is the most common cause of a missed delivery.*
 
 </c-admonition>

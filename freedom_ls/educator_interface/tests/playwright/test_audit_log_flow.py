@@ -58,8 +58,7 @@ def _seed(educator_user: AbstractBaseUser) -> Organisation:
         target=organisation,
         actor=grantor,
         action="cohort.created",
-        target_label="Learner registered for course Functionality Demo - Course Parts "
-        * 3,
+        target_label="Learner registered for course Warehouse Induction Programme " * 3,
     )
     # A non-person target whose label and learner name are both long.
     learner = LearnerFactory(

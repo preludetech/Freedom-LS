@@ -1,61 +1,61 @@
 ---
 content_type: FORM_PAGE
-description: lorem ipsum
-subtitle: Second subtitle
-title: Page 2 title
+description: Handling changes on the day
+subtitle: Rescheduling and final checks
+title: Changes and checks
 uuid: 3eff7624-772b-4d0e-90c2-1672a9dcf225
 ---
 options:
-- text: CORRECT
+- text: The receiver's dock is closed that day
   correct: true
   uuid: f126e588-4903-4c7a-9743-ac0e07dd6e1e
   value: one
-- text: option 2 text
+- text: The driver has a new route map
   uuid: 48d53f7d-bedf-4ebc-af51-24b0edaddc69
   value: two
-- text: option 3 text
+- text: The load is already on the truck
   uuid: 94845f2a-a6a6-4c70-a265-4a0e267ed22f
   value: three
-question: Some question blah blah
+question: Which of these is a reason to reschedule a delivery?
 required: true
 type: multiple_choice
 uuid: 393eb697-11b8-4ef6-990c-964f3d3c5584
 ---
 content: |-
-  Considering blah blah, answer the following:
-  <c-picture src="../images/graph1.drawio.svg" alt="Graph example" title="Example of a graph" />
-    Blah blah
+  Using the route diagram below, answer the following:
+  <c-picture src="../images/graph1.drawio.svg" alt="A route from the depot through three stops" title="Route from the depot to three stops" />
+    Each box is a stop and each arrow is a leg of the route.
 uuid: af1dcf04-068b-4b6a-af60-1708e0c30e80
 ---
 options:
-- text: CORRECT
+- text: On the proof-of-delivery slip
   correct: true
   uuid: 51bf3301-7baa-4f7d-8703-8ec42cf19e38
   value: one
 
-- text: option 2 text
+- text: On the route diagram
   uuid: 4ff80f47-dc34-4922-98d9-bcf434d2f3b6
   value: two
-- text: option 3 text
+- text: In the depot's visitor log
   uuid: 97681f98-5475-461b-82f6-083e44a42494
   value: three
-question: Some question blah blah
+question: Where is the final delivery time recorded?
 required: true
 type: multiple_choice
 uuid: 877d1477-3a2c-4312-b9c5-754a2b8c2efe
 ---
 options:
-- text: option 1 text
+- text: That the truck has fuel
   uuid: 9feacadb-ad20-4bb4-9544-f0b28417f0c5
   value: one
-- text: option 2 text
+- text: That the route is printed
   uuid: e32a43dc-73f2-4aa7-a0a7-39c4421e6f2d
   value: two
-- text: CORRECT
+- text: That every load matches its stop on the schedule
   correct: true
   uuid: 92752e16-dbc0-4c6c-9105-f1d08767a3a0
   value: three
-question: Some question blah blah
+question: What is the best check before leaving the depot?
 required: true
 type: multiple_choice
 uuid: ec1f31b2-fc80-4848-be80-2b159f4eed45

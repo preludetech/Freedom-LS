@@ -12,7 +12,7 @@ price:
   tax_note: excl. tax
 slug: functionality-demo-price-fixed
 subtitle: One amount, with a tax note.
-title: 'Functionality Demo - Price: fixed'
+title: Spreadsheet Basics
 uuid: f5ce0728-70d2-4eaf-b4c4-bba906895941
 ---
 

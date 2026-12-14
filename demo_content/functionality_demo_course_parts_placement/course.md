@@ -14,6 +14,6 @@ description: 'Places the Core Concepts part of the Course Parts demo and sets du
   and Knowledge Check has no deadline here, whatever their files say.'
 slug: functionality-demo-per-placement-due-dates
 subtitle: The same part as the Course Parts demo, with its own due dates
-title: Functionality Demo - Per-placement Due Dates
+title: Shift Supervisor Essentials
 uuid: 4d63a96b-feff-4a38-8aac-44742a5da6bd
 ---

@@ -11,7 +11,7 @@ price:
   kind: fixed
 slug: functionality-demo-price-currency-without-cents
 subtitle: A fixed price in a currency with no minor units.
-title: 'Functionality Demo - Price: currency without cents'
+title: Time Management for Teams
 uuid: 32da7dad-8f10-4eeb-8cf3-c4abcbe1d6c1
 ---
 

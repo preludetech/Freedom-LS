@@ -1,7 +1,7 @@
 ---
 content_type: COURSE
 slug: functionality-demo-reference-material
-title: Functionality Demo - Reference Material
+title: Warehouse Reference Library
 subtitle: A short course with reference parts beside its learning path
 categories:
 - reference-demo

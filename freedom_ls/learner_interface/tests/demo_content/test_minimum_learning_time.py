@@ -25,7 +25,7 @@ from freedom_ls.learner_progress.learning_time import (
 
 pytestmark = pytest.mark.fls_internal
 
-COURSE_TITLE = "Functionality Demo - minimum learning time"
+COURSE_TITLE = "Safe Manual Handling"
 
 
 def _topic(title: str, site: Site) -> Topic:

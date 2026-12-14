@@ -6,7 +6,7 @@ description: A quiz whose pages, questions and answer options are shuffled for e
   sitting.
 slug: functionality-demo-shuffled-quiz
 subtitle: Shuffled pages, questions and options
-title: Functionality Demo - shuffled quiz
+title: Stock Count Practice
 uuid: 7021dd5c-7e0b-4c90-a107-87f3632b9118
 ---
 

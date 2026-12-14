@@ -1,6 +1,6 @@
 ---
 content_type: FORM_PAGE
-title: Second page
+title: Markings
 uuid: 7f13b2d5-1de4-47ad-a131-9226ffdf5d55
 ---
 options:
@@ -11,7 +11,7 @@ options:
 - text: 'Yes'
   uuid: 6078c1a0-9b6e-4b2c-9ef2-58469941b73a
   value: 'yes'
-question: Is this the last page of the quiz?
+question: Is it safe to stand inside an area marked with red hatching?
 required: true
 type: multiple_choice
 uuid: 746e8ff3-77c3-4d3b-9e83-39d3dae4c6d1

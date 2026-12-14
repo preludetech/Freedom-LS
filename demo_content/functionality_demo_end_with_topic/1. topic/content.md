@@ -1,20 +1,21 @@
 ---
 content_type: TOPIC
-description: Something something 1
+description: Checking a delivery against its paperwork
 meta:
   arbitrary: key-value pairs
 subtitle: null
-title: Content title 1
+title: Checking a delivery
 uuid: c63e747c-8fd9-43e4-b46e-df1076c95d07
 ---
 
 
-- don't create them by hand
-- if one exists, don't edit it
-- don't duplicate uuids in different places
+A delivery is checked at the dock before it goes into stock:
 
+- compare the delivery note with the order
+- count the pallets and parcels
+- note any damage before you sign
 
-This is perfectly normal markdown content.
+Receiving goods follows the same steps every time.
 
 # H1
 
@@ -46,18 +47,17 @@ Add it to the `MARKDOWN_ALLOWED_TAGS` setting.
 To make a new component you need to:
 - make a new cotton component
 
-<c-picture src="../images/graph1.drawio.svg" alt="Graph example" title="Example of a graph"></c-picture>
+<c-picture src="../images/graph1.drawio.svg" alt="A route from the depot through three stops" title="Route from the depot to three stops"></c-picture>
 
 
 And a video.
 
 
-<c-youtube video_id="IjfSA3kMQP0" video_title="What is a Graph?">
+<c-youtube video_id="IjfSA3kMQP0" video_title="Receiving a delivery">
 </c-youtube>
 
 
 
-<c-content-link path="01-what-is-git-for.md">last chapter</c-content-link>
 
 
 
@@ -77,5 +77,5 @@ You can put normal markdown content in here.
 <c-file-download src="sample.pdf" text="Download the sample PDF"></c-file-download>
 
 <c-admonition type="tip" title="Proceed to next lesson">
-    Now we will learn how to implement the Freedom LS markdown features.
+    Next, we look at what to do when a delivery does not match its paperwork.
 </c-admonition>

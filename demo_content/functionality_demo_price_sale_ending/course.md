@@ -14,7 +14,7 @@ price:
   tax_note: incl. VAT
 slug: functionality-demo-price-sale-with-an-end-date
 subtitle: A discounted price that runs until a set date.
-title: 'Functionality Demo - Price: sale with an end date'
+title: Introduction to Bookkeeping
 uuid: b84611bc-091d-410d-b70a-df3382969eec
 ---
 

@@ -20,7 +20,7 @@ from freedom_ls.form_engine.models import (
 
 pytestmark = pytest.mark.fls_internal
 
-GATED_COURSE_TITLE = "Functionality Demo - Application gated course"
+GATED_COURSE_TITLE = "Advanced Site Safety Programme"
 APPLICATION_FORM_TITLE = "Application form"
 
 

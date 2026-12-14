@@ -12,7 +12,7 @@ price:
   low_amount: '1200.00'
 slug: functionality-demo-price-range
 subtitle: A low and a high amount.
-title: 'Functionality Demo - Price: range'
+title: Customer Service Skills
 uuid: be08d6a5-6777-4e2a-898f-eadc270746ab
 ---
 

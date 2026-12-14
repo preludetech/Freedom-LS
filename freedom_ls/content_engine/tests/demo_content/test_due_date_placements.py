@@ -11,6 +11,7 @@ from pathlib import Path
 import pytest
 
 from freedom_ls.content_engine.models import (
+    ContentCollectionItem,
     Course,
     CoursePart,
     CoursePartChildDueDate,
@@ -25,7 +26,7 @@ from freedom_ls.form_engine.models import Form
 
 pytestmark = pytest.mark.fls_internal
 
-PLACEMENT_COURSE_TITLE = "Functionality Demo - Per-placement Due Dates"
+PLACEMENT_COURSE_TITLE = "Shift Supervisor Essentials"
 PLACEMENT_COURSE_DIR = Path("demo_content/functionality_demo_course_parts_placement")
 
 
@@ -101,3 +102,17 @@ def test_core_concepts_part_keeps_the_dates_from_its_files(
         time(17, 0),
     )
     assert check_row.due_days_after_registration == 21
+
+
+@pytest.mark.django_db
+def test_welcome_is_due_a_few_days_after_registration_and_has_no_fixed_date(
+    site, loaded_demo_content, mock_site_context
+):
+    welcome = Topic.objects.get(
+        title="Welcome", file_path__contains="functionality_demo_course_parts/"
+    )
+
+    placement = ContentCollectionItem.objects.get(child_id=welcome.pk)
+
+    assert placement.due_days_after_registration == 3
+    assert placement.due_date is None

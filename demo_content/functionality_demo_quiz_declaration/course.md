@@ -6,7 +6,7 @@ description: Each attempt at either quiz asks the learner to sign a declaration 
   the first question.
 slug: functionality-demo-quiz-declaration
 subtitle: A signed declaration before every attempt
-title: Functionality Demo - quiz declaration
+title: Assessment Integrity Briefing
 uuid: a0869250-7bec-459f-be3b-7c9c4bae36d6
 ---
 

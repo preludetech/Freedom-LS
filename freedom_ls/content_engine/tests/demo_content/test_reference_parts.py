@@ -21,7 +21,7 @@ from freedom_ls.content_engine.validate import (
 
 pytestmark = pytest.mark.fls_internal
 
-REFERENCE_COURSE_TITLE = "Functionality Demo - Reference Material"
+REFERENCE_COURSE_TITLE = "Warehouse Reference Library"
 REFERENCE_COURSE_DIR = Path("demo_content/functionality_demo_reference_material")
 
 

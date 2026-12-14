@@ -35,8 +35,9 @@ cohort registration's and the learners' registrations'), then produces these sta
 
 * solo / parts: close_items on with a three-day grace window and access ending off;
   "Course Feedback" carries a fixed override due yesterday, so it is inside its grace
-  window; "Welcome", "What to Expect" and "Key Ideas" are closed; "Knowledge Check" is a
-  closed form with an open attempt;
+  window; "Welcome", "What to Expect" and "Key Ideas" are closed (the learners registered
+  long ago, so even Welcome's three-days-after-registration deadline is past);
+  "Knowledge Check" is a closed form with an open attempt;
 * cohort / parts: access ending on with ``outline_and_results``, so the course is ended
   and "Welcome" is a completed item that stays linked;
 * solo / plain: access ending on with ``nothing`` and a fixed time-limit override ten
@@ -140,7 +141,7 @@ SOLO_DAYS_AGO = 100
 
 #: (child title, due_date, due_time, due_days_after_registration) the content must carry.
 EXPECTED_DUE_DEFAULTS: list[tuple[str, date | None, time | None, int | None]] = [
-    ("Welcome", date(2024, 1, 31), None, None),
+    ("Welcome", None, None, 3),
     ("What to Expect", None, None, 7),
     ("Key Ideas", None, time(17, 0), 14),
     ("Knowledge Check", None, None, 21),

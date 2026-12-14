@@ -19,7 +19,7 @@ from freedom_ls.learner_management.tests.helpers import register_user_for_course
 
 pytestmark = pytest.mark.fls_internal
 
-COURSE_TITLE = "Functionality Demo - quiz declaration"
+COURSE_TITLE = "Assessment Integrity Briefing"
 
 
 @pytest.mark.django_db
