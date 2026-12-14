@@ -1,6 +1,6 @@
 # Admin Interface
 
-_Last updated: 2026-12-12_
+_Last updated: 2026-12-14_
 
 ## Summary
 
@@ -9,7 +9,7 @@ _Last updated: 2026-12-12_
 - Organisations are created and renamed in the admin, with no delete and no merge. Their logos, profile logo and bio are set in the educator interface's [Organisation settings](./educator-interface.md#organisation-settings).
 - The admin holds no learners, cohorts, course registrations, content or form definitions. Learners, cohorts and registrations are managed in the [educator interface](./educator-interface.md); content comes from the content repository only. See [Content and Forms Are Not in the Admin](#content-and-forms-are-not-in-the-admin).
 - Learner progress and form answers are view-only for every user, superusers included. Submitted answers to forms other than quizzes can be read and their files downloaded; answers to quizzes are not shown in the admin. See [Learner Progress](#learner-progress).
-- Deadline overrides, and pausing and extending a learner's course, have no screen anywhere in the product. Pauses and extensions already recorded stay readable, and a paused course can be resumed from its pause's page. See [Pausing and extending](#pausing-and-extending).
+- Deadline overrides, and staff pausing and extending a learner's course, have no screen anywhere in the product; learners can pause and resume their own course where the deadline policy allows it. Pauses and extensions already recorded stay readable, and a paused course can be resumed from its pause's page. See [Pausing and extending](#pausing-and-extending).
 - An administrator sets a deadline policy per site, organisation, course, cohort or registration: whether the Missed deadline mark shows, whether items close and course access ends after a grace window, and what a learner whose access has ended can still see. See [Deadline policy](#deadline-policy).
 - A staff user generates a cohort's progress report from the admin by picking a cohort and triggering generation; the choice is limited to cohorts that user is allowed to see, generation runs in the background, and the finished PDF downloads through a permission-checked link rather than a public URL.
 - Course applications are read in the admin: a list to find one by applicant, course, state (Not submitted, Waiting for review, Approved, Declined or Withdrawn), verified or unverified email, and created date, and a page that shows the applicant's answers read-only, with any attached file downloadable. Applications from anonymous visitors appear as soon as they are submitted, flagged as unverified until the applicant follows their emailed link. Staff granted the standard view permissions can read them; nobody can add, edit or delete an application there. There is no review workflow yet.
@@ -73,7 +73,7 @@ The Users list shows when each user was last active, which helps find accounts t
 
 ## Pausing and extending
 
-Deadline overrides for a cohort's registration or a single learner, and pausing and extending a learner's course, cannot be done anywhere in the product: there is no screen for them in the admin or the [educator interface](./educator-interface.md). Pauses and extensions already recorded stay visible, read-only, on the learner's course progress page, with who made each and why, and the learner's current deadlines include them. A course that is still paused can be resumed: its pause's page in the admin offers "Resume course", which asks for a reason, ends the pause and moves the learner's deadlines forward by the days paused. This is the only way to end a pause that has no planned resume day. What the learner sees is in [learner experience](./learner-experience.md#deadlines).
+Deadline overrides for a cohort's registration or a single learner, and staff pausing and extending a learner's course, cannot be done anywhere in the product: there is no screen for them in the admin or the [educator interface](./educator-interface.md). A learner can pause and resume their own course within the limits of the [deadline policy](#deadline-policy). Pauses and extensions already recorded stay visible, read-only, on the learner's course progress page, with who made each and why, and the learner's current deadlines include them. A course that is still paused can be resumed: its pause's page in the admin offers "Resume course", which asks for a reason, ends the pause and moves the learner's deadlines forward by the days paused. A pause that staff or the system started with no planned resume day can be ended only this way. What the learner sees is in [learner experience](./learner-experience.md#deadlines).
 
 ## Deadline policy
 
@@ -85,7 +85,7 @@ A deadline policy decides what a missed deadline leads to. Administrators set it
 - **Closing items.** Whether incomplete items close once a grace window after their deadline has passed.
 - **Ending access.** Whether course access ends once the same grace window after the time limit has passed, and what the learner can still see of the course afterwards.
 - **Notify educators.** The setting can be saved, but nothing is sent yet; see [roadmap](./roadmap.md#deadlines).
-- **Learner pausing.** Whether learners may pause their own course, how many times, and for how many days in total. These can be saved and inherited like the others, but learners cannot pause themselves yet and nothing enforces the limits.
+- **Learner pausing.** Whether learners may pause their own course, how many times, and for how many days at most per pause. Learners can pause only where pausing is on and the maximum number of pauses is at least one; by default it is off. Every pause counts toward that maximum, staff pauses included, but the maximum never limits staff. What the learner sees is in [learner experience](./learner-experience.md#deadlines).
 
 A learner's course progress page shows the policy that applies to them and which level set each value. With no policy set anywhere, nothing closes and no access ends; the deployment-wide default is described in [configuration and extension](./configuration-and-extension.md#deadline-policy). What learners see is covered in [learner experience](./learner-experience.md#deadlines).
 

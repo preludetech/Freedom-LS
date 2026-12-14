@@ -1,6 +1,6 @@
 # Webhooks
 
-_Last updated: 2026-12-03_
+_Last updated: 2026-12-14_
 
 ## Summary
 
@@ -21,7 +21,7 @@ Webhooks are an outbound data flow to third-party systems. These events ship by 
 - **Learner administration** (`learner.added`, `learner.deactivated`, `learner.reactivated`, `cohort_membership.added`, `cohort_membership.removed`). A learner is added to an organisation (the event says whether a new account was created), deactivated, reactivated, or added to or removed from a cohort. Moving a learner between cohorts sends a removal followed by an addition that share a move identifier, so a receiver can tell a move from two unrelated changes.
 - **Cohort course registration** (`cohort_registration.added`, `cohort_registration.reactivated`, `cohort_registration.deactivated`). A cohort is registered for a course, or its registration is reactivated or deactivated. These events name the cohort and course but no individual learner.
 - **Course restart** (`registration.restarted`). Staff restart a learner's course, starting a new [run](./learner-tracking.md#course-runs). The event names the learner and course, the previous and new registration, the reason staff gave and who did it. A restart sends only this event, not a deactivation or a registration-added event.
-- **Course pause and deadline extension** (`course.paused`, `course.resumed`, `deadline.extended`). Sent when a learner's course is paused or resumed or a deadline is extended. Nothing in the product can pause, resume or extend today, so these events are not sent (see [roadmap](./roadmap.md#deadlines)).
+- **Course pause and deadline extension** (`course.paused`, `course.resumed`, `deadline.extended`). Sent when a learner's course is paused or resumed or a deadline is extended. A learner who [pauses or resumes their own course](./learner-experience.md#deadlines) sends the same pause and resume events, with the learner as the actor, so a receiver can tell a self-pause from one staff started. Nothing in the product can extend a deadline, so `deadline.extended` is not sent (see [roadmap](./roadmap.md#deadlines)).
 
 The learner administration events come from the actions in [the educator interface](./educator-interface.md#learners), and fire whether the action ran from a web request or not. Every event type that the [audit log](./educator-interface.md#history) also records carries the same code and label there, so an integrator and an admin reading the history see one name for one change.
 

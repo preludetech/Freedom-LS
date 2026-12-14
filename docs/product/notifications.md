@@ -1,11 +1,11 @@
 # Notifications
 
-_Last updated: 2026-12-07_
+_Last updated: 2026-12-14_
 
 ## Summary
 
 - Signed-in users get an in-app bell with an unread badge in the header, a panel of recent notifications, and a notification centre page.
-- These events raise a notification today: a learner is registered for a course by someone else, staff restart a learner's course, a mark moderator's change flips a learner's quiz attempt between passed and failed, a [bulk action](./educator-interface.md) an educator started finishes in the background. Notifications for staff pausing, resuming or extending a learner's course are defined but cannot fire, because nobody can pause, resume or extend through the product (see [roadmap](./roadmap.md#deadlines)). [Direct messages](./messaging.md) do not; the unread count on the header Messages button is their signal.
+- These events raise a notification today: a learner is registered for a course by someone else, staff restart a learner's course, a mark moderator's change flips a learner's quiz attempt between passed and failed, a [bulk action](./educator-interface.md) an educator started finishes in the background. Notifications for staff pausing, resuming or extending a learner's course are defined but cannot fire, because staff have no screen to pause or extend (see [roadmap](./roadmap.md#deadlines)). A learner who pauses or resumes their own course is not notified, since they did it themselves. [Direct messages](./messaging.md) do not; the unread count on the header Messages button is their signal.
 - The bell is **off by default**. Notifications are recorded either way.
 - A project can add its own notification categories.
 - Not built: email or any other delivery, preferences, pop-up alerts, retention, and backfill.
@@ -24,7 +24,7 @@ A learner is notified when a [mark moderator's change](./educator-interface.md) 
 
 An educator whose bulk action ran in the background is notified when it finishes, with a summary of the result; following it opens the table the action was run from. An action that finishes within the request reports on screen instead, and a finished learner import raises no notification.
 
-Nothing in the product can [pause a learner's course](./learner-experience.md#deadlines), resume it or extend a deadline today, so learners are not notified of any of these; see [roadmap](./roadmap.md#deadlines).
+A learner who [pauses or resumes their own course](./learner-experience.md#deadlines) is not notified, because they did it themselves. Staff cannot pause a learner's course or extend a deadline from any screen; see [roadmap](./roadmap.md#deadlines).
 
 ## Turning It On and Extending It
 
