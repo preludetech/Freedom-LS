@@ -173,12 +173,19 @@ def open_pause(
 
 
 def scanned_course_progress(
-    site: Site, ids: Collection[UUID] | None = None
+    site: Site,
+    ids: Collection[UUID] | None = None,
+    *,
+    course_id: UUID | None = None,
 ) -> QuerySet[CourseProgress]:
     """The records whose unmet deadlines the reminder sweep reads: incomplete current runs
     whose registration grants access, for an active learner and user. A learner holding
     several such records for one course is scanned on the one course_progress_for resolves
     to, so they are reminded once.
+
+    `course_id` narrows the scan to one course before any candidate is read. A caller that
+    wants a narrower set filters the result, so a learner's records for the course are
+    all weighed against each other first.
 
     _base_manager with an explicit site: the sweep and its tasks run with no request."""
     records = (
@@ -200,12 +207,16 @@ def scanned_course_progress(
                 CohortCourseRegistration._base_manager.filter(
                     COHORT_REGISTRATION_GRANTS_ACCESS,
                     pk=OuterRef("cohort_registration_id"),
+                    # Removing a member leaves their record in place.
+                    cohort__cohortmembership__learner_id=OuterRef("learner_id"),
                 )
             )
         )
     )
     if ids is not None:
         records = records.filter(pk__in=ids)
+    if course_id is not None:
+        records = records.filter(course_id=course_id)
     # Only a (learner, course) pair with more than one candidate needs the resolver, so the
     # common case costs no extra read.
     candidates = list(records.values_list("pk", "learner_id", "course_id"))

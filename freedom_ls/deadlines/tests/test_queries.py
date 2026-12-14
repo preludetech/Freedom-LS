@@ -518,13 +518,17 @@ def test_open_pauses_for_reads_no_pause_rows_when_given_them(mock_site_context):
     assert not [q for q in queries if "coursepause" in q["sql"]]
 
 
-def _cohort_record(**registration_fields: object) -> CourseProgress:
+def _cohort_record(
+    *, member: bool = True, **registration_fields: object
+) -> CourseProgress:
     registration = CohortCourseRegistrationFactory(**registration_fields)
     record: CourseProgress = CourseProgressFactory(
         course=registration.course,
         cohort_registration=registration,
         learner_registration=None,
     )
+    if member:
+        CohortMembershipFactory(learner=record.learner, cohort=registration.cohort)
     return record
 
 
@@ -558,6 +562,10 @@ class TestScannedCourseProgress:
             pytest.param(
                 lambda: _cohort_record(cohort=CohortFactory(is_active=False)),
                 id="inactive-cohort",
+            ),
+            pytest.param(
+                lambda: _cohort_record(member=False),
+                id="former-cohort-member",
             ),
             pytest.param(
                 lambda: CourseProgressFactory(learner__is_active=False),
@@ -595,6 +603,21 @@ class TestScannedCourseProgress:
         scanned = scanned_course_progress(mock_site_context, [wanted.pk])
 
         assert list(scanned) == [wanted]
+
+    def test_a_course_narrows_the_scan_before_any_candidate_is_read(
+        self, mock_site_context
+    ):
+        wanted = CourseProgressFactory()
+        CourseProgressFactory()
+
+        with CaptureQueriesContext(connection) as queries:
+            scanned = list(
+                scanned_course_progress(mock_site_context, course_id=wanted.course_id)
+            )
+
+        assert scanned == [wanted]
+        # Every read, the candidate read included, is already narrowed to the course.
+        assert all(wanted.course_id.hex in q["sql"].replace("-", "") for q in queries)
 
     def test_the_losing_record_of_a_cohort_and_individual_pair_is_not_scanned(
         self, mock_site_context

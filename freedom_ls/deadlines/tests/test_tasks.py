@@ -761,6 +761,28 @@ class TestRemindDeadlinesSkipsRecordsAndChildren:
 
         assert DeadlineReminder._base_manager.count() == 0
 
+    def test_a_deleted_child_is_skipped_and_the_other_items_are_reminded(
+        self, mock_site_context, django_capture_on_commit_callbacks
+    ):
+        record, [kept] = _record_with_passed_deadlines()
+        gone = TopicFactory(title="Gone")
+        _place(record.course, gone, PASSED - timedelta(days=1))
+        Topic._base_manager.filter(pk=gone.pk).delete()
+
+        _run(record, django_capture_on_commit_callbacks)
+
+        assert (
+            list(
+                DeadlineReminder._base_manager.values_list(
+                    "collection_item_id", flat=True
+                )
+            ),
+            _summaries(record),
+        ) == (
+            [kept.pk],
+            ["The deadline for Loops in Python passed on 3 Nov 2026."],
+        )
+
 
 @pytest.mark.django_db
 class TestRemindDeadlinesWithMarkOverdueOff:

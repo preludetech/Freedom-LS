@@ -28,6 +28,7 @@ from freedom_ls.deadlines.policy import ResolvedDeadlinePolicy
 from freedom_ls.deadlines.queries import scanned_course_progress
 from freedom_ls.deadlines.reminders import (
     ReminderClaim,
+    UnmetDeadline,
     educator_summary,
     learner_summary,
     reminder_for,
@@ -159,6 +160,21 @@ def remind_deadlines(site_id: int, course_progress_ids: list[str]) -> None:
         )
 
 
+def _live_unmet_deadlines(
+    record: CourseProgress, state: _BatchState
+) -> list[UnmetDeadline]:
+    """The record's unmet deadlines, less those whose item's child row was deleted: a
+    deleted child, like a retired one, has nothing left to remind about."""
+    return [
+        deadline
+        for deadline in unmet_deadlines(
+            state.deadlines[record.pk], state.completed.get(record.pk, set())
+        )
+        if deadline.collection_item_id is None
+        or deadline.collection_item_id in state.item_titles
+    ]
+
+
 def _remind_record(
     record: CourseProgress, state: _BatchState, now: datetime
 ) -> _EducatorTarget | None:
@@ -169,9 +185,7 @@ def _remind_record(
         return None
     claims = [
         claim
-        for deadline in unmet_deadlines(
-            state.deadlines[record.pk], state.completed.get(record.pk, set())
-        )
+        for deadline in _live_unmet_deadlines(record, state)
         if (
             claim := reminder_for(
                 deadline,
@@ -290,10 +304,7 @@ def _counted_records(
         if state.deadlines[record.pk].pause is None
         and state.policies[record.pk].notify_educators
         and any(
-            now > deadline.due_at
-            for deadline in unmet_deadlines(
-                state.deadlines[record.pk], state.completed.get(record.pk, set())
-            )
+            now > deadline.due_at for deadline in _live_unmet_deadlines(record, state)
         )
     ]
 
@@ -326,7 +337,7 @@ def _notify_cohort_educators(
         "cohort__organisation", "course"
     ).get(pk=cohort_registration_id, site=site)
     records = list(
-        scanned_course_progress(site)
+        scanned_course_progress(site, course_id=registration.course_id)
         .filter(cohort_registration=registration)
         .select_related("site", "course", "learner__user", "learner__organisation")
     )
@@ -358,8 +369,8 @@ def _notify_cohort_educators(
 def _notify_course_educators(site: Site, course_id: UUID, now: datetime) -> None:
     course = Course._base_manager.get(pk=course_id, site=site)
     records = list(
-        scanned_course_progress(site)
-        .filter(course=course, learner_registration__isnull=False)
+        scanned_course_progress(site, course_id=course.pk)
+        .filter(learner_registration__isnull=False)
         .select_related("site", "course", "learner__user", "learner__organisation")
     )
     counted = _counted_records(records, _batch_state(records, now), now)
