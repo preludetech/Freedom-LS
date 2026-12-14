@@ -17,7 +17,7 @@ source_files:
   - freedom_ls/learner_progress/admin.py
   - docs/product/admin-interface.md
   - docs/product/learner-experience.md
-captured: b3526c124
+captured: 63193e8f2
 ---
 
 # How to set a deadline policy
@@ -55,14 +55,15 @@ up (see "Where a policy applies" below).
 | **End course access** | Ends the learner's access to the course once its time limit and the grace window have passed. | Off |
 | **Grace window** | The time after a deadline before items close or access ends, written as days then hours, minutes and seconds, such as `3 00:00:00` for three days. Empty inherits; `0` means no grace. | No grace |
 | **After access ended** | What a learner can still open once their access has ended: **Outline and results** (the outline, their completed items and their results) or **Nothing**. | Outline and results |
+| **Notify educators** | Tells the learner's educators, in one combined in-app notification, when learners miss deadlines. | Off |
+| **Reminder days before** | The days before a deadline on which the learner gets an in-app reminder, written as numbers separated by commas, such as `7, 1`. Empty inherits; `none` sends no early reminder. The learner is also told on the day a deadline is due and when it is missed. | 7 and 1 |
 
-**Mark overdue** is the only setting that is on when nobody has set anything.
+**Mark overdue** is the only switch that is on when nobody has set anything, and learners are reminded 7 days and 1 day before each deadline.
 
-The form also offers **Notify educators**, **Learners may pause**, **Max pauses** and **Max pause
-days**. **Notify educators** can be saved, but has no effect yet: nothing is sent to educators.
-The other three let learners pause their own course. A learner can pause only when **Learners may
-pause** is **On** and **Max pauses** is 1 or more; **Max pause days** limits how long each pause
-lasts. Every pause counts toward **Max pauses**, including one staff made.
+The form also offers **Learners may pause**, **Max pauses** and **Max pause days**. They let
+learners pause their own course. A learner can pause only when **Learners may pause** is **On** and
+**Max pauses** is 1 or more; **Max pause days** limits how long each pause lasts. Every pause counts
+toward **Max pauses**, including one staff made.
 
 ### Progress is never removed
 
@@ -114,15 +115,16 @@ empty, at every level takes the value in the last column of the table above.
 
 4. Choose the **Course** at the top of the form, then the value for each setting below it, then
    select **Save**. This example chooses the course **Functionality Demo - Course Parts**, **On**
-   for **Close items** and a **Grace window** of `3 00:00:00`. It leaves the rest at **Inherit**.
+   for **Close items**, a **Grace window** of `3 00:00:00` and **Reminder days before** of `3, 1`. It
+   leaves the rest at **Inherit** or empty.
 
-   ![The add form. Course is Functionality Demo - Course Parts, Close items is On, Grace window is 3 00:00:00. Save is outlined.](../images/admin-set-a-deadline-policy-04.png)
+   ![The add form. Course is Functionality Demo - Course Parts, Close items is On, Grace window is 3 00:00:00, Reminder days before is 3, 1. Save is outlined.](../images/admin-set-a-deadline-policy-04.png)
 
    *As Amara Okafor: each setting carries its own help text.*
 
 5. Check the list. It shows the new config with each setting's value.
 
-   ![The Course deadline configs list under a message that the config was added. The row for Functionality Demo - Course Parts, with Close items On and Grace window 3 days, is outlined.](../images/admin-set-a-deadline-policy-05.png)
+   ![The Course deadline configs list under a message that the config was added. The row for Functionality Demo - Course Parts, with Close items On and Grace window 3 days, 0:00:00, is outlined.](../images/admin-set-a-deadline-policy-05.png)
 
    *As Amara Okafor: Inherit means the next level up decides.*
 
@@ -144,14 +146,14 @@ empty, at every level takes the value in the last column of the table above.
    that set it: **registration**, **cohort**, **organisation**, **course**, **site**, or
    **settings** when no level did.
 
-   ![Effective deadline policy, outlined: Close items On (course), Grace window 3 days (course), Mark overdue On (settings), the rest Off or No limit (settings).](../images/admin-set-a-deadline-policy-08.png)
+   ![Effective deadline policy, outlined: Close items On, Grace window 3 days and Reminder days before 3, 1 (course); End course access On and After access ended Outline and results (cohort); Mark overdue On (settings); the rest Off or No limit (settings).](../images/admin-set-a-deadline-policy-08.png)
 
-   *As Amara Okafor: Lerato Molefe's items close three days after their deadline, set by the course.*
+   *As Amara Okafor: the course sets Lerato Molefe's grace, closing and reminders; her cohort ends her access.*
 
 ## Result
 
 The policy applies at once to every learner it reaches. Their screens show the **Missed deadline**
-mark, closed items and ended access as the policy says.
+mark, closed items and ended access as the policy says, and their reminders follow its days.
 
 ## Related pages
 
