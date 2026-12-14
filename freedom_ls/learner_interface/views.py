@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import contextlib
 import uuid
 from collections.abc import Callable
 from dataclasses import dataclass
@@ -1067,9 +1066,7 @@ def course_detail(request: HttpRequest, course_slug: str) -> HttpResponse:
         cta_label = _detail_cta_label(course_progress)
         if paused:
             # The paused outline links no row, and the player's home shows the pause.
-            start_url = reverse(
-                "learner_interface:course_home", kwargs={"course_slug": course.slug}
-            )
+            start_url = _course_home_url(course)
     else:
         # Not-registered: use the backend's acquisition affordance (e.g. "Enrol for free"
         # for free courses, "Apply now" for application-gated courses). May be None for
@@ -1374,19 +1371,34 @@ def _paused_results(
     return results
 
 
-def _result_summary(form: Form, attempt: FormProgress) -> str:
-    """ "80% · Passed" for a quiz, the verdict left off when it has no pass mark, as on
-    its results page; "Submitted" for any other form."""
+def _quiz_score(form: Form, attempt: FormProgress) -> tuple[int | None, str | None]:
+    """The attempt's percentage and its verdict, "passed" or "failed".
+
+    The percentage is None for a form that is not a quiz or cannot be scored. The
+    verdict is None too for a quiz with no pass mark: there is no bar to clear, so
+    neither outcome is claimed. The PDF report and the educator panel use the same
+    guard."""
     if form.strategy != FormStrategy.QUIZ:
-        return "Submitted"
+        return None, None
     try:
         percentage = attempt.quiz_percentage()
     except ValueError:
+        return None, None
+    if form.quiz_pass_percentage is None:
+        return percentage, None
+    return percentage, "passed" if attempt.passed() else "failed"
+
+
+def _result_summary(form: Form, attempt: FormProgress) -> str:
+    """ "80% · Passed" for a quiz, the verdict left off when it has no pass mark, as on
+    its results page; "Submitted" for any other form."""
+    percentage, verdict = _quiz_score(form, attempt)
+    if percentage is None:
         return "Submitted"
     score = f"{percentage}%"
-    if form.quiz_pass_percentage is None:
+    if verdict is None:
         return score
-    return f"{score} · {'Passed' if attempt.passed() else 'Not passed'}"
+    return f"{score} · {'Passed' if verdict == 'passed' else 'Not passed'}"
 
 
 @login_required
@@ -3422,20 +3434,9 @@ def course_form_complete(request, course_slug, index):
         else form_progress.get_incorrect_quiz_answers(path)
     )
 
-    # Only set for QUIZ forms; non-quiz forms do not have a numeric percentage.
-    percentage = None
-    if form.strategy == FormStrategy.QUIZ:
-        with contextlib.suppress(ValueError):
-            percentage = form_progress.quiz_percentage()
+    percentage, quiz_verdict = _quiz_score(form, form_progress)
 
     score_outdated = stored_score_outdated(form_progress, path)
-
-    # Three-state: "passed", "failed", or None for a quiz with no pass mark —
-    # there is no bar to clear, so the results page must claim neither outcome.
-    # The PDF report and the educator panel use the same guard.
-    quiz_verdict = None
-    if percentage is not None and form.quiz_pass_percentage is not None:
-        quiz_verdict = "passed" if form_progress.passed() else "failed"
 
     # Player chrome (outline panel + breadcrumb). Under "nothing" this is the one
     # player page an ended learner still reaches, and it carries no outline, so
