@@ -144,3 +144,28 @@ def test_a_completion_time_is_refused_with_undo(qa_site):
             "--completed-at",
             "2026-12-01T10:00:00+00:00",
         )
+
+
+@pytest.mark.django_db
+def test_a_completion_time_that_is_not_a_real_date_is_refused(qa_site):
+    """A well-formed but impossible date crashed with a traceback."""
+    course = cast(Course, CourseFactory(slug="qa-completion-course"))
+    ContentCollectionItemFactory(
+        collection_object=course, child_object=TopicFactory(title="Intro")
+    )
+    record = cast(CourseProgress, CourseProgressFactory(course=course))
+
+    with pytest.raises(click.ClickException, match="not an ISO datetime"):
+        call_command(
+            "qa_set_item_completion",
+            "--learner",
+            record.learner.user.email,
+            "--course-slug",
+            course.slug,
+            "--item",
+            "Intro",
+            "--action",
+            "complete",
+            "--completed-at",
+            "2026-02-30T10:00",
+        )

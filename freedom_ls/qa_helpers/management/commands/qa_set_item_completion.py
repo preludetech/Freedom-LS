@@ -66,9 +66,13 @@ START_BEFORE_COMPLETION = timedelta(minutes=10)
 def _parse_completed_at(value: str | None) -> datetime | None:
     if value is None:
         return None
-    parsed = parse_datetime(value)
+    message = f"--completed-at {value!r} is not an ISO datetime."
+    try:
+        parsed = parse_datetime(value)
+    except ValueError as e:
+        raise click.ClickException(message) from e
     if parsed is None:
-        raise click.ClickException(f"--completed-at {value!r} is not an ISO datetime.")
+        raise click.ClickException(message)
     if timezone.is_naive(parsed):
         parsed = timezone.make_aware(parsed)
     return parsed

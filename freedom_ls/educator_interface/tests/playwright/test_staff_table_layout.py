@@ -3,7 +3,6 @@ staff member's cohort role names more cohorts than the Roles cell shows."""
 
 from __future__ import annotations
 
-import re
 from itertools import pairwise
 
 import pytest
@@ -91,22 +90,19 @@ def _assert_names_whole(page: Page, where: str) -> None:
     assert not clipped, f"Staff member text is cut off {where}: {clipped}"
 
 
-def _assert_deactivate_inside(page: Page, where: str) -> None:
+def _assert_buttons_inside(page: Page, label: str, expected: int, where: str) -> None:
     table = _staff_table(page)
     card_right = table.evaluate("el => el.parentElement.getBoundingClientRect().right")
-    buttons = page.get_by_role("button", name=re.compile(r"^Deactivate ")).filter(
-        has_text="Deactivate staff member"
+    buttons = table.get_by_role("button").filter(has_text=label)
+    assert buttons.count() == expected, (
+        f"Expected {expected} {label} buttons, found {buttons.count()} {where}"
     )
-    assert buttons.count() == 2, (
-        f"Expected two Deactivate staff member controls {where}"
-    )
-    for index in range(buttons.count()):
+    for index in range(expected):
         box = buttons.nth(index).bounding_box()
-        assert box is not None, f"Deactivate staff member control hidden {where}"
+        assert box is not None, f"{label} button {index} hidden {where}"
         right = box["x"] + box["width"]
         assert right <= card_right, (
-            f"Deactivate staff member control ends {right - card_right}px "
-            f"past the card {where}"
+            f"{label} button {index} ends {right - card_right}px past the card {where}"
         )
 
 
@@ -218,7 +214,7 @@ def test_staff_table_fits_its_card(
         expect(_staff_table(page)).to_be_visible()
         _assert_table_fits(page, where)
         _assert_names_whole(page, where)
-        _assert_deactivate_inside(page, where)
+        _assert_buttons_inside(page, "Deactivate staff member", 2, where)
         _assert_count_under_cut_names(page, where)
         _assert_role_lines_level(page, where)
         _assert_role_buttons_stacked(page, where)
@@ -268,54 +264,6 @@ def _seed_eight_staff(educator_user: User) -> Organisation:
     return organisation
 
 
-def _assert_fits(page: Page, where: str) -> None:
-    scroll_region = _staff_table(page).evaluate(
-        "el => [el.scrollWidth, el.parentElement.clientWidth]"
-    )
-    assert scroll_region[0] <= scroll_region[1], (
-        f"Staff table is {scroll_region[0] - scroll_region[1]}px wider than "
-        f"its scroll region {where}"
-    )
-
-
-def _assert_people_whole(page: Page, rows: int, where: str) -> None:
-    texts = _staff_table(page).locator("td:nth-child(1) span.truncate")
-    assert texts.count() >= rows, (
-        f"Found {texts.count()} name and email texts in {rows} Staff member "
-        f"cells {where}"
-    )
-    clipped = texts.evaluate_all(
-        """els => els.filter(s => s.scrollWidth - s.clientWidth > 1)
-        .map(s => s.textContent.trim())"""
-    )
-    assert not clipped, f"Staff member text is cut off {where}: {clipped}"
-
-
-def _assert_staff_buttons_inside(
-    page: Page, add_role_rows: int, deactivate_rows: int, where: str
-) -> None:
-    """The educator's own row offers Add role but no Deactivate staff member,
-    so the two counts differ when it is listed."""
-    table = _staff_table(page)
-    card_right = table.evaluate("el => el.parentElement.getBoundingClientRect().right")
-    for label, expected in (
-        ("Add role", add_role_rows),
-        ("Deactivate staff member", deactivate_rows),
-    ):
-        buttons = table.get_by_role("button").filter(has_text=label)
-        assert buttons.count() == expected, (
-            f"Expected {expected} {label} buttons, found {buttons.count()} {where}"
-        )
-        for index in range(expected):
-            box = buttons.nth(index).bounding_box()
-            assert box is not None, f"{label} button {index} hidden {where}"
-            right = box["x"] + box["width"]
-            assert right <= card_right, (
-                f"{label} button {index} ends {right - card_right}px past "
-                f"the card {where}"
-            )
-
-
 @requires_tailwind_bundle
 def test_staff_table_fits_its_card_with_eight_staff_and_a_four_cohort_viewer(
     live_server: LiveServer, educator_logged_in_page: Page, educator_user: User
@@ -329,13 +277,16 @@ def test_staff_table_fits_its_card_with_eight_staff_and_a_four_cohort_viewer(
     rows = _staff_table(page).locator("tbody tr").count()
     assert rows == 9, f"Expected the educator and eight staff, found {rows} rows"
     where = "unfiltered at 1280x800"
-    _assert_fits(page, where)
-    _assert_people_whole(page, rows, where)
-    _assert_staff_buttons_inside(page, rows, rows - 1, where)
+    _assert_table_fits(page, where)
+    _assert_names_whole(page, where)
+    # The educator's own row offers Add role but no Deactivate staff member.
+    _assert_buttons_inside(page, "Add role", rows, where)
+    _assert_buttons_inside(page, "Deactivate staff member", rows - 1, where)
 
     page.locator("#main-content").get_by_role("searchbox").fill("Ayesha")
     expect(_staff_table(page).locator("tbody tr")).to_have_count(1)
     where = "searched to the four-cohort member at 1280x800"
-    _assert_fits(page, where)
-    _assert_people_whole(page, 1, where)
-    _assert_staff_buttons_inside(page, 1, 1, where)
+    _assert_table_fits(page, where)
+    _assert_names_whole(page, where)
+    _assert_buttons_inside(page, "Add role", 1, where)
+    _assert_buttons_inside(page, "Deactivate staff member", 1, where)
