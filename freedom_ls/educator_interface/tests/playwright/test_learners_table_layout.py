@@ -7,7 +7,7 @@ from __future__ import annotations
 import re
 
 import pytest
-from playwright.sync_api import Page, ViewportSize, expect
+from playwright.sync_api import Locator, Page, ViewportSize, expect
 from pytest_django.live_server_helper import LiveServer
 
 from freedom_ls.accounts.factories import UserFactory
@@ -49,11 +49,14 @@ LEARNER_NAMES = (
     ("Priya", "Naidoo"),
     ("Sipho", "Ndlovu"),
     ("Aisha", "Patel"),
+    ("Nomsa", "Khumalo"),
+    ("Johan", "Pretorius"),
 )
 COHORT_NAMES = ("RPL Intake February 2027", "RPL Intake June 2026")
 COURSE_TITLES = (
     "Introduction to Workplace Safety and Compliance Practice",
     "Advanced Logistics Operations and Supply Chain Management",
+    "Workplace Health and Safety Fundamentals 2027",
 )
 
 
@@ -61,7 +64,7 @@ def _seed_learners(
     educator_user: User,
 ) -> tuple[Organisation, list[Cohort], list[Course]]:
     """An organisation-admin educator and six learners with ordinary two-word
-    names and 30-character emails, each in two cohorts and registered for two
+    names and 31-character emails, each in two cohorts and registered for three
     courses with long titles, so the Cohorts and Courses cells are wide."""
     organisation: Organisation = OrganisationFactory(name="Org A")
     grantor = LearnerFactory(user__superuser=True).user
@@ -74,7 +77,7 @@ def _seed_learners(
         user = UserFactory(
             first_name=first_name,
             last_name=last_name,
-            email=f"{first_name.lower()}.{last_name.lower()}@mylearners.co.za",
+            email=f"{first_name.lower()}.{last_name.lower()}@example-mail.test",
         )
         learner = LearnerFactory(user=user, organisation=organisation)
         for cohort in cohorts:
@@ -84,8 +87,33 @@ def _seed_learners(
     return organisation, cohorts, courses
 
 
+def _assert_last_column_inside_scroll_container(table: Locator, where: str) -> None:
+    """The controls in the table's last column sit inside the box the table
+    scrolls in, so a row's action needs no sideways scroll to reach."""
+    outside = table.evaluate(
+        """table => {
+            let box = table.parentElement;
+            while (box && !/(auto|scroll)/.test(getComputedStyle(box).overflowX)) {
+                box = box.parentElement;
+            }
+            const limit = (box || document.documentElement).getBoundingClientRect().right;
+            return [...table.querySelectorAll("tbody tr td:last-child a, tbody tr td:last-child button")]
+                .filter(el => el.getBoundingClientRect().width > 0
+                    && el.getBoundingClientRect().right > limit + 1)
+                .map(el => el.textContent.trim() || el.getAttribute("aria-label"));
+        }"""
+    )
+    assert not outside, (
+        f"Last column controls sit past the card edge {where}: {outside}"
+    )
+
+
 def _assert_learners_whole(
-    page: Page, live_server: LiveServer, url: str, expected_rows: int
+    page: Page,
+    live_server: LiveServer,
+    url: str,
+    expected_rows: int,
+    controls_inside: bool = False,
 ) -> None:
     """On every viewport, the page at `url` does not scroll sideways and no
     ordinary learner name or email is cut off, in the table or in the cards."""
@@ -105,6 +133,8 @@ def _assert_learners_whole(
             )
             assert column, f"No Learner column {where}"
             assert_names_whole(table, column, "Learner", where)
+            if controls_inside:
+                _assert_last_column_inside_scroll_container(table, where)
             continue
         # A phone card spends its width on the checkbox, the open-page icon and
         # the quick-view trigger, so a 30-character email cannot fit and keeps
@@ -143,7 +173,11 @@ def test_cohort_learners_tab_shows_every_name_and_email_whole(
         live_server, organisation.slug, f"cohorts/{cohorts[0].pk}/__tabs/learners"
     )
     _assert_learners_whole(
-        educator_logged_in_page, live_server, url, len(LEARNER_NAMES)
+        educator_logged_in_page,
+        live_server,
+        url,
+        len(LEARNER_NAMES),
+        controls_inside=True,
     )
 
 
