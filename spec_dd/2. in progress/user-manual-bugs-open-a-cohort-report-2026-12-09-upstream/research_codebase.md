@@ -14,7 +14,7 @@ Headline: the idea's premise is already out of date. The panel framework shipped
   - `ScopeSwitcher(..., image_url=None)` (lines 133-147).
   - `scope_switcher(request)` fills `ScopeOption.image_url` per option and `ScopeSwitcher.image_url` from `getattr(request, scope_config.request_attr)` (lines 241-277).
 - Installed `templates/panel_framework/partials/scope_switcher.html`: the `scope_tile` partialdef (line 18) draws `<img data-scope-image src=... class="size-6 shrink-0 rounded-md border border-border bg-surface object-contain p-px">` when `image_url` is set, else `<span data-scope-initials>{{ label|initials }}</span>`. It is used on the trigger (29), each option (44) and the single-scope static shell (75).
-- The `initials` filter is not defined in `panel_framework` (grep for `initials` in the package found nothing). The template uses `{% load panel_tags %}` and `initials` resolves from somewhere else, most likely a built-in or host filter. A spec author should find where, because the template depends on it.
+- The `initials` filter is defined in `panel_framework/templatetags/panel_tags.py:83`, loaded by the template's `{% load panel_tags %}`. It takes the first letter of the first and last words of the label, upper-cased; a name with no words gives an empty string.
 - Package tests: `.../django-panel-framework.git/main/tests/test_scoping.py` mentions `image_url`. Docs: `docs/reference.md`, `panel_framework/CUSTOMISING.md` and `claude_plugins/panel-framework/skills/components-and-templates/SKILL.md`.
 - Gap: the framework carries one image URL per scope. It has no light/dark variant, and `<img>` has `bg-surface`, so a transparent logo sits on the surface colour.
 
@@ -52,7 +52,6 @@ None touch the switcher or organisation logos: `deadlines-4-learner-self-pause`,
 ## 6. Implications for the spec
 
 1. The framework-side and FLS-side code changes in the idea are done. A spec has to re-scope to: (a) confirm the behaviour in FLS by rendering the switcher for an organisation with and without logos, (b) decide on the dark-background logo (`logo_on_dark`), since the framework carries one URL, (c) retire the First Class LMS override, and (d) re-render the manual screenshots that show the sidebar.
-2. Open question: the `initials` filter's origin.
-3. Possible stale `idea.md` claim: "neither FLS nor a project can pass a logo to it today" is false at v0.12.0.
+2. Possible stale `idea.md` claim: "neither FLS nor a project can pass a logo to it today" is false at v0.12.0.
 
 status: ok
