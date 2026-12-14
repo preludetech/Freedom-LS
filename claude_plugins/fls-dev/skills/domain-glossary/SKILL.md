@@ -75,6 +75,7 @@ children. Do not add a third sense. To be unambiguous, say **collection item** f
 | `LearnerDeadlineOverride` | `freedom_ls/deadlines/models.py` | A **deadline override** set for one learner's `CourseProgress`. Beats a `CohortDeadlineOverride` and the content default. A cohort move mints a new `CourseProgress`, so the old record's overrides stay behind. |
 | `CoursePause` | `freedom_ls/deadlines/models.py` | One pause of one `CourseProgress`. Fields: `started_at`, `planned_resume_on`, `ended_at`, `reason`, `ended_reason`, `started_by`, `ended_by`. Open while `ended_at` is null; at most one is open per record. While it is open the learner's clock is stopped, and the days it lasted move every unmet deadline forward. |
 | `DeadlineExtension` | `freedom_ls/deadlines/models.py` | One addition of `days` to one `CourseProgress`'s deadlines, aimed by `target_kind`. Rows stack by addition. Not a `LearnerDeadlineOverride`, which replaces a value. Records `reason` and `set_by`. |
+| `DeadlineReminder` | `freedom_ls/deadlines/models.py` | One thing the sweep has told about one unmet deadline at one due instant. Its `kind` is `approaching`, `due_today` or `missed`: internal names that learner copy never shows. |
 | `SiteTimeZoneConfig` | `freedom_ls/site_aware_models/models.py` | One row per site naming the time zone its dates are read in, and whether learners see the zone. No row means the default zone. |
 | **registration date** | `CourseProgress.created_at` | The date a relative deadline counts from, read in the site time zone. |
 | **content default** | `CoursePartChildDueDate`, `ContentCollectionItem.due_date` / `due_time` / `due_days_after_registration` / `no_due_date`, `Course.time_limit_days` | The deadline the course author set. The lowest layer. For a child of a part, the course's part placement value (`CoursePartChildDueDate`) when it sets one, else the child's own row. A row holds the placement value from its `children:` entry, or the child file's value when the entry sets no due key. A value replaces the one below it whole; keys are never merged. |
@@ -89,6 +90,7 @@ children. Do not add a third sense. To be unambiguous, say **collection item** f
 | `SelfPauseDecision` | `freedom_ls/deadlines/self_pause.py` | What `self_pause_decision(record)` returns: whether the learner may pause now (`may_pause`, with a learner-copy `refusal`) and the pause limits to show (`max_pauses`, `pauses_used`, `pauses_left`, `max_pause_days`, `latest_resume_on`). A learner starts a pause with `self_pause_course`. |
 | **unmet deadline** | `CourseDeadlines` | The resolved deadline of a collection item that is incomplete when read, and the time limit while the course is incomplete. |
 | **target kind** | `DeadlineExtension.target_kind` | `collection_item`, `time_limit` or `course` (every unmet deadline and the time limit). |
+| `reminder_days_before` | `DeadlineConfigFields` in `freedom_ls/deadlines/models.py` | The deadline policy's list of whole days ahead of a deadline's date at which an `approaching` `DeadlineReminder` is raised. An empty list means none. |
 | **overdue** | `is_overdue` in `freedom_ls/deadlines/resolver.py` | An incomplete item past its due instant. Deadlines are shown and flagged, never enforced. Learner-facing copy says "Deadline" and "Missed deadline", never "Due" or "Overdue". |
 | `RecommendedCourse` | `freedom_ls/course_recommendations/models.py` | A course recommended to a learner. Still keyed on `User`, not `Learner` — it is a recommendation, not an enrolment. |
 | `is_registered_for_course` | `learner_management/utils.py` | The access check. Every `COURSE_ACCESS_BACKEND` delegates to it. |
@@ -240,7 +242,7 @@ fails a code that steps outside this section.
 
 The noun is a glossary noun in snake_case: `learner`, `cohort`, `cohort_membership`, `registration`
 (a `LearnerCourseRegistration`), `cohort_registration`, `role`, `staff_member` (a `StaffMember`),
-`user`, `course`, `bulk_action`, `import`, `conversation`, `api_key` (an `ApiKey`), `deadline` (a deadline extension), `audit_log` (the log the `AuditLogEntry` rows make up), `application` (a `CourseApplication`), `question` (question detail of one or more quizzes, read rather than changed), `mark` (a question's mark in one sitting), `extra_attempts` (extra attempts at one placement in one run), `organisation` (an `Organisation`), `messaging_config` (a `*MessagingConfig` row). The verb comes from this list and nowhere else:
+`user`, `course`, `bulk_action`, `import`, `conversation`, `api_key` (an `ApiKey`), `deadline` (a deadline extension, or one unmet deadline), `audit_log` (the log the `AuditLogEntry` rows make up), `application` (a `CourseApplication`), `question` (question detail of one or more quizzes, read rather than changed), `mark` (a question's mark in one sitting), `extra_attempts` (extra attempts at one placement in one run), `organisation` (an `Organisation`), `messaging_config` (a `*MessagingConfig` row). The verb comes from this list and nowhere else:
 
 | Verb | Means | Not |
 | --- | --- | --- |
@@ -256,6 +258,7 @@ The noun is a glossary noun in snake_case: `learner`, `cohort`, `cohort_membersh
 | `given` | Extra attempts were given: `extra_attempts.given`. Its opposite is `revoked`. | `added` (an association), `assigned` (a role), `granted` |
 | `paused` / `resumed` | A `CoursePause` opened / ended on a `CourseProgress`: `course.paused`, `course.resumed`. | `suspended`, `unsuspended`, `held` |
 | `extended` | Days were added to a learner's deadlines by a `DeadlineExtension`: `deadline.extended`. | `postponed`, `moved` |
+| `missed` | A learner's unmet deadline passed its due instant, found by the reminder sweep: `deadline.missed`. Webhook-only. | `overdue`, `expired`, `lapsed` |
 | `approved` / `rejected` | A reviewer decided a `CourseApplication`: `application.approved`, `application.rejected`. In code, audit actions and the API the verb is `rejected`; the words a person reads for that state are "Declined" and its "Reason" (the `rejection_message`). | `accepted`, `admitted` / `denied`, and `declined` as a code name |
 | `restarted` | A learner's run was closed and a new run started for them by staff: `registration.restarted`. | `reset`, `retaken`, `reregistered` |
 | `moderated` | A mark moderator changed one question's mark in a sitting by writing a `MarkModeration`: `mark.moderated`, labelled "Quiz mark moderated". | `graded`, `overridden`, `adjusted`, `regraded` |
