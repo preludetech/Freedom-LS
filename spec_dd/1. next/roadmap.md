@@ -15,7 +15,6 @@ Priority: 🐞 Bug · 🔴 Urgent · 🟠 High · 🟡 Medium · 🟢 Low · ⚪
 - 🐞 Bug · `user-manual-bugs-render-2026-12-09-manual-render-2-upstream` (Educator interface)
 - 🟡 Medium · `deadlines-4-learner-self-pause` (Deadlines)
 - 🟡 Medium · `deadlines-5-reminders` (Deadlines)
-- 🟢 Low · `user-manual-bugs-open-a-cohort-report-2026-12-09-upstream` (Educator interface)
 
 ### Ready to start
 
@@ -93,7 +92,6 @@ Org admins manage learners, cohorts, registrations and staff. Parent: `educator-
 
 ### In progress
 
-- `user-manual-bugs-open-a-cohort-report-2026-12-09-upstream` — **in progress** — The organisation switcher shows each organisation's logo, falling back to initials only when it has none.
 - `user-manual-bugs-render-2026-12-09-manual-render-1-upstream` — **in progress** — Fix the Learners table cutting off names, "Not started" for learners who sat quizzes, and cohort admin access to History. Before starting: cut it with `/sdd:roadmap user-manual-bugs-render-2026-12-09-manual-render-1-upstream` (three unrelated fixes, two need product decisions).
 - `user-manual-bugs-render-2026-12-09-manual-render-2-upstream` — **in progress** — Fix Staff table overflow, the missing Retired badge on the learner Courses tab, and "Not started" reports for retired courses. Before starting: cut it with `/sdd:roadmap user-manual-bugs-render-2026-12-09-manual-render-2-upstream` (three unrelated bugs on different screens).
 
