@@ -38,7 +38,7 @@ Checklist for taking this spec from idea to merged PR. Commands tick their own i
 - [x] Decide whether moderate-a-quiz-mark needs /user-docs:document_flow (shares freedom_ls/educator_interface/panels/learner/panels.py)
 - [x] Decide whether educator-messaging-settings needs /user-docs:document_flow (shares freedom_ls/educator_interface/panels/learner/panels.py)
 - [x] Decide whether question-bank-access needs /user-docs:document_flow (shares freedom_ls/educator_interface/templates/educator_interface/panels/cohort_report_body_region.html)
-- [ ] Fix the manual bug: a retired course's report table, with no quiz columns, still prints the quiz footnote "Score is the latest attempt · ×n is the number of attempts · quiz columns follow course order." (retire-content)
+- [x] (cmd) Fix the manual bug: a retired course's report table, with no quiz columns, still prints the quiz footnote "Score is the latest attempt · ×n is the number of attempts · quiz columns follow course order." (retire-content)
 
 ## 5. Review
 

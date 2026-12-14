@@ -110,7 +110,9 @@ question_detail_note (what to show in their place when they may not).
                                 <p class="mt-2 text-xs text-muted">{% for quiz in table.quizzes %}{{ quiz.abbreviation }} = {{ quiz.title }}{% if not forloop.last %} · {% endif %}{% endfor %}</p>
                             {% endif %}
                         {% endfor %}
-                        <p class="mt-2 text-xs text-muted">Score is the latest attempt · ×n is the number of attempts · quiz columns follow course order.</p>
+                        {% if section.quizzes %}
+                            <p class="mt-2 text-xs text-muted">Score is the latest attempt · ×n is the number of attempts · quiz columns follow course order.</p>
+                        {% endif %}
                     {% endif %}
                 </section>
             {% empty %}

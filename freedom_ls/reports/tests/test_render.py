@@ -1111,6 +1111,43 @@ class TestCourseSummaryTable:
 
         assert "inactive" in html.lower()
 
+    @pytest.mark.parametrize("has_quiz", [True, False])
+    def test_the_quiz_note_shows_only_above_a_table_with_quiz_columns(
+        self, has_quiz: bool
+    ) -> None:
+        """A course with no quiz columns still printed the quiz note."""
+        quizzes = (
+            [
+                QuizColumn(
+                    form_id=uuid4(),
+                    title="Quiz Z",
+                    abbreviation="QZ",
+                    pass_percentage=50,
+                )
+            ]
+            if has_quiz
+            else []
+        )
+        row = LearnerRow(
+            learner_id=uuid4(),
+            full_name="Jesse Park",
+            completion_percentage=0,
+            completed_item_count=0,
+            total_item_count=5,
+            last_completed_title=None,
+            last_completed_at=None,
+            quiz_cells={quiz.form_id: None for quiz in quizzes},
+        )
+        section = course_section_with_one_summary_table(
+            quizzes=quizzes, learner_rows=[row], retired=True
+        )
+
+        html = render_to_string(
+            "reports/partials/course_summary_table.html", {"section": section}
+        )
+
+        assert ("quiz columns follow course order" in html) is has_quiz
+
     def test_shows_dash_for_unattempted_quiz_cell(self) -> None:
         quiz = QuizColumn(
             form_id=uuid4(), title="Quiz Z", abbreviation="QZ", pass_percentage=50

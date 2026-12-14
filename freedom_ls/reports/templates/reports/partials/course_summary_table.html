@@ -12,12 +12,12 @@ and the column budget is the constraint that decides whether a table splits.
   {% else %}
   {% for table in section.summary_tables %}
   {% if table.continued %}<p class="continuation-caption">{{ section.title }} (continued)</p>{% endif %}
+  {% if table.quizzes %}
   <p class="table-caption">
-    {% if table.quizzes %}
     <span class="quiz-legend">{% for quiz in table.quizzes %}<span class="legend-entry">{{ quiz.abbreviation }} = {{ quiz.title }}</span>{% endfor %}</span>
-    {% endif %}
     <span class="caption-note">Score is the latest attempt · ×n is the number of attempts · quiz columns follow course order.</span>
   </p>
+  {% endif %}
   <table class="course-table">
     <colgroup>
       <col class="col-learner">

@@ -1358,6 +1358,59 @@ class TestCohortReportBody:
         ]
         assert "Progress as of 8 Dec 2026" in _visible_text(section)
 
+    @pytest.mark.parametrize("has_quiz", [True, False])
+    def test_the_quiz_footnote_shows_only_under_a_course_with_quiz_columns(
+        self,
+        logged_in_client: Callable[[AbstractBaseUser], Client],
+        has_quiz: bool,
+    ) -> None:
+        """A retired course with no quiz columns still printed the quiz footnote."""
+        cohort = CohortFactory()
+        client = logged_in_client(_org_admin(cohort.organisation))
+        quizzes = (
+            [
+                QuizColumn(
+                    form_id=uuid4(),
+                    title="Quiz A",
+                    abbreviation="QA",
+                    pass_percentage=None,
+                )
+            ]
+            if has_quiz
+            else []
+        )
+        row = LearnerRow(
+            learner_id=uuid4(),
+            full_name="Ada Able",
+            completion_percentage=50,
+            completed_item_count=1,
+            total_item_count=2,
+            last_completed_title=None,
+            last_completed_at=None,
+            quiz_cells={quiz.form_id: None for quiz in quizzes},
+        )
+        section = course_section(
+            title="Astronomy",
+            retired=True,
+            quizzes=quizzes,
+            learner_rows=[row],
+            summary_tables=[
+                SummaryTable(
+                    quizzes=quizzes,
+                    rows=[summary_row(row, quizzes)],
+                    continued=False,
+                )
+            ],
+        )
+        cache.set(
+            _cache_key(cohort.site_id, cohort.pk, "report"),
+            cohort_report_data(courses=[section]),
+        )
+
+        region = _body_region(client, _body_url(cohort.organisation.slug, cohort.pk))
+
+        assert ("quiz columns follow course order" in _visible_text(region)) is has_quiz
+
     def test_a_learner_who_finished_every_counted_item_of_a_retired_course_reads_complete(
         self, logged_in_client: Callable[[AbstractBaseUser], Client]
     ) -> None:
