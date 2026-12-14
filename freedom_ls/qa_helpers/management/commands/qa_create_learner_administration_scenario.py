@@ -1,8 +1,8 @@
 """Seed the browser-QA data set for educator-interface learner administration.
 
-Builds spec_dd/.../educator-interface-7-learner-administration/3. frontend_qa.md
-§0.2: Course Pub / Hid / Soon / Other, organisations Northside and Southside
-beside the site's default organisation, Cohorts A / B / C / Old / S, the
+Four courses (published, hidden, coming soon and a hidden one for Northwind
+Logistics), the Your Brand and Northwind Logistics organisations beside the
+site's default organisation, five cohorts (one inactive), the
 learners (active, nameless, pending, deactivated, cohort-less, default-org,
 other-site) with their course progress records, and the educator personas.
 
@@ -22,6 +22,7 @@ import djclick as click
 from allauth.account.models import EmailAddress
 
 from django.contrib.sites.models import Site
+from django.utils.text import slugify
 
 from freedom_ls.accounts.account_setup import match_or_create_user
 from freedom_ls.accounts.factories import UserFactory
@@ -31,7 +32,12 @@ from freedom_ls.content_engine.factories import (
     CourseFactory,
     TopicFactory,
 )
-from freedom_ls.content_engine.models import Course, CourseVisibility, Topic
+from freedom_ls.content_engine.models import (
+    ContentCollectionItem,
+    Course,
+    CourseVisibility,
+)
+from freedom_ls.dev_tools.demo_organisations import ensure_northwind_logistics
 from freedom_ls.learner_management.factories import (
     LearnerCourseRegistrationFactory,
     LearnerFactory,
@@ -52,30 +58,59 @@ from freedom_ls.qa_helpers.management.commands.qa_create_cohort_administration_s
     _ensure_cohort,
     _ensure_cohort_registration,
     _ensure_member,
-    _ensure_organisation,
 )
 from freedom_ls.qa_helpers.management.commands.qa_create_organisation_scenarios import (
     _pin_current_site,
     _site_context,
 )
 from freedom_ls.qa_helpers.seed_defaults import seed_site_name_option
+from freedom_ls.qa_helpers.your_brand import ensure_your_brand_organisation
 from freedom_ls.role_based_permissions.utils import assign_object_role
 
+PUB_COURSE = ("Workplace Communication", "workplace-communication")
+HID_COURSE = ("Project Management Basics", "project-management-basics")
+SOON_COURSE = ("Data Analysis Essentials", "data-analysis-essentials")
+OTHER_COURSE = ("Warehouse Safety Induction", "warehouse-safety-induction")
 
-def _ensure_course(site: Site, title: str, visibility: str, topics: int) -> Course:
-    course: Course | None = Course._base_manager.filter(site=site, title=title).first()
+COHORT_A = "Morning Cohort"
+COHORT_B = "Weekend Cohort"
+COHORT_C = "Graduate Programme"
+COHORT_OLD = "Autumn Intake"
+COHORT_S = "Depot Trainees"
+
+ORG_ADMIN_EMAIL = "oliver.grant@yourbrand.test"
+EMAIL_DOMAIN = "@yourbrand.test"
+
+
+def _ensure_course(
+    site: Site,
+    title: str,
+    visibility: str,
+    topics: int,
+    slug: str | None = None,
+) -> Course:
+    """The course with this slug (the slug of its title by default), and its topics.
+
+    Topics are found by their placement in the course, so a re-run adds none.
+    """
+    slug = slug or slugify(title)
+    course: Course | None = Course._base_manager.filter(site=site, slug=slug).first()
     if course is None:
         course = cast(
-            Course, CourseFactory(site=site, title=title, visibility=visibility)
+            Course,
+            CourseFactory(site=site, title=title, slug=slug, visibility=visibility),
         )
     elif course.visibility != visibility:
         course.visibility = visibility
         course.save(update_fields=["visibility"])
     for n in range(1, topics + 1):
-        topic_title = f"{title} Topic {n}"
-        if Topic._base_manager.filter(site=site, title=topic_title).exists():
+        if ContentCollectionItem._base_manager.filter(
+            site=site, collection_id=course.pk, order=n - 1
+        ).exists():
             continue
-        topic = TopicFactory(site=site, title=topic_title)
+        topic = TopicFactory(
+            site=site, title=f"{title}: Lesson {n}", slug=f"{slug}-lesson-{n}"
+        )
         ContentCollectionItemFactory(
             site=site, collection_object=course, child_object=topic, order=n - 1
         )
@@ -155,20 +190,28 @@ def _ensure_progress(
 
 
 def _seed(site: Site) -> None:
-    pub = _ensure_course(site, "Course Pub", CourseVisibility.PUBLISHED, topics=3)
-    hid = _ensure_course(site, "Course Hid", CourseVisibility.HIDDEN, topics=1)
-    soon = _ensure_course(site, "Course Soon", CourseVisibility.COMING_SOON, topics=1)
-    other = _ensure_course(site, "Course Other", CourseVisibility.HIDDEN, topics=1)
+    pub = _ensure_course(
+        site, PUB_COURSE[0], CourseVisibility.PUBLISHED, 3, slug=PUB_COURSE[1]
+    )
+    hid = _ensure_course(
+        site, HID_COURSE[0], CourseVisibility.HIDDEN, 1, slug=HID_COURSE[1]
+    )
+    soon = _ensure_course(
+        site, SOON_COURSE[0], CourseVisibility.COMING_SOON, 1, slug=SOON_COURSE[1]
+    )
+    other = _ensure_course(
+        site, OTHER_COURSE[0], CourseVisibility.HIDDEN, 1, slug=OTHER_COURSE[1]
+    )
 
-    north = _ensure_organisation(site, "Northside", "northside")
-    south = _ensure_organisation(site, "Southside", "southside")
+    north = ensure_your_brand_organisation(site)
+    south = ensure_northwind_logistics(site)
     default_org = get_default_organisation(site)
 
-    cohort_a = _ensure_cohort(site, north, "Cohort A")
-    cohort_b = _ensure_cohort(site, north, "Cohort B")
-    cohort_c = _ensure_cohort(site, north, "Cohort C")
-    cohort_old = _ensure_cohort(site, north, "Cohort Old", is_active=False)
-    cohort_s = _ensure_cohort(site, south, "Cohort S")
+    cohort_a = _ensure_cohort(site, north, COHORT_A)
+    cohort_b = _ensure_cohort(site, north, COHORT_B)
+    cohort_c = _ensure_cohort(site, north, COHORT_C)
+    cohort_old = _ensure_cohort(site, north, COHORT_OLD, is_active=False)
+    cohort_s = _ensure_cohort(site, south, COHORT_S)
 
     a_pub = _ensure_cohort_registration(site, cohort_a, pub)
     _ensure_cohort_registration(site, cohort_a, hid)
@@ -177,20 +220,24 @@ def _seed(site: Site) -> None:
     _ensure_cohort_registration(site, cohort_old, pub)
     _ensure_cohort_registration(site, cohort_s, other)
 
-    ada = _ensure_user(site, "ada@qa.test", "Ada", "Lovelace")
-    nameless = _ensure_user(site, "nameless@qa.test", "", "")
-    pending, _ = match_or_create_user(site, "pending@qa.test", "Pending", "Person")
-    ben = _ensure_user(site, "ben@qa.test", "Ben", "Brown")
-    pick = _ensure_user(site, "pick@qa.test", "Pat", "Pick")
-    old = _ensure_user(site, "old@qa.test", "Olga", "Old")
-    removed = _ensure_user(site, "removed@qa.test", "Rae", "Removed")
-    solo = _ensure_user(site, "solo@qa.test", "Sol", "Solo")
-    dflt = _ensure_user(site, "dflt@qa.test", "Dee", "Default")
-    south_user = _ensure_user(site, "south@qa.test", "Sam", "South")
+    ada = _ensure_user(site, "amara.nkosi@yourbrand.test", "Amara", "Nkosi")
+    nameless = _ensure_user(site, "t.hughes@yourbrand.test", "", "")
+    pending, _ = match_or_create_user(
+        site, "paul.ferreira@yourbrand.test", "Paul", "Ferreira"
+    )
+    ben = _ensure_user(site, "ben.carter@yourbrand.test", "Ben", "Carter")
+    pick = _ensure_user(site, "patrick.lombard@yourbrand.test", "Patrick", "Lombard")
+    old = _ensure_user(site, "olga.petrova@yourbrand.test", "Olga", "Petrova")
+    removed = _ensure_user(site, "rachel.dube@yourbrand.test", "Rachel", "Dube")
+    solo = _ensure_user(site, "solomon.khumalo@yourbrand.test", "Solomon", "Khumalo")
+    dflt = _ensure_user(site, "deirdre.walsh@yourbrand.test", "Deirdre", "Walsh")
+    south_user = _ensure_user(site, "sipho.zulu@yourbrand.test", "Sipho", "Zulu")
     other_site = Site.objects.exclude(pk=site.pk).order_by("name").first()
     if other_site is None:
-        raise click.ClickException("No second Site exists for away@qa.test.")
-    away = _ensure_user(other_site, "away@qa.test", "Avery", "Away")
+        raise click.ClickException(
+            "No second Site exists for the learner who belongs to another site."
+        )
+    away = _ensure_user(other_site, "avery.collins@yourbrand.test", "Avery", "Collins")
 
     for user in (ada, nameless, pending, removed):
         _ensure_member(site, cohort_a, user)
@@ -218,14 +265,14 @@ def _seed(site: Site) -> None:
     _ensure_progress(site, ben_learner, pub, b_pub, 10)
     _ensure_progress(site, ben_learner, pub, a_pub, 70)
 
-    org_admin = _ensure_user(site, "org.admin@qa.test", "Orla", "Admin")
+    org_admin = _ensure_user(site, ORG_ADMIN_EMAIL, "Oliver", "Grant")
     assign_object_role(org_admin, north, "organisation_admin")
-    cohort_admin = _ensure_user(site, "cohort.admin@qa.test", "Cole", "Admin")
+    cohort_admin = _ensure_user(site, "colin.fraser@yourbrand.test", "Colin", "Fraser")
     assign_object_role(cohort_admin, cohort_a, "cohort_admin")
     assign_object_role(cohort_admin, cohort_b, "cohort_admin")
-    cohort_viewer = _ensure_user(site, "cohort.viewer@qa.test", "Vera", "Viewer")
+    cohort_viewer = _ensure_user(site, "vanessa.moyo@yourbrand.test", "Vanessa", "Moyo")
     assign_object_role(cohort_viewer, cohort_a, "cohort_viewer")
-    south_admin = _ensure_user(site, "south.admin@qa.test", "Sid", "Admin")
+    south_admin = _ensure_user(site, "sidney.naidoo@yourbrand.test", "Sidney", "Naidoo")
     assign_object_role(south_admin, south, "organisation_admin")
 
     policy: SiteSignupPolicy | None = SiteSignupPolicy.objects.filter(site=site).first()
@@ -267,7 +314,7 @@ def _report(
             f"courses={sorted(regs.values_list('course__title', flat=True))}"
         )
     for learner in (
-        Learner._base_manager.filter(user__email__endswith="@qa.test")
+        Learner._base_manager.filter(user__email__endswith=EMAIL_DOMAIN)
         .select_related("user", "organisation")
         .order_by("user__email")
     ):
@@ -276,7 +323,7 @@ def _report(
             f"org={learner.organisation.slug} active={learner.is_active}"
         )
     for p in (
-        CourseProgress._base_manager.filter(learner__user__email__endswith="@qa.test")
+        CourseProgress._base_manager.filter(learner__user__email__endswith=EMAIL_DOMAIN)
         .select_related("learner__user", "course", "cohort_registration__cohort")
         .order_by("learner__user__email", "course__title")
     ):
