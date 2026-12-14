@@ -1,45 +1,45 @@
 """Seed the browser-QA data set for the question_bank_viewer access feature.
 
 Run after ``create_demo_data``, ``qa_create_course_content_preview`` and
-``qa_create_attempt_review_scenario``: it builds on "QA Preview Course" and the
-organisation they leave behind. Idempotent, on one site (default
+``qa_create_attempt_review_scenario``: it builds on "Workplace Communication"
+and the organisation they leave behind. Idempotent, on one site (default
 FORCE_SITE_NAME, else DemoDev), in the organisation given by
-``--organisation-slug`` (default: the site's default organisation). The slug
-``your-brand`` creates the "Your Brand" partner organisation, with its logos and
-bio, when it is missing. "QA Preview Cohort" is registered on "QA Preview Course"
-when it is not already, so the cohort works in an organisation other than the one
-``qa_create_course_content_preview`` seeded:
+``--organisation-slug`` (default: "Your Brand", created with its logos and bio
+when it is missing). "Foundations Cohort" is registered on "Workplace
+Communication" when it is not already, so the cohort works in an organisation
+other than the one ``qa_create_course_content_preview`` seeded:
 
 1. Staff personas, password ``testpass123``, each an active StaffMember:
 
-   - ``qa.nonholder@qa.test``: organisation_admin, never question_bank_viewer.
-   - ``qa.holder@qa.test``: organisation_admin; QA grants question_bank_viewer
-     through the UI.
-   - ``qa.third@qa.test``: organisation_admin; QA grants question_bank_viewer
-     and then deactivates it.
-   - ``qa.cohortadmin@qa.test``: cohort_admin on "QA Preview Cohort" only.
-   - ``qa.qbvonly@qa.test``: question_bank_viewer on the organisation and no
-     other role.
+   - ``nadia.hassan@yourbrand.test``: organisation_admin, never
+     question_bank_viewer.
+   - ``hannah.weber@yourbrand.test``: organisation_admin; QA grants
+     question_bank_viewer through the UI.
+   - ``thandi.zungu@yourbrand.test``: organisation_admin; QA grants
+     question_bank_viewer and then deactivates it.
+   - ``colin.barnes@yourbrand.test``: cohort_admin on "Foundations Cohort" only.
+   - ``quinton.mills@yourbrand.test``: question_bank_viewer on the organisation
+     and no other role.
 
    Grants go through ``role_assignment.assign_role`` with the site's superuser
    as grantor. A re-run deactivates any question_bank_viewer grant a QA run
    left on the first four, and reactivates every persona's StaffMember row.
 
-2. "QA Preview Course" gains a two-page quiz ("QA Multi-page quiz", top level)
-   and a reference part ("QA Reference material") holding a single-page quiz
-   ("QA Reference quiz"), beside the single-page "Module quiz" already inside
-   the "Module one" part. Their slugs carry the course-slug prefix, so
+2. "Workplace Communication" gains a two-page quiz ("Tools and tone quiz", top
+   level) and a reference part ("Style guide") holding a single-page quiz
+   ("Style guide quiz"), beside the single-page "Module quiz" already inside
+   the "Giving feedback" part. Their slugs carry the course-slug prefix, so
    ``qa_create_course_content_preview`` removes them with the rest.
 
-3. Two report cohorts registered on "QA Preview Course", built by
-   ``qa_create_report_cohort``'s ``build_report_cohort``: "QA Report Cohort"
-   (six learners, some quiz answers wrong, so the Report tab shows quiz
-   confusion cards) and "QA Report Clean Cohort" (one learner who answers
-   every quiz question correctly).
+3. Two report cohorts registered on "Workplace Communication", built by
+   ``qa_create_report_cohort``'s ``build_report_cohort``: "Communication
+   Report Cohort" (six learners, some quiz answers wrong, so the Report tab
+   shows quiz confusion cards) and "Communication Clean Cohort" (one learner
+   who answers every quiz question correctly).
 
 4. A survey answer with an uploaded file: the "Upload your notes" question
    of the course's "Feedback survey", on a completed sitting of a
-   "QA Report Cohort" learner.
+   "Communication Report Cohort" learner.
 
 Usage:
     uv run python manage.py qa_create_question_access_scenario
@@ -117,11 +117,11 @@ from freedom_ls.qa_helpers.management.commands.qa_create_report_cohort import (
     build_report_cohort,
 )
 from freedom_ls.qa_helpers.seed_defaults import (
-    SEED_ORGANISATION_DEFAULT_LABEL,
     seed_organisation,
     seed_site_name_option,
 )
 from freedom_ls.qa_helpers.your_brand import (
+    YOUR_BRAND_NAME,
     YOUR_BRAND_SLUG,
     ensure_your_brand_organisation,
 )
@@ -129,12 +129,12 @@ from freedom_ls.role_based_permissions.models import ObjectRoleAssignment
 
 SUPERUSER_EMAIL = "demodev@email.com"
 QUESTION_ROLE = "question_bank_viewer"
-REPORT_COHORT = "QA Report Cohort"
-CLEAN_COHORT = "QA Report Clean Cohort"
-REPORT_PREFIX = "qa-qaccess-report"
-CLEAN_PREFIX = "qa-qaccess-clean"
+REPORT_COHORT = "Communication Report Cohort"
+CLEAN_COHORT = "Communication Clean Cohort"
+REPORT_PREFIX = "access-report"
+CLEAN_PREFIX = "access-clean"
 UPLOAD_QUESTION = "Upload your notes"
-UPLOAD_FILENAME = "qa-survey-notes.pdf"
+UPLOAD_FILENAME = "survey-notes.pdf"
 
 
 @dataclass(frozen=True)
@@ -146,11 +146,11 @@ class Persona:
 
 
 PERSONAS = (
-    Persona("qa.nonholder@qa.test", "Nolan", "Nonholder", "organisation_admin"),
-    Persona("qa.holder@qa.test", "Hana", "Holder", "organisation_admin"),
-    Persona("qa.third@qa.test", "Thandi", "Third", "organisation_admin"),
-    Persona("qa.cohortadmin@qa.test", "Colin", "Cohortadmin", None),
-    Persona("qa.qbvonly@qa.test", "Quinton", "Qbvonly", QUESTION_ROLE),
+    Persona("nadia.hassan@yourbrand.test", "Nadia", "Hassan", "organisation_admin"),
+    Persona("hannah.weber@yourbrand.test", "Hannah", "Weber", "organisation_admin"),
+    Persona("thandi.zungu@yourbrand.test", "Thandi", "Zungu", "organisation_admin"),
+    Persona("colin.barnes@yourbrand.test", "Colin", "Barnes", None),
+    Persona("quinton.mills@yourbrand.test", "Quinton", "Mills", QUESTION_ROLE),
 )
 
 
@@ -245,7 +245,7 @@ def _ensure_multi_page_quiz(site: Site, course: Course) -> Form:
     if existing is not None:
         return existing
     form = _new_quiz(
-        site, slug, "QA Multi-page quiz", f"{PREVIEW_SLUG}/multi_page_quiz.md"
+        site, slug, "Tools and tone quiz", f"{PREVIEW_SLUG}/multi_page_quiz.md"
     )
     page1 = _new_page(site, form, "Instruments", 0)
     altimeter = _question(
@@ -304,7 +304,7 @@ def _ensure_reference_quiz(site: Site, course: Course) -> Form:
         part = cast(
             CoursePart,
             CoursePartFactory(
-                title="QA Reference material",
+                title="Style guide",
                 slug=part_slug,
                 file_path=f"{PREVIEW_SLUG}/reference_material",
                 site=site,
@@ -322,7 +322,7 @@ def _ensure_reference_quiz(site: Site, course: Course) -> Form:
     form = _new_quiz(
         site,
         slug,
-        "QA Reference quiz",
+        "Style guide quiz",
         f"{PREVIEW_SLUG}/reference_material/quiz.md",
     )
     page = _new_page(site, form, "Abbreviations", 0)
@@ -458,16 +458,15 @@ def _report(
 
 @click.command()
 @seed_site_name_option()
-@click.option(
-    "--organisation-slug", default=None, show_default=SEED_ORGANISATION_DEFAULT_LABEL
-)
+@click.option("--organisation-slug", default=None, show_default=YOUR_BRAND_NAME)
 def command(site_name: str, organisation_slug: str | None) -> None:
     """Seed the question access QA scenario."""
     try:
         site = Site.objects.get(name=site_name)
-        if organisation_slug == YOUR_BRAND_SLUG:
-            ensure_your_brand_organisation(site)
-        org = seed_organisation(site, organisation_slug)
+        if organisation_slug is None or organisation_slug == YOUR_BRAND_SLUG:
+            org = ensure_your_brand_organisation(site)
+        else:
+            org = seed_organisation(site, organisation_slug)
         course = Course._base_manager.get(site=site, slug=PREVIEW_SLUG)
     except (Site.DoesNotExist, Organisation.DoesNotExist, Course.DoesNotExist) as e:
         raise click.ClickException(
@@ -525,9 +524,9 @@ def command(site_name: str, organisation_slug: str | None) -> None:
             clean_cohort,
             course,
             [
-                (module_quiz, "inside part 'Module one'"),
+                (module_quiz, "inside part 'Giving feedback'"),
                 (multi, "top level of the course"),
-                (reference, "reference part 'QA Reference material'"),
+                (reference, "reference part 'Style guide'"),
             ],
             answer_file,
         )
