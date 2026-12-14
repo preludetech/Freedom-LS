@@ -269,8 +269,8 @@ MATRIX: dict[str, dict[str, set[tuple[str, str]]]] = {
         "question_bank_viewer": set(),
         "mark_moderator": set(),
         # A cohort grant covers the cohort and, as every cohort grant does,
-        # the learners in it. The learner page's History panel asks for the
-        # organisation instead, so a cohort admin opens cohort History only.
+        # the learners in it, so a cohort admin opens both the cohort's History
+        # and a learner's History, the latter filtered to their own cohorts.
         "cohort_admin": {("cohort", OWN), ("learner", OWN)},
         "cohort_viewer": set(),
     },

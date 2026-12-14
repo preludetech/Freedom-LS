@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from functools import cached_property
 from typing import cast
 
 from panel_framework.actions import PanelAction
@@ -12,6 +13,7 @@ from panel_framework.views import StatusBadge
 from django.db.models import OuterRef, QuerySet, Subquery
 from django.http import HttpRequest
 
+from freedom_ls.audit_log.writer import subject_key
 from freedom_ls.content_engine.models import Course
 from freedom_ls.educator_interface.events import (
     COHORT_CHANGED,
@@ -226,6 +228,18 @@ class LearnerRegistrationsPanel(Panel):
         return context
 
 
+@dataclass(frozen=True)
+class HistoryScope:
+    """Which of a learner's History entries the viewer reads.
+
+    An organisation-wide reader reads them all. Anyone else reads only the
+    entries that also name a cohort where they may read the audit log.
+    """
+
+    organisation_wide: bool
+    cohort_keys: tuple[str, ...] = ()
+
+
 class LearnerHistoryPanel(HistoryPanel):
     model = Learner
     export_scope = "learner"
@@ -236,11 +250,37 @@ class LearnerHistoryPanel(HistoryPanel):
     )
 
     def has_permission(self, request: HttpRequest) -> bool:
-        """A learner's history spans every cohort they belong to, so it
-        opens only for someone who may read the whole organisation's audit
-        log, not for a cohort admin of one of those cohorts."""
+        """A learner's History opens for whoever may read the organisation's
+        audit log, and for a cohort admin of a cohort the learner belongs to,
+        whose grant reaches the learner through the cohort membership. The
+        second reads only the entries about their own cohorts."""
+        learner = cast(Learner, self.instance)
+        return self.ctx.config.has_capability(
+            request, self.capability, learner.organisation
+        ) or self.ctx.config.has_capability(request, self.capability, learner)
+
+    @cached_property
+    def history_scope(self) -> HistoryScope:
+        # Read by the queryset and the export, so the permission and cohort
+        # lookups run once per request.
+        request = self.ctx.request
         organisation = cast(Learner, self.instance).organisation
-        return self.ctx.config.has_capability(request, self.capability, organisation)
+        if self.ctx.config.has_capability(request, self.capability, organisation):
+            return HistoryScope(organisation_wide=True)
+        cohorts = cohorts_visible_to(
+            request.user, organisation, capability=self.capability
+        )
+        return HistoryScope(
+            organisation_wide=False,
+            cohort_keys=tuple(subject_key(cohort) for cohort in cohorts),
+        )
+
+    def get_queryset(self, request: HttpRequest) -> QuerySet:
+        rows = super().get_queryset(request)
+        scope = self.history_scope
+        if scope.organisation_wide:
+            return rows
+        return rows.filter(subjects__overlap=list(scope.cohort_keys))
 
     @property
     def scope_label(self) -> str:

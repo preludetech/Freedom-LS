@@ -13,7 +13,9 @@ import pytest
 from pytest_django.fixtures import DjangoAssertNumQueries
 
 from django.contrib.sites.models import Site
+from django.db import connection
 from django.test import Client
+from django.test.utils import CaptureQueriesContext
 from django.utils import timezone
 
 from freedom_ls.accounts.factories import UserFactory
@@ -34,10 +36,12 @@ from freedom_ls.educator_interface.tests.helpers import (
 )
 from freedom_ls.learner_management.factories import (
     CohortFactory,
+    CohortMembershipFactory,
     LearnerFactory,
 )
 from freedom_ls.learner_management.models import (
     Cohort,
+    Learner,
 )
 from freedom_ls.learner_management.role_assignment import assign_role
 from freedom_ls.organisations.factories import OrganisationFactory
@@ -478,3 +482,44 @@ def test_the_learner_history_export_target_is_the_stored_label(
         _header, (row,), _disposition = _export_audit_csv(staff_client, url)
 
     assert row[TARGET_COLUMN] == "Stored label"
+
+
+def _entries_about(learner: Learner, cohort: Cohort, count: int) -> None:
+    for _ in range(count):
+        AuditLogEntryFactory(
+            target=learner,
+            organisation=learner.organisation,
+            subjects=[subject_key(learner), subject_key(cohort)],
+        )
+
+
+@pytest.mark.django_db
+def test_the_learner_history_export_costs_a_cohort_admin_the_same_queries_for_3_entries_as_for_25(
+    mock_site_context,
+    logged_in_client,
+    django_assert_max_num_queries: DjangoAssertNumQueries,
+) -> None:
+    """The cohort admin's permission and cohort lookups cost a fixed number
+    of queries, whatever the row count. A request before each measured block
+    warms the per-process caches."""
+    organisation = OrganisationFactory()
+    cohort = cast(Cohort, CohortFactory(organisation=organisation))
+    learner = LearnerFactory(organisation=organisation)
+    CohortMembershipFactory(cohort=cohort, learner=learner)
+    grantor = LearnerFactory(user__superuser=True).user
+    educator = LearnerFactory(user__staff=True, organisation=organisation).user
+    assign_role(grantor, educator, "cohort_admin", cohort)
+    client = logged_in_client(educator)
+    url = _history_export_url(learner)
+    _entries_about(learner, cohort, 3)
+    _export_audit_csv(client, url)
+    with CaptureQueriesContext(connection) as small:
+        _export_audit_csv(client, url)
+    small_count = len(small)
+    _entries_about(learner, cohort, 22)
+    _export_audit_csv(client, url)
+
+    with django_assert_max_num_queries(small_count):
+        _header, rows, _disposition = _export_audit_csv(client, url)
+
+    assert len(rows) >= 25

@@ -23,6 +23,7 @@ from freedom_ls.audit_log.factories import AuditLogEntryFactory
 from freedom_ls.audit_log.models import AuditLogEntry
 from freedom_ls.audit_log.writer import (
     record_entry,
+    subject_key,
 )
 from freedom_ls.content_engine.factories import (
     CourseFactory,
@@ -32,7 +33,6 @@ from freedom_ls.educator_interface.tests.helpers import (
     QUERY_BUDGET,
     _card_summary,
     _export_audit_csv,
-    _get_document,
     _history_entry,
     _history_export_url,
     _history_rows,
@@ -378,29 +378,227 @@ def test_the_history_tab_shows_the_code_of_a_deactivated_action(
     assert rows[0][2] == "widget.exploded"
 
 
+def _cohort_educator(organisation: Organisation, role: str, cohort: Cohort) -> User:
+    """A staff user holding `role` on `cohort` alone."""
+    grantor = LearnerFactory(user__superuser=True).user
+    educator = cast(
+        User, LearnerFactory(user__staff=True, organisation=organisation).user
+    )
+    assign_role(grantor, educator, role, cohort)
+    return educator
+
+
+def _scoped_entry(learner: Learner, reason: str, *cohorts: Cohort) -> AuditLogEntry:
+    """A History entry about `learner` that also names each of `cohorts`."""
+    return _history_entry(
+        learner,
+        reason=reason,
+        subjects=[subject_key(learner), *(subject_key(c) for c in cohorts)],
+    )
+
+
+def _history_reasons(client: Client, learner: Learner) -> set[str]:
+    _header, rows, _disposition = _export_audit_csv(
+        client, _history_export_url(learner)
+    )
+    return {row[7] for row in rows}
+
+
+def _history_status(client: Client, learner: Learner) -> int:
+    return client.get(_history_export_url(learner)).status_code
+
+
+def _links_history_tab(client: Client, learner: Learner) -> bool:
+    document = _learner_page(client, learner)
+    (nav,) = document.cssselect("nav[aria-label='Learner sections']")
+    return "history" in [a.get("href").rsplit("/", 1)[-1] for a in nav.cssselect("a")]
+
+
 @pytest.mark.django_db
-def test_a_cohort_admin_gets_no_history_tab_and_a_404_on_its_url(
+def test_a_cohort_admin_of_the_learners_cohort_gets_the_history_tab(
     mock_site_context, logged_in_client
 ):
     organisation = OrganisationFactory()
     cohort = cast(Cohort, CohortFactory(organisation=organisation))
     learner = LearnerFactory(organisation=organisation)
     CohortMembershipFactory(cohort=cohort, learner=learner)
-    grantor = LearnerFactory(user__superuser=True).user
-    educator = LearnerFactory(user__staff=True, organisation=organisation).user
-    assign_role(grantor, educator, "cohort_admin", cohort)
-    client = logged_in_client(educator)
+    client = logged_in_client(_cohort_educator(organisation, "cohort_admin", cohort))
 
-    document = _get_document(
-        client, _interface_url(organisation.slug, f"learners/{learner.pk}")
-    )
-    response = client.get(
-        _interface_url(organisation.slug, f"learners/{learner.pk}/__tabs/history")
+    assert (_links_history_tab(client, learner), _history_status(client, learner)) == (
+        True,
+        200,
     )
 
-    (nav,) = document.cssselect("nav[aria-label='Learner sections']")
-    hrefs = [a.get("href").rsplit("/", 1)[-1] for a in nav.cssselect("a")]
-    assert ("history" in hrefs, response.status_code) == (False, 404)
+
+@pytest.mark.django_db
+def test_a_cohort_admin_sees_an_entry_naming_their_cohort_and_another(
+    mock_site_context, logged_in_client
+):
+    organisation = OrganisationFactory()
+    cohort = cast(Cohort, CohortFactory(organisation=organisation))
+    other = cast(Cohort, CohortFactory(organisation=organisation))
+    learner = LearnerFactory(organisation=organisation)
+    CohortMembershipFactory(cohort=cohort, learner=learner)
+    _scoped_entry(learner, "move out", cohort, other)
+    _scoped_entry(learner, "no cohort")
+    client = logged_in_client(_cohort_educator(organisation, "cohort_admin", cohort))
+
+    assert _history_reasons(client, learner) == {"move out"}
+
+
+@pytest.mark.django_db
+def test_a_cohort_admin_sees_a_move_out_of_their_cohort_after_the_learner_left_it(
+    mock_site_context, logged_in_client
+):
+    organisation = OrganisationFactory()
+    cohort = cast(Cohort, CohortFactory(organisation=organisation))
+    still_in = cast(Cohort, CohortFactory(organisation=organisation))
+    other = cast(Cohort, CohortFactory(organisation=organisation))
+    learner = LearnerFactory(organisation=organisation)
+    CohortMembershipFactory(cohort=cohort, learner=learner)
+    CohortMembershipFactory(cohort=still_in, learner=learner)
+    move_between_cohorts(learner, cohort, other, reason="moved on")
+    admin = _cohort_educator(organisation, "cohort_admin", cohort)
+    assign_role(
+        LearnerFactory(user__superuser=True).user, admin, "cohort_admin", still_in
+    )
+
+    assert "moved on" in _history_reasons(logged_in_client(admin), learner)
+
+
+@pytest.mark.django_db
+def test_a_cohort_admin_does_not_see_a_move_between_cohorts_they_do_not_administer(
+    mock_site_context, logged_in_client
+):
+    organisation = OrganisationFactory()
+    cohort = cast(Cohort, CohortFactory(organisation=organisation))
+    first = cast(Cohort, CohortFactory(organisation=organisation))
+    second = cast(Cohort, CohortFactory(organisation=organisation))
+    learner = LearnerFactory(organisation=organisation)
+    CohortMembershipFactory(cohort=cohort, learner=learner)
+    CohortMembershipFactory(cohort=first, learner=learner)
+    move_between_cohorts(learner, first, second, reason="elsewhere")
+    _scoped_entry(learner, "mine", cohort)
+    client = logged_in_client(_cohort_educator(organisation, "cohort_admin", cohort))
+
+    assert _history_reasons(client, learner) == {"mine"}
+
+
+@pytest.mark.django_db
+def test_a_cohort_admin_gets_a_404_once_the_learner_left_every_cohort_they_administer(
+    mock_site_context, logged_in_client
+):
+    organisation = OrganisationFactory()
+    cohort = cast(Cohort, CohortFactory(organisation=organisation))
+    learner = LearnerFactory(organisation=organisation)
+    membership = CohortMembershipFactory(cohort=cohort, learner=learner)
+    _scoped_entry(learner, "left", cohort)
+    educator = _cohort_educator(organisation, "cohort_admin", cohort)
+    membership.delete()
+
+    assert _history_status(logged_in_client(educator), learner) == 404
+
+
+@pytest.mark.django_db
+def test_a_learner_in_two_cohorts_shows_a_cohort_admin_only_their_own_cohorts_entries(
+    mock_site_context, logged_in_client
+):
+    organisation = OrganisationFactory()
+    cohort = cast(Cohort, CohortFactory(organisation=organisation))
+    other = cast(Cohort, CohortFactory(organisation=organisation))
+    learner = LearnerFactory(organisation=organisation)
+    CohortMembershipFactory(cohort=cohort, learner=learner)
+    CohortMembershipFactory(cohort=other, learner=learner)
+    _scoped_entry(learner, "in cohort", cohort)
+    _scoped_entry(learner, "in other", other)
+    client = logged_in_client(_cohort_educator(organisation, "cohort_admin", cohort))
+
+    assert _history_reasons(client, learner) == {"in cohort"}
+
+
+@pytest.mark.django_db
+def test_a_cohort_admin_does_not_see_an_entry_naming_no_cohort_of_theirs(
+    mock_site_context, logged_in_client
+):
+    organisation = OrganisationFactory()
+    cohort = cast(Cohort, CohortFactory(organisation=organisation))
+    learner = LearnerFactory(organisation=organisation)
+    CohortMembershipFactory(cohort=cohort, learner=learner)
+    _history_entry(learner, reason="attempts")
+    client = logged_in_client(_cohort_educator(organisation, "cohort_admin", cohort))
+
+    assert _history_reasons(client, learner) == set()
+
+
+@pytest.mark.django_db
+def test_a_cohort_admin_reads_only_the_filtered_entries_in_the_history_table(
+    mock_site_context, logged_in_client
+):
+    organisation = OrganisationFactory()
+    cohort = cast(Cohort, CohortFactory(organisation=organisation))
+    learner = LearnerFactory(organisation=organisation)
+    CohortMembershipFactory(cohort=cohort, learner=learner)
+    _scoped_entry(learner, "kept", cohort)
+    _scoped_entry(learner, "dropped")
+    client = logged_in_client(_cohort_educator(organisation, "cohort_admin", cohort))
+
+    details = _row_details(_learner_page(client, learner, "history"), "[data-tab-set]")
+
+    assert [("kept" in d, "dropped" in d) for d in details] == [(True, False)]
+
+
+@pytest.mark.django_db
+def test_a_cohort_admin_of_an_unrelated_cohort_gets_no_history_tab_and_a_404(
+    mock_site_context, logged_in_client
+):
+    organisation = OrganisationFactory()
+    cohort = cast(Cohort, CohortFactory(organisation=organisation))
+    unrelated = cast(Cohort, CohortFactory(organisation=organisation))
+    learner = LearnerFactory(organisation=organisation)
+    CohortMembershipFactory(cohort=cohort, learner=learner)
+    client = logged_in_client(_cohort_educator(organisation, "cohort_admin", unrelated))
+
+    assert _history_status(client, learner) == 404
+
+
+@pytest.mark.django_db
+def test_a_cohort_viewer_of_the_learners_cohort_gets_no_history_tab_and_a_404(
+    mock_site_context, logged_in_client
+):
+    organisation = OrganisationFactory()
+    cohort = cast(Cohort, CohortFactory(organisation=organisation))
+    learner = LearnerFactory(organisation=organisation)
+    CohortMembershipFactory(cohort=cohort, learner=learner)
+    client = logged_in_client(_cohort_educator(organisation, "cohort_viewer", cohort))
+
+    assert (_links_history_tab(client, learner), _history_status(client, learner)) == (
+        False,
+        404,
+    )
+
+
+@pytest.mark.django_db
+def test_an_organisation_admin_sees_every_entry_about_the_learner(
+    mock_site_context, logged_in_client
+):
+    organisation = OrganisationFactory()
+    cohort = cast(Cohort, CohortFactory(organisation=organisation))
+    learner = LearnerFactory(organisation=organisation)
+    CohortMembershipFactory(cohort=cohort, learner=learner)
+    _scoped_entry(learner, "in cohort", cohort)
+    _scoped_entry(learner, "no cohort")
+    admin = LearnerFactory(user__staff=True, organisation=organisation).user
+    assign_role(
+        LearnerFactory(user__superuser=True).user,
+        admin,
+        "organisation_admin",
+        organisation,
+    )
+
+    assert _history_reasons(logged_in_client(admin), learner) == {
+        "in cohort",
+        "no cohort",
+    }
 
 
 @pytest.mark.django_db
@@ -484,7 +682,7 @@ def test_the_learner_history_export_is_named_for_the_learner(staff_client: Clien
 
 
 @pytest.mark.django_db
-@pytest.mark.parametrize("role", ["cohort_admin", "cohort_viewer"])
+@pytest.mark.parametrize("role", ["cohort_viewer"])
 def test_a_cohort_role_gets_a_404_on_the_learner_history_export(
     mock_site_context, logged_in_client, role: str
 ):
