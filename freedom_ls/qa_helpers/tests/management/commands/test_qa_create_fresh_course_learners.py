@@ -92,3 +92,38 @@ def test_second_run_leaves_the_same_state(qa_site: Site) -> None:
     _run(course)
 
     _assert_learner_ready(course, quiz)
+
+
+def _run_with(course: Course, *extra: str) -> None:
+    call_command(
+        "qa_create_fresh_course_learners",
+        "DemoDev",
+        "--email",
+        EMAIL,
+        "--course-slug",
+        course.slug,
+        *extra,
+    )
+
+
+def test_rerun_without_password_keeps_a_changed_password(qa_site: Site) -> None:
+    course, _ = _course_with_quiz()
+    _run(course)
+    user = User.objects.get(email=EMAIL)
+    user.set_password("changed-pass-2026")  # pragma: allowlist secret
+    user.save(update_fields=["password"])
+
+    _run(course)
+
+    user.refresh_from_db()
+    assert user.check_password("changed-pass-2026")  # pragma: allowlist secret
+
+
+def test_rerun_with_password_replaces_the_password(qa_site: Site) -> None:
+    course, _ = _course_with_quiz()
+    _run(course)
+
+    _run_with(course, "--password", "replaced-pass-2026")  # pragma: allowlist secret
+
+    user = User.objects.get(email=EMAIL)
+    assert user.check_password("replaced-pass-2026")  # pragma: allowlist secret

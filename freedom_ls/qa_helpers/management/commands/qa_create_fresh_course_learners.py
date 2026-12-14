@@ -4,11 +4,12 @@ For QA of a course's quizzes from a clean start: each learner is active, has a
 verified primary email (allauth), is registered individually on every given
 course in the site's default organisation, and owns no ``FormProgress`` for any
 form in those courses. Re-running resets an existing learner to that state:
-their password is set again and their attempts on those courses' forms are
-deleted (printed first, with the cascade counts). Nothing outside the given
-courses is touched.
+their attempts on those courses' forms are deleted (printed first, with the
+cascade counts). Nothing outside the given courses is touched.
 
-The password is a development-only value, never a real credential.
+A password is set only when the learner is created, or when ``--password`` is
+passed. A re-run without it leaves an existing learner's password alone. The
+default password is a development-only value, never a real credential.
 
 Usage:
     uv run python manage.py qa_create_fresh_course_learners DemoDev \
@@ -38,8 +39,12 @@ from freedom_ls.qa_helpers.seed_defaults import seed_site_name_argument
 DEV_PASSWORD = "testpass123"  # noqa: S105  # pragma: allowlist secret  # dev-only QA credential
 
 
-def _ensure_user(site: Site, email: str, password: str) -> User:
-    """The learner, created or refreshed to active with the given password."""
+def _ensure_user(site: Site, email: str, password: str | None) -> User:
+    """The learner, created or refreshed to active.
+
+    An existing learner's password changes only when ``password`` is given. A new
+    learner gets ``password``, or the development password when it is ``None``.
+    """
     existing: User | None = User.objects.filter(email=email).first()
     if existing is not None:
         if existing.site_id != site.pk:
@@ -48,8 +53,11 @@ def _ensure_user(site: Site, email: str, password: str) -> User:
                 f"not '{site.name}'."
             )
         existing.is_active = True
-        existing.set_password(password)
-        existing.save(update_fields=["is_active", "password"])
+        update_fields = ["is_active"]
+        if password is not None:
+            existing.set_password(password)
+            update_fields.append("password")
+        existing.save(update_fields=update_fields)
         user = existing
     else:
         local = email.split("@", 1)[0]
@@ -60,7 +68,7 @@ def _ensure_user(site: Site, email: str, password: str) -> User:
                 first_name="QA",
                 last_name=local,
                 is_active=True,
-                password=password,
+                password=password or DEV_PASSWORD,
                 site=site,
             ),
         )
@@ -104,12 +112,16 @@ def _clear_form_progress(user: User, forms: list[Form]) -> None:
 @click.option(
     "--course-slug", "course_slugs", multiple=True, required=True, help="Repeatable."
 )
-@click.option("--password", default=DEV_PASSWORD, show_default=True)
+@click.option(
+    "--password",
+    default=None,
+    help=f"Set the password, also on an existing learner. New learners get {DEV_PASSWORD}.",
+)
 def command(
     site_name: str,
     emails: tuple[str, ...],
     course_slugs: tuple[str, ...],
-    password: str,
+    password: str | None,
 ) -> None:
     """Create or reset learners registered on courses with no form attempts."""
     site = _get_site(site_name)
