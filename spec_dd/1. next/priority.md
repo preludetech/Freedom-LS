@@ -51,6 +51,10 @@ in.
 - `from-address-system-check`
 - `faster-test-runs-7-claude-cloud-test-runs`
 
+## Tech debt
+
+- `cohort-admin-permission-query-cost`
+
 ## Priority not set
 
 - `learner-interface-features`

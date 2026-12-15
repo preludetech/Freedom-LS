@@ -39,6 +39,8 @@
 <text x="368.6" y="265" fill="#374151">Medium</text>
 <rect x="440.40000000000003" y="255" width="16" height="12" rx="3" fill="#16a34a"/>
 <text x="462.40000000000003" y="265" fill="#374151">Low</text>
-<rect x="512.3000000000001" y="255" width="16" height="12" rx="3" fill="#9ca3af"/>
-<text x="534.3000000000001" y="265" fill="#374151">Priority not set</text>
+<rect x="512.3000000000001" y="255" width="16" height="12" rx="3" fill="#2563eb"/>
+<text x="534.3000000000001" y="265" fill="#374151">Tech debt</text>
+<rect x="628.0000000000001" y="255" width="16" height="12" rx="3" fill="#9ca3af"/>
+<text x="650.0000000000001" y="265" fill="#374151">Priority not set</text>
 </svg>
