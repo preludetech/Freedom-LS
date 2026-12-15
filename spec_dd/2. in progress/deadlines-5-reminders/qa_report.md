@@ -1,94 +1,130 @@
-# Frontend QA report: deadline reminders
+# Frontend QA report: deadlines-5-reminders
 
-Run on 13 Dec 2026, branch `deadlines-5-reminders`, dev server on port 8265. Result: every test passed and no bugs were found.
+Run date: 15 Dec 2026. Branch: `deadlines-5-reminders`. Dev server: port 8372. Plan: `3. frontend_qa.md`.
+
+This is the second QA run. It re-checks the work after the pull-request review fixes: the educator missed-deadlines link rule and the batched educator recount.
 
 ## Methodology
 
-Screenshots were collected into `spec_dd/2. in progress/deadlines-5-reminders/screenshots/`. Every image referenced below exists beside this report. The run followed `3. frontend_qa.md`. The smoke gate passed, so no steps were skipped. Reminders were driven from the command line with `fls_run_housekeeping`.
+Screenshots were collected into `screenshots/` beside this report. Every image linked below exists there. The smoke gate passed, so no steps were skipped for a gate failure.
 
 ## Diff scoping
 
-Class: **FULL**. Changed files that triggered it:
+Class: FULL. Changed files that triggered it: `freedom_ls/deadlines/*`, `freedom_ls/learner_progress/queries.py`, `freedom_ls/educator_interface/notification_urls.py`, `freedom_ls/base/notification_categories.py`, `freedom_ls/deployment/*`, `docs/*`, `claude_plugins/fls-dev/skills/*`, `test_organisation/import_contracts.toml` and the spec files. Non-`.py` files (.md, .png, .toml) changed, so Rule 4 makes it FULL.
 
-- `freedom_ls/deadlines/*`
-- `freedom_ls/base/notification_categories.py`
-- `freedom_ls/base/webhook_event_types.py`
-- `freedom_ls/deployment/housekeeping.py`
-- `freedom_ls/educator_interface/notification_urls.py`
-- `freedom_ls/learner_progress/queries.py`
-- `docs/app_structure.md`
-- `test_organisation/import_contracts.toml`
-
-FULL fired on the regenerated `docs/app_structure.md` and `import_contracts.toml`, although no template, static or front-end file changed. Nothing was skipped: all tests ran, at desktop, mobile and tablet where the plan asked.
+Nothing was skipped. Mobile and tablet were covered by T2.8 and T7, as the plan asks.
 
 ## Smoke gate
 
-Passed. Pages loaded: `/` and `/admin/freedom_ls_deadlines/coursedeadlineconfig/add/`.
+Pass. Pages loaded: `/` and `/admin/freedom_ls_deadlines/coursedeadlineconfig/add/`.
 
 ## Design check
 
-No design states tested. The QA plan has no design states.
+No design states tested. The plan has none.
 
 ## Test results
 
-| Test | Viewport | Result | Screenshot | Notes |
-|---|---|---|---|---|
-| T1.1-2 | desktop | pass | ![](screenshots/page-2026-12-13T12-05-21-087Z.png) | Add form has an empty "Reminder days before" field. Help text names "7, 1", Empty and "none". |
-| T1.3 | desktop | pass | ![](screenshots/page-2026-12-13T12-05-54-454Z.png) | Blank saves and reopens blank. List column shows `-`, not `[]`. |
-| T1.4 | desktop | pass | none | `3`, `none` and `7, 1` each saved and reopened unchanged. |
-| T1.5 | desktop | pass | ![](screenshots/page-2026-12-13T12-06-33-338Z.png) | `0`, `1, 1`, `abc` and five numbers each re-render the form (200) with a field error. The stored `7, 1` is unchanged. |
-| T1.6 | desktop | pass | none | Field present and empty on the site, organisation, cohort, cohort registration and learner registration add forms. A blank site layer reopens blank (row deleted afterwards). |
-| T1.7 | desktop | pass | ![](screenshots/page-2026-12-13T12-07-50-369Z.png) | Effective deadline policy reads `7, 1 (course)`, `None (course)` and `7, 1 (settings)` as expected. |
-| T2.1 | desktop | pass | none | `fls_run_housekeeping` finished: "Queued 1 deadline reminder batch(es)." |
-| T2.2-3 | desktop | pass | ![](screenshots/page-2026-12-13T12-08-20-714Z.png) | Solo learner: 9 new, 7 "Missed deadline" entries, one per date, clock icon, no "due" or "overdue". |
-| T2.4 | desktop | pass | ![](screenshots/page-2026-12-13T12-08-34-339Z.png) | Clicking an entry opens the course home, which lands on the resume item (Welcome). |
-| T2.5 | desktop | pass | none | Fresh learner: "is today, 13 Dec 2026, at 23:59." (Deadline today). |
-| T2.6 | desktop | pass | none | Override on Going Deeper, fixed 20 Dec, created in the shell. "Deadline approaching", "in 7 days." |
-| T2.7 | desktop | pass | none | Override moved to 14 Dec: "is tomorrow, 14 Dec 2026." The earlier 7-day entry stays. |
-| T2.8 | mobile | pass | ![](screenshots/page-2026-12-13T12-09-41-222Z.png) | 375x812: entries wrap, no horizontal overflow. Approaching in the info colour, today and missed in warning. |
-| T3.1-2 | desktop | pass | none | Two more runs changed nothing: `deadline.*` counts (solo 7, fresh 5, cohort 5) and 25 `DeadlineReminder` rows unchanged. |
-| T3.3-4 | desktop | pass | none | Paused learner and `qa_deadline_none` have no `deadline.*` notifications. |
-| T3.5 | desktop | pass | none | While the registration was inactive, no notification or reminder row appeared. After reactivation, the next run raised the missed reminder. |
-| T4 | desktop | pass | none | Course Feedback extended 3 days with `extend_deadline`. Got "is 15 Dec 2026, in 2 days." A further run raised nothing. |
-| T5.1 | desktop | pass | none | Default policy: no `deadline.learners_missed` notification for any educator. |
-| T5.2-4 | desktop | pass | ![](screenshots/page-2026-12-13T12-11-34-538Z.png) | Cohort educator got "1 learner in QA Deadlines Cohort has missed a deadline in Functionality Demo - Course Parts." The click opens the cohort page in the educator interface. |
-| T5.5 | desktop | pass | none | Organisation educator got no cohort entry. |
-| T5.6 | desktop | pass | ![](screenshots/page-2026-12-13T12-12-15-553Z.png) | Organisation educator got "1 learner has missed a deadline in Functionality Demo - Course Parts." The parts course has no organisation, so the entry has no link. See General notes. |
-| T5.7 | desktop | pass | none | Notify educators set back to Inherit on both rows. |
-| T6 | desktop | pass | none | Housekeeping printed "Announced 1 planned course resume(s)." The learner got a "Course resumed" entry ("Your deadlines moved by 1 day."). A second run announced nothing. |
-| T7 | desktop | pass | none | Dashboard, `/notifications/`, parts course and cohort educator page: 200, no traceback, no console error, no overflow. |
-| T7 | mobile | pass | ![](screenshots/page-2026-12-13T12-13-39-273Z.png) | Same four pages at 375x812: 200, no overflow, no console error. |
-| T7 | tablet | pass | ![](screenshots/page-2026-12-13T12-13-39-356Z.png) | Same four pages at 768x1024: 200, no overflow, no console error. Deadline entries share the layout of existing entries. |
+All tests passed except T1.5-copy (see B1).
+
+| Test | Viewport | Result | Notes |
+|---|---|---|---|
+| T1.1-2 | desktop | pass | Add form has an empty "Reminder days before" field. Help text names "7, 1", Empty and "none". |
+| T1.3 | desktop | pass | Blank field saves and reopens blank. List column shows "-", not "[]". |
+| T1.4 | desktop | pass | "3", "none" and "7, 1" each save and reopen unchanged. |
+| T1.5 | desktop | pass | "0", "1, 1", "abc" and "1, 2, 3, 4, 5" re-render the form (200) with "Please correct the errors below" and a field error. The stored value is unchanged. |
+| T1.5-copy | desktop | fail | See B1. |
+| T1.6 | desktop | pass | Field present and empty on the site, organisation, cohort, cohort course registration and learner course registration add forms. |
+| T1.7-8 | desktop | pass | Effective policy reads "7, 1 (course)", then "None (course)", then "7, 1 (settings)" after the course row is deleted. |
+| T2.1 | desktop | pass | `fls_run_housekeeping` queued 1 reminder batch. |
+| T2.2-3 | desktop | pass | Solo learner has 7 "Missed deadline" entries, one per date. All use the clock icon. None says "due" or "overdue". |
+| T2.4 | desktop | pass | The Knowledge Check entry opens the parts course on its first item. |
+| T2.5 | desktop | pass | Fresh learner got a "Deadline today" entry for What to Expect. |
+| T2.6 | desktop | pass | An override on Going Deeper (fixed 22 Dec) gave "is 22 Dec 2026, in 7 days." |
+| T2.7 | desktop | pass | Override moved to 16 Dec gave "is tomorrow, 16 Dec 2026." The 7-day entry stays. |
+| T2.8 | mobile | pass | Panel fills the screen. Entries clamp to two lines. No horizontal overflow (scrollWidth 375). |
+| T3.1-2 | desktop | pass | Two more housekeeping runs changed nothing. |
+| T3.3-4 | desktop | pass | Paused learner got no deadline entries while paused. Learner with no policy got none. |
+| T3.5 | desktop | pass | Deactivated registration produced no Summary entry. |
+| T3.5-reactivated | desktop | pass | After reactivation, the next run raised the missed reminder for 14 Dec. |
+| T4.1-2 | desktop | pass | Extension to 17 Dec raised "Your educator extended ..." and then "Deadline approaching ... in 2 days." |
+| T4.3 | desktop | pass | Another run raised nothing new. |
+| T5.1 | desktop | pass | Under the default policy, neither educator got a missed-deadlines entry. |
+| T5.2 | desktop | pass | Cohort course registration config with Notify educators On saved. |
+| T5.3-4 | desktop | pass | Cohort educator got one "Missed deadlines" entry. Clicking it opened the cohort page. |
+| T5.5 | desktop | pass | Organisation educator got no cohort entry. |
+| T5.6-link | desktop | pass | With the course in exactly the learner's organisation, the organisation educator's entry links to the course page. |
+| T5.6-nolink | desktop | pass | Review-fix case. With the course in an organisation that is not the learner's, the entry shows with no link. Clicking its text does nothing and raises no error. The earlier linked entry still links. The no-organisation form was covered in the previous run. |
+| T5.7 | desktop | pass | Config set back to Inherit and the extra row deleted. |
+| T6.1-3 | desktop | pass | "Announced 1 planned course resume(s)." Learner got "has resumed. Your deadlines moved by 1 day." Also a Key Ideas "Deadline approaching" entry, which spec rule 6 allows. |
+| T6.3-again | desktop | pass | Two more runs gave no second "Course resumed" entry. |
+| T7-cohort | desktop, mobile, tablet | pass | Educator cohort page: 200, no traceback, no console error, no overflow. Tablet cards and tabs fit. |
+| T7-learner | desktop, mobile, tablet | pass | Dashboard, `/notifications/` and the parts course: 200, no overflow, no console error. Outline shows its deadline markers. |
+
+## Per-bug sections
+
+### B1: Reminder days before field errors read awkwardly and suggest no fix
+
+Manifestations:
+
+- T1.5-copy, desktop
+
+![](screenshots/page-2026-12-15T08-52-01-857Z.png)
+
+Expected: each validation error on "Reminder days before" names the problem and suggests the fix in plain language. This follows the brand voice rule for error messages (`.claude/skills/brand-guidelines/voice.md`, "Error messages").
+
+Actual: three of the four errors read oddly and none says what to enter:
+
+- "The days before holds no number twice."
+- "The days before holds only whole numbers of at least 1."
+- "The days before holds at most 4 numbers."
+
+The "abc" message ('Enter whole numbers separated by commas, such as "7, 1", or "none".') is fine. The messages are built in `freedom_ls/deadlines/models.py`, around lines 264-279.
 
 ## Layout probe
 
 | Test | Viewport | URL | Screenshot | Result |
 |---|---|---|---|---|
-| T1 | desktop | `/admin/freedom_ls_deadlines/coursedeadlineconfig/` | ![](screenshots/page-2026-12-13T12-05-54-454Z.png) | clean |
-| T2.8 | mobile | `/` | ![](screenshots/page-2026-12-13T12-09-41-222Z.png) | clean |
-| T7 | desktop | `/`, `/notifications/`, `/courses/functionality-demo-course-parts/1/`, educator cohort page | none | clean |
-| T7 | mobile | `/notifications/` and three more | ![](screenshots/page-2026-12-13T12-13-39-273Z.png) | clean |
-| T7 | tablet | `/notifications/` and three more | ![](screenshots/page-2026-12-13T12-13-39-356Z.png) | clean |
+| T1.2 | desktop | `/admin/freedom_ls_deadlines/coursedeadlineconfig/add/` | ![](screenshots/page-2026-12-15T08-51-06-176Z.png) | clean |
+| T1.5 | desktop | `/admin/freedom_ls_deadlines/coursedeadlineconfig/<pk>/change/` | ![](screenshots/page-2026-12-15T08-52-01-857Z.png) | clean |
+| T1.7 | desktop | `/admin/freedom_ls_learner_progress/courseprogress/<pk>/change/` | ![](screenshots/page-2026-12-15T08-53-21-929Z.png) | clean |
+| T2.2 | desktop | `/` (notification panel open) | ![](screenshots/page-2026-12-15T08-54-41-516Z.png) | clean |
+| T2.8 | mobile | `/` (notification panel open) | ![](screenshots/page-2026-12-15T08-56-20-679Z.png) | clean |
+| T5.4 | desktop | `/notifications/` (cohort educator) | ![](screenshots/page-2026-12-15T08-59-10-330Z.png) | clean |
+| T7-cohort | tablet | `/educator/organisations/qa-deadlines-org-2/cohorts/<pk>` | ![](screenshots/page-2026-12-15T09-00-06-725Z.png) | clean |
+| T7-learner | desktop | `/courses/functionality-demo-course-parts/1/` | ![](screenshots/page-2026-12-15T09-00-44-589Z.png) | clean |
+| T7-learner | mobile | `/notifications/` | ![](screenshots/page-2026-12-15T09-00-37-597Z.png) | clean |
+| T5.6 | desktop | `/educator/organisations/qa-deadlines-org-2/courses/<pk>` | ![](screenshots/page-2026-12-15T09-01-37-163Z.png) | clean |
+| T5.6-nolink | desktop | `/notifications/` (organisation educator) | ![](screenshots/page-2026-12-15T09-02-49-000Z.png) | clean |
 
 ## Data changes
 
 | What changed | Made by | Files written |
 |---|---|---|
-| `LearnerDeadlineOverride` 5417563e-7606-4d5d-81a5-2b47a97559c0 on the fresh learner's Going Deeper placement (20 Dec, then 14 Dec) | Django shell | none |
-| Learner deadline overrides for solo (Going Deeper 12 Dec, Summary 12 Dec) and cohort (Going Deeper 12 Dec); a 3-day `DeadlineExtension` on solo's Course Feedback; two educator users from `qa_create_single_org_educator` | Django shell, `extend_deadline`, `qa_create_single_org_educator` | none |
-| Paused learner's open `CoursePause` `planned_resume_on` set to 12 Dec 2026 (announced and resumed by housekeeping) | Django shell, then `fls_run_housekeeping` | none |
+| Seed: ran `qa_create_deadlines_seed` and `_extras`. Deleted 21 DeadlineReminder rows and 39 `qa_deadline_*` `deadline.*` notifications. Granted `qa_deadline_educator` (cohort_admin, QA Deadlines Cohort) and `qa_deadline_org_educator` (organisation_admin, qa-deadlines-org-2) via `qa_create_single_org_educator`. `content_save` refused (its retire guard objects to the extras course) and changed nothing. | `sdd:qa-data-helper` | none |
+| Deleted stale "Your Brand" records from an earlier persona run that would have doubled reminders: CourseProgress 342596f2 (cascaded one DeadlineExtension), 62d667a9, 9e375b6c and registrations b6bd23f2, c5889930, 24f06044. Lerato and the Your Brand org left alone. | `sdd:qa-data-helper` | none |
+| LearnerDeadlineOverride 144ff0c6 on the fresh learner (record 9485b885), Going Deeper, fixed 2026-12-22, no time (T2.6). | `sdd:qa-data-helper` | none |
+| Override 144ff0c6 moved to 2026-12-16 (T2.7). | `sdd:qa-data-helper` | none |
+| Deactivated solo's parts registration 13f0a298 via `learner_actions.deactivate_registration`. Overrides ea82d57f (solo, Summary, fixed 14 Dec) and af111141 (cohort, Summary, fixed 14 Dec). Paused learner's CoursePause 76104040 `planned_resume_on` 20 Dec to 14 Dec (T3.5, T5.3, T6). | `sdd:qa-data-helper` | none |
+| Reactivated registration 13f0a298 (`register_for_course`). `extend_deadline` on solo Course Feedback +3 days (DeadlineExtension 965a567e, now due 17 Dec). Override b44093a4 (solo, Going Deeper, fixed 14 Dec). Parts course organisations set from empty to [QA Deadlines Org, qa-deadlines-org-2] (T3.5, T4, T5.6). | `sdd:qa-data-helper` | none |
+| Parts course organisations set to [Your Brand, slug qa-deadlines-org], not the learner's organisation. Override b44093a4 moved 14 Dec to 13 Dec (T5.6 review-fix case). | `sdd:qa-data-helper` | none |
+| Parts course organisations restored to empty, as before the run. | `sdd:qa-data-helper` | none |
 
 ## Bug status
 
-No bug records. Nothing to resolve.
+| Bug | Title | Status |
+|---|---|---|
+| B1 | Reminder days before field errors read awkwardly and suggest no fix | **FIXED** (commit: 14022cea9). Re-checked in the browser: `0` reads "Use whole numbers of 1 or more, such as "7, 1".", `1, 1` reads "Enter each number only once, such as "7, 1".", five numbers reads "Enter at most 4 numbers.", and `7, 1` still saves. |
+| — | Test run after the fixes | **FIXED** (commit: 14022cea9). Test run after the fixes: targeted tier, 8181 passed, 0 failed. |
 
 ## General notes
 
-- The plan's admin paths `/admin/deadlines/...` are `/admin/freedom_ls_deadlines/...` in this project.
-- The admin has no learner-deadline-override page and no extend action. Those steps (T2.6, T2.7, T3.5, T4, T5) used the shell and `extend_deadline` instead.
-- The notification panel's two-line clamp hides the date, so two approaching entries for one item look alike in the panel. This is existing panel behaviour, not a regression.
-- The course link for the individually registered educator rollup (T5.6) was exercised only in its no-organisation form, because the parts course belongs to no organisation. The one-organisation link is covered by unit tests.
-- At 375x812 the DjDT tab overlaps a "Mark read" button. This is dev tooling only.
-- `page-2026-12-13T12-09-34-843Z.png` is in the screenshots folder but no record references it.
+- The plan's admin paths `/admin/deadlines/...` are `/admin/freedom_ls_deadlines/...`.
+- The admin has no learner registration page, no learner-override page and no extend action. Those steps used the data helper.
+- The dev server was stopped by a background time limit midway and restarted on the same port. The branch badge was re-checked after the restart.
+- The collect step also swept 30 Playwright snapshot (.yml) and console-log files. They were moved out of `screenshots/` into `.sdd-work/`.
+- `page-2026-12-15T08-51-54-967Z.png` is an early T1.5 shot where the field sat under the sticky footer. `page-2026-12-15T08-52-01-857Z.png` supersedes it.
+- The notification bell read "none new" in T2.2-3 only because `/notifications/` had been opened first, which marks entries seen. The fresh learner's bell read "8 new" before the list was opened.
+- On mobile, the collapsed Django Debug Toolbar tab overlaps a "Mark read" button on `/notifications/`. This is dev tooling only.
+- The screenshot capture check found that files land in `qa-screenshots` and no bytes are returned.
 
-status: ok · reason: report rendered, 0 bugs documented
+status: ok · reason: 1 bug, 1 fixed, 0 unresolved; report rendered, screenshots verified
