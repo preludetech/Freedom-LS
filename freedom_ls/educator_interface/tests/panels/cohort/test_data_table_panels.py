@@ -37,6 +37,7 @@ from freedom_ls.educator_interface.tests.helpers import (
     _history_rows,
     _interface_url,
     _region_text,
+    _who_choice_labels,
 )
 from freedom_ls.learner_management.factories import (
     CohortCourseRegistrationFactory,
@@ -627,6 +628,26 @@ def test_an_add_shows_on_the_cohort_history_tab_and_not_on_another_cohort(
         [True],
         False,
     )
+
+
+@pytest.mark.django_db
+def test_the_cohort_history_who_filter_names_only_this_cohorts_actors(
+    staff_client: Client,
+) -> None:
+    organisation = OrganisationFactory()
+    learner = LearnerFactory(organisation=organisation)
+    cohort = CohortFactory(organisation=organisation)
+    other = CohortFactory(organisation=organisation)
+    add_to_cohort(
+        learner, cohort, actor=UserFactory(first_name="Here", last_name="Actor")
+    )
+    add_to_cohort(
+        learner, other, actor=UserFactory(first_name="Elsewhere", last_name="Actor")
+    )
+
+    labels = _who_choice_labels(_cohort_history_tab(staff_client, cohort))
+
+    assert ("here actor" in labels, "elsewhere actor" in labels) == (True, False)
 
 
 @pytest.mark.django_db

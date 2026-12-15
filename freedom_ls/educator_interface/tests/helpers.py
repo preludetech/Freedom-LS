@@ -1033,6 +1033,14 @@ def _cohort_history_tab(client: Client, cohort: Cohort) -> lxml.html.HtmlElement
     return _get_document(client, _cohort_history_url(cohort))
 
 
+def _who_choice_labels(document: lxml.html.HtmlElement) -> set[str]:
+    """The lower-cased names an audit table's filters offer, Who among them."""
+    return {
+        option.get("data-label")
+        for option in document.cssselect("[data-filter-option][data-label]")
+    }
+
+
 def _cohort_history_url(cohort: Cohort) -> str:
     return _interface_url(
         cohort.organisation.slug, f"cohorts/{cohort.pk}/__tabs/history"

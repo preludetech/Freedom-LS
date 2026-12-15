@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from typing import cast
 
 from panel_framework.filters import ChoiceFilter, TableFilter
@@ -25,24 +26,31 @@ __all__ = [
 class AuditActorFilter(TableFilter):
     """Narrows audit entries to one actor, or to the system.
 
-    Choices are the users who acted on the request's organisation. An entry
-    whose actor was deleted keeps only a stored name, so it matches "System"
-    no more than it matches any user.
+    Choices are the users who acted in `entries`, the rows the viewer may
+    read, so no one outside them is named; without it, every entry of the
+    request's organisation. An entry whose actor was deleted keeps only a
+    stored name, so it matches "System" no more than it matches any user.
     """
 
     SYSTEM = "system"
     widget = "select"
     multiple = False
 
-    def __init__(self) -> None:
+    def __init__(
+        self, entries: Callable[[HttpRequest], QuerySet] | None = None
+    ) -> None:
         super().__init__("who", "Who")
+        self._entries = entries
 
     def get_choices(self, request: HttpRequest) -> list[tuple[str, str]]:
-        scoped = cast("OrganisationScopedRequest", request)
+        entries: QuerySet
+        if self._entries is None:
+            scoped = cast("OrganisationScopedRequest", request)
+            entries = AuditLogEntry.objects.filter(organisation=scoped.organisation)
+        else:
+            entries = self._entries(request)
         actors = User.objects.filter(
-            pk__in=AuditLogEntry.objects.filter(
-                organisation=scoped.organisation, actor__isnull=False
-            ).values("actor_id")
+            pk__in=entries.filter(actor__isnull=False).values("actor_id")
         ).order_by("first_name", "last_name", "email")
         return [
             (self.SYSTEM, "System"),

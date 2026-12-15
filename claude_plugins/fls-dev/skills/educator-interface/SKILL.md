@@ -150,6 +150,8 @@ filters on who, what and when (`AuditActorFilter` and `AuditActionFilter` in
 `freedom_ls/educator_interface/panels/audit_log/filters.py`, and the framework's `PeriodFilter`), on the organisation Audit log and on every History
 tab alike.
 
+- The Who filter names only the people who acted in the entries the viewer can read: a History
+  tab offers the actors of that tab's own entries, never every actor in the organisation's log.
 - A non-person Target names the entry's person subjects: its label, "for", then each person under their current name, linked to their learner page when the viewer may open it. Target sorts on `target_label` only, so the people named after "for" do not affect the order.
 - A cohort admin can open the History tab of a learner in a cohort they administer
   (`LearnerHistoryPanel`). They see only the entries whose subjects include a cohort they
@@ -239,7 +241,8 @@ What QA checks in a screenshot of an educator page, on top of the panel framewor
 
 - Each instance-page action sits where the Placement table puts it; a Settings tab holds only
   actions that have no home beside the thing they change.
-- A log or History table has sort headers and the Who, What and When filters.
+- A log or History table has sort headers and the Who, What and When filters; Who lists only
+  people who acted in the entries the viewer can read.
 - The Content tab's outline groups start collapsed, and a preview has Previous and Next, not Close.
 - The "Course content" outline has the course details as its first row and a multi-page form
   expanded into one row per page; a content preview sits in the reading column, not the dialog's

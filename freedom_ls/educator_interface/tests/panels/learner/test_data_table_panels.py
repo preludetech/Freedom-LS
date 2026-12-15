@@ -42,6 +42,7 @@ from freedom_ls.educator_interface.tests.helpers import (
     _learner_unregister_url,
     _record_run,
     _row_details,
+    _who_choice_labels,
 )
 from freedom_ls.learner_management.factories import (
     CohortCourseRegistrationFactory,
@@ -545,6 +546,31 @@ def test_a_cohort_admin_reads_only_the_filtered_entries_in_the_history_table(
     details = _row_details(_learner_page(client, learner, "history"), "[data-tab-set]")
 
     assert [("kept" in d, "dropped" in d) for d in details] == [(True, False)]
+
+
+@pytest.mark.django_db
+def test_a_cohort_admins_who_filter_names_only_the_actors_of_entries_they_read(
+    mock_site_context, logged_in_client
+):
+    organisation = OrganisationFactory()
+    cohort = cast(Cohort, CohortFactory(organisation=organisation))
+    other = cast(Cohort, CohortFactory(organisation=organisation))
+    learner = LearnerFactory(organisation=organisation)
+    CohortMembershipFactory(cohort=cohort, learner=learner)
+    CohortMembershipFactory(cohort=other, learner=learner)
+    seen = UserFactory(first_name="Seen", last_name="Actor")
+    unseen = UserFactory(first_name="Unseen", last_name="Actor")
+    _history_entry(
+        learner, actor=seen, subjects=[subject_key(learner), subject_key(cohort)]
+    )
+    _history_entry(
+        learner, actor=unseen, subjects=[subject_key(learner), subject_key(other)]
+    )
+    client = logged_in_client(_cohort_educator(organisation, "cohort_admin", cohort))
+
+    labels = _who_choice_labels(_learner_page(client, learner, "history"))
+
+    assert ("seen actor" in labels, "unseen actor" in labels) == (True, False)
 
 
 @pytest.mark.django_db

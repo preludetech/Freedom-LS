@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from typing import cast
 
+from panel_framework.context import PanelContext
 from panel_framework.panels import DataTablePanel
 
 from django.db.models import Model, QuerySet
@@ -25,12 +26,16 @@ class HistoryPanel(DataTablePanel):
 
     title = "History"
     template_name = "educator_interface/panels/history.html"
-    data_table = AuditLogEntryTable
+    data_table: type[AuditLogEntryTable] = AuditLogEntryTable
     table_key = "history"
     capability = "freedom_ls_audit_log.view_auditlogentry"
     empty_message: str
     #: What the export's entry says it covered: "learner" or "cohort".
     export_scope: str
+
+    def __init__(self, ctx: PanelContext) -> None:
+        super().__init__(ctx)
+        self.data_table = type(self).data_table.scoped_to(self.get_queryset)
 
     @property
     def scope_label(self) -> str:

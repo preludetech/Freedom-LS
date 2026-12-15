@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from dataclasses import replace
 from typing import cast
 from uuid import UUID
@@ -163,6 +163,26 @@ def _export_run_id(row: Model) -> str:
     return "" if run_id is None else str(run_id)
 
 
+def _audit_filters(actor_filter: AuditActorFilter) -> list[TableFilter]:
+    """Who, what and when, in toolbar order."""
+    return [
+        actor_filter,
+        AuditActionFilter(),
+        PeriodFilter(
+            "when",
+            "When",
+            "created_at",
+            {
+                "today": ("Today", 1),
+                "7d": ("Last 7 days", 7),
+                "30d": ("Last 30 days", 30),
+                "90d": ("Last 90 days", 90),
+                "12m": ("Last 12 months", 365),
+            },
+        ),
+    ]
+
+
 class AuditLogEntryTable(DataTable):
     """A log: sortable on when, who and what, and filterable on the same
     three, wherever it appears (the organisation's Audit log and every
@@ -216,22 +236,18 @@ class AuditLogEntryTable(DataTable):
 
     @staticmethod
     def get_filters() -> list[TableFilter]:
-        return [
-            AuditActorFilter(),
-            AuditActionFilter(),
-            PeriodFilter(
-                "when",
-                "When",
-                "created_at",
-                {
-                    "today": ("Today", 1),
-                    "7d": ("Last 7 days", 7),
-                    "30d": ("Last 30 days", 30),
-                    "90d": ("Last 90 days", 90),
-                    "12m": ("Last 12 months", 365),
-                },
-            ),
-        ]
+        return _audit_filters(AuditActorFilter())
+
+    @classmethod
+    def scoped_to(
+        cls, entries: Callable[[HttpRequest], QuerySet]
+    ) -> type[AuditLogEntryTable]:
+        """This table with a Who filter naming only the actors in `entries`."""
+
+        def get_filters() -> list[TableFilter]:
+            return _audit_filters(AuditActorFilter(entries))
+
+        return type(cls.__name__, (cls,), {"get_filters": staticmethod(get_filters)})
 
     @classmethod
     def target_export_column(cls) -> ExportColumn:

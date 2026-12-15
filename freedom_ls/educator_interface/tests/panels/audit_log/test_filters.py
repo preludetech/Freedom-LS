@@ -40,6 +40,23 @@ def test_actor_choices_are_system_then_this_organisations_actors_by_name(audit_r
 
 
 @pytest.mark.django_db
+def test_actor_choices_given_entries_name_only_those_entries_actors(audit_request):
+    request, organisation = audit_request
+    kept = AuditLogEntryFactory(
+        target=organisation, actor=UserFactory(first_name="Kept", last_name="One")
+    )
+    AuditLogEntryFactory(
+        target=organisation, actor=UserFactory(first_name="Left", last_name="Out")
+    )
+
+    choices = AuditActorFilter(
+        entries=lambda _request: AuditLogEntry.objects.filter(pk=kept.pk)
+    ).get_choices(request)
+
+    assert choices == [("system", "System"), (str(kept.actor.pk), "Kept One")]
+
+
+@pytest.mark.django_db
 def test_an_actor_filter_value_outside_this_organisation_is_dropped(audit_request):
     request, organisation = audit_request
     ada = UserFactory()
