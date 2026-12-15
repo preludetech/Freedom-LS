@@ -193,7 +193,7 @@ Fix the slug, or add an entry declaring it in course_categories.yaml.
 ```yaml
 ---
 content_type: COURSE
-title: Functionality Demo - show end with Quiz
+title: Reading a Delivery Schedule
 categories:
   - assessment
 ---
@@ -204,7 +204,7 @@ categories:
 ```yaml
 ---
 content_type: COURSE
-title: Functionality Demo - show end with Topic
+title: Receiving Goods Basics
 categories:
   - start-here
   - assessment
@@ -422,7 +422,7 @@ Omitting `price` leaves any stored price untouched, as with `tags`. To remove a 
 ```yaml
 ---
 content_type: COURSE
-title: 'Functionality Demo - Price: fixed'
+title: Spreadsheet Basics
 price:
   kind: fixed
   amount: "250.00"
@@ -436,7 +436,7 @@ price:
 ```yaml
 ---
 content_type: COURSE
-title: 'Functionality Demo - Price: from'
+title: Project Planning Fundamentals
 price:
   kind: range
   low_amount: "500.00"
@@ -449,7 +449,7 @@ price:
 ```yaml
 ---
 content_type: COURSE
-title: 'Functionality Demo - Price: range'
+title: Customer Service Skills
 price:
   kind: range
   low_amount: "1200.00"
@@ -463,7 +463,7 @@ price:
 ```yaml
 ---
 content_type: COURSE
-title: 'Functionality Demo - Price: sale with an end date'
+title: Introduction to Bookkeeping
 price:
   kind: discounted
   amount: "400.00"
@@ -479,7 +479,7 @@ price:
 ```yaml
 ---
 content_type: COURSE
-title: 'Functionality Demo - Price: on request'
+title: Corporate Leadership Workshop
 price:
   kind: on_request
 ---
