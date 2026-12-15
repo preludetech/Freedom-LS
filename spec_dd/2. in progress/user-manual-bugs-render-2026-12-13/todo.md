@@ -36,7 +36,7 @@ Checklist for taking this spec from idea to merged PR. Commands tick their own i
 - [x] Refresh the manual flow resume-a-form (affected by freedom_ls/learner_interface/templates/learner_interface/partials/course_minimal_toc.html)
 - [x] Refresh the manual flow quiz-declaration (affected by freedom_ls/learner_interface/templates/learner_interface/form_declaration.html)
 - [x] Refresh the manual flow inactivity-auto-exit (affected by demo_content/functionality_demo_presence_rule/01. start-here/content.md)
-- [ ] (cmd) Run `/sdd:make_pr_quickly` to open the pull request
+- [x] (cmd) Run `/sdd:make_pr_quickly` to open the pull request
 - [ ] Decide whether continue-a-course needs /user-docs:document_flow (shares freedom_ls/learner_interface/templates/learner_interface/partials/course_minimal_toc.html)
 - [ ] Decide whether read-a-course-details-page needs /user-docs:document_flow (shares freedom_ls/learner_interface/templates/learner_interface/course_detail.html)
 - [ ] Decide whether retire-content needs /user-docs:document_flow (shares freedom_ls/content_engine/management/commands/content_save.py)
