@@ -16,7 +16,7 @@ source_files:
   - freedom_ls/messaging_policy/models.py
   - freedom_ls/messaging_policy/educator_panels.py
   - freedom_ls/educator_interface/panels/organisation_settings/config.py
-captured: 330e386f6
+captured: f48fa60c5
 ---
 
 # About educator roles
@@ -58,7 +58,7 @@ Staff with one of these roles are the educators of the learners the role covers.
 | Role | Covers | What the person can do |
 | --- | --- | --- |
 | **Cohort viewer** | One cohort | See the cohort's learners and their progress, and download the cohort report. Changes nothing. |
-| **Cohort admin** | One cohort | Everything a cohort viewer can. Also add and remove learners, manage course registrations, see the cohort's history, and give the two cohort roles to others. |
+| **Cohort admin** | One cohort | Everything a cohort viewer can. Also add and remove learners, manage course registrations, see the cohort's history and its learners' history about the cohort, and give the two cohort roles to others. |
 | **Organisation admin** | One organisation | Manage the organisation's learners, cohorts and staff. Change the organisation's settings: its logos, its bio and who its learners can message. |
 | **Mark moderator** | One organisation | See every learner and cohort in the organisation, and each question's correct answer. Award or remove the mark for one question in a learner's completed quiz attempt, giving a reason. Changes nothing else. |
 | **Site admin** | The whole site | Full access to every organisation, including each organisation's settings. |

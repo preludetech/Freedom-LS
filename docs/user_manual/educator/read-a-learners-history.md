@@ -17,7 +17,9 @@ source_files:
   - freedom_ls/role_based_permissions/roles.py
   - freedom_ls/learner_management/capabilities.py
   - freedom_ls/learner_management/queries.py
-captured: 1c2509364
+  - freedom_ls/educator_interface/panels/audit_log/data_table_panels.py
+  - freedom_ls/educator_interface/templates/educator_interface/panels/history.html
+captured: f48fa60c5
 ---
 
 # How to read a learner's history
@@ -35,7 +37,7 @@ Educator.
 | --- | --- |
 | Site admin | Yes |
 | Organisation admin | Yes |
-| Cohort admin | Yes, for learners in cohorts they hold |
+| Cohort admin | Yes, for learners in cohorts they hold, and only the entries about those cohorts |
 | Cohort viewer | No |
 | Organisation staff viewer | No |
 | Organisation staff and roles viewer | No |
@@ -45,6 +47,12 @@ Educator.
 The table shows the standard roles. [About educator roles](../reference/about-educator-roles.md)
 says what each role covers. Without one of these roles, the learner's page has no **History**
 tab.
+
+A cohort admin sees the entries that involve a cohort they hold, such as the learner joining,
+leaving or moving between cohorts, with the reason given. The line **Showing entries about the
+cohorts you administer.** shows above the table. Entries about the learner alone, such as a
+deactivation or extra quiz attempts, and entries about other cohorts show to site and
+organisation admins only.
 
 ## Steps
 
@@ -132,7 +140,8 @@ organisation's **Audit log** (see [How to read the audit log](read-the-audit-log
 
 ## Result
 
-You know every change made to the learner, who made it, when, and the reason they gave.
+You know every change made to the learner that your role shows you, who made it, when, and the
+reason they gave.
 
 ## Related pages
 

@@ -25,7 +25,7 @@ source_files:
   - freedom_ls/role_based_permissions/roles.py
   - freedom_ls/learner_management/capabilities.py
   - freedom_ls/learner_management/queries.py
-captured: df4a06443
+captured: f48fa60c5
 ---
 
 # How to follow a learner's progress
@@ -62,7 +62,7 @@ Each course a learner is registered on carries:
 | --- | --- |
 | **Progress** | The share of the course's topics and quizzes the learner has completed, as a whole percentage. |
 | **Items** or **Items completed** | How many of the course's topics and quizzes the learner has completed, out of the total. |
-| **In progress**, **Not started** or **Complete** | The learner's status on the course, read from their progress. |
+| **In progress**, **Not started** or **Complete** | The learner's status on the course. **Not started** means nothing is recorded for them. Once they open a topic or sit a quiz they read **In progress**, even at 0%. |
 | **Last completed** | The most recent item the learner finished, and the date. A quiz attempt counts here even when it failed. |
 | A red or amber badge, such as **Failed most recent quiz** | An at-risk flag: a sign the learner may need your help. |
 
@@ -93,7 +93,7 @@ explains how each figure and each flag is worked out.
 3. In the sidebar, select **Learners**. The Dashboard's **Needs attention** list already shows
    each learner who carries an at-risk flag, with the flag beside their course.
 
-   ![The educator Dashboard. Learners in the sidebar is outlined. The Needs attention list shows learners with Not started badges.](../images/educator-follow-a-learners-progress-03.png)
+   ![The educator Dashboard. Learners in the sidebar is outlined. The Needs attention list shows Ines Ferreira as Not started and Haruki Nakamura as In progress with Failed most recent quiz.](../images/educator-follow-a-learners-progress-03.png)
 
    *As Amara Okafor: Needs attention lists learners with at-risk flags.*
 
@@ -139,7 +139,7 @@ explains how each figure and each flag is worked out.
    flags, the progress percentage, items completed, quizzes passed and the last item completed.
    Under it, **Quiz results** lists each quiz with its attempts, scores and result.
 
-   ![The learner's course page. The Progress card, outlined, shows In progress, Failed most recent quiz, 57%, 4 of 7 items, 0 of 1 quizzes passed and Knowledge Check on 11 Dec 2026.](../images/educator-follow-a-learners-progress-07.png)
+   ![The learner's course page. The Progress card, outlined, shows In progress, Failed most recent quiz, 57%, 4 of 7 items, 0 of 1 quizzes passed and Knowledge Check on 13 Dec 2026.](../images/educator-follow-a-learners-progress-07.png)
 
    *As Amara Okafor: Haruki scored 67% on Knowledge Check against a pass mark of 80%.*
 
@@ -153,7 +153,7 @@ explains how each figure and each flag is worked out.
 8. Scroll down to **Completed items**. It lists each topic and quiz the learner has completed,
    newest first, with the date they completed it.
 
-   ![The Completed items table, outlined, listing Going Deeper, Key Ideas, What to Expect and Welcome, each completed on 11 Dec 2026.](../images/educator-follow-a-learners-progress-08.png)
+   ![The Completed items table, outlined, listing Going Deeper, Key Ideas, What to Expect and Welcome, each completed on 13 Dec 2026.](../images/educator-follow-a-learners-progress-08.png)
 
    *As Amara Okafor: one row for each completed topic or quiz, with its date.*
 

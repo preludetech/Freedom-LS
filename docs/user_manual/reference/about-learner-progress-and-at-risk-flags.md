@@ -16,7 +16,7 @@ source_files:
   - freedom_ls/audit_log/models.py
   - freedom_ls/educator_interface/panels/audit_log/data_tables.py
   - freedom_ls/educator_interface/panels/learner/quiz_attempt.py
-captured: 2faf5ef82
+captured: f48fa60c5
 ---
 
 # About learner progress and at-risk flags
@@ -70,8 +70,8 @@ rounds up to 100% before every item is done, and never down to 0% once one item 
 
 | Status | When it shows |
 | --- | --- |
-| **Not started** | Progress is 0%. |
-| **In progress** | Progress is from 1% to 99%. |
+| **Not started** | Nothing is recorded for the learner on the course: no topic opened and no quiz sat. |
+| **In progress** | Progress is below 100%, and the learner has opened a topic or sat a quiz. This includes 0%, for a learner who has only opened a topic or failed a quiz. |
 | **Complete** | Every item is completed. |
 
 **Last completed** names the most recent item the learner finished. A finished quiz attempt

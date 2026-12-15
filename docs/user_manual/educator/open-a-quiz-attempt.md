@@ -23,7 +23,7 @@ source_files:
   - freedom_ls/role_based_permissions/roles.py
   - freedom_ls/learner_management/capabilities.py
   - freedom_ls/learner_management/queries.py
-captured: 0fb61329a
+captured: f48fa60c5
 ends_on: attempt's quick view
 ---
 
@@ -94,7 +94,7 @@ says what each role covers.
 
    ![The Learners page searched for Jonah. Jonah Pillay's name is outlined.](../images/educator-open-a-quiz-attempt-04.png)
 
-   *As Amara Okafor: the row shows Jonah's course, his progress and a Failed most recent quiz badge.*
+   *As Amara Okafor: the row shows Jonah's courses, his progress and a Failed most recent quiz badge.*
 
    On a phone: each learner is a card instead of a table row. Select the learner's name at the top
    of their card.
@@ -114,9 +114,9 @@ says what each role covers.
    instead. The learner's course page shows their progress and, under **Quiz results**, one row
    for each quiz.
 
-   ![The Courses tab with one course, Pre-flight Checks. The course name is outlined.](../images/educator-open-a-quiz-attempt-06.png)
+   ![The Courses tab listing Pre-flight Checks and a retired course. The name Pre-flight Checks is outlined.](../images/educator-open-a-quiz-attempt-06.png)
 
-   *As Amara Okafor: the course shows its status, progress and the last item completed.*
+   *As Amara Okafor: each course shows its status, progress and the last item completed.*
 
 7. Under **Quiz results**, select the arrow beside the quiz's name. Its attempts open beneath it.
 

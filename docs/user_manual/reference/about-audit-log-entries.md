@@ -16,7 +16,8 @@ source_files:
   - freedom_ls/educator_interface/templates/educator_interface/partials/audit_row_detail.html
   - freedom_ls/educator_interface/panels/organisation_settings/actions.py
   - freedom_ls/messaging_policy/editing.py
-captured: 0fc2996ae
+  - freedom_ls/educator_interface/panels/learner/data_table_panels.py
+captured: f48fa60c5
 ---
 
 # About audit log entries
@@ -53,6 +54,9 @@ registration reactivates their account or a registration, the system writes the 
 
 An entry belongs to its target and to any other learner or cohort the change touched. It shows on
 the **History** tab of each of them, and on the organisation's **Audit log**.
+
+A cohort admin reading a learner's **History** sees only the entries that also belong to a
+cohort they hold. Entries about the learner alone show to site and organisation admins.
 
 - A move between cohorts shows on the learner's **History** and on both cohorts' **History** tabs.
 - A bulk action, such as adding many learners to a cohort at once, writes one entry per learner
