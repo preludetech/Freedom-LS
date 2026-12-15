@@ -77,6 +77,7 @@ the same page still fails it.
 |---|---|---|
 | `Permissions policy violation: unload is not allowed` | `admin/js/admin/RelatedObjectLookups.js` | Chromium blocks the deprecated `unload` event; Django's admin script still registers a listener for it. The fix belongs upstream. |
 | `Failed to load resource` (status 404) | `/favicon.ico` | Chromium requests `/favicon.ico` once per browser session on its own. FLS ships no default favicon (`FAVICON_STATIC_PATH` is unset), and the admin links none. |
+| `Permissions policy violation: compute-pressure is not allowed in this document` | `player_embed_tcl.vflset/en_US/base.js` | YouTube's embedded player asks for the Compute Pressure API, which the embed's permissions policy does not grant. It logs from inside YouTube's iframe on any page with a YouTube embed, and FLS cannot change it. |
 
 ## Step 4: Fix
 
