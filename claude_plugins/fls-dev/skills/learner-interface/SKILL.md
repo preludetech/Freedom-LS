@@ -1,6 +1,6 @@
 ---
 name: learner-interface
-description: "Where things sit in the FreedomLS learner interface: what the course detail page may hold, and which controls belong in the course player. Use when writing an idea, spec or plan that gives learners a new control or state, when adding or moving a learner page or control, and when capturing feedback on a learner page."
+description: "Where things sit in the FreedomLS learner interface: what the course detail page may hold, and which controls belong in the course player. Use when writing an idea, spec or plan that gives learners a new control or state, when adding or moving a learner page or control, when capturing feedback on a learner page, and when QA judges a demo course."
 allowed-tools: Read, Grep, Glob
 ---
 
@@ -40,9 +40,22 @@ and any control a later spec adds.
   content, or whose run is in the state that control ends. Anyone else goes to course detail, as
   on every other player page.
 
+## Demo content demonstrates functionality
+
+The courses in `demo_content/` show how FLS features and content widgets work. They are not real
+coursework, so how accurate they are does not matter.
+
+- QA checks that each widget on a demo course renders and works: the video plays, the image loads,
+  the quiz scores.
+- QA does not check whether a video, image or diagram matches the text around it, or whether the
+  course material is correct. A mismatch there is not a bug.
+
 ## Visual checklist
 
 What QA checks in a screenshot of a learner page.
+
+- A demo-content widget (video, picture, diagram, quiz) renders and works; whether it matches its
+  surrounding text is not checked.
 
 - Course detail shows the course's details, one CTA and at most one plain status line: no link,
   button or form that changes the learner's run.

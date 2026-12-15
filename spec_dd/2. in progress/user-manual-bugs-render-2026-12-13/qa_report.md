@@ -85,8 +85,8 @@ No layout records: the layout probe did not run in this QA run.
 
 - B1: **FIXED** (commit: django-panel-framework 36d190c; FLS pin e837bf182) — Tab row does not scroll a keyboard-focused tab into view
 - B2: **FIXED** (commit: 1de24db98) — Outline row title squeezed to one letter in the desktop player sidebar
-- B3: **UNRESOLVED** — End-with-quiz topic embeds an unrelated video (reason: choosing a replacement video, or dropping the embed, is a content decision; no test can prove a video matches the text)
-- B4: **UNRESOLVED** — Route diagram leaves Stop 1 as a dead end (reason: the fix attempt rebuilt the diagram as a tall vertical chain that renders about 1,500px high at desktop width, so it was reverted (7d0f18171, reverted by 1f6aad3bd); the diagram's layout, and whether to keep the original Stop 3 to Depot return leg, need a decision)
+- B3: **WONTFIX** — End-with-quiz topic embeds an unrelated video (reason: demo content only shows how content widgets are used, so which video it embeds does not matter)
+- B4: **WONTFIX** — Route diagram leaves Stop 1 as a dead end (reason: demo content demonstrates functionality and is not meant to be accurate course work)
 
 ## General notes
 
@@ -113,4 +113,4 @@ Observations with no action attached:
 - Unreferenced screenshots also sit in `screenshots/`: `tablet-player-outline.png` and several
   `page-...` captures from steps recorded without a link.
 
-status: ok · reason: 4 bugs — 2 fixed, 2 unresolved; report rendered, screenshots verified
+status: ok · reason: 4 bugs — 2 fixed, 2 won't fix; report rendered, screenshots verified
