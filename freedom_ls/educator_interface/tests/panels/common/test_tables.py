@@ -89,10 +89,12 @@ def test_the_no_results_message_is_a_sentence(table: type[DataTable]) -> None:
 def test_a_filter_in_play_offers_to_clear_it(
     table: type[DataTable], mock_site_context: Site
 ) -> None:
+    has_filters = bool(table.get_filters())
     html = render_to_string(
         "panel_framework/partials/table_empty.html",
         {
             "any_filter_set": True,
+            "has_filters": has_filters,
             "empty_no_results": table.empty_no_results,
             "empty_message": table.empty_message,
             "clear_changes": {},
@@ -106,7 +108,8 @@ def test_a_filter_in_play_offers_to_clear_it(
 
     assert table.empty_no_results in html
     assert table.empty_message not in html
-    assert "Clear filters" in html
+    # The reset link is named for what the table declares.
+    assert ("Clear filters" if has_filters else "Clear search") in html
 
 
 # Profile pictures on the learners table, course registrations table, cohort settings panel and audit log.

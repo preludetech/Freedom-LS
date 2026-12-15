@@ -440,17 +440,16 @@ class TestMembersEmptyState:
             "organisation."
         )
 
-    def test_the_add_member_action_is_offered_to_an_admin(
+    def test_the_add_member_action_is_offered_to_an_admin_in_the_header_only(
         self, staff_client: Client
     ) -> None:
         document = _staff_page(staff_client, OrganisationFactory())
 
-        assert (
-            "Add staff member"
-            in document.cssselect("[data-table-region] table tbody td")[
-                0
-            ].text_content()
+        (trigger,) = document.cssselect(
+            "#main-content button[hx-get$='/staff/__actions/add_staff_member']"
         )
+        assert trigger.text_content().strip() == "Add staff member"
+        assert not document.cssselect("[data-table-region] table tbody td button")
 
     def test_the_add_member_action_is_not_offered_to_a_cohort_viewer(
         self, mock_site_context: Site, logged_in_client

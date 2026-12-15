@@ -824,7 +824,7 @@ def test_a_cohort_admin_reaching_the_add_member_url_gets_404(
 
 
 @pytest.mark.django_db
-def test_the_empty_members_page_offers_add_member_in_the_header_and_the_empty_state(
+def test_the_empty_members_page_offers_add_member_in_the_header_only(
     mock_site_context, logged_in_client, organisation
 ):
     site_admin = UserFactory(staff=True)
@@ -840,7 +840,7 @@ def test_the_empty_members_page_offers_add_member_in_the_header_and_the_empty_st
 
     header, _, empty_state = html.partition("No staff yet.")
     assert "/staff/__actions/add_staff_member" in header
-    assert "/staff/__actions/add_staff_member" in empty_state
+    assert "/staff/__actions/add_staff_member" not in empty_state
 
 
 @pytest.mark.django_db

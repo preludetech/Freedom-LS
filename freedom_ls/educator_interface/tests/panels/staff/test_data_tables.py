@@ -525,7 +525,8 @@ def test_an_organisation_with_no_members_says_so(mock_site_context, logged_in_cl
 
     (cell,) = document.cssselect("#main-content tbody td")
     assert "No staff yet." in cell.text_content()
-    assert "Add staff member" in cell.text_content()
+    # The page header holds the add action; the empty state does not repeat it.
+    assert not cell.cssselect("button, a")
 
 
 @pytest.mark.django_db
