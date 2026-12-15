@@ -52,7 +52,8 @@ from freedom_ls.learner_management.factories import (
     LearnerFactory,
 )
 from freedom_ls.learner_management.learner_actions import restart_course
-from freedom_ls.learner_management.models import Learner
+from freedom_ls.learner_management.models import CohortCourseRegistration, Learner
+from freedom_ls.learner_management.queries import learner_for_course
 from freedom_ls.learner_progress.models import CourseProgress
 from freedom_ls.learner_progress.tests.helpers import (
     course_progress_record,
@@ -226,6 +227,41 @@ class TestLearnerCoursesPanel:
             if button.get("aria-label", "").startswith("Restart ")
         ]
         assert sorted(restart_labels) == ["Restart Algebra"] * 2
+        assert len(document.cssselect("ul[data-row-cards] li")) == 2
+        assert len(document.cssselect("ul[data-row-cards] [data-item-footer]")) == 1
+
+    def test_a_course_granted_by_two_cohorts_offers_restart_only_on_the_resolved_registrations_row(
+        self, logged_in_client: Callable[[User], Client]
+    ) -> None:
+        """Restart course used to show on both cohorts' rows for one course, and
+        both opened the same dialog, naming a cohort other than the row clicked.
+        """
+        organisation = OrganisationFactory()
+        learner = LearnerFactory(organisation=organisation)
+        course = CourseFactory(title="Algebra")
+        cohorts = [
+            CohortFactory(organisation=organisation, name=name)
+            for name in ("Intake A", "Intake B")
+        ]
+        for cohort in cohorts:
+            CohortMembershipFactory(cohort=cohort, learner=learner)
+            CohortCourseRegistrationFactory(cohort=cohort, course=course)
+        resolved = learner_for_course(learner.user, course)
+        assert resolved is not None
+        resolved_registration = resolved.registration
+        assert isinstance(resolved_registration, CohortCourseRegistration)
+        document = lxml.html.fromstring(
+            _courses_panel_html(
+                logged_in_client(_org_admin(organisation)), organisation.slug, learner
+            )
+        )
+
+        (trigger,) = _restart_triggers(document.cssselect("table")[0])
+        row = next(
+            ancestor for ancestor in trigger.iterancestors() if ancestor.tag == "tr"
+        )
+        assert resolved_registration.cohort.name in row.text_content()
+        assert len(_restart_triggers(document)) == 2
         assert len(document.cssselect("ul[data-row-cards] li")) == 2
         assert len(document.cssselect("ul[data-row-cards] [data-item-footer]")) == 1
 

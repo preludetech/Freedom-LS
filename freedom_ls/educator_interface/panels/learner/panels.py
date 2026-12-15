@@ -35,8 +35,12 @@ from freedom_ls.educator_interface.panels.learner.quick_view import (
     visible_earlier_runs,
     visible_registrations_with_progress,
 )
-from freedom_ls.learner_management.models import Learner, LearnerCourseRegistration
-from freedom_ls.learner_management.queries import learner_status
+from freedom_ls.learner_management.models import (
+    CohortCourseRegistration,
+    Learner,
+    LearnerCourseRegistration,
+)
+from freedom_ls.learner_management.queries import learner_for_course, learner_status
 from freedom_ls.reports.gather import (
     LearnerCourseDetail,
     gather_learner_course_details,
@@ -147,6 +151,23 @@ class LearnerCoursesPanel(Panel):
             *(action_class() for action_class in LEARNER_REGISTRATION_ROW_ACTIONS),
         ]
 
+    @staticmethod
+    def _work_cohort_name(
+        learner: Learner, course: Course, resolved: dict[UUID, str | None]
+    ) -> str | None:
+        """The name of the cohort the learner's work on the course is recorded
+        under, or None when it is an individual registration. Resolved once per
+        course."""
+        if course.pk not in resolved:
+            registration = learner_for_course(learner.user, course)
+            resolved[course.pk] = (
+                registration.registration.cohort.name
+                if registration is not None
+                and isinstance(registration.registration, CohortCourseRegistration)
+                else None
+            )
+        return resolved[course.pk]
+
     def get_context_data(self) -> dict[str, object]:
         learner = cast(Learner, self.instance)
         request = cast("OrganisationScopedRequest", self.request)
@@ -195,6 +216,7 @@ class LearnerCoursesPanel(Panel):
             "restart_course"
         )
         rows: list[_CourseRow] = []
+        work_cohort_names: dict[UUID, str | None] = {}
         for detail in details:
             course = courses[detail.course_id]
             individual_registration_pk = (
@@ -204,8 +226,15 @@ class LearnerCoursesPanel(Panel):
             )
             # A retired course cannot be restarted, so its row offers no
             # restart; the restart action's row queryset leaves it out too.
+            # A learner in two cohorts that grant one course has a row for
+            # each, but a restart acts on the registration the learner's work
+            # is recorded under, so only that row offers it.
             restartable = bool(
-                detail.run.is_current and restart_url and not course.is_retired
+                detail.run.is_current
+                and restart_url
+                and not course.is_retired
+                and detail.cohort_name
+                == self._work_cohort_name(learner, course, work_cohort_names)
             )
             rows.append(
                 _CourseRow(
