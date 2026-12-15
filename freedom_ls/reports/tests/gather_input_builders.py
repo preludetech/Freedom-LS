@@ -235,6 +235,7 @@ def a_progress_index(
     """A ProgressIndex assembled field by field, for helpers that only read a few."""
     topics = TopicProgressIndex(
         learner_ids_seen=set(),
+        opened_topic_ids_by_learner={},
         completed_topic_ids_by_learner=completed_topic_ids_by_learner or {},
         complete_time=topic_complete_time or {},
     )

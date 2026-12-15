@@ -125,6 +125,7 @@ from freedom_ls.reports.indexes import (
 )
 from freedom_ls.reports.report_data import (
     AtRiskFlag,
+    CohortReportData,
     CorrectOption,
     LearnerCourseDetail,
     LearnerDetail,
@@ -577,6 +578,62 @@ def test_learner_who_opened_an_item_without_completing_it_has_nothing_to_report(
     assert detail.completion_percentage == 0
     assert detail.has_any_progress is True
     assert detail.has_reportable_activity is False
+
+
+def _two_course_cohort_with_one_learner() -> tuple[
+    Cohort, User, Course, Course, Topic, Form
+]:
+    """One learner in a cohort registered for two courses; the first holds a
+    topic and the second holds a quiz."""
+    cohort: Cohort = CohortFactory()
+    user: User = UserFactory()
+    CohortMembershipFactory(cohort=cohort, learner__user=user)
+    first_course: Course = CourseFactory(title="First")
+    second_course: Course = CourseFactory(title="Second")
+    topic: Topic = TopicFactory()
+    quiz: Form = FormFactory(strategy=FormStrategy.QUIZ)
+    _attach(first_course, topic)
+    _attach(second_course, quiz)
+    CohortCourseRegistrationFactory(cohort=cohort, course=first_course)
+    CohortCourseRegistrationFactory(cohort=cohort, course=second_course)
+    return cohort, user, first_course, second_course, topic, quiz
+
+
+def _row_for(data: CohortReportData, course: Course) -> LearnerRow:
+    (section,) = [s for s in data.courses if s.course_id == course.id]
+    return section.learner_rows[0]
+
+
+@pytest.mark.django_db
+def test_an_opened_topic_starts_only_its_own_course_in_the_cohort_report(
+    mock_site_context: Site,
+) -> None:
+    cohort, user, first_course, second_course, topic, _quiz = (
+        _two_course_cohort_with_one_learner()
+    )
+    topic_progress(
+        course_progress_record(first_course, user), topic, complete_time=None
+    )
+
+    data = gather_cohort_report_data(str(cohort.id), mock_site_context.pk)
+
+    assert _row_for(data, first_course).has_any_progress is True
+    assert _row_for(data, second_course).has_any_progress is False
+
+
+@pytest.mark.django_db
+def test_an_opened_quiz_starts_only_its_own_course_in_the_cohort_report(
+    mock_site_context: Site,
+) -> None:
+    cohort, user, first_course, second_course, _topic, quiz = (
+        _two_course_cohort_with_one_learner()
+    )
+    form_progress(course_progress_record(second_course, user), quiz)
+
+    data = gather_cohort_report_data(str(cohort.id), mock_site_context.pk)
+
+    assert _row_for(data, first_course).has_any_progress is False
+    assert _row_for(data, second_course).has_any_progress is True
 
 
 @pytest.mark.django_db

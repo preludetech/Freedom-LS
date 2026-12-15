@@ -335,6 +335,21 @@ def _completion_counts(
     return completed, len(items)
 
 
+def _has_opened_any(
+    items: list[Topic | Form], learner_id: UUID, progress: ProgressIndex
+) -> bool:
+    """Whether the learner has a progress row, complete or not, on any of the items."""
+    opened_topic_ids = progress.topics.opened_topic_ids_by_learner.get(
+        learner_id, set()
+    )
+    return any(
+        item.id in opened_topic_ids
+        if isinstance(item, Topic)
+        else (learner_id, item.id) in progress.forms.latest_by_learner_form
+        for item in items
+    )
+
+
 def _latest_completion(
     items: list[Topic | Form],
     learner_id: UUID,
@@ -748,7 +763,7 @@ def _build_learner_row(
         learner_id=learner_id,
         full_name=roster.learners_by_id[learner_id].display_name,
         completion_percentage=_completion_percentage(completed_count, total_count),
-        has_any_progress=learner_id in progress.learner_ids_with_any_progress,
+        has_any_progress=_has_opened_any(items, learner_id, progress),
         completed_item_count=completed_count,
         total_item_count=total_count,
         last_completed_title=last_title,

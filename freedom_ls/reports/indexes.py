@@ -126,6 +126,8 @@ class TopicProgressIndex:
     # The `*_by_learner` maps are keyed by course progress record when the
     # loader was asked to key that way.
     learner_ids_seen: set[UUID]
+    # Every topic with a progress row, complete or not.
+    opened_topic_ids_by_learner: dict[UUID, set[UUID]]
     completed_topic_ids_by_learner: dict[UUID, set[UUID]]
     complete_time: dict[tuple[UUID, UUID], datetime]
 
@@ -538,16 +540,19 @@ def fold_topic_progress_rows(
 ) -> TopicProgressIndex:
     """Index the loaded topic rows. A row with no complete_time still counts as activity."""
     learner_ids_seen: set[UUID] = set()
+    opened_topic_ids_by_learner: dict[UUID, set[UUID]] = defaultdict(set)
     completed_topic_ids_by_learner: dict[UUID, set[UUID]] = defaultdict(set)
     complete_time: dict[tuple[UUID, UUID], datetime] = {}
     for learner_id, topic_id, topic_complete_time in rows:
         learner_ids_seen.add(learner_id)
+        opened_topic_ids_by_learner[learner_id].add(topic_id)
         if topic_complete_time is not None:
             completed_topic_ids_by_learner[learner_id].add(topic_id)
             complete_time[(learner_id, topic_id)] = topic_complete_time
 
     return TopicProgressIndex(
         learner_ids_seen=learner_ids_seen,
+        opened_topic_ids_by_learner=opened_topic_ids_by_learner,
         completed_topic_ids_by_learner=completed_topic_ids_by_learner,
         complete_time=complete_time,
     )
