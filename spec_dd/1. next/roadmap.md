@@ -13,7 +13,6 @@ Priority: 🐞 Bug · 🔴 Urgent · 🟠 High · 🟡 Medium · 🟢 Low · ⚪
 
 - 🐞 Bug · `deactivated-learner-self-registration` (Educator interface)
 - 🐞 Bug · `user-manual-bugs-render-2026-12-09-manual-render-1-upstream` (Educator interface)
-- 🐞 Bug · `user-manual-bugs-render-2026-12-09-manual-render-2-upstream` (Educator interface)
 
 ### Ready to start
 
@@ -91,7 +90,6 @@ Org admins manage learners, cohorts, registrations and staff. Parent: `educator-
 ### In progress
 
 - `user-manual-bugs-render-2026-12-09-manual-render-1-upstream` — **in progress** — Fix the Learners table cutting off names, "Not started" for learners who sat quizzes, and cohort admin access to History. Before starting: cut it with `/sdd:roadmap user-manual-bugs-render-2026-12-09-manual-render-1-upstream` (three unrelated fixes, two need product decisions).
-- `user-manual-bugs-render-2026-12-09-manual-render-2-upstream` — **in progress** — Fix Staff table overflow, the missing Retired badge on the learner Courses tab, and "Not started" reports for retired courses. Before starting: cut it with `/sdd:roadmap user-manual-bugs-render-2026-12-09-manual-render-2-upstream` (three unrelated bugs on different screens).
 - `deactivated-learner-self-registration` — **in progress** — A deactivated learner stays deactivated when they sign up for an open course; only staff reactivate them.
 
 ### Ready to start
