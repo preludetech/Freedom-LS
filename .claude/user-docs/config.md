@@ -107,7 +107,7 @@ Command run after every flow's seed, and for a flow whose seed is `none` too. It
 - After seed: uv run python manage.py qa_apply_persona_map <PERSONA_MAP>
 
 Name of the organisation the manual shows wherever a screen or document carries the using organisation's branding, then how the data gets it, as `<name> | <how a seed creates or selects it>`. Blank: a page that shows such branding ends `status: blocked`.
-- Example organisation: Your Brand | a flow's seed calls `ensure_your_brand_organisation` (freedom_ls/qa_helpers/your_brand.py), as `qa_create_question_access_scenario --organisation-slug your-brand` does; the Data helper puts other flows' branded data in that organisation, and gives it the logos in `freedom_ls/qa_helpers/fixtures/northside-*.png` where a flow needs them already set
+- Example organisation: Your Brand | a flow's seed calls `ensure_your_brand_organisation` (freedom_ls/qa_helpers/your_brand.py), as `qa_create_question_access_scenario --organisation-slug your-brand` does; the Data helper puts other flows' branded data in that organisation, and gives it the `your-brand-*.png` logos in `freedom_ls/qa_helpers/fixtures/` where a flow needs them already set; the demo organisations (Harbour College, Northwind Logistics) get theirs from `freedom_ls/dev_tools/fixtures/` (`harbour-college-*.png`, `northwind-logistics-*.png`)
 
 Path of the project's persona map, which replaces personas' emails, passwords and display names in the effective flow map. Blank: personas are used as the flow map gives them.
 - Persona map: .claude/user-docs/personas.md
