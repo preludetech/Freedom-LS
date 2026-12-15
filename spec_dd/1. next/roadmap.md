@@ -90,7 +90,8 @@ Org admins manage learners, cohorts, registrations and staff. Parent: `educator-
 
 ### In progress
 
-- `user-manual-bugs-render-2026-12-09-manual-render-1-upstream` — **in progress** — Fix the Learners table cutting off names, "Not started" for learners who sat quizzes, and cohort admin access to History.- `deactivated-learner-self-registration` — **in progress** — A deactivated learner stays deactivated when they sign up for an open course; only staff reactivate them.
+- `user-manual-bugs-render-2026-12-09-manual-render-1-upstream` — **in progress** — Fix the Learners table cutting off names, "Not started" for learners who sat quizzes, and cohort admin access to History.
+- `deactivated-learner-self-registration` — **in progress** — A deactivated learner stays deactivated when they sign up for an open course; only staff reactivate them.
 
 ### Ready to start
 
