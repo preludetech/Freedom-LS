@@ -87,8 +87,8 @@ The probe reports no flags on any row. It does not measure the findings in B1 to
 
 ## Bug status
 
-- **UNRESOLVED** — B1: Learner tables overflow their card at 1280px (reason: a fixer made it pass by adding `min-w-96` to the FLS learner column and capping Courses at `max-w-32`; reverted in the commit after bf8a0c95d, because the plan has the Learners table take the package floor with no FLS classes, and the cap cut titles to "QA Progress Cour…" and left a wide gap in the Learner cell. Which column gives up width at 1280 is a layout decision.)
-- **UNRESOLVED** — B2: Ordinary emails are cut on phone-width learner cards (reason: fitting a ~30-character email on a 375px card needs a card layout change; the spec asks only for 1024 and 1280.)
+- **FIXED** (commit: eecadfe4b) — B1: Learner tables overflow their card at 1280px — after the fix: ![](screenshots/fixed/page-2026-12-15T11-02-03-071Z.png) ![](screenshots/fixed/page-2026-12-15T11-01-43-452Z.png)
+- **WONTFIX** — B2: Ordinary emails are cut on phone-width learner cards (reason: the user decided a long email may be cut on 375px cards; the QA plan's Test 1 step 4 now says so, commit bcf95a625)
 - **FIXED** (commit: e10a0c386) — B3: History scope line is 8px left of the card's inner edge
 - **FIXED** (commit: e10a0c386) — test run after the fixes: targeted run over the fix commits, 3868 passed, 0 failed
 
@@ -108,4 +108,4 @@ Not exercised:
 
 Note on the Learners page at 1280x800: the table scrolls 53px inside its card with the Last active column off the right edge. That is the "scrolls inside the card only" allowance in the plan, so it is not a failure in itself. The unexplained part is that the Learner cell is held at its floor while the Courses cell keeps 352px, which is B1.
 
-status: ok · reason: 3 bugs — 1 fixed, 2 unresolved; report rendered, screenshots verified
+status: ok · reason: 3 bugs — 2 fixed, 1 won't fix, 0 unresolved; report rendered, screenshots verified
