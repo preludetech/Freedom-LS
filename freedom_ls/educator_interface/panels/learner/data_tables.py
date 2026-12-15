@@ -315,7 +315,7 @@ class LearnerDataTable(DataTable):
                 template_name="cotton/data-table-cells/badge.html",
                 badge=lambda row: learner_status_badge(cast(Learner, row)),
             ),
-            _cohort_links_column("cohortmembership_set.all"),
+            _cohort_links_column("cohortmembership_set.all", layout="list"),
             Column(
                 header="Courses",
                 template_name="educator_interface/data-table-cells/learner_courses.html",

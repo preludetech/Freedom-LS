@@ -101,8 +101,11 @@ def _course_title_column(
     )
 
 
-def _cohort_links_column(relation_set: str) -> RelatedListColumn:
-    """The Cohorts column: each related cohort, linked to its page."""
+def _cohort_links_column(
+    relation_set: str, layout: Literal["inline", "list"] = "inline"
+) -> RelatedListColumn:
+    """The Cohorts column: each related cohort, linked to its page.
+    `layout` "list" puts one cohort on each line."""
     return RelatedListColumn(
         header="Cohorts",
         template_name="cotton/data-table-cells/related_list.html",
@@ -112,7 +115,7 @@ def _cohort_links_column(relation_set: str) -> RelatedListColumn:
         url_name="educator_interface:interface",
         url_path_template="cohorts/{pk}",
         htmx_nav=True,
-        layout="inline",
+        layout=layout,
     )
 
 
