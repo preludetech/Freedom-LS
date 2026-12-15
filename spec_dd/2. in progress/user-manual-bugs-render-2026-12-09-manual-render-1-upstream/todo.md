@@ -30,7 +30,7 @@ Checklist for taking this spec from idea to merged PR. Commands tick their own i
 - [x] (cmd) Run `/sdd:document`: In `claude_plugins/fls-dev/skills/educator-interface/SKILL.md`, replace l.62 ("A failed quiz counts: the course still reads 'Not started'") with the new rule, and say in the History section that a cohort admin reads a learner's History filtered to their cohorts (spec: Documentation and downstream)
 - [ ] (cmd) Run `/sdd:document`: In `spec_dd/1. next/user-manual-bugs-educator-messaging-settings-2026-12-12/idea.md`, mark the Learners-table truncation entry as fixed by this spec (spec: Documentation and downstream)
 - [x] (cmd) Run `/sdd:document`: In `spec_dd/1. next/roadmap.md` (~l.96), drop the note saying to cut this spec, since the user decided not to cut it (spec: Documentation and downstream)
-- [ ] (cmd) Run `/sdd:make_pr_quickly` to open the pull request
+- [x] (cmd) Run `/sdd:make_pr_quickly` to open the pull request
 - [x] Refresh the manual flow follow-a-learners-progress (affected by freedom_ls/reports/statuses.py)
 - [x] Refresh the manual flow open-a-quiz-attempt (affected by freedom_ls/educator_interface/panels/learner/data_tables.py)
 - [x] Refresh the manual flow read-a-learners-history (affected by freedom_ls/educator_interface/panels/learner/data_table_panels.py)
