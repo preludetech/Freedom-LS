@@ -32,6 +32,7 @@ from freedom_ls.content_engine.factories import (
 )
 from freedom_ls.content_engine.models import Course, Topic
 from freedom_ls.educator_interface.panels.learner.data_tables import (
+    CohortLearnerDataTable,
     LearnerDataTable,
     RankedCourseSummary,
     _last_active_cell,
@@ -1536,3 +1537,17 @@ def test_the_learners_list_lifts_the_spent_badge_after_an_extra_attempt(
     response = role_holder_client(organisation).get(_learners_url(organisation.slug))
 
     assert "No attempts left" not in response.content.decode()
+
+
+@pytest.mark.django_db
+def test_cohort_learners_table_has_no_cohorts_column_but_the_learners_table_does() -> (
+    None
+):
+    """A cohort's own Learners tab used to repeat a Cohorts column that pushed
+    its Remove action past the card edge."""
+    cohort_headers = [column.header for column in CohortLearnerDataTable.get_columns()]
+    learner_headers = [column.header for column in LearnerDataTable.get_columns()]
+
+    assert "Cohorts" not in cohort_headers
+    assert "Cohorts" in learner_headers
+    assert cohort_headers == ["Learner", "Status", "Courses", "Last active", ""]

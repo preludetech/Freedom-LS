@@ -378,7 +378,8 @@ def _last_active_cell(row: Model) -> str:
 
 
 class CohortLearnerDataTable(LearnerDataTable):
-    """The cohort page's learners: the learners table plus a Remove cell."""
+    """The cohort page's learners: the learners table without its Cohorts column
+    (every row is in this cohort) plus a Remove cell."""
 
     empty_message = (
         "This cohort has no learners yet. Learners you add to it will appear here."
@@ -387,7 +388,11 @@ class CohortLearnerDataTable(LearnerDataTable):
     @staticmethod
     def get_columns() -> list[Column]:
         return [
-            *LearnerDataTable.get_columns(),
+            *(
+                column
+                for column in LearnerDataTable.get_columns()
+                if column.header != "Cohorts"
+            ),
             Column(
                 header="",
                 template_name="educator_interface/data-table-cells/membership_actions.html",

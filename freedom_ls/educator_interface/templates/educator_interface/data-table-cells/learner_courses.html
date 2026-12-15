@@ -9,7 +9,7 @@ Courses tab.
 {% endcomment %}
 {% learner_course_cell object as cell %}
 {% if cell.shown %}
-    <ul class="list-none ml-0 space-y-2 {% if not in_secondary_line %}max-w-xs{% endif %}">
+    <ul class="list-none ml-0 space-y-2 {% if not in_secondary_line %}max-w-60{% endif %}">
         {% for summary in cell.shown %}
             <li class="py-0">
                 <span class="flex items-center gap-2 min-w-0">

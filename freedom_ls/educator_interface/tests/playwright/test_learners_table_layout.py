@@ -50,7 +50,7 @@ LEARNER_NAMES = (
     ("Sipho", "Ndlovu"),
     ("Aisha", "Patel"),
 )
-COHORT_NAMES = ("RPL Intake February 2027", "RPL Intake June 2026")
+COHORT_NAMES = ("RPL Intake Feb 2027", "RPL Intake June 2026")
 COURSE_TITLES = (
     "Introduction to Workplace Safety and Compliance Practice",
     "Advanced Logistics Operations and Supply Chain Management",
@@ -156,3 +156,42 @@ def test_course_registrations_show_every_name_and_email_whole(
     _assert_learners_whole(
         educator_logged_in_page, live_server, url, len(LEARNER_NAMES)
     )
+
+
+def _assert_table_fits_its_scroll_container(page: Page, url: str) -> None:
+    """At 1280x800 the Learner table is no wider than the box that scrolls it."""
+    page.set_viewport_size({"width": 1280, "height": 800})
+    page.goto(url)
+    table = page.locator("#main-content").get_by_role("table")
+    expect(table).to_be_visible()
+    overflow = table.evaluate(
+        """t => {
+            const box = t.closest('.overflow-x-auto');
+            return box.scrollWidth - box.clientWidth;
+        }"""
+    )
+    assert overflow <= 0, f"Table is {overflow}px wider than its scroll container"
+
+
+@requires_tailwind_bundle
+def test_learners_table_fits_its_scroll_container_at_1280(
+    live_server: LiveServer, educator_logged_in_page: Page, educator_user: User
+) -> None:
+    organisation, _cohorts, _courses = _seed_learners(educator_user)
+    url = interface_url(live_server, organisation.slug, "learners")
+    _assert_table_fits_its_scroll_container(educator_logged_in_page, url)
+
+
+@requires_tailwind_bundle
+def test_cohort_learners_table_fits_its_scroll_container_at_1280(
+    live_server: LiveServer, educator_logged_in_page: Page, educator_user: User
+) -> None:
+    """The Remove action of every row sits inside the card, not past its edge."""
+    organisation, cohorts, _courses = _seed_learners(educator_user)
+    url = interface_url(
+        live_server, organisation.slug, f"cohorts/{cohorts[0].pk}/__tabs/learners"
+    )
+    _assert_table_fits_its_scroll_container(educator_logged_in_page, url)
+    expect(
+        educator_logged_in_page.get_by_role("columnheader", name="Cohorts")
+    ).to_have_count(0)
