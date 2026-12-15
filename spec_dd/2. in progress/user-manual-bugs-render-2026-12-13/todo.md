@@ -37,7 +37,9 @@ Checklist for taking this spec from idea to merged PR. Commands tick their own i
 
 - [ ] (cmd) Run `/sdd:review_pr` to review the pull request with `/review`, fix the findings and review again
 - [ ] (user) Review the code
-- [ ] (cmd) Run `/sdd:do_qa` to re-check after the review fixes
+- [x] (cmd) Run `/sdd:do_qa` to re-check after the review fixes
+- [ ] (cmd) Run `/sdd:qa_fix` to decide and fix what QA left open
+- [ ] (user) Decide what to do about QA bug: A relative deadline shows one day late for a learner east of the site's time zone — whether a deadline's day ends in the site's zone or the learner's, or the DemoDev site gets a local time zone (TDD: failing test first, then fix)
 
 ## 6. Cleanup
 
