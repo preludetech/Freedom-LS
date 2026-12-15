@@ -296,17 +296,25 @@ def reauthenticate_page(signed_in: tuple[Client, User]) -> lxml.html.HtmlElement
     return _password_page(reverse("account_reauthenticate"), client)
 
 
+# allauth 65.18 started setting autocomplete="new-password" on the confirmation
+# field of its set-password and reset-password forms; earlier versions leave it
+# unset. A host project resolves its own allauth version, so both are accepted.
+_CONFIRMATION_AUTOCOMPLETES = (None, "new-password")
+
+
 @pytest.mark.parametrize(
     ("page_fixture", "autocompletes"),
     [
-        ("signup_page", ["new-password", "new-password"]),
-        ("set_password_page", ["new-password", None]),
-        ("reset_from_key_page", ["new-password", None]),
-        ("reauthenticate_page", ["current-password"]),
+        ("signup_page", [("new-password",), ("new-password",)]),
+        ("set_password_page", [("new-password",), _CONFIRMATION_AUTOCOMPLETES]),
+        ("reset_from_key_page", [("new-password",), _CONFIRMATION_AUTOCOMPLETES]),
+        ("reauthenticate_page", [("current-password",)]),
     ],
 )
 def test_each_password_input_has_one_masked_show_hide_button(
-    request: pytest.FixtureRequest, page_fixture: str, autocompletes: list[str | None]
+    request: pytest.FixtureRequest,
+    page_fixture: str,
+    autocompletes: list[tuple[str | None, ...]],
 ) -> None:
     page = request.getfixturevalue(page_fixture)
 
@@ -316,7 +324,9 @@ def test_each_password_input_has_one_masked_show_hide_button(
     assert [button.get("aria-controls") for button in buttons] == [
         field.get("id") for field in inputs
     ]
-    assert [field.get("autocomplete") for field in inputs] == autocompletes
+    assert len(inputs) == len(autocompletes)
+    for field, allowed in zip(inputs, autocompletes, strict=True):
+        assert field.get("autocomplete") in allowed
     assert [button.get("type") for button in buttons] == ["button"] * len(inputs)
     assert [button.get("x-cloak") is not None for button in buttons] == [True] * len(
         inputs
