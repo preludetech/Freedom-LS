@@ -1,6 +1,6 @@
 # Cohort Reports
 
-_Last updated: 2026-12-14_
+_Last updated: 2026-12-15_
 
 ## Summary
 
@@ -23,7 +23,7 @@ The audience is internal educators and staff, so the report uses learners' real 
 
 **Cover** — leads with the organisation's own logo and name as the primary brand, or its name alone set as a wordmark where no logo has been uploaded. Then the cohort, the courses covered with inactive registrations marked, and when the report was generated and by whom. The platform appears only as a small "Powered by" mark naming the site, on the cover and again in every interior page footer — and not at all for a cohort in the site's own default organisation, where the platform already is the brand. The cover states plainly that both the figures and the cohort's membership are a snapshot taken at generation time.
 
-**Cohort at a glance** — headline numbers (cohort size, median completion, how many have not started, how many have completed everything) and a "learners needing attention" list drawn from the at-risk rules, worst-first, each pointing at that learner's own page. The list is capped, and the cap is disclosed — "18 learners flagged, 12 shown" — rather than silently truncated.
+**Cohort at a glance** — headline numbers (cohort size, median completion, how many have not started, meaning nothing at all is recorded for them, how many have completed everything) and a "learners needing attention" list drawn from the at-risk rules, worst-first, each pointing at that learner's own page. The list is capped, and the cap is disclosed — "18 learners flagged, 12 shown" — rather than silently truncated.
 
 **Contents and definitions** — a table of contents with real page numbers and PDF bookmarks, followed by a plain-language methodology block: what "complete" means, that a quiz score is the latest attempt, what counts as an attempt, that multi-select quiz scoring changed so a score stored before that change can disagree with how the same answer would score now, and what is excluded.
 
