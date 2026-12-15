@@ -105,8 +105,8 @@ Actual: with "Intake January 2028, QA Retire Cohort" in the Cohorts cell, the Co
 
 | Bug | Title | Status |
 |---|---|---|
-| B1 | Restart course dialog names a different cohort than the row clicked when two cohorts grant the same course | **UNRESOLVED** (red lane). Decision needed: when two cohorts grant a learner the same course, which run Restart course targets, and whether each row should carry its own registration. This is a product decision about restart semantics. |
-| B2 | Learners list squeezes short learner names to a few characters when the Cohorts cell lists two cohorts | **UNRESOLVED** (reason: the auto-fix, commit cee5cd27c, gave the learner link a `min-w-72` floor. Its own test passed, but re-verification on this data failed. The names showed whole, but the table grew to 989px in a 958px region. The Last active column was cut off at the card edge, and the Cohorts cell fell to one word per line. Reverted in 020611b42. Which column gives way at 1280 (Learner, Cohorts or Courses) is a layout decision.) Re-verification: ![](screenshots/page-2026-12-14T19-49-11-593Z.png) |
+| B1 | Restart course dialog names a different cohort than the row clicked when two cohorts grant the same course | **FIXED** (commit: 23df24cf9) — Restart course dialog names a different cohort than the row clicked when two cohorts grant the same course — after the fix: ![](screenshots/fixed/page-2026-12-15T09-11-31-323Z.png) ![](screenshots/fixed/page-2026-12-15T09-11-39-477Z.png) |
+| B2 | Learners list squeezes short learner names to a few characters when the Cohorts cell lists two cohorts | **FIXED** (commit: 51a9097a6) — Learners list squeezes short learner names to a few characters when the Cohorts cell lists two cohorts — after the fix: ![](screenshots/fixed/page-2026-12-15T09-09-53-464Z.png) |
 
 ## General notes
 
@@ -117,4 +117,4 @@ Actual: with "Intake January 2028, QA Retire Cohort" in the Cohorts cell, the Co
 - The helper's new `--course-progress` option on `qa_set_item_completion` has no test.
 - At 1920x1080 the Staff table's long name and cohort list stay ellipsised at the capped cell width even with spare column space. That is the earlier spec's cell rule, unchanged.
 
-status: ok · reason: 2 bugs — 0 fixed, 2 unresolved (both pre-existing); report rendered, screenshots verified
+status: ok · reason: 2 bugs — 2 fixed, 0 unresolved (both pre-existing); fixes checked on screen at 1280x800
