@@ -3868,7 +3868,10 @@ class TestRetiredContentInTheReport:
 
         row = data.courses[0].learner_rows[0]
         assert row.completion_percentage == 50
-        assert progress_status(row.completion_percentage) is ProgressStatus.IN_PROGRESS
+        assert (
+            progress_status(row.completion_percentage, row.has_any_progress)
+            is ProgressStatus.IN_PROGRESS
+        )
 
     def test_an_item_retired_before_its_course_stays_out_of_the_retired_course_counts(
         self, mock_site_context: Site
@@ -3934,7 +3937,10 @@ class TestRetiredContentInTheReport:
 
         row = data.courses[0].learner_rows[0]
         assert (row.completed_item_count, row.total_item_count) == (0, 4)
-        assert progress_status(row.completion_percentage) is ProgressStatus.NOT_STARTED
+        assert (
+            progress_status(row.completion_percentage, row.has_any_progress)
+            is ProgressStatus.NOT_STARTED
+        )
 
     def test_a_live_course_with_a_retired_topic_leaves_it_out_of_both_numbers(
         self, mock_site_context: Site

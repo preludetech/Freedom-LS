@@ -1133,6 +1133,7 @@ class TestCourseSummaryTable:
             learner_id=uuid4(),
             full_name="Jesse Park",
             completion_percentage=0,
+            has_any_progress=False,
             completed_item_count=0,
             total_item_count=5,
             last_completed_title=None,
