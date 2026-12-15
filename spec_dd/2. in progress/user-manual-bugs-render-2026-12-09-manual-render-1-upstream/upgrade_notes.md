@@ -16,7 +16,7 @@ requires_settings_change: false
 changed_settings: []
 requires_package_upgrade: true
 changed_packages:
-  - django-panel-framework==c7943f194df76cd9de0fab133fde960ae959a6f2  # git pin; replaced by the package's release tag when it ships
+  - django-panel-framework==d22aa03c14bf636ca1584657a9680c4acf9e551f  # git pin; replaced by the package's release tag when it ships
 requires_npm_install: false
 changed_npm_packages: []
 requires_tailwind_rebuild: true
