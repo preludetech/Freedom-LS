@@ -12,11 +12,11 @@ Priority: 🐞 Bug · 🔴 Urgent · 🟠 High · 🟡 Medium · 🟢 Low · ⚪
 ### In progress
 
 - 🐞 Bug · `deactivated-learner-self-registration` (Educator interface)
+- 🐞 Bug · `panel-framework-dialogs-without-javascript` (Panel framework)
 - 🐞 Bug · `user-manual-bugs-render-2026-12-09-manual-render-1-upstream` (Educator interface)
 
 ### Ready to start
 
-- 🐞 Bug · `panel-framework-dialogs-without-javascript` (Panel framework)
 - 🐞 Bug · `forced-site-name-for-host-based-site-lookup` (Tooling and operations)
 - 🐞 Bug · `settings-defaults-tests-assert-against-the-downstream-config-package` (Tooling and operations)
 - 🐞 Bug · `audit-log-describe-test-flake` (Tooling and operations)
@@ -123,10 +123,13 @@ Priority: 🐞 Bug
 
 Gaps in the panel framework's dialogs and responses.
 
+### In progress
+
+- `panel-framework-dialogs-without-javascript` — **in progress** — Single-record dialog triggers work with JavaScript off, opening the dialog server-side over its page.
+
 ### Ready to start
 
 - `panel-framework-close-and-toast-response` — **ready** — Panel actions get a built-in response that closes the dialog and shows a toast without swapping content.
-- `panel-framework-dialogs-without-javascript` — **ready** — Single-record dialog triggers work with JavaScript off, opening the dialog server-side over its page.
 
 ![Panel framework](roadmap_diagrams/panel-framework.svg)
 
