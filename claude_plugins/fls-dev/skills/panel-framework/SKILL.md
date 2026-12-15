@@ -85,6 +85,18 @@ dialog.
   organisation with the framework's `resolve_scope`, 404s on a missing slug or no access, and
   returns the request typed as `OrganisationScopedRequest`
   (`educator_interface/panels/common/request.py`).
+- `EDUCATOR_SCOPE` sets `refuse=refuse_role_without_staff_member` (`scoping.py`), the framework's
+  `ScopeConfig.refuse` hook. The framework calls it with the slug just before it 404s a scope the
+  user cannot reach, and with `None` where the user reaches no scope and may not create one. FLS
+  raises `RoleWithoutStaffMember` (`freedom_ls/base/exceptions.py`, a `PermissionDenied`) only for
+  a user who holds a role in the organisation, or on a cohort in it, without an active
+  `StaffMember` (`organisations_with_role_without_staff_membership` and
+  `roles_without_staff_membership` in `learner_management/queries.py`). With a slug it looks only
+  at that organisation; with `None` it takes the first by name. Everyone else gets the 404, so
+  organisation slugs cannot be enumerated. `permission_denied` in `freedom_ls/base/views.py`
+  renders the 403 with `base/templates/403_role_without_staff_member.html`, which names the role
+  and the organisation. `resolve_organisation` goes through the same hook.
+  `educator_interface/tests/test_scoping.py` (`TestRoleWithoutStaffMember`) pins it.
 - The shell (`educator_interface/_shell.html`) includes the framework's
   `panel_framework/partials/scope_switcher.html` in its `navigation_content` block. FLS has no switcher template of its
   own.
@@ -129,6 +141,12 @@ Rule: `Skill(panel-framework:defining-a-panel)`.
   entrance layout (`account/base_entrance.html`, a centred heading and a full-width button, no
   shell).
 - A tab that does several jobs is a `PanelStack`: a cohort's Settings tab is Name, Staff, Status.
+- A tab row (`ul.panel-tab-strip`, a learner's or a cohort's page) with tabs past an edge fades
+  that edge, by `data-overflow-start` and `data-overflow-end` on the `<ul>`; a row that fits fades
+  nothing. Tab labels stay on one line and the page never scrolls sideways at 375px: the row
+  scrolls instead. Don't add a "More" menu or wrap the labels.
+  `educator_interface/tests/playwright/test_tab_row_overflow.py` checks the fade at phone and
+  desktop widths and `assert_no_horizontal_overflow` at 375px.
 - A group within a panel (one course among several) is a section with its own heading, never a card
   inside the card.
 
@@ -231,6 +249,8 @@ page at every viewport. These items are FLS's:
   with the canvas reaching down to it; the page does not scroll.
 - The shell side panel has no header and no close control, and closes by a backdrop tap or Esc. A
   sheet on a phone has rounded top corners and a header with a close control.
+- At 375px a learner's or cohort's tab row fades its right edge while tabs lie past it, and the
+  left edge once scrolled; at desktop width neither fades. The page does not scroll sideways.
 - A stored image shows its current image, its in-context previews, and Change and Remove buttons;
   no drop zone or Remove checkbox sits on the page.
 - The learner table's course rows are spaced at least 8px, with their thin bars and percentages
