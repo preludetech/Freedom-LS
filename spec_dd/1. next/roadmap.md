@@ -11,12 +11,12 @@ Priority: 🐞 Bug · 🔴 Urgent · 🟠 High · 🟡 Medium · 🟢 Low · ⚪
 
 ### In progress
 
+- 🐞 Bug · `deactivated-learner-self-registration` (Educator interface)
 - 🐞 Bug · `user-manual-bugs-render-2026-12-09-manual-render-1-upstream` (Educator interface)
 - 🐞 Bug · `user-manual-bugs-render-2026-12-09-manual-render-2-upstream` (Educator interface)
 
 ### Ready to start
 
-- 🐞 Bug · `deactivated-learner-self-registration` (Educator interface)
 - 🐞 Bug · `panel-framework-dialogs-without-javascript` (Panel framework)
 - 🐞 Bug · `forced-site-name-for-host-based-site-lookup` (Tooling and operations)
 - 🐞 Bug · `settings-defaults-tests-assert-against-the-downstream-config-package` (Tooling and operations)
@@ -92,6 +92,7 @@ Org admins manage learners, cohorts, registrations and staff. Parent: `educator-
 
 - `user-manual-bugs-render-2026-12-09-manual-render-1-upstream` — **in progress** — Fix the Learners table cutting off names, "Not started" for learners who sat quizzes, and cohort admin access to History. Before starting: cut it with `/sdd:roadmap user-manual-bugs-render-2026-12-09-manual-render-1-upstream` (three unrelated fixes, two need product decisions).
 - `user-manual-bugs-render-2026-12-09-manual-render-2-upstream` — **in progress** — Fix Staff table overflow, the missing Retired badge on the learner Courses tab, and "Not started" reports for retired courses. Before starting: cut it with `/sdd:roadmap user-manual-bugs-render-2026-12-09-manual-render-2-upstream` (three unrelated bugs on different screens).
+- `deactivated-learner-self-registration` — **in progress** — A deactivated learner stays deactivated when they sign up for an open course; only staff reactivate them.
 
 ### Ready to start
 
@@ -100,7 +101,6 @@ Org admins manage learners, cohorts, registrations and staff. Parent: `educator-
 - `audit-log-coverage-gaps` — **ready** — The audit log also records Django admin edits, system admin role changes and report downloads, and marks where history starts.
 - `bulk-run-audit-summary` — **ready** — Bulk actions write one run summary with folded per-object entries in the Audit log, and take an optional reason.
 - `admin-dashboard-signal-cards` — **ready** — The admin index shows signup, registration, application and interest cards: last 7 days against the previous 7, newest entries.
-- `deactivated-learner-self-registration` — **ready** — A deactivated learner stays deactivated when they sign up for an open course; only staff reactivate them.
 - `staff-person-profile-by-email` — **ready** — Staff look up one person by email and see account, attribution, applications, interests, recommendations and registrations with progress.
 - `educator-interface-data-table-columns-and-filters` — **ready** — Data tables get a show and hide Columns control saved per user, and faster filter controls.
 

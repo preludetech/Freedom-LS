@@ -32,7 +32,7 @@
 <rect x="684.0" y="212.0" width="250" height="35" rx="6" fill="#dcfce7" stroke="#16a34a" stroke-width="1.5"/>
 <path d="M692.0,212.0 H690.0 A6,6 0 0 0 684.0,218.0 V241.0 A6,6 0 0 0 690.0,247.0 H692.0 Z" fill="#16a34a"/>
 <text x="700.0" y="234.0" fill="#111827">admin-dashboard-signal-cards</text>
-<rect x="24.0" y="265.0" width="250" height="50" rx="6" fill="#dcfce7" stroke="#16a34a" stroke-width="1.5"/>
+<rect x="24.0" y="265.0" width="250" height="50" rx="6" fill="#dbeafe" stroke="#2563eb" stroke-width="1.5"/>
 <path d="M32.0,265.0 H30.0 A6,6 0 0 0 24.0,271.0 V309.0 A6,6 0 0 0 30.0,315.0 H32.0 Z" fill="#450a0a"/>
 <text x="40.0" y="287.0" fill="#111827">deactivated-learner-self-</text>
 <text x="40.0" y="302.0" fill="#111827">registration</text>
