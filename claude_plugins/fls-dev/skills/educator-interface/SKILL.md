@@ -63,8 +63,10 @@ marked "Earlier run". Quiz results and completed items are on the learner course
   record, read-only, under the same rule as a current run.
 
 - A course name is a link to the learner course page, with a quick view button beside it, once
-  the learner has completed an item or sat a quiz on the course. A failed quiz counts: the course
-  still reads "Not started", and the page is the only place its attempt shows. Every registration
+  the learner has completed an item or sat a quiz on the course. A failed quiz counts, and the course
+  reads "In progress" even at 0%: "Not started" means no recorded activity at all, and any
+  recorded activity (an opened topic, a quiz sitting, failed ones included) reads "In progress".
+  The page is the only place a failed attempt shows. Every registration
   has a course progress record from the moment it is made; with nothing completed and no quiz sat,
   the name is plain text with no button. Recorded learning time alone also links a course: time on
   an unfinished topic, with nothing completed and no quiz sat.
@@ -149,6 +151,12 @@ filters on who, what and when (`AuditActorFilter` and `AuditActionFilter` in
 tab alike.
 
 - A non-person Target names the entry's person subjects: its label, "for", then each person under their current name, linked to their learner page when the viewer may open it. Target sorts on `target_label` only, so the people named after "for" do not affect the order.
+- A cohort admin can open the History tab of a learner in a cohort they administer
+  (`LearnerHistoryPanel`). They see only the entries whose subjects include a cohort they
+  administer: moves into, out of and between their cohorts, with reasons. Entries that name only
+  the learner (extra attempts, mark moderation, deactivation) and entries about other cohorts stay
+  hidden. A filtered viewer sees "Showing entries about the cohorts you administer." above the
+  table, and the export is filtered the same way. A cohort viewer gets no History tab.
 
 ## Course outline and content previews
 
