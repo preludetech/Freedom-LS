@@ -29,7 +29,7 @@ source_files:
   - freedom_ls/form_engine/config.py
   - freedom_ls/form_engine/models.py
   - freedom_ls/learner_progress/attempts.py
-captured: 009e141c1
+captured: 13364ba2a
 ---
 
 # How to sign a quiz declaration
@@ -81,11 +81,11 @@ use wording of their own. Others use your site's standard wording.
    *As Aisha Khan: each missing part has its own message.*
 
 5. Tick **I make this declaration.**, type your full name in **Full name**, then select **Sign
-   and start**. This example types **Aisha Khan**.
+   and start**. Each message goes as soon as you fix its field. This example types **Aisha Khan**.
 
    ![Declaration form with the box ticked, Aisha Khan in Full name, and the Sign and start button outlined.](../images/learner-sign-a-quiz-declaration-05.png)
 
-   *As Aisha Khan: both parts are filled in, ready to sign. The messages from the last try stay until the page reloads.*
+   *As Aisha Khan: both parts are filled in and both messages are gone, ready to sign.*
 
 6. Answer the questions on the first page.
 

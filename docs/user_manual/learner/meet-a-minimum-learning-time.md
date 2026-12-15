@@ -11,14 +11,14 @@ source_files:
   - freedom_ls/learner_interface/templates/learner_interface/partials/learning_time_shortfall.html
   - freedom_ls/learner_progress/learning_time.py
   - freedom_ls/learner_progress/presence.py
-captured: 55b7ed80f
+captured: 13364ba2a
 ---
 
 # How to meet a minimum learning time
 
 Work through a page or course that asks for a minimum amount of learning time, and know when
-**Next** or a quiz will open. This example signs in as Mina Park, working through Functionality
-Demo - minimum learning time.
+**Next** or a quiz will open. This example signs in as Mina Park, working through Safe Manual
+Handling.
 
 Part 2 of 3. Previous: [How to set a minimum learning time](../author/set-a-minimum-learning-time.md).
 Next: [How to see a learner's learning time](../educator/see-a-learners-learning-time.md).
@@ -64,7 +64,7 @@ back until it is met.
    on this page, such as "Next opens after 40 seconds more learning time on this page", and how
    much you have spent so far. **Next** is greyed out until then.
 
-   ![A topic page with Next greyed out, outlined, under the sentence Next opens after 37 seconds more learning time on this page.](../images/learner-meet-a-minimum-learning-time-02.png)
+   ![A topic page with Next greyed out, outlined, under the sentence Next opens after 18 seconds more learning time on this page.](../images/learner-meet-a-minimum-learning-time-02.png)
 
    *As Mina Park: the page counts down the time left.*
 
@@ -80,7 +80,7 @@ back until it is met.
    or the whole course, where you need more time. Go back to the course's pages to spend it, then
    return to the quiz.
 
-   ![A quiz page with Start Form greyed out, outlined, under the sentence This quiz opens after 19 seconds more learning time in Part ending in a quiz.](../images/learner-meet-a-minimum-learning-time-04.png)
+   ![A quiz page with Start Form greyed out, outlined, under the sentence This quiz opens after 20 seconds more learning time in Part ending in a quiz.](../images/learner-meet-a-minimum-learning-time-04.png)
 
    *As Mina Park: the quiz names where the missing time must be spent.*
 

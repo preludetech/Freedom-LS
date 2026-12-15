@@ -20,7 +20,7 @@ source_files:
   - claude_plugins/fls-content/skills/widget-reference/resources/c-audio-clip.md
   - demo_content/functionality_demo_content_widgets/2. media/content.md
   - demo_content/functionality_demo_end_with_topic/1. topic/content.md
-captured: ea1a974ea
+captured: 13364ba2a
 ---
 
 # How to add media to a topic

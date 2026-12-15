@@ -15,7 +15,7 @@ source_files:
   - freedom_ls/form_engine/declarations.py
   - freedom_ls/form_engine/admin.py
   - freedom_ls/content_engine/validate.py
-captured: 009e141c1
+captured: 13364ba2a
 ---
 
 # How to require a quiz declaration

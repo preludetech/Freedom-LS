@@ -15,7 +15,7 @@ source_files:
   - freedom_ls/learner_interface/middleware.py
   - freedom_ls/learner_progress/disturbance.py
   - freedom_ls/site_aware_models/admin.py
-captured: 6e858759e
+captured: 13364ba2a
 ---
 
 # How to review automatic exits
@@ -70,7 +70,7 @@ see [About quiz attempt records](../reference/about-quiz-attempt-records.md).
 3. On the **Auto exits** page, find the record you need. The newest exits come first. Each row
    shows the learner, the course, the page, when the exit happened, the exit and the trigger.
 
-   ![The Auto exits list with three rows for one learner. The newest row, a Dashboard exit by Page countdown, is outlined.](../images/admin-review-automatic-exits-03.png)
+   ![The Auto exits list with two rows for one learner. The newest row, a Dashboard exit by Page countdown, is outlined.](../images/admin-review-automatic-exits-03.png)
 
    *As Amara Okafor: each row is one automatic exit.*
 

@@ -27,7 +27,7 @@ captured: 6be80386d
 
 Check how much learning time a learner has spent on a course, topic by topic and part by part,
 against the minimums the course sets. This example signs in as Amara Okafor and looks at Mina
-Park, a Your Brand learner part-way through Functionality Demo - minimum learning time.
+Park, a Your Brand learner part-way through Safe Manual Handling.
 
 Part 3 of 3. Previous: [How to meet a minimum learning time](../learner/meet-a-minimum-learning-time.md).
 
@@ -103,14 +103,14 @@ shows no learning time.
 4. On the learner's page, select the **Courses** tab, then select the course's name. Each course
    on the **Courses** tab shows **Learning time** beside the learner's progress.
 
-   ![The Courses tab. The course shows 83%, 5 of 6 items and Learning time 4 minutes 39 seconds of 4 minutes. The course name is outlined.](../images/educator-see-a-learners-learning-time-04.png)
+   ![The Courses tab. The course shows 83%, 5 of 6 items and Learning time 4 minutes 41 seconds of 4 minutes. The course name is outlined.](../images/educator-see-a-learners-learning-time-04.png)
 
    *As Amara Okafor: the Courses tab gives the learning time for each course.*
 
 5. On the course page, read the **Learning time** figure in the **Progress** panel. The course
    page shows the learner's progress, learning time, quiz results and completed items.
 
-   ![The learner's course page. The Learning time figure, 4 minutes 39 seconds with Quiz minimum 4 minutes, is outlined.](../images/educator-see-a-learners-learning-time-05.png)
+   ![The learner's course page. The Learning time figure, 4 minutes 41 seconds with Quiz minimum 4 minutes, is outlined.](../images/educator-see-a-learners-learning-time-05.png)
 
    *As Amara Okafor: the figure sits with the learner's progress.*
 
@@ -118,7 +118,7 @@ shows no learning time.
    marked **Part**. Each row shows the time the learner spent there and its minimum. The count under
    the table is the number of rows.
 
-   ![The Learning time panel. Topic rows, and Part rows for Part with a total, 2 minutes 3 seconds against 2 minutes, and Part ending in a quiz, 1 second against 20 seconds.](../images/educator-see-a-learners-learning-time-06.png)
+   ![The Learning time panel. Topic rows, and Part rows for Part with a total, 2 minutes 2 seconds against 2 minutes, and Part ending in a quiz, 0 seconds against 20 seconds.](../images/educator-see-a-learners-learning-time-06.png)
 
    *As Amara Okafor: each part's row sits above its topics, and the 20-second part minimum is not met yet.*
 

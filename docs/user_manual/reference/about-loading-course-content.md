@@ -13,7 +13,7 @@ source_files:
   - claude_plugins/fls-content/commands/init.md
   - claude_plugins/fls-content/commands/validate-content.md
   - claude_plugins/fls-content/skills/content-types/resources/file-layout.md
-captured: b1dcffb52
+captured: 13364ba2a
 ---
 
 # About loading course content
@@ -69,7 +69,17 @@ What the load refuses:
   matter. The id lets the learning system recognise the item after you edit, move or rename it.
   A new file has none, so the load refuses it until you run with `--generate-uuids`.
 - **Overlapping folders.** No folder may be given twice or sit inside another.
+- **A course address already in use.** A course file can set its `slug`, the last part of the
+  course's web address. The load refuses a slug that another course on the site holds, a retired
+  course included.
 - **Content that fails the check.** The load runs the same check as `content_validate` first.
+
+What the load writes into your files:
+
+- **A course's `slug`.** A course file with no `slug` gets one on its first load, made from the
+  course title. The load writes it into the file, so commit the file afterwards. From then on
+  the course keeps its web address when you change its title. To change the address, edit the
+  `slug`.
 
 What the load records:
 

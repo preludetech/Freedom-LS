@@ -16,7 +16,13 @@ source_files:
   - freedom_ls/messaging_policy/models.py
   - freedom_ls/messaging_policy/educator_panels.py
   - freedom_ls/educator_interface/panels/organisation_settings/config.py
+<<<<<<< HEAD
 captured: 6be80386d
+=======
+  - freedom_ls/educator_interface/scoping.py
+  - freedom_ls/base/templates/403_role_without_staff_member.html
+captured: f48fa60c5
+>>>>>>> 708c208fe (user-manual-bugs-render-2026-12-13: refresh the user manual)
 ---
 
 # About educator roles
@@ -42,6 +48,12 @@ that:
 
 A person with several roles gets everything each role allows. A role with nothing after it in
 the tables below gives no access to learners.
+
+A role on a cohort or an organisation works only while the person is an active staff member of
+that organisation. Deactivating a staff member switches their roles off and keeps them.
+Someone whose role is switched off this way sees a page headed **Your role here doesn't open
+the educator pages** when they open the educator interface. It names the role and the
+organisation. Reactivating them on the **Staff** page brings the role back.
 
 No role lets a person create an organisation. Only a superuser can, from the organisation
 switcher.

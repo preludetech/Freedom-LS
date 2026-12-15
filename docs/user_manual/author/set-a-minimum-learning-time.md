@@ -15,7 +15,7 @@ source_files:
   - freedom_ls/learner_interface/templates/learner_interface/course_form.html
   - freedom_ls/learner_interface/templates/learner_interface/partials/learning_time_shortfall.html
   - demo_content/functionality_demo_minimum_learning_time/course.md
-captured: 55b7ed80f
+captured: 13364ba2a
 ---
 
 # How to set a minimum learning time
@@ -115,13 +115,13 @@ passed. Learning time is only recorded on a course that sets a minimum somewhere
 On a topic with a minimum, **Next** is greyed out. The sentence above it says how much more time
 is needed and how much the learner has spent, counting down as they work.
 
-![A topic page with Next greyed out, outlined, under the sentence Next opens after 37 seconds more learning time on this page.](../images/learner-meet-a-minimum-learning-time-02.png)
+![A topic page with Next greyed out, outlined, under the sentence Next opens after 18 seconds more learning time on this page.](../images/learner-meet-a-minimum-learning-time-02.png)
 
 *As Mina Park (learner): a topic with a 1-minute minimum.*
 
 On a quiz held back by a minimum, **Start Form** is greyed out, with the same kind of sentence.
 
-![A quiz page with Start Form greyed out, outlined, under the sentence This quiz opens after 19 seconds more learning time in Part ending in a quiz.](../images/learner-meet-a-minimum-learning-time-04.png)
+![A quiz page with Start Form greyed out, outlined, under the sentence This quiz opens after 20 seconds more learning time in Part ending in a quiz.](../images/learner-meet-a-minimum-learning-time-04.png)
 
 *As Mina Park (learner): a quiz whose part has a minimum that is not yet met.*
 
