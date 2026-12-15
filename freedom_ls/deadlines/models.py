@@ -261,28 +261,28 @@ MAX_REMINDER_DAYS = 4
 
 
 def reminder_days_errors(values: object) -> list[str]:
-    """What is wrong with a days-before list: it holds at most four distinct whole
-    numbers of at least 1. One definition for the model field, the admin form and the
-    settings check, so they cannot disagree."""
+    """What is wrong with a days-before list, one sentence per problem: it holds at
+    most four distinct whole numbers of at least 1. One definition for the model
+    field, the admin form and the settings check, so they cannot disagree."""
     if not isinstance(values, (list, tuple)):
-        return ["must be a list of whole numbers"]
+        return ["Enter a list of whole numbers."]
     problems: list[str] = []
     if len(values) > MAX_REMINDER_DAYS:
-        problems.append(f"holds at most {MAX_REMINDER_DAYS} numbers")
+        problems.append(f"Enter at most {MAX_REMINDER_DAYS} numbers.")
     if not all(
         isinstance(value, int) and not isinstance(value, bool) and value >= 1
         for value in values
     ):
         # A value that is not a number may not be hashable, so the duplicate check waits.
-        problems.append("holds only whole numbers of at least 1")
+        problems.append('Use whole numbers of 1 or more, such as "7, 1".')
     elif len(set(values)) != len(values):
-        problems.append("holds no number twice")
+        problems.append('Enter each number only once, such as "7, 1".')
     return problems
 
 
 def validate_reminder_days(values: object) -> None:
     if problems := reminder_days_errors(values):
-        raise ValidationError("The days before " + "; ".join(problems) + ".")
+        raise ValidationError(problems)
 
 
 def _switch_field(help_text: str) -> models.CharField:
