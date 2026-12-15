@@ -31,7 +31,7 @@ source_files:
   - freedom_ls/learner_management/capabilities.py
   - freedom_ls/learner_management/queries.py
   - freedom_ls/learner_management/role_assignment.py
-captured: d956d9216
+captured: c6023f0b0
 ---
 
 # How to moderate a quiz mark

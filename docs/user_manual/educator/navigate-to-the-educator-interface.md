@@ -14,7 +14,7 @@ source_files:
   - freedom_ls/role_based_permissions/roles.py
   - freedom_ls/learner_management/capabilities.py
   - freedom_ls/learner_management/queries.py
-captured: 670096466
+captured: c6023f0b0
 ends_on: Dashboard
 ---
 

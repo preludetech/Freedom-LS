@@ -23,7 +23,7 @@ source_files:
   - freedom_ls/role_based_permissions/roles.py
   - freedom_ls/learner_management/capabilities.py
   - freedom_ls/learner_management/queries.py
-captured: cf2bd0ab8
+captured: c6023f0b0
 ---
 
 # How to deactivate a learner
@@ -197,9 +197,9 @@ The **Learners** page hides inactive learners until you add them to the **Status
 
     On a phone: the dialog opens as a sheet from the bottom of the screen.
 
-    ![The Reactivate Ruth Okeke sheet at the bottom of a phone screen. Reactivate is outlined.](../images/educator-deactivate-a-learner-11-phone.png)
+    ![The Reactivate Carla Botha sheet at the bottom of a phone screen. Reactivate is outlined.](../images/educator-deactivate-a-learner-11-phone.png)
 
-    *As Amara Okafor, on a phone: this example shows another inactive learner, Ruth Okeke.*
+    *As Amara Okafor, on a phone: the buttons sit at the bottom of the sheet.*
 
 The **Inactive** badge goes, and the **Account** card offers **Deactivate** again.
 
@@ -224,7 +224,7 @@ The **Inactive** badge goes, and the **Account** card offers **Deactivate** agai
 
     ![The selection bar on a phone, listing its actions one under another, with Deactivate outlined.](../images/educator-deactivate-a-learner-13-phone.png)
 
-    *As Amara Okafor, on a phone: this example ticks two other learners, Aisha Khan and Amara Okonkwo.*
+    *As Amara Okafor, on a phone: the bar counts the 2 learners selected above its actions.*
 
 14. In the dialog, select **Deactivate**. A learner who is already inactive is skipped.
 

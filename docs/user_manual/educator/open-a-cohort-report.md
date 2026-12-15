@@ -21,7 +21,7 @@ source_files:
   - freedom_ls/role_based_permissions/roles.py
   - freedom_ls/learner_management/capabilities.py
   - freedom_ls/learner_management/queries.py
-captured: f098ebc4b
+captured: c6023f0b0
 ends_on: Report
 ---
 
@@ -101,7 +101,7 @@ says what each role covers.
 
 6. When the report is listed, select **Download** on its row. The PDF is saved to your device.
 
-   ![The Downloads card listing a report generated 13 Dec 2026 by Nadia Hassan. The Download button is outlined.](../images/educator-open-a-cohort-report-06.png)
+   ![The Downloads card listing a report generated 15 Dec 2026 by Nadia Hassan. The Download button is outlined.](../images/educator-open-a-cohort-report-06.png)
 
    *As Nadia Hassan: each report shows when it was made and by whom.*
 
@@ -125,9 +125,9 @@ Four headline numbers: learners in the cohort, the median completion, how many h
 and how many have completed everything. Under them, **Learners needing attention** lists the
 learners the at-risk rules flagged, with the count flagged out of the cohort's size.
 
-![The Cohort at a glance page: 6 learners in cohort, 50% median completion, 1 not started, 1 completed everything, and No learners currently flagged.](../images/educator-open-a-cohort-report-08.png)
+![The Cohort at a glance page: 6 learners in cohort, 50% median completion, 1 not started, 1 completed everything, and Amara Okonkwo under Learners needing attention with a No recorded activity flag, 1 of 6 flagged.](../images/educator-open-a-cohort-report-08.png)
 
-*As Nadia Hassan: no learner in this cohort needed attention when the report was made.*
+*As Nadia Hassan: one learner, who had not started, needed attention when the report was made.*
 
 ### Contents and definitions
 
