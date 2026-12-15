@@ -1,6 +1,6 @@
 # Content Editing Workflow
 
-_Last updated: 2026-12-12_
+_Last updated: 2026-12-15_
 
 ## Summary
 
@@ -57,6 +57,8 @@ Loading never deletes an article, and no screen deletes one; marking it `hidden`
 ## Course Frontmatter Options
 
 These are set in a course's YAML frontmatter and take effect when content is loaded. There is no admin or educator toggle for any of them — changing one means editing the file and re-running `content_save`.
+
+**Course URL.** A course's URL comes from its `slug`. An author can set it; where a course file has none, `content_save` takes it from the title and writes it into the file. From then on it stays the same when the title changes. Two courses on a site cannot share a slug.
 
 **Access type.** A course is free unless it declares otherwise:
 
