@@ -873,6 +873,16 @@ class TestCompletionBar:
 
         assert "✗" in html
 
+    def test_renders_the_in_progress_glyph_at_zero_percent_with_activity(
+        self,
+    ) -> None:
+        html = render_to_string(
+            "reports/partials/completion_bar.html",
+            {"percentage": 0, "completed": 0, "total": 4, "has_any_progress": True},
+        )
+
+        assert ("●" in html, "✗" in html) == (True, False)
+
     def test_renders_no_course_items_instead_of_a_zero_denominator(self) -> None:
         html = render_to_string(
             "reports/partials/completion_bar.html",

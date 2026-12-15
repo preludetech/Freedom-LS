@@ -1,4 +1,7 @@
-{% comment %}Required context: percentage, completed, total.
+{% comment %}Required context: percentage, completed, total, has_any_progress.
+
+0% reads as not started only when nothing at all is recorded; a learner who
+opened something is in progress at 0%, as the report's Not started count says.
 
 Percentage and ratio together: a percentage alone hides how much work the
 number stands for, and 60% of five items is a different conversation from 60%
@@ -7,12 +10,12 @@ of fifty.
 <span class="completion-bar-wrap">
   {% if total %}
   <span class="completion-bar-label">
-    {% if percentage == 100 %}<span class="status-glyph status-pass">✓</span>{% elif percentage == 0 %}<span class="status-glyph status-fail">✗</span>{% else %}<span class="status-glyph status-progress">●</span>{% endif %}
+    {% if percentage == 100 %}<span class="status-glyph status-pass">✓</span>{% elif percentage == 0 and not has_any_progress %}<span class="status-glyph status-fail">✗</span>{% else %}<span class="status-glyph status-progress">●</span>{% endif %}
     <span class="completion-percentage">{{ percentage }}%</span>
     <span class="completion-ratio">{{ completed }} of {{ total }}</span>
   </span>
   <span class="completion-bar-outer"><span
-    class="completion-bar-inner {% if percentage == 100 %}status-pass{% elif percentage == 0 %}status-fail{% else %}status-progress{% endif %}"
+    class="completion-bar-inner {% if percentage == 100 %}status-pass{% elif percentage == 0 and not has_any_progress %}status-fail{% else %}status-progress{% endif %}"
     style="width: {{ percentage }}%;"></span></span>
   {% else %}
   {% comment %}No bar at all: "0% (0 of 0)" reads as a failure when in fact there is nothing for this learner to complete.{% endcomment %}

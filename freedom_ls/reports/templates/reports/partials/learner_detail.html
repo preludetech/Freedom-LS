@@ -25,7 +25,7 @@ of its warning rule, so the first flag is the most serious one a learner has.
   {% include "reports/partials/flag_list.html" with flags=learner.flags only %}
   {% endif %}
 
-  {% include "reports/partials/completion_bar.html" with percentage=learner.completion_percentage completed=learner.completed_item_count total=learner.total_item_count only %}
+  {% include "reports/partials/completion_bar.html" with percentage=learner.completion_percentage completed=learner.completed_item_count total=learner.total_item_count has_any_progress=learner.has_any_progress only %}
 
   {% comment %}Three branches, never two: a learner with nothing to show still
   gets a line rather than an empty page. The two empty cases are worded apart
