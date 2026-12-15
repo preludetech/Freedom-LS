@@ -13,7 +13,6 @@ Priority: 🐞 Bug · 🔴 Urgent · 🟠 High · 🟡 Medium · 🟢 Low · ⚪
 
 - 🐞 Bug · `user-manual-bugs-render-2026-12-09-manual-render-1-upstream` (Educator interface)
 - 🐞 Bug · `user-manual-bugs-render-2026-12-09-manual-render-2-upstream` (Educator interface)
-- 🟡 Medium · `deadlines-5-reminders` (Deadlines)
 
 ### Ready to start
 
@@ -324,10 +323,6 @@ Course content that plays audio: clips, say-it-then-reveal practice and audio on
 Priority: 🟡 Medium
 
 Due dates and course time limits, with consequences, pause, reminders and at-risk views. Parent: `deadlines`.
-
-### In progress
-
-- `deadlines-5-reminders` — **in progress** — A housekeeping sweep sends learners reminders, educators rolled-up overdue notices, and fires a `deadline.missed` webhook.
 
 ### Ready to start
 
