@@ -19,7 +19,7 @@ instance pages that puts each action here:
 | Thing shown | Control beside it |
 |---|---|
 | A learner's Cohorts panel (Overview tab) | Add to cohort (header), Remove, Move |
-| A learner's Courses tab | Register for a course (header); Restart course on each current run's row (not on an earlier run's row, nor a retired course's row, which shows the Retired badge) |
+| A learner's Courses tab | Register for a course (header); Restart course on each current run's row: the one registration the learner's work on that course is recorded under (not on another cohort's row for the same course, an earlier run's row or a retired course's row, which shows the Retired badge) |
 | A learner's Courses tab registrations table | The course name opens the learner course page (quick view; full page) |
 | A learner course page's Quiz results table | The attempt number on an attempt row opens the attempt (quick view; full attempt review page) |
 | A learner course page's Quiz results table | Give extra attempts, in an Actions column on each quiz row (an attempt row's cell is empty; the card shows it in its footer), on a quiz with a cap in the learner's current run, for a viewer who is not the learner |
@@ -55,6 +55,10 @@ marked "Earlier run". Quiz results and completed items are on the learner course
 - Restart course is on the current run's row (the card footer when shown as cards), never on an
   earlier run's row or a retired course's row. A retired course's row shows the Retired badge, and
   a row with no action has no actions cell or card footer.
+- The current run is the registration the learner's work on the course is recorded under
+  (`learner_for_course`). When two cohorts grant the learner the same course, only that run's row
+  offers Restart course, so the dialog always names the cohort of the row clicked. The other
+  cohort's row offers none.
 - An earlier run's course name opens the learner course page for that run's own course progress
   record, read-only, under the same rule as a current run.
 
@@ -250,6 +254,9 @@ What QA checks in a screenshot of an educator page, on top of the panel framewor
 - Every name on the dashboard is a link: tiles, learner, cohort and (when visible) course names. A
   learner or cohort name has a quick view button beside it, in the attention rows and in Cohort
   progress.
+- On a learner's Courses tab, Restart course shows on one row per course at most: with two cohorts
+  granting the same course, the other cohort's row has none, and the dialog names the clicked
+  row's cohort.
 - A learner's Courses tab is the table of registrations and nothing else: a course's name is a link
   with a quick view button beside it once the learner has completed an item or sat a quiz, and
   plain text before that, or once it has recorded learning time. Its Learning time column is
