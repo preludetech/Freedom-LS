@@ -20,6 +20,15 @@ Every record belongs to a Site, so give created data the site the tester browses
 2. A one-off script: `uv run python manage.py shell -c "<script>"`, or `uv run python manage.py shell < script.py`.
 3. A management command with arguments, for quantities and specific attributes.
 
+## Seed identities
+
+The seeds name nothing "QA": no `QA ...` organisation, cohort or person, and no `@qa.test`, `qa_*` or `qa-*` email. A new seed follows the same rules.
+
+- Organisations: seeds build in Your Brand (`ensure_your_brand_organisation(site)`, slug `your-brand`, from `freedom_ls/qa_helpers/your_brand.py`). A scenario that needs a second organisation uses Northwind Logistics (`ensure_northwind_logistics(site)`, slug `northwind-logistics`, from `freedom_ls/dev_tools/demo_organisations.py`). Both are reused when they exist.
+- People: emails are `first.last@yourbrand.test` with a realistic name, for example `tumelo.sithole@yourbrand.test` (`qa_create_deadlines_seed`) and `lindiwe.dlamini@yourbrand.test` (`qa_create_course_content_preview`). Cohorts read like real ones, for example "Warehouse Induction Cohort" and "Northwind Drivers Cohort".
+- Persona map: where a seed creates a person the map (`.claude/user-docs/personas.md`) names, it creates them under the map's email and name, for example `elena.rossi@yourbrand.test` (`qa_create_direct_messaging_scenario`), `claire.dubois@yourbrand.test` (`qa_create_course_restart_scenario`) and `moses.banda@yourbrand.test` (`qa_create_mark_moderation_scenario`). Read each seed's docstring for its people and cohorts rather than assuming.
+- Re-runs: a seed finds its records by email, slug, uuid or cohort name within the organisation, so running it twice makes no second copy. A rename does not break it.
+
 ## A demo site with courses and no users
 
 When the caller seeds its own users, skip `create_demo_data`: it creates demo users whose names differ from the seed's. Build the site alone:
