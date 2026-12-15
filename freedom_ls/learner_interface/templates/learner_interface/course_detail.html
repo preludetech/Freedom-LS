@@ -155,7 +155,7 @@
                             </h2>
                             {% if children or not access_ended_at %}
                                 <div class="mt-4">
-                                    {% include "learner_interface/partials/course_minimal_toc.html#course-children" with hide_deadlines=True hide_paused=True %}
+                                    {% include "learner_interface/partials/course_minimal_toc.html#course-children" with hide_deadlines=True hide_status_chips=True %}
                                 </div>
                             {% endif %}
                             {% if reference_outline %}
@@ -166,7 +166,7 @@
                                     <h3 class="text-xs font-semibold uppercase tracking-wide text-muted">Reference</h3>
                                     <div class="mt-2">
                                         {% with children=reference_outline %}
-                                            {% include "learner_interface/partials/course_minimal_toc.html#course-children" with outline_label="Reference" unnumbered=True storage_scope="reference" hide_deadlines=True %}
+                                            {% include "learner_interface/partials/course_minimal_toc.html#course-children" with outline_label="Reference" unnumbered=True storage_scope="reference" hide_deadlines=True hide_status_chips=True %}
                                         {% endwith %}
                                     </div>
                                 </div>

@@ -2070,65 +2070,13 @@ def started_form_course(mock_site_context):
 
 
 @pytest.mark.django_db
-def test_detail_outline_shows_in_progress_on_a_form_with_an_open_attempt(
+def test_detail_outline_shows_no_in_progress_chip_on_a_started_form(
     started_form_course,
 ):
     course, form, user, client = started_form_course
     form_attempt(course, user, form)
 
-    [chip] = _detail_outline_chips(client, course, IN_PROGRESS_CHIP)
-
-    assert "In progress" in chip.text_content()
-
-
-@pytest.mark.django_db
-def test_detail_outline_shows_no_in_progress_chip_on_a_form_not_started(
-    started_form_course,
-):
-    course, _form, _user, client = started_form_course
-
     assert _detail_outline_chips(client, course, IN_PROGRESS_CHIP) == []
-
-
-@pytest.mark.django_db
-def test_detail_outline_shows_no_in_progress_chip_on_a_completed_form(
-    started_form_course,
-):
-    course, form, user, client = started_form_course
-    form_attempt(course, user, form, completed_time=timezone.now())
-
-    assert _detail_outline_chips(client, course, IN_PROGRESS_CHIP) == []
-
-
-@pytest.mark.django_db
-def test_detail_outline_shows_no_in_progress_chip_on_an_opened_topic(
-    due_topic_course,
-):
-    course, topic, user, client = due_topic_course
-    topic_completion(course, user, topic, complete_time=None)
-
-    assert _detail_outline_chips(client, course, IN_PROGRESS_CHIP) == []
-
-
-@pytest.mark.django_db
-def test_detail_outline_in_progress_chip_does_not_add_queries(
-    started_form_course, django_assert_max_num_queries
-):
-    course, form, user, client = started_form_course
-    url = reverse(
-        "learner_interface:course_detail", kwargs={"course_slug": course.slug}
-    )
-    ContentType.objects.get_for_model(Organisation)
-    ContentType.objects.get_for_model(Cohort)
-    with django_assert_max_num_queries(45) as baseline:
-        client.get(url)
-    form_attempt(course, user, form)
-
-    with django_assert_max_num_queries(len(baseline.captured_queries)):
-        response = client.get(url)
-
-    assert response.status_code == 200
-    assert b"outline-row-in-progress" in response.content
 
 
 # ---------------------------------------------------------------------------

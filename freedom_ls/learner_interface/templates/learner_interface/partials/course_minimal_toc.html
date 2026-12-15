@@ -5,16 +5,17 @@
     and one minimal <c-deadline-label>, the coloured icon and date. A row shows one deadline, so the
     close date stays off it. hide_deadlines keeps all deadline information off an outline that shows
     only status: no date, no "Closed", no tier icon. deadline_tier is set exactly when the row has a
-    deadline and is not complete. hide_paused keeps the Paused chip off an outline that shows the
-    course's details only: course detail names a pause in one line under its CTA.{% endcomment %}
-    {% if child.status == "PAUSED" %}{% if not hide_paused %}
+    deadline and is not complete. hide_status_chips keeps every status chip off an outline that
+    shows the course's details only: course detail sets it, and so must any chip added here.{% endcomment %}
+    {% if not hide_status_chips %}
         {% comment %}A status, not a deadline, so it shows even where hide_deadlines hides dates.{% endcomment %}
-        <c-chip variant="muted" size="xs" class="shrink-0" data-testid="outline-row-paused"><c-icon name="paused" class="size-3" /> Paused</c-chip>{% endif %}
-    {% elif child.type == "FORM" and child.status == "IN_PROGRESS" %}
-        {% comment %}A status, not a deadline, so it shows even where hide_deadlines hides dates.
-        Only forms: a topic counts as in progress as soon as it is opened, so the label would mark
-        nearly every row.{% endcomment %}
-        <c-chip variant="info" size="xs" class="shrink-0" data-testid="outline-row-in-progress"><c-icon name="in_progress" class="size-3" /> <span aria-hidden="true">In progress</span></c-chip>
+        {% if child.status == "PAUSED" %}
+            <c-chip variant="muted" size="xs" class="shrink-0" data-testid="outline-row-paused"><c-icon name="paused" class="size-3" /> Paused</c-chip>
+        {% elif child.type == "FORM" and child.status == "IN_PROGRESS" %}
+            {% comment %}Only forms: a topic counts as in progress as soon as it is opened, so the
+            label would mark nearly every row.{% endcomment %}
+            <c-chip variant="info" size="xs" class="shrink-0" data-testid="outline-row-in-progress"><c-icon name="in_progress" class="size-3" /> <span aria-hidden="true">In progress</span></c-chip>
+        {% endif %}
     {% endif %}
     {% if child.status != "PAUSED" and child.deadline_tier and not hide_deadlines %}
         <span class="shrink-0 inline-flex items-center gap-1 text-xs" data-testid="outline-row-date">

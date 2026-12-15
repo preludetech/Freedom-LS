@@ -4914,6 +4914,87 @@ def test_outline_shows_in_progress_chip_and_date_on_a_started_form_with_a_deadli
     assert len(row.cssselect('[data-testid="outline-row-date"]')) == 1
 
 
+IN_PROGRESS_CHIP = '[data-testid="outline-row-in-progress"]'
+
+
+@pytest.fixture
+def chip_outline_course(mock_site_context):
+    """A course of a topic then a form, a registered learner and the learner's logged-in client."""
+    course = CourseFactory()
+    topic, form = TopicFactory(), FormFactory()
+    course.items.create(child=topic, order=0)
+    course.items.create(child=form, order=1)
+    user = UserFactory()
+    course_progress_record(course, user)
+    client = Client()
+    client.force_login(user)
+    return course, topic, form, user, client
+
+
+def _player_outline_chips(
+    client: Client, course: Course, selector: str
+) -> list[lxml.html.HtmlElement]:
+    html = _player_html(client, course)
+    outline = lxml.html.fromstring(html).cssselect("#course-toc-region nav")[0]
+    return list(outline.cssselect(selector))
+
+
+@pytest.mark.django_db
+def test_outline_shows_in_progress_on_a_form_with_an_open_attempt(
+    chip_outline_course,
+):
+    course, _topic, form, user, client = chip_outline_course
+    form_attempt(course, user, form)
+
+    [chip] = _player_outline_chips(client, course, IN_PROGRESS_CHIP)
+
+    assert "In progress" in chip.text_content()
+
+
+@pytest.mark.django_db
+def test_outline_shows_no_in_progress_chip_on_a_form_not_started(
+    chip_outline_course,
+):
+    course, _topic, _form, _user, client = chip_outline_course
+
+    assert _player_outline_chips(client, course, IN_PROGRESS_CHIP) == []
+
+
+@pytest.mark.django_db
+def test_outline_shows_no_in_progress_chip_on_a_completed_form(
+    chip_outline_course,
+):
+    course, _topic, form, user, client = chip_outline_course
+    form_attempt(course, user, form, completed_time=timezone.now())
+
+    assert _player_outline_chips(client, course, IN_PROGRESS_CHIP) == []
+
+
+@pytest.mark.django_db
+def test_outline_shows_no_in_progress_chip_on_an_opened_topic(
+    chip_outline_course,
+):
+    course, topic, _form, user, client = chip_outline_course
+    topic_completion(course, user, topic, complete_time=None)
+
+    assert _player_outline_chips(client, course, IN_PROGRESS_CHIP) == []
+
+
+@pytest.mark.django_db
+def test_outline_in_progress_chip_does_not_add_queries(
+    chip_outline_course, django_assert_max_num_queries
+):
+    course, _topic, form, user, client = chip_outline_course
+    with django_assert_max_num_queries(80) as baseline:
+        _player_html(client, course)
+    form_attempt(course, user, form)
+
+    with django_assert_max_num_queries(len(baseline.captured_queries)):
+        html = _player_html(client, course)
+
+    assert "outline-row-in-progress" in html
+
+
 TODAY_MOMENT = datetime(2026, 3, 15, 8, 0, tzinfo=UTC)
 
 

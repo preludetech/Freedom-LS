@@ -19,7 +19,14 @@ The course detail page (`course_detail.html`) describes the course and offers on
 - A registered learner always gets a CTA into the player, whatever state their run is in (paused
   included). Only ended access takes the CTA away.
 - A state the learner's run is in shows as one plain line under the CTA at most: no callout, no
-  button, no form, no status chips in the outline.
+  button, no form.
+- The outline lists the course's contents: each row is a number, a type icon and a title. A chip,
+  label or date about the learner (Paused, In progress, a deadline) shows in the player's outline
+  only. A chip added to the shared outline partial (`course_minimal_toc.html`) sits behind
+  `hide_status_chips`, which course detail sets.
+- Course detail changes only when the user asks for a change to course detail by name. A spec or
+  plan that adds a status, label or control to the outline or another shared partial names the
+  player as the place it shows and leaves course detail as it is.
 - A spec that adds a learner control places it in the course player, never on course detail.
 
 ## The course player holds every control over a run
@@ -59,4 +66,6 @@ What QA checks in a screenshot of a learner page.
 
 - Course detail shows the course's details, one CTA and at most one plain status line: no link,
   button or form that changes the learner's run.
+- A course detail outline row shows a number, an icon and a title: no chip (Paused, In progress),
+  no label, no date.
 - A control over the learner's run (pause, resume and the like) appears only in the course player.

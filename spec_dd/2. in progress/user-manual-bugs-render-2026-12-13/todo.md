@@ -21,6 +21,7 @@ Checklist for taking this spec from idea to merged PR. Commands tick their own i
 - [ ] (user) Review the QA report and ask for any further fixes
 - [x] (user) Decide what to do about QA bug: End-with-quiz topic embeds an unrelated video (TDD: failing test first, then fix)
 - [x] (user) Decide what to do about QA bug: Route diagram leaves Stop 1 as a dead end — layout, and whether to keep the Stop 3 to Depot return leg (TDD: failing test first, then fix)
+- [x] (cmd) Keep the In progress chip off the course detail page's outline: `hide_status_chips` hides every status chip there (user feedback on screenshots/page-2026-12-14T19-18-42-377Z.png)
 
 ## 4. Documentation and pull request
 
@@ -29,6 +30,7 @@ Checklist for taking this spec from idea to merged PR. Commands tick their own i
 - [ ] (cmd) `.claude/user-docs/config.md`: replace the line naming `freedom_ls/qa_helpers/fixtures/northside-*.png` with the demo organisations' logos now in `freedom_ls/dev_tools/fixtures/` and Your Brand's in `freedom_ls/qa_helpers/fixtures/` (spec "Documentation and downstream")
 - [ ] (cmd) `claude_plugins/fls-dev/resources/qa_data_helper.md`: give the R9 seeds' new identities (Your Brand and Northwind Logistics, `@yourbrand.test` people, the persona-map identities they now create) (spec "Documentation and downstream")
 - [ ] (cmd) `claude_plugins/fls-dev/skills/panel-framework/SKILL.md`: document the `ScopeConfig.refuse` hook as FLS uses it (`refuse_role_without_staff_member`, `RoleWithoutStaffMember`) and the tab-row edge fade (spec "Documentation and downstream")
+- [ ] (cmd) Upgrade notes: `course_minimal_toc.html` renames `hide_paused` to `hide_status_chips`, which also hides the In progress chip; a project that shadows `course_detail.html` passes the new name
 - [ ] (cmd) Run `/sdd:make_pr_quickly` to open the pull request
 
 ## 5. Review
