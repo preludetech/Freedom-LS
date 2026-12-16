@@ -63,6 +63,9 @@ class _FakeDebugToolbarModule:
         return []
 
 
+# In a concrete project `config` is the project's own package, so this would
+# load the project's URLconf instead of FLS's.
+@pytest.mark.fls_internal
 def test_component_reference_does_not_resolve_without_debug(
     settings: pytest_django.fixtures.SettingsWrapper,
 ) -> None:
@@ -135,6 +138,9 @@ def debug_dev_server_urls(
         yield
 
 
+# In a concrete project `config` is the project's own package, so this would
+# load the project's URLconf instead of FLS's.
+@pytest.mark.fls_internal
 def test_dev_server_urls_fixture_keeps_modules_first_imported_inside_it(
     settings: pytest_django.fixtures.SettingsWrapper, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -148,6 +154,9 @@ def test_dev_server_urls_fixture_keeps_modules_first_imported_inside_it(
     assert "freedom_ls.api.urls" in sys.modules
 
 
+# In a concrete project `config` is the project's own package, so this would
+# load the project's URLconf instead of FLS's.
+@pytest.mark.fls_internal
 @pytest.mark.usefixtures("debug_dev_server_urls")
 def test_dev_server_route_returns_200_for_staff(
     client: Client, mock_site_context: object
@@ -157,6 +166,9 @@ def test_dev_server_route_returns_200_for_staff(
     assert response.status_code == 200
 
 
+# In a concrete project `config` is the project's own package, so this would
+# load the project's URLconf instead of FLS's.
+@pytest.mark.fls_internal
 @pytest.mark.usefixtures("debug_dev_server_urls")
 def test_dev_server_route_loads_the_panel_framework_alpine_components(
     client: Client, mock_site_context: object
@@ -169,6 +181,9 @@ def test_dev_server_route_loads_the_panel_framework_alpine_components(
     assert "panel_framework/js/alpine-components.js" in response.content.decode()
 
 
+# In a concrete project `config` is the project's own package, so this would
+# load the project's URLconf instead of FLS's.
+@pytest.mark.fls_internal
 @pytest.mark.usefixtures("debug_dev_server_urls")
 def test_dev_server_route_redirects_anonymous_to_admin_login() -> None:
     response = Client().get("/panel-framework/components/")

@@ -72,6 +72,9 @@ class TestGetTextColor:
 # --- Task 4: Settings isolation ---
 
 
+# In a concrete project `config` is the project's own package, so
+# `BASE_DIR / "config"` holds the project's settings files instead of FLS's.
+@pytest.mark.fls_internal
 class TestDebugBranchNotInProdSettings:
     def test_not_in_base_settings_source(self) -> None:
         from django.conf import settings

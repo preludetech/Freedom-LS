@@ -631,6 +631,9 @@ def test_robots_txt_allows_blog_index_alongside_courses(mock_site_context):
     assert "Allow: /courses/" in content
 
 
+# In a concrete project `config` is the project's own package, so this would
+# load the project's URLconf instead of FLS's.
+@pytest.mark.fls_internal
 @pytest.mark.django_db
 def test_changed_prefix_moves_index_sitemap_and_robots_together(
     mock_site_context, blog_url_prefix

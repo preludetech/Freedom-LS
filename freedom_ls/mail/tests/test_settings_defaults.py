@@ -27,6 +27,9 @@ def test_prod_settings_queue_email_when_no_backend_is_set(
     assert prod.EMAIL_TIMEOUT == settings_defaults.EMAIL_TIMEOUT_SECONDS
 
 
+# In a concrete project `config` is the project's own package, so this would
+# check the project's settings_prod instead of FLS's.
+@pytest.mark.fls_internal
 def test_prod_settings_let_a_deployment_send_through_smtp_directly(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
