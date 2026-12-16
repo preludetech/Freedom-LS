@@ -219,6 +219,9 @@ def test_database_tasks_default_backend_path_is_importable() -> None:
     assert import_string(backend_path) is not None
 
 
+# In a concrete project `config` is the project's own package, so this would
+# check the project's settings_prod instead of FLS's.
+@pytest.mark.fls_internal
 def test_prod_settings_uses_database_task_backend(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
@@ -231,6 +234,9 @@ def test_prod_settings_uses_database_task_backend(
     assert prod.TASKS["default"]["BACKEND"] == "django_tasks_db.DatabaseBackend"
 
 
+# In a concrete project `config` is the project's own package, so this would
+# check the project's settings_prod instead of FLS's.
+@pytest.mark.fls_internal
 def test_prod_settings_logging_has_no_rotating_file_handler(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
@@ -246,6 +252,9 @@ def test_prod_settings_logging_has_no_rotating_file_handler(
     assert "logging.handlers.RotatingFileHandler" not in handler_classes
 
 
+# In a concrete project `config` is the project's own package, so this would
+# check the project's settings_prod instead of FLS's.
+@pytest.mark.fls_internal
 def test_prod_settings_load_raises_when_webhook_salt_unset(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
@@ -274,6 +283,9 @@ def test_missing_forwarded_header_leaves_request_insecure() -> None:
     assert request.is_secure() is False
 
 
+# In a concrete project `config` is the project's own package, so this would
+# check the project's settings_prod instead of FLS's.
+@pytest.mark.fls_internal
 def test_prod_settings_sets_trusted_proxy_ip_header(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
@@ -287,6 +299,9 @@ def test_prod_settings_sets_trusted_proxy_ip_header(
     assert prod.ALLAUTH_TRUSTED_CLIENT_IP_HEADER == prod.TRUSTED_PROXY_IP_HEADER
 
 
+# In a concrete project `config` is the project's own package, so this would
+# check the project's settings_prod instead of FLS's.
+@pytest.mark.fls_internal
 def test_prod_settings_trusted_proxy_ip_header_is_overridable_by_env(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
@@ -304,6 +319,9 @@ def test_prod_settings_trusted_proxy_ip_header_is_overridable_by_env(
     assert prod.ALLAUTH_TRUSTED_CLIENT_IP_HEADER == "X-Real-IP"
 
 
+# In a concrete project `config` is the project's own package, so this would
+# check the project's settings_prod instead of FLS's.
+@pytest.mark.fls_internal
 def test_prod_settings_blank_trusted_client_ip_header_env_falls_back_to_default(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
@@ -335,6 +353,9 @@ def test_database_caches_location_and_max_entries_are_fixed() -> None:
     assert default_cache["OPTIONS"] == {"MAX_ENTRIES": 50000}
 
 
+# In a concrete project `config` is the project's own package, so this would
+# check the project's settings_prod instead of FLS's.
+@pytest.mark.fls_internal
 def test_prod_settings_uses_database_cache_backend(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
