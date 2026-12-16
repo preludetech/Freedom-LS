@@ -73,6 +73,7 @@ open it.
 ![The Dashboard on a phone, with the menu button beside the Dashboard title outlined.](../images/educator-navigate-to-the-educator-interface-03-phone.png)
 
 *As Educator, on a phone: the menu button opens the sidebar.*
+
 With only an organisation staff viewer role, you are on the **Staff** page instead, and it is the
 only section in the sidebar.
 
