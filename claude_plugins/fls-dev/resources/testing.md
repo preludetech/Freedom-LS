@@ -67,3 +67,4 @@ Where the generic resource uses `myproject.optional_feature` / `WidgetFactory`, 
 - **Independent oracle for shipped assets.** Monkeypatch the image-dimension reader to a fixed size and assert a hand-computed result, never one derived from the shipped logo.
 - **Shadowed partial.** A downstream replaces marketing copy wholesale, so assert the partial's template name (`[t.name for t in response.templates]` reports the lookup name, so a shadow still matches) or a documented structural hook. `html.split("Some Heading")` is the same bug: under a shadow it raises `IndexError` rather than failing.
 - **Demo content.** A file that reads `demo_content/`, which the packaged distribution excludes, gets `pytestmark = pytest.mark.fls_internal`.
+- **Top-level `config`.** A test that reaches the project's own `config` package is `fls_internal`, or pins the one value it needs with `override_settings`. The marker section of `Skill(fls-dev:testing)` has the rule.

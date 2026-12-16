@@ -133,6 +133,8 @@ uv run pytest -m "not playwright and not fls_internal and not ci_only and not we
 
 **Reach for `fls_internal` last.** Every portable test is integration signal for a downstream. Before marking a test `fls_internal`, de-brand it first (pin the input or assert the contract). Only mark it when it genuinely depends on FLS's own repo/brand/demo state (e.g. it reads `demo_content/`). Prefer a file-level `pytestmark = pytest.mark.fls_internal` only for wholly brand-coupled files; mark individual tests in mixed files.
 
+**The top-level `config` package belongs to the project.** A test that imports `config`, names it in a dotted string (`import_module("config.settings_prod")`, `ROOT_URLCONF = "config.urls"`) or reads files under `config/` is `fls_internal`, because in a concrete project that name is the project's own package and the test would check the project's choices. A test that only needs one value pins it in the test with `override_settings` and stays portable. In a mixed file the marked test imports `config` inside the test, fixture or helper: a module-level import runs at collection even when the test is deselected. `freedom_ls.<app>.config` is a per-app settings module and is not a hit.
+
 ## The test-cost ranking
 
 ```bash
