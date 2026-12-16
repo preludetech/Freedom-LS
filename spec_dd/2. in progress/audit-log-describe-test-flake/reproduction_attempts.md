@@ -28,6 +28,8 @@ Outcome: no failure in eight runs
 
 One-process reproduction and bisect: skipped, because no run failed the test, so there is no worker order to replay.
 
+Fix for a named cause: skipped, because no minimal set was recorded, so no cause is named.
+
 ## Failure output
 
 None kept yet.
