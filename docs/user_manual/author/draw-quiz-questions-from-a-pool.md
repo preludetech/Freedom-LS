@@ -16,7 +16,7 @@ source_files:
   - freedom_ls/content_engine/validate.py
   - freedom_ls/educator_interface/panels/course/content_preview.py
   - freedom_ls/educator_interface/templates/educator_interface/modal/content_preview.html
-captured: cf35dcddc
+captured: 309eb4728
 ---
 
 # How to draw quiz questions from a pool
@@ -112,13 +112,13 @@ how many questions the pool holds.
 
 Each passage drawn comes with its own questions.
 
-![Second quiz page, Short passages, with a passage about Earth's tilted axis and its two questions outlined.](../images/learner-take-a-quiz-with-a-question-pool-04.png)
+![Second quiz page, Short passages, with a passage about the tides and its two questions outlined.](../images/learner-take-a-quiz-with-a-question-pool-04.png)
 
 *As Aisha Khan: each passage comes with its own questions.*
 
 A re-sit can ask questions the first attempt did not.
 
-![First quiz page of the new attempt, with the question What is the largest planet in the Solar System?, which the first attempt did not ask, outlined.](../images/learner-take-a-quiz-with-a-question-pool-08.png)
+![First quiz page of the new attempt, with the question Which planet do we live on?, which the first attempt did not ask, outlined.](../images/learner-take-a-quiz-with-a-question-pool-08.png)
 
 *As Aisha Khan: the new attempt asks the three planet questions the first one did not.*
 

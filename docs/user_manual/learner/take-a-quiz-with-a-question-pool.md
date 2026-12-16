@@ -27,7 +27,7 @@ source_files:
   - freedom_ls/form_engine/served_paper.py
   - freedom_ls/form_engine/queries.py
   - freedom_ls/form_engine/models.py
-captured: cf35dcddc
+captured: 309eb4728
 ---
 
 # How to take a quiz with a question pool
@@ -67,13 +67,13 @@ way as any other quiz.
 
 3. On the first page, answer each question, then select **Next**.
 
-   ![First quiz page, The planets, with three questions and the first one, Which planet do we live on?, outlined.](../images/learner-take-a-quiz-with-a-question-pool-03.png)
+   ![First quiz page, The planets, with three questions and the first one, Which planet has the most visible rings?, outlined.](../images/learner-take-a-quiz-with-a-question-pool-03.png)
 
    *As Aisha Khan: this attempt asks three of the six planet questions.*
 
 4. On each page after it, answer the questions, then select **Next**.
 
-   ![Second quiz page, Short passages, with a passage about Earth's tilted axis and its two questions outlined.](../images/learner-take-a-quiz-with-a-question-pool-04.png)
+   ![Second quiz page, Short passages, with a passage about the tides and its two questions outlined.](../images/learner-take-a-quiz-with-a-question-pool-04.png)
 
    *As Aisha Khan: each passage comes with its own questions.*
 
@@ -105,7 +105,7 @@ all your attempts. A quiz you passed can't be taken again.
 8. Answer the questions on each page, then submit as before. The new attempt draws its own
    questions.
 
-   ![First quiz page of the new attempt, with the question What is the largest planet in the Solar System?, which the first attempt did not ask, outlined.](../images/learner-take-a-quiz-with-a-question-pool-08.png)
+   ![First quiz page of the new attempt, with the question Which planet do we live on?, which the first attempt did not ask, outlined.](../images/learner-take-a-quiz-with-a-question-pool-08.png)
 
    *As Aisha Khan: the new attempt asks the three planet questions the first one did not.*
 
