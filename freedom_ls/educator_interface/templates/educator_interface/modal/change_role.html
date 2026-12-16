@@ -19,9 +19,7 @@ new_role_display_name.
     <input type="hidden" name="user" value="{{ staff_member.pk }}">
     <input type="hidden" name="role" value="{{ role }}">
     <c-modal-body>
-        {% if form.errors %}
-        <c-panel-callout tone="error" data-error-summary tabindex="-1">{{ form.new_role.errors }}</c-panel-callout>
-        {% endif %}
+        {% if form.errors %}{% if return_url %}<c-panel-callout tone="error" data-error-summary tabindex="-1" autofocus>{{ form.new_role.errors }}</c-panel-callout>{% else %}<c-panel-callout tone="error" data-error-summary tabindex="-1">{{ form.new_role.errors }}</c-panel-callout>{% endif %}{% endif %}
         <fieldset class="space-y-2">
             <legend class="mb-2 font-semibold">Role</legend>
             {% for card in role_cards %}
@@ -33,7 +31,7 @@ new_role_display_name.
             {% endfor %}
         </fieldset>
     </c-modal-body>
-    <c-modal-footer focus_cancel="true" cancel_href="{{ return_url }}">
+    <c-modal-footer focus_cancel="{% if not return_url or not form.errors %}true{% endif %}" cancel_href="{{ return_url }}">
         <c-panel-button-dialog type="submit" loading="true" loading_text="Checking…">Change role</c-panel-button-dialog>
     </c-modal-footer>
 </form>

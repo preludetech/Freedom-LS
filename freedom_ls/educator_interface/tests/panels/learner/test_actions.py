@@ -2904,3 +2904,55 @@ def test_the_move_dialog_offers_a_refresh_submit_inside_noscript(
     document = lxml.html.fromstring(response.content.decode())
     (button,) = document.cssselect(f"button[name='{REFRESH_SUBMIT_NAME}']")
     assert button.text_content().strip() == "Show what changes"
+
+
+def _autofocused_in_dialog(document: lxml.html.HtmlElement) -> list[str]:
+    """What carries `autofocus` inside the dialog: "summary" for an error
+    summary, else the tag name. The hidden discard prompt is not a focus
+    target."""
+    return [
+        "summary" if element.get("data-error-summary") is not None else element.tag
+        for element in document.cssselect("#app-modal [autofocus]")
+        if not element.xpath("ancestor::*[@data-discard-prompt]")
+    ]
+
+
+@pytest.mark.django_db
+def test_a_server_opened_move_with_a_refusal_focuses_the_error_summary(
+    staff_client: Client,
+):
+    organisation = OrganisationFactory()
+    learner, source = _membership(organisation)
+    CohortFactory(organisation=organisation)
+    page = _interface_url(organisation.slug, f"learners/{learner.pk}/__tabs/overview")
+
+    response = staff_client.post(
+        _move_url_from_learner(organisation, learner),
+        {"cohort": str(source.pk), "destination": "0", "next": page},
+    )
+
+    document = lxml.html.fromstring(response.content.decode())
+    assert response.status_code == 422
+    assert _autofocused_in_dialog(document) == ["summary"]
+
+
+@pytest.mark.django_db
+def test_a_move_refusal_over_htmx_still_focuses_the_destination(staff_client: Client):
+    organisation = OrganisationFactory()
+    learner, source = _membership(organisation)
+    CohortFactory(organisation=organisation)
+
+    response = _post(
+        staff_client,
+        _move_url_from_learner(organisation, learner),
+        {"cohort": str(source.pk), "destination": "0"},
+    )
+
+    document = lxml.html.fragment_fromstring(
+        response.content.decode(), create_parent="div"
+    )
+    assert [
+        element.tag
+        for element in document.cssselect("[autofocus]")
+        if not element.xpath("ancestor::*[@data-discard-prompt]")
+    ] == ["select"]

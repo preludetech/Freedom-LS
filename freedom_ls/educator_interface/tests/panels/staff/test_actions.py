@@ -3944,3 +3944,182 @@ def test_a_plain_lookup_with_the_address_only_in_q_moves_to_the_role_step(
     dialog = _open_dialog_form(response, page)
     assert response.status_code == 200
     assert dialog.cssselect("input[name='role']")
+
+
+def _autofocused(dialog: lxml.html.HtmlElement) -> list[str]:
+    """What carries `autofocus` inside the dialog: "summary" for an error
+    summary, "title" for the heading, else the element's text or `name`. The
+    hidden discard prompt is not a focus target."""
+    focused = []
+    for element in dialog.cssselect("[autofocus]"):
+        if element.xpath("ancestor::*[@data-discard-prompt]"):
+            continue
+        if element.get("data-error-summary") is not None:
+            focused.append("summary")
+        elif element.tag == "h2":
+            focused.append("title")
+        else:
+            focused.append(element.text_content().strip() or element.get("name", ""))
+    return focused
+
+
+def _htmx_dialog_autofocus(response) -> list[str]:
+    fragment = lxml.html.fragment_fromstring(
+        response.content.decode(), create_parent="div"
+    )
+    return _autofocused(cast(lxml.html.HtmlElement, fragment))
+
+
+@pytest.mark.django_db
+def test_a_server_opened_email_step_focuses_the_search_box(admin_client, organisation):
+    page = _interface_url(organisation.slug, "staff")
+
+    response = admin_client.get(_add_staff_member_url(organisation), {"next": page})
+
+    dialog = _open_dialog_form(response, page)
+    assert _autofocused(dialog) == ["q"]
+
+
+@pytest.mark.django_db
+def test_an_htmx_email_step_has_no_autofocus(admin_client, organisation):
+    response = admin_client.get(
+        _add_staff_member_url(organisation), HTTP_HX_REQUEST="true"
+    )
+
+    assert _htmx_dialog_autofocus(response) == []
+
+
+@pytest.mark.django_db
+def test_a_server_opened_email_step_with_an_error_focuses_the_summary(
+    admin_client, organisation
+):
+    page = _interface_url(organisation.slug, "staff")
+
+    response = _plain_post(
+        admin_client,
+        _add_staff_member_url(organisation),
+        {"step": "lookup", "email": "not-an-address"},
+        page,
+    )
+
+    dialog = _open_dialog_form(response, page)
+    assert response.status_code == 422
+    assert _autofocused(dialog) == ["summary"]
+
+
+@pytest.mark.django_db
+def test_a_server_opened_role_step_focuses_the_first_role(admin_client, organisation):
+    UserFactory(email="ada@example.com", first_name="Ada", last_name="Lovelace")
+    page = _interface_url(organisation.slug, "staff")
+
+    response = _plain_post(
+        admin_client,
+        _add_staff_member_url(organisation),
+        {"step": "lookup", "email": "ada@example.com"},
+        page,
+    )
+
+    dialog = _open_dialog_form(response, page)
+    assert _autofocused(dialog) == ["role"]
+    (focused,) = dialog.cssselect("input[autofocus]")
+    assert focused.get("value") == ""
+
+
+@pytest.mark.django_db
+def test_a_server_opened_role_step_without_no_role_focuses_the_first_available_role(
+    admin_client, organisation
+):
+    cohort = _cohort(organisation)
+    UserFactory(email="ada@example.com", first_name="Ada", last_name="Lovelace")
+    page = _cohort_url(organisation, cohort, "/__tabs/settings")
+
+    response = _plain_post(
+        admin_client,
+        _cohort_add_staff_member_url(organisation, cohort),
+        {"step": "lookup", "email": "ada@example.com"},
+        page,
+    )
+
+    dialog = _open_dialog_form(response, page)
+    assert _autofocused(dialog) == ["role"]
+    (focused,) = dialog.cssselect("input[autofocus]")
+    assert focused.get("disabled") is None
+    assert focused.get("value")
+    assert focused.get("value") == dialog.cssselect("input[name='role']")[0].get(
+        "value"
+    )
+
+
+@pytest.mark.django_db
+def test_a_server_opened_role_step_with_an_error_focuses_the_summary(
+    admin_client, organisation
+):
+    UserFactory(email="ada@example.com", first_name="Ada", last_name="Lovelace")
+    page = _interface_url(organisation.slug, "staff")
+
+    response = _plain_post(
+        admin_client,
+        _add_staff_member_url(organisation),
+        {"step": "submit", "email": "ada@example.com", "role": "not-a-role"},
+        page,
+    )
+
+    dialog = _open_dialog_form(response, page)
+    assert response.status_code == 422
+    assert _autofocused(dialog) == ["summary"]
+
+
+@pytest.mark.django_db
+def test_an_htmx_role_step_has_no_autofocus(admin_client, organisation):
+    UserFactory(email="ada@example.com", first_name="Ada", last_name="Lovelace")
+
+    response = _lookup(admin_client, organisation, "ada@example.com")
+
+    assert _htmx_dialog_autofocus(response) == []
+
+
+@pytest.mark.django_db
+def test_a_server_opened_change_cohorts_form_focuses_the_first_cohort(
+    admin_client, organisation
+):
+    held = _cohort(organisation)
+    user = _staff_member_holding("cohort_viewer", held)
+    page = _interface_url(organisation.slug, "staff")
+
+    response = admin_client.get(
+        _change_cohorts_url(organisation),
+        {"user": str(user.pk), "role": "cohort_viewer", "next": page},
+    )
+
+    dialog = _open_dialog_form(response, page)
+    assert _autofocused(dialog) == ["cohorts"]
+
+
+@pytest.mark.django_db
+def test_an_htmx_change_cohorts_form_has_no_autofocus(admin_client, organisation):
+    held = _cohort(organisation)
+    user = _staff_member_holding("cohort_viewer", held)
+
+    response = _change_dialog(admin_client, organisation, user)
+
+    assert _htmx_dialog_autofocus(response) == []
+
+
+@pytest.mark.django_db
+def test_a_server_opened_change_role_form_with_an_error_focuses_the_summary(
+    admin_client, organisation
+):
+    cohort = _cohort(organisation)
+    user = _staff_member_holding("cohort_viewer", cohort)
+    page = _cohort_url(organisation, cohort, "/__tabs/settings")
+
+    response = _plain_post(
+        admin_client,
+        _change_role_url(organisation, cohort),
+        {"user": str(user.pk), "role": "cohort_viewer", "new_role": "not-a-role"},
+        page,
+    )
+
+    dialog = _open_dialog_form(response, page)
+    assert response.status_code == 422
+    assert _autofocused(dialog) == ["summary"]

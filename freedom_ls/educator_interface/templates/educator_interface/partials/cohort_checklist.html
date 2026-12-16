@@ -1,7 +1,8 @@
 {% comment %}
 A searchable checklist of cohorts with a running "N selected" label. Context:
 cohort_rows (pk, name, checked, and roles when filter_by_role is set).
-filter_by_role makes the list follow the role chosen in the same dialog:
+autofocus_first, set to the return URL of a dialog the server renders open,
+puts autofocus on the first checkbox. filter_by_role makes the list follow the role chosen in the same dialog:
 each row carries data-roles and the checklist refilters on the
 staff-role-chosen event.
 {% endcomment %}
@@ -13,7 +14,7 @@ staff-role-chosen event.
     <div class="max-h-48 space-y-1 overflow-y-auto">
         {% for row in cohort_rows %}
         <label data-cohort-row data-name="{{ row.name|lower }}"{% if filter_by_role %} data-roles="{{ row.roles }}"{% endif %} class="flex cursor-pointer items-center gap-2 rounded-md px-2 py-1 hover:bg-surface-2">
-            <input type="checkbox" name="cohorts" value="{{ row.pk }}" x-on:change="count"{% if row.checked %} checked{% endif %}>
+            <input type="checkbox" name="cohorts" value="{{ row.pk }}" x-on:change="count"{% if row.checked %} checked{% endif %}{% if autofocus_first and forloop.first %} autofocus{% endif %}>
             <span class="min-w-0 break-words">{{ row.name }}</span>
         </label>
         {% endfor %}

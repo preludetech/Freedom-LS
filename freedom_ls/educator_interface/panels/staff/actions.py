@@ -582,6 +582,7 @@ class AddStaffMemberAction(ModalPanelAction):
         entries = (
             [] if person is None else current_role_entries(person, _organisation(ctx))
         )
+        role_cards = self._role_cards(ctx, entries)
         return {
             "step": "role",
             "dialog_title": self._dialog_title(ctx),
@@ -592,7 +593,15 @@ class AddStaffMemberAction(ModalPanelAction):
             "form": form,
             "field_error_count": field_error_count(form),
             "action_url": self.get_action_url(ctx),
-            "role_cards": self._role_cards(ctx, entries),
+            "role_cards": role_cards,
+            "focus_role": next(
+                (
+                    str(card["key"])
+                    for card in role_cards
+                    if not card["unavailable_reason"]
+                ),
+                "",
+            ),
             "preset_cohort": self._preset(ctx),
             "cohort_rows": self._cohort_rows(ctx, chosen),
             "selected_role": form["role"].value() or "",

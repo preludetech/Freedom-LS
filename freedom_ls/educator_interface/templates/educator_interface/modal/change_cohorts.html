@@ -20,7 +20,7 @@ removes_role and staff_member_state (missing, inactive or active).
     <input type="hidden" name="role" value="{{ entry.role }}">
     <c-modal-body>
         <p>{{ entry.display_name }} on these cohorts.</p>
-        {% include "educator_interface/partials/cohort_checklist.html" %}
+        {% include "educator_interface/partials/cohort_checklist.html" with autofocus_first=return_url %}
         {% if read_only %}
         <div>
             <p class="font-semibold">Kept as they are</p>
