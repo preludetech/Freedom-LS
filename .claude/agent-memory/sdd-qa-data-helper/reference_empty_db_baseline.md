@@ -73,3 +73,8 @@ c-audio renders as /content/audio/<File pk>/ (no <audio> tag in HTML). Educator 
 /educator/organisations/demodev/courses/<course pk>/__panels/content/__actions/preview_content?item=<ContentCollectionItem pk>
 (course page /educator/organisations/demodev/courses/<course pk>; slug in URL 404s).
 If asked again, wrap registration+unlock as a qa_helpers command.
+
+Dec 2026 (forced-site-name-for-host-based-site-lookup): same 2-step bootstrap, both exit 0. DemoDev pk 3,
+demodev@ user pk 8; content_save -> 24 courses on DemoDev (82 question versions). Cohort 2025.03.04 has
+50 members, 2025.04.06 has 0. Don't pipe create_demo_data output through grep with escaped quotes in zsh
+(unmatched-quote error); redirect to a log file and grep that.
