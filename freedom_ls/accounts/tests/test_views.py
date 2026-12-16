@@ -27,7 +27,6 @@ from django.test import Client, override_settings
 from django.urls import resolve, reverse
 from django.utils import timezone
 
-from config import settings_base
 from freedom_ls.accounts.decorators import acquisition_login_required
 from freedom_ls.accounts.factories import SiteSignupPolicyFactory, UserFactory
 from freedom_ls.accounts.models import User
@@ -837,12 +836,17 @@ def _post_wrong_password_login(client: Client, email: str):
     )
 
 
+# In a concrete project `config` is the project's own package, so this would
+# check the project's settings_base instead of FLS's.
+@pytest.mark.fls_internal
 def test_login_failed_limit_is_stated_rather_than_inherited() -> None:
     """The value is written out, not left to allauth's computed default.
 
     Reads settings_base directly: the suite runs under settings_dev, which sets
     ACCOUNT_RATE_LIMITS to False and so carries no limits at all.
     """
+    from config import settings_base
+
     limits = settings_base.ACCOUNT_RATE_LIMITS
     assert isinstance(limits, dict)
     assert limits["login_failed"] == LOGIN_FAILED_LIMIT
