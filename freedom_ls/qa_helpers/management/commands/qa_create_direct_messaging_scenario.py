@@ -277,27 +277,58 @@ def _deleted_partner_conversation(
     return conversation
 
 
+# Alternating, Lerato first: even indices are the learner's, odd the educator's.
+_EDU_L1_BODIES: tuple[str, ...] = (
+    "Hi Elena, I have started the induction course. Is there a set order for the parts?",
+    "Hi Lerato, yes. Work through them top to bottom; each part builds on the last.",
+    "Thanks. How long should the first part take me?",
+    "About forty minutes, with the short quiz at the end.",
+    "I finished it this morning. The quiz asked about pallet labels, which I had not read yet.",
+    "Those are in the second topic. Read it again and retake the quiz when you are ready.",
+    "Done, and I passed this time. Can I move on to manual handling?",
+    "Well done. Yes, manual handling is next.",
+    "The lifting video would not play on my phone. Is there another way to watch it?",
+    "Try it on the depot computer. I will ask for a transcript to be added.",
+    "It played on the depot computer. Do I need to practise the lifts before the quiz?",
+    "No, the quiz covers the theory only. We practise the lifts in Thursday's session.",
+    "Good to know. What should I bring on Thursday?",
+    "Safety boots and your hi-vis jacket. Gloves are provided.",
+    "I do not have boots yet. Who do I ask?",
+    "Ask at the stores desk. They issue boots to new starters.",
+    "Collected them, thank you. The delivery schedule course has appeared on my dashboard too.",
+    "That one is for next week. Finish the induction first.",
+    "Will do. In the receiving part, what counts as a short delivery?",
+    "Any delivery with fewer items than the delivery note lists. You record it on the note.",
+    "And if the boxes are damaged but the count is right?",
+    "Record the damage, take a photo and tell the shift lead before you sign.",
+    "That makes sense. Is the shift lead the same person every day?",
+    "No, check the rota by the loading bay door each morning.",
+    "Found it. I am halfway through the stock count part now.",
+    "Good progress. The practice count at the end is worth doing twice.",
+    "I got a different total the second time. Is that normal?",
+    "It happens. Count each bay on its own and compare the two sheets.",
+    "That fixed it. The totals match now.",
+    "Great. You have two parts left before the final assessment.",
+    "How many attempts do I get at the final assessment?",
+    "Two. If you need a third, message me and I will look at it with you.",
+    "Thanks. Does it have a time limit?",
+    "Thirty minutes. Most people finish in twenty.",
+    "I will be ready for it this week. Which day does it open?",
+)
+
+
 def _edu_l1_messages() -> list[_Msg]:
     """35 messages alternating, oldest 3 days ago, newest 10 minutes ago from
     l1. Even indices are l1's, so index 0 and index 34 are both l1's."""
-    count = 35
+    count = len(_EDU_L1_BODIES)
     oldest = timedelta(days=3)
     newest = timedelta(minutes=10)
     step = (oldest - newest) / (count - 1)
-    messages: list[_Msg] = []
-    for index in range(count):
-        if index % 2 == 0:
-            sender, body = (
-                "lerato.molefe@yourbrand.test",
-                f"Lerato, message {index + 1}: a question on part {index // 2 + 1}.",
-            )
-        else:
-            sender, body = (
-                "elena.rossi@yourbrand.test",
-                f"Elena, message {index + 1}: here is a pointer.",
-            )
-        messages.append(_Msg(sender, oldest - step * index, body))
-    return messages
+    senders = ("lerato.molefe@yourbrand.test", "elena.rossi@yourbrand.test")
+    return [
+        _Msg(senders[index % 2], oldest - step * index, body)
+        for index, body in enumerate(_EDU_L1_BODIES)
+    ]
 
 
 def _echo_delete(label: str, queryset: QuerySet) -> None:
