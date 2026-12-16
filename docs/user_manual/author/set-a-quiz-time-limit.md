@@ -17,7 +17,7 @@ source_files:
   - freedom_ls/educator_interface/panels/course/content_preview.py
   - freedom_ls/educator_interface/panels/learner/quiz_attempt.py
   - freedom_ls/reports/templates/reports/partials/learner_detail.html
-captured: 6c3fa9620
+captured: b39de5113
 ---
 
 # How to set a quiz time limit
@@ -85,7 +85,7 @@ The quiz page shows the time limit, with a note that the clock does not stop if 
 
 A countdown at the top of each quiz page shows the time left.
 
-![First quiz page with two answered questions and the countdown at 9:56 outlined in the top bar.](../images/learner-take-a-timed-quiz-03.png)
+![First quiz page with two answered questions and the countdown at 9:46 outlined in the top bar.](../images/learner-take-a-timed-quiz-03.png)
 
 *As Aisha Khan: the countdown sits beside the number of questions answered.*
 
