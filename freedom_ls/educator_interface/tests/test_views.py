@@ -663,14 +663,28 @@ class TestSwitchOnAForeignDetailPage:
             switch_response.organisation_b.slug, "cohorts"
         )
 
-    def test_queues_an_info_message_naming_the_new_organisation(
+    def test_shows_an_info_toast_naming_the_new_organisation(
         self, switch_response: _MonkeyPatchedWSGIResponse
     ) -> None:
-        messages = [str(m) for m in get_messages(switch_response.wsgi_request)]
+        fragments = lxml.html.fragments_fromstring(switch_response.content.decode())
+        toasts = [
+            toast
+            for fragment in fragments
+            if isinstance(fragment, lxml.html.HtmlElement)
+            for toast in fragment.xpath(
+                'descendant-or-self::div[@hx-swap-oob="beforeend:#toast-region-polite"]'
+                '/div[@x-data="toast"][@data-severity="info"]'
+            )
+        ]
 
-        assert messages == [
+        assert [" ".join(toast.text_content().split()) for toast in toasts] == [
             "Switched to Org B — that cohort isn't in this organisation"
         ]
+
+    def test_queues_no_message_for_the_next_page_load(
+        self, switch_response: _MonkeyPatchedWSGIResponse
+    ) -> None:
+        assert list(get_messages(switch_response.wsgi_request)) == []
 
     def test_foreign_detail_without_the_switch_header_still_404s(
         self, logged_in_client: Callable[[AbstractBaseUser], Client]
