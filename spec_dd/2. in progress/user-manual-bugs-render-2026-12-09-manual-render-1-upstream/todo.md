@@ -58,6 +58,7 @@ Checklist for taking this spec from idea to merged PR. Commands tick their own i
 
 ## 6. Cleanup
 
+- [ ] (user) Decide what to do about the django-panel-framework tag `v0.18.1` in /home/sheena/workspace/software_factory/django-panel-framework.git/main: it was pushed on commit 2ea12fb, three scoped-interface commits past the release commit d85fd26 (another process fast-forwarded `panel-framework-scoped-interface` onto `main` while the release's consumer suite ran), then re-run `/sdd:finish_worktree`
 - [ ] (user) Approve finishing the worktree
 - [ ] (cmd) Run `/sdd:finish_worktree` to close out the worktree, land it on main and remove the worktree
 </content>
