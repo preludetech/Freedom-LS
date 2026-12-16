@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import json
-from typing import cast
+from typing import TYPE_CHECKING, cast
 from unittest import mock
 
 import lxml.html
@@ -12,11 +12,11 @@ from panel_framework.context import PanelContext
 
 from django.contrib.sites.models import Site
 from django.db import connection
-from django.test import RequestFactory
+from django.test import Client, RequestFactory
 from django.test.utils import CaptureQueriesContext
 from django.utils import timezone
 
-from freedom_ls.audit_log.models import AuditLogEntry
+from freedom_ls.audit_log.models import REASON_LENGTH, AuditLogEntry
 from freedom_ls.content_engine.factories import CourseFactory
 from freedom_ls.content_engine.models import Course, CourseAudience
 from freedom_ls.educator_interface.events import (
@@ -583,7 +583,11 @@ def test_a_course_the_service_finds_closed_is_a_422_form_error_and_writes_nothin
     assert not CohortCourseRegistration.objects.filter(cohort=cohort).exists()
 
 
+if TYPE_CHECKING:
+    from django.test.client import _MonkeyPatchedWSGIResponse
+
 LEARNERS = "__tabs/overview/__panels/learners"
+LEARNERS_SORT = "learners-sort=-learner__user__first_name"
 
 
 def _learner_action_url(
@@ -1258,3 +1262,63 @@ def test_an_inactive_direct_row_offers_no_reactivate_on_a_course_not_available_h
     document = _get_document(client, _page_url(organisation, course))
 
     assert _direct_buttons(document, "Reactivate") == []
+
+
+def _sorted_page_url(organisation: Organisation, course: Course) -> str:
+    return f"{_page_url(organisation, course)}/__tabs/overview?{LEARNERS_SORT}"
+
+
+def _plain_deactivation(
+    client: Client,
+    organisation: Organisation,
+    course: Course,
+    registration: LearnerCourseRegistration,
+    reason: str,
+) -> _MonkeyPatchedWSGIResponse:
+    return client.post(
+        _learner_action_url(organisation, course, "deactivate_registration"),
+        {
+            "registration": str(registration.pk),
+            "reason": reason,
+            "next": _sorted_page_url(organisation, course),
+        },
+    )
+
+
+@pytest.mark.django_db
+def test_a_plain_post_with_an_over_long_reason_is_the_page_with_the_dialog_and_its_error(
+    role_holder_client: RoleHolderClient,
+) -> None:
+    organisation = OrganisationFactory()
+    course = CourseFactory()
+    registration = _direct(organisation, course)
+    client = role_holder_client(organisation)
+
+    response = _plain_deactivation(
+        client, organisation, course, registration, "x" * (REASON_LENGTH + 1)
+    )
+
+    document = lxml.html.fromstring(response.content.decode())
+    assert response.status_code == 422
+    assert document.cssselect("section[data-panel='learners']")
+    (dialog,) = document.cssselect("#app-modal[open][data-server-open]")
+    assert dialog.cssselect(".errorlist, [role='alert']")
+    registration.refresh_from_db()
+    assert registration.is_active is True
+
+
+@pytest.mark.django_db
+def test_a_valid_plain_post_deactivates_and_redirects_to_next(
+    role_holder_client: RoleHolderClient,
+) -> None:
+    organisation = OrganisationFactory()
+    course = CourseFactory()
+    registration = _direct(organisation, course)
+    client = role_holder_client(organisation)
+
+    response = _plain_deactivation(client, organisation, course, registration, "Left")
+
+    assert response.status_code == 303
+    assert response["Location"] == _sorted_page_url(organisation, course)
+    registration.refresh_from_db()
+    assert registration.is_active is False

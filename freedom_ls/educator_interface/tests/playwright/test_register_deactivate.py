@@ -10,14 +10,24 @@ course again.
 from __future__ import annotations
 
 import pytest
-from playwright.sync_api import Page, expect
+from playwright.sync_api import Browser, Page, expect
+from pytest_django.live_server_helper import LiveServer
 
 from django.contrib.auth.base_user import AbstractBaseUser
 
+from freedom_ls.audit_log.models import REASON_LENGTH
 from freedom_ls.content_engine.factories import CourseFactory
-from freedom_ls.learner_management.factories import CohortFactory, LearnerFactory
+from freedom_ls.learner_management.factories import (
+    CohortFactory,
+    LearnerCourseRegistrationFactory,
+    LearnerFactory,
+)
 from freedom_ls.learner_management.role_assignment import assign_role
 from freedom_ls.organisations.factories import OrganisationFactory
+from freedom_ls.tests.playwright_helpers import (
+    QA_VIEWPORTS,
+    assert_no_horizontal_overflow,
+)
 
 from .helpers import interface_url
 
@@ -71,3 +81,76 @@ def test_registering_then_unregistering_a_cohort_from_the_courses_tab(
     expect(
         modal.get_by_label("Course").locator("option", has_text="Algebra")
     ).to_have_count(1)
+
+
+def test_deactivating_a_learner_registration_with_javascript_off(
+    live_server: LiveServer,
+    browser: Browser,
+    educator_logged_in_page: Page,
+    educator_user: AbstractBaseUser,
+) -> None:
+    organisation = OrganisationFactory(name="Org A")
+    course = CourseFactory(title="Algebra")
+    first, second = (
+        LearnerCourseRegistrationFactory(
+            course=course,
+            learner=LearnerFactory(
+                organisation=organisation,
+                user__first_name=name,
+                user__last_name="Test",
+            ),
+        )
+        for name in ("Ada", "Bea")
+    )
+    grantor = LearnerFactory(user__superuser=True).user
+    assign_role(grantor, educator_user, "organisation_admin", organisation)
+    context = browser.new_context(
+        java_script_enabled=False,
+        storage_state=educator_logged_in_page.context.storage_state(),
+        viewport={"width": 1280, "height": 1400},
+    )
+    page = context.new_page()
+    page.goto(interface_url(live_server, organisation.slug, f"courses/{course.pk}"))
+    learners = page.locator("section[data-panel='learners']")
+    # Sorting puts the table's state in the URL, which the dialog's return
+    # link must carry back.
+    learners.get_by_role("link", name="Learner", exact=True).first.click()
+    sorted_url = page.url
+    assert "sort" in sorted_url
+    dialog = page.get_by_role(
+        "dialog", name="Deactivate Ada Test's registration for Algebra?"
+    )
+    row_link = learners.get_by_role("link", name="Deactivate Ada Test")
+
+    row_link.first.click()
+    expect(dialog).to_be_visible()
+    dialog.get_by_label("Reason").evaluate(
+        "(field, value) => { field.removeAttribute('maxlength'); field.value = value; }",
+        "x" * (REASON_LENGTH + 1),
+    )
+    dialog.get_by_role("button", name="Deactivate", exact=True).click()
+
+    expect(dialog).to_be_visible()
+    expect(dialog.locator(".errorlist, [role='alert']").first).to_be_visible()
+    expect(learners.get_by_text("Ada Test").first).to_be_visible()
+    dialog.get_by_role("link", name="Cancel").click()
+
+    expect(dialog).to_have_count(0)
+    assert page.url == sorted_url
+    first.refresh_from_db()
+    assert first.is_active is True
+
+    learners.get_by_role("link", name="Deactivate Bea Test").first.click()
+    page.get_by_role(
+        "dialog", name="Deactivate Bea Test's registration for Algebra?"
+    ).get_by_role("button", name="Deactivate", exact=True).click()
+
+    expect(page.locator("#app-modal[open]")).to_have_count(0)
+    assert page.url == sorted_url
+    second.refresh_from_db()
+    assert second.is_active is False
+    expect(learners.get_by_text("Inactive", exact=True).first).to_be_visible()
+    for viewport in QA_VIEWPORTS:
+        page.set_viewport_size(viewport)
+        assert_no_horizontal_overflow(page)
+    context.close()
