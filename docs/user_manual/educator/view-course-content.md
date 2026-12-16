@@ -25,7 +25,7 @@ ends_on: Content
 
 Open a course's **Content** tab, where you see every part, topic and quiz in the course, in the
 order learners meet them. This example signs in as Nadia Hassan, an educator at Your Brand, and
-opens the course Aviation Weather Basics.
+opens the course Workplace Communication.
 
 ## Who this is for
 
@@ -66,20 +66,20 @@ says what each role covers.
 
 3. On the **Courses** page, select the course's name. Use the page numbers below the list if the course is not on the first page. The cohort names in the row open each cohort instead. The course's page opens with tabs under its name.
 
-   ![The Courses list. The course name Aviation Weather Basics is outlined.](../images/educator-view-course-content-03.png)
+   ![The last page of the Courses list. The course name Workplace Communication is outlined.](../images/educator-view-course-content-03.png)
 
    *As Nadia Hassan: each row shows the course's visibility, learners and cohorts.*
 
    On a phone: each course is a card instead of a table row. Select the course's name at the top
    of its card.
 
-   ![The Courses list on a phone, shown as cards. The name Aviation Weather Basics on its card is outlined.](../images/educator-view-course-content-03-phone.png)
+   ![The Courses list on a phone, shown as cards. The name Workplace Communication on its card is outlined.](../images/educator-view-course-content-03-phone.png)
 
    *As Nadia Hassan, on a phone: the card lists the course's visibility, active learners and cohorts.*
 
 4. On the course's page, select the **Content** tab. The **Content** tab lists the course's parts, topics and quizzes in order, each with a **Preview** button.
 
-   ![The Aviation Weather Basics page on its Overview tab. The Content tab, beside Overview, is outlined.](../images/educator-view-course-content-04.png)
+   ![The Workplace Communication page on its Overview tab. The Content tab, beside Overview, is outlined.](../images/educator-view-course-content-04.png)
 
    *As Nadia Hassan: the tabs sit under the course name.*
 
@@ -87,14 +87,14 @@ says what each role covers.
 
    The quiz rows show **Needs permission** until someone gives you the **Question bank viewer** role. A holder sees **Preview** there instead. To get the role, ask an organisation admin to follow [How to give a staff role](give-a-staff-role.md).
 
-   ![The Course content table. Topics and a survey have Preview buttons. The greyed-out Needs permission button on Weather and visibility quiz is outlined.](../images/educator-view-course-content-05.png)
+   ![The Course content table. Topics and a survey have Preview buttons. The greyed-out Needs permission button on Tools and tone quiz is outlined.](../images/educator-view-course-content-05.png)
 
    *As Nadia Hassan: topics and surveys still preview, quizzes do not.*
 
    On a phone: each item is a card, with its **Preview** or **Needs permission** button under its
    type.
 
-   ![The Course content cards on a phone. The greyed-out Needs permission button on Weather and visibility quiz is outlined.](../images/educator-view-course-content-05-phone.png)
+   ![The Course content cards on a phone. The greyed-out Needs permission button on Tools and tone quiz is outlined.](../images/educator-view-course-content-05-phone.png)
 
    *As Nadia Hassan, on a phone: the quiz card shows Needs permission.*
 
