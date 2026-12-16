@@ -25,9 +25,9 @@ from django.test.utils import override_settings
 from django.urls import include, path, reverse
 from django.utils import timezone
 
-from config import settings_base
 from freedom_ls.accounts.factories import UserFactory
 from freedom_ls.accounts.models import User
+from freedom_ls.accounts.tests.password_validators import EMAIL_SIMILARITY_VALIDATORS
 from freedom_ls.tests.shell_page import assert_renders_one_shell
 
 SHELL_HOSTS = [
@@ -231,7 +231,7 @@ def test_the_sign_out_page_puts_its_card_inside_a_full_width_canvas_region(
     assert card.cssselect('button[type="submit"]')
 
 
-@override_settings(AUTH_PASSWORD_VALIDATORS=settings_base.AUTH_PASSWORD_VALIDATORS)
+@override_settings(AUTH_PASSWORD_VALIDATORS=EMAIL_SIMILARITY_VALIDATORS)
 def test_password_reset_names_the_email_address_when_the_password_is_too_similar(
     db: None, mock_site_context: Site
 ) -> None:

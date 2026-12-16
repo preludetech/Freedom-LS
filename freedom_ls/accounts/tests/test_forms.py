@@ -20,7 +20,6 @@ from django.test.utils import CaptureQueriesContext, override_settings
 from django.urls import reverse
 from django.utils.module_loading import import_string
 
-from config import settings_base
 from freedom_ls.accounts.factories import SiteSignupPolicyFactory, UserFactory
 from freedom_ls.accounts.forms import (
     NO_PICTURE_CHOSEN,
@@ -37,6 +36,7 @@ from freedom_ls.accounts.forms import (
 )
 from freedom_ls.accounts.models import LegalConsent
 from freedom_ls.accounts.models import User as UserModel
+from freedom_ls.accounts.tests.password_validators import EMAIL_SIMILARITY_VALIDATORS
 from freedom_ls.accounts.tests.profile_picture_samples import (
     gif_bytes,
     jpeg_bytes,
@@ -815,7 +815,7 @@ def test_remove_profile_picture_with_no_picture_deletes_nothing(
     assert callbacks == []
 
 
-@override_settings(AUTH_PASSWORD_VALIDATORS=settings_base.AUTH_PASSWORD_VALIDATORS)
+@override_settings(AUTH_PASSWORD_VALIDATORS=EMAIL_SIMILARITY_VALIDATORS)
 @pytest.mark.django_db(transaction=True)
 def test_signup_names_the_email_address_when_the_password_is_too_similar(
     mock_site_context,

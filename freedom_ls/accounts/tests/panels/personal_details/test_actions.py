@@ -14,7 +14,6 @@ from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import Client, override_settings
 from django.urls import reverse
 
-from config import settings_base
 from freedom_ls.accounts.factories import UserFactory
 from freedom_ls.accounts.forms import NO_PICTURE_CHOSEN
 from freedom_ls.accounts.models import User
@@ -29,6 +28,7 @@ from freedom_ls.accounts.panels.personal_details.actions import (
     RemoveProfilePictureAction,
     UploadProfilePictureAction,
 )
+from freedom_ls.accounts.tests.password_validators import EMAIL_SIMILARITY_VALIDATORS
 from freedom_ls.accounts.tests.profile_picture_samples import jpeg_bytes
 from freedom_ls.accounts.validators import WRONG_TYPE
 
@@ -743,7 +743,7 @@ def test_the_forgot_password_link_is_plain_text_not_a_padded_button(signed_in):
     assert "btn" not in (link.get("class") or "").split()
 
 
-@override_settings(AUTH_PASSWORD_VALIDATORS=settings_base.AUTH_PASSWORD_VALIDATORS)
+@override_settings(AUTH_PASSWORD_VALIDATORS=EMAIL_SIMILARITY_VALIDATORS)
 def test_a_password_too_similar_to_the_email_address_names_the_email_address(
     signed_in,
 ):
