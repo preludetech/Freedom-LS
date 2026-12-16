@@ -27,13 +27,13 @@ source_files:
   - freedom_ls/base/templates/cotton/page.html
   - freedom_ls/base/templates/cotton/button.html
   - freedom_ls/base/templates/_base.html
-captured: 29f1bf9f4
+captured: 5e87c456f
 ---
 
 # How to start a conversation
 
 Send a message to one of your educators, or to another learner when your cohort allows it. This
-example signs in as Lerato Molefe, a learner in Intake February 2027, and writes to Priya Raman,
+example signs in as Lerato Molefe, a learner in Spring Intake, and writes to Victor Ahmed,
 who supports her cohort.
 
 Part 2 of 2. Previous: [How to choose who learners can message](../admin/choose-who-learners-can-message.md).
@@ -71,22 +71,22 @@ Learner
 4. In the **New message** pane, select the person you want to message. To find someone, type their
    name in **To**.
 
-   ![The New message pane listing people under Cohort admin, Cohort viewer and a course title. Priya Raman is outlined.](../images/learner-start-a-conversation-04.png)
+   ![The New message pane listing people under Cohort admin, Cohort viewer and a course title. Victor Ahmed is outlined.](../images/learner-start-a-conversation-04.png)
 
    *As Lerato Molefe: the list holds only the people she may message, grouped by how she knows them.*
 
    On a phone: **New message** opens a page of its own. Select **Back to messages** to return to
    your conversations.
 
-   ![The New message page on a phone, listing the same people. Priya Raman is outlined.](../images/learner-start-a-conversation-04-phone.png)
+   ![The New message page on a phone, listing the same people. Victor Ahmed is outlined.](../images/learner-start-a-conversation-04-phone.png)
 
    *As Lerato Molefe, on a phone: the people are grouped the same way as on a large screen.*
 
 5. The conversation with that person opens. Type your message in the box at the bottom, then select **Send**.
 
-   ![The conversation with Priya Raman. A message is typed in the box at the bottom and the Send button is outlined.](../images/learner-start-a-conversation-05.png)
+   ![The conversation with Victor Ahmed. A message is typed in the box at the bottom and the Send button is outlined.](../images/learner-start-a-conversation-05.png)
 
-   *As Lerato Molefe: Priya's earlier welcome message shows above the box.*
+   *As Lerato Molefe: Victor's earlier welcome message shows above the box.*
 
    On a phone: **Send** is a button with a paper plane on it, under the message box.
 
@@ -96,7 +96,7 @@ Learner
 
 6. Check that your message shows at the bottom of the conversation.
 
-   ![The conversation with the new message outlined at the bottom, and Priya Raman marked Just now in the list.](../images/learner-start-a-conversation-06.png)
+   ![The conversation with the new message outlined at the bottom, and Victor Ahmed marked Just now in the list.](../images/learner-start-a-conversation-06.png)
 
    *As Lerato Molefe: her message sits on the right, and the conversation moves to the top of her list.*
 

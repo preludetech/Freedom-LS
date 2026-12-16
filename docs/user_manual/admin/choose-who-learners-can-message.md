@@ -16,7 +16,7 @@ source_files:
   - freedom_ls/messaging_policy/chains.py
   - freedom_ls/messaging_policy/policy.py
   - freedom_ls/site_aware_models/admin.py
-captured: 29f1bf9f4
+captured: 5e87c456f
 ---
 
 # How to choose who learners can message
@@ -118,7 +118,7 @@ delete it.
 
 In the example, learners across the site cannot start a conversation with an educator. In the
 next part, Your Brand's organisation admin has opened **Learner to educator** and **Learner to
-cohort peer** for the cohort Intake February 2027 in the educator interface (see
+cohort peer** for the cohort Spring Intake in the educator interface (see
 [How to set who learners can message](../educator/set-who-learners-can-message.md)). Learners in
 that cohort can message their cohort admins, their cohort viewers and each other.
 
