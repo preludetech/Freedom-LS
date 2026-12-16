@@ -18,7 +18,7 @@ source_files:
   - freedom_ls/educator_interface/panels/learner/quiz_attempt.py
   - freedom_ls/reports/at_risk.py
   - freedom_ls/reports/templates/reports/partials/methodology.html
-captured: bd049582d
+captured: 338dcd15e
 ---
 
 # How to set a quiz pass mark
@@ -86,9 +86,10 @@ The setting is refused on a form that is not a quiz.
 ## What learners see
 
 The results page opens when the learner submits an attempt. A learner below the pass mark sees
-**Quiz not passed**, with the pass mark they needed and an invitation to try again.
+**Quiz not passed**, with the pass mark they needed and an invitation to try again. The learner's
+organisation shows by logo and name above the course outline, here **Your Brand**.
 
-![Results page for Flight basics check reading Quiz not passed, You need 50% to pass, outlined, above a score of 0% and 0 / 4 correct.](../images/author-set-a-quiz-pass-mark-01.png)
+![Results page for Flight basics check reading Quiz not passed, You need 50% to pass, outlined, above a score of 0%, with Your Brand in the sidebar.](../images/author-set-a-quiz-pass-mark-01.png)
 
 *As Daniel Smit: a score below the pass mark shows Quiz not passed.*
 
