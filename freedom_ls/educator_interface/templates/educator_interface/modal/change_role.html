@@ -5,12 +5,17 @@ action_url; form adds role_cards (value, display_name, description, checked) and
 form (set again after a refused submit); confirmation adds new_role and
 new_role_display_name.
 {% endcomment %}
+{% load return_url_tags %}{% panel_return_url as return_url %}
 {% if step == "form" %}
-<c-modal-header>Change {{ staff_member.display_name }}'s role on {{ cohort }}?</c-modal-header>
-<form hx-post="{{ action_url }}"
+<c-modal-header close_href="{{ return_url }}">Change {{ staff_member.display_name }}'s role on {{ cohort }}?</c-modal-header>
+<form method="post"
+      action="{{ action_url }}"
+      hx-post="{{ action_url }}"
       hx-target="#app-modal-body"
       hx-swap="innerHTML"
       hx-disabled-elt="find button[type='submit']">
+    {% csrf_token %}
+    {% if return_url %}<input type="hidden" name="next" value="{{ return_url }}">{% endif %}
     <input type="hidden" name="user" value="{{ staff_member.pk }}">
     <input type="hidden" name="role" value="{{ role }}">
     <c-modal-body>
@@ -28,16 +33,20 @@ new_role_display_name.
             {% endfor %}
         </fieldset>
     </c-modal-body>
-    <c-modal-footer focus_cancel="true">
+    <c-modal-footer focus_cancel="true" cancel_href="{{ return_url }}">
         <c-panel-button-dialog type="submit" loading="true" loading_text="Checking…">Change role</c-panel-button-dialog>
     </c-modal-footer>
 </form>
 {% elif step == "confirmation" %}
-<c-modal-header>Change {{ staff_member.display_name }}'s role on {{ cohort }}?</c-modal-header>
-<form hx-post="{{ action_url }}"
+<c-modal-header close_href="{{ return_url }}">Change {{ staff_member.display_name }}'s role on {{ cohort }}?</c-modal-header>
+<form method="post"
+      action="{{ action_url }}"
+      hx-post="{{ action_url }}"
       hx-target="#app-modal-body"
       hx-swap="innerHTML"
       hx-disabled-elt="find button[type='submit']">
+    {% csrf_token %}
+    {% if return_url %}<input type="hidden" name="next" value="{{ return_url }}">{% endif %}
     <input type="hidden" name="user" value="{{ staff_member.pk }}">
     <input type="hidden" name="role" value="{{ role }}">
     <input type="hidden" name="new_role" value="{{ new_role }}">
@@ -45,7 +54,7 @@ new_role_display_name.
     <c-modal-body>
         <p>{{ staff_member.display_name }} will become {{ new_role_display_name }} on {{ cohort }} only.</p>
     </c-modal-body>
-    <c-modal-footer focus_cancel="true">
+    <c-modal-footer focus_cancel="true" cancel_href="{{ return_url }}">
         <c-panel-button-dialog type="submit" loading="true" loading_text="Changing…">Change role</c-panel-button-dialog>
     </c-modal-footer>
 </form>

@@ -7,15 +7,20 @@ losing_courses and gaining_courses (prose lists, empty when none) and
 progress_outcomes. refusal carries the reason a 422 re-render gives.
 empty_message (with form_title) replaces the form when there is no cohort to move them to.
 {% endcomment %}
+{% load return_url_tags %}{% panel_return_url as return_url %}
 {% if empty_message %}
 {% include "panel_framework/modal/form.html" %}
 {% else %}
-<c-modal-header>Move {{ learner.user.display_name }}</c-modal-header>
+<c-modal-header close_href="{{ return_url }}">Move {{ learner.user.display_name }}</c-modal-header>
 
-<form hx-post="{{ action_url }}"
+<form method="post"
+      action="{{ action_url }}"
+      hx-post="{{ action_url }}"
       hx-target="#app-modal-body"
       hx-swap="innerHTML"
       hx-disabled-elt="#app-modal-body button[type='submit']">
+    {% csrf_token %}
+    {% if return_url %}<input type="hidden" name="next" value="{{ return_url }}">{% endif %}
     <c-modal-body>
         {% if refusal %}
             <c-panel-callout tone="error" data-error-summary tabindex="-1">{{ refusal }}</c-panel-callout>
@@ -57,7 +62,7 @@ empty_message (with form_title) replaces the form when there is no cohort to mov
         {% endif %}
     </c-modal-body>
 
-    <c-modal-footer>
+    <c-modal-footer cancel_href="{{ return_url }}">
         {% if destination %}
             <c-panel-button-dialog type="submit" loading="true" loading_text="Moving…">Move</c-panel-button-dialog>
         {% else %}

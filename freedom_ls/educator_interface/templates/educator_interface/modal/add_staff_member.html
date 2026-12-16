@@ -7,14 +7,19 @@ preset_cohort (the cohort fixed by the page, or None), cohort_rows (pk, name, ro
 confirmation adds person, no_role (true for a staff member added with no role, which uses only the fields up to cohort_ids), match, staff_member_name, creates_account, first_name, last_name, email, role, cohort_ids, display_name, description,
 scope, current_entries, after_entries, already_held and staff_member_state.
 {% endcomment %}
+{% load return_url_tags %}{% panel_return_url as return_url %}
 {% if step == "search" %}
 {% partial search-results %}
 {% elif step == "email" %}
-<c-modal-header>{{ dialog_title }}</c-modal-header>
-<form hx-post="{{ action_url }}"
+<c-modal-header close_href="{{ return_url }}">{{ dialog_title }}</c-modal-header>
+<form method="post"
+      action="{{ action_url }}"
+      hx-post="{{ action_url }}"
       hx-target="#app-modal-body"
       hx-swap="innerHTML"
       hx-disabled-elt="#app-modal-body button[type='submit']">
+    {% csrf_token %}
+    {% if return_url %}<input type="hidden" name="next" value="{{ return_url }}">{% endif %}
     <input type="hidden" name="step" value="lookup">
     <c-modal-body
          x-data="staffSearchCombobox"
@@ -85,16 +90,20 @@ scope, current_entries, after_entries, already_held and staff_member_state.
         </div>
         {% endpartialdef %}
     </c-modal-body>
-    <c-modal-footer>
+    <c-modal-footer cancel_href="{{ return_url }}">
         <c-panel-button-dialog type="submit" loading="true" loading_text="Checking…">Next</c-panel-button-dialog>
     </c-modal-footer>
 </form>
 {% elif step == "role" %}
-<c-modal-header>{{ dialog_title }}</c-modal-header>
-<form hx-post="{{ action_url }}"
+<c-modal-header close_href="{{ return_url }}">{{ dialog_title }}</c-modal-header>
+<form method="post"
+      action="{{ action_url }}"
+      hx-post="{{ action_url }}"
       hx-target="#app-modal-body"
       hx-swap="innerHTML"
       hx-disabled-elt="find button[type='submit']">
+    {% csrf_token %}
+    {% if return_url %}<input type="hidden" name="next" value="{{ return_url }}">{% endif %}
     <input type="hidden" name="step" value="submit">
     {% if person %}<input type="hidden" name="user" value="{{ person.pk }}">{% else %}{{ form.email }}{% endif %}
     <c-modal-body>
@@ -155,16 +164,20 @@ scope, current_entries, after_entries, already_held and staff_member_state.
         </div>
         {% if role_note %}<p class="text-muted">{{ role_note }}</p>{% endif %}
     </c-modal-body>
-    <c-modal-footer>
+    <c-modal-footer cancel_href="{{ return_url }}">
         <c-panel-button-dialog type="submit" loading="true" loading_text="Checking…">Next</c-panel-button-dialog>
     </c-modal-footer>
 </form>
 {% elif step == "confirmation" %}
-<c-modal-header focus_title="true">{% if no_role %}Add {{ staff_member_name }} to the staff{% else %}Add {{ staff_member_name }} as {{ display_name }}{% endif %}</c-modal-header>
-<form hx-post="{{ action_url }}"
+<c-modal-header focus_title="true" close_href="{{ return_url }}">{% if no_role %}Add {{ staff_member_name }} to the staff{% else %}Add {{ staff_member_name }} as {{ display_name }}{% endif %}</c-modal-header>
+<form method="post"
+      action="{{ action_url }}"
+      hx-post="{{ action_url }}"
       hx-target="#app-modal-body"
       hx-swap="innerHTML"
       hx-disabled-elt="find button[type='submit']">
+    {% csrf_token %}
+    {% if return_url %}<input type="hidden" name="next" value="{{ return_url }}">{% endif %}
     <input type="hidden" name="step" value="submit">
     <input type="hidden" name="confirmed" value="1">
     {% if person %}<input type="hidden" name="user" value="{{ person.pk }}">{% endif %}
@@ -199,7 +212,7 @@ scope, current_entries, after_entries, already_held and staff_member_state.
         {% endif %}
         {% endif %}
     </c-modal-body>
-    <c-modal-footer>
+    <c-modal-footer cancel_href="{{ return_url }}">
         <c-panel-button-dialog type="submit" loading="true" loading_text="Confirming…">Confirm</c-panel-button-dialog>
     </c-modal-footer>
 </form>

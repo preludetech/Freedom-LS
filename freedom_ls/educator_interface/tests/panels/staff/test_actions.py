@@ -3691,3 +3691,194 @@ def test_a_refused_role_change_is_a_message_dialog(
         "This change wasn't made",
         "You can't change your own roles. Ask another organisation admin.",
     )
+
+
+def _plain_post(
+    client: Client, url: str, data: dict[str, str | list[str]], next_url: str
+):
+    """What a browser with JavaScript off sends: no `HX-Request` header, and the
+    page the dialog came from as `next`."""
+    return client.post(url, {**data, "next": next_url})
+
+
+def _open_dialog_form(response, next_url: str) -> lxml.html.HtmlElement:
+    """The one dialog a plain response shows over the page, after checking that
+    the page is there and the dialog's form posts plainly and carries `next`."""
+    document = lxml.html.fromstring(response.content.decode())
+    assert document.cssselect("[data-panel]")
+    (dialog,) = document.cssselect("#app-modal[open][data-server-open]")
+    (form,) = dialog.cssselect("form[method='post'][action]")
+    assert form.cssselect("input[name='csrfmiddlewaretoken']")
+    assert [field.get("value") for field in form.cssselect("input[name='next']")] == [
+        next_url
+    ]
+    return cast(lxml.html.HtmlElement, dialog)
+
+
+@pytest.mark.django_db
+def test_a_plain_post_of_the_add_role_email_step_is_the_page_with_the_role_step_open(
+    admin_client, organisation
+):
+    UserFactory(email="ada@example.com", first_name="Ada", last_name="Lovelace")
+    page = _interface_url(organisation.slug, "staff")
+
+    response = _plain_post(
+        admin_client,
+        _add_staff_member_url(organisation),
+        {"step": "lookup", "email": "ada@example.com"},
+        page,
+    )
+
+    dialog = _open_dialog_form(response, page)
+    assert response.status_code == 200
+    assert dialog.cssselect("input[name='role']")
+
+
+@pytest.mark.django_db
+def test_a_plain_post_of_the_add_role_role_step_is_the_page_with_the_confirmation_open(
+    admin_client, organisation
+):
+    UserFactory(email="ada@example.com", first_name="Ada", last_name="Lovelace")
+    page = _interface_url(organisation.slug, "staff")
+
+    response = _plain_post(
+        admin_client,
+        _add_staff_member_url(organisation),
+        {"step": "submit", "email": "ada@example.com", "role": "organisation_admin"},
+        page,
+    )
+
+    dialog = _open_dialog_form(response, page)
+    assert response.status_code == 200
+    assert "Add Ada Lovelace as Organisation admin" in dialog.text_content()
+    assert dialog.cssselect("input[name='confirmed']")
+    assert not ObjectRoleAssignment.objects.filter(
+        user__email="ada@example.com"
+    ).exists()
+
+
+@pytest.mark.django_db
+def test_a_plain_post_of_the_add_role_confirmation_grants_and_redirects_to_next(
+    admin_client, organisation
+):
+    user = UserFactory(email="ada@example.com")
+    page = _interface_url(organisation.slug, "staff")
+
+    response = _plain_post(
+        admin_client,
+        _add_staff_member_url(organisation),
+        {
+            "step": "submit",
+            "email": "ada@example.com",
+            "role": "organisation_admin",
+            "confirmed": "1",
+        },
+        page,
+    )
+
+    assert response.status_code == 303
+    assert response["Location"] == page
+    assert ObjectRoleAssignment.objects.filter(
+        user=user, role="organisation_admin"
+    ).exists()
+
+
+@pytest.mark.django_db
+def test_a_plain_post_of_the_change_role_form_is_the_page_with_the_confirmation_open(
+    admin_client, organisation
+):
+    cohort = _cohort(organisation)
+    user = _staff_member_holding("cohort_viewer", cohort)
+    page = _cohort_url(organisation, cohort, "/__tabs/settings")
+
+    response = _plain_post(
+        admin_client,
+        _change_role_url(organisation, cohort),
+        {"user": str(user.pk), "role": "cohort_viewer", "new_role": "cohort_admin"},
+        page,
+    )
+
+    dialog = _open_dialog_form(response, page)
+    assert response.status_code == 200
+    assert dialog.cssselect("input[name='confirmed']")
+    assert _active_roles(user) == {("cohort_viewer", str(cohort.pk))}
+
+
+@pytest.mark.django_db
+def test_a_plain_post_of_the_change_role_confirmation_changes_the_role_and_redirects(
+    admin_client, organisation
+):
+    cohort = _cohort(organisation)
+    user = _staff_member_holding("cohort_viewer", cohort)
+    page = _cohort_url(organisation, cohort, "/__tabs/settings")
+
+    response = _plain_post(
+        admin_client,
+        _change_role_url(organisation, cohort),
+        {
+            "user": str(user.pk),
+            "role": "cohort_viewer",
+            "new_role": "cohort_admin",
+            "confirmed": "1",
+        },
+        page,
+    )
+
+    assert response.status_code == 303
+    assert response["Location"] == page
+    assert _active_roles(user) == {("cohort_admin", str(cohort.pk))}
+
+
+@pytest.mark.django_db
+def test_a_plain_post_of_the_change_cohorts_form_is_the_page_with_the_confirmation_open(
+    admin_client, organisation
+):
+    held = _cohort(organisation)
+    added = _cohort(organisation, name="Newly given")
+    user = _staff_member_holding("cohort_viewer", held)
+    page = _interface_url(organisation.slug, "staff")
+
+    response = _plain_post(
+        admin_client,
+        _change_cohorts_url(organisation),
+        {
+            "user": str(user.pk),
+            "role": "cohort_viewer",
+            "cohorts": [str(held.pk), str(added.pk)],
+        },
+        page,
+    )
+
+    dialog = _open_dialog_form(response, page)
+    assert response.status_code == 200
+    assert "Adds: Newly given" in dialog.text_content()
+    assert _active_roles(user) == {("cohort_viewer", str(held.pk))}
+
+
+@pytest.mark.django_db
+def test_a_plain_post_of_the_change_cohorts_confirmation_changes_them_and_redirects(
+    admin_client, organisation
+):
+    held = _cohort(organisation)
+    added = _cohort(organisation, name="Newly given")
+    user = _staff_member_holding("cohort_viewer", held)
+    page = _interface_url(organisation.slug, "staff")
+
+    response = _plain_post(
+        admin_client,
+        _change_cohorts_url(organisation),
+        {
+            "user": str(user.pk),
+            "role": "cohort_viewer",
+            "cohorts": [str(held.pk), str(added.pk)],
+            "confirmed": "1",
+        },
+        page,
+    )
+
+    assert response.status_code == 303
+    assert response["Location"] == page
+    assert _active_roles(user) == {
+        ("cohort_viewer", str(held.pk)),
+        ("cohort_viewer", str(added.pk)),
+    }

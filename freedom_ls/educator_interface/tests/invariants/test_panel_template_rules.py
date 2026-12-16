@@ -13,6 +13,7 @@ import panel_framework
 import pytest
 from panel_framework.testing import template_rules
 
+import freedom_ls.accounts as accounts
 import freedom_ls.educator_interface as educator_interface
 
 EDUCATOR_ROOT = Path(educator_interface.__file__).resolve().parent
@@ -24,6 +25,9 @@ EDUCATOR_PYTHON_FILES = sorted(
     path
     for path in EDUCATOR_ROOT.rglob("*.py")
     if _SKIPPED_DIRS.isdisjoint(path.relative_to(EDUCATOR_ROOT).parts)
+)
+ACCOUNTS_MODAL_DIR = (
+    Path(accounts.__file__).resolve().parent / "templates" / "accounts" / "modal"
 )
 FRAMEWORK_TEMPLATES_DIR = Path(panel_framework.__file__).resolve().parent / "templates"
 FRAMEWORK_MODAL_HOST = (
@@ -129,6 +133,14 @@ def test_every_educator_dialog_renders_one_modal_footer_outside_its_body(
 @pytest.mark.parametrize("rule", sorted(FORBIDDEN_IN_DIALOGS))
 def test_no_educator_dialog_hand_writes_what_a_component_owns(rule: str) -> None:
     offenders = template_rules.dialogs_matching(DIALOGS, FORBIDDEN_IN_DIALOGS[rule])
+
+    assert offenders == []
+
+
+def test_every_dialog_form_that_posts_through_htmx_posts_plainly() -> None:
+    offenders = template_rules.dialog_forms_that_cannot_post_plainly(
+        (*DIALOGS, *sorted(ACCOUNTS_MODAL_DIR.glob("*.html")))
+    )
 
     assert offenders == []
 

@@ -5,12 +5,17 @@ read_only (the held cohorts left as they are, each with its reason); the
 confirmation step adds cohort_ids, added and removed (prose lists),
 removes_role and staff_member_state (missing, inactive or active).
 {% endcomment %}
+{% load return_url_tags %}{% panel_return_url as return_url %}
 {% if step == "form" %}
-<c-modal-header>Change cohorts for {{ staff_member.display_name }}</c-modal-header>
-<form hx-post="{{ action_url }}"
+<c-modal-header close_href="{{ return_url }}">Change cohorts for {{ staff_member.display_name }}</c-modal-header>
+<form method="post"
+      action="{{ action_url }}"
+      hx-post="{{ action_url }}"
       hx-target="#app-modal-body"
       hx-swap="innerHTML"
       hx-disabled-elt="find button[type='submit']">
+    {% csrf_token %}
+    {% if return_url %}<input type="hidden" name="next" value="{{ return_url }}">{% endif %}
     <input type="hidden" name="user" value="{{ staff_member.pk }}">
     <input type="hidden" name="role" value="{{ entry.role }}">
     <c-modal-body>
@@ -23,16 +28,20 @@ removes_role and staff_member_state (missing, inactive or active).
         </div>
         {% endif %}
     </c-modal-body>
-    <c-modal-footer>
+    <c-modal-footer cancel_href="{{ return_url }}">
         <c-panel-button-dialog type="submit" loading="true" loading_text="Checking…">Change cohorts</c-panel-button-dialog>
     </c-modal-footer>
 </form>
 {% elif step == "confirmation" %}
-<c-modal-header focus_title="true">{% if removes_role %}Deactivate {{ entry.display_name }} for {{ staff_member.display_name }}{% else %}Change cohorts for {{ staff_member.display_name }}{% endif %}</c-modal-header>
-<form hx-post="{{ action_url }}"
+<c-modal-header focus_title="true" close_href="{{ return_url }}">{% if removes_role %}Deactivate {{ entry.display_name }} for {{ staff_member.display_name }}{% else %}Change cohorts for {{ staff_member.display_name }}{% endif %}</c-modal-header>
+<form method="post"
+      action="{{ action_url }}"
+      hx-post="{{ action_url }}"
       hx-target="#app-modal-body"
       hx-swap="innerHTML"
       hx-disabled-elt="find button[type='submit']">
+    {% csrf_token %}
+    {% if return_url %}<input type="hidden" name="next" value="{{ return_url }}">{% endif %}
     <input type="hidden" name="user" value="{{ staff_member.pk }}">
     <input type="hidden" name="role" value="{{ entry.role }}">
     <input type="hidden" name="confirmed" value="1">
@@ -47,7 +56,7 @@ removes_role and staff_member_state (missing, inactive or active).
         <p>{{ staff_member.display_name }} is inactive here, so the added cohorts take effect only once they are reactivated.</p>
         {% endif %}
     </c-modal-body>
-    <c-modal-footer>
+    <c-modal-footer cancel_href="{{ return_url }}">
         <c-panel-button-dialog type="submit" loading="true" loading_text="Saving…">{% if removes_role %}Deactivate{% else %}Change cohorts{% endif %}</c-panel-button-dialog>
     </c-modal-footer>
 </form>
