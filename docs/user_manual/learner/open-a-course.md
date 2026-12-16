@@ -12,7 +12,7 @@ source_files:
   - freedom_ls/learner_interface/templates/learner_interface/partials/course_card.html
   - freedom_ls/learner_interface/templates/learner_interface/course_topic.html
   - freedom_ls/learner_interface/templates/learner_interface/_course_base.html
-captured: a42ea7952
+captured: f3a1a4e7b
 ends_on: course page
 ---
 
@@ -20,7 +20,7 @@ ends_on: course page
 
 Open a course you are registered on from your dashboard. The course opens at the next item you
 have to do, so you carry on where your progress stands. This example signs in as Ines Duarte,
-who is part-way through Functionality Demo - show end with Topic.
+who is part-way through Receiving Goods Basics.
 
 ## Who this is for
 
@@ -35,16 +35,16 @@ Learner.
 
 1. On your **Dashboard**, find the course under **In progress**. Select the course card. Each card shows the course's status, the next item you will do and your progress. The **Details** link inside the card goes to the course's details page instead.
 
-   ![The Dashboard with the In progress section. The card for Functionality Demo - show end with Topic, at 43% with Next up: Pictures, is outlined.](../images/learner-open-a-course-01.png)
+   ![The Dashboard with the In progress section. The card for Receiving Goods Basics, at 43% with Next up: Pictures, is outlined.](../images/learner-open-a-course-01.png)
 
-   *As Learner: this example opens Functionality Demo - show end with Topic, which shows 43% progress and Next up: Pictures.*
+   *As Learner: this example opens Receiving Goods Basics, which shows 43% progress and Next up: Pictures.*
 
 2. The course page opens at the next item you have to do. This is the first item you haven't
    finished, which may not be the last item you looked at. Its breadcrumb at the top names the
    course and the item, with the part between them in a course that has parts. The **Next**
    button at the bottom moves you on.
 
-   ![The topic Pictures in Functionality Demo - show end with Topic, with Pictures highlighted in the Course outline on the left.](../images/learner-open-a-course-02.png)
+   ![The topic Pictures in Receiving Goods Basics, with Pictures highlighted in the Course outline on the left.](../images/learner-open-a-course-02.png)
 
    *As Learner: the course opens at Pictures, the item named under Next up on the card.*
 
