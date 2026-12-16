@@ -15,11 +15,11 @@ Priority: 🐞 Bug · 🔴 Urgent · 🟠 High · 🟡 Medium · 🟢 Low · ⚪
 - 🐞 Bug · `panel-framework-dialogs-without-javascript` (Panel framework)
 - 🐞 Bug · `forced-site-name-for-host-based-site-lookup` (Tooling and operations)
 - 🐞 Bug · `settings-defaults-tests-assert-against-the-downstream-config-package` (Tooling and operations)
+- 🐞 Bug · `audit-log-describe-test-flake` (Tooling and operations)
 - 🐞 Bug · `user-manual-bugs-render-2026-12-09-manual-render-1-upstream` (Educator interface)
 
 ### Ready to start
 
-- 🐞 Bug · `audit-log-describe-test-flake` (Tooling and operations)
 - 🐞 Bug · `qa-declaration-scenario-first-run-error` (Tooling and operations)
 - 🐞 Bug · `faster-test-runs-12-reliable-full-run-record` (Faster test runs)
 - 🟠 High · `learner-public-profile-2-profile-and-page` (Learner public profiles)
@@ -143,13 +143,13 @@ Developer tooling, deployment and downstream fixes.
 
 - `forced-site-name-for-host-based-site-lookup` — **in progress** — `FORCE_SITE_NAME` reaches host-based site lookup in development, so every dev port works.
 - `settings-defaults-tests-assert-against-the-downstream-config-package` — **in progress** — Settings-defaults tests check FLS's production settings template, not a concrete project's own `config.settings_prod`.
+- `audit-log-describe-test-flake` — **in progress** — Find and fix why the audit-log describe test fails in loaded full runs but passes alone.
 
 ### Ready to start
 
 - `qa-declaration-scenario-first-run-error` — **ready** — `qa_create_quiz_declaration_scenario` completes on its first run against a clean database instead of raising `DoesNotExist`.
 - `from-address-system-check` — **ready** — A `mail` system check warns when the email backend really delivers but `DEFAULT_FROM_EMAIL` is blank.
 - `housekeeping-sentry-cron-checkin` — **ready** — When a monitor slug is configured, `fls_run_housekeeping` checks in with Sentry Crons.
-- `audit-log-describe-test-flake` — **ready** — Find and fix why the audit-log describe test fails in loaded full runs but passes alone.
 - `dev-site-bootstrap-command` — **ready** — A development command that creates the forced-name dev Site and a verified dev superuser.
 - `demo-cohorts-seed-command` — **ready** — A development command that fills a site with deterministic demo cohorts and learners for demos.
 - `qa-delete-all-courses-command` — **ready** — A `qa_*` command that deletes every course and its content on every site, for clean-slate QA.
