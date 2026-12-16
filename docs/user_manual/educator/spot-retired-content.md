@@ -45,7 +45,7 @@ captured: 6be80386d
 
 Find the course content a course author has retired, in your cohort's report and on a learner's
 page, and read what your learners did with it. This example signs in as Amara Okafor, an
-administrator at Your Brand, and checks the cohort Intake January 2028 and its learner Noah Jacobs.
+administrator at Your Brand, and checks the cohort Warehouse Induction Retire Review and its learner Yusuf Karim.
 
 Part 2 of 2. Previous: [How to retire course content](../author/retire-course-content.md).
 
@@ -109,14 +109,14 @@ What retiring changes in the numbers:
 2. Under **Summary of learner progress**, find each course's table. Read **Last item completed**
    for a **Retired** badge. Each table lists the cohort's learners with how far they got.
 
-   ![The Course Parts summary table. The last item completed for Noah Jacobs, What to Expect, is outlined with a Retired badge.](../images/educator-spot-retired-content-02.png)
+   ![The Warehouse Induction Programme summary table. The last item completed for Yusuf Karim, What to Expect, is outlined with a Retired badge.](../images/educator-spot-retired-content-02.png)
 
-   *As Amara Okafor: the retired topic What to Expect is out of the item count, so Noah Jacobs shows 1 of 6 items.*
+   *As Amara Okafor: the retired topic What to Expect is out of the item count, so Yusuf Karim shows 1 of 6 items.*
 
    On a phone: the table is wider than the screen. Swipe it to the left to reach **Last item
    completed**.
 
-   ![The Course Parts table on a phone, swiped to the left. What to Expect with its Retired badge is outlined.](../images/educator-spot-retired-content-02-phone.png)
+   ![The Warehouse Induction Programme table on a phone, swiped to the left. What to Expect with its Retired badge is outlined.](../images/educator-spot-retired-content-02-phone.png)
 
    *As Amara Okafor, on a phone: the learner's name scrolls out of view as you swipe.*
 
@@ -124,9 +124,9 @@ What retiring changes in the numbers:
    reads **Progress as of**, then the day the course was retired. Every figure in the table is
    as it stood that day.
 
-   ![The show end with Topic summary table. Its heading, with a Retired badge and the line Progress as of 14 Dec 2026, is outlined.](../images/educator-spot-retired-content-03.png)
+   ![The Receiving Goods Basics summary table. Its heading, with a Retired badge and the line Progress as of 16 Dec 2026, is outlined.](../images/educator-spot-retired-content-03.png)
 
-   *As Amara Okafor: Noah Jacobs had finished 2 of the course's 7 items when it was retired.*
+   *As Amara Okafor: Yusuf Karim had finished 2 of the course's 7 items when it was retired.*
 
    The item count is the items the course held when it was retired, so a learner who had started
    keeps their figure. Every item in a retired course is retired too, so each **Last item
@@ -136,13 +136,13 @@ What retiring changes in the numbers:
    A retired question has a **Retired** badge after its wording. A retired option has one inside its chip, under the question or under
    **Incorrect answers chosen**.
 
-   ![The Shuffled quiz confusions table. The row for What colour is the sky at midday?, with Retired badges on the question, its answer Blue and the chosen option Green, is outlined.](../images/educator-spot-retired-content-04.png)
+   ![The Shuffled quiz confusions table. The row for What colour is the sky at midday?, with Retired badges on the question, Blue and Green, is outlined.](../images/educator-spot-retired-content-04.png)
 
-   *As Amara Okafor: Green ×2 means two learners chose Green on the retired question.*
+   *As Amara Okafor: Green ×1 means one learner chose Green on the retired question.*
 
    On a phone: swipe the table to the left to reach **Incorrect answers chosen**.
 
-   ![The quiz confusions table on a phone, swiped to the left. The chip Green Retired ×2 is outlined.](../images/educator-spot-retired-content-04-phone.png)
+   ![The quiz confusions table on a phone, swiped to the left. The chip Green Retired ×1 is outlined.](../images/educator-spot-retired-content-04-phone.png)
 
    *As Amara Okafor, on a phone: the question's wording is cut off at the left once the table is swiped.*
 
@@ -150,9 +150,9 @@ What retiring changes in the numbers:
 
 5. In the sidebar, select **Learners**. The **Learners** page lists every learner you can see.
 
-   ![The Intake January 2028 Report tab. Learners in the sidebar under Teaching is outlined.](../images/educator-spot-retired-content-05.png)
+   ![The Warehouse Induction Retire Review Report tab. Learners in the sidebar under Teaching is outlined.](../images/educator-spot-retired-content-05.png)
 
-   *As Amara Okafor: Learners sits between Cohorts and Courses.*
+   *As Amara Okafor: Learners sits between Cohorts and Courses. Your organisation's name and logo show at the top of the sidebar.*
 
    On a phone: the sidebar is hidden. Select the **Open navigation panel** button, three lines
    beside the page title, then **Learners**.
@@ -162,32 +162,32 @@ What retiring changes in the numbers:
    *As Amara Okafor, on a phone: the panel lists the same sections as the sidebar.*
 
 6. On the **Learners** page, find the **Retired** badge beside a course in the courses column.
-   Then select the learner's name. This example searches for **Noah Jacobs**.
+   Then select the learner's name. This example searches for **Yusuf Karim**.
    The eye icon beside the name opens the learner's quick view instead, and the cohort's
    name opens the cohort's page.
 
-   ![The Learners page searched for Noah Jacobs. The courses column lists Functionality Demo - show end with Topic with a Retired badge. The name Noah Jacobs is outlined.](../images/educator-spot-retired-content-06.png)
+   ![The Learners page searched for Yusuf Karim. The courses column lists Receiving Goods Basics with a Retired badge. The name Yusuf Karim is outlined.](../images/educator-spot-retired-content-06.png)
 
    *As Amara Okafor: the retired course keeps its progress bar, at 29%.*
 
    On a phone: each learner is a card, with the courses and their badges under **Courses**.
    Select the name at the top of the card.
 
-   ![The Learners list on a phone, searched for Noah Jacobs. The name at the top of the card is outlined, and the first course carries a Retired badge.](../images/educator-spot-retired-content-06-phone.png)
+   ![The Learners list on a phone, searched for Yusuf Karim. The name at the top of the card is outlined, and the first course carries a Retired badge.](../images/educator-spot-retired-content-06-phone.png)
 
    *As Amara Okafor, on a phone: long course names are cut short on the card.*
 
 7. On the learner's **Overview** tab, read the **Registrations** panel. A retired course has a
    **Retired** badge beside its **Active** status.
 
-   ![The Registrations panel listing three courses via Intake January 2028. The row for Functionality Demo - show end with Topic, with its Retired and Active badges, is outlined.](../images/educator-spot-retired-content-07.png)
+   ![The Registrations panel, three courses via Warehouse Induction Retire Review. The Receiving Goods Basics row, with Retired and Active badges, is outlined.](../images/educator-spot-retired-content-07.png)
 
-   *As Amara Okafor: the registration stays active, but Noah Jacobs can't open the course.*
+   *As Amara Okafor: the registration stays active, but Yusuf Karim can't open the course.*
 
 8. Select the **Courses** tab. It shows the learner's progress on each course they are
    registered on.
 
-   ![Noah Jacobs's Overview tab. The Courses tab beside Overview is outlined.](../images/educator-spot-retired-content-08.png)
+   ![Yusuf Karim's Overview tab. The Courses tab beside Overview is outlined.](../images/educator-spot-retired-content-08.png)
 
    *As Amara Okafor: the tabs sit under the learner's name and email.*
 
@@ -195,9 +195,9 @@ What retiring changes in the numbers:
    **Items** and **Progress** are as they stood when the course was retired. It has no
    **Restart course** button, because the learner can't go back into a retired course.
 
-   ![The Courses panel. The row for Functionality Demo - show end with Topic, with a Retired badge, 2 of 7 items and no Restart course button, is outlined.](../images/educator-spot-retired-content-09.png)
+   ![The Courses panel. The row for Receiving Goods Basics, with a Retired badge, 2 of 7 items and no Restart course button, is outlined.](../images/educator-spot-retired-content-09.png)
 
-   *As Amara Okafor: the live courses above and below it each offer Restart course.*
+   *As Amara Okafor: the live courses below it each offer Restart course.*
 
 ## Result
 
