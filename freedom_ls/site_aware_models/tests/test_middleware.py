@@ -10,12 +10,17 @@ from typing import TYPE_CHECKING, cast
 
 import pytest
 
+from django.contrib.sites import models as sites_models
 from django.contrib.sites.models import Site
+from django.contrib.sites.shortcuts import get_current_site
 from django.http import HttpRequest, HttpResponse
 from django.test import Client, RequestFactory
 from django.urls import reverse
 
-from freedom_ls.site_aware_models.middleware import CurrentSiteMiddleware
+from freedom_ls.site_aware_models.middleware import (
+    CurrentSiteMiddleware,
+    ForcedSiteHostMiddleware,
+)
 from freedom_ls.site_aware_models.models import _thread_locals
 from freedom_ls.tests.factories import SiteFactory
 
@@ -120,3 +125,128 @@ def test_page_using_get_current_site_loads_on_a_port_the_forced_site_does_not_li
     response = Client().get(reverse(url_name), HTTP_HOST="127.0.0.1:8791")
 
     assert response.status_code == 200
+
+
+def _run_forced_site_host_middleware(request: HttpRequest) -> list[HttpRequest]:
+    """Run the middleware on `request` and return the requests `get_response` saw."""
+    seen: list[HttpRequest] = []
+
+    def get_response(received: HttpRequest) -> HttpResponse:
+        seen.append(received)
+        return HttpResponse()
+
+    ForcedSiteHostMiddleware(get_response)(request)
+    return seen
+
+
+@pytest.mark.django_db
+def test_forced_site_wins_over_an_exact_host_match(
+    request_factory: RequestFactory, settings: SettingsWrapper
+) -> None:
+    """The pinned Site answers the host lookup even when another Site owns the host."""
+    settings.ALLOWED_HOSTS = ["127.0.0.1"]
+    settings.FORCE_SITE_NAME = "Forced"
+    forced = SiteFactory(name="Forced", domain="forced.example.com")
+    SiteFactory(name="Other", domain="127.0.0.1:8791")
+    request = request_factory.get("/", HTTP_HOST="127.0.0.1:8791")
+
+    _run_forced_site_host_middleware(request)
+
+    assert get_current_site(request) == forced
+
+
+@pytest.mark.django_db
+def test_nothing_is_seeded_without_a_forced_site_name(
+    request_factory: RequestFactory, settings: SettingsWrapper
+) -> None:
+    """With no pin, the cache stays empty and the host decides the Site."""
+    settings.ALLOWED_HOSTS = ["127.0.0.1"]
+    settings.FORCE_SITE_NAME = ""
+    SiteFactory(name="Forced", domain="forced.example.com")
+    matching = SiteFactory(name="Other", domain="127.0.0.1:8791")
+    request = request_factory.get("/", HTTP_HOST="127.0.0.1:8791")
+
+    _run_forced_site_host_middleware(request)
+    cache_after_middleware = dict(sites_models.SITE_CACHE)
+
+    assert cache_after_middleware == {}
+    assert get_current_site(request) == matching
+
+
+@pytest.mark.django_db
+def test_a_renamed_forced_site_is_served_on_the_next_request(
+    request_factory: RequestFactory, settings: SettingsWrapper
+) -> None:
+    """Changing the forced Site's domain does not leave the old row under the host key."""
+    settings.ALLOWED_HOSTS = ["127.0.0.1"]
+    settings.FORCE_SITE_NAME = "Forced"
+    forced = SiteFactory(name="Forced", domain="before.example.com")
+    first = request_factory.get("/", HTTP_HOST="127.0.0.1:8791")
+    _run_forced_site_host_middleware(first)
+    forced.domain = "after.example.com"
+    forced.save()
+    second = request_factory.get("/", HTTP_HOST="127.0.0.1:8791")
+
+    _run_forced_site_host_middleware(second)
+
+    assert get_current_site(second).domain == "after.example.com"
+
+
+@pytest.mark.django_db
+def test_seeding_after_clear_cache_lands_in_the_cache_django_reads(
+    request_factory: RequestFactory, settings: SettingsWrapper
+) -> None:
+    """`clear_cache()` rebinds the module global, so the seed must follow the rebind."""
+    settings.ALLOWED_HOSTS = ["127.0.0.1"]
+    settings.FORCE_SITE_NAME = "Forced"
+    SiteFactory(name="Forced", domain="forced.example.com")
+    _run_forced_site_host_middleware(
+        request_factory.get("/", HTTP_HOST="127.0.0.1:8791")
+    )
+    Site.objects.clear_cache()
+
+    _run_forced_site_host_middleware(
+        request_factory.get("/", HTTP_HOST="127.0.0.1:8791")
+    )
+
+    assert "127.0.0.1:8791" in sites_models.SITE_CACHE
+
+
+@pytest.mark.django_db
+def test_a_disallowed_host_seeds_nothing_and_still_calls_get_response(
+    request_factory: RequestFactory, settings: SettingsWrapper
+) -> None:
+    """Django's own handling rejects the host, so the middleware only steps aside."""
+    settings.ALLOWED_HOSTS = ["127.0.0.1"]
+    settings.FORCE_SITE_NAME = "Forced"
+    SiteFactory(name="Forced", domain="forced.example.com")
+    request = request_factory.get("/", HTTP_HOST="evil.example.com")
+
+    seen = _run_forced_site_host_middleware(request)
+
+    assert "evil.example.com" not in sites_models.SITE_CACHE
+    assert seen == [request]
+
+
+@pytest.mark.django_db
+def test_a_disallowed_host_through_the_full_stack_is_a_400(
+    forced_site_on_another_port: Site,
+) -> None:
+    """The middleware does not turn a disallowed host into a served page."""
+    response = Client().get(reverse("account_login"), HTTP_HOST="evil.example.com")
+
+    assert response.status_code == 400
+
+
+@pytest.mark.django_db
+def test_a_forced_name_matching_no_site_raises_does_not_exist(
+    request_factory: RequestFactory, settings: SettingsWrapper
+) -> None:
+    """A pin that names no Site fails loudly instead of falling back to host matching."""
+    settings.ALLOWED_HOSTS = ["127.0.0.1"]
+    settings.FORCE_SITE_NAME = "Missing"
+    SiteFactory(name="Forced", domain="forced.example.com")
+    request = request_factory.get("/", HTTP_HOST="127.0.0.1:8791")
+
+    with pytest.raises(Site.DoesNotExist, match="Available sites"):
+        _run_forced_site_host_middleware(request)
