@@ -68,10 +68,12 @@ conversations you need, because every opening is on the record.
 1. Open the educator **Dashboard** (see [How to navigate to the educator interface](navigate-to-the-educator-interface.md)).
 
 2. In the sidebar, select **Learners**. Then select the learner's name. The learner's page opens.
+   In a long list, type part of the name in the search box first. Your organisation's name and
+   logo show at the top of the sidebar.
 
-   ![The Learners page listing the learners in the organisation. The name Lerato Molefe is outlined.](../images/educator-read-a-learners-conversations-02.png)
+   ![The Learners page with Lerato typed in the search box, leaving two learners. The name Lerato Molefe is outlined.](../images/educator-read-a-learners-conversations-02.png)
 
-   *As Oliver Grant: the list holds every learner in Your Brand.*
+   *As Oliver Grant: the list holds every learner in Your Brand, and the search narrows it to two.*
 
    On a phone: open the sidebar with the **Open navigation panel** button, three lines beside the
    page title, to reach **Learners**. Each learner is then a card: select the learner's name at
@@ -84,7 +86,7 @@ conversations you need, because every opening is on the record.
 3. On the learner's page, select the **Messages** tab. Find **Other educator conversations**, under
    your own conversation with the learner.
 
-   ![Lerato Molefe's Messages tab. The Other educator conversations panel, outlined, lists Priya Raman and Elena Rossi.](../images/educator-read-a-learners-conversations-03.png)
+   ![Lerato Molefe's Messages tab. The Other educator conversations panel, outlined, lists Elena Rossi and Victor Ahmed.](../images/educator-read-a-learners-conversations-03.png)
 
    *As Oliver Grant: each row shows the educator, the start of the latest message and when it was sent.*
 
