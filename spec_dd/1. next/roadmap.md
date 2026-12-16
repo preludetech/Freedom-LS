@@ -14,11 +14,11 @@ Priority: 🐞 Bug · 🔴 Urgent · 🟠 High · 🟡 Medium · 🟢 Low · ⚪
 - 🐞 Bug · `deactivated-learner-self-registration` (Educator interface)
 - 🐞 Bug · `panel-framework-dialogs-without-javascript` (Panel framework)
 - 🐞 Bug · `forced-site-name-for-host-based-site-lookup` (Tooling and operations)
+- 🐞 Bug · `settings-defaults-tests-assert-against-the-downstream-config-package` (Tooling and operations)
 - 🐞 Bug · `user-manual-bugs-render-2026-12-09-manual-render-1-upstream` (Educator interface)
 
 ### Ready to start
 
-- 🐞 Bug · `settings-defaults-tests-assert-against-the-downstream-config-package` (Tooling and operations)
 - 🐞 Bug · `audit-log-describe-test-flake` (Tooling and operations)
 - 🐞 Bug · `qa-declaration-scenario-first-run-error` (Tooling and operations)
 - 🐞 Bug · `faster-test-runs-12-reliable-full-run-record` (Faster test runs)
@@ -142,6 +142,7 @@ Developer tooling, deployment and downstream fixes.
 ### In progress
 
 - `forced-site-name-for-host-based-site-lookup` — **in progress** — `FORCE_SITE_NAME` reaches host-based site lookup in development, so every dev port works.
+- `settings-defaults-tests-assert-against-the-downstream-config-package` — **in progress** — Settings-defaults tests check FLS's production settings template, not a concrete project's own `config.settings_prod`.
 
 ### Ready to start
 
@@ -153,7 +154,6 @@ Developer tooling, deployment and downstream fixes.
 - `demo-cohorts-seed-command` — **ready** — A development command that fills a site with deterministic demo cohorts and learners for demos.
 - `qa-delete-all-courses-command` — **ready** — A `qa_*` command that deletes every course and its content on every site, for clean-slate QA.
 - `social-icon-component` — **ready** — A shared `social-icon` cotton component draws social platform logos for footer and header link rows.
-- `settings-defaults-tests-assert-against-the-downstream-config-package` — **ready** — Settings-defaults tests check FLS's production settings template, not a concrete project's own `config.settings_prod`.
 
 ![Tooling and operations](roadmap_diagrams/tooling-and-operations.svg)
 
