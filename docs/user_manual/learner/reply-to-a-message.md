@@ -23,7 +23,7 @@ source_files:
   - freedom_ls/comms/templates/comms/partials/participant_avatar.html
   - freedom_ls/base/templates/partials/header_bar.html
   - freedom_ls/base/templates/_base.html
-captured: f2efc42e3
+captured: fb16a4aad
 ---
 
 # How to reply to a message
@@ -57,9 +57,9 @@ conversation with them yourself.
    On a phone: the **Messages** panel fills the screen. Select the conversation, or the cross at
    the top right to close the panel.
 
-   ![The Messages panel filling a phone screen. An unread conversation, from Priya Raman, is outlined.](../images/learner-reply-to-a-message-02-phone.png)
+   ![The Messages panel filling a phone screen, listing two unread conversations. The one from Elena Rossi is outlined.](../images/learner-reply-to-a-message-02-phone.png)
 
-   *As Lerato Molefe, on a phone: after she has read Elena's message, only Priya Raman's is still marked Unread.*
+   *As Lerato Molefe, on a phone: the conversations from Elena Rossi and Victor Ahmed are both marked Unread.*
 
 3. The conversation opens with the newest message at the bottom. Type your reply in the box under it, then select **Send**.
 
