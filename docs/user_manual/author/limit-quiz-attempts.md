@@ -20,7 +20,7 @@ source_files:
   - freedom_ls/educator_interface/panels/learner/quiz_attempt.py
   - freedom_ls/educator_interface/templates/educator_interface/partials/attempt_status_lines.html
   - freedom_ls/reports/at_risk.py
-captured: f115953dd
+captured: 9ed2930c7
 ---
 
 # How to limit quiz attempts
@@ -107,6 +107,8 @@ Both settings are refused on a form that is not a quiz.
 The quiz page shows the attempts used and left before the learner starts, such as
 **Attempts: 0 of 3 used, 3 left.** Without an attempt limit there is no count.
 
+The learner's organisation shows by logo and name above the course outline, here **Your Brand**.
+
 ![Quiz start page reading Attempts: 0 of 3 used, 3 left, with the Start Form button outlined.](../images/learner-retake-a-quiz-02.png)
 
 *As Aisha Khan: the quiz page shows the attempts left before the learner starts.*
@@ -114,7 +116,7 @@ The quiz page shows the attempts used and left before the learner starts, such a
 After a failed attempt with a retry wait, the result page says when the next attempt opens, in
 the learner's own time zone, with a countdown.
 
-![Result page reading Attempts: 1 of 3 used, 2 left, and You can try again at 13 Dec 2026, 11:32 (in 58 s), outlined.](../images/learner-retake-a-quiz-04.png)
+![Result page reading Attempts: 1 of 3 used, 2 left, and You can try again at 16 Dec 2026, 05:18 (in 1 min 0 s), outlined.](../images/learner-retake-a-quiz-04.png)
 
 *As Aisha Khan: the result page says when the next attempt opens.*
 
@@ -150,7 +152,8 @@ On a learner's course page, the **Attempts** column under **Quiz results** shows
 attempts used and left, a **No attempts left** badge when none are left, and when the next
 attempt opens while a retry wait runs. The learner's attempt page shows the same standing. The
 **Actions** column offers **Give extra attempts** on each quiz with an attempt limit that the
-learner hasn't passed.
+learner hasn't passed. The organisation switcher at the top of the sidebar names the educator's
+organisation, here **Your Brand**.
 
 ![The Quiz results table with the Attempts column outlined, showing 3 of 3 used with No attempts left, and Give extra attempts in the Actions column.](../images/author-limit-quiz-attempts-01.png)
 
