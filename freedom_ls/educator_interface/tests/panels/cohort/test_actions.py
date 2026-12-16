@@ -558,7 +558,9 @@ def test_a_reason_posted_with_the_delete_reaches_the_entry(
     client = logged_in_client(UserFactory(superuser=True))
 
     response = client.post(
-        _delete_url(client, cohort), {"reason": " Merged into another cohort "}
+        _delete_url(client, cohort),
+        {"reason": " Merged into another cohort "},
+        HTTP_HX_REQUEST="true",
     )
 
     assert response.status_code == 204
@@ -600,7 +602,7 @@ def test_a_delete_posted_with_no_reason_is_allowed(
     cohort = CohortFactory(organisation=OrganisationFactory())
     client = logged_in_client(UserFactory(superuser=True))
 
-    response = client.post(_delete_url(client, cohort))
+    response = client.post(_delete_url(client, cohort), HTTP_HX_REQUEST="true")
 
     assert response.status_code == 204
     assert AuditLogEntry.unscoped.get().reason == ""

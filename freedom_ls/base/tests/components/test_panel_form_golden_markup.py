@@ -59,7 +59,9 @@ GOLDEN_MODAL_FORM_WITHOUT_FILE_FIELD = """
 </header>
 
 
-<form hx-post="/x"
+<form method="post"
+      action="/x"
+      hx-post="/x"
       hx-target="#app-modal-body"
       hx-swap="innerHTML"
       hx-disabled-elt="#app-modal-body button[type='submit']">

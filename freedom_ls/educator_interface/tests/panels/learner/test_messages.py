@@ -314,7 +314,9 @@ class TestLearnerMessagesTab:
         learner = _msg_learner(organisation)
 
         response = msg_client_for(educator).post(
-            _send_url(learner), {"body": "Welcome aboard", "client_key": str(uuid4())}
+            _send_url(learner),
+            {"body": "Welcome aboard", "client_key": str(uuid4())},
+            HTTP_HX_REQUEST="true",
         )
 
         assert response.status_code == 200
@@ -334,7 +336,9 @@ class TestLearnerMessagesTab:
         conversation = _msg_conversation(educator, learner.user)
 
         response = msg_client_for(educator).post(
-            _send_url(learner), {"body": "Second thoughts", "client_key": str(uuid4())}
+            _send_url(learner),
+            {"body": "Second thoughts", "client_key": str(uuid4())},
+            HTTP_HX_REQUEST="true",
         )
 
         assert response.status_code == 200
@@ -356,7 +360,9 @@ class TestLearnerMessagesTab:
         )
 
         response = msg_client_for(educator).post(
-            _send_url(learner), {"body": "Welcome aboard", "client_key": str(uuid4())}
+            _send_url(learner),
+            {"body": "Welcome aboard", "client_key": str(uuid4())},
+            HTTP_HX_REQUEST="true",
         )
 
         assert response.status_code == 422
@@ -382,7 +388,9 @@ class TestLearnerMessagesTab:
         )
 
         response = msg_client_for(educator).post(
-            _send_url(learner), {"body": "Welcome aboard", "client_key": str(uuid4())}
+            _send_url(learner),
+            {"body": "Welcome aboard", "client_key": str(uuid4())},
+            HTTP_HX_REQUEST="true",
         )
 
         assert response.status_code == 422
@@ -400,7 +408,9 @@ class TestLearnerMessagesTab:
         settings.MESSAGING_ENABLED = False
 
         response = msg_client_for(educator).post(
-            _send_url(learner), {"body": "Welcome aboard", "client_key": str(uuid4())}
+            _send_url(learner),
+            {"body": "Welcome aboard", "client_key": str(uuid4())},
+            HTTP_HX_REQUEST="true",
         )
 
         assert response.status_code in {403, 404}
