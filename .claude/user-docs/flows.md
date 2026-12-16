@@ -241,7 +241,7 @@
 - Topic: Organisation settings
 - Focus: Change and remove the organisation's logos, and edit its About text, on the Organisation settings page.
 - Seed: uv run python manage.py qa_create_direct_messaging_scenario
-- Start: /educator/organisations/northside/organisation-settings
+- Start: /educator/organisations/your-brand/organisation-settings
 - Personas:
   - orla | educator | oliver.grant@yourbrand.test | manual-pass-2026 | Oliver Grant  # pragma: allowlist secret
 - Actors:
