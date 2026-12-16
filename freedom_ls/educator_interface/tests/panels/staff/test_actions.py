@@ -8,6 +8,7 @@ from typing import cast
 import lxml.html
 import pytest
 from allauth.account.models import EmailAddress
+from panel_framework.actions import REFRESH_SUBMIT_NAME
 from panel_framework.context import PanelContext
 
 from django.core import mail
@@ -2912,7 +2913,9 @@ def test_the_add_staff_dialog_steps_read_next_and_the_confirm_step_confirm(
         document = lxml.html.fromstring(response.content.decode())
         return [
             b.text_content().strip().splitlines()[0]
-            for b in document.cssselect("button[type='submit']")
+            for b in document.cssselect(
+                f"button[type='submit']:not([name='{REFRESH_SUBMIT_NAME}'])"
+            )
         ]
 
     role_step = _add_role_dialog(admin_client, organisation, user)
@@ -3882,3 +3885,62 @@ def test_a_plain_post_of_the_change_cohorts_confirmation_changes_them_and_redire
         ("cohort_viewer", str(held.pk)),
         ("cohort_viewer", str(added.pk)),
     }
+
+
+@pytest.mark.django_db
+def test_the_search_refresh_name_lists_the_match_for_the_posted_q(
+    admin_client, organisation
+):
+    LearnerFactory(
+        organisation=organisation,
+        user__first_name="Erin",
+        user__last_name="Learner",
+        user__email="erin@example.com",
+    )
+    page = _interface_url(organisation.slug, "staff")
+
+    response = _plain_post(
+        admin_client,
+        _add_staff_member_url(organisation),
+        {"step": "lookup", "q": "erin", REFRESH_SUBMIT_NAME: "1"},
+        page,
+    )
+
+    dialog = _open_dialog_form(response, page)
+    assert response.status_code == 200
+    assert "Erin Learner, erin@example.com" in " ".join(dialog.text_content().split())
+    assert dialog.cssselect("input[name='q']")[0].get("value") == "erin"
+    assert not dialog.cssselect("input[name='role']")
+    assert not ObjectRoleAssignment.objects.filter(
+        user__email="erin@example.com"
+    ).exists()
+
+
+@pytest.mark.django_db
+def test_the_email_step_offers_a_search_submit(admin_client, organisation):
+    response = admin_client.get(
+        _add_staff_member_url(organisation), HTTP_HX_REQUEST="true"
+    )
+
+    document = lxml.html.fromstring(response.content.decode())
+    (button,) = document.cssselect(f"button[name='{REFRESH_SUBMIT_NAME}']")
+    assert button.text_content().strip() == "Search"
+
+
+@pytest.mark.django_db
+def test_a_plain_lookup_with_the_address_only_in_q_moves_to_the_role_step(
+    admin_client, organisation
+):
+    UserFactory(email="ada@example.com", first_name="Ada", last_name="Lovelace")
+    page = _interface_url(organisation.slug, "staff")
+
+    response = _plain_post(
+        admin_client,
+        _add_staff_member_url(organisation),
+        {"step": "lookup", "email": "", "q": "ada@example.com"},
+        page,
+    )
+
+    dialog = _open_dialog_form(response, page)
+    assert response.status_code == 200
+    assert dialog.cssselect("input[name='role']")

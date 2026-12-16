@@ -2,7 +2,7 @@
 The modal fragment a MoveToCohortAction returns. The body names the current
 cohort and what the move does before the picker. Context: learner, cohort (the
 source), form (the destination picker), other_side (name and value of the
-hidden input), action_url. Once a destination is chosen: destination,
+hidden input), action_url, refresh_name (the submit that applies the chosen destination without script). Once a destination is chosen: destination,
 losing_courses and gaining_courses (prose lists, empty when none) and
 progress_outcomes. refusal carries the reason a 422 re-render gives.
 empty_message (with form_title) replaces the form when there is no cohort to move them to.
@@ -43,6 +43,7 @@ empty_message (with form_title) replaces the form when there is no cohort to mov
                 <option value="{{ option.pk }}" {% if option.pk == destination.pk %}selected{% endif %}>{{ option }}</option>
             {% endfor %}
         </select>
+        <noscript><c-panel-button type="submit" variant="secondary" name="{{ refresh_name }}" value="1">Show what changes</c-panel-button></noscript>
         {% if not destination %}
             <p id="move-disabled-reason" class="text-muted">Choose a cohort to move them to.</p>
         {% endif %}

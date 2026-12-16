@@ -9,6 +9,7 @@ from typing import TYPE_CHECKING, cast
 
 import lxml.html
 import pytest
+from panel_framework.actions import REFRESH_SUBMIT_NAME
 from panel_framework.context import PanelContext
 
 from django.contrib.sites.models import Site
@@ -1312,7 +1313,9 @@ def test_the_disabled_move_states_its_reason_and_names_it_with_aria_describedby(
     )
 
     document = lxml.html.fromstring(response.content.decode())
-    (move,) = document.cssselect("form button[type='submit']")
+    (move,) = document.cssselect(
+        f"form button[type='submit']:not([name='{REFRESH_SUBMIT_NAME}'])"
+    )
     (reason,) = document.cssselect(
         "form > div[data-modal-scroll] #move-disabled-reason"
     )
@@ -2833,3 +2836,71 @@ def test_every_action_guarded_by_an_active_learner_names_what_it_blocks() -> Non
 
     assert guarded
     assert all(isinstance(getattr(s, "blocked_phrase", None), str) for s in guarded)
+
+
+@pytest.mark.django_db
+def test_the_move_refresh_name_shows_the_chosen_destination_and_moves_nothing(
+    staff_client: Client,
+):
+    organisation = OrganisationFactory()
+    learner, source = _membership(organisation)
+    destination = CohortFactory(organisation=organisation)
+    page = _interface_url(organisation.slug, f"learners/{learner.pk}/__tabs/overview")
+
+    response = staff_client.post(
+        _move_url_from_learner(organisation, learner),
+        {
+            "cohort": str(source.pk),
+            "destination": str(destination.pk),
+            REFRESH_SUBMIT_NAME: "1",
+            "next": page,
+        },
+    )
+
+    document = lxml.html.fromstring(response.content.decode())
+    (dialog,) = document.cssselect("#app-modal[open][data-server-open]")
+    (selected,) = dialog.cssselect("select[name='destination'] option[selected]")
+    assert response.status_code == 200
+    assert selected.get("value") == str(destination.pk)
+    assert "Their course access does not change." in dialog.text_content()
+    assert list(CohortMembership.objects.filter(learner=learner)) == [
+        CohortMembership.objects.get(learner=learner, cohort=source)
+    ]
+
+
+@pytest.mark.django_db
+def test_confirming_a_move_after_a_refresh_answers_303_to_next(staff_client: Client):
+    organisation = OrganisationFactory()
+    learner, source = _membership(organisation)
+    destination = CohortFactory(organisation=organisation)
+    page = _interface_url(organisation.slug, f"learners/{learner.pk}/__tabs/overview")
+    url = _move_url_from_learner(organisation, learner)
+    data = {
+        "cohort": str(source.pk),
+        "destination": str(destination.pk),
+        "next": page,
+    }
+    staff_client.post(url, {**data, REFRESH_SUBMIT_NAME: "1"})
+
+    response = staff_client.post(url, data)
+
+    assert response.status_code == 303
+    assert response["Location"] == page
+    assert CohortMembership.objects.filter(learner=learner, cohort=destination).exists()
+
+
+@pytest.mark.django_db
+def test_the_move_dialog_offers_a_refresh_submit_inside_noscript(
+    staff_client: Client,
+):
+    organisation = OrganisationFactory()
+    learner, source = _membership(organisation)
+    CohortFactory(organisation=organisation)
+
+    response = staff_client.get(
+        _move_url_from_learner(organisation, learner, source), HTTP_HX_REQUEST="true"
+    )
+
+    document = lxml.html.fromstring(response.content.decode())
+    (button,) = document.cssselect(f"button[name='{REFRESH_SUBMIT_NAME}']")
+    assert button.text_content().strip() == "Show what changes"

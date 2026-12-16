@@ -7,6 +7,7 @@ from typing import cast
 
 from panel_framework.actions import (
     INLINE_FORM_TEMPLATE,
+    REFRESH_SUBMIT_NAME,
     ConfirmAction,
     EditAction,
     FormPanelAction,
@@ -587,6 +588,7 @@ class MoveToCohortAction(MembershipAction):
                 "form": form,
                 "other_side": other_side,
                 "action_url": self.get_action_url(ctx),
+                "refresh_name": REFRESH_SUBMIT_NAME,
             }
         )
         if form.is_bound and form.is_valid():
@@ -619,6 +621,8 @@ class MoveToCohortAction(MembershipAction):
         learner, source = self._pair(ctx)
         if not self._is_member(learner, source):
             return self._not_a_member_response(ctx, learner, source)
+        if REFRESH_SUBMIT_NAME in ctx.request.POST:
+            return self.render_fragment(ctx)
         form = self._picker(ctx, learner)
         if not form.is_valid():
             return self._refusal(ctx, choice_error("cohort")["invalid_choice"])

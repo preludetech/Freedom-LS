@@ -1,7 +1,7 @@
 {% comment %}
 The Add staff member dialog, one template for every step. Context: step (email,
 role, confirmation or search, the as-you-type results fragment) and action_url; search adds term, results (pk, display_name, email, email_below_name), truncated, needs_term, searches_pickable_only and listbox_id; email and role add dialog_title ("Add a
-member", or "Add a staff member to {cohort}" when the page fixes the cohort); email adds form and field_error_count, role adds
+member", or "Add a staff member to {cohort}" when the page fixes the cohort); email adds form, field_error_count and refresh_name (the submit that lists matches without script), role adds
 match (None for an address with no account), new_account, person (the staff member fixed by their row, or None), current_entries (the roles person holds), form, field_error_count, role_cards (key, display_name, description, needs_cohorts, unavailable_reason),
 preset_cohort (the cohort fixed by the page, or None), cohort_rows (pk, name, roles, checked), selected_role, offers_no_role (offer "No roles yet" first) and role_note;
 confirmation adds person, no_role (true for a staff member added with no role, which uses only the fields up to cohort_ids), match, staff_member_name, creates_account, first_name, last_name, email, role, cohort_ids, display_name, description,
@@ -53,6 +53,7 @@ scope, current_entries, after_entries, already_held and staff_member_state.
         <p id="staff-search-help" class="mt-1 text-muted">Searching staff you can add</p>
         {% endif %}
         {% include "panel_framework/partials/field_error.html" with field=form.email extra_class="mt-1" only %}
+        <noscript><c-panel-button type="submit" variant="secondary" name="{{ refresh_name }}" value="1">Search</c-panel-button></noscript>
         </div>
         <p role="status" aria-live="polite" id="staff-search-status" class="sr-only" x-ref="status"></p>
         {% partialdef search-results inline %}
@@ -84,6 +85,13 @@ scope, current_entries, after_entries, already_held and staff_member_state.
                 <li aria-disabled="true" class="px-3 py-2 text-muted">Showing the first 8. Keep typing to narrow.</li>
                 {% endif %}
             </ul>
+            {% if results %}
+            <noscript>
+                <ul aria-label="Matching people" class="ml-0 list-none space-y-1">
+                    {% for user in results %}<li>{{ user.display_name }}, {{ user.email }}</li>{% endfor %}
+                </ul>
+            </noscript>
+            {% endif %}
             {% if not needs_term and not results %}
             <p class="text-muted">No one matches '{{ term }}'.{% if not searches_pickable_only %} Type their full email to add someone else.{% endif %}</p>
             {% endif %}

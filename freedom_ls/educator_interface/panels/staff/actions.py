@@ -7,6 +7,7 @@ from dataclasses import replace
 from typing import NamedTuple, cast
 
 from panel_framework.actions import (
+    REFRESH_SUBMIT_NAME,
     ConfirmAction,
     ModalPanelAction,
     PanelAction,
@@ -408,6 +409,7 @@ class AddStaffMemberAction(ModalPanelAction):
             "results": [],
             "needs_term": True,
             "term": "",
+            "refresh_name": REFRESH_SUBMIT_NAME,
         }
 
     def _email_step(
@@ -420,10 +422,9 @@ class AddStaffMemberAction(ModalPanelAction):
             status=status,
         )
 
-    def _search_context(self, ctx: PanelContext) -> dict[str, object]:
-        """The as-you-type matches for the typed term: up to
-        ``SEARCH_RESULT_LIMIT`` of the people this viewer may pick."""
-        term = ctx.request.GET["q"].strip()
+    def _search_context(self, ctx: PanelContext, term: str) -> dict[str, object]:
+        """The matches for the typed term: up to ``SEARCH_RESULT_LIMIT`` of
+        the people this viewer may pick."""
         context: dict[str, object] = {
             "step": "search",
             "term": term,
@@ -454,12 +455,26 @@ class AddStaffMemberAction(ModalPanelAction):
 
     def get_context_data(self, ctx: PanelContext) -> dict[str, object]:
         if "q" in ctx.request.GET:
-            return self._search_context(ctx)
+            return self._search_context(ctx, ctx.request.GET["q"].strip())
         return self._email_context(ctx, StaffEmailForm())
+
+    def _refresh_search(self, ctx: PanelContext) -> HttpResponse:
+        """The email step with the matches for the posted `q` listed and the
+        typed text kept. Nothing is looked up or written."""
+        term = ctx.request.POST.get("q", "").strip()
+        form = StaffEmailForm(initial={"email": term})
+        context = {
+            **self._email_context(ctx, form),
+            **self._search_context(ctx, term),
+            "step": "email",
+        }
+        return render(ctx.request, self.template_name, context)
 
     def handle_submit(self, ctx: PanelContext) -> HttpResponse:
         if not self._grantable(ctx):
             return denied_response(ctx, self)
+        if REFRESH_SUBMIT_NAME in ctx.request.POST:
+            return self._refresh_search(ctx)
         if ctx.request.POST.get("step") == "lookup":
             return self._lookup(ctx)
         return self._submit(ctx)
@@ -600,7 +615,12 @@ class AddStaffMemberAction(ModalPanelAction):
         )
 
     def _lookup(self, ctx: PanelContext) -> HttpResponse:
-        email_form = StaffEmailForm(ctx.request.POST)
+        posted = ctx.request.POST.copy()
+        # The hidden `email` is filled by script as the person types in `q`;
+        # without script it stays empty and the typed address is in `q`.
+        if not posted.get("email"):
+            posted["email"] = posted.get("q", "").strip()
+        email_form = StaffEmailForm(posted)
         if not email_form.is_valid():
             return self._email_step(ctx, email_form, status=422)
         matched = self._match(ctx, email_form.cleaned_data["email"])

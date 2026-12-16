@@ -9,6 +9,7 @@ from typing import TYPE_CHECKING, cast
 
 import lxml.html
 import pytest
+from panel_framework.actions import REFRESH_SUBMIT_NAME
 
 from django.db import transaction
 from django.test import Client
@@ -413,7 +414,9 @@ def test_single_row_dialog_confirm_button_weight_and_loading_text(
 ):
     document = _single_row_dialog(staff_client, name, organisation)
 
-    (confirm,) = document.cssselect("button[type=submit]")
+    (confirm,) = document.cssselect(
+        f"button[type=submit]:not([name='{REFRESH_SUBMIT_NAME}'])"
+    )
     variant, loading_text = _SINGLE_ROW_DIALOG_WEIGHTS[name]
     assert confirm.get("data-variant") == variant
     assert loading_text in confirm.text_content()
