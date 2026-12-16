@@ -16,7 +16,6 @@ Priority: 🐞 Bug · 🔴 Urgent · 🟠 High · 🟡 Medium · 🟢 Low · �
 - 🐞 Bug · `forced-site-name-for-host-based-site-lookup` (Tooling and operations)
 - 🐞 Bug · `settings-defaults-tests-assert-against-the-downstream-config-package` (Tooling and operations)
 - 🐞 Bug · `audit-log-describe-test-flake` (Tooling and operations)
-- 🐞 Bug · `user-manual-bugs-render-2026-12-09-manual-render-1-upstream` (Educator interface)
 
 ### Ready to start
 
@@ -90,7 +89,6 @@ Org admins manage learners, cohorts, registrations and staff. Parent: `educator-
 
 ### In progress
 
-- `user-manual-bugs-render-2026-12-09-manual-render-1-upstream` — **in progress** — Fix the Learners table cutting off names, "Not started" for learners who sat quizzes, and cohort admin access to History.
 - `deactivated-learner-self-registration` — **in progress** — A deactivated learner stays deactivated when they sign up for an open course; only staff reactivate them.
 
 ### Ready to start
