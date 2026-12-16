@@ -3,6 +3,7 @@ import re
 import pytest
 
 from django.test import override_settings
+from django.utils import translation
 
 from freedom_ls.audit_log.actions import (
     FLS_AUDIT_ACTIONS,
@@ -223,6 +224,9 @@ def test_the_registry_is_built_once_per_value_of_the_setting():
         ),
     ],
 )
+# The expected strings are English: the month name and the day plural follow
+# the active language.
+@translation.override("en")
 def test_course_progress_actions_describe_their_details(
     mock_site_context, code, details, expected
 ):
