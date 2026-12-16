@@ -11,14 +11,17 @@ Checklist for taking this spec from idea to merged PR. Commands tick their own i
 ## 2. Plan
 
 - [x] (cmd) Run `/sdd:plan_from_spec` to generate the implementation plan and QA plan
-- [ ] (user) Review both plans and edit where needed
+- [x] (user) Review both plans and edit where needed
 
 ## 3. Implementation and QA
 
-- [ ] (cmd) Run `/sdd:implement_plan` to execute the implementation plan
+- [x] (cmd) Run `/sdd:implement_plan` to execute the implementation plan
 - [ ] (cmd) Run `/sdd:do_qa` to execute the QA plan
 - [ ] (cmd) Run `/sdd:qa_fix` to decide and fix what QA left open
 - [ ] (user) Review the QA report and ask for any further fixes
+- [ ] (user) Decide whether deactivating a registration should show a success message: the plan expected one after a JavaScript-off deactivation, but `LearnerRegistrationDeactivation` (`freedom_ls/educator_interface/panels/common/registration_actions.py`) sets none, with or without JavaScript, so the test asserts none. If yes, `/sdd:qa_fix` adds it
+- [ ] (user) Decide what Enter does in the Add role email field with JavaScript off: the `<noscript>` Search submit comes before Next in `freedom_ls/educator_interface/templates/educator_interface/modal/add_staff_member.html`, so Enter runs Search and the person must press Next. If Enter should go to Next, `/sdd:qa_fix` reorders the submits (the package's form dialog uses a hidden first submit for this)
+- [ ] (user) Decide whether the package's `shell/navigation.html` (the include-it-yourself navigation dialog, in /home/sheena/workspace/software_factory/django-panel-framework.git/panel-framework-dialogs-without-javascript/panel_framework/templates/panel_framework/shell/navigation.html) should also take `inert` behind a server-opened dialog: only `shell/base.html` does today, as the plan listed, and the CHANGELOG tells hosts with their own shell to add it. If yes, `/sdd:qa_fix` adds it in the package worktree
 
 ## 4. Documentation and pull request
 
