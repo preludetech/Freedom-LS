@@ -26,7 +26,7 @@ source_files:
   - freedom_ls/form_engine/templates/form_engine/question.html
   - freedom_ls/form_engine/served_paper.py
   - freedom_ls/form_engine/models.py
-captured: 56e98e767
+captured: 12c53e778
 ---
 
 # How to take a shuffled quiz
@@ -56,7 +56,8 @@ The course author decides whether a quiz shuffles. You take it the same way as a
 
 1. Open your course at its course page (see [How to open a course](open-a-course.md)).
 
-2. On the quiz page, read the author's note, then select **Start Form**.
+2. On the quiz page, read the author's note, then select **Start Form**. Your organisation's
+   logo and name appear above the **Course outline**, here **Your Brand**.
 
    ![Quiz start page with a note that the order changes for every sitting, 9 questions, 3 pages and the Start Form button outlined.](../images/learner-take-a-shuffled-quiz-02.png)
 
@@ -64,7 +65,7 @@ The course author decides whether a quiz shuffles. You take it the same way as a
 
 3. On the first page, answer each question.
 
-   ![First quiz page, Mixed questions, with question 1, Which of these are planets?, outlined and Mars and Venus ticked.](../images/learner-take-a-shuffled-quiz-03.png)
+   ![First quiz page, Mixed questions, with question 1, Which planet is third from the Sun?, outlined and Earth chosen.](../images/learner-take-a-shuffled-quiz-03.png)
 
    *As Aisha Khan: her first page can be any page of the quiz. Here it is Mixed questions.*
 
@@ -76,15 +77,15 @@ The course author decides whether a quiz shuffles. You take it the same way as a
 
 5. On each page after it, answer the questions, then select **Next**.
 
-   ![Second quiz page, The solar system, with a question outlined whose last option is All of the above.](../images/learner-take-a-shuffled-quiz-05.png)
+   ![Second quiz page, The sky, with the picture outlined between the question What does the Moon orbit? and question 5 about the picture.](../images/learner-take-a-shuffled-quiz-05.png)
 
-   *As Aisha Khan: the options are shuffled, but All of the above stays last.*
+   *As Aisha Khan: the picture comes after the page's own questions, and the two questions about it follow straight after.*
 
 6. On the last page, answer the questions.
 
-   ![Last quiz page, The sky, with the question What does the Moon orbit? outlined and The Earth chosen. A picture follows.](../images/learner-take-a-shuffled-quiz-06.png)
+   ![Last quiz page, The solar system, with question 7 outlined, whose last option, All of the above, is chosen.](../images/learner-take-a-shuffled-quiz-06.png)
 
-   *As Aisha Khan: the picture comes after the page's own questions, and the two questions about it follow straight after.*
+   *As Aisha Khan: the options are shuffled, but All of the above stays last.*
 
 7. Select **Next**. In the **Ready to submit?** dialog, check that every question is answered,
    then select **Submit**. To change an answer first, select **Go back and review**.
