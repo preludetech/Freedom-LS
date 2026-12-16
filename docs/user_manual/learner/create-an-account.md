@@ -16,7 +16,7 @@ source_files:
   - freedom_ls/base/templates/account/login.html
   - freedom_ls/base/templates/allauth/layouts/base.html
   - freedom_ls/learner_interface/templates/learner_interface/dashboard.html
-captured: 47fa737f1
+captured: 364631eb3
 ---
 
 # How to create an account

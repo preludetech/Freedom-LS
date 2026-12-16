@@ -15,7 +15,7 @@ source_files:
   - freedom_ls/accounts/templates/account/email/unknown_account_message.txt
   - freedom_ls/base/templates/account/signup.html
   - freedom_ls/base/templates/account/login.html
-captured: e9bbfb347
+captured: 364631eb3
 ---
 
 # About sign-in and passwords
