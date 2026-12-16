@@ -218,9 +218,13 @@ def _seed_eight_staff(educator_user: User) -> Organisation:
     """An organisation-admin educator and eight staff members: one cohort
     viewer on four long-named cohorts, one holding three cohort roles and a
     whole-organisation role, and six with one whole-organisation role each,
-    so every row offers Deactivate staff member. Names and emails are short,
-    so any ellipsis on them comes from the table being too wide."""
+    so every row offers Deactivate staff member. Names and emails, the
+    educator's own included, are short, so any ellipsis on them comes from the
+    table being too wide. The educator's email is pinned because the factory's
+    numbered address grows longer as the run's counter climbs."""
     organisation: Organisation = OrganisationFactory(name="Org B")
+    educator_user.email = "demodev@email.com"
+    educator_user.save(update_fields=["email"])
     grantor = LearnerFactory(user__superuser=True).user
     assign_role(grantor, educator_user, "organisation_admin", organisation)
 
