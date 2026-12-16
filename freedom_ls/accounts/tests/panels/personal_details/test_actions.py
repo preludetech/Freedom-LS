@@ -254,6 +254,40 @@ def test_the_remove_dialog_has_an_error_tone_confirm_button_and_names_the_pictur
     assert "Removing…" in html
 
 
+def _header_and_footer_are_inert(html: str) -> tuple[bool, bool]:
+    document = lxml.html.fromstring(html)
+    header = document.cssselect("body > header")[0]
+    footer = document.cssselect("body > footer")[0]
+    return header.get("inert") is not None, footer.get("inert") is not None
+
+
+def test_a_server_opened_dialog_page_makes_the_site_header_and_footer_inert(
+    mock_site_context, pathless_profile_picture_storage
+):
+    """The header and footer took focus behind a dialog the server opened."""
+    user = UserFactory(with_profile_picture=True)
+    client = Client()
+    client.force_login(user)
+
+    response = client.get(
+        f"{REMOVE_PICTURE_URL}?next=/accounts/profile/personal-details"
+    )
+
+    html = response.content.decode()
+    assert "data-server-open" in html
+    assert _header_and_footer_are_inert(html) == (True, True)
+
+
+def test_a_page_without_a_dialog_leaves_the_site_header_and_footer_focusable(
+    signed_in,
+):
+    client, _ = signed_in
+
+    response = client.get("/accounts/profile/personal-details")
+
+    assert _header_and_footer_are_inert(response.content.decode()) == (False, False)
+
+
 def test_a_confirmed_removal_deletes_the_file_and_closes_the_dialog(
     mock_site_context,
     pathless_profile_picture_storage,

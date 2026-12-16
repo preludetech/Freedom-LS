@@ -4,7 +4,8 @@ One template renders both the full and the compact footer, switched by the
 `compact` variable passed on the include, so a downstream project shadowing
 the footer only has one file to override.
 {% endcomment %}
-<footer data-compact="{% if compact %}true{% else %}false{% endif %}"
+<footer {% if main.server_modal_html %}inert{% endif %}
+        data-compact="{% if compact %}true{% else %}false{% endif %}"
         class="bg-footer text-on-footer border-t border-border
                px-4 sm:px-6 lg:px-8 {% if compact %}py-2{% else %}py-6{% endif %}">
     <div class="mx-auto w-full max-w-7xl flex flex-wrap items-center justify-center

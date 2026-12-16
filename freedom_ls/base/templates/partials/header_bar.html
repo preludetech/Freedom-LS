@@ -48,6 +48,7 @@ inside the header's stacking context.
     }
 </style>
 <header class="header"
+        {% if main.server_modal_html %}inert{% endif %}
         x-data="headerScroll"
         x-bind:data-scrolled="scrolled">
     <a href="/"
