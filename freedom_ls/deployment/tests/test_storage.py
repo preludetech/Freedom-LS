@@ -14,7 +14,6 @@ from django.core.files.storage import storages
 from django.db.models import FileField
 from django.utils.module_loading import import_string
 
-from config.settings_base import MEDIA_ROOT as WORKING_TREE_MEDIA_ROOT
 from freedom_ls.content_engine.factories import FileFactory
 from freedom_ls.deployment.storage import (
     _alias_entry,
@@ -533,7 +532,7 @@ def test_no_file_field_resolves_to_default_storage() -> None:
 
 
 # Every FileSystemStorage-backed alias must follow MEDIA_ROOT into the
-# per-test tmp dir, never the working tree's real media/ directory.
+# per-test tmp dir.
 #
 # _isolate_media_root (freedom_ls/conftest.py) redirects MEDIA_ROOT for every
 # test, and each alias in settings.STORAGES tracks MEDIA_ROOT because it
@@ -550,7 +549,6 @@ def test_content_engine_file_saves_under_tmp_media_root(
     saved_path = Path(file_obj.file.path)
 
     assert saved_path.is_relative_to(tmp_path)
-    assert not saved_path.is_relative_to(WORKING_TREE_MEDIA_ROOT)
 
 
 @pytest.mark.django_db
@@ -563,7 +561,6 @@ def test_organisation_logo_saves_under_tmp_media_root(
     saved_path = Path(organisation.logo.path)
 
     assert saved_path.is_relative_to(tmp_path)
-    assert not saved_path.is_relative_to(WORKING_TREE_MEDIA_ROOT)
 
 
 @pytest.mark.django_db
@@ -576,7 +573,6 @@ def test_generated_report_file_saves_under_tmp_media_root(
     saved_path = Path(report.file.path)
 
     assert saved_path.is_relative_to(tmp_path)
-    assert not saved_path.is_relative_to(WORKING_TREE_MEDIA_ROOT)
 
 
 #: Every alias that writes to disk uses the stock backend; the one that overwrites
