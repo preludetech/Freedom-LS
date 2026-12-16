@@ -98,8 +98,10 @@ class AccountAdapter(DefaultAccountAdapter):
         the HTTP host. Both halves are wrong here. The name disagrees with the
         body, which is HEADER_TITLE-first, and on an installation whose Site row
         was never given a display name that name is the bare domain. The host
-        lookup ignores FORCE_SITE_NAME, so a pinned single-tenant install could
-        be named after whichever host the mail happened to be triggered from.
+        lookup ignores FORCE_SITE_NAME wherever ForcedSiteHostMiddleware is not
+        installed, which a system check makes true of every install with DEBUG
+        off. A pinned single-tenant install could be named after whichever host
+        the mail happened to be triggered from.
         """
         prefix: str | None = allauth_account_settings.EMAIL_SUBJECT_PREFIX
         if prefix is None:
