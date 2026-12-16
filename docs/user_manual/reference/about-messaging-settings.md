@@ -14,7 +14,7 @@ source_files:
   - freedom_ls/messaging_policy/editing.py
   - freedom_ls/audit_log/actions.py
   - freedom_ls/messaging_policy/templates/messaging_policy/partials/default_line.html
-captured: 96b010157
+captured: f6467699e
 ---
 
 # About messaging settings
@@ -79,8 +79,8 @@ cohort. For an educator whose role is on the organisation or the whole site, suc
 ## What the default line says
 
 Under each setting, the line starting **Default:** says what **Use default** would give at this
-level, and which level it comes from. For example, **Default: Open (cohort Intake February
-2027)** means the cohort Intake February 2027 opened it.
+level, and which level it comes from. For example, **Default: Open (cohort Spring Intake)**
+means the cohort Spring Intake opened it.
 
 | The line names | The value comes from |
 | --- | --- |
@@ -91,7 +91,7 @@ level, and which level it comes from. For example, **Default: Open (cohort Intak
 | **registration** and a course | The **Messaging settings** of that course registration. |
 
 A learner in two cohorts, or on two courses, can get different defaults from each. The line
-then lists one default per cohort or course, such as **Intake February 2027: Open (cohort)**.
+then lists one default per cohort or course, such as **Spring Intake: Open (cohort)**.
 Where the value comes from the line's own cohort or registration, the line names only the
 level. A learner in a cohort also gets a line for
 **Organisation and site educators** when that line differs, because those educators skip the

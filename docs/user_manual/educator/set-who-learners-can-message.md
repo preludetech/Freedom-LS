@@ -47,7 +47,7 @@ or others on their course. Set it for your whole organisation, then change it fo
 learner or one course registration where they need something different.
 
 This example signs in as Oliver Grant, the organisation admin at Your Brand. His learners include
-Lerato Molefe, who is in two cohorts: Intake February 2027 and Intake March 2027.
+Lerato Molefe, who is in two cohorts: Spring Intake and Evening Class.
 
 ## Who this is for
 
@@ -154,25 +154,24 @@ Brand's senior teaching assistants, who also take learners' questions.
 
 ## Set a cohort's messaging settings
 
-This example lets the learners in Intake February 2027 message each other, for their study
-groups.
+This example lets the learners in Spring Intake message each other, for their study groups.
 
 7. In the sidebar, select **Cohorts**. On the **Cohorts** page, select the cohort's name. The eye
    beside it opens a quick view instead.
 
-   ![The Cohorts page listing six cohorts. The name Intake February 2027 is outlined.](../images/educator-set-who-learners-can-message-07.png)
+   ![The Cohorts page listing Your Brand's cohorts. The name Spring Intake is outlined.](../images/educator-set-who-learners-can-message-07.png)
 
    *As Oliver Grant: the Cohorts page lists every cohort in Your Brand.*
 
    On a phone: each cohort is a card. Select the cohort's name at the top of its card.
 
-   ![The Cohorts list on a phone, shown as cards. The name Intake February 2027 is outlined.](../images/educator-set-who-learners-can-message-07-phone.png)
+   ![The Cohorts list on a phone, shown as cards. The name Spring Intake is outlined.](../images/educator-set-who-learners-can-message-07-phone.png)
 
    *As Oliver Grant, on a phone: each card shows the cohort's status, learners and courses.*
 
 8. The cohort's page opens on its **Overview** tab. Select the **Settings** tab.
 
-   ![The Intake February 2027 cohort page on its Overview tab. The Settings tab is outlined.](../images/educator-set-who-learners-can-message-08.png)
+   ![The Spring Intake cohort page on its Overview tab. The Settings tab is outlined.](../images/educator-set-who-learners-can-message-08.png)
 
    *As Oliver Grant: the tabs run from Overview to History.*
 
@@ -194,7 +193,7 @@ groups.
 
     ![The cohort's Messaging settings panel with Open saved for others in their cohort. The toast Messaging settings saved is outlined.](../images/educator-set-who-learners-can-message-10.png)
 
-    *As Oliver Grant: learners in Intake February 2027 can now message each other.*
+    *As Oliver Grant: learners in Spring Intake can now message each other.*
 
 An inactive cohort or learner shows its settings as text, with no **Save**. Reactivate it to
 change them.
@@ -202,20 +201,20 @@ change them.
 ## Set one course registration's messaging settings
 
 A course registration has one setting, **Learners can message others on their course**. This
-example opens it for the cohort's Functionality Demo - Course Parts registration.
+example opens it for the cohort's Warehouse Induction Programme registration.
 
 11. On the cohort's page, select the **Courses** tab. On the course's row, select **Messaging
     settings**.
 
-    ![The cohort's Courses tab, with one row for Functionality Demo - Course Parts. Its Messaging settings button is outlined.](../images/educator-set-who-learners-can-message-11.png)
+    ![The cohort's Courses tab, with a row for each of its two courses. The Messaging settings button on the Warehouse Induction Programme row is outlined.](../images/educator-set-who-learners-can-message-11.png)
 
     *As Oliver Grant: each course the cohort is registered for has its own row.*
 
-12. The dialog's title names the course, such as **Messaging settings for Functionality Demo -
-    Course Parts**. Choose a **Current setting**, then select **Save**. This example chooses
+12. The dialog's title names the course, such as **Messaging settings for Warehouse Induction
+    Programme**. Choose a **Current setting**, then select **Save**. This example chooses
     **Open**.
 
-    ![The dialog Messaging settings for Functionality Demo - Course Parts, with Default: Closed (platform default). The select, set to Open, is outlined.](../images/educator-set-who-learners-can-message-12.png)
+    ![The dialog Messaging settings for Warehouse Induction Programme, with Default: Closed (platform default). The select, set to Open, is outlined.](../images/educator-set-who-learners-can-message-12.png)
 
     *As Oliver Grant: Cancel closes the dialog without saving.*
 
@@ -241,10 +240,12 @@ This example opens **Learners can message others in their cohort** for Lerato Mo
 study group across both her cohorts.
 
 14. In the sidebar, select **Learners**. On the **Learners** page, select the learner's name.
+    When the learner is not on the first page of the list, type their name in **Search**. This
+    example searches for Lerato.
 
-    ![The Learners page listing Your Brand's learners. Lerato Molefe's name is outlined.](../images/educator-set-who-learners-can-message-14.png)
+    ![The Learners page with Lerato typed in Search, listing two learners. Lerato Molefe's name is outlined.](../images/educator-set-who-learners-can-message-14.png)
 
-    *As Oliver Grant: Lerato is in both Intake February 2027 and Intake March 2027.*
+    *As Oliver Grant: Lerato is in both Spring Intake and Evening Class.*
 
     On a phone: each learner is a card. Select the learner's name at the top of their card.
 
@@ -262,10 +263,10 @@ study group across both her cohorts.
     cohort**, choose a **Current setting**. This example chooses **Open**.
 
     A learner in two cohorts can get a different default from each, so the default line lists
-    them. Here Intake February 2027 is open and Intake March 2027 is closed. **Open** on Lerato
-    applies to both.
+    them. Here Spring Intake is open and Evening Class is closed. **Open** on Lerato applies to
+    both.
 
-    ![Lerato's Messaging settings. Under others in their cohort, Default lists Intake February 2027: Open (cohort) and Intake March 2027: Closed (platform default). The select, set to Open, is outlined.](../images/educator-set-who-learners-can-message-16.png)
+    ![Lerato's Messaging settings. Under others in their cohort, Default lists Spring Intake: Open (cohort) and Evening Class: Closed (platform default). The select, set to Open, is outlined.](../images/educator-set-who-learners-can-message-16.png)
 
     *As Oliver Grant: the course setting lists one default per course for the same reason.*
 
@@ -275,8 +276,8 @@ study group across both her cohorts.
 
 Each save shows **Messaging settings saved**, and each select keeps the value you chose. In the
 example, Your Brand's learners are offered their cohort admins, cohort viewers and senior
-teaching assistants. Learners in Intake February 2027 can message each other and others on
-Functionality Demo - Course Parts. Lerato can message the learners in both her cohorts.
+teaching assistants. Learners in Spring Intake can message each other and others on Warehouse
+Induction Programme. Lerato can message the learners in both her cohorts.
 
 Each save is recorded in the **Audit log** as **Messaging settings changed**. A change to a
 cohort, a learner or a registration also shows on the cohort's or learner's **History** tab.
