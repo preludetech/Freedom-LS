@@ -75,7 +75,7 @@ def test_an_admin_uploads_a_logo_in_its_dialog_then_removes_it(
         expect(section.get_by_text("No logo uploaded")).to_be_visible()
         expect(page.locator(".panel-canvas [data-drop-zone]")).to_have_count(0)
 
-        section.get_by_role("button", name="Upload Logo for light backgrounds").click()
+        section.get_by_role("link", name="Upload Logo for light backgrounds").click()
         expect(dialog.locator("[data-logo-requirements]")).to_be_visible()
         expect(dialog.locator("[data-logo-example] img").first).to_be_visible()
         assert_no_horizontal_overflow(page)
@@ -94,7 +94,7 @@ def test_an_admin_uploads_a_logo_in_its_dialog_then_removes_it(
         assert_no_horizontal_overflow(page)
         assert_canvas_holds_only_boxes(page)
 
-        section.get_by_role("button", name="Remove Logo for light backgrounds").click()
+        section.get_by_role("link", name="Remove Logo for light backgrounds").click()
         expect(
             dialog.get_by_text("Remove the logo for light backgrounds?")
         ).to_be_visible()

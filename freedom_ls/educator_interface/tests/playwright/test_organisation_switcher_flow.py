@@ -161,7 +161,7 @@ def test_a_superuser_on_a_site_with_no_organisations_creates_the_first(
     assert_canvas_holds_only_boxes(page)
     assert_no_horizontal_overflow(page)
 
-    page.get_by_role("button", name="Create organisation").click()
+    page.get_by_role("link", name="Create organisation").click()
     expect(modal.get_by_label("Name")).to_be_visible()
     expect(page.locator("#app-modal-body")).not_to_have_class(
         re.compile(r"htmx-settling")

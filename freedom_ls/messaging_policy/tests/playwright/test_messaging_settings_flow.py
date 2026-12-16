@@ -136,7 +136,7 @@ def test_a_registration_messaging_dialog_closes_after_save(
             live_server, organisation.slug, f"cohorts/{cohort.pk}/__tabs/courses"
         )
     )
-    page.get_by_role("button", name="Messaging settings for Algebra").click()
+    page.get_by_role("link", name="Messaging settings for Algebra").click()
     dialog = page.locator("#app-modal")
     expect(dialog).to_be_visible()
     dialog.get_by_label(

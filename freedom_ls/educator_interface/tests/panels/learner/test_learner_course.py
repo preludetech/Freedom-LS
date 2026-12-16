@@ -17,6 +17,7 @@ from django.utils import timezone
 
 from freedom_ls.accounts.factories import UserFactory
 from freedom_ls.accounts.models import User
+from freedom_ls.base.tests.panel_triggers import trigger_url
 from freedom_ls.content_engine.factories import (
     ContentCollectionItemFactory,
     CourseFactory,
@@ -543,7 +544,7 @@ def test_an_attempt_row_opens_the_attempt_in_the_quick_view(
 
     attempt_url = _interface_url(organisation.slug, f"quiz-attempts/{sitting.pk}")
     (trigger,) = document.cssselect("table a[aria-label='Attempt 1 of Safety quiz']")
-    assert (trigger.get("href"), trigger.get("hx-get")) == (
+    assert (trigger.get("href"), trigger_url(trigger)) == (
         attempt_url,
         f"{attempt_url}/__quick-view",
     )
@@ -1140,7 +1141,7 @@ def test_the_attempt_quick_view_of_an_unmoderated_sitting_shows_no_moderated_bad
     assert "System score" not in text
 
 
-GIVE_BUTTON = "button[hx-get*='__actions/give_extra_attempts']"
+GIVE_BUTTON = "a[aria-haspopup='dialog'][hx-get*='__actions/give_extra_attempts']"
 
 
 def _give_buttons(document: lxml.html.HtmlElement) -> list[lxml.html.HtmlElement]:
@@ -1175,7 +1176,7 @@ def test_a_failed_capped_quiz_row_offers_extra_attempts_named_for_the_quiz(
 
     (button,) = _give_buttons(document)
     assert button.get("aria-label") == "Give extra attempts at Safety quiz"
-    assert (button.get("hx-get") or "").endswith(f"?placement={placement.pk}")
+    assert (trigger_url(button)).endswith(f"?placement={placement.pk}")
     assert [card.get("aria-label") for card in _card_give_buttons(document)] == [
         "Give extra attempts at Safety quiz"
     ]
@@ -1497,9 +1498,7 @@ def test_the_page_with_extra_attempts_keeps_the_quiz_page_bound_plus_one(
     assert len(_table_rows(_panel(document, EXTRA_ATTEMPTS_TABLE))) == 2 * quiz_count
 
 
-REVOKE_BUTTON = (
-    f"#{EXTRA_ATTEMPTS_TABLE} table button[hx-get*='__actions/revoke_extra_attempts']"
-)
+REVOKE_BUTTON = f"#{EXTRA_ATTEMPTS_TABLE} table a[aria-haspopup='dialog'][hx-get*='__actions/revoke_extra_attempts']"
 
 
 def _revoke_buttons(document: lxml.html.HtmlElement) -> list[lxml.html.HtmlElement]:
@@ -1526,7 +1525,7 @@ def test_the_unused_column_follows_the_unused_rule_and_the_revoke_button_names_t
     assert region.cssselect("thead th")[2].text_content().strip() == "Unused"
     assert quiz_row[:3] == ["Safety quiz", "3", "3"]
     assert button.get("aria-label") == "Revoke extra attempts at Safety quiz"
-    assert (button.get("hx-get") or "").endswith(f"?placement={placement.pk}")
+    assert (trigger_url(button)).endswith(f"?placement={placement.pk}")
 
 
 def test_the_extra_attempts_cards_leave_out_empty_rows_and_hold_revoke_in_the_footer(
@@ -1550,7 +1549,7 @@ def test_the_extra_attempts_cards_leave_out_empty_rows_and_hold_revoke_in_the_fo
         "Unused",
     ]
     assert entry_card.cssselect("dt") == []
-    (button,) = quiz_card.cssselect("[data-item-footer] button")
+    (button,) = quiz_card.cssselect("[data-item-footer] a[aria-haspopup='dialog']")
     assert button.get("aria-label") == "Revoke extra attempts at Safety quiz"
     assert "1 by Grace Hopper" in _text(entry_card)
     assert "Power cut" in _text(entry_card)

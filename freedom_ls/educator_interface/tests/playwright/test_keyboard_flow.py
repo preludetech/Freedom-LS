@@ -63,7 +63,7 @@ def test_reactivating_a_registration_from_the_overview_card_keeps_focus_on_the_p
     modal = page.locator("#app-modal")
     row = page.get_by_test_id("registration-row").filter(has_text="Orbits")
 
-    row.get_by_role("button", name="Reactivate", exact=True).click()
+    row.get_by_role("link", name="Reactivate", exact=True).click()
     modal.get_by_role("button", name="Reactivate", exact=True).click()
 
     expect(modal).to_be_hidden()

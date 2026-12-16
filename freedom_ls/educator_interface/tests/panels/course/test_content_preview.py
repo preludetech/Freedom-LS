@@ -19,6 +19,7 @@ from django.urls import reverse
 from freedom_ls.accounts.factories import UserFactory
 from freedom_ls.accounts.models import User
 from freedom_ls.audit_log.models import AuditLogEntry
+from freedom_ls.base.tests.panel_triggers import trigger_url
 from freedom_ls.content_engine.factories import (
     ContentCollectionItemFactory,
     CourseFactory,
@@ -84,8 +85,10 @@ def test_course_page_buttons_are_only_preview_triggers(staff_client: Client) -> 
 
     (heading,) = document.cssselect("#instance-title")
     header = heading.xpath("ancestor::*[contains(@class, 'justify-between')]")[0]
-    assert header.cssselect("button[hx-get]") == []
-    buttons = document.cssselect("section[data-panel] button[hx-get]")
+    assert header.cssselect("a[aria-haspopup='dialog'][hx-get]") == []
+    buttons = document.cssselect(
+        "section[data-panel] a[aria-haspopup='dialog'][hx-get]"
+    )
     assert {button.get("aria-label") for button in buttons} == {
         "Preview course details page",
         "Preview Intro",
@@ -292,12 +295,20 @@ def test_course_content_numbers_rows_in_collection_order(staff_client: Client) -
     rows = _outline_rows(panel)
     first_cells = [cell.text_content().strip() for cell in rows[0].cssselect("td")]
     assert first_cells[:3] == ["", "Course details", "Course"]
-    assert rows[0].cssselect("button[hx-get]")[0].text_content().strip() == "Preview"
+    assert (
+        rows[0].cssselect("a[aria-haspopup='dialog'][hx-get]")[0].text_content().strip()
+        == "Preview"
+    )
     form_row = rows[-1]
     assert form_row.cssselect("svg")
     assert form_row.cssselect(".sr-only")[0].text_content().strip() == "Form"
     assert form_row.cssselect("td")[2].text_content().strip() == "Form"
-    assert form_row.cssselect("button[hx-get]")[0].text_content().strip() == "Preview"
+    assert (
+        form_row.cssselect("a[aria-haspopup='dialog'][hx-get]")[0]
+        .text_content()
+        .strip()
+        == "Preview"
+    )
     assert panel.cssselect("header button") == []
 
 
@@ -327,7 +338,10 @@ def test_course_content_part_rows_are_expandable_buttons(staff_client: Client) -
     controlled = set(str(button.get("aria-controls")).split())
     assert len(controlled) == 2
     assert controlled <= row_ids
-    assert button.xpath("ancestor::tr")[0].cssselect("button[hx-get]") == []
+    assert (
+        button.xpath("ancestor::tr")[0].cssselect("a[aria-haspopup='dialog'][hx-get]")
+        == []
+    )
 
 
 @pytest.mark.django_db
@@ -373,18 +387,16 @@ def test_a_multi_page_form_expands_into_one_row_per_page(staff_client: Client) -
         page_one.get("id"),
         page_two.get("id"),
     }
-    (survey_trigger,) = survey_row.cssselect("button[hx-get]")
-    assert survey_trigger.get("hx-get").endswith(f"?item={survey_item.pk}")
-    (page_trigger,) = page_one.cssselect("button[hx-get]")
-    assert page_trigger.get("hx-get").endswith(
-        f"?item={survey_item.pk}&page={first.pk}"
-    )
+    (survey_trigger,) = survey_row.cssselect("a[aria-haspopup='dialog'][hx-get]")
+    assert trigger_url(survey_trigger).endswith(f"?item={survey_item.pk}")
+    (page_trigger,) = page_one.cssselect("a[aria-haspopup='dialog'][hx-get]")
+    assert trigger_url(page_trigger).endswith(f"?item={survey_item.pk}&page={first.pk}")
     assert page_trigger.get("aria-label") == "Preview Survey: About you"
     assert page_one.cssselect("td")[2].text_content().strip() == "Page"
     assert page_two.cssselect("td .font-medium")[0].text_content().strip() == "Page 2"
     assert quiz_row.cssselect("button[aria-controls]") == []
-    (quiz_trigger,) = quiz_row.cssselect("button[hx-get]")
-    assert "page=" not in str(quiz_trigger.get("hx-get"))
+    (quiz_trigger,) = quiz_row.cssselect("a[aria-haspopup='dialog'][hx-get]")
+    assert "page=" not in str(trigger_url(quiz_trigger))
 
 
 @pytest.mark.django_db
@@ -575,9 +587,9 @@ def _preview_url(
         client, _interface_url(organisation.slug, f"courses/{course.pk}/__tabs/content")
     )
     trigger = document.cssselect(
-        f"section[data-panel='{panel}'] table button[hx-get*='preview_content']"
+        f"section[data-panel='{panel}'] table a[aria-haspopup='dialog'][hx-get*='preview_content']"
     )[0]
-    return str(trigger.get("hx-get")).split("?")[0]
+    return str(trigger_url(trigger)).split("?")[0]
 
 
 def _course_with_topic(topic: Model | None = None) -> tuple[CourseModel, Model]:
@@ -600,8 +612,8 @@ def test_a_topic_row_carries_a_preview_trigger_for_its_collection_item(
     ).content.decode()
     panel = lxml.html.fromstring(html).cssselect("section[data-panel='content']")[0]
 
-    (trigger,) = panel.cssselect("table button[aria-label='Preview Intro']")
-    assert trigger.get("hx-get").endswith(f"/__actions/preview_content?item={item.pk}")
+    (trigger,) = panel.cssselect("table a[aria-label='Preview Intro']")
+    assert trigger_url(trigger).endswith(f"/__actions/preview_content?item={item.pk}")
     assert trigger.text_content().strip() == "Preview"
     assert trigger.get("aria-label") == "Preview Intro"
     assert "view_course_item" not in html
@@ -1354,8 +1366,8 @@ def test_the_course_content_table_opens_with_the_course_details_row(
     assert panel.cssselect("header button") == []
     first_row = _outline_rows(panel)[0]
     assert "Course details" in first_row.text_content()
-    (trigger,) = first_row.cssselect("button[hx-get]")
-    assert trigger.get("hx-get") == _course_details_preview_url(organisation, course)
+    (trigger,) = first_row.cssselect("a[aria-haspopup='dialog'][hx-get]")
+    assert trigger_url(trigger) == _course_details_preview_url(organisation, course)
     assert trigger.text_content().strip() == "Preview"
     assert trigger.get("aria-label") == "Preview course details page"
 
@@ -1515,7 +1527,7 @@ def test_a_course_panel_shows_its_outline_only_for_an_available_course(
 
     panel = document.cssselect(f"section[data-panel='{panel_key}']")[0]
     assert (len(panel.cssselect(caption)) == 1) is available
-    assert (len(panel.cssselect("button[hx-get]")) > 0) is available
+    assert (len(panel.cssselect("a[aria-haspopup='dialog'][hx-get]")) > 0) is available
     assert (len(panel.cssselect("[data-testid='preview-withheld']")) == 1) is (
         not available
     )
@@ -1615,8 +1627,8 @@ def test_a_reference_topic_row_carries_a_preview_trigger_on_the_reference_url(
 
     panel = _course_content_panel(staff_client, course, panel="reference")
 
-    (trigger,) = panel.cssselect("table button[aria-label='Preview Cheat sheet']")
-    assert trigger.get("hx-get").endswith(
+    (trigger,) = panel.cssselect("table a[aria-label='Preview Cheat sheet']")
+    assert trigger_url(trigger).endswith(
         f"/__tabs/content/__panels/reference/__actions/preview_content?item={item.pk}"
     )
 
@@ -1932,7 +1944,7 @@ def _stepping_buttons(
 def _step_target(button: lxml.html.HtmlElement) -> str:
     """The `item` and `page` query of a stepping button, or the details
     marker when it opens the course details."""
-    url = str(button.get("hx-get"))
+    url = str(trigger_url(button))
     if url.endswith("preview_course_details"):
         return "details"
     return url.split("?", 1)[1]
@@ -2585,7 +2597,8 @@ def test_a_non_holders_outline_disables_each_quiz_preview_and_keeps_others(
         assert not any(name.startswith("hx-") for name in button.attrib)
     assert "question bank viewer role" not in panel.text_content()
     assert {
-        button.get("aria-label") for button in panel.cssselect("table button[hx-get]")
+        button.get("aria-label")
+        for button in panel.cssselect("table a[aria-haspopup='dialog'][hx-get]")
     } == {
         "Preview course details page",
         "Preview Intro",
@@ -2624,7 +2637,7 @@ def test_an_outline_card_labels_its_type_and_footers_its_button(
         assert row.cssselect("dd")[0].text_content().strip() == kind
         (footer,) = card.cssselect("[data-item-footer]")
         assert "mt-3" in footer.get("class", "").split()
-        assert footer.cssselect("button")[0].text_content().strip() == button
+        assert footer.cssselect("a, button")[0].text_content().strip() == button
 
 
 @pytest.mark.django_db

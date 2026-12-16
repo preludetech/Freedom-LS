@@ -22,6 +22,7 @@ from freedom_ls.accounts.factories import UserFactory
 from freedom_ls.audit_log.factories import AuditLogEntryFactory
 from freedom_ls.audit_log.models import AuditLogEntry
 from freedom_ls.audit_log.writer import subject_key
+from freedom_ls.base.tests.panel_triggers import trigger_url
 from freedom_ls.content_engine.factories import CourseFactory
 from freedom_ls.educator_interface.tests.helpers import (
     _add_member,
@@ -140,9 +141,9 @@ def _register_triggers(document: lxml.html.HtmlElement, cohort: Cohort) -> list[
         f"cohorts/{cohort.pk}/__tabs/courses/__actions/register",
     )
     return [
-        button.get("hx-get")
-        for button in document.cssselect("button[hx-get]")
-        if button.get("hx-get") == url
+        trigger_url(button)
+        for button in document.cssselect("a[aria-haspopup='dialog'][hx-get]")
+        if trigger_url(button) == url
     ]
 
 
@@ -162,8 +163,8 @@ def test_the_courses_tab_offers_register_to_a_cohort_admin(
 
     (trigger,) = [
         button
-        for button in document.cssselect("button[hx-get]")
-        if button.get("hx-get", "").endswith("/__actions/register")
+        for button in document.cssselect("a[aria-haspopup='dialog'][hx-get]")
+        if trigger_url(button).endswith("/__actions/register")
     ]
     assert " ".join(trigger.text_content().split()) == "Register for a course"
     assert len(_register_triggers(document, cohort)) == 1
@@ -206,9 +207,9 @@ def _deactivate_triggers(document: lxml.html.HtmlElement, cohort: Cohort) -> lis
         f"cohorts/{cohort.pk}/__tabs/courses/__actions/deactivate_cohort_registration",
     )
     return [
-        button.get("hx-get")
-        for button in document.cssselect("button[hx-get]")
-        if button.get("hx-get").startswith(prefix)
+        trigger_url(button)
+        for button in document.cssselect("a[aria-haspopup='dialog'][hx-get]")
+        if trigger_url(button).startswith(prefix)
     ]
 
 
@@ -265,7 +266,7 @@ def test_a_cohort_viewers_courses_tab_renders_no_action_buttons(
     )
 
     (region,) = document.cssselect("[data-tab-set]")
-    assert region.cssselect("button[hx-get]") == []
+    assert region.cssselect("a[aria-haspopup='dialog'][hx-get]") == []
 
 
 def _cohort_history_access(
@@ -340,9 +341,9 @@ def test_an_active_cohorts_learners_tab_offers_remove_for_each_member(
     )
 
     triggers = {
-        button.get("hx-get")
-        for button in document.cssselect("button[hx-get]")
-        if "remove_from_cohort" in button.get("hx-get")
+        trigger_url(button)
+        for button in document.cssselect("a[aria-haspopup='dialog'][hx-get]")
+        if "remove_from_cohort" in trigger_url(button)
     }
     assert {t.split("?learner=")[1] for t in triggers} == {str(member.pk)}
 
@@ -364,8 +365,8 @@ def test_a_learner_rows_remove_trigger_uses_the_secondary_variant(
 
     buttons = [
         b
-        for b in document.cssselect("button[hx-get]")
-        if "remove_from_cohort?learner=" in b.get("hx-get")
+        for b in document.cssselect("a[aria-haspopup='dialog'][hx-get]")
+        if "remove_from_cohort?learner=" in trigger_url(b)
     ]
     assert buttons
     assert all("btn-secondary" in b.get("class") for b in buttons)
@@ -389,8 +390,8 @@ def test_a_learner_rows_remove_and_move_triggers_name_the_learner(
 
     labels = {
         button.get("aria-label")
-        for button in document.cssselect("button[hx-get]")
-        if f"?learner={learner.pk}" in button.get("hx-get")
+        for button in document.cssselect("a[aria-haspopup='dialog'][hx-get]")
+        if f"?learner={learner.pk}" in trigger_url(button)
     }
     assert labels == {
         f"Remove {learner.user.display_name} from Cohort Alpha",
@@ -414,8 +415,8 @@ def test_a_registration_rows_deactivate_trigger_names_the_course(
 
     labels = {
         button.get("aria-label")
-        for button in document.cssselect("button[hx-get]")
-        if "deactivate_cohort_registration?registration=" in button.get("hx-get")
+        for button in document.cssselect("a[aria-haspopup='dialog'][hx-get]")
+        if "deactivate_cohort_registration?registration=" in trigger_url(button)
     }
     assert labels == {"Deactivate the Algebra registration"}
 
@@ -584,9 +585,9 @@ def test_an_active_cohorts_learners_tab_offers_move_for_each_member(
     )
 
     triggers = {
-        button.get("hx-get")
-        for button in document.cssselect("button[hx-get]")
-        if "__actions/move" in button.get("hx-get")
+        trigger_url(button)
+        for button in document.cssselect("a[aria-haspopup='dialog'][hx-get]")
+        if "__actions/move" in trigger_url(button)
     }
     assert {t.split("?learner=")[1] for t in triggers} == {str(member.pk)}
 

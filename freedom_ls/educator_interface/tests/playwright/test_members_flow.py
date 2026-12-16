@@ -59,7 +59,7 @@ def test_add_change_and_remove_a_cohort_admin_refreshes_the_list(
     modal = page.locator("#app-modal")
     main = page.locator("#main-content")
 
-    main.get_by_role("button", name="Add staff member", exact=True).first.click()
+    main.get_by_role("link", name="Add staff member", exact=True).first.click()
     combobox = modal.get_by_role("combobox", name="Email address")
     combobox.press_sequentially("eri")
     expect(modal.get_by_role("option")).to_have_count(1)
@@ -89,7 +89,7 @@ def test_add_change_and_remove_a_cohort_admin_refreshes_the_list(
     expect(row.get_by_text("Beta Cohort")).to_be_visible()
 
     row.get_by_role(
-        "button", name="Change Cohort admin cohorts for Erin Existing", exact=True
+        "link", name="Change Cohort admin cohorts for Erin Existing", exact=True
     ).click()
     modal.get_by_label("Beta Cohort").uncheck()
     modal.get_by_role("button", name="Change cohorts", exact=True).click()
@@ -101,7 +101,7 @@ def test_add_change_and_remove_a_cohort_admin_refreshes_the_list(
     expect(row.get_by_text("Beta Cohort")).to_have_count(0)
 
     row.get_by_role(
-        "button", name="Deactivate Cohort admin for Erin Existing", exact=True
+        "link", name="Deactivate Cohort admin for Erin Existing", exact=True
     ).click()
     expect(modal.get_by_text("They lose")).to_be_visible()
     modal.get_by_role("button", name="Deactivate", exact=True).click()
@@ -110,7 +110,7 @@ def test_add_change_and_remove_a_cohort_admin_refreshes_the_list(
     expect(row.get_by_text("No roles yet")).to_be_visible()
     expect(row.get_by_text("Cohort admin")).to_have_count(0)
 
-    main.get_by_role("button", name="Add staff member", exact=True).first.click()
+    main.get_by_role("link", name="Add staff member", exact=True).first.click()
     combobox = modal.get_by_role("combobox", name="Email address")
     # Alpine copies the typed address into the submitted email field, so wait
     # until it has bound the combobox before typing.
@@ -131,7 +131,7 @@ def test_add_change_and_remove_a_cohort_admin_refreshes_the_list(
     second_row = main.get_by_role("row").filter(has_text="Sam Second")
     expect(second_row.get_by_text("No roles yet")).to_be_visible()
 
-    second_row.get_by_role("button", name="Add role").locator(
+    second_row.get_by_role("link", name="Add role").locator(
         "visible=true"
     ).first.click()
     modal.get_by_text("Cohort viewer", exact=True).click()
@@ -241,9 +241,9 @@ def test_staff_list_layout_flow(
     expect(vee_card).to_be_visible()
     for control in (
         vee_card.get_by_role(
-            "button", name="Deactivate Cohort viewer for Vee Viewer", exact=True
+            "link", name="Deactivate Cohort viewer for Vee Viewer", exact=True
         ),
-        vee_card.get_by_role("button", name="Deactivate Vee Viewer", exact=True),
+        vee_card.get_by_role("link", name="Deactivate Vee Viewer", exact=True),
         main.get_by_role("button", name="Filter"),
         main.get_by_role("button", name="Sort"),
     ):
@@ -265,7 +265,7 @@ def test_staff_list_layout_flow(
     page.set_viewport_size({"width": 375, "height": 812})
     page.goto(staff_url)
     main.get_by_role(
-        "button",
+        "link",
         name=f"Change Cohort viewer cohorts for {nameless_viewer.email}",
         exact=True,
     ).first.click()
@@ -324,7 +324,7 @@ def test_add_staff_dialog_layout_flow(
     staff_url = interface_url(live_server, organisation.slug, "staff")
     modal = page.locator("#app-modal")
     add_staff = page.locator("#main-content").get_by_role(
-        "button", name="Add staff member", exact=True
+        "link", name="Add staff member", exact=True
     )
 
     # The results listbox used to sit indented from the input it drops down from.

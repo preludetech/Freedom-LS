@@ -105,7 +105,7 @@ def test_staff_give_an_extra_attempt_and_the_summary_reads_the_raised_allowance(
         "2 of 2 used, no attempts left"
     )
 
-    summary.get_by_role("button", name="Give extra attempts").click()
+    summary.get_by_role("link", name="Give extra attempts").click()
     expect(
         modal.get_by_role(
             "heading", name="Give Ada Lovelace extra attempts at Safety quiz?"
@@ -143,7 +143,7 @@ def test_staff_end_a_running_retry_wait_while_giving_an_extra_attempt(
     modal = page.locator("#app-modal")
     summary = page.locator("section[data-panel='summary']")
 
-    summary.get_by_role("button", name="Give extra attempts").click()
+    summary.get_by_role("link", name="Give extra attempts").click()
     start_now = modal.get_by_label("Let them start now")
     expect(start_now).to_be_visible()
     start_now.check()
@@ -181,7 +181,7 @@ def test_staff_give_an_extra_attempt_from_the_learner_course_page_at_every_viewp
         page.set_viewport_size(viewport)
         # A table shows the row's button and cards show the card's; the
         # hidden layout's button is not in the accessibility tree.
-        trigger = page.get_by_role("button", name="Give extra attempts at Safety quiz")
+        trigger = page.get_by_role("link", name="Give extra attempts at Safety quiz")
         expect(trigger).to_have_count(1)
         trigger.click()
         modal.get_by_label("Extra attempts").fill("1")
@@ -216,7 +216,7 @@ def test_the_extra_attempts_panel_shows_after_a_give_at_every_viewport(
     panel = page.locator("section[data-panel='extra_attempts']")
     expect(panel).to_have_count(0)
 
-    page.get_by_role("button", name="Give extra attempts at Safety quiz").locator(
+    page.get_by_role("link", name="Give extra attempts at Safety quiz").locator(
         "visible=true"
     ).click()
     modal.get_by_label("Extra attempts").fill("1")
@@ -267,9 +267,9 @@ def test_staff_revoke_unused_extra_attempts_from_the_panel_at_every_viewport(
 
     for revoked, viewport in enumerate(QA_VIEWPORTS, start=1):
         page.set_viewport_size(viewport)
-        panel.get_by_role(
-            "button", name="Revoke extra attempts at Safety quiz"
-        ).locator("visible=true").click()
+        panel.get_by_role("link", name="Revoke extra attempts at Safety quiz").locator(
+            "visible=true"
+        ).click()
         expect(
             modal.get_by_role(
                 "heading", name="Revoke extra attempts for Ada Lovelace at Safety quiz?"

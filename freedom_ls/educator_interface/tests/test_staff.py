@@ -17,6 +17,7 @@ from django.urls import reverse
 
 from freedom_ls.accounts.factories import UserFactory
 from freedom_ls.accounts.models import User
+from freedom_ls.base.tests.panel_triggers import trigger_url
 from freedom_ls.educator_interface.staff import (
     RoleEntry,
     staff_role_entries,
@@ -313,8 +314,8 @@ def test_a_member_rows_deactivate_trigger_names_the_member(
 
     (button,) = [
         button
-        for button in document.cssselect("td button[hx-get]")
-        if f"deactivate?user={member.pk}" in button.get("hx-get")
+        for button in document.cssselect("td a[aria-haspopup='dialog'][hx-get]")
+        if f"deactivate?user={member.pk}" in trigger_url(button)
     ]
     assert button.get("aria-label") == "Deactivate Thandi Nkosi"
     assert button.text_content().strip() == "Deactivate staff member"
@@ -344,10 +345,10 @@ def test_a_staff_member_with_no_roles_says_so_and_offers_deactivate(
     row = cell.xpath("ancestor::tr")[0]
     (button,) = [
         button
-        for button in row.cssselect("td:last-child button[hx-get]")
+        for button in row.cssselect("td:last-child a[aria-haspopup='dialog'][hx-get]")
         if button.text_content().strip() == "Deactivate staff member"
     ]
-    assert f"deactivate?user={member.pk}" in button.get("hx-get")
+    assert f"deactivate?user={member.pk}" in trigger_url(button)
 
 
 def _staff_quick_view(
@@ -446,10 +447,12 @@ class TestMembersEmptyState:
         document = _staff_page(staff_client, OrganisationFactory())
 
         (trigger,) = document.cssselect(
-            "#main-content button[hx-get$='/staff/__actions/add_staff_member']"
+            "#main-content a[aria-haspopup='dialog'][hx-get*='/staff/__actions/add_staff_member']"
         )
         assert trigger.text_content().strip() == "Add staff member"
-        assert not document.cssselect("[data-table-region] table tbody td button")
+        assert not document.cssselect(
+            "[data-table-region] table tbody td a[aria-haspopup='dialog']"
+        )
 
     def test_the_add_member_action_is_not_offered_to_a_cohort_viewer(
         self, mock_site_context: Site, logged_in_client
@@ -527,9 +530,9 @@ def _row_triggers(document: lxml.html.HtmlElement, user: User) -> list[str]:
     entries' own buttons carry a `role=` parameter and are left out."""
     return [
         button.text_content().strip()
-        for button in document.cssselect("td button[hx-get]")
-        if f"user={user.pk}" in button.get("hx-get")
-        and "role=" not in button.get("hx-get")
+        for button in document.cssselect("td a[aria-haspopup='dialog'][hx-get]")
+        if f"user={user.pk}" in trigger_url(button)
+        and "role=" not in trigger_url(button)
     ]
 
 
@@ -537,8 +540,8 @@ def _role_triggers(document: lxml.html.HtmlElement, user: User) -> list[str]:
     """The labels of the buttons on `user`'s role entries, in page order."""
     return [
         button.text_content().strip()
-        for button in document.cssselect("td button[hx-get]")
-        if f"user={user.pk}" in button.get("hx-get") and "role=" in button.get("hx-get")
+        for button in document.cssselect("td a[aria-haspopup='dialog'][hx-get]")
+        if f"user={user.pk}" in trigger_url(button) and "role=" in trigger_url(button)
     ]
 
 
@@ -642,7 +645,8 @@ def test_a_staff_card_puts_each_roles_buttons_under_that_role(
     assert "Role actions" not in card.text_content()
     blocks = {
         item.cssselect("span")[0].text_content().strip(): [
-            button.text_content().strip() for button in item.cssselect("button[hx-get]")
+            button.text_content().strip()
+            for button in item.cssselect("a[aria-haspopup='dialog'][hx-get]")
         ]
         for item in card.cssselect("ul[aria-label='Roles'] > li")
     }
@@ -671,8 +675,8 @@ def test_every_role_button_names_its_role_and_person(staff_client: Client) -> No
 
     labels = {
         button.get("aria-label")
-        for button in document.cssselect("button[hx-get]")
-        if f"user={member.pk}&role=" in button.get("hx-get")
+        for button in document.cssselect("a[aria-haspopup='dialog'][hx-get]")
+        if f"user={member.pk}&role=" in trigger_url(button)
     }
     assert labels == {
         "Deactivate Organisation admin for Oscar Owner",

@@ -71,7 +71,7 @@ def test_cohort_settings_tab_flow(
     main = page.locator("#main-content")
 
     # Keyboard.
-    trigger = main.get_by_role("button", name="Deactivate", exact=True).first
+    trigger = main.get_by_role("link", name="Deactivate", exact=True).first
     expect(trigger).to_be_visible()
     _tab_to(page, trigger)
     page.keyboard.press("Enter")
@@ -84,7 +84,7 @@ def test_cohort_settings_tab_flow(
     expect(modal).to_be_hidden()
     expect(trigger, "focus not returned to Deactivate after Esc").to_be_focused()
 
-    main.get_by_role("button", name="Deactivate", exact=True).first.click()
+    main.get_by_role("link", name="Deactivate", exact=True).first.click()
     modal.get_by_role("button", name="Deactivate", exact=True).click()
 
     expect(modal).to_be_hidden()
@@ -93,10 +93,10 @@ def test_cohort_settings_tab_flow(
         page.locator("#instance-header").get_by_text("Inactive", exact=True)
     ).to_be_visible()
     expect(
-        main.get_by_role("button", name="Reactivate", exact=True).first
+        main.get_by_role("link", name="Reactivate", exact=True).first
     ).to_be_visible()
 
-    main.get_by_role("button", name="Reactivate", exact=True).first.click()
+    main.get_by_role("link", name="Reactivate", exact=True).first.click()
     modal.get_by_role("button", name="Reactivate", exact=True).click()
 
     expect(modal).to_be_hidden()
@@ -104,7 +104,7 @@ def test_cohort_settings_tab_flow(
         page.locator("#instance-header").get_by_text("Inactive", exact=True)
     ).to_have_count(0)
     expect(
-        main.get_by_role("button", name="Deactivate", exact=True).first
+        main.get_by_role("link", name="Deactivate", exact=True).first
     ).to_be_visible()
     page.wait_for_load_state("networkidle")
     assert failed == []

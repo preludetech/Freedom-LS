@@ -64,7 +64,7 @@ def test_cohort_learners_tab_flow(
     expect(page.get_by_role("link", name="Learners 2", exact=True)).to_be_visible()
 
     main.get_by_role("row").filter(has_text="Ada").get_by_role(
-        "button", name=re.compile(r"^Remove Ada ")
+        "link", name=re.compile(r"^Remove Ada ")
     ).click()
     modal.get_by_role("button", name="Remove", exact=True).click()
 

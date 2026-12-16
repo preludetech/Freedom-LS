@@ -90,7 +90,7 @@ def test_touch_targets_flow(
     )
 
     page.goto(interface_url(live_server, organisation.slug, "cohorts"))
-    page.get_by_role("button", name="Create cohort", exact=True).first.click()
+    page.get_by_role("link", name="Create cohort", exact=True).first.click()
     dialog = page.get_by_role("dialog", name="Create cohort")
     dialog.wait_for()
     assert page.evaluate(_SMALLEST_CONTROL) == [], "create dialog has a small control"
@@ -114,7 +114,7 @@ def test_touch_targets_flow(
     page.goto(
         interface_url(live_server, organisation.slug, f"learner-courses/{record.pk}")
     )
-    give = page.get_by_role("button", name="Give extra attempts at Safety quiz")
+    give = page.get_by_role("link", name="Give extra attempts at Safety quiz")
     give.wait_for()
     assert page.evaluate(_SMALLEST_CONTROL) == [], (
         "quiz card Give extra attempts button is a small touch target"

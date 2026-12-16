@@ -65,7 +65,7 @@ def test_add_learners_reports_each_address_and_refreshes_the_list(
     modal = page.locator("#app-modal")
     main = page.locator("#main-content")
 
-    main.get_by_role("button", name="Add learner", exact=True).first.click()
+    main.get_by_role("link", name="Add learner", exact=True).first.click()
     modal.get_by_label("Email address").fill("existing@example.com")
     modal.get_by_role("button", name="Add and add another", exact=True).click()
     status = modal.locator("[data-status-message]")
@@ -311,7 +311,7 @@ def test_the_cohort_learners_table_is_cards_with_its_buttons_in_view_on_a_tablet
     expect(main.get_by_role("table")).to_be_hidden()
     expect(main.locator("ul").get_by_text("Aaron Abercrombie").first).to_be_visible()
     for name in ("Remove", "Move"):
-        button = main.locator("ul").get_by_role("button", name=re.compile(name)).first
+        button = main.locator("ul").get_by_role("link", name=re.compile(name)).first
         expect(button).to_be_visible()
         box = button.bounding_box()
         assert box is not None

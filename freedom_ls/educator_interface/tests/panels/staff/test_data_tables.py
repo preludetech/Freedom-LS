@@ -12,6 +12,7 @@ from django.test import Client
 
 from freedom_ls.accounts.factories import UserFactory
 from freedom_ls.accounts.models import User
+from freedom_ls.base.tests.panel_triggers import trigger_url
 from freedom_ls.educator_interface.tests.helpers import (
     _get_document,
     _hold,
@@ -242,7 +243,10 @@ def test_a_staff_viewer_sees_names_and_no_roles_or_buttons(role_holder_client):
         "Organisation admin"
         not in document.cssselect("#main-content tbody")[0].text_content()
     )
-    assert document.cssselect("#main-content tbody button[hx-get]") == []
+    assert (
+        document.cssselect("#main-content tbody a[aria-haspopup='dialog'][hx-get]")
+        == []
+    )
 
 
 @pytest.mark.django_db
@@ -282,7 +286,7 @@ def test_a_roles_viewer_sees_role_names_and_no_buttons(role_holder_client):
     row = _staff_member_row(document, "subject@example.com")
 
     assert "Organisation admin" in row.text_content()
-    assert row.cssselect("button[hx-get]") == []
+    assert row.cssselect("a[aria-haspopup='dialog'][hx-get]") == []
 
 
 @pytest.mark.django_db
@@ -541,7 +545,10 @@ def test_an_organisation_admins_own_row_offers_role_triggers_but_no_state_trigge
 
     row = _staff_member_row(_staff_document(client, organisation), "me@example.com")
 
-    urls = [button.get("hx-get") for button in row.cssselect("button[hx-get]")]
+    urls = [
+        trigger_url(button)
+        for button in row.cssselect("a[aria-haspopup='dialog'][hx-get]")
+    ]
     assert any("add_role" in url for url in urls)
     assert any("deactivate_role" in url for url in urls)
     assert not any(
@@ -552,9 +559,9 @@ def test_an_organisation_admins_own_row_offers_role_triggers_but_no_state_trigge
 
 def _remove_triggers(row) -> list[str]:
     return [
-        button.get("hx-get")
-        for button in row.cssselect("button[hx-get]")
-        if "deactivate_role" in button.get("hx-get")
+        trigger_url(button)
+        for button in row.cssselect("a[aria-haspopup='dialog'][hx-get]")
+        if "deactivate_role" in trigger_url(button)
     ]
 
 
@@ -571,7 +578,10 @@ def test_a_cohort_admins_own_row_offers_the_roles_they_may_give(role_holder_clie
 
     row = _staff_member_row(_staff_document(client, organisation), "me@example.com")
 
-    labels = {b.text_content().strip() for b in row.cssselect("button[hx-get]")}
+    labels = {
+        b.text_content().strip()
+        for b in row.cssselect("a[aria-haspopup='dialog'][hx-get]")
+    }
     assert {"Add role", "Deactivate role"} <= labels
     assert "Deactivate staff member" not in labels
     assert "You can't change your own roles" not in row.text_content()
@@ -595,9 +605,9 @@ def test_another_members_entry_offers_remove_to_an_organisation_admin(
 
 def _change_cohorts_triggers(row) -> list[str]:
     return [
-        button.get("hx-get")
-        for button in row.cssselect("button[hx-get]")
-        if "change_cohorts" in button.get("hx-get")
+        trigger_url(button)
+        for button in row.cssselect("a[aria-haspopup='dialog'][hx-get]")
+        if "change_cohorts" in trigger_url(button)
     ]
 
 
@@ -704,15 +714,15 @@ def test_a_turned_off_accounts_row_offers_remove_and_nothing_else(role_holder_cl
 
     row = _staff_member_row(_staff_document(client, organisation), "off@example.com")
 
-    assert len(row.cssselect("button[hx-get]")) == 1
+    assert len(row.cssselect("a[aria-haspopup='dialog'][hx-get]")) == 1
     assert len(_remove_triggers(row)) == 1
 
 
 def _state_triggers(row, action: str) -> list[str]:
     return [
-        button.get("hx-get")
-        for button in row.cssselect("button[hx-get]")
-        if f"__actions/{action}?" in button.get("hx-get")
+        trigger_url(button)
+        for button in row.cssselect("a[aria-haspopup='dialog'][hx-get]")
+        if f"__actions/{action}?" in trigger_url(button)
     ]
 
 

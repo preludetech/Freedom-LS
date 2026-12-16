@@ -37,6 +37,7 @@ from django.urls import reverse
 
 from freedom_ls.accounts.factories import UserFactory
 from freedom_ls.audit_log.models import AuditLogEntry
+from freedom_ls.base.tests.panel_triggers import trigger_url
 from freedom_ls.content_engine.factories import CourseFactory
 from freedom_ls.content_engine.models import Course, CourseAudience
 from freedom_ls.educator_interface.events import (
@@ -170,8 +171,10 @@ def test_the_cohort_page_renders_the_delete_trigger(
 
     body = client.get(f"{_panel_url(cohort)}/__tabs/settings").content.decode()
 
-    assert f'hx-get="{url}"' in body
-    assert f'hx-post="{url}"' in client.get(url).content.decode()
+    assert f'hx-get="{url}?next=' in body
+    assert (
+        f'hx-post="{url}"' in client.get(url, HTTP_HX_REQUEST="true").content.decode()
+    )
 
 
 @pytest.mark.django_db
@@ -263,7 +266,7 @@ def test_the_delete_dialog_has_a_heading_naming_the_cohort_and_cancel_then_delet
     client = logged_in_client(UserFactory(superuser=True))
     url = _delete_url(client, cohort)
 
-    document = lxml.html.fromstring(client.get(url).content)
+    document = lxml.html.fromstring(client.get(url, HTTP_HX_REQUEST="true").content)
 
     (heading,) = document.cssselect("#app-modal-title")
     assert heading.text_content().strip() == "Delete Empty Cohort?"
@@ -321,7 +324,7 @@ def test_the_delete_dialog_body_says_the_delete_cannot_be_undone(
     client = logged_in_client(UserFactory(superuser=True))
     url = _delete_url(client, cohort)
 
-    document = lxml.html.fromstring(client.get(url).content)
+    document = lxml.html.fromstring(client.get(url, HTTP_HX_REQUEST="true").content)
 
     body = document.cssselect("form > div")[0]
     assert "cannot be undone" in body.text_content()
@@ -1450,9 +1453,9 @@ def test_the_courses_tab_footer_offers_register_but_no_unregister_button(
     )
 
     footer_urls = [
-        button.get("hx-get")
+        trigger_url(button)
         for button in lxml.html.fromstring(response.content.decode()).cssselect(
-            "button[hx-get]"
+            "a[aria-haspopup='dialog'][hx-get]"
         )
     ]
     register_url = _register_url(organisation, cohort)
@@ -1498,9 +1501,9 @@ def _learner_tab_triggers(client: Client, cohort: Cohort) -> list[str]:
     url = _cohort_url(cohort.organisation, cohort, "/__tabs/learners")
     document = lxml.html.fromstring(client.get(url).content.decode())
     return [
-        button.get("hx-get") or ""
-        for button in document.cssselect("button[hx-get]")
-        if "add_existing_learners" in (button.get("hx-get") or "")
+        trigger_url(button)
+        for button in document.cssselect("a[aria-haspopup='dialog'][hx-get]")
+        if "add_existing_learners" in (trigger_url(button))
     ]
 
 
@@ -1663,7 +1666,8 @@ def test_an_organisation_admins_cohort_tab_offers_add_learners_not_the_picker(
     document = lxml.html.fromstring(client.get(url).content.decode())
 
     hx_gets = [
-        button.get("hx-get") or "" for button in document.cssselect("button[hx-get]")
+        trigger_url(button)
+        for button in document.cssselect("a[aria-haspopup='dialog'][hx-get]")
     ]
     assert [g.rsplit("/", 1)[-1] for g in hx_gets if "__actions/add" in g] == [
         "add_learner"

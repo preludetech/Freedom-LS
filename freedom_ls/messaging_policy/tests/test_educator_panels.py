@@ -16,6 +16,7 @@ from freedom_ls.accounts.factories import UserFactory
 from freedom_ls.accounts.models import User
 from freedom_ls.audit_log.models import AuditLogEntry
 from freedom_ls.audit_log.writer import subject_key
+from freedom_ls.base.tests.panel_triggers import trigger_url
 from freedom_ls.comms.messaging_policy import MessagingPolicy
 from freedom_ls.educator_interface.tests.helpers import (
     _audit_log_document,
@@ -678,8 +679,8 @@ def _registration_triggers(
 ) -> list[lxml.html.HtmlElement]:
     return [
         button
-        for button in document.cssselect("button[hx-get]")
-        if "registration_messaging_settings" in (button.get("hx-get") or "")
+        for button in document.cssselect("a[aria-haspopup='dialog'][hx-get]")
+        if "registration_messaging_settings" in (trigger_url(button))
     ]
 
 
@@ -699,7 +700,7 @@ def test_an_organisation_admin_sees_the_action_on_each_active_cohort_registratio
     document = lxml.html.fromstring(response.content.decode())
     triggers = _registration_triggers(document.cssselect("table")[0])
     assert [t.get("aria-label") for t in triggers] == ["Messaging settings for Algebra"]
-    assert f"registration={active.pk}" in str(triggers[0].get("hx-get"))
+    assert f"registration={active.pk}" in str(trigger_url(triggers[0]))
 
 
 @pytest.mark.django_db
@@ -897,7 +898,7 @@ def test_an_organisation_admin_sees_the_action_on_current_individual_registratio
     document = lxml.html.fromstring(response.content.decode())
     triggers = _registration_triggers(document.cssselect("table")[0])
     assert [t.get("aria-label") for t in triggers] == ["Messaging settings for Biology"]
-    assert f"registration={registration.pk}" in str(triggers[0].get("hx-get"))
+    assert f"registration={registration.pk}" in str(trigger_url(triggers[0]))
 
 
 @pytest.mark.django_db

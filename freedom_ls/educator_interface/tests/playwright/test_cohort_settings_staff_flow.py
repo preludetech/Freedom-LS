@@ -51,7 +51,7 @@ def test_a_cohort_admin_changes_then_removes_a_viewer_and_reads_it_in_history(
     row = main.get_by_role("listitem").filter(has_text="Vera Viewer")
     expect(row.get_by_text("Cohort viewer")).to_be_visible()
 
-    row.get_by_role("button", name="Change role for Vera Viewer", exact=True).click()
+    row.get_by_role("link", name="Change role for Vera Viewer", exact=True).click()
     modal.get_by_text("Cohort admin", exact=True).click()
     modal.get_by_role("button", name="Change role", exact=True).click()
     expect(
@@ -63,7 +63,7 @@ def test_a_cohort_admin_changes_then_removes_a_viewer_and_reads_it_in_history(
     expect(row.get_by_text("Cohort admin")).to_be_visible()
     expect(row.get_by_text("Cohort viewer")).to_have_count(0)
 
-    row.get_by_role("button", name="Remove Vera Viewer from cohort", exact=True).click()
+    row.get_by_role("link", name="Remove Vera Viewer from cohort", exact=True).click()
     modal.get_by_role("button", name="Remove from cohort", exact=True).click()
     expect(modal).to_be_hidden()
     expect(main.get_by_text("Vera Viewer")).to_have_count(0)

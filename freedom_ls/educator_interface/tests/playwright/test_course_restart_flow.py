@@ -127,7 +127,7 @@ def test_restarting_an_individual_and_a_cohort_learners_course(
             courses.get_by_role("progressbar", name="Algebra progress").first
         ).to_have_attribute("value", "100")
 
-        courses.get_by_role("button", name="Restart Algebra").click()
+        courses.get_by_role("link", name="Restart Algebra").click()
         modal.get_by_role("button", name="Restart course", exact=True).click()
         expect(modal.get_by_text("This field is required.")).to_be_visible()
         expect(modal).to_be_visible()
@@ -141,7 +141,7 @@ def test_restarting_an_individual_and_a_cohort_learners_course(
         earlier = runs.filter(has_text="Earlier run")
         expect(earlier).to_have_count(1)
         expect(earlier.get_by_role("button")).to_have_count(0)
-        expect(courses.get_by_role("button", name="Restart Algebra")).to_have_count(1)
+        expect(courses.get_by_role("link", name="Restart Algebra")).to_have_count(1)
         assert_canvas_holds_only_boxes(page)
 
         page.get_by_label("Learner sections").get_by_role(

@@ -17,6 +17,7 @@ from freedom_ls.accounts.factories import UserFactory
 from freedom_ls.accounts.models import User
 from freedom_ls.audit_log.models import AuditLogEntry
 from freedom_ls.audit_log.writer import subject_key
+from freedom_ls.base.tests.panel_triggers import trigger_url
 from freedom_ls.educator_interface.events import (
     STAFF_CHANGED,
 )
@@ -2507,7 +2508,7 @@ def test_the_email_input_is_a_list_autocomplete_combobox(admin_client, organisat
     (combobox,) = document.cssselect("input[role='combobox']")
     listbox_id = combobox.get("aria-controls")
     assert combobox.get("aria-autocomplete") == "list"
-    assert combobox.get("hx-get") == _add_staff_member_url(organisation)
+    assert trigger_url(combobox) == _add_staff_member_url(organisation)
     assert document.cssselect(f"[id='{listbox_id}'][role='listbox']")
 
 
@@ -2920,7 +2921,9 @@ def test_the_add_staff_dialog_steps_read_next_and_the_confirm_step_confirm(
     )
     ordinary = _lookup(admin_client, organisation, "new.person@example.com")
 
-    email_step = admin_client.get(_add_staff_member_url(organisation))
+    email_step = admin_client.get(
+        _add_staff_member_url(organisation), HTTP_HX_REQUEST="true"
+    )
 
     assert submit_labels(email_step) == ["Next"]
     assert submit_labels(role_step) == ["Next"]

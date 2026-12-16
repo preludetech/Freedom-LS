@@ -33,7 +33,10 @@ def _section(panel: lxml.html.HtmlElement, field_name: str) -> lxml.html.HtmlEle
 
 
 def _buttons(section: lxml.html.HtmlElement) -> list[str]:
-    return [button.text_content().strip() for button in section.cssselect("button")]
+    return [
+        button.text_content().strip()
+        for button in section.cssselect("a[aria-haspopup='dialog']")
+    ]
 
 
 @pytest.mark.django_db
@@ -87,7 +90,9 @@ def test_a_filled_logo_shows_its_image_and_offers_change_and_remove(
     assert NO_LOGO_TEXT not in filled.text_content()
     assert _buttons(filled) == ["Change", "Remove"]
     (remove,) = [
-        b for b in filled.cssselect("button") if b.text_content().strip() == "Remove"
+        b
+        for b in filled.cssselect("a[aria-haspopup='dialog']")
+        if b.text_content().strip() == "Remove"
     ]
     assert remove.get("aria-label", "").startswith("Remove ")
 

@@ -17,6 +17,7 @@ from django.utils import timezone
 
 from freedom_ls.accounts.factories import UserFactory
 from freedom_ls.accounts.models import User
+from freedom_ls.base.tests.panel_triggers import trigger_url
 from freedom_ls.content_engine.factories import (
     CourseFactory,
 )
@@ -58,7 +59,10 @@ def test_settings_offers_deactivate_on_an_active_cohort(staff_client: Client) ->
 
     document = _get_document(staff_client, f"{page_url}/__tabs/settings")
 
-    triggers = {button.get("hx-get") for button in document.cssselect("button[hx-get]")}
+    triggers = {
+        trigger_url(button)
+        for button in document.cssselect("a[aria-haspopup='dialog'][hx-get]")
+    }
     assert (
         f"{page_url}/__tabs/settings/__panels/status/__actions/deactivate" in triggers
     )
@@ -76,7 +80,10 @@ def test_settings_offers_reactivate_on_an_inactive_cohort(staff_client: Client) 
 
     document = _get_document(staff_client, f"{page_url}/__tabs/settings")
 
-    triggers = {button.get("hx-get") for button in document.cssselect("button[hx-get]")}
+    triggers = {
+        trigger_url(button)
+        for button in document.cssselect("a[aria-haspopup='dialog'][hx-get]")
+    }
     assert (
         f"{page_url}/__tabs/settings/__panels/status/__actions/reactivate" in triggers
     )
@@ -404,16 +411,16 @@ def test_the_settings_tab_offers_add_staff_member_beside_its_staff_heading(
 
     section = _staff_section(document)
     assert "No staff assigned to this cohort." in section.text_content()
-    (trigger,) = section.cssselect("button[hx-get]")
-    assert trigger.get("hx-get") == (
+    (trigger,) = section.cssselect("a[aria-haspopup='dialog'][hx-get]")
+    assert trigger_url(trigger) == (
         _settings_url(organisation, cohort)
         + "/__panels/staff/__actions/add_staff_member"
     )
     assert "btn-sm" in trigger.get("class").split()
     footer_urls = {
-        b.get("hx-get")
+        trigger_url(b)
         for b in document.cssselect("section[data-panel] footer button")
-        if b.get("hx-get")
+        if trigger_url(b)
     }
     assert not any(url.endswith("/__actions/add_staff_member") for url in footer_urls)
 
@@ -429,7 +436,10 @@ def _staff_on(
 
 
 def _staff_triggers(section: lxml.html.HtmlElement) -> list[str]:
-    return [button.get("hx-get") for button in section.cssselect("button[hx-get]")]
+    return [
+        trigger_url(button)
+        for button in section.cssselect("a[aria-haspopup='dialog'][hx-get]")
+    ]
 
 
 @pytest.mark.django_db

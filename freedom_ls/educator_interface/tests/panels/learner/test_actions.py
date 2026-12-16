@@ -20,6 +20,7 @@ from freedom_ls.accounts.config import config
 from freedom_ls.accounts.factories import UserFactory
 from freedom_ls.accounts.models import User
 from freedom_ls.audit_log.models import AuditLogEntry
+from freedom_ls.base.tests.panel_triggers import trigger_url
 from freedom_ls.content_engine.factories import CourseFactory
 from freedom_ls.content_engine.models import (
     Course,
@@ -256,8 +257,10 @@ def _settings_triggers(
     document = lxml.html.fromstring(response.content.decode())
     controls = [
         *(
-            b.get("hx-get")
-            for b in document.cssselect("section[data-panel] button[hx-get]")
+            trigger_url(b)
+            for b in document.cssselect(
+                "section[data-panel] a[aria-haspopup='dialog'][hx-get]"
+            )
         ),
         *(
             f.get("hx-post")
@@ -422,9 +425,9 @@ def test_reactivating_an_active_learner_answers_422(staff_client: Client):
 def _remove_triggers(client: Client, url: str) -> list[str]:
     document = lxml.html.fromstring(client.get(url).content.decode())
     return [
-        button.get("hx-get") or ""
-        for button in document.cssselect("button[hx-get]")
-        if "remove_from_cohort" in (button.get("hx-get") or "")
+        trigger_url(button)
+        for button in document.cssselect("a[aria-haspopup='dialog'][hx-get]")
+        if "remove_from_cohort" in (trigger_url(button))
     ]
 
 
@@ -637,7 +640,7 @@ def test_choosing_a_cohort_in_the_add_to_cohort_dialog_re_renders_it(
     document = _picker_dialog(staff_client, url)
 
     (select,) = document.cssselect("select[name='cohort']")
-    assert select.get("hx-get") == url
+    assert trigger_url(select) == url
     assert select.get("hx-trigger") == "change"
     assert select.get("hx-target") == "#app-modal-body"
 
@@ -743,9 +746,9 @@ def _list_triggers(client: Client, organisation: Organisation) -> list[str]:
         client.get(_interface_url(organisation.slug, "learners")).content.decode()
     )
     return [
-        button.get("hx-get") or ""
-        for button in document.cssselect("button[hx-get]")
-        if "__actions/add_learner" in (button.get("hx-get") or "")
+        trigger_url(button)
+        for button in document.cssselect("a[aria-haspopup='dialog'][hx-get]")
+        if "__actions/add_learner" in (trigger_url(button))
     ]
 
 
@@ -850,7 +853,7 @@ def test_add_learner_post_answers_200_with_the_outcome_and_add_another(
         for button in document.cssselect("button[hx-get]")
         if button.text_content().strip() == "Add another"
     ]
-    assert again.get("hx-get") == _add_learners_list_url(organisation)
+    assert trigger_url(again) == _add_learners_list_url(organisation)
     assert Learner.objects.filter(
         organisation=organisation,
         user__email="new@example.com",
@@ -1442,7 +1445,7 @@ def test_choosing_a_course_in_the_register_dialog_re_renders_it(staff_client: Cl
     document = _picker_dialog(staff_client, url)
 
     (select,) = document.cssselect("select[name='course']")
-    assert select.get("hx-get") == url
+    assert trigger_url(select) == url
     assert select.get("hx-trigger") == "change"
     assert select.get("hx-target") == "#app-modal-body"
 
@@ -1671,9 +1674,9 @@ def test_a_cohort_admins_forged_register_on_a_learner_outside_their_cohorts_is_r
 def _reregister_triggers(client: Client, url: str) -> list[str]:
     document = lxml.html.fromstring(client.get(url).content.decode())
     return [
-        button.get("hx-get") or ""
-        for button in document.cssselect("button[hx-get]")
-        if "reactivate_registration" in (button.get("hx-get") or "")
+        trigger_url(button)
+        for button in document.cssselect("a[aria-haspopup='dialog'][hx-get]")
+        if "reactivate_registration" in (trigger_url(button))
     ]
 
 

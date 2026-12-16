@@ -162,7 +162,7 @@ def test_educator_previews_course_content(
     content_url = f"{course_url}/__tabs/content"
     courses_url = interface_url(live_server, organisation.slug, "courses")
     modal = page.locator("#app-modal[open]")
-    topic_preview = page.get_by_role("button", name="Preview Cards")
+    topic_preview = page.get_by_role("link", name="Preview Cards")
 
     for viewport in QA_VIEWPORTS:
         with no_console_errors(page):
@@ -256,9 +256,9 @@ def test_educator_previews_course_content(
                         reference_region.get_by_role("columnheader", name=header)
                     )
                 assert _left_edge(
-                    content_region.get_by_role("button", name="Preview").first
+                    content_region.get_by_role("link", name="Preview").first
                 ) == _left_edge(
-                    reference_region.get_by_role("button", name="Preview").first
+                    reference_region.get_by_role("link", name="Preview").first
                 )
 
             # Enter on the keyboard-focused button opens the dialog and puts
@@ -303,12 +303,12 @@ def test_educator_previews_course_content(
             modal.get_by_role("button", name="Close", exact=True).click()
             expect(page.locator("#app-modal[open]")).to_have_count(0)
 
-            page.get_by_role("button", name="Preview Check yourself").click()
+            page.get_by_role("link", name="Preview Check yourself").click()
             expect(modal.get_by_text("Option B")).to_be_visible()
             assert_no_horizontal_overflow(page)
             _press_escape_and_expect_closed(page)
 
-            page.get_by_role("button", name="Preview course details page").click()
+            page.get_by_role("link", name="Preview course details page").click()
             expect(modal).to_be_visible()
             expect(modal.get_by_text("Algebra").first).to_be_visible()
             assert_no_horizontal_overflow(page)
@@ -336,7 +336,7 @@ def test_educator_previews_course_content(
             expect(_visible_text(page, "Survey")).to_be_visible()
             part_toggle.click()
             expect(part_item).to_be_visible()
-            page.get_by_role("button", name="Preview Survey: Your thoughts").click()
+            page.get_by_role("link", name="Preview Survey: Your thoughts").click()
             expect(
                 modal.get_by_role("heading", name="Your thoughts (Preview)")
             ).to_be_visible()
@@ -359,7 +359,7 @@ def test_educator_previews_course_content(
             page.get_by_role("button", name="Field guide", exact=True).locator(
                 "visible=true"
             ).click()
-            glossary_preview = page.get_by_role("button", name="Preview Glossary")
+            glossary_preview = page.get_by_role("link", name="Preview Glossary")
             glossary_preview.click()
             expect(
                 modal.get_by_role("heading", name="Glossary (Preview)")
@@ -471,7 +471,7 @@ def test_a_non_holder_sees_quiz_previews_disabled_as_needs_permission(
                 expect(
                     withheld.locator("xpath=ancestor::li[1]").locator("dt")
                 ).to_have_text("Type")
-            page.get_by_role("button", name="Preview Cards").locator(
+            page.get_by_role("link", name="Preview Cards").locator(
                 "visible=true"
             ).click()
             expect(
@@ -495,7 +495,7 @@ def test_a_holders_quiz_preview_is_listed_in_the_audit_log(
     page.set_viewport_size(QA_VIEWPORTS[-1])
     page.goto(content_url)
 
-    page.get_by_role("button", name="Preview Check yourself").locator(
+    page.get_by_role("link", name="Preview Check yourself").locator(
         "visible=true"
     ).click()
     modal = page.locator("#app-modal[open]")

@@ -16,6 +16,7 @@ from django.utils import timezone
 from freedom_ls.accounts.factories import UserFactory
 from freedom_ls.accounts.models import User
 from freedom_ls.audit_log.models import AuditLogEntry
+from freedom_ls.base.tests.panel_triggers import without_return_url
 from freedom_ls.content_engine.factories import (
     ContentCollectionItemFactory,
     CourseFactory,
@@ -126,7 +127,7 @@ def _page(client: Client, review: Review) -> lxml.html.HtmlElement:
 
 
 def _triggers(document: lxml.html.HtmlElement) -> list[str]:
-    return [str(url) for url in document.xpath("//@hx-get")]
+    return [without_return_url(str(url)) for url in document.xpath("//@hx-get")]
 
 
 def _gives(document: lxml.html.HtmlElement) -> list[str]:

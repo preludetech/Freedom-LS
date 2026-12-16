@@ -389,7 +389,7 @@ def test_moving_a_learner_between_cohorts_carries_their_progress(
     modal = page.locator("#app-modal")
     main = page.locator("#main-content")
 
-    main.get_by_role("button", name=re.compile(r"^Move from ")).first.click()
+    main.get_by_role("link", name=re.compile(r"^Move from ")).first.click()
     modal.locator("select[name='destination']").select_option(label="Evening group")
     expect(modal.get_by_text("Algebra: continues at 40%")).to_be_visible()
     modal.get_by_role("button", name="Move", exact=True).click()
@@ -435,7 +435,7 @@ def test_learner_settings_flow(
 
     # Deactivate.
     expect(header.get_by_text("Active", exact=True)).to_have_count(0)
-    main.get_by_role("button", name="Deactivate", exact=True).first.click()
+    main.get_by_role("link", name="Deactivate", exact=True).first.click()
     modal.get_by_label("Reason (optional)").fill(reason)
     modal.get_by_role("button", name="Deactivate", exact=True).click()
 
@@ -481,12 +481,12 @@ def test_learner_settings_flow(
 
     # Reactivate.
     page.goto(settings_url)
-    main.get_by_role("button", name="Reactivate", exact=True).first.click()
+    main.get_by_role("link", name="Reactivate", exact=True).first.click()
     modal.get_by_role("button", name="Reactivate", exact=True).click()
     expect(modal).to_be_hidden()
     expect(header.get_by_text("Inactive", exact=True)).to_have_count(0)
     expect(
-        main.get_by_role("button", name="Deactivate", exact=True).first
+        main.get_by_role("link", name="Deactivate", exact=True).first
     ).to_be_visible()
 
     # Editing the learner's name changes their user, which only a superuser may do.

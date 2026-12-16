@@ -157,7 +157,7 @@ def test_educator_manages_cohorts_and_learners(
 
     # Create a cohort.
     page.goto(interface_url(live_server, organisation_a.slug, "cohorts"))
-    page.get_by_role("button", name="Create cohort").click()
+    page.get_by_role("link", name="Create cohort").click()
     modal = page.locator("#app-modal")
     modal.get_by_label("Name").fill("Old Name")
     modal.get_by_role("button", name="Add", exact=True).click()
@@ -288,7 +288,7 @@ def test_educator_manages_cohorts_and_learners(
         )
     )
     page.on("response", record_failure)
-    page.get_by_role("button", name="Delete", exact=True).click()
+    page.get_by_role("link", name="Delete", exact=True).click()
     # Scoped: the trigger with the same name sits behind the dialog.
     modal.get_by_role("button", name="Delete", exact=True).click()
     expect(modal).to_be_hidden()
@@ -302,7 +302,7 @@ def test_educator_manages_cohorts_and_learners(
     # cohort_viewer grant keeps the organisation reachable afterwards.
     assign_object_role(educator_user, year_nine, "cohort_viewer")
     page.goto(interface_url(live_server, organisation_a.slug, "cohorts"))
-    page.get_by_role("button", name="Create cohort").click()
+    page.get_by_role("link", name="Create cohort").click()
     page.locator("#app-modal").get_by_label("Name").fill("Should never exist")
     deactivate_object_role(educator_user, organisation_a, "organisation_admin")
     modal.get_by_role("button", name="Add", exact=True).click()
@@ -327,7 +327,7 @@ def test_educator_manages_cohorts_and_learners(
             live_server, organisation_a.slug, f"cohorts/{leaving.pk}/__tabs/settings"
         )
     )
-    page.get_by_role("button", name="Delete").first.click()
+    page.get_by_role("link", name="Delete").first.click()
     dialog_delete = page.get_by_role("dialog").get_by_role("button", name="Delete")
     expect(dialog_delete).to_be_visible()
     deactivate_object_role(educator_user, organisation_a, "organisation_admin")
@@ -416,7 +416,7 @@ def test_quick_view_and_learners_list_layout_across_viewports(
         expect(page.locator("dialog:modal")).to_have_count(0)
         drawer_box = _box(drawer)
         header_box = _box(page.locator("header.header"))
-        create_button = page.get_by_role("button", name="Create cohort")
+        create_button = page.get_by_role("link", name="Create cohort")
         create_box = _box(create_button)
         # The select-all checkbox widens the table past the room left of the
         # drawer, so the table scrolls inside its wrapper, which is what must

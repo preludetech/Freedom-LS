@@ -45,7 +45,7 @@ def test_registering_then_unregistering_a_cohort_from_the_courses_tab(
     modal = page.locator("#app-modal")
     main = page.locator("#main-content")
 
-    main.get_by_role("button", name="Register for a course", exact=True).click()
+    main.get_by_role("link", name="Register for a course", exact=True).click()
     expect(modal.get_by_role("heading")).to_have_text(
         "Register Evening group for a course?"
     )
@@ -61,13 +61,13 @@ def test_registering_then_unregistering_a_cohort_from_the_courses_tab(
     expect(row.get_by_text("Active", exact=True)).to_be_visible()
     expect(page.get_by_role("link", name="Courses 1", exact=True)).to_be_visible()
 
-    row.get_by_role("button", name="Deactivate the Algebra registration").click()
+    row.get_by_role("link", name="Deactivate the Algebra registration").click()
     modal.get_by_role("button", name="Deactivate", exact=True).click()
 
     expect(modal).to_be_hidden()
     expect(row.get_by_text("Inactive", exact=True)).to_be_visible()
     expect(page.get_by_role("link", name="Courses 0", exact=True)).to_be_visible()
-    main.get_by_role("button", name="Register for a course", exact=True).click()
+    main.get_by_role("link", name="Register for a course", exact=True).click()
     expect(
         modal.get_by_label("Course").locator("option", has_text="Algebra")
     ).to_have_count(1)

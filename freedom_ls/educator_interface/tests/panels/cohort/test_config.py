@@ -246,7 +246,7 @@ def test_the_create_form_fragment_lists_cancel_before_submit_inside_the_form(
         },
     )
 
-    response = client.get(url)
+    response = client.get(url, HTTP_HX_REQUEST="true")
 
     document = lxml.html.fromstring(response.content.decode())
     (form,) = document.cssselect("form")
@@ -272,7 +272,7 @@ def test_the_create_form_footer_offers_cancel_then_add_and_add_another_then_add(
     organisation = OrganisationFactory()
     client = logged_in_client(UserFactory(superuser=True))
 
-    response = client.get(_create_url(organisation))
+    response = client.get(_create_url(organisation), HTTP_HX_REQUEST="true")
 
     document = lxml.html.fromstring(response.content.decode())
     (form,) = document.cssselect("form")

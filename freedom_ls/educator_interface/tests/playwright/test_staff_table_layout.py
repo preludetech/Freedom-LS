@@ -79,7 +79,7 @@ def _assert_table_fits(page: Page, where: str) -> None:
 def _assert_buttons_inside(page: Page, label: str, expected: int, where: str) -> None:
     table = _staff_table(page)
     card_right = table.evaluate("el => el.parentElement.getBoundingClientRect().right")
-    buttons = table.get_by_role("button").filter(has_text=label)
+    buttons = table.get_by_role("link").filter(has_text=label)
     assert buttons.count() == expected, (
         f"Expected {expected} {label} buttons, found {buttons.count()} {where}"
     )
@@ -143,7 +143,7 @@ def _assert_role_buttons_stacked(page: Page, where: str) -> None:
         for item in row.locator("td:nth-child(3) ul > li").all():
             boxes = [
                 box
-                for button in item.get_by_role("button").all()
+                for button in item.get_by_role("link").all()
                 if (box := button.bounding_box()) is not None
             ]
             if len(boxes) < 2:

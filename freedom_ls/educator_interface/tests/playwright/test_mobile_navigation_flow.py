@@ -162,7 +162,7 @@ def test_mobile_navigation_flow(
     page.goto(cohorts_url)
     expect(sheet).to_be_hidden()
     dialog = page.locator("#app-modal")
-    create_trigger = page.get_by_role("button", name="Create cohort")
+    create_trigger = page.get_by_role("link", name="Create cohort")
     create_trigger.click()
     expect(dialog).to_be_visible()
     name_field = dialog.get_by_label("Name")

@@ -31,6 +31,7 @@ from freedom_ls.accounts.panels.personal_details.actions import (
 from freedom_ls.accounts.tests.password_validators import EMAIL_SIMILARITY_VALIDATORS
 from freedom_ls.accounts.tests.profile_picture_samples import jpeg_bytes
 from freedom_ls.accounts.validators import WRONG_TYPE
+from freedom_ls.base.tests.panel_triggers import trigger_url
 
 pytestmark = pytest.mark.django_db
 
@@ -470,8 +471,8 @@ def test_add_email_sits_in_the_email_panel_header(with_addresses):
     panel = _document(client).cssselect('section[data-panel="email-addresses"]')[0]
 
     assert panel.cssselect("footer") == []
-    (trigger,) = panel.cssselect("header button[hx-get]")
-    assert trigger.get("hx-get").endswith("/__actions/add_email")
+    (trigger,) = panel.cssselect("header a[aria-haspopup='dialog'][hx-get]")
+    assert trigger_url(trigger).endswith("/__actions/add_email")
 
 
 def test_adding_an_address_stores_it_unverified_and_sends_a_verification(

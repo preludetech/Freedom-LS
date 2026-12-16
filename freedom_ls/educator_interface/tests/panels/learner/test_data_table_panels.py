@@ -25,6 +25,7 @@ from freedom_ls.audit_log.writer import (
     record_entry,
     subject_key,
 )
+from freedom_ls.base.tests.panel_triggers import trigger_url
 from freedom_ls.content_engine.factories import (
     CourseFactory,
 )
@@ -842,8 +843,8 @@ def test_a_cohort_rows_remove_and_move_triggers_name_the_cohort(
 
     labels = {
         button.get("aria-label")
-        for button in document.cssselect("button[hx-get]")
-        if f"?cohort={cohort.pk}" in button.get("hx-get")
+        for button in document.cssselect("a[aria-haspopup='dialog'][hx-get]")
+        if f"?cohort={cohort.pk}" in trigger_url(button)
     }
     assert labels == {"Remove from Evening group", "Move from Evening group"}
 

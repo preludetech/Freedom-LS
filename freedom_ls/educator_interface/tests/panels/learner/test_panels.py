@@ -23,6 +23,7 @@ from django.utils import timezone
 
 from freedom_ls.accounts.factories import UserFactory
 from freedom_ls.accounts.models import User
+from freedom_ls.base.tests.panel_triggers import trigger_url
 from freedom_ls.content_engine.factories import (
     ContentCollectionItemFactory,
     CourseFactory,
@@ -480,7 +481,7 @@ class TestLearnerCoursesPanel:
         )
 
         (trigger,) = document.cssselect("table [aria-label='Quick view: Algebra']")
-        assert trigger.get("hx-get") == _interface_url(
+        assert trigger_url(trigger) == _interface_url(
             learner.organisation.slug, f"learner-courses/{record.pk}/__quick-view"
         )
 
@@ -533,7 +534,7 @@ class TestLearnerCoursesPanel:
         course_url = _interface_url(
             learner.organisation.slug, f"learner-courses/{record.pk}"
         )
-        assert (link.get("href"), trigger.get("hx-get")) == (
+        assert (link.get("href"), trigger_url(trigger)) == (
             course_url,
             f"{course_url}/__quick-view",
         )
@@ -1105,8 +1106,8 @@ class TestEarlierRunsOnTheCoursesTab:
 def _restart_triggers(document: lxml.html.HtmlElement) -> list[lxml.html.HtmlElement]:
     return [
         button
-        for button in document.cssselect("button[hx-get]")
-        if "restart_course" in (button.get("hx-get") or "")
+        for button in document.cssselect("a[aria-haspopup='dialog'][hx-get]")
+        if "restart_course" in (trigger_url(button))
     ]
 
 

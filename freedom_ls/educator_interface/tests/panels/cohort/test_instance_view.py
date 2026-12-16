@@ -12,6 +12,7 @@ from django.contrib.auth.base_user import AbstractBaseUser
 from django.contrib.sites.models import Site
 from django.test import Client
 
+from freedom_ls.base.tests.panel_triggers import trigger_url
 from freedom_ls.educator_interface.events import COHORT_CHANGED
 from freedom_ls.educator_interface.tests.helpers import (
     _add_member,
@@ -104,14 +105,17 @@ def test_cohort_page_actions_sit_in_the_page_header_not_the_details_card(
 
     (heading,) = document.cssselect("#instance-title")
     header = heading.xpath("ancestor::*[contains(@class, 'justify-between')]")[0]
-    assert not header.cssselect("button[hx-get]")
+    assert not header.cssselect("a[aria-haspopup='dialog'][hx-get]")
     (details_panel,) = document.cssselect("section[data-panel='details']")
     assert not details_panel.cssselect("footer")
-    assert not details_panel.cssselect("button[hx-get]")
+    assert not details_panel.cssselect("a[aria-haspopup='dialog'][hx-get]")
 
     settings = _get_document(staff_client, f"{page_url}/__tabs/settings")
 
-    triggers = {button.get("hx-get") for button in settings.cssselect("button[hx-get]")}
+    triggers = {
+        trigger_url(button)
+        for button in settings.cssselect("a[aria-haspopup='dialog'][hx-get]")
+    }
     assert (
         f"{page_url}/__tabs/settings/__panels/status/__actions/deactivate" in triggers
     )

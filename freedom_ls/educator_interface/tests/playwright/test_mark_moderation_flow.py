@@ -121,7 +121,7 @@ def test_a_mark_moderator_awards_a_mark_from_the_question_quick_view(
 
     page.get_by_label("Quick view: Mark details for question 1").click()
     expect(quick_view.get_by_text("Marked incorrect")).to_be_visible()
-    quick_view.get_by_role("button", name="Award the mark for question 1").click()
+    quick_view.get_by_role("link", name="Award the mark for question 1").click()
 
     expect(
         modal.get_by_role("heading", name="Award the mark for question 1?")

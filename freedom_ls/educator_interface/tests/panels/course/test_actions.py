@@ -84,7 +84,7 @@ def _deactivate_buttons(document: lxml.html.HtmlElement) -> list[str]:
     return sorted(
         {
             button.get("aria-label")
-            for button in panel.cssselect("button")
+            for button in panel.cssselect("a[aria-haspopup='dialog']")
             if button.text_content().strip() == "Deactivate"
         }
     )
@@ -130,9 +130,9 @@ def test_a_cards_deactivate_button_sits_in_the_item_footer_not_the_value_grid(
 
     (panel,) = document.cssselect("section[data-panel='cohorts']")
     (card,) = panel.cssselect("li.panel-data-table-card")
-    footer_buttons = card.cssselect("[data-item-footer] button")
+    footer_buttons = card.cssselect("[data-item-footer] a[aria-haspopup='dialog']")
     assert [b.get("aria-label") for b in footer_buttons] == ["Deactivate Cohort A"]
-    assert card.cssselect("dl button") == []
+    assert card.cssselect("dl a[aria-haspopup='dialog']") == []
 
 
 @pytest.mark.django_db
@@ -343,7 +343,7 @@ def _footer_buttons(document: lxml.html.HtmlElement) -> list[str]:
     (panel,) = document.cssselect("section[data-panel='cohorts']")
     return [
         button.text_content().strip()
-        for button in panel.cssselect("button")
+        for button in panel.cssselect("a[aria-haspopup='dialog']")
         if button.text_content().strip() == "Register"
     ]
 
@@ -606,7 +606,7 @@ def _direct_buttons(document: lxml.html.HtmlElement, verb: str) -> list[str]:
     return sorted(
         {
             button.get("aria-label")
-            for button in panel.cssselect("button")
+            for button in panel.cssselect("a[aria-haspopup='dialog']")
             if button.text_content().strip() == verb
         }
     )
@@ -913,7 +913,7 @@ def _learner_footer_buttons(document: lxml.html.HtmlElement) -> list[str]:
     (panel,) = document.cssselect("section[data-panel='learners']")
     return [
         button.text_content().strip()
-        for button in panel.cssselect("button")
+        for button in panel.cssselect("a[aria-haspopup='dialog']")
         if button.text_content().strip() == "Register"
     ]
 

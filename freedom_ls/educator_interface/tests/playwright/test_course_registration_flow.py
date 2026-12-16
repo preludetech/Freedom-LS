@@ -48,13 +48,13 @@ def test_deactivating_a_cohort_registration_from_the_course_overview(
     row = panel.get_by_role("row").filter(has_text="Cohort A")
     page.evaluate("window.__noReload = true")
 
-    row.get_by_role("button", name="Deactivate Cohort A").click()
+    row.get_by_role("link", name="Deactivate Cohort A").click()
     modal.get_by_label("Reason").fill("Course retired")
     modal.get_by_role("button", name="Deactivate", exact=True).click()
 
     expect(modal).to_be_hidden()
     expect(row.get_by_text("Inactive", exact=True)).to_be_visible()
-    expect(row.get_by_role("button", name="Deactivate Cohort A")).to_have_count(0)
+    expect(row.get_by_role("link", name="Deactivate Cohort A")).to_have_count(0)
     assert page.evaluate("window.__noReload") is True
 
 
@@ -75,25 +75,25 @@ def test_registering_a_cohort_from_the_course_overview_and_again_after_deactivat
     row = panel.get_by_role("row").filter(has_text="Cohort A")
     page.evaluate("window.__noReload = true")
 
-    panel.get_by_role("button", name="Register", exact=True).click()
+    panel.get_by_role("link", name="Register", exact=True).click()
     modal.get_by_label("Cohort").select_option(label="Cohort A")
     modal.get_by_role("button", name="Register", exact=True).click()
 
     expect(modal).to_be_hidden()
-    expect(row.get_by_role("button", name="Deactivate Cohort A")).to_be_visible()
+    expect(row.get_by_role("link", name="Deactivate Cohort A")).to_be_visible()
 
-    row.get_by_role("button", name="Deactivate Cohort A").click()
+    row.get_by_role("link", name="Deactivate Cohort A").click()
     modal.get_by_label("Reason").fill("Course retired")
     modal.get_by_role("button", name="Deactivate", exact=True).click()
     expect(row.get_by_text("Inactive", exact=True)).to_be_visible()
 
-    panel.get_by_role("button", name="Register", exact=True).click()
+    panel.get_by_role("link", name="Register", exact=True).click()
     modal.get_by_label("Cohort").select_option(label="Cohort A")
     modal.get_by_role("button", name="Register", exact=True).click()
 
     expect(modal).to_be_hidden()
     expect(row).to_have_count(1)
-    expect(row.get_by_role("button", name="Deactivate Cohort A")).to_be_visible()
+    expect(row.get_by_role("link", name="Deactivate Cohort A")).to_be_visible()
     assert page.evaluate("window.__noReload") is True
 
 
@@ -118,19 +118,19 @@ def test_deactivating_and_reactivating_a_direct_registration_from_the_course_ove
     name = learner.user.display_name
     page.evaluate("window.__noReload = true")
 
-    row.get_by_role("button", name=f"Deactivate {name}").click()
+    row.get_by_role("link", name=f"Deactivate {name}").click()
     modal.get_by_label("Reason").fill("Left the programme")
     modal.get_by_role("button", name="Deactivate", exact=True).click()
 
     expect(modal).to_be_hidden()
-    expect(row.get_by_role("button", name=f"Reactivate {name}")).to_be_visible()
-    expect(row.get_by_role("button", name=f"Deactivate {name}")).to_have_count(0)
+    expect(row.get_by_role("link", name=f"Reactivate {name}")).to_be_visible()
+    expect(row.get_by_role("link", name=f"Deactivate {name}")).to_have_count(0)
 
-    row.get_by_role("button", name=f"Reactivate {name}").click()
+    row.get_by_role("link", name=f"Reactivate {name}").click()
     modal.get_by_role("button", name="Reactivate", exact=True).click()
 
     expect(modal).to_be_hidden()
-    expect(row.get_by_role("button", name=f"Deactivate {name}")).to_be_visible()
+    expect(row.get_by_role("link", name=f"Deactivate {name}")).to_be_visible()
     assert page.evaluate("window.__noReload") is True
 
 
@@ -153,12 +153,12 @@ def test_registering_a_learner_from_the_course_overview(
     row = panel.get_by_role("row").filter(has_text=learner.user.display_name)
     page.evaluate("window.__noReload = true")
 
-    panel.get_by_role("button", name="Register", exact=True).click()
+    panel.get_by_role("link", name="Register", exact=True).click()
     modal.get_by_label("Learner").select_option(label=learner.user.display_name)
     modal.get_by_role("button", name="Register", exact=True).click()
 
     expect(modal).to_be_hidden()
     expect(
-        row.get_by_role("button", name=f"Deactivate {learner.user.display_name}")
+        row.get_by_role("link", name=f"Deactivate {learner.user.display_name}")
     ).to_be_visible()
     assert page.evaluate("window.__noReload") is True

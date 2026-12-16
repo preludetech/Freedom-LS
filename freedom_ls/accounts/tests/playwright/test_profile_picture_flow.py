@@ -188,7 +188,7 @@ def test_personal_details_flow(
     assert error_box["x"] == pytest.approx(label_box["x"], abs=1)
     expect(preview).to_have_attribute("src", saved_src)
 
-    page.get_by_role("button", name="Remove picture").click()
+    page.get_by_role("link", name="Remove picture").click()
 
     dialog = page.get_by_role("dialog", name="Remove your profile picture?")
     expect(dialog).to_be_visible()
@@ -200,7 +200,7 @@ def test_personal_details_flow(
     expect(page.locator("#app-modal")).not_to_have_attribute("open", "")
     expect(page.get_by_text("Profile picture removed")).to_be_visible()
     expect(preview).to_have_count(0)
-    expect(page.get_by_role("button", name="Remove picture")).to_have_count(0)
+    expect(page.get_by_role("link", name="Remove picture")).to_have_count(0)
     # The refresh removed the button the closing dialog had refocused; focus
     # must land somewhere in the panel, not fall back to <body>.
     expect(
@@ -214,7 +214,7 @@ def test_personal_details_flow(
         assert_submit_in_card_footer(page, panel)
 
     emails = page.locator('[data-panel="email-addresses"]')
-    emails.get_by_role("button", name="Add email").click()
+    emails.get_by_role("link", name="Add email").click()
     dialog = page.get_by_role("dialog", name="Add an email address")
     dialog.get_by_label("Email").fill("second@example.com")
     dialog.get_by_role("button", name="Add email").click()
@@ -225,7 +225,7 @@ def test_personal_details_flow(
     expect(row).to_contain_text("Unverified")
     expect(emails.locator('input[type="radio"]')).to_have_count(0)
     row_box = row.bounding_box()
-    remove = row.get_by_role("button", name="Remove second@example.com")
+    remove = row.get_by_role("link", name="Remove second@example.com")
     remove_box = remove.bounding_box()
     assert row_box is not None
     assert remove_box is not None

@@ -14,6 +14,7 @@ from django.core.exceptions import ImproperlyConfigured
 from django.http import HttpRequest
 from django.test import Client
 
+from freedom_ls.base.tests.panel_triggers import trigger_url
 from freedom_ls.educator_interface.contributions import (
     COHORT_REGISTRATION_ROW_ACTIONS,
     LEARNER_REGISTRATION_ROW_ACTIONS,
@@ -163,8 +164,10 @@ def row_actions() -> Iterator[None]:
 def _stub_triggers(html: str) -> list[lxml.html.HtmlElement]:
     return [
         button
-        for button in lxml.html.fromstring(html).cssselect("button[hx-get]")
-        if "stub_row_action" in (button.get("hx-get") or "")
+        for button in lxml.html.fromstring(html).cssselect(
+            "a[aria-haspopup='dialog'][hx-get]"
+        )
+        if "stub_row_action" in (trigger_url(button))
     ]
 
 
@@ -223,7 +226,7 @@ def test_a_contributed_cohort_row_action_renders_per_active_row_naming_its_cours
     triggers = _stub_triggers(_cohort_courses(staff_client, cohort))
 
     assert {
-        (str(t.get("aria-label")), str(t.get("hx-get")).split("=")[-1])
+        (str(t.get("aria-label")), str(trigger_url(t)).split("=")[-1])
         for t in triggers
         if t.get("aria-label")
     } == {
@@ -253,6 +256,6 @@ def test_a_contributed_learner_row_action_renders_only_on_current_individual_row
     triggers = [t for t in _stub_triggers(html) if t.get("aria-label")]
 
     assert {t.get("aria-label") for t in triggers} == {"Stub row action for Biology"}
-    assert all(str(current.pk) in str(t.get("hx-get")) for t in triggers)
+    assert all(str(current.pk) in str(trigger_url(t)) for t in triggers)
     assert str(inactive.pk) not in html
     assert str(earlier.pk) not in html
