@@ -6,11 +6,11 @@ Checklist for taking this spec from idea to merged PR. Commands tick their own i
 ## 1. Spec
 
 - [x] (cmd) Run `/sdd:spec_from_idea` to research the idea and write the spec
-- [ ] (user) Review the spec and edit where needed; after substantial hand edits, run `/sdd:spec_review`
+- [x] (user) Review the spec and edit where needed; after substantial hand edits, run `/sdd:spec_review`
 
 ## 2. Plan
 
-- [ ] (cmd) Run `/sdd:plan_from_spec` to generate the implementation plan and QA plan
+- [x] (cmd) Run `/sdd:plan_from_spec` to generate the implementation plan and QA plan
 - [ ] (user) Review both plans and edit where needed
 
 ## 3. Implementation and QA
@@ -23,6 +23,9 @@ Checklist for taking this spec from idea to merged PR. Commands tick their own i
 ## 4. Documentation and pull request
 
 - [ ] (cmd) Run `/sdd:document` to run the project's documentation hooks
+- [ ] (cmd) Run `/sdd:document`: in the paired package worktree, update the skills `claude_plugins/panel-framework/skills/dialogs-and-quick-view/SKILL.md` (its JavaScript-off paragraph: every single-record dialog, not only bulk; the trigger is a plain link; the `next` contract; `inert` and one `autofocus` on a server-opened dialog) and `actions-and-bulk-actions/SKILL.md` (the `next` contract, the plain-POST mapping to a 303 or a page at the response's status, the refresh submit name), plus `components-and-templates` and `host-contract` (the new public `return_url_tags` library), from the spec's "Documentation and downstream" section
+- [ ] (cmd) Run `/sdd:document`: in the paired package worktree, update `panel_framework/CUSTOMISING.md` and `CHANGELOG.md` with the `next` contract, the plain-POST mapping, the new `dialog_forms_that_cannot_post_plainly` rule, and the upgrade note that a hand-written dialog form needs method, action, CSRF and `next` and that a shell not extending `shell/base.html` must put `inert` on its page behind a server-opened dialog, from the spec's "Documentation and downstream" section
+- [ ] (cmd) Run `/sdd:document`: name `dialog_forms_that_cannot_post_plainly` among the invariants FLS runs in `claude_plugins/fls-dev/skills/panel-framework/SKILL.md`, from the spec's "Documentation and downstream" section
 - [ ] (cmd) Run `/sdd:make_pr_quickly` to open the pull request
 
 ## 5. Review
