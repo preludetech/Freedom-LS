@@ -8,7 +8,7 @@ source_files:
   - freedom_ls/learner_interface/views.py
   - freedom_ls/learner_interface/templates/learner_interface/course_form_complete.html
   - freedom_ls/educator_interface/panels/course/content_preview.py
-captured: 6a818aea7
+captured: f1b7b8d3e
 ---
 
 # How to choose what learners see after a quiz
@@ -70,6 +70,8 @@ the score a quiz with no pass mark gives.
 
 With `true`, the review sits under the learner's score on the results page. Claire Dubois got
 questions 2 and 5 of the Mid course Quiz wrong.
+
+The learner's organisation shows by logo and name above the course outline, here **Your Brand**.
 
 ![Results page scrolled to 4 / 6 correct, then Review incorrect answers, outlined, listing questions 2 and 5 with the learner's answer and the correct answer.](../images/author-show-incorrect-answers-after-a-quiz-01.png)
 
