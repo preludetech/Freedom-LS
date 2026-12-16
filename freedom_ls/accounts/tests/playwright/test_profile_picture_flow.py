@@ -96,6 +96,53 @@ def test_the_name_and_picture_forms_save_with_javascript_off(
     context.close()
 
 
+def test_the_picture_is_removed_through_its_dialog_with_javascript_off(
+    live_server: LiveServer,
+    browser: Browser,
+    logged_in_page: Page,
+    logged_in_user: User,
+) -> None:
+    context = browser.new_context(
+        java_script_enabled=False,
+        storage_state=logged_in_page.context.storage_state(),
+        viewport={"width": 1280, "height": 1400},
+    )
+    page = context.new_page()
+    personal_details = reverse_url(
+        live_server,
+        "accounts:account_profile",
+        kwargs={"path_string": "personal-details"},
+    )
+    page.goto(personal_details)
+    page.get_by_label(PICTURE_LABEL).set_input_files(
+        {"name": "me.jpg", "mimeType": "image/jpeg", "buffer": jpeg_bytes()}
+    )
+    page.get_by_role("button", name="Save picture").click()
+    expect(page.locator("main img[data-profile-picture]")).to_have_count(1)
+
+    dialog = page.get_by_role("dialog", name="Remove your profile picture?")
+    page.get_by_role("link", name="Remove picture").click()
+    expect(dialog).to_be_visible()
+    dialog.get_by_role("link", name="Cancel").click()
+
+    expect(page).to_have_url(personal_details)
+    expect(dialog).to_have_count(0)
+    expect(page.locator("main img[data-profile-picture]")).to_have_count(1)
+
+    page.get_by_role("link", name="Remove picture").click()
+    expect(dialog).to_be_visible()
+    dialog.get_by_role("button", name="Remove", exact=True).click()
+
+    expect(page).to_have_url(personal_details)
+    expect(page.get_by_text("Profile picture removed")).to_be_visible()
+    expect(page.locator("main img[data-profile-picture]")).to_have_count(0)
+    assert not User._base_manager.get(pk=logged_in_user.pk).profile_picture
+    for viewport in QA_VIEWPORTS:
+        page.set_viewport_size(viewport)
+        assert_no_horizontal_overflow(page)
+    context.close()
+
+
 def test_personal_details_flow(
     live_server: LiveServer, logged_in_page: Page, logged_in_user: User
 ) -> None:

@@ -278,6 +278,21 @@ def test_a_confirmed_removal_deletes_the_file_and_closes_the_dialog(
     assert (response["HX-Retarget"], response["HX-Reswap"]) == ("body", "none")
 
 
+def test_a_plain_remove_post_redirects_to_the_page_and_queues_the_success_message(
+    mock_site_context, pathless_profile_picture_storage
+):
+    user = UserFactory(with_profile_picture=True)
+    client = Client()
+    client.force_login(user)
+
+    response = client.post(REMOVE_PICTURE_URL, follow=True)
+
+    user.refresh_from_db()
+    assert response.redirect_chain == [(PERSONAL_DETAILS_URL, 303)]
+    assert user.profile_picture.name == ""
+    assert [str(m) for m in response.context["messages"]] == ["Profile picture removed"]
+
+
 def test_the_remove_action_needs_the_remove_own_profile_picture_capability(
     mock_site_context,
 ):
