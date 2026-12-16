@@ -24,7 +24,7 @@ Checklist for taking this spec from idea to merged PR. Commands tick their own i
 
 - [x] (cmd) Run `/sdd:document` to run the project's documentation hooks
 - [x] (cmd) In `claude_plugins/fls-dev/resources/flaky_tests.md`, section "Test order", add the cause found to the list of state a test can leave behind, with how to recognise it; add nothing when the fallback applied and the cause is unproven (spec: Documentation and downstream)
-- [ ] (cmd) Run `/sdd:make_pr_quickly` to open the pull request
+- [x] (cmd) Run `/sdd:make_pr_quickly` to open the pull request
 
 ## 5. Review
 
