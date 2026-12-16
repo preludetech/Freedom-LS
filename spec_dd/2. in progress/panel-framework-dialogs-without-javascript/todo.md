@@ -16,12 +16,15 @@ Checklist for taking this spec from idea to merged PR. Commands tick their own i
 ## 3. Implementation and QA
 
 - [x] (cmd) Run `/sdd:implement_plan` to execute the implementation plan
-- [ ] (cmd) Run `/sdd:do_qa` to execute the QA plan
+- [x] (cmd) Run `/sdd:do_qa` to execute the QA plan
 - [ ] (cmd) Run `/sdd:qa_fix` to decide and fix what QA left open
 - [ ] (user) Review the QA report and ask for any further fixes
 - [ ] (user) Decide whether deactivating a registration should show a success message: the plan expected one after a JavaScript-off deactivation, but `LearnerRegistrationDeactivation` (`freedom_ls/educator_interface/panels/common/registration_actions.py`) sets none, with or without JavaScript, so the test asserts none. If yes, `/sdd:qa_fix` adds it
 - [ ] (user) Decide what Enter does in the Add role email field with JavaScript off: the `<noscript>` Search submit comes before Next in `freedom_ls/educator_interface/templates/educator_interface/modal/add_staff_member.html`, so Enter runs Search and the person must press Next. If Enter should go to Next, `/sdd:qa_fix` reorders the submits (the package's form dialog uses a hidden first submit for this)
 - [ ] (user) Decide whether the package's `shell/navigation.html` (the include-it-yourself navigation dialog, in /home/sheena/workspace/software_factory/django-panel-framework.git/panel-framework-dialogs-without-javascript/panel_framework/templates/panel_framework/shell/navigation.html) should also take `inert` behind a server-opened dialog: only `shell/base.html` does today, as the plan listed, and the CHANGELOG tells hosts with their own shell to add it. If yes, `/sdd:qa_fix` adds it in the package worktree
+- [ ] (user) Decide what to do about QA bug B2 (qa_report.md): deactivating a registration that someone else deactivated meanwhile answers a bare 404 with JavaScript off. Either show a refusal in the dialog or keep the 404; if a refusal, `/sdd:qa_fix` builds it
+- [ ] (user) Decide what to do about QA bug B3 (qa_report.md): with JavaScript on, a table loses its sort and page when a dialog's success refreshes it by event. This is older than this branch and lives in the panel framework package. Decide whether a table keeps its own state through an event refresh; if yes, `/sdd:qa_fix` makes the change in the package worktree
+- [ ] (user) Decide what to do about QA bug B4 (qa_report.md): with JavaScript off, Add staff member lists the search matches as plain text that cannot be picked, so the person must type the full email. Decide how a match is picked (for example a link or a radio per match); `/sdd:qa_fix` then builds it
 
 ## 4. Documentation and pull request
 
