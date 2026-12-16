@@ -18,9 +18,14 @@ from lxml import html as lxml_html
 from django.conf import settings
 from django.contrib.auth.decorators import login_required
 from django.contrib.auth.models import AnonymousUser
+from django.contrib.auth.password_validation import (
+    get_password_validators,
+    validate_password,
+)
 from django.contrib.sites.models import Site
 from django.core import mail
 from django.core.cache import cache
+from django.core.exceptions import ValidationError
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.http import HttpRequest, HttpResponse
 from django.test import Client, override_settings
@@ -850,6 +855,22 @@ def test_login_failed_limit_is_stated_rather_than_inherited() -> None:
     limits = settings_base.ACCOUNT_RATE_LIMITS
     assert isinstance(limits, dict)
     assert limits["login_failed"] == LOGIN_FAILED_LIMIT
+
+
+# In a concrete project `config` is the project's own package, so this would
+# check the project's settings_base instead of FLS's.
+@pytest.mark.fls_internal
+def test_shipped_password_validators_reject_a_password_copied_from_the_email() -> None:
+    """Reads settings_base directly: settings_dev empties the validator list."""
+    from config import settings_base
+
+    validators = get_password_validators(settings_base.AUTH_PASSWORD_VALIDATORS)
+    user = User(email="marigold.tester@example.com")
+
+    with pytest.raises(ValidationError) as rejection:
+        validate_password("marigold.tester", user=user, password_validators=validators)
+
+    assert rejection.value.error_list[0].code == "password_too_similar"
 
 
 def test_deprecated_login_attempts_settings_are_unset() -> None:
