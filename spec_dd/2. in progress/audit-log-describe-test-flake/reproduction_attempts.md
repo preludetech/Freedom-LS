@@ -34,4 +34,22 @@ Fix for a named cause: skipped, because no minimal set was recorded, so no cause
 
 None kept yet.
 
+## Verification runs
+
+The test pins its language with `@translation.override("en")`. Three full runs at commit `641e7d9ed`, one after another, each recorded with `full_run_record.sh`.
+
+| Run | Date | Branch | Command | Worker count | Seed | Result |
+| --- | --- | --- | --- | --- | --- | --- |
+| 1 | 2026-12-16 | `audit-log-describe-test-flake` | `DS_TEST_REMOTE=off .claude/ds/scripts/run_tests.sh uv run pytest -n auto -m 'not ci_only and not weasyprint' -v` (no diagnostics) | 4 | 3700316377 | `run: RESULT PASS`: 22792 passed, 0 failed, 109 skipped in 648.5s. All 7 cases of the test passed. |
+| 2 | 2026-12-16 | `audit-log-describe-test-flake` | `DS_TEST_REMOTE=off .claude/ds/scripts/run_tests.sh uv run pytest -n auto -m 'not ci_only and not weasyprint' -v` (no diagnostics) | 4 | 731384244 | `run: RESULT PASS`: 22792 passed, 0 failed, 109 skipped in 646.6s. All 7 cases of the test passed. |
+| 3 | 2026-12-16 | `audit-log-describe-test-flake` | `DS_TEST_REMOTE=off .claude/ds/scripts/run_tests.sh uv run pytest -n auto -m 'not ci_only and not weasyprint' -v` (no diagnostics) | 4 | 727559604 | `run: RESULT PASS`: 22792 passed, 0 failed, 109 skipped in 688.0s. All 7 cases of the test passed. |
+
+Success criteria checks:
+
+- `git grep -n "flaky\|rerun\|xfail" freedom_ls/audit_log/tests/test_actions.py` printed nothing (exit status 1).
+- `git diff origin/main -- freedom_ls/audit_log/tests/test_actions.py` shows only the language pin (the fallback ran): the import `from django.utils import translation`, a two-line comment, and `@translation.override("en")` above the test.
+- This file holds eight finished runs (attempts 3 to 10) with no failure of the test, so there is no failing output to paste.
+- No diagnostics in any tracked file: `git status --short` printed nothing, and `git grep repro_diagnostics` outside `spec_dd/` printed nothing. The diagnostics plugin lived in the gitignored `.sdd-work/`.
+- Files changed against `origin/main` among `freedom_ls/conftest.py`, `freedom_ls/audit_log/actions.py`, `freedom_ls/base/date_display.py` and the `django-panel-framework` pin (`pyproject.toml`, `uv.lock`): none. The only code change is `freedom_ls/audit_log/tests/test_actions.py`.
+
 The cause is unproven after eight finished runs, and the test now pins its language.
