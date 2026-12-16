@@ -25,7 +25,6 @@ from freedom_ls.audit_log.writer import (
     record_entry,
     subject_key,
 )
-from freedom_ls.base.tests.panel_triggers import trigger_url
 from freedom_ls.content_engine.factories import (
     CourseFactory,
 )
@@ -67,6 +66,7 @@ from freedom_ls.learner_management.models import (
 from freedom_ls.learner_management.role_assignment import assign_role
 from freedom_ls.organisations.factories import OrganisationFactory
 from freedom_ls.organisations.models import Organisation
+from freedom_ls.tests.panel_triggers import trigger_url
 from freedom_ls.tests.retire import retire
 
 if TYPE_CHECKING:

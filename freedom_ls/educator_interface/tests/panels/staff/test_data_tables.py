@@ -12,7 +12,6 @@ from django.test import Client
 
 from freedom_ls.accounts.factories import UserFactory
 from freedom_ls.accounts.models import User
-from freedom_ls.base.tests.panel_triggers import trigger_url
 from freedom_ls.educator_interface.tests.helpers import (
     _get_document,
     _hold,
@@ -32,6 +31,7 @@ from freedom_ls.learner_management.role_assignment import GrantableRole, assign_
 from freedom_ls.learner_management.tests.scenario_world import custom_role_config
 from freedom_ls.organisations.factories import OrganisationFactory
 from freedom_ls.organisations.models import Organisation
+from freedom_ls.tests.panel_triggers import trigger_url
 
 if TYPE_CHECKING:
     from pytest_django.fixtures import SettingsWrapper

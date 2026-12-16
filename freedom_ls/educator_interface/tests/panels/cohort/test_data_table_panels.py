@@ -22,7 +22,6 @@ from freedom_ls.accounts.factories import UserFactory
 from freedom_ls.audit_log.factories import AuditLogEntryFactory
 from freedom_ls.audit_log.models import AuditLogEntry
 from freedom_ls.audit_log.writer import subject_key
-from freedom_ls.base.tests.panel_triggers import trigger_url
 from freedom_ls.content_engine.factories import CourseFactory
 from freedom_ls.educator_interface.tests.helpers import (
     _add_member,
@@ -54,6 +53,7 @@ from freedom_ls.learner_management.utils import register_cohort_for_course
 from freedom_ls.learner_progress.tests.helpers import course_progress_record
 from freedom_ls.organisations.factories import OrganisationFactory
 from freedom_ls.organisations.models import Organisation
+from freedom_ls.tests.panel_triggers import trigger_url
 from freedom_ls.tests.site_context import drop_ambient_request
 
 

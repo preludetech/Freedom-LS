@@ -16,7 +16,6 @@ from django.utils import timezone
 from freedom_ls.accounts.factories import UserFactory
 from freedom_ls.accounts.models import User
 from freedom_ls.audit_log.models import AuditLogEntry
-from freedom_ls.base.tests.panel_triggers import without_return_url
 from freedom_ls.content_engine.factories import (
     ContentCollectionItemFactory,
     CourseFactory,
@@ -46,6 +45,7 @@ from freedom_ls.learner_progress.models import CourseProgress, ExtraAttemptEntry
 from freedom_ls.organisations.factories import OrganisationFactory
 from freedom_ls.organisations.models import Organisation
 from freedom_ls.reports.tests.helpers import form_progress, quiz_form
+from freedom_ls.tests.panel_triggers import without_return_url
 
 if TYPE_CHECKING:
     from django.test.client import _MonkeyPatchedWSGIResponse

@@ -17,7 +17,6 @@ from django.utils import timezone
 
 from freedom_ls.accounts.factories import UserFactory
 from freedom_ls.accounts.models import User
-from freedom_ls.base.tests.panel_triggers import trigger_url
 from freedom_ls.content_engine.factories import (
     ContentCollectionItemFactory,
     CourseFactory,
@@ -61,6 +60,7 @@ from freedom_ls.organisations.models import Organisation
 from freedom_ls.reports.report_data import QuizResult
 from freedom_ls.reports.tests.helpers import form_progress, quiz_form, topic_progress
 from freedom_ls.role_based_permissions.utils import assign_object_role
+from freedom_ls.tests.panel_triggers import trigger_url
 
 pytestmark = [pytest.mark.django_db, pytest.mark.usefixtures("mock_site_context")]
 

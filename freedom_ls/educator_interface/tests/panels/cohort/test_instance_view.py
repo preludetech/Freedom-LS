@@ -12,7 +12,6 @@ from django.contrib.auth.base_user import AbstractBaseUser
 from django.contrib.sites.models import Site
 from django.test import Client
 
-from freedom_ls.base.tests.panel_triggers import trigger_url
 from freedom_ls.educator_interface.events import COHORT_CHANGED
 from freedom_ls.educator_interface.tests.helpers import (
     _add_member,
@@ -33,6 +32,7 @@ from freedom_ls.learner_management.factories import (
 from freedom_ls.learner_management.models import Cohort
 from freedom_ls.learner_management.role_assignment import assign_role
 from freedom_ls.organisations.factories import OrganisationFactory
+from freedom_ls.tests.panel_triggers import trigger_url
 
 
 @pytest.mark.django_db

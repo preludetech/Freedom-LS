@@ -31,7 +31,7 @@ from freedom_ls.accounts.panels.personal_details.actions import (
 from freedom_ls.accounts.tests.password_validators import EMAIL_SIMILARITY_VALIDATORS
 from freedom_ls.accounts.tests.profile_picture_samples import jpeg_bytes
 from freedom_ls.accounts.validators import WRONG_TYPE
-from freedom_ls.base.tests.panel_triggers import trigger_url
+from freedom_ls.tests.panel_triggers import trigger_url
 
 pytestmark = pytest.mark.django_db
 

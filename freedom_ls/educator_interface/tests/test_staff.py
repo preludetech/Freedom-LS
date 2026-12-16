@@ -17,7 +17,6 @@ from django.urls import reverse
 
 from freedom_ls.accounts.factories import UserFactory
 from freedom_ls.accounts.models import User
-from freedom_ls.base.tests.panel_triggers import trigger_url
 from freedom_ls.educator_interface.staff import (
     RoleEntry,
     staff_role_entries,
@@ -41,6 +40,7 @@ from freedom_ls.learner_management.role_assignment import (
 from freedom_ls.learner_management.utils import ensure_staff_member
 from freedom_ls.organisations.factories import OrganisationFactory
 from freedom_ls.organisations.models import Organisation
+from freedom_ls.tests.panel_triggers import trigger_url
 
 if TYPE_CHECKING:
     from django.test.client import _MonkeyPatchedWSGIResponse

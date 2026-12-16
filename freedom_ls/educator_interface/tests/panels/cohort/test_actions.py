@@ -37,7 +37,6 @@ from django.urls import reverse
 
 from freedom_ls.accounts.factories import UserFactory
 from freedom_ls.audit_log.models import AuditLogEntry
-from freedom_ls.base.tests.panel_triggers import trigger_url
 from freedom_ls.content_engine.factories import CourseFactory
 from freedom_ls.content_engine.models import Course, CourseAudience
 from freedom_ls.educator_interface.events import (
@@ -94,6 +93,7 @@ from freedom_ls.organisations.factories import OrganisationFactory
 from freedom_ls.organisations.models import Organisation
 from freedom_ls.role_based_permissions.utils import assign_object_role
 from freedom_ls.tests.audit_assertions import assert_entry
+from freedom_ls.tests.panel_triggers import trigger_url
 
 
 @pytest.fixture

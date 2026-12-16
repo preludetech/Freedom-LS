@@ -16,7 +16,6 @@ from freedom_ls.accounts.factories import UserFactory
 from freedom_ls.accounts.models import User
 from freedom_ls.audit_log.models import AuditLogEntry
 from freedom_ls.audit_log.writer import subject_key
-from freedom_ls.base.tests.panel_triggers import trigger_url
 from freedom_ls.comms.messaging_policy import MessagingPolicy
 from freedom_ls.educator_interface.tests.helpers import (
     _audit_log_document,
@@ -51,6 +50,7 @@ from freedom_ls.messaging_policy.models import (
 )
 from freedom_ls.organisations.factories import OrganisationFactory
 from freedom_ls.organisations.models import Organisation
+from freedom_ls.tests.panel_triggers import trigger_url
 
 
 class OtherPolicy(MessagingPolicy):

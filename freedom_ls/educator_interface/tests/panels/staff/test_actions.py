@@ -17,7 +17,6 @@ from freedom_ls.accounts.factories import UserFactory
 from freedom_ls.accounts.models import User
 from freedom_ls.audit_log.models import AuditLogEntry
 from freedom_ls.audit_log.writer import subject_key
-from freedom_ls.base.tests.panel_triggers import trigger_url
 from freedom_ls.educator_interface.events import (
     STAFF_CHANGED,
 )
@@ -64,6 +63,7 @@ from freedom_ls.role_based_permissions.exceptions import (
 from freedom_ls.role_based_permissions.loader import get_role_config
 from freedom_ls.role_based_permissions.models import ObjectRoleAssignment
 from freedom_ls.tests.factories import SiteFactory
+from freedom_ls.tests.panel_triggers import trigger_url
 
 
 @pytest.mark.django_db

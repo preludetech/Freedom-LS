@@ -19,7 +19,6 @@ from django.urls import reverse
 from freedom_ls.accounts.factories import UserFactory
 from freedom_ls.accounts.models import User
 from freedom_ls.audit_log.models import AuditLogEntry
-from freedom_ls.base.tests.panel_triggers import trigger_url
 from freedom_ls.content_engine.factories import (
     ContentCollectionItemFactory,
     CourseFactory,
@@ -63,6 +62,7 @@ from freedom_ls.learner_progress.models import CourseProgress, TopicProgress
 from freedom_ls.organisations.factories import OrganisationFactory
 from freedom_ls.organisations.models import Organisation
 from freedom_ls.tests.factories import SiteFactory
+from freedom_ls.tests.panel_triggers import trigger_url
 from freedom_ls.tests.retire import retired
 from freedom_ls.tests.site_context import site_context
 
