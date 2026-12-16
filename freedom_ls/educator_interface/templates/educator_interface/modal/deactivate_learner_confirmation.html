@@ -1,7 +1,6 @@
 {% extends "panel_framework/modal/confirm.html" %}
 {% comment %}
-The dialog a DeactivateLearnerAction's GET returns. Context: learner,
-on_default_organisation.
+The dialog a DeactivateLearnerAction's GET returns. Context: learner.
 {% endcomment %}
 
 {% block title %}Deactivate {{ learner.user.display_name }}?{% endblock title %}
@@ -9,7 +8,4 @@ on_default_organisation.
 {% block body %}
     <p>{{ learner.user.display_name }} loses access to this organisation's courses.</p>
     <p>Their cohorts, registrations and progress are kept and return when you reactivate them.</p>
-    {% if on_default_organisation %}
-        <p>If they self-register for an open course, they are reactivated.</p>
-    {% endif %}
 {% endblock body %}

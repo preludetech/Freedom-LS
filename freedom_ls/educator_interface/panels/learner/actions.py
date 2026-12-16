@@ -103,7 +103,6 @@ from freedom_ls.learner_management.queries import (
     learners_visible_to,
 )
 from freedom_ls.learner_progress.utils import move_progress_preview
-from freedom_ls.organisations.utils import get_default_organisation
 
 __all__ = [
     "AddLearnerAction",
@@ -208,12 +207,7 @@ class LearnerStateAction(ConfirmAction):
 
     def get_confirm_context(self, ctx: PanelContext) -> dict[str, object]:
         learner = cast(Learner, ctx.instance)
-        return {
-            "learner": learner,
-            "on_default_organisation": (
-                learner.organisation_id == get_default_organisation(learner.site).pk
-            ),
-        }
+        return {"learner": learner}
 
     def handle_submit(self, ctx: PanelContext) -> HttpResponse:
         learner = cast(Learner, ctx.instance)

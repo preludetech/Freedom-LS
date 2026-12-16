@@ -298,24 +298,14 @@ def test_a_removed_learners_settings_tab_offers_reactivate_not_deactivate(
 
 
 @pytest.mark.django_db
-def test_deactivate_fragment_names_self_registration_only_on_the_default_organisation(
-    staff_client: Client, mock_site_context: Site
+@pytest.mark.parametrize("on_default_organisation", [True, False])
+def test_deactivate_fragment_does_not_mention_self_registration(
+    staff_client: Client, mock_site_context: Site, on_default_organisation: bool
 ):
-    default = get_default_organisation(mock_site_context)
-    learner = LearnerFactory(organisation=default, is_active=True)
-
-    text = _get_fragment(
-        staff_client, _learner_state_url(default, learner, "deactivate")
-    )
-
-    assert "self-register" in text
-
-
-@pytest.mark.django_db
-def test_deactivate_fragment_omits_self_registration_on_another_organisation(
-    staff_client: Client,
-):
-    organisation = OrganisationFactory(is_default=False)
+    if on_default_organisation:
+        organisation = get_default_organisation(mock_site_context)
+    else:
+        organisation = OrganisationFactory(is_default=False)
     learner = LearnerFactory(organisation=organisation, is_active=True)
 
     text = _get_fragment(
