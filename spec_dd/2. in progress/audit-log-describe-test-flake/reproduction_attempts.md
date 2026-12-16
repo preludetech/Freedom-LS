@@ -26,6 +26,8 @@ Language logs of attempts 8 to 10: every test that changed the active language e
 Outcome: no failure in five runs
 Outcome: no failure in eight runs
 
+One-process reproduction and bisect: skipped, because no run failed the test, so there is no worker order to replay.
+
 ## Failure output
 
 None kept yet.
