@@ -34,6 +34,7 @@ from freedom_ls.learner_management.models import (
 )
 from freedom_ls.learner_management.queries import (
     NOT_SUPERSEDED,
+    LearnerDeactivatedError,
     learner_for_course,
     require_course_open_to,
 )
@@ -362,21 +363,28 @@ def self_register(
     user: User, organisation: Organisation, course: Course
 ) -> LearnerCourseRegistration | None:
     """The learner's own registration for a course open to the organisation:
-    makes them a learner of it, reactivating a deactivated one, and gives
-    them an individual registration, reactivating an inactive one. Returns the
-    registration when it was created, None otherwise. The log records staff actions, so a new
-    self-registration writes nothing; a reactivation undoes a staff action,
-    so it is written, as the system. Raises CourseNotOpenError when the
-    course is not open to the organisation."""
+    makes them a learner of it and gives them an individual registration,
+    reactivating an inactive one. Returns the registration when it was
+    created, None otherwise. The log records staff actions, so a new
+    self-registration writes nothing; reactivating a registration undoes a
+    staff action, so it is written, as the system. Raises CourseNotOpenError
+    when the course is not open to the organisation, and
+    LearnerDeactivatedError, writing nothing, when staff deactivated the
+    learner there."""
     require_course_open_to(course, organisation)
     details: dict[str, JSONValue] = {"course": course.title, "self_service": True}
     with transaction.atomic():
-        existing = Learner._base_manager.filter(
-            user=user, organisation=organisation
-        ).first()
-        learner = ensure_learner(user, organisation)
+        # Locked so a staff reactivation or deactivation running at the same
+        # moment is seen before anything is written. A first-time race has no
+        # row to lock; get_or_create in ensure_learner re-reads on IntegrityError.
+        existing = (
+            Learner._base_manager.select_for_update()
+            .filter(user=user, organisation=organisation)
+            .first()
+        )
         if existing is not None and not existing.is_active:
-            record_learner_entry(learner, "learner.reactivated", None, details=details)
+            raise LearnerDeactivatedError(organisation)
+        learner = ensure_learner(user, organisation)
         change, registration = _ensure_registration(
             learner, course, self_registered=True
         )

@@ -233,24 +233,85 @@ def test_initiate_access_reactivates_a_deactivated_registration_and_keeps_its_ma
 
 
 @pytest.mark.django_db
-def test_initiate_access_reactivates_a_deactivated_learner_of_the_default_organisation(
+def test_initiate_access_refuses_a_learner_deactivated_in_the_default_organisation(
     mock_site_context, logged_in_client, course_with_topic
 ):
     course = course_with_topic(access_type="free")
     user = UserFactory()
+    default_organisation = get_default_organisation(mock_site_context)
     learner = LearnerFactory(
-        user=user,
-        organisation=get_default_organisation(mock_site_context),
-        is_active=False,
+        user=user, organisation=default_organisation, is_active=False
     )
+
+    response = logged_in_client(user).post(
+        reverse(
+            "learner_interface:initiate_course_access",
+            kwargs={"course_slug": course.slug},
+        ),
+        follow=True,
+    )
+
+    learner.refresh_from_db()
+    assert response.redirect_chain[0][0] == reverse(
+        "learner_interface:course_detail", kwargs={"course_slug": course.slug}
+    )
+    assert (
+        f"Your access through {default_organisation.name} is paused. "
+        "Contact them to restore it."
+    ) in response.content.decode()
+    assert not learner.is_active
+    assert not LearnerCourseRegistration.objects.filter(course=course).exists()
+    assert not Conversion.objects.exists()
+
+
+@pytest.mark.django_db
+def test_initiate_access_registers_through_the_organisation_where_the_learner_is_active(
+    mock_site_context, logged_in_client, course_with_topic
+):
+    course = course_with_topic(access_type="free")
+    course.audience = CourseAudience.ORGANISATION_LEARNERS
+    course.save()
+    deactivated_in = OrganisationFactory()
+    active_in = OrganisationFactory()
+    course.organisations.add(deactivated_in, active_in)
+    user = UserFactory()
+    deactivated = LearnerFactory(
+        user=user, organisation=deactivated_in, is_active=False
+    )
+    LearnerFactory(user=user, organisation=active_in)
 
     _initiate_access(logged_in_client(user), course)
 
-    learner.refresh_from_db()
-    assert learner.is_active
-    assert LearnerCourseRegistration.objects.get(
-        learner=learner, course=course
-    ).is_active
+    registration = LearnerCourseRegistration.objects.get(
+        learner__user=user, course=course
+    )
+    deactivated.refresh_from_db()
+    assert registration.learner.organisation == active_in
+    assert not deactivated.is_active
+
+
+@pytest.mark.django_db
+def test_initiate_access_registers_a_learner_deactivated_only_in_the_course_organisation_through_the_default_organisation(
+    mock_site_context, logged_in_client, course_with_topic
+):
+    course = course_with_topic(access_type="free")
+    course.audience = CourseAudience.PUBLIC
+    course.save()
+    organisation = OrganisationFactory()
+    course.organisations.add(organisation)
+    user = UserFactory()
+    deactivated = LearnerFactory(user=user, organisation=organisation, is_active=False)
+
+    _initiate_access(logged_in_client(user), course)
+
+    registration = LearnerCourseRegistration.objects.get(
+        learner__user=user, course=course
+    )
+    deactivated.refresh_from_db()
+    assert registration.learner.organisation == get_default_organisation(
+        mock_site_context
+    )
+    assert not deactivated.is_active
 
 
 def _initiate_access(client: Client, course) -> None:

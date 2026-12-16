@@ -123,6 +123,7 @@ from freedom_ls.form_engine.queries import (
 from freedom_ls.form_engine.served_paper import ensure_served_paper
 from freedom_ls.learner_management.learner_actions import self_register
 from freedom_ls.learner_management.queries import (
+    LearnerDeactivatedError,
     is_course_open_to_organisation,
     learner_for_course,
     own_organisation_for_course,
@@ -1491,9 +1492,8 @@ def initiate_course_access(request, course_slug):
     # a row it lands on the Site's default Organisation, guaranteed to exist by
     # the post_save receiver that gives every Site one. That fallback is reached
     # for a public organisation course and a course with no organisations; the
-    # audience gate already 404s everyone else. self_register reactivates a
-    # deactivated learner, so re-registering is a live signal of
-    # re-association.
+    # audience gate already 404s everyone else. A learner deactivated in the
+    # chosen organisation is refused below, because only staff reactivate them.
     organisation = own_organisation_for_course(
         request.user, course
     ) or get_default_organisation(
@@ -1508,7 +1508,11 @@ def initiate_course_access(request, course_slug):
     # is not open to.
     if not is_course_open_to_organisation(course, organisation):
         return redirect("learner_interface:course_detail", course_slug=course.slug)
-    registration = self_register(request.user, organisation, course)
+    try:
+        registration = self_register(request.user, organisation, course)
+    except LearnerDeactivatedError as error:
+        messages.warning(request, str(error))
+        return redirect("learner_interface:course_detail", course_slug=course.slug)
     # Only a new registration. Reactivating one an admin had switched off is
     # not a second registration, and a repeat visit to this URL is not one either.
     if registration is not None:

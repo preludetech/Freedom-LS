@@ -54,6 +54,7 @@ from freedom_ls.learner_management.models import (
 from freedom_ls.learner_management.queries import (
     CourseNotOpenError,
     CourseRetiredError,
+    LearnerDeactivatedError,
 )
 from freedom_ls.organisations.factories import OrganisationFactory
 from freedom_ls.organisations.models import Organisation
@@ -448,7 +449,7 @@ class TestRegistrationAudit:
 @pytest.mark.django_db
 class TestSelfRegisterAudit:
     """A learner's own registration is not a staff action, so only the
-    reactivations it does, which undo one, reach the log."""
+    registration reactivations it does, which undo one, reach the log."""
 
     def test_a_new_registration_is_self_registered_and_writes_nothing(
         self, mock_site_context
@@ -505,24 +506,39 @@ class TestSelfRegisterAudit:
             details={"course": registration.course.title, "self_service": True},
         )
 
-    def test_reactivating_the_learner_writes_a_system_entry_naming_the_course(
+    def test_a_deactivated_learner_is_refused_and_nothing_is_written(
         self, mock_site_context
     ):
         learner = LearnerFactory(is_active=False)
         course = CourseFactory(title="Algebra")
 
-        self_register(learner.user, learner.organisation, course)
+        with pytest.raises(LearnerDeactivatedError) as refused:
+            self_register(learner.user, learner.organisation, course)
 
         learner.refresh_from_db()
-        assert learner.is_active
-        assert_entry(
-            action="learner.reactivated",
-            actor=None,
-            target=learner,
-            target_label=learner.user.display_name,
-            organisation=learner.organisation,
-            details={"course": "Algebra", "self_service": True},
+        assert refused.value.organisation == learner.organisation
+        assert str(refused.value) == (
+            f"Your access through {learner.organisation.name} is paused. "
+            "Contact them to restore it."
         )
+        assert not learner.is_active
+        assert not LearnerCourseRegistration.objects.filter(course=course).exists()
+        assert AuditLogEntry.unscoped.count() == 0
+
+    def test_a_deactivated_learner_with_a_deactivated_registration_is_refused(
+        self, mock_site_context
+    ):
+        learner = LearnerFactory(is_active=False)
+        registration = LearnerCourseRegistrationFactory(
+            learner=learner, is_active=False
+        )
+
+        with pytest.raises(LearnerDeactivatedError):
+            self_register(learner.user, learner.organisation, registration.course)
+
+        registration.refresh_from_db()
+        assert not registration.is_active
+        assert AuditLogEntry.unscoped.count() == 0
 
     def test_a_new_learner_writes_nothing(self, mock_site_context):
         user = UserFactory()

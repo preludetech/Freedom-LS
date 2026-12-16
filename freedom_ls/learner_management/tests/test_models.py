@@ -88,24 +88,6 @@ def test_self_registering_twice_creates_one_learner_and_one_registration(
 
 
 @pytest.mark.django_db
-def test_self_registering_reactivates_a_removed_learner(
-    mock_site_context, site, logged_in_client, course_with_topic
-):
-    course = course_with_topic(access_type="free")
-    user = UserFactory()
-    default_organisation = get_default_organisation(site)
-    LearnerFactory(user=user, organisation=default_organisation, is_active=False)
-    client = logged_in_client(user)
-    assert is_registered_for_course(user, course) is False
-
-    client.post(_initiate_course_access_url(course.slug))
-
-    learner = Learner.objects.get(user=user, organisation=default_organisation)
-    assert learner.is_active is True
-    assert is_registered_for_course(user, course) is True
-
-
-@pytest.mark.django_db
 def test_self_registering_reactivates_a_deactivated_registration(
     mock_site_context, site, logged_in_client, course_with_topic
 ):

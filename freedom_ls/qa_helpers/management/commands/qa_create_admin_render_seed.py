@@ -46,6 +46,7 @@ from freedom_ls.api.models import ApiKey
 from freedom_ls.content_engine.models import Course
 from freedom_ls.deadlines.factories import CoursePauseFactory
 from freedom_ls.deadlines.models import CoursePause
+from freedom_ls.learner_management.factories import LearnerFactory
 from freedom_ls.learner_management.learner_actions import self_register
 from freedom_ls.learner_management.models import Learner
 from freedom_ls.learner_progress.models import CourseProgress
@@ -168,6 +169,9 @@ def _ensure_progress(
     for spec in _progress_specs():
         course = Course._base_manager.get(site=site, slug=spec.course_slug)
         user = users[spec.email]
+        # self_register refuses a deactivated learner, so a learner a QA run
+        # deactivated is made active again before the re-run registers them.
+        LearnerFactory(user=user, organisation=organisation, site=organisation.site)
         self_register(user, organisation, course)
         learner = Learner._base_manager.get(user=user, organisation=organisation)
         record = CourseProgress._base_manager.get(learner=learner, course=course)

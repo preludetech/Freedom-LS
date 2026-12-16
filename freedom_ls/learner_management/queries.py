@@ -494,6 +494,19 @@ class CourseNotOpenError(ValueError):
     paths' callers that catch that still do."""
 
 
+class LearnerDeactivatedError(ValueError):
+    """Self-registration refused because staff deactivated the learner in this
+    organisation. Only staff reactivate a Learner, so the message names who
+    to contact."""
+
+    def __init__(self, organisation: Organisation) -> None:
+        self.organisation = organisation
+        super().__init__(
+            f"Your access through {organisation.name} is paused. "
+            "Contact them to restore it."
+        )
+
+
 class CourseRetiredError(CourseNotOpenError):
     """Raised when a registration is asked for on a retired course."""
 
