@@ -623,8 +623,6 @@ class PreviewContentAction(PanelAction):
             return denied_response(ctx, self)
 
     def get_context_data(self, ctx: PanelContext) -> dict[str, object]:
-        if ctx.request.headers.get("HX-Request") != "true":
-            raise Http404
         course = cast(Course, ctx.instance)
         pk = uuid_or_404(ctx.request.GET.get("item"))
         collection_item = next(
@@ -719,8 +717,6 @@ class PreviewCourseDetailsAction(PanelAction):
     template_name = "educator_interface/modal/course_details_preview.html"
 
     def get_context_data(self, ctx: PanelContext) -> dict[str, object]:
-        if ctx.request.headers.get("HX-Request") != "true":
-            raise Http404
         course = cast(Course, ctx.instance)
         return {
             **course_details_context(course),

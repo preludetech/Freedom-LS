@@ -286,14 +286,14 @@ def test_educator_previews_course_content(
             expect(modal.get_by_role("button", name="Close", exact=True)).to_have_count(
                 1
             )  # the header's close button only
-            expect(modal.locator("footer").get_by_role("button")).to_have_count(2)
-            expect(modal.get_by_role("button", name="Previous")).to_be_enabled()
-            modal.get_by_role("button", name="Next").click()
+            expect(modal.locator("footer").get_by_role("link")).to_have_count(2)
+            expect(modal.get_by_role("link", name="Previous")).to_be_enabled()
+            modal.get_by_role("link", name="Next").click()
             expect(
                 modal.get_by_role("heading", name="Inside the part (Preview)")
             ).to_be_visible()
             expect(page.locator("#app-modal-title")).to_be_focused()
-            modal.get_by_role("button", name="Previous").click()
+            modal.get_by_role("link", name="Previous").click()
             expect(modal.get_by_role("heading", name="Cards (Preview)")).to_be_visible()
             expect(page.locator("#app-modal-title")).to_be_focused()
             _press_escape_and_expect_closed(page)

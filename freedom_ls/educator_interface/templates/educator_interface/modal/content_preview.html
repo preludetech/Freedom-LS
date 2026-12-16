@@ -27,8 +27,9 @@ meets first when it has several.
     </section>
 {% endpartialdef %}
 
+{% load return_url_tags %}{% panel_return_url as return_url %}
 <div data-modal-size="wide">
-    <c-modal-header focus_title="true">{% if preview_page %}{{ preview_title }} (Preview) <c-chip size="xs">Form page</c-chip>{% else %}{{ child.title }} (Preview) <c-chip size="xs">{% if child.content_type == "FORM" %}Form{% else %}Topic{% endif %}</c-chip>{% endif %}</c-modal-header>
+    <c-modal-header focus_title="true" close_href="{{ return_url }}">{% if preview_page %}{{ preview_title }} (Preview) <c-chip size="xs">Form page</c-chip>{% else %}{{ child.title }} (Preview) <c-chip size="xs">{% if child.content_type == "FORM" %}Form{% else %}Topic{% endif %}</c-chip>{% endif %}</c-modal-header>
     <c-modal-body>
         <div class="mx-auto flex w-full max-w-reading flex-col gap-6">
             {% if child.content_type == "FORM" %}

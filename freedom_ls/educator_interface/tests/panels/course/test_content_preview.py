@@ -5,6 +5,7 @@ from __future__ import annotations
 import uuid
 from collections.abc import Callable
 from typing import TYPE_CHECKING, cast
+from urllib.parse import quote
 
 import lxml.html
 import pytest
@@ -812,17 +813,16 @@ def test_a_preview_with_a_missing_or_malformed_item_is_a_404(
 
 
 @pytest.mark.django_db
-def test_a_preview_without_the_htmx_header_or_by_post_is_a_404(
+def test_a_preview_by_post_is_a_404(
     staff_client: Client,
 ) -> None:
     organisation = OrganisationFactory()
     course, item = _course_with_topic()
     url = _preview_url(staff_client, organisation, course)
 
-    plain_get = staff_client.get(f"{url}?item={item.pk}")
     post = staff_client.post(f"{url}?item={item.pk}", HTTP_HX_REQUEST="true")
 
-    assert (plain_get.status_code, post.status_code) == (404, 404)
+    assert post.status_code == 404
 
 
 @pytest.mark.django_db
@@ -1273,17 +1273,16 @@ def test_a_form_of_a_course_belonging_only_to_another_organisation_cannot_be_pre
 
 
 @pytest.mark.django_db
-def test_a_form_preview_without_the_htmx_header_or_by_post_is_a_404(
+def test_a_form_preview_by_post_is_a_404(
     staff_client: Client,
 ) -> None:
     organisation = OrganisationFactory()
     course, item = _course_with_form()
     url = _preview_url(staff_client, organisation, course)
 
-    plain_get = staff_client.get(f"{url}?item={item.pk}")
     post = staff_client.post(f"{url}?item={item.pk}", HTTP_HX_REQUEST="true")
 
-    assert (plain_get.status_code, post.status_code) == (404, 404)
+    assert post.status_code == 404
 
 
 @pytest.mark.django_db
@@ -1434,17 +1433,16 @@ def test_opening_the_course_details_preview_writes_nothing(
 
 
 @pytest.mark.django_db
-def test_the_course_details_preview_without_the_htmx_header_or_by_post_is_a_404(
+def test_the_course_details_preview_by_post_is_a_404(
     staff_client: Client,
 ) -> None:
     organisation = OrganisationFactory()
     course, _item = _course_with_topic()
     url = _course_details_preview_url(organisation, course)
 
-    plain_get = staff_client.get(url)
     post = staff_client.post(url, HTTP_HX_REQUEST="true")
 
-    assert (plain_get.status_code, post.status_code) == (404, 404)
+    assert post.status_code == 404
 
 
 @pytest.mark.django_db
@@ -1753,7 +1751,7 @@ def test_a_reference_preview_with_a_missing_or_malformed_item_is_a_404(
 
 
 @pytest.mark.django_db
-def test_a_reference_preview_without_the_htmx_header_or_by_post_is_a_404(
+def test_a_reference_preview_by_post_is_a_404(
     staff_client: Client,
 ) -> None:
     organisation = OrganisationFactory()
@@ -1763,10 +1761,9 @@ def test_a_reference_preview_without_the_htmx_header_or_by_post_is_a_404(
         organisation, course, "preview_content", panel="reference"
     )
 
-    plain_get = staff_client.get(f"{url}?item={item.pk}")
     post = staff_client.post(f"{url}?item={item.pk}", HTTP_HX_REQUEST="true")
 
-    assert (plain_get.status_code, post.status_code) == (404, 404)
+    assert post.status_code == 404
 
 
 @pytest.mark.django_db
@@ -1937,7 +1934,8 @@ def _stepping_buttons(
     document = lxml.html.fromstring(response.content.decode())
     (footer,) = document.cssselect("footer[data-modal-footer]")
     return {
-        (button.text_content().strip()): button for button in footer.cssselect("button")
+        (button.text_content().strip()): button
+        for button in footer.cssselect("button, a")
     }
 
 
@@ -2766,20 +2764,6 @@ def test_a_single_page_quizs_form_row_logs_page_one_and_a_multi_page_intro_logs_
 
 
 @pytest.mark.django_db
-def test_a_non_htmx_quiz_request_by_a_holder_is_a_404_and_logs_nothing(
-    mock_site_context: object,
-) -> None:
-    organisation = cast(Organisation, OrganisationFactory())
-    course, item, _page = _quiz_in_course(organisation, 1)
-    client = _question_viewer_client(organisation, holds_role=True)
-
-    response = _preview_get(client, organisation, course, f"item={item.pk}", htmx=False)
-
-    assert response.status_code == 404
-    assert _question_views() == []
-
-
-@pytest.mark.django_db
 def test_a_superusers_quiz_preview_succeeds_and_is_logged(
     mock_site_context: object, staff_client: Client
 ) -> None:
@@ -2843,3 +2827,116 @@ def test_the_audit_log_shows_a_quiz_title_with_markup_escaped(
 
     assert "Course preview: &lt;b&gt;Bold&lt;/b&gt; quiz" in html
     assert "<b>Bold</b>" not in html
+
+
+def _course_content_tab_url(organisation: Organisation, course: CourseModel) -> str:
+    return _interface_url(organisation.slug, f"courses/{course.pk}/__tabs/content")
+
+
+def _plain_preview(
+    client: Client, organisation: Organisation, course: CourseModel, query: str
+) -> lxml.html.HtmlElement:
+    """A plain GET (no HX-Request) of the preview action, coming from the
+    course page, parsed."""
+    url = _content_action_url(organisation, course, "preview_content")
+    return_url = _course_content_tab_url(organisation, course)
+    response = client.get(f"{url}?{query}&next={return_url}")
+    assert response.status_code == 200
+    return lxml.html.fromstring(response.content.decode())
+
+
+@pytest.mark.django_db
+def test_a_plain_get_of_a_content_preview_opens_it_over_the_course_page(
+    staff_client: Client,
+) -> None:
+    organisation = OrganisationFactory()
+    course, item = _course_with_topic(TopicFactory(title="Intro"))
+
+    document = _plain_preview(staff_client, organisation, course, f"item={item.pk}")
+
+    (modal,) = document.cssselect("#app-modal[open][data-server-open]")
+    assert "Intro (Preview)" in modal.text_content()
+    assert document.cssselect("section[data-panel='content']")
+
+
+@pytest.mark.django_db
+def test_a_plain_preview_steps_with_links_that_carry_the_return_url(
+    staff_client: Client,
+) -> None:
+    organisation = OrganisationFactory()
+    course = cast(CourseModel, CourseFactory())
+    first = _place(course, TopicFactory(title="First"), 0)
+    middle = _place(course, TopicFactory(title="Middle"), 1)
+    last = _place(course, TopicFactory(title="Last"), 2)
+    return_url = _course_content_tab_url(organisation, course)
+
+    document = _plain_preview(staff_client, organisation, course, f"item={middle.pk}")
+
+    links = {
+        link.text_content().strip(): link
+        for link in document.cssselect("#app-modal footer a[aria-haspopup='dialog']")
+    }
+    assert set(links) == {"Previous", "Next"}
+    assert trigger_url(links["Previous"]).endswith(f"item={first.pk}")
+    assert trigger_url(links["Next"]).endswith(f"item={last.pk}")
+    for link in links.values():
+        assert f"next={quote(return_url, safe='')}" in link.get("href")
+
+
+@pytest.mark.django_db
+def test_the_plain_preview_header_close_links_back_to_the_course_page(
+    staff_client: Client,
+) -> None:
+    organisation = OrganisationFactory()
+    course, item = _course_with_topic()
+
+    document = _plain_preview(staff_client, organisation, course, f"item={item.pk}")
+
+    (close,) = document.cssselect("#app-modal header a[href]")
+    assert close.get("href") == _course_content_tab_url(organisation, course)
+
+
+@pytest.mark.django_db
+def test_a_plain_get_of_the_course_details_preview_closes_back_to_the_course_page(
+    staff_client: Client,
+) -> None:
+    organisation = OrganisationFactory()
+    course, _item = _course_with_topic()
+    return_url = _course_content_tab_url(organisation, course)
+
+    response = staff_client.get(
+        f"{_course_details_preview_url(organisation, course)}?next={return_url}"
+    )
+
+    document = lxml.html.fromstring(response.content.decode())
+    (close,) = document.cssselect("#app-modal header a[href]")
+    assert response.status_code == 200
+    assert close.get("href") == return_url
+
+
+@pytest.mark.django_db
+def test_a_plain_get_of_a_quiz_preview_writes_one_audit_entry(
+    mock_site_context: object,
+) -> None:
+    organisation = cast(Organisation, OrganisationFactory())
+    course, item, _page = _quiz_in_course(organisation, 1)
+    client = _question_viewer_client(organisation, holds_role=True)
+
+    _plain_preview(client, organisation, course, f"item={item.pk}")
+
+    assert len(_question_views()) == 1
+
+
+@pytest.mark.django_db
+def test_an_htmx_content_preview_carries_no_server_open_dialog(
+    staff_client: Client,
+) -> None:
+    organisation = OrganisationFactory()
+    course, item = _course_with_topic(TopicFactory(title="Intro"))
+    url = _preview_url(staff_client, organisation, course)
+
+    response = staff_client.get(f"{url}?item={item.pk}", HTTP_HX_REQUEST="true")
+
+    html = response.content.decode()
+    assert "data-server-open" not in html
+    assert "Intro (Preview)" in html

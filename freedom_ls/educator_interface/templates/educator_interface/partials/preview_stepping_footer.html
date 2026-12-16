@@ -6,14 +6,14 @@ the footer never shifts.
 <c-modal-footer stepping="true">
     <c-slot name="previous">
         {% if previous_url %}
-            <c-panel-button-dialog type="button" variant="secondary" hx-get="{{ previous_url }}" hx-target="#app-modal-body" hx-swap="innerHTML" hx-disabled-elt="this">Previous</c-panel-button-dialog>
+            <c-panel-button-dialog variant="secondary" url="{{ previous_url }}" label="Previous" />
         {% else %}
             <c-panel-button-dialog type="button" variant="secondary" disabled>Previous</c-panel-button-dialog>
         {% endif %}
     </c-slot>
     <c-slot name="next">
         {% if next_url %}
-            <c-panel-button-dialog type="button" variant="secondary" hx-get="{{ next_url }}" hx-target="#app-modal-body" hx-swap="innerHTML" hx-disabled-elt="this">Next</c-panel-button-dialog>
+            <c-panel-button-dialog variant="secondary" url="{{ next_url }}" label="Next" />
         {% else %}
             <c-panel-button-dialog type="button" variant="secondary" disabled>Next</c-panel-button-dialog>
         {% endif %}

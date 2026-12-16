@@ -3,8 +3,9 @@ The course details page as a learner sees it, without the sign-up elements
 or the content outline. No <form> element: the modal then closes on a
 backdrop click and never asks about unsaved changes.
 {% endcomment %}
+{% load return_url_tags %}{% panel_return_url as return_url %}
 <div data-modal-size="wide">
-    <c-modal-header focus_title="true">{{ course.title }} (Preview) <c-chip size="xs">Course details</c-chip></c-modal-header>
+    <c-modal-header focus_title="true" close_href="{{ return_url }}">{{ course.title }} (Preview) <c-chip size="xs">Course details</c-chip></c-modal-header>
     <c-modal-body>
         <div class="flex flex-col gap-6">
             {% include "content_engine/partials/course_details_hero.html" %}
