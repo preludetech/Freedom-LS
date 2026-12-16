@@ -11,7 +11,7 @@ source_files:
   - freedom_ls/learner_interface/templates/learner_interface/course_detail.html
   - freedom_ls/learner_interface/templates/learner_interface/partials/course_card.html
   - docs/product/learner-experience.md
-captured: c485aeda3
+captured: a5395568a
 ---
 
 # How to read a course's details page
