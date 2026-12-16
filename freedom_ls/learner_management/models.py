@@ -184,10 +184,8 @@ class Learner(LoadedIsActiveMixin, SiteAwareModel):
     rather than User, so an enrolment with no organisation association
     cannot be represented.
 
-    Self-service registration on the default organisation reactivates a
-    deactivated learner rather than refusing it: registering again is treated as
-    a live signal of re-association, so ensure_learner overwrites
-    is_active=False instead of erroring on it.
+    Only staff reactivate a deactivated learner. Self-registration in an
+    organisation where the learner is deactivated is refused.
     """
 
     user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE)

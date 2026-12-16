@@ -46,7 +46,10 @@ from freedom_ls.audit_log.writer import subject_key
 from freedom_ls.comms.models import Conversation
 from freedom_ls.content_engine.models import ContentCollectionItem, Course
 from freedom_ls.form_engine.models import Form
-from freedom_ls.learner_management.factories import LearnerCourseRegistrationFactory
+from freedom_ls.learner_management.factories import (
+    LearnerCourseRegistrationFactory,
+    LearnerFactory,
+)
 from freedom_ls.learner_management.learner_actions import (
     add_to_cohort,
     deactivate_learner,
@@ -255,7 +258,12 @@ def _seed(site: Site) -> None:
     _ensure_cohort_registration(site, cohort_off, topics_course)
 
     def learner(email: str, first: str, last: str) -> Learner:
-        return ensure_learner(_user(site, email, first, last), org)
+        return cast(
+            Learner,
+            LearnerFactory(
+                user=_user(site, email, first, last), organisation=org, site=org.site
+            ),
+        )
 
     alice = learner("qa.alice@email.com", "Alice", "Adeyemi")
     aaron = learner("qa.aaron@email.com", "Aaron", "Abrahams")
@@ -268,15 +276,15 @@ def _seed(site: Site) -> None:
         pending_user.set_unusable_password()
         pending_user.last_login = None
         pending_user.save(update_fields=["password", "last_login"])
-    penny = ensure_learner(pending_user, org)
+    penny = cast(
+        Learner, LearnerFactory(user=pending_user, organisation=org, site=org.site)
+    )
     quinn = learner("qa.quinn@email.com", "Quinn", "Quiz")
     bea = learner("qa.bea@email.com", "Bea", "Botha")
-    # ensure_learner reactivates an existing row, so a re-run reuses Dan's
-    # deactivated row rather than writing a second deactivation entry.
+    # ensure_learner leaves Dan's deactivated row as it is, so a re-run writes
+    # no second deactivation entry.
     dan_user = _user(site, "qa.dan@email.com", "Dan", "Deactivated")
-    dan = Learner._base_manager.filter(
-        user=dan_user, organisation=org
-    ).first() or ensure_learner(dan_user, org)
+    dan = ensure_learner(dan_user, org)
 
     for member in (alice, aaron, amy, penny):
         _join(member, cohort_a, admin)

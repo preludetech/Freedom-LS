@@ -38,6 +38,7 @@ from django.db.models import Model, Q, QuerySet
 from freedom_ls.accounts.account_setup import match_or_create_user
 from freedom_ls.accounts.models import SiteSignupPolicy, User
 from freedom_ls.content_engine.models import Course, CourseVisibility
+from freedom_ls.learner_management.factories import LearnerFactory
 from freedom_ls.learner_management.learner_actions import (
     deactivate_learner,
     register_for_course,
@@ -51,7 +52,6 @@ from freedom_ls.learner_management.models import (
     LearnerImport,
     StaffMember,
 )
-from freedom_ls.learner_management.utils import ensure_learner
 from freedom_ls.learner_progress.models import CourseProgress
 from freedom_ls.organisations.models import Organisation
 from freedom_ls.qa_helpers.management.commands.qa_create_cohort_administration_scenario import (
@@ -378,12 +378,16 @@ def _seed(site: Site) -> None:
             _ensure_member(site, cohort, users[email])
 
     # Every listed learner row active (an import or bulk action may have
-    # deactivated one) except the removed learner, who is deactivated. Never
+    # deactivated one) except the deactivated learner, who stays deactivated. Never
     # flipping the removed row to active first keeps a re-run free of a
     # learner.deactivated webhook event.
     for email, (_, _, org_slug) in LEARNERS.items():
         if email != REMOVED_EMAIL:
-            ensure_learner(users[email], orgs[org_slug])
+            LearnerFactory(
+                user=users[email],
+                organisation=orgs[org_slug],
+                site=orgs[org_slug].site,
+            )
     deactivate_learner(
         Learner._base_manager.get(user=users[REMOVED_EMAIL], organisation=orgs[NORTH])
     )

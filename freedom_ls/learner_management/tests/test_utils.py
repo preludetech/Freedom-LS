@@ -242,7 +242,7 @@ class TestNoRegistration:
         assert is_registered_for_course(AnonymousUser(), course) is False
 
 
-# Tests for ensure_learner, the idempotent get-or-reactivate helper.
+# Tests for ensure_learner, the idempotent get-or-create helper.
 
 
 @pytest.mark.django_db
@@ -269,24 +269,25 @@ class TestEnsureLearner:
 
         assert first.pk == second.pk
 
-    def test_reactivates_a_removed_learner(self, mock_site_context):
+    def test_leaves_a_deactivated_learner_deactivated(self, mock_site_context):
         user = UserFactory()
         organisation = OrganisationFactory()
         learner = Learner.objects.create(
             user=user, organisation=organisation, is_active=False
         )
 
-        ensure_learner(user, organisation)
+        returned = ensure_learner(user, organisation)
 
         learner.refresh_from_db()
-        assert learner.is_active is True
+        assert returned.pk == learner.pk
+        assert learner.is_active is False
 
     def test_finds_the_existing_row_when_a_different_site_is_ambient(
         self, mock_site_context
     ):
         """The organisation being handled is not always the site the current
         request is for. Using the site-aware manager for the lookup half of
-        update_or_create would AND the ambient site onto the query, miss the
+        get_or_create would AND the ambient site onto the query, miss the
         row created below, and attempt a second INSERT — raising
         IntegrityError on unique_learner_per_organisation. A test that only
         calls ensure_learner once passes against that broken version too."""
@@ -304,7 +305,7 @@ class TestEnsureLearner:
 
 # Tests for ensure_staff_member, the get-or-create gate helper.
 #
-# Unlike ensure_learner, this never reactivates an existing row: a deactivated
+# Like ensure_learner, this never reactivates an existing row: a deactivated
 # member must stay deactivated until someone explicitly reactivates them.
 
 

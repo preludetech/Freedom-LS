@@ -30,8 +30,9 @@ class LearnerFactory(SiteAwareFactory):
 
     Delegates to ensure_learner so that repeated calls with the same
     user/organisation return the existing row rather than violating
-    unique_learner_per_organisation. ensure_learner always reactivates, so
-    ``is_active=False`` is applied afterwards to build a deactivated learner.
+    unique_learner_per_organisation. The factory sets ``is_active`` to the
+    requested value either way, because ensure_learner never changes an
+    existing row's state.
     """
 
     class Meta:
@@ -51,8 +52,9 @@ class LearnerFactory(SiteAwareFactory):
         learner = ensure_learner(
             cast(User, kwargs["user"]), cast(Organisation, kwargs["organisation"])
         )
-        if not kwargs.get("is_active", True):
-            learner.is_active = False
+        is_active = bool(kwargs.get("is_active", True))
+        if learner.is_active != is_active:
+            learner.is_active = is_active
             learner.save(update_fields=["is_active"])
         return learner
 

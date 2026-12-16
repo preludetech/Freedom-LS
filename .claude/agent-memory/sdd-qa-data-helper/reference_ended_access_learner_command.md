@@ -18,7 +18,7 @@ Whole "shell adoption QA" baseline on an empty DB (only example.com):
 create_demo_data --yes -> content_save demo_content DemoDev -> qa_create_deadline_outline_scenario DemoDev
 -> qa_create_dev_org_baseline --site-name DemoDev -> qa_create_ended_access_learner.
 Deactivate target: qa.aaron (Learner detail Settings tab > account panel > Deactivate); re-running
-qa_create_dev_org_baseline reactivates him (ensure_learner reactivates).
+qa_create_dev_org_baseline reactivates him (the seed makes its learners active).
 Dev server port is irrelevant: settings_dev FORCE_SITE_NAME=DemoDev. Verify with curl login (csrf GET+POST).
 MISTAKE repeated: curl GET /courses/deadline-outline-course/2/ started that topic; undo per
 reference_deadline_outline_scenario_command.

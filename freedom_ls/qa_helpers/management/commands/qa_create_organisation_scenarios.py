@@ -300,9 +300,9 @@ def _ensure_user_registration(
 def _ensure_removed_learner(organisation: Organisation, user: User) -> Learner:
     """Write a deactivated Learner directly.
 
-    is_active=False is exactly what ensure_learner will not produce — it
-    always reactivates the row on write — so this bypasses it and writes the
-    row itself, with the site taken from the organisation.
+    ensure_learner creates a row active and never deactivates one, so this
+    writes the deactivated row itself, with the site taken from the
+    organisation.
     """
     learner, _ = Learner._base_manager.update_or_create(
         site=organisation.site,
@@ -319,8 +319,7 @@ def _ensure_active_registration_for_learner(
     """Register an already-resolved Learner for a course.
 
     Takes the Learner instance directly rather than learner__user= /
-    learner__organisation= traversal, so LearnerFactory's ensure_learner call
-    never runs here — that call would otherwise reactivate a deactivated learner
+    learner__organisation= traversal, so LearnerFactory never runs here — it would otherwise reactivate a deactivated learner
     as a side effect of registering them.
     """
     if not LearnerCourseRegistration.objects.filter(

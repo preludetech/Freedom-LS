@@ -53,9 +53,11 @@ from freedom_ls.deadlines.models import (
 )
 from freedom_ls.form_engine.factories import FormFactory
 from freedom_ls.form_engine.models import Form
-from freedom_ls.learner_management.factories import LearnerCourseRegistrationFactory
-from freedom_ls.learner_management.models import LearnerCourseRegistration
-from freedom_ls.learner_management.utils import ensure_learner
+from freedom_ls.learner_management.factories import (
+    LearnerCourseRegistrationFactory,
+    LearnerFactory,
+)
+from freedom_ls.learner_management.models import Learner, LearnerCourseRegistration
 from freedom_ls.learner_progress.attempts import ensure_attempt
 from freedom_ls.learner_progress.factories import CourseProgressFactory
 from freedom_ls.learner_progress.models import CourseProgress
@@ -174,7 +176,11 @@ def _form_placement(site: Site, course: Course) -> ContentCollectionItem:
 
 
 def _record(site: Site, user: User, course: Course) -> CourseProgress:
-    learner = ensure_learner(user, get_default_organisation(site))
+    default_org = get_default_organisation(site)
+    learner = cast(
+        Learner,
+        LearnerFactory(user=user, organisation=default_org, site=default_org.site),
+    )
     registration: LearnerCourseRegistration | None = (
         LearnerCourseRegistration._base_manager.filter(
             superseded_at__isnull=True, learner=learner, course=course
