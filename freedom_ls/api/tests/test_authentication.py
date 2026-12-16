@@ -10,7 +10,7 @@ from datetime import UTC, datetime, timedelta
 import pytest
 import time_machine
 
-from django.contrib.sites.models import SITE_CACHE
+from django.contrib.sites import models as sites_models
 from django.http import HttpRequest
 from django.utils import timezone
 from rest_framework.exceptions import AuthenticationFailed
@@ -124,7 +124,7 @@ def test_authenticate_header_names_the_bearer_realm():
 
 def test_host_site_is_none_for_a_host_with_no_row(settings):
     settings.ALLOWED_HOSTS = ["nowhere.example.com"]
-    SITE_CACHE.clear()
+    sites_models.SITE_CACHE.clear()
 
     assert host_site(factory.get("/", HTTP_HOST="nowhere.example.com")) is None
 
@@ -132,7 +132,7 @@ def test_host_site_is_none_for_a_host_with_no_row(settings):
 def test_host_site_is_the_row_for_a_known_host(settings):
     settings.ALLOWED_HOSTS = ["known.example.com"]
     site = SiteFactory(name="Known", domain="known.example.com")
-    SITE_CACHE.clear()
+    sites_models.SITE_CACHE.clear()
 
     assert host_site(factory.get("/", HTTP_HOST="known.example.com")) == site
 
@@ -143,9 +143,9 @@ class TestHostMismatch:
         settings.ALLOWED_HOSTS = ["a.example.com", "b.example.com", "c.example.com"]
         site_a = SiteFactory(name="A", domain="a.example.com")
         site_b = SiteFactory(name="B", domain="b.example.com")
-        SITE_CACHE.clear()
+        sites_models.SITE_CACHE.clear()
         yield site_a, site_b
-        SITE_CACHE.clear()
+        sites_models.SITE_CACHE.clear()
 
     @pytest.fixture
     def key_of_site_a(self, two_sites):

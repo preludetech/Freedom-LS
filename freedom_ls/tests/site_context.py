@@ -6,7 +6,8 @@ from collections.abc import Iterator
 from contextlib import contextmanager
 from unittest import mock
 
-from django.contrib.sites.models import SITE_CACHE, Site
+from django.contrib.sites import models as sites_models
+from django.contrib.sites.models import Site
 from django.http import StreamingHttpResponse
 
 from freedom_ls.site_aware_models.models import _thread_locals
@@ -29,9 +30,9 @@ def site_context(site: Site) -> Iterator[Site]:
     mock_request._cached_site = site
     _thread_locals.request = mock_request
 
-    SITE_CACHE.clear()
+    sites_models.SITE_CACHE.clear()
     # RequestFactory requests resolve their site by the "testserver" host.
-    SITE_CACHE["testserver"] = site
+    sites_models.SITE_CACHE["testserver"] = site
     try:
         with (
             mock.patch(
@@ -48,7 +49,7 @@ def site_context(site: Site) -> Iterator[Site]:
         ):
             yield site
     finally:
-        SITE_CACHE.clear()
+        sites_models.SITE_CACHE.clear()
         if had_request:
             _thread_locals.request = old_request
         elif hasattr(_thread_locals, "request"):

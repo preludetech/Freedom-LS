@@ -9,6 +9,7 @@ from urllib.parse import urlparse
 
 import pytest
 
+from django.contrib.sites.models import Site
 from django.core.cache import cache
 from django.test import Client, RequestFactory, override_settings
 from django.urls import reverse
@@ -77,6 +78,19 @@ def _clear_django_cache() -> Iterator[None]:
     cache.clear()
     yield
     cache.clear()
+
+
+@pytest.fixture(autouse=True)
+def _clear_site_cache() -> Iterator[None]:
+    """Empty Django's Site cache around every test.
+
+    ForcedSiteHostMiddleware seeds it under the request host, and the cache
+    is process-global, so a seeded host would otherwise answer a later test's
+    host lookup with the wrong Site.
+    """
+    Site.objects.clear_cache()
+    yield
+    Site.objects.clear_cache()
 
 
 @pytest.fixture(autouse=True)

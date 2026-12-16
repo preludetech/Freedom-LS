@@ -6,13 +6,24 @@ inspect it directly rather than going through `mock_site_context`.
 
 from __future__ import annotations
 
+from typing import TYPE_CHECKING, cast
+
 import pytest
 
+from django.contrib.sites.models import Site
 from django.http import HttpRequest, HttpResponse
-from django.test import RequestFactory
+from django.test import Client, RequestFactory
+from django.urls import reverse
 
 from freedom_ls.site_aware_models.middleware import CurrentSiteMiddleware
 from freedom_ls.site_aware_models.models import _thread_locals
+from freedom_ls.tests.factories import SiteFactory
+
+if TYPE_CHECKING:
+    from pytest_django.fixtures import SettingsWrapper
+
+FORCED = "freedom_ls.site_aware_models.middleware.ForcedSiteHostMiddleware"
+CURRENT = "freedom_ls.site_aware_models.middleware.CurrentSiteMiddleware"
 
 
 @pytest.fixture
@@ -80,3 +91,32 @@ def test_the_thread_local_is_cleared_when_the_view_raises(
         CurrentSiteMiddleware(get_response)(request_factory.get("/"))
 
     assert not hasattr(_thread_locals, "request")
+
+
+@pytest.fixture
+def forced_site_on_another_port(settings: SettingsWrapper) -> Site:
+    """Pin FORCE_SITE_NAME to a Site whose domain is not the host the test requests."""
+    stack = [name for name in settings.MIDDLEWARE if name != FORCED]
+    stack.insert(stack.index(CURRENT), FORCED)
+    settings.MIDDLEWARE = stack
+    settings.ALLOWED_HOSTS = ["127.0.0.1"]
+    settings.FORCE_SITE_NAME = "Forced"
+    return cast(Site, SiteFactory(name="Forced", domain="127.0.0.1:8000"))
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize(
+    "url_name",
+    ["account_login", "account_signup", "account_reset_password", "admin:login"],
+)
+def test_page_using_get_current_site_loads_on_a_port_the_forced_site_does_not_list(
+    forced_site_on_another_port: Site, url_name: str
+) -> None:
+    """These pages reach Django's `get_current_site`, which matches the host by domain.
+
+    If they fail after a Django upgrade, seeding `SITE_CACHE` no longer reaches
+    that lookup.
+    """
+    response = Client().get(reverse(url_name), HTTP_HOST="127.0.0.1:8791")
+
+    assert response.status_code == 200

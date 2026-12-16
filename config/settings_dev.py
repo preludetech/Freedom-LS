@@ -200,6 +200,14 @@ FREEDOMLS_PERMISSIONS_MODULES = {
 
 FORCE_SITE_NAME = os.environ.get("FORCE_SITE_NAME", "DemoDev")
 
+# Development only: lets a dev server on any port reach the FORCE_SITE_NAME
+# Site through Django's own host lookup (admin, allauth). System check
+# freedom_ls_site_aware_models.E001 refuses it when DEBUG is False.
+MIDDLEWARE.insert(
+    MIDDLEWARE.index("freedom_ls.site_aware_models.middleware.CurrentSiteMiddleware"),
+    "freedom_ls.site_aware_models.middleware.ForcedSiteHostMiddleware",
+)
+
 
 REQUIRE_TERMS_ACCEPTANCE = True
 
