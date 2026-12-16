@@ -14,7 +14,7 @@ source_files:
   - freedom_ls/accounts/templates/account/email/unknown_account_message.txt
   - freedom_ls/accounts/allauth_account_adapter.py
   - freedom_ls/learner_interface/templates/learner_interface/dashboard.html
-captured: 278c68f1f
+captured: e03e92966
 ---
 
 # How to reset a password
@@ -75,7 +75,7 @@ Learner.
 
 Your dashboard opens and you are signed in. Two messages confirm it: **Password successfully
 changed.** and **Successfully signed in as** your email address. Your old password no longer
-works.
+works. Your organisation's logo and name show on your course's card, here **Your Brand**.
 
 ![The dashboard with the messages Password successfully changed. and Successfully signed in as rory.flynn@yourbrand.test at the bottom right.](../images/learner-reset-a-password-07.png)
 
