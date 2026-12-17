@@ -3908,12 +3908,64 @@ def test_the_search_refresh_name_lists_the_match_for_the_posted_q(
 
     dialog = _open_dialog_form(response, page)
     assert response.status_code == 200
-    assert "Erin Learner, erin@example.com" in " ".join(dialog.text_content().split())
+    (match,) = dialog.cssselect("noscript ul[aria-label='Matching people'] button")
+    assert match.get("type") == "submit"
+    assert match.get("name") == "email"
+    assert match.get("value") == "erin@example.com"
+    assert "min-h-11" in match.get("class")
+    assert "btn-link" in match.get("class")
+    assert "Erin Learner" in match.text_content()
+    assert "erin@example.com" in match.text_content()
     assert dialog.cssselect("input[name='q']")[0].get("value") == "erin"
     assert not dialog.cssselect("input[name='role']")
     assert not ObjectRoleAssignment.objects.filter(
         user__email="erin@example.com"
     ).exists()
+
+
+@pytest.mark.django_db
+def test_pressing_a_search_match_with_script_off_lands_on_the_role_step_for_that_person(
+    admin_client, organisation
+):
+    """With script off a match in the list could not be chosen: the person had
+    to retype the address. Pressing it posts exactly what a browser sends (the
+    empty hidden `email`, the typed `q`, `step=lookup` and the pressed button's
+    name and value) and reaches the role step for that person."""
+    LearnerFactory(
+        organisation=organisation,
+        user__first_name="Erin",
+        user__last_name="Learner",
+        user__email="erin@example.com",
+    )
+    page = _interface_url(organisation.slug, "staff")
+
+    response = _plain_post(
+        admin_client,
+        _add_staff_member_url(organisation),
+        {"step": "lookup", "email": ["", "erin@example.com"], "q": "erin"},
+        page,
+    )
+
+    dialog = _open_dialog_form(response, page)
+    assert response.status_code == 200
+    assert dialog.cssselect("input[name='role']")
+    assert "erin@example.com" in " ".join(dialog.text_content().split())
+
+
+@pytest.mark.django_db
+def test_the_search_submit_is_the_first_submit_in_the_email_step_form(
+    admin_client, organisation
+):
+    """Enter in the email field runs Search, because it is the form's first
+    submit button."""
+    response = admin_client.get(
+        _add_staff_member_url(organisation), HTTP_HX_REQUEST="true"
+    )
+
+    document = lxml.html.fromstring(response.content.decode())
+    (form,) = document.cssselect("form[method='post']")
+    submits = form.xpath(".//button[@type='submit'] | .//input[@type='submit']")
+    assert submits[0].get("name") == REFRESH_SUBMIT_NAME
 
 
 @pytest.mark.django_db
