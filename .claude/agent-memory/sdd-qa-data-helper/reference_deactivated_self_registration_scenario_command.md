@@ -21,3 +21,12 @@ metadata:
 
 Gotchas: `/courses/<slug>/` 302s to `/courses/<slug>/detail/` (follow=True when probing for
 "Enrol for free"). DemoDev had no SiteSignupPolicy, so no registration forms gate learners.
+
+Re-run lessons (Dec 17 2026):
+- Once S/T/U exist, `content_save demo_content DemoDev` ABORTS (would retire them; asks for
+  `--allow-course-retire`). It changes nothing, so skip it when demo content is already loaded.
+- STRAY cleanup order: CourseProgress (cascades TopicProgress; PROTECTs both reg and Learner) ->
+  LearnerCourseRegistration (check `previous_learner_registration` RESTRICT first) -> default-org
+  Learner. Note the twoorg reg on T sat under the DEFAULT-org Learner, the S reg under Org B's.
+- The baseline personas (dan/aaron/quinn) and demodev@ have NO LegalConsent rows; add them with
+  `_ensure_consents(site, user)` from qa_create_single_org_educator when the caller asks for consents.
