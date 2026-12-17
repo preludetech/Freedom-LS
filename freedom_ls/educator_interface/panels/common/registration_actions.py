@@ -208,8 +208,11 @@ class LearnerRegistrationDeactivation(ConfirmAction):
                 [cohort.name for cohort in granting if cohort.pk in visible_ids]
             ),
             "keeps_access": bool(granting),
+            # A deactivated learner cannot self-register, so the dialog only
+            # promises reactivation through self-registration to an active one.
             "on_default_organisation": (
-                learner.organisation_id == get_default_organisation(learner.site).pk
+                learner.is_active
+                and learner.organisation_id == get_default_organisation(learner.site).pk
             ),
         }
 

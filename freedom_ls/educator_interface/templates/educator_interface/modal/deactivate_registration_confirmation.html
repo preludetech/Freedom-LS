@@ -3,7 +3,9 @@
 The dialog a DeactivateRegistrationAction's GET returns. Context: learner,
 registration, course, keeping_cohorts (a prose list of the cohorts the educator
 can see that still grant the course, empty when none does), keeps_access
-(whether any cohort, seen or not, still grants it), on_default_organisation.
+(whether any cohort, seen or not, still grants it), on_default_organisation
+(whether the learner is active on the default organisation, so self-registering
+reactivates the registration).
 {% endcomment %}
 
 {% block title %}Deactivate {{ learner.user.display_name }}'s registration for {{ course }}?{% endblock title %}

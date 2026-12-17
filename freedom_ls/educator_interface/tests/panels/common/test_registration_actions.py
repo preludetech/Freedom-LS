@@ -45,6 +45,7 @@ from freedom_ls.learner_management.queries import (
     CourseNotOpenError,
 )
 from freedom_ls.organisations.factories import OrganisationFactory
+from freedom_ls.organisations.utils import get_default_organisation
 
 
 class _OneCohortDeactivation(CohortRegistrationDeactivation):
@@ -260,6 +261,24 @@ def test_the_deactivation_context_comes_from_the_registrations_own_learner(
     assert context["registration"] == registration
     assert context["keeps_access"] is True
     assert context["keeping_cohorts"] == "Year 10"
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("learner_is_active", [True, False])
+def test_the_deactivation_offers_self_registration_only_to_an_active_default_organisation_learner(
+    mock_site_context: Site, learner_is_active: bool
+) -> None:
+    learner = LearnerFactory(
+        organisation=get_default_organisation(mock_site_context),
+        is_active=learner_is_active,
+    )
+    registration = LearnerCourseRegistrationFactory(learner=learner)
+
+    context = _OneLearnerDeactivation().get_confirm_context(
+        _learner_ctx(learner, registration.pk)
+    )
+
+    assert context["on_default_organisation"] is learner_is_active
 
 
 @pytest.mark.django_db
