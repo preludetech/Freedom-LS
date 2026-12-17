@@ -25,6 +25,7 @@ Usage:
 
 from __future__ import annotations
 
+import itertools
 import re
 import unicodedata
 from typing import cast
@@ -67,6 +68,9 @@ EMAIL_DOMAIN = "yourbrand.test"
 BULK_COUNT = 56
 BULK_REASON = "Spring intake enrolment from the registrar's list"
 DEACTIVATION_REASON = "Left the programme after the March intake"
+# Addresses the user manual's persona map gives the learners of other flows. A bulk
+# learner with one of them would be the same account as that flow's learner.
+PERSONA_MAP_EMAILS = frozenset({"ines.duarte@yourbrand.test"})
 
 
 def _email_for(first: str, last: str) -> str:
@@ -83,6 +87,17 @@ def _email_for(first: str, last: str) -> str:
         for part in (first, last)
     ]
     return f"{ascii_parts[0]}.{ascii_parts[1]}@{EMAIL_DOMAIN}"
+
+
+def _bulk_names() -> list[tuple[str, str]]:
+    """BULK_COUNT names in `_name_for` order, leaving out any with a persona's address."""
+    names = (_name_for(n) for n in itertools.count(1))
+    return list(
+        itertools.islice(
+            (name for name in names if _email_for(*name) not in PERSONA_MAP_EMAILS),
+            BULK_COUNT,
+        )
+    )
 
 
 def _user(organisation: Organisation, first: str, last: str) -> User:
@@ -188,8 +203,8 @@ def command(organisation_slug: str | None, admin_email: str) -> None:
 
         # One bulk run: per-object entries sharing a run_id, then the summary.
         run_id = uuid4()
-        for n in range(1, BULK_COUNT + 1):
-            learner = _learner(organisation, *_name_for(n))
+        for name in _bulk_names():
+            learner = _learner(organisation, *name)
             _add_membership(learner, cohort)
             _record_run_entry(learner, cohort, admin, run_id)
         record_run_summary(

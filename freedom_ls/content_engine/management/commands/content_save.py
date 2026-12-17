@@ -696,7 +696,8 @@ def _refuse_slug_collisions(model, noun, item, site, relative_path):
     # keeps the check on one site. The base manager is used because the default
     # one hides retired rows, and a retired row's slug still blocks reuse.
     owner = model._base_manager.filter(site=site, slug=item.slug).first()
-    if owner is not None and str(owner.id) != item.uuid:
+    # Compared as UUIDs: a file may write its uuid in upper case.
+    if owner is not None and (item.uuid is None or owner.id != uuid.UUID(item.uuid)):
         raise ValueError(
             f"\n❌ {noun.capitalize()} slug '{item.slug}' in {relative_path} already belongs "
             f"to another {_retired_prefix(owner)}{model.__name__} on site '{site.name}' (uuid {owner.id}). To edit "

@@ -11,7 +11,7 @@ requires_settings_change: false
 changed_settings: []
 requires_package_upgrade: true
 changed_packages:
-  - django-panel-framework @ git+https://github.com/preludetech/django-panel-framework.git@23b78797b4b175e7b87faa2833929426378e3fd4
+  - django-panel-framework @ git+https://github.com/preludetech/django-panel-framework.git@64877ec1a909b5c6a0122f585ee9f34bd981c24c
 requires_npm_install: false
 changed_npm_packages: []
 requires_tailwind_rebuild: true
@@ -44,7 +44,7 @@ requires_tailwind_rebuild: true
 ## Manual steps
 
 1. `uv sync` to pick up django-panel-framework at commit
-   `23b78797b4b175e7b87faa2833929426378e3fd4`. It adds `ScopeConfig.refuse`, fades the edge of a
+   `64877ec1a909b5c6a0122f585ee9f34bd981c24c`. It adds `ScopeConfig.refuse`, fades the edge of a
    tab row that has tabs past it and scrolls a keyboard-focused tab into view.
 2. Rebuild Tailwind (`npm run tailwind_build`): the outline row in `course_minimal_toc.html` uses
    utility classes your bundle may not hold yet.

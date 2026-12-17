@@ -3,6 +3,7 @@ and looks up a named organisation slug on the default seed site only."""
 
 import pytest
 
+from django.conf import settings
 from django.contrib.sites.models import Site
 from django.core.management import call_command
 from django.test import override_settings
@@ -19,6 +20,9 @@ from freedom_ls.learner_management.factories import CohortFactory
 from freedom_ls.learner_management.models import Cohort, Learner
 from freedom_ls.organisations.factories import OrganisationFactory
 from freedom_ls.qa_helpers.management.commands import qa_create_audit_log_history
+from freedom_ls.qa_helpers.management.commands.qa_apply_persona_map import (
+    parse_persona_map,
+)
 from freedom_ls.qa_helpers.tests.seed_identity import (
     identities_that_read_as_test_data,
 )
@@ -93,3 +97,20 @@ def test_slug_shared_with_another_site_names_the_seed_sites_organisation() -> No
         call_command("qa_create_audit_log_history", organisation_slug="shared")
 
     assert not AuditLogEntry.objects.exists()
+
+
+def test_no_bulk_learner_takes_an_address_the_persona_map_gives_another_flow(
+    seed_site: Site,
+) -> None:
+    persona_map = settings.BASE_DIR / ".claude/user-docs/personas.md"
+    persona_emails = {
+        persona.new_email for persona in parse_persona_map(persona_map.read_text())
+    }
+
+    call_command("qa_create_audit_log_history")
+
+    members = User.objects.filter(
+        learner__cohortmembership__cohort__name=qa_create_audit_log_history.COHORT_NAME
+    ).values_list("email", flat=True)
+    assert set(members) & persona_emails == set()
+    assert len(set(members)) == qa_create_audit_log_history.BULK_COUNT + 2

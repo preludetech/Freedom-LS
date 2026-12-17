@@ -7989,3 +7989,17 @@ def test_a_course_title_with_no_ascii_letters_derives_a_slug_the_next_load_accep
     course = Course.objects.get(site=site)
     assert course.slug == "course"
     assert _front_matter(course_file)["slug"] == "course"
+
+
+@pytest.mark.django_db
+def test_a_course_file_with_an_uppercase_uuid_loads_again_after_its_slug_is_written(
+    site, mock_site_context, tmp_path, django_capture_on_commit_callbacks
+):
+    course_uuid = "4D833E14-C954-4879-80C3-D841528FA2DA"
+    _write_course(tmp_path, "intro", f"title: Intro\nuuid: {course_uuid}\n")
+
+    with django_capture_on_commit_callbacks(execute=True):
+        save_content_to_db(tmp_path, site.name)
+    save_content_to_db(tmp_path, site.name)
+
+    assert Course.objects.get(site=site).slug == "intro"
