@@ -1,9 +1,12 @@
 {% comment %}
 A person a Target names, from the surrounding `person`: linked to their
-learner page when the viewer may open it, otherwise the plain chip.
+learner page when the viewer may open it, otherwise the plain chip. The link
+sits inside the Target sentence, so it opts out of the framework's table-cell
+width floor (`[td_&]:min-w-0!`) and truncates within the sentence instead of
+pushing the table past its card.
 {% endcomment %}
 {% if person.url %}
-    <c-panel-person-link :href="person.url" :name="person.name" :user_id="person.user_pk" :picture_url="person.picture_url" title="{{ person.name }}" />
+    <c-panel-person-link :href="person.url" :name="person.name" :user_id="person.user_pk" :picture_url="person.picture_url" title="{{ person.name }}" class="[td_&]:min-w-0!" />
 {% else %}
     {% include "educator_interface/partials/audit_person.html" with label=person.name user_pk=person.user_pk picture_url=person.picture_url %}
 {% endif %}
