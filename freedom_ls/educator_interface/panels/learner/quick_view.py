@@ -3,12 +3,15 @@
 from __future__ import annotations
 
 from typing import cast
-from uuid import uuid4
+from uuid import UUID, uuid4
 
 from panel_framework.quick_view import QuickView
 
+from django.utils import timezone
+
 from freedom_ls.comms.config import config as comms_config
 from freedom_ls.comms.messaging_views import message_box_context
+from freedom_ls.deadlines.summary import DeadlineSummary, deadline_summaries
 from freedom_ls.educator_interface.events import LEARNER_CHANGED
 from freedom_ls.educator_interface.messaging import own_conversation_with
 from freedom_ls.educator_interface.panels.common.badges import learner_status_badge
@@ -18,8 +21,10 @@ from freedom_ls.educator_interface.panels.common.request import (
 from freedom_ls.educator_interface.panels.learner.last_active import last_active_text
 from freedom_ls.educator_interface.paths import interface_path
 from freedom_ls.educator_interface.user_display import email_below_name
+from freedom_ls.learner_management.capabilities import VIEW_DEADLINES, can
 from freedom_ls.learner_management.models import CohortMembership, Learner
 from freedom_ls.learner_management.queries import cohorts_visible_to
+from freedom_ls.learner_progress.models import CourseProgress
 from freedom_ls.learner_progress.queries import (
     LearnerRegistrationProgress,
     earlier_runs_for_learner,
@@ -88,16 +93,43 @@ class LearnerQuickView(QuickView):
             .order_by("cohort__name")
         )
         registrations = visible_registrations_with_progress(learner, request)
+        summaries = (
+            self._deadline_summaries(learner, registrations)
+            if can(request.user, VIEW_DEADLINES, learner)
+            else {}
+        )
         context: dict[str, object] = {
             "learner": learner,
             "status_badge": learner_status_badge(learner),
             "memberships": memberships,
             "registrations": registrations,
+            "deadline_summaries": summaries,
             "last_active": last_active_text(learner.user),
         }
         if comms_config.MESSAGING_ENABLED:
             context.update(self._message_box_context(learner))
         return context
+
+    @staticmethod
+    def _deadline_summaries(
+        learner: Learner, registrations: list[LearnerRegistrationProgress]
+    ) -> dict[UUID, DeadlineSummary]:
+        """The summary of each listed registration's record, keyed by registration id."""
+        records = CourseProgress.objects.filter(learner=learner).select_related(
+            "site", "course"
+        )
+        listed = {entry.registration.pk for entry in registrations}
+        by_registration = {
+            record.cohort_registration_id or record.learner_registration_id: record
+            for record in records
+            if (record.cohort_registration_id or record.learner_registration_id)
+            in listed
+        }
+        summaries = deadline_summaries(by_registration.values(), timezone.now())
+        return {
+            registration_id: summaries[record.pk]
+            for registration_id, record in by_registration.items()
+        }
 
     def _message_box_context(self, learner: Learner) -> dict[str, object]:
         """The message box for the educator and learner, or nothing when the

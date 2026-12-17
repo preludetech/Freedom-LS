@@ -9,8 +9,10 @@ from panel_framework.actions import PanelAction
 from panel_framework.panels import FormPanel, InstanceDetailsPanel, Panel
 
 from django.http import HttpRequest
+from django.utils import timezone
 
 from freedom_ls.content_engine.models import Course
+from freedom_ls.deadlines.summary import DeadlineSummary, deadline_summaries
 from freedom_ls.educator_interface.contributions import (
     LEARNER_REGISTRATION_ROW_ACTIONS,
     contributed_row_triggers,
@@ -35,12 +37,14 @@ from freedom_ls.educator_interface.panels.learner.quick_view import (
     visible_earlier_runs,
     visible_registrations_with_progress,
 )
+from freedom_ls.learner_management.capabilities import VIEW_DEADLINES, can
 from freedom_ls.learner_management.models import (
     CohortCourseRegistration,
     Learner,
     LearnerCourseRegistration,
 )
 from freedom_ls.learner_management.queries import learner_for_course, learner_status
+from freedom_ls.learner_progress.models import CourseProgress
 from freedom_ls.reports.gather import (
     LearnerCourseDetail,
     gather_learner_course_details,
@@ -124,6 +128,8 @@ class _CourseRow(NamedTuple):
     individual_registration_pk: UUID | None
     restartable: bool
     has_actions: bool
+    # None unless the viewer may see deadlines and the row is a current run with a record.
+    deadline_summary: DeadlineSummary | None
 
 
 class LearnerCoursesPanel(Panel):
@@ -168,6 +174,21 @@ class LearnerCoursesPanel(Panel):
             )
         return resolved[course.pk]
 
+    @staticmethod
+    def _deadline_summaries(
+        details: list[LearnerCourseDetail],
+    ) -> dict[UUID, DeadlineSummary]:
+        """The summary of each current run's record, in a fixed number of queries."""
+        record_ids = [
+            detail.course_progress_id
+            for detail in details
+            if detail.run.is_current and detail.course_progress_id is not None
+        ]
+        records = CourseProgress.objects.filter(pk__in=record_ids).select_related(
+            "site", "course"
+        )
+        return deadline_summaries(records, timezone.now())
+
     def get_context_data(self) -> dict[str, object]:
         learner = cast(Learner, self.instance)
         request = cast("OrganisationScopedRequest", self.request)
@@ -186,7 +207,10 @@ class LearnerCoursesPanel(Panel):
             registration.course_id: registration.course
             for registration in [*registrations, *earlier_registrations]
         }
+        can_view_deadlines = can(request.user, VIEW_DEADLINES, learner)
+        summaries = self._deadline_summaries(details) if can_view_deadlines else {}
         context = super().get_context_data()
+        context["can_view_deadlines"] = can_view_deadlines
         context["learner_name"] = learner.user.display_name
         context["show_learning_time"] = any(
             detail.learning_seconds is not None for detail in details
@@ -244,6 +268,11 @@ class LearnerCoursesPanel(Panel):
                     individual_registration_pk=individual_registration_pk,
                     restartable=restartable,
                     has_actions=restartable or individual_registration_pk is not None,
+                    deadline_summary=(
+                        summaries.get(detail.course_progress_id)
+                        if detail.course_progress_id is not None
+                        else None
+                    ),
                 )
             )
         context["details"] = rows

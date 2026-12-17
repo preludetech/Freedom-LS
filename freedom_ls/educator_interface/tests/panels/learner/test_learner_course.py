@@ -25,6 +25,7 @@ from freedom_ls.content_engine.factories import (
 )
 from freedom_ls.content_engine.models import Course
 from freedom_ls.content_engine.tests.helpers import collection_item_for
+from freedom_ls.deadlines.factories import CoursePauseFactory
 from freedom_ls.educator_interface.panels.learner.learner_course import _quiz_row
 from freedom_ls.educator_interface.tests.helpers import (
     _get_document,
@@ -1648,3 +1649,49 @@ def test_the_page_with_revoke_buttons_keeps_the_extra_attempts_query_bound(
 
     assert response.status_code == 200
     assert len(_revoke_buttons(lxml.html.fromstring(response.content))) == quiz_count
+
+
+def _figures_text(document: lxml.html.HtmlElement) -> str:
+    (main,) = document.cssselect("main")
+    return _text(main)
+
+
+def test_the_figures_panel_shows_paused_for_a_paused_run_to_a_deadline_holder(
+    logged_in_client: Callable[[User], Client],
+) -> None:
+    organisation = OrganisationFactory()
+    record = _record(_learner(organisation))
+    CoursePauseFactory(course_progress=record)
+
+    document = _page(
+        _admin_client(organisation, logged_in_client), organisation, record
+    )
+
+    assert "Paused" in _figures_text(document)
+
+
+def test_the_figures_panel_shows_no_paused_badge_to_a_viewer_without_view_deadlines(
+    logged_in_client: Callable[[User], Client],
+) -> None:
+    organisation = OrganisationFactory()
+    record = _record(_learner(organisation))
+    CoursePauseFactory(course_progress=record)
+    viewer = cast(User, UserFactory(staff=True))
+    assign_object_role(viewer, organisation, "mark_moderator")
+
+    document = _page(logged_in_client(viewer), organisation, record)
+
+    assert "Paused" not in _figures_text(document)
+
+
+def test_the_figures_panel_shows_no_paused_badge_for_a_run_that_is_not_paused(
+    logged_in_client: Callable[[User], Client],
+) -> None:
+    organisation = OrganisationFactory()
+    record = _record(_learner(organisation))
+
+    document = _page(
+        _admin_client(organisation, logged_in_client), organisation, record
+    )
+
+    assert "Paused" not in _figures_text(document)
