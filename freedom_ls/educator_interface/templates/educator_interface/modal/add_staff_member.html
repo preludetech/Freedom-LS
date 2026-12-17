@@ -54,7 +54,7 @@ scope, current_entries, after_entries, already_held and staff_member_state.
         <p id="staff-search-help" class="mt-1 text-muted">Searching staff you can add</p>
         {% endif %}
         {% include "panel_framework/partials/field_error.html" with field=form.email extra_class="mt-1" only %}
-        <noscript><c-panel-button type="submit" variant="secondary" name="{{ refresh_name }}" value="1">Search</c-panel-button></noscript>
+        <noscript><div class="mt-2"><c-panel-button type="submit" variant="secondary" name="{{ refresh_name }}" value="1">Search</c-panel-button></div></noscript>
         </div>
         <p role="status" aria-live="polite" id="staff-search-status" class="sr-only" x-ref="status"></p>
         {% partialdef search-results inline %}

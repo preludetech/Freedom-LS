@@ -3969,6 +3969,21 @@ def test_the_search_submit_is_the_first_submit_in_the_email_step_form(
 
 
 @pytest.mark.django_db
+def test_the_search_submit_sits_apart_from_the_email_field_with_script_off(
+    admin_client, organisation
+):
+    """The script-off Search button used to sit flush against the email field.
+    It now sits in a wrapper that gives it a gap above."""
+    response = admin_client.get(
+        _add_staff_member_url(organisation), HTTP_HX_REQUEST="true"
+    )
+
+    document = lxml.html.fromstring(response.content.decode())
+    (button,) = document.cssselect(f"noscript button[name='{REFRESH_SUBMIT_NAME}']")
+    assert "mt-2" in button.getparent().get("class").split()
+
+
+@pytest.mark.django_db
 def test_the_email_step_offers_a_search_submit(admin_client, organisation):
     response = admin_client.get(
         _add_staff_member_url(organisation), HTTP_HX_REQUEST="true"
