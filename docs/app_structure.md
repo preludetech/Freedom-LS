@@ -269,6 +269,7 @@ flowchart TB
     role_based_permissions --> base
     role_based_permissions --> organisations
     role_based_permissions --> site_aware_models
+    site_aware_models --> audit_log
     site_aware_models --> base
     tiktok_pixel --> base
     webhooks --> base
@@ -359,7 +360,7 @@ flowchart TB
 | reports | accounts, base, content_engine, form_engine, learner_management, learner_progress, organisations, site_aware_models | role_based_permissions |
 | revision | accounts, base, content_engine, form_engine, learner_progress, site_aware_models | — |
 | role_based_permissions | accounts, audit_log, base, organisations, site_aware_models | learner_management |
-| site_aware_models | base | accounts, content_engine, learner_management, learner_progress, organisations |
+| site_aware_models | audit_log, base | accounts, content_engine, learner_management, learner_progress, organisations |
 | tiktok_pixel | base | accounts, content_engine, learner_management |
 | webhooks | base, site_aware_models | accounts |
 | xapi_learning_record_store | — | — |

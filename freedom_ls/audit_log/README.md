@@ -116,6 +116,7 @@ action a project adds through `AUDIT_LOG_EXTRA_ACTIONS` lands under "Other".
 | `question.viewed` | Question detail viewed | Other | per surface: the course (`preview`), the cohort (`cohort_report`), the quiz attempt (`attempt_review`) | the learner (`attempt_review` only) | `surface` (`preview`, `cohort_report`, `attempt_review`), `forms` (`id` and `title` of each quiz; one for `preview` and `attempt_review`, every quiz with a question shown for `cohort_report`), `page` (`id`, `number`; `preview` only) |
 | `mark.moderated` | Quiz mark moderated | Other | the quiz sitting | the learner | `question_id`, `question_number`, `question_label`, `form_title`, `attempt_number`, `system_mark`, `old_mark`, `new_mark`, `old_score`, `new_score`, `max_score`; the entry's reason is the moderator's reason |
 | `audit_log.exported` | Audit log exported | Other | organisation | | `scope` (`organisation`, `learner`, `cohort`), `scope_label`, `count`, `filters` |
+| `record.created` | Record created | Other | the added object | | `via` (`django_admin`), `model`, `fields`: one item per field set, with `field` and `label` |
 | `user.deleted` | User force deleted | Other | user | the user's learners | `counts`, `unlinked`, `organisations`; the entry has no organisation |
 
 The Target of an entry whose target is not a person names the person subjects too: the target's

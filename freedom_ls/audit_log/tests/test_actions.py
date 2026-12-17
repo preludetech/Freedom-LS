@@ -432,3 +432,45 @@ def test_messaging_config_changed_describes_each_changed_flag(
     )
 
     assert get_audit_action("messaging_config.changed").describe(entry) == expected
+
+
+def test_record_created_is_registered_under_other() -> None:
+    action = get_audit_action("record.created")
+
+    assert (action.label, action.group) == ("Record created", "Other")
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize(
+    ("details", "expected"),
+    [
+        (
+            {"fields": [{"field": "name", "label": "Name"}]},
+            "Name",
+        ),
+        (
+            {
+                "via": "django_admin",
+                "fields": [
+                    {"field": "name", "label": "Name"},
+                    {"field": "colour", "label": "Colour"},
+                ],
+            },
+            "Name; Colour in the Django admin",
+        ),
+        (
+            {"fields": [{"field": "name", "label": "Name", "new": "Sprocket"}]},
+            "Name set to Sprocket",
+        ),
+        (
+            {"fields": [{"field": "name", "label": "Name", "old": "A", "new": "B"}]},
+            "Name changed from A to B",
+        ),
+    ],
+)
+def test_record_created_describes_each_field_and_where_it_was_made(
+    mock_site_context: object, details: dict[str, object], expected: str
+) -> None:
+    entry = AuditLogEntryFactory.build(action="record.created", details=details)
+
+    assert entry.description == expected

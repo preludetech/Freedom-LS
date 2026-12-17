@@ -160,6 +160,13 @@ class ApiKeyAdmin(SiteAwareModelAdmin):
         )
         return response
 
+    def audit_skip_generic(
+        self, request: HttpRequest, obj: ApiKey, change: bool
+    ) -> bool:
+        # An issued key writes its own `api_key.issued` entry, which must not
+        # carry the key's fields.
+        return not change
+
     def save_model(
         self, request: HttpRequest, obj: ApiKey, form: forms.ModelForm, change: bool
     ) -> None:

@@ -3,7 +3,7 @@ how each one reads."""
 
 from __future__ import annotations
 
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from datetime import date
 from functools import cache
@@ -90,24 +90,44 @@ _ADDED_OUTCOMES = {
 }
 
 
-def _describe_organisation_change(entry: AuditLogEntry) -> str:
-    """One clause per changed field. The entry carries each field's label so
-    this module needs nothing from the app that wrote it."""
-    fields = entry.details.get("fields")
+def _field_clauses(details: Mapping[str, object]) -> list[str]:
+    """One clause per item of `details["fields"]`: "<label> changed from <old>
+    to <new>" when both values were stored, "<label> set to <value>" when only
+    a new one was, the label and its `change` when that was stored, the label
+    alone otherwise. Each item carries its own label, so this module needs
+    nothing from the app that wrote it."""
+    fields = details.get("fields")
     if not isinstance(fields, list):
-        return ""
-    parts: list[str] = []
+        return []
+    clauses: list[str] = []
     for item in fields:
         if not isinstance(item, dict):
             continue
         label = item.get("label", "")
         if "change" in item:
-            parts.append(f"{label} {item['change']}")
+            clauses.append(f"{label} {item['change']}")
+        elif "old" in item and "new" in item:
+            old = item["old"] or "(empty)"
+            new = item["new"] or "(empty)"
+            clauses.append(f"{label} changed from {old} to {new}")
+        elif "new" in item:
+            clauses.append(f"{label} set to {item['new'] or '(empty)'}")
         else:
-            old = item.get("old") or "(empty)"
-            new = item.get("new") or "(empty)"
-            parts.append(f"{label} changed from {old} to {new}")
-    return "; ".join(parts)
+            clauses.append(str(label))
+    return clauses
+
+
+def _describe_organisation_change(entry: AuditLogEntry) -> str:
+    return "; ".join(_field_clauses(entry.details))
+
+
+def _via_suffix(entry: AuditLogEntry) -> str:
+    return " in the Django admin" if entry.details.get("via") == "django_admin" else ""
+
+
+def _describe_record_fields(entry: AuditLogEntry) -> str:
+    """The fields an admin save set or changed, and where it was made."""
+    return "; ".join(_field_clauses(entry.details)) + _via_suffix(entry)
 
 
 _FLAG_CHOICE_LABELS = {"inherit": "Use default", "open": "Open", "closed": "Closed"}
@@ -411,6 +431,7 @@ FLS_AUDIT_ACTIONS: tuple[AuditAction, ...] = (
     AuditAction("api_key.revoked", "API key revoked"),
     AuditAction("audit_log.exported", "Audit log exported", _describe_export),
     AuditAction("user.deleted", "User force deleted"),
+    AuditAction("record.created", "Record created", _describe_record_fields),
 )
 
 

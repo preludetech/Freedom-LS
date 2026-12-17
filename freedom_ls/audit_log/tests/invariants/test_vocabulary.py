@@ -32,6 +32,7 @@ NOUNS = frozenset(
         "extra_attempts",
         "organisation",
         "messaging_config",
+        "record",
     }
 )
 

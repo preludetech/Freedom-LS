@@ -4,6 +4,7 @@ from unfold.decorators import action as unfold_action
 
 from django.contrib import admin, messages
 from django.db.models import QuerySet
+from django.forms import ModelForm
 from django.http import HttpRequest, HttpResponse
 from django.shortcuts import redirect
 from django.urls import URLPattern, reverse
@@ -137,7 +138,7 @@ class WebhookEndpointAdmin(SiteAwareModelAdmin):
         self,
         request: HttpRequest,
         obj: WebhookEndpoint,
-        form: object,
+        form: ModelForm,
         change: bool,
     ) -> None:
         super().save_model(request, obj, form, change)

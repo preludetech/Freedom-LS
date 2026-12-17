@@ -15,6 +15,7 @@ from django.urls import reverse
 from django.utils.html import format_html
 from django.utils.safestring import SafeString
 
+from freedom_ls.audit_log.admin_hooks import AuditedAdminMixin
 from freedom_ls.site_aware_models.admin_exports import FormulaSafeCSV
 from freedom_ls.site_aware_models.forms import ConstraintValidationFormMixin
 from freedom_ls.site_aware_models.models import SiteTimeZoneConfig
@@ -23,7 +24,7 @@ with contextlib.suppress(NotRegistered):
     admin.site.unregister(Site)
 
 
-class SiteAwareModelAdmin(ModelAdmin):
+class SiteAwareModelAdmin(AuditedAdminMixin, ModelAdmin):
     """Base admin class for site-aware models"""
 
     exclude = ["site"]
