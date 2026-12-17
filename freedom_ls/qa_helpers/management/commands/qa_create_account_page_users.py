@@ -35,7 +35,7 @@ from freedom_ls.accounts.factories import UserFactory
 from freedom_ls.accounts.models import SiteSignupPolicy, User
 from freedom_ls.accounts.registration_forms import get_incomplete_forms
 from freedom_ls.accounts.utils import get_effective_additional_registration_forms
-from freedom_ls.learner_management.utils import ensure_learner
+from freedom_ls.learner_management.factories import LearnerFactory
 from freedom_ls.organisations.utils import get_default_organisation
 from freedom_ls.qa_helpers.management.commands.qa_create_organisation_scenarios import (
     _pin_current_site,
@@ -79,7 +79,7 @@ def _ensure_learner_user(
         user=user, email=email, defaults={"verified": True, "primary": True}
     )
     _ensure_consents(site, user)
-    ensure_learner(user, get_default_organisation(site))
+    LearnerFactory(user=user, organisation=get_default_organisation(site), site=site)
     return user
 
 

@@ -72,6 +72,7 @@ from freedom_ls.learner_management.factories import (
     CohortCourseRegistrationFactory,
     CohortFactory,
     CohortMembershipFactory,
+    LearnerFactory,
 )
 from freedom_ls.learner_management.models import (
     Cohort,
@@ -79,7 +80,6 @@ from freedom_ls.learner_management.models import (
     CohortMembership,
     Learner,
 )
-from freedom_ls.learner_management.utils import ensure_learner
 from freedom_ls.learner_progress.factories import CourseFormAttemptFactory
 from freedom_ls.learner_progress.models import (
     CourseFormAttempt,
@@ -735,7 +735,14 @@ def build_report_cohort(
         if no_progress:
             continue
 
-        learner = ensure_learner(user, cohort.organisation)
+        learner = cast(
+            Learner,
+            LearnerFactory(
+                user=user,
+                organisation=cohort.organisation,
+                site=cohort.organisation.site,
+            ),
+        )
         state = states[index]
         ladder_value = _ladder_value(index, states)
         for course_index, (course, slug) in enumerate(

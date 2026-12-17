@@ -52,9 +52,11 @@ from freedom_ls.form_engine.models import (
     FormStrategy,
     QuestionAnswer,
 )
-from freedom_ls.learner_management.factories import LearnerCourseRegistrationFactory
-from freedom_ls.learner_management.models import LearnerCourseRegistration
-from freedom_ls.learner_management.utils import ensure_learner
+from freedom_ls.learner_management.factories import (
+    LearnerCourseRegistrationFactory,
+    LearnerFactory,
+)
+from freedom_ls.learner_management.models import Learner, LearnerCourseRegistration
 from freedom_ls.learner_progress.utils import ensure_course_progress_record
 from freedom_ls.organisations.utils import get_default_organisation
 from freedom_ls.qa_helpers.seed_defaults import seed_site_name_option
@@ -271,7 +273,12 @@ def _seed_applications(
 
 
 def _register_free_course(site: Site, user: User, course: Course) -> None:
-    learner = ensure_learner(user, get_default_organisation(site))
+    learner = cast(
+        Learner,
+        LearnerFactory(
+            user=user, organisation=get_default_organisation(site), site=site
+        ),
+    )
     registration: LearnerCourseRegistration | None = (
         LearnerCourseRegistration._base_manager.filter(
             superseded_at__isnull=True, learner=learner, course=course, site=site

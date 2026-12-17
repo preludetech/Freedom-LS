@@ -58,6 +58,7 @@ from freedom_ls.learner_management.factories import (
     CohortFactory,
     CohortMembershipFactory,
     LearnerCourseRegistrationFactory,
+    LearnerFactory,
 )
 from freedom_ls.learner_management.models import (
     Cohort,
@@ -66,7 +67,6 @@ from freedom_ls.learner_management.models import (
     Learner,
     LearnerCourseRegistration,
 )
-from freedom_ls.learner_management.utils import ensure_learner
 from freedom_ls.organisations.factories import OrganisationFactory
 from freedom_ls.organisations.models import Organisation
 from freedom_ls.qa_helpers.seed_defaults import seed_site_name_option
@@ -427,7 +427,7 @@ def _seed(site: Site) -> None:
     unregistered_learner = _ensure_user(
         site, "no.reg.learner@example.com", "Nell", "Unregistered"
     )
-    ensure_learner(unregistered_learner, rpas)
+    LearnerFactory(user=unregistered_learner, organisation=rpas, site=rpas.site)
 
     # Rita Removed: records preserved, access switched off — a deactivated Learner in
     # RPAS Training that still carries an active course registration.

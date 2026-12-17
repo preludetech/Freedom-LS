@@ -43,13 +43,12 @@ from freedom_ls.accounts.images import PROFILE_PICTURE_SIDE, encode_profile_pict
 from freedom_ls.accounts.models import User
 from freedom_ls.audit_log.writer import record_entry, record_run_summary
 from freedom_ls.content_engine.models import Course
-from freedom_ls.learner_management.factories import CohortFactory
+from freedom_ls.learner_management.factories import CohortFactory, LearnerFactory
 from freedom_ls.learner_management.learner_actions import (
     _add_membership,
     record_learner_entry,
 )
 from freedom_ls.learner_management.models import Cohort, Learner, StaffMember
-from freedom_ls.learner_management.utils import ensure_learner
 from freedom_ls.organisations.models import Organisation
 from freedom_ls.qa_helpers.management.commands.qa_create_cohort_administration_scenario import (
     _ensure_cohort_registration,
@@ -109,7 +108,14 @@ def _learner(
     last: str,
     colour: tuple[int, int, int] | None = None,
 ) -> Learner:
-    return ensure_learner(_user(organisation, email, first, last, colour), organisation)
+    return cast(
+        Learner,
+        LearnerFactory(
+            user=_user(organisation, email, first, last, colour),
+            organisation=organisation,
+            site=organisation.site,
+        ),
+    )
 
 
 @click.command()

@@ -20,6 +20,8 @@ Usage:
 
 from __future__ import annotations
 
+from typing import cast
+
 import djclick as click
 
 from django.contrib.sites.models import Site
@@ -27,9 +29,10 @@ from django.db import transaction
 
 from freedom_ls.accounts.models import User
 from freedom_ls.content_engine.models import Course
+from freedom_ls.learner_management.factories import LearnerFactory
 from freedom_ls.learner_management.learner_actions import add_to_cohort
-from freedom_ls.learner_management.models import CohortMembership
-from freedom_ls.learner_management.utils import ensure_learner, ensure_staff_member
+from freedom_ls.learner_management.models import CohortMembership, Learner
+from freedom_ls.learner_management.utils import ensure_staff_member
 from freedom_ls.organisations.models import Organisation
 from freedom_ls.qa_helpers.management.commands.qa_create_cohort_administration_scenario import (
     _ensure_cohort,
@@ -101,13 +104,19 @@ def command(site_name: str) -> None:
         northwind_educator = _educator(site, NORTHWIND_EDUCATOR, northwind)
         cohort = _ensure_cohort(site, harbour, COHORT_NAME)
         learner_user = _login_ready_user(site, HARBOUR_LEARNER)
-        learner = ensure_learner(learner_user, harbour)
+        learner = cast(
+            Learner,
+            LearnerFactory(user=learner_user, organisation=harbour, site=harbour.site),
+        )
         if not CohortMembership._base_manager.filter(
             cohort=cohort, learner=learner
         ).exists():
             add_to_cohort(learner, cohort, actor=harbour_educator)
         solo_user = _login_ready_user(site, HARBOUR_SOLO)
-        solo = ensure_learner(solo_user, harbour)
+        solo = cast(
+            Learner,
+            LearnerFactory(user=solo_user, organisation=harbour, site=harbour.site),
+        )
 
     click.echo(f"Site: {site.name} (pk {site.pk})")
     for label, user, org in (

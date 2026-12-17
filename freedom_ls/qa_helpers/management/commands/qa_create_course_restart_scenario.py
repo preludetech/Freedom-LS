@@ -63,6 +63,7 @@ from freedom_ls.form_engine.enums import OPTION_QUESTION_TYPES
 from freedom_ls.form_engine.models import Form, FormProgress, FormQuestion
 from freedom_ls.form_engine.queries import form_questions
 from freedom_ls.learner_interface.utils import outstanding_items
+from freedom_ls.learner_management.factories import LearnerFactory
 from freedom_ls.learner_management.learner_actions import (
     add_to_cohort,
     deactivate_registration,
@@ -76,7 +77,6 @@ from freedom_ls.learner_management.models import (
     RunStartReason,
 )
 from freedom_ls.learner_management.utils import (
-    ensure_learner,
     ensure_staff_member,
     register_cohort_for_course,
 )
@@ -167,7 +167,7 @@ def _user(site: Site, email: str, first: str, last: str) -> User:
 
 def _learner(site: Site, org: Organisation, letter: str) -> Learner:
     user = _user(site, f"qa-restart-{letter}@example.com", LEARNERS[letter], "Restart")
-    return ensure_learner(user, org)
+    return cast(Learner, LearnerFactory(user=user, organisation=org, site=org.site))
 
 
 def _was_restarted(learner: Learner, course: Course) -> bool:

@@ -35,7 +35,7 @@ from django.db import transaction
 from freedom_ls.accounts.factories import UserFactory
 from freedom_ls.accounts.models import User
 from freedom_ls.audit_log.writer import record_entry, record_run_summary
-from freedom_ls.learner_management.factories import CohortFactory
+from freedom_ls.learner_management.factories import CohortFactory, LearnerFactory
 from freedom_ls.learner_management.learner_actions import (
     _add_membership,
     add_to_cohort,
@@ -46,7 +46,6 @@ from freedom_ls.learner_management.learner_actions import (
     remove_from_cohort,
 )
 from freedom_ls.learner_management.models import Cohort, Learner
-from freedom_ls.learner_management.utils import ensure_learner
 from freedom_ls.organisations.models import Organisation
 from freedom_ls.qa_helpers.seed_defaults import (
     SEED_ORGANISATION_DEFAULT_LABEL,
@@ -78,7 +77,14 @@ def _user(organisation: Organisation, email: str, first: str, last: str) -> User
 
 
 def _learner(organisation: Organisation, email: str, first: str, last: str) -> Learner:
-    return ensure_learner(_user(organisation, email, first, last), organisation)
+    return cast(
+        Learner,
+        LearnerFactory(
+            user=_user(organisation, email, first, last),
+            organisation=organisation,
+            site=organisation.site,
+        ),
+    )
 
 
 def _record_run_entry(

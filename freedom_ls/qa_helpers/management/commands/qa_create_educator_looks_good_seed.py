@@ -40,13 +40,14 @@ from freedom_ls.learner_management.factories import (
     CohortCourseRegistrationFactory,
     CohortFactory,
     CohortMembershipFactory,
+    LearnerFactory,
 )
 from freedom_ls.learner_management.models import (
     Cohort,
     CohortCourseRegistration,
     CohortMembership,
+    Learner,
 )
-from freedom_ls.learner_management.utils import ensure_learner
 from freedom_ls.learner_progress.factories import (
     CourseProgressFactory,
     TopicProgressFactory,
@@ -100,7 +101,12 @@ def _ensure_cohort(site: Site, organisation: Organisation, name: str) -> Cohort:
 
 
 def _ensure_member(site: Site, cohort: Cohort, user: User) -> None:
-    learner = ensure_learner(user, cohort.organisation)
+    learner = cast(
+        Learner,
+        LearnerFactory(
+            user=user, organisation=cohort.organisation, site=cohort.organisation.site
+        ),
+    )
     if not CohortMembership._base_manager.filter(
         cohort=cohort, learner=learner
     ).exists():
@@ -129,7 +135,12 @@ def _get_course(site: Site, slug: str) -> Course:
 def _complete_first_topic(
     site: Site, user: User, cohort: Cohort, registration: CohortCourseRegistration
 ) -> TopicProgress:
-    learner = ensure_learner(user, cohort.organisation)
+    learner = cast(
+        Learner,
+        LearnerFactory(
+            user=user, organisation=cohort.organisation, site=cohort.organisation.site
+        ),
+    )
     course = registration.course
     progress = CourseProgress._base_manager.filter(
         learner=learner, course=course

@@ -47,14 +47,15 @@ from freedom_ls.learner_management.factories import (
     CohortFactory,
     CohortMembershipFactory,
     LearnerCourseRegistrationFactory,
+    LearnerFactory,
 )
 from freedom_ls.learner_management.models import (
     Cohort,
     CohortCourseRegistration,
     CohortMembership,
+    Learner,
     LearnerCourseRegistration,
 )
-from freedom_ls.learner_management.utils import ensure_learner
 from freedom_ls.learner_progress.models import CourseProgress, TopicProgress
 from freedom_ls.learner_progress.queries import course_progress_for
 from freedom_ls.organisations.utils import get_default_organisation
@@ -204,7 +205,10 @@ def _delete_registration(user: User, course: Course) -> None:
 
 def _register_through_cohort(site: Site, user: User, course: Course) -> None:
     organisation = get_default_organisation(site)
-    learner = ensure_learner(user, organisation)
+    learner = cast(
+        Learner,
+        LearnerFactory(user=user, organisation=organisation, site=organisation.site),
+    )
     cohort: Cohort | None = Cohort.objects.filter(name=COHORT_NAME, site=site).first()
     if cohort is None:
         cohort = cast(

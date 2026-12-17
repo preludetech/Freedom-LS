@@ -49,9 +49,11 @@ from freedom_ls.content_engine.factories import (
     TopicFactory,
 )
 from freedom_ls.content_engine.models import Course, CourseVisibility, Topic
-from freedom_ls.learner_management.factories import LearnerCourseRegistrationFactory
-from freedom_ls.learner_management.models import LearnerCourseRegistration
-from freedom_ls.learner_management.utils import ensure_learner
+from freedom_ls.learner_management.factories import (
+    LearnerCourseRegistrationFactory,
+    LearnerFactory,
+)
+from freedom_ls.learner_management.models import Learner, LearnerCourseRegistration
 from freedom_ls.learner_progress.models import CourseProgress
 from freedom_ls.organisations.utils import get_default_organisation
 from freedom_ls.qa_helpers.seed_defaults import seed_site_name_option
@@ -238,10 +240,15 @@ def _seed(site: Site) -> None:
     reactivate_course = _course(site, REACTIVATE_TITLE)
     history = [_course(site, title) for title in HISTORY_TITLES]
 
-    learner = ensure_learner(learner_a, organisation)
+    learner = cast(
+        Learner,
+        LearnerFactory(
+            user=learner_a, organisation=organisation, site=organisation.site
+        ),
+    )
     # Learner B gets a Learner profile (no registrations) so the admin's
     # LearnerCourseRegistration "learner" autocomplete can find them.
-    ensure_learner(learner_b, organisation)
+    LearnerFactory(user=learner_b, organisation=organisation, site=organisation.site)
     for course in [finish_course, *history]:
         LearnerCourseRegistrationFactory(
             site=site, learner=learner, course=course, is_active=True

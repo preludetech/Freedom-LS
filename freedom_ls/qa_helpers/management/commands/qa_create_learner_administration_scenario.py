@@ -32,7 +32,10 @@ from freedom_ls.content_engine.factories import (
     TopicFactory,
 )
 from freedom_ls.content_engine.models import Course, CourseVisibility, Topic
-from freedom_ls.learner_management.factories import LearnerCourseRegistrationFactory
+from freedom_ls.learner_management.factories import (
+    LearnerCourseRegistrationFactory,
+    LearnerFactory,
+)
 from freedom_ls.learner_management.learner_actions import deactivate_learner
 from freedom_ls.learner_management.models import (
     Cohort,
@@ -41,7 +44,6 @@ from freedom_ls.learner_management.models import (
     Learner,
     LearnerCourseRegistration,
 )
-from freedom_ls.learner_management.utils import ensure_learner
 from freedom_ls.learner_progress.factories import CourseProgressFactory
 from freedom_ls.learner_progress.models import CourseProgress
 from freedom_ls.organisations.models import Organisation
@@ -200,9 +202,14 @@ def _seed(site: Site) -> None:
     removed_learner = Learner._base_manager.get(user=removed, organisation=north)
     deactivate_learner(removed_learner)
 
-    solo_learner = ensure_learner(solo, north)
+    solo_learner = cast(
+        Learner, LearnerFactory(user=solo, organisation=north, site=north.site)
+    )
     _ensure_individual_registration(site, solo_learner, pub)
-    dflt_learner = ensure_learner(dflt, default_org)
+    dflt_learner = cast(
+        Learner,
+        LearnerFactory(user=dflt, organisation=default_org, site=default_org.site),
+    )
     _ensure_individual_registration(site, dflt_learner, pub)
 
     ada_learner = Learner._base_manager.get(user=ada, organisation=north)

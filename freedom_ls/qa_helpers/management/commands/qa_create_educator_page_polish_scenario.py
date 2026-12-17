@@ -49,6 +49,7 @@ from django.utils import timezone
 from freedom_ls.accounts.models import User
 from freedom_ls.content_engine.models import ContentCollectionItem, Course, Topic
 from freedom_ls.form_engine.models import Form, FormStrategy
+from freedom_ls.learner_management.factories import LearnerFactory
 from freedom_ls.learner_management.learner_actions import add_to_cohort
 from freedom_ls.learner_management.models import (
     Cohort,
@@ -56,7 +57,7 @@ from freedom_ls.learner_management.models import (
     Learner,
     LearnerCourseRegistration,
 )
-from freedom_ls.learner_management.utils import ensure_learner, ensure_staff_member
+from freedom_ls.learner_management.utils import ensure_staff_member
 from freedom_ls.learner_progress.models import CourseProgress, TopicProgress
 from freedom_ls.learner_progress.utils import ensure_course_progress_record
 from freedom_ls.organisations.models import Organisation
@@ -282,7 +283,10 @@ def _seed(site: Site) -> None:
     cohort_reg = _ensure_cohort_registration(site, cohort, c["polish-flagged"])
 
     def learner(spec: tuple[str, str, str]) -> Learner:
-        return ensure_learner(_user(site, *spec), org)
+        return cast(
+            Learner,
+            LearnerFactory(user=_user(site, *spec), organisation=org, site=org.site),
+        )
 
     a, b, lc, d, e, f = (
         learner(spec)

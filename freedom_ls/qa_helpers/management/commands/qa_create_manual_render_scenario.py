@@ -50,6 +50,7 @@ from freedom_ls.form_engine.models import Form
 from freedom_ls.learner_management.factories import (
     CohortFactory,
     CohortMembershipFactory,
+    LearnerFactory,
 )
 from freedom_ls.learner_management.learner_actions import (
     add_to_cohort,
@@ -63,7 +64,6 @@ from freedom_ls.learner_management.models import (
     Learner,
 )
 from freedom_ls.learner_management.utils import (
-    ensure_learner,
     ensure_staff_member,
     register_cohort_for_course,
 )
@@ -195,7 +195,10 @@ def _course_with_topic(
 
 def _learner(organisation: Organisation, person: PersonSpec) -> Learner:
     user = create_user(person, organisation.site, password=person.email)
-    return ensure_learner(user, organisation)
+    return cast(
+        Learner,
+        LearnerFactory(user=user, organisation=organisation, site=organisation.site),
+    )
 
 
 def _north_record(

@@ -25,9 +25,9 @@ from django.db import transaction
 
 from freedom_ls.accounts.account_setup import match_or_create_user
 from freedom_ls.accounts.models import User
+from freedom_ls.learner_management.factories import LearnerFactory
 from freedom_ls.learner_management.models import Learner
 from freedom_ls.learner_management.queries import LearnerStatus, learner_status_q
-from freedom_ls.learner_management.utils import ensure_learner
 from freedom_ls.organisations.models import Organisation
 from freedom_ls.qa_helpers.seed_defaults import (
     SEED_ORGANISATION_DEFAULT_LABEL,
@@ -91,7 +91,7 @@ def command(
             user, was_created = match_or_create_user(site, email, full_name, "")
             created += was_created
             _put_in_state(user, full_name, pending, pw_hash)
-            ensure_learner(user, org)
+            LearnerFactory(user=user, organisation=org, site=org.site)
     learners = Learner._base_manager.filter(organisation=org)
     ours = learners.filter(
         user__email__startswith=prefix, user__email__endswith="@email.com"

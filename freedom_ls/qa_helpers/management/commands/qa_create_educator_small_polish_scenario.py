@@ -57,6 +57,7 @@ from freedom_ls.form_engine.models import (
     FormStrategy,
     QuestionType,
 )
+from freedom_ls.learner_management.factories import LearnerFactory
 from freedom_ls.learner_management.models import (
     Cohort,
     CohortCourseRegistration,
@@ -68,7 +69,6 @@ from freedom_ls.learner_management.models import (
 from freedom_ls.learner_management.queries import (
     is_course_available_to_organisation,
 )
-from freedom_ls.learner_management.utils import ensure_learner
 from freedom_ls.organisations.models import Organisation
 from freedom_ls.qa_helpers.management.commands.qa_create_organisation_scenarios import (
     PASSWORD,
@@ -268,7 +268,7 @@ def command(site_name: str) -> None:
             _ensure_membership(site, cohort_a, member)
 
         learner_one = _ensure_user(site, *LEARNER_ONE)
-        ensure_learner(learner_one, org)
+        LearnerFactory(user=learner_one, organisation=org, site=org.site)
 
         cohort_admin = _ensure_user(site, *COHORT_ADMIN)
         assign_object_role(cohort_admin, cohort_a, "cohort_admin")

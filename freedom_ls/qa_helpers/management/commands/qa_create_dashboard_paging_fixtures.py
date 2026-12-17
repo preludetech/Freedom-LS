@@ -69,8 +69,8 @@ from freedom_ls.content_engine.models import (
 from freedom_ls.course_recommendations.factories import RecommendedCourseFactory
 from freedom_ls.course_recommendations.models import RecommendedCourse
 from freedom_ls.form_engine.models import Form, FormProgress, QuestionAnswer
+from freedom_ls.learner_management.factories import LearnerFactory
 from freedom_ls.learner_management.models import Learner, LearnerCourseRegistration
-from freedom_ls.learner_management.utils import ensure_learner
 from freedom_ls.learner_progress.attempts import ensure_attempt
 from freedom_ls.learner_progress.models import CourseProgress, TopicProgress
 from freedom_ls.learner_progress.queries import (
@@ -350,7 +350,12 @@ def _ensure_recommendation(
 
 
 def _learner_for(user: User, site: Site) -> Learner:
-    return ensure_learner(user, get_default_organisation(site))
+    return cast(
+        Learner,
+        LearnerFactory(
+            user=user, organisation=get_default_organisation(site), site=site
+        ),
+    )
 
 
 def _register(user: User, course: Course, site: Site) -> CourseProgress:

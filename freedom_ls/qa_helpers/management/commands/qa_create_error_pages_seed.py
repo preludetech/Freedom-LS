@@ -42,8 +42,8 @@ from freedom_ls.comms.factories import ConversationFactory, MessageFactory
 from freedom_ls.comms.messaging import conversation_between, reply_decision
 from freedom_ls.comms.models import Conversation, ConversationParticipant, Message
 from freedom_ls.content_engine.models import Course
-from freedom_ls.learner_management.models import Cohort, CohortMembership
-from freedom_ls.learner_management.utils import ensure_learner
+from freedom_ls.learner_management.factories import LearnerFactory
+from freedom_ls.learner_management.models import Cohort, CohortMembership, Learner
 from freedom_ls.organisations.utils import get_default_organisation
 from freedom_ls.qa_helpers.management.commands.qa_create_organisation_scenarios import (
     _pin_current_site,
@@ -175,7 +175,10 @@ def command(site_name: str) -> None:
     _pin_current_site(site)
     with _site_context(site):
         assign_object_role(admin, organisation, "organisation_admin")
-    learner_row = ensure_learner(learner, organisation)
+    learner_row = cast(
+        Learner,
+        LearnerFactory(user=learner, organisation=organisation, site=organisation.site),
+    )
     cohort = (
         Cohort._base_manager.filter(site=site, organisation=organisation)
         .order_by("name")

@@ -70,6 +70,7 @@ from freedom_ls.learner_management.factories import (
     CohortFactory,
     CohortMembershipFactory,
     LearnerCourseRegistrationFactory,
+    LearnerFactory,
 )
 from freedom_ls.learner_management.models import (
     Cohort,
@@ -78,7 +79,6 @@ from freedom_ls.learner_management.models import (
     LearnerCourseRegistration,
 )
 from freedom_ls.learner_management.queries import is_course_open_to_organisation
-from freedom_ls.learner_management.utils import ensure_learner
 from freedom_ls.learner_progress.factories import (
     CourseFormAttemptFactory,
     TopicProgressFactory,
@@ -275,7 +275,10 @@ def _ensure_enrolment(
     placements: Placements,
     site: Site,
 ) -> Learner:
-    learner = ensure_learner(user, organisation)
+    learner = cast(
+        Learner,
+        LearnerFactory(user=user, organisation=organisation, site=organisation.site),
+    )
     cohort = _ensure_cohort(site, organisation)
     if not CohortMembership._base_manager.filter(
         learner=learner, cohort=cohort
@@ -438,11 +441,15 @@ def command() -> None:
         superuser = _ensure_user(SUPER_EMAIL, site, superuser=True)
 
         stale = _ensure_user(STALE_EMAIL, site)
-        stale_learner = ensure_learner(stale, home)
+        stale_learner = cast(
+            Learner, LearnerFactory(user=stale, organisation=home, site=home.site)
+        )
         stale_record = _ensure_registration(stale_learner, stale_course)
 
         never = _ensure_user(NEVER_EMAIL, site)
-        never_learner = ensure_learner(never, home)
+        never_learner = cast(
+            Learner, LearnerFactory(user=never, organisation=home, site=home.site)
+        )
 
     # After commit: nothing queued on commit can move these again.
     now = timezone.now()

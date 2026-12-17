@@ -46,8 +46,8 @@ from freedom_ls.content_engine.models import (
 )
 from freedom_ls.course_applications.factories import CourseApplicationFactory
 from freedom_ls.course_applications.models import CourseApplication
-from freedom_ls.learner_management.models import LearnerCourseRegistration
-from freedom_ls.learner_management.utils import ensure_learner
+from freedom_ls.learner_management.factories import LearnerFactory
+from freedom_ls.learner_management.models import Learner, LearnerCourseRegistration
 from freedom_ls.learner_progress.factories import TopicProgressFactory
 from freedom_ls.learner_progress.models import CourseProgress, TopicProgress
 from freedom_ls.learner_progress.utils import ensure_course_progress_record
@@ -260,7 +260,12 @@ def _enroll_in_progress(
     site: Site, *, user: User, course: Course, completed_topic: Topic
 ) -> None:
     """Register the learner on a free course and mark it partially complete."""
-    learner = ensure_learner(user, get_default_organisation(site))
+    learner = cast(
+        Learner,
+        LearnerFactory(
+            user=user, organisation=get_default_organisation(site), site=site
+        ),
+    )
     registration, _ = LearnerCourseRegistration.objects.get_or_create(
         superseded_at__isnull=True,
         learner=learner,

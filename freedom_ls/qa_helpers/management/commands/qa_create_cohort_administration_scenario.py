@@ -37,6 +37,7 @@ from freedom_ls.learner_management.factories import (
     CohortFactory,
     CohortMembershipFactory,
     LearnerCourseRegistrationFactory,
+    LearnerFactory,
 )
 from freedom_ls.learner_management.models import (
     Cohort,
@@ -46,7 +47,6 @@ from freedom_ls.learner_management.models import (
     LearnerCourseRegistration,
     StaffMember,
 )
-from freedom_ls.learner_management.utils import ensure_learner
 from freedom_ls.learner_progress.models import CourseProgress
 from freedom_ls.organisations.factories import OrganisationFactory
 from freedom_ls.organisations.models import Organisation
@@ -194,7 +194,9 @@ def _seed(site: Site) -> None:
     _ensure_cohort_registration(site, cohort_old, pub)
     s_other = _ensure_cohort_registration(site, cohort_s, other)
 
-    a3_learner = ensure_learner(a3, north)
+    a3_learner = cast(
+        Learner, LearnerFactory(user=a3, organisation=north, site=north.site)
+    )
     if not LearnerCourseRegistration._base_manager.filter(
         learner=a3_learner, course=hid
     ).exists():

@@ -32,6 +32,7 @@ from freedom_ls.learner_management.factories import (
     CohortFactory,
     CohortMembershipFactory,
     LearnerCourseRegistrationFactory,
+    LearnerFactory,
 )
 from freedom_ls.learner_management.models import (
     Cohort,
@@ -41,7 +42,6 @@ from freedom_ls.learner_management.models import (
     LearnerCourseRegistration,
     StaffMember,
 )
-from freedom_ls.learner_management.utils import ensure_learner
 from freedom_ls.organisations.models import Organisation
 from freedom_ls.qa_helpers.management.commands.qa_create_organisation_scenarios import (
     _clear_registration_gate,
@@ -120,7 +120,12 @@ def _set_staff_member(user: User, organisation: Organisation, active: bool) -> N
 
 
 def _ensure_membership(site: Site, cohort: Cohort, user: User) -> None:
-    learner = ensure_learner(user, cohort.organisation)
+    learner = cast(
+        Learner,
+        LearnerFactory(
+            user=user, organisation=cohort.organisation, site=cohort.organisation.site
+        ),
+    )
     if not CohortMembership._base_manager.filter(
         cohort=cohort, learner=learner
     ).exists():
@@ -140,7 +145,10 @@ def _ensure_cohort_registration(site: Site, cohort: Cohort, course: Course) -> N
 def _ensure_user_registration(
     site: Site, organisation: Organisation, user: User, course: Course
 ) -> None:
-    learner = ensure_learner(user, organisation)
+    learner = cast(
+        Learner,
+        LearnerFactory(user=user, organisation=organisation, site=organisation.site),
+    )
     LearnerCourseRegistration._base_manager.filter(
         learner=learner, course=course
     ).update(is_active=True)
@@ -214,7 +222,7 @@ def _seed(site: Site) -> None:
     _ensure_membership(site, cohort_a, a1)
     _ensure_membership(site, cohort_a, a2)
     _ensure_membership(site, cohort_b, b1)
-    ensure_learner(none, northside)
+    LearnerFactory(user=none, organisation=northside, site=northside.site)
     CohortMembership._base_manager.filter(learner__user=none).delete()
     _ensure_membership(site, cohort_s, s1)
 

@@ -75,7 +75,7 @@ from freedom_ls.form_engine.models import (
     FormQuestion,
     FormStrategy,
 )
-from freedom_ls.learner_management.utils import ensure_learner
+from freedom_ls.learner_management.factories import LearnerFactory
 from freedom_ls.organisations.utils import get_default_organisation
 from freedom_ls.qa_helpers.management.commands.qa_create_application_review_accounts import (
     _ensure_user,
@@ -222,7 +222,7 @@ def _ensure_applicant(site: Site, email: str, first: str, last: str) -> User:
     user.last_name = last
     user.save(update_fields=["first_name", "last_name"])
     _ensure_verified_email(user)
-    ensure_learner(user, get_default_organisation(site))
+    LearnerFactory(user=user, organisation=get_default_organisation(site), site=site)
     user.user_permissions.clear()
     user.groups.clear()
     removed = {name: n for name, n in _purge_course_data(user).items() if n}

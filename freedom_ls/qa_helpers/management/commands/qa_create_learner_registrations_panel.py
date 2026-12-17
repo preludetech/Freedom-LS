@@ -33,7 +33,10 @@ from django.contrib.sites.models import Site
 
 from freedom_ls.accounts.models import User
 from freedom_ls.content_engine.models import Course
-from freedom_ls.learner_management.factories import CohortMembershipFactory
+from freedom_ls.learner_management.factories import (
+    CohortMembershipFactory,
+    LearnerFactory,
+)
 from freedom_ls.learner_management.models import (
     Cohort,
     CohortMembership,
@@ -43,7 +46,6 @@ from freedom_ls.learner_management.models import (
 from freedom_ls.learner_management.queries import (
     available_to_organisation_expression,
 )
-from freedom_ls.learner_management.utils import ensure_learner
 from freedom_ls.organisations.utils import get_default_organisation
 from freedom_ls.qa_helpers.management.commands.qa_create_cohort_administration_scenario import (
     _ensure_cohort,
@@ -118,7 +120,10 @@ def command(site_name: str, email: str) -> None:
         )
 
     user = _get_or_create_user(site, email, FIRST_NAME, LAST_NAME)
-    learner = ensure_learner(user, organisation)
+    learner = cast(
+        Learner,
+        LearnerFactory(user=user, organisation=organisation, site=organisation.site),
+    )
     active = _individual(user, courses[ACTIVE_COURSE_SLUG], site, is_active=True)
     inactive = _individual(user, courses[INACTIVE_COURSE_SLUG], site, is_active=False)
     cohort = _ensure_cohort(site, organisation, COHORT_NAME)
