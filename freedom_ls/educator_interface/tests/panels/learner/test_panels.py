@@ -574,7 +574,9 @@ class TestLearnerCoursesPanel:
         )
 
         assert len(document.cssselect("table")) == 1
-        assert not document.cssselect("section[aria-labelledby], details")
+        assert not document.cssselect(
+            "section[aria-labelledby], details:not(.side-panel-menu)"
+        )
 
     def test_a_learner_with_no_registrations_gets_the_empty_message(
         self, logged_in_client

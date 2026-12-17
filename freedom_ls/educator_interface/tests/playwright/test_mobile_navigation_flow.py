@@ -372,7 +372,8 @@ def test_navigation_without_javascript_flow(
     out statically:
     - at 1920 it docks as the left column, in the same place and width as with
       scripting on;
-    - on a phone it is a block above the content.
+    - on a phone it collapses behind a closed Menu disclosure, so the content
+      comes first, and opening the Menu shows it in flow above the content.
     """
     organisation = OrganisationFactory(name="Org A")
     assign_object_role(educator_user, organisation, "organisation_admin")
@@ -416,6 +417,15 @@ def test_navigation_without_javascript_flow(
 
         plain.set_viewport_size(_PHONE)
         plain.goto(url)
+        menu = plain.locator("details.side-panel-menu")
+        expect(menu).to_be_visible()
+        expect(menu).not_to_have_attribute("open", "")
+        expect(menu.locator("summary")).to_have_text("Menu")
+        expect(nav.get_by_role("link", name="Cohorts")).to_be_hidden()
+        expect(open_navigation).to_be_hidden()
+        assert_no_horizontal_overflow(plain)
+
+        menu.locator("summary").click()
         expect(nav.get_by_role("link", name="Cohorts")).to_be_visible()
         expect(nav.get_by_title("Org A")).to_be_visible()
         expect(open_navigation).to_be_hidden()
