@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from datetime import UTC, date, datetime, time, timedelta
+from unittest import mock
 from zoneinfo import ZoneInfo
 
 import pytest
@@ -1318,6 +1319,56 @@ def test_a_course_extension_moves_an_item_met_after_it(mock_site_context):
     resolved = course_deadlines(record)
 
     assert resolved.items[item.pk].shift_days == 7
+
+
+@pytest.mark.django_db
+def test_a_revoked_extension_stays_listed_and_moves_nothing(mock_site_context):
+    record, item = _record_with_a_dated_topic(date(2026, 3, 20))
+    Course.objects.filter(pk=record.course_id).update(time_limit_days=30)
+    kept = _extend(
+        record,
+        target_kind=ExtensionTarget.COLLECTION_ITEM,
+        collection_item=item,
+        days=2,
+    )
+    revoked = _extend(
+        record,
+        target_kind=ExtensionTarget.COLLECTION_ITEM,
+        collection_item=item,
+        days=5,
+        revoked_at=timezone.now(),
+    )
+    _extend(
+        record,
+        target_kind=ExtensionTarget.TIME_LIMIT,
+        days=4,
+        revoked_at=timezone.now(),
+    )
+
+    resolved = course_deadlines(record)
+
+    assert (
+        resolved.items[item.pk].shift_days,
+        resolved.time_limit.shift_days,
+        {extension.pk for extension in resolved.extensions} >= {kept.pk, revoked.pk},
+        len(resolved.extensions),
+    ) == (2, 0, True, 3)
+
+
+@pytest.mark.django_db
+def test_a_revoked_course_extension_costs_no_completion_read(mock_site_context):
+    record, _item = _record_with_a_dated_topic(date(2026, 3, 20))
+    _extend(
+        record,
+        target_kind=ExtensionTarget.COURSE,
+        days=7,
+        revoked_at=timezone.now(),
+    )
+
+    with mock.patch("freedom_ls.learner_progress.queries.completion_instants") as read:
+        course_deadlines(record)
+
+    read.assert_not_called()
 
 
 @pytest.mark.django_db

@@ -19,7 +19,7 @@ from django.utils import timezone
 
 from freedom_ls.base.date_display import days_text, display_date
 from freedom_ls.deadlines.loader import get_deadline_policy
-from freedom_ls.deadlines.models import DeadlineExtension, ExtensionTarget
+from freedom_ls.deadlines.models import DeadlineExtension
 from freedom_ls.deadlines.resolver import (
     CourseDeadlines,
     DeadlineSource,
@@ -29,11 +29,14 @@ from freedom_ls.deadlines.resolver import (
 from freedom_ls.deadlines.self_pause import self_pause_decision
 from freedom_ls.educator_interface.events import LEARNER_CHANGED
 from freedom_ls.educator_interface.panels.learner.deadline_actions import (
+    TIME_LIMIT_LABEL,
     TIME_LIMIT_PARAM,
     ExtendDeadline,
     ExtendDeadlineForRow,
     PauseCourse,
     ResumeCourse,
+    RevokeExtension,
+    extension_target_label,
     record_deadlines,
 )
 from freedom_ls.learner_management.capabilities import (
@@ -63,9 +66,9 @@ SOURCE_LABELS = {
     DeadlineSource.LEARNER: "This learner",
 }
 
-TIME_LIMIT_LABEL = "Time limit"
 NO_DEADLINE_TEXT = "No deadline"
 OVERDUE_BADGE = StatusBadge("error", "Overdue")
+REVOKED_BADGE = StatusBadge("muted", "Revoked")
 
 
 @dataclass(frozen=True)
@@ -237,6 +240,19 @@ class ExtensionRow:
     granted_text: str
     # "" unless the viewer holds change_deadlines.
     reason: str
+    # "Revoked by Ada, 10 Mar 2026, 10:00 UTC", or "" while the extension stands.
+    revoked_text: str = ""
+
+    @property
+    def revoked_badge(self) -> StatusBadge | None:
+        return REVOKED_BADGE if self.extension.is_revoked else None
+
+
+def _revoked_text(extension: DeadlineExtension) -> str:
+    if extension.revoked_at is None:
+        return ""
+    who = extension.revoked_by.display_name if extension.revoked_by else "System"
+    return f"Revoked by {who}, {site_zone_text(extension.revoked_at)}"
 
 
 def extension_rows(
@@ -245,24 +261,17 @@ def extension_rows(
     """One row per extension, newest first. An item the course no longer lists keeps its
     row, labelled by its id."""
 
-    def target_label(extension: DeadlineExtension) -> str:
-        if extension.target_kind == ExtensionTarget.TIME_LIMIT:
-            return TIME_LIMIT_LABEL
-        if extension.target_kind == ExtensionTarget.COURSE:
-            return str(ExtensionTarget.COURSE.label)
-        item_id = cast(UUID, extension.collection_item_id)
-        return titles.get(item_id, str(item_id))
-
     return [
         ExtensionRow(
             extension=extension,
-            target_label=target_label(extension),
+            target_label=extension_target_label(extension, titles),
             days_text=days_text(extension.days),
             set_by_label=(
                 extension.set_by.display_name if extension.set_by else "System"
             ),
             granted_text=site_zone_text(extension.granted_at),
             reason=extension.reason if show_reasons else "",
+            revoked_text=_revoked_text(extension),
         )
         for extension in deadlines.extensions
     ]
@@ -290,6 +299,17 @@ class LearnerCourseExtensionsTable(DataTable):
                 cell_class="whitespace-nowrap tabular-nums",
             ),
             Column(header="Reason", template_name=text, attr="reason"),
+            BadgeColumn(
+                header="Status",
+                template_name="cotton/data-table-cells/badge.html",
+                badge=lambda row: cast(ExtensionRow, row).revoked_badge,
+            ),
+            Column(header="Revoked", template_name=text, attr="revoked_text"),
+            Column(
+                header="",
+                template_name="educator_interface/data-table-cells/extension_actions.html",
+                card="secondary",
+            ),
         ]
 
     @staticmethod
@@ -311,6 +331,9 @@ class LearnerCourseExtensionsPanel(DataTablePanel):
         return super().has_permission(request) and can(
             request.user, VIEW_DEADLINES, cast(CourseProgress, self.instance).learner
         )
+
+    def get_actions(self) -> list[PanelAction]:
+        return [RevokeExtension()]
 
     def get_row_sequence(self, request: HttpRequest) -> Sequence[object]:
         record = cast(CourseProgress, self.instance)

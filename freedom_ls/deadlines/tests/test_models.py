@@ -835,3 +835,12 @@ class TestDeadlineReminder:
         )
 
         assert DeadlineReminder._base_manager.count() == 2
+
+
+def test_an_extension_is_revoked_once_it_has_a_revoked_at() -> None:
+    extension = DeadlineExtension(days=3)
+    assert not extension.is_revoked
+
+    extension.revoked_at = datetime(2026, 3, 10, tzinfo=UTC)
+
+    assert extension.is_revoked

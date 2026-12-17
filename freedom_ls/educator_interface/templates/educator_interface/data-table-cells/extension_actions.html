@@ -1,0 +1,8 @@
+{% comment %}
+The Revoke trigger on a row of the Extensions table. row_action_urls comes from the panel,
+which lists an action only while the user may use it. The row's extension travels as the
+action's parameter; a revoked row has no trigger.
+{% endcomment %}
+<c-data-table-actions>
+    {% if not object.extension.is_revoked and row_action_urls.revoke_extension %}<c-panel-button-table-cell url="{{ row_action_urls.revoke_extension }}?extension={{ object.extension.pk }}" label="Revoke" aria_label="Revoke {{ object.days_text }} extension on {{ object.target_label }}" />{% endif %}
+</c-data-table-actions>

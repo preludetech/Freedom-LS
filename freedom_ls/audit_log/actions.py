@@ -215,13 +215,21 @@ def _describe_resumed(entry: AuditLogEntry) -> str:
     return f"Deadlines moved by {days_text(days)}"
 
 
-def _describe_extended(entry: AuditLogEntry) -> str:
+def _extension_target_text(entry: AuditLogEntry) -> str:
     target = entry.details.get("collection_item")
     if not target:
         kind = entry.details.get("target_kind")
         target = "Course time limit" if kind == "time_limit" else "Whole course"
+    return str(target)
+
+
+def _describe_extended(entry: AuditLogEntry) -> str:
     days = int(str(entry.details.get("days", 0)))
-    return f"{target} +{days_text(days)}"
+    return f"{_extension_target_text(entry)} +{days_text(days)}"
+
+
+def _describe_revoked(entry: AuditLogEntry) -> str:
+    return f"{_extension_target_text(entry)} -{days_text(int(str(entry.details.get('days', 0))))}"
 
 
 def _describe_extra_attempts(entry: AuditLogEntry) -> str:
@@ -393,6 +401,12 @@ FLS_AUDIT_ACTIONS: tuple[AuditAction, ...] = (
         "deadline.extended",
         "Deadline extended",
         _describe_extended,
+        group="Course progress",
+    ),
+    AuditAction(
+        "deadline.revoked",
+        "Deadline extension revoked",
+        _describe_revoked,
         group="Course progress",
     ),
     AuditAction(

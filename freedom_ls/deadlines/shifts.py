@@ -42,7 +42,9 @@ def shift_for_time_limit(sources: ShiftSources, now: datetime, tz: ZoneInfo) -> 
     return sum(pause.paused_days(now, tz) for pause in sources.pauses) + sum(
         extension.days
         for extension in sources.extensions
-        if extension.target_kind in (ExtensionTarget.TIME_LIMIT, ExtensionTarget.COURSE)
+        if not extension.is_revoked
+        and extension.target_kind
+        in (ExtensionTarget.TIME_LIMIT, ExtensionTarget.COURSE)
     )
 
 
@@ -60,6 +62,8 @@ def shift_for_collection_item(
         if done is None or pause.started_at <= done
     )
     for extension in sources.extensions:
+        if extension.is_revoked:
+            continue
         if extension.target_kind == ExtensionTarget.COLLECTION_ITEM:
             if extension.collection_item_id == collection_item_id:
                 total += extension.days

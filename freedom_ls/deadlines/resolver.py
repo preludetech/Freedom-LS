@@ -405,7 +405,9 @@ def course_deadlines_for(
         pauses = pauses_for(records)
     open_by_record = open_pauses_for(records, now, pauses)
     extensions_by_record: dict[UUID, list[DeadlineExtension]] = defaultdict(list)
-    for extension in DeadlineExtension._base_manager.filter(
+    for extension in DeadlineExtension._base_manager.select_related(
+        "set_by", "revoked_by"
+    ).filter(
         site_id__in={record.site_id for record in records},
         course_progress_id__in=[record.pk for record in records],
     ):
@@ -417,7 +419,7 @@ def course_deadlines_for(
         for record in records
         if pauses.get(record.pk)
         or any(
-            extension.target_kind == ExtensionTarget.COURSE
+            extension.target_kind == ExtensionTarget.COURSE and not extension.is_revoked
             for extension in extensions_by_record.get(record.pk, [])
         )
     ]

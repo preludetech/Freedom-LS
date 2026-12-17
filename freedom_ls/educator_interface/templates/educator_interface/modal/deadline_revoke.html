@@ -1,0 +1,17 @@
+{% extends "panel_framework/modal/confirm.html" %}
+{% comment %}
+The dialog a RevokeExtension GET returns. Context: learner_name, days_text, target_label,
+restored (an ExtensionPreview of the deadline now and once revoked, or None for the whole
+course), becomes_overdue, reason_form and refusal on a 422 re-render.
+{% endcomment %}
+
+{% block body %}
+    <p>{{ learner_name }} is told their deadline moved back.</p>
+    {% if restored %}
+        <p data-testid="revoke-preview">Now: {{ restored.before }}. After: {{ restored.after }}.</p>
+        <p>The deadline goes back to {{ restored.after }}.</p>
+        {% if becomes_overdue %}<p>{{ target_label }} becomes overdue.</p>{% endif %}
+    {% else %}
+        <p data-testid="revoke-preview">Every deadline this extension moved goes back by {{ days_text }}.</p>
+    {% endif %}
+{% endblock body %}

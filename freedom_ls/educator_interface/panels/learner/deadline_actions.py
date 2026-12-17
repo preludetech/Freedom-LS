@@ -13,7 +13,7 @@ from panel_framework.actions import ConfirmAction, refusal_response
 from panel_framework.context import PanelContext
 from panel_framework.forms import ReasonForm
 
-from django.db.models import Model
+from django.db.models import Model, QuerySet
 from django.http import Http404, HttpResponse
 from django.template.loader import render_to_string
 from django.utils import timezone
@@ -26,9 +26,14 @@ from freedom_ls.deadlines.actions import (
     extend_deadline,
     pause_course,
     resume_course,
+    revoke_extension,
 )
-from freedom_ls.deadlines.models import ExtensionTarget
-from freedom_ls.deadlines.resolver import CourseDeadlines, course_deadlines
+from freedom_ls.deadlines.models import DeadlineExtension, ExtensionTarget
+from freedom_ls.deadlines.resolver import (
+    CourseDeadlines,
+    ResolvedDeadline,
+    course_deadlines,
+)
 from freedom_ls.educator_interface.forms import (
     ExtendDeadlineReasonForm,
     PauseCourseReasonForm,
@@ -42,21 +47,28 @@ from freedom_ls.educator_interface.panels.common.registration_actions import (
 )
 from freedom_ls.learner_management.capabilities import CHANGE_DEADLINES
 from freedom_ls.learner_progress.models import CourseProgress
-from freedom_ls.learner_progress.queries import is_earlier_run
+from freedom_ls.learner_progress.queries import (
+    completed_collection_item_ids,
+    is_earlier_run,
+)
 from freedom_ls.site_aware_models.time_zones import site_zone_text
 
 __all__ = [
     "NOT_OFFERED_MESSAGE",
     "STALE_MESSAGE",
+    "TIME_LIMIT_LABEL",
     "DeadlineActionMixin",
     "ExtendDeadline",
     "ExtendDeadlineForRow",
     "PauseCourse",
     "ResumeCourse",
+    "RevokeExtension",
+    "extension_target_label",
     "record_deadlines",
 ]
 
 TIME_LIMIT_PARAM = "time_limit"
+TIME_LIMIT_LABEL = "Time limit"
 DEADLINE_PARAM = "deadline"
 PREVIEW_PARAM = "preview"
 STALE_MESSAGE = "The deadlines changed since you opened this."
@@ -68,6 +80,19 @@ def record_deadlines(ctx: PanelContext, record: CourseProgress) -> CourseDeadlin
     """The record's deadlines, pause and extensions, read once per request: the panels
     and every action on the page share them."""
     return ctx.once(("course_deadlines", record.pk), lambda: course_deadlines(record))
+
+
+def extension_target_label(
+    extension: DeadlineExtension, titles: Mapping[UUID, str]
+) -> str:
+    """What an extension moves: the item's title, "Time limit" or "Whole course". An item
+    the course no longer lists is labelled by its id."""
+    if extension.target_kind == ExtensionTarget.TIME_LIMIT:
+        return TIME_LIMIT_LABEL
+    if extension.target_kind == ExtensionTarget.COURSE:
+        return str(ExtensionTarget.COURSE.label)
+    item_id = cast(UUID, extension.collection_item_id)
+    return titles.get(item_id, str(item_id))
 
 
 class DeadlineActionMixin(EducatorReasonMixin, ConfirmAction):
@@ -410,3 +435,84 @@ class ExtendDeadlineForRow(ExtendDeadline):
     action_name = "extend_deadline_row"
     renders_in_header = False
     renders_in_footer = False
+
+
+class RevokeExtension(DeadlineActionMixin):
+    """Takes one extension back. The row stays, marked revoked, and the deadline goes
+    back by its days. A row of the Extensions table names the extension."""
+
+    label = confirm_label = "Revoke"
+    action_name = "revoke_extension"
+    renders_in_footer = False
+    row_param = "extension"
+    loading_text = "Revoking…"
+    confirm_variant = "error"
+    template_name = "educator_interface/modal/deadline_revoke.html"
+
+    def get_row_queryset(self, ctx: PanelContext) -> QuerySet[DeadlineExtension]:
+        return DeadlineExtension.objects.filter(
+            course_progress=self.course_progress(ctx), revoked_at__isnull=True
+        ).select_related("collection_item")
+
+    def extension(self, ctx: PanelContext) -> DeadlineExtension:
+        return cast(DeadlineExtension, self.get_row_object(ctx))
+
+    def refused_title(self) -> str:
+        return "Extension not revoked"
+
+    def _titles(self, ctx: PanelContext) -> dict[UUID, str]:
+        return {
+            item.pk: item.child.title if item.child is not None else str(item.pk)
+            for item in self.course_progress(ctx).course.viewable_collection_items(
+                include_retired=True
+            )
+        }
+
+    def _target_deadline(
+        self, ctx: PanelContext, extension: DeadlineExtension
+    ) -> ResolvedDeadline | None:
+        """The deadline the extension moves. None for the whole course, which has no
+        single deadline."""
+        deadlines = self.deadlines(ctx)
+        if extension.target_kind == ExtensionTarget.TIME_LIMIT:
+            return deadlines.time_limit
+        if extension.collection_item_id is not None:
+            return deadlines.items.get(extension.collection_item_id)
+        return None
+
+    def get_confirm_context(self, ctx: PanelContext) -> dict[str, object]:
+        extension = self.extension(ctx)
+        zone = self.deadlines(ctx).zone
+        resolved = self._target_deadline(ctx, extension)
+        restored = None
+        becomes_overdue = False
+        if resolved is not None and resolved.due_at is not None:
+            back = _moved_by(resolved.due_at, -extension.days, zone)
+            restored = ExtensionPreview(
+                before=site_zone_text(resolved.due_at.astimezone(zone)),
+                after=site_zone_text(back),
+            )
+            met = extension.collection_item_id in completed_collection_item_ids(
+                self.course_progress(ctx)
+            )
+            becomes_overdue = back < timezone.now() and not met
+        return {
+            "days_text": days_text(extension.days),
+            "target_label": extension_target_label(extension, self._titles(ctx)),
+            "restored": restored,
+            "becomes_overdue": becomes_overdue,
+        }
+
+    def get_title(self, ctx: PanelContext) -> str:
+        extension = self.extension(ctx)
+        return (
+            f"Revoke the {days_text(extension.days)} extension on "
+            f"{extension_target_label(extension, self._titles(ctx))}?"
+        )
+
+    def apply_change(
+        self, ctx: PanelContext, cleaned_data: Mapping[str, object]
+    ) -> None:
+        revoke_extension(
+            self.extension(ctx), actor=cast(User, ctx.request.user), reason=ctx.reason
+        )
