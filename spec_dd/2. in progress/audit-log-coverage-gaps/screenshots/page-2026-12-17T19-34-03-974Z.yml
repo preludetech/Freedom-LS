@@ -1,0 +1,403 @@
+- generic [active] [ref=f56e1]:
+  - banner [ref=f56e2]:
+    - link [ref=f56e3] [cursor=pointer]:
+      - /url: /
+      - img "FirstClass" [ref=f56e4]
+      - heading "FirstClass" [level=1] [ref=f56e5]
+    - navigation [ref=f56e6]:
+      - generic [ref=f56e7]:
+        - generic [ref=f56e8]:
+          - button "Notifications, none new" [ref=f56e9]
+          - status:
+            - generic [ref=f56e13]: Notifications, none new
+        - button "Open user menu for demodev@email.com" [ref=f56e15] [cursor=pointer]:
+          - generic [ref=f56e16]:
+            - generic [ref=f56e17]: Open user menu for demodev@email.com
+            - generic [aria-hidden] [ref=f56e18]: DE
+  - generic:
+    - status
+    - alert
+  - generic [ref=f56e20]:
+    - dialog "Navigation" [ref=f56e21]:
+      - generic [ref=f56e23]:
+        - generic [ref=f56e24]:
+          - paragraph [ref=f56e25]: Organisation
+          - button "Switch organisation" [ref=f56e27] [cursor=pointer]:
+            - generic "Your Brand" [ref=f56e28]
+        - navigation "Sections" [ref=f56e31]:
+          - heading "Teaching" [level=2] [ref=f56e32]
+          - list [ref=f56e33]:
+            - listitem [ref=f56e34]:
+              - link "Dashboard" [ref=f56e35] [cursor=pointer]:
+                - /url: /educator/organisations/your-brand/dashboard
+            - listitem [ref=f56e40]:
+              - link "Cohorts" [ref=f56e41] [cursor=pointer]:
+                - /url: /educator/organisations/your-brand/cohorts
+            - listitem [ref=f56e46]:
+              - link "Learners" [ref=f56e47] [cursor=pointer]:
+                - /url: /educator/organisations/your-brand/learners
+            - listitem [ref=f56e52]:
+              - link "Courses" [ref=f56e53] [cursor=pointer]:
+                - /url: /educator/organisations/your-brand/courses
+          - heading "Administration" [level=2] [ref=f56e58]
+          - list [ref=f56e59]:
+            - listitem [ref=f56e60]:
+              - link "Staff" [ref=f56e61] [cursor=pointer]:
+                - /url: /educator/organisations/your-brand/staff
+            - listitem [ref=f56e66]:
+              - link "Audit log" [ref=f56e67] [cursor=pointer]:
+                - /url: /educator/organisations/your-brand/audit-log
+            - listitem [ref=f56e72]:
+              - link "Organisation settings" [ref=f56e73] [cursor=pointer]:
+                - /url: /educator/organisations/your-brand/organisation-settings
+        - generic [ref=f56e80]:
+          - generic [ref=f56e82]:
+            - generic [aria-hidden] [ref=f56e83]: DE
+            - generic [ref=f56e84]: demodev@email.com
+          - link "Account settings" [ref=f56e86] [cursor=pointer]:
+            - /url: /accounts/profile/
+    - main [ref=f56e91]:
+      - generic [ref=f56e92]:
+        - heading "Audit log" [level=1] [ref=f56e98]
+        - generic [ref=f56e102]:
+          - paragraph [ref=f56e103]: Site-wide entries show in every organisation's log.
+          - generic [ref=f56e104]:
+            - generic [ref=f56e106]:
+              - group [ref=f56e107]:
+                - generic "Add filter" [ref=f56e108]
+              - link "Export CSV" [ref=f56e112] [cursor=pointer]:
+                - /url: /educator/organisations/your-brand/audit-log?audit_log-page=2&audit_log-export=csv
+            - region "Entries" [ref=f56e117]:
+              - table [ref=f56e118]:
+                - caption [ref=f56e119]: Entries
+                - rowgroup [ref=f56e120]:
+                  - row [ref=f56e121]:
+                    - columnheader "Details" [ref=f56e122]
+                    - columnheader [ref=f56e124]:
+                      - link "When" [ref=f56e125] [cursor=pointer]:
+                        - /url: /educator/organisations/your-brand/audit-log?audit_log-sort=created_at
+                    - columnheader [ref=f56e129]:
+                      - link "Who" [ref=f56e130] [cursor=pointer]:
+                        - /url: /educator/organisations/your-brand/audit-log?audit_log-sort=actor_label
+                    - columnheader [ref=f56e134]:
+                      - link "What" [ref=f56e135] [cursor=pointer]:
+                        - /url: /educator/organisations/your-brand/audit-log?audit_log-sort=action
+                    - columnheader [ref=f56e139]:
+                      - link "Target" [ref=f56e140] [cursor=pointer]:
+                        - /url: /educator/organisations/your-brand/audit-log?audit_log-sort=target_label
+                - rowgroup [ref=f56e144]:
+                  - row [ref=f56e145]:
+                    - cell [ref=f56e146]:
+                      - 'button "More about Learner renamed: T. Nkosi" [ref=f56e147]'
+                    - cell "18 Nov 2026, 13:32" [ref=f56e151]:
+                      - time [ref=f56e152]:
+                        - generic [ref=f56e153]: 18 Nov 2026,
+                        - generic [ref=f56e154]: 13:32
+                    - cell "demodev@email.com" [ref=f56e155]:
+                      - generic [ref=f56e156]:
+                        - generic [aria-hidden] [ref=f56e157]: D
+                        - generic [ref=f56e158]: demodev@email.com
+                    - cell "Learner renamed From Thandi Nkosi to T. Nkosi" [ref=f56e160]
+                    - cell "T. Nkosi" [ref=f56e162]:
+                      - generic [ref=f56e163]:
+                        - generic [aria-hidden] [ref=f56e164]: TN
+                        - generic [ref=f56e165]: T. Nkosi
+                  - row [ref=f56e167]:
+                    - cell [ref=f56e168]:
+                      - 'button "More about Cohort renamed: Customer Service Onboarding 2026 Intake" [ref=f56e169]'
+                    - cell "14 Nov 2026, 14:32" [ref=f56e173]:
+                      - time [ref=f56e174]:
+                        - generic [ref=f56e175]: 14 Nov 2026,
+                        - generic [ref=f56e176]: 14:32
+                    - cell "demodev@email.com" [ref=f56e177]:
+                      - generic [ref=f56e178]:
+                        - generic [aria-hidden] [ref=f56e179]: D
+                        - generic [ref=f56e180]: demodev@email.com
+                    - cell "Cohort renamed From Customer Service Onboarding 2026 to Customer Service Onboarding 2026 Intake" [ref=f56e182]
+                    - cell "Customer Service Onboarding 2026 Intake" [ref=f56e184]
+                  - row [ref=f56e185]:
+                    - cell [ref=f56e186]:
+                      - 'button "More about Cohort renamed: Customer Service Onboarding 2026" [ref=f56e187]'
+                    - cell "11 Nov 2026, 15:32" [ref=f56e191]:
+                      - time [ref=f56e192]:
+                        - generic [ref=f56e193]: 11 Nov 2026,
+                        - generic [ref=f56e194]: 15:32
+                    - cell "demodev@email.com" [ref=f56e195]:
+                      - generic [ref=f56e196]:
+                        - generic [aria-hidden] [ref=f56e197]: D
+                        - generic [ref=f56e198]: demodev@email.com
+                    - cell "Cohort renamed From Customer Service Onboarding (Q4) to Customer Service Onboarding 2026" [ref=f56e200]
+                    - cell "Customer Service Onboarding 2026" [ref=f56e202]
+                  - row [ref=f56e203]:
+                    - cell [ref=f56e204]:
+                      - 'button "More about Cohort renamed: Customer Service Onboarding (Q4)" [ref=f56e205]'
+                    - cell "5 Nov 2026, 16:32" [ref=f56e209]:
+                      - time [ref=f56e210]:
+                        - generic [ref=f56e211]: 5 Nov 2026,
+                        - generic [ref=f56e212]: 16:32
+                    - cell "demodev@email.com" [ref=f56e213]:
+                      - generic [ref=f56e214]:
+                        - generic [aria-hidden] [ref=f56e215]: D
+                        - generic [ref=f56e216]: demodev@email.com
+                    - cell "Cohort renamed From Customer Service Onboarding (Q3) to Customer Service Onboarding (Q4)" [ref=f56e218]
+                    - cell "Customer Service Onboarding (Q4)" [ref=f56e220]
+                  - row [ref=f56e221]:
+                    - cell [ref=f56e222]:
+                      - 'button "More about Cohort renamed: Customer Service Onboarding (Q3)" [ref=f56e223]'
+                    - cell "28 Oct 2026, 17:32" [ref=f56e227]:
+                      - time [ref=f56e228]:
+                        - generic [ref=f56e229]: 28 Oct 2026,
+                        - generic [ref=f56e230]: 17:32
+                    - cell "demodev@email.com" [ref=f56e231]:
+                      - generic [ref=f56e232]:
+                        - generic [aria-hidden] [ref=f56e233]: D
+                        - generic [ref=f56e234]: demodev@email.com
+                    - cell "Cohort renamed From Customer Service Onboarding (Q2) to Customer Service Onboarding (Q3)" [ref=f56e236]
+                    - cell "Customer Service Onboarding (Q3)" [ref=f56e238]
+                  - row [ref=f56e239]:
+                    - cell [ref=f56e240]:
+                      - 'button "More about Learner renamed: Grace Mwangi" [ref=f56e241]'
+                    - cell "18 Oct 2026, 18:32" [ref=f56e245]:
+                      - time [ref=f56e246]:
+                        - generic [ref=f56e247]: 18 Oct 2026,
+                        - generic [ref=f56e248]: 18:32
+                    - cell "demodev@email.com" [ref=f56e249]:
+                      - generic [ref=f56e250]:
+                        - generic [aria-hidden] [ref=f56e251]: D
+                        - generic [ref=f56e252]: demodev@email.com
+                    - cell "Learner renamed From Grace Wanjiru Mwangi to Grace Mwangi" [ref=f56e254]
+                    - cell "Grace Mwangi" [ref=f56e256]:
+                      - generic [ref=f56e257]:
+                        - generic [aria-hidden] [ref=f56e258]: GM
+                        - generic [ref=f56e259]: Grace Mwangi
+                  - row [ref=f56e261]:
+                    - cell [ref=f56e262]:
+                      - 'button "More about Cohort renamed: Customer Service Onboarding (Q2)" [ref=f56e263]'
+                    - cell "3 Oct 2026, 19:32" [ref=f56e267]:
+                      - time [ref=f56e268]:
+                        - generic [ref=f56e269]: 3 Oct 2026,
+                        - generic [ref=f56e270]: 19:32
+                    - cell "demodev@email.com" [ref=f56e271]:
+                      - generic [ref=f56e272]:
+                        - generic [aria-hidden] [ref=f56e273]: D
+                        - generic [ref=f56e274]: demodev@email.com
+                    - cell "Cohort renamed From Customer Service Onboarding (Q1) to Customer Service Onboarding (Q2)" [ref=f56e276]
+                    - cell "Customer Service Onboarding (Q2)" [ref=f56e278]
+                  - row [ref=f56e279]:
+                    - cell [ref=f56e280]:
+                      - 'button "More about Cohort renamed: Customer Service Onboarding (Q1)" [ref=f56e281]'
+                    - cell "13 Sep 2026, 13:32" [ref=f56e285]:
+                      - time [ref=f56e286]:
+                        - generic [ref=f56e287]: 13 Sep 2026,
+                        - generic [ref=f56e288]: 13:32
+                    - cell "demodev@email.com" [ref=f56e289]:
+                      - generic [ref=f56e290]:
+                        - generic [aria-hidden] [ref=f56e291]: D
+                        - generic [ref=f56e292]: demodev@email.com
+                    - cell "Cohort renamed From Customer Service Onboarding to Customer Service Onboarding (Q1)" [ref=f56e294]
+                    - cell "Customer Service Onboarding (Q1)" [ref=f56e296]
+                  - row [ref=f56e297]:
+                    - cell [ref=f56e298]:
+                      - 'button "More about Learner renamed: Thandi Nkosi" [ref=f56e299]'
+                    - cell "19 Aug 2026, 14:32" [ref=f56e303]:
+                      - time [ref=f56e304]:
+                        - generic [ref=f56e305]: 19 Aug 2026,
+                        - generic [ref=f56e306]: 14:32
+                    - cell "demodev@email.com" [ref=f56e307]:
+                      - generic [ref=f56e308]:
+                        - generic [aria-hidden] [ref=f56e309]: D
+                        - generic [ref=f56e310]: demodev@email.com
+                    - cell "Learner renamed From Thandiwe Nkosi to Thandi Nkosi" [ref=f56e312]
+                    - cell "Thandi Nkosi" [ref=f56e314]:
+                      - generic [ref=f56e315]:
+                        - generic [aria-hidden] [ref=f56e316]: TN
+                        - generic [ref=f56e317]: Thandi Nkosi
+                  - row [ref=f56e319]:
+                    - cell [ref=f56e320]:
+                      - 'button "More about Cohort renamed: Customer Service Onboarding" [ref=f56e321]'
+                    - cell "20 Jul 2026, 15:32" [ref=f56e325]:
+                      - time [ref=f56e326]:
+                        - generic [ref=f56e327]: 20 Jul 2026,
+                        - generic [ref=f56e328]: 15:32
+                    - cell "demodev@email.com" [ref=f56e329]:
+                      - generic [ref=f56e330]:
+                        - generic [aria-hidden] [ref=f56e331]: D
+                        - generic [ref=f56e332]: demodev@email.com
+                    - cell "Cohort renamed From Customer Care Onboarding Cohort to Customer Service Onboarding" [ref=f56e334]
+                    - cell "Customer Service Onboarding" [ref=f56e336]
+                  - row [ref=f56e337]:
+                    - cell [ref=f56e338]:
+                      - 'button "More about Learner renamed: Pieter van Wyk" [ref=f56e339]'
+                    - cell "20 Jun 2026, 16:32" [ref=f56e343]:
+                      - time [ref=f56e344]:
+                        - generic [ref=f56e345]: 20 Jun 2026,
+                        - generic [ref=f56e346]: 16:32
+                    - cell "demodev@email.com" [ref=f56e347]:
+                      - generic [ref=f56e348]:
+                        - generic [aria-hidden] [ref=f56e349]: D
+                        - generic [ref=f56e350]: demodev@email.com
+                    - cell "Learner renamed From Pieter Van Wyk to Pieter van Wyk" [ref=f56e352]
+                    - cell "Pieter van Wyk" [ref=f56e354]:
+                      - generic [ref=f56e355]:
+                        - generic [aria-hidden] [ref=f56e356]: PW
+                        - generic [ref=f56e357]: Pieter van Wyk
+                  - row [ref=f56e359]:
+                    - cell [ref=f56e360]:
+                      - 'button "More about Cohort renamed: Customer Care Onboarding Cohort" [ref=f56e361]'
+                    - cell "21 May 2026, 17:32" [ref=f56e365]:
+                      - time [ref=f56e366]:
+                        - generic [ref=f56e367]: 21 May 2026,
+                        - generic [ref=f56e368]: 17:32
+                    - cell "demodev@email.com" [ref=f56e369]:
+                      - generic [ref=f56e370]:
+                        - generic [aria-hidden] [ref=f56e371]: D
+                        - generic [ref=f56e372]: demodev@email.com
+                    - cell "Cohort renamed From Customer Care Onboarding to Customer Care Onboarding Cohort" [ref=f56e374]
+                    - cell "Customer Care Onboarding Cohort" [ref=f56e376]
+                  - row [ref=f56e377]:
+                    - cell [ref=f56e378]:
+                      - 'button "More about Cohort renamed: Customer Care Onboarding" [ref=f56e379]'
+                    - cell "21 Apr 2026, 18:32" [ref=f56e383]:
+                      - time [ref=f56e384]:
+                        - generic [ref=f56e385]: 21 Apr 2026,
+                        - generic [ref=f56e386]: 18:32
+                    - cell "demodev@email.com" [ref=f56e387]:
+                      - generic [ref=f56e388]:
+                        - generic [aria-hidden] [ref=f56e389]: D
+                        - generic [ref=f56e390]: demodev@email.com
+                    - cell "Cohort renamed From CS Onboarding Group A to Customer Care Onboarding" [ref=f56e392]
+                    - cell "Customer Care Onboarding" [ref=f56e394]
+                  - row [ref=f56e395]:
+                    - cell [ref=f56e396]:
+                      - 'button "More about Cohort renamed: CS Onboarding Group A" [ref=f56e397]'
+                    - cell "22 Mar 2026, 19:32" [ref=f56e401]:
+                      - time [ref=f56e402]:
+                        - generic [ref=f56e403]: 22 Mar 2026,
+                        - generic [ref=f56e404]: 19:32
+                    - cell "demodev@email.com" [ref=f56e405]:
+                      - generic [ref=f56e406]:
+                        - generic [aria-hidden] [ref=f56e407]: D
+                        - generic [ref=f56e408]: demodev@email.com
+                    - cell "Cohort renamed From CS Onboarding to CS Onboarding Group A" [ref=f56e410]
+                    - cell "CS Onboarding Group A" [ref=f56e412]
+                  - row [ref=f56e413]:
+                    - cell [ref=f56e414]:
+                      - 'button "More about Learner renamed: Grace Wanjiru Mwangi" [ref=f56e415]'
+                    - cell "20 Feb 2026, 13:32" [ref=f56e419]:
+                      - time [ref=f56e420]:
+                        - generic [ref=f56e421]: 20 Feb 2026,
+                        - generic [ref=f56e422]: 13:32
+                    - cell "demodev@email.com" [ref=f56e423]:
+                      - generic [ref=f56e424]:
+                        - generic [aria-hidden] [ref=f56e425]: D
+                        - generic [ref=f56e426]: demodev@email.com
+                    - cell "Learner renamed From Grace Mwangi to Grace Wanjiru Mwangi" [ref=f56e428]
+                    - cell "Grace Wanjiru Mwangi" [ref=f56e430]:
+                      - generic [ref=f56e431]:
+                        - generic [aria-hidden] [ref=f56e432]: GM
+                        - generic [ref=f56e433]: Grace Wanjiru Mwangi
+                  - row [ref=f56e435]:
+                    - cell [ref=f56e436]:
+                      - 'button "More about Cohort renamed: CS Onboarding" [ref=f56e437]'
+                    - cell "21 Jan 2026, 14:32" [ref=f56e441]:
+                      - time [ref=f56e442]:
+                        - generic [ref=f56e443]: 21 Jan 2026,
+                        - generic [ref=f56e444]: 14:32
+                    - cell "demodev@email.com" [ref=f56e445]:
+                      - generic [ref=f56e446]:
+                        - generic [aria-hidden] [ref=f56e447]: D
+                        - generic [ref=f56e448]: demodev@email.com
+                    - cell "Cohort renamed From Customer Service Induction Group to CS Onboarding" [ref=f56e450]
+                    - cell "CS Onboarding" [ref=f56e452]
+                  - row [ref=f56e453]:
+                    - cell [ref=f56e454]:
+                      - 'button "More about Cohort renamed: Customer Service Induction Group" [ref=f56e455]'
+                    - cell "17 Dec 2025, 15:32" [ref=f56e459]:
+                      - time [ref=f56e460]:
+                        - generic [ref=f56e461]: 17 Dec 2025,
+                        - generic [ref=f56e462]: 15:32
+                    - cell "demodev@email.com" [ref=f56e463]:
+                      - generic [ref=f56e464]:
+                        - generic [aria-hidden] [ref=f56e465]: D
+                        - generic [ref=f56e466]: demodev@email.com
+                    - cell "Cohort renamed From Customer Service Induction to Customer Service Induction Group" [ref=f56e468]
+                    - cell "Customer Service Induction Group" [ref=f56e470]
+                  - row [ref=f56e471]:
+                    - cell [ref=f56e472]:
+                      - 'button "More about Learner renamed: Pieter Van Wyk" [ref=f56e473]'
+                    - cell "12 Nov 2025, 16:32" [ref=f56e477]:
+                      - time [ref=f56e478]:
+                        - generic [ref=f56e479]: 12 Nov 2025,
+                        - generic [ref=f56e480]: 16:32
+                    - cell "demodev@email.com" [ref=f56e481]:
+                      - generic [ref=f56e482]:
+                        - generic [aria-hidden] [ref=f56e483]: D
+                        - generic [ref=f56e484]: demodev@email.com
+                    - cell "Learner renamed From Pieter van Wyk to Pieter Van Wyk" [ref=f56e486]
+                    - cell "Pieter Van Wyk" [ref=f56e488]:
+                      - generic [ref=f56e489]:
+                        - generic [aria-hidden] [ref=f56e490]: PW
+                        - generic [ref=f56e491]: Pieter Van Wyk
+                  - row [ref=f56e493]:
+                    - cell [ref=f56e494]:
+                      - 'button "More about Cohort renamed: Customer Service Induction" [ref=f56e495]'
+                    - cell "13 Oct 2025, 17:32" [ref=f56e499]:
+                      - time [ref=f56e500]:
+                        - generic [ref=f56e501]: 13 Oct 2025,
+                        - generic [ref=f56e502]: 17:32
+                    - cell "demodev@email.com" [ref=f56e503]:
+                      - generic [ref=f56e504]:
+                        - generic [aria-hidden] [ref=f56e505]: D
+                        - generic [ref=f56e506]: demodev@email.com
+                    - cell "Cohort renamed From Customer Service Intake 2025 (pilot) to Customer Service Induction" [ref=f56e508]
+                    - cell "Customer Service Induction" [ref=f56e510]
+                  - row [ref=f56e511]:
+                    - cell [ref=f56e512]:
+                      - 'button "More about Cohort renamed: Customer Service Intake 2025 (pilot)" [ref=f56e513]'
+                    - cell "3 Sep 2025, 18:32" [ref=f56e517]:
+                      - time [ref=f56e518]:
+                        - generic [ref=f56e519]: 3 Sep 2025,
+                        - generic [ref=f56e520]: 18:32
+                    - cell "demodev@email.com" [ref=f56e521]:
+                      - generic [ref=f56e522]:
+                        - generic [aria-hidden] [ref=f56e523]: D
+                        - generic [ref=f56e524]: demodev@email.com
+                    - cell "Cohort renamed From Customer Service Intake 2025 to Customer Service Intake 2025 (pilot)" [ref=f56e526]
+                    - cell "Customer Service Intake 2025 (pilot)" [ref=f56e528]
+                  - row [ref=f56e529]:
+                    - cell [ref=f56e530]:
+                      - 'button "More about Learner renamed: Thandiwe Nkosi" [ref=f56e531]'
+                    - cell "4 Aug 2025, 19:32" [ref=f56e535]:
+                      - time [ref=f56e536]:
+                        - generic [ref=f56e537]: 4 Aug 2025,
+                        - generic [ref=f56e538]: 19:32
+                    - cell "demodev@email.com" [ref=f56e539]:
+                      - generic [ref=f56e540]:
+                        - generic [aria-hidden] [ref=f56e541]: D
+                        - generic [ref=f56e542]: demodev@email.com
+                    - cell "Learner renamed From Thandi Nkosi to Thandiwe Nkosi" [ref=f56e544]
+                    - cell "Thandiwe Nkosi" [ref=f56e546]:
+                      - generic [ref=f56e547]:
+                        - generic [aria-hidden] [ref=f56e548]: TN
+                        - generic [ref=f56e549]: Thandiwe Nkosi
+            - generic [ref=f56e551]:
+              - paragraph [ref=f56e552]: Showing 26–46 of 46 entries
+              - generic [ref=f56e553]:
+                - generic [ref=f56e554]: Page 2 of 2
+                - generic [ref=f56e555]:
+                  - link "Previous" [ref=f56e556] [cursor=pointer]:
+                    - /url: /educator/organisations/your-brand/audit-log?audit_log-page=1
+                  - link "1" [ref=f56e557] [cursor=pointer]:
+                    - /url: /educator/organisations/your-brand/audit-log?audit_log-page=1
+                  - generic [ref=f56e558] [cursor=pointer]: "2"
+            - paragraph [ref=f56e559]: History starts on 4 Aug 2025.
+  - contentinfo [ref=f56e562]:
+    - generic [ref=f56e563]:
+      - paragraph [ref=f56e564]: © 2026 FirstClass
+      - navigation "Legal" [ref=f56e565]:
+        - link "Terms and Conditions" [ref=f56e566] [cursor=pointer]:
+          - /url: /accounts/legal/terms/
+        - link "Privacy Policy" [ref=f56e567] [cursor=pointer]:
+          - /url: /accounts/legal/privacy/
+  - generic [ref=f56e568] [cursor=pointer]: audit-log-coverage-gaps
+  - generic "Show toolbar" [ref=f56e570]: DJDT

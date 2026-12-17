@@ -1,0 +1,108 @@
+- generic [active] [ref=f16e1]:
+  - banner [ref=f16e2]:
+    - link [ref=f16e3] [cursor=pointer]:
+      - /url: /
+      - img "FirstClass" [ref=f16e4]
+      - heading "FirstClass" [level=1] [ref=f16e5]
+    - navigation [ref=f16e6]:
+      - generic [ref=f16e7]:
+        - generic [ref=f16e8]:
+          - button "Notifications, none new" [ref=f16e9]
+          - status:
+            - generic [ref=f16e13]: Notifications, none new
+        - button "Open user menu for demodev@email.com" [ref=f16e15] [cursor=pointer]:
+          - generic [ref=f16e16]:
+            - generic [ref=f16e17]: Open user menu for demodev@email.com
+            - generic [aria-hidden] [ref=f16e18]: DE
+  - generic:
+    - status
+    - alert
+  - main [ref=f16e21]:
+    - generic [ref=f16e22]:
+      - generic [ref=f16e26]:
+        - button "Open navigation panel" [ref=f16e27] [cursor=pointer]
+        - heading "Audit log" [level=1] [ref=f16e31]
+      - generic [ref=f16e36]:
+        - generic [ref=f16e38]:
+          - group [ref=f16e39]:
+            - generic "Add filter" [ref=f16e40]
+          - button "Sort" [ref=f16e46] [cursor=pointer]
+          - link "Export CSV" [ref=f16e51] [cursor=pointer]:
+            - /url: /educator/organisations/demodev/audit-log?audit_log-export=csv
+        - list [ref=f16e56]:
+          - listitem [ref=f16e57]:
+            - paragraph [ref=f16e59]: Nothing has been recorded for this organisation yet.
+  - contentinfo [ref=f16e62]:
+    - generic [ref=f16e63]:
+      - paragraph [ref=f16e64]: © 2026 FirstClass
+      - navigation "Legal" [ref=f16e65]:
+        - link "Terms and Conditions" [ref=f16e66] [cursor=pointer]:
+          - /url: /accounts/legal/terms/
+        - link "Privacy Policy" [ref=f16e67] [cursor=pointer]:
+          - /url: /accounts/legal/privacy/
+  - generic [ref=f16e68] [cursor=pointer]: audit-log-coverage-gaps
+  - list [ref=f16e70]:
+    - listitem [ref=f16e71]:
+      - link "Hide »" [ref=f16e72] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f16e73]:
+      - link "Toggle Theme" [ref=f16e74] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f16e77]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f16e78] [cursor=pointer]
+      - link "History /educator/organisations/demodev/audit-log" [ref=f16e79] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f16e80]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f16e81] [cursor=pointer]
+      - link "Versions Django 6.0.8" [ref=f16e82] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f16e83]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f16e84] [cursor=pointer]
+      - 'link "Time CPU: 423.28ms (480.83ms)" [ref=f16e85] [cursor=pointer]':
+        - /url: "#"
+    - listitem [ref=f16e86]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f16e87] [cursor=pointer]
+      - link "Settings" [ref=f16e88] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f16e89]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f16e90] [cursor=pointer]
+      - link "Headers" [ref=f16e91] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f16e92]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f16e93] [cursor=pointer]
+      - link "Request interface" [ref=f16e94] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f16e95]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f16e96] [cursor=pointer]
+      - link "SQL 15 queries in 21.98ms" [ref=f16e97] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f16e98]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f16e99] [cursor=pointer]
+      - link "Static files 14 files used" [ref=f16e100] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f16e101]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f16e102] [cursor=pointer]
+      - link "Templates educator_interface/interface.html" [ref=f16e103] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f16e104]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f16e105] [cursor=pointer]
+      - link "Alerts" [ref=f16e106] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f16e107]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f16e108] [cursor=pointer]
+      - link "Cache 0 calls in 0.00ms" [ref=f16e109] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f16e110]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f16e111] [cursor=pointer]
+      - link "Signals 133 receivers of 15 signals" [ref=f16e112] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f16e113]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f16e114] [cursor=pointer]
+      - link "Community" [ref=f16e115] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f16e116]:
+      - checkbox "Enable for next and successive requests" [ref=f16e117] [cursor=pointer]
+      - generic [ref=f16e118]: Intercept redirects
+    - listitem [ref=f16e119]:
+      - checkbox "Enable for next and successive requests" [ref=f16e120] [cursor=pointer]
+      - generic [ref=f16e121]: Profiling
