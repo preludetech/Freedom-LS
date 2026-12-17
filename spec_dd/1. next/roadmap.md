@@ -15,7 +15,6 @@ Priority: 🐞 Bug · 🔴 Urgent · 🟠 High · 🟡 Medium · 🟢 Low · �
 - 🐞 Bug · `panel-framework-dialogs-without-javascript` (Panel framework)
 - 🟡 Medium · `deadlines-6-educator-management` (Deadlines)
 - 🟢 Low · `audit-log-coverage-gaps` (Educator interface)
-- 🟢 Low · `organisation-switcher-initials-match-mark` (Educator interface)
 
 ### Ready to start
 
@@ -466,7 +465,6 @@ Org admins manage learners, cohorts, registrations and staff. Parent: `educator-
 
 ### In progress
 
-- `organisation-switcher-initials-match-mark` — **in progress** — Make the educator Organisation switcher draw the same initials (and no-letter icon) as `<c-organisation-mark>`.
 - `audit-log-coverage-gaps` — **in progress** — The audit log also records Django admin edits, system admin role changes and report downloads, and marks where history starts.
 
 ### Ready to start
