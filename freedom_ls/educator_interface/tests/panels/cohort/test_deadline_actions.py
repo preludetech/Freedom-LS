@@ -1,18 +1,23 @@
-"""The cohort Courses tab's Edit deadlines action and Deadlines column:
+"""The cohort Courses tab's Edit deadlines and Extend for cohort actions and Deadlines column:
 educator_interface/panels/cohort/deadline_actions.py."""
 
 from __future__ import annotations
 
 import json
 from collections.abc import Callable
+from contextlib import AbstractContextManager
 from dataclasses import dataclass
 from datetime import date
 from typing import TYPE_CHECKING, cast
 
 import lxml.html
 import pytest
+from panel_framework.bulk_runs import run_bulk_action
+from panel_framework.models import BulkActionRun, RunStatus
+from pytest_django.fixtures import SettingsWrapper
 
 from django.test import Client
+from django.utils import timezone
 
 from freedom_ls.accounts.factories import UserFactory
 from freedom_ls.accounts.models import User
@@ -28,7 +33,11 @@ from freedom_ls.deadlines.factories import (
     CohortDeadlineOverrideFactory,
     LearnerDeadlineOverrideFactory,
 )
-from freedom_ls.deadlines.models import CohortDeadlineOverride, DeadlineKind
+from freedom_ls.deadlines.models import (
+    CohortDeadlineOverride,
+    DeadlineExtension,
+    DeadlineKind,
+)
 from freedom_ls.deadlines.overrides import set_cohort_deadline_override
 from freedom_ls.deadlines.resolver import (
     DeadlineSource,
@@ -37,6 +46,9 @@ from freedom_ls.deadlines.resolver import (
 )
 from freedom_ls.educator_interface.events import COHORT_CHANGED, REGISTRATION_CHANGED
 from freedom_ls.educator_interface.panels.cohort import deadline_actions
+from freedom_ls.educator_interface.panels.learner.bulk_actions import (
+    ExtendDeadlineBulkAction,
+)
 from freedom_ls.educator_interface.tests.helpers import (
     _cohort_url,
     _grant,
@@ -544,3 +556,265 @@ def test_an_inactive_cohort_refuses_a_submit_and_an_inactive_registration_is_a_4
     cohort_course.registration.save()
 
     assert cohort_course.open(client).status_code == 404
+
+
+EXTEND_ACTION = "extend_deadlines_for_cohort"
+EXTEND_FIELDS = {"target": "time_limit", "days": "2", "reason": "Strike"}
+
+
+def _extend_get(
+    cohort_course: CohortCourse, client: Client
+) -> _MonkeyPatchedWSGIResponse:
+    return client.get(
+        f"{cohort_course.url(EXTEND_ACTION)}?registration={cohort_course.registration.pk}",
+        HTTP_HX_REQUEST="true",
+    )
+
+
+def _extend_post(
+    cohort_course: CohortCourse, client: Client, **fields: str
+) -> _MonkeyPatchedWSGIResponse:
+    return client.post(
+        cohort_course.url(EXTEND_ACTION),
+        {"registration": str(cohort_course.registration.pk), **fields},
+        HTTP_HX_REQUEST="true",
+    )
+
+
+def _confirm_extend(
+    cohort_course: CohortCourse, client: Client
+) -> _MonkeyPatchedWSGIResponse:
+    return _extend_post(cohort_course, client, confirmed="1", **EXTEND_FIELDS)
+
+
+def _text(response: _MonkeyPatchedWSGIResponse) -> str:
+    return " ".join(
+        lxml.html.fromstring(response.content.decode()).text_content().split()
+    )
+
+
+def _extended_learner_ids() -> set[object]:
+    return set(
+        DeadlineExtension.objects.values_list("course_progress__learner_id", flat=True)
+    )
+
+
+def test_extend_for_cohort_opens_the_form_with_the_course_as_text(
+    logged_in_client: Callable[[User], Client],
+) -> None:
+    cohort_course = _cohort_course()
+    cohort_course.add_learner()
+    client = _admin(cohort_course, logged_in_client)
+
+    response = _extend_get(cohort_course, client)
+
+    assert response.status_code == 200
+    dialog = lxml.html.fromstring(response.content.decode())
+    assert cohort_course.course.title in dialog.text_content()
+    assert {
+        field.get("name") for field in dialog.cssselect("input, select, textarea")
+    } >= {
+        "target",
+        "days",
+        "reason",
+        "registration",
+    }
+    assert not dialog.cssselect("[name=course]")
+
+
+def test_extend_for_cohort_previews_who_changes_before_it_runs(
+    logged_in_client: Callable[[User], Client],
+) -> None:
+    cohort_course = _cohort_course()
+    cohort_course.add_learner()
+    cohort_course.add_learner()
+    cohort_course.add_learner(completed_time=timezone.now())
+    client = _admin(cohort_course, logged_in_client)
+
+    response = _extend_post(cohort_course, client, **EXTEND_FIELDS)
+
+    assert response.status_code == 200
+    text = _text(response)
+    assert (
+        f"Extend {cohort_course.course.title} deadlines by 2 days for 2 learners?"
+        in text
+    )
+    assert "1 is course complete and will be skipped." in text
+    assert not DeadlineExtension.objects.exists()
+
+
+def test_an_invalid_extend_for_cohort_re_renders_the_form_with_its_error(
+    logged_in_client: Callable[[User], Client],
+) -> None:
+    cohort_course = _cohort_course()
+    cohort_course.add_learner()
+    client = _admin(cohort_course, logged_in_client)
+
+    response = _extend_post(
+        cohort_course, client, confirmed="1", **{**EXTEND_FIELDS, "days": "0"}
+    )
+
+    assert response.status_code == 422
+    assert "Give between 1 and" in response.content.decode()
+    assert not BulkActionRun.objects.for_site(cohort_course.cohort.site_id).exists()
+
+
+def test_extend_for_cohort_extends_every_active_learner_registered_through_it(
+    logged_in_client: Callable[[User], Client],
+    django_capture_on_commit_callbacks: Callable[..., AbstractContextManager[list]],
+) -> None:
+    cohort_course = _cohort_course()
+    current = [cohort_course.add_learner() for _ in range(2)]
+    inactive = cohort_course.add_learner()
+    inactive.learner.is_active = False
+    inactive.learner.save()
+    client = _admin(cohort_course, logged_in_client)
+
+    with django_capture_on_commit_callbacks(execute=True):
+        response = _confirm_extend(cohort_course, client)
+
+    assert response.status_code == 200
+    assert "2 learners changed." in _text(response)
+    trigger = json.loads(response["HX-Trigger"])
+    assert trigger[COHORT_CHANGED] == {"ids": [str(cohort_course.cohort.pk)]}
+    assert trigger[REGISTRATION_CHANGED] == {
+        "ids": [str(cohort_course.registration.pk)]
+    }
+    assert _extended_learner_ids() == {record.learner_id for record in current}
+    entries = AuditLogEntry.unscoped.filter(action="deadline.extended")
+    assert entries.count() == 2
+    assert {entry.reason for entry in entries} == {"Strike"}
+    run = BulkActionRun.objects.for_site(cohort_course.cohort.site_id).get()
+    assert run.table_key == "cohort_courses"
+    assert run.scope == cohort_course.cohort.organisation
+    assert run.action_path == (
+        f"{ExtendDeadlineBulkAction.__module__}.{ExtendDeadlineBulkAction.__qualname__}"
+    )
+    assert set(run.keys) == {str(record.learner_id) for record in current}
+
+
+def test_a_learner_who_joins_the_cohort_after_extend_for_cohort_has_no_extension(
+    logged_in_client: Callable[[User], Client],
+) -> None:
+    cohort_course = _cohort_course()
+    cohort_course.add_learner()
+    client = _admin(cohort_course, logged_in_client)
+    _confirm_extend(cohort_course, client)
+
+    later = cohort_course.add_learner()
+
+    assert not DeadlineExtension.objects.filter(course_progress=later).exists()
+
+
+@pytest.mark.django_db(transaction=True)
+def test_a_background_extend_for_cohort_is_polled_by_its_requester_only(
+    logged_in_client: Callable[[User], Client],
+    settings: SettingsWrapper,
+    database_task_backend: None,
+) -> None:
+    settings.BULK_BACKGROUND_THRESHOLD = 1
+    cohort_course = _cohort_course()
+    for _ in range(2):
+        # The membership's commit hook creates the progress record.
+        CohortMembershipFactory(
+            cohort=cohort_course.cohort,
+            learner=LearnerFactory(organisation=cohort_course.cohort.organisation),
+        )
+    client = _admin(cohort_course, logged_in_client)
+
+    response = _confirm_extend(cohort_course, client)
+
+    run = BulkActionRun.objects.for_site(cohort_course.cohort.site_id).get()
+    assert run.status == RunStatus.QUEUED
+    (poller,) = lxml.html.fromstring(response.content.decode()).cssselect("[hx-get]")
+    status_url = poller.get("hx-get")
+    assert status_url.endswith(f"/__tabs/courses/__runs/{run.pk}")
+    assert poller.get("hx-trigger") == "every 2s"
+    assert poller.get("hx-target") == "#app-modal-body"
+    assert not DeadlineExtension.objects.exists()
+    assert client.get(status_url, HTTP_HX_REQUEST="true").status_code == 204
+
+    run_bulk_action(str(run.pk), run.site_id)
+
+    polled = client.get(status_url, HTTP_HX_REQUEST="true")
+    assert polled.status_code == 200
+    assert "2 learners changed." in _text(polled)
+    assert DeadlineExtension.objects.count() == 2
+    other = _admin(cohort_course, logged_in_client)
+    assert other.get(status_url, HTTP_HX_REQUEST="true").status_code == 404
+
+
+def test_extend_for_cohort_with_no_current_learners_refuses(
+    logged_in_client: Callable[[User], Client],
+) -> None:
+    cohort_course = _cohort_course()
+    client = _admin(cohort_course, logged_in_client)
+
+    opened = _extend_get(cohort_course, client)
+    confirmed = _confirm_extend(cohort_course, client)
+
+    for response in (opened, confirmed):
+        assert response.status_code == 422
+        text = _text(response)
+        assert "Nothing to change" in text
+        assert (
+            "No learners are registered through this cohort for "
+            f"{cohort_course.course.title} yet." in text
+        )
+    assert not BulkActionRun.objects.for_site(cohort_course.cohort.site_id).exists()
+
+
+def test_the_courses_tab_offers_extend_for_cohort_to_an_admin(
+    logged_in_client: Callable[[User], Client],
+) -> None:
+    cohort_course = _cohort_course()
+    client = _admin(cohort_course, logged_in_client)
+
+    body = client.get(
+        _cohort_url(
+            cohort_course.cohort.organisation, cohort_course.cohort, "/__tabs/courses"
+        )
+    ).content.decode()
+
+    assert f"__actions/{EXTEND_ACTION}?registration=" in body
+
+
+def test_a_cohort_viewer_sees_no_extend_for_cohort_and_a_forced_submit_is_403(
+    logged_in_client: Callable[[User], Client],
+) -> None:
+    cohort_course = _cohort_course()
+    cohort_course.add_learner()
+    client = _client(logged_in_client, "cohort_viewer", cohort_course.cohort)
+
+    body = client.get(
+        _cohort_url(
+            cohort_course.cohort.organisation, cohort_course.cohort, "/__tabs/courses"
+        )
+    ).content.decode()
+    response = _confirm_extend(cohort_course, client)
+
+    assert EXTEND_ACTION not in body
+    assert response.status_code == 403
+    assert not DeadlineExtension.objects.exists()
+
+
+def test_extend_for_cohort_is_not_offered_on_an_inactive_cohort_or_registration(
+    logged_in_client: Callable[[User], Client],
+) -> None:
+    cohort_course = _cohort_course()
+    cohort_course.add_learner()
+    client = _admin(cohort_course, logged_in_client)
+    cohort_course.cohort.is_active = False
+    cohort_course.cohort.save()
+
+    refused = _confirm_extend(cohort_course, client)
+
+    assert refused.status_code == 422
+    assert not DeadlineExtension.objects.exists()
+
+    cohort_course.cohort.is_active = True
+    cohort_course.cohort.save()
+    cohort_course.registration.is_active = False
+    cohort_course.registration.save()
+
+    assert _extend_get(cohort_course, client).status_code == 404

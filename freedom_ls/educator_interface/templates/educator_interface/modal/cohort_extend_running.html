@@ -1,0 +1,17 @@
+{% comment %}
+What Extend for cohort answers once its run is handed to a background task. The status
+line polls status_url, the Courses tab's run-status route, which answers 204 while the
+run is queued or running; once it finishes the result dialog replaces this one in the
+modal body, which stops the polling. Context: title, status_url.
+{% endcomment %}
+<c-modal-header>{{ title }}</c-modal-header>
+
+<c-modal-body>
+    <p role="status"
+       hx-get="{{ status_url }}"
+       hx-trigger="every 2s"
+       hx-target="#app-modal-body"
+       hx-swap="innerHTML">It runs in the background. You'll get a notification when it finishes.</p>
+</c-modal-body>
+
+<c-modal-footer cancel="Close" focus_cancel="true" />

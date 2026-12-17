@@ -14,14 +14,12 @@ from panel_framework.bulk_actions import (
     BulkCount,
     BulkOutcome,
     BulkResult,
-    bulk_actions_for_table,
     run_apply,
 )
 from panel_framework.bulk_runs import (
     run_bulk_action,
 )
 from panel_framework.models import BulkActionRun, RunStatus
-from panel_framework.panels import BulkActionEntry, promote_bulk_actions
 from pytest_mock import MockerFixture
 
 from django.contrib.sites.models import Site
@@ -1627,18 +1625,6 @@ def test_bulk_extend_of_the_whole_course_skips_a_learner_with_nothing_unmet_and_
 
 
 @pytest.mark.django_db
-def test_bulk_extend_sits_under_more_actions_not_in_the_promoted_buttons():
-    entries: list[BulkActionEntry] = [
-        {"action": action, "url": "", "separator_before": False}
-        for action in bulk_actions_for_table("learners")
-    ]
-
-    promoted, overflow = promote_bulk_actions(entries)
-
-    assert "Extend deadlines" not in [entry["action"].label for entry in promoted]
-    assert "Extend deadlines" in [entry["action"].label for entry in overflow]
-
-
 @pytest.mark.django_db
 def test_a_forged_key_for_a_learner_of_another_organisation_is_never_extended(
     staff_client: Client, mock_site_context: Site

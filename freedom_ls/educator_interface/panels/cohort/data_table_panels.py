@@ -36,7 +36,9 @@ from freedom_ls.educator_interface.panels.cohort.data_tables import (
     CohortCourseRegistrationDataTable,
 )
 from freedom_ls.educator_interface.panels.cohort.deadline_actions import (
+    COHORT_COURSES_TABLE_KEY,
     EditCohortDeadlines,
+    ExtendDeadlinesForCohort,
 )
 
 # Importing the module registers the learners table's bulk actions.
@@ -105,7 +107,7 @@ class CohortLearnersPanel(DataTablePanel):
 class CohortCoursesPanel(DataTablePanel):
     title = "Courses"
     data_table = CohortCourseRegistrationDataTable
-    table_key = "cohort_courses"
+    table_key = COHORT_COURSES_TABLE_KEY
     refresh_events = (COHORT_CHANGED, REGISTRATION_CHANGED)
 
     def get_queryset(self, request: HttpRequest) -> QuerySet:
@@ -118,6 +120,7 @@ class CohortCoursesPanel(DataTablePanel):
             RegisterCohortForCourseAction(),
             DeactivateCohortRegistrationAction(),
             EditCohortDeadlines(),
+            ExtendDeadlinesForCohort(),
             *(action_class() for action_class in COHORT_REGISTRATION_ROW_ACTIONS),
         ]
 

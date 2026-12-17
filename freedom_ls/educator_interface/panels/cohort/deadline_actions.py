@@ -1,4 +1,4 @@
-"""The action an educator takes on a cohort's deadlines from the cohort Courses tab."""
+"""The actions an educator takes on a cohort's deadlines from the cohort Courses tab."""
 
 from __future__ import annotations
 
@@ -6,12 +6,25 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import cast
 
-from panel_framework.actions import ConfirmAction, changed_response, refusal_response
+from panel_framework.actions import (
+    ConfirmAction,
+    PanelAction,
+    changed_response,
+    count_noun,
+    refusal_response,
+)
+from panel_framework.bulk_actions import (
+    BackgroundRun,
+    BulkResult,
+    ConfirmationWording,
+)
 from panel_framework.context import PanelContext
+from panel_framework.events import build_hx_trigger
 
 from django.db import transaction
 from django.db.models import QuerySet
 from django.http import HttpResponse
+from django.shortcuts import render
 from django.template.loader import render_to_string
 
 from freedom_ls.accounts.models import User
@@ -31,10 +44,14 @@ from freedom_ls.deadlines.resolver import (
     time_limit_value,
 )
 from freedom_ls.educator_interface.events import COHORT_CHANGED, REGISTRATION_CHANGED
+from freedom_ls.educator_interface.forms import ExtendDaysForm, course_target
 from freedom_ls.educator_interface.panels.cohort.actions import (
     RequiresActiveCohortMixin,
 )
 from freedom_ls.educator_interface.panels.common.actions import EducatorReasonMixin
+from freedom_ls.educator_interface.panels.learner.bulk_actions import (
+    ExtendDeadlineBulkAction,
+)
 from freedom_ls.educator_interface.panels.learner.deadline_actions import (
     TIME_LIMIT_LABEL,
     default_line,
@@ -50,9 +67,16 @@ from freedom_ls.learner_progress.models import CourseProgress
 from freedom_ls.learner_progress.queries import earlier_run_expression
 from freedom_ls.site_aware_models.time_zones import site_time_zone
 
-__all__ = ["EditCohortDeadlines", "current_learners_through"]
+__all__ = [
+    "COHORT_COURSES_TABLE_KEY",
+    "EditCohortDeadlines",
+    "ExtendDeadlinesForCohort",
+    "current_learners_through",
+]
 
 TIME_LIMIT_PREFIX = "time_limit"
+#: The cohort Courses tab's table, which files the runs Extend for cohort records.
+COHORT_COURSES_TABLE_KEY = "cohort_courses"
 
 
 def _current_runs(
@@ -97,22 +121,15 @@ class OverrideRow:
     form: DeadlineValueForm
 
 
-class EditCohortDeadlines(
-    EducatorReasonMixin, RequiresActiveCohortMixin, ConfirmAction
-):
-    """Sets, changes or removes the cohort's deadline for each dated item of one course and
-    for its time limit, all in one save. The registration travels as a `registration`
-    parameter. A learner's own override still wins over what is set here."""
+class CohortRegistrationDeadlineMixin(PanelAction):
+    """A deadline action on one of the cohort's active course registrations, which
+    travels as a `registration` parameter, asking `change_deadlines` of the cohort.
+    Declared on PanelAction so the overrides type-check; list it before the action in
+    the bases."""
 
-    label = confirm_label = "Edit deadlines"
-    action_name = "edit_cohort_deadlines"
     renders_in_footer = False
     row_param = "registration"
     capability = CHANGE_DEADLINES
-    reason_required = False
-    loading_text = "Saving…"
-    blocked_phrase = "edit its deadlines"
-    template_name = "educator_interface/modal/cohort_edit_deadlines.html"
 
     def permission_object(self, ctx: PanelContext) -> Cohort:
         return cast(Cohort, ctx.instance)
@@ -126,6 +143,36 @@ class EditCohortDeadlines(
 
     def registration(self, ctx: PanelContext) -> CohortCourseRegistration:
         return cast(CohortCourseRegistration, self.get_row_object(ctx))
+
+    def nothing_to_change(
+        self, ctx: PanelContext, registration: CohortCourseRegistration
+    ) -> HttpResponse:
+        return refusal_response(
+            ctx,
+            title="Nothing to change",
+            message=(
+                "No learners are registered through this cohort for "
+                f"{registration.course.title} yet."
+            ),
+        )
+
+
+class EditCohortDeadlines(
+    EducatorReasonMixin,
+    CohortRegistrationDeadlineMixin,
+    RequiresActiveCohortMixin,
+    ConfirmAction,
+):
+    """Sets, changes or removes the cohort's deadline for each dated item of one course and
+    for its time limit, all in one save. A learner's own override still wins over what is
+    set here."""
+
+    label = confirm_label = "Edit deadlines"
+    action_name = "edit_cohort_deadlines"
+    reason_required = False
+    loading_text = "Saving…"
+    blocked_phrase = "edit its deadlines"
+    template_name = "educator_interface/modal/cohort_edit_deadlines.html"
 
     def get_title(self, ctx: PanelContext) -> str:
         return f"Edit deadlines for {self.registration(ctx).course.title}"
@@ -191,18 +238,6 @@ class EditCohortDeadlines(
         elif keeping:
             text += f" {keeping} have their own learner override and keep it."
         return text
-
-    def nothing_to_change(
-        self, ctx: PanelContext, registration: CohortCourseRegistration
-    ) -> HttpResponse:
-        return refusal_response(
-            ctx,
-            title="Nothing to change",
-            message=(
-                "No learners are registered through this cohort for "
-                f"{registration.course.title} yet."
-            ),
-        )
 
     def render_fragment(self, ctx: PanelContext) -> HttpResponse:
         registration = self.registration(ctx)
@@ -273,3 +308,156 @@ class EditCohortDeadlines(
                 REGISTRATION_CHANGED: [str(registration.pk)],
             }
         )
+
+
+BACKGROUND_LINE = (
+    "It runs in the background. You'll get a notification when it finishes."
+)
+
+
+class ExtendDeadlinesForCohort(
+    CohortRegistrationDeadlineMixin, RequiresActiveCohortMixin, PanelAction
+):
+    """Extends one course's deadlines by a number of days for every current learner
+    registered through this cohort, as a recorded run of the learners table's
+    Extend deadlines bulk action. The form posts once to preview who changes and again,
+    with `confirmed`, to run. Learners who join the cohort later are not extended."""
+
+    label = "Extend for cohort"
+    action_name = "extend_deadlines_for_cohort"
+    blocked_phrase = "extend its deadlines"
+    template_name = "educator_interface/modal/cohort_extend_deadlines.html"
+    running_template_name = "educator_interface/modal/cohort_extend_running.html"
+
+    def bulk_action(self) -> ExtendDeadlineBulkAction:
+        action = ExtendDeadlineBulkAction()
+        # Filed under the Courses tab's table and the organisation scope, so the
+        # tab's own run-status route serves the run to the person who started it.
+        action.table_key = COHORT_COURSES_TABLE_KEY
+        return action
+
+    def render_fragment(self, ctx: PanelContext) -> HttpResponse:
+        registration = self.registration(ctx)
+        if not current_learners_through(registration).exists():
+            return self.nothing_to_change(ctx, registration)
+        return self._render_form(ctx, registration, ExtendDaysForm())
+
+    def _render_form(
+        self,
+        ctx: PanelContext,
+        registration: CohortCourseRegistration,
+        form: ExtendDaysForm,
+        status: int = 200,
+    ) -> HttpResponse:
+        course = registration.course
+        context = {
+            **self.get_context_data(ctx),
+            "title": f"Extend {course.title} deadlines",
+            "course_label": course.label_for(registration.cohort.organisation),
+            "form": form,
+            "hidden_fields": self.get_hidden_fields(ctx),
+            "confirm_label": "Continue",
+            "confirm_variant": "primary",
+            "loading_text": "Checking…",
+        }
+        return render(
+            ctx.request, self.get_fragment_template_name(), context, status=status
+        )
+
+    def _render_confirmation(
+        self,
+        ctx: PanelContext,
+        action: ExtendDeadlineBulkAction,
+        learners: QuerySet[Learner],
+        cleaned_data: dict[str, object],
+        form: ExtendDaysForm,
+    ) -> HttpResponse:
+        count = learners.count()
+        if action.runs_in_background(count):
+            # Too many to preview inside the request: the run reports its skips.
+            changed = count
+            wording = ConfirmationWording(
+                sentence=action.sentence(count, cleaned_data),
+                consequences=[
+                    *action.consequences(learners, None, cleaned_data),
+                    BACKGROUND_LINE,
+                ],
+            )
+        else:
+            classified = action.classify_all(ctx.request, learners, cleaned_data)
+            changed = action.changed_count(classified)
+            wording = action.confirmation_wording(
+                ctx.request, learners, classified, cleaned_data
+            )
+        context = {
+            **self.get_context_data(ctx),
+            "title": action.confirmation_title(changed, cleaned_data),
+            "wording": wording,
+            "hidden_fields": {
+                **self.get_hidden_fields(ctx),
+                **{name: str(form.data.get(name, "")) for name in form.fields},
+                "confirmed": "1",
+            },
+            "confirm_label": action.label,
+            "confirm_variant": "primary",
+            "loading_text": action.loading_text,
+            "confirm_disabled_reason": (
+                "" if changed else "Nothing to change: every learner will be skipped."
+            ),
+        }
+        return render(ctx.request, self.get_fragment_template_name(), context)
+
+    def handle_active_submit(self, ctx: PanelContext) -> HttpResponse:
+        registration = self.registration(ctx)
+        learners = current_learners_through(registration)
+        if not learners.exists():
+            return self.nothing_to_change(ctx, registration)
+        form = ExtendDaysForm(ctx.request.POST)
+        if not form.is_valid():
+            return self._render_form(ctx, registration, form, status=422)
+        cleaned_data = {
+            **course_target(registration.course, registration.cohort.organisation),
+            **form.cleaned_data,
+        }
+        action = self.bulk_action()
+        if not ctx.request.POST.get("confirmed"):
+            return self._render_confirmation(ctx, action, learners, cleaned_data, form)
+        outcome = action.execute(ctx, learners, cleaned_data)
+        if isinstance(outcome, BackgroundRun):
+            return render(
+                ctx.request,
+                self.running_template_name,
+                {"title": action.label, "status_url": outcome.status_url},
+            )
+        return self._result_response(ctx, action, outcome, registration)
+
+    def _result_response(
+        self,
+        ctx: PanelContext,
+        action: ExtendDeadlineBulkAction,
+        result: BulkResult,
+        registration: CohortCourseRegistration,
+    ) -> HttpResponse:
+        """The framework's bulk result dialog, refreshing the Courses tab behind it."""
+        response = render(
+            ctx.request,
+            action.result_template_name,
+            {
+                "action": action,
+                "result": result,
+                "noun": str(Learner._meta.verbose_name_plural),
+                "headline": f"{count_noun(Learner, result.changed)} changed.",
+                "result_lines": [
+                    action.result_line(item)
+                    for item in result.counts
+                    if item.status != "changed"
+                ],
+            },
+        )
+        response["HX-Trigger"] = build_hx_trigger(
+            {
+                COHORT_CHANGED: [str(registration.cohort_id)],
+                REGISTRATION_CHANGED: [str(registration.pk)],
+            }
+        )
+        return response
