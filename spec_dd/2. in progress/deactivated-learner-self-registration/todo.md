@@ -32,7 +32,7 @@ Checklist for taking this spec from idea to merged PR. Commands tick their own i
 ## 5. Review
 
 - [x] (cmd) Run `/sdd:review_pr` to review the pull request with `/review`, fix the findings and review again
-- [ ] (user) Decide what to do about review finding: QA seeds that still call ensure_learner leave a learner deactivated by a QA run deactivated on re-run (freedom_ls/qa_helpers/management/commands/)
+- [x] (user) Decide what to do about review finding: QA seeds that still call ensure_learner leave a learner deactivated by a QA run deactivated on re-run (freedom_ls/qa_helpers/management/commands/)
 - [ ] (user) Review the code
 - [ ] (cmd) Run `/sdd:do_qa` again, to re-check after the review fixes
 
