@@ -1,19 +1,22 @@
 # QA report
 
-**Result: pass. No browser QA was run, because this spec has no frontend QA plan.**
+**Result: pass. This is the re-check after the review fixes. No browser QA was run, because this spec has no frontend QA plan.**
 
-`/sdd:plan_from_spec` wrote no `3. frontend_qa.md`: the branch changes test files and two
-`fls-dev` plugin documents, and no page, template, view or setting. With no plan to walk, no dev
-server was started and no screenshots were taken. The spec's own success criteria were checked
-instead.
+The branch changes only test modules, one test helper and two `fls-dev` plugin documents. It
+changes no page, template, view or setting, so no dev server was started and no screenshots were
+taken. Instead, this run checked the spec's success criteria against the rebased branch.
 
 ## Scoping
 
-- Class: none of the browser classes applies. The diff holds test modules, one new test helper
-  (`freedom_ls/accounts/tests/password_validators.py`), `claude_plugins/fls-dev/skills/testing/SKILL.md`,
-  `claude_plugins/fls-dev/resources/testing.md` and the spec documents.
-- Not run: desktop, mobile and tablet browser passes.
-- The branch already contains `origin/main`, so nothing was rebased.
+- Class: none of the browser classes applies. Outside `spec_dd/`, the diff against `main` holds
+  ten test modules, `freedom_ls/accounts/tests/password_validators.py`,
+  `claude_plugins/fls-dev/skills/testing/SKILL.md` and `claude_plugins/fls-dev/resources/testing.md`.
+- Not run: the desktop, mobile and tablet browser passes.
+- Before QA the branch was rebased onto `origin/main`, which had moved one spec (`audit-log-describe-test-flake`)
+  to done. That spec's only code change was an English-language pin on one test in
+  `freedom_ls/audit_log/tests/test_actions.py`, and it does not touch this spec's tests. The
+  lost-change check passed. The upstream-change review found nothing that changes this spec's
+  direction, and the branch was force-pushed.
 
 ## Success criteria
 
@@ -21,22 +24,12 @@ instead.
 | --- | --- |
 | The portable marker filter lists none of the 17 tests marked `fls_internal` | Pass: 0 of 17 collected |
 | The same filter lists all six de-branded tests | Pass: 6 of 6 collected |
-| A module-level `config` import appears only in modules whose `pytestmark` is `fls_internal` | Pass: the two hits are `content_engine/tests/demo_content/test_picture_titles.py` and `test_form_link.py`, both `fls_internal` |
-| `"config.urls"` and `"config.settings_*"` strings appear only inside `fls_internal` tests, or fixtures and helpers only those tests use | Pass: every hit was read and traced to a marked test |
-| The newly marked tests still run and pass in FLS's default run | Pass: the ten changed test files give 411 passed, 2 deselected |
-| FLS's full `uv run pytest` passes with the same test count as before | Not re-run here. `/sdd:implement_plan` ran the suite; this run did only the ten changed files |
+| A module-level `config` import appears only in modules whose `pytestmark` is `fls_internal` | Pass: the two hits are `content_engine/tests/demo_content/test_form_link.py` and `test_picture_titles.py`, both `fls_internal` |
+| `"config.urls"` and `"config.settings_*"` strings appear only inside `fls_internal` tests, or in fixtures and helpers that only those tests use | Pass: each hit was traced to a marked test, to the `_dev_server_urls` helper or `debug_dev_server_urls` fixture, or to the `blog_url_prefix` fixture, whose only user is the marked `test_changed_prefix_moves_index_sitemap_and_robots_together` |
+| The changed tests pass | Pass: the targeted run over the twelve affected test files gave 474 passed, 0 failed |
+| FLS's full `uv run pytest` passes with the same test count as before | Not re-run here. This run ran only the targeted tier |
 
-The portable filter collected 20803 of 22225 tests, with 1422 deselected.
-
-The one function-level import, `from config import settings_base` in
-`freedom_ls/accounts/tests/test_views.py`, sits inside
-`test_login_failed_limit_is_stated_rather_than_inherited`, which is marked. Every marker carries
-its reason comment directly above it.
-
-## Not yet done, and not a QA failure
-
-`upgrade_notes.md` has no entry yet for the dead `--deselect` lines. The spec lists it under
-"Documentation and downstream", and `/sdd:document` writes it.
+The portable filter collected 20803 of 22226 tests, with 1423 deselected.
 
 ## Design check
 
