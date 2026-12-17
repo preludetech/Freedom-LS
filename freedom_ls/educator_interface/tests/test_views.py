@@ -828,6 +828,43 @@ class TestSwitcherRendering:
             for option in options
         } == {("Acme Corp Ltd", "AC"), ("Northside", "NO")}
 
+    def test_an_organisation_whose_name_has_no_letters_draws_the_unknown_icon(
+        self, logged_in_client: Callable[[AbstractBaseUser], Client]
+    ) -> None:
+        digits = OrganisationFactory(name="123")
+        other = OrganisationFactory(name="Org B")
+        educator = UserFactory(staff=True)
+        assign_object_role(educator, digits, "organisation_admin")
+        assign_object_role(educator, other, "organisation_admin")
+        client = logged_in_client(educator)
+
+        response = client.get(_interface_url(digits.slug, "cohorts"))
+
+        switcher = lxml.html.fromstring(_switcher(response))
+        (trigger,) = switcher.cssselect("button[aria-haspopup='menu']")
+        assert trigger.cssselect("[data-scope-icon] svg[data-icon='unknown']")
+        (digits_option,) = [
+            option
+            for option in switcher.cssselect("[role='menuitemradio']")
+            if option.get("aria-checked") == "true"
+        ]
+        assert digits_option.cssselect("[data-scope-icon] svg[data-icon='unknown']")
+        assert digits_option.cssselect("[data-scope-initials]") == []
+
+    def test_the_single_organisation_shell_draws_the_unknown_icon_for_no_letters(
+        self, logged_in_client: Callable[[AbstractBaseUser], Client]
+    ) -> None:
+        organisation = OrganisationFactory(name="123")
+        educator = UserFactory(staff=True)
+        assign_object_role(educator, organisation, "organisation_admin")
+        client = logged_in_client(educator)
+
+        response = client.get(_interface_url(organisation.slug, "cohorts"))
+
+        switcher = lxml.html.fromstring(_switcher(response))
+        assert switcher.cssselect("[data-scope-icon] svg[data-icon='unknown']")
+        assert switcher.cssselect("[data-scope-initials]") == []
+
     def test_the_single_organisation_shell_carries_the_tile_but_no_caret(
         self, logged_in_client: Callable[[AbstractBaseUser], Client]
     ) -> None:
