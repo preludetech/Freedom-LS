@@ -1,0 +1,10 @@
+{% extends "panel_framework/modal/confirm.html" %}
+{% comment %}
+The dialog a PauseCourse GET returns. Context: learner_name, reason_form (the
+planned resume date, then the reason), and refusal on a 422 re-render.
+{% endcomment %}
+
+{% block body %}
+    <p>{{ learner_name }} loses access to this course until it resumes, and is told it was paused.</p>
+    <p>Their unmet deadlines move forward by the whole days the pause lasts.</p>
+{% endblock body %}

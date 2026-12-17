@@ -564,3 +564,24 @@ class ExtraAttemptsReasonForm(EducatorReasonForm):
                 required=False, label="Let them start now"
             )
         self.order_fields(["count", "start_now", "reason"])
+
+
+class PauseCourseReasonForm(EducatorReasonForm):
+    """The reason dialog plus the date the pause should end on, when there is one."""
+
+    def __init__(
+        self,
+        data: Mapping[str, str] | None = None,
+        *,
+        zone_name: str,
+        required: bool = False,
+        choices: Sequence[tuple[str, str]] = (),
+    ) -> None:
+        super().__init__(data, required=required, choices=choices)
+        self.fields["planned_resume_on"] = forms.DateField(
+            required=False,
+            label=f"Resume on (optional, {zone_name})",
+            help_text="The course resumes at the start of this day. Leave it empty to resume it by hand.",
+            widget=forms.DateInput(attrs={"type": "date"}),
+        )
+        self.order_fields(["planned_resume_on", "reason"])

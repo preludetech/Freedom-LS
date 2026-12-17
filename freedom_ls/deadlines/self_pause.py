@@ -184,6 +184,9 @@ def self_pause_course(
                     gettext("Pick a resume date on or before %(date)s.")
                     % {"date": formats.date_format(latest, DATE_DISPLAY_FORMAT)}
                 )
+        # Staff may pause with no reason; a learner pausing themselves must give one.
+        if not reason.strip():
+            raise DeadlineActionError(gettext("Give a reason."))
         return pause_course(
             locked,
             actor=locked.learner.user,

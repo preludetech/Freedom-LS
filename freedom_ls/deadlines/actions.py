@@ -68,20 +68,30 @@ def locked_record(record: CourseProgress) -> CourseProgress:
     )
 
 
-def _check(record: CourseProgress, reason: str) -> str:
-    """Return the reason as it is stored, so the row and the audit entry cannot differ."""
+def _check_reason(reason: str) -> str:
+    """Return the reason as it is stored, so the row and the audit entry cannot differ.
+    A reason is optional: an empty one is stored as an empty string."""
     reason = reason.strip()
-    if not reason:
-        raise DeadlineActionError(_("Give a reason."))
     if len(reason) > REASON_LENGTH:
         raise DeadlineActionError(
             _("Keep the reason to %(limit)d characters or fewer.")
             % {"limit": REASON_LENGTH}
         )
+    return reason
+
+
+def _check_current_run(record: CourseProgress) -> None:
     try:
         require_current_run(record)
     except EarlierRunError:
         raise DeadlineActionError(str(RESTARTED_MESSAGE)) from None
+
+
+def _check(record: CourseProgress, reason: str) -> str:
+    """Refuse an action on an earlier run or a completed course, and return the reason as
+    it is stored."""
+    reason = _check_reason(reason)
+    _check_current_run(record)
     if record.completed_time is not None:
         raise DeadlineActionError(str(COMPLETE_MESSAGE))
     return reason
@@ -115,7 +125,7 @@ def pause_course(
     record: CourseProgress,
     *,
     actor: User | None,
-    reason: str,
+    reason: str = "",
     planned_resume_on: date | None = None,
     now: datetime | None = None,
 ) -> CoursePause:
@@ -189,7 +199,7 @@ def resume_course(
     record: CourseProgress,
     *,
     actor: User | None,
-    reason: str,
+    reason: str = "",
     now: datetime | None = None,
 ) -> CoursePause | None:
     """End the record's open pause, moving its deadlines by the days paused. None, writing
@@ -317,7 +327,7 @@ def extend_deadline(
     record: CourseProgress,
     *,
     actor: User | None,
-    reason: str,
+    reason: str = "",
     target_kind: str,
     collection_item: ContentCollectionItem | None = None,
     days: int | None = None,

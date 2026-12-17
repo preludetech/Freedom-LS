@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Callable
-from datetime import UTC, date, datetime
+from datetime import UTC, date, datetime, timedelta
 from typing import cast
 from uuid import uuid4
 from zoneinfo import ZoneInfo
@@ -26,7 +26,9 @@ from freedom_ls.content_engine.factories import (
 from freedom_ls.content_engine.models import ContentCollectionItem, Course, Topic
 from freedom_ls.deadlines.factories import (
     CohortDeadlineOverrideFactory,
+    CoursePauseFactory,
     LearnerDeadlineOverrideFactory,
+    SiteDeadlineConfigFactory,
 )
 from freedom_ls.deadlines.models import DeadlineKind
 from freedom_ls.deadlines.resolver import (
@@ -373,3 +375,146 @@ def test_an_earlier_run_page_shows_its_own_deadlines(
     document = _get_document(client, _url(organisation, earlier))
 
     assert [row[0] for row in _panel_rows(document)] == ["Lift"]
+
+
+def _pause_line(document: lxml.html.HtmlElement) -> str:
+    (line,) = document.cssselect("[data-testid=pause-line]")
+    return " ".join(line.text_content().split())
+
+
+def _policy(document: lxml.html.HtmlElement) -> dict[str, str]:
+    return {
+        " ".join(dt.text_content().split()): " ".join(
+            dt.getnext().text_content().split()
+        )
+        for dt in document.cssselect("[data-testid=pause-policy] dt")
+    }
+
+
+def _paused_page(
+    logged_in_client: Callable[[User], Client],
+    role: str = "organisation_admin",
+    **pause: object,
+) -> lxml.html.HtmlElement:
+    organisation = OrganisationFactory()
+    record = _record(_learner(organisation), CourseFactory())
+    CoursePauseFactory(course_progress=record, **pause)
+    client = _client_with_role(logged_in_client, role, organisation)
+    return _get_document(client, _url(organisation, record))
+
+
+def test_a_paused_course_shows_since_the_start_with_the_zone(
+    logged_in_client: Callable[[User], Client],
+) -> None:
+    started = datetime(2026, 3, 9, 8, 30, tzinfo=UTC)
+
+    document = _paused_page(logged_in_client, started_at=started, reason="")
+
+    assert "Paused since 9 Mar 2026, 08:30 UTC" in _pause_line(document)
+
+
+def test_a_planned_resume_shows_its_date_with_no_time(
+    logged_in_client: Callable[[User], Client],
+) -> None:
+    document = _paused_page(
+        logged_in_client, planned_resume_on=date(2099, 3, 20), reason=""
+    )
+
+    line = _pause_line(document)
+    assert "Resumes 20 Mar 2099" in line
+    assert "Resumes 20 Mar 2099," not in line
+
+
+def test_a_pause_with_no_recorded_actor_reads_system(
+    logged_in_client: Callable[[User], Client],
+) -> None:
+    document = _paused_page(logged_in_client, started_by=None)
+
+    assert "Paused by System" in _pause_line(document)
+
+
+def test_a_pause_names_the_educator_who_made_it(
+    logged_in_client: Callable[[User], Client],
+) -> None:
+    educator = cast(User, UserFactory(first_name="Grace", last_name="Hopper"))
+
+    document = _paused_page(logged_in_client, started_by=educator)
+
+    assert "Paused by Grace Hopper" in _pause_line(document)
+
+
+def test_the_pause_reason_shows_to_a_holder_of_change_deadlines(
+    logged_in_client: Callable[[User], Client],
+) -> None:
+    document = _paused_page(logged_in_client, reason="Surgery")
+
+    assert "Reason: Surgery" in _pause_line(document)
+
+
+def test_the_pause_reason_is_hidden_from_a_viewer_without_change_deadlines(
+    logged_in_client: Callable[[User], Client],
+) -> None:
+    organisation = OrganisationFactory()
+    cohort = CohortFactory(organisation=organisation)
+    record = _record(_learner(organisation, cohort), CourseFactory())
+    CoursePauseFactory(course_progress=record, reason="Surgery")
+    client = _client_with_role(logged_in_client, "cohort_viewer", cohort)
+
+    document = _get_document(client, _url(organisation, record))
+
+    assert "Surgery" not in document.text_content()
+    assert "Paused since" in _pause_line(document)
+
+
+def test_a_course_that_is_not_paused_says_so(
+    logged_in_client: Callable[[User], Client],
+) -> None:
+    organisation = OrganisationFactory()
+    record = _record(_learner(organisation), CourseFactory())
+    client = _client_with_role(logged_in_client, "organisation_admin", organisation)
+
+    document = _get_document(client, _url(organisation, record))
+
+    assert _pause_line(document) == "This course is not paused."
+
+
+def test_the_policy_shows_the_limits_and_the_pauses_used(
+    logged_in_client: Callable[[User], Client],
+) -> None:
+    SiteDeadlineConfigFactory(learners_may_pause="on", max_pauses=3, max_pause_days=14)
+    organisation = OrganisationFactory()
+    record = _record(_learner(organisation), CourseFactory())
+    CoursePauseFactory(
+        course_progress=record,
+        started_at=NOW - timedelta(days=10),
+        ended_at=NOW - timedelta(days=9),
+    )
+    client = _client_with_role(logged_in_client, "organisation_admin", organisation)
+
+    document = _get_document(client, _url(organisation, record))
+
+    assert _policy(document) == {
+        "Learners may pause": "Yes",
+        "Pauses allowed": "3",
+        "Longest pause": "14 days",
+        "Pauses used": "1",
+    }
+    assert "Staff pauses count toward the limit but are not limited by it." in (
+        document.text_content()
+    )
+
+
+def test_a_policy_with_no_limits_says_no_limit(
+    logged_in_client: Callable[[User], Client],
+) -> None:
+    organisation = OrganisationFactory()
+    record = _record(_learner(organisation), CourseFactory())
+    client = _client_with_role(logged_in_client, "organisation_admin", organisation)
+
+    document = _get_document(client, _url(organisation, record))
+
+    policy = _policy(document)
+    assert (policy["Pauses allowed"], policy["Longest pause"]) == (
+        "No limit",
+        "No limit",
+    )

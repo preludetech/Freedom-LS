@@ -482,7 +482,7 @@ class CoursePause(SiteAwareModel, TimestampedModel):
     started_at = models.DateTimeField()
     planned_resume_on = models.DateField(null=True, blank=True)
     ended_at = models.DateTimeField(null=True, blank=True)
-    reason = models.TextField()
+    reason = models.TextField(blank=True)
     ended_reason = models.TextField(blank=True)
     started_by = models.ForeignKey(
         settings.AUTH_USER_MODEL,
@@ -574,7 +574,7 @@ class DeadlineExtension(SiteAwareModel, TimestampedModel):
     # When the extension takes effect: an item completed before it keeps its date under a
     # whole-course extension.
     granted_at = models.DateTimeField(default=timezone.now)
-    reason = models.TextField()
+    reason = models.TextField(blank=True)
     set_by = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         null=True,

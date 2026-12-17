@@ -36,6 +36,7 @@ from freedom_ls.educator_interface.panels.common.request import (
 )
 from freedom_ls.educator_interface.panels.learner.deadlines import (
     LearnerCourseDeadlinesPanel,
+    LearnerCoursePausePanel,
 )
 from freedom_ls.educator_interface.panels.learner.extra_attempts_actions import (
     GiveExtraAttemptsOnCourse,
@@ -761,6 +762,7 @@ class LearnerCourseStack(PanelStack):
     title = "Learner course"
     children = {
         "figures": LearnerCourseFiguresPanel,
+        "pause": LearnerCoursePausePanel,
         "deadlines": LearnerCourseDeadlinesPanel,
         "learning_time": LearnerCourseLearningTimePanel,
         "quizzes": LearnerCourseQuizResultsPanel,

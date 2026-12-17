@@ -3,7 +3,7 @@ from __future__ import annotations
 from django.http import QueryDict
 
 from freedom_ls.form_engine.declarations import declaration_text_hash
-from freedom_ls.learner_interface.forms import FormDeclarationForm
+from freedom_ls.learner_interface.forms import FormDeclarationForm, SelfPauseForm
 
 TEXT = "I did this myself."
 
@@ -65,3 +65,14 @@ def test_an_unbound_form_carries_the_current_hash_as_its_initial_value() -> None
     form = FormDeclarationForm(declaration_text=TEXT)
 
     assert form["text_hash"].value() == declaration_text_hash(TEXT)
+
+
+def test_a_self_pause_with_no_reason_is_invalid() -> None:
+    form = SelfPauseForm({"reason": ""})
+
+    assert not form.is_valid()
+    assert form.errors["reason"] == ["Give a reason."]
+
+
+def test_a_self_pause_with_a_reason_and_no_resume_date_is_valid() -> None:
+    assert SelfPauseForm({"reason": "Away"}).is_valid()

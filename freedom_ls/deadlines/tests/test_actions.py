@@ -211,8 +211,8 @@ class TestPauseCourse:
 
     @pytest.mark.parametrize(
         "reason",
-        ["", "   ", "x" * (REASON_LENGTH + 1)],
-        ids=["blank", "whitespace", "too long"],
+        ["x" * (REASON_LENGTH + 1)],
+        ids=["too long"],
     )
     def test_refuses_an_unusable_reason(self, mock_site_context, reason):
         record = CourseProgressFactory()
@@ -423,11 +423,16 @@ class TestResumeCourse:
 
         assert (result, AuditLogEntry.unscoped.count()) == (None, 0)
 
-    def test_refuses_a_blank_reason(self, mock_site_context):
+    def test_refuses_an_over_long_reason(self, mock_site_context):
         record, _pause = self._paused()
 
         with pytest.raises(DeadlineActionError):
-            resume_course(record, actor=UserFactory(), reason=" ", now=NOW)
+            resume_course(
+                record,
+                actor=UserFactory(),
+                reason="x" * (REASON_LENGTH + 1),
+                now=NOW,
+            )
 
     def test_a_rolled_back_resume_writes_and_fires_nothing(
         self, mock_site_context, django_capture_on_commit_callbacks
@@ -593,6 +598,42 @@ def _item_due(record: CourseProgress, item: ContentCollectionItem) -> datetime:
     due_at = course_deadlines(record, now=NOW).items[item.pk].due_at
     assert due_at is not None
     return due_at
+
+
+@pytest.mark.django_db
+class TestReasonIsOptional:
+    @pytest.mark.parametrize("reason", ["", "   "], ids=["empty", "whitespace"])
+    def test_pause_and_resume_store_an_empty_reason(self, mock_site_context, reason):
+        record = CourseProgressFactory()
+
+        pause = pause_course(record, actor=UserFactory(), reason=reason, now=NOW)
+        resume_course(record, actor=UserFactory(), reason=reason, now=NOW)
+
+        pause.refresh_from_db()
+        assert (pause.reason, pause.ended_reason) == ("", "")
+
+    def test_pause_and_resume_default_to_no_reason(self, mock_site_context):
+        record = CourseProgressFactory()
+
+        pause = pause_course(record, actor=UserFactory(), now=NOW)
+        resume_course(record, actor=UserFactory(), now=NOW)
+
+        pause.refresh_from_db()
+        assert (pause.reason, pause.ended_reason) == ("", "")
+
+    def test_extend_stores_an_empty_reason(self, mock_site_context):
+        record, item = _record_with_a_dated_topic()
+
+        extension = extend_deadline(
+            record,
+            actor=UserFactory(),
+            target_kind=ExtensionTarget.COLLECTION_ITEM,
+            collection_item=item,
+            days=3,
+            now=NOW,
+        ).extension
+
+        assert extension.reason == ""
 
 
 @pytest.mark.django_db
@@ -837,8 +878,8 @@ class TestExtendDeadline:
 
     @pytest.mark.parametrize(
         "reason",
-        ["", "   ", "x" * (REASON_LENGTH + 1)],
-        ids=["blank", "whitespace", "too long"],
+        ["x" * (REASON_LENGTH + 1)],
+        ids=["too long"],
     )
     def test_refuses_an_unusable_reason(self, mock_site_context, reason):
         record, item = _record_with_a_dated_topic()

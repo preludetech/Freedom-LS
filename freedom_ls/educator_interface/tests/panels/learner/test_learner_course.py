@@ -64,7 +64,9 @@ from freedom_ls.tests.panel_triggers import trigger_url
 
 pytestmark = [pytest.mark.django_db, pytest.mark.usefixtures("mock_site_context")]
 
-PAGE_QUERY_BOUND = 60
+# Includes the pause panel's policy resolution and pause count, which cost the same
+# whatever the number of quizzes.
+PAGE_QUERY_BOUND = 65
 NOW = datetime(2026, 3, 1, 12, 0, tzinfo=UTC)
 WAIT_MINUTES = 60
 
@@ -975,7 +977,7 @@ def test_the_learning_time_panel_sits_between_progress_and_quiz_results(
     assert [
         section.get("data-panel")
         for section in document.cssselect("main section[data-panel]")
-    ][:4] == ["figures", "deadlines", "learning_time", "quizzes"]
+    ][:5] == ["figures", "pause", "deadlines", "learning_time", "quizzes"]
 
 
 def test_the_figures_show_learning_time_with_the_quiz_minimum_under_it(
