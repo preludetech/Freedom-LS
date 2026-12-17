@@ -747,6 +747,25 @@ def test_duplicate_article_slugs_fail_naming_both_files(tmp_path: Path):
     assert "second.md" in message
 
 
+def test_duplicate_course_slugs_fail_naming_both_files(tmp_path: Path):
+    _write_widget_file(
+        tmp_path / "first" / "course.md",
+        "---\ncontent_type: COURSE\ntitle: First\nslug: onboarding\n---\n",
+    )
+    _write_widget_file(
+        tmp_path / "second" / "course.md",
+        "---\ncontent_type: COURSE\ntitle: Second\nslug: onboarding\n---\n",
+    )
+
+    with pytest.raises(ValueError, match="Validation failed") as exc_info:
+        validate(tmp_path)
+
+    message = str(exc_info.value)
+    assert "Duplicate course slug 'onboarding'" in message
+    assert "first" in message
+    assert "second" in message
+
+
 def test_valid_tree_with_all_three_widgets_passes(tmp_path: Path):
     _widget_article(tmp_path / "blog" / "post.md", slug="post")
     _course(tmp_path / "course" / "course.md")

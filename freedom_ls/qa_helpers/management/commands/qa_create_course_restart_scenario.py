@@ -12,8 +12,8 @@ educator interface uses (``register_for_course``, ``add_to_cohort``,
   then a passed sitting of the mid quiz), Cleo (untouched), Gia (75%, an open
   timed end quiz sitting with one answer saved, started now), Hal
   (deactivated), Ivy (part way on C1 and C2).
-* Cohort "Autumn Intake" (K1) on C1 with Dev (100%), Eve (part way) and Finn
-  (not started); cohort "Spring Intake" (K2) on C1 with no members.
+* Cohort "Winter Intake" (K1) on C1 with Dev (100%), Eve (part way) and Finn
+  (not started); cohort "Night School" (K2) on C1 with no members.
 * A cohort-only educator holding ``cohort_viewer`` on K1.
 * Deadline config and a 30-day relative time-limit override on Ben's C1 run;
   deadline config on K1 and a 45-day relative override on K1's C1 registration.
@@ -123,7 +123,7 @@ C2_PART_WAY = (
     UUID("0eb87da8-da75-48ee-9477-25a497526ca2"),
     UUID("bf056825-d56f-4407-a6a2-4442ef4f2938"),
 )
-K1_NAME, K2_NAME = "Autumn Intake", "Spring Intake"
+K1_NAME, K2_NAME = "Winter Intake", "Night School"
 EDUCATOR_EMAIL = "kim.tanaka@yourbrand.test"
 WEBHOOK_DESCRIPTION = "QA course restart: all events"
 # .invalid is reserved (RFC 2606) and never resolves: deliveries are logged, never sent.

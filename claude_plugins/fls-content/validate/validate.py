@@ -766,7 +766,8 @@ def validate_widget_references(all_parsed: list) -> list[str]:
     """Check every widget `path` in a body against the parsed content files.
 
     Paths resolve relative to the file holding the widget. Also reports two
-    article files that resolve to the same slug, since both would claim one URL.
+    article files, or two course files, that resolve to the same slug, since both
+    would claim one URL.
     """
     errors: list[str] = []
     by_path = {os.path.normpath(item.file_path): item for item in all_parsed}
@@ -815,17 +816,22 @@ def validate_widget_references(all_parsed: list) -> list[str]:
                     )
                 )
 
-    files_by_slug: dict[str, list[Path]] = {}
-    for item in all_parsed:
-        if item.content_type == ContentType.ARTICLE:
-            files_by_slug.setdefault(item.slug, []).append(item.file_path)
-    for slug, files in sorted(files_by_slug.items()):
-        if len(files) > 1:
-            errors.append(
-                f"\n❌ Duplicate article slug '{slug}': "
-                f"{', '.join(str(f) for f in files)}. "
-                "Give one of them a different slug."
-            )
+    for content_type, noun in (
+        (ContentType.ARTICLE, "article"),
+        (ContentType.COURSE, "course"),
+    ):
+        files_by_slug: dict[str, list[Path]] = {}
+        for item in all_parsed:
+            # A course file may leave its slug out; content_save derives one.
+            if item.content_type == content_type and item.slug is not None:
+                files_by_slug.setdefault(item.slug, []).append(item.file_path)
+        for slug, files in sorted(files_by_slug.items()):
+            if len(files) > 1:
+                errors.append(
+                    f"\n❌ Duplicate {noun} slug '{slug}': "
+                    f"{', '.join(str(f) for f in files)}. "
+                    "Give one of them a different slug."
+                )
 
     return errors
 

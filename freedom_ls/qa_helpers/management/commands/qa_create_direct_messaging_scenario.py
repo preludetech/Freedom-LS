@@ -237,7 +237,9 @@ def _deleted_partner_conversation(
     key = "edu-deleted"
     edu = users["elena.rossi@yourbrand.test"]
     first = Message._base_manager.filter(
-        site=site, client_key=_client_key(key, 0)
+        site=site,
+        client_key=_client_key(key, 0),
+        conversation__participants__user=edu,
     ).first()
     if first is not None:
         conversation = cast(Conversation, first.conversation)

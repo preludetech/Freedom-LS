@@ -797,8 +797,12 @@ def price_columns(item: CourseSchema) -> dict[str, object]:
     return columns
 
 
-def save_course(item, site, base_path):
-    """Save a Course to the database."""
+def save_course(item, site, base_path, *, write_slug: bool = True):
+    """Save a Course to the database.
+
+    With `write_slug=False` a course file with no `slug:` is left as it is: the
+    slug comes from the database row or the title, as it does otherwise.
+    """
     # Defence-in-depth: the pydantic model_validator already enforces these
     # rules during `validate.py`/`content_validate`, but the validation also
     # runs here so that any caller that bypasses `validate(...)` still gets
@@ -898,7 +902,7 @@ def save_course(item, site, base_path):
     # is shared with.
     course.organisations.set(organisations)
     course.shared_with.set(shared_with)
-    if not slug_written:
+    if write_slug and not slug_written:
         update_frontmatter_field(item.file_path, "slug", course.slug)
     return course
 
@@ -1594,7 +1598,12 @@ def _items_of[T: BaseBaseContentModel](
 
 
 def _write_source(
-    source: _ParsedSource, site: Site, ledger: _RunLedger, source_commit: str
+    source: _ParsedSource,
+    site: Site,
+    ledger: _RunLedger,
+    source_commit: str,
+    *,
+    generate_uuids: bool,
 ) -> tuple[list[ImageEncodeStatus], list[str]]:
     """Write a `_ParsedSource`'s files and content rows. Returns its image statuses and
     the lines that report the part placements it removed."""
@@ -1672,8 +1681,13 @@ def _write_source(
     collections_data: list[
         tuple[Course | CoursePart, CourseSchema | CoursePartSchema]
     ] = []
-    for item in _items_of(source.all_parsed, CourseSchema):
-        collection = save_course(item, site, source.path)
+    # Courses that write their slug go first, so a slug derived from a title
+    # steps aside for one a later file in the same source writes.
+    courses = sorted(
+        _items_of(source.all_parsed, CourseSchema), key=lambda item: item.slug is None
+    )
+    for item in courses:
+        collection = save_course(item, site, source.path, write_slug=generate_uuids)
         ledger.saw(collection)
         content_by_path[content_key(item.file_path)] = collection
         schema_by_path[content_key(item.file_path)] = item
@@ -2117,7 +2131,11 @@ def _write_sources(
     commits = {commit.path: commit.commit for commit in source_commits or ()}
     for source in sources:
         source_statuses, source_removals = _write_source(
-            source, site, ledger, commits.get(source.path, "")
+            source,
+            site,
+            ledger,
+            commits.get(source.path, ""),
+            generate_uuids=generate_uuids,
         )
         image_statuses.extend(source_statuses)
         removal_lines.extend(source_removals)

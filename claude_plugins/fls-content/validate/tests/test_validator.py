@@ -1387,6 +1387,20 @@ def test_duplicate_article_slugs_fail(tmp_path: Path) -> None:
     assert "shared" in result.stdout + result.stderr
 
 
+def test_duplicate_course_slugs_fail(tmp_path: Path) -> None:
+    """Two course files declaring the same slug fail validation."""
+    content = make_content_tree(tmp_path)
+    for name in ("first", "second"):
+        directory = content / name
+        directory.mkdir()
+        write_course_with_access(directory, "slug: onboarding\n")
+
+    result = run_validator(content)
+
+    assert result.returncode != 0
+    assert "Duplicate course slug 'onboarding'" in result.stdout + result.stderr
+
+
 def test_article_with_category_fails(tmp_path: Path) -> None:
     """`category` belongs to courses, so an article carrying it is rejected."""
     content = make_content_tree(tmp_path)

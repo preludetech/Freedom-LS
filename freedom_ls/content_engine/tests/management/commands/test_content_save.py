@@ -7907,3 +7907,35 @@ def test_a_new_course_without_a_slug_derives_one_and_the_file_gains_uuid_and_slu
     front_matter = _front_matter(course_file)
     assert front_matter["slug"] == "brand-new-course"
     assert front_matter["uuid"] == str(course.id)
+
+
+@pytest.mark.django_db
+def test_without_generate_uuids_a_course_file_missing_its_slug_is_left_as_it_is(
+    site, mock_site_context, tmp_path
+):
+    course = CourseFactory(site=site, title="Old title", slug="held-slug")
+    course_file = _write_course(
+        tmp_path, "intro", f"title: A New Title\nuuid: {course.id}\n"
+    )
+    before = course_file.read_text()
+
+    save_content_to_db(tmp_path, site.name, generate_uuids=False)
+
+    course.refresh_from_db()
+    assert course.slug == "held-slug"
+    assert course_file.read_text() == before
+
+
+@pytest.mark.django_db
+def test_a_derived_course_slug_steps_aside_for_one_a_later_file_writes(
+    site, mock_site_context, tmp_path
+):
+    _write_course(tmp_path, "a-derived", "title: Safety Basics\n")
+    _write_course(tmp_path, "b-written", "title: Other\nslug: safety-basics\n")
+
+    save_content_to_db(tmp_path, site.name)
+
+    assert Course.objects.get(site=site, title="Other").slug == "safety-basics"
+    assert Course.objects.get(site=site, title="Safety Basics").slug == (
+        "safety-basics-2"
+    )

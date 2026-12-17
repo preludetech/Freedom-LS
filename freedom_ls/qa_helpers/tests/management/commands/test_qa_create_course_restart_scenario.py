@@ -10,6 +10,7 @@ import pytest
 from django.conf import settings
 from django.contrib.sites.models import Site
 from django.core.management import call_command
+from django.test import override_settings
 
 if "freedom_ls.qa_helpers" not in settings.INSTALLED_APPS:  # pragma: no cover
     pytest.skip("qa_helpers not installed", allow_module_level=True)
@@ -172,3 +173,15 @@ def test_no_name_or_email_reads_as_test_data(seeded_site: Site) -> None:
     cohorts = Cohort.objects.filter(name__in=[K1_NAME, K2_NAME])
 
     assert identities_that_read_as_test_data(users, cohorts) == []
+
+
+@pytest.mark.django_db(transaction=True)
+def test_other_your_brand_seeds_leave_its_cohorts_alone(seeded_site: Site) -> None:
+    with override_settings(FORCE_SITE_NAME=None):
+        call_command("qa_create_learner_administration_scenario")
+        call_command("qa_create_direct_messaging_scenario")
+
+    k1 = Cohort.objects.get(name=K1_NAME)
+    assert k1.is_active
+    assert CohortMembership.objects.filter(cohort=k1).count() == 3
+    assert not CohortMembership.objects.filter(cohort__name=K2_NAME).exists()

@@ -22,7 +22,7 @@ from django.test import override_settings
 
 from freedom_ls.accounts.factories import UserFactory
 from freedom_ls.accounts.models import User
-from freedom_ls.comms.factories import ConversationFactory
+from freedom_ls.comms.factories import ConversationFactory, MessageFactory
 from freedom_ls.comms.models import Conversation, ConversationParticipant, Message
 from freedom_ls.content_engine.factories import CourseFactory
 from freedom_ls.learner_management.factories import CohortFactory
@@ -32,6 +32,7 @@ from freedom_ls.qa_helpers.management.commands.qa_create_direct_messaging_scenar
     COURSE_SLUG,
     DELETED_EMAIL,
     PERSONAS,
+    _client_key,
     _deleted_partner_conversation,
     _prune_conversations,
     _strip_roles,
@@ -88,6 +89,28 @@ def test_a_rerun_reuses_the_conversation_and_deletes_nothing(
     assert Conversation._base_manager.count() == 1
     assert User._base_manager.count() == users_before
     assert second.last_message_at == NOW.replace(day=8)
+
+
+@pytest.mark.django_db
+def test_an_earlier_seeds_conversation_under_the_same_key_is_not_reused(
+    mock_site_context,
+) -> None:
+    old_educator = UserFactory(email="old.educator@yourbrand.test")
+    MessageFactory(
+        conversation=ConversationFactory(between=(old_educator, UserFactory())),
+        client_key=_client_key("edu-deleted", 0),
+    )
+    edu = cast(User, UserFactory(email=EDU_EMAIL))
+
+    conversation = _deleted_partner_conversation(
+        mock_site_context, {EDU_EMAIL: edu}, NOW
+    )
+
+    assert list(
+        ConversationParticipant._base_manager.filter(
+            conversation=conversation
+        ).values_list("user_id", flat=True)
+    ) == [edu.pk]
 
 
 @pytest.mark.django_db
