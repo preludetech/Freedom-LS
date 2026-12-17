@@ -9,6 +9,8 @@ in.
 
 ## Bug
 
+- `user-manual-bugs-render-2026-12-16`
+- `user-manual-bugs-user-manual-bugs-render-2026-12-09-manual-render-2-upstream-2026-12-14`
 - `panel-framework-dialogs-without-javascript`
 
 ## Urgent
@@ -58,3 +60,4 @@ in.
 - `mutation-testing-2-scoped-runs`
 - `mutation-testing-3-changed-files-per-spec`
 - `mutation-testing-4-app-sweep`
+- `update_content_from_repos`

@@ -11,6 +11,7 @@ Priority: 🐞 Bug · 🔴 Urgent · 🟠 High · 🟡 Medium · 🟢 Low · �
 
 ### In progress
 
+- 🐞 Bug · `user-manual-bugs-user-manual-bugs-render-2026-12-09-manual-render-2-upstream-2026-12-14` (User manual)
 - 🐞 Bug · `panel-framework-dialogs-without-javascript` (Panel framework)
 - 🟡 Medium · `deadlines-6-educator-management` (Deadlines)
 - 🟢 Low · `audit-log-coverage-gaps` (Educator interface)
@@ -18,6 +19,7 @@ Priority: 🐞 Bug · 🔴 Urgent · 🟠 High · 🟡 Medium · 🟢 Low · �
 
 ### Ready to start
 
+- 🐞 Bug · `user-manual-bugs-render-2026-12-16` (User manual)
 - 🟠 High · `learner-public-profile-2-profile-and-page` (Learner public profiles)
 - 🟠 High · `multi-step-course-applications-2-reviewers-and-inbox` (Multi-step course applications)
 - 🟠 High · `multi-step-course-applications-4-reopen-form` (Multi-step course applications)
@@ -64,6 +66,7 @@ Priority: 🐞 Bug · 🔴 Urgent · 🟠 High · 🟡 Medium · 🟢 Low · �
 - ⚪ Priority not set · `educator-interface-helptext-and-plugin-hygene-2-domain-knowledge-plugin` (Contextual help)
 - ⚪ Priority not set · `social-icon-component` (Tooling and operations)
 - ⚪ Priority not set · `mutation-testing-2-scoped-runs` (Mutation testing)
+- ⚪ Priority not set · `update_content_from_repos-1-repo-ownership` (Content repos)
 
 ### Waiting on a collision
 
@@ -74,6 +77,22 @@ None.
 None.
 
 ![Up next](roadmap_diagrams/up-next.svg)
+
+## User manual
+
+Priority: 🐞 Bug
+
+Bugs found while rendering the user manual: in the product, the demo content and the QA seeds.
+
+### In progress
+
+- `user-manual-bugs-user-manual-bugs-render-2026-12-09-manual-render-2-upstream-2026-12-14` — **in progress** — The retire-content walkthrough seed retires real content and shows manual-ready names, emails and organisation.
+
+### Ready to start
+
+- `user-manual-bugs-render-2026-12-16` — **ready** — Fix the product, demo-content and seed bugs the 2026-12-16 manual render recorded.
+
+![User manual](roadmap_diagrams/user-manual.svg)
 
 ## Panel framework
 
@@ -525,3 +544,32 @@ Find tests that pass without checking what they should, by mutating code with mu
 - Settled: one child only, never in CI or the normal test runs, no mutation-score threshold.
 - Out of scope: django-panel-framework, control_plane_plugins scripts, parallel children.
 - References: `spec_dd/2. in progress/mutation-testing/findings.md`.
+
+## Content repos
+
+Priority: ⚪ Priority not set
+
+Staff save course content straight from its git repos into a site, from the admin or the API. Parent: `update_content_from_repos`.
+
+### Ready to start
+
+- `update_content_from_repos-1-repo-ownership` — **ready** — Staff register content repos in the Django admin, and a save retires only its own repo's missing content.
+
+### Blocked
+
+- `update_content_from_repos-2-save-from-admin` — **blocked** by `update_content_from_repos-1-repo-ownership` — Staff save a content repo from any branch with an admin button, as a background run with visible history.
+- `update_content_from_repos-3-save-api` — **blocked** by `update_content_from_repos-2-save-from-admin` — An API key with a new scope starts a content repo save and polls the run's outcome.
+
+![Content repos](roadmap_diagrams/content-repos.svg)
+
+**Notes**
+- Build in order: `update_content_from_repos-1-repo-ownership`, then `update_content_from_repos-2-save-from-admin`, then `update_content_from_repos-3-save-api`.
+- Decided: each saved row records its content repo, and a repo's save retires only that repo's missing rows. A repo claims the rows it saves. Rows no repo owns are never retired by a repo save.
+- Decided: a save names any branch, defaulting to the repo's configured one. No environments, no promotion.
+- Decided: the UI is the Django admin, for staff on the site.
+- Assumed: the credential is a read-only HTTPS token (a GitHub fine-grained PAT today), encrypted at rest and never shown again. dulwich clones it, so no `git` binary is needed.
+- Assumed: each run is a fresh shallow clone into a temp directory, saved with `generate_uuids` off, then deleted. One save runs per site at a time.
+- Assumed: a save that would retire a course is refused unless the person or API call explicitly allows it.
+- Assumed: `content_save` from a checkout keeps working, and a new option names the content repo to save as.
+- Out of scope: staging-to-prod promotion, CI workflows, GitHub webhooks, SSH keys and an educator-interface page.
+- References: `research_content_save.md`, `research_platform_hooks.md` and `research_comparable_systems.md` in the parent.
