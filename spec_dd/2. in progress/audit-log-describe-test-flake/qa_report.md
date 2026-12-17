@@ -1,6 +1,8 @@
 # QA report: audit-log-describe-test-flake
 
-Date: 2026-12-16
+Date: 2026-12-17
+
+Second QA run, after the pull request review.
 
 ## Result
 
@@ -9,15 +11,19 @@ because the branch changes no page.
 
 ## Scope
 
+The branch was already up to date with `main`, so no rebase ran.
+
 `git diff main...HEAD --name-only` lists one file outside the spec directory:
 
-- `freedom_ls/audit_log/tests/test_actions.py`
+- `freedom_ls/audit_log/tests/test_actions.py` (4 lines added)
 
 That is a test file. No view, template, model, URL or static file changed, so there is no page to
-load and nothing for a browser to show. No dev server was started and no screenshots were taken.
+load and nothing for a browser to show. Under the diff scoping rules this is `BACKEND_ONLY` with
+nothing user-facing to walk. No dev server was started and no screenshots were taken. The review
+fixes changed no page either.
 
-The change is checked by the test suite. The three green full runs and the success criteria checks
-are recorded in `reproduction_attempts.md`, in this directory.
+The change is checked by the test suite. The green full runs and the success criteria checks are
+recorded in `reproduction_attempts.md`, in this directory.
 
 ## Design check
 
