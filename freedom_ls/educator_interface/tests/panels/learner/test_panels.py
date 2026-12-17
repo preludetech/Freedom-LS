@@ -7,7 +7,8 @@ account panels.
 from __future__ import annotations
 
 from collections.abc import Callable
-from datetime import timedelta
+from datetime import date, timedelta
+from typing import cast
 
 import lxml.html
 import pytest
@@ -23,6 +24,7 @@ from django.utils import timezone
 
 from freedom_ls.accounts.factories import UserFactory
 from freedom_ls.accounts.models import User
+from freedom_ls.base.date_display import display_date
 from freedom_ls.content_engine.factories import (
     ContentCollectionItemFactory,
     CourseFactory,
@@ -30,6 +32,7 @@ from freedom_ls.content_engine.factories import (
     TopicFactory,
 )
 from freedom_ls.content_engine.models import Topic
+from freedom_ls.deadlines.factories import CoursePauseFactory
 from freedom_ls.educator_interface.tests.helpers import (
     FAILED_QUIZ_REASON,
     IDLE_REASON,
@@ -59,7 +62,9 @@ from freedom_ls.learner_progress.tests.helpers import (
     course_progress_record,
     earlier_run_record,
 )
+from freedom_ls.learner_progress.utils import ensure_course_progress_record
 from freedom_ls.organisations.factories import OrganisationFactory
+from freedom_ls.organisations.models import Organisation
 from freedom_ls.reports.tests.helpers import (
     form_progress,
     quiz_form,
@@ -68,6 +73,8 @@ from freedom_ls.reports.tests.helpers import (
 from freedom_ls.role_based_permissions.utils import assign_object_role
 from freedom_ls.tests.panel_triggers import trigger_url
 from freedom_ls.tests.retire import retired
+
+PLANNED_RESUME = date(2099, 1, 15)
 
 
 @pytest.fixture(autouse=True)
@@ -95,6 +102,21 @@ def _courses_panel(client: Client, organisation_slug: str, learner: object) -> s
         .text_content()
         .split()
     )
+
+
+def _viewer_without_view_deadlines(organisation: Organisation) -> User:
+    """A staff member who reaches the learner pages but may not see deadlines."""
+    viewer = cast(User, UserFactory(staff=True))
+    assign_object_role(viewer, organisation, "mark_moderator")
+    return viewer
+
+
+def _paused_record(
+    title: str = "Algebra", planned_resume_on: date | None = PLANNED_RESUME
+) -> CourseProgress:
+    record = course_progress_record(CourseFactory(title=title), UserFactory())
+    CoursePauseFactory(course_progress=record, planned_resume_on=planned_resume_on)
+    return record
 
 
 def _started_record(title: str) -> CourseProgress:
@@ -485,18 +507,19 @@ class TestLearnerCoursesPanel:
             learner.organisation.slug, f"learner-courses/{record.pk}/__quick-view"
         )
 
-    def test_a_course_with_a_progress_record_but_nothing_completed_is_plain_text(
+    def test_a_course_with_a_progress_record_but_nothing_completed_is_plain_text_without_view_deadlines(
         self, logged_in_client
     ):
         """Registering mints a course progress record, so having one does not
         make a course started. The name was a link with a quick view button
-        while the Status column said "Not started"."""
+        while the Status column said "Not started". A viewer who may see
+        deadlines does get the link, because the page holds them."""
         course = CourseFactory(title="Algebra")
         ContentCollectionItemFactory(
             collection_object=course, child_object=TopicFactory(), order=0
         )
         learner = course_progress_record(course, UserFactory()).learner
-        client = logged_in_client(_org_admin(learner.organisation))
+        client = logged_in_client(_viewer_without_view_deadlines(learner.organisation))
 
         document = lxml.html.fromstring(
             _courses_panel_html(client, learner.organisation.slug, learner)
@@ -1158,3 +1181,156 @@ class TestRestartTriggerOnTheCoursesTab:
         _current_row, earlier_row = _rows(client, earlier.learner)
 
         assert _restart_triggers(earlier_row) == []
+
+
+@pytest.mark.django_db
+class TestDeadlinesOnTheCoursesTab:
+    def _record_due(self, title: str, due: date) -> CourseProgress:
+        course = CourseFactory(title=title)
+        ContentCollectionItemFactory(
+            collection_object=course,
+            child_object=TopicFactory(),
+            order=0,
+            due_date=due,
+        )
+        return course_progress_record(course, UserFactory())
+
+    def test_a_deadline_holder_sees_the_next_deadline_with_its_zone(
+        self, logged_in_client
+    ):
+        record = self._record_due("Algebra", date(2099, 3, 1))
+        learner = record.learner
+        client = logged_in_client(_org_admin(learner.organisation))
+
+        text = _courses_panel(client, learner.organisation.slug, learner)
+
+        assert "Next deadline" in text
+        assert "2099" in text
+        assert "UTC" in text
+        assert "Overdue" not in text
+
+    def test_an_unmet_deadline_that_has_passed_shows_the_overdue_badge(
+        self, logged_in_client
+    ):
+        record = self._record_due("Algebra", date(2001, 3, 1))
+        learner = record.learner
+        client = logged_in_client(_org_admin(learner.organisation))
+
+        text = _courses_panel(client, learner.organisation.slug, learner)
+
+        assert "Overdue" in text
+
+    def test_a_cohort_viewer_sees_a_paused_run_with_its_resume_date(
+        self, logged_in_client
+    ):
+        organisation = OrganisationFactory()
+        learner = LearnerFactory(organisation=organisation)
+        cohort = CohortFactory(organisation=organisation)
+        CohortMembershipFactory(cohort=cohort, learner=learner)
+        course = CourseFactory(title="Algebra")
+        registration = CohortCourseRegistrationFactory(cohort=cohort, course=course)
+        record = ensure_course_progress_record(learner, course, registration)
+        CoursePauseFactory(course_progress=record, planned_resume_on=PLANNED_RESUME)
+        viewer = cast(User, UserFactory(staff=True))
+        assign_object_role(viewer, cohort, "cohort_viewer")
+
+        text = _courses_panel(logged_in_client(viewer), organisation.slug, learner)
+
+        assert "Paused" in text
+        assert f"Resumes {display_date(PLANNED_RESUME)}" in text
+
+    def test_a_pause_with_no_planned_resume_says_so(self, logged_in_client):
+        learner = _paused_record(planned_resume_on=None).learner
+        client = logged_in_client(_org_admin(learner.organisation))
+
+        text = _courses_panel(client, learner.organisation.slug, learner)
+
+        assert "Paused" in text
+        assert "No resume date" in text
+
+    def test_a_viewer_without_view_deadlines_sees_no_summary_and_no_paused_badge(
+        self, logged_in_client
+    ):
+        record = _paused_record()
+        learner = record.learner
+        client = logged_in_client(_viewer_without_view_deadlines(learner.organisation))
+
+        text = _courses_panel(client, learner.organisation.slug, learner)
+
+        assert "Algebra" in text
+        assert "Paused" not in text
+        assert "Resumes" not in text
+        assert "Next deadline" not in text
+
+    def test_a_run_with_no_activity_links_for_a_deadline_holder_only(
+        self, logged_in_client
+    ):
+        learner = course_progress_record(
+            CourseFactory(title="Algebra"), UserFactory()
+        ).learner
+        slug = learner.organisation.slug
+
+        holder = lxml.html.fromstring(
+            _courses_panel_html(
+                logged_in_client(_org_admin(learner.organisation)), slug, learner
+            )
+        )
+        other = lxml.html.fromstring(
+            _courses_panel_html(
+                logged_in_client(_viewer_without_view_deadlines(learner.organisation)),
+                slug,
+                learner,
+            )
+        )
+
+        assert holder.cssselect("table a[data-testid='learner-course-link']")
+        assert other.cssselect("table a[data-testid='learner-course-link']") == []
+
+    def test_a_registration_with_no_progress_record_says_so_to_a_deadline_holder_only(
+        self, logged_in_client
+    ):
+        organisation = OrganisationFactory()
+        learner = LearnerFactory(organisation=organisation)
+        LearnerCourseRegistrationFactory(learner=learner, course=CourseFactory())
+
+        holder = _courses_panel(
+            logged_in_client(_org_admin(organisation)), organisation.slug, learner
+        )
+        other = _courses_panel(
+            logged_in_client(_viewer_without_view_deadlines(organisation)),
+            organisation.slug,
+            learner,
+        )
+
+        assert "No progress record" in holder
+        assert "No progress record" not in other
+
+    def test_the_tab_costs_no_more_queries_for_five_registrations_than_for_two(
+        self,
+        logged_in_client: Callable[[User], Client],
+        django_assert_max_num_queries: DjangoAssertNumQueries,
+    ) -> None:
+        def build(count: int) -> tuple[Client, Learner]:
+            user = UserFactory()
+            for number in range(count):
+                course = CourseFactory(title=f"Course {count}-{number}")
+                ContentCollectionItemFactory(
+                    collection_object=course,
+                    child_object=TopicFactory(),
+                    order=0,
+                    due_date=date(2099, 3, 1),
+                )
+                record = course_progress_record(course, user)
+                CoursePauseFactory(course_progress=record)
+            learner = record.learner
+            return logged_in_client(_org_admin(learner.organisation)), learner
+
+        client, learner = build(2)
+        ContentType.objects.clear_cache()
+        with CaptureQueriesContext(connection) as queries:
+            _courses_panel_html(client, learner.organisation.slug, learner)
+        client, learner = build(5)
+        ContentType.objects.clear_cache()
+
+        with django_assert_max_num_queries(len(queries)):
+            _courses_panel_html(client, learner.organisation.slug, learner)

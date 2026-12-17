@@ -3,6 +3,7 @@
 A learner's progress status badge, then one badge per at-risk flag the status
 does not already state, with the flag's reason beside it only when the reason
 says more than the badge.
+Optional context: paused, truthy when the course's clock is stopped, which adds a Paused badge.
 Required context: completion_percentage, has_any_progress, flags. Every surface that shows a
 learner includes this, so the status and the flags read the same wherever the
 learner appears.
@@ -11,6 +12,10 @@ learner appears.
 {% flags_beside_status completion_percentage has_any_progress flags as shown_flags %}
 <div class="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm">
     <c-panel-status-badge :badge="status_badge" />
+    {% if paused %}
+        {% paused_badge as paused_status %}
+        <c-panel-status-badge :badge="paused_status" />
+    {% endif %}
     {% for flag in shown_flags %}
         {% flag_badge flag as badge %}
         <c-panel-status-badge :badge="badge" />

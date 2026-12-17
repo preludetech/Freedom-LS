@@ -8,7 +8,7 @@ learners list and instance pages are.
 from __future__ import annotations
 
 import uuid
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 from typing import TYPE_CHECKING, cast
 
 import pytest
@@ -28,14 +28,20 @@ if TYPE_CHECKING:
 
 from freedom_ls.accounts.factories import UserFactory
 from freedom_ls.accounts.models import User
+from freedom_ls.base.date_display import display_date
 from freedom_ls.comms.factories import ConversationFactory, MessageFactory
 from freedom_ls.comms.messaging_policy import (
     MessagingDecision,
     MessagingPolicy,
     MessagingRefusal,
 )
-from freedom_ls.content_engine.factories import CourseFactory
+from freedom_ls.content_engine.factories import (
+    ContentCollectionItemFactory,
+    CourseFactory,
+    TopicFactory,
+)
 from freedom_ls.content_engine.models import Course
+from freedom_ls.deadlines.factories import CoursePauseFactory
 from freedom_ls.educator_interface.events import LEARNER_CHANGED
 from freedom_ls.educator_interface.panels.learner.quick_view import LearnerQuickView
 from freedom_ls.educator_interface.tests.helpers import _get_quick_view, _quick_view_url
@@ -57,6 +63,75 @@ from freedom_ls.organisations.models import Organisation
 @pytest.fixture(autouse=True)
 def _site_context(mock_site_context):
     """Every test here builds site-aware objects and assigns roles."""
+
+
+def _registration_with_deadline(organisation: Organisation, *, paused: bool) -> Learner:
+    """A learner whose course has one item due in 2099, optionally paused with a planned
+    resume date."""
+    learner = cast(Learner, LearnerFactory(organisation=organisation))
+    course: Course = CourseFactory(title="Intro to Freedom")
+    ContentCollectionItemFactory(
+        collection_object=course,
+        child_object=TopicFactory(),
+        order=0,
+        due_date=date(2099, 3, 1),
+    )
+    registration = LearnerCourseRegistrationFactory(learner=learner, course=course)
+    record = ensure_course_progress_record(learner, course, registration)
+    if paused:
+        CoursePauseFactory(course_progress=record, planned_resume_on=date(2099, 1, 15))
+    return learner
+
+
+@pytest.mark.django_db
+class TestLearnerQuickViewDeadlines:
+    def test_shows_the_next_deadline_beside_a_registration(self, role_holder_client):
+        organisation = OrganisationFactory()
+        learner = _registration_with_deadline(organisation, paused=False)
+
+        response = _get_quick_view(
+            role_holder_client(organisation), organisation, f"learners/{learner.pk}"
+        )
+
+        (row,) = html.fromstring(response.content.decode()).cssselect(
+            "[data-testid='quick-view-registration']"
+        )
+        text = " ".join(row.text_content().split())
+        assert "Next deadline" in text
+        assert "2099" in text
+
+    def test_shows_a_paused_registration_with_its_resume_date(self, role_holder_client):
+        organisation = OrganisationFactory()
+        learner = _registration_with_deadline(organisation, paused=True)
+
+        response = _get_quick_view(
+            role_holder_client(organisation), organisation, f"learners/{learner.pk}"
+        )
+
+        (row,) = html.fromstring(response.content.decode()).cssselect(
+            "[data-testid='quick-view-registration']"
+        )
+        text = " ".join(row.text_content().split())
+        assert "Paused" in text
+        assert f"Resumes {display_date(date(2099, 1, 15))}" in text
+        assert "Next deadline" not in text
+
+    def test_shows_no_deadlines_to_a_viewer_without_view_deadlines(
+        self, role_holder_client
+    ):
+        organisation = OrganisationFactory()
+        learner = _registration_with_deadline(organisation, paused=True)
+
+        response = _get_quick_view(
+            role_holder_client(organisation, "mark_moderator"),
+            organisation,
+            f"learners/{learner.pk}",
+        )
+
+        content = response.content.decode()
+        assert "Intro to Freedom" in content
+        assert "Paused" not in content
+        assert "Next deadline" not in content
 
 
 @pytest.mark.django_db

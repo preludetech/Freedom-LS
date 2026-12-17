@@ -1,0 +1,22 @@
+{% load educator_tags fls_base_filters %}
+{% comment %}
+A course row's deadline line. Required context: deadline_summary (DeadlineSummary, or None
+when the viewer may not see deadlines). Optional: can_view_deadlines and detail
+(LearnerCourseDetail) for the "No progress record" line, and show_paused_badge for a surface
+that does not show the Paused badge beside the progress status.
+A paused course reads "Resumes <date>", or "No resume date"; any other course shows the
+overdue badge and the next deadline with its zone.
+{% endcomment %}
+{% if deadline_summary.pause or deadline_summary.is_overdue or deadline_summary.next_due_at %}
+    <div class="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-muted" data-testid="deadline-summary">
+        {% if deadline_summary.pause %}
+            {% if show_paused_badge %}{% paused_badge as paused_status %}<c-panel-status-badge :badge="paused_status" />{% endif %}
+            <span>{% if deadline_summary.pause.planned_resume_on %}Resumes {{ deadline_summary.pause.planned_resume_on|display_date }}{% else %}No resume date{% endif %}</span>
+        {% else %}
+            {% if deadline_summary.is_overdue %}<c-panel-status-badge label="Overdue" tone="error" />{% endif %}
+            {% if deadline_summary.next_due_at %}<span>Next deadline {{ deadline_summary.next_due_at|site_zone_text }}</span>{% endif %}
+        {% endif %}
+    </div>
+{% elif not deadline_summary and can_view_deadlines and not detail.course_progress_id %}
+    <p class="text-sm text-muted" data-testid="deadline-summary">No progress record</p>
+{% endif %}
