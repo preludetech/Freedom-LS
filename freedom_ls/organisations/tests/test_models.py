@@ -51,6 +51,20 @@ class TestInitials:
     def test_non_latin_single_token_name_returns_single_grapheme(self) -> None:
         assert Organisation(name="北京").initials == "北"
 
+    @pytest.mark.parametrize(
+        ("name", "expected"),
+        [
+            ("(Acme) Ltd", "AL"),
+            ("#Hashtag Org", "HO"),
+            ('"Quoted" Org', "QO"),
+            ("1st Choice", "SC"),
+            ("- Acme", "AC"),
+            ("(Northside)", "NO"),
+        ],
+    )
+    def test_punctuation_and_digits_are_skipped(self, name: str, expected: str) -> None:
+        assert Organisation(name=name).initials == expected
+
 
 class TestLogoUploadPath:
     """The stored path is built from the pk, a fresh uuid and the extension

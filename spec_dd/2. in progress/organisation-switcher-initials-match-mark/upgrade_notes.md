@@ -28,4 +28,6 @@ The new django-panel-framework version adds `unknown` to the icon names it requi
 
 The educator Organisation switcher now draws `Organisation.initials` (through `freedom_ls.educator_interface.scoping.organisation_initials`, set as `initials_of` on `EDUCATOR_SCOPE`), and the `unknown` icon for a name with no letters. A project that builds its own `ScopeConfig` keeps the old letters unless it sets `initials_of`.
 
+`Organisation.initials` now skips punctuation and digits: "(Acme) Ltd" gives "AL" where it gave "(", and "1st Choice" gives "SC" where it gave "1". The organisation mark and the switcher both change.
+
 The new django-panel-framework version also includes v0.20.1: a `panel-callout` whose slot holds a one-item list, such as a form's single `non_field_errors` message, no longer shows a bullet before it. A list of two or more items keeps its bullets.

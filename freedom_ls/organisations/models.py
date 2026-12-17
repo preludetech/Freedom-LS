@@ -184,11 +184,17 @@ class Organisation(SiteAwareModel, TimestampedModel):
         Mirrors User.initials (base.initials.two_or_one), but there is no
         email to fall back to here: a name with no alphabetic characters at
         all yields None, so the template can fall back to a generic icon.
+        Punctuation and digits are skipped, so "(Acme) Ltd" gives "AL".
         """
-        name = unicodedata.normalize("NFC", self.name).strip()
-        if not any(ch.isalpha() for ch in name):
+        name = unicodedata.normalize("NFC", self.name)
+        words = [
+            letters
+            for word in name.split()
+            if (letters := "".join(ch for ch in word if ch.isalpha()))
+        ]
+        if not words:
             return None
-        tokens = name.split()
-        if len(tokens) >= 2:
-            return two_or_one(tokens[0][0], tokens[1][0])
-        return two_or_one(name[0], name[1] if len(name) > 1 else "")
+        if len(words) >= 2:
+            return two_or_one(words[0][0], words[1][0])
+        letters = words[0]
+        return two_or_one(letters[0], letters[1] if len(letters) > 1 else "")
