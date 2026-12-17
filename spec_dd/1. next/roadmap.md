@@ -12,7 +12,6 @@ Priority: 🐞 Bug · 🔴 Urgent · 🟠 High · 🟡 Medium · 🟢 Low · �
 ### In progress
 
 - 🐞 Bug · `user-manual-bugs-render-2026-12-16` (User manual)
-- 🐞 Bug · `panel-framework-dialogs-without-javascript` (Panel framework)
 - 🟡 Medium · `deadlines-6-educator-management` (Deadlines)
 - 🟢 Low · `audit-log-coverage-gaps` (Educator interface)
 
@@ -88,22 +87,6 @@ Bugs found while rendering the user manual: in the product, the demo content and
 
 ![User manual](roadmap_diagrams/user-manual.svg)
 
-## Panel framework
-
-Priority: 🐞 Bug
-
-Gaps in the panel framework's dialogs and responses.
-
-### In progress
-
-- `panel-framework-dialogs-without-javascript` — **in progress** — Single-record dialog triggers work with JavaScript off, opening the dialog server-side over its page.
-
-### Ready to start
-
-- `panel-framework-close-and-toast-response` — **ready** — Panel actions get a built-in response that closes the dialog and shows a toast without swapping content.
-
-![Panel framework](roadmap_diagrams/panel-framework.svg)
-
 ## Learner public profiles
 
 Priority: 🟠 High
@@ -176,6 +159,18 @@ Applications become steps an applicant works through over weeks, decided by a de
   - what a resolver failure does (`multi-step-course-applications-5-requirements-and-resolver`).
 - Out of scope: outside systems reporting a step done, provider lists and distance ranking, more than one sign-off, and scanning uploaded files (not planned).
 - References: `research_review_foundations.md`, `research_help_requests.md` and `intake_courses_case.md` in the parent.
+
+## Panel framework
+
+Priority: 🟡 Medium
+
+Gaps in the panel framework's dialogs and responses.
+
+### Ready to start
+
+- `panel-framework-close-and-toast-response` — **ready** — Panel actions get a built-in response that closes the dialog and shows a toast without swapping content.
+
+![Panel framework](roadmap_diagrams/panel-framework.svg)
 
 ## Learner interface features
 

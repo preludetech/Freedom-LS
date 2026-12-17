@@ -10,7 +10,6 @@ in.
 ## Bug
 
 - `user-manual-bugs-render-2026-12-16`
-- `panel-framework-dialogs-without-javascript`
 
 ## Urgent
 
