@@ -240,6 +240,8 @@ The interface is designed for phones as well as desktop. On a phone, tables beco
 
 Every action works by keyboard. Dialogs and the quick view take their names from their headings, move focus in when opened, close on Escape and return focus afterwards; tables are labelled and mark the sorted column; and results and notices are announced to screen readers. Text and borders are designed to meet WCAG contrast targets in both themes.
 
+Dialogs also work with JavaScript turned off: they open, submit, show their errors and cancel, and the educator lands back on the same page with its filters, sort and page kept. The quick view still needs JavaScript.
+
 Not done: no screen reader (NVDA, VoiceOver or TalkBack) has been run through the screens, only a browser check of names, announcements and keyboard flow. Inline links inside table cells and the footer's Terms and Privacy links are smaller than 44px on a phone.
 
 ## Limits
