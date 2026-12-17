@@ -123,7 +123,7 @@ registration that is deactivated.
    name in **Search** first. The eye icon beside the name opens the learner's quick view instead.
    The **Learners** page lists each learner with their status, cohorts and courses.
 
-   ![The Learners page. Claire Dubois's name and email are outlined. The row shows a course at 25%.](../images/educator-restart-a-learners-course-04.png)
+   ![The Learners page, searched for Claire. Claire Dubois's name and email are outlined. The row shows a course at 25%.](../images/educator-restart-a-learners-course-04.png)
 
    *As Amara Okafor: each row shows how far the learner is through each course.*
 
@@ -143,16 +143,16 @@ registration that is deactivated.
 6. On the **Courses** tab, find the course and select **Restart course**. The **Courses** tab
    lists each course the learner is registered for, with their status and progress.
 
-   ![The Courses tab. Functionality Demo - show end with Quiz is In progress at 25%, 1 of 4 items. Restart course is outlined.](../images/educator-restart-a-learners-course-06.png)
+   ![The Courses tab. Reading a Delivery Schedule is In progress at 25%, 1 of 4 items. Restart course is outlined.](../images/educator-restart-a-learners-course-06.png)
 
    *As Amara Okafor: Restart course sits under the course's current run.*
 
    On a phone: each run of a course is a card. **Restart course** sits near the bottom of the current
    run's card.
 
-   ![The Courses tab on a phone, with each run as a card. Restart course on the current run is outlined.](../images/educator-restart-a-learners-course-06-phone.png)
+   ![The Courses tab on a phone, with the course's run as a card. Restart course is outlined.](../images/educator-restart-a-learners-course-06-phone.png)
 
-   *As Amara Okafor, on a phone: this image was taken after the restart, so the current run is Run 2.*
+   *As Amara Okafor, on a phone: Restart course sits under the run's figures.*
 
 7. In the dialog, type a **Reason**, then select **Restart course**. The dialog says how far
    through the course the learner is, and what the restart changes. This example types **Asked to
@@ -163,12 +163,12 @@ registration that is deactivated.
 
    *As Amara Okafor: the dialog says the earlier run stays readable and the restart can't be undone.*
 
-   On a phone: the dialog opens as a sheet that covers most of the screen. Scroll it to reach
-   **Reason** and the buttons.
+   On a phone: the dialog opens as a sheet that covers most of the screen. **Reason** and the
+   buttons sit at the bottom of the sheet.
 
    ![The restart sheet on a phone, with the reason typed. Restart course is outlined.](../images/educator-restart-a-learners-course-07-phone.png)
 
-   *As Amara Okafor, on a phone: this image was taken on the new run, so the sheet says Claire has not started.*
+   *As Amara Okafor, on a phone: the sheet holds the same text as the dialog.*
 
 The **Courses** tab now shows the new run first, at 0%, marked **Run 2** and **Staff restart**,
 with your reason. The earlier run follows it, with an **Earlier run** badge. See
@@ -182,14 +182,14 @@ restarted the course, and when.
 8. On the learner's page, select the **History** tab. Select the arrow on the **Learner course
    registration restarted** row to read its **Description** and **Reason**.
 
-   ![The History tab. The Learner course registration restarted row is open, with the course and the reason Asked to start again after a long break.](../images/educator-restart-a-learners-course-08.png)
+   ![The History tab. The Learner course registration restarted row is open, its arrow outlined, with the reason Asked to start again after a long break.](../images/educator-restart-a-learners-course-08.png)
 
    *As Amara Okafor: the history records who restarted the course, when and why.*
 
    On a phone: each entry is a card. Select the arrow beside the entry's name to read its
    **Description** and **Reason**.
 
-   ![The History tab on a phone, with each entry as a card. The Learner course registration restarted card is outlined.](../images/educator-restart-a-learners-course-08-phone.png)
+   ![The History tab on a phone, with each entry as a card. The arrow on the open Learner course registration restarted card is outlined.](../images/educator-restart-a-learners-course-08-phone.png)
 
    *As Amara Okafor, on a phone: each card shows when and who; the arrow opens the description and reason.*
 

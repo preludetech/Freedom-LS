@@ -91,7 +91,7 @@ Learners can't see their earlier runs. Only staff read them.
    started, then the run's progress, items completed, quizzes passed and last completed item. The
    run's page shows its progress, quiz results and completed items.
 
-   ![The earlier run's page. Earlier run, Run 1, 25%, 1 of 4 items, 0 of 2 quizzes passed, with the Quiz results table below.](../images/educator-read-an-earlier-course-run-02.png)
+   ![The earlier run's page. The Progress panel, outlined, shows Earlier run, Run 1, 25%, 1 of 4 items and 0 of 2 quizzes passed.](../images/educator-read-an-earlier-course-run-02.png)
 
    *As Amara Okafor: the run's figures stay as they were at the restart.*
 
