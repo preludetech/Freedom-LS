@@ -77,7 +77,10 @@ dialog.
 - `EDUCATOR_SCOPE` in `freedom_ls/educator_interface/scoping.py` is the educator interface's
   `ScopeConfig`: the model is `Organisation`, the request attribute `organisation`, the URL kwarg
   `organisation_slug`. Only a superuser creates an organisation (`may_create_organisation`), through
-  `OrganisationCreateForm` at `educator_interface:scope_create`.
+  `OrganisationCreateForm` at `educator_interface:scope_create`. The switcher's tile uses
+  `image_url_of` (`organisation_mark_url`) for the logo and `initials_of` (`organisation_initials`)
+  as the fallback. `organisation_initials` returns `Organisation.initials`, or `None` for a name
+  with no letters, which draws the `unknown` icon.
 - `interface_root` and `scope_create` in `educator_interface/views.py` pass `EDUCATOR_SCOPE` to the
   framework's `scope_root_view` and `scope_create_view`.
 - A page outside the panel interface (a download, the learner import pages) calls
