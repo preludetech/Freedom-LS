@@ -31,7 +31,7 @@ source_files:
   - freedom_ls/educator_interface/panels/audit_log/data_tables.py
   - freedom_ls/site_aware_models/admin.py
   - freedom_ls/form_engine/models.py
-captured: eac7ad624
+captured: 9c3025a26
 ---
 
 # How to force delete a user
@@ -120,17 +120,17 @@ someone you believe has left.
    *As Samuel Adeyemi: the Accounts group holds the Users page.*
 
 3. On the **Users** page, type part of the person's email address in the search box and press
-   `Enter`. This example searches for `harbourmail`. The page lists the matching users, with **Is staff**,
+   `Enter`. This example searches for `dlamini`. The page lists the matching users, with **Is staff**,
    **Is active** and **Last active** columns.
 
-   ![The Users list filtered to five email addresses. The search box is outlined.](../images/admin-force-delete-a-user-03.png)
+   ![The Users list filtered to three email addresses. The search box is outlined.](../images/admin-force-delete-a-user-03.png)
 
    *As Samuel Adeyemi: Last active shows when each person last used the site.*
 
 4. Select the person's email address. Their user page opens. The tick box at the start of the
    row selects the row for an action instead.
 
-   ![The users table. The email address jonas.berg@harbourmail.test in the first row is outlined.](../images/admin-force-delete-a-user-04.png)
+   ![The users table. The email address nomvula.dlamini@yourbrand.test in the second row is outlined.](../images/admin-force-delete-a-user-04.png)
 
    *As Samuel Adeyemi: the email address opens the user's page.*
 
@@ -198,7 +198,7 @@ to 500 users at a time.
 12. On the **Users** page, tick the box at the start of each person's row. In the bar at the
     bottom, choose **Force delete selected users**, then select **Run**.
 
-    ![The Users list with two rows ticked. The bottom bar, outlined, shows Force delete selected users, Run and 2 of 4 selected.](../images/admin-force-delete-a-user-12.png)
+    ![The Users list with two rows ticked. The bottom bar, outlined, shows Force delete selected users, Run and 2 of 8 selected.](../images/admin-force-delete-a-user-12.png)
 
     *As Samuel Adeyemi: the action opens the same confirmation page for all the selected users.*
 
@@ -218,7 +218,7 @@ If your own account is among those selected, the page warns you. You are signed 
     person. They have one row for each organisation. Select the email address in the row for the
     organisation whose records must go.
 
-    ![The Learners list with two rows for one email address, one for Your Brand and one for Harbour College. The Your Brand email is outlined.](../images/admin-force-delete-a-user-14.png)
+    ![The Learners list with two rows for one email address, one for Your Brand and one for Northwind Logistics. The Your Brand email is outlined.](../images/admin-force-delete-a-user-14.png)
 
     *As Samuel Adeyemi: each row is one person in one organisation.*
 
