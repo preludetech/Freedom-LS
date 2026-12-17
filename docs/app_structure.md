@@ -254,6 +254,7 @@ flowchart TB
     registration_rules --> organisations
     registration_rules --> site_aware_models
     reports --> accounts
+    reports --> audit_log
     reports --> base
     reports --> content_engine
     reports --> form_engine
@@ -361,7 +362,7 @@ flowchart TB
 | qa_helpers | accounts, api, audit_log, comms, content_base, content_engine, course_applications, course_interest, course_recommendations, deadlines, dev_tools, educator_interface, form_engine, hr_attributes, learner_interface, learner_management, learner_progress, mail, messaging_policy, organisations, referral_tracking, registration_rules, reports, revision, role_based_permissions, site_aware_models, webhooks | — |
 | referral_tracking | accounts, api, audit_log, base, site_aware_models | — |
 | registration_rules | accounts, base, content_engine, course_recommendations, hr_attributes, learner_management, learner_progress, organisations, site_aware_models | comms, webhooks |
-| reports | accounts, base, content_engine, form_engine, learner_management, learner_progress, organisations, site_aware_models | role_based_permissions |
+| reports | accounts, audit_log, base, content_engine, form_engine, learner_management, learner_progress, organisations, site_aware_models | role_based_permissions |
 | revision | accounts, base, content_engine, form_engine, learner_progress, site_aware_models | — |
 | role_based_permissions | accounts, audit_log, base, organisations, site_aware_models | learner_management |
 | site_aware_models | audit_log, base | accounts, content_engine, learner_management, learner_progress, organisations |

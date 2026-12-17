@@ -13,6 +13,7 @@ from django.test import Client
 from django.test.utils import CaptureQueriesContext
 
 from freedom_ls.accounts.factories import UserFactory
+from freedom_ls.audit_log.models import AuditLogEntry
 from freedom_ls.educator_interface.tests.helpers import (
     _org_admin,
     _pdf_url,
@@ -51,6 +52,24 @@ class TestCohortReportDownload:
             "acme-school-year-9-progress-report.pdf" in response["Content-Disposition"]
         )
         assert b"".join(response.streaming_content) == b"%PDF-1.4 bytes"
+
+    def test_a_download_writes_an_exported_entry_for_the_educator_interface(
+        self, logged_in_client: Callable[[AbstractBaseUser], Client]
+    ) -> None:
+        organisation = OrganisationFactory()
+        cohort = CohortFactory(organisation=organisation)
+        report = _ready_report(cohort)
+        admin = _org_admin(organisation)
+
+        logged_in_client(admin).get(_pdf_url(organisation.slug, cohort.pk, report.pk))
+
+        entry = AuditLogEntry.objects.get(action="report.exported")
+        assert entry.actor == admin
+        assert entry.organisation == organisation
+        assert entry.details == {
+            "report_id": str(report.pk),
+            "surface": "educator_interface",
+        }
 
     def test_a_download_loads_no_organisation_but_the_one_named(
         self, logged_in_client: Callable[[AbstractBaseUser], Client]

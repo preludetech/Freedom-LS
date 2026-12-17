@@ -9,6 +9,8 @@ from django.core.files.base import ContentFile
 from django.urls import reverse
 
 from freedom_ls.accounts.factories import UserFactory
+from freedom_ls.audit_log.models import AuditLogEntry
+from freedom_ls.audit_log.writer import subject_key
 from freedom_ls.learner_management.factories import CohortFactory
 from freedom_ls.organisations.factories import OrganisationFactory
 from freedom_ls.reports.factories import GeneratedReportFactory
@@ -184,6 +186,19 @@ class TestGeneratedReportAdminObjectLevelScoping:
         assert response.redirect_chain == [(reverse("admin:index"), 302)]
         assert "Bravo Cohort" not in response.content.decode()
         assert GeneratedReport.objects.filter(pk=report.pk).exists() is True
+
+    def test_deleting_a_report_writes_a_deleted_entry_for_the_cohorts_organisation(
+        self, mock_site_context: object, client: object
+    ) -> None:
+        cohort = CohortFactory()
+        report = GeneratedReportFactory(cohort=cohort)
+        client.force_login(_superuser())
+
+        client.post(_delete_url(report.pk), data={"post": "yes"})
+
+        entry = AuditLogEntry.objects.get(action="record.deleted")
+        assert entry.organisation == cohort.organisation
+        assert subject_key(cohort) in entry.subjects
 
     def test_bulk_delete_cannot_reach_another_cohorts_report(
         self, mock_site_context: object, client: object

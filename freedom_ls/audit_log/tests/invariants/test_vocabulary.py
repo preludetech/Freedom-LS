@@ -33,6 +33,7 @@ NOUNS = frozenset(
         "organisation",
         "messaging_config",
         "record",
+        "report",
     }
 )
 

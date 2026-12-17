@@ -16,6 +16,7 @@ from django.test import override_settings
 from django.urls import reverse
 
 from freedom_ls.accounts.factories import UserFactory
+from freedom_ls.audit_log.models import AuditLogEntry
 from freedom_ls.learner_management.factories import CohortFactory
 from freedom_ls.organisations.factories import OrganisationFactory
 from freedom_ls.reports.factories import GeneratedReportFactory
@@ -268,6 +269,26 @@ class TestDownloadReportView:
         assert response.status_code == 200
         assert response["Content-Disposition"].startswith("attachment;")
 
+    def test_a_download_writes_an_exported_entry_for_the_django_admin(
+        self, mock_site_context: object, client: object
+    ) -> None:
+        cohort = CohortFactory()
+        report = GeneratedReportFactory(
+            cohort=cohort, status=GeneratedReport.STATUS_READY
+        )
+        _save_ready_file(report)
+        user = _staff_user_with_cohort_view_permission(cohort)
+        client.force_login(user)
+
+        client.get(_download_url(report.pk))
+
+        entry = AuditLogEntry.objects.get(action="report.exported")
+        assert entry.actor == user
+        assert entry.details == {
+            "report_id": str(report.pk),
+            "surface": "django_admin",
+        }
+
     def test_filename_names_the_organisation_and_the_cohort(
         self, mock_site_context: object, client: object
     ) -> None:
@@ -344,8 +365,9 @@ class TestDownloadReportView:
 
         # can() fetches the cohort's site directly (one query) and checks the
         # organisation- and cohort-level grants as two separate queries,
-        # unlike all_cohorts_visible_to's single combined queryset.
-        with django_assert_max_num_queries(8):
+        # unlike all_cohorts_visible_to's single combined queryset. The ninth
+        # is the insert of the download's audit entry.
+        with django_assert_max_num_queries(9):
             client.get(_download_url(report.pk))
 
     def test_ready_report_response_carries_no_store_cache_header(

@@ -295,6 +295,12 @@ def _describe_record_export(entry: AuditLogEntry) -> str:
     return ", ".join(parts) + _via_suffix(entry)
 
 
+def _describe_report_export(entry: AuditLogEntry) -> str:
+    if entry.details.get("surface") == "django_admin":
+        return "From the Django admin"
+    return "From the educator interface"
+
+
 #: Actions that summarise a bulk run rather than change one object.
 SUMMARY_ACTIONS = frozenset({"bulk_action.completed", "import.committed"})
 
@@ -469,6 +475,13 @@ FLS_AUDIT_ACTIONS: tuple[AuditAction, ...] = (
     AuditAction("record.changed", "Record changed", _describe_record_fields),
     AuditAction("record.deleted", "Record deleted", _describe_record_deleted),
     AuditAction("record.exported", "Records exported", _describe_record_export),
+    AuditAction("report.created", "Cohort report created", group="Other"),
+    AuditAction(
+        "report.exported",
+        "Cohort report exported",
+        _describe_report_export,
+        group="Other",
+    ),
 )
 
 

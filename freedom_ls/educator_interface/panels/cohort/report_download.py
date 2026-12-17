@@ -8,6 +8,7 @@ from django.contrib.auth.decorators import login_required
 from django.http import FileResponse, Http404, HttpRequest
 from django.shortcuts import get_object_or_404
 
+from freedom_ls.accounts.models import User
 from freedom_ls.educator_interface.panels.cohort.config import CohortConfig
 from freedom_ls.educator_interface.panels.cohort.report_panels import (
     DOWNLOAD_COHORT_REPORT,
@@ -41,4 +42,4 @@ def cohort_report_download(
     )
     if not can(request.user, DOWNLOAD_COHORT_REPORT, cohort):
         raise Http404
-    return report_file_response(report)
+    return report_file_response(report, cast(User, request.user), "educator_interface")

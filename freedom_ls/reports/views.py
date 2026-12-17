@@ -80,4 +80,4 @@ def download_report_view(request: HttpRequest, object_id: str) -> FileResponse:
         report.cohort,
     ):
         raise PermissionDenied
-    return report_file_response(report)
+    return report_file_response(report, cast(User, request.user), "django_admin")

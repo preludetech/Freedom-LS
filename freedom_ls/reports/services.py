@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import dataclasses
 from datetime import datetime, timedelta
+from typing import Literal
 
 from django.db import IntegrityError, transaction
 from django.http import FileResponse, Http404
@@ -12,6 +13,7 @@ from django.utils import timezone
 from django.utils.text import slugify
 
 from freedom_ls.accounts.models import User
+from freedom_ls.audit_log.writer import record_entry
 from freedom_ls.learner_management.models import Cohort
 from freedom_ls.reports.models import GeneratedReport
 from freedom_ls.reports.tasks import _generate_cohort_report_task
@@ -89,6 +91,14 @@ def request_cohort_report(cohort: Cohort, user: User) -> GeneratedReport | None:
                 site_id=cohort.site_id,
                 requested_by=user,
             )
+            record_entry(
+                action="report.created",
+                actor=user,
+                target=cohort,
+                target_label=cohort.name,
+                organisation=cohort.organisation,
+                details={"report_id": str(report.pk)},
+            )
             transaction.on_commit(
                 lambda: default_task_backend.enqueue(
                     _generate_cohort_report_task,
@@ -101,8 +111,16 @@ def request_cohort_report(cohort: Cohort, user: User) -> GeneratedReport | None:
     return report
 
 
-def report_file_response(report: GeneratedReport) -> FileResponse:
-    """Stream a ready report as a private attachment; anything else is a 404."""
+def report_file_response(
+    report: GeneratedReport,
+    user: User,
+    surface: Literal["educator_interface", "django_admin"],
+) -> FileResponse:
+    """Stream a ready report as a private attachment; anything else is a 404.
+
+    The download is recorded once the file has opened, so a report that is
+    not ready or whose file is gone leaves no entry.
+    """
     if report.status != GeneratedReport.STATUS_READY or not report.file:
         raise Http404
     # allow_unicode=True: the default ASCII-only slugify drops a wholly
@@ -117,6 +135,14 @@ def report_file_response(report: GeneratedReport) -> FileResponse:
         file_handle = report.file.open("rb")
     except FileNotFoundError as exc:
         raise Http404 from exc
+    record_entry(
+        action="report.exported",
+        actor=user,
+        target=report.cohort,
+        target_label=report.cohort.name,
+        organisation=report.cohort.organisation,
+        details={"report_id": str(report.pk), "surface": surface},
+    )
     response = FileResponse(file_handle, as_attachment=True, filename=filename)
     response["Cache-Control"] = "private, no-store, must-revalidate"
     return response

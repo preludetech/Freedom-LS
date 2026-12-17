@@ -539,3 +539,29 @@ def test_record_exported_describes_the_rows_filters_and_search(
     entry = AuditLogEntryFactory.build(action="record.exported", details=details)
 
     assert entry.description == expected
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize(
+    ("surface", "expected"),
+    [
+        ("educator_interface", "From the educator interface"),
+        ("django_admin", "From the Django admin"),
+    ],
+)
+def test_report_exported_says_which_surface_the_download_came_from(
+    mock_site_context: object, surface: str, expected: str
+) -> None:
+    entry = AuditLogEntryFactory.build(
+        action="report.exported", details={"surface": surface}
+    )
+
+    assert entry.description == expected
+
+
+@pytest.mark.django_db
+def test_report_actions_carry_their_labels(mock_site_context: object) -> None:
+    labels = {code: action.label for code, action in audit_actions().items()}
+
+    assert labels["report.created"] == "Cohort report created"
+    assert labels["report.exported"] == "Cohort report exported"
