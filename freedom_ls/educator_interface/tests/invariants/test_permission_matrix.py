@@ -184,6 +184,8 @@ ASSIGN_QUESTION_BANK_VIEWER = (
 )
 MODERATE_QUIZ_MARKS = "freedom_ls_form_engine.moderate_quiz_marks"
 ASSIGN_MARK_MODERATOR = "freedom_ls_role_based_permissions.assign_mark_moderator"
+VIEW_DEADLINES = "freedom_ls_deadlines.view_deadlines"
+CHANGE_DEADLINES = "freedom_ls_deadlines.change_deadlines"
 
 # capability -> role -> the (scope kind, relation) pairs where can() is True.
 MATRIX: dict[str, dict[str, set[tuple[str, str]]]] = {
@@ -625,6 +627,50 @@ MATRIX: dict[str, dict[str, set[tuple[str, str]]]] = {
         "cohort_admin": set(),
         "cohort_viewer": set(),
     },
+    VIEW_DEADLINES: {
+        "site_admin": {
+            ("cohort", OWN),
+            ("cohort", OTHER_COHORT),
+            ("cohort", OTHER_ORGANISATION),
+            ("learner", OWN),
+            ("learner", OTHER_COHORT),
+            ("learner", OTHER_ORGANISATION),
+        },
+        "organisation_admin": {
+            ("cohort", OWN),
+            ("cohort", OTHER_COHORT),
+            ("learner", OWN),
+            ("learner", OTHER_COHORT),
+        },
+        "organisation_staff_viewer": set(),
+        "organisation_staff_roles_viewer": set(),
+        "question_bank_viewer": set(),
+        "mark_moderator": set(),
+        "cohort_admin": {("cohort", OWN), ("learner", OWN)},
+        "cohort_viewer": {("cohort", OWN), ("learner", OWN)},
+    },
+    CHANGE_DEADLINES: {
+        "site_admin": {
+            ("cohort", OWN),
+            ("cohort", OTHER_COHORT),
+            ("cohort", OTHER_ORGANISATION),
+            ("learner", OWN),
+            ("learner", OTHER_COHORT),
+            ("learner", OTHER_ORGANISATION),
+        },
+        "organisation_admin": {
+            ("cohort", OWN),
+            ("cohort", OTHER_COHORT),
+            ("learner", OWN),
+            ("learner", OTHER_COHORT),
+        },
+        "organisation_staff_viewer": set(),
+        "organisation_staff_roles_viewer": set(),
+        "question_bank_viewer": set(),
+        "mark_moderator": set(),
+        "cohort_admin": {("cohort", OWN), ("learner", OWN)},
+        "cohort_viewer": set(),
+    },
 }
 
 #: Which scope kinds each capability is asked of.
@@ -656,6 +702,8 @@ CAPABILITY_SCOPE_KINDS: dict[str, tuple[str, ...]] = {
     ASSIGN_ORGANISATION_ADMIN: ("organisation",),
     ASSIGN_SITE_ADMIN: ("site",),
     DOWNLOAD_COHORT_REPORT: ("cohort", "organisation"),
+    VIEW_DEADLINES: ("cohort", "learner"),
+    CHANGE_DEADLINES: ("cohort", "learner"),
     VIEW_ORGANISATION_STAFF: ("organisation",),
     VIEW_ORGANISATION_STAFF_ROLES: ("organisation",),
     ASSIGN_ORGANISATION_STAFF_VIEWER: ("organisation",),

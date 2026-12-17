@@ -253,3 +253,31 @@ def test_admins_may_grant_the_question_bank_viewer_role(role: str) -> None:
     held = BASE_ROLES[role].permissions
 
     assert "freedom_ls_role_based_permissions.assign_question_bank_viewer" in held
+
+
+def test_the_deadline_permissions_are_in_the_registry() -> None:
+    assert {
+        "freedom_ls_deadlines.view_deadlines",
+        "freedom_ls_deadlines.change_deadlines",
+    } <= set(PERMISSIONS)
+
+
+@pytest.mark.parametrize(
+    ("permission", "holders"),
+    [
+        (
+            "freedom_ls_deadlines.view_deadlines",
+            {"site_admin", "organisation_admin", "cohort_admin", "cohort_viewer"},
+        ),
+        (
+            "freedom_ls_deadlines.change_deadlines",
+            {"site_admin", "organisation_admin", "cohort_admin"},
+        ),
+    ],
+)
+def test_the_deadline_permissions_are_held_by_the_expected_roles(
+    permission: str, holders: set[str]
+) -> None:
+    assert {
+        key for key, role in BASE_ROLES.items() if permission in role.permissions
+    } == holders

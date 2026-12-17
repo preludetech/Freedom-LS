@@ -45,6 +45,8 @@ BASE_ROLES = SiteRolesConfig(
                     # Custom permissions
                     "freedom_ls_learner_management.bulk_manage_learners",
                     "freedom_ls_learner_management.download_cohort_report",
+                    "freedom_ls_deadlines.view_deadlines",
+                    "freedom_ls_deadlines.change_deadlines",
                     "freedom_ls_role_based_permissions.assign_site_admin",
                     "freedom_ls_role_based_permissions.assign_organisation_admin",
                     "freedom_ls_role_based_permissions.assign_cohort_admin",
@@ -80,6 +82,8 @@ BASE_ROLES = SiteRolesConfig(
                     "freedom_ls_learner_management.change_learnercourseregistration",
                     # Custom permissions
                     "freedom_ls_learner_management.download_cohort_report",
+                    "freedom_ls_deadlines.view_deadlines",
+                    "freedom_ls_deadlines.change_deadlines",
                     "freedom_ls_role_based_permissions.assign_cohort_admin",
                     "freedom_ls_role_based_permissions.assign_cohort_viewer",
                     # FUTURE: add course-level permissions as features are built
@@ -98,6 +102,7 @@ BASE_ROLES = SiteRolesConfig(
                     "freedom_ls_learner_management.view_learner",
                     # Custom permissions
                     "freedom_ls_learner_management.download_cohort_report",
+                    "freedom_ls_deadlines.view_deadlines",
                     # FUTURE: add grading/analytics permissions as features are built
                 }
             ),
@@ -132,6 +137,8 @@ BASE_ROLES = SiteRolesConfig(
                     # Custom permissions
                     "freedom_ls_learner_management.bulk_manage_learners",
                     "freedom_ls_learner_management.download_cohort_report",
+                    "freedom_ls_deadlines.view_deadlines",
+                    "freedom_ls_deadlines.change_deadlines",
                     "freedom_ls_role_based_permissions.assign_organisation_admin",
                     "freedom_ls_role_based_permissions.assign_cohort_admin",
                     "freedom_ls_role_based_permissions.assign_cohort_viewer",

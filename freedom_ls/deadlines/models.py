@@ -584,6 +584,13 @@ class DeadlineExtension(SiteAwareModel, TimestampedModel):
     )
 
     class Meta:
+        permissions = [
+            ("view_deadlines", "Can view learners' deadlines and pause state"),
+            (
+                "change_deadlines",
+                "Can change learners' deadlines, extensions and pauses",
+            ),
+        ]
         constraints = [
             models.CheckConstraint(
                 condition=(
