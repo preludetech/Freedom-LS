@@ -1,0 +1,97 @@
+- generic [active] [ref=f49e1]:
+  - banner [ref=f49e2]:
+    - link [ref=f49e3] [cursor=pointer]:
+      - /url: /
+      - img "FirstClass" [ref=f49e4]
+      - heading "FirstClass" [level=1] [ref=f49e5]
+    - navigation [ref=f49e6]:
+      - generic [ref=f49e7]:
+        - generic [ref=f49e8]:
+          - button "Notifications, none new" [ref=f49e9]
+          - status:
+            - generic [ref=f49e13]: Notifications, none new
+        - button "Open user menu for Amara Okafor" [ref=f49e15] [cursor=pointer]:
+          - generic [ref=f49e16]:
+            - generic [ref=f49e17]: Open user menu for Amara Okafor
+            - generic [aria-hidden] [ref=f49e18]: AO
+  - generic:
+    - status
+    - alert
+  - main [ref=f49e21]:
+    - generic [ref=f49e22]:
+      - generic [ref=f49e23]:
+        - navigation "Back" [ref=f49e24]:
+          - link "Cohorts" [ref=f49e25] [cursor=pointer]:
+            - /url: /educator/organisations/your-brand/cohorts
+        - generic [ref=f49e29]:
+          - generic [ref=f49e32]:
+            - button "Open navigation panel" [ref=f49e33] [cursor=pointer]
+            - heading "Night Shift Induction Cohort" [level=1] [ref=f49e37]
+          - navigation "Cohort sections" [ref=f49e38]:
+            - list [ref=f49e39]:
+              - listitem [ref=f49e40]:
+                - link "Overview" [ref=f49e41] [cursor=pointer]:
+                  - /url: /educator/organisations/your-brand/cohorts/be4bc237-7a48-4751-a9e4-0d40d9b92e5b/__tabs/overview
+              - listitem [ref=f49e42]:
+                - link "Learners 7" [ref=f49e43] [cursor=pointer]:
+                  - /url: /educator/organisations/your-brand/cohorts/be4bc237-7a48-4751-a9e4-0d40d9b92e5b/__tabs/learners
+                  - text: Learners
+                  - generic [ref=f49e44]: "7"
+              - listitem [ref=f49e45]:
+                - link "Courses 1" [ref=f49e46] [cursor=pointer]:
+                  - /url: /educator/organisations/your-brand/cohorts/be4bc237-7a48-4751-a9e4-0d40d9b92e5b/__tabs/courses
+                  - text: Courses
+                  - generic [ref=f49e47]: "1"
+              - listitem [ref=f49e48]:
+                - link "Report" [ref=f49e49] [cursor=pointer]:
+                  - /url: /educator/organisations/your-brand/cohorts/be4bc237-7a48-4751-a9e4-0d40d9b92e5b/__tabs/report
+              - listitem [ref=f49e50]:
+                - link "Settings" [ref=f49e51] [cursor=pointer]:
+                  - /url: /educator/organisations/your-brand/cohorts/be4bc237-7a48-4751-a9e4-0d40d9b92e5b/__tabs/settings
+              - listitem [ref=f49e52]:
+                - link "History" [ref=f49e53] [cursor=pointer]:
+                  - /url: /educator/organisations/your-brand/cohorts/be4bc237-7a48-4751-a9e4-0d40d9b92e5b/__tabs/history
+      - generic [ref=f49e58]:
+        - generic [ref=f49e59]:
+          - heading "Courses" [level=2] [ref=f49e61]
+          - button "Register for a course" [ref=f49e64] [cursor=pointer]
+        - generic [ref=f49e66]:
+          - region "Cohort course registrations" [ref=f49e68]:
+            - table [ref=f49e69]:
+              - caption [ref=f49e70]: Cohort course registrations
+              - rowgroup [ref=f49e71]:
+                - row [ref=f49e72]:
+                  - columnheader "Course" [ref=f49e73]
+                  - columnheader "Status" [ref=f49e74]
+                  - columnheader "Registered" [ref=f49e75]
+                  - columnheader "Deadlines" [ref=f49e76]
+                  - columnheader [ref=f49e77]
+              - rowgroup [ref=f49e78]:
+                - row [ref=f49e79]:
+                  - cell [ref=f49e80]:
+                    - link "Warehouse Induction Programme" [ref=f49e81] [cursor=pointer]:
+                      - /url: /educator/organisations/your-brand/courses/531adc02-f240-4c7b-87f7-956a804c1e22
+                  - cell "Active" [ref=f49e82]
+                  - cell "17 Dec 2026, 17:23" [ref=f49e84]:
+                    - time [ref=f49e85]:
+                      - generic [ref=f49e86]: 17 Dec 2026,
+                      - generic [ref=f49e87]: 17:23
+                  - cell "1 set for this cohort Edit deadlines for the Warehouse Induction Programme registration Extend Warehouse Induction Programme deadlines for this cohort" [ref=f49e88]:
+                    - generic [ref=f49e89]:
+                      - generic [ref=f49e90]: 1 set for this cohort
+                      - button "Edit deadlines for the Warehouse Induction Programme registration" [ref=f49e91] [cursor=pointer]: Edit deadlines
+                      - button "Extend Warehouse Induction Programme deadlines for this cohort" [ref=f49e92] [cursor=pointer]: Extend for cohort
+                  - cell [ref=f49e93]:
+                    - button "Deactivate the Warehouse Induction Programme registration" [ref=f49e94] [cursor=pointer]: Deactivate
+                    - button "Messaging settings for Warehouse Induction Programme" [ref=f49e95] [cursor=pointer]: Messaging settings
+          - paragraph [ref=f49e97]: 1 cohort course registration
+  - contentinfo [ref=f49e100]:
+    - generic [ref=f49e101]:
+      - paragraph [ref=f49e102]: © 2026 FirstClass
+      - navigation "Legal" [ref=f49e103]:
+        - link "Terms and Conditions" [ref=f49e104] [cursor=pointer]:
+          - /url: /accounts/legal/terms/
+        - link "Privacy Policy" [ref=f49e105] [cursor=pointer]:
+          - /url: /accounts/legal/privacy/
+  - generic [ref=f49e106] [cursor=pointer]: deadlines-6-educator-management
+  - generic "Show toolbar" [ref=f49e108]: DJDT
