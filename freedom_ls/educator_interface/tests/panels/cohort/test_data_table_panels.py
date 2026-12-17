@@ -534,7 +534,9 @@ def test_an_inactive_cohorts_learners_tab_renders_no_remove_control(
         ),
     )
 
-    assert "remove_from_cohort" not in lxml.html.tostring(document).decode()
+    # The selection bar's bulk Remove from cohort shares the action name; only a row's
+    # own control names its learner.
+    assert "remove_from_cohort?learner=" not in lxml.html.tostring(document).decode()
 
 
 @pytest.mark.django_db
@@ -972,3 +974,30 @@ def test_a_cohort_admins_cohort_history_tab_stays_within_budget(
         response = client.get(url)
 
     assert response.status_code == 200
+
+
+@pytest.mark.django_db
+def test_the_learners_tab_offers_the_organisations_bulk_actions_including_extend_deadlines(
+    staff_client: Client,
+) -> None:
+    organisation = OrganisationFactory()
+    cohort = CohortFactory(organisation=organisation)
+    CohortMembershipFactory(
+        cohort=cohort, learner=LearnerFactory(organisation=organisation)
+    )
+
+    document = _get_document(
+        staff_client,
+        _interface_url(organisation.slug, f"cohorts/{cohort.pk}/__tabs/learners"),
+    )
+
+    actions = {
+        str(button.get("formaction")).rsplit("/", 1)[-1].rstrip("?")
+        for button in document.cssselect("button[formaction]")
+    }
+    assert {"deactivate", "add_to_cohort", "extend_deadlines"} <= actions
+    assert all(
+        f"cohorts/{cohort.pk}/__tabs/learners/__actions/"
+        in str(button.get("formaction"))
+        for button in document.cssselect("button[formaction]")
+    )

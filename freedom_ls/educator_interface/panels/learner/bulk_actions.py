@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from typing import cast
+from uuid import UUID
 
 from panel_framework.actions import (
     count_noun,
@@ -30,9 +31,14 @@ from freedom_ls.accounts.account_setup import (
     pending_user_q,
 )
 from freedom_ls.accounts.models import User
+from freedom_ls.base.date_display import days_text
 from freedom_ls.content_engine.models import Course
+from freedom_ls.deadlines.actions import DeadlineActionError, extend_deadline
+from freedom_ls.deadlines.models import MAX_EXTENSION_DAYS, ExtensionTarget
+from freedom_ls.deadlines.resolver import CourseDeadlines, course_deadlines_for
 from freedom_ls.educator_interface.forms import (
     BulkTargetPickerForm,
+    ExtendDeadlinesForm,
 )
 from freedom_ls.educator_interface.panels.common.bulk_actions import (
     CoursePickerMixin,
@@ -44,7 +50,7 @@ from freedom_ls.educator_interface.panels.common.request import (
 from freedom_ls.educator_interface.panels.learner.actions import (
     record_and_resend_setup_email,
 )
-from freedom_ls.learner_management.capabilities import can
+from freedom_ls.learner_management.capabilities import CHANGE_DEADLINES, can
 from freedom_ls.learner_management.learner_actions import (
     add_to_cohort,
     deactivate_learner,
@@ -70,6 +76,13 @@ from freedom_ls.learner_management.queries import (
     courses_lost_by_any,
     learners_keeping_access_count,
     learners_permitted_for,
+    registerable_courses,
+)
+from freedom_ls.learner_progress.models import CourseProgress
+from freedom_ls.learner_progress.queries import (
+    completed_collection_item_ids_by_course_progress,
+    course_progress_for,
+    course_progress_ids_for_users,
 )
 from freedom_ls.organisations.models import Organisation
 
@@ -79,6 +92,7 @@ __all__ = [
     "CourseRegistrationBulkAction",
     "DeactivateLearnersBulkAction",
     "DeactivateRegistrationBulkAction",
+    "ExtendDeadlineBulkAction",
     "LearnerBulkAction",
     "LearnerStateBulkAction",
     "ReactivateLearnersBulkAction",
@@ -453,3 +467,186 @@ class ResendSetupEmailBulkAction(LearnerBulkAction):
                 "already set up and will be skipped."
             )
         return super().confirmation_skip_line(item)
+
+
+@register_bulk_action
+class ExtendDeadlineBulkAction(CoursePickerMixin, LearnerBulkAction):
+    """Moves the picked course's deadlines later by a number of days for each
+    selected learner. `skip_reasons` holds why each learner cannot be extended,
+    read once per classification from one batch of records, so previewing costs
+    a fixed number of queries however many learners are selected."""
+
+    label = "Extend deadlines"
+    action_name = "extend_deadlines"
+    loading_text = "Extending…"
+    capability = CHANGE_DEADLINES
+    failure_exceptions = (DeadlineActionError,)
+    skip_reasons: dict[object, str] = {}
+
+    def get_form(
+        self, request: HttpRequest, data: QueryDict | None
+    ) -> ExtendDeadlinesForm:
+        organisation = cast("OrganisationScopedRequest", request).organisation
+        return ExtendDeadlinesForm(
+            data,
+            queryset=registerable_courses(organisation),
+            organisation=organisation,
+        )
+
+    def target_json(self, cleaned_data: dict[str, object]) -> dict[str, str]:
+        return {
+            **super().target_json(cleaned_data),
+            "target": str(cleaned_data["target"]),
+            "days": str(cleaned_data["days"]),
+            "reason": str(cleaned_data["reason"]),
+        }
+
+    def resolve_target(
+        self, scope: Model | None, target: dict[str, str]
+    ) -> dict[str, object]:
+        resolved = super().resolve_target(scope, target)
+        days = int(target["days"])
+        if not 1 <= days <= MAX_EXTENSION_DAYS:
+            raise ValueError(f"Days {days} is outside 1 to {MAX_EXTENSION_DAYS}.")
+        if target["target"] not in (
+            ExtensionTarget.COURSE.value,
+            ExtensionTarget.TIME_LIMIT.value,
+        ):
+            raise ValueError(f"{target['target']!r} is not an extension target.")
+        return {
+            **resolved,
+            "target": target["target"],
+            "days": days,
+            "reason": target["reason"],
+        }
+
+    def prepare(
+        self,
+        user: AbstractBaseUser | AnonymousUser,
+        scope: Model | None,
+        queryset: QuerySet,
+        cleaned_data: dict[str, object],
+    ) -> None:
+        # Read in prepare so the preview and a background run, which has no request,
+        # skip the same learners. The organisation's site is the run's site.
+        super().prepare(user, scope, queryset, cleaned_data)
+        course = cast(Course, cleaned_data["course"])
+        organisation = cast(Organisation, scope)
+        site_id = organisation.site_id
+        learners = list(queryset)
+        live_ids = course_progress_ids_for_users(
+            organisation.site, {(learner.user_id, course.pk) for learner in learners}
+        )
+        # No ambient site in a task, so the records are read by the explicit one.
+        records = {
+            record.pk: record
+            for record in CourseProgress._base_manager.filter(
+                site_id=site_id, pk__in=live_ids.values()
+            ).select_related(
+                "learner__user",
+                "site",
+                "course",
+                "learner_registration",
+                "cohort_registration",
+            )
+        }
+        whole_course = cleaned_data["target"] == ExtensionTarget.COURSE.value
+        deadlines = course_deadlines_for(records.values(), items=whole_course)
+        completed = (
+            completed_collection_item_ids_by_course_progress(records)
+            if whole_course
+            else {}
+        )
+        self.skip_reasons = {}
+        for learner in learners:
+            record_id = live_ids.get((learner.user_id, course.pk))
+            record = records.get(record_id) if record_id else None
+            reason = self._reason_to_skip(
+                learner, record, user.pk, whole_course, deadlines, completed
+            )
+            if reason is not None:
+                self.skip_reasons[learner.pk] = reason
+
+    def apply(
+        self,
+        user: AbstractBaseUser | AnonymousUser,
+        obj: Model,
+        cleaned_data: dict[str, object],
+    ) -> BulkOutcome:
+        if obj.pk not in self.permitted_ids:
+            return BulkOutcome("skipped", self.not_permitted_reason())
+        if (reason := self.skip_reason(obj, cleaned_data)) is not None:
+            return BulkOutcome("skipped", reason)
+        return super().apply(user, obj, cleaned_data)
+
+    @staticmethod
+    def _reason_to_skip(
+        learner: Learner,
+        record: CourseProgress | None,
+        actor_id: object,
+        whole_course: bool,
+        deadlines: dict[UUID, CourseDeadlines],
+        completed: dict[UUID, set[UUID]],
+    ) -> str | None:
+        if not learner.is_active:
+            return "inactive"
+        if learner.user_id == actor_id:
+            return "your own learner"
+        if record is None or record.learner_id != learner.pk:
+            return "not registered for this course"
+        registration = record.learner_registration or record.cohort_registration
+        if registration is None or not registration.is_active:
+            return "inactive"
+        if record.completed_time is not None:
+            return "course complete"
+        resolved = deadlines[record.pk]
+        has_deadline = resolved.time_limit.due_at is not None or (
+            whole_course
+            and any(
+                item.due_at is not None
+                and item_id not in completed.get(record.pk, set())
+                for item_id, item in resolved.items.items()
+            )
+        )
+        return None if has_deadline else "no deadline to extend"
+
+    def skip_reason(self, obj: Model, cleaned_data: dict[str, object]) -> str | None:
+        return self.skip_reasons.get(obj.pk)
+
+    def perform(self, obj: Model, cleaned_data: dict[str, object], actor: User) -> bool:
+        learner = cast(Learner, obj)
+        if learner.user_id == actor.pk:
+            raise DeadlineActionError("You cannot extend your own deadlines.")
+        record = course_progress_for(learner.user, cast(Course, cleaned_data["course"]))
+        if record is None or record.learner_id != learner.pk:
+            raise DeadlineActionError("Not registered for this course.")
+        extend_deadline(
+            record,
+            actor=actor,
+            reason=cast(str, cleaned_data["reason"]),
+            target_kind=cast(str, cleaned_data["target"]),
+            days=cast(int, cleaned_data["days"]),
+        )
+        return True
+
+    def failure_reason(self, exc: Exception, cleaned_data: dict[str, object]) -> str:
+        # A DeadlineActionError carries a message written for the educator.
+        return f"could not be extended: {str(exc).rstrip('.')}"
+
+    def sentence(self, count: int, cleaned_data: dict[str, object]) -> str:
+        return (
+            f"Extend {cleaned_data['course_label']} deadlines by "
+            f"{days_text(cast(int, cleaned_data['days']))} "
+            f"for {count_noun(Learner, count)}."
+        )
+
+    def consequences(
+        self,
+        queryset: QuerySet,
+        classified: dict[str, BulkOutcome] | None,
+        cleaned_data: dict[str, object],
+    ) -> list[str]:
+        days = days_text(cast(int, cleaned_data["days"]))
+        return [
+            f"Each learner's deadlines move {days} later and each learner is notified."
+        ]

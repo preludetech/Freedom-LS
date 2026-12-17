@@ -12,7 +12,13 @@ from django.utils.datastructures import MultiValueDict
 from freedom_ls.accounts.models import User
 from freedom_ls.audit_log.models import REASON_LENGTH as AUDIT_REASON_LENGTH
 from freedom_ls.content_engine.models import Course
-from freedom_ls.deadlines.forms import check_extension_choice, extend_target_fields
+from freedom_ls.deadlines.forms import (
+    ExtensionFieldsForm,
+    check_extension_choice,
+    days_field,
+    extend_target_fields,
+)
+from freedom_ls.deadlines.models import MAX_EXTENSION_DAYS, ExtensionTarget
 from freedom_ls.learner_management.learner_actions import LearnerEntry
 from freedom_ls.learner_management.models import (
     Cohort,
@@ -246,6 +252,38 @@ class CoursePickerForm(forms.Form):
         if isinstance(course, Course):
             self.cleaned_data.update(course_target(course, self.organisation))
         return cleaned
+
+
+class ExtendDeadlinesForm(CoursePickerForm, ExtensionFieldsForm):
+    """Picks the course and what to move on it, then the days to add. The days are
+    required: a bulk extension has no date to work back from."""
+
+    TARGET_CHOICES = (
+        (ExtensionTarget.COURSE.value, ExtensionTarget.COURSE.label),
+        (ExtensionTarget.TIME_LIMIT.value, ExtensionTarget.TIME_LIMIT.label),
+    )
+
+    def __init__(
+        self,
+        data: Mapping[str, str] | None = None,
+        *,
+        queryset: QuerySet[Course],
+        organisation: Organisation,
+    ) -> None:
+        super().__init__(data, queryset=queryset, organisation=organisation)
+        self.fields["target"] = forms.ChoiceField(
+            choices=self.TARGET_CHOICES,
+            label="Extend",
+            initial=ExtensionTarget.COURSE.value,
+            error_messages=choice_error("Extend"),
+        )
+        days = days_field()
+        days.required = True
+        days.error_messages["required"] = (
+            f"Give between 1 and {MAX_EXTENSION_DAYS} days."
+        )
+        self.fields["days"] = days
+        self.order_fields(["course", "target", "days", "reason"])
 
 
 class CohortForm(ConstraintValidationFormMixin):

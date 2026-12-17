@@ -5,6 +5,7 @@ from __future__ import annotations
 from typing import cast
 
 from panel_framework.actions import PanelAction
+from panel_framework.bulk_actions import BulkAction, bulk_actions_for_table
 from panel_framework.panels import DataTablePanel
 
 from django.db.models import QuerySet
@@ -37,6 +38,9 @@ from freedom_ls.educator_interface.panels.cohort.data_tables import (
 from freedom_ls.educator_interface.panels.cohort.deadline_actions import (
     EditCohortDeadlines,
 )
+
+# Importing the module registers the learners table's bulk actions.
+from freedom_ls.educator_interface.panels.learner import bulk_actions  # noqa: F401
 from freedom_ls.educator_interface.panels.learner.actions import (
     ImportLearnersAction,
     MoveToCohortAction,
@@ -69,6 +73,11 @@ class CohortLearnersPanel(DataTablePanel):
             RemoveFromCohortAction(),
             MoveToCohortAction(),
         ]
+
+    def get_bulk_actions(self) -> list[BulkAction]:
+        # The actions the organisation's Learners list shows. This panel's scope is
+        # the organisation too, so selections resolve the same way.
+        return list(bulk_actions_for_table(self.table_key))
 
     def get_context_data(self) -> dict[str, object]:
         context = super().get_context_data()
