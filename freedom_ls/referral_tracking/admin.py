@@ -16,6 +16,7 @@ from django.urls import NoReverseMatch
 from django.utils.html import format_html
 
 from freedom_ls.accounts.admin import USER_ERASURE_CASCADE_MODELS
+from freedom_ls.audit_log.admin_hooks import audited_bulk_change
 from freedom_ls.referral_tracking.codes import (
     absolute_code_url,
     build_redirect_url,
@@ -225,7 +226,8 @@ class ReferralCodeAdmin(SiteAwareExportModelAdmin):
     def deactivate_referral_codes(
         self, request: HttpRequest, queryset: QuerySet[ReferralCode]
     ) -> None:
-        changed = queryset.filter(is_active=True).update(is_active=False)
+        with audited_bulk_change(self, request, queryset, ["is_active"]):
+            changed = queryset.filter(is_active=True).update(is_active=False)
         self.message_user(request, f"Deactivated {changed} referral code(s).")
 
     @admin.display(description="Go URL")

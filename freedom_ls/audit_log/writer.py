@@ -2,8 +2,9 @@
 
 from __future__ import annotations
 
+from collections import Counter
 from collections.abc import Iterable, Mapping, Sequence
-from uuid import UUID
+from uuid import UUID, uuid4
 
 from django.contrib.auth import get_user_model
 from django.contrib.contenttypes.models import ContentType
@@ -104,15 +105,18 @@ def record_run_summary(
     *,
     action: str,
     run_id: UUID,
-    organisation: Organisation,
+    organisation: Organisation | None,
     actor: User | None,
     counts: Mapping[str, int],
     reason: str = "",
     rows: Sequence[tuple[str, str]] = (),
     bulk_action: str | None = None,
+    site: Site | None = None,
 ) -> AuditLogEntry:
     """The one summary entry of a bulk run, sharing `run_id` with the run's
-    per-object entries. `counts` holds changed, skipped and failed; `rows` are
+    per-object entries. A run's rows that belong to no organisation get a
+    summary with `organisation=None`, which targets `site` and so needs it.
+    `counts` holds changed, skipped and failed; `rows` are
     the skipped or failed rows as (label, outcome), cut to RUN_ROWS_KEPT with
     `truncated` saying so and each label cut to RUN_LABEL_LENGTH. Nothing else
     reaches `details`, so a caller cannot store raw import cells in the log."""
@@ -134,13 +138,47 @@ def record_run_summary(
     }
     if bulk_action is not None:
         details["bulk_action"] = bulk_action
+    target: Organisation | Site
+    if organisation is None:
+        if site is None:
+            raise ValueError("A summary with no organisation needs a site.")
+        target, label = site, site.name
+    else:
+        target, label = organisation, organisation.name
     return record_entry(
         action=action,
         actor=actor,
-        target=organisation,
-        target_label=organisation.name,
+        target=target,
+        target_label=label,
         organisation=organisation,
         reason=reason,
         details=details,
         run_id=run_id,
+        site=site,
     )
+
+
+class RunSummaries:
+    """Counts a bulk run's changed rows per organisation, so each organisation's log
+    shows the run with its own count and never another organisation's rows."""
+
+    def __init__(self, site: Site) -> None:
+        self.run_id = uuid4()
+        self._site = site
+        self._changed: Counter[tuple[str, Organisation | None]] = Counter()
+
+    def count(self, bulk_action: str, organisation: Organisation | None) -> None:
+        self._changed[(bulk_action, organisation)] += 1
+
+    def write(self, actor: User | None, reason: str = "") -> None:
+        for (bulk_action, organisation), changed in self._changed.items():
+            record_run_summary(
+                action="bulk_action.completed",
+                run_id=self.run_id,
+                organisation=organisation,
+                site=self._site,
+                actor=actor,
+                counts={"changed": changed, "skipped": 0, "failed": 0},
+                reason=reason,
+                bulk_action=bulk_action,
+            )

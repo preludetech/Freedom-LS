@@ -10,6 +10,7 @@ from unfold.sites import UnfoldAdminSite
 from django.db import models
 from django.urls import path
 
+from freedom_ls.organisations.models import Organisation
 from freedom_ls.site_aware_models.admin import SiteAwareModelAdmin
 from freedom_ls.site_aware_models.models import SiteAwareModel
 
@@ -28,6 +29,16 @@ class StubWidget(SiteAwareModel):
         "self", null=True, blank=True, on_delete=models.SET_NULL, related_name="+"
     )
     note = models.CharField(max_length=120, blank=True)
+    # DO_NOTHING and no constraint: deleting an organisation elsewhere in the
+    # suite must not query this table, which exists only in these tests.
+    organisation = models.ForeignKey(
+        Organisation,
+        null=True,
+        blank=True,
+        on_delete=models.DO_NOTHING,
+        db_constraint=False,
+        related_name="+",
+    )
 
     class Meta:
         app_label = "freedom_ls_audit_log"
@@ -61,6 +72,8 @@ class StubWidgetAdmin(SiteAwareModelAdmin):
     fields = ["name", "colour", "size", "partner", "note"]
     audit_value_fields = ("note", "size", "partner")
     inlines = [StubPartInline]
+    list_display = ["name", "colour"]
+    list_editable = ["colour"]
 
 
 stub_admin_site = UnfoldAdminSite(name="stub_admin")

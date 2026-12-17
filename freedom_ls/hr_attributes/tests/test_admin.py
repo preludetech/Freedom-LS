@@ -6,6 +6,7 @@ import pytest
 
 from django.urls import reverse
 
+from freedom_ls.audit_log.models import AuditLogEntry
 from freedom_ls.organisations.factories import OrganisationFactory
 from freedom_ls.tests.app_guards import app_not_installed
 
@@ -329,3 +330,81 @@ def test_saving_organisation_with_the_switch_untouched_creates_no_row(staff_clie
     # Assert
     assert response.status_code == 302
     assert not OrganisationHRSettings.objects.filter(organisation=organisation).exists()
+
+
+def _post_action(client, model_name: str, action: str, *entries) -> None:
+    client.post(
+        _url(model_name, "changelist"),
+        {"action": action, "_selected_action": [entry.pk for entry in entries]},
+    )
+
+
+def _changed_entries() -> list[AuditLogEntry]:
+    return list(AuditLogEntry.objects.filter(action="record.changed"))
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize(("factory_class", "model_name", "field"), CASES)
+def test_deactivating_writes_an_entry_only_for_the_rows_it_changed(
+    staff_client, factory_class, model_name, field
+):
+    active = factory_class(is_active=True)
+    already_inactive = factory_class(is_active=False)
+
+    _post_action(
+        staff_client, model_name, "deactivate_selected", active, already_inactive
+    )
+
+    [entry] = _changed_entries()
+    assert (entry.target_object_id, entry.details["fields"]) == (
+        str(active.pk),
+        [{"field": "is_active", "label": "Is active", "old": True, "new": False}],
+    )
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize(("factory_class", "model_name", "field"), CASES)
+def test_a_bulk_change_writes_a_summary_sharing_the_entries_run(
+    staff_client, factory_class, model_name, field
+):
+    organisation = OrganisationFactory()
+    first = factory_class(is_active=True, organisation=organisation)
+    second = factory_class(is_active=True, organisation=organisation)
+
+    _post_action(staff_client, model_name, "deactivate_selected", first, second)
+
+    entries = _changed_entries()
+    [summary] = AuditLogEntry.objects.filter(action="bulk_action.completed")
+    assert (
+        {entry.run_id for entry in entries},
+        summary.details["counts"]["changed"],
+        summary.organisation,
+    ) == ({summary.run_id}, 2, organisation)
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize(("factory_class", "model_name", "field"), CASES)
+def test_a_second_deactivation_of_the_same_rows_writes_nothing(
+    staff_client, factory_class, model_name, field
+):
+    entry = factory_class(is_active=True)
+    _post_action(staff_client, model_name, "deactivate_selected", entry)
+    written = AuditLogEntry.objects.count()
+
+    _post_action(staff_client, model_name, "deactivate_selected", entry)
+
+    assert AuditLogEntry.objects.count() == written
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize(("factory_class", "model_name", "field"), CASES)
+def test_activating_stores_old_and_new_for_is_active(
+    staff_client, factory_class, model_name, field
+):
+    entry = factory_class(is_active=False)
+
+    _post_action(staff_client, model_name, "activate_selected", entry)
+
+    [written] = _changed_entries()
+    [item] = written.details["fields"]
+    assert (item["old"], item["new"]) == (False, True)

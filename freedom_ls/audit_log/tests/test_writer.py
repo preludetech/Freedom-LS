@@ -13,6 +13,7 @@ from freedom_ls.audit_log.models import REASON_LENGTH, AuditLogEntry
 from freedom_ls.audit_log.writer import (
     RUN_LABEL_LENGTH,
     RUN_ROWS_KEPT,
+    RunSummaries,
     acting_user,
     record_entry,
     record_run_summary,
@@ -230,6 +231,59 @@ def test_a_run_summary_keeps_only_the_three_counts(mock_site_context):
 def test_a_run_summary_with_a_non_summary_action_raises(mock_site_context):
     with pytest.raises(ValueError, match="cohort\\.created"):
         _summary(OrganisationFactory(), action="cohort.created")
+
+    assert AuditLogEntry.unscoped.count() == 0
+
+
+@pytest.mark.django_db
+def test_a_run_summary_without_an_organisation_targets_the_site(mock_site_context):
+    site = Site.objects.get_current()
+
+    entry = _summary(None, site=site)
+
+    assert (
+        entry.organisation,
+        entry.site,
+        entry.target_object_id,
+        entry.target_label,
+        entry.subjects,
+    ) == (None, site, str(site.pk), site.name, [subject_key(site)])
+
+
+@pytest.mark.django_db
+def test_a_run_summary_without_an_organisation_or_site_raises(mock_site_context):
+    with pytest.raises(ValueError, match="site"):
+        _summary(None)
+
+    assert AuditLogEntry.unscoped.count() == 0
+
+
+@pytest.mark.django_db
+def test_run_summaries_write_one_summary_per_organisation_and_one_for_the_site(
+    mock_site_context,
+):
+    site = Site.objects.get_current()
+    first, second = OrganisationFactory(), OrganisationFactory()
+    summaries = RunSummaries(site)
+    for organisation in (first, first, second, None):
+        summaries.count("record.deleted", organisation)
+
+    summaries.write(actor=None)
+
+    entries = AuditLogEntry.unscoped.filter(action="bulk_action.completed")
+    assert {
+        (entry.organisation, entry.details["counts"]["changed"], entry.run_id)
+        for entry in entries
+    } == {
+        (first, 2, summaries.run_id),
+        (second, 1, summaries.run_id),
+        (None, 1, summaries.run_id),
+    }
+
+
+@pytest.mark.django_db
+def test_run_summaries_with_nothing_counted_write_nothing(mock_site_context):
+    RunSummaries(Site.objects.get_current()).write(actor=None)
 
     assert AuditLogEntry.unscoped.count() == 0
 

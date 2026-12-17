@@ -16,6 +16,7 @@ from django.urls import reverse
 
 from freedom_ls.accounts.factories import UserFactory
 from freedom_ls.accounts.models import User
+from freedom_ls.audit_log.models import AuditLogEntry
 from freedom_ls.referral_tracking.admin import UNSAVED_MESSAGE, ReferralCodeAdmin
 from freedom_ls.referral_tracking.codes import (
     GENERATED_CODE_ALPHABET,
@@ -626,3 +627,45 @@ def test_conversion_changelist_issues_no_target_query(
         response = staff_client.get(url)
 
     assert response.status_code == 200
+
+
+def _post_deactivate(client: Client, *codes) -> None:
+    client.post(
+        reverse(f"admin:{APP_LABEL}_referralcode_changelist"),
+        {
+            "action": "deactivate_referral_codes",
+            "_selected_action": [str(code.pk) for code in codes],
+        },
+    )
+
+
+@pytest.mark.django_db
+def test_deactivating_writes_an_entry_only_for_the_codes_it_changed(
+    superuser_client, mock_site_context
+):
+    active = ReferralCodeFactory(is_active=True)
+    inactive = ReferralCodeFactory(is_active=False)
+
+    _post_deactivate(superuser_client, active, inactive)
+
+    [entry] = AuditLogEntry.objects.filter(action="record.changed")
+    [summary] = AuditLogEntry.objects.filter(action="bulk_action.completed")
+    assert (entry.target_object_id, entry.run_id, entry.details["fields"]) == (
+        str(active.pk),
+        summary.run_id,
+        [{"field": "is_active", "label": "Is active"}],
+    )
+    assert summary.details["counts"]["changed"] == 1
+
+
+@pytest.mark.django_db
+def test_a_second_deactivation_of_the_same_codes_writes_nothing(
+    superuser_client, mock_site_context
+):
+    code = ReferralCodeFactory(is_active=True)
+    _post_deactivate(superuser_client, code)
+    written = AuditLogEntry.objects.count()
+
+    _post_deactivate(superuser_client, code)
+
+    assert AuditLogEntry.objects.count() == written

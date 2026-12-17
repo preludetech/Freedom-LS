@@ -4,24 +4,32 @@
 change and single delete through the admin writes an audit entry beside
 Django's own `LogEntry`. It imports no admin module, which keeps
 `site_aware_models.admin` free to import it.
+
+A bulk run (delete selected, a `list_editable` save, a row-changing admin
+action) writes one entry per changed object under a shared `run_id`, then one
+`bulk_action.completed` summary per organisation, all in one transaction.
 """
 
 from __future__ import annotations
 
-from collections.abc import Iterable, Sequence
+from collections.abc import Callable, Iterable, Iterator, Sequence
+from contextlib import contextmanager
 from dataclasses import dataclass, field, replace
+from functools import wraps
 from typing import cast
 
 from django.contrib.admin import ModelAdmin
+from django.contrib.admin.actions import delete_selected
 from django.contrib.admin.models import LogEntry
 from django.contrib.sites.models import Site
 from django.core.exceptions import FieldDoesNotExist
+from django.db import transaction
 from django.db.models import Field, Model, QuerySet
 from django.forms import ModelForm
-from django.http import HttpRequest
+from django.http import HttpRequest, HttpResponse
 
 from freedom_ls.audit_log.types import JSONValue
-from freedom_ls.audit_log.writer import acting_user, record_entry
+from freedom_ls.audit_log.writer import RunSummaries, acting_user, record_entry
 from freedom_ls.organisations.models import Organisation
 from freedom_ls.organisations.utils import organisation_of
 
@@ -29,7 +37,14 @@ from freedom_ls.organisations.utils import organisation_of
 VIA_DJANGO_ADMIN = "django_admin"
 
 
+#: An admin action as `get_actions` returns it: function, name, description.
+#: The signature matches the one `ForceDeleteAdminMixin` overrides it with.
+ActionEntry = tuple[Callable[..., str], str, str]
+
 STASH_ATTR = "_audit_stash"
+
+#: The request attribute holding the bulk run in progress, if any.
+RUN_ATTR = "_audit_run"
 
 
 @dataclass
@@ -82,6 +97,26 @@ def _inline_changes(message: str | list[object]) -> list[JSONValue]:
                     }
                 )
     return inlines
+
+
+def _run_of(request: HttpRequest) -> RunSummaries | None:
+    run: RunSummaries | None = getattr(request, RUN_ATTR, None)
+    return run
+
+
+@contextmanager
+def _audit_run(request: HttpRequest) -> Iterator[RunSummaries]:
+    """Entries written through the request while this is open share one
+    `run_id`, and the summaries are written last, in the same transaction, so
+    a run that raises leaves neither."""
+    run = RunSummaries(Site.objects.get_current(request))
+    setattr(request, RUN_ATTR, run)
+    try:
+        with transaction.atomic():
+            yield run
+            run.write(actor=acting_user(request))
+    finally:
+        delattr(request, RUN_ATTR)
 
 
 def _stash_of(obj: Model) -> AuditStash:
@@ -154,6 +189,38 @@ class AuditedAdminMixin[ModelT: Model]:
         """How the entry names `obj`. Override it where the object's text
         holds personal data."""
         return str(obj)
+
+    def get_actions(self, request: HttpRequest) -> dict[str, ActionEntry | None]:
+        actions: dict[str, ActionEntry | None] = dict(
+            cast(ModelAdmin, super()).get_actions(request)
+        )
+        entry = actions.get("delete_selected")
+        if entry is not None:
+            _, name, description = entry
+            # Django's stubs type an action as returning `str`; it returns a
+            # response or None.
+            actions["delete_selected"] = cast(
+                ActionEntry, (_audited_delete_selected, name, description)
+            )
+        return actions
+
+    def changelist_view(
+        self, request: HttpRequest, extra_context: dict[str, object] | None = None
+    ) -> HttpResponse:
+        # A `list_editable` save posts `_save`; Django calls `save_model` and
+        # `log_change` for each changed row.
+        if (
+            cast(ModelAdmin, self).list_editable
+            and request.method == "POST"
+            and "_save" in request.POST
+        ):
+            with _audit_run(request):
+                response: HttpResponse = cast(ModelAdmin, super()).changelist_view(
+                    request, extra_context
+                )
+            return response
+        response = cast(ModelAdmin, super()).changelist_view(request, extra_context)
+        return response
 
     def save_model(
         self, request: HttpRequest, obj: ModelT, form: ModelForm[ModelT], change: bool
@@ -231,13 +298,67 @@ class AuditedAdminMixin[ModelT: Model]:
             details["fields"] = fields
         if inlines is not None:
             details["inlines"] = inlines
+        run = _run_of(request)
+        organisation = self.audit_organisation(obj)
         record_entry(
             action=action,
             actor=acting_user(request),
             target=obj,
             target_label=self.audit_target_label(obj),
-            organisation=self.audit_organisation(obj),
+            organisation=organisation,
             subjects=self.audit_subjects(obj),
             details=details,
+            run_id=run.run_id if run else None,
             site=self.audit_site(obj),
         )
+        if run:
+            run.count(action, organisation)
+
+
+@wraps(delete_selected)
+def _audited_delete_selected(
+    modeladmin: ModelAdmin, request: HttpRequest, queryset: QuerySet[Model]
+) -> HttpResponse | None:
+    """Django's "delete selected" run as one audited bulk run. Its confirmation
+    page deletes nothing, so it writes nothing."""
+    with _audit_run(request):
+        response: HttpResponse | None = delete_selected(modeladmin, request, queryset)
+    return response
+
+
+@contextmanager
+def audited_bulk_change(
+    admin: AuditedAdminMixin,
+    request: HttpRequest,
+    queryset: QuerySet[Model],
+    fields: Sequence[str],
+) -> Iterator[None]:
+    """Wrap an admin action that changes `fields` of the selected rows with
+    `QuerySet.update`, which calls no save hook. Each row whose values differ
+    afterwards gets a `record.changed` entry under one run, then the run's
+    summaries. Only fields on the admin's `audit_value_fields` keep their old
+    and new values."""
+    model = queryset.model
+    with _audit_run(request):
+        before = {obj.pk: obj for obj in queryset}
+        yield
+        kept = [name for name in fields if name in admin.audit_value_fields]
+        for obj in model._base_manager.filter(pk__in=before):
+            previous = before[obj.pk]
+            changed = [
+                name
+                for name in fields
+                if _raw_value(previous, name) != _raw_value(obj, name)
+            ]
+            if not changed:
+                continue
+            stash = AuditStash(
+                changed=changed,
+                old=_display_values(previous, [n for n in changed if n in kept]),
+                new=_display_values(obj, [n for n in changed if n in kept]),
+            )
+            admin._write(request, obj, "record.changed", stash=stash, inlines=[])
+
+
+def _raw_value(obj: Model, name: str) -> object:
+    return cast(Field, obj._meta.get_field(name)).value_from_object(obj)

@@ -11,6 +11,7 @@ from django.db.models import QuerySet
 from django.http import HttpRequest
 from django.utils.translation import ngettext
 
+from freedom_ls.audit_log.admin_hooks import audited_bulk_change
 from freedom_ls.hr_attributes.forms import ListEntryForm
 from freedom_ls.hr_attributes.models import (
     Department,
@@ -56,7 +57,8 @@ class ListEntryAdmin(SiteAwareModelAdmin):
         request: HttpRequest,
         queryset: QuerySet[JobTitle | Department | Location],
     ) -> None:
-        count = queryset.update(is_active=False)
+        with audited_bulk_change(self, request, queryset, ["is_active"]):
+            count = queryset.update(is_active=False)
         self.message_user(
             request,
             ngettext(
@@ -71,7 +73,8 @@ class ListEntryAdmin(SiteAwareModelAdmin):
         request: HttpRequest,
         queryset: QuerySet[JobTitle | Department | Location],
     ) -> None:
-        count = queryset.update(is_active=True)
+        with audited_bulk_change(self, request, queryset, ["is_active"]):
+            count = queryset.update(is_active=True)
         self.message_user(
             request,
             ngettext(

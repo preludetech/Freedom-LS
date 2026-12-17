@@ -498,3 +498,43 @@ def test_a_password_change_writes_record_changed_naming_password_with_no_value(
 
     entry = AuditLogEntry.objects.get(action="record.changed")
     assert entry.details["fields"] == [{"field": "password", "label": "Password"}]
+
+
+def _post_make_verified(client: Client, *addresses) -> None:
+    client.post(
+        reverse("admin:account_emailaddress_changelist"),
+        {
+            "action": "make_verified",
+            "_selected_action": [str(address.pk) for address in addresses],
+        },
+    )
+
+
+@pytest.mark.django_db
+def test_make_verified_writes_an_entry_only_for_the_addresses_it_changed(
+    staff_client,
+):
+    unverified = EmailAddressFactory(verified=False)
+    verified = EmailAddressFactory(verified=True)
+
+    _post_make_verified(staff_client, unverified, verified)
+
+    [entry] = AuditLogEntry.objects.filter(action="record.changed")
+    [summary] = AuditLogEntry.objects.filter(action="bulk_action.completed")
+    assert (entry.target_object_id, entry.run_id, entry.details["fields"]) == (
+        str(unverified.pk),
+        summary.run_id,
+        [{"field": "verified", "label": "Verified", "old": False, "new": True}],
+    )
+    assert summary.details["counts"]["changed"] == 1
+
+
+@pytest.mark.django_db
+def test_a_second_make_verified_on_the_same_addresses_writes_nothing(staff_client):
+    address = EmailAddressFactory(verified=False)
+    _post_make_verified(staff_client, address)
+    written = AuditLogEntry.objects.count()
+
+    _post_make_verified(staff_client, address)
+
+    assert AuditLogEntry.objects.count() == written

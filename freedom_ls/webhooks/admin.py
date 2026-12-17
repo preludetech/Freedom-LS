@@ -9,6 +9,7 @@ from django.http import HttpRequest, HttpResponse
 from django.shortcuts import redirect
 from django.urls import URLPattern, reverse
 
+from freedom_ls.audit_log.admin_hooks import audited_bulk_change
 from freedom_ls.site_aware_models.admin import SiteAwareModelAdmin
 from freedom_ls.webhooks.delivery import attempt_delivery
 from freedom_ls.webhooks.forms import WebhookEndpointForm, WebhookSecretForm
@@ -18,6 +19,9 @@ from freedom_ls.webhooks.models import (
     WebhookEvent,
     WebhookSecret,
 )
+
+# The fields enabling or disabling an endpoint can change.
+BREAKER_FIELDS = ("is_active", "disabled_at", "failure_count")
 
 
 @admin.register(WebhookEndpoint)
@@ -118,13 +122,15 @@ class WebhookEndpointAdmin(SiteAwareModelAdmin):
     def enable_endpoints(
         self, request: HttpRequest, queryset: QuerySet[WebhookEndpoint]
     ) -> None:
-        queryset.update(is_active=True, disabled_at=None, failure_count=0)
+        with audited_bulk_change(self, request, queryset, BREAKER_FIELDS):
+            queryset.update(is_active=True, disabled_at=None, failure_count=0)
 
     @admin.action(description="Disable selected endpoints")
     def disable_endpoints(
         self, request: HttpRequest, queryset: QuerySet[WebhookEndpoint]
     ) -> None:
-        queryset.update(is_active=False, disabled_at=None, failure_count=0)
+        with audited_bulk_change(self, request, queryset, BREAKER_FIELDS):
+            queryset.update(is_active=False, disabled_at=None, failure_count=0)
 
     @unfold_action(description="Send Test", url_path="send-test-action")
     def send_test_action(self, request: HttpRequest, object_id: str) -> HttpResponse:

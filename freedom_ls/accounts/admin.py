@@ -23,6 +23,7 @@ from freedom_ls.audit_log.admin_hooks import (
     STASH_ATTR,
     AuditedAdminMixin,
     AuditStash,
+    audited_bulk_change,
 )
 from freedom_ls.site_aware_models.admin import (
     SiteAwareExportModelAdmin,
@@ -85,6 +86,15 @@ class SiteAwareEmailAddressAdmin(AuditedAdminMixin[EmailAddress], EmailAddressAd
     def get_queryset(self, request: HttpRequest) -> QuerySet[EmailAddress]:
         queryset: QuerySet[EmailAddress] = super().get_queryset(request)
         return queryset.filter(user__in=User.objects.all())
+
+    @admin.action(description=EmailAddressAdmin.make_verified.short_description)
+    def make_verified(
+        self, request: HttpRequest, queryset: QuerySet[EmailAddress]
+    ) -> None:
+        # allauth verifies each address with its own save, which calls no
+        # admin hook, so the changes are read from the rows around the call.
+        with audited_bulk_change(self, request, queryset, ["verified"]):
+            super().make_verified(request, queryset)
 
 
 class LegalConsentInline(admin.TabularInline):
