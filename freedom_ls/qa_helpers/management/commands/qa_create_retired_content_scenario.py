@@ -1,33 +1,25 @@
-"""Seed the browser-QA scenario for retired content: learners whose records point at
-content that a content save has since retired.
+"""Seed the browser-QA scenario for retired content: two learners whose sittings
+chose an option that the seed then retires.
 
-Needs the demo content loaded (the ``functionality-demo-*`` courses) with some of it
-already retired. Creates (idempotently) on one site (default: FORCE_SITE_NAME, else DemoDev):
+Builds three warehouse-training courses of its own (see ``retirement_content``) and
+creates (idempotently) on one site (default: FORCE_SITE_NAME, else DemoDev):
 
-1. Cohort "QA Retire Cohort" in the site's default organisation.
-2. Learners A and B (``qa.retire.a@example.com``, ``qa.retire.b@example.com``;
-   password equals the email), both members of the cohort.
-3. Active cohort registrations on ``functionality-demo-course-parts``,
-   ``functionality-demo-shuffled-quiz`` and the RETIRED
-   ``functionality-demo-show-end-with-topic``. The retired course refuses registrations through the app, so
-   the row is written directly with the factory (no ``clean()``).
-4. Course Parts progress. Learner A has completed "Welcome", the retired topic
-   "What to Expect" and every other live item (topics plus the two forms, sat
-   through ``complete()``), so A is at 100%. Learner B has completed "Welcome" only.
-5. One completed, scored sitting each of the "Shuffled quiz". Both learners answer
-   every question, including the retired "What colour is the sky at midday?":
-   learner A answers it "Green" (wrong) and picks the retired option "Jupiter" on
-   "Which planet is third from the Sun?"; learner B answers everything correctly.
+1. Cohort "Night Shift Stock Team" in the Your Brand organisation, registered on all
+   three courses, with members ``pieter.vanwyk@yourbrand.test`` and
+   ``amara.osei@yourbrand.test`` (password equals the email).
+2. One completed, scored sitting each of the "Stock Handling Quiz", sat through the
+   app's own ``complete()`` (served paper, ``asked``, scores, progress
+   recalculation). Pieter van Wyk answers "How many pallets high may you stack in
+   aisle C?" with "As high as the racking allows" (wrong); Amara Osei answers
+   everything correctly.
+3. Then, with one ``retired_at`` stamp, the seed retires "Cold Store Procedures"
+   and everything in it, the topic "Charging the Battery", the question "Where do
+   damaged goods go?" with its options, and the option "As high as the racking
+   allows". The question Pieter van Wyk answered stays live.
 
-A new sitting is never served retired rows, and ``complete()`` drops answers its
-paper did not serve. So the quiz sittings are sat as they would have been before
-the retirement: inside one transaction the form's retired rows are un-retired,
-the sitting is completed (served paper, ``asked``, scores and the progress
-recalculation all come from the app's own code), and the original ``retired_at``
-values are written back before the transaction commits. No other connection ever
-sees the rows un-retired.
-
-A re-run creates nothing twice and leaves completed sittings alone.
+A re-run creates nothing twice and leaves completed sittings alone. The seed shares
+its content with ``qa_create_retire_walkthrough_scenario`` and can run before or after
+it.
 
 Usage:
     uv run python manage.py qa_create_retired_content_scenario
@@ -36,6 +28,7 @@ Usage:
 
 from dataclasses import dataclass
 from typing import cast
+from uuid import UUID
 
 import djclick as click
 
@@ -44,7 +37,7 @@ from django.db.models import Model
 from django.utils import timezone
 
 from freedom_ls.accounts.models import User
-from freedom_ls.content_engine.models import ContentCollectionItem, Course, Topic
+from freedom_ls.content_engine.models import ContentCollectionItem, Course
 from freedom_ls.form_engine.factories import QuestionAnswerFactory
 from freedom_ls.form_engine.models import (
     Form,
@@ -57,25 +50,26 @@ from freedom_ls.learner_management.factories import CohortFactory
 from freedom_ls.learner_management.models import Cohort
 from freedom_ls.learner_progress.attempts import ensure_attempt, latest_attempt
 from freedom_ls.learner_progress.models import CourseProgress, TopicProgress
+from freedom_ls.organisations.models import Organisation
 from freedom_ls.qa_helpers.management.commands.qa_create_multiselect_quiz_scoring import (
     _add_member,
-    _complete_quiz_attempt,
     _get_or_create_user,
     _get_site,
     _record_for,
     _register_cohort,
 )
-from freedom_ls.qa_helpers.seed_defaults import (
-    seed_organisation,
-    seed_site_name_option,
+from freedom_ls.qa_helpers.retirement import written_before_retirement
+from freedom_ls.qa_helpers.retirement_content import (
+    STACK_HEIGHT_QUESTION_ID,
+    STOCK_QUIZ_ID,
+    SeedOwnedContent,
+    apply_shared_retirement,
+    build_seed_owned_content,
 )
+from freedom_ls.qa_helpers.seed_defaults import seed_site_name_option
+from freedom_ls.qa_helpers.your_brand import ensure_your_brand_organisation
 
-COHORT_NAME = "QA Retire Cohort"
-
-PARTS_COURSE_SLUG = "functionality-demo-course-parts"
-QUIZ_COURSE_SLUG = "functionality-demo-shuffled-quiz"
-RETIRED_COURSE_SLUG = "functionality-demo-show-end-with-topic"
-QUIZ_TITLE = "Shuffled quiz"
+COHORT_NAME = "Night Shift Stock Team"
 
 # question text -> option texts chosen instead of the correct ones.
 QuizOverrides = dict[str, tuple[str, ...]]
@@ -83,44 +77,27 @@ QuizOverrides = dict[str, tuple[str, ...]]
 
 @dataclass(frozen=True)
 class LearnerSpec:
-    label: str
     email: str
-    # Course Parts topics completed by title, retired ones included. None means
-    # every live item of the course, plus the topics listed in extra_topics.
-    topics: tuple[str, ...] | None
-    extra_topics: tuple[str, ...]
-    quiz_overrides: QuizOverrides
+    first_name: str
+    last_name: str
+    # question uuid -> option texts chosen instead of the correct ones.
+    wrong_answers: dict[UUID, tuple[str, ...]]
 
 
 LEARNERS = [
     LearnerSpec(
-        label="A",
-        email="qa.retire.a@example.com",
-        topics=None,
-        extra_topics=("What to Expect",),
-        quiz_overrides={
-            "What colour is the sky at midday?": ("Green",),
-            "Which planet is third from the Sun?": ("Jupiter",),
-        },
+        email="pieter.vanwyk@yourbrand.test",
+        first_name="Pieter",
+        last_name="van Wyk",
+        wrong_answers={STACK_HEIGHT_QUESTION_ID: ("As high as the racking allows",)},
     ),
     LearnerSpec(
-        label="B",
-        email="qa.retire.b@example.com",
-        topics=("Welcome",),
-        extra_topics=(),
-        quiz_overrides={},
+        email="amara.osei@yourbrand.test",
+        first_name="Amara",
+        last_name="Osei",
+        wrong_answers={},
     ),
 ]
-
-
-def _course(slug: str, site: Site) -> Course:
-    """The course by slug, retired or not."""
-    course: Course | None = Course._base_manager.filter(slug=slug, site=site).first()
-    if course is None:
-        raise click.ClickException(
-            f"Course '{slug}' not found on site '{site.name}'; load the demo content."
-        )
-    return course
 
 
 def _placements(collection: Model) -> list[ContentCollectionItem]:
@@ -139,11 +116,12 @@ def _placements(collection: Model) -> list[ContentCollectionItem]:
     return items
 
 
-def _topic_placement(course: Course, title: str) -> ContentCollectionItem:
+def _placement(course: Course, child_id: UUID) -> ContentCollectionItem:
+    """The placement of the content with this uuid in `course`, retired or not."""
     for item in _placements(course):
-        if isinstance(item.child, Topic) and item.child.title == title:
+        if item.child_id == child_id:
             return item
-    raise click.ClickException(f"No topic '{title}' placed in '{course.slug}'.")
+    raise click.ClickException(f"No item {child_id} placed in '{course.slug}'.")
 
 
 def _complete_topic(record: CourseProgress, item: ContentCollectionItem) -> None:
@@ -157,24 +135,6 @@ def _complete_topic(record: CourseProgress, item: ContentCollectionItem) -> None
     if topic_progress.complete_time is None:
         topic_progress.complete_time = timezone.now()
         topic_progress.save()
-
-
-def _complete_course_parts(
-    spec: LearnerSpec, user: User, course: Course, site: Site
-) -> None:
-    record = _record_for(user, course)
-    if spec.topics is not None:
-        for title in spec.topics:
-            _complete_topic(record, _topic_placement(course, title))
-        return
-    for item in course.viewable_collection_items():
-        child = item.child
-        if isinstance(child, Topic):
-            _complete_topic(record, item)
-        elif isinstance(child, Form):
-            _complete_quiz_attempt(user, course, child, site, answer_correctly=True)
-    for title in spec.extra_topics:
-        _complete_topic(record, _topic_placement(course, title))
 
 
 def _sit_quiz_before_retirement(
@@ -229,9 +189,27 @@ def _sit_quiz_before_retirement(
     return sitting
 
 
-def _get_or_create_cohort(site: Site) -> Cohort:
-    organisation = seed_organisation(site, None)
-    existing: Cohort | None = Cohort.objects.filter(name=COHORT_NAME, site=site).first()
+def _stock_quiz(course: Course) -> Form:
+    form = _placement(course, STOCK_QUIZ_ID).child
+    if not isinstance(form, Form):
+        raise click.ClickException(
+            f"Item {STOCK_QUIZ_ID} in '{course.slug}' is not a form."
+        )
+    return form
+
+
+def _question_texts(wrong_answers: dict[UUID, tuple[str, ...]]) -> QuizOverrides:
+    """The wrong answers keyed by the question text the sitting step matches on."""
+    return {
+        FormQuestion._base_manager.get(pk=question_id).question: options
+        for question_id, options in wrong_answers.items()
+    }
+
+
+def _get_or_create_cohort(site: Site, organisation: Organisation) -> Cohort:
+    existing: Cohort | None = Cohort.objects.filter(
+        name=COHORT_NAME, site=site, organisation=organisation
+    ).first()
     if existing is not None:
         return existing
     return cast(
@@ -239,59 +217,67 @@ def _get_or_create_cohort(site: Site) -> Cohort:
     )
 
 
+def _enrol(spec: LearnerSpec, cohort: Cohort, site: Site) -> User:
+    user, _created = _get_or_create_user(
+        site, spec.email, spec.first_name, spec.last_name
+    )
+    _add_member(user, cohort, site)
+    return user
+
+
+def _write_work(
+    spec: LearnerSpec, user: User, content: SeedOwnedContent, site: Site
+) -> FormProgress:
+    return _sit_quiz_before_retirement(
+        user,
+        content.course_two,
+        _stock_quiz(content.course_two),
+        _question_texts(spec.wrong_answers),
+        site,
+    )
+
+
 @click.command()
 @seed_site_name_option(help="Site name to create the data on.")
 def command(site_name: str) -> None:
-    """Seed learners whose progress and quiz sittings point at retired content."""
+    """Seed two learners whose sittings chose an option, then retire it."""
     site = _get_site(site_name)
-    parts_course = _course(PARTS_COURSE_SLUG, site)
-    quiz_course = _course(QUIZ_COURSE_SLUG, site)
-    retired_course = _course(RETIRED_COURSE_SLUG, site)
-    quiz = next(
-        (
-            item.child
-            for item in quiz_course.viewable_collection_items()
-            if isinstance(item.child, Form) and item.child.title == QUIZ_TITLE
-        ),
-        None,
-    )
-    if quiz is None:
-        raise click.ClickException(f"No form '{QUIZ_TITLE}' in '{quiz_course.slug}'.")
-
-    cohort = _get_or_create_cohort(site)
-    for course in (parts_course, quiz_course, retired_course):
-        # The factory saves without clean(), so the retired course's refusal
-        # does not apply: this models a registration made before retirement.
+    content = build_seed_owned_content(site)
+    organisation = ensure_your_brand_organisation(site)
+    cohort = _get_or_create_cohort(site, organisation)
+    for course in content.courses:
         _register_cohort(cohort, course, site)
-
-    sittings: list[tuple[LearnerSpec, User, FormProgress]] = []
-    for spec in LEARNERS:
-        user, _created = _get_or_create_user(site, spec.email, "Retire", spec.label)
-        _add_member(user, cohort, site)
-        _complete_course_parts(spec, user, parts_course, site)
-        sitting = _sit_quiz_before_retirement(
-            user, quiz_course, quiz, spec.quiz_overrides, site
-        )
-        sittings.append((spec, user, sitting))
+    # Registrations create the progress records on commit, so they are made first.
+    members = [_enrol(spec, cohort, site) for spec in LEARNERS]
+    with written_before_retirement(content.courses):
+        sittings = [
+            (user, _write_work(spec, user, content, site))
+            for spec, user in zip(LEARNERS, members, strict=True)
+        ]
+    retired_at = apply_shared_retirement(content)
 
     click.secho("\n--- Retired content QA data ---", fg="cyan", bold=True)
     click.secho(f"Site: {site.name} ({site.domain}) [id {site.pk}]", fg="cyan")
+    click.secho(
+        f"Retired at {retired_at}: course '{content.course_three.title}' and "
+        "everything in it, the topic 'Charging the Battery', the question "
+        "'Where do damaged goods go?' with its options, and the option "
+        "'As high as the racking allows'.",
+        fg="cyan",
+    )
     click.secho(
         f"Cohort: '{cohort.name}'  pk={cohort.pk}  "
         f"/educator/organisations/{cohort.organisation.slug}/cohorts/{cohort.pk}",
         fg="cyan",
     )
-    for spec, user, sitting in sittings:
-        click.secho(
-            f"\nLearner {spec.label}: {user.email} / {user.email}  user pk={user.pk}",
-            fg="green",
-        )
+    for user, sitting in sittings:
+        click.secho(f"\n{user.email} / {user.email}  user pk={user.pk}", fg="green")
         for record in CourseProgress._base_manager.filter(
             learner__user=user
         ).select_related("course"):
             click.echo(
                 f"  CourseProgress {record.pk}  '{record.course.title}'  "
-                f"{record.progress_percentage}%  completed_time={record.completed_time}"
+                f"{record.progress_percentage}%"
             )
         click.echo(
             f"  Quiz sitting FormProgress pk={sitting.pk}  "

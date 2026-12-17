@@ -41,8 +41,8 @@ import djclick as click
 from django.contrib.sites.models import Site
 
 from freedom_ls.accounts.models import User
-from freedom_ls.content_engine.models import ContentCollectionItem, Course
-from freedom_ls.form_engine.models import Form, FormProgress, FormQuestion
+from freedom_ls.content_engine.models import Course
+from freedom_ls.form_engine.models import FormProgress
 from freedom_ls.learner_management.factories import CohortFactory
 from freedom_ls.learner_management.models import Cohort
 from freedom_ls.learner_progress.models import CourseProgress
@@ -56,10 +56,11 @@ from freedom_ls.qa_helpers.management.commands.qa_create_multiselect_quiz_scorin
     _register_cohort,
 )
 from freedom_ls.qa_helpers.management.commands.qa_create_retired_content_scenario import (
-    QuizOverrides,
     _complete_topic,
-    _placements,
+    _placement,
+    _question_texts,
     _sit_quiz_before_retirement,
+    _stock_quiz,
 )
 from freedom_ls.qa_helpers.retirement import written_before_retirement
 from freedom_ls.qa_helpers.retirement_content import (
@@ -69,7 +70,6 @@ from freedom_ls.qa_helpers.retirement_content import (
     DAMAGED_GOODS_QUESTION_ID,
     LOAD_LIMITS_ID,
     RECEIVING_DELIVERIES_ID,
-    STOCK_QUIZ_ID,
     SeedOwnedContent,
     apply_shared_retirement,
     build_seed_owned_content,
@@ -127,31 +127,6 @@ COHORT_LEARNERS = [
         wrong_answers={DAMAGED_GOODS_QUESTION_ID: ("Back on the shelf",)},
     ),
 ]
-
-
-def _placement(course: Course, child_id: UUID) -> ContentCollectionItem:
-    """The placement of the content with this uuid in `course`, retired or not."""
-    for item in _placements(course):
-        if item.child_id == child_id:
-            return item
-    raise click.ClickException(f"No item {child_id} placed in '{course.slug}'.")
-
-
-def _stock_quiz(course: Course) -> Form:
-    form = _placement(course, STOCK_QUIZ_ID).child
-    if not isinstance(form, Form):
-        raise click.ClickException(
-            f"Item {STOCK_QUIZ_ID} in '{course.slug}' is not a form."
-        )
-    return form
-
-
-def _question_texts(wrong_answers: dict[UUID, tuple[str, ...]]) -> QuizOverrides:
-    """The wrong answers keyed by the question text the sitting step matches on."""
-    return {
-        FormQuestion._base_manager.get(pk=question_id).question: options
-        for question_id, options in wrong_answers.items()
-    }
 
 
 def _get_or_create_cohort(site: Site, organisation: Organisation) -> Cohort:
