@@ -797,11 +797,27 @@ def price_columns(item: CourseSchema) -> dict[str, object]:
     return columns
 
 
-def save_course(item, site, base_path, *, write_slug: bool = True):
+# The slug base for a title that slugifies to nothing, such as one with no ASCII
+# letters or digits: an empty slug fails the next load's slug check.
+UNSLUGGABLE_COURSE_TITLE_SLUG = "course"
+
+
+def save_course(
+    item,
+    site,
+    base_path,
+    *,
+    write_slug: bool = True,
+    reserved_slugs: Collection[str] = (),
+):
     """Save a Course to the database.
 
     With `write_slug=False` a course file with no `slug:` is left as it is: the
-    slug comes from the database row or the title, as it does otherwise.
+    slug comes from the database row or the title, as it does otherwise. A slug
+    derived from the title steps around `reserved_slugs`, the slugs other course
+    files in the same load write. The `slug:` line is written into the file only
+    once the load's transaction commits, so a load that rolls back leaves the
+    file as it was.
     """
     # Defence-in-depth: the pydantic model_validator already enforces these
     # rules during `validate.py`/`content_validate`, but the validation also
@@ -871,7 +887,11 @@ def save_course(item, site, base_path, *, write_slug: bool = True):
             else None
         )
         item.slug = current_slug or get_unique_slug(
-            Course, site, slugify(item.title), item.uuid
+            Course,
+            site,
+            slugify(item.title) or UNSLUGGABLE_COURSE_TITLE_SLUG,
+            item.uuid,
+            reserved=reserved_slugs,
         )
 
     # Written on every load, None included, so that deleting `time_limit_days`
@@ -903,7 +923,9 @@ def save_course(item, site, base_path, *, write_slug: bool = True):
     course.organisations.set(organisations)
     course.shared_with.set(shared_with)
     if write_slug and not slug_written:
-        update_frontmatter_field(item.file_path, "slug", course.slug)
+        transaction.on_commit(
+            partial(update_frontmatter_field, item.file_path, "slug", course.slug)
+        )
     return course
 
 
@@ -1604,6 +1626,7 @@ def _write_source(
     source_commit: str,
     *,
     generate_uuids: bool,
+    reserved_course_slugs: Collection[str],
 ) -> tuple[list[ImageEncodeStatus], list[str]]:
     """Write a `_ParsedSource`'s files and content rows. Returns its image statuses and
     the lines that report the part placements it removed."""
@@ -1681,13 +1704,14 @@ def _write_source(
     collections_data: list[
         tuple[Course | CoursePart, CourseSchema | CoursePartSchema]
     ] = []
-    # Courses that write their slug go first, so a slug derived from a title
-    # steps aside for one a later file in the same source writes.
-    courses = sorted(
-        _items_of(source.all_parsed, CourseSchema), key=lambda item: item.slug is None
-    )
-    for item in courses:
-        collection = save_course(item, site, source.path, write_slug=generate_uuids)
+    for item in _items_of(source.all_parsed, CourseSchema):
+        collection = save_course(
+            item,
+            site,
+            source.path,
+            write_slug=generate_uuids,
+            reserved_slugs=reserved_course_slugs,
+        )
         ledger.saw(collection)
         content_by_path[content_key(item.file_path)] = collection
         schema_by_path[content_key(item.file_path)] = item
@@ -2129,6 +2153,14 @@ def _write_sources(
     image_statuses: list[ImageEncodeStatus] = []
     removal_lines: list[str] = []
     commits = {commit.path: commit.commit for commit in source_commits or ()}
+    # Every slug a course file writes, so a slug derived from a title steps
+    # around one a later file or source in this load writes.
+    reserved_course_slugs = {
+        item.slug
+        for source in sources
+        for item in _items_of(source.all_parsed, CourseSchema)
+        if item.slug is not None
+    }
     for source in sources:
         source_statuses, source_removals = _write_source(
             source,
@@ -2136,6 +2168,7 @@ def _write_sources(
             ledger,
             commits.get(source.path, ""),
             generate_uuids=generate_uuids,
+            reserved_course_slugs=reserved_course_slugs,
         )
         image_statuses.extend(source_statuses)
         removal_lines.extend(source_removals)

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import contextlib
 import uuid
+from collections.abc import Collection
 
 from django.contrib.sites.models import Site
 from django.db.models import Field, Model
@@ -34,6 +35,7 @@ def get_unique_slug(
     site: Site,
     base_slug: str,
     existing_uuid: str | None = None,
+    reserved: Collection[str] = (),
 ) -> str:
     """Generate a unique slug for ``model_class`` on ``site``, appending -2, -3, etc. if needed.
 
@@ -46,6 +48,7 @@ def get_unique_slug(
         site: The site to scope the uniqueness check to.
         base_slug: The base slug to make unique.
         existing_uuid: Optional UUID of an existing object (excluded from the check).
+        reserved: Slugs to step around although no row holds them yet.
 
     Returns:
         A unique slug for the given site and model.
@@ -66,7 +69,7 @@ def get_unique_slug(
             with contextlib.suppress(ValueError, AttributeError):
                 queryset = queryset.exclude(id=uuid.UUID(existing_uuid))
 
-        if not queryset.exists():
+        if slug not in reserved and not queryset.exists():
             return slug
 
         suffix = f"-{counter}"

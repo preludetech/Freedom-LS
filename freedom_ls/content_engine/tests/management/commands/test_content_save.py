@@ -7880,14 +7880,15 @@ def test_a_course_slug_another_course_holds_is_refused(
 
 @pytest.mark.django_db
 def test_an_existing_course_without_a_slug_keeps_its_slug_and_the_file_gains_it(
-    site, mock_site_context, tmp_path
+    site, mock_site_context, tmp_path, django_capture_on_commit_callbacks
 ):
     course = CourseFactory(site=site, title="Old title", slug="held-slug")
     course_file = _write_course(
         tmp_path, "intro", f"title: A New Title\nuuid: {course.id}\n"
     )
 
-    save_content_to_db(tmp_path, site.name)
+    with django_capture_on_commit_callbacks(execute=True):
+        save_content_to_db(tmp_path, site.name)
 
     course.refresh_from_db()
     assert course.slug == "held-slug"
@@ -7896,11 +7897,12 @@ def test_an_existing_course_without_a_slug_keeps_its_slug_and_the_file_gains_it(
 
 @pytest.mark.django_db
 def test_a_new_course_without_a_slug_derives_one_and_the_file_gains_uuid_and_slug(
-    site, mock_site_context, tmp_path
+    site, mock_site_context, tmp_path, django_capture_on_commit_callbacks
 ):
     course_file = _write_course(tmp_path, "intro", "title: Brand New Course\n")
 
-    save_content_to_db(tmp_path, site.name)
+    with django_capture_on_commit_callbacks(execute=True):
+        save_content_to_db(tmp_path, site.name)
 
     course = Course.objects.get(site=site)
     assert course.slug == "brand-new-course"
@@ -7939,3 +7941,51 @@ def test_a_derived_course_slug_steps_aside_for_one_a_later_file_writes(
     assert Course.objects.get(site=site, title="Safety Basics").slug == (
         "safety-basics-2"
     )
+
+
+@pytest.mark.django_db
+def test_a_derived_course_slug_steps_aside_for_one_a_later_source_writes(
+    site, mock_site_context, tmp_path
+):
+    _write_course(tmp_path / "first", "derived", "title: Safety Basics\n")
+    _write_course(tmp_path / "second", "written", "title: Other\nslug: safety-basics\n")
+
+    save_content_to_db([tmp_path / "first", tmp_path / "second"], site.name)
+
+    assert Course.objects.get(site=site, title="Other").slug == "safety-basics"
+    assert Course.objects.get(site=site, title="Safety Basics").slug == (
+        "safety-basics-2"
+    )
+
+
+@pytest.mark.django_db
+def test_a_load_that_fails_writes_no_slug_into_a_course_file(
+    site, mock_site_context, tmp_path, django_capture_on_commit_callbacks
+):
+    CourseFactory(site=site, slug="taken")
+    derived_file = _write_course(tmp_path / "first", "derived", "title: Fresh Course\n")
+    _write_course(tmp_path / "second", "written", "title: Clash\nslug: taken\n")
+
+    with (
+        django_capture_on_commit_callbacks(execute=True),
+        pytest.raises(ValueError, match="Course slug 'taken'"),
+    ):
+        save_content_to_db([tmp_path / "first", tmp_path / "second"], site.name)
+
+    assert "slug" not in _front_matter(derived_file)
+
+
+@pytest.mark.django_db
+def test_a_course_title_with_no_ascii_letters_derives_a_slug_the_next_load_accepts(
+    site, mock_site_context, tmp_path, django_capture_on_commit_callbacks
+):
+    course_file = _write_course(tmp_path, "intro", "title: Основы безопасности\n")
+
+    with django_capture_on_commit_callbacks(execute=True):
+        save_content_to_db(tmp_path, site.name)
+    with django_capture_on_commit_callbacks(execute=True):
+        save_content_to_db(tmp_path, site.name)
+
+    course = Course.objects.get(site=site)
+    assert course.slug == "course"
+    assert _front_matter(course_file)["slug"] == "course"
