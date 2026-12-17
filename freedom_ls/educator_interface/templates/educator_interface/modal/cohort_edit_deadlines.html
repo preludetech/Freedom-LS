@@ -1,0 +1,35 @@
+{% extends "panel_framework/modal/confirm.html" %}
+{% comment %}
+The dialog an EditCohortDeadlines GET returns. Context: course_title, rows (each with
+label, default_text and form, a DeadlineValueForm bound after a failed submit),
+affected_text, reason_form and refusal on a 422 re-render. Each row's "Use default"
+choice comes first.
+{% endcomment %}
+
+{% block body %}
+    <div data-modal-size="wide" class="space-y-4">
+        <div class="space-y-3" data-testid="cohort-deadline-rows">
+            <div class="hidden gap-4 font-medium md:grid md:grid-cols-3" aria-hidden="true">
+                <span>Item</span>
+                <span>Default</span>
+                <span>Current setting</span>
+            </div>
+            {% for row in rows %}
+                <div class="grid gap-2 md:grid-cols-3 md:gap-4" data-testid="cohort-deadline-row">
+                    <h3 class="font-medium" data-testid="deadline-item">{{ row.label }}</h3>
+                    <p class="text-muted" data-testid="deadline-default">{{ row.default_text }}</p>
+                    <div class="space-y-2">
+                        {% for field in row.form %}
+                            <c-panel-form-field :field="field" />
+                        {% endfor %}
+                        {% if row.form.non_field_errors %}
+                            <c-panel-callout tone="error">{{ row.form.non_field_errors }}</c-panel-callout>
+                        {% endif %}
+                    </div>
+                </div>
+            {% endfor %}
+        </div>
+        <p data-testid="deadline-affected">{{ affected_text }}</p>
+        <p class="text-muted">Learners who join this cohort later get these deadlines too.</p>
+    </div>
+{% endblock body %}

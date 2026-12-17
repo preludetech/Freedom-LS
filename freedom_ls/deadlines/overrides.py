@@ -30,6 +30,8 @@ from freedom_ls.deadlines.models import (
 from freedom_ls.deadlines.queries import canonical_beneath
 from freedom_ls.deadlines.resolver import DeadlineValue
 from freedom_ls.learner_management.learner_actions import record_learner_entry
+from freedom_ls.learner_management.models import CohortCourseRegistration
+from freedom_ls.learner_management.utils import record_cohort_entry
 from freedom_ls.learner_progress.models import CourseProgress
 
 type OverrideModel = type[CohortDeadlineOverride] | type[LearnerDeadlineOverride]
@@ -162,4 +164,79 @@ def clear_learner_deadline_override(
             LearnerDeadlineOverride,
             {"course_progress": locked, "collection_item": collection_item},
             write_entry=partial(_learner_entry, locked, collection_item, actor, reason),
+        )
+
+
+def _cohort_entry(
+    registration: CohortCourseRegistration,
+    collection_item: ContentCollectionItem | None,
+    actor: User,
+    reason: str,
+    code: str,
+    values: dict[str, JSONValue],
+) -> None:
+    record_cohort_entry(
+        registration.cohort,
+        code,
+        actor,
+        reason=reason,
+        details={
+            "course": registration.course.title,
+            "collection_item": _item_title(collection_item),
+            **values,
+        },
+    )
+
+
+def _locked_registration(
+    registration: CohortCourseRegistration,
+) -> CohortCourseRegistration:
+    # Lock the registration alone, as `locked_record` does for a record.
+    return (
+        CohortCourseRegistration._base_manager.select_for_update(of=("self",))
+        .select_related("cohort__organisation", "course", "site")
+        .get(pk=registration.pk)
+    )
+
+
+def set_cohort_deadline_override(
+    cohort_registration: CohortCourseRegistration,
+    collection_item: ContentCollectionItem | None,
+    value: DeadlineValue,
+    *,
+    actor: User,
+    reason: str = "",
+) -> bool:
+    """Make `value` the cohort's deadline for the item, or for the time limit when
+    `collection_item` is None. False when the cohort already holds it."""
+    with transaction.atomic():
+        locked = _locked_registration(cohort_registration)
+        reason = _check_reason(reason)
+        return _set_override(
+            CohortDeadlineOverride,
+            {"cohort_registration": locked, "collection_item": collection_item},
+            value,
+            site=locked.site,
+            actor=actor,
+            reason=reason,
+            write_entry=partial(_cohort_entry, locked, collection_item, actor, reason),
+        )
+
+
+def clear_cohort_deadline_override(
+    cohort_registration: CohortCourseRegistration,
+    collection_item: ContentCollectionItem | None,
+    *,
+    actor: User,
+    reason: str = "",
+) -> bool:
+    """Delete the cohort's override for the item, or the time limit, so the content
+    default applies. False when there is none."""
+    with transaction.atomic():
+        locked = _locked_registration(cohort_registration)
+        reason = _check_reason(reason)
+        return _clear_override(
+            CohortDeadlineOverride,
+            {"cohort_registration": locked, "collection_item": collection_item},
+            write_entry=partial(_cohort_entry, locked, collection_item, actor, reason),
         )

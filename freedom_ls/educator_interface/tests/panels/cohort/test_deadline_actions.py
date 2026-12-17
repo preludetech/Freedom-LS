@@ -1,0 +1,546 @@
+"""The cohort Courses tab's Edit deadlines action and Deadlines column:
+educator_interface/panels/cohort/deadline_actions.py."""
+
+from __future__ import annotations
+
+import json
+from collections.abc import Callable
+from dataclasses import dataclass
+from datetime import date
+from typing import TYPE_CHECKING, cast
+
+import lxml.html
+import pytest
+
+from django.test import Client
+
+from freedom_ls.accounts.factories import UserFactory
+from freedom_ls.accounts.models import User
+from freedom_ls.audit_log.models import AuditLogEntry
+from freedom_ls.content_engine.factories import (
+    ContentCollectionItemFactory,
+    CourseFactory,
+    TopicFactory,
+)
+from freedom_ls.content_engine.models import ContentCollectionItem, Course
+from freedom_ls.deadlines.actions import DeadlineActionError
+from freedom_ls.deadlines.factories import (
+    CohortDeadlineOverrideFactory,
+    LearnerDeadlineOverrideFactory,
+)
+from freedom_ls.deadlines.models import CohortDeadlineOverride, DeadlineKind
+from freedom_ls.deadlines.overrides import set_cohort_deadline_override
+from freedom_ls.deadlines.resolver import (
+    DeadlineSource,
+    DeadlineValue,
+    course_deadlines,
+)
+from freedom_ls.educator_interface.events import COHORT_CHANGED, REGISTRATION_CHANGED
+from freedom_ls.educator_interface.panels.cohort import deadline_actions
+from freedom_ls.educator_interface.tests.helpers import (
+    _cohort_url,
+    _grant,
+)
+from freedom_ls.learner_management.factories import (
+    CohortCourseRegistrationFactory,
+    CohortFactory,
+    CohortMembershipFactory,
+    LearnerFactory,
+)
+from freedom_ls.learner_management.models import (
+    Cohort,
+    CohortCourseRegistration,
+    Learner,
+)
+from freedom_ls.learner_progress.factories import CourseProgressFactory
+from freedom_ls.learner_progress.models import CourseProgress
+from freedom_ls.learner_progress.tests.helpers import earlier_run_record
+from freedom_ls.organisations.factories import OrganisationFactory
+
+if TYPE_CHECKING:
+    from django.test.client import _MonkeyPatchedWSGIResponse
+
+pytestmark = [pytest.mark.django_db, pytest.mark.usefixtures("mock_site_context")]
+
+DUE = date(2026, 3, 20)
+
+
+@dataclass
+class CohortCourse:
+    """A cohort registered for a course with two dated items and a time limit."""
+
+    cohort: Cohort
+    registration: CohortCourseRegistration
+    course: Course
+    first: ContentCollectionItem
+    second: ContentCollectionItem
+
+    def url(self, action: str = "edit_cohort_deadlines") -> str:
+        return _cohort_url(
+            self.cohort.organisation, self.cohort, f"/__tabs/courses/__actions/{action}"
+        )
+
+    def open(self, client: Client) -> _MonkeyPatchedWSGIResponse:
+        return client.get(
+            f"{self.url()}?registration={self.registration.pk}", HTTP_HX_REQUEST="true"
+        )
+
+    def post(self, client: Client, **fields: str) -> _MonkeyPatchedWSGIResponse:
+        return client.post(
+            self.url(),
+            {"registration": str(self.registration.pk), **fields},
+            HTTP_HX_REQUEST="true",
+        )
+
+    def add_learner(self, **progress: object) -> CourseProgress:
+        learner = cast(Learner, LearnerFactory(organisation=self.cohort.organisation))
+        CohortMembershipFactory(cohort=self.cohort, learner=learner)
+        return cast(
+            CourseProgress,
+            CourseProgressFactory(
+                learner=learner,
+                course=self.course,
+                cohort_registration=self.registration,
+                learner_registration=None,
+                **progress,
+            ),
+        )
+
+
+def _item(course: Course, title: str, order: int) -> ContentCollectionItem:
+    return cast(
+        ContentCollectionItem,
+        ContentCollectionItemFactory(
+            collection_object=course,
+            child_object=TopicFactory(title=title),
+            order=order,
+            due_date=DUE,
+        ),
+    )
+
+
+def _cohort_course(cohort: Cohort | None = None) -> CohortCourse:
+    cohort = cohort or cast(Cohort, CohortFactory(organisation=OrganisationFactory()))
+    course = cast(Course, CourseFactory(time_limit_days=30))
+    registration = cast(
+        CohortCourseRegistration,
+        CohortCourseRegistrationFactory(cohort=cohort, course=course),
+    )
+    return CohortCourse(
+        cohort,
+        registration,
+        course,
+        _item(course, "Lift", 0),
+        _item(course, "Shift", 1),
+    )
+
+
+def _client(
+    logged_in_client: Callable[[User], Client], role: str, target: Cohort
+) -> Client:
+    user = cast(User, UserFactory(staff=True))
+    _grant(user, role, target if role.startswith("cohort_") else target.organisation)
+    return logged_in_client(user)
+
+
+def _admin(
+    cohort_course: CohortCourse, logged_in_client: Callable[[User], Client]
+) -> Client:
+    return _client(logged_in_client, "organisation_admin", cohort_course.cohort)
+
+
+def _override_entries() -> list[str]:
+    return list(
+        AuditLogEntry.unscoped.filter(action__startswith="deadline_override.")
+        .order_by("created_at")
+        .values_list("action", flat=True)
+    )
+
+
+def _prefix(item: ContentCollectionItem | None) -> str:
+    return "time_limit" if item is None else f"item_{item.pk}"
+
+
+def _fields(cohort_course: CohortCourse, **by_item: dict[str, str]) -> dict[str, str]:
+    """A posted dialog: every row on "Use default" unless `by_item` sets it, keyed
+    "first", "second" or "time_limit"."""
+    items = {
+        "first": cohort_course.first,
+        "second": cohort_course.second,
+        "time_limit": None,
+    }
+    fields: dict[str, str] = {}
+    for name, item in items.items():
+        values = by_item.get(name, {"choice": "default"})
+        fields.update({f"{_prefix(item)}-{key}": v for key, v in values.items()})
+    return fields
+
+
+def test_the_dialog_lists_each_dated_item_and_the_time_limit_with_its_default(
+    logged_in_client: Callable[[User], Client],
+) -> None:
+    cohort_course = _cohort_course()
+    cohort_course.add_learner()
+    client = _admin(cohort_course, logged_in_client)
+
+    response = cohort_course.open(client)
+
+    assert response.status_code == 200
+    dialog = lxml.html.fromstring(response.content.decode())
+    rows = dialog.cssselect("[data-testid=cohort-deadline-row]")
+    assert [
+        row.cssselect("[data-testid=deadline-item]")[0].text_content() for row in rows
+    ] == [
+        "Lift",
+        "Shift",
+        "Time limit",
+    ]
+    assert rows[0].cssselect("[data-testid=deadline-default]")[0].text_content() == (
+        "Default: 20 Mar 2026 (Course default)"
+    )
+    assert rows[2].cssselect("[data-testid=deadline-default]")[0].text_content() == (
+        "Default: 30 days after registration (Course default)"
+    )
+    first_choices = rows[0].cssselect("input[type=radio]")
+    assert first_choices[0].get("value") == "default"
+    assert dialog.cssselect("[data-modal-size=wide]")
+    assert "Learners who join this cohort later get these deadlines too." in (
+        dialog.text_content()
+    )
+
+
+def test_an_organisation_admin_sets_one_item_for_current_and_later_learners(
+    logged_in_client: Callable[[User], Client],
+) -> None:
+    cohort_course = _cohort_course()
+    existing = cohort_course.add_learner()
+    client = _admin(cohort_course, logged_in_client)
+
+    response = cohort_course.post(
+        client,
+        reason="Term moved",
+        **_fields(
+            cohort_course,
+            first={"choice": "fixed", "due_date": "2026-04-02"},
+        ),
+    )
+
+    assert response.status_code == 204
+    trigger = json.loads(response["HX-Trigger"])
+    assert trigger[COHORT_CHANGED] == {"ids": [str(cohort_course.cohort.pk)]}
+    assert trigger[REGISTRATION_CHANGED] == {
+        "ids": [str(cohort_course.registration.pk)]
+    }
+    override = CohortDeadlineOverride.objects.get()
+    assert (override.collection_item, override.due_date) == (
+        cohort_course.first,
+        date(2026, 4, 2),
+    )
+    later = cohort_course.add_learner()
+    for record in (existing, later):
+        resolved = course_deadlines(record).items[cohort_course.first.pk]
+        assert resolved.source == DeadlineSource.COHORT_REGISTRATION
+    assert _override_entries() == ["deadline_override.created"]
+
+
+def test_a_failure_on_the_second_row_saves_none_of_the_rows(
+    logged_in_client: Callable[[User], Client],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    cohort_course = _cohort_course()
+    cohort_course.add_learner()
+    client = _admin(cohort_course, logged_in_client)
+    calls: list[ContentCollectionItem | None] = []
+
+    def refuse_the_second(
+        registration: CohortCourseRegistration,
+        item: ContentCollectionItem | None,
+        value: DeadlineValue,
+        **kwargs: object,
+    ) -> bool:
+        calls.append(item)
+        if len(calls) == 2:
+            raise DeadlineActionError("That deadline cannot be set.")
+        return set_cohort_deadline_override(registration, item, value, **kwargs)
+
+    monkeypatch.setattr(
+        deadline_actions, "set_cohort_deadline_override", refuse_the_second
+    )
+
+    response = cohort_course.post(
+        client,
+        **_fields(
+            cohort_course,
+            first={"choice": "fixed", "due_date": "2026-04-02"},
+            second={"choice": "fixed", "due_date": "2026-04-03"},
+        ),
+    )
+
+    assert response.status_code == 422
+    assert len(calls) == 2
+    assert "That deadline cannot be set." in response.content.decode()
+    assert not CohortDeadlineOverride.objects.exists()
+    assert not _override_entries()
+
+
+def test_an_invalid_row_re_renders_with_its_error_and_saves_nothing(
+    logged_in_client: Callable[[User], Client],
+) -> None:
+    cohort_course = _cohort_course()
+    cohort_course.add_learner()
+    client = _admin(cohort_course, logged_in_client)
+
+    response = cohort_course.post(
+        client,
+        **_fields(
+            cohort_course,
+            first={"choice": "fixed", "due_date": "2026-04-02"},
+            second={"choice": "fixed"},
+        ),
+    )
+
+    assert response.status_code == 422
+    assert "A fixed deadline needs a date." in response.content.decode()
+    assert not CohortDeadlineOverride.objects.exists()
+
+
+def test_an_unchanged_row_writes_nothing(
+    logged_in_client: Callable[[User], Client],
+) -> None:
+    cohort_course = _cohort_course()
+    cohort_course.add_learner()
+    CohortDeadlineOverrideFactory(
+        cohort_registration=cohort_course.registration,
+        collection_item=cohort_course.first,
+        kind=DeadlineKind.FIXED,
+        due_date=date(2026, 4, 2),
+        due_time=None,
+        due_days_after_registration=None,
+    )
+    client = _admin(cohort_course, logged_in_client)
+
+    response = cohort_course.post(
+        client,
+        **_fields(cohort_course, first={"choice": "fixed", "due_date": "2026-04-02"}),
+    )
+
+    assert response.status_code == 204
+    assert not _override_entries()
+
+
+def test_use_default_removes_the_cohort_override(
+    logged_in_client: Callable[[User], Client],
+) -> None:
+    cohort_course = _cohort_course()
+    cohort_course.add_learner()
+    CohortDeadlineOverrideFactory(
+        cohort_registration=cohort_course.registration,
+        collection_item=cohort_course.first,
+        kind=DeadlineKind.NONE,
+        due_date=None,
+        due_time=None,
+        due_days_after_registration=None,
+    )
+    client = _admin(cohort_course, logged_in_client)
+
+    response = cohort_course.post(client, **_fields(cohort_course))
+
+    assert response.status_code == 204
+    assert not CohortDeadlineOverride.objects.exists()
+    assert _override_entries() == ["deadline_override.deleted"]
+
+
+def test_the_dialog_counts_current_learners_and_those_with_their_own_override(
+    logged_in_client: Callable[[User], Client],
+) -> None:
+    cohort_course = _cohort_course()
+    cohort_course.add_learner()
+    cohort_course.add_learner()
+    LearnerDeadlineOverrideFactory(
+        course_progress=cohort_course.add_learner(),
+        collection_item=cohort_course.first,
+        kind=DeadlineKind.NONE,
+        due_date=None,
+        due_time=None,
+        due_days_after_registration=None,
+    )
+    client = _admin(cohort_course, logged_in_client)
+
+    dialog = lxml.html.fromstring(cohort_course.open(client).content.decode())
+
+    (text,) = dialog.cssselect("[data-testid=deadline-affected]")
+    assert text.text_content() == (
+        "Affects 3 current learners. 1 has their own learner override and keeps it."
+    )
+
+
+def test_a_learner_whose_run_was_closed_by_a_restart_is_not_counted(
+    logged_in_client: Callable[[User], Client],
+) -> None:
+    cohort_course = _cohort_course()
+    cohort_course.add_learner()
+    closed = earlier_run_record(cohort=True)
+    registration = closed.cohort_registration
+    assert registration is not None
+    other = CohortCourse(
+        registration.cohort,
+        registration,
+        registration.course,
+        cohort_course.first,
+        cohort_course.second,
+    )
+    client = _admin(other, logged_in_client)
+
+    response = other.open(client)
+
+    assert response.status_code == 422
+    assert "Nothing to change" in response.content.decode()
+
+
+def test_with_no_current_learners_the_dialog_refuses_and_a_submit_saves_nothing(
+    logged_in_client: Callable[[User], Client],
+) -> None:
+    cohort_course = _cohort_course()
+    client = _admin(cohort_course, logged_in_client)
+
+    opened = cohort_course.open(client)
+    posted = cohort_course.post(
+        client,
+        **_fields(cohort_course, first={"choice": "fixed", "due_date": "2026-04-02"}),
+    )
+
+    for response in (opened, posted):
+        assert response.status_code == 422
+        text = response.content.decode()
+        assert "Nothing to change" in text
+        assert (
+            f"No learners are registered through this cohort for "
+            f"{cohort_course.course.title} yet." in text
+        )
+    assert not CohortDeadlineOverride.objects.exists()
+
+
+def test_the_courses_tab_reads_course_default_or_how_many_the_cohort_sets(
+    logged_in_client: Callable[[User], Client],
+) -> None:
+    plain = _cohort_course()
+    client = _admin(plain, logged_in_client)
+    other_course = cast(Course, CourseFactory())
+    other = cast(
+        CohortCourseRegistration,
+        CohortCourseRegistrationFactory(cohort=plain.cohort, course=other_course),
+    )
+    for item in (plain.first, plain.second):
+        CohortDeadlineOverrideFactory(
+            cohort_registration=plain.registration,
+            collection_item=item,
+            kind=DeadlineKind.NONE,
+            due_date=None,
+            due_time=None,
+            due_days_after_registration=None,
+        )
+
+    document = lxml.html.fromstring(
+        client.get(
+            _cohort_url(plain.cohort.organisation, plain.cohort, "/__tabs/courses")
+        ).content.decode()
+    )
+
+    cells = {
+        title: row.cssselect("[data-testid=cohort-deadlines]")[0].text_content()
+        for row in document.cssselect("tbody tr")
+        if row.cssselect("[data-testid=cohort-deadlines]")
+        for title in (plain.course.title, other.course.title)
+        if title in row.text_content()
+    }
+    assert cells == {
+        plain.course.title: "2 set for this cohort",
+        other.course.title: "Course default",
+    }
+
+
+def test_the_deadlines_cell_is_empty_without_view_deadlines(
+    logged_in_client: Callable[[User], Client],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from freedom_ls.educator_interface.panels.cohort import data_table_panels
+    from freedom_ls.learner_management.capabilities import VIEW_DEADLINES, can
+
+    cohort_course = _cohort_course()
+    client = _admin(cohort_course, logged_in_client)
+    monkeypatch.setattr(
+        data_table_panels,
+        "can",
+        lambda user, capability, scope: (
+            False if capability == VIEW_DEADLINES else can(user, capability, scope)
+        ),
+    )
+
+    body = client.get(
+        _cohort_url(
+            cohort_course.cohort.organisation, cohort_course.cohort, "/__tabs/courses"
+        )
+    ).content.decode()
+
+    assert "cohort-deadlines" not in body
+
+
+def test_a_cohort_admin_of_another_cohort_gets_404_on_edit_deadlines(
+    logged_in_client: Callable[[User], Client],
+) -> None:
+    organisation = OrganisationFactory()
+    own = cast(Cohort, CohortFactory(organisation=organisation))
+    other = cast(Cohort, CohortFactory(organisation=organisation))
+    cohort_course = _cohort_course(own)
+    cohort_course.add_learner()
+    client = _client(logged_in_client, "cohort_admin", other)
+
+    opened = cohort_course.open(client)
+    posted = cohort_course.post(
+        client,
+        **_fields(cohort_course, first={"choice": "fixed", "due_date": "2026-04-02"}),
+    )
+
+    assert (opened.status_code, posted.status_code) == (404, 404)
+    assert not CohortDeadlineOverride.objects.exists()
+
+
+def test_a_cohort_viewer_cannot_edit_deadlines(
+    logged_in_client: Callable[[User], Client],
+) -> None:
+    cohort_course = _cohort_course()
+    cohort_course.add_learner()
+    client = _client(logged_in_client, "cohort_viewer", cohort_course.cohort)
+
+    response = cohort_course.post(
+        client,
+        **_fields(cohort_course, first={"choice": "fixed", "due_date": "2026-04-02"}),
+    )
+
+    assert response.status_code == 403
+    assert not CohortDeadlineOverride.objects.exists()
+
+
+def test_an_inactive_cohort_refuses_a_submit_and_an_inactive_registration_is_a_404(
+    logged_in_client: Callable[[User], Client],
+) -> None:
+    cohort_course = _cohort_course()
+    cohort_course.add_learner()
+    client = _admin(cohort_course, logged_in_client)
+    cohort_course.cohort.is_active = False
+    cohort_course.cohort.save()
+
+    refused = cohort_course.post(
+        client,
+        **_fields(cohort_course, first={"choice": "fixed", "due_date": "2026-04-02"}),
+    )
+
+    assert refused.status_code == 422
+    assert not CohortDeadlineOverride.objects.exists()
+
+    cohort_course.cohort.is_active = True
+    cohort_course.cohort.save()
+    cohort_course.registration.is_active = False
+    cohort_course.registration.save()
+
+    assert cohort_course.open(client).status_code == 404
