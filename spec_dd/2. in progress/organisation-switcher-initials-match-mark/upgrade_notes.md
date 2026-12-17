@@ -6,7 +6,7 @@ requires_settings_change: false
 changed_settings: []
 requires_package_upgrade: true
 changed_packages:
-  - django-panel-framework==358b24c178d91ebcef710fe3777865bfea34c71f  # commit pin; replaced by the release tag when the branch finishes
+  - django-panel-framework==3c6288f46d7772e2bfeb455811efa57c614d991f  # commit pin; replaced by the release tag when the branch finishes
 requires_npm_install: false
 changed_npm_packages: []
 requires_tailwind_rebuild: false
