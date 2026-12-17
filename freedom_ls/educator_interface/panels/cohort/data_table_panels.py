@@ -34,6 +34,9 @@ from freedom_ls.educator_interface.panels.cohort.actions import (
 from freedom_ls.educator_interface.panels.cohort.data_tables import (
     CohortCourseRegistrationDataTable,
 )
+from freedom_ls.educator_interface.panels.cohort.deadline_actions import (
+    EditCohortDeadlines,
+)
 from freedom_ls.educator_interface.panels.learner.actions import (
     ImportLearnersAction,
     MoveToCohortAction,
@@ -42,6 +45,7 @@ from freedom_ls.educator_interface.panels.learner.actions import (
 from freedom_ls.educator_interface.panels.learner.data_tables import (
     CohortLearnerDataTable,
 )
+from freedom_ls.learner_management.capabilities import VIEW_DEADLINES, can
 from freedom_ls.learner_management.models import Cohort
 
 __all__ = [
@@ -104,11 +108,15 @@ class CohortCoursesPanel(DataTablePanel):
         return [
             RegisterCohortForCourseAction(),
             DeactivateCohortRegistrationAction(),
+            EditCohortDeadlines(),
             *(action_class() for action_class in COHORT_REGISTRATION_ROW_ACTIONS),
         ]
 
     def get_context_data(self) -> dict[str, object]:
         context = super().get_context_data()
+        context["can_view_deadlines"] = can(
+            self.request.user, VIEW_DEADLINES, cast(Cohort, self.instance)
+        )
         context["contributed_row_triggers"] = contributed_row_triggers(
             self.available_actions,
             COHORT_REGISTRATION_ROW_ACTIONS,

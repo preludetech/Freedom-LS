@@ -18,9 +18,15 @@ from freedom_ls.deadlines.factories import (
     CohortDeadlineOverrideFactory,
     LearnerDeadlineOverrideFactory,
 )
-from freedom_ls.deadlines.models import DeadlineKind, LearnerDeadlineOverride
+from freedom_ls.deadlines.models import (
+    CohortDeadlineOverride,
+    DeadlineKind,
+    LearnerDeadlineOverride,
+)
 from freedom_ls.deadlines.overrides import (
+    clear_cohort_deadline_override,
     clear_learner_deadline_override,
+    set_cohort_deadline_override,
     set_learner_deadline_override,
 )
 from freedom_ls.deadlines.resolver import (
@@ -229,3 +235,91 @@ def test_an_override_of_none_reads_back_as_no_deadline() -> None:
 
     assert course_deadlines(record).items[item.pk].due_at is None
     assert LearnerDeadlineOverrideFactory._meta.model.objects.get().kind == "none"
+
+
+def test_setting_a_cohort_override_writes_a_cohort_entry_and_the_row() -> None:
+    course = cast(Course, CourseFactory())
+    item = _item(course)
+    registration = CohortCourseRegistrationFactory(course=course)
+    actor = UserFactory()
+
+    changed = set_cohort_deadline_override(
+        registration, item, FIXED, actor=actor, reason=" Term moved "
+    )
+
+    assert changed is True
+    row = CohortDeadlineOverride.objects.get()
+    assert (row.cohort_registration, row.collection_item) == (registration, item)
+    assert (row.set_by, row.reason) == (actor, "Term moved")
+    assert_entry(
+        action="deadline_override.created",
+        actor=actor,
+        target=registration.cohort,
+        target_label=registration.cohort.name,
+        organisation=registration.cohort.organisation,
+        reason="Term moved",
+        details={
+            "course": course.title,
+            "collection_item": "Lift",
+            "value_before": None,
+            "value_after": FIXED.canonical(),
+        },
+    )
+
+
+def test_setting_the_value_a_cohort_row_already_holds_changes_nothing() -> None:
+    course = cast(Course, CourseFactory())
+    item = _item(course)
+    registration = CohortCourseRegistrationFactory(course=course)
+    set_cohort_deadline_override(registration, item, FIXED, actor=UserFactory())
+
+    changed = set_cohort_deadline_override(
+        registration, item, FIXED, actor=UserFactory()
+    )
+
+    assert changed is False
+    assert _codes() == ["deadline_override.created"]
+
+
+def test_changing_and_clearing_a_cohort_override_write_their_own_entries() -> None:
+    course = cast(Course, CourseFactory())
+    registration = CohortCourseRegistrationFactory(course=course)
+
+    set_cohort_deadline_override(registration, None, FIXED, actor=UserFactory())
+    set_cohort_deadline_override(registration, None, LATER, actor=UserFactory())
+    cleared = clear_cohort_deadline_override(registration, None, actor=UserFactory())
+    again = clear_cohort_deadline_override(registration, None, actor=UserFactory())
+
+    assert (cleared, again) == (True, False)
+    assert _codes() == [
+        "deadline_override.created",
+        "deadline_override.changed",
+        "deadline_override.deleted",
+    ]
+    assert not CohortDeadlineOverride.objects.exists()
+
+
+def test_a_cohort_override_beats_the_content_default_for_a_learner_and_a_later_joiner() -> (
+    None
+):
+    course = cast(Course, CourseFactory())
+    item = _item(course, due_date=date(2026, 4, 1))
+    registration = CohortCourseRegistrationFactory(course=course)
+    set_cohort_deadline_override(registration, item, FIXED, actor=UserFactory())
+
+    learner = LearnerFactory(organisation=registration.cohort.organisation)
+    CohortMembershipFactory(cohort=registration.cohort, learner=learner)
+    record = cast(
+        CourseProgress,
+        CourseProgressFactory(
+            learner=learner,
+            course=course,
+            cohort_registration=registration,
+            learner_registration=None,
+        ),
+    )
+
+    resolved = course_deadlines(record).items[item.pk]
+    assert resolved.source == DeadlineSource.COHORT_REGISTRATION
+    assert resolved.due_at is not None
+    assert resolved.due_at.date() == FIXED.due_date

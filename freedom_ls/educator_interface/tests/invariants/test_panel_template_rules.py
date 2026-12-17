@@ -37,7 +37,13 @@ FRAMEWORK_MODAL_HOST = (
 )
 
 DIALOGS = tuple(sorted(EDUCATOR_MODAL_DIR.glob("*.html")))
-WIDE_FRAGMENTS = frozenset({"content_preview.html", "course_details_preview.html"})
+WIDE_FRAGMENTS = frozenset(
+    {
+        "content_preview.html",
+        "course_details_preview.html",
+        "cohort_edit_deadlines.html",
+    }
+)
 # Dialogs that do not take the header, body and footer parts, each with its reason.
 DIALOG_PART_EXEMPTIONS: dict[str, str] = {
     "conversation_oversight.html": "the thread pane brings its own edge-to-edge layout",
@@ -88,7 +94,9 @@ def test_every_educator_expand_chevron_turns_when_its_control_opens() -> None:
     assert template_rules.expand_chevrons_that_do_not_turn(EDUCATOR_TEMPLATES_DIR) == []
 
 
-def test_only_the_content_previews_declare_the_wide_dialog_size() -> None:
+def test_only_the_content_previews_and_edit_deadlines_declare_the_wide_dialog_size() -> (
+    None
+):
     declaring = template_rules.dialogs_declaring_the_wide_size(
         DIALOGS, FRAMEWORK_MODAL_HOST
     )
