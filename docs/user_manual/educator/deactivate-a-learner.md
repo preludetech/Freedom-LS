@@ -78,9 +78,6 @@ they take through another organisation.
 The single-learner dialog asks for an optional **Reason**. Only staff can see it, and it is shown
 in the learner's history. Deactivating several learners at once asks for no reason.
 
-On your site's default organisation, a deactivated learner who registers themselves for an open
-course is reactivated. The dialog says so when it applies.
-
 ## Deactivate one learner
 
 1. Open the educator **Dashboard** (see [How to navigate to the educator interface](navigate-to-the-educator-interface.md)).

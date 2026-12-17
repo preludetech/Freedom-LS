@@ -26,6 +26,7 @@ Checklist for taking this spec from idea to merged PR. Commands tick their own i
 - [ ] (cmd) Run `/sdd:document`: in `docs/user_manual/reference/about-audit-log-entries.md:83`, keep "Self-registered for" only as the label on entries written before this change (spec "Documentation and downstream"; leave line 99 alone)
 - [ ] (cmd) Run `/sdd:document`: in `freedom_ls/audit_log/README.md` lines 81, 87 and 162-163, say `self_register` no longer writes `learner.reactivated` (spec "Documentation and downstream")
 - [ ] (cmd) Run `/sdd:document`: in `claude_plugins/fls-dev/skills/domain-glossary/SKILL.md` lines 97 and 116-120, say `ensure_learner` is get-or-create and never reactivates, and only staff reactivate a Learner. In the **paused** row, note that the refusal message "Your access through <organisation> is paused" uses "paused" for a deactivated Learner (spec "Documentation and downstream")
+- [x] Refresh the manual flow deactivate-a-learner (affected by freedom_ls/educator_interface/templates/educator_interface/modal/deactivate_learner_confirmation.html)
 - [ ] (cmd) Run `/sdd:make_pr_quickly` to open the pull request
 
 ## 5. Review
