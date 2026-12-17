@@ -17,14 +17,14 @@ source_files:
   - freedom_ls/learner_progress/admin.py
   - docs/product/admin-interface.md
   - docs/product/learner-experience.md
-captured: 63193e8f2
+captured: d80dbad0a
 ---
 
 # How to set a deadline policy
 
 Decide what happens when learners miss a deadline: whether items close, whether course access ends
 and how much time they get first. This example signs in as Amara Okafor, an administrator, sets a
-policy for one course, then reads the policy the learner Lerato Molefe gets.
+policy for one course, then reads the policy the learner Tumelo Sithole gets.
 
 ## Who this is for
 
@@ -114,17 +114,17 @@ empty, at every level takes the value in the last column of the table above.
    *As Amara Okafor: a course with no config inherits from the site.*
 
 4. Choose the **Course** at the top of the form, then the value for each setting below it, then
-   select **Save**. This example chooses the course **Functionality Demo - Course Parts**, **On**
+   select **Save**. This example chooses the course **Warehouse Induction Programme**, **On**
    for **Close items**, a **Grace window** of `3 00:00:00` and **Reminder days before** of `3, 1`. It
    leaves the rest at **Inherit** or empty.
 
-   ![The add form. Course is Functionality Demo - Course Parts, Close items is On, Grace window is 3 00:00:00, Reminder days before is 3, 1. Save is outlined.](../images/admin-set-a-deadline-policy-04.png)
+   ![The add form. Course is Warehouse Induction Programme, Close items is On, Grace window is 3 00:00:00, Reminder days before is 3, 1. Save is outlined.](../images/admin-set-a-deadline-policy-04.png)
 
    *As Amara Okafor: each setting carries its own help text.*
 
 5. Check the list. It shows the new config with each setting's value.
 
-   ![The Course deadline configs list under a message that the config was added. The row for Functionality Demo - Course Parts, with Close items On and Grace window 3 days, 0:00:00, is outlined.](../images/admin-set-a-deadline-policy-05.png)
+   ![The Course deadline configs list under a message that the config was added. The row for Warehouse Induction Programme, with Close items On and Grace window 3 days, 0:00:00, is outlined.](../images/admin-set-a-deadline-policy-05.png)
 
    *As Amara Okafor: Inherit means the next level up decides.*
 
@@ -138,7 +138,7 @@ empty, at every level takes the value in the last column of the table above.
 
 7. Search for the learner's email, then select their record for the course.
 
-   ![Course progress records searched for lerato.molefe@yourbrand.test. The row for Functionality Demo - Course Parts, through the cohort Intake February 2027, is outlined.](../images/admin-set-a-deadline-policy-07.png)
+   ![Course progress records searched for tumelo.sithole@yourbrand.test. The row for Warehouse Induction Programme, through the cohort Warehouse Induction Cohort, is outlined.](../images/admin-set-a-deadline-policy-07.png)
 
    *As Amara Okafor: each of the learner's courses has its own record.*
 
@@ -148,7 +148,7 @@ empty, at every level takes the value in the last column of the table above.
 
    ![Effective deadline policy, outlined: Close items On, Grace window 3 days and Reminder days before 3, 1 (course); End course access On and After access ended Outline and results (cohort); Mark overdue On (settings); the rest Off or No limit (settings).](../images/admin-set-a-deadline-policy-08.png)
 
-   *As Amara Okafor: the course sets Lerato Molefe's grace, closing and reminders; her cohort ends her access.*
+   *As Amara Okafor: the course sets Tumelo Sithole's grace, closing and reminders; the cohort ends access.*
 
 ## Result
 
