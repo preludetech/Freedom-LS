@@ -160,8 +160,8 @@ Two differences remain. `cohort_membership.moved` is one entry but two webhook e
 `cohort_membership.removed` then `cohort_membership.added`, sharing a `move_id`. And a self-
 registration fires `registration.added` with no entry, because the audit log records staff
 actions only; where it reactivates an inactive registration it undoes
-one, so `self_register` writes `registration.reactivated` as the system, It raises `LearnerDeactivatedError` and writes nothing when staff deactivated the learner.
-with `self_service` in the details. Renames, cohort lifecycle, roles, member deactivation and the summary actions fire
+one, so `self_register` writes `registration.reactivated` as the system, with `self_service` in the details. It raises `LearnerDeactivatedError` and writes nothing when staff deactivated the learner.
+Renames, cohort lifecycle, roles, member deactivation and the summary actions fire
 no webhook; `user.signed_up` and `course.completed` are webhook-only.
 
 ### Adding your own
