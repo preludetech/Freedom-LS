@@ -234,20 +234,14 @@ def test_a_post_for_a_cohort_deactivated_after_render_is_422_and_changes_nothing
 
 
 @pytest.mark.django_db
-@pytest.mark.parametrize("case", ["inactive", "other course", "other organisation"])
+@pytest.mark.parametrize("case", ["other course", "other organisation"])
 def test_a_registration_outside_the_actions_scope_is_a_404(
     role_holder_client: RoleHolderClient, case: str
 ) -> None:
     organisation = OrganisationFactory()
     course = CourseFactory()
     client = role_holder_client(organisation)
-    if case == "inactive":
-        registration = CohortCourseRegistrationFactory(
-            cohort=CohortFactory(organisation=organisation),
-            course=course,
-            is_active=False,
-        )
-    elif case == "other course":
+    if case == "other course":
         registration = CohortCourseRegistrationFactory(
             cohort=CohortFactory(organisation=organisation), course=CourseFactory()
         )
@@ -263,9 +257,35 @@ def test_a_registration_outside_the_actions_scope_is_a_404(
     )
 
     assert response.status_code == 404
-    assert CohortCourseRegistration.objects.get(pk=registration.pk).is_active is (
-        case != "inactive"
+    assert CohortCourseRegistration.objects.get(pk=registration.pk).is_active is True
+
+
+@pytest.mark.django_db
+def test_a_cohort_registration_deactivated_meanwhile_is_refused_in_the_dialog(
+    role_holder_client: RoleHolderClient,
+) -> None:
+    """Submitting or opening Deactivate for a cohort registration someone else
+    already deactivated used to answer a bare 404."""
+    organisation = OrganisationFactory()
+    course = CourseFactory()
+    client = role_holder_client(organisation)
+    registration = CohortCourseRegistrationFactory(
+        cohort=CohortFactory(organisation=organisation),
+        course=course,
+        is_active=False,
     )
+
+    posted = _post(
+        client,
+        _action_url(organisation, course),
+        {"registration": str(registration.pk), "reason": "Course retired"},
+    )
+    opened = client.get(_action_url(organisation, course, registration.pk))
+
+    for response in (posted, opened):
+        assert response.status_code == 422
+        assert "Registration already deactivated" in response.content.decode()
+    assert not CohortCourseRegistration.objects.get(pk=registration.pk).is_active
 
 
 @pytest.mark.django_db
@@ -831,19 +851,15 @@ def test_reactivating_a_course_the_service_finds_closed_is_422_with_its_text(
 @pytest.mark.parametrize(
     "action", ["deactivate_registration", "reactivate_registration"]
 )
-@pytest.mark.parametrize("case", ["wrong state", "other course", "other organisation"])
+@pytest.mark.parametrize("case", ["other course", "other organisation"])
 def test_a_direct_registration_outside_the_actions_scope_is_a_404(
     role_holder_client: RoleHolderClient, action: str, case: str
 ) -> None:
     organisation = OrganisationFactory()
     course = CourseFactory()
     client = role_holder_client(organisation)
-    # Deactivate reaches active rows and Reactivate inactive ones, so the
-    # other cases use the state the action does reach.
     reachable_state = action == "deactivate_registration"
-    if case == "wrong state":
-        registration = _direct(organisation, course, is_active=not reachable_state)
-    elif case == "other course":
+    if case == "other course":
         registration = _direct(organisation, CourseFactory(), is_active=reachable_state)
     else:
         registration = _direct(OrganisationFactory(), course, is_active=reachable_state)
@@ -1320,5 +1336,65 @@ def test_a_valid_plain_post_deactivates_and_redirects_to_next(
 
     assert response.status_code == 303
     assert response["Location"] == _sorted_page_url(organisation, course)
+    registration.refresh_from_db()
+    assert registration.is_active is False
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize(
+    ("action", "already_in_state", "title"),
+    [
+        ("deactivate_registration", False, "Registration already deactivated"),
+        ("reactivate_registration", True, "Registration already reactivated"),
+    ],
+)
+def test_a_direct_registration_changed_meanwhile_is_refused_in_the_dialog(
+    role_holder_client: RoleHolderClient,
+    action: str,
+    already_in_state: bool,
+    title: str,
+) -> None:
+    """Submitting or opening an action for a registration someone else already
+    moved to the state it asks for used to answer a bare 404."""
+    organisation = OrganisationFactory()
+    course = CourseFactory()
+    client = role_holder_client(organisation)
+    registration = _direct(organisation, course, is_active=already_in_state)
+
+    posted = _post(
+        client,
+        _learner_action_url(organisation, course, action),
+        {"registration": str(registration.pk), "reason": "Left"},
+    )
+    opened = client.get(
+        _learner_action_url(organisation, course, action, registration.pk)
+    )
+
+    for response in (posted, opened):
+        assert response.status_code == 422
+        assert title in response.content.decode()
+        assert "nothing was changed" in response.content.decode()
+    registration.refresh_from_db()
+    assert registration.is_active is already_in_state
+
+
+@pytest.mark.django_db
+def test_a_plain_post_for_a_registration_deactivated_meanwhile_is_the_page_with_the_refusal(
+    role_holder_client: RoleHolderClient,
+) -> None:
+    """With JavaScript off, a stale Deactivate answered a bare 404 instead of
+    the page with the refusal dialog open."""
+    organisation = OrganisationFactory()
+    course = CourseFactory()
+    registration = _direct(organisation, course, is_active=False)
+    client = role_holder_client(organisation)
+
+    response = _plain_deactivation(client, organisation, course, registration, "Left")
+
+    document = lxml.html.fromstring(response.content.decode())
+    assert response.status_code == 422
+    assert document.cssselect("section[data-panel='learners']")
+    (dialog,) = document.cssselect("#app-modal[open][data-server-open]")
+    assert "Registration already deactivated" in dialog.text_content()
     registration.refresh_from_db()
     assert registration.is_active is False

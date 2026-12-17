@@ -1813,7 +1813,7 @@ def test_reregister_post_reactivates_only_a_course_available_to_the_organisation
 
 
 @pytest.mark.django_db
-def test_reregister_post_naming_an_active_registration_answers_404(
+def test_reregister_post_naming_an_active_registration_is_refused_in_the_dialog(
     staff_client: Client,
 ):
     organisation = OrganisationFactory()
@@ -1826,7 +1826,8 @@ def test_reregister_post_naming_an_active_registration_answers_404(
         {"registration": str(registration.pk)},
     )
 
-    assert response.status_code == 404
+    assert response.status_code == 422
+    assert "Registration already reactivated" in response.content.decode()
 
 
 @pytest.mark.django_db

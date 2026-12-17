@@ -87,12 +87,20 @@ def test_a_registration_outside_the_scope_is_a_404(mock_site_context: Site) -> N
 
 
 @pytest.mark.django_db
-def test_an_inactive_registration_is_a_404(mock_site_context: Site) -> None:
+def test_an_inactive_cohort_registration_is_refused_not_a_404(
+    mock_site_context: Site,
+) -> None:
+    """Someone else deactivating the registration first used to make the
+    lookup 404."""
     cohort = CohortFactory()
     registration = CohortCourseRegistrationFactory(cohort=cohort, is_active=False)
 
-    with pytest.raises(Http404):
-        _OneCohortDeactivation().get_row_object(_ctx(cohort, registration.pk))
+    response = _OneCohortDeactivation().handle_submit(
+        _ctx(cohort, registration.pk, post=True)
+    )
+
+    assert response.status_code == 422
+    assert "Registration already deactivated" in response.content.decode()
 
 
 @pytest.mark.django_db
@@ -187,21 +195,30 @@ def _learner_ctx(
 
 @pytest.mark.django_db
 @pytest.mark.parametrize(
-    ("action", "is_active"),
-    [(_OneLearnerDeactivation, False), (_OneLearnerReactivation, True)],
+    ("action", "is_active", "title"),
+    [
+        (_OneLearnerDeactivation, False, "Registration already deactivated"),
+        (_OneLearnerReactivation, True, "Registration already reactivated"),
+    ],
 )
-def test_a_learner_registration_of_the_wrong_state_is_a_404(
+def test_a_learner_registration_already_in_the_asked_state_is_refused_not_a_404(
     mock_site_context: Site,
     action: type[LearnerRegistrationDeactivation | LearnerRegistrationReactivation],
     is_active: bool,
+    title: str,
 ) -> None:
+    """Someone else making the same change first used to make the lookup 404."""
     learner = LearnerFactory()
     registration = LearnerCourseRegistrationFactory(
         learner=learner, is_active=is_active
     )
 
-    with pytest.raises(Http404):
-        action().get_row_object(_learner_ctx(learner, registration.pk))
+    response = action().handle_submit(_learner_ctx(learner, registration.pk, post=True))
+
+    registration.refresh_from_db()
+    assert response.status_code == 422
+    assert title in response.content.decode()
+    assert registration.is_active is is_active
 
 
 @pytest.mark.django_db

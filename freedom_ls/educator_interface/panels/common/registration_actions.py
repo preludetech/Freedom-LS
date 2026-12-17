@@ -85,6 +85,16 @@ CHANGE_LEARNER_REGISTRATION = (
 KEEPING_NAMES_SHOWN = 10
 
 
+def _refuse_already_deactivated(
+    action: ConfirmAction, ctx: PanelContext
+) -> HttpResponse:
+    return action.refuse(
+        ctx,
+        "Someone else already deactivated this registration, so nothing was changed.",
+        title="Registration already deactivated",
+    )
+
+
 class CohortRegistrationDeactivation(ConfirmAction):
     """Deactivates one active cohort course registration, after
     confirmation. The registration travels as a `registration` parameter
@@ -113,14 +123,17 @@ class CohortRegistrationDeactivation(ConfirmAction):
         raise NotImplementedError
 
     def get_row_queryset(self, ctx: PanelContext) -> QuerySet[CohortCourseRegistration]:
-        return (
-            self.registration_scope(ctx)
-            .filter(is_active=True)
-            .select_related("cohort", "course")
-        )
+        # Inactive rows stay reachable so a registration someone else
+        # deactivated meanwhile is refused in the dialog instead of a 404.
+        return self.registration_scope(ctx).select_related("cohort", "course")
 
     def _registration(self, ctx: PanelContext) -> CohortCourseRegistration:
         return cast(CohortCourseRegistration, self.get_row_object(ctx))
+
+    def render_fragment(self, ctx: PanelContext) -> HttpResponse:
+        if not self._registration(ctx).is_active:
+            return _refuse_already_deactivated(self, ctx)
+        return super().render_fragment(ctx)
 
     def get_confirm_context(self, ctx: PanelContext) -> dict[str, object]:
         registration = self._registration(ctx)
@@ -141,6 +154,8 @@ class CohortRegistrationDeactivation(ConfirmAction):
 
     def handle_submit(self, ctx: PanelContext) -> HttpResponse:
         registration = self._registration(ctx)
+        if not registration.is_active:
+            return _refuse_already_deactivated(self, ctx)
         if not registration.cohort.is_active:
             return inactive_cohort_response(
                 ctx, registration.cohort, "deactivate one of its course registrations"
@@ -182,12 +197,17 @@ class LearnerRegistrationDeactivation(ConfirmAction):
     ) -> QuerySet[LearnerCourseRegistration]:
         return (
             self.registration_scope(ctx)
-            .filter(NOT_SUPERSEDED, is_active=True)
+            .filter(NOT_SUPERSEDED)
             .select_related("learner__user", "course")
         )
 
     def _registration(self, ctx: PanelContext) -> LearnerCourseRegistration:
         return cast(LearnerCourseRegistration, self.get_row_object(ctx))
+
+    def render_fragment(self, ctx: PanelContext) -> HttpResponse:
+        if not self._registration(ctx).is_active:
+            return _refuse_already_deactivated(self, ctx)
+        return super().render_fragment(ctx)
 
     def get_confirm_context(self, ctx: PanelContext) -> dict[str, object]:
         registration = self._registration(ctx)
@@ -218,6 +238,8 @@ class LearnerRegistrationDeactivation(ConfirmAction):
 
     def handle_submit(self, ctx: PanelContext) -> HttpResponse:
         registration = self._registration(ctx)
+        if not registration.is_active:
+            return _refuse_already_deactivated(self, ctx)
         deactivate_registration(
             registration.learner,
             registration.course,
@@ -250,12 +272,25 @@ class LearnerRegistrationReactivation(ConfirmAction):
     ) -> QuerySet[LearnerCourseRegistration]:
         return (
             self.registration_scope(ctx)
-            .filter(NOT_SUPERSEDED, is_active=False)
+            .filter(NOT_SUPERSEDED)
             .select_related("learner__user", "course")
         )
 
     def _registration(self, ctx: PanelContext) -> LearnerCourseRegistration:
         return cast(LearnerCourseRegistration, self.get_row_object(ctx))
+
+    def _refuse_already_reactivated(self, ctx: PanelContext) -> HttpResponse:
+        return self.refuse(
+            ctx,
+            "Someone else already reactivated this registration, so nothing was "
+            "changed.",
+            title="Registration already reactivated",
+        )
+
+    def render_fragment(self, ctx: PanelContext) -> HttpResponse:
+        if self._registration(ctx).is_active:
+            return self._refuse_already_reactivated(ctx)
+        return super().render_fragment(ctx)
 
     def get_confirm_context(self, ctx: PanelContext) -> dict[str, object]:
         registration = self._registration(ctx)
@@ -272,6 +307,8 @@ class LearnerRegistrationReactivation(ConfirmAction):
 
     def handle_submit(self, ctx: PanelContext) -> HttpResponse:
         registration = self._registration(ctx)
+        if registration.is_active:
+            return self._refuse_already_reactivated(ctx)
         learner = registration.learner
         course = registration.course
         # The write gate accepts every public course, but an educator registers

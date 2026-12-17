@@ -22,6 +22,7 @@ from freedom_ls.learner_management.factories import (
     LearnerCourseRegistrationFactory,
     LearnerFactory,
 )
+from freedom_ls.learner_management.models import LearnerCourseRegistration
 from freedom_ls.learner_management.role_assignment import assign_role
 from freedom_ls.organisations.factories import OrganisationFactory
 from freedom_ls.tests.playwright_helpers import (
@@ -150,6 +151,19 @@ def test_deactivating_a_learner_registration_with_javascript_off(
     second.refresh_from_db()
     assert second.is_active is False
     expect(learners.get_by_text("Inactive", exact=True).first).to_be_visible()
+
+    # Another educator deactivates Ada's registration while this dialog is open.
+    learners.get_by_role("link", name="Deactivate Ada Test").first.click()
+    stale = page.get_by_role(
+        "dialog", name="Deactivate Ada Test's registration for Algebra?"
+    )
+    expect(stale).to_be_visible()
+    LearnerCourseRegistration.objects.filter(pk=first.pk).update(is_active=False)
+    stale.get_by_role("button", name="Deactivate", exact=True).click()
+
+    refusal = page.get_by_role("dialog", name="Registration already deactivated")
+    expect(refusal).to_be_visible()
+    expect(refusal).to_contain_text("nothing was changed")
     for viewport in QA_VIEWPORTS:
         page.set_viewport_size(viewport)
         assert_no_horizontal_overflow(page)

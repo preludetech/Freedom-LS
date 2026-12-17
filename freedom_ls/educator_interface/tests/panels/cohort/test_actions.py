@@ -1415,7 +1415,7 @@ def test_unregister_with_a_registration_from_another_cohort_changes_nothing(
 
 
 @pytest.mark.django_db
-def test_unregister_with_an_inactive_registration_answers_404(
+def test_unregister_with_an_inactive_registration_is_refused_in_the_dialog(
     staff_client: Client,
 ) -> None:
     organisation = OrganisationFactory()
@@ -1426,7 +1426,8 @@ def test_unregister_with_an_inactive_registration_answers_404(
         _unregister_url(organisation, cohort, registration), HTTP_HX_REQUEST="true"
     )
 
-    assert response.status_code == 404
+    assert response.status_code == 422
+    assert "Registration already deactivated" in response.content.decode()
 
 
 @pytest.mark.django_db
