@@ -19,6 +19,7 @@ from django.utils import timezone
 
 from freedom_ls.base.date_display import days_text, display_date
 from freedom_ls.deadlines.loader import get_deadline_policy
+from freedom_ls.deadlines.models import DeadlineExtension, ExtensionTarget
 from freedom_ls.deadlines.resolver import (
     CourseDeadlines,
     DeadlineSource,
@@ -28,6 +29,9 @@ from freedom_ls.deadlines.resolver import (
 from freedom_ls.deadlines.self_pause import self_pause_decision
 from freedom_ls.educator_interface.events import LEARNER_CHANGED
 from freedom_ls.educator_interface.panels.learner.deadline_actions import (
+    TIME_LIMIT_PARAM,
+    ExtendDeadline,
+    ExtendDeadlineForRow,
     PauseCourse,
     ResumeCourse,
     record_deadlines,
@@ -43,10 +47,14 @@ from freedom_ls.site_aware_models.time_zones import site_zone_text
 
 __all__ = [
     "DeadlineRow",
+    "ExtensionRow",
     "LearnerCourseDeadlinesPanel",
     "LearnerCourseDeadlinesTable",
+    "LearnerCourseExtensionsPanel",
+    "LearnerCourseExtensionsTable",
     "LearnerCoursePausePanel",
     "deadline_rows",
+    "extension_rows",
 ]
 
 SOURCE_LABELS = {
@@ -56,6 +64,7 @@ SOURCE_LABELS = {
 }
 
 TIME_LIMIT_LABEL = "Time limit"
+NO_DEADLINE_TEXT = "No deadline"
 OVERDUE_BADGE = StatusBadge("error", "Overdue")
 
 
@@ -76,6 +85,17 @@ class DeadlineRow:
     is_overdue: bool
 
     @property
+    def has_deadline(self) -> bool:
+        return self.due_text != NO_DEADLINE_TEXT
+
+    @property
+    def deadline_param(self) -> str:
+        """What a row's Extend deadline trigger sends to name this row."""
+        if self.collection_item_id is None:
+            return TIME_LIMIT_PARAM
+        return str(self.collection_item_id)
+
+    @property
     def overdue_badge(self) -> StatusBadge | None:
         return OVERDUE_BADGE if self.is_overdue else None
 
@@ -93,7 +113,7 @@ def _row(
         due_text=(
             site_zone_text(resolved.due_at)
             if resolved.due_at is not None
-            else "No deadline"
+            else NO_DEADLINE_TEXT
         ),
         source_label=SOURCE_LABELS[resolved.source] if resolved.source else "",
         shift_text=(
@@ -159,6 +179,11 @@ class LearnerCourseDeadlinesTable(DataTable):
                 template_name="cotton/data-table-cells/badge.html",
                 badge=lambda row: cast(DeadlineRow, row).overdue_badge,
             ),
+            Column(
+                header="",
+                template_name="educator_interface/data-table-cells/deadline_actions.html",
+                card="secondary",
+            ),
         ]
 
     @staticmethod
@@ -181,6 +206,9 @@ class LearnerCourseDeadlinesPanel(DataTablePanel):
             request.user, VIEW_DEADLINES, cast(CourseProgress, self.instance).learner
         )
 
+    def get_actions(self) -> list[PanelAction]:
+        return [ExtendDeadline(), ExtendDeadlineForRow()]
+
     def get_row_sequence(self, request: HttpRequest) -> Sequence[object]:
         record = cast(CourseProgress, self.instance)
         deadlines = record_deadlines(self.ctx, record)
@@ -193,6 +221,107 @@ class LearnerCourseDeadlinesPanel(DataTablePanel):
             titles,
             completed_collection_item_ids(record),
             timezone.now(),
+        )
+
+
+@dataclass(frozen=True)
+class ExtensionRow:
+    """One extension the record holds."""
+
+    extension: DeadlineExtension
+    # The item's title, "Time limit" or "Whole course".
+    target_label: str
+    days_text: str
+    # The granting educator's name, or "System".
+    set_by_label: str
+    granted_text: str
+    # "" unless the viewer holds change_deadlines.
+    reason: str
+
+
+def extension_rows(
+    deadlines: CourseDeadlines, titles: Mapping[UUID, str], *, show_reasons: bool
+) -> list[ExtensionRow]:
+    """One row per extension, newest first. An item the course no longer lists keeps its
+    row, labelled by its id."""
+
+    def target_label(extension: DeadlineExtension) -> str:
+        if extension.target_kind == ExtensionTarget.TIME_LIMIT:
+            return TIME_LIMIT_LABEL
+        if extension.target_kind == ExtensionTarget.COURSE:
+            return str(ExtensionTarget.COURSE.label)
+        item_id = cast(UUID, extension.collection_item_id)
+        return titles.get(item_id, str(item_id))
+
+    return [
+        ExtensionRow(
+            extension=extension,
+            target_label=target_label(extension),
+            days_text=days_text(extension.days),
+            set_by_label=(
+                extension.set_by.display_name if extension.set_by else "System"
+            ),
+            granted_text=site_zone_text(extension.granted_at),
+            reason=extension.reason if show_reasons else "",
+        )
+        for extension in deadlines.extensions
+    ]
+
+
+class LearnerCourseExtensionsTable(DataTable):
+    cards_when_narrow = True
+    noun = "extensions"
+    noun_singular = "extension"
+    empty_message = "No extensions."
+
+    @staticmethod
+    def get_columns() -> list[Column]:
+        text = "cotton/data-table-cells/text.html"
+        return [
+            Column(
+                header="Target", template_name=text, attr="target_label", card="primary"
+            ),
+            Column(header="Added", template_name=text, attr="days_text"),
+            Column(header="Set by", template_name=text, attr="set_by_label"),
+            Column(
+                header="Granted",
+                template_name=text,
+                attr="granted_text",
+                cell_class="whitespace-nowrap tabular-nums",
+            ),
+            Column(header="Reason", template_name=text, attr="reason"),
+        ]
+
+    @staticmethod
+    def get_row_label(row: object) -> str:
+        return cast(ExtensionRow, row).target_label
+
+
+class LearnerCourseExtensionsPanel(DataTablePanel):
+    """The extensions the record holds, newest first. Shown only to a viewer who may see
+    the learner's deadlines; the reasons only to one who may change them."""
+
+    model = CourseProgress
+    title = "Extensions"
+    data_table = LearnerCourseExtensionsTable
+    table_key = "learner_course_extensions"
+    refresh_events = (LEARNER_CHANGED,)
+
+    def has_permission(self, request: HttpRequest) -> bool:
+        return super().has_permission(request) and can(
+            request.user, VIEW_DEADLINES, cast(CourseProgress, self.instance).learner
+        )
+
+    def get_row_sequence(self, request: HttpRequest) -> Sequence[object]:
+        record = cast(CourseProgress, self.instance)
+        titles = {
+            item.pk: item.child.title if item.child is not None else str(item.pk)
+            for item in record.course.viewable_collection_items(include_retired=True)
+        }
+        return extension_rows(
+            record_deadlines(self.ctx, record),
+            titles,
+            show_reasons=can(request.user, CHANGE_DEADLINES, record.learner),
         )
 
 

@@ -3,43 +3,62 @@
 from __future__ import annotations
 
 from collections.abc import Mapping
-from datetime import date
+from dataclasses import dataclass
+from datetime import date, datetime, timedelta
 from typing import cast
+from uuid import UUID
+from zoneinfo import ZoneInfo
 
 from panel_framework.actions import ConfirmAction, refusal_response
 from panel_framework.context import PanelContext
 from panel_framework.forms import ReasonForm
 
 from django.db.models import Model
-from django.http import HttpResponse
+from django.http import Http404, HttpResponse
+from django.template.loader import render_to_string
 from django.utils import timezone
 
 from freedom_ls.accounts.models import User
 from freedom_ls.base.date_display import days_text
+from freedom_ls.content_engine.models import ContentCollectionItem
 from freedom_ls.deadlines.actions import (
     DeadlineActionError,
+    extend_deadline,
     pause_course,
     resume_course,
 )
+from freedom_ls.deadlines.models import ExtensionTarget
 from freedom_ls.deadlines.resolver import CourseDeadlines, course_deadlines
-from freedom_ls.educator_interface.forms import PauseCourseReasonForm
-from freedom_ls.educator_interface.panels.common.actions import EducatorReasonMixin
+from freedom_ls.educator_interface.forms import (
+    ExtendDeadlineReasonForm,
+    PauseCourseReasonForm,
+)
+from freedom_ls.educator_interface.panels.common.actions import (
+    EducatorReasonMixin,
+    _action_params,
+)
 from freedom_ls.educator_interface.panels.common.registration_actions import (
     registration_changed_response,
 )
 from freedom_ls.learner_management.capabilities import CHANGE_DEADLINES
 from freedom_ls.learner_progress.models import CourseProgress
 from freedom_ls.learner_progress.queries import is_earlier_run
+from freedom_ls.site_aware_models.time_zones import site_zone_text
 
 __all__ = [
     "NOT_OFFERED_MESSAGE",
     "STALE_MESSAGE",
     "DeadlineActionMixin",
+    "ExtendDeadline",
+    "ExtendDeadlineForRow",
     "PauseCourse",
     "ResumeCourse",
     "record_deadlines",
 ]
 
+TIME_LIMIT_PARAM = "time_limit"
+DEADLINE_PARAM = "deadline"
+PREVIEW_PARAM = "preview"
 STALE_MESSAGE = "The deadlines changed since you opened this."
 NOT_OFFERED_MESSAGE = "This is not available for this course now."
 POSTED_STATE = "deadline_state"
@@ -201,3 +220,193 @@ class ResumeCourse(DeadlineActionMixin):
             actor=cast(User, ctx.request.user),
             reason=ctx.reason,
         )
+
+
+@dataclass(frozen=True)
+class ExtensionPreview:
+    """What an extension would do to one deadline, before it is made."""
+
+    before: str
+    after: str
+
+
+def _moved_by(due_at: datetime, days: int, zone: ZoneInfo) -> datetime:
+    """`due_at` `days` calendar days later in the zone, keeping its time of day."""
+    local = due_at.astimezone(zone)
+    return datetime.combine(
+        local.date() + timedelta(days=days), local.timetz().replace(tzinfo=None), zone
+    )
+
+
+def extension_preview(
+    due_at: datetime | None,
+    zone: ZoneInfo,
+    *,
+    days: int | None,
+    requested_date: date | None,
+) -> ExtensionPreview | None:
+    """The deadline now and after the extension, each with its zone. None when the target
+    has no deadline or the days or date give no later one."""
+    if due_at is None:
+        return None
+    if requested_date is not None:
+        days = (requested_date - due_at.astimezone(zone).date()).days
+    if days is None or days < 1:
+        return None
+    return ExtensionPreview(
+        before=site_zone_text(due_at.astimezone(zone)),
+        after=site_zone_text(_moved_by(due_at, days, zone)),
+    )
+
+
+class ExtendDeadline(DeadlineActionMixin):
+    """Adds days to one deadline, the time limit or every unmet deadline of the record.
+    From the panel header it opens on the whole course. The dialog shows the deadline
+    before and after, and the page posts the same form with `preview` set to refresh
+    that line as the educator types."""
+
+    label = confirm_label = "Extend deadline"
+    action_name = "extend_deadline"
+    renders_in_header = True
+    loading_text = "Extending…"
+    confirm_variant = "primary"
+    template_name = "educator_interface/modal/deadline_extend.html"
+    preview_template_name = "educator_interface/partials/deadline_extend_preview.html"
+
+    def _course_items(self, ctx: PanelContext) -> dict[UUID, ContentCollectionItem]:
+        record = self.course_progress(ctx)
+        return {
+            item.pk: item
+            for item in record.course.viewable_collection_items(include_retired=True)
+        }
+
+    def initial_target(self, ctx: PanelContext) -> str:
+        """The target the dialog opens on, from the row's `deadline` parameter. Anything
+        that is not the time limit or an item of the record's course is a 404."""
+        value = _action_params(ctx.request).get(DEADLINE_PARAM, "")
+        if not value:
+            return ExtensionTarget.COURSE
+        if value == TIME_LIMIT_PARAM:
+            return ExtensionTarget.TIME_LIMIT
+        try:
+            item_id = UUID(value)
+        except ValueError:
+            raise Http404("No such deadline") from None
+        if item_id not in self._course_items(ctx):
+            raise Http404("No such deadline")
+        return f"{ExtensionTarget.COLLECTION_ITEM}:{item_id}"
+
+    def target_choices(self, ctx: PanelContext) -> list[tuple[str, str]]:
+        """Whole course, the time limit when there is one, then each item with a deadline."""
+        deadlines = self.deadlines(ctx)
+        choices = [(ExtensionTarget.COURSE.value, ExtensionTarget.COURSE.label)]
+        if deadlines.time_limit.due_at is not None:
+            choices.append(
+                (ExtensionTarget.TIME_LIMIT.value, ExtensionTarget.TIME_LIMIT.label)
+            )
+        for item_id, item in self._course_items(ctx).items():
+            resolved = deadlines.items.get(item_id)
+            if resolved is not None and resolved.due_at is not None:
+                title = item.child.title if item.child is not None else str(item_id)
+                choices.append((f"{ExtensionTarget.COLLECTION_ITEM}:{item_id}", title))
+        return choices
+
+    def get_reason_form(
+        self, ctx: PanelContext, data: Mapping[str, str] | None = None
+    ) -> ReasonForm:
+        return ExtendDeadlineReasonForm(
+            data,
+            target_choices=self.target_choices(ctx),
+            initial_target=self.initial_target(ctx),
+        )
+
+    def get_hidden_fields(self, ctx: PanelContext) -> dict[str, str]:
+        fields = super().get_hidden_fields(ctx)
+        value = _action_params(ctx.request).get(DEADLINE_PARAM)
+        if value:
+            self.initial_target(ctx)
+            fields[DEADLINE_PARAM] = value
+        return fields
+
+    def _target(
+        self, ctx: PanelContext, value: str
+    ) -> tuple[str, ContentCollectionItem | None]:
+        kind, _, item_id = value.partition(":")
+        if kind != ExtensionTarget.COLLECTION_ITEM:
+            return kind, None
+        return kind, self._course_items(ctx).get(UUID(item_id))
+
+    def _target_due_at(
+        self, ctx: PanelContext, kind: str, item: ContentCollectionItem | None
+    ) -> datetime | None:
+        deadlines = self.deadlines(ctx)
+        if kind == ExtensionTarget.TIME_LIMIT:
+            return deadlines.time_limit.due_at
+        if item is not None and (resolved := deadlines.items.get(item.pk)):
+            return resolved.due_at
+        return None
+
+    def preview_response(self, ctx: PanelContext) -> HttpResponse:
+        """The preview line for the form as posted, empty while the form is not complete."""
+        form = self.get_reason_form(ctx, ctx.request.POST)
+        preview: ExtensionPreview | None = None
+        course_days: int | None = None
+        if form.is_valid():
+            kind, item = self._target(ctx, str(form.cleaned_data["target"]))
+            days = cast("int | None", form.cleaned_data["days"])
+            if kind == ExtensionTarget.COURSE:
+                course_days = days
+            else:
+                preview = extension_preview(
+                    self._target_due_at(ctx, kind, item),
+                    self.deadlines(ctx).zone,
+                    days=days,
+                    requested_date=cast(
+                        "date | None", form.cleaned_data["requested_date"]
+                    ),
+                )
+        return HttpResponse(
+            render_to_string(
+                self.preview_template_name,
+                {
+                    "action_url": self.get_action_url(ctx),
+                    "preview": preview,
+                    "course_days": course_days,
+                },
+                request=ctx.request,
+            )
+        )
+
+    def get_context_data(self, ctx: PanelContext) -> dict[str, object]:
+        context = super().get_context_data(ctx)
+        context["preview_template_name"] = self.preview_template_name
+        context["preview"] = None
+        return context
+
+    def handle_submit(self, ctx: PanelContext) -> HttpResponse:
+        if ctx.request.POST.get(PREVIEW_PARAM) and self.is_offered(ctx):
+            return self.preview_response(ctx)
+        return super().handle_submit(ctx)
+
+    def apply_change(
+        self, ctx: PanelContext, cleaned_data: Mapping[str, object]
+    ) -> None:
+        kind, item = self._target(ctx, str(cleaned_data["target"]))
+        extend_deadline(
+            self.course_progress(ctx),
+            actor=cast(User, ctx.request.user),
+            reason=ctx.reason,
+            target_kind=kind,
+            collection_item=item,
+            days=cast("int | None", cleaned_data["days"]),
+            requested_date=cast("date | None", cleaned_data["requested_date"]),
+        )
+
+
+class ExtendDeadlineForRow(ExtendDeadline):
+    """Extend deadline from one row of the Deadlines table: the dialog opens on that row's
+    deadline. Each row's trigger carries the row in a `deadline` parameter."""
+
+    action_name = "extend_deadline_row"
+    renders_in_header = False
+    renders_in_footer = False
