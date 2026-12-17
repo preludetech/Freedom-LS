@@ -620,6 +620,24 @@ def test_the_preview_names_the_zone_on_both_values(
     assert not DeadlineExtension.objects.exists()
 
 
+def test_the_preview_line_does_not_inherit_the_forms_disabled_submit(
+    logged_in_client: Callable[[User], Client],
+) -> None:
+    """The preview line opts out of the form's hx-disabled-elt.
+
+    It used to inherit ``find button[type='submit']``, which matches nothing
+    inside the line, so htmx logged a console error on every preview request.
+    """
+    extend = _extend_page()
+    client = _admin(extend.page, logged_in_client)
+
+    response = extend.post(client, preview="1", target=extend.item_target, days="3")
+
+    preview = lxml.html.fromstring(response.content.decode())
+    assert preview.get("id") == "extend-preview"
+    assert preview.get("hx-disabled-elt") == "unset"
+
+
 def test_the_row_dialog_opens_on_its_row_and_a_stranger_id_is_404(
     logged_in_client: Callable[[User], Client],
 ) -> None:
