@@ -41,7 +41,7 @@ captured: 6be80386d
 
 Open one of a learner's completed quiz attempts and read its score, why it ended, and the paper
 the learner was served with their answers. This example signs in as Amara Okafor, an organisation
-admin at Your Brand, and reviews Claire Dubois's first attempt at the Mid course Quiz.
+admin at Your Brand, and reviews Lerato Mokoena's second attempt at Aviation Safety Quiz A.
 
 ## Who this is for
 
@@ -90,7 +90,7 @@ Each question in the **Paper** ends with one of these marks:
 - **Did not answer**. The learner left the question blank.
 
 Above each question, a version line says which version of the question the learner answered,
-when that version was saved and the commit it came from. Its label reads:
+when that version was saved and, when one is recorded, the commit it came from. Its label reads:
 
 | Label | What it means |
 | --- | --- |
@@ -116,7 +116,7 @@ For everything an attempt keeps, see
 2. In the quick view, read the result, score, percentage and pass mark. To see the paper, select
    the **Open full page** icon at the top of the quick view.
 
-   ![The quick view for Mid course Quiz, attempt 1, showing Failed, 4/6 and 67%. The Open full page icon is outlined.](../images/educator-review-a-quiz-attempt-02.png)
+   ![The quick view for Aviation Safety Quiz A, attempt 2, showing Passed, 3/4 and 75%. The Open full page icon is outlined.](../images/educator-review-a-quiz-attempt-02.png)
 
    *As Amara Okafor: the quick view shows the result and times, but not the paper.*
 
@@ -131,13 +131,13 @@ For everything an attempt keeps, see
 
 3. On the attempt's page, read the score and result at the top and the **Summary** below.
 
-   ![The attempt page, with Score 4/6, Percentage 67% and Result Failed at the top. The Summary, outlined, shows Started, Completed, Completion reason Learner submitted, Pass mark (current setting) 80% and Attempts (current standing) 1 of 3 used, 2 left.](../images/educator-review-a-quiz-attempt-03.png)
+   ![The attempt page, with Score 3/4, Percentage 75% and Result Passed. The outlined Summary shows the times, Learner submitted and a 60% pass mark.](../images/educator-review-a-quiz-attempt-03.png)
 
    *As Amara Okafor: this attempt had no time limit, so the Summary has no Time limit row.*
 
 4. Scroll to **Paper** and read each page in the order the learner was served it.
 
-   ![The Paper section, outlined. Question 1, What does a METAR report?, has the version line Version 2, Current, and shows the learner's answer, the correct answer and Marked correct.](../images/educator-review-a-quiz-attempt-04.png)
+   ![The Paper, outlined. Each question has the line Version 1 · Current. Question 2, What does VFR stand for?, shows the learner's correct answer.](../images/educator-review-a-quiz-attempt-04.png)
 
    *As Amara Okafor: each option the learner chose is labelled Learner's answer, and the correct one Correct answer.*
 
@@ -156,8 +156,8 @@ To see how many attempts a learner has left at each quiz, or to give them more, 
 
 When a course author edits a question, the attempt keeps the version the learner answered. The
 version line above each question in the **Paper** (step 4) tells you whether the question has
-changed since. See the labels under [What the attempt shows](#what-the-attempt-shows). Quote the
-commit on the line when you ask a course author which edit a version came from.
+changed since. See the labels under [What the attempt shows](#what-the-attempt-shows). When the
+line shows a commit, quote it when you ask a course author which edit a version came from.
 
 ## Result
 
