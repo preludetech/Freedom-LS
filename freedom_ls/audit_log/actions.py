@@ -90,6 +90,12 @@ _ADDED_OUTCOMES = {
 }
 
 
+def _value_text(value: object) -> object:
+    """A stored value as it reads in a description: only None and "" are
+    "(empty)", so False and 0 keep their own text."""
+    return "(empty)" if value is None or value == "" else value
+
+
 def _field_clauses(details: Mapping[str, object]) -> list[str]:
     """One clause per item of `details["fields"]`: "<label> changed from <old>
     to <new>" when both values were stored, "<label> set to <value>" when only
@@ -107,11 +113,12 @@ def _field_clauses(details: Mapping[str, object]) -> list[str]:
         if "change" in item:
             clauses.append(f"{label} {item['change']}")
         elif "old" in item and "new" in item:
-            old = item["old"] or "(empty)"
-            new = item["new"] or "(empty)"
-            clauses.append(f"{label} changed from {old} to {new}")
+            clauses.append(
+                f"{label} changed from {_value_text(item['old'])}"
+                f" to {_value_text(item['new'])}"
+            )
         elif "new" in item:
-            clauses.append(f"{label} set to {item['new'] or '(empty)'}")
+            clauses.append(f"{label} set to {_value_text(item['new'])}")
         else:
             clauses.append(str(label))
     return clauses

@@ -515,6 +515,34 @@ def test_record_changed_describes_fields_and_inline_changes(
 
 
 @pytest.mark.django_db
+@pytest.mark.parametrize(
+    ("old", "new", "expected"),
+    [
+        (False, True, "Is staff changed from False to True in the Django admin"),
+        (0, 5, "Is staff changed from 0 to 5 in the Django admin"),
+        (None, "x", "Is staff changed from (empty) to x in the Django admin"),
+        ("", "x", "Is staff changed from (empty) to x in the Django admin"),
+    ],
+)
+def test_record_changed_shows_false_and_zero_values_not_as_empty(
+    mock_site_context: object, old: object, new: object, expected: str
+) -> None:
+    """A stored False or 0 used to read as "(empty)"; only None and "" do."""
+    entry = AuditLogEntryFactory.build(
+        action="record.changed",
+        details={
+            "via": "django_admin",
+            "fields": [
+                {"field": "is_staff", "label": "Is staff", "old": old, "new": new}
+            ],
+            "inlines": [],
+        },
+    )
+
+    assert entry.description == expected
+
+
+@pytest.mark.django_db
 def test_record_deleted_names_the_model_and_where_it_was_made(
     mock_site_context: object,
 ) -> None:
