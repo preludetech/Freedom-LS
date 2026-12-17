@@ -45,11 +45,11 @@
 <path d="M32.0,220.0 H30.0 A6,6 0 0 0 24.0,226.0 V264.0 A6,6 0 0 0 30.0,270.0 H32.0 Z" fill="#16a34a"/>
 <text x="40.0" y="242.0" fill="#111827">faster-test-runs-2-reuse-test-</text>
 <text x="40.0" y="257.0" fill="#111827">database</text>
-<rect x="24.0" y="288.0" width="250" height="50" rx="6" fill="#dcfce7" stroke="#16a34a" stroke-width="1.5"/>
+<rect x="24.0" y="288.0" width="250" height="50" rx="6" fill="#fce7f3" stroke="#db2777" stroke-width="1.5"/>
 <path d="M32.0,288.0 H30.0 A6,6 0 0 0 24.0,294.0 V332.0 A6,6 0 0 0 30.0,338.0 H32.0 Z" fill="#16a34a"/>
 <text x="40.0" y="310.0" fill="#111827">faster-test-runs-9-machine-</text>
 <text x="40.0" y="325.0" fill="#111827">wide-test-run-limit</text>
-<rect x="24.0" y="356.0" width="250" height="50" rx="6" fill="#dcfce7" stroke="#16a34a" stroke-width="1.5"/>
+<rect x="24.0" y="356.0" width="250" height="50" rx="6" fill="#dbeafe" stroke="#2563eb" stroke-width="1.5"/>
 <path d="M32.0,356.0 H30.0 A6,6 0 0 0 24.0,362.0 V400.0 A6,6 0 0 0 30.0,406.0 H32.0 Z" fill="#450a0a"/>
 <text x="40.0" y="378.0" fill="#111827">faster-test-runs-12-reliable-</text>
 <text x="40.0" y="393.0" fill="#111827">full-run-record</text>

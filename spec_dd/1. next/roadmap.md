@@ -16,10 +16,10 @@ Priority: 🐞 Bug · 🔴 Urgent · 🟠 High · 🟡 Medium · 🟢 Low · �
 - 🐞 Bug · `forced-site-name-for-host-based-site-lookup` (Tooling and operations)
 - 🐞 Bug · `settings-defaults-tests-assert-against-the-downstream-config-package` (Tooling and operations)
 - 🐞 Bug · `qa-declaration-scenario-first-run-error` (Tooling and operations)
+- 🐞 Bug · `faster-test-runs-12-reliable-full-run-record` (Faster test runs)
 
 ### Ready to start
 
-- 🐞 Bug · `faster-test-runs-12-reliable-full-run-record` (Faster test runs)
 - 🟠 High · `learner-public-profile-2-profile-and-page` (Learner public profiles)
 - 🟠 High · `multi-step-course-applications-2-reviewers-and-inbox` (Multi-step course applications)
 - 🟠 High · `multi-step-course-applications-4-reopen-form` (Multi-step course applications)
@@ -43,7 +43,6 @@ Priority: 🐞 Bug · 🔴 Urgent · 🟠 High · 🟡 Medium · 🟢 Low · �
 - 🟢 Low · `corporate-job-course-recommendations-5-attribute-csv-import` (Registration rules)
 - 🟢 Low · `faster-test-runs-13-checkpoint-shared-paths` (Faster test runs)
 - 🟢 Low · `faster-test-runs-2-reuse-test-database` (Faster test runs)
-- 🟢 Low · `faster-test-runs-9-machine-wide-test-run-limit` (Faster test runs)
 - 🟢 Low · `reference-material-content-4-library-courses` (Reference material)
 - 🟢 Low · `admin-dashboard-signal-cards` (Educator interface)
 - 🟢 Low · `audit-log-coverage-gaps` (Educator interface)
@@ -72,7 +71,7 @@ Priority: 🐞 Bug · 🔴 Urgent · 🟠 High · 🟡 Medium · 🟢 Low · �
 
 ### Waiting on a collision
 
-None.
+- 🟢 Low · `faster-test-runs-9-machine-wide-test-run-limit` (Faster test runs): collides with in-progress `faster-test-runs-12-reliable-full-run-record`
 
 ### Needs work on main first
 
@@ -165,12 +164,18 @@ Priority: 🐞 Bug
 
 Cut the time and machine load of test runs so several worktrees can work at once. Parent: `faster-test-runs`.
 
+### In progress
+
+- `faster-test-runs-12-reliable-full-run-record` — **in progress** — Every full run writes its own record, or prints why it recorded nothing. Collides with `faster-test-runs-9-machine-wide-test-run-limit`.
+
 ### Ready to start
 
 - `faster-test-runs-2-reuse-test-database` — **ready** — A pytest run reuses the test database and rebuilds it only when migrations change.
-- `faster-test-runs-9-machine-wide-test-run-limit` — **ready** — Test runs from every worktree share one CPU and memory limit, and a waiting run says so.
-- `faster-test-runs-12-reliable-full-run-record` — **ready** — Every full run writes its own record, or prints why it recorded nothing. Collides with `faster-test-runs-9-machine-wide-test-run-limit`.
 - `faster-test-runs-13-checkpoint-shared-paths` — **ready** — A `finish_worktree` checkpoint tests main's change to a file the branch changed earlier as main's change.
+
+### Waiting on a collision
+
+- `faster-test-runs-9-machine-wide-test-run-limit` — **ready** — Test runs from every worktree share one CPU and memory limit, and a waiting run says so.
 
 ### Blocked
 
