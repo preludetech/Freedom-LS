@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Callable, Sequence
 from dataclasses import replace
+from datetime import datetime, timedelta
 from typing import cast
 from uuid import UUID
 
@@ -16,8 +17,9 @@ from panel_framework.tables import (
 )
 
 from django.contrib.contenttypes.models import ContentType
+from django.contrib.sites.models import Site
 from django.core.paginator import Page
-from django.db.models import Count, F, Model, Q, QuerySet, Window
+from django.db.models import Count, F, Min, Model, Q, QuerySet, Window
 from django.db.models.functions import RowNumber
 from django.http import HttpRequest
 from django.utils import timezone
@@ -26,6 +28,7 @@ from freedom_ls.accounts.models import User
 from freedom_ls.audit_log.actions import SUMMARY_ACTIONS
 from freedom_ls.audit_log.models import AuditLogEntry
 from freedom_ls.audit_log.writer import RUN_ROWS_KEPT, record_entry
+from freedom_ls.base.date_display import display_date
 from freedom_ls.educator_interface.avatars import user_picture_urls
 from freedom_ls.educator_interface.panels.audit_log.filters import (
     AuditActionFilter,
@@ -41,6 +44,8 @@ from freedom_ls.educator_interface.panels.common.request import (
     OrganisationScopedRequest,
 )
 from freedom_ls.learner_management.models import Learner, StaffMember
+from freedom_ls.site_aware_models.models import get_cached_site
+from freedom_ls.site_aware_models.time_zones import site_time_zone
 
 __all__ = [
     "_PERSON_TARGETS",
@@ -164,24 +169,36 @@ def _export_run_id(row: Model) -> str:
     return "" if run_id is None else str(run_id)
 
 
+#: The When filter's presets: URL value to (label, days back, today included).
+_WHEN_PRESETS: dict[str, tuple[str, int]] = {
+    "today": ("Today", 1),
+    "7d": ("Last 7 days", 7),
+    "30d": ("Last 30 days", 30),
+    "90d": ("Last 90 days", 90),
+    "12m": ("Last 12 months", 365),
+}
+
+
 def _audit_filters(actor_filter: AuditActorFilter) -> list[TableFilter]:
     """Who, what and when, in toolbar order."""
     return [
         actor_filter,
         AuditActionFilter(),
-        PeriodFilter(
-            "when",
-            "When",
-            "created_at",
-            {
-                "today": ("Today", 1),
-                "7d": ("Last 7 days", 7),
-                "30d": ("Last 30 days", 30),
-                "90d": ("Last 90 days", 90),
-                "12m": ("Last 12 months", 365),
-            },
-        ),
+        PeriodFilter("when", "When", "created_at", _WHEN_PRESETS),
     ]
+
+
+def _when_filter_start(query: TableQuery) -> datetime | None:
+    """Where the When filter's period begins, or None when no period is chosen.
+    Counts days the way PeriodFilter does: from local midnight, today included."""
+    values = query.filters.get("when", [])
+    days = [_WHEN_PRESETS[value][1] for value in values if value in _WHEN_PRESETS]
+    if not days:
+        return None
+    midnight = timezone.localtime(timezone.now()).replace(
+        hour=0, minute=0, second=0, microsecond=0
+    )
+    return midnight - timedelta(days=days[0] - 1)
 
 
 class AuditLogEntryTable(DataTable):
@@ -233,6 +250,27 @@ class AuditLogEntryTable(DataTable):
             person_subjects=cls.names_person_subjects,
         )
         return page_obj
+
+    @classmethod
+    def get_end_note(
+        cls, request: HttpRequest, query: TableQuery, page_obj: Page
+    ) -> str:
+        """ "History starts on <date>." on the last page, dated by the site's
+        oldest entry in the site's time zone, not the organisation's or the
+        subject's. An empty page shows it only when the When filter's period
+        starts before that entry: the log then has no history that early, as
+        opposed to the filters matching nothing within it."""
+        if page_obj.has_next():
+            return ""
+        oldest = AuditLogEntry.objects.aggregate(first=Min("created_at"))["first"]
+        if oldest is None:
+            return ""
+        zone = site_time_zone(cast(Site, get_cached_site(request)))
+        line = f"History starts on {display_date(oldest.astimezone(zone).date())}."
+        if page_obj.paginator.count:
+            return line
+        start = _when_filter_start(query)
+        return line if start is not None and start < oldest else ""
 
     @staticmethod
     def get_filters() -> list[TableFilter]:

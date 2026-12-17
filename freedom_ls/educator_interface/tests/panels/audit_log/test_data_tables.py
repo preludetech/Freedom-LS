@@ -82,6 +82,7 @@ from freedom_ls.learner_progress.tests.quiz_fixtures import ScoredQuiz, SitQuiz
 from freedom_ls.organisations.factories import OrganisationFactory
 from freedom_ls.organisations.models import Organisation
 from freedom_ls.reports.tests.helpers import form_progress, quiz_form
+from freedom_ls.site_aware_models.models import SiteTimeZoneConfig
 
 pytestmark = pytest.mark.usefixtures("_site_context")
 
@@ -1014,7 +1015,7 @@ def test_the_audit_log_names_learners_in_one_query_however_many_entries_there_ar
         _give_extra_attempts_to(organisation, f"Quiz {index}")
     staff_client.get(_audit_log_url(organisation))
 
-    with django_assert_max_num_queries(19):
+    with django_assert_max_num_queries(21):
         response = staff_client.get(_audit_log_url(organisation))
 
     assert len(_audit_log_rows(lxml.html.fromstring(response.content))) == 3
@@ -1126,7 +1127,7 @@ def test_the_audit_log_names_applicants_in_one_query_however_many_entries_there_
         _application_entry(organisation, UserFactory())
     staff_client.get(_audit_log_url(organisation))
 
-    with django_assert_max_num_queries(19):
+    with django_assert_max_num_queries(21):
         response = staff_client.get(_audit_log_url(organisation))
 
     assert len(_audit_log_rows(lxml.html.fromstring(response.content))) == 3
@@ -1420,3 +1421,113 @@ def test_a_bulk_runs_row_detail_lists_every_person_subject_of_each_entry(
     assert "Ada Able" in detail
     assert "Bo Able" in detail
     assert "+1 more" not in detail
+
+
+def _end_note(document: lxml.html.HtmlElement) -> str | None:
+    notes = document.cssselect('[data-testid="table-end-note"]')
+    return notes[0].text_content().strip() if notes else None
+
+
+@pytest.mark.django_db
+def test_the_audit_log_ends_with_the_sites_oldest_entry_date_in_the_site_time_zone(
+    staff_client: Client,
+):
+    organisation = OrganisationFactory()
+    SiteTimeZoneConfig.objects.create(
+        site=Site.objects.get_current(), time_zone="Africa/Johannesburg"
+    )
+    AuditLogEntryFactory(
+        target=organisation,
+        created_at=datetime(2026, 3, 1, 23, 30, tzinfo=UTC),
+    )
+
+    document = _get_document(staff_client, _audit_log_url(organisation))
+
+    assert _end_note(document) == "History starts on 2 Mar 2026."
+
+
+@pytest.mark.django_db
+def test_the_audit_log_end_note_shows_on_the_last_page_and_not_an_earlier_one(
+    staff_client: Client,
+):
+    organisation = OrganisationFactory()
+    for _ in range(26):
+        AuditLogEntryFactory(target=organisation)
+
+    first = _get_document(staff_client, _audit_log_url(organisation))
+    last = _get_document(
+        staff_client, f"{_audit_log_url(organisation)}?audit_log-page=2"
+    )
+
+    assert (_end_note(first), _end_note(last) is not None) == (None, True)
+
+
+@pytest.mark.django_db
+def test_the_audit_log_has_no_end_note_with_no_entries(staff_client: Client):
+    organisation = OrganisationFactory()
+
+    document = _get_document(staff_client, _audit_log_url(organisation))
+
+    assert _end_note(document) is None
+
+
+@pytest.mark.django_db
+def test_the_end_note_dates_the_sites_oldest_entry_not_the_organisations(
+    staff_client: Client,
+):
+    organisation = OrganisationFactory()
+    other = OrganisationFactory()
+    AuditLogEntryFactory(target=other, created_at=datetime(2025, 1, 5, 12, tzinfo=UTC))
+    AuditLogEntryFactory(
+        target=organisation, created_at=datetime(2026, 2, 10, 12, tzinfo=UTC)
+    )
+
+    document = _get_document(staff_client, _audit_log_url(organisation))
+
+    assert _end_note(document) == "History starts on 5 Jan 2025."
+
+
+@pytest.mark.django_db
+def test_the_empty_audit_log_shows_the_end_note_when_the_period_reaches_before_it(
+    staff_client: Client,
+):
+    organisation = OrganisationFactory()
+    AuditLogEntryFactory(
+        target=organisation,
+        action="cohort.created",
+        created_at=timezone.now() - timedelta(days=3),
+    )
+    url = f"{_audit_log_url(organisation)}?audit_log-what=role.assigned&audit_log-when=30d"
+
+    document = _get_document(staff_client, url)
+
+    assert _end_note(document) is not None
+
+
+@pytest.mark.django_db
+def test_the_empty_audit_log_has_no_end_note_when_the_period_starts_after_it(
+    staff_client: Client,
+):
+    organisation = OrganisationFactory()
+    AuditLogEntryFactory(
+        target=organisation, created_at=timezone.now() - timedelta(days=3)
+    )
+    url = f"{_audit_log_url(organisation)}?audit_log-when=today"
+
+    document = _get_document(staff_client, url)
+
+    assert _end_note(document) is None
+
+
+@pytest.mark.django_db
+def test_a_history_tab_ends_with_the_sites_oldest_entry_date(staff_client: Client):
+    organisation = OrganisationFactory()
+    learner = LearnerFactory(organisation=organisation)
+    AuditLogEntryFactory(
+        target=organisation, created_at=datetime(2025, 1, 5, 12, tzinfo=UTC)
+    )
+    _history_entry(learner, created_at=datetime(2026, 2, 10, 12, tzinfo=UTC))
+
+    document = _learner_page(staff_client, learner, "history")
+
+    assert _end_note(document) == "History starts on 5 Jan 2025."

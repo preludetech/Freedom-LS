@@ -901,7 +901,7 @@ def test_the_cohort_history_names_the_learner_an_entry_is_about(
 
     staff_client.get(_cohort_history_url(cohort))
 
-    with django_assert_max_num_queries(23):
+    with django_assert_max_num_queries(25):
         response = staff_client.get(_cohort_history_url(cohort))
 
     text = " ".join(lxml.html.fromstring(response.content).text_content().split())
@@ -953,7 +953,7 @@ def test_a_cohort_history_tab_shows_no_scope_line(
 
 #: Ceiling for a cohort admin's cohort History tab. A grants load per can()
 #: call, in place of one per read request, costs 61.
-COHORT_ADMIN_COHORT_HISTORY_BUDGET = 46
+COHORT_ADMIN_COHORT_HISTORY_BUDGET = 48
 
 
 @pytest.mark.django_db

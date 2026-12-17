@@ -7,7 +7,7 @@ sheet lists the actions under collapsed groups and filters to the ticked
 action; on desktop the toolbar "What" checklist narrows the log and sets the
 ``audit_log-what`` URL parameter; a site-level admin sees a site-level entry
 marked "Site-wide" under a note, with no horizontal overflow at each QA
-viewport."""
+viewport; the log ends with "History starts on" the oldest entry's date."""
 
 from __future__ import annotations
 
@@ -215,6 +215,12 @@ def test_audit_log_flow(
         page, "toolbar checklist did not set the what filter in the URL"
     ).to_have_url(re.compile(r"audit_log-what=cohort\.created"))
     expect(main.get_by_role("row"), "filtered log row count").to_have_count(3)
+
+    # The log fits on one page, so its last page ends with the oldest entry's date.
+    page.goto(audit_log_url)
+    expect(
+        main.get_by_test_id("table-end-note"), "end note missing after the last row"
+    ).to_have_text(re.compile(r"^History starts on \d{1,2} \w{3} \d{4}\.$"))
 
 
 def test_a_site_level_admin_sees_a_site_wide_entry_under_a_note(

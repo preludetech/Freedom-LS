@@ -332,7 +332,7 @@ BUDGET = 11
 HISTORY_BUDGET = 14
 #: Ceiling for a cohort admin's learner History tab. A grants load per can()
 #: call, in place of one per read request, costs 54.
-COHORT_ADMIN_HISTORY_TAB_BUDGET = 41
+COHORT_ADMIN_HISTORY_TAB_BUDGET = 43
 #: Ceiling for a cohort admin's learner History export, view and stream.
 #: A grants load per can() call, in place of one per read request, costs 44.
 COHORT_ADMIN_HISTORY_EXPORT_BUDGET = 31
