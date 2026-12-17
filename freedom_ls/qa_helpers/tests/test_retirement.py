@@ -186,6 +186,20 @@ def test_a_row_retired_earlier_keeps_its_stamp(mock_site_context: Site) -> None:
 
 
 @pytest.mark.django_db(transaction=True)
+def test_retiring_again_returns_the_stamp_the_rows_carry(
+    mock_site_context: Site,
+) -> None:
+    """A second retire used to return the current time, a stamp no row carried."""
+    built = _build_course()
+    first = retire([course_rows(built.course)])
+
+    second = retire([course_rows(built.course)])
+
+    assert second == first
+    assert _retired_ats(built.every_row()) == {second}
+
+
+@pytest.mark.django_db(transaction=True)
 def test_a_course_retired_whole_already_is_not_announced(
     mock_site_context: Site, announced: list[Course]
 ) -> None:

@@ -127,10 +127,12 @@ def retire(sets: Sequence[RetirementSet]) -> datetime:
 
     One stamp for everything: a retired course's report counts an item out only when
     its stamp is earlier than the course's, so a course and its rows must match.
-    Rows already retired keep the stamp they have.
+    Rows already retired keep the stamp they have. When no row needed stamping, returns
+    the latest stamp the rows carry, so a caller reports a time the database holds.
     """
     stamp = timezone.now()
     changed: dict[UUID, Course] = {}
+    carried: list[datetime] = []
     with transaction.atomic():
         for retirement_set in sets:
             for rows in retirement_set.rows:
@@ -139,6 +141,11 @@ def retire(sets: Sequence[RetirementSet]) -> datetime:
                     retired_at=stamp, updated_at=stamp
                 ):
                     changed[retirement_set.course.pk] = retirement_set.course
+                carried.extend(
+                    rows.filter(retired_at__isnull=False).values_list(
+                        "retired_at", flat=True
+                    )
+                )
         _announce(changed.values())
         cohorts = set(
             CohortCourseRegistration._base_manager.filter(
@@ -152,6 +159,8 @@ def retire(sets: Sequence[RetirementSet]) -> datetime:
 
         # After commit, so no reader caches the report from the rows before the stamp.
         transaction.on_commit(forget_reports)
+    if not changed and carried:
+        return max(carried)
     return stamp
 
 
