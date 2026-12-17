@@ -98,7 +98,7 @@ in it. A role the person already holds appears greyed out, marked **Already held
 
    ![Oliver Grant's card on a phone, with Add role outlined under the roles.](../images/educator-give-a-staff-role-03-phone.png)
 
-   *As Nadia Hassan, on a phone: this card already shows the role this example gives.*
+   *As Nadia Hassan, on a phone: the card shows Organisation admin, the role Oliver Grant holds now.*
 
 4. In the dialog, under **Role**, choose a role. Then select **Next**. This example chooses **Organisation staff viewer**, which lets Oliver Grant see who is on the staff and changes nothing.
 
@@ -109,9 +109,9 @@ in it. A role the person already holds appears greyed out, marked **Already held
    On a phone: the dialog opens as a sheet from the bottom of the screen. Scroll it to see every
    role, and **Next** stays at the bottom.
 
-   ![The Add a role sheet on a phone, with a role option chosen and outlined.](../images/educator-give-a-staff-role-04-phone.png)
+   ![The Add a role sheet on a phone, with the Organisation staff viewer option chosen and outlined.](../images/educator-give-a-staff-role-04-phone.png)
 
-   *As Nadia Hassan, on a phone: Organisation admin and Organisation staff viewer show Already held.*
+   *As Nadia Hassan, on a phone: Organisation admin shows Already held.*
 
 5. Check the **Now** and **After** lists, then select **Confirm**.
 
