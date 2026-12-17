@@ -240,7 +240,7 @@ def test_the_registry_is_built_once_per_value_of_the_setting():
                 "value_before": None,
                 "value_after": "fixed:2026-03-20",
             },
-            "Week 1: None \u2192 20 Mar 2026",
+            "Week 1: Default \u2192 20 Mar 2026",
         ),
         (
             "deadline_override.changed",
@@ -258,7 +258,7 @@ def test_the_registry_is_built_once_per_value_of_the_setting():
                 "value_before": "none",
                 "value_after": None,
             },
-            "Week 1: No deadline \u2192 None",
+            "Week 1: No deadline \u2192 Default",
         ),
     ],
 )
@@ -271,6 +271,26 @@ def test_course_progress_actions_describe_their_details(
     entry = AuditLogEntryFactory.build(action=code, details=details)
 
     assert get_audit_action(code).describe(entry) == expected
+
+
+@pytest.mark.django_db
+@translation.override("en")
+def test_deleted_deadline_override_reads_default_not_none(mock_site_context):
+    """A removed override reads "Default", the dialog's own word. The History used
+    to print the literal "None", which looked like a code value and was easy to
+    confuse with "No deadline"."""
+    entry = AuditLogEntryFactory.build(
+        action="deadline_override.deleted",
+        details={
+            "collection_item": "Knowledge Check",
+            "value_before": "fixed:2027-01-05",
+            "value_after": None,
+        },
+    )
+
+    description = get_audit_action("deadline_override.deleted").describe(entry)
+
+    assert description == "Knowledge Check: 5 Jan 2027 \u2192 Default"
 
 
 def test_question_viewed_is_registered_under_other() -> None:

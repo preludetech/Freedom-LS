@@ -187,9 +187,10 @@ def _describe_revoked(entry: AuditLogEntry) -> str:
 
 def _override_value_text(canonical: object) -> str:
     """A stored override value as a person reads it: a date, "N days after registration"
-    or "No deadline". `canonical` is `DeadlineValue.canonical()`; None is no override."""
+    or "No deadline". `canonical` is `DeadlineValue.canonical()`; None is no override,
+    which reads "Default", the deadline dialog's own word for it."""
     if not canonical:
-        return "None"
+        return "Default"
     kind, _, rest = str(canonical).partition(":")
     if kind == "none":
         return "No deadline"
