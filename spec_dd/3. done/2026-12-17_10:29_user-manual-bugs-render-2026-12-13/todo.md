@@ -63,5 +63,5 @@ Checklist for taking this spec from idea to merged PR. Commands tick their own i
 
 ## 6. Cleanup
 
-- [ ] (user) Approve finishing the worktree
-- [ ] (cmd) Run `/sdd:finish_worktree` to close out the worktree, land it on main and remove the worktree
+- [x] (user) Approve finishing the worktree
+- [x] (cmd) Run `/sdd:finish_worktree` to close out the worktree, land it on main and remove the worktree
