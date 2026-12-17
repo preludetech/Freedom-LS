@@ -3,6 +3,7 @@ from collections.abc import Callable
 from django.contrib import admin
 from django.contrib.admin.options import InlineModelAdmin
 from django.contrib.sites.models import Site
+from django.forms import ModelForm
 from django.http import HttpRequest
 from django.utils.html import format_html_join
 
@@ -89,7 +90,7 @@ class OrganisationAdmin(GuardedSiteAwareModelAdmin):
         return False
 
     def save_model(
-        self, request: HttpRequest, obj: Organisation, form: object, change: bool
+        self, request: HttpRequest, obj: Organisation, form: ModelForm, change: bool
     ) -> None:
         if not obj.slug:
             # get_cached_site can return a RequestSite fallback, but only when

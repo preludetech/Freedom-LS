@@ -125,9 +125,27 @@ def _via_suffix(entry: AuditLogEntry) -> str:
     return " in the Django admin" if entry.details.get("via") == "django_admin" else ""
 
 
+def _inline_clauses(details: Mapping[str, object]) -> list[str]:
+    """One clause per inline row an admin save added, changed or deleted."""
+    inlines = details.get("inlines")
+    if not isinstance(inlines, list):
+        return []
+    return [
+        f"{item.get('model', '')} {item.get('change', '')}: {item.get('label', '')}"
+        for item in inlines
+        if isinstance(item, dict)
+    ]
+
+
 def _describe_record_fields(entry: AuditLogEntry) -> str:
-    """The fields an admin save set or changed, and where it was made."""
-    return "; ".join(_field_clauses(entry.details)) + _via_suffix(entry)
+    """The fields and inline rows an admin save set or changed, and where it
+    was made."""
+    clauses = [*_field_clauses(entry.details), *_inline_clauses(entry.details)]
+    return "; ".join(clauses) + _via_suffix(entry)
+
+
+def _describe_record_deleted(entry: AuditLogEntry) -> str:
+    return f"{entry.details.get('model', 'Record')} deleted{_via_suffix(entry)}"
 
 
 _FLAG_CHOICE_LABELS = {"inherit": "Use default", "open": "Open", "closed": "Closed"}
@@ -432,6 +450,8 @@ FLS_AUDIT_ACTIONS: tuple[AuditAction, ...] = (
     AuditAction("audit_log.exported", "Audit log exported", _describe_export),
     AuditAction("user.deleted", "User force deleted"),
     AuditAction("record.created", "Record created", _describe_record_fields),
+    AuditAction("record.changed", "Record changed", _describe_record_fields),
+    AuditAction("record.deleted", "Record deleted", _describe_record_deleted),
 )
 
 

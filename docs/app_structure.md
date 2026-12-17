@@ -53,6 +53,7 @@ flowchart TB
     webhooks
     xapi_learning_record_store
     accounts --> api
+    accounts --> audit_log
     accounts --> base
     accounts --> mail
     accounts --> markdown_rendering
@@ -324,7 +325,7 @@ flowchart TB
 
 | App | Runtime deps | Test-only deps |
 | --- | --- | --- |
-| accounts | api, base, mail, markdown_rendering, site_aware_models, webhooks | icons, organisations |
+| accounts | api, audit_log, base, mail, markdown_rendering, site_aware_models, webhooks | icons, organisations |
 | api | base, site_aware_models | — |
 | api_admin | api, audit_log, site_aware_models | accounts |
 | audit_log | accounts, base, organisations, site_aware_models | — |

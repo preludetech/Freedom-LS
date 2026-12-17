@@ -436,6 +436,13 @@ module = ["*.tests.*", "tests.*", "*.conftest", "conftest"]
 disallow_untyped_defs = false
 disable_error_code = ["attr-defined", "assignment", "arg-type", "misc", "comparison-overlap", "import-untyped", "unreachable"]  # factory-boy is untyped; its metaclass makes mypy think Factory() returns the factory, not the model
 
+# guardian declares `change_form_template` as an instance attribute and django-stubs as
+# a ClassVar. mypy reports the clash once the audit mixin joins GuardedSiteAwareModelAdmin's
+# bases; the runtime value is Unfold's, which the base order puts first.
+[[tool.mypy.overrides]]
+module = "freedom_ls.site_aware_models.admin"
+disable_error_code = ["misc"]
+
 [[tool.mypy.overrides]]
 module = "config.settings_base"
 disable_error_code = ["import-untyped"]

@@ -4,6 +4,7 @@ hooks are tested without borrowing a model from an app that depends on
 
 from __future__ import annotations
 
+from unfold.admin import TabularInline
 from unfold.sites import UnfoldAdminSite
 
 from django.db import models
@@ -26,8 +27,30 @@ class StubWidget(SiteAwareModel):
         return self.name
 
 
+class StubPart(SiteAwareModel):
+    widget = models.ForeignKey(
+        StubWidget, on_delete=models.CASCADE, related_name="parts"
+    )
+    label = models.CharField(max_length=120)
+
+    class Meta:
+        app_label = "freedom_ls_audit_log"
+        verbose_name = "widget part"
+
+    def __str__(self) -> str:
+        return self.label
+
+
+class StubPartInline(TabularInline):
+    model = StubPart
+    fields = ["label"]
+    exclude = ["site"]
+    extra = 0
+
+
 class StubWidgetAdmin(SiteAwareModelAdmin):
     fields = ["name", "colour"]
+    inlines = [StubPartInline]
 
 
 stub_admin_site = UnfoldAdminSite(name="stub_admin")

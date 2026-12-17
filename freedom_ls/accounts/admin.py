@@ -10,12 +10,14 @@ from django.contrib import admin
 from django.contrib.admin.exceptions import NotRegistered
 from django.contrib.auth.admin import UserAdmin as DjangoUserAdmin
 from django.contrib.auth.models import Group
+from django.contrib.sites.models import Site
 from django.db.models import Model, QuerySet
 from django.http import HttpRequest, HttpResponse
 from django.urls import URLPattern, path
 from django.utils.decorators import method_decorator
 from django.views.decorators.debug import sensitive_post_parameters
 
+from freedom_ls.audit_log.admin_hooks import AuditedAdminMixin
 from freedom_ls.site_aware_models.admin import (
     SiteAwareExportModelAdmin,
     SiteAwareModelAdmin,
@@ -54,7 +56,11 @@ with contextlib.suppress(NotRegistered):
 
 
 @admin.register(EmailAddress)
-class SiteAwareEmailAddressAdmin(EmailAddressAdmin):
+class SiteAwareEmailAddressAdmin(AuditedAdminMixin[EmailAddress], EmailAddressAdmin):
+    def audit_site(self, obj: EmailAddress) -> Site | None:
+        site: Site = obj.user.site
+        return site
+
     def get_queryset(self, request: HttpRequest) -> QuerySet[EmailAddress]:
         queryset: QuerySet[EmailAddress] = super().get_queryset(request)
         return queryset.filter(user__in=User.objects.all())

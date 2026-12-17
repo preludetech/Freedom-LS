@@ -8,18 +8,20 @@ from pytest_django.plugin import DjangoDbBlocker
 from django.contrib.contenttypes.models import ContentType
 from django.db import connection
 
-from freedom_ls.audit_log.tests.admin_hooks_stubs import StubWidget
+from freedom_ls.audit_log.tests.admin_hooks_stubs import StubPart, StubWidget
 
 
 @pytest.fixture(autouse=True, scope="session")
 def _stub_tables(
     django_db_setup: None, django_db_blocker: DjangoDbBlocker
 ) -> Iterator[None]:
-    """Create the stub model's table once per session; it has no migration."""
+    """Create the stub models' tables once per session; they have no migration."""
     with django_db_blocker.unblock(), connection.schema_editor() as editor:
         editor.create_model(StubWidget)
+        editor.create_model(StubPart)
     yield
     with django_db_blocker.unblock(), connection.schema_editor() as editor:
+        editor.delete_model(StubPart)
         editor.delete_model(StubWidget)
 
 

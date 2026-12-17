@@ -22,6 +22,7 @@ from freedom_ls.accounts.factories import (
     UserFactory,
 )
 from freedom_ls.accounts.models import LegalConsent, User
+from freedom_ls.audit_log.models import AuditLogEntry
 from freedom_ls.base.csv_safety import UTF8_BOM
 from freedom_ls.tests.factories import SiteFactory
 from freedom_ls.tests.site_context import site_context
@@ -412,3 +413,22 @@ def test_admin_user_forms_render_no_fls_show_hide_widget(staff_client: Client) -
     ):
         page = html.fromstring(staff_client.get(url).content)
         assert not page.xpath("//*[@x-data='showHidePassword']")
+
+
+@pytest.mark.django_db
+def test_an_email_address_edit_takes_the_users_site_and_stores_no_address(
+    staff_client, mock_site_context
+):
+    address = EmailAddressFactory(verified=False)
+
+    staff_client.post(
+        reverse("admin:account_emailaddress_change", args=[address.pk]),
+        {"user": address.user.pk, "email": address.email, "verified": "on"},
+    )
+
+    [entry] = AuditLogEntry.objects.filter(action="record.changed")
+    email = str(address.email)
+    assert (entry.site_id, email in str(entry.details)) == (
+        address.user.site_id,
+        False,
+    )

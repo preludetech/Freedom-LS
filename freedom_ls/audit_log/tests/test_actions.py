@@ -474,3 +474,43 @@ def test_record_created_describes_each_field_and_where_it_was_made(
     entry = AuditLogEntryFactory.build(action="record.created", details=details)
 
     assert entry.description == expected
+
+
+def test_record_changed_and_deleted_are_registered_under_other() -> None:
+    labels = {
+        code: (get_audit_action(code).label, get_audit_action(code).group)
+        for code in ("record.changed", "record.deleted")
+    }
+
+    assert labels == {
+        "record.changed": ("Record changed", "Other"),
+        "record.deleted": ("Record deleted", "Other"),
+    }
+
+
+@pytest.mark.django_db
+def test_record_changed_describes_fields_and_inline_changes(
+    mock_site_context: object,
+) -> None:
+    entry = AuditLogEntryFactory.build(
+        action="record.changed",
+        details={
+            "via": "django_admin",
+            "fields": [{"field": "name", "label": "Name"}],
+            "inlines": [{"model": "widget part", "change": "added", "label": "Cog"}],
+        },
+    )
+
+    assert entry.description == "Name; widget part added: Cog in the Django admin"
+
+
+@pytest.mark.django_db
+def test_record_deleted_names_the_model_and_where_it_was_made(
+    mock_site_context: object,
+) -> None:
+    entry = AuditLogEntryFactory.build(
+        action="record.deleted",
+        details={"via": "django_admin", "model": "widget"},
+    )
+
+    assert entry.description == "widget deleted in the Django admin"

@@ -83,7 +83,7 @@ class SiteAwareExportModelAdmin(ExportActionMixin, SiteAwareModelAdmin):
         return allowed
 
 
-class GuardedSiteAwareModelAdmin(ModelAdmin, GuardedModelAdmin):
+class GuardedSiteAwareModelAdmin(AuditedAdminMixin, ModelAdmin, GuardedModelAdmin):
     """Site-aware admin with guardian's object-permission UI.
 
     Unfold's ModelAdmin first, guardian second, per the combination documented
