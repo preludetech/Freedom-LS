@@ -1,24 +1,32 @@
-# Frontend QA report: the retire-content seeds retire their own content
+# Frontend QA report (second run, after the pull-request review fixes)
 
-Result: one bug found. Every browser check passed. The seed's printed "Retired at" time is wrong on a re-run (B1, below).
+Result: every test in `3. frontend_qa.md` passed. No bugs found.
 
 ## Methodology
 
-The test plan is `3. frontend_qa.md` in this folder. The dev database was reset to the baseline (`create_demo_data --yes`, `content_save demo_content DemoDev`, `qa_create_dev_org_baseline`) and seeded as the plan's section 0 directs. Screenshots were collected into `screenshots/` beside this report. All ten images referenced below exist there. The run did not abort.
+Screenshots were collected into `screenshots/` beside this report. All 12 referenced PNGs exist there. Compression ran and no PNG was over the size limit.
+
+Setup followed section 0 of the plan:
+- The dev database was dropped, recreated and migrated.
+- The baseline was loaded with `create_demo_data --yes`, `content_save demo_content DemoDev` and `qa_create_dev_org_baseline`.
+- `qa_create_retire_walkthrough_scenario` and `qa_apply_persona_map .claude/user-docs/personas.md` ran next.
+- The server ran on port 8384 and the branch badge matched this branch.
+- The stored `retired_at` is 2026-12-17 16:40:02.627290+00:00.
+
+This run re-checks the work after the review fixes. Those fixes changed only seed code. The walkthrough seed now keeps its cohort active on its own three courses only, and the seed-owned content refuses a second site. The first run's bug B1 (a seed re-run printed a fresh "Retired at" time) was fixed before the PR. Test 4.seed-summary re-checks it and passes.
 
 ## Diff scoping
 
 Class: FULL. Changed files that triggered it:
-
 - `.claude/user-docs/flows.md`
 - `freedom_ls/qa_helpers/management/commands/qa_create_retire_walkthrough_scenario.py`
 - `freedom_ls/qa_helpers/management/commands/qa_create_retired_content_scenario.py`
 - `freedom_ls/qa_helpers/retirement.py`
 - `freedom_ls/qa_helpers/retirement_content.py`
-- tests under `freedom_ls/qa_helpers/tests/`
-- spec documents
+- `freedom_ls/qa_helpers/tests/...`
+- spec docs and screenshots
 
-Everything ran. No template changed, so the mobile and tablet passes covered only the cohort report and learner pages (tests 2.2, 3.2 and 1.2), not every page.
+Non-`.py` files (the flows doc and spec docs) make the class FULL (rule 4). Nothing was skipped. No templates changed, so the mobile and tablet passes were a light pass: a few pages at 375px and 768px instead of every test.
 
 ## Smoke gate
 
@@ -26,84 +34,64 @@ Pass. Pages loaded: `/` and `/educator/organisations/your-brand/learners`.
 
 ## Design check
 
-No design states tested.
-
-## Test results
-
-| Test | Viewport | Result | Screenshot |
-|---|---|---|---|
-| 1.1 Start URL opens Your Brand, switcher shows its logo | desktop | pass | ![](screenshots/page-2026-12-17T09-53-10-958Z.png) |
-| 1.2 Learner list shows the five seed learners | desktop | pass | ![](screenshots/page-2026-12-17T09-53-10-958Z.png) |
-| 1.3 DemoDev does not list the seed's people | desktop | pass | none (search results only) |
-| 2.2 Cold Store Procedures Retired badge, Progress as of, 2 of 7 (29%), Charging the Battery Retired | desktop | pass | ![](screenshots/page-2026-12-17T09-54-11-052Z.png) |
-| 2.3 Quiz confusions show retired question and option | desktop | pass | ![](screenshots/page-2026-12-17T09-54-11-052Z.png) |
-| 2.4 No "QA" or "Retire" on the page | desktop | pass (see notes) | ![](screenshots/page-2026-12-17T09-54-11-052Z.png) |
-| 3.1 Yusuf Karim's Courses tab: retired course, no Restart course | desktop | pass | ![](screenshots/page-2026-12-17T09-54-35-170Z.png) |
-| 3.2 Quiz sitting shows "Version 1 · Retired" | desktop | pass | ![](screenshots/page-2026-12-17T09-54-54-944Z.png) |
-| 4.2 Report unchanged after the second seed runs twice | desktop | pass | none (text compared, database stamps checked) |
-| 4.3 Night Shift Stock Team report and retired option | desktop | pass | ![](screenshots/page-2026-12-17T09-56-12-714Z.png) |
-| 4.4 Walkthrough re-run leaves both reports unchanged | desktop | pass | none (text compared) |
-| 4.seed-summary Seed prints the real retirement time | desktop | **fail** (B1) | none |
-| 5.1 Demo content has no Retired badge | desktop | pass | ![](screenshots/page-2026-12-17T09-57-01-974Z.png) |
-| 5.2 No "QA Retire Cohort" in DemoDev | desktop | pass | none (search results only) |
-| 2.2 Cohort report at 375px | mobile | pass | ![](screenshots/page-2026-12-17T09-58-26-032Z.png) |
-| 3.2 Quiz sitting at 375px | mobile | pass | ![](screenshots/page-2026-12-17T09-58-35-841Z.png) |
-| 1.2 Learner list at 768px | tablet | pass | ![](screenshots/page-2026-12-17T09-58-47-256Z.png) |
-
-Details worth keeping:
-
-- 1.2: the list shows Hugo Lambert, Ingrid Olsen, Thandi Nkosi, Yusuf Karim and Zodwa Mthembu, all `@yourbrand.test`.
-- 1.3: searches in DemoDev for yourbrand, Karim, Olsen, Nkosi, Mthembu and Lambert each return "No learners match these filters." The control search "Alice" finds one learner.
-- 2.2: Yusuf is on 2 of 7 (29%), Ingrid on 6 of 7, Thandi on 0 of 7. In Forklift Operator Induction, Ingrid is on 2 of 4 (50%).
-- 2.3: "Where do damaged goods go?" is Retired, and "Back on the shelf" shows x2 across 2 of 3 learners.
-- 3.2: in Stock Handling Quiz attempt 1, "Back on the shelf" is marked incorrect. The other two questions read "Version 1 · Current".
-- 4.2: after two runs of `qa_create_retired_content_scenario`, the Warehouse Induction Retire Review report reads the same as in test 2, "Progress as of 17 Dec 2026" included. The course, topic, question and option all still carry the walkthrough's stamp 09:52:20.408933.
-- 4.3: the cohort Night Shift Stock Team is in Your Brand. "How many pallets high may you stack in aisle C?" is live with no badge. Its option "As high as the racking allows" is Retired, x1, 1 of 2 learners. The learners are Pieter van Wyk and Amara Osei, both `@yourbrand.test`.
-- 5.1: across all three pages of DemoDev's course list, the only Retired badge is on Cold Store Procedures. In the database, both demo courses, "What to Expect" and "What colour is the sky at midday?" have `retired_at` NULL.
-- 5.2: searching DemoDev cohorts for "Retire", "Warehouse" and "Night Shift" matches nothing. "QA cohort" finds the baseline's own three cohorts.
-
-## B1: Seed re-run prints a retirement time no row carries
-
-Manifestation: test 4.seed-summary, desktop. No screenshot; this is terminal output.
-
-Expected: when the shared retirement is already in place, `qa_create_retired_content_scenario` and a re-run of `qa_create_retire_walkthrough_scenario` print the `retired_at` the retired rows carry (here 2026-12-17 09:52:20.408933). The tester then notes the real stamp.
-
-Actual: each re-run prints "Retired at" with a fresh time (09:55:15.93 and 09:56:33.02). `retire()` in `freedom_ls/qa_helpers/retirement.py` returns `timezone.now()` even when it stamped no row, and the seeds print that return value. The rows keep 09:52:20.408933.
+No design states tested. The plan has no design tests.
 
 ## Layout probe
 
-| Test | Viewport | URL | Screenshot | Result |
+All rows are `clean`. Screenshot paths are relative to this report.
+
+| Test id | Viewport | URL | Screenshot | Result |
 |---|---|---|---|---|
-| 1.1 | desktop | `/educator/organisations/your-brand/learners` | ![](screenshots/page-2026-12-17T09-53-05-031Z.png) | clean |
-| 1.1 | desktop | `/educator/organisations/your-brand/learners` | ![](screenshots/page-2026-12-17T09-53-10-958Z.png) | clean |
-| 2.2 | desktop | `/educator/organisations/your-brand/cohorts/<cohort>/__tabs/report` | ![](screenshots/page-2026-12-17T09-54-11-052Z.png) | clean |
-| 3.1 | desktop | `/educator/organisations/your-brand/learners/<pk>/__tabs/courses` | ![](screenshots/page-2026-12-17T09-54-35-170Z.png) | clean |
-| 3.2 | desktop | `/educator/organisations/your-brand/quiz-attempts/<pk>` | ![](screenshots/page-2026-12-17T09-54-54-944Z.png) | clean |
-| 4.3 | desktop | `/educator/organisations/your-brand/cohorts/<night shift>/__tabs/report` | ![](screenshots/page-2026-12-17T09-56-12-714Z.png) | clean |
-| 5.1 | desktop | `/educator/organisations/demodev/courses` | ![](screenshots/page-2026-12-17T09-57-01-974Z.png) | clean |
-| 2.2 | mobile | `/educator/organisations/your-brand/cohorts/<cohort>/__tabs/report` | ![](screenshots/page-2026-12-17T09-58-26-032Z.png) | clean |
-| 3.2 | mobile | `/educator/organisations/your-brand/quiz-attempts/<pk>` | ![](screenshots/page-2026-12-17T09-58-35-841Z.png) | clean |
-| 1.2 | tablet | `/educator/organisations/your-brand/learners` | ![](screenshots/page-2026-12-17T09-58-47-256Z.png) | clean |
+| 1.1 | desktop | `/educator/organisations/your-brand/learners` | [page-2026-12-17T16-40-51-171Z.png](screenshots/page-2026-12-17T16-40-51-171Z.png) | clean |
+| 2.2 | desktop | `/educator/organisations/your-brand/cohorts/<cohort>/__tabs/report` | [page-2026-12-17T16-41-34-973Z.png](screenshots/page-2026-12-17T16-41-34-973Z.png) | clean |
+| 2.3 | desktop | `/educator/organisations/your-brand/cohorts/<cohort>/__tabs/report` | [page-2026-12-17T16-41-41-021Z.png](screenshots/page-2026-12-17T16-41-41-021Z.png) | clean |
+| 3.1 | desktop | `/educator/organisations/your-brand/learners/<pk>/__tabs/courses` | [page-2026-12-17T16-42-09-520Z.png](screenshots/page-2026-12-17T16-42-09-520Z.png) | clean |
+| 3.2 | desktop | `/educator/organisations/your-brand/quiz-attempts/<pk>` | [page-2026-12-17T16-42-31-434Z.png](screenshots/page-2026-12-17T16-42-31-434Z.png) | clean |
+| 4.3 | desktop | `/educator/organisations/your-brand/cohorts/<cohort>/__tabs/report` | [page-2026-12-17T16-43-11-408Z.png](screenshots/page-2026-12-17T16-43-11-408Z.png) | clean |
+| 5.1 | desktop | `/educator/organisations/demodev/courses/<pk>/__tabs/content` | [page-2026-12-17T16-44-20-837Z.png](screenshots/page-2026-12-17T16-44-20-837Z.png) | clean |
+| 5.1 | desktop | `/educator/organisations/demodev/courses/<pk>/__tabs/content` | [page-2026-12-17T16-44-31-750Z.png](screenshots/page-2026-12-17T16-44-31-750Z.png) | clean |
+| 2.2 | mobile | `/educator/organisations/your-brand/cohorts/<cohort>/__tabs/report` | [page-2026-12-17T16-44-54-339Z.png](screenshots/page-2026-12-17T16-44-54-339Z.png) | clean |
+| 3.2 | mobile | `/educator/organisations/your-brand/quiz-attempts/<pk>` | [page-2026-12-17T16-45-04-005Z.png](screenshots/page-2026-12-17T16-45-04-005Z.png) | clean |
+| 3.2 | mobile | `/educator/organisations/your-brand/quiz-attempts/<pk>` | [page-2026-12-17T16-45-08-746Z.png](screenshots/page-2026-12-17T16-45-08-746Z.png) | clean |
+| 1.2 | tablet | `/educator/organisations/your-brand/learners` | [page-2026-12-17T16-45-17-469Z.png](screenshots/page-2026-12-17T16-45-17-469Z.png) | clean |
+
+## Test results
+
+| Test | Viewport | Result | Notes |
+|---|---|---|---|
+| 1.1 | desktop | pass | Fresh session. The Start URL opens Your Brand and the switcher shows its logo. ![](screenshots/page-2026-12-17T16-40-51-171Z.png) |
+| 1.2 | desktop | pass | 5 learners: Hugo Lambert, Ingrid Olsen, Thandi Nkosi, Yusuf Karim, Zodwa Mthembu, all `@yourbrand.test`. No "QA", "Retire A/B" or `@example.com`. |
+| 1.3 | desktop | pass | DemoDev searches for the seed's people return nothing. The control search "Alice" returns a row. |
+| 2.2 | desktop | pass | Cold Store Procedures has a Retired badge and "Progress as of 17 Dec 2026". Yusuf 2 of 7 (29%), Ingrid 6 of 7 (86%), Thandi 0 of 7. Ingrid's last item in Forklift Operator Induction is "Charging the Battery", Retired. ![](screenshots/page-2026-12-17T16-41-34-973Z.png) |
+| 2.3 | desktop | pass | "Where do damaged goods go?" is Retired. "Back on the shelf" is Retired x2, 2 of 3 learners. ![](screenshots/page-2026-12-17T16-41-41-021Z.png) |
+| 2.4 | desktop | pass | The only "Retire" text is the cohort name, which the user chose to keep (see General notes). |
+| 3.1 | desktop | pass | Yusuf Karim's Courses tab: Cold Store Procedures is Retired, 29%, 2 of 7, with no Restart course. ![](screenshots/page-2026-12-17T16-42-09-520Z.png) |
+| 3.2 | desktop | pass | Stock Handling Quiz attempt 1: the damaged-goods question reads "Version 1 · Retired" and "Back on the shelf" is marked incorrect. Other questions read "Current". ![](screenshots/page-2026-12-17T16-42-31-434Z.png) |
+| 4.2 | desktop | pass | After two runs of the second seed, the walkthrough report (minus the "Figures as of" clock) hashes the same as in test 2 (1abe8e6f155b4070). |
+| 4.3 | desktop | pass | Cohort "Night Shift Stock Team" in Your Brand. "As high as the racking allows" is Retired x1, 1 of 2 learners, on a question without a badge. Learners Pieter van Wyk and Amara Osei, `@yourbrand.test`. ![](screenshots/page-2026-12-17T16-43-11-408Z.png) |
+| 4.seed-summary | desktop | pass | Every re-run of both seeds printed "Retired at 2026-12-17 16:40:02.627290", the stamp the retired rows carry. This re-checks fixed bug B1. |
+| 4.4 | desktop | pass | After another walkthrough re-run both reports hash as before (1abe8e6f155b4070 and 1a0adb3a3d6cbd0e). The printed "Retired at" matches the stored stamp. The walkthrough cohort still shows Courses 3, so the review fix holds. |
+| 5.1 | desktop | pass | Neither demo course has a Retired badge across all 3 pages of DemoDev's course list. "What to Expect" shows none. The DB has `retired_at` NULL for both courses, "What to Expect" and the sky question. ![](screenshots/page-2026-12-17T16-44-31-750Z.png) |
+| 5.2 | desktop | pass | DemoDev cohort searches for Retire, Warehouse and Night Shift match nothing. The control "QA cohort" finds the baseline's three cohorts. |
+| 2.2 | mobile | pass | At 375px the Retired badge and "Progress as of" line are readable. The table scrolls inside its own region and page scrollWidth is 375. ![](screenshots/page-2026-12-17T16-44-54-339Z.png) |
+| 3.2 | mobile | pass | "Version 1 · Retired" and the learner's answer fit at 375px. The header stacks the score figures cleanly. ![](screenshots/page-2026-12-17T16-45-08-746Z.png) |
+| 1.2 | tablet | pass | At 768px the learner list switches to cards. Cold Store Procedures has its Retired badge. The Night Shift learners from test 4 are now listed, all `@yourbrand.test`. ![](screenshots/page-2026-12-17T16-45-17-469Z.png) |
 
 ## Data changes
 
-No data changes.
+No data changes. The plan's own setup reset is not a data change.
 
 ## Bug status
 
-| Bug | Status |
-|---|---|
-| B1 | **FIXED** (commit: 11b0913b3) — Seed re-run prints a retirement time no row carries |
-| B1 tests | **FIXED** (commit: 11b0913b3) — test run after the fixes: freedom_ls/qa_helpers/tests (796 passed) |
+No bugs. No bug records were written and no fixer was spawned.
 
 ## General notes
 
-Test plan wording drift. None of these is a bug:
+- Plan wording drift recorded in the first run, still true:
+  - The plan's "Forklift Safety Basics" is seeded as "Forklift Operator Induction", because another seed owns that slug.
+  - The plan's demo course names are now titled "Warehouse Induction Programme" and "Stock Count Practice".
+  - The cohort name "Warehouse Induction Retire Review" contains "Retire" by the user's decision in `answers.md`, so test 2.4's clause about the cohort is a plan wording error. Nothing else on the page contains "QA" or "Retire".
+- Test 1.3 and the DemoDev checks searched the learner and cohort lists. They did not need screenshots, so none were taken.
+- Nothing tangential seemed out of place.
 
-- Course one is "Forklift Operator Induction". The plan suggested "Forklift Safety Basics", but another seed owns that slug.
-- The demo courses are titled "Warehouse Induction Programme" and "Stock Count Practice". The plan names them "Functionality Demo - Course Parts" and "Functionality Demo - shuffled quiz".
-- The cohort "Warehouse Induction Retire Review" contains "Retire" by the user's decision in `answers.md` (keep the cohort name). The plan's "no cohort contains Retire" clause in test 2.4 is a wording error.
-
-Not tested: no template changed, so no further mobile or tablet pages were visited beyond the three listed. Tests 1.3, 4.2, 4.4 and 5.2 rely on search results, text comparison and database checks, so they have no screenshot. The Night Shift cohort report (4.3) was checked on desktop only.
-
-status: ok · reason: 1 bug — 1 fixed, 0 unresolved; report rendered, screenshots verified
+status: ok · reason: report rendered, no bugs found, 12 screenshots verified
