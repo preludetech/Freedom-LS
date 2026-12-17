@@ -18,12 +18,12 @@ Checklist for taking this spec from idea to merged PR. Commands tick their own i
 - [x] (cmd) Run `/sdd:implement_plan` to execute the implementation plan
 - [x] (cmd) Run `/sdd:do_qa` to execute the QA plan
 - [x] (cmd) Run `/sdd:qa_fix` to decide and fix what QA left open
-- [ ] (user) Review the QA report and ask for any further fixes
+- [x] (user) Review the QA report and ask for any further fixes
 
 ## 4. Documentation and pull request
 
-- [ ] (cmd) Run `/sdd:document` to run the project's documentation hooks
-- [ ] (cmd) Run `/sdd:document`: measure the full run a `finish_worktree` checkpoint no longer repeats, before and after, against `spec_dd/1. next/faster-test-runs/research_test_timings.md`, and add the result there (spec: Documentation and downstream)
+- [x] (cmd) Run `/sdd:document` to run the project's documentation hooks
+- [x] (cmd) Run `/sdd:document`: measure the full run a `finish_worktree` checkpoint no longer repeats, before and after, against `spec_dd/1. next/faster-test-runs/research_test_timings.md`, and add the result there (spec: Documentation and downstream)
 - [ ] (cmd) Run `/sdd:make_pr_quickly` to open the pull request
 
 ## 5. Review
