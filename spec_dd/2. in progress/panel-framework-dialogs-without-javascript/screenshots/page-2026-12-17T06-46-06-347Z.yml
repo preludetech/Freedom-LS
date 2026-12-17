@@ -1,0 +1,240 @@
+- generic [active] [ref=f18e1]:
+  - banner [ref=f18e2]:
+    - link [ref=f18e3] [cursor=pointer]:
+      - /url: /
+      - img "FirstClass" [ref=f18e4]
+      - heading "FirstClass" [level=1] [ref=f18e5]
+    - navigation [ref=f18e6]:
+      - generic [ref=f18e7]:
+        - generic [ref=f18e8]:
+          - button "Messages" [ref=f18e9]
+          - status:
+            - generic [ref=f18e13]: Messages
+        - generic [ref=f18e14]:
+          - button "Notifications, none new" [ref=f18e15]
+          - status:
+            - generic [ref=f18e19]: Notifications, none new
+        - button "Open user menu for demodev@email.com" [ref=f18e21] [cursor=pointer]:
+          - generic [ref=f18e22]:
+            - generic [ref=f18e23]: Open user menu for demodev@email.com
+            - generic [aria-hidden] [ref=f18e24]: DE
+  - generic:
+    - status
+    - alert
+  - generic [ref=f18e26]:
+    - dialog "Navigation" [ref=f18e27]:
+      - generic [ref=f18e29]:
+        - generic [ref=f18e30]:
+          - paragraph [ref=f18e31]: Organisation
+          - button "Switch organisation" [ref=f18e33] [cursor=pointer]:
+            - generic [aria-hidden] [ref=f18e34]: D
+            - generic "DemoDev" [ref=f18e35]
+        - navigation "Sections" [ref=f18e38]:
+          - heading "Teaching" [level=2] [ref=f18e39]
+          - list [ref=f18e40]:
+            - listitem [ref=f18e41]:
+              - link "Dashboard" [ref=f18e42] [cursor=pointer]:
+                - /url: /educator/organisations/demodev/dashboard
+            - listitem [ref=f18e47]:
+              - link "Cohorts" [ref=f18e48] [cursor=pointer]:
+                - /url: /educator/organisations/demodev/cohorts
+            - listitem [ref=f18e53]:
+              - link "Learners" [ref=f18e54] [cursor=pointer]:
+                - /url: /educator/organisations/demodev/learners
+            - listitem [ref=f18e59]:
+              - link "Courses" [ref=f18e60] [cursor=pointer]:
+                - /url: /educator/organisations/demodev/courses
+          - heading "Administration" [level=2] [ref=f18e65]
+          - list [ref=f18e66]:
+            - listitem [ref=f18e67]:
+              - link "Staff" [ref=f18e68] [cursor=pointer]:
+                - /url: /educator/organisations/demodev/staff
+            - listitem [ref=f18e73]:
+              - link "Audit log" [ref=f18e74] [cursor=pointer]:
+                - /url: /educator/organisations/demodev/audit-log
+            - listitem [ref=f18e79]:
+              - link "Organisation settings" [ref=f18e80] [cursor=pointer]:
+                - /url: /educator/organisations/demodev/organisation-settings
+        - generic [ref=f18e87]:
+          - generic [ref=f18e89]:
+            - generic [aria-hidden] [ref=f18e90]: DE
+            - generic [ref=f18e91]: demodev@email.com
+          - link "Account settings" [ref=f18e93] [cursor=pointer]:
+            - /url: /accounts/profile/
+    - main [ref=f18e98]:
+      - generic [ref=f18e99]:
+        - generic [ref=f18e100]:
+          - navigation "Back" [ref=f18e101]:
+            - link "Courses" [ref=f18e102] [cursor=pointer]:
+              - /url: /educator/organisations/demodev/courses
+          - generic [ref=f18e106]:
+            - heading "Functionality Demo - show end with Quiz" [level=1] [ref=f18e111]
+            - navigation "Course sections" [ref=f18e112]:
+              - list [ref=f18e113]:
+                - listitem [ref=f18e114]:
+                  - link "Overview" [ref=f18e115] [cursor=pointer]:
+                    - /url: /educator/organisations/demodev/courses/812a4ab3-0833-4923-be2f-c4412fecd99b/__tabs/overview
+                - listitem [ref=f18e116]:
+                  - link "Content" [ref=f18e117] [cursor=pointer]:
+                    - /url: /educator/organisations/demodev/courses/812a4ab3-0833-4923-be2f-c4412fecd99b/__tabs/content
+        - generic [ref=f18e121]:
+          - generic [ref=f18e123]:
+            - heading "Course content" [level=2] [ref=f18e126]
+            - generic [ref=f18e128]:
+              - region "Course outline items" [ref=f18e130]:
+                - table [ref=f18e131]:
+                  - caption [ref=f18e132]: Course outline items
+                  - rowgroup [ref=f18e133]:
+                    - row [ref=f18e134]:
+                      - columnheader "#" [ref=f18e135]
+                      - columnheader "Title" [ref=f18e136]
+                      - columnheader "Type" [ref=f18e137]
+                      - columnheader "Actions" [ref=f18e138]
+                  - rowgroup [ref=f18e140]:
+                    - row [ref=f18e141]:
+                      - cell [ref=f18e142]
+                      - cell "Course details" [ref=f18e143]
+                      - cell "Course" [ref=f18e148]
+                      - cell [ref=f18e149]:
+                        - link "Preview course details page" [ref=f18e151] [cursor=pointer]:
+                          - /url: /educator/organisations/demodev/courses/812a4ab3-0833-4923-be2f-c4412fecd99b/__tabs/content/__panels/content/__actions/preview_course_details?next=%2Feducator%2Forganisations%2Fdemodev%2Fcourses%2F812a4ab3-0833-4923-be2f-c4412fecd99b%2F__tabs%2Fcontent
+                          - text: Preview
+                    - row [ref=f18e152]:
+                      - cell "1." [ref=f18e153]
+                      - cell "Topic Content title 2 - Before Quiz" [ref=f18e154]:
+                        - generic [ref=f18e157]:
+                          - generic [ref=f18e158]: Topic
+                          - generic [ref=f18e162]: Content title 2 - Before Quiz
+                      - cell "Topic" [ref=f18e163]
+                      - cell [ref=f18e164]:
+                        - link "Preview Content title 2 - Before Quiz" [ref=f18e166] [cursor=pointer]:
+                          - /url: /educator/organisations/demodev/courses/812a4ab3-0833-4923-be2f-c4412fecd99b/__tabs/content/__panels/content/__actions/preview_content?item=cc938c5f-efde-47a4-975e-131530f2cc5d&next=%2Feducator%2Forganisations%2Fdemodev%2Fcourses%2F812a4ab3-0833-4923-be2f-c4412fecd99b%2F__tabs%2Fcontent
+                          - text: Preview
+                    - row [ref=f18e167]:
+                      - cell "2." [ref=f18e168]
+                      - cell "Mid course Quiz Form Mid course Quiz" [ref=f18e169]:
+                        - generic [ref=f18e170]:
+                          - button "Mid course Quiz" [ref=f18e171]
+                          - generic [ref=f18e175]:
+                            - generic [ref=f18e176]: Form
+                            - generic [ref=f18e180]: Mid course Quiz
+                      - cell "Form" [ref=f18e181]
+                      - cell [ref=f18e182]:
+                        - link "Preview Mid course Quiz" [ref=f18e184] [cursor=pointer]:
+                          - /url: /educator/organisations/demodev/courses/812a4ab3-0833-4923-be2f-c4412fecd99b/__tabs/content/__panels/content/__actions/preview_content?item=3351a508-aecc-4bc1-a397-2115db191bfe&next=%2Feducator%2Forganisations%2Fdemodev%2Fcourses%2F812a4ab3-0833-4923-be2f-c4412fecd99b%2F__tabs%2Fcontent
+                          - text: Preview
+                    - row [ref=f18e185]:
+                      - cell "3." [ref=f18e186]
+                      - cell "Topic Content title 4 - After quiz" [ref=f18e187]:
+                        - generic [ref=f18e190]:
+                          - generic [ref=f18e191]: Topic
+                          - generic [ref=f18e195]: Content title 4 - After quiz
+                      - cell "Topic" [ref=f18e196]
+                      - cell [ref=f18e197]:
+                        - link "Preview Content title 4 - After quiz" [ref=f18e199] [cursor=pointer]:
+                          - /url: /educator/organisations/demodev/courses/812a4ab3-0833-4923-be2f-c4412fecd99b/__tabs/content/__panels/content/__actions/preview_content?item=e7d66e60-2fdd-4796-8e2f-8ef4898e6fce&next=%2Feducator%2Forganisations%2Fdemodev%2Fcourses%2F812a4ab3-0833-4923-be2f-c4412fecd99b%2F__tabs%2Fcontent
+                          - text: Preview
+                    - row [ref=f18e200]:
+                      - cell "4." [ref=f18e201]
+                      - cell "End course Quiz Form End course Quiz" [ref=f18e202]:
+                        - generic [ref=f18e203]:
+                          - button "End course Quiz" [ref=f18e204]
+                          - generic [ref=f18e208]:
+                            - generic [ref=f18e209]: Form
+                            - generic [ref=f18e213]: End course Quiz
+                      - cell "Form" [ref=f18e214]
+                      - cell [ref=f18e215]:
+                        - link "Preview End course Quiz" [ref=f18e217] [cursor=pointer]:
+                          - /url: /educator/organisations/demodev/courses/812a4ab3-0833-4923-be2f-c4412fecd99b/__tabs/content/__panels/content/__actions/preview_content?item=56420d30-90b1-4a61-bcca-9668901b74b4&next=%2Feducator%2Forganisations%2Fdemodev%2Fcourses%2F812a4ab3-0833-4923-be2f-c4412fecd99b%2F__tabs%2Fcontent
+                          - text: Preview
+              - paragraph [ref=f18e219]: 8 course outline items
+          - generic [ref=f18e221]:
+            - heading "Reference" [level=2] [ref=f18e224]
+            - region "Reference outline items" [ref=f18e228]:
+              - table [ref=f18e229]:
+                - caption [ref=f18e230]: Reference outline items
+                - rowgroup [ref=f18e231]:
+                  - row [ref=f18e232]:
+                    - columnheader "#" [ref=f18e233]
+                    - columnheader "Title" [ref=f18e234]
+                    - columnheader "Type" [ref=f18e235]
+                    - columnheader "Actions" [ref=f18e236]
+                - rowgroup [ref=f18e238]:
+                  - row [ref=f18e239]:
+                    - cell [ref=f18e240]
+                    - cell [ref=f18e241]:
+                      - paragraph [ref=f18e244]: No reference material in this course yet.
+  - contentinfo [ref=f18e247]:
+    - generic [ref=f18e248]:
+      - paragraph [ref=f18e249]: © 2026 FirstClass
+      - navigation "Legal" [ref=f18e250]:
+        - link "Terms and Conditions" [ref=f18e251] [cursor=pointer]:
+          - /url: /accounts/legal/terms/
+        - link "Privacy Policy" [ref=f18e252] [cursor=pointer]:
+          - /url: /accounts/legal/privacy/
+  - generic [ref=f18e253] [cursor=pointer]: panel-framework-dialogs-without-javascript
+  - list [ref=f18e255]:
+    - listitem [ref=f18e256]:
+      - link "Hide »" [ref=f18e257] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f18e258]:
+      - link "Toggle Theme" [ref=f18e259] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f18e262]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f18e263] [cursor=pointer]
+      - link "History /educator/organisations/demodev/courses/812a4ab3-0833-4923-be2f-c4412fecd99b/__tabs/content" [ref=f18e264] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f18e265]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f18e266] [cursor=pointer]
+      - link "Versions Django 6.0.8" [ref=f18e267] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f18e268]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f18e269] [cursor=pointer]
+      - 'link "Time CPU: 293.32ms (314.11ms)" [ref=f18e270] [cursor=pointer]':
+        - /url: "#"
+    - listitem [ref=f18e271]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f18e272] [cursor=pointer]
+      - link "Settings" [ref=f18e273] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f18e274]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f18e275] [cursor=pointer]
+      - link "Headers" [ref=f18e276] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f18e277]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f18e278] [cursor=pointer]
+      - link "Request interface" [ref=f18e279] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f18e280]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f18e281] [cursor=pointer]
+      - link "SQL 22 queries in 25.04ms" [ref=f18e282] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f18e283]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f18e284] [cursor=pointer]
+      - link "Static files 14 files used" [ref=f18e285] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f18e286]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f18e287] [cursor=pointer]
+      - link "Templates educator_interface/interface.html" [ref=f18e288] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f18e289]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f18e290] [cursor=pointer]
+      - link "Alerts" [ref=f18e291] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f18e292]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f18e293] [cursor=pointer]
+      - link "Cache 0 calls in 0.00ms" [ref=f18e294] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f18e295]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f18e296] [cursor=pointer]
+      - link "Signals 133 receivers of 15 signals" [ref=f18e297] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f18e298]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f18e299] [cursor=pointer]
+      - link "Community" [ref=f18e300] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f18e301]:
+      - checkbox "Enable for next and successive requests" [ref=f18e302] [cursor=pointer]
+      - generic [ref=f18e303]: Intercept redirects
+    - listitem [ref=f18e304]:
+      - checkbox "Enable for next and successive requests" [ref=f18e305] [cursor=pointer]
+      - generic [ref=f18e306]: Profiling

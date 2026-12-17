@@ -1,0 +1,286 @@
+- generic [active] [ref=f15e1]:
+  - banner [ref=f15e2]:
+    - link [ref=f15e3] [cursor=pointer]:
+      - /url: /
+      - img "FirstClass" [ref=f15e4]
+      - heading "FirstClass" [level=1] [ref=f15e5]
+    - navigation [ref=f15e6]:
+      - generic [ref=f15e7]:
+        - generic [ref=f15e8]:
+          - button "Messages" [ref=f15e9]
+          - status:
+            - generic [ref=f15e13]: Messages
+        - generic [ref=f15e14]:
+          - button "Notifications, none new" [ref=f15e15]
+          - status:
+            - generic [ref=f15e19]: Notifications, none new
+        - button "Open user menu for demodev@email.com" [ref=f15e21] [cursor=pointer]:
+          - generic [ref=f15e22]:
+            - generic [ref=f15e23]: Open user menu for demodev@email.com
+            - generic [aria-hidden] [ref=f15e24]: DE
+  - generic:
+    - status
+    - alert
+  - generic [ref=f15e26]:
+    - dialog "Navigation" [ref=f15e27]:
+      - generic [ref=f15e29]:
+        - generic [ref=f15e30]:
+          - paragraph [ref=f15e31]: Organisation
+          - button "Switch organisation" [ref=f15e33] [cursor=pointer]:
+            - generic [aria-hidden] [ref=f15e34]: D
+            - generic "DemoDev" [ref=f15e35]
+        - navigation "Sections" [ref=f15e38]:
+          - heading "Teaching" [level=2] [ref=f15e39]
+          - list [ref=f15e40]:
+            - listitem [ref=f15e41]:
+              - link "Dashboard" [ref=f15e42] [cursor=pointer]:
+                - /url: /educator/organisations/demodev/dashboard
+            - listitem [ref=f15e47]:
+              - link "Cohorts" [ref=f15e48] [cursor=pointer]:
+                - /url: /educator/organisations/demodev/cohorts
+            - listitem [ref=f15e53]:
+              - link "Learners" [ref=f15e54] [cursor=pointer]:
+                - /url: /educator/organisations/demodev/learners
+            - listitem [ref=f15e59]:
+              - link "Courses" [ref=f15e60] [cursor=pointer]:
+                - /url: /educator/organisations/demodev/courses
+          - heading "Administration" [level=2] [ref=f15e65]
+          - list [ref=f15e66]:
+            - listitem [ref=f15e67]:
+              - link "Staff" [ref=f15e68] [cursor=pointer]:
+                - /url: /educator/organisations/demodev/staff
+            - listitem [ref=f15e73]:
+              - link "Audit log" [ref=f15e74] [cursor=pointer]:
+                - /url: /educator/organisations/demodev/audit-log
+            - listitem [ref=f15e79]:
+              - link "Organisation settings" [ref=f15e80] [cursor=pointer]:
+                - /url: /educator/organisations/demodev/organisation-settings
+        - generic [ref=f15e87]:
+          - generic [ref=f15e89]:
+            - generic [aria-hidden] [ref=f15e90]: DE
+            - generic [ref=f15e91]: demodev@email.com
+          - link "Account settings" [ref=f15e93] [cursor=pointer]:
+            - /url: /accounts/profile/
+    - main [ref=f15e98]:
+      - generic [ref=f15e99]:
+        - generic [ref=f15e101]:
+          - heading "Staff" [level=1] [ref=f15e105]
+          - link "Add staff member" [ref=f15e107] [cursor=pointer]:
+            - /url: /educator/organisations/demodev/staff/__actions/add_staff_member?next=%2Feducator%2Forganisations%2Fdemodev%2Fstaff
+        - generic [ref=f15e112]:
+          - generic [ref=f15e113]:
+            - generic [ref=f15e115]:
+              - generic [ref=f15e116]: Search
+              - searchbox "Search" [ref=f15e118]
+            - group [ref=f15e120]:
+              - 'generic "Role: All roles" [ref=f15e121]':
+                - 'generic "Role: All roles" [ref=f15e123] [cursor=pointer]'
+          - region "Staff members" [ref=f15e127]:
+            - table [ref=f15e128]:
+              - caption [ref=f15e129]: Staff members
+              - rowgroup [ref=f15e130]:
+                - row [ref=f15e131]:
+                  - columnheader [ref=f15e132]:
+                    - link "Staff member" [ref=f15e133] [cursor=pointer]:
+                      - /url: /educator/organisations/demodev/staff?staff-sort=-first_name
+                  - columnheader "Roles" [ref=f15e137]
+                  - columnheader "Role actions" [ref=f15e138]
+                  - columnheader "Staff member actions" [ref=f15e139]
+              - rowgroup [ref=f15e140]:
+                - row [ref=f15e141]:
+                  - 'cell "demodev@email.com You Quick view: demodev@email.com" [ref=f15e142]':
+                    - generic [ref=f15e143]:
+                      - generic [ref=f15e144]:
+                        - generic [ref=f15e146]:
+                          - generic [aria-hidden] [ref=f15e147]: D
+                          - generic [ref=f15e148]: demodev@email.com
+                        - generic [ref=f15e150]: You
+                      - 'link "Quick view: demodev@email.com" [ref=f15e152] [cursor=pointer]':
+                        - /url: /educator/organisations/demodev/staff/8/__quick-view
+                  - cell "Organisation admin Whole organisation" [ref=f15e157]:
+                    - list [ref=f15e158]:
+                      - listitem [ref=f15e159]:
+                        - generic [ref=f15e160]: Organisation admin
+                        - generic "Whole organisation" [ref=f15e161]
+                  - cell [ref=f15e162]:
+                    - list [ref=f15e163]:
+                      - listitem [ref=f15e164]:
+                        - link "Deactivate Organisation admin for demodev@email.com" [ref=f15e166] [cursor=pointer]:
+                          - /url: /educator/organisations/demodev/staff/__actions/deactivate_role?user=8&role=organisation_admin&next=%2Feducator%2Forganisations%2Fdemodev%2Fstaff
+                          - text: Deactivate role
+                  - cell [ref=f15e167]:
+                    - link "Add role for demodev@email.com" [ref=f15e169] [cursor=pointer]:
+                      - /url: /educator/organisations/demodev/staff/__actions/add_role?user=8&next=%2Feducator%2Forganisations%2Fdemodev%2Fstaff
+                      - text: Add role
+                - row [ref=f15e170]:
+                  - 'cell "Barnaby Quillon qa.dlg.barnaby.quillon@example.com Also a learner Quick view: Barnaby Quillon" [ref=f15e171]':
+                    - generic [ref=f15e172]:
+                      - generic [ref=f15e173]:
+                        - generic [ref=f15e175]:
+                          - generic [aria-hidden] [ref=f15e176]: BQ
+                          - generic [ref=f15e177]:
+                            - generic [ref=f15e178]: Barnaby Quillon
+                            - generic [ref=f15e179]: qa.dlg.barnaby.quillon@example.com
+                        - generic [ref=f15e180]: Also a learner
+                      - 'link "Quick view: Barnaby Quillon" [ref=f15e182] [cursor=pointer]':
+                        - /url: /educator/organisations/demodev/staff/98/__quick-view
+                  - cell "Organisation staff viewer Whole organisation" [ref=f15e187]:
+                    - list [ref=f15e188]:
+                      - listitem [ref=f15e189]:
+                        - generic [ref=f15e190]: Organisation staff viewer
+                        - generic "Whole organisation" [ref=f15e191]
+                  - cell [ref=f15e192]:
+                    - list [ref=f15e193]:
+                      - listitem [ref=f15e194]:
+                        - link "Deactivate Organisation staff viewer for Barnaby Quillon" [ref=f15e196] [cursor=pointer]:
+                          - /url: /educator/organisations/demodev/staff/__actions/deactivate_role?user=98&role=organisation_staff_viewer&next=%2Feducator%2Forganisations%2Fdemodev%2Fstaff
+                          - text: Deactivate role
+                  - cell [ref=f15e197]:
+                    - generic [ref=f15e198]:
+                      - link "Add role for Barnaby Quillon" [ref=f15e199] [cursor=pointer]:
+                        - /url: /educator/organisations/demodev/staff/__actions/add_role?user=98&next=%2Feducator%2Forganisations%2Fdemodev%2Fstaff
+                        - text: Add role
+                      - link "Deactivate Barnaby Quillon" [ref=f15e200] [cursor=pointer]:
+                        - /url: /educator/organisations/demodev/staff/__actions/deactivate?user=98&next=%2Feducator%2Forganisations%2Fdemodev%2Fstaff
+                        - text: Deactivate staff member
+                - row [ref=f15e201]:
+                  - 'cell "Priya Staffordshire qa.dlg.priya.staffordshire@example.com Quick view: Priya Staffordshire" [ref=f15e202]':
+                    - generic [ref=f15e203]:
+                      - generic [ref=f15e206]:
+                        - generic [aria-hidden] [ref=f15e207]: PS
+                        - generic [ref=f15e208]:
+                          - generic [ref=f15e209]: Priya Staffordshire
+                          - generic [ref=f15e210]: qa.dlg.priya.staffordshire@example.com
+                      - 'link "Quick view: Priya Staffordshire" [ref=f15e211] [cursor=pointer]':
+                        - /url: /educator/organisations/demodev/staff/95/__quick-view
+                  - cell "Cohort admin Cohort 2025.03.04" [ref=f15e216]:
+                    - list [ref=f15e217]:
+                      - listitem [ref=f15e218]:
+                        - generic [ref=f15e219]: Cohort admin
+                        - generic "Cohort 2025.03.04" [ref=f15e220]
+                  - cell [ref=f15e221]:
+                    - list [ref=f15e222]:
+                      - listitem [ref=f15e223]:
+                        - generic [ref=f15e224]:
+                          - link "Deactivate Cohort admin for Priya Staffordshire" [ref=f15e225] [cursor=pointer]:
+                            - /url: /educator/organisations/demodev/staff/__actions/deactivate_role?user=95&role=cohort_admin&next=%2Feducator%2Forganisations%2Fdemodev%2Fstaff
+                            - text: Deactivate role
+                          - link "Change Cohort admin cohorts for Priya Staffordshire" [ref=f15e226] [cursor=pointer]:
+                            - /url: /educator/organisations/demodev/staff/__actions/change_cohorts?user=95&role=cohort_admin&next=%2Feducator%2Forganisations%2Fdemodev%2Fstaff
+                            - text: Change cohorts
+                  - cell [ref=f15e227]:
+                    - generic [ref=f15e228]:
+                      - link "Add role for Priya Staffordshire" [ref=f15e229] [cursor=pointer]:
+                        - /url: /educator/organisations/demodev/staff/__actions/add_role?user=95&next=%2Feducator%2Forganisations%2Fdemodev%2Fstaff
+                        - text: Add role
+                      - link "Deactivate Priya Staffordshire" [ref=f15e230] [cursor=pointer]:
+                        - /url: /educator/organisations/demodev/staff/__actions/deactivate?user=95&next=%2Feducator%2Forganisations%2Fdemodev%2Fstaff
+                        - text: Deactivate staff member
+                - row [ref=f15e231]:
+                  - 'cell "Tomas Staffelbach qa.dlg.tomas.staffelbach@example.com Quick view: Tomas Staffelbach" [ref=f15e232]':
+                    - generic [ref=f15e233]:
+                      - generic [ref=f15e236]:
+                        - generic [aria-hidden] [ref=f15e237]: TS
+                        - generic [ref=f15e238]:
+                          - generic [ref=f15e239]: Tomas Staffelbach
+                          - generic [ref=f15e240]: qa.dlg.tomas.staffelbach@example.com
+                      - 'link "Quick view: Tomas Staffelbach" [ref=f15e241] [cursor=pointer]':
+                        - /url: /educator/organisations/demodev/staff/96/__quick-view
+                  - cell "Cohort viewer Cohort 2025.03.04" [ref=f15e246]:
+                    - list [ref=f15e247]:
+                      - listitem [ref=f15e248]:
+                        - generic [ref=f15e249]: Cohort viewer
+                        - generic "Cohort 2025.03.04" [ref=f15e250]
+                  - cell [ref=f15e251]:
+                    - list [ref=f15e252]:
+                      - listitem [ref=f15e253]:
+                        - generic [ref=f15e254]:
+                          - link "Deactivate Cohort viewer for Tomas Staffelbach" [ref=f15e255] [cursor=pointer]:
+                            - /url: /educator/organisations/demodev/staff/__actions/deactivate_role?user=96&role=cohort_viewer&next=%2Feducator%2Forganisations%2Fdemodev%2Fstaff
+                            - text: Deactivate role
+                          - link "Change Cohort viewer cohorts for Tomas Staffelbach" [ref=f15e256] [cursor=pointer]:
+                            - /url: /educator/organisations/demodev/staff/__actions/change_cohorts?user=96&role=cohort_viewer&next=%2Feducator%2Forganisations%2Fdemodev%2Fstaff
+                            - text: Change cohorts
+                  - cell [ref=f15e257]:
+                    - generic [ref=f15e258]:
+                      - link "Add role for Tomas Staffelbach" [ref=f15e259] [cursor=pointer]:
+                        - /url: /educator/organisations/demodev/staff/__actions/add_role?user=96&next=%2Feducator%2Forganisations%2Fdemodev%2Fstaff
+                        - text: Add role
+                      - link "Deactivate Tomas Staffelbach" [ref=f15e260] [cursor=pointer]:
+                        - /url: /educator/organisations/demodev/staff/__actions/deactivate?user=96&next=%2Feducator%2Forganisations%2Fdemodev%2Fstaff
+                        - text: Deactivate staff member
+          - paragraph [ref=f15e262]: 4 staff members
+  - contentinfo [ref=f15e265]:
+    - generic [ref=f15e266]:
+      - paragraph [ref=f15e267]: © 2026 FirstClass
+      - navigation "Legal" [ref=f15e268]:
+        - link "Terms and Conditions" [ref=f15e269] [cursor=pointer]:
+          - /url: /accounts/legal/terms/
+        - link "Privacy Policy" [ref=f15e270] [cursor=pointer]:
+          - /url: /accounts/legal/privacy/
+  - generic [ref=f15e271] [cursor=pointer]: panel-framework-dialogs-without-javascript
+  - list [ref=f15e273]:
+    - listitem [ref=f15e274]:
+      - link "Hide »" [ref=f15e275] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f15e276]:
+      - link "Toggle Theme" [ref=f15e277] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f15e280]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f15e281] [cursor=pointer]
+      - link "History /educator/organisations/demodev/staff" [ref=f15e282] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f15e283]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f15e284] [cursor=pointer]
+      - link "Versions Django 6.0.8" [ref=f15e285] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f15e286]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f15e287] [cursor=pointer]
+      - 'link "Time CPU: 613.13ms (736.49ms)" [ref=f15e288] [cursor=pointer]':
+        - /url: "#"
+    - listitem [ref=f15e289]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f15e290] [cursor=pointer]
+      - link "Settings" [ref=f15e291] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f15e292]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f15e293] [cursor=pointer]
+      - link "Headers" [ref=f15e294] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f15e295]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f15e296] [cursor=pointer]
+      - link "Request interface" [ref=f15e297] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f15e298]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f15e299] [cursor=pointer]
+      - link "SQL 27 queries in 23.71ms" [ref=f15e300] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f15e301]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f15e302] [cursor=pointer]
+      - link "Static files 14 files used" [ref=f15e303] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f15e304]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f15e305] [cursor=pointer]
+      - link "Templates educator_interface/interface.html" [ref=f15e306] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f15e307]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f15e308] [cursor=pointer]
+      - link "Alerts" [ref=f15e309] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f15e310]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f15e311] [cursor=pointer]
+      - link "Cache 0 calls in 0.00ms" [ref=f15e312] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f15e313]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f15e314] [cursor=pointer]
+      - link "Signals 133 receivers of 15 signals" [ref=f15e315] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f15e316]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f15e317] [cursor=pointer]
+      - link "Community" [ref=f15e318] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f15e319]:
+      - checkbox "Enable for next and successive requests" [ref=f15e320] [cursor=pointer]
+      - generic [ref=f15e321]: Intercept redirects
+    - listitem [ref=f15e322]:
+      - checkbox "Enable for next and successive requests" [ref=f15e323] [cursor=pointer]
+      - generic [ref=f15e324]: Profiling

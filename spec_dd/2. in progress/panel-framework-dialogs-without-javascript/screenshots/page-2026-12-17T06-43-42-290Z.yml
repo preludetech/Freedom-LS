@@ -1,0 +1,208 @@
+- generic [active] [ref=f5e1]:
+  - banner [ref=f5e2]:
+    - link [ref=f5e3] [cursor=pointer]:
+      - /url: /
+      - img "FirstClass" [ref=f5e4]
+      - heading "FirstClass" [level=1] [ref=f5e5]
+    - navigation [ref=f5e6]:
+      - generic [ref=f5e7]:
+        - generic [ref=f5e8]:
+          - button "Messages" [ref=f5e9]
+          - status:
+            - generic [ref=f5e13]: Messages
+        - generic [ref=f5e14]:
+          - button "Notifications, none new" [ref=f5e15]
+          - status:
+            - generic [ref=f5e19]: Notifications, none new
+        - button "Open user menu for demodev@email.com" [ref=f5e21] [cursor=pointer]:
+          - generic [ref=f5e22]:
+            - generic [ref=f5e23]: Open user menu for demodev@email.com
+            - generic [aria-hidden] [ref=f5e24]: DE
+  - generic:
+    - status
+    - alert
+  - generic [ref=f5e26]:
+    - dialog "Navigation" [ref=f5e27]:
+      - generic [ref=f5e29]:
+        - generic [ref=f5e30]:
+          - paragraph [ref=f5e31]: Organisation
+          - button "Switch organisation" [ref=f5e33] [cursor=pointer]:
+            - generic [aria-hidden] [ref=f5e34]: D
+            - generic "DemoDev" [ref=f5e35]
+        - navigation "Sections" [ref=f5e38]:
+          - heading "Teaching" [level=2] [ref=f5e39]
+          - list [ref=f5e40]:
+            - listitem [ref=f5e41]:
+              - link "Dashboard" [ref=f5e42] [cursor=pointer]:
+                - /url: /educator/organisations/demodev/dashboard
+            - listitem [ref=f5e47]:
+              - link "Cohorts" [ref=f5e48] [cursor=pointer]:
+                - /url: /educator/organisations/demodev/cohorts
+            - listitem [ref=f5e53]:
+              - link "Learners" [ref=f5e54] [cursor=pointer]:
+                - /url: /educator/organisations/demodev/learners
+            - listitem [ref=f5e59]:
+              - link "Courses" [ref=f5e60] [cursor=pointer]:
+                - /url: /educator/organisations/demodev/courses
+          - heading "Administration" [level=2] [ref=f5e65]
+          - list [ref=f5e66]:
+            - listitem [ref=f5e67]:
+              - link "Staff" [ref=f5e68] [cursor=pointer]:
+                - /url: /educator/organisations/demodev/staff
+            - listitem [ref=f5e73]:
+              - link "Audit log" [ref=f5e74] [cursor=pointer]:
+                - /url: /educator/organisations/demodev/audit-log
+            - listitem [ref=f5e79]:
+              - link "Organisation settings" [ref=f5e80] [cursor=pointer]:
+                - /url: /educator/organisations/demodev/organisation-settings
+        - generic [ref=f5e87]:
+          - generic [ref=f5e89]:
+            - generic [aria-hidden] [ref=f5e90]: DE
+            - generic [ref=f5e91]: demodev@email.com
+          - link "Account settings" [ref=f5e93] [cursor=pointer]:
+            - /url: /accounts/profile/
+    - main [ref=f5e98]:
+      - generic [ref=f5e99]:
+        - generic [ref=f5e100]:
+          - navigation "Back" [ref=f5e101]:
+            - link "Courses" [ref=f5e102] [cursor=pointer]:
+              - /url: /educator/organisations/demodev/courses
+          - generic [ref=f5e106]:
+            - heading "Content Widgets - Demo Reference" [level=1] [ref=f5e111]
+            - navigation "Course sections" [ref=f5e112]:
+              - list [ref=f5e113]:
+                - listitem [ref=f5e114]:
+                  - link "Overview" [ref=f5e115] [cursor=pointer]:
+                    - /url: /educator/organisations/demodev/courses/8bc127c1-edf1-4997-b7fc-35fdf8604f30/__tabs/overview
+                - listitem [ref=f5e116]:
+                  - link "Content" [ref=f5e117] [cursor=pointer]:
+                    - /url: /educator/organisations/demodev/courses/8bc127c1-edf1-4997-b7fc-35fdf8604f30/__tabs/content
+        - generic [ref=f5e121]:
+          - generic [ref=f5e123]:
+            - heading "Details" [level=2] [ref=f5e126]
+            - generic [ref=f5e128]:
+              - generic [ref=f5e129]:
+                - term [ref=f5e130]: Title
+                - definition [ref=f5e131]: Content Widgets - Demo Reference
+              - generic [ref=f5e132]:
+                - term [ref=f5e133]: Subtitle
+                - definition [ref=f5e134]: A working reference for content authors
+              - generic [ref=f5e135]:
+                - term [ref=f5e136]: Visibility
+                - definition [ref=f5e137]: Coming soon
+              - generic [ref=f5e138]:
+                - term [ref=f5e139]: Lessons
+                - definition [ref=f5e140]: "5"
+          - generic [ref=f5e142]:
+            - generic [ref=f5e143]:
+              - heading "Cohort registrations" [level=2] [ref=f5e145]
+              - link "Register" [ref=f5e148] [cursor=pointer]:
+                - /url: /educator/organisations/demodev/courses/8bc127c1-edf1-4997-b7fc-35fdf8604f30/__tabs/overview/__panels/cohorts/__actions/register_cohort?next=%2Feducator%2Forganisations%2Fdemodev%2Fcourses%2F8bc127c1-edf1-4997-b7fc-35fdf8604f30
+            - region "Cohort course registrations" [ref=f5e152]:
+              - table [ref=f5e153]:
+                - caption [ref=f5e154]: Cohort course registrations
+                - rowgroup [ref=f5e155]:
+                  - row [ref=f5e156]:
+                    - columnheader "Cohort" [ref=f5e157]
+                    - columnheader "Cohort status" [ref=f5e158]
+                    - columnheader "Status" [ref=f5e159]
+                    - columnheader "Registered" [ref=f5e160]
+                    - columnheader [ref=f5e161]
+                - rowgroup [ref=f5e162]:
+                  - row [ref=f5e163]:
+                    - cell [ref=f5e164]:
+                      - paragraph [ref=f5e166]: No cohorts are registered for this course yet. Cohort registrations will appear here.
+          - generic [ref=f5e168]:
+            - generic [ref=f5e169]:
+              - heading "Direct registrations" [level=2] [ref=f5e171]
+              - link "Register" [ref=f5e174] [cursor=pointer]:
+                - /url: /educator/organisations/demodev/courses/8bc127c1-edf1-4997-b7fc-35fdf8604f30/__tabs/overview/__panels/learners/__actions/register_learner?next=%2Feducator%2Forganisations%2Fdemodev%2Fcourses%2F8bc127c1-edf1-4997-b7fc-35fdf8604f30
+            - region "Learner course registrations" [ref=f5e178]:
+              - table [ref=f5e179]:
+                - caption [ref=f5e180]: Learner course registrations
+                - rowgroup [ref=f5e181]:
+                  - row [ref=f5e182]:
+                    - columnheader [ref=f5e183]:
+                      - link "Learner" [ref=f5e184] [cursor=pointer]:
+                        - /url: /educator/organisations/demodev/courses/8bc127c1-edf1-4997-b7fc-35fdf8604f30/__tabs/overview?learner_registrations-sort=-learner__user__first_name
+                    - columnheader "Status" [ref=f5e188]
+                    - columnheader "Registered" [ref=f5e189]
+                    - columnheader [ref=f5e190]
+                - rowgroup [ref=f5e191]:
+                  - row [ref=f5e192]:
+                    - cell [ref=f5e193]:
+                      - paragraph [ref=f5e195]: No learners are registered for this course yet. Learner registrations will appear here.
+  - contentinfo [ref=f5e198]:
+    - generic [ref=f5e199]:
+      - paragraph [ref=f5e200]: © 2026 FirstClass
+      - navigation "Legal" [ref=f5e201]:
+        - link "Terms and Conditions" [ref=f5e202] [cursor=pointer]:
+          - /url: /accounts/legal/terms/
+        - link "Privacy Policy" [ref=f5e203] [cursor=pointer]:
+          - /url: /accounts/legal/privacy/
+  - generic [ref=f5e204] [cursor=pointer]: panel-framework-dialogs-without-javascript
+  - list [ref=f5e206]:
+    - listitem [ref=f5e207]:
+      - link "Hide »" [ref=f5e208] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f5e209]:
+      - link "Toggle Theme" [ref=f5e210] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f5e213]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f5e214] [cursor=pointer]
+      - link "History /educator/organisations/demodev/courses/8bc127c1-edf1-4997-b7fc-35fdf8604f30" [ref=f5e215] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f5e216]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f5e217] [cursor=pointer]
+      - link "Versions Django 6.0.8" [ref=f5e218] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f5e219]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f5e220] [cursor=pointer]
+      - 'link "Time CPU: 135.79ms (158.59ms)" [ref=f5e221] [cursor=pointer]':
+        - /url: "#"
+    - listitem [ref=f5e222]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f5e223] [cursor=pointer]
+      - link "Settings" [ref=f5e224] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f5e225]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f5e226] [cursor=pointer]
+      - link "Headers" [ref=f5e227] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f5e228]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f5e229] [cursor=pointer]
+      - link "Request interface" [ref=f5e230] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f5e231]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f5e232] [cursor=pointer]
+      - link "SQL 26 queries in 22.02ms" [ref=f5e233] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f5e234]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f5e235] [cursor=pointer]
+      - link "Static files 14 files used" [ref=f5e236] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f5e237]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f5e238] [cursor=pointer]
+      - link "Templates educator_interface/interface.html" [ref=f5e239] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f5e240]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f5e241] [cursor=pointer]
+      - link "Alerts" [ref=f5e242] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f5e243]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f5e244] [cursor=pointer]
+      - link "Cache 0 calls in 0.00ms" [ref=f5e245] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f5e246]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f5e247] [cursor=pointer]
+      - link "Signals 133 receivers of 15 signals" [ref=f5e248] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f5e249]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f5e250] [cursor=pointer]
+      - link "Community" [ref=f5e251] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f5e252]:
+      - checkbox "Enable for next and successive requests" [ref=f5e253] [cursor=pointer]
+      - generic [ref=f5e254]: Intercept redirects
+    - listitem [ref=f5e255]:
+      - checkbox "Enable for next and successive requests" [ref=f5e256] [cursor=pointer]
+      - generic [ref=f5e257]: Profiling

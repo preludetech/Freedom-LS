@@ -1,0 +1,174 @@
+- generic [ref=f17e1]:
+  - banner [ref=f17e2]:
+    - link [ref=f17e3] [cursor=pointer]:
+      - /url: /
+      - img "FirstClass" [ref=f17e4]
+      - heading "FirstClass" [level=1] [ref=f17e5]
+    - navigation [ref=f17e6]:
+      - generic [ref=f17e7]:
+        - generic [ref=f17e8]:
+          - button "Messages, none unread" [ref=f17e262]
+          - status:
+            - generic [ref=f17e263]: Messages, none unread
+        - generic [ref=f17e14]:
+          - button "Notifications, none new" [ref=f17e15]
+          - status:
+            - generic [ref=f17e19]: Notifications, none new
+        - button "Open user menu for demodev@email.com" [ref=f17e21] [cursor=pointer]:
+          - generic [ref=f17e22]:
+            - generic [ref=f17e23]: Open user menu for demodev@email.com
+            - generic [aria-hidden] [ref=f17e24]: DE
+  - generic:
+    - status
+    - alert
+  - generic [ref=f17e25]:
+    - generic [ref=f17e26]:
+      - dialog "Navigation" [ref=f17e27]:
+        - generic [ref=f17e29]:
+          - generic [ref=f17e30]:
+            - paragraph [ref=f17e31]: Organisation
+            - button "Switch organisation" [ref=f17e33] [cursor=pointer]:
+              - generic [aria-hidden] [ref=f17e34]: D
+              - generic "DemoDev" [ref=f17e35]
+          - navigation "Sections" [ref=f17e38]:
+            - heading "Teaching" [level=2] [ref=f17e39]
+            - list [ref=f17e40]:
+              - listitem [ref=f17e41]:
+                - link "Dashboard" [ref=f17e42] [cursor=pointer]:
+                  - /url: /educator/organisations/demodev/dashboard
+              - listitem [ref=f17e47]:
+                - link "Cohorts" [ref=f17e48] [cursor=pointer]:
+                  - /url: /educator/organisations/demodev/cohorts
+              - listitem [ref=f17e53]:
+                - link "Learners" [ref=f17e54] [cursor=pointer]:
+                  - /url: /educator/organisations/demodev/learners
+              - listitem [ref=f17e59]:
+                - link "Courses" [ref=f17e60] [cursor=pointer]:
+                  - /url: /educator/organisations/demodev/courses
+            - heading "Administration" [level=2] [ref=f17e65]
+            - list [ref=f17e66]:
+              - listitem [ref=f17e67]:
+                - link "Staff" [ref=f17e68] [cursor=pointer]:
+                  - /url: /educator/organisations/demodev/staff
+              - listitem [ref=f17e73]:
+                - link "Audit log" [ref=f17e74] [cursor=pointer]:
+                  - /url: /educator/organisations/demodev/audit-log
+              - listitem [ref=f17e79]:
+                - link "Organisation settings" [ref=f17e80] [cursor=pointer]:
+                  - /url: /educator/organisations/demodev/organisation-settings
+          - generic [ref=f17e87]:
+            - generic [ref=f17e89]:
+              - generic [aria-hidden] [ref=f17e90]: DE
+              - generic [ref=f17e91]: demodev@email.com
+            - link "Account settings" [ref=f17e93] [cursor=pointer]:
+              - /url: /accounts/profile/
+      - main [ref=f17e98]:
+        - generic [ref=f17e99]:
+          - generic [ref=f17e100]:
+            - navigation "Back" [ref=f17e101]:
+              - link "Learners" [ref=f17e102] [cursor=pointer]:
+                - /url: /educator/organisations/demodev/learners
+            - generic [ref=f17e106]:
+              - generic [ref=f17e108]:
+                - heading "Ben Naidoo" [level=1] [ref=f17e111]
+                - paragraph [ref=f17e112]: qa.dlg.ben.naidoo@example.com
+              - navigation "Learner sections" [ref=f17e113]:
+                - list [ref=f17e114]:
+                  - listitem [ref=f17e115]:
+                    - link "Overview" [ref=f17e116] [cursor=pointer]:
+                      - /url: /educator/organisations/demodev/learners/085bc436-4083-4949-a038-0bbde1fad784/__tabs/overview
+                  - listitem [ref=f17e117]:
+                    - link "Courses" [ref=f17e118] [cursor=pointer]:
+                      - /url: /educator/organisations/demodev/learners/085bc436-4083-4949-a038-0bbde1fad784/__tabs/courses
+                  - listitem [ref=f17e119]:
+                    - link "Messages" [ref=f17e120] [cursor=pointer]:
+                      - /url: /educator/organisations/demodev/learners/085bc436-4083-4949-a038-0bbde1fad784/__tabs/messages
+                  - listitem [ref=f17e121]:
+                    - link "Settings" [ref=f17e122] [cursor=pointer]:
+                      - /url: /educator/organisations/demodev/learners/085bc436-4083-4949-a038-0bbde1fad784/__tabs/settings
+                  - listitem [ref=f17e123]:
+                    - link "History" [ref=f17e124] [cursor=pointer]:
+                      - /url: /educator/organisations/demodev/learners/085bc436-4083-4949-a038-0bbde1fad784/__tabs/history
+          - generic [ref=f17e128]:
+            - generic [ref=f17e130]:
+              - heading "Name" [level=2] [ref=f17e133]
+              - generic [ref=f17e135]:
+                - generic [ref=f17e137]:
+                  - term [ref=f17e138]: Email
+                  - definition [ref=f17e139]: qa.dlg.ben.naidoo@example.com
+                - generic [ref=f17e141]:
+                  - generic [ref=f17e142]:
+                    - generic [ref=f17e143]: "First name:"
+                    - textbox "First name:" [ref=f17e144]: Ben
+                  - generic [ref=f17e145]:
+                    - generic [ref=f17e146]: "Last name:"
+                    - textbox "Last name:" [ref=f17e147]: Naidoo
+              - button "Save" [ref=f17e150] [cursor=pointer]
+            - generic [ref=f17e153]:
+              - heading "Account" [level=2] [ref=f17e156]
+              - paragraph [ref=f17e159]: Deactivating Ben Naidoo stops their access to this organisation's courses. Their progress is kept.
+              - link "Deactivate" [ref=f17e162] [cursor=pointer]:
+                - /url: /educator/organisations/demodev/learners/085bc436-4083-4949-a038-0bbde1fad784/__tabs/settings/__panels/account/__actions/deactivate?next=%2Feducator%2Forganisations%2Fdemodev%2Flearners%2F085bc436-4083-4949-a038-0bbde1fad784%2F__tabs%2Fsettings
+            - generic [ref=f17e164]:
+              - heading "Messaging settings" [level=2] [ref=f17e167]
+              - generic [ref=f17e171]:
+                - group [ref=f17e172]:
+                  - paragraph [ref=f17e173]: Learners can message their educators
+                  - paragraph [ref=f17e175]: "Default: Open (platform default)"
+                  - generic [ref=f17e176]:
+                    - generic [ref=f17e177]:
+                      - text: Current setting
+                      - generic [ref=f17e178]: for Learners can message their educators
+                    - combobox "Current setting for Learners can message their educators" [ref=f17e179] [cursor=pointer]:
+                      - option "Use default" [selected]
+                      - option "Open"
+                      - option "Closed"
+                - group [ref=f17e180]:
+                  - paragraph [ref=f17e181]: Learners can message others in their cohort
+                  - paragraph [ref=f17e183]: "Default: Closed (platform default)"
+                  - generic [ref=f17e184]:
+                    - generic [ref=f17e185]:
+                      - text: Current setting
+                      - generic [ref=f17e186]: for Learners can message others in their cohort
+                    - combobox "Current setting for Learners can message others in their cohort" [ref=f17e187] [cursor=pointer]:
+                      - option "Use default" [selected]
+                      - option "Open"
+                      - option "Closed"
+                - group [ref=f17e188]:
+                  - paragraph [ref=f17e189]: Learners can message others on their course
+                  - paragraph [ref=f17e191]: "Default: Closed (platform default)"
+                  - generic [ref=f17e192]:
+                    - generic [ref=f17e193]:
+                      - text: Current setting
+                      - generic [ref=f17e194]: for Learners can message others on their course
+                    - combobox "Current setting for Learners can message others on their course" [ref=f17e195] [cursor=pointer]:
+                      - option "Use default" [selected]
+                      - option "Open"
+                      - option "Closed"
+              - button "Save" [ref=f17e198] [cursor=pointer]
+    - dialog [ref=f17e264]:
+      - status [ref=f17e265]
+      - generic [ref=f17e266]:
+        - banner [ref=f17e267]:
+          - heading "Deactivate Ben Naidoo?" [level=2] [ref=f17e268]
+          - button "Close" [ref=f17e269] [cursor=pointer]
+        - generic [ref=f17e272]:
+          - generic [ref=f17e273]:
+            - paragraph [ref=f17e274]: Ben Naidoo loses access to this organisation's courses.
+            - paragraph [ref=f17e275]: Their cohorts, registrations and progress are kept and return when you reactivate them.
+            - generic [ref=f17e277]:
+              - generic [ref=f17e278]: "Reason (optional):"
+              - textbox "Reason (optional):" [ref=f17e279]
+              - paragraph [ref=f17e280]: Only staff can see this. It is shown in the history.
+          - contentinfo [ref=f17e281]:
+            - button "Cancel" [active] [ref=f17e283] [cursor=pointer]
+            - button "Deactivate" [ref=f17e285] [cursor=pointer]
+  - contentinfo [ref=f17e202]:
+    - generic [ref=f17e203]:
+      - paragraph [ref=f17e204]: © 2026 FirstClass
+      - navigation "Legal" [ref=f17e205]:
+        - link "Terms and Conditions" [ref=f17e206] [cursor=pointer]:
+          - /url: /accounts/legal/terms/
+        - link "Privacy Policy" [ref=f17e207] [cursor=pointer]:
+          - /url: /accounts/legal/privacy/
+  - generic [ref=f17e208] [cursor=pointer]: panel-framework-dialogs-without-javascript

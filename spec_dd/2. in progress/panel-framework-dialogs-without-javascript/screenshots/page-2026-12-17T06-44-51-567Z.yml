@@ -1,0 +1,431 @@
+- generic [active] [ref=f13e1]:
+  - banner [ref=f13e2]:
+    - link [ref=f13e3] [cursor=pointer]:
+      - /url: /
+      - img "FirstClass" [ref=f13e4]
+      - heading "FirstClass" [level=1] [ref=f13e5]
+    - navigation [ref=f13e6]:
+      - generic [ref=f13e7]:
+        - generic [ref=f13e8]:
+          - button "Messages" [ref=f13e9]
+          - status:
+            - generic [ref=f13e13]: Messages
+        - generic [ref=f13e14]:
+          - button "Notifications, none new" [ref=f13e15]
+          - status:
+            - generic [ref=f13e19]: Notifications, none new
+        - button "Open user menu for demodev@email.com" [ref=f13e21] [cursor=pointer]:
+          - generic [ref=f13e22]:
+            - generic [ref=f13e23]: Open user menu for demodev@email.com
+            - generic [aria-hidden] [ref=f13e24]: DE
+  - generic:
+    - status
+    - alert
+  - generic [ref=f13e26]:
+    - dialog "Navigation" [ref=f13e27]:
+      - generic [ref=f13e29]:
+        - generic [ref=f13e30]:
+          - paragraph [ref=f13e31]: Organisation
+          - button "Switch organisation" [ref=f13e33] [cursor=pointer]:
+            - generic [aria-hidden] [ref=f13e34]: D
+            - generic "DemoDev" [ref=f13e35]
+        - navigation "Sections" [ref=f13e38]:
+          - heading "Teaching" [level=2] [ref=f13e39]
+          - list [ref=f13e40]:
+            - listitem [ref=f13e41]:
+              - link "Dashboard" [ref=f13e42] [cursor=pointer]:
+                - /url: /educator/organisations/demodev/dashboard
+            - listitem [ref=f13e47]:
+              - link "Cohorts" [ref=f13e48] [cursor=pointer]:
+                - /url: /educator/organisations/demodev/cohorts
+            - listitem [ref=f13e53]:
+              - link "Learners" [ref=f13e54] [cursor=pointer]:
+                - /url: /educator/organisations/demodev/learners
+            - listitem [ref=f13e59]:
+              - link "Courses" [ref=f13e60] [cursor=pointer]:
+                - /url: /educator/organisations/demodev/courses
+          - heading "Administration" [level=2] [ref=f13e65]
+          - list [ref=f13e66]:
+            - listitem [ref=f13e67]:
+              - link "Staff" [ref=f13e68] [cursor=pointer]:
+                - /url: /educator/organisations/demodev/staff
+            - listitem [ref=f13e73]:
+              - link "Audit log" [ref=f13e74] [cursor=pointer]:
+                - /url: /educator/organisations/demodev/audit-log
+            - listitem [ref=f13e79]:
+              - link "Organisation settings" [ref=f13e80] [cursor=pointer]:
+                - /url: /educator/organisations/demodev/organisation-settings
+        - generic [ref=f13e87]:
+          - generic [ref=f13e89]:
+            - generic [aria-hidden] [ref=f13e90]: DE
+            - generic [ref=f13e91]: demodev@email.com
+          - link "Account settings" [ref=f13e93] [cursor=pointer]:
+            - /url: /accounts/profile/
+    - main [ref=f13e98]:
+      - generic [ref=f13e99]:
+        - generic [ref=f13e100]:
+          - navigation "Back" [ref=f13e101]:
+            - link "Courses" [ref=f13e102] [cursor=pointer]:
+              - /url: /educator/organisations/demodev/courses
+          - generic [ref=f13e106]:
+            - heading "Functionality Demo - show end with Quiz" [level=1] [ref=f13e111]
+            - navigation "Course sections" [ref=f13e112]:
+              - list [ref=f13e113]:
+                - listitem [ref=f13e114]:
+                  - link "Overview" [ref=f13e115] [cursor=pointer]:
+                    - /url: /educator/organisations/demodev/courses/812a4ab3-0833-4923-be2f-c4412fecd99b/__tabs/overview
+                - listitem [ref=f13e116]:
+                  - link "Content" [ref=f13e117] [cursor=pointer]:
+                    - /url: /educator/organisations/demodev/courses/812a4ab3-0833-4923-be2f-c4412fecd99b/__tabs/content
+        - generic [ref=f13e121]:
+          - generic [ref=f13e123]:
+            - heading "Details" [level=2] [ref=f13e126]
+            - generic [ref=f13e128]:
+              - generic [ref=f13e129]:
+                - term [ref=f13e130]: Title
+                - definition [ref=f13e131]: Functionality Demo - show end with Quiz
+              - generic [ref=f13e132]:
+                - term [ref=f13e133]: Subtitle
+                - definition [ref=f13e134]: A tour of the content system
+              - generic [ref=f13e135]:
+                - term [ref=f13e136]: Category
+                - definition [ref=f13e137]: Assessment
+              - generic [ref=f13e138]:
+                - term [ref=f13e139]: Visibility
+                - definition [ref=f13e140]: Published
+              - generic [ref=f13e141]:
+                - term [ref=f13e142]: Lessons
+                - definition [ref=f13e143]: "2"
+          - generic [ref=f13e145]:
+            - generic [ref=f13e146]:
+              - heading "Cohort registrations" [level=2] [ref=f13e148]
+              - link "Register" [ref=f13e151] [cursor=pointer]:
+                - /url: /educator/organisations/demodev/courses/812a4ab3-0833-4923-be2f-c4412fecd99b/__tabs/overview/__panels/cohorts/__actions/register_cohort?next=%2Feducator%2Forganisations%2Fdemodev%2Fcourses%2F812a4ab3-0833-4923-be2f-c4412fecd99b%2F__tabs%2Foverview
+            - region "Cohort course registrations" [ref=f13e155]:
+              - table [ref=f13e156]:
+                - caption [ref=f13e157]: Cohort course registrations
+                - rowgroup [ref=f13e158]:
+                  - row [ref=f13e159]:
+                    - columnheader "Cohort" [ref=f13e160]
+                    - columnheader "Cohort status" [ref=f13e161]
+                    - columnheader "Status" [ref=f13e162]
+                    - columnheader "Registered" [ref=f13e163]
+                    - columnheader [ref=f13e164]
+                - rowgroup [ref=f13e165]:
+                  - row [ref=f13e166]:
+                    - cell [ref=f13e167]:
+                      - paragraph [ref=f13e169]: No cohorts are registered for this course yet. Cohort registrations will appear here.
+          - generic [ref=f13e171]:
+            - generic [ref=f13e172]:
+              - heading "Direct registrations" [level=2] [ref=f13e174]
+              - link "Register" [ref=f13e177] [cursor=pointer]:
+                - /url: /educator/organisations/demodev/courses/812a4ab3-0833-4923-be2f-c4412fecd99b/__tabs/overview/__panels/learners/__actions/register_learner?next=%2Feducator%2Forganisations%2Fdemodev%2Fcourses%2F812a4ab3-0833-4923-be2f-c4412fecd99b%2F__tabs%2Foverview
+            - generic [ref=f13e179]:
+              - region "Learner course registrations" [ref=f13e181]:
+                - table [ref=f13e182]:
+                  - caption [ref=f13e183]: Learner course registrations
+                  - rowgroup [ref=f13e184]:
+                    - row [ref=f13e185]:
+                      - columnheader [ref=f13e186]:
+                        - link "Learner" [ref=f13e187] [cursor=pointer]:
+                          - /url: /educator/organisations/demodev/courses/812a4ab3-0833-4923-be2f-c4412fecd99b/__tabs/overview?learner_registrations-sort=-learner__user__first_name
+                      - columnheader "Status" [ref=f13e191]
+                      - columnheader "Registered" [ref=f13e192]
+                      - columnheader [ref=f13e193]
+                  - rowgroup [ref=f13e194]:
+                    - row [ref=f13e195]:
+                      - cell [ref=f13e196]:
+                        - generic [ref=f13e197]:
+                          - link "Aisha Mokoena qa.dlg.aisha.mokoena@example.com" [ref=f13e199] [cursor=pointer]:
+                            - /url: /educator/organisations/demodev/learners/c8efe9cd-1769-4f5b-b4be-463d32885d73
+                            - generic [ref=f13e200]:
+                              - generic [aria-hidden] [ref=f13e201]: AM
+                              - generic [ref=f13e202]:
+                                - generic [ref=f13e203]: Aisha Mokoena
+                                - generic [ref=f13e204]: qa.dlg.aisha.mokoena@example.com
+                          - 'link "Quick view: Aisha Mokoena" [ref=f13e205] [cursor=pointer]':
+                            - /url: /educator/organisations/demodev/learners/c8efe9cd-1769-4f5b-b4be-463d32885d73
+                      - cell "Inactive" [ref=f13e210]
+                      - cell "16 Dec 2026, 05:52" [ref=f13e212]:
+                        - time [ref=f13e213]:
+                          - generic [ref=f13e214]: 16 Dec 2026,
+                          - generic [ref=f13e215]: 05:52
+                      - cell [ref=f13e216]:
+                        - link "Reactivate Aisha Mokoena" [ref=f13e218] [cursor=pointer]:
+                          - /url: /educator/organisations/demodev/courses/812a4ab3-0833-4923-be2f-c4412fecd99b/__tabs/overview/__panels/learners/__actions/reactivate_registration?registration=902016fd-ba2b-4647-a105-12da37b1539d&next=%2Feducator%2Forganisations%2Fdemodev%2Fcourses%2F812a4ab3-0833-4923-be2f-c4412fecd99b%2F__tabs%2Foverview
+                          - text: Reactivate
+                    - row [ref=f13e219]:
+                      - cell [ref=f13e220]:
+                        - generic [ref=f13e221]:
+                          - link "Ben Naidoo qa.dlg.ben.naidoo@example.com" [ref=f13e223] [cursor=pointer]:
+                            - /url: /educator/organisations/demodev/learners/085bc436-4083-4949-a038-0bbde1fad784
+                            - generic [ref=f13e224]:
+                              - generic [aria-hidden] [ref=f13e225]: BN
+                              - generic [ref=f13e226]:
+                                - generic [ref=f13e227]: Ben Naidoo
+                                - generic [ref=f13e228]: qa.dlg.ben.naidoo@example.com
+                          - 'link "Quick view: Ben Naidoo" [ref=f13e229] [cursor=pointer]':
+                            - /url: /educator/organisations/demodev/learners/085bc436-4083-4949-a038-0bbde1fad784
+                      - cell "Active" [ref=f13e234]
+                      - cell "16 Dec 2026, 05:52" [ref=f13e236]:
+                        - time [ref=f13e237]:
+                          - generic [ref=f13e238]: 16 Dec 2026,
+                          - generic [ref=f13e239]: 05:52
+                      - cell [ref=f13e240]:
+                        - link "Deactivate Ben Naidoo" [ref=f13e242] [cursor=pointer]:
+                          - /url: /educator/organisations/demodev/courses/812a4ab3-0833-4923-be2f-c4412fecd99b/__tabs/overview/__panels/learners/__actions/deactivate_registration?registration=4481343e-a05a-4072-844a-45c9a70592c2&next=%2Feducator%2Forganisations%2Fdemodev%2Fcourses%2F812a4ab3-0833-4923-be2f-c4412fecd99b%2F__tabs%2Foverview
+                          - text: Deactivate
+                    - row [ref=f13e243]:
+                      - cell [ref=f13e244]:
+                        - generic [ref=f13e245]:
+                          - link "Chloe Oduya qa.dlg.chloe.oduya@example.com" [ref=f13e247] [cursor=pointer]:
+                            - /url: /educator/organisations/demodev/learners/6319f498-953a-4f73-8432-a0957983475d
+                            - generic [ref=f13e248]:
+                              - generic [aria-hidden] [ref=f13e249]: CO
+                              - generic [ref=f13e250]:
+                                - generic [ref=f13e251]: Chloe Oduya
+                                - generic [ref=f13e252]: qa.dlg.chloe.oduya@example.com
+                          - 'link "Quick view: Chloe Oduya" [ref=f13e253] [cursor=pointer]':
+                            - /url: /educator/organisations/demodev/learners/6319f498-953a-4f73-8432-a0957983475d
+                      - cell "Active" [ref=f13e258]
+                      - cell "16 Dec 2026, 05:52" [ref=f13e260]:
+                        - time [ref=f13e261]:
+                          - generic [ref=f13e262]: 16 Dec 2026,
+                          - generic [ref=f13e263]: 05:52
+                      - cell [ref=f13e264]:
+                        - link "Deactivate Chloe Oduya" [ref=f13e266] [cursor=pointer]:
+                          - /url: /educator/organisations/demodev/courses/812a4ab3-0833-4923-be2f-c4412fecd99b/__tabs/overview/__panels/learners/__actions/deactivate_registration?registration=bd7530c0-4c3f-47bd-904a-4d4329bdf54d&next=%2Feducator%2Forganisations%2Fdemodev%2Fcourses%2F812a4ab3-0833-4923-be2f-c4412fecd99b%2F__tabs%2Foverview
+                          - text: Deactivate
+                    - row [ref=f13e267]:
+                      - cell [ref=f13e268]:
+                        - generic [ref=f13e269]:
+                          - link "Daniel Pillay qa.dlg.daniel.pillay@example.com" [ref=f13e271] [cursor=pointer]:
+                            - /url: /educator/organisations/demodev/learners/eb677a5a-50df-400b-b42c-738fc4c1bc69
+                            - generic [ref=f13e272]:
+                              - generic [aria-hidden] [ref=f13e273]: DP
+                              - generic [ref=f13e274]:
+                                - generic [ref=f13e275]: Daniel Pillay
+                                - generic [ref=f13e276]: qa.dlg.daniel.pillay@example.com
+                          - 'link "Quick view: Daniel Pillay" [ref=f13e277] [cursor=pointer]':
+                            - /url: /educator/organisations/demodev/learners/eb677a5a-50df-400b-b42c-738fc4c1bc69
+                      - cell "Active" [ref=f13e282]
+                      - cell "16 Dec 2026, 05:52" [ref=f13e284]:
+                        - time [ref=f13e285]:
+                          - generic [ref=f13e286]: 16 Dec 2026,
+                          - generic [ref=f13e287]: 05:52
+                      - cell [ref=f13e288]:
+                        - link "Deactivate Daniel Pillay" [ref=f13e290] [cursor=pointer]:
+                          - /url: /educator/organisations/demodev/courses/812a4ab3-0833-4923-be2f-c4412fecd99b/__tabs/overview/__panels/learners/__actions/deactivate_registration?registration=457605b8-54f5-4af6-976f-354379a8efd8&next=%2Feducator%2Forganisations%2Fdemodev%2Fcourses%2F812a4ab3-0833-4923-be2f-c4412fecd99b%2F__tabs%2Foverview
+                          - text: Deactivate
+                    - row [ref=f13e291]:
+                      - cell [ref=f13e292]:
+                        - generic [ref=f13e293]:
+                          - link "Esther Quinn qa.dlg.esther.quinn@example.com" [ref=f13e295] [cursor=pointer]:
+                            - /url: /educator/organisations/demodev/learners/3f094859-ccc7-48f8-b669-e1d4b1347f75
+                            - generic [ref=f13e296]:
+                              - generic [aria-hidden] [ref=f13e297]: EQ
+                              - generic [ref=f13e298]:
+                                - generic [ref=f13e299]: Esther Quinn
+                                - generic [ref=f13e300]: qa.dlg.esther.quinn@example.com
+                          - 'link "Quick view: Esther Quinn" [ref=f13e301] [cursor=pointer]':
+                            - /url: /educator/organisations/demodev/learners/3f094859-ccc7-48f8-b669-e1d4b1347f75
+                      - cell "Active" [ref=f13e306]
+                      - cell "16 Dec 2026, 05:52" [ref=f13e308]:
+                        - time [ref=f13e309]:
+                          - generic [ref=f13e310]: 16 Dec 2026,
+                          - generic [ref=f13e311]: 05:52
+                      - cell [ref=f13e312]:
+                        - link "Deactivate Esther Quinn" [ref=f13e314] [cursor=pointer]:
+                          - /url: /educator/organisations/demodev/courses/812a4ab3-0833-4923-be2f-c4412fecd99b/__tabs/overview/__panels/learners/__actions/deactivate_registration?registration=5ac05952-7184-4625-bc05-3cef7e59d676&next=%2Feducator%2Forganisations%2Fdemodev%2Fcourses%2F812a4ab3-0833-4923-be2f-c4412fecd99b%2F__tabs%2Foverview
+                          - text: Deactivate
+                    - row [ref=f13e315]:
+                      - cell [ref=f13e316]:
+                        - generic [ref=f13e317]:
+                          - link "Femi Roberts qa.dlg.femi.roberts@example.com" [ref=f13e319] [cursor=pointer]:
+                            - /url: /educator/organisations/demodev/learners/0c88ada0-e08d-4b10-9f9f-e7aa0c997d2d
+                            - generic [ref=f13e320]:
+                              - generic [aria-hidden] [ref=f13e321]: FR
+                              - generic [ref=f13e322]:
+                                - generic [ref=f13e323]: Femi Roberts
+                                - generic [ref=f13e324]: qa.dlg.femi.roberts@example.com
+                          - 'link "Quick view: Femi Roberts" [ref=f13e325] [cursor=pointer]':
+                            - /url: /educator/organisations/demodev/learners/0c88ada0-e08d-4b10-9f9f-e7aa0c997d2d
+                      - cell "Active" [ref=f13e330]
+                      - cell "16 Dec 2026, 05:52" [ref=f13e332]:
+                        - time [ref=f13e333]:
+                          - generic [ref=f13e334]: 16 Dec 2026,
+                          - generic [ref=f13e335]: 05:52
+                      - cell [ref=f13e336]:
+                        - link "Deactivate Femi Roberts" [ref=f13e338] [cursor=pointer]:
+                          - /url: /educator/organisations/demodev/courses/812a4ab3-0833-4923-be2f-c4412fecd99b/__tabs/overview/__panels/learners/__actions/deactivate_registration?registration=df014ca0-589f-4363-bee2-4e623ff20232&next=%2Feducator%2Forganisations%2Fdemodev%2Fcourses%2F812a4ab3-0833-4923-be2f-c4412fecd99b%2F__tabs%2Foverview
+                          - text: Deactivate
+                    - row [ref=f13e339]:
+                      - cell [ref=f13e340]:
+                        - generic [ref=f13e341]:
+                          - link "Grace Sithole qa.dlg.grace.sithole@example.com" [ref=f13e343] [cursor=pointer]:
+                            - /url: /educator/organisations/demodev/learners/b63eed05-a0fc-4967-bff7-a48d84dfcf39
+                            - generic [ref=f13e344]:
+                              - generic [aria-hidden] [ref=f13e345]: GS
+                              - generic [ref=f13e346]:
+                                - generic [ref=f13e347]: Grace Sithole
+                                - generic [ref=f13e348]: qa.dlg.grace.sithole@example.com
+                          - 'link "Quick view: Grace Sithole" [ref=f13e349] [cursor=pointer]':
+                            - /url: /educator/organisations/demodev/learners/b63eed05-a0fc-4967-bff7-a48d84dfcf39
+                      - cell "Active" [ref=f13e354]
+                      - cell "16 Dec 2026, 05:52" [ref=f13e356]:
+                        - time [ref=f13e357]:
+                          - generic [ref=f13e358]: 16 Dec 2026,
+                          - generic [ref=f13e359]: 05:52
+                      - cell [ref=f13e360]:
+                        - link "Deactivate Grace Sithole" [ref=f13e362] [cursor=pointer]:
+                          - /url: /educator/organisations/demodev/courses/812a4ab3-0833-4923-be2f-c4412fecd99b/__tabs/overview/__panels/learners/__actions/deactivate_registration?registration=c52a2022-0ae1-4818-8e30-e009d217e600&next=%2Feducator%2Forganisations%2Fdemodev%2Fcourses%2F812a4ab3-0833-4923-be2f-c4412fecd99b%2F__tabs%2Foverview
+                          - text: Deactivate
+                    - row [ref=f13e363]:
+                      - cell [ref=f13e364]:
+                        - generic [ref=f13e365]:
+                          - link "Hugo Tanaka qa.dlg.hugo.tanaka@example.com" [ref=f13e367] [cursor=pointer]:
+                            - /url: /educator/organisations/demodev/learners/99c27c14-384d-4bce-a3a4-531c55f4b686
+                            - generic [ref=f13e368]:
+                              - generic [aria-hidden] [ref=f13e369]: HT
+                              - generic [ref=f13e370]:
+                                - generic [ref=f13e371]: Hugo Tanaka
+                                - generic [ref=f13e372]: qa.dlg.hugo.tanaka@example.com
+                          - 'link "Quick view: Hugo Tanaka" [ref=f13e373] [cursor=pointer]':
+                            - /url: /educator/organisations/demodev/learners/99c27c14-384d-4bce-a3a4-531c55f4b686
+                      - cell "Active" [ref=f13e378]
+                      - cell "16 Dec 2026, 05:52" [ref=f13e380]:
+                        - time [ref=f13e381]:
+                          - generic [ref=f13e382]: 16 Dec 2026,
+                          - generic [ref=f13e383]: 05:52
+                      - cell [ref=f13e384]:
+                        - link "Deactivate Hugo Tanaka" [ref=f13e386] [cursor=pointer]:
+                          - /url: /educator/organisations/demodev/courses/812a4ab3-0833-4923-be2f-c4412fecd99b/__tabs/overview/__panels/learners/__actions/deactivate_registration?registration=fa21c833-606a-4018-85f7-18a070c95712&next=%2Feducator%2Forganisations%2Fdemodev%2Fcourses%2F812a4ab3-0833-4923-be2f-c4412fecd99b%2F__tabs%2Foverview
+                          - text: Deactivate
+                    - row [ref=f13e387]:
+                      - cell [ref=f13e388]:
+                        - generic [ref=f13e389]:
+                          - link "Isla Umeh qa.dlg.isla.umeh@example.com" [ref=f13e391] [cursor=pointer]:
+                            - /url: /educator/organisations/demodev/learners/243fca2f-f06e-40d8-b823-db9d4aab3150
+                            - generic [ref=f13e392]:
+                              - generic [aria-hidden] [ref=f13e393]: IU
+                              - generic [ref=f13e394]:
+                                - generic [ref=f13e395]: Isla Umeh
+                                - generic [ref=f13e396]: qa.dlg.isla.umeh@example.com
+                          - 'link "Quick view: Isla Umeh" [ref=f13e397] [cursor=pointer]':
+                            - /url: /educator/organisations/demodev/learners/243fca2f-f06e-40d8-b823-db9d4aab3150
+                      - cell "Inactive" [ref=f13e402]
+                      - cell "16 Dec 2026, 05:52" [ref=f13e404]:
+                        - time [ref=f13e405]:
+                          - generic [ref=f13e406]: 16 Dec 2026,
+                          - generic [ref=f13e407]: 05:52
+                      - cell [ref=f13e408]:
+                        - link "Reactivate Isla Umeh" [ref=f13e410] [cursor=pointer]:
+                          - /url: /educator/organisations/demodev/courses/812a4ab3-0833-4923-be2f-c4412fecd99b/__tabs/overview/__panels/learners/__actions/reactivate_registration?registration=88cd381f-01a7-40ba-bac0-44bc1e05e60a&next=%2Feducator%2Forganisations%2Fdemodev%2Fcourses%2F812a4ab3-0833-4923-be2f-c4412fecd99b%2F__tabs%2Foverview
+                          - text: Reactivate
+                    - row [ref=f13e411]:
+                      - cell [ref=f13e412]:
+                        - generic [ref=f13e413]:
+                          - link "Jonah Visser qa.dlg.jonah.visser@example.com" [ref=f13e415] [cursor=pointer]:
+                            - /url: /educator/organisations/demodev/learners/324be884-8459-4b3e-b6bd-7df2c5aa89e9
+                            - generic [ref=f13e416]:
+                              - generic [aria-hidden] [ref=f13e417]: JV
+                              - generic [ref=f13e418]:
+                                - generic [ref=f13e419]: Jonah Visser
+                                - generic [ref=f13e420]: qa.dlg.jonah.visser@example.com
+                          - 'link "Quick view: Jonah Visser" [ref=f13e421] [cursor=pointer]':
+                            - /url: /educator/organisations/demodev/learners/324be884-8459-4b3e-b6bd-7df2c5aa89e9
+                      - cell "Inactive" [ref=f13e426]
+                      - cell "16 Dec 2026, 05:52" [ref=f13e428]:
+                        - time [ref=f13e429]:
+                          - generic [ref=f13e430]: 16 Dec 2026,
+                          - generic [ref=f13e431]: 05:52
+                      - cell [ref=f13e432]:
+                        - link "Reactivate Jonah Visser" [ref=f13e434] [cursor=pointer]:
+                          - /url: /educator/organisations/demodev/courses/812a4ab3-0833-4923-be2f-c4412fecd99b/__tabs/overview/__panels/learners/__actions/reactivate_registration?registration=03411e1c-059d-492f-bed7-b67b5ee7ce88&next=%2Feducator%2Forganisations%2Fdemodev%2Fcourses%2F812a4ab3-0833-4923-be2f-c4412fecd99b%2F__tabs%2Foverview
+                          - text: Reactivate
+              - generic [ref=f13e435]:
+                - paragraph [ref=f13e436]: Showing 1–10 of 24 learner course registrations
+                - generic [ref=f13e437]:
+                  - generic [ref=f13e438]: Page 1 of 3
+                  - generic [ref=f13e439]:
+                    - generic [ref=f13e440] [cursor=pointer]: "1"
+                    - link "2" [ref=f13e441] [cursor=pointer]:
+                      - /url: /educator/organisations/demodev/courses/812a4ab3-0833-4923-be2f-c4412fecd99b/__tabs/overview?learner_registrations-page=2
+                    - link "3" [ref=f13e442] [cursor=pointer]:
+                      - /url: /educator/organisations/demodev/courses/812a4ab3-0833-4923-be2f-c4412fecd99b/__tabs/overview?learner_registrations-page=3
+                    - link "Next" [ref=f13e443] [cursor=pointer]:
+                      - /url: /educator/organisations/demodev/courses/812a4ab3-0833-4923-be2f-c4412fecd99b/__tabs/overview?learner_registrations-page=2
+  - contentinfo [ref=f13e446]:
+    - generic [ref=f13e447]:
+      - paragraph [ref=f13e448]: © 2026 FirstClass
+      - navigation "Legal" [ref=f13e449]:
+        - link "Terms and Conditions" [ref=f13e450] [cursor=pointer]:
+          - /url: /accounts/legal/terms/
+        - link "Privacy Policy" [ref=f13e451] [cursor=pointer]:
+          - /url: /accounts/legal/privacy/
+  - generic [ref=f13e452] [cursor=pointer]: panel-framework-dialogs-without-javascript
+  - list [ref=f13e454]:
+    - listitem [ref=f13e455]:
+      - link "Hide »" [ref=f13e456] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f13e457]:
+      - link "Toggle Theme" [ref=f13e458] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f13e461]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f13e462] [cursor=pointer]
+      - link "History /educator/organisations/demodev/courses/812a4ab3-0833-4923-be2f-c4412fecd99b/__tabs/overview" [ref=f13e463] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f13e464]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f13e465] [cursor=pointer]
+      - link "Versions Django 6.0.8" [ref=f13e466] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f13e467]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f13e468] [cursor=pointer]
+      - 'link "Time CPU: 437.80ms (464.09ms)" [ref=f13e469] [cursor=pointer]':
+        - /url: "#"
+    - listitem [ref=f13e470]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f13e471] [cursor=pointer]
+      - link "Settings" [ref=f13e472] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f13e473]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f13e474] [cursor=pointer]
+      - link "Headers" [ref=f13e475] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f13e476]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f13e477] [cursor=pointer]
+      - link "Request interface" [ref=f13e478] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f13e479]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f13e480] [cursor=pointer]
+      - link "SQL 27 queries in 25.78ms" [ref=f13e481] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f13e482]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f13e483] [cursor=pointer]
+      - link "Static files 14 files used" [ref=f13e484] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f13e485]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f13e486] [cursor=pointer]
+      - link "Templates educator_interface/interface.html" [ref=f13e487] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f13e488]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f13e489] [cursor=pointer]
+      - link "Alerts" [ref=f13e490] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f13e491]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f13e492] [cursor=pointer]
+      - link "Cache 0 calls in 0.00ms" [ref=f13e493] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f13e494]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f13e495] [cursor=pointer]
+      - link "Signals 133 receivers of 15 signals" [ref=f13e496] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f13e497]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f13e498] [cursor=pointer]
+      - link "Community" [ref=f13e499] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f13e500]:
+      - checkbox "Enable for next and successive requests" [ref=f13e501] [cursor=pointer]
+      - generic [ref=f13e502]: Intercept redirects
+    - listitem [ref=f13e503]:
+      - checkbox "Enable for next and successive requests" [ref=f13e504] [cursor=pointer]
+      - generic [ref=f13e505]: Profiling

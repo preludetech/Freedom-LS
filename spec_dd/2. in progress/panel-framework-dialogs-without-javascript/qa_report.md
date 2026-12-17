@@ -1,212 +1,178 @@
-# QA report: panel-framework-dialogs-without-javascript
+# Frontend QA report: panel-framework dialogs without JavaScript (run 2, after the review fixes)
+
+Test plan: `3. frontend_qa.md`. Three bugs were found: one in the Add staff member dialog (B1), one in conversation oversight (B2) and one in the shell navigation (B3).
 
 ## Methodology
 
-Screenshots were collected into `spec_dd/2. in progress/panel-framework-dialogs-without-javascript/screenshots/`. Every image referenced in this report was checked with Glob and exists beside the report.
-
-The JavaScript-off tests ran in a second browser context with JavaScript disabled, carrying the logged-in session. Screenshots from that context were written straight into the screenshot directory. The layout probe script needs JavaScript in the page. In the JavaScript-off context the layout records therefore come from a horizontal-overflow measurement (document scroll width against the viewport) and a visual review of each screenshot. Region flags were not measured there.
-
-The JavaScript-on tests (5.1 to 5.5, 5.x-messages) ran in the normal context.
-
-The smoke gate passed, so no steps were skipped because of it.
+- Screenshots were collected into `screenshots/` beside this report. Every image linked below exists there.
+- The JavaScript-off tests (Tests 1, 2, 3, 4, 6 and 7) ran in a second Playwright browser context with `javaScriptEnabled` false. It carried the logged-in session. Its screenshots were written straight into the screenshot directory.
+- The layout probe ran in that JavaScript-off context. I evaluated the probe's source in the page, which works with JavaScript off.
+- The JavaScript-on tests (Test 5) ran in the normal context.
+- There was no design comparison, because the plan has no `-design` tests.
+- Compression ran and found nothing over the size limit.
+- Viewports: desktop (1920x1080) for most tests, mobile (375x812) and tablet (768x1024) for the responsive checks.
 
 ## Diff scoping
 
-Class: `FULL`. Changed files that triggered it:
+Class: **FULL**. The changed files that triggered it:
 
-- `freedom_ls/educator_interface/templates/educator_interface/modal/*.html`
-- `freedom_ls/educator_interface/panels/**`
-- the django-panel-framework pin (`pyproject.toml`, `uv.lock`)
-- tests
+- `freedom_ls/educator_interface/templates/...`
+- `freedom_ls/messaging_policy/templates/...`
+- `freedom_ls/base/templates/partials/...`
+- the Python panel actions and their tests
+- the spec docs
 
-Nothing was skipped. All viewports and all sections ran.
+Nothing was skipped. The desktop, mobile and tablet passes all ran.
 
 ## Smoke gate
 
-Outcome: pass. Pages loaded: `/` and `/accounts/profile/personal-details`.
+Passed. The pages loaded were `/` and `/accounts/profile/personal-details`.
 
-## Results
+## Results by test
 
-| Test | Viewport | Result | Note |
+| Test | Viewport | Result | Notes |
 |---|---|---|---|
-| 1.1-1.2 | desktop | pass | Remove picture is a link. Its href is the action URL with `next=/accounts/profile/personal-details`. |
-| 1.3 | desktop | fail | Dialog opens correctly, but Tab leaves it for the site header and footer. See B1. |
-| 1.4 | desktop | pass | Cancel returns to the exact page URL. The picture is still there. |
-| 1.5 | desktop | pass | Header close is a link to the Personal details page. |
-| 1.6 | desktop | pass | Confirm lands on Personal details with a full page load, initials shown and the "Profile picture removed" message. |
-| 1.7 | mobile | pass | Bottom sheet, 375px wide, no overflow, focus on Cancel. |
-| 1.3 | tablet | pass | Dialog centred at 512px wide, no overflow. |
-| 2.1 | desktop | pass | Table has no filter or search, so sort (first name descending) and page 2 were used as state. |
-| 2.2 | desktop | pass | Deactivate dialog names Liam Xaba over the same sorted page-2 rows. `next` carries the state. Focus on Cancel. |
-| 2.3-validation | desktop | pass | Over-length reason answers 422 with the dialog open, "1 field to fix." and focus on the error summary. Cancel returns to the starting URL. |
-| 2.3 | desktop | fail | Submitting for a registration deactivated meanwhile gives a bare 404, not a refusal in the dialog. See B2. |
-| 2.4 | desktop | pass | Deactivating Jonah Visser answers 303 and returns to the starting URL. The row shows Inactive. No success message is set by the action. |
-| 2.5 | desktop | pass | Reactivate dialog opens. Cancel returns to the exact starting URL. |
-| 5.2 | desktop | fail | JavaScript on. Dialog opens in place and closes on success, but the table refresh loses sort and page. See B3. |
-| 3.1 | desktop | pass | Change role to Cohort admin goes through the confirmation step and returns to the Settings tab URL. No message shown. |
-| 3.2 | desktop | fail | Search lists matches as plain text that cannot be picked (B4). First steps open with no focus inside the dialog (B5). |
-| 3.3 | desktop | pass | Move is disabled until a destination is chosen. "Show what changes" previews, then Move answers 303 and the membership changes. Return goes to the tab address. |
-| 3.4 | desktop | pass | Change cohorts keeps the filtered table (`?staff-role=cohort_admin`) and lists both cohorts after. First step opens with no focus (B5). |
-| 3.5 | desktop | pass | Cancel returns to the page with its query for each dialog tested. |
-| 4.1-4.2 | desktop | pass | Preview opens the wide (1024px) dialog over the course outline, focus on the heading. |
-| 4.3 | desktop | pass | Next and Previous are links and step between items over the same outline page. |
-| 4.4 | desktop | pass | Quiz preview opens with settings shown. Next steps into Page 1. |
-| 4.5 | desktop | pass | Header close returns to the exact outline URL. |
-| 4.2 | mobile | pass | Full-width sheet, 375px wide, Previous and Next in the footer, no overflow. |
-| 4.2 | tablet | pass | Preview dialog 707px wide inside the viewport, no overflow. |
-| 5.1 | desktop | pass | JavaScript on. Remove picture opens in place, Cancel closes and restores focus, confirm removes the picture and shows the toast. |
-| 5.3 | desktop | pass | JavaScript on. Escape with a typed reason shows "Discard changes?". Discard closes with the URL unchanged. |
-| 5.4 | desktop | pass | JavaScript on. Quick view opens and Escape closes it. |
-| 5.5 | desktop | pass | JavaScript on. Outline preview opens in place, Next and Previous step without a page load, Escape closes. |
-| 5.x-messages | desktop | pass | JavaScript on. Change cohorts closes with 204 and shows no toast, so the missing message with JavaScript off matches existing behaviour. |
-| 6.1-6.4 | desktop | pass | Hostile or missing `next` values (external URL, `//`, `/\`, `javascript:`, `../..`, other section, none) all fall back to the action's own page. A valid `next` with a query is kept. |
-| 6.5 | desktop | pass | Reloading with the dialog open shows the same dialog. Nothing is submitted. |
-| 6.6 | desktop | pass | Submit, Back, submit again answers 404 with no 500. |
-| 6.7 | desktop | pass | Cohort viewer loading `add_learner` directly gets the 403 page. Pages he cannot see answer 404. |
-| 6.8 | desktop | fail | Bulk "Add to cohort" confirmation opens correctly, but Tab reaches the site header and footer. Same cause as B1. |
+| 1.1-1.3 | desktop | pass | "Remove picture" is a link carrying `next`. The dialog opens over Personal details with a scrim. The page behind is inert, focus starts on Cancel, and Tab stays inside the dialog. |
+| 1.4-1.5 | desktop | pass | Cancel and the header Close both return to Personal details with no dialog. The picture is still there. |
+| 1.6 | desktop | pass | Remove does a full page load back to Personal details. Initials are shown with a "Profile picture removed" message. I re-uploaded the picture for later tests. |
+| 1.7 | mobile | pass | The dialog is a bottom sheet with no horizontal overflow (`scrollWidth` 375). Cancel returns to Personal details. The dialog buttons are 32px tall in this mouse-pointer context. |
+| 2.1-2.2 | desktop | pass | The learners table has no filter, only sort and page, so I used sort plus page 2. The `next` value carries the full query. The dialog names Marcus Abara over the same table. Focus is on Cancel. |
+| 2.3 | desktop | pass | A stale registration shows "Registration already deactivated" and "Someone else already deactivated this registration, so nothing was changed." over the same rows. Focus is inside the dialog. |
+| 2.4-2.5 | desktop | pass | Close and a successful deactivation both land on the exact start URL, with the row Inactive and no success message. Reactivate then Cancel also returns to the start URL. |
+| 3.1 | desktop | pass | Change role re-renders with the confirmation step open, then lands on the Settings tab. No success message appears. JavaScript on shows none either, and the spec only requires messages for registrations. |
+| 3.2 search | desktop | pass | The noscript Search button sits below the field with an 8px gap. Matches are listed as buttons with name and email. Enter runs Search, not Next. Choosing a match opens the role step. |
+| 3.2 cohorts | desktop | **fail** | The Cohorts checklist is hidden with JavaScript off (B1). The "role cannot be given on a ticked cohort" 422 check could not run: it needs the checklist, and the shipped roles give no grantor different roles on different cohorts. |
+| 3.2 finish | desktop | pass | With Organisation staff viewer (no cohorts), the confirmation step opens. Confirm lands on `/staff` with Zephyrine listed. |
+| 3.3 | desktop | pass | Move is disabled until a destination is chosen. "Show what changes" re-renders the dialog with nothing moved. Move lands on the learner overview with the new cohort. No message is shown, as with Change role. |
+| 3.4 | desktop | pass | The Change cohorts checklist is visible and tickable. Step 2 shows "Adds: Cohort 2025.04.06". Confirm returns to `/staff?staff-role=cohort_viewer`. |
+| 3.5 | desktop | pass | First-step Cancel returns to the originating page for all four dialogs, query kept. |
+| 4.1-4.5 | desktop | pass | The wide (1024px) preview opens over the outline. Next and Previous load the neighbouring previews. The quiz preview opens with no not-found page. Close returns to `__tabs/content`. |
+| 5.1 | desktop, JS on | pass | The dialog opens in place with no URL change. Cancel closes it and returns focus to Remove picture. Remove updates the avatar with a toast. |
+| 5.2 | desktop, JS on | pass | A 600-character reason answers 422 inside the dialog with focus on the field. Success refreshes the table in place on the same sort and page. The stale case shows the same refusal. |
+| 5.3 | desktop, JS on | pass | Escape after typing shows "Discard changes?". Discard closes the dialog. |
+| 5.4 | desktop, JS on | pass | The "Quick view: Liam Xaba" panel opens and Escape closes it. |
+| 5.5 | desktop, JS on | pass | Preview Next and Previous move with no page navigation. |
+| 6.1-6.4 | desktop | pass | Seven tampered `next` values (an external URL, `//example.com/x`, `/\example.com`, `javascript:`, a `../../admin/` path, another section and no `next`) all give a 200 with the dialog over the course page. Cancel, Close and the hidden `next` field all point at the course overview. |
+| 6.5-6.6 | desktop | pass | Reload keeps the same dialog, with nothing submitted. Submit, Back and submit again gives a 422 refusal in the dialog, not a 500. |
+| 6.7 | desktop | pass | A cohort viewer loading the move action URL gets the 403 page. |
+| 6.8 | desktop | pass | Bulk "Add to cohort" opens its confirmation ("2 learners selected."). The page behind is inert and Tab stays inside the dialog. |
+| 7.1 | desktop | pass | Messaging settings saves with a full page load back to the same tab. Close and Cancel both return to the same URL. The setting was restored to "Use default". |
+| 7.2 | desktop | pass | The logo upload answers 303 to the settings page with the new logo and "Logo saved". Close and Cancel return to the settings page. Observation: with JavaScript off the drop zone still reads "Drop an image here, or browse", and nothing names the chosen file before Save. |
+| 7.3 | desktop | pass | "Learner added" shows over the list. "Add another" opens Add a learner. The result dialog's close returns to the Learners list. |
+| 7.4 | desktop | **fail** | The conversation trigger is a dead button with JavaScript off (B2). |
+| 2.2/3.2/4.2 | mobile | pass | Deactivate, Add staff member and the quiz preview open as full-width bottom sheets inside the viewport (`scrollWidth` 375). |
+| nav-js-off | mobile | **fail** | The shell navigation stacks above the page content (B3). |
+| 1.3/2.2/3.2/4.2 | tablet | pass | The dialogs are centred 512px wide and the preview is 706px. All sit inside the viewport (`scrollWidth` 768). The stacked navigation (B3) is also present. |
 
-### Screenshots
+Screenshots for the main checks:
 
-| Test | Screenshot |
-|---|---|
-| 1.1-1.2 | ![](screenshots/page-2026-12-16T05-55-01-449Z.png) |
-| 1.3 desktop | ![](screenshots/page-2026-12-16T05-55-01-897Z.png) |
-| 1.6 | ![](screenshots/page-2026-12-16T05-56-13-202Z.png) |
-| 1.7 mobile | ![](screenshots/page-2026-12-16T05-56-00-066Z.png) |
-| 1.3 tablet | ![](screenshots/page-2026-12-16T05-56-12-780Z.png) |
-| 2.1 | ![](screenshots/page-2026-12-16T05-56-28-152Z.png) |
-| 2.2 | ![](screenshots/page-2026-12-16T05-57-20-995Z.png) |
-| 2.3-validation | ![](screenshots/page-2026-12-16T05-57-37-071Z.png) |
-| 2.4 | ![](screenshots/page-2026-12-16T05-58-01-927Z.png) |
-| 3.1 | ![](screenshots/page-2026-12-16T05-59-34-621Z.png) |
-| 3.3 | ![](screenshots/page-2026-12-16T06-01-08-551Z.png) |
-| 3.4 | ![](screenshots/page-2026-12-16T06-04-18-090Z.png) |
-| 4.1-4.2 | ![](screenshots/page-2026-12-16T06-05-27-764Z.png) |
-| 4.3 | ![](screenshots/page-2026-12-16T06-05-44-381Z.png) |
-| 4.4 | ![](screenshots/page-2026-12-16T06-05-46-760Z.png) |
-| 4.2 mobile | ![](screenshots/page-2026-12-16T06-05-49-673Z.png) |
-| 4.2 tablet | ![](screenshots/page-2026-12-16T06-05-50-579Z.png) |
-| 5.1 | ![](screenshots/page-2026-12-16T06-08-37-077Z.png) |
-| 5.3 | ![](screenshots/page-2026-12-16T06-08-52-955Z.png) |
-| 5.4 | ![](screenshots/page-2026-12-16T06-08-55-917Z.png) |
-| 5.5 | ![](screenshots/page-2026-12-16T06-09-00-335Z.png) |
-| 6.1-6.4 | ![](screenshots/page-2026-12-16T06-06-18-440Z.png) |
-| 6.6 | ![](screenshots/page-2026-12-16T06-06-20-451Z.png) |
-| 6.7 | ![](screenshots/page-2026-12-16T06-06-49-447Z.png) |
+![](screenshots/page-2026-12-17T09-15-55-593Z.png)
+![](screenshots/page-2026-12-17T09-17-02-521Z.png)
+![](screenshots/page-2026-12-17T09-22-40-454Z.png)
+![](screenshots/page-2026-12-17T09-35-32-980Z.png)
 
 ## Design check
 
 No design states tested.
 
-## B1: Site header and footer stay focusable behind a server-opened dialog
+## B1: Add staff member's Cohorts checklist is hidden with JavaScript off
 
 Manifestations:
 
-- 1.3, desktop
-- 6.8, desktop
+- `3.2-cohorts`, desktop
 
-![](screenshots/page-2026-12-16T05-55-01-897Z.png)
-![](screenshots/page-2026-12-16T06-07-12-099Z.png)
+![](screenshots/page-2026-12-17T09-21-33-059Z.png)
 
-Expected: with JavaScript off, the page behind a server-opened dialog cannot be tabbed into. Tab cycles inside the dialog only.
+**Expected** (spec requirement 16): in Add staff member's role step, the cohort checklist shows with JavaScript off, so a cohort role can be given.
 
-Actual: `main#interface-main` and the navigation dialog are inert. The site header (logo link, messages button, notifications button, user menu) and the footer links (Terms and Conditions, Privacy Policy) sit outside both and take focus on Tab. This happens on Personal details and on the educator Learners list's bulk confirmation.
+**Actual:** the Cohorts fieldset (`data-cohort-choice`, with `x-show` and `x-cloak`) in `educator_interface/modal/add_staff_member.html` is `display:none`. Choosing Cohort admin and pressing Next answers 422 "Choose at least one cohort." with nothing to tick. That is a dead end.
 
-## B2: A registration deactivated meanwhile answers a bare 404 instead of a refusal in the dialog
+Cause: Tailwind's output puts `[x-cloak]{display:none !important}` inside `@layer base`. The template's inline `@media (scripting: none) [data-cohort-choice]{display:block !important}` is unlayered, and a layered `!important` beats an unlayered one. `matchMedia('(scripting: none)')` does match, so the media rule applies but loses.
 
-Manifestations:
-
-- 2.3, desktop
-
-![](screenshots/page-2026-12-16T05-57-41-192Z.png)
-
-Expected: the page stays in the same state behind, the dialog stays open with a message saying the change was not made, and focus is on that message.
-
-Actual: the deactivate action's row lookup only finds active registrations. Submitting the dialog for a registration another educator already deactivated answers 404, with or without JavaScript. The implementation plan left this lookup unchanged. QA test 6.6 accepts a "not available" page for a repeated submit.
-
-## B3: With JavaScript on, a table loses its sort and page when a dialog's success refreshes it
+## B2: Conversation oversight trigger is a dead button with JavaScript off
 
 Manifestations:
 
-- 5.2, desktop
+- `7.4`, desktop (no screenshot, because nothing loads)
 
-No screenshot was taken.
+**Expected** (plan 7.4): following a conversation's trigger with JavaScript off loads the 404 page and writes no "conversation viewed" entry.
 
-Expected: success closes the dialog and refreshes the table in place, keeping its state.
+**Actual:** the trigger in `educator_interface/panels/learner_other_conversations.html` is a `<button hx-get>` with no `href`. With JavaScript off, pressing it does nothing: no request and no 404 page. No history entry is written, because the History tab text is unchanged. The file is unchanged on this branch. The plan expects a plain link that loads the 404 page. The spec only says the action answers a plain GET with 404.
 
-Actual: after a successful deactivation on the course learners table sorted and on page 2, the `registrationChanged` refresh re-fetches the panels without the table's own parameters. The URL loses its query and the table returns to page 1 in default order. The refresh code (`views._merge_current_url_state` in django-panel-framework) is unchanged by this branch. The JavaScript-off path keeps the state.
-
-## B4: With JavaScript off, Add staff member lists search matches that cannot be picked
+## B3: Shell navigation stacks open above the content on phone and tablet with JavaScript off
 
 Manifestations:
 
-- 3.2, desktop
+- `nav-js-off`, mobile
+- `3.2`, mobile
+- `1.3/2.2/3.2/4.2`, tablet
 
-![](screenshots/page-2026-12-16T05-59-51-798Z.png)
+![](screenshots/page-2026-12-17T09-36-20-449Z.png)
+![](screenshots/page-2026-12-17T09-35-51-655Z.png)
 
-Expected: the matching people are listed and one can be picked to continue.
+**Expected:** navigation stays a bar or drawer at phone width and is not drawn across the page above the content.
 
-Actual: the noscript Search submit lists matches as plain "Name, email" text. Nothing in the list can be chosen. The person has to retype the full email address in the box and press Next.
-
-## B5: Hand-written multi-step dialogs open with no focus inside them when JavaScript is off
-
-Manifestations:
-
-- 3.2, desktop
-- 3.4, desktop
-
-![](screenshots/page-2026-12-16T05-59-51-798Z.png)
-![](screenshots/page-2026-12-16T06-04-18-090Z.png)
-
-Expected: a server-opened dialog has exactly one autofocus: the error summary when there are errors, else the first field of a form dialog, else Cancel.
-
-Actual: the Add staff member email and role steps and the Change cohorts first step open with focus on `<body>` and no autofocus element. These are hand-written templates under `freedom_ls/educator_interface/templates/educator_interface/modal/`. The package's own form and confirm dialogs, and these dialogs' confirmation steps, do take focus.
+**Actual:** with JavaScript off at 375 and 768, `dialog[data-shell-navigation]` (the bottom-sheet variant) renders in flow as a full-width 503px block above the content of every educator page, with or without a dialog open. With JavaScript on it is a drawer. The layout probe flags the header and navigation overlapping on the mobile Add staff member page. This is a pre-existing shell fallback, not added by this branch.
 
 ## Layout probe
 
-Measured by horizontal overflow and visual review (JavaScript off), not by the probe script. No region flags were measured.
+The probe ran in the JavaScript-off context for every layout record.
 
 | Test | Viewport | URL | Screenshot | Result |
 |---|---|---|---|---|
-| 1.7 | mobile | `/accounts/profile/personal-details/__panels/profile-picture/__actions/remove_profile_picture` | ![](screenshots/page-2026-12-16T05-56-00-066Z.png) | clean |
-| 1.3 | tablet | `/accounts/profile/personal-details/__panels/profile-picture/__actions/remove_profile_picture` | ![](screenshots/page-2026-12-16T05-56-12-780Z.png) | clean |
-| 1.3 | desktop | `/accounts/profile/personal-details/__panels/profile-picture/__actions/remove_profile_picture` | ![](screenshots/page-2026-12-16T05-55-01-897Z.png) | clean |
-| 3.1 | desktop | `/educator/organisations/demodev/cohorts/<pk>/__tabs/settings/__panels/staff/__actions/change_role` | ![](screenshots/page-2026-12-16T05-59-34-621Z.png) | clean |
-| 3.2 | desktop | `/educator/organisations/demodev/staff/__actions/add_staff_member` | ![](screenshots/page-2026-12-16T05-59-51-798Z.png) | clean |
-| 3.3 | desktop | `/educator/organisations/demodev/learners/<pk>/__tabs/overview/__panels/cohorts/__actions/move` | ![](screenshots/page-2026-12-16T06-00-52-084Z.png) | clean |
-| 4.2 | desktop | `/educator/organisations/demodev/courses/<pk>/__tabs/content/__panels/content/__actions/preview_content` | ![](screenshots/page-2026-12-16T06-05-27-764Z.png) | clean |
-| 4.2 | mobile | `/educator/organisations/demodev/courses/<pk>/__tabs/content/__panels/content/__actions/preview_content` | ![](screenshots/page-2026-12-16T06-05-49-673Z.png) | clean |
-| 4.2 | tablet | `/educator/organisations/demodev/courses/<pk>/__tabs/content/__panels/content/__actions/preview_content` | ![](screenshots/page-2026-12-16T06-05-50-579Z.png) | clean |
-| 6.8 | desktop | `/educator/organisations/demodev/learners/__actions/add_to_cohort` | ![](screenshots/page-2026-12-16T06-07-12-099Z.png) | clean |
+| smoke | desktop | `/` | [page-2026-12-17T08-59-31-182Z.png](screenshots/page-2026-12-17T08-59-31-182Z.png) | clean |
+| 1.3 | desktop | `/accounts/profile/personal-details/__panels/profile-picture/__actions/remove_profile_picture` | [page-2026-12-17T09-15-55-593Z.png](screenshots/page-2026-12-17T09-15-55-593Z.png) | clean |
+| 1.6 | desktop | `/accounts/profile/personal-details` | [page-2026-12-17T09-16-07-663Z.png](screenshots/page-2026-12-17T09-16-07-663Z.png) | clean |
+| 2.2 | desktop | `/educator/organisations/demodev/courses/<pk>/__tabs/overview/__panels/learners/__actions/deactivate_registration` | [page-2026-12-17T09-17-02-521Z.png](screenshots/page-2026-12-17T09-17-02-521Z.png) | clean |
+| 2.4 | desktop | `/educator/organisations/demodev/courses/<pk>/__tabs/overview?learner_registrations-sort=-learner__user__first_name&learner_registrations-page=2` | [page-2026-12-17T09-17-33-663Z.png](screenshots/page-2026-12-17T09-17-33-663Z.png) | clean |
+| 3.1 | desktop | `/educator/organisations/demodev/cohorts/<pk>/__tabs/settings/__panels/staff/__actions/change_role` | [page-2026-12-17T09-18-02-105Z.png](screenshots/page-2026-12-17T09-18-02-105Z.png) | clean |
+| 3.2 | desktop | `/educator/organisations/demodev/staff/__actions/add_staff_member` | [page-2026-12-17T09-19-43-162Z.png](screenshots/page-2026-12-17T09-19-43-162Z.png) | clean |
+| 3.3 | desktop | `/educator/organisations/demodev/learners/<pk>/__tabs/overview/__panels/cohorts/__actions/move` | [page-2026-12-17T09-21-58-512Z.png](screenshots/page-2026-12-17T09-21-58-512Z.png) | clean |
+| 3.4 | desktop | `/educator/organisations/demodev/staff/__actions/change_cohorts` | [page-2026-12-17T09-22-17-832Z.png](screenshots/page-2026-12-17T09-22-17-832Z.png) | clean |
+| 4.3 | desktop | `/educator/organisations/demodev/courses/<pk>/__tabs/content/__panels/content/__actions/preview_content` | [page-2026-12-17T09-22-40-454Z.png](screenshots/page-2026-12-17T09-22-40-454Z.png) | clean |
+| 6.8 | desktop | `/educator/organisations/demodev/learners/__actions/add_to_cohort` | [page-2026-12-17T09-24-19-274Z.png](screenshots/page-2026-12-17T09-24-19-274Z.png) | clean |
+| 7.2 | desktop | `/educator/organisations/demodev/organisation-settings/__tabs/profile/__panels/logos/__actions/change_profile_logo` | [page-2026-12-17T09-25-58-160Z.png](screenshots/page-2026-12-17T09-25-58-160Z.png) | clean |
+| 5.2 | desktop (JS on) | `/educator/organisations/demodev/courses/<pk>/__tabs/overview?learner_registrations-sort=-learner__user__first_name&learner_registrations-page=2` | [page-2026-12-17T09-34-12-629Z.png](screenshots/page-2026-12-17T09-34-12-629Z.png) | clean |
+| 1.7 | mobile | `/accounts/profile/personal-details/__panels/profile-picture/__actions/remove_profile_picture` | [page-2026-12-17T09-35-32-980Z.png](screenshots/page-2026-12-17T09-35-32-980Z.png) | clean |
+| 2.2 | mobile | `/educator/organisations/demodev/courses/<pk>/__tabs/overview/__panels/learners/__actions/deactivate_registration` | [page-2026-12-17T09-35-49-127Z.png](screenshots/page-2026-12-17T09-35-49-127Z.png) | clean |
+| 3.2 | mobile | `/educator/organisations/demodev/staff/__actions/add_staff_member` | [page-2026-12-17T09-35-51-655Z.png](screenshots/page-2026-12-17T09-35-51-655Z.png) | **fail**: overlap: header and sidebar ink intersect (B3) |
+| 4.2 | mobile | `/educator/organisations/demodev/courses/<pk>/__tabs/content/__panels/content/__actions/preview_content` | [page-2026-12-17T09-35-54-385Z.png](screenshots/page-2026-12-17T09-35-54-385Z.png) | clean |
+| 4.2 | tablet | `/educator/organisations/demodev/courses/<pk>/__tabs/content/__panels/content/__actions/preview_content` | [page-2026-12-17T09-36-46-634Z.png](screenshots/page-2026-12-17T09-36-46-634Z.png) | clean |
+| 1.3 | tablet | `/accounts/profile/personal-details/__panels/profile-picture/__actions/remove_profile_picture` | [page-2026-12-17T09-36-39-228Z.png](screenshots/page-2026-12-17T09-36-39-228Z.png) | clean |
 
 ## Data changes
 
 | What changed | Made by | Files written |
 |---|---|---|
-| Seeded the empty dev database: `create_demo_data`, demo content, and the new `qa_create_dialogs_without_js_scenario` command (24 registered learners on "Functionality Demo - show end with Quiz", 2 cohort staff, 2 staff candidates, 1 plain learner, a profile picture for demodev) | `sdd:qa-data-helper` | `freedom_ls/qa_helpers/management/commands/qa_create_dialogs_without_js_scenario.py`, `.claude/agent-memory/sdd-qa-data-helper/reference_dialogs_without_js_scenario_command.md`, `.claude/agent-memory/sdd-qa-data-helper/MEMORY.md` |
+| Re-ran `qa_create_dialogs_without_js_scenario`. It restored demodev's profile picture and made all 24 registrations on "Functionality Demo - show end with Quiz" active. It returned Barnaby Quillon to a non-staff learner (StaffMember row deleted, `organisation_staff_viewer` grant deactivated). The command now resets the Quill candidates on each run. | `sdd:qa-data-helper` | `freedom_ls/qa_helpers/management/commands/qa_create_dialogs_without_js_scenario.py`, `freedom_ls/qa_helpers/tests/test_qa_create_dialogs_without_js_scenario.py` |
+| Extended the same command to put Aisha Mokoena in Cohort 2025.03.04 and seed one conversation from Priya Staffordshire to her, for the conversation-oversight check. The rerun also reset Zephyrine to non-staff and re-granted Priya `cohort_admin`. | `sdd:qa-data-helper` | `freedom_ls/qa_helpers/management/commands/qa_create_dialogs_without_js_scenario.py`, `freedom_ls/qa_helpers/tests/test_qa_create_dialogs_without_js_scenario.py`, `.claude/agent-memory/sdd-qa-data-helper/reference_dialogs_without_js_scenario_command.md` |
+
+During testing I also changed data through the UI. These changes were not made by the data helper:
+
+- I removed and re-uploaded the profile picture.
+- I deactivated and reactivated registrations.
+- I changed Priya's roles and cohorts.
+- I moved a learner's cohort.
+- I added Zephyrine as staff.
+- I uploaded a logo.
+- I added a learner.
+- I changed a messaging setting and restored it.
 
 ## Bug status
 
 | Bug | Title | Status |
 |---|---|---|
-| B1 | Site header and footer stay focusable behind a server-opened dialog | **FIXED** (commit: eb8c500dd), verified in the browser |
-| B2 | A registration deactivated meanwhile answers a bare 404 instead of a refusal in the dialog | **FIXED** (commit: 5bbc9f3d0) — A registration deactivated meanwhile answers a bare 404 instead of a refusal in the dialog — after the fix: ![](screenshots/fixed/page-2026-12-17T03-40-50-149Z.png) |
-| B3 | With JavaScript on, a table loses its sort and page when a dialog's success refreshes it | **FIXED** (commit: package 247e6ba, pinned in 69dff15c6) — With JavaScript on, a table loses its sort and page when a dialog's success refreshes it — after the fix: ![](screenshots/fixed/page-2026-12-17T03-40-30-709Z.png) |
-| B4 | With JavaScript off, Add staff member lists search matches that cannot be picked | **FIXED** (commit: ecfe67aa6) — With JavaScript off, Add staff member lists search matches that cannot be picked — after the fix: ![](screenshots/fixed/page-2026-12-17T03-41-48-190Z.png) ![](screenshots/fixed/page-2026-12-17T03-42-11-922Z.png) ![](screenshots/fixed/page-2026-12-17T03-42-43-082Z.png) ![](screenshots/fixed/page-2026-12-17T03-42-45-102Z.png) |
-| B5 | Hand-written multi-step dialogs open with no focus inside them when JavaScript is off | **FIXED** (commit: 65cb0e3e8), verified in the browser |
-| — | With JavaScript off, the Search button in Add staff member sits flush against the email field | **FIXED** (commit: aa727dd5a) — With JavaScript off, the Search button in Add staff member sits flush against the email field — after the fix: ![](screenshots/fixed/page-2026-12-17T05-27-26-381Z.png) |
-| — | Tests after the last fix | Passed: targeted run over aa727dd5a, 3940 passed, 0 failed, 0 skipped |
+| B1 | Add staff member's Cohorts checklist is hidden with JavaScript off | **FIXED** (commit: b2a4a5fb1). Re-driven with JavaScript off: the checklist shows, and adding Zephyrine Quillfeather as Cohort admin on Cohort 2025.03.04 completes. With JavaScript on, the checklist still hides until a cohort role is chosen. |
+| B2 | Conversation oversight trigger is a dead button with JavaScript off | UNRESOLVED. A decision is needed on whether the conversation trigger should become a link that loads a 404 page with JavaScript off, or stay a button that does nothing. The spec only says the action answers a plain GET with 404. |
+| B3 | Shell navigation stacks open above the content on phone and tablet with JavaScript off | UNRESOLVED. This is pre-existing shell behaviour. How the navigation should look on a phone or tablet without JavaScript is a design decision. |
+| — | Test run after the fixes | **FIXED** (commit: b2a4a5fb1). Targeted tests over 8faecf3cc..HEAD (educator_interface, messaging_policy, qa_helpers): 4055 passed, 0 failed. |
 
 ## General notes
 
-- The course learners table has no filter or search, so Test 2 used sort and page as the table state.
-- Test 2 step 3 as written (a refusal for a registration deactivated meanwhile) is bug B2. The validation-error path was tested with an over-length reason instead (record `2.3-validation`).
-- Tomas Staffelbach's cohort role was changed to Cohort admin in test 3.1. It was changed back to Cohort viewer through the same dialog before test 6.7.
-- The demodev profile picture was removed in test 1.6, uploaded again through the page for test 5.1, and removed again there.
-- Observation, no action: with JavaScript off, a dialog opened from a default-tab address (for example `/learners/<pk>`) returns to that page's tab address (`/learners/<pk>/__tabs/overview`).
-- Observation, no action: the reason field's `maxlength` stops a real browser reaching the over-length error.
-- Observation, no action: mobile dialog buttons measured 32px tall in a mouse-pointer context.
-- Missing success messages after Change role, Add staff member, Move, Change cohorts and Deactivate are already filed as a Decide item. JavaScript on shows none either. Pressing Enter in the Add staff member email box runs Search, not Next. This is also already filed as a Decide item.
-- All referenced screenshot files exist. No references were dropped.
+- Test 2's plan step asks for a filter, but the learners table has no filter, so I used sort plus page 2. The `next` value carries the full query.
+- The role-on-ticked-cohort 422 check (Test 3 step 2) was not run. It needs the Cohorts checklist, which B1 hides, and the shipped roles give no grantor different roles on different cohorts. B1 is now fixed, but the shipped roles still give no grantor different roles on different cohorts, so this check still can't be set up in the browser.
+- Change role and Move to cohort show no success message. JavaScript on shows none either, and the spec only rules on messages for registrations.
+- The logo upload with JavaScript off still says "Drop an image here, or browse", and nothing names the chosen file before Save. No action is attached.
+- On mobile, the dialog buttons measure 32px tall in this mouse-pointer context. I noted it but did not treat it as a failure.
 
-status: ok · reason: 5 bugs and 1 follow-up layout fix, all fixed and 0 unresolved; report rendered, screenshots verified
+status: ok · reason: 3 bugs: 1 fixed, 2 unresolved; report rendered, screenshots verified

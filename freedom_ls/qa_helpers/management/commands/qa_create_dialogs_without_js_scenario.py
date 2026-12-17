@@ -15,8 +15,15 @@ organisation when it is not given):
   cohort_viewer, so "Change role", "Change cohorts" and "Remove from cohort"
   are offered on their rows. The second cohort stays the move destination.
 * Two learners who are not staff and share "Quill" in their surnames:
-  candidates for the "Add staff member" / "Add role" search.
+  candidates for the "Add staff member" / "Add role" search. A re-run takes
+  away what an earlier QA pass gave them: their active roles on the
+  organisation and its cohorts are deactivated and their StaffMember rows in
+  the organisation deleted.
 * A plain learner with no role at all, for the 403 checks.
+* Aisha Mokoena in the staffed cohort with one message from its
+  cohort_admin, so the QA admin sees that conversation under "Other educator
+  conversations" on her Messages tab. The message has a fixed client key, so a
+  re-run sends nothing new.
 
 Every created user's password is their own email address, with a verified
 primary EmailAddress. Re-running resets names and passwords and tops up rather
@@ -30,9 +37,12 @@ Usage:
 
 from __future__ import annotations
 
+import uuid
+
 import djclick as click
 from PIL import Image
 
+from django.contrib.contenttypes.models import ContentType
 from django.contrib.sites.models import Site
 from django.core.files.base import ContentFile
 from django.db import transaction
@@ -43,10 +53,13 @@ from freedom_ls.content_engine.models import Course
 from freedom_ls.educator_interface.panels.course.data_tables import (
     CourseLearnerRegistrationDataTable,
 )
+from freedom_ls.learner_management.factories import CohortMembershipFactory
 from freedom_ls.learner_management.models import (
     Cohort,
+    CohortMembership,
     Learner,
     LearnerCourseRegistration,
+    StaffMember,
 )
 from freedom_ls.learner_management.utils import ensure_learner
 from freedom_ls.organisations.models import Organisation
@@ -61,9 +74,14 @@ from freedom_ls.qa_helpers.management.commands.qa_create_organisation_scenarios 
 )
 from freedom_ls.qa_helpers.management.commands.qa_create_profile_picture_messaging_scenario import (
     _ensure_admin_staff,
+    _send,
 )
 from freedom_ls.qa_helpers.seed_defaults import seed_organisation, seed_site_name_option
-from freedom_ls.role_based_permissions.utils import assign_object_role
+from freedom_ls.role_based_permissions.models import ObjectRoleAssignment
+from freedom_ls.role_based_permissions.utils import (
+    assign_object_role,
+    deactivate_object_role,
+)
 
 ADMIN_EMAIL = "demodev@email.com"
 EMAIL_DOMAIN = "example.com"
@@ -107,6 +125,10 @@ CANDIDATES: tuple[tuple[str, str], ...] = (
     ("Barnaby", "Quillon"),
 )
 PLAIN_LEARNER: tuple[str, str] = ("Nolan", "Noaccess")
+#: The learner the staffed cohort's cohort_admin has written to.
+MESSAGED_LEARNER: tuple[str, str] = ("Aisha", "Mokoena")
+OVERSIGHT_MESSAGE = "Hi Aisha, how are you finding the course so far?"
+OVERSIGHT_MESSAGE_KEY = uuid.UUID("5e0c7a2b-41d9-4f3a-8b6e-2c9d1f7a4e58")
 
 
 def _email(first: str, last: str) -> str:
@@ -136,6 +158,40 @@ def _cohort(site: Site, organisation: Organisation, name: str) -> Cohort:
             "Run create_demo_data --yes first."
         )
     return cohort
+
+
+def _clear_staff_access(user: User, organisation: Organisation) -> None:
+    """Return `user` to a non-staff candidate in `organisation`: deactivate
+    their active roles on it and its cohorts, delete their StaffMember rows."""
+    targets: list[Organisation | Cohort] = [
+        organisation,
+        *Cohort._base_manager.filter(organisation=organisation),
+    ]
+    by_key = {
+        (ContentType.objects.get_for_model(target).pk, str(target.pk)): target
+        for target in targets
+    }
+    grants = ObjectRoleAssignment._base_manager.filter(user=user, is_active=True)
+    for grant in grants:
+        target = by_key.get((grant.content_type_id, grant.object_id))
+        if target is None:
+            continue
+        click.secho(
+            f"Deactivating {grant.role} on {target} for {user.email}", fg="yellow"
+        )
+        deactivate_object_role(user, target, grant.role)
+    deleted = StaffMember._base_manager.filter(
+        user=user, organisation=organisation
+    ).delete()
+    if deleted[0]:
+        click.secho(f"Deleted StaffMember rows of {user.email}: {deleted}", fg="yellow")
+
+
+def _ensure_member(site: Site, learner: Learner, cohort: Cohort) -> None:
+    if not CohortMembership._base_manager.filter(
+        learner=learner, cohort=cohort
+    ).exists():
+        CohortMembershipFactory(site=site, learner=learner, cohort=cohort)
 
 
 def _learner_rows(
@@ -202,16 +258,24 @@ def command(
             assign_object_role(user, staffed, role, assigned_by=admin)
             staff.append((user, role))
 
-        candidates: list[Learner] = [
-            ensure_learner(
-                _get_or_create_user(site, _email(first, last), first, last),
-                organisation,
-            )
-            for first, last in CANDIDATES
-        ]
+        candidates: list[Learner] = []
+        for first, last in CANDIDATES:
+            user = _get_or_create_user(site, _email(first, last), first, last)
+            _clear_staff_access(user, organisation)
+            candidates.append(ensure_learner(user, organisation))
         plain = ensure_learner(
             _get_or_create_user(site, _email(*PLAIN_LEARNER), *PLAIN_LEARNER),
             organisation,
+        )
+
+        messaged = ensure_learner(
+            _get_or_create_user(site, _email(*MESSAGED_LEARNER), *MESSAGED_LEARNER),
+            organisation,
+        )
+        _ensure_member(site, messaged, staffed)
+        educator = staff[0][0]
+        conversation = _send(
+            site, educator, messaged.user, OVERSIGHT_MESSAGE, OVERSIGHT_MESSAGE_KEY
         )
 
     rows = _learner_rows(course, organisation)
@@ -239,6 +303,11 @@ def command(
             f"Candidate: {learner.user.first_name} {learner.user.last_name} <{learner.user.email}> learner={learner.pk}"
         )
     click.echo(f"Plain learner: {plain.user.email} learner={plain.pk}")
+    click.echo(
+        f"Conversation {conversation.pk}: {educator.email} -> {messaged.user.email} "
+        f"(learner={messaged.pk}, member of {staffed.name})"
+    )
     click.echo(f"Course page: {base}/courses/{course.pk}")
     click.echo(f"Cohort page: {base}/cohorts/{staffed.pk}")
     click.echo(f"Staff: {base}/staff")
+    click.echo(f"Oversight tab: {base}/learners/{messaged.pk}/__tabs/messages")

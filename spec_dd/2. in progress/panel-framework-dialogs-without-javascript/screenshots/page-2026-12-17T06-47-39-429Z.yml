@@ -1,0 +1,221 @@
+- generic [active] [ref=f29e1]:
+  - banner [ref=f29e2]:
+    - link [ref=f29e3] [cursor=pointer]:
+      - /url: /
+      - img "FirstClass" [ref=f29e4]
+      - heading "FirstClass" [level=1] [ref=f29e5]
+    - navigation [ref=f29e6]:
+      - generic [ref=f29e7]:
+        - generic [ref=f29e8]:
+          - button "Messages" [ref=f29e9]
+          - status:
+            - generic [ref=f29e13]: Messages
+        - generic [ref=f29e14]:
+          - button "Notifications, none new" [ref=f29e15]
+          - status:
+            - generic [ref=f29e19]: Notifications, none new
+        - button "Open user menu for demodev@email.com" [ref=f29e21] [cursor=pointer]:
+          - generic [ref=f29e22]:
+            - generic [ref=f29e23]: Open user menu for demodev@email.com
+            - generic [aria-hidden] [ref=f29e24]: DE
+  - generic:
+    - status
+    - alert
+  - main [ref=f29e27]:
+    - generic [ref=f29e28]:
+      - generic [ref=f29e29]:
+        - navigation "Back" [ref=f29e30]:
+          - link "Cohorts" [ref=f29e31] [cursor=pointer]:
+            - /url: /educator/organisations/demodev/cohorts
+        - generic [ref=f29e35]:
+          - generic [ref=f29e38]:
+            - button "Open navigation panel" [ref=f29e39] [cursor=pointer]
+            - heading "Cohort 2025.03.04" [level=1] [ref=f29e43]
+          - navigation "Cohort sections" [ref=f29e44]:
+            - list [ref=f29e45]:
+              - listitem [ref=f29e46]:
+                - link "Overview" [ref=f29e47] [cursor=pointer]:
+                  - /url: /educator/organisations/demodev/cohorts/fd4ac016-ebb4-45b4-949c-6705651a5fc1/__tabs/overview
+              - listitem [ref=f29e48]:
+                - link "Learners 49" [ref=f29e49] [cursor=pointer]:
+                  - /url: /educator/organisations/demodev/cohorts/fd4ac016-ebb4-45b4-949c-6705651a5fc1/__tabs/learners
+                  - text: Learners
+                  - generic [ref=f29e50]: "49"
+              - listitem [ref=f29e51]:
+                - link "Courses 0" [ref=f29e52] [cursor=pointer]:
+                  - /url: /educator/organisations/demodev/cohorts/fd4ac016-ebb4-45b4-949c-6705651a5fc1/__tabs/courses
+                  - text: Courses
+                  - generic [ref=f29e53]: "0"
+              - listitem [ref=f29e54]:
+                - link "Report" [ref=f29e55] [cursor=pointer]:
+                  - /url: /educator/organisations/demodev/cohorts/fd4ac016-ebb4-45b4-949c-6705651a5fc1/__tabs/report
+              - listitem [ref=f29e56]:
+                - link "Settings" [ref=f29e57] [cursor=pointer]:
+                  - /url: /educator/organisations/demodev/cohorts/fd4ac016-ebb4-45b4-949c-6705651a5fc1/__tabs/settings
+              - listitem [ref=f29e58]:
+                - link "History" [ref=f29e59] [cursor=pointer]:
+                  - /url: /educator/organisations/demodev/cohorts/fd4ac016-ebb4-45b4-949c-6705651a5fc1/__tabs/history
+      - generic [ref=f29e63]:
+        - generic [ref=f29e65]:
+          - heading "Name" [level=2] [ref=f29e68]
+          - generic [ref=f29e73]:
+            - generic [ref=f29e74]: "Name:"
+            - textbox "Name:" [ref=f29e75]: Cohort 2025.03.04
+          - button "Save" [ref=f29e78] [cursor=pointer]
+        - generic [ref=f29e81]:
+          - generic [ref=f29e82]:
+            - heading "Staff" [level=2] [ref=f29e84]
+            - link "Add staff member" [ref=f29e87] [cursor=pointer]:
+              - /url: /educator/organisations/demodev/cohorts/fd4ac016-ebb4-45b4-949c-6705651a5fc1/__tabs/settings/__panels/staff/__actions/add_staff_member?next=%2Feducator%2Forganisations%2Fdemodev%2Fcohorts%2Ffd4ac016-ebb4-45b4-949c-6705651a5fc1%2F__tabs%2Fsettings
+          - list [ref=f29e89]:
+            - listitem [ref=f29e90]:
+              - generic [ref=f29e94]:
+                - generic [aria-hidden] [ref=f29e95]: D
+                - generic [ref=f29e96]: demodev@email.com
+              - generic [ref=f29e98]: Organisation admin
+            - listitem [ref=f29e99]:
+              - generic [ref=f29e103]:
+                - generic [aria-hidden] [ref=f29e104]: PS
+                - generic [ref=f29e105]:
+                  - generic [ref=f29e106]: Priya Staffordshire
+                  - generic [ref=f29e107]: qa.dlg.priya.staffordshire@example.com
+              - generic [ref=f29e108]: Cohort admin
+              - generic [ref=f29e110]:
+                - link "Change role for Priya Staffordshire" [ref=f29e111] [cursor=pointer]:
+                  - /url: /educator/organisations/demodev/cohorts/fd4ac016-ebb4-45b4-949c-6705651a5fc1/__tabs/settings/__panels/staff/__actions/change_role?user=95&role=cohort_admin&next=%2Feducator%2Forganisations%2Fdemodev%2Fcohorts%2Ffd4ac016-ebb4-45b4-949c-6705651a5fc1%2F__tabs%2Fsettings
+                  - text: Change role
+                - link "Remove Priya Staffordshire from cohort" [ref=f29e112] [cursor=pointer]:
+                  - /url: /educator/organisations/demodev/cohorts/fd4ac016-ebb4-45b4-949c-6705651a5fc1/__tabs/settings/__panels/staff/__actions/remove_staff_from_cohort?user=95&role=cohort_admin&next=%2Feducator%2Forganisations%2Fdemodev%2Fcohorts%2Ffd4ac016-ebb4-45b4-949c-6705651a5fc1%2F__tabs%2Fsettings
+                  - text: Remove from cohort
+            - listitem [ref=f29e113]:
+              - generic [ref=f29e117]:
+                - generic [aria-hidden] [ref=f29e118]: TS
+                - generic [ref=f29e119]:
+                  - generic [ref=f29e120]: Tomas Staffelbach
+                  - generic [ref=f29e121]: qa.dlg.tomas.staffelbach@example.com
+              - generic [ref=f29e122]: Cohort viewer
+              - generic [ref=f29e124]:
+                - link "Change role for Tomas Staffelbach" [ref=f29e125] [cursor=pointer]:
+                  - /url: /educator/organisations/demodev/cohorts/fd4ac016-ebb4-45b4-949c-6705651a5fc1/__tabs/settings/__panels/staff/__actions/change_role?user=96&role=cohort_viewer&next=%2Feducator%2Forganisations%2Fdemodev%2Fcohorts%2Ffd4ac016-ebb4-45b4-949c-6705651a5fc1%2F__tabs%2Fsettings
+                  - text: Change role
+                - link "Remove Tomas Staffelbach from cohort" [ref=f29e126] [cursor=pointer]:
+                  - /url: /educator/organisations/demodev/cohorts/fd4ac016-ebb4-45b4-949c-6705651a5fc1/__tabs/settings/__panels/staff/__actions/remove_staff_from_cohort?user=96&role=cohort_viewer&next=%2Feducator%2Forganisations%2Fdemodev%2Fcohorts%2Ffd4ac016-ebb4-45b4-949c-6705651a5fc1%2F__tabs%2Fsettings
+                  - text: Remove from cohort
+        - generic [ref=f29e128]:
+          - heading "Status" [level=2] [ref=f29e131]
+          - generic [ref=f29e133]:
+            - paragraph [ref=f29e134]: Deactivating stops this cohort's registrations from giving access to its courses. Learners keep their place and their progress.
+            - paragraph [ref=f29e135]: Cohort 2025.03.04 can't be deleted while it has 49 learners, counting inactive learners and inactive registrations.
+          - link "Deactivate" [ref=f29e138] [cursor=pointer]:
+            - /url: /educator/organisations/demodev/cohorts/fd4ac016-ebb4-45b4-949c-6705651a5fc1/__tabs/settings/__panels/status/__actions/deactivate?next=%2Feducator%2Forganisations%2Fdemodev%2Fcohorts%2Ffd4ac016-ebb4-45b4-949c-6705651a5fc1%2F__tabs%2Fsettings
+        - generic [ref=f29e140]:
+          - heading "Messaging settings" [level=2] [ref=f29e143]
+          - generic [ref=f29e147]:
+            - group [ref=f29e148]:
+              - paragraph [ref=f29e149]: Learners can message their educators
+              - paragraph [ref=f29e151]: "Default: Open (platform default)"
+              - generic [ref=f29e152]:
+                - generic [ref=f29e153]:
+                  - text: Current setting
+                  - generic [ref=f29e154]: for Learners can message their educators
+                - combobox "Current setting for Learners can message their educators" [ref=f29e155] [cursor=pointer]:
+                  - option "Use default" [selected]
+                  - option "Open"
+                  - option "Closed"
+            - group [ref=f29e156]:
+              - paragraph [ref=f29e157]: Learners can message others in their cohort
+              - paragraph [ref=f29e159]: "Default: Closed (platform default)"
+              - generic [ref=f29e160]:
+                - generic [ref=f29e161]:
+                  - text: Current setting
+                  - generic [ref=f29e162]: for Learners can message others in their cohort
+                - combobox "Current setting for Learners can message others in their cohort" [ref=f29e163] [cursor=pointer]:
+                  - option "Use default" [selected]
+                  - option "Open"
+                  - option "Closed"
+            - group [ref=f29e164]:
+              - paragraph [ref=f29e165]: Learners can message others on their course
+              - paragraph [ref=f29e167]: "Default: Closed (platform default)"
+              - generic [ref=f29e168]:
+                - generic [ref=f29e169]:
+                  - text: Current setting
+                  - generic [ref=f29e170]: for Learners can message others on their course
+                - combobox "Current setting for Learners can message others on their course" [ref=f29e171] [cursor=pointer]:
+                  - option "Use default" [selected]
+                  - option "Open"
+                  - option "Closed"
+          - button "Save" [ref=f29e174] [cursor=pointer]
+  - contentinfo [ref=f29e178]:
+    - generic [ref=f29e179]:
+      - paragraph [ref=f29e180]: © 2026 FirstClass
+      - navigation "Legal" [ref=f29e181]:
+        - link "Terms and Conditions" [ref=f29e182] [cursor=pointer]:
+          - /url: /accounts/legal/terms/
+        - link "Privacy Policy" [ref=f29e183] [cursor=pointer]:
+          - /url: /accounts/legal/privacy/
+  - generic [ref=f29e184] [cursor=pointer]: panel-framework-dialogs-without-javascript
+  - list [ref=f29e186]:
+    - listitem [ref=f29e187]:
+      - link "Hide »" [ref=f29e188] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f29e189]:
+      - link "Toggle Theme" [ref=f29e190] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f29e193]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f29e194] [cursor=pointer]
+      - link "History /educator/organisations/demodev/cohorts/fd4ac016-ebb4-45b4-949c-6705651a5fc1/__tabs/settings" [ref=f29e195] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f29e196]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f29e197] [cursor=pointer]
+      - link "Versions Django 6.0.8" [ref=f29e198] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f29e199]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f29e200] [cursor=pointer]
+      - 'link "Time CPU: 195.94ms (231.52ms)" [ref=f29e201] [cursor=pointer]':
+        - /url: "#"
+    - listitem [ref=f29e202]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f29e203] [cursor=pointer]
+      - link "Settings" [ref=f29e204] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f29e205]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f29e206] [cursor=pointer]
+      - link "Headers" [ref=f29e207] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f29e208]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f29e209] [cursor=pointer]
+      - link "Request interface" [ref=f29e210] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f29e211]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f29e212] [cursor=pointer]
+      - link "SQL 34 queries in 28.26ms" [ref=f29e213] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f29e214]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f29e215] [cursor=pointer]
+      - link "Static files 14 files used" [ref=f29e216] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f29e217]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f29e218] [cursor=pointer]
+      - link "Templates educator_interface/interface.html" [ref=f29e219] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f29e220]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f29e221] [cursor=pointer]
+      - link "Alerts" [ref=f29e222] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f29e223]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f29e224] [cursor=pointer]
+      - link "Cache 0 calls in 0.00ms" [ref=f29e225] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f29e226]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f29e227] [cursor=pointer]
+      - link "Signals 133 receivers of 15 signals" [ref=f29e228] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f29e229]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f29e230] [cursor=pointer]
+      - link "Community" [ref=f29e231] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f29e232]:
+      - checkbox "Enable for next and successive requests" [ref=f29e233] [cursor=pointer]
+      - generic [ref=f29e234]: Intercept redirects
+    - listitem [ref=f29e235]:
+      - checkbox "Enable for next and successive requests" [ref=f29e236] [cursor=pointer]
+      - generic [ref=f29e237]: Profiling

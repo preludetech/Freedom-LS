@@ -1,0 +1,189 @@
+- generic [active] [ref=f32e1]:
+  - banner [ref=f32e2]:
+    - link [ref=f32e3] [cursor=pointer]:
+      - /url: /
+      - img "FirstClass" [ref=f32e4]
+      - heading "FirstClass" [level=1] [ref=f32e5]
+    - navigation [ref=f32e6]:
+      - generic [ref=f32e7]:
+        - generic [ref=f32e8]:
+          - button "Messages" [ref=f32e9]
+          - status:
+            - generic [ref=f32e13]: Messages
+        - generic [ref=f32e14]:
+          - button "Notifications, none new" [ref=f32e15]
+          - status:
+            - generic [ref=f32e19]: Notifications, none new
+        - button "Open user menu for demodev@email.com" [ref=f32e21] [cursor=pointer]:
+          - generic [ref=f32e22]:
+            - generic [ref=f32e23]: Open user menu for demodev@email.com
+            - generic [aria-hidden] [ref=f32e24]: DE
+  - generic:
+    - status
+    - alert
+  - main [ref=f32e27]:
+    - generic [ref=f32e28]:
+      - generic [ref=f32e29]:
+        - navigation "Back" [ref=f32e30]:
+          - link "Courses" [ref=f32e31] [cursor=pointer]:
+            - /url: /educator/organisations/demodev/courses
+        - generic [ref=f32e35]:
+          - generic [ref=f32e38]:
+            - button "Open navigation panel" [ref=f32e39] [cursor=pointer]
+            - heading "Functionality Demo - show end with Quiz" [level=1] [ref=f32e43]
+          - navigation "Course sections" [ref=f32e44]:
+            - list [ref=f32e45]:
+              - listitem [ref=f32e46]:
+                - link "Overview" [ref=f32e47] [cursor=pointer]:
+                  - /url: /educator/organisations/demodev/courses/812a4ab3-0833-4923-be2f-c4412fecd99b/__tabs/overview
+              - listitem [ref=f32e48]:
+                - link "Content" [ref=f32e49] [cursor=pointer]:
+                  - /url: /educator/organisations/demodev/courses/812a4ab3-0833-4923-be2f-c4412fecd99b/__tabs/content
+      - generic [ref=f32e53]:
+        - generic [ref=f32e55]:
+          - heading "Course content" [level=2] [ref=f32e58]
+          - generic [ref=f32e60]:
+            - list [ref=f32e62]:
+              - listitem [ref=f32e63]:
+                - generic [ref=f32e65]:
+                  - generic [ref=f32e66]: Course details
+                  - generic [ref=f32e70]:
+                    - term [ref=f32e71]: Type
+                    - definition [ref=f32e72]: Course
+                  - link "Preview course details page" [ref=f32e75] [cursor=pointer]:
+                    - /url: /educator/organisations/demodev/courses/812a4ab3-0833-4923-be2f-c4412fecd99b/__tabs/content/__panels/content/__actions/preview_course_details?next=%2Feducator%2Forganisations%2Fdemodev%2Fcourses%2F812a4ab3-0833-4923-be2f-c4412fecd99b%2F__tabs%2Fcontent
+                    - text: Preview
+              - listitem [ref=f32e76]:
+                - generic [ref=f32e78]:
+                  - generic [ref=f32e79]:
+                    - generic [ref=f32e80]: "1."
+                    - generic [ref=f32e81]:
+                      - generic [ref=f32e82]: Topic
+                      - generic [ref=f32e86]: Content title 2 - Before Quiz
+                  - generic [ref=f32e88]:
+                    - term [ref=f32e89]: Type
+                    - definition [ref=f32e90]: Topic
+                  - link "Preview Content title 2 - Before Quiz" [ref=f32e93] [cursor=pointer]:
+                    - /url: /educator/organisations/demodev/courses/812a4ab3-0833-4923-be2f-c4412fecd99b/__tabs/content/__panels/content/__actions/preview_content?item=cc938c5f-efde-47a4-975e-131530f2cc5d&next=%2Feducator%2Forganisations%2Fdemodev%2Fcourses%2F812a4ab3-0833-4923-be2f-c4412fecd99b%2F__tabs%2Fcontent
+                    - text: Preview
+              - listitem [ref=f32e94]:
+                - button "Mid course Quiz" [ref=f32e96]
+                - generic [ref=f32e100]:
+                  - generic [ref=f32e101]:
+                    - generic [ref=f32e102]: "2."
+                    - generic [ref=f32e103]:
+                      - generic [ref=f32e104]: Form
+                      - generic [ref=f32e108]: Mid course Quiz
+                  - generic [ref=f32e110]:
+                    - term [ref=f32e111]: Type
+                    - definition [ref=f32e112]: Form
+                  - link "Preview Mid course Quiz" [ref=f32e115] [cursor=pointer]:
+                    - /url: /educator/organisations/demodev/courses/812a4ab3-0833-4923-be2f-c4412fecd99b/__tabs/content/__panels/content/__actions/preview_content?item=3351a508-aecc-4bc1-a397-2115db191bfe&next=%2Feducator%2Forganisations%2Fdemodev%2Fcourses%2F812a4ab3-0833-4923-be2f-c4412fecd99b%2F__tabs%2Fcontent
+                    - text: Preview
+              - listitem [ref=f32e116]:
+                - generic [ref=f32e118]:
+                  - generic [ref=f32e119]:
+                    - generic [ref=f32e120]: "3."
+                    - generic [ref=f32e121]:
+                      - generic [ref=f32e122]: Topic
+                      - generic [ref=f32e126]: Content title 4 - After quiz
+                  - generic [ref=f32e128]:
+                    - term [ref=f32e129]: Type
+                    - definition [ref=f32e130]: Topic
+                  - link "Preview Content title 4 - After quiz" [ref=f32e133] [cursor=pointer]:
+                    - /url: /educator/organisations/demodev/courses/812a4ab3-0833-4923-be2f-c4412fecd99b/__tabs/content/__panels/content/__actions/preview_content?item=e7d66e60-2fdd-4796-8e2f-8ef4898e6fce&next=%2Feducator%2Forganisations%2Fdemodev%2Fcourses%2F812a4ab3-0833-4923-be2f-c4412fecd99b%2F__tabs%2Fcontent
+                    - text: Preview
+              - listitem [ref=f32e134]:
+                - button "End course Quiz" [ref=f32e136]
+                - generic [ref=f32e140]:
+                  - generic [ref=f32e141]:
+                    - generic [ref=f32e142]: "4."
+                    - generic [ref=f32e143]:
+                      - generic [ref=f32e144]: Form
+                      - generic [ref=f32e148]: End course Quiz
+                  - generic [ref=f32e150]:
+                    - term [ref=f32e151]: Type
+                    - definition [ref=f32e152]: Form
+                  - link "Preview End course Quiz" [ref=f32e155] [cursor=pointer]:
+                    - /url: /educator/organisations/demodev/courses/812a4ab3-0833-4923-be2f-c4412fecd99b/__tabs/content/__panels/content/__actions/preview_content?item=56420d30-90b1-4a61-bcca-9668901b74b4&next=%2Feducator%2Forganisations%2Fdemodev%2Fcourses%2F812a4ab3-0833-4923-be2f-c4412fecd99b%2F__tabs%2Fcontent
+                    - text: Preview
+            - paragraph [ref=f32e157]: 8 course outline items
+        - generic [ref=f32e159]:
+          - heading "Reference" [level=2] [ref=f32e162]
+          - list [ref=f32e166]:
+            - listitem [ref=f32e167]:
+              - paragraph [ref=f32e171]: No reference material in this course yet.
+  - contentinfo [ref=f32e174]:
+    - generic [ref=f32e175]:
+      - paragraph [ref=f32e176]: © 2026 FirstClass
+      - navigation "Legal" [ref=f32e177]:
+        - link "Terms and Conditions" [ref=f32e178] [cursor=pointer]:
+          - /url: /accounts/legal/terms/
+        - link "Privacy Policy" [ref=f32e179] [cursor=pointer]:
+          - /url: /accounts/legal/privacy/
+  - generic [ref=f32e180] [cursor=pointer]: panel-framework-dialogs-without-javascript
+  - list [ref=f32e182]:
+    - listitem [ref=f32e183]:
+      - link "Hide »" [ref=f32e184] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f32e185]:
+      - link "Toggle Theme" [ref=f32e186] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f32e189]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f32e190] [cursor=pointer]
+      - link "History /educator/organisations/demodev/courses/812a4ab3-0833-4923-be2f-c4412fecd99b/__tabs/content" [ref=f32e191] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f32e192]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f32e193] [cursor=pointer]
+      - link "Versions Django 6.0.8" [ref=f32e194] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f32e195]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f32e196] [cursor=pointer]
+      - 'link "Time CPU: 284.61ms (303.79ms)" [ref=f32e197] [cursor=pointer]':
+        - /url: "#"
+    - listitem [ref=f32e198]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f32e199] [cursor=pointer]
+      - link "Settings" [ref=f32e200] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f32e201]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f32e202] [cursor=pointer]
+      - link "Headers" [ref=f32e203] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f32e204]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f32e205] [cursor=pointer]
+      - link "Request interface" [ref=f32e206] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f32e207]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f32e208] [cursor=pointer]
+      - link "SQL 22 queries in 19.39ms" [ref=f32e209] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f32e210]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f32e211] [cursor=pointer]
+      - link "Static files 14 files used" [ref=f32e212] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f32e213]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f32e214] [cursor=pointer]
+      - link "Templates educator_interface/interface.html" [ref=f32e215] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f32e216]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f32e217] [cursor=pointer]
+      - link "Alerts" [ref=f32e218] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f32e219]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f32e220] [cursor=pointer]
+      - link "Cache 0 calls in 0.00ms" [ref=f32e221] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f32e222]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f32e223] [cursor=pointer]
+      - link "Signals 133 receivers of 15 signals" [ref=f32e224] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f32e225]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f32e226] [cursor=pointer]
+      - link "Community" [ref=f32e227] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f32e228]:
+      - checkbox "Enable for next and successive requests" [ref=f32e229] [cursor=pointer]
+      - generic [ref=f32e230]: Intercept redirects
+    - listitem [ref=f32e231]:
+      - checkbox "Enable for next and successive requests" [ref=f32e232] [cursor=pointer]
+      - generic [ref=f32e233]: Profiling

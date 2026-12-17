@@ -43,8 +43,11 @@ Checklist for taking this spec from idea to merged PR. Commands tick their own i
 - [x] (user) Decide what to do about review finding: the logo, add-learner result and conversation oversight dialogs open over an inert page with no working Close or Cancel with JavaScript off (/home/sheena/workspace/lms/freedom-ls-worktrees/panel-framework-dialogs-without-javascript/freedom_ls/educator_interface/templates/educator_interface/modal/change_organisation_logo.html)
 - [x] (user) Decide what to do about review finding: with JavaScript off, ticking a cohort the chosen role cannot be given on answers a 403 dialog rather than a form error (/home/sheena/workspace/lms/freedom-ls-worktrees/panel-framework-dialogs-without-javascript/freedom_ls/educator_interface/panels/staff/actions.py)
 - [x] (user) Decide whether conversation oversight should open with JavaScript off: its trigger is a plain link, but `ViewConversationAction` answers a plain GET with 404 so a prefetch cannot record a false view (/home/sheena/workspace/lms/freedom-ls-worktrees/panel-framework-dialogs-without-javascript/freedom_ls/educator_interface/panels/learner/messages.py)
-- [ ] (user) Review the code
-- [ ] (cmd) Run `/sdd:do_qa` again, to re-check after the review fixes
+- [x] (user) Review the code
+- [x] (cmd) Run `/sdd:do_qa` again, to re-check after the review fixes
+- [ ] (cmd) Run `/sdd:qa_fix` to decide and fix what QA left open
+- [ ] (user) Decide what to do about QA bug B2 (qa_report.md): with JavaScript off, the conversation oversight trigger on a learner's Messages tab (freedom_ls/educator_interface/templates/educator_interface/panels/learner_other_conversations.html) is a button with only hx-get, so pressing it does nothing. Either make it a plain link that loads the 404 page, as the QA plan expects, or keep the dead button; if a link, `/sdd:qa_fix` changes it (TDD: failing test first, then fix)
+- [ ] (user) Decide what to do about QA bug B3 (qa_report.md): with JavaScript off at phone and tablet widths, the shell navigation shows as a full-width list above every educator page's content. This predates this branch. Decide how the navigation should look without JavaScript (for example, collapsed behind a disclosure, or left as it is); `/sdd:qa_fix` then builds it (TDD: failing test first, then fix)
 
 ## 6. Cleanup
 
