@@ -2870,6 +2870,37 @@ def test_the_move_refresh_name_shows_the_chosen_destination_and_moves_nothing(
 
 
 @pytest.mark.django_db
+def test_the_move_refresh_offers_and_previews_only_cohorts_the_fresh_dialog_offers(
+    staff_client: Client,
+):
+    organisation = OrganisationFactory()
+    learner, source = _membership(organisation)
+    open_cohort = CohortFactory(organisation=organisation)
+    inactive = CohortFactory(organisation=organisation, is_active=False)
+    page = _interface_url(organisation.slug, f"learners/{learner.pk}/__tabs/overview")
+
+    response = staff_client.post(
+        _move_url_from_learner(organisation, learner),
+        {
+            "cohort": str(source.pk),
+            "destination": str(inactive.pk),
+            REFRESH_SUBMIT_NAME: "1",
+            "next": page,
+        },
+    )
+
+    document = lxml.html.fromstring(response.content.decode())
+    (dialog,) = document.cssselect("#app-modal[open][data-server-open]")
+    offered = {
+        option.get("value")
+        for option in dialog.cssselect("select[name='destination'] option")
+        if option.get("value")
+    }
+    assert offered == {str(open_cohort.pk)}
+    assert "Their course access does not change." not in dialog.text_content()
+
+
+@pytest.mark.django_db
 def test_a_move_to_a_destination_other_than_the_one_shown_shows_it_and_moves_nothing(
     staff_client: Client,
 ):

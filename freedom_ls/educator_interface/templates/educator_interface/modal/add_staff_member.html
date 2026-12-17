@@ -165,12 +165,18 @@ scope, current_entries, after_entries, already_held and staff_member_state.
             {% if preset_cohort %}
             <input type="hidden" name="cohorts" value="{{ preset_cohort.pk }}">
             {% else %}
-            <fieldset class="space-y-2" x-show="showsCohorts" x-cloak x-transition>
+            <fieldset class="space-y-2" data-cohort-choice x-show="showsCohorts" x-cloak x-transition>
                 <legend class="mb-2 font-semibold">Cohorts</legend>
                 {% include "panel_framework/partials/field_error.html" with field=form.cohorts only %}
                 {% include "educator_interface/partials/cohort_checklist.html" with filter_by_role=True %}
                 <p class="text-muted">Choosing every cohort is not the same as organisation admin: the role covers only the cohorts chosen, not ones added later.</p>
             </fieldset>
+            {# Without script nothing lifts x-cloak, so the cohorts always show. #}
+            <style>
+                @media (scripting: none) {
+                    [data-cohort-choice] { display: block !important; }
+                }
+            </style>
             {% endif %}
         </div>
         {% if role_note %}<p class="text-muted">{{ role_note }}</p>{% endif %}

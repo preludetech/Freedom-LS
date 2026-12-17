@@ -546,6 +546,17 @@ class MoveToCohortAction(MembershipAction):
         get_data = ctx.request.GET if "destination" in ctx.request.GET else None
         return _cohort_picker(ctx, learner, get_data, field_name="destination")
 
+    def _shown_picker(self, ctx: PanelContext, learner: Learner) -> CohortPickerForm:
+        """The picker the dialog shows and previews: only the cohorts the fresh
+        dialog offers, on a POST re-render as on a GET."""
+        if ctx.request.method == "POST":
+            data: Mapping[str, str] | None = ctx.request.POST
+        else:
+            data = ctx.request.GET if "destination" in ctx.request.GET else None
+        return CohortPickerForm(
+            data, queryset=_joinable_cohorts(ctx, learner), field_name="destination"
+        )
+
     def _not_a_member_response(
         self, ctx: PanelContext, learner: Learner, source: Cohort
     ) -> HttpResponse:
@@ -579,7 +590,7 @@ class MoveToCohortAction(MembershipAction):
                 }
             )
             return context
-        form = self._picker(ctx, learner)
+        form = self._shown_picker(ctx, learner)
         if isinstance(ctx.instance, Cohort):
             other_side = {"name": "learner", "value": str(learner.pk)}
         else:
@@ -661,11 +672,6 @@ class MoveToCohortAction(MembershipAction):
         if context.get("empty_message"):
             return render(ctx.request, self.template_name, context, status=422)
         context["refusal"] = reason
-        # The re-rendered select offers what the fresh dialog offered.
-        form = cast(CohortPickerForm, context["form"])
-        cast(
-            forms.ModelChoiceField, form.fields["destination"]
-        ).queryset = _joinable_cohorts(ctx, learner)
         return render(ctx.request, self.template_name, context, status=422)
 
 

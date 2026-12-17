@@ -3990,6 +3990,35 @@ def test_an_address_typed_after_a_search_with_script_off_is_the_one_looked_up(
 
 
 @pytest.mark.django_db
+def test_the_role_steps_cohort_checklist_shows_with_script_off(
+    admin_client, organisation
+):
+    """The checklist is x-cloak, shown by script once a cohort role is chosen.
+    Without script the scripting-none rule shows it, or no cohort role could
+    be given."""
+    _cohort(organisation)
+    page = _interface_url(organisation.slug, "staff")
+
+    response = _plain_post(
+        admin_client,
+        _add_staff_member_url(organisation),
+        {"step": "lookup", "q": "frank@example.com"},
+        page,
+    )
+
+    dialog = _open_dialog_form(response, page)
+    (fieldset,) = dialog.cssselect("fieldset[data-cohort-choice]")
+    assert fieldset.cssselect("input[name='cohorts']")
+    styles = " ".join(
+        " ".join(style.text_content().split()) for style in dialog.cssselect("style")
+    )
+    assert (
+        "@media (scripting: none) { [data-cohort-choice] { display: block !important; } }"
+        in styles
+    )
+
+
+@pytest.mark.django_db
 def test_the_search_submit_is_the_first_submit_in_the_email_step_form(
     admin_client, organisation
 ):
