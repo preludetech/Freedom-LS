@@ -650,4 +650,6 @@ def test_the_cohort_learners_tab_query_count_does_not_grow_with_extra_attempts(
         assert "No attempts left" not in response.content.decode()
         return len(captured)
 
+    # The first request in a process loads and caches ContentType rows; measure after it.
+    tab_query_count(1)
     assert tab_query_count(5) == tab_query_count(50)
