@@ -12,6 +12,7 @@ Priority: 🐞 Bug · 🔴 Urgent · 🟠 High · 🟡 Medium · 🟢 Low · �
 ### In progress
 
 - 🐞 Bug · `panel-framework-dialogs-without-javascript` (Panel framework)
+- 🟢 Low · `audit-log-coverage-gaps` (Educator interface)
 - 🟢 Low · `organisation-switcher-initials-match-mark` (Educator interface)
 
 ### Ready to start
@@ -43,7 +44,6 @@ Priority: 🐞 Bug · 🔴 Urgent · 🟠 High · 🟡 Medium · 🟢 Low · �
 - 🟢 Low · `faster-test-runs-9-machine-wide-test-run-limit` (Faster test runs)
 - 🟢 Low · `reference-material-content-4-library-courses` (Reference material)
 - 🟢 Low · `admin-dashboard-signal-cards` (Educator interface)
-- 🟢 Low · `audit-log-coverage-gaps` (Educator interface)
 - 🟢 Low · `bulk-run-audit-summary` (Educator interface)
 - 🟢 Low · `educator-interface-data-table-columns-and-filters` (Educator interface)
 - 🟢 Low · `educator-interface-staff-invitations-and-cohort-staff` (Educator interface)
@@ -445,11 +445,11 @@ Org admins manage learners, cohorts, registrations and staff. Parent: `educator-
 ### In progress
 
 - `organisation-switcher-initials-match-mark` — **in progress** — Make the educator Organisation switcher draw the same initials (and no-letter icon) as `<c-organisation-mark>`.
+- `audit-log-coverage-gaps` — **in progress** — The audit log also records Django admin edits, system admin role changes and report downloads, and marks where history starts.
 
 ### Ready to start
 
 - `educator-interface-staff-invitations-and-cohort-staff` — **ready** — Staff page shows pending invitations and resends them; cohorts get a Staff tab anyone seeing the cohort can read.
-- `audit-log-coverage-gaps` — **ready** — The audit log also records Django admin edits, system admin role changes and report downloads, and marks where history starts.
 - `bulk-run-audit-summary` — **ready** — Bulk actions write one run summary with folded per-object entries in the Audit log, and take an optional reason.
 - `admin-dashboard-signal-cards` — **ready** — The admin index shows signup, registration, application and interest cards: last 7 days against the previous 7, newest entries.
 - `staff-person-profile-by-email` — **ready** — Staff look up one person by email and see account, attribution, applications, interests, recommendations and registrations with progress.

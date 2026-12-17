@@ -15,7 +15,7 @@
 <path d="M32.0,144.0 H30.0 A6,6 0 0 0 24.0,150.0 V188.0 A6,6 0 0 0 30.0,194.0 H32.0 Z" fill="#16a34a"/>
 <text x="40.0" y="166.0" fill="#111827">organisation-switcher-</text>
 <text x="40.0" y="181.0" fill="#111827">initials-match-mark</text>
-<rect x="354.0" y="144.0" width="250" height="35" rx="6" fill="#dcfce7" stroke="#16a34a" stroke-width="1.5"/>
+<rect x="354.0" y="144.0" width="250" height="35" rx="6" fill="#dbeafe" stroke="#2563eb" stroke-width="1.5"/>
 <path d="M362.0,144.0 H360.0 A6,6 0 0 0 354.0,150.0 V173.0 A6,6 0 0 0 360.0,179.0 H362.0 Z" fill="#16a34a"/>
 <text x="370.0" y="166.0" fill="#111827">audit-log-coverage-gaps</text>
 <rect x="684.0" y="144.0" width="250" height="35" rx="6" fill="#dcfce7" stroke="#16a34a" stroke-width="1.5"/>
