@@ -18,7 +18,7 @@ Checklist for taking this spec from idea to merged PR. Commands tick their own i
 - [x] (cmd) Run `/sdd:implement_plan` to execute the implementation plan
 - [x] (cmd) Run `/sdd:do_qa` to execute the QA plan
 - [x] (cmd) Run `/sdd:qa_fix` to decide and fix what QA left open
-- [ ] (user) Review the QA report and ask for any further fixes
+- [x] (user) Review the QA report and ask for any further fixes
 
 ## 4. Documentation and pull request
 
@@ -27,7 +27,7 @@ Checklist for taking this spec from idea to merged PR. Commands tick their own i
 
 ## 5. Review
 
-- [ ] (cmd) Run `/sdd:review_pr` to review the pull request with `/review`, fix the findings and review again
+- [x] (cmd) Run `/sdd:review_pr` to review the pull request with `/review`, fix the findings and review again
 - [ ] (user) Review the code
 - [ ] (cmd) Run `/sdd:do_qa` again, to re-check after the review fixes
 
