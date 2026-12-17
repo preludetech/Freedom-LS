@@ -146,7 +146,7 @@
 - Topic: Courses and content
 - Focus: Retire a topic, a quiz question or a whole course, and spot the retired content in a cohort's report and on a learner's page.
 - Seed: uv run python manage.py qa_create_retire_walkthrough_scenario
-- Start: /educator/learners
+- Start: /educator/organisations/your-brand/learners
 - Personas:
   - author | author | none | none | Course author
   - ada | educator | demodev@email.com | demodev@email.com | Amara Okafor  # pragma: allowlist secret
@@ -164,7 +164,7 @@
 - Topic: Learner progress
 - Focus: Find a learner and read their progress on one course: the Progress card, Quiz results and the dated Completed items. Leaves out opening a quiz attempt.
 - Seed: uv run python manage.py qa_create_report_cohort --cohort-name "Intake October 2027" --num-learners 9 --course-slug functionality-demo-course-parts --num-flagged 3 --organisation-slug your-brand
-- Start: /educator/learners
+- Start: /educator/organisations/your-brand/learners
 - Personas:
   - ada | educator | demodev@email.com | demodev@email.com | Amara Okafor  # pragma: allowlist secret
 - Actors:
@@ -179,7 +179,7 @@
 - Topic: Messaging
 - Focus: Start a conversation with a learner from their Messages tab, and as the learner reply to it; the Read only and admin-oversight notes are left out.
 - Seed: uv run python manage.py qa_create_direct_messaging_scenario
-- Start: /educator/learners
+- Start: /educator/organisations/your-brand/learners
 - Personas:
   - eve | educator | elena.rossi@yourbrand.test | manual-pass-2026 | Elena Rossi  # pragma: allowlist secret
   - lena | learner | lerato.molefe@yourbrand.test | manual-pass-2026 | Lerato Molefe  # pragma: allowlist secret
@@ -212,7 +212,7 @@
 - Topic: Messaging
 - Focus: Read a learner's conversations with their other educators from the learner's Messages tab; the History tab record of each reading is left to the audit log pages.
 - Seed: uv run python manage.py qa_create_direct_messaging_scenario
-- Start: /educator/learners
+- Start: /educator/organisations/your-brand/learners
 - Personas:
   - orla | educator | oliver.grant@yourbrand.test | manual-pass-2026 | Oliver Grant  # pragma: allowlist secret
 - Actors:
@@ -376,7 +376,7 @@
 - Topic: Quizzes
 - Focus: Open one of a learner's completed quiz attempts in its quick view, from the Learners page. Leaves out the attempt's paper, attempts left and moderation.
 - Seed: uv run python manage.py qa_create_attempt_review_scenario
-- Start: /educator/learners
+- Start: /educator/organisations/your-brand/learners
 - Personas:
   - ada | educator | demodev@email.com | demodev@email.com | Amara Okafor  # pragma: allowlist secret
 - Actors:
@@ -389,7 +389,7 @@
 - Topic: Quizzes
 - Focus: Open a learner's quiz attempt on its own page and read its result, its Summary, its Paper and the version line above each question. Leaves out extra attempts and moderated attempts.
 - Seed: uv run python manage.py qa_create_attempt_review_scenario
-- Start: /educator/learners
+- Start: /educator/organisations/your-brand/learners
 - Personas:
   - ada | educator | demodev@email.com | demodev@email.com | Amara Okafor  # pragma: allowlist secret
 - Actors:
@@ -404,7 +404,7 @@
 - Topic: Quizzes
 - Focus: Award the mark for one question in a learner's failed quiz attempt, reverse it, and read the question's mark history.
 - Seed: uv run python manage.py qa_create_mark_moderation_scenario
-- Start: /educator/learners
+- Start: /educator/organisations/your-brand/learners
 - Personas:
   - mo | educator | moses.banda@yourbrand.test | manual-pass-2026 | Moses Banda  # pragma: allowlist secret
 - Actors:
@@ -420,7 +420,7 @@
 - Topic: Quizzes
 - Focus: Give a learner extra attempts at a quiz with an attempt limit, let a waiting learner start now, and revoke unused extra attempts.
 - Seed: uv run python manage.py qa_create_extra_attempts_scenario
-- Start: /educator/learners
+- Start: /educator/organisations/your-brand/learners
 - Personas:
   - ada | educator | demodev@email.com | demodev@email.com | Amara Okafor  # pragma: allowlist secret
 - Actors:
@@ -436,7 +436,7 @@
 - Topic: Quizzes
 - Focus: Give a staff member the Question bank viewer role, then, as that staff member, preview a quiz's questions. Leaves out finding the record of those views in the Audit log.
 - Seed: uv run python manage.py qa_create_course_content_preview; uv run python manage.py qa_create_question_access_scenario --organisation-slug your-brand
-- Start: /educator/learners
+- Start: /educator/organisations/your-brand/learners
 - Personas:
   - nina | educator | nadia.hassan@yourbrand.test | manual-pass-2026 | Nadia Hassan  # pragma: allowlist secret
   - hal | educator | hannah.weber@yourbrand.test | manual-pass-2026 | Hannah Weber  # pragma: allowlist secret
@@ -526,7 +526,7 @@
 - Topic: Learner administration
 - Focus: Deactivate one learner, reactivate them, and deactivate several at once.
 - Seed: uv run python manage.py qa_create_learner_administration_scenario
-- Start: /educator/learners
+- Start: /educator/organisations/your-brand/learners
 - Personas:
   - ada | educator | demodev@email.com | demodev@email.com | Amara Okafor  # pragma: allowlist secret
 - Actors:
@@ -541,7 +541,7 @@
 - Topic: Learner administration
 - Focus: Restart a learner's course with a reason, then read the run it closed.
 - Seed: uv run python manage.py qa_create_course_restart_scenario
-- Start: /educator/learners
+- Start: /educator/organisations/your-brand/learners
 - Personas:
   - ada | educator | demodev@email.com | demodev@email.com | Amara Okafor  # pragma: allowlist secret
 - Actors:

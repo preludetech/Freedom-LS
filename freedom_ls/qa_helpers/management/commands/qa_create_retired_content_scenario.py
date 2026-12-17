@@ -152,7 +152,7 @@ def _topic_placement(course: Course, title: str) -> ContentCollectionItem:
 def _complete_topic(record: CourseProgress, item: ContentCollectionItem) -> None:
     """Complete a topic the way the player does: a save that sets complete_time,
     so the post_save receiver recalculates the record's percentage."""
-    topic_progress, _created = TopicProgress.objects.get_or_create(
+    topic_progress, _created = TopicProgress._base_manager.get_or_create(
         course_progress=record,
         collection_item=item,
         defaults={"site_id": record.site_id, "topic": item.child},
