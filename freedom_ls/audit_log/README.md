@@ -78,7 +78,7 @@ action a project adds through `AUDIT_LOG_EXTRA_ACTIONS` lands under "Other".
 | `learner.renamed` | Learner renamed | Learners | learner | | `old`, `new` |
 | `learner.deactivated` | Learner deactivated | Learners | learner | | |
 | `learner.removed` | Learner force deleted | Learners | learner | | `counts` |
-| `learner.reactivated` | Learner reactivated | Learners | learner | cohort, if one was given | `cohort`, when adding by email reactivated them into one; `course`, `self_service`, when a self-registration did |
+| `learner.reactivated` | Learner reactivated | Learners | learner | cohort, if one was given | `cohort`, when adding by email reactivated them into one |
 | `learner.setup_email_resent` | Setup email resent | Learners | learner | | |
 | `cohort_membership.added` | Learner added to cohort | Cohort membership | learner | cohort | `cohort` |
 | `cohort_membership.removed` | Learner removed from cohort | Cohort membership | learner | cohort | `cohort` |
@@ -159,8 +159,8 @@ that save the row.
 Two differences remain. `cohort_membership.moved` is one entry but two webhook events,
 `cohort_membership.removed` then `cohort_membership.added`, sharing a `move_id`. And a self-
 registration fires `registration.added` with no entry, because the audit log records staff
-actions only; where it reactivates a deactivated learner or an inactive registration it undoes
-one, so `self_register` writes `learner.reactivated` or `registration.reactivated` as the system,
+actions only; where it reactivates an inactive registration it undoes
+one, so `self_register` writes `registration.reactivated` as the system, It raises `LearnerDeactivatedError` and writes nothing when staff deactivated the learner.
 with `self_service` in the details. Renames, cohort lifecycle, roles, member deactivation and the summary actions fire
 no webhook; `user.signed_up` and `course.completed` are webhook-only.
 
