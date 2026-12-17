@@ -6,11 +6,11 @@ Checklist for taking this spec from idea to merged PR. Commands tick their own i
 ## 1. Spec
 
 - [x] (cmd) Run `/sdd:spec_from_idea` to research the idea and write the spec
-- [ ] (user) Review the spec and edit where needed; after substantial hand edits, run `/sdd:spec_review`
+- [x] (user) Review the spec and edit where needed; after substantial hand edits, run `/sdd:spec_review`
 
 ## 2. Plan
 
-- [ ] (cmd) Run `/sdd:plan_from_spec` to generate the implementation plan and QA plan
+- [x] (cmd) Run `/sdd:plan_from_spec` to generate the implementation plan and QA plan
 - [ ] (user) Review both plans and edit where needed
 
 ## 3. Implementation and QA
@@ -23,6 +23,10 @@ Checklist for taking this spec from idea to merged PR. Commands tick their own i
 ## 4. Documentation and pull request
 
 - [ ] (cmd) Run `/sdd:document` to run the project's documentation hooks
+- [ ] (cmd) Update `freedom_ls/audit_log/README.md` (from `1. spec.md`, Vocabulary and Django admin hooks): the six `record.*`/`report.*` rows in the action table, the `via` key, the `rule` key on registration entries, the `site` value of `owner` on `messaging_config.changed`, the new site-level entries, and the `site_aware_models`/`accounts` → `audit_log` edges in the dependency list
+- [ ] (cmd) Add the nouns `record` and `report` to `claude_plugins/fls-dev/skills/domain-glossary/SKILL.md` ("Changes"), with the meanings in `1. spec.md`'s Terminology table, and note the narrowed `record` under the words already taken
+- [ ] (cmd) Update `freedom_ls/role_based_permissions/README.md` (from `1. spec.md`, Documentation and downstream): system role assign and deactivate now write audit entries
+- [ ] (cmd) Update `claude_plugins/fls-dev/skills/educator-interface/SKILL.md` "Audit log and History tables" (from `1. spec.md`, Site-level entries and "History starts on"): site-wide rows and their note for site-level admins, no site-level entry on History tabs, and the "History starts on" line
 - [ ] (cmd) Run `/sdd:make_pr_quickly` to open the pull request
 
 ## 5. Review
