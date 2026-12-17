@@ -48,10 +48,10 @@ Checklist for taking this spec from idea to merged PR. Commands tick their own i
 - [x] Decide whether quiz-time-limit needs /user-docs:document_flow (shares freedom_ls/learner_interface/static/learner_interface/js/alpine-components.js)
 - [x] Decide whether quiz-pass-mark needs /user-docs:document_flow (shares claude_plugins/fls-content/validate/schema.py)
 - [x] Decide whether quiz-attempt-limits needs /user-docs:document_flow (shares freedom_ls/learner_interface/static/learner_interface/js/alpine-components.js)
-- [ ] Decide whether open-a-quiz-attempt needs /user-docs:document_flow (shares freedom_ls/educator_interface/scoping.py)
-- [ ] Decide whether quiz-disturbance needs /user-docs:document_flow (shares docs/product/content-editing-workflow.md)
-- [ ] Decide whether deactivate-a-learner needs /user-docs:document_flow (shares freedom_ls/educator_interface/scoping.py)
-- [ ] Decide whether set-a-deadline-policy needs /user-docs:document_flow (shares docs/product/learner-experience.md)
+- [x] Decide whether open-a-quiz-attempt needs /user-docs:document_flow (shares freedom_ls/educator_interface/scoping.py)
+- [x] Decide whether quiz-disturbance needs /user-docs:document_flow (shares docs/product/content-editing-workflow.md)
+- [x] Decide whether deactivate-a-learner needs /user-docs:document_flow (shares freedom_ls/educator_interface/scoping.py)
+- [x] Decide whether set-a-deadline-policy needs /user-docs:document_flow (shares docs/product/learner-experience.md)
 
 ## 5. Review
 
