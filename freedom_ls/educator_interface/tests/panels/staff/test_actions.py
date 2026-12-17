@@ -4046,7 +4046,8 @@ def test_the_role_steps_cohort_checklist_shows_with_script_off(
         " ".join(style.text_content().split()) for style in dialog.cssselect("style")
     )
     assert (
-        "@media (scripting: none) { [data-cohort-choice] { display: block !important; } }"
+        "@layer base { @media (scripting: none) {"
+        " fieldset[data-cohort-choice][x-cloak] { display: block !important; } } }"
         in styles
     )
 

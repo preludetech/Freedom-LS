@@ -9,7 +9,7 @@ it refreshing after each change.
 from __future__ import annotations
 
 import pytest
-from playwright.sync_api import Page, Response, expect
+from playwright.sync_api import Browser, Page, Response, expect
 from pytest_django.live_server_helper import LiveServer
 
 from django.contrib.auth.base_user import AbstractBaseUser
@@ -361,3 +361,46 @@ def test_add_staff_dialog_layout_flow(
         modal.get_by_role("button", name="Next", exact=True),
         "Next button out of view on the role step at 375px",
     ).to_be_in_viewport(ratio=1)
+
+
+def test_add_staff_member_role_step_lists_cohorts_with_javascript_off(
+    live_server: LiveServer,
+    browser: Browser,
+    educator_logged_in_page: Page,
+    educator_user: AbstractBaseUser,
+) -> None:
+    """The role step's cohort checklist stays visible and tickable without
+    script. It used to compute to display:none, because the base stylesheet's
+    layered `[x-cloak]` rule beat the unlayered override, leaving a cohort
+    admin with no cohort to choose.
+    """
+    organisation = OrganisationFactory(name="Org A")
+    grantor = LearnerFactory(user__superuser=True).user
+    assign_role(grantor, educator_user, "organisation_admin", organisation)
+    CohortFactory(organisation=organisation, name="Alpha Cohort")
+    LearnerFactory(
+        organisation=organisation,
+        user__email="existing@example.com",
+        user__first_name="Erin",
+        user__last_name="Existing",
+    )
+    context = browser.new_context(
+        java_script_enabled=False,
+        storage_state=educator_logged_in_page.context.storage_state(),
+    )
+    page = context.new_page()
+    page.goto(
+        interface_url(
+            live_server, organisation.slug, "staff/__actions/add_staff_member"
+        )
+    )
+
+    page.get_by_role("combobox", name="Email address").fill("eri")
+    page.get_by_role("button", name="Search", exact=True).click()
+    page.get_by_role("button", name="Erin Existing, existing@example.com").click()
+
+    dialog = page.get_by_role("dialog", name="Add a staff member")
+    dialog.get_by_text("Cohort admin", exact=True).click()
+    expect(dialog.get_by_label("Alpha Cohort")).to_be_visible()
+    dialog.get_by_label("Alpha Cohort").check()
+    context.close()

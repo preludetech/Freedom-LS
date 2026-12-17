@@ -171,10 +171,12 @@ scope, current_entries, after_entries, already_held and staff_member_state.
                 {% include "educator_interface/partials/cohort_checklist.html" with filter_by_role=True %}
                 <p class="text-muted">Choosing every cohort is not the same as organisation admin: the role covers only the cohorts chosen, not ones added later.</p>
             </fieldset>
-            {# Without script nothing lifts x-cloak, so the cohorts always show. #}
+            {# Without script nothing lifts x-cloak, so the cohorts always show. The rule sits in the base layer beside the stylesheet's [x-cloak] rule: an unlayered !important loses to a layered one. #}
             <style>
-                @media (scripting: none) {
-                    [data-cohort-choice] { display: block !important; }
+                @layer base {
+                    @media (scripting: none) {
+                        fieldset[data-cohort-choice][x-cloak] { display: block !important; }
+                    }
                 }
             </style>
             {% endif %}
