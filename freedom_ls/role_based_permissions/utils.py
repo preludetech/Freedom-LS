@@ -258,7 +258,7 @@ def _record_role_change(
     action: str,
     actor: User | None,
     user: User,
-    target: Site | SiteAwareModelBase,
+    target: Site | SiteAwareModelBase | None,
     role: str,
     reason: str = "",
 ) -> None:
@@ -266,8 +266,20 @@ def _record_role_change(
     `target`. The target's own name is the scope label; every role target
     (an organisation, a cohort, a site, a course) stringifies to its name or
     title. The role's display name is stored with the entry, like the other
-    labels, so it reads after the role is renamed or retired."""
-    site = site_of(target)
+    labels, so it reads after the role is renamed or retired.
+
+    A `target` of None is the system scope: the entry sits on the user's
+    site, belongs to no organisation and has no subject beyond the user."""
+    if target is None:
+        site = user.site
+        organisation = None
+        subjects: tuple[Site | SiteAwareModelBase, ...] = ()
+        scope = "the system"
+    else:
+        site = site_of(target)
+        organisation = organisation_of(target)
+        subjects = (target,)
+        scope = str(target)
     config = get_role_config(site.name)
     role_label = config[role].display_name if role in config else role
     record_entry(
@@ -275,9 +287,9 @@ def _record_role_change(
         actor=actor,
         target=user,
         target_label=user.display_name,
-        organisation=organisation_of(target),
-        subjects=(target,),
-        details={"role": role, "role_label": role_label, "scope": str(target)},
+        organisation=organisation,
+        subjects=subjects,
+        details={"role": role, "role_label": role_label, "scope": scope},
         reason=reason,
         site=site,
     )
@@ -454,17 +466,20 @@ def assign_system_role(
     check_role_name_in_config(role)
     _check_assignment_scope(role, "system")
     assignment: SystemRoleAssignment
-    assignment, created = SystemRoleAssignment.objects.get_or_create(
-        user=user,
-        role=role,
-        defaults={"assigned_by": assigned_by, "is_active": True},
-    )
-    if not created:
-        fields_to_update = _refresh_assignment(assignment, assigned_by, stamp=False)
-        if fields_to_update:
-            assignment.save(update_fields=fields_to_update)
+    with transaction.atomic():
+        assignment, created = SystemRoleAssignment.objects.get_or_create(
+            user=user,
+            role=role,
+            defaults={"assigned_by": assigned_by, "is_active": True},
+        )
+        fields_to_update: list[str] = []
+        if not created:
+            fields_to_update = _refresh_assignment(assignment, assigned_by, stamp=False)
+            if fields_to_update:
+                assignment.save(update_fields=fields_to_update)
 
-    # TODO: AuditLog entry for system role assignment
+        if created or fields_to_update:
+            _record_role_change("role.assigned", assigned_by, user, None, role)
     return assignment
 
 
@@ -475,14 +490,18 @@ def deactivate_system_role(
 ) -> None:
     """Deactivate a user's system-level role.
 
-    Deactivates the SystemRoleAssignment. No guardian sync.
+    Deactivates the SystemRoleAssignment and records the change when an
+    active assignment was deactivated. No guardian sync.
     """
     check_role_name_in_config(role)
-    SystemRoleAssignment.objects.filter(
-        user=user,
-        role=role,
-    ).update(is_active=False, updated_at=timezone.now())
-    # TODO: AuditLog entry for system role deactivation (use deactivated_by)
+    with transaction.atomic():
+        removed = SystemRoleAssignment.objects.filter(
+            user=user,
+            role=role,
+            is_active=True,
+        ).update(is_active=False, updated_at=timezone.now())
+        if removed:
+            _record_role_change("role.deactivated", deactivated_by, user, None, role)
 
 
 def get_course_roles(user: User, course: Model) -> set[str]:

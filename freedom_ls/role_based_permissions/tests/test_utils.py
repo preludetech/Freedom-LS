@@ -13,9 +13,12 @@ from django.contrib.contenttypes.models import ContentType
 from django.contrib.sites.models import Site
 from django.core.exceptions import ImproperlyConfigured
 from django.db import transaction
+from django.db.models import QuerySet
 
 from freedom_ls.accounts.factories import UserFactory
+from freedom_ls.accounts.models import User
 from freedom_ls.audit_log.models import AuditLogEntry
+from freedom_ls.audit_log.writer import subject_key
 from freedom_ls.learner_management.factories import (
     CohortCourseRegistrationFactory,
     CohortFactory,
@@ -559,6 +562,94 @@ class TestSystemRoleFunctions:
 
         assignment = SystemRoleAssignment.objects.get(user=user, role="system_admin")
         assert assignment.updated_at == datetime(2026, 2, 1, tzinfo=UTC)
+
+
+class TestSystemRoleAuditEntries:
+    """assign_system_role and deactivate_system_role write one entry per real change."""
+
+    @staticmethod
+    def _entries(user: User) -> QuerySet[AuditLogEntry]:
+        return AuditLogEntry.unscoped.filter(target_object_id=str(user.pk))
+
+    @staticmethod
+    def _details(action_scope: str = "the system") -> dict[str, str]:
+        return {
+            "role": "system_admin",
+            "role_label": get_role_config()["system_admin"].display_name,
+            "scope": action_scope,
+        }
+
+    @pytest.mark.django_db
+    def test_assigning_writes_one_entry_scoped_to_the_system(self) -> None:
+        user = UserFactory()
+        assigner = UserFactory()
+
+        assign_system_role(user, "system_admin", assigned_by=assigner)
+
+        entry = self._entries(user).get()
+        assert entry.action == "role.assigned"
+        assert entry.actor == assigner
+        assert entry.organisation is None
+        assert entry.site == user.site
+        assert entry.subjects == [subject_key(user)]
+        assert entry.details == self._details()
+
+    @pytest.mark.django_db
+    def test_assigning_an_active_role_again_writes_nothing(self) -> None:
+        user = UserFactory()
+        assigner = UserFactory()
+        assign_system_role(user, "system_admin", assigned_by=assigner)
+
+        assign_system_role(user, "system_admin", assigned_by=assigner)
+
+        assert self._entries(user).count() == 1
+
+    @pytest.mark.django_db
+    def test_reactivating_writes_an_entry(self) -> None:
+        user = UserFactory()
+        assign_system_role(user, "system_admin")
+        deactivate_system_role(user, "system_admin")
+
+        assign_system_role(user, "system_admin")
+
+        assert list(self._entries(user).values_list("action", flat=True)) == [
+            "role.assigned",
+            "role.deactivated",
+            "role.assigned",
+        ]
+
+    @pytest.mark.django_db
+    def test_deactivating_writes_one_entry_by_the_deactivator(self) -> None:
+        user = UserFactory()
+        remover = UserFactory()
+        assign_system_role(user, "system_admin")
+
+        deactivate_system_role(user, "system_admin", deactivated_by=remover)
+
+        entry = self._entries(user).get(action="role.deactivated")
+        assert entry.actor == remover
+        assert entry.organisation is None
+        assert entry.site == user.site
+        assert entry.subjects == [subject_key(user)]
+        assert entry.details == self._details()
+
+    @pytest.mark.django_db
+    def test_deactivating_again_writes_nothing(self) -> None:
+        user = UserFactory()
+        assign_system_role(user, "system_admin")
+        deactivate_system_role(user, "system_admin")
+
+        deactivate_system_role(user, "system_admin")
+
+        assert self._entries(user).filter(action="role.deactivated").count() == 1
+
+    @pytest.mark.django_db
+    def test_deactivating_a_role_never_held_writes_nothing(self) -> None:
+        user = UserFactory()
+
+        deactivate_system_role(user, "system_admin")
+
+        assert not self._entries(user).exists()
 
 
 class TestGetObjectRoles:
@@ -1120,11 +1211,3 @@ class TestRoleAuditEntries:
             _change_then_fail(change)
 
         assert AuditLogEntry.unscoped.count() == before
-
-    def test_the_system_role_utilities_write_nothing(self) -> None:
-        user = UserFactory()
-
-        assign_system_role(user, "system_admin")
-        deactivate_system_role(user, "system_admin")
-
-        assert AuditLogEntry.unscoped.count() == 0
