@@ -15,30 +15,26 @@
 <path d="M32.0,144.0 H30.0 A6,6 0 0 0 24.0,150.0 V188.0 A6,6 0 0 0 30.0,194.0 H32.0 Z" fill="#450a0a"/>
 <text x="40.0" y="166.0" fill="#111827">deactivated-learner-self-</text>
 <text x="40.0" y="181.0" fill="#111827">registration</text>
-<rect x="354.0" y="144.0" width="250" height="50" rx="6" fill="#dbeafe" stroke="#2563eb" stroke-width="1.5"/>
-<path d="M362.0,144.0 H360.0 A6,6 0 0 0 354.0,150.0 V188.0 A6,6 0 0 0 360.0,194.0 H362.0 Z" fill="#2563eb"/>
-<text x="370.0" y="166.0" fill="#111827">cohort-admin-permission-query-</text>
-<text x="370.0" y="181.0" fill="#111827">cost</text>
-<rect x="684.0" y="144.0" width="250" height="50" rx="6" fill="#dcfce7" stroke="#16a34a" stroke-width="1.5"/>
-<path d="M692.0,144.0 H690.0 A6,6 0 0 0 684.0,150.0 V188.0 A6,6 0 0 0 690.0,194.0 H692.0 Z" fill="#16a34a"/>
-<text x="700.0" y="166.0" fill="#111827">organisation-switcher-</text>
-<text x="700.0" y="181.0" fill="#111827">initials-match-mark</text>
+<rect x="354.0" y="144.0" width="250" height="50" rx="6" fill="#dcfce7" stroke="#16a34a" stroke-width="1.5"/>
+<path d="M362.0,144.0 H360.0 A6,6 0 0 0 354.0,150.0 V188.0 A6,6 0 0 0 360.0,194.0 H362.0 Z" fill="#16a34a"/>
+<text x="370.0" y="166.0" fill="#111827">organisation-switcher-</text>
+<text x="370.0" y="181.0" fill="#111827">initials-match-mark</text>
+<rect x="684.0" y="144.0" width="250" height="35" rx="6" fill="#dcfce7" stroke="#16a34a" stroke-width="1.5"/>
+<path d="M692.0,144.0 H690.0 A6,6 0 0 0 684.0,150.0 V173.0 A6,6 0 0 0 690.0,179.0 H692.0 Z" fill="#16a34a"/>
+<text x="700.0" y="166.0" fill="#111827">audit-log-coverage-gaps</text>
 <rect x="24.0" y="212.0" width="250" height="35" rx="6" fill="#dcfce7" stroke="#16a34a" stroke-width="1.5"/>
 <path d="M32.0,212.0 H30.0 A6,6 0 0 0 24.0,218.0 V241.0 A6,6 0 0 0 30.0,247.0 H32.0 Z" fill="#16a34a"/>
-<text x="40.0" y="234.0" fill="#111827">audit-log-coverage-gaps</text>
+<text x="40.0" y="234.0" fill="#111827">bulk-run-audit-summary</text>
 <rect x="354.0" y="212.0" width="250" height="35" rx="6" fill="#dcfce7" stroke="#16a34a" stroke-width="1.5"/>
 <path d="M362.0,212.0 H360.0 A6,6 0 0 0 354.0,218.0 V241.0 A6,6 0 0 0 360.0,247.0 H362.0 Z" fill="#16a34a"/>
-<text x="370.0" y="234.0" fill="#111827">bulk-run-audit-summary</text>
+<text x="370.0" y="234.0" fill="#111827">admin-dashboard-signal-cards</text>
 <rect x="684.0" y="212.0" width="250" height="35" rx="6" fill="#dcfce7" stroke="#16a34a" stroke-width="1.5"/>
 <path d="M692.0,212.0 H690.0 A6,6 0 0 0 684.0,218.0 V241.0 A6,6 0 0 0 690.0,247.0 H692.0 Z" fill="#16a34a"/>
-<text x="700.0" y="234.0" fill="#111827">admin-dashboard-signal-cards</text>
-<rect x="24.0" y="265.0" width="250" height="35" rx="6" fill="#dcfce7" stroke="#16a34a" stroke-width="1.5"/>
-<path d="M32.0,265.0 H30.0 A6,6 0 0 0 24.0,271.0 V294.0 A6,6 0 0 0 30.0,300.0 H32.0 Z" fill="#16a34a"/>
-<text x="40.0" y="287.0" fill="#111827">staff-person-profile-by-email</text>
-<rect x="354.0" y="265.0" width="250" height="50" rx="6" fill="#dcfce7" stroke="#16a34a" stroke-width="1.5"/>
-<path d="M362.0,265.0 H360.0 A6,6 0 0 0 354.0,271.0 V309.0 A6,6 0 0 0 360.0,315.0 H362.0 Z" fill="#16a34a"/>
-<text x="370.0" y="287.0" fill="#111827">educator-interface-data-table-</text>
-<text x="370.0" y="302.0" fill="#111827">columns-and-filters</text>
+<text x="700.0" y="234.0" fill="#111827">staff-person-profile-by-email</text>
+<rect x="24.0" y="265.0" width="250" height="50" rx="6" fill="#dcfce7" stroke="#16a34a" stroke-width="1.5"/>
+<path d="M32.0,265.0 H30.0 A6,6 0 0 0 24.0,271.0 V309.0 A6,6 0 0 0 30.0,315.0 H32.0 Z" fill="#16a34a"/>
+<text x="40.0" y="287.0" fill="#111827">educator-interface-data-table-</text>
+<text x="40.0" y="302.0" fill="#111827">columns-and-filters</text>
 <rect x="24.0" y="339" width="16" height="12" rx="3" fill="#dbeafe" stroke="#2563eb" stroke-width="1.5"/>
 <text x="46.0" y="349" fill="#374151">in progress</text>
 <rect x="154.3" y="339" width="16" height="12" rx="3" fill="#dcfce7" stroke="#16a34a" stroke-width="1.5"/>

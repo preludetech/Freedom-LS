@@ -14,7 +14,6 @@ Priority: 🐞 Bug · 🔴 Urgent · 🟠 High · 🟡 Medium · 🟢 Low · �
 - 🐞 Bug · `deactivated-learner-self-registration` (Educator interface)
 - 🐞 Bug · `panel-framework-dialogs-without-javascript` (Panel framework)
 - 🐞 Bug · `faster-test-runs-12-reliable-full-run-record` (Faster test runs)
-- 🔵 Tech debt · `cohort-admin-permission-query-cost` (Educator interface)
 
 ### Ready to start
 
@@ -85,7 +84,6 @@ Org admins manage learners, cohorts, registrations and staff. Parent: `educator-
 ### In progress
 
 - `deactivated-learner-self-registration` — **in progress** — A deactivated learner stays deactivated when they sign up for an open course; only staff reactivate them.
-- `cohort-admin-permission-query-cost` — **in progress** — A cohort admin's educator pages answer site and organisation role grants once per request, cutting their fixed query count.
 
 ### Ready to start
 

@@ -48,8 +48,6 @@ in.
 
 ## Tech debt
 
-- `cohort-admin-permission-query-cost`
-
 ## Priority not set
 
 - `learner-interface-features`
