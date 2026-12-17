@@ -84,7 +84,7 @@ children. Do not add a third sense. To be unambiguous, say **collection item** f
 | **shift** | `CourseDeadlines` in `freedom_ls/deadlines/resolver.py` | The whole days a resolved deadline is moved forward by the pauses and extensions that apply to it. Computed when read, never stored. Learner copy says "moved by N days". |
 | **paused days** | `CoursePause` | The length of one pause in whole days, rounded up. An open pause counts up to now. |
 | **planned resume** | `CoursePause.planned_resume_on` | A date. The pause ends at 00:00 of that day in the site time zone. |
-| **paused** | `CourseProgress` with an open `CoursePause` | The state of a `CourseProgress` with an open pause. Not the sign-in lockout's "paused" in `accounts/lockout.html`. |
+| **paused** | `CourseProgress` with an open `CoursePause` | The state of a `CourseProgress` with an open pause. Not the sign-in lockout's "paused" in `accounts/lockout.html`. Also the word in the refusal "Your access through <organisation> is paused" (`LearnerDeactivatedError`), which is about a deactivated `Learner`, not a `CoursePause`. |
 | **self-pause** | `is_self_pause` in `freedom_ls/deadlines/self_pause.py` | A `CoursePause` whose `started_by` is the user of the record's own learner. Only the learner ends it from the player (`self_resume_course`). Counts toward the policy's Max pauses, like a staff pause. |
 | **staff pause** | `CoursePause` | Every `CoursePause` that is not a self-pause, including one with `started_by` null (the system). Staff end it with `resume_course`, or its `planned_resume_on` does. Counts toward Max pauses. |
 | `SelfPauseDecision` | `freedom_ls/deadlines/self_pause.py` | What `self_pause_decision(record)` returns: whether the learner may pause now (`may_pause`, with a learner-copy `refusal`) and the pause limits to show (`max_pauses`, `pauses_used`, `pauses_left`, `max_pause_days`, `latest_resume_on`). A learner starts a pause with `self_pause_course`. |
@@ -94,7 +94,7 @@ children. Do not add a third sense. To be unambiguous, say **collection item** f
 | **overdue** | `is_overdue` in `freedom_ls/deadlines/resolver.py` | An incomplete item past its due instant. Deadlines are shown and flagged, never enforced. Learner-facing copy says "Deadline" and "Missed deadline", never "Due" or "Overdue". |
 | `RecommendedCourse` | `freedom_ls/course_recommendations/models.py` | A course recommended to a learner. Still keyed on `User`, not `Learner` — it is a recommendation, not an enrolment. |
 | `is_registered_for_course` | `learner_management/utils.py` | The access check. Every `COURSE_ACCESS_BACKEND` delegates to it. |
-| `ensure_learner` | `learner_management/utils.py` | Get-or-create the `Learner` for a `(user, organisation)` pair. Idempotent, and reactivates a deactivated row. The only supported way to make one. |
+| `ensure_learner` | `learner_management/utils.py` | Get-or-create the `Learner` for a `(user, organisation)` pair. Idempotent, and never changes an existing row's `is_active`: only staff reactivate a deactivated `Learner` (`reactivate_learner`). The only supported way to make one. |
 | `CourseAccessDecision`, `CourseAccessBackend`, `CourseAccessType` | `course_access/backends.py` | The pluggable access layer. Note the `*Decision` suffix — it is the house pattern for a resolver's return value. |
 
 ### `Learner` — read this before naming anything nearby
@@ -116,7 +116,7 @@ through two client organisations has **two `Learner` rows and one `User`**.
 - **`is_active=False` means the learner is deactivated in this organisation**, never deleted.
   Nothing cascades: a deactivated learner keeps their registrations, memberships and progress. It is
   filtered explicitly at every call site — there is deliberately no manager that hides deactivated
-  rows.
+  rows. Only staff reactivate a learner; `ensure_learner` and `self_register` never do.
 - **Never construct one directly.** Use `ensure_learner`.
 - **`learners_visible_to`** (`learner_management/queries.py`) returns `Learner` rows and replaced
   the deleted `users_visible_to`. Don't reintroduce a user-shaped sibling.
