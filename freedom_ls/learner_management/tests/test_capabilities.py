@@ -21,7 +21,7 @@ from freedom_ls.learner_management.capabilities import (
     can_view_course_questions,
     record_question_view,
 )
-from freedom_ls.learner_management.factories import CohortFactory
+from freedom_ls.learner_management.factories import CohortFactory, LearnerFactory
 from freedom_ls.learner_management.models import Cohort, StaffMember
 from freedom_ls.learner_management.queries import (
     MODERATE_QUIZ_MARKS as QUERIES_MODERATE_QUIZ_MARKS,
@@ -86,6 +86,69 @@ def test_a_site_admin_can_view_and_add_cohorts_in_any_organisation_on_its_site(
 
     assert can(user, VIEW_COHORT, cohort) is True
     assert can(user, ADD_COHORT, organisation) is True
+
+
+@pytest.mark.django_db
+def test_a_site_grant_counts_on_every_scope_on_its_site(
+    mock_site_context: Site,
+) -> None:
+    organisation = OrganisationFactory()
+    cohort = CohortFactory(organisation=organisation)
+    learner = LearnerFactory(organisation=organisation)
+    user = UserFactory()
+    assign_site_role(user, "site_admin")
+
+    answers = [
+        can(user, VIEW_COHORT, scope)
+        for scope in (mock_site_context, organisation, cohort, learner)
+    ]
+
+    assert answers == [True, True, True, True]
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("scope_kind", ["organisation", "cohort", "learner"])
+def test_an_organisation_admin_can_view_every_scope_inside_its_organisation(
+    mock_site_context: Site, scope_kind: str
+) -> None:
+    organisation = OrganisationFactory()
+    scopes = {
+        "organisation": organisation,
+        "cohort": CohortFactory(organisation=organisation),
+        "learner": LearnerFactory(organisation=organisation),
+    }
+    user = UserFactory()
+    assign_object_role(user, organisation, "organisation_admin")
+
+    assert can(user, VIEW_COHORT, scopes[scope_kind]) is True
+
+
+@pytest.mark.django_db
+def test_an_organisation_grant_on_another_organisation_does_not_count(
+    mock_site_context: Site,
+) -> None:
+    organisation = OrganisationFactory()
+    other_organisation = OrganisationFactory()
+    cohort = CohortFactory(organisation=organisation)
+    user = UserFactory()
+    assign_object_role(user, other_organisation, "organisation_admin")
+
+    assert can(user, VIEW_COHORT, cohort) is False
+
+
+@pytest.mark.django_db
+def test_an_organisation_grant_without_an_active_staff_member_does_not_count(
+    mock_site_context: Site,
+) -> None:
+    organisation = OrganisationFactory()
+    cohort = CohortFactory(organisation=organisation)
+    user = UserFactory()
+    assign_object_role(user, organisation, "organisation_admin")
+    StaffMember.objects.filter(user=user, organisation=organisation).update(
+        is_active=False
+    )
+
+    assert can(user, VIEW_COHORT, cohort) is False
 
 
 @pytest.mark.django_db

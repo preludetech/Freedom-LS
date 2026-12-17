@@ -11,6 +11,7 @@ queryset twin of each step, so the two can never disagree.
 from __future__ import annotations
 
 from collections.abc import Iterable
+from dataclasses import dataclass
 from typing import TYPE_CHECKING, cast
 
 from django.contrib.contenttypes.models import ContentType
@@ -153,6 +154,39 @@ def _staff_organisations(user: Holder) -> QuerySet:
     )
 
 
+@dataclass(frozen=True)
+class RoleGrants:
+    """One user's active grants on one site at the site and organisation levels.
+
+    Holds every role key, not one capability's roles, so a single load answers
+    every capability. An organisation pk is text because
+    ObjectRoleAssignment.object_id is a CharField.
+    """
+
+    site_roles: frozenset[str]
+    organisation_roles: frozenset[tuple[str, str]]
+
+
+def _staff_organisation_ids_as_text(user: Holder) -> QuerySet:
+    """The gate of _staff_organisations, with each organisation pk cast to
+    text to match ObjectRoleAssignment.object_id."""
+    return _staff_organisations(user).values(
+        organisation_text=Cast("organisation_id", output_field=CharField())
+    )
+
+
+def _load_role_grants(user: User, site: Site) -> RoleGrants:
+    """Read `user`'s site and organisation grants on `site`, in two queries."""
+    every_role = frozenset(get_role_config(site.name))
+    site_roles = _site_grants(user, every_role, site).values_list("role", flat=True)
+    organisation_roles = (
+        _active_role_assignments(Organisation, every_role)
+        .filter(user=user, object_id__in=_staff_organisation_ids_as_text(user))
+        .values_list("role", "object_id")
+    )
+    return RoleGrants(frozenset(site_roles), frozenset(organisation_roles))
+
+
 def _granted_organisations(
     user: Holder, roles: frozenset[str]
 ) -> QuerySet[Organisation]:
@@ -191,12 +225,14 @@ def can(user: RequestUser, capability: str, scope: Model) -> bool:
     roles = roles_granting(capability, site)
     if not roles:
         return False
-    if _site_grants(user, roles, site).exists():
+    grants = _load_role_grants(user, site)
+    if roles & grants.site_roles:
         return True
     organisation = _organisation_of(scope)
     if organisation is None:
         return False
-    if _granted_organisations(user, roles).filter(pk=organisation.pk).exists():
+    organisation_pk = str(organisation.pk)
+    if any((role, organisation_pk) in grants.organisation_roles for role in roles):
         return True
     cohorts = _granted_cohorts(user, roles)
     if isinstance(scope, Cohort):
