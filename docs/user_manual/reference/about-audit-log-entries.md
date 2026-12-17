@@ -47,8 +47,8 @@ than a set age, from the server.
 
 The audit log records staff actions and the system's own changes. A learner's own actions, such
 as registering for a course or withdrawing an application, write no entry. When a learner's own
-registration reactivates their account or a registration, the system writes the entry, marked
-**self-registered**.
+registration reactivates a deactivated course registration, the system writes the entry, marked
+**self-registered**. Self-registering never reactivates a deactivated learner.
 
 ## Which screens list an entry
 
@@ -84,7 +84,7 @@ row's grey summary says, with example values.
 | **Learner renamed** | The learner | **From** the old name **to** the new one. |
 | **Learner deactivated** | The learner | None. A reason may be given. |
 | **Learner force deleted** | The learner | None. The reason is always given. |
-| **Learner reactivated** | The learner | **Added to** a cohort, or **Self-registered for** a course, when that is what reactivated them. |
+| **Learner reactivated** | The learner | **Added to** a cohort when that is what reactivated them. Entries written before self-registration stopped reactivating learners can show **Self-registered for** a course instead. |
 | **Setup email resent** | The learner | None. |
 
 ### Cohort membership
