@@ -58,11 +58,8 @@ Grey (`surface-2`) strip with a top border: "© 2026 {site}", "Terms and Conditi
 **Sidebar**, 256px, white, right border, full height:
 
 1. Overline "ORGANISATION", then a bordered box: a 24px tile with the organisation's
-   `profile_logo`, else its `logo` (the logo order `<c-organisation-mark>` uses), else initials
-   from the framework's `initials` filter (first letters of the name's first and last words, one
-   letter for a one-word name, no icon fallback), the organisation name, a chevron. These initials
-   can differ from the ones `<c-organisation-mark>` draws for the same organisation ("Northside" is
-   "N" here and "NO" in the mark); draw the switcher's own.
+   `profile_logo`, else its `logo`, else `Organisation.initials`, else the `unknown` icon (the
+   order `<c-organisation-mark>` uses), the organisation name, a chevron.
 2. Overline "TEACHING": Dashboard, Cohorts, Learners, Courses.
 3. Overline "ADMINISTRATION": Staff, Audit log.
 4. Pinned at the bottom under a rule: avatar chip with name and email, gear button.
