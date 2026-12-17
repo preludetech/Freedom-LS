@@ -843,7 +843,7 @@ def test_audio_widgets_flow(
 
 
 @pytest.mark.browser_context_args(timezone_id="America/New_York", locale="en-US")
-def test_due_date_reads_in_the_browser_time_zone(
+def test_a_date_only_due_date_reads_as_its_calendar_date_in_another_browser_zone(
     live_server: LiveServer,
     logged_in_page: Page,
     logged_in_user: User,
@@ -856,18 +856,18 @@ def test_due_date_reads_in_the_browser_time_zone(
     LearnerCourseRegistrationFactory(
         learner__user=logged_in_user, course=course, is_active=True
     )
-    # 23:59 on 15 March in Johannesburg is 21:59 UTC, 17:59 in New York (EDT).
+    # The deadline ends at 23:59 on 15 March in Johannesburg, 17:59 the same day in
+    # New York, but a date-only deadline is a calendar date and is never converted.
     set_due_date(course, topic, due_date=date(2999, 3, 15))
     due = page.get_by_test_id("player-item-deadline").locator("time")
 
-    # The site zone is Johannesburg; the browser's own zone wins, unlabelled.
     page.goto(_item_url(live_server, course, 1))
-    expect(due).to_have_text("15 Mar 2999, 17:59")
+    expect(due).to_have_text("15 Mar 2999")
 
     zone_config.show_time_zone_to_learners = True
     zone_config.save()
     page.reload()
-    expect(due).to_have_text("15 Mar 2999, 17:59 EDT")
+    expect(due).to_have_text("15 Mar 2999")
 
 
 def test_desktop_outline_stays_viewport_height_after_reloading_a_scrolled_page(
