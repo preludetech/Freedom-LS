@@ -113,20 +113,20 @@ in the learner's history. Deactivating several learners at once asks for no reas
    name in **Search** first. The eye icon beside the name opens the learner's quick view instead.
    The **Learners** page lists each learner with their status, cohorts and courses.
 
-   ![The Learners page. Carla Botha's name and email are outlined. The row shows Active, Intake August 2027 and Pre-flight Checks.](../images/educator-deactivate-a-learner-04.png)
+   ![The Learners page searched for Ben. Ben Carter's name and email are outlined. The row shows Active, Weekend Cohort and Workplace Communication.](../images/educator-deactivate-a-learner-04.png)
 
    *As Amara Okafor: each row shows the learner's status, cohorts and courses.*
 
    On a phone: each learner is a card. Select the name at the top of the card.
 
-   ![The Learners list on a phone, shown as cards. Carla Botha's name at the top of the card is outlined.](../images/educator-deactivate-a-learner-04-phone.png)
+   ![The Learners list on a phone, shown as cards. Ben Carter's name at the top of the card is outlined.](../images/educator-deactivate-a-learner-04-phone.png)
 
    *As Amara Okafor, on a phone: each card shows the learner's status, cohorts and courses.*
 
 5. On the learner's page, select the **Settings** tab. The learner's page opens on its
    **Overview** tab, with the tabs under their name.
 
-   ![Carla Botha's page on the Overview tab, with the learner's details and cohorts. The Settings tab is outlined.](../images/educator-deactivate-a-learner-05.png)
+   ![Ben Carter's page on the Overview tab, with the learner's details and cohorts. The Settings tab is outlined.](../images/educator-deactivate-a-learner-05.png)
 
    *As Amara Okafor: the tabs sit under the learner's name.*
 
@@ -140,13 +140,13 @@ in the learner's history. Deactivating several learners at once asks for no reas
 7. In the dialog, type a reason if you want one, then select **Deactivate**. This example types
    **Left the programme**.
 
-   ![The Deactivate Carla Botha dialog, with the reason Left the programme typed. The Deactivate button is outlined.](../images/educator-deactivate-a-learner-07.png)
+   ![The Deactivate Ben Carter dialog, with the reason Left the programme typed. The Deactivate button is outlined.](../images/educator-deactivate-a-learner-07.png)
 
    *As Amara Okafor: the dialog says the learner's cohorts, registrations and progress are kept.*
 
    On a phone: the dialog opens as a sheet from the bottom of the screen.
 
-   ![The Deactivate Carla Botha sheet at the bottom of a phone screen, with the reason typed and Deactivate outlined.](../images/educator-deactivate-a-learner-07-phone.png)
+   ![The Deactivate Ben Carter sheet at the bottom of a phone screen, with the reason typed and Deactivate outlined.](../images/educator-deactivate-a-learner-07-phone.png)
 
    *As Amara Okafor, on a phone: the buttons sit at the bottom of the sheet.*
 
@@ -175,28 +175,28 @@ The **Learners** page hides inactive learners until you add them to the **Status
 9. Select the learner's name. Their row shows **Inactive**, with the cohorts and courses they
    kept.
 
-   ![The Learners page searched for Carla, with inactive learners shown. Carla Botha's row shows Inactive, Intake August 2027 and Pre-flight Checks. The name is outlined.](../images/educator-deactivate-a-learner-09.png)
+   ![The Learners page searched for Ben, with inactive learners shown. Ben Carter's row shows Inactive, Weekend Cohort and Workplace Communication. The name is outlined.](../images/educator-deactivate-a-learner-09.png)
 
    *As Amara Okafor: an inactive learner keeps their cohorts and courses.*
 
 10. On the learner's page, select the **Settings** tab. In the **Account** card, select
     **Reactivate**.
 
-    ![Carla Botha's Settings tab, with an Inactive badge beside the name. The Account card's Reactivate button is outlined.](../images/educator-deactivate-a-learner-10.png)
+    ![Ben Carter's Settings tab, with an Inactive badge beside the name. The Account card's Reactivate button is outlined.](../images/educator-deactivate-a-learner-10.png)
 
     *As Amara Okafor: the Account card says reactivating restores access.*
 
 11. In the dialog, select **Reactivate**.
 
-    ![The Reactivate Carla Botha dialog. It says access returns through existing cohorts and registrations. Reactivate is outlined.](../images/educator-deactivate-a-learner-11.png)
+    ![The Reactivate Ben Carter dialog. It says access returns through existing cohorts and registrations. Reactivate is outlined.](../images/educator-deactivate-a-learner-11.png)
 
     *As Amara Okafor: access returns through the learner's existing cohorts and registrations.*
 
     On a phone: the dialog opens as a sheet from the bottom of the screen.
 
-    ![The Reactivate Carla Botha sheet at the bottom of a phone screen. Reactivate is outlined.](../images/educator-deactivate-a-learner-11-phone.png)
+    ![The Reactivate Ben Carter sheet at the bottom of a phone screen. Reactivate is outlined.](../images/educator-deactivate-a-learner-11-phone.png)
 
-    *As Amara Okafor, on a phone: the buttons sit at the bottom of the sheet.*
+    *As Amara Okafor, on a phone: the sheet says the same as the dialog.*
 
 The **Inactive** badge goes, and the **Account** card offers **Deactivate** again.
 
@@ -205,7 +205,7 @@ The **Inactive** badge goes, and the **Account** card offers **Deactivate** agai
 12. On the **Learners** page, tick the box at the start of each learner's row. A bar above the
     table counts the learners you have selected and lists what you can do to them.
 
-    ![The Learners page searched for harbourmail, with Ruth Okeke and Tom Fischer ticked and outlined. The bar above the table says 2 selected.](../images/educator-deactivate-a-learner-12.png)
+    ![The Learners page filtered to Weekend Cohort, with Ben Carter and Patrick Lombard ticked and outlined. The bar above the table says 2 selected.](../images/educator-deactivate-a-learner-12.png)
 
     *As Amara Okafor: the bar counts your selection.*
 
@@ -221,7 +221,7 @@ The **Inactive** badge goes, and the **Account** card offers **Deactivate** agai
 
     ![The selection bar on a phone, listing its actions one under another, with Deactivate outlined.](../images/educator-deactivate-a-learner-13-phone.png)
 
-    *As Amara Okafor, on a phone: the bar counts the 2 learners selected above its actions.*
+    *As Amara Okafor, on a phone: the bar lists its actions above the learners' cards.*
 
 14. In the dialog, select **Deactivate**. A learner who is already inactive is skipped.
 
