@@ -12,6 +12,7 @@ Priority: 🐞 Bug · 🔴 Urgent · 🟠 High · 🟡 Medium · 🟢 Low · �
 ### In progress
 
 - 🐞 Bug · `panel-framework-dialogs-without-javascript` (Panel framework)
+- 🟢 Low · `organisation-switcher-initials-match-mark` (Educator interface)
 
 ### Ready to start
 
@@ -46,7 +47,6 @@ Priority: 🐞 Bug · 🔴 Urgent · 🟠 High · 🟡 Medium · 🟢 Low · �
 - 🟢 Low · `bulk-run-audit-summary` (Educator interface)
 - 🟢 Low · `educator-interface-data-table-columns-and-filters` (Educator interface)
 - 🟢 Low · `educator-interface-staff-invitations-and-cohort-staff` (Educator interface)
-- 🟢 Low · `organisation-switcher-initials-match-mark` (Educator interface)
 - 🟢 Low · `staff-person-profile-by-email` (Educator interface)
 - 🟢 Low · `landing-page-component-kit` (Referral tracking and marketing)
 - 🟢 Low · `lead-capture-forms` (Referral tracking and marketing)
@@ -442,9 +442,12 @@ Priority: 🟢 Low
 
 Org admins manage learners, cohorts, registrations and staff. Parent: `educator-interface-full-polish`.
 
+### In progress
+
+- `organisation-switcher-initials-match-mark` — **in progress** — Make the educator Organisation switcher draw the same initials (and no-letter icon) as `<c-organisation-mark>`.
+
 ### Ready to start
 
-- `organisation-switcher-initials-match-mark` — **ready** — Make the educator Organisation switcher draw the same initials (and no-letter icon) as `<c-organisation-mark>`.
 - `educator-interface-staff-invitations-and-cohort-staff` — **ready** — Staff page shows pending invitations and resends them; cohorts get a Staff tab anyone seeing the cohort can read.
 - `audit-log-coverage-gaps` — **ready** — The audit log also records Django admin edits, system admin role changes and report downloads, and marks where history starts.
 - `bulk-run-audit-summary` — **ready** — Bulk actions write one run summary with folded per-object entries in the Audit log, and take an optional reason.
