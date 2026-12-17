@@ -26,7 +26,7 @@ captured: 6be80386d
 # How to read the audit log
 
 Find who changed what in your organisation, when, and why. This example signs in as Amara
-Okafor, an administrator at Your Brand, and finds out why the learner Carla Botha was
+Okafor, an administrator at Your Brand, and finds out why the learner Zinhle Dlamini was
 deactivated.
 
 ## Who this is for
@@ -87,14 +87,14 @@ what its row says.
 3. Read the table. The **Audit log** page lists every entry in the organisation, newest first,
    25 to a page.
 
-   ![The Audit log page: a table with When, Who, What and Target columns. Rows include a course restart, three learner deactivations and a force delete.](../images/educator-read-the-audit-log-03.png)
+   ![The Audit log page: a table with When, Who, What and Target columns. Rows include two role assignments, a course restart and extra quiz attempts.](../images/educator-read-the-audit-log-03.png)
 
    *As Amara Okafor: each row names when, who, what and to whom.*
 
    On a phone: each entry is a card, with **When**, **Who** and **Target** under the kind of
    change.
 
-   ![The Audit log on a phone, shown as cards. The first card, Question detail viewed, is outlined.](../images/educator-read-the-audit-log-03-phone.png)
+   ![The Audit log on a phone, shown as cards. The first card, Role assigned, is outlined.](../images/educator-read-the-audit-log-03-phone.png)
 
    *As Amara Okafor, on a phone: the arrow beside the kind of change opens the card's details.*
 
@@ -116,26 +116,26 @@ what its row says.
 
 5. Select the arrow at the start of the row you want to read.
 
-   ![The Audit log filtered to Learner deactivated, with three rows. The arrow at the start of Carla Botha's row is outlined.](../images/educator-read-the-audit-log-05.png)
+   ![The Audit log filtered to Learner deactivated, with five rows. The arrow at the start of Zinhle Dlamini's row is outlined.](../images/educator-read-the-audit-log-05.png)
 
    *As Amara Okafor: the chip above the table shows the filter. Select its cross to remove it.*
 
    On a phone: the arrow sits beside the kind of change on each card.
 
-   ![The filtered Audit log on a phone. The arrow beside Learner deactivated on Carla Botha's card is outlined.](../images/educator-read-the-audit-log-05-phone.png)
+   ![The filtered Audit log on a phone. The arrow beside Learner deactivated on Zinhle Dlamini's card is outlined.](../images/educator-read-the-audit-log-05-phone.png)
 
    *As Amara Okafor, on a phone: the filter chip sits above the Filter button.*
 
 6. Read the row's details. A **Learner deactivated** entry shows the **Reason** the staff member
    gave.
 
-   ![Carla Botha's Learner deactivated row opened, with the Reason Left the programme outlined.](../images/educator-read-the-audit-log-06.png)
+   ![Zinhle Dlamini's Learner deactivated row opened, with the Reason Left the programme after the March intake outlined.](../images/educator-read-the-audit-log-06.png)
 
-   *As Amara Okafor: Carla Botha was deactivated because she left the programme.*
+   *As Amara Okafor: Priya Naidoo deactivated Zinhle Dlamini, who left the programme after the March intake.*
 
    On a phone: the details open at the bottom of the card.
 
-   ![Carla Botha's card opened on a phone, with Reason Left the programme at the bottom. The card is outlined.](../images/educator-read-the-audit-log-06-phone.png)
+   ![Zinhle Dlamini's card opened on a phone, with the Reason at the bottom. The card is outlined.](../images/educator-read-the-audit-log-06-phone.png)
 
    *As Amara Okafor, on a phone: the card grows to show the Reason.*
 
