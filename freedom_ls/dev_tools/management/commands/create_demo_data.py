@@ -6,7 +6,7 @@ fine for a developer's machine and unsafe anywhere reachable over the
 network. Never point this command at a Site with a real hostname.
 """
 
-from typing import Any, cast
+from typing import Any
 
 import djclick as click
 from allauth.account.models import EmailAddress
@@ -18,8 +18,8 @@ from django.core.management.base import BaseCommand, CommandParser
 from freedom_ls.accounts.models import User
 from freedom_ls.dev_tools.demo_organisations import ensure_demo_organisations
 from freedom_ls.dev_tools.guard import require_dev_tools_enabled
-from freedom_ls.learner_management.factories import LearnerFactory
-from freedom_ls.learner_management.models import Cohort, CohortMembership, Learner
+from freedom_ls.learner_management.models import Cohort, CohortMembership
+from freedom_ls.learner_management.utils import ensure_learner
 from freedom_ls.organisations.utils import get_default_organisation
 
 demo_sites: list[dict[str, Any]] = [
@@ -214,14 +214,10 @@ class Command(BaseCommand):
             if created_cohorts and created_users:
                 first_cohort = created_cohorts[0]
                 for learner_user in created_users:
-                    learner = cast(
-                        Learner,
-                        LearnerFactory(
-                            user=learner_user,
-                            organisation=first_cohort.organisation,
-                            site=first_cohort.organisation.site,
-                        ),
-                    )
+                    learner = ensure_learner(learner_user, first_cohort.organisation)
+                    if not learner.is_active:
+                        learner.is_active = True
+                        learner.save(update_fields=["is_active"])
                     _membership, created = CohortMembership.objects.get_or_create(
                         learner=learner,
                         cohort=first_cohort,
