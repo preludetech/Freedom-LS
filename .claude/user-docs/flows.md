@@ -4,10 +4,10 @@
 
 - Topic: Signing in
 - Focus: Sign up with an email address and a password, confirm the email, and reach the dashboard.
-- Seed: uv run python manage.py shell -c "from freedom_ls.accounts.models import User; User.objects.filter(email__in=['qa-signup@example.com', 'sam.taylor@yourbrand.test']).delete()"
+- Seed: uv run python manage.py shell -c "from freedom_ls.accounts.models import User; User.objects.filter(email__in=['sam.taylor@yourbrand.test']).delete()"
 - Start: /accounts/signup/
 - Personas:
-  - sam | learner | qa-signup@example.com | Learning-path-2026 | Sam Signup  # pragma: allowlist secret
+  - sam | learner | sam.taylor@yourbrand.test | Learning-path-2026 | Sam Taylor  # pragma: allowlist secret
 - Actors:
   1. sam -> learner/create-an-account.md
 - Concepts:
@@ -17,10 +17,10 @@
 
 - Topic: Signing in
 - Focus: Choose a new password through the link emailed to the learner.
-- Seed: uv run python manage.py qa_create_fresh_course_learners DemoDev --email qa-reset@example.com --course-slug functionality-demo-course-parts
+- Seed: uv run python manage.py qa_create_fresh_course_learners DemoDev --email rory.flynn@yourbrand.test --course-slug functionality-demo-course-parts
 - Start: /accounts/login/
 - Personas:
-  - rory | learner | qa-reset@example.com | testpass123 | QA qa-reset  # pragma: allowlist secret
+  - rory | learner | rory.flynn@yourbrand.test | manual-pass-2026 | Rory Flynn  # pragma: allowlist secret
 - Actors:
   1. rory -> learner/reset-a-password.md
 - Concepts:
@@ -44,7 +44,7 @@
 - Seed: none
 - Start: /
 - Personas:
-  - ada | admin | demodev@email.com | demodev@email.com | DemoDev Admin  # pragma: allowlist secret
+  - ada | admin | demodev@email.com | demodev@email.com | Amara Okafor  # pragma: allowlist secret
 - Actors:
   1. ada -> admin/open-the-admin-panel.md
 
@@ -52,10 +52,10 @@
 
 - Topic: Getting around
 - Focus: Open a registered course from the dashboard at the next item; not opening an item from a saved link.
-- Seed: uv run python manage.py qa_create_fresh_course_learners DemoDev --email qa-open-course@example.com --course-slug functionality-demo-show-end-with-topic
+- Seed: uv run python manage.py qa_create_fresh_course_learners DemoDev --email ines.duarte@yourbrand.test --course-slug functionality-demo-show-end-with-topic
 - Start: /
 - Personas:
-  - learner | learner | qa-open-course@example.com | testpass123 | QA qa-open-course  # pragma: allowlist secret
+  - learner | learner | ines.duarte@yourbrand.test | manual-pass-2026 | Ines Duarte  # pragma: allowlist secret
 - Actors:
   1. learner -> learner/open-a-course.md
 
@@ -76,10 +76,10 @@
 
 - Topic: Courses and content
 - Focus: Work through a course's items in order and read the Course outline; not a locked item opened from a saved link, and not retrying a failed quiz.
-- Seed: uv run python manage.py qa_create_fresh_course_learners DemoDev --email qa-continue@example.com --course-slug functionality-demo-course-parts
+- Seed: uv run python manage.py qa_create_fresh_course_learners DemoDev --email chloe.martin@yourbrand.test --course-slug functionality-demo-course-parts
 - Start: /courses/functionality-demo-course-parts/
 - Personas:
-  - learner | learner | qa-continue@example.com | testpass123 | QA qa-continue  # pragma: allowlist secret
+  - learner | learner | chloe.martin@yourbrand.test | manual-pass-2026 | Chloe Martin  # pragma: allowlist secret
 - Actors:
   1. learner -> learner/continue-a-course.md
 - Uses:
@@ -89,10 +89,10 @@
 
 - Topic: Courses and content
 - Focus: Read what a course covers on its details page; not its reference material.
-- Seed: uv run python manage.py qa_create_fresh_course_learners DemoDev --email qa-course-details@example.com --course-slug standard-markdown-demo-finance --course-slug functionality-demo-reference-material
+- Seed: uv run python manage.py qa_create_fresh_course_learners DemoDev --email kofi.mensah@yourbrand.test --course-slug standard-markdown-demo-finance --course-slug functionality-demo-reference-material
 - Start: /
 - Personas:
-  - learner | learner | qa-course-details@example.com | testpass123 | QA qa-course-details  # pragma: allowlist secret
+  - learner | learner | kofi.mensah@yourbrand.test | manual-pass-2026 | Kofi Mensah  # pragma: allowlist secret
 - Actors:
   1. learner -> learner/read-a-course-details-page.md
 
@@ -113,11 +113,11 @@
 
 - Topic: Courses and content
 - Focus: Write each media widget into a topic and see what learners get; the course files and how they are loaded are linked to About loading course content, not repeated.
-- Seed: uv run python manage.py qa_create_fresh_course_learners DemoDev --email qa-media@example.com --course-slug content-widgets-demo-reference --course-slug functionality-demo-show-end-with-topic
+- Seed: uv run python manage.py qa_create_fresh_course_learners DemoDev --email maria.santos@yourbrand.test --course-slug content-widgets-demo-reference --course-slug functionality-demo-show-end-with-topic
 - Start: /courses/content-widgets-demo-reference/2/
 - Personas:
   - author | author | none | none | Course author
-  - mia | learner | qa-media@example.com | testpass123 | QA qa-media  # pragma: allowlist secret
+  - mia | learner | maria.santos@yourbrand.test | manual-pass-2026 | Maria Santos  # pragma: allowlist secret
 - Actors:
   1. author -> author/add-media-to-a-topic.md
 - Concepts:
@@ -127,12 +127,12 @@
 
 - Topic: Courses and content
 - Focus: Set a minimum learning time, meet one as a learner, and read a learner's learning time on their course page; reaching that page is one linked step.
-- Seed: uv run python manage.py qa_create_fresh_course_learners DemoDev --email qa-learning-time@example.com --course-slug functionality-demo-minimum-learning-time
+- Seed: uv run python manage.py qa_create_fresh_course_learners DemoDev --email mina.park@yourbrand.test --course-slug functionality-demo-minimum-learning-time
 - Start: /courses/functionality-demo-minimum-learning-time/
 - Personas:
   - author | author | none | none | Course author
-  - mina | learner | qa-learning-time@example.com | testpass123 | QA qa-learning-time  # pragma: allowlist secret
-  - ada | educator | demodev@email.com | demodev@email.com | DemoDev Admin  # pragma: allowlist secret
+  - mina | learner | mina.park@yourbrand.test | manual-pass-2026 | Mina Park  # pragma: allowlist secret
+  - ada | educator | demodev@email.com | demodev@email.com | Amara Okafor  # pragma: allowlist secret
 - Actors:
   1. author -> author/set-a-minimum-learning-time.md
   2. mina -> learner/meet-a-minimum-learning-time.md
@@ -149,7 +149,7 @@
 - Start: /educator/learners
 - Personas:
   - author | author | none | none | Course author
-  - ada | educator | demodev@email.com | demodev@email.com | DemoDev Admin  # pragma: allowlist secret
+  - ada | educator | demodev@email.com | demodev@email.com | Amara Okafor  # pragma: allowlist secret
 - Actors:
   1. author -> author/retire-course-content.md
   2. ada -> educator/spot-retired-content.md
@@ -166,7 +166,7 @@
 - Seed: uv run python manage.py qa_create_report_cohort --cohort-name "Intake October 2027" --num-learners 9 --course-slug functionality-demo-course-parts --num-flagged 3 --organisation-slug your-brand
 - Start: /educator/learners
 - Personas:
-  - ada | educator | demodev@email.com | demodev@email.com | DemoDev Admin  # pragma: allowlist secret
+  - ada | educator | demodev@email.com | demodev@email.com | Amara Okafor  # pragma: allowlist secret
 - Actors:
   1. ada -> educator/follow-a-learners-progress.md
 - Uses:
@@ -196,7 +196,7 @@
 - Seed: uv run python manage.py qa_create_direct_messaging_scenario
 - Start: /admin/freedom_ls_messaging_policy/sitemessagingconfig/
 - Personas:
-  - ada | admin | demodev@email.com | demodev@email.com | DemoDev Admin  # pragma: allowlist secret
+  - ada | admin | demodev@email.com | demodev@email.com | Amara Okafor  # pragma: allowlist secret
   - lena | learner | lerato.molefe@yourbrand.test | manual-pass-2026 | Lerato Molefe  # pragma: allowlist secret
 - Actors:
   1. ada -> admin/choose-who-learners-can-message.md
@@ -253,10 +253,10 @@
 
 - Topic: Quizzes
 - Focus: Leave a form part-way through and come back to the saved answers.
-- Seed: uv run python manage.py qa_create_fresh_course_learners DemoDev --email qa-resume@example.com --course-slug functionality-demo-shuffled-quiz
+- Seed: uv run python manage.py qa_create_fresh_course_learners DemoDev --email rachel.ndlovu@yourbrand.test --course-slug functionality-demo-shuffled-quiz
 - Start: /courses/functionality-demo-shuffled-quiz/
 - Personas:
-  - rae | learner | qa-resume@example.com | testpass123 | QA qa-resume  # pragma: allowlist secret
+  - rae | learner | rachel.ndlovu@yourbrand.test | manual-pass-2026 | Rachel Ndlovu  # pragma: allowlist secret
 - Actors:
   1. rae -> learner/resume-a-form.md
 - Uses:
@@ -266,11 +266,11 @@
 
 - Topic: Quizzes
 - Focus: Shuffle a quiz's pages, questions and answer options, and keep an option or a passage with its questions in place; how content reaches the site is a link to About loading course content.
-- Seed: uv run python manage.py qa_create_quiz_declaration_scenario --extra-course-slug functionality-demo-shuffled-quiz
+- Seed: uv run python manage.py qa_create_quiz_declaration_scenario --email-a aisha.khan@yourbrand.test --extra-course-slug functionality-demo-shuffled-quiz
 - Start: /courses/functionality-demo-shuffled-quiz/
 - Personas:
   - author | author | none | none | Course author
-  - ana | learner | qa-decl-a@example.com | testpass123 | QA Declaration A  # pragma: allowlist secret
+  - ana | learner | aisha.khan@yourbrand.test | manual-pass-2026 | Aisha Khan  # pragma: allowlist secret
 - Actors:
   1. author -> author/shuffle-a-quiz.md
   2. ana -> learner/take-a-shuffled-quiz.md
@@ -283,11 +283,11 @@
 
 - Topic: Quizzes
 - Focus: Make each attempt draw a set number of questions, or grouped passages, from a quiz page; how content reaches the site is a link to About loading course content.
-- Seed: uv run python manage.py qa_create_quiz_declaration_scenario --extra-course-slug functionality-demo-question-pools
+- Seed: uv run python manage.py qa_create_quiz_declaration_scenario --email-a aisha.khan@yourbrand.test --extra-course-slug functionality-demo-question-pools
 - Start: /courses/functionality-demo-question-pools/
 - Personas:
   - author | author | none | none | Course author
-  - ana | learner | qa-decl-a@example.com | testpass123 | QA Declaration A  # pragma: allowlist secret
+  - ana | learner | aisha.khan@yourbrand.test | manual-pass-2026 | Aisha Khan  # pragma: allowlist secret
 - Actors:
   1. author -> author/draw-quiz-questions-from-a-pool.md
   2. ana -> learner/take-a-quiz-with-a-question-pool.md
@@ -300,11 +300,11 @@
 
 - Topic: Quizzes
 - Focus: Require learners to sign a declaration before each quiz attempt, with your own wording or the site's default; the learner page signs once, on one quiz.
-- Seed: uv run python manage.py qa_create_quiz_declaration_scenario
+- Seed: uv run python manage.py qa_create_quiz_declaration_scenario --email-a aisha.khan@yourbrand.test
 - Start: /courses/functionality-demo-quiz-declaration/
 - Personas:
   - author | author | none | none | Course author
-  - ana | learner | qa-decl-a@example.com | testpass123 | QA Declaration A  # pragma: allowlist secret
+  - ana | learner | aisha.khan@yourbrand.test | manual-pass-2026 | Aisha Khan  # pragma: allowlist secret
 - Actors:
   1. author -> author/require-a-quiz-declaration.md
   2. ana -> learner/sign-a-quiz-declaration.md
@@ -317,11 +317,11 @@
 
 - Topic: Quizzes
 - Focus: Set a time limit on a quiz and see what learners see when it runs out.
-- Seed: uv run python manage.py qa_create_quiz_declaration_scenario --extra-course-slug functionality-demo-timed-quiz
+- Seed: uv run python manage.py qa_create_quiz_declaration_scenario --email-a aisha.khan@yourbrand.test --extra-course-slug functionality-demo-timed-quiz
 - Start: /courses/functionality-demo-timed-quiz/
 - Personas:
   - author | author | none | none | Course author
-  - ana | learner | qa-decl-a@example.com | testpass123 | QA Declaration A  # pragma: allowlist secret
+  - ana | learner | aisha.khan@yourbrand.test | manual-pass-2026 | Aisha Khan  # pragma: allowlist secret
 - Actors:
   1. author -> author/set-a-quiz-time-limit.md
   2. ana -> learner/take-a-timed-quiz.md
@@ -345,11 +345,11 @@
 
 - Topic: Quizzes
 - Focus: Limit how many attempts a learner has at a quiz and how long they wait after a failed one; extra attempts are left to the give-extra-quiz-attempts page.
-- Seed: uv run python manage.py qa_create_quiz_declaration_scenario --extra-course-slug functionality-demo-show-end-with-quiz
+- Seed: uv run python manage.py qa_create_quiz_declaration_scenario --email-a aisha.khan@yourbrand.test --extra-course-slug functionality-demo-show-end-with-quiz
 - Start: /courses/functionality-demo-show-end-with-quiz/
 - Personas:
   - author | author | none | none | Course author
-  - ana | learner | qa-decl-a@example.com | testpass123 | QA Declaration A  # pragma: allowlist secret
+  - ana | learner | aisha.khan@yourbrand.test | manual-pass-2026 | Aisha Khan  # pragma: allowlist secret
 - Actors:
   1. author -> author/limit-quiz-attempts.md
   2. ana -> learner/retake-a-quiz.md
@@ -378,7 +378,7 @@
 - Seed: uv run python manage.py qa_create_attempt_review_scenario
 - Start: /educator/learners
 - Personas:
-  - ada | educator | demodev@email.com | demodev@email.com | DemoDev Admin  # pragma: allowlist secret
+  - ada | educator | demodev@email.com | demodev@email.com | Amara Okafor  # pragma: allowlist secret
 - Actors:
   1. ada -> educator/open-a-quiz-attempt.md
 - Uses:
@@ -391,7 +391,7 @@
 - Seed: uv run python manage.py qa_create_attempt_review_scenario
 - Start: /educator/learners
 - Personas:
-  - ada | educator | demodev@email.com | demodev@email.com | DemoDev Admin  # pragma: allowlist secret
+  - ada | educator | demodev@email.com | demodev@email.com | Amara Okafor  # pragma: allowlist secret
 - Actors:
   1. ada -> educator/review-a-quiz-attempt.md
 - Uses:
@@ -422,7 +422,7 @@
 - Seed: uv run python manage.py qa_create_extra_attempts_scenario
 - Start: /educator/learners
 - Personas:
-  - ada | educator | demodev@email.com | demodev@email.com | DemoDev Admin  # pragma: allowlist secret
+  - ada | educator | demodev@email.com | demodev@email.com | Amara Okafor  # pragma: allowlist secret
 - Actors:
   1. ada -> educator/give-extra-quiz-attempts.md
 - Uses:
@@ -454,12 +454,12 @@
 
 - Topic: Presence and inactivity
 - Focus: Set an inactivity rule, stay active on a page that has one, and read the records of automatic exits; what a rule does to a quiz attempt is only linked, to the quiz disturbance pages.
-- Seed: uv run python manage.py qa_create_quiz_declaration_scenario --extra-course-slug functionality-demo-presence-rule
+- Seed: uv run python manage.py qa_create_quiz_declaration_scenario --email-a aisha.khan@yourbrand.test --extra-course-slug functionality-demo-presence-rule
 - Start: /courses/functionality-demo-presence-rule/
 - Personas:
   - author | author | none | none | Course author
-  - ana | learner | qa-decl-a@example.com | testpass123 | QA Declaration A  # pragma: allowlist secret
-  - ada | admin | demodev@email.com | demodev@email.com | DemoDev Admin  # pragma: allowlist secret
+  - ana | learner | aisha.khan@yourbrand.test | manual-pass-2026 | Aisha Khan  # pragma: allowlist secret
+  - ada | admin | demodev@email.com | demodev@email.com | Amara Okafor  # pragma: allowlist secret
 - Actors:
   1. author -> author/set-an-inactivity-rule.md
   2. ana -> learner/stay-active-on-a-timed-page.md
@@ -474,12 +474,12 @@
 
 - Topic: Presence and inactivity
 - Focus: Choose what happens to a quiz attempt the learner leaves, leave such a quiz as a learner, and read why a learner's attempt ended; giving extra attempts is left out.
-- Seed: uv run python manage.py qa_create_disturbance_quizzes; uv run python manage.py qa_create_fresh_course_learners DemoDev --email qa-disturb@example.com --course-slug qa-disturbance-quizzes
+- Seed: uv run python manage.py qa_create_disturbance_quizzes; uv run python manage.py qa_create_fresh_course_learners DemoDev --email david.botha@yourbrand.test --course-slug qa-disturbance-quizzes
 - Start: /courses/qa-disturbance-quizzes/
 - Personas:
   - author | author | none | none | Course author
-  - dee | learner | qa-disturb@example.com | testpass123 | QA qa-disturb  # pragma: allowlist secret
-  - ada | educator | demodev@email.com | demodev@email.com | DemoDev Admin  # pragma: allowlist secret
+  - dee | learner | david.botha@yourbrand.test | manual-pass-2026 | David Botha  # pragma: allowlist secret
+  - ada | educator | demodev@email.com | demodev@email.com | Amara Okafor  # pragma: allowlist secret
 - Actors:
   1. author -> author/set-quiz-disturbance.md
   2. dee -> learner/leave-a-timed-quiz.md
@@ -528,7 +528,7 @@
 - Seed: uv run python manage.py qa_create_learner_administration_scenario
 - Start: /educator/learners
 - Personas:
-  - ada | educator | demodev@email.com | demodev@email.com | DemoDev Admin  # pragma: allowlist secret
+  - ada | educator | demodev@email.com | demodev@email.com | Amara Okafor  # pragma: allowlist secret
 - Actors:
   1. ada -> educator/deactivate-a-learner.md
 - Uses:
@@ -543,7 +543,7 @@
 - Seed: uv run python manage.py qa_create_course_restart_scenario
 - Start: /educator/learners
 - Personas:
-  - ada | educator | demodev@email.com | demodev@email.com | DemoDev Admin  # pragma: allowlist secret
+  - ada | educator | demodev@email.com | demodev@email.com | Amara Okafor  # pragma: allowlist secret
 - Actors:
   1. ada -> educator/restart-a-learners-course.md
   2. ada -> educator/read-an-earlier-course-run.md
@@ -559,7 +559,7 @@
 - Seed: uv run python manage.py qa_create_audit_log_history; uv run python manage.py qa_create_mark_moderation_scenario; uv run python manage.py qa_create_extra_attempts_scenario
 - Start: /educator/
 - Personas:
-  - ada | educator | demodev@email.com | demodev@email.com | DemoDev Admin  # pragma: allowlist secret
+  - ada | educator | demodev@email.com | demodev@email.com | Amara Okafor  # pragma: allowlist secret
 - Actors:
   1. ada -> educator/read-the-audit-log.md
 - Uses:
@@ -574,7 +574,7 @@
 - Seed: uv run python manage.py qa_create_audit_log_history; uv run python manage.py qa_create_mark_moderation_scenario; uv run python manage.py qa_create_extra_attempts_scenario
 - Start: /educator/
 - Personas:
-  - ada | educator | demodev@email.com | demodev@email.com | DemoDev Admin  # pragma: allowlist secret
+  - ada | educator | demodev@email.com | demodev@email.com | Amara Okafor  # pragma: allowlist secret
 - Actors:
   1. ada -> educator/read-a-learners-history.md
 - Uses:
@@ -589,7 +589,7 @@
 - Seed: uv run python manage.py qa_create_deadlines_seed
 - Start: /admin/
 - Personas:
-  - ada | admin | demodev@email.com | demodev@email.com | DemoDev Admin  # pragma: allowlist secret
+  - ada | admin | demodev@email.com | demodev@email.com | Amara Okafor  # pragma: allowlist secret
 - Actors:
   1. ada -> admin/set-a-deadline-policy.md
 - Uses:

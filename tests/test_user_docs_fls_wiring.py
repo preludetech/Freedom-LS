@@ -102,15 +102,16 @@ PERSONA_MAP = ROOT / ".claude/user-docs/personas.md"
 SEED_COMMANDS = ROOT / "freedom_ls/qa_helpers/management/commands"
 SHARED_ACCOUNT_EMAIL = "demodev@email.com"
 FLOW_CREATED_EMAILS = [
-    "qa-signup@example.com",
-    "qa-reset@example.com",
-    "qa-open-course@example.com",
-    "qa-continue@example.com",
-    "qa-course-details@example.com",
-    "qa-media@example.com",
-    "qa-resume@example.com",
-    "qa-disturb@example.com",
-    "qa-learning-time@example.com",
+    "sam.taylor@yourbrand.test",
+    "rory.flynn@yourbrand.test",
+    "ines.duarte@yourbrand.test",
+    "chloe.martin@yourbrand.test",
+    "kofi.mensah@yourbrand.test",
+    "maria.santos@yourbrand.test",
+    "rachel.ndlovu@yourbrand.test",
+    "david.botha@yourbrand.test",
+    "aisha.khan@yourbrand.test",
+    "mina.park@yourbrand.test",
 ]
 UPSTREAM_KEYS = {
     "Upstream name",
@@ -559,3 +560,31 @@ def test_each_persona_map_line_names_an_email_something_still_creates(
         or email in FLOW_CREATED_EMAILS
         or email in seed_text
     )
+
+
+TEST_DATA_IN_FLOW_MAP = re.compile(r"QA|qa\.test|qa_|qa-|example\.com|DemoDev")
+
+
+def _flow_identities() -> list[str]:
+    """Every persona email and display name, and every email a seed passes, in the flow map."""
+    identities: list[str] = []
+    for flow in _flow_map():
+        for line in _flow_field_lines(flow, "Personas"):
+            fields = [field.strip() for field in line.split("  #")[0].split("|")]
+            identities += [fields[2], fields[4]]
+        identities += re.findall(
+            r"--email(?:-a)?\s+(\S+)", _flow_field_value(flow, "Seed")
+        )
+    return [
+        identity
+        for identity in identities
+        if identity not in (SHARED_ACCOUNT_EMAIL, "none")
+    ]
+
+
+def test_flow_map_personas_and_seed_emails_read_as_real_people() -> None:
+    assert [
+        identity
+        for identity in _flow_identities()
+        if TEST_DATA_IN_FLOW_MAP.search(identity)
+    ] == []

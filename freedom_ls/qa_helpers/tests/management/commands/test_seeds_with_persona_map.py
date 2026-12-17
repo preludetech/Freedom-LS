@@ -63,7 +63,7 @@ SEEDS: list[tuple[str, tuple[str, ...]]] = [
         "qa_create_fresh_course_learners",
         (
             "--email",
-            "qa-resume@example.com",
+            "rachel.ndlovu@yourbrand.test",
             "--course-slug",
             "functionality-demo-shuffled-quiz",
         ),
