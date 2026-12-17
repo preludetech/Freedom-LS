@@ -11,6 +11,7 @@ Priority: 🐞 Bug · 🔴 Urgent · 🟠 High · 🟡 Medium · 🟢 Low · �
 
 ### In progress
 
+- 🐞 Bug · `user-manual-bugs-render-2026-12-16` (User manual)
 - 🐞 Bug · `user-manual-bugs-user-manual-bugs-render-2026-12-09-manual-render-2-upstream-2026-12-14` (User manual)
 - 🐞 Bug · `panel-framework-dialogs-without-javascript` (Panel framework)
 - 🟡 Medium · `deadlines-6-educator-management` (Deadlines)
@@ -18,7 +19,6 @@ Priority: 🐞 Bug · 🔴 Urgent · 🟠 High · 🟡 Medium · 🟢 Low · �
 
 ### Ready to start
 
-- 🐞 Bug · `user-manual-bugs-render-2026-12-16` (User manual)
 - 🟠 High · `learner-public-profile-2-profile-and-page` (Learner public profiles)
 - 🟠 High · `multi-step-course-applications-2-reviewers-and-inbox` (Multi-step course applications)
 - 🟠 High · `multi-step-course-applications-4-reopen-form` (Multi-step course applications)
@@ -86,10 +86,7 @@ Bugs found while rendering the user manual: in the product, the demo content and
 ### In progress
 
 - `user-manual-bugs-user-manual-bugs-render-2026-12-09-manual-render-2-upstream-2026-12-14` — **in progress** — The retire-content walkthrough seed retires real content and shows manual-ready names, emails and organisation.
-
-### Ready to start
-
-- `user-manual-bugs-render-2026-12-16` — **ready** — Fix the product, demo-content and seed bugs the 2026-12-16 manual render recorded.
+- `user-manual-bugs-render-2026-12-16` — **in progress** — Fix the product, demo-content and seed bugs the 2026-12-16 manual render recorded.
 
 ![User manual](roadmap_diagrams/user-manual.svg)
 
