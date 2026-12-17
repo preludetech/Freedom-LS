@@ -38,7 +38,7 @@ captured: 6be80386d
 
 Award or remove the mark for one question in a learner's completed quiz attempt, give your
 reason, and see the moderated result beside the system's. This example signs in as Moses Banda, a
-mark moderator at Your Brand, and moderates Fatima Osei's attempt at the Emergency Calls Quiz.
+mark moderator at Your Brand, and moderates Fiona Ferreira's attempt at Moderation Practice Quiz M.
 
 ## Who this is for
 
@@ -101,7 +101,7 @@ What stays the same, whichever button you choose:
 
 2. In the quick view, select the **Open full page** icon at the top.
 
-   ![The quick view for Emergency Calls Quiz, attempt 1: Failed, 3/5, 60%. The Open full page icon is outlined.](../images/educator-moderate-a-quiz-mark-02.png)
+   ![The quick view for Moderation Practice Quiz M, attempt 1: Failed, 3/5, 60%. The Open full page icon is outlined.](../images/educator-moderate-a-quiz-mark-02.png)
 
    *As Moses Banda, mark moderator: the quick view shows the result and times, but not the paper.*
 
@@ -114,9 +114,9 @@ What stays the same, whichever button you choose:
 
 3. On the attempt's page, read the **Score**, **Percentage** and **Result** at the top.
 
-   ![The attempt page for Fatima Osei: Score 3/5, Percentage 60% and Result Failed are outlined, above a Summary with Pass mark (current setting) 80%.](../images/educator-moderate-a-quiz-mark-03.png)
+   ![The attempt page for Fiona Ferreira: Score 3/5, Percentage 60% and Result Failed are outlined, above a Summary with Pass mark (current setting) 80%.](../images/educator-moderate-a-quiz-mark-03.png)
 
-   *As Moses Banda, mark moderator: Fatima's attempt is one question short of the pass mark.*
+   *As Moses Banda, mark moderator: Fiona's attempt is one question short of the pass mark.*
 
 ## Award a mark
 
@@ -149,7 +149,7 @@ What stays the same, whichever button you choose:
 
    ![The Award the mark dialog with the Reason field outlined and filled in, under the score change 3/5 to 4/5 and the status change Failed to Passed.](../images/educator-moderate-a-quiz-mark-06.png)
 
-   *As Moses Banda, mark moderator: the dialog says Fatima will be notified, because the result changes.*
+   *As Moses Banda, mark moderator: the dialog says Fiona will be notified, because the result changes.*
 
    On a phone: the dialog opens from the bottom of the screen, with **Cancel** and **Award mark**
    at its foot.
