@@ -13,7 +13,6 @@ Priority: 🐞 Bug · 🔴 Urgent · 🟠 High · 🟡 Medium · 🟢 Low · �
 
 - 🐞 Bug · `deactivated-learner-self-registration` (Educator interface)
 - 🐞 Bug · `panel-framework-dialogs-without-javascript` (Panel framework)
-- 🐞 Bug · `forced-site-name-for-host-based-site-lookup` (Tooling and operations)
 - 🐞 Bug · `faster-test-runs-12-reliable-full-run-record` (Faster test runs)
 - 🔵 Tech debt · `cohort-admin-permission-query-cost` (Educator interface)
 
@@ -128,31 +127,6 @@ Gaps in the panel framework's dialogs and responses.
 - `panel-framework-close-and-toast-response` — **ready** — Panel actions get a built-in response that closes the dialog and shows a toast without swapping content.
 
 ![Panel framework](roadmap_diagrams/panel-framework.svg)
-
-## Tooling and operations
-
-Priority: 🐞 Bug
-
-Developer tooling, deployment and downstream fixes.
-
-### In progress
-
-- `forced-site-name-for-host-based-site-lookup` — **in progress** — `FORCE_SITE_NAME` reaches host-based site lookup in development, so every dev port works.
-
-### Ready to start
-
-- `from-address-system-check` — **ready** — A `mail` system check warns when the email backend really delivers but `DEFAULT_FROM_EMAIL` is blank.
-- `housekeeping-sentry-cron-checkin` — **ready** — When a monitor slug is configured, `fls_run_housekeeping` checks in with Sentry Crons.
-- `dev-site-bootstrap-command` — **ready** — A development command that creates the forced-name dev Site and a verified dev superuser.
-- `demo-cohorts-seed-command` — **ready** — A development command that fills a site with deterministic demo cohorts and learners for demos.
-- `qa-delete-all-courses-command` — **ready** — A `qa_*` command that deletes every course and its content on every site, for clean-slate QA.
-- `social-icon-component` — **ready** — A shared `social-icon` cotton component draws social platform logos for footer and header link rows.
-
-![Tooling and operations](roadmap_diagrams/tooling-and-operations.svg)
-
-**Notes**
-- `housekeeping-sentry-cron-checkin`, `forced-site-name-for-host-based-site-lookup`, `dev-site-bootstrap-command`, `demo-cohorts-seed-command`, `qa-delete-all-courses-command` and `social-icon-component` are pull-ins from First-Class-LMS.
-- `qa-declaration-scenario-first-run-error`: `qa_create_fresh_course_learners` once raised the same `LearnerCourseRegistration.DoesNotExist` on a first run; its fix may show the cause.
 
 ## Faster test runs
 
@@ -444,6 +418,27 @@ The icons app becomes an installable package another Django project can use and 
 - Assumed: the panel framework package does not depend on this one; FLS meets the panel framework's icon host contract through it.
 - Out of scope: changing how templates call `<c-icon>`, new icon sets beyond the four, an icon picker UI.
 - References: `research_coupling_audit.md` in the parent; the extract_panels_framework research files for packaging.
+
+## Tooling and operations
+
+Priority: 🟢 Low
+
+Developer tooling, deployment and downstream fixes.
+
+### Ready to start
+
+- `from-address-system-check` — **ready** — A `mail` system check warns when the email backend really delivers but `DEFAULT_FROM_EMAIL` is blank.
+- `housekeeping-sentry-cron-checkin` — **ready** — When a monitor slug is configured, `fls_run_housekeeping` checks in with Sentry Crons.
+- `dev-site-bootstrap-command` — **ready** — A development command that creates the forced-name dev Site and a verified dev superuser.
+- `demo-cohorts-seed-command` — **ready** — A development command that fills a site with deterministic demo cohorts and learners for demos.
+- `qa-delete-all-courses-command` — **ready** — A `qa_*` command that deletes every course and its content on every site, for clean-slate QA.
+- `social-icon-component` — **ready** — A shared `social-icon` cotton component draws social platform logos for footer and header link rows.
+
+![Tooling and operations](roadmap_diagrams/tooling-and-operations.svg)
+
+**Notes**
+- `housekeeping-sentry-cron-checkin`, `forced-site-name-for-host-based-site-lookup`, `dev-site-bootstrap-command`, `demo-cohorts-seed-command`, `qa-delete-all-courses-command` and `social-icon-component` are pull-ins from First-Class-LMS.
+- `qa-declaration-scenario-first-run-error`: `qa_create_fresh_course_learners` once raised the same `LearnerCourseRegistration.DoesNotExist` on a first run; its fix may show the cause.
 
 ## Registration rules
 

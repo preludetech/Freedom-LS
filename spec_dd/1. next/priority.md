@@ -11,7 +11,6 @@ in.
 
 - `deactivated-learner-self-registration`
 - `panel-framework-dialogs-without-javascript`
-- `forced-site-name-for-host-based-site-lookup`
 - `faster-test-runs-12-reliable-full-run-record`
 
 ## Urgent
