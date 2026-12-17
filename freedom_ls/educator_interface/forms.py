@@ -254,23 +254,17 @@ class CoursePickerForm(forms.Form):
         return cleaned
 
 
-class ExtendDeadlinesForm(CoursePickerForm, ExtensionFieldsForm):
-    """Picks the course and what to move on it, then the days to add. The days are
-    required: a bulk extension has no date to work back from."""
+class ExtendDaysForm(ExtensionFieldsForm):
+    """What to move and the days to add, for an extension over many learners at once.
+    The days are required: such an extension has no date to work back from."""
 
     TARGET_CHOICES = (
         (ExtensionTarget.COURSE.value, ExtensionTarget.COURSE.label),
         (ExtensionTarget.TIME_LIMIT.value, ExtensionTarget.TIME_LIMIT.label),
     )
 
-    def __init__(
-        self,
-        data: Mapping[str, str] | None = None,
-        *,
-        queryset: QuerySet[Course],
-        organisation: Organisation,
-    ) -> None:
-        super().__init__(data, queryset=queryset, organisation=organisation)
+    def __init__(self, data: Mapping[str, str] | None = None) -> None:
+        super().__init__(data)
         self.fields["target"] = forms.ChoiceField(
             choices=self.TARGET_CHOICES,
             label="Extend",
@@ -283,6 +277,20 @@ class ExtendDeadlinesForm(CoursePickerForm, ExtensionFieldsForm):
             f"Give between 1 and {MAX_EXTENSION_DAYS} days."
         )
         self.fields["days"] = days
+        self.order_fields(["target", "days", "reason"])
+
+
+class ExtendDeadlinesForm(CoursePickerForm, ExtendDaysForm):
+    """Picks the course, then what to move on it and the days to add."""
+
+    def __init__(
+        self,
+        data: Mapping[str, str] | None = None,
+        *,
+        queryset: QuerySet[Course],
+        organisation: Organisation,
+    ) -> None:
+        super().__init__(data, queryset=queryset, organisation=organisation)
         self.order_fields(["course", "target", "days", "reason"])
 
 

@@ -1,0 +1,25 @@
+{% extends "panel_framework/modal/confirm.html" %}
+{% comment %}
+The dialog an ExtendDeadlinesForCohort GET returns, and the confirmation its first POST
+returns. Context: title, hidden_fields, confirm_label, loading_text; on the form,
+course_label and form (target, days and reason); on the confirmation, wording (sentence,
+skip_lines, consequences) and confirm_disabled_reason when every learner would be
+skipped. The confirmation posts the form's values back as hidden fields.
+{% endcomment %}
+
+{% block body %}
+    {% if wording %}
+        {% if wording.skip_lines %}
+            <ul class="list-disc pl-5" data-testid="extend-skip-lines">
+                {% for line in wording.skip_lines %}<li>{{ line }}</li>{% endfor %}
+            </ul>
+        {% endif %}
+        {% for consequence in wording.consequences %}<p>{{ consequence }}</p>{% endfor %}
+    {% else %}
+        <p>Course: {{ course_label }}</p>
+        {% for field in form %}
+            <c-panel-form-field :field="field" />
+        {% endfor %}
+        <p class="text-muted">Learners who join this cohort later are not extended.</p>
+    {% endif %}
+{% endblock body %}
