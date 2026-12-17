@@ -9,11 +9,13 @@ from django_tasks_db.models import DBTaskResult
 
 from django.db import DatabaseError
 
+from freedom_ls.accounts.factories import UserFactory
 from freedom_ls.comms.models import Notification
 from freedom_ls.content_engine.factories import CourseFactory, TopicFactory
 from freedom_ls.deadlines import sweeps
+from freedom_ls.deadlines.actions import extend_deadline, revoke_extension
 from freedom_ls.deadlines.factories import CoursePauseFactory
-from freedom_ls.deadlines.models import CoursePause, DeadlineReminder
+from freedom_ls.deadlines.models import CoursePause, DeadlineReminder, ExtensionTarget
 from freedom_ls.deadlines.sweeps import DeadlineReminderSweep, send_deadline_reminders
 from freedom_ls.deadlines.tests.helpers import webhook_events
 from freedom_ls.learner_management.factories import LearnerCourseRegistrationFactory
@@ -160,6 +162,29 @@ class TestSweepRaisesOncePerMissedDeadline:
             webhook_events().count(),
             DeadlineReminder._base_manager.count(),
         ) == after_first
+
+    def test_a_revoke_that_returns_an_item_to_an_earlier_instant_raises_no_new_reminder(
+        self, mock_site_context, django_capture_on_commit_callbacks
+    ):
+        record = _record_with_passed_deadline()
+        item = record.course.items.get()
+        with time_machine.travel(NOW, tick=False):
+            with django_capture_on_commit_callbacks(execute=True):
+                send_deadline_reminders()
+            after_first = DeadlineReminder._base_manager.count()
+            extension = extend_deadline(
+                record,
+                actor=UserFactory(),
+                target_kind=ExtensionTarget.COLLECTION_ITEM,
+                collection_item=item,
+                days=2,
+            ).extension
+            revoke_extension(extension, actor=UserFactory())
+
+            with django_capture_on_commit_callbacks(execute=True):
+                send_deadline_reminders()
+
+        assert (after_first, DeadlineReminder._base_manager.count()) == (1, 1)
 
 
 @pytest.mark.django_db

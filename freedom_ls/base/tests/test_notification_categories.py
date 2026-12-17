@@ -25,7 +25,9 @@ def test_each_course_progress_category_keeps_its_own_row_per_event() -> None:
         categories["course.paused"].rollup,
         categories["course.resumed"].rollup,
         categories["deadline.extended"].rollup,
+        categories["deadline.revoked"].rollup,
     ) == (
+        False,
         False,
         False,
         False,

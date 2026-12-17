@@ -223,6 +223,16 @@ def test_the_registry_is_built_once_per_value_of_the_setting():
             {"target_kind": "course", "collection_item": None, "days": 5},
             "Whole course +5 days",
         ),
+        (
+            "deadline.revoked",
+            {"target_kind": "collection_item", "collection_item": "Week 1", "days": 3},
+            "Week 1 -3 days",
+        ),
+        (
+            "deadline.revoked",
+            {"target_kind": "time_limit", "collection_item": None, "days": 1},
+            "Course time limit -1 day",
+        ),
     ],
 )
 # The expected strings are English: the month name and the day plural follow

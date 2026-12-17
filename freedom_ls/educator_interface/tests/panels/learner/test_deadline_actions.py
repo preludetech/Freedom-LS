@@ -31,7 +31,7 @@ from freedom_ls.deadlines.factories import (
     DeadlineExtensionFactory,
 )
 from freedom_ls.deadlines.forms import COURSE_DATE_MESSAGE
-from freedom_ls.deadlines.models import CoursePause, DeadlineExtension
+from freedom_ls.deadlines.models import CoursePause, DeadlineExtension, ExtensionTarget
 from freedom_ls.deadlines.resolver import (
     CourseDeadlines,
     ResolvedDeadline,
@@ -645,3 +645,274 @@ def test_a_cohort_admin_extends_for_a_learner_of_their_cohort(
     response = extend.post(client, target="time_limit", days="2")
 
     assert response.status_code == 204
+
+
+# Revoke extension
+
+
+@dataclass
+class RevokePage:
+    """A learner course page whose record holds extensions the Revoke action reaches."""
+
+    extend: ExtendPage
+
+    def url(self) -> str:
+        return (
+            f"{self.extend.page.page_url}/__panels/extensions/__actions/"
+            "revoke_extension"
+        )
+
+    def open(
+        self, client: Client, extension: DeadlineExtension | str
+    ) -> _MonkeyPatchedWSGIResponse:
+        pk = extension if isinstance(extension, str) else extension.pk
+        return client.get(f"{self.url()}?extension={pk}", HTTP_HX_REQUEST="true")
+
+    def post(
+        self,
+        client: Client,
+        extension: DeadlineExtension | str,
+        **fields: str,
+    ) -> _MonkeyPatchedWSGIResponse:
+        pk = extension if isinstance(extension, str) else extension.pk
+        dialog = lxml.html.fromstring(self.open(client, extension).content.decode())
+        (state,) = dialog.cssselect("input[name=deadline_state]")
+        return client.post(
+            self.url(),
+            {
+                "extension": str(pk),
+                "deadline_state": str(state.get("value")),
+                **fields,
+            },
+            HTTP_HX_REQUEST="true",
+        )
+
+
+def _revoke_page(
+    cohort: Cohort | None = None, **extension_fields: object
+) -> tuple[RevokePage, DeadlineExtension]:
+    extend = _extend_page(cohort)
+    fields = {"target_kind": ExtensionTarget.TIME_LIMIT, "days": 5, **extension_fields}
+    if fields["target_kind"] == ExtensionTarget.COLLECTION_ITEM:
+        fields["collection_item"] = extend.item
+    extension = cast(
+        DeadlineExtension,
+        DeadlineExtensionFactory(course_progress=extend.page.record, **fields),
+    )
+    return RevokePage(extend), extension
+
+
+def test_revoking_moves_the_deadline_back_and_keeps_the_row_marked_revoked(
+    logged_in_client: Callable[[User], Client],
+    django_capture_on_commit_callbacks: Callable[..., AbstractContextManager[list]],
+) -> None:
+    revoke, extension = _revoke_page()
+    client = _admin(revoke.extend.page, logged_in_client)
+    before = revoke.extend.deadlines().time_limit
+
+    with django_capture_on_commit_callbacks(execute=True):
+        response = revoke.post(client, extension, reason="Mistake")
+
+    assert response.status_code == 204
+    assert json.loads(response["HX-Trigger"])[LEARNER_CHANGED] == {
+        "ids": [str(revoke.extend.page.learner.pk)]
+    }
+    extension.refresh_from_db()
+    assert extension.is_revoked
+    assert _moved(before, revoke.extend.deadlines().time_limit) == timedelta(days=-5)
+    assert AuditLogEntry.unscoped.filter(action="deadline.revoked").count() == 1
+    assert Notification.objects.filter(category="deadline.revoked").count() == 1
+
+
+def test_a_revoked_row_shows_a_badge_who_and_when_and_no_trigger(
+    logged_in_client: Callable[[User], Client],
+) -> None:
+    revoke, extension = _revoke_page()
+    client = _admin(revoke.extend.page, logged_in_client)
+    revoke.post(client, extension)
+
+    document = _get_document(client, revoke.extend.page.page_url)
+
+    (table,) = document.cssselect("#learner_course_extensions-table")
+    text = table.text_content()
+    assert "Revoked" in text
+    assert "Revoked by" in text
+    assert not [
+        element
+        for element in table.cssselect("button")
+        if "Revoke" in (element.get("aria-label") or "")
+    ]
+
+
+def test_only_an_unrevoked_row_has_a_trigger_named_for_its_days_and_target(
+    logged_in_client: Callable[[User], Client],
+) -> None:
+    revoke, kept = _revoke_page(days=3)
+    DeadlineExtensionFactory(
+        course_progress=kept.course_progress,
+        target_kind=ExtensionTarget.TIME_LIMIT,
+        days=2,
+        revoked_at=NOW,
+    )
+    client = _admin(revoke.extend.page, logged_in_client)
+
+    document = _get_document(client, revoke.extend.page.page_url)
+
+    names = [
+        element.get("aria-label")
+        for element in document.cssselect("#learner_course_extensions-table button")
+        if (element.get("aria-label") or "").startswith("Revoke")
+    ]
+    assert set(names) == {"Revoke 3 days extension on Time limit"}
+
+
+def test_the_dialog_previews_the_restored_deadline_with_its_zone(
+    logged_in_client: Callable[[User], Client],
+) -> None:
+    SiteTimeZoneConfigFactory(time_zone="Africa/Johannesburg")
+    revoke, extension = _revoke_page(
+        target_kind=ExtensionTarget.COLLECTION_ITEM, days=3
+    )
+    client = _admin(revoke.extend.page, logged_in_client)
+
+    dialog = lxml.html.fromstring(revoke.open(client, extension).content.decode())
+
+    (preview,) = dialog.cssselect("[data-testid=revoke-preview]")
+    assert " ".join(preview.text_content().split()) == (
+        "Now: 23 Mar 2026, 23:59 SAST. After: 20 Mar 2026, 23:59 SAST."
+    )
+    assert "Revoke the 3 days extension on Lift?" in dialog.text_content()
+
+
+def test_the_dialog_says_when_the_item_becomes_overdue(
+    logged_in_client: Callable[[User], Client],
+) -> None:
+    revoke, extension = _revoke_page(
+        target_kind=ExtensionTarget.COLLECTION_ITEM, days=3
+    )
+    client = _admin(revoke.extend.page, logged_in_client)
+
+    with time_machine.travel(datetime(2026, 3, 21, 12, 0, tzinfo=UTC), tick=False):
+        dialog = lxml.html.fromstring(revoke.open(client, extension).content.decode())
+
+    assert "Lift becomes overdue." in dialog.text_content()
+
+
+def test_a_second_revoke_of_the_same_row_is_refused(
+    logged_in_client: Callable[[User], Client],
+) -> None:
+    revoke, extension = _revoke_page()
+    client = _admin(revoke.extend.page, logged_in_client)
+    state = lxml.html.fromstring(revoke.open(client, extension).content.decode())
+    (field,) = state.cssselect("input[name=deadline_state]")
+    revoke.post(client, extension)
+
+    response = client.post(
+        revoke.url(),
+        {"extension": str(extension.pk), "deadline_state": str(field.get("value"))},
+        HTTP_HX_REQUEST="true",
+    )
+
+    assert response.status_code == 404
+    assert AuditLogEntry.unscoped.filter(action="deadline.revoked").count() == 1
+
+
+def test_an_extension_of_another_record_answers_404(
+    logged_in_client: Callable[[User], Client],
+) -> None:
+    revoke, _extension = _revoke_page()
+    stranger = DeadlineExtensionFactory(days=2)
+    client = _admin(revoke.extend.page, logged_in_client)
+
+    assert revoke.open(client, stranger).status_code == 404
+    assert revoke.open(client, str(uuid4())).status_code == 404
+    assert revoke.open(client, "not-a-uuid").status_code == 404
+
+
+def test_a_forced_revoke_on_a_completed_course_answers_422(
+    logged_in_client: Callable[[User], Client],
+) -> None:
+    revoke, extension = _revoke_page()
+    client = _admin(revoke.extend.page, logged_in_client)
+    state = lxml.html.fromstring(revoke.open(client, extension).content.decode())
+    (field,) = state.cssselect("input[name=deadline_state]")
+    CourseProgress.objects.filter(pk=revoke.extend.page.record.pk).update(
+        completed_time=NOW
+    )
+
+    response = client.post(
+        revoke.url(),
+        {"extension": str(extension.pk), "deadline_state": str(field.get("value"))},
+        HTTP_HX_REQUEST="true",
+    )
+
+    assert response.status_code == 422
+    extension.refresh_from_db()
+    assert not extension.is_revoked
+
+
+def test_an_empty_reason_is_accepted(
+    logged_in_client: Callable[[User], Client],
+) -> None:
+    revoke, extension = _revoke_page()
+    client = _admin(revoke.extend.page, logged_in_client)
+
+    response = revoke.post(client, extension)
+
+    assert response.status_code == 204
+    extension.refresh_from_db()
+    assert extension.revoked_reason == ""
+
+
+def test_a_cohort_viewer_gets_no_revoke_trigger_and_a_post_is_403(
+    logged_in_client: Callable[[User], Client],
+) -> None:
+    cohort = CohortFactory(organisation=OrganisationFactory())
+    revoke, extension = _revoke_page(cohort)
+    client = _client(logged_in_client, "cohort_viewer", cohort)
+
+    document = _get_document(client, revoke.extend.page.page_url)
+    response = client.post(
+        revoke.url(),
+        {"extension": str(extension.pk), "deadline_state": ":"},
+        HTTP_HX_REQUEST="true",
+    )
+
+    assert "Revoke" not in document.cssselect("#learner_course_extensions-table")[
+        0
+    ].text_content().replace("Revoked", "")
+    assert response.status_code == 403
+    extension.refresh_from_db()
+    assert not extension.is_revoked
+
+
+def test_a_cohort_admin_revokes_for_a_learner_of_their_cohort(
+    logged_in_client: Callable[[User], Client],
+) -> None:
+    cohort = CohortFactory(organisation=OrganisationFactory())
+    revoke, extension = _revoke_page(cohort)
+    client = _client(logged_in_client, "cohort_admin", cohort)
+
+    response = revoke.post(client, extension)
+
+    assert response.status_code == 204
+
+
+def test_a_cohort_admin_of_another_cohort_cannot_revoke_and_gets_404(
+    logged_in_client: Callable[[User], Client],
+) -> None:
+    organisation = OrganisationFactory()
+    own = CohortFactory(organisation=organisation)
+    other = CohortFactory(organisation=organisation)
+    revoke, extension = _revoke_page(own)
+    client = _client(logged_in_client, "cohort_admin", other)
+
+    response = client.post(
+        revoke.url(),
+        {"extension": str(extension.pk), "deadline_state": ":"},
+        HTTP_HX_REQUEST="true",
+    )
+
+    assert response.status_code == 404
+    extension.refresh_from_db()
+    assert not extension.is_revoked

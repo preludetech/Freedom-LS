@@ -71,6 +71,6 @@ def test_staff_extend_the_time_limit_by_five_days(
     expect(due_after).not_to_have_text(due_before)
     expect(
         page.locator("#learner_course_extensions-table").get_by_role(
-            "cell", name="5 days"
+            "cell", name="5 days", exact=True
         )
     ).to_be_visible()

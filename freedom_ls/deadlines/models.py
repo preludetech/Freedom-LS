@@ -582,6 +582,16 @@ class DeadlineExtension(SiteAwareModel, TimestampedModel):
         on_delete=models.SET_NULL,
         related_name="+",
     )
+    # A revoked extension stays as a record but moves no deadline.
+    revoked_at = models.DateTimeField(null=True, blank=True)
+    revoked_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="+",
+    )
+    revoked_reason = models.TextField(blank=True)
 
     class Meta:
         permissions = [
@@ -620,6 +630,10 @@ class DeadlineExtension(SiteAwareModel, TimestampedModel):
             f"{record.learner} on {record.course}: +{self.days} days "
             f"({self.target_kind})"
         )
+
+    @property
+    def is_revoked(self) -> bool:
+        return self.revoked_at is not None
 
     def clean(self) -> None:
         if not self.course_progress_id or self.collection_item is None:
