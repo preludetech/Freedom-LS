@@ -5,10 +5,12 @@ retire rows without touching anything a content save or another flow relies on. 
 uuid is fixed, so a seed finds its rows after the first run and never edits them: once
 a question has a question version its options refuse changes.
 
+Primary keys are unique across every site, so the courses live on one site only: a
+seed run on a second site is refused, naming the site that holds them.
+
 A seed runs outside a request, so there is no site context, and the rows it looks up
 may already be retired, which the default managers hide. Every lookup here goes
-through ``_base_manager`` and is scoped by pk and by the seed's site, so a row with
-the same uuid on another site is never read or stamped.
+through ``_base_manager`` and is scoped by pk and by the seed's site.
 """
 
 from __future__ import annotations
@@ -17,6 +19,8 @@ from dataclasses import dataclass
 from datetime import datetime
 from typing import cast
 from uuid import UUID, uuid5
+
+import djclick as click
 
 from django.contrib.sites.models import Site
 from django.db import transaction
@@ -370,8 +374,17 @@ def build_seed_owned_content(site: Site) -> SeedOwnedContent:
     question has a question version its options refuse changes, so a later run never
     edits anything: it only looks the rows up.
     """
-    if not Course._base_manager.filter(pk=COURSE_ONE_ID, site=site).exists():
+    existing = (
+        Course._base_manager.select_related("site").filter(pk=COURSE_ONE_ID).first()
+    )
+    if existing is None:
         _build(site)
+    elif existing.site_id != site.pk:
+        raise click.ClickException(
+            f"The warehouse-training courses already belong to the site "
+            f"'{existing.site.name}'. Run this seed with --site-name "
+            f"'{existing.site.name}'."
+        )
     return SeedOwnedContent(
         course_one=Course._base_manager.get(pk=COURSE_ONE_ID, site=site),
         course_two=Course._base_manager.get(pk=COURSE_TWO_ID, site=site),

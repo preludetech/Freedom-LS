@@ -4,7 +4,9 @@ as one set."""
 from __future__ import annotations
 
 from datetime import datetime
+from typing import cast
 
+import djclick as click
 import pytest
 
 from django.contrib.sites.models import Site
@@ -32,6 +34,7 @@ from freedom_ls.qa_helpers.retirement_content import (
     apply_shared_retirement,
     build_seed_owned_content,
 )
+from freedom_ls.tests.factories import SiteFactory
 
 pytestmark = pytest.mark.dev_tooling
 
@@ -170,3 +173,16 @@ def test_nothing_else_in_courses_one_and_two_is_retired(
         "QuestionOption",
         "Topic",
     ]
+
+
+@pytest.mark.django_db(transaction=True)
+def test_a_build_on_a_second_site_is_refused_and_names_the_first(
+    content: SeedOwnedContent,
+) -> None:
+    other_site = cast(Site, SiteFactory(name="Other", domain="other.test"))
+
+    with pytest.raises(click.ClickException) as raised:
+        build_seed_owned_content(other_site)
+
+    assert content.course_one.site.name in raised.value.message
+    assert Course._base_manager.count() == 3
