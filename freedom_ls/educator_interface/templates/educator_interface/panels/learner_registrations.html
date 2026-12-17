@@ -5,18 +5,23 @@
         <c-panel-list>
             {% for row in rows %}
                 <c-panel-list-row :title="row.course.title" :detail="row.detail" data-testid="registration-row">
-                    {% if row.is_individual and not row.is_earlier_run and row.is_active and row_action_urls.deactivate_registration %}
-                        <c-slot name="footer">
-                            <c-data-table-actions>
-                                <c-panel-button-table-cell url="{{ row_action_urls.deactivate_registration }}?registration={{ row.registration.pk }}" label="Deactivate" />
-                            </c-data-table-actions>
-                        </c-slot>
-                    {% elif row.is_individual and not row.is_active and row.can_reactivate and row_action_urls.reactivate_registration %}
-                        <c-slot name="footer">
-                            <c-data-table-actions>
-                                <c-panel-button-table-cell url="{{ row_action_urls.reactivate_registration }}?registration={{ row.registration.pk }}" label="Reactivate" />
-                            </c-data-table-actions>
-                        </c-slot>
+                    {% if row.has_actions %}
+                        {% with reg=row.registration.pk %}
+                            <c-slot name="footer">
+                                <c-data-table-actions>
+                                    {% if row.can_deactivate and row_action_urls.deactivate_registration %}<c-panel-button-table-cell url="{{ row_action_urls.deactivate_registration }}?registration={{ reg }}" label="Deactivate" />{% endif %}
+                                    {% if row.can_be_reactivated and row_action_urls.reactivate_registration %}<c-panel-button-table-cell url="{{ row_action_urls.reactivate_registration }}?registration={{ reg }}" label="Reactivate" />{% endif %}
+                                    {% if row.course_progress_id %}
+                                        {% if row_action_urls.registration_extend_deadline %}<c-panel-button-table-cell url="{{ row_action_urls.registration_extend_deadline }}?registration={{ reg }}" label="Extend deadline" aria_label="Extend deadline for {{ row.course.title }}" />{% endif %}
+                                        {% if row.is_paused %}
+                                            {% if row_action_urls.registration_resume_course %}<c-panel-button-table-cell url="{{ row_action_urls.registration_resume_course }}?registration={{ reg }}" label="Resume course" aria_label="Resume {{ row.course.title }}" />{% endif %}
+                                        {% elif row_action_urls.registration_pause_course %}
+                                            <c-panel-button-table-cell url="{{ row_action_urls.registration_pause_course }}?registration={{ reg }}" label="Pause course" aria_label="Pause {{ row.course.title }}" />
+                                        {% endif %}
+                                    {% endif %}
+                                </c-data-table-actions>
+                            </c-slot>
+                        {% endwith %}
                     {% endif %}
                     {% if row.course_retired_badge %}<c-panel-status-badge :badge="row.course_retired_badge" data-testid="retired-badge" />{% endif %}
                     <c-panel-status-badge :badge="row.badge" />

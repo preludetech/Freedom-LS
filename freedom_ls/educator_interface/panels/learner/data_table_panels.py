@@ -5,6 +5,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from functools import cached_property
 from typing import cast
+from uuid import UUID
 
 from panel_framework.actions import PanelAction
 from panel_framework.panels import DataTablePanel, Panel
@@ -12,9 +13,11 @@ from panel_framework.views import StatusBadge
 
 from django.db.models import OuterRef, QuerySet, Subquery
 from django.http import HttpRequest
+from django.utils import timezone
 
 from freedom_ls.audit_log.writer import subject_key
 from freedom_ls.content_engine.models import Course
+from freedom_ls.deadlines.queries import open_pauses_for
 from freedom_ls.educator_interface.events import (
     COHORT_CHANGED,
     LEARNER_CHANGED,
@@ -40,6 +43,11 @@ from freedom_ls.educator_interface.panels.learner.actions import (
     ReactivateRegistrationAction,
     RemoveFromCohortAction,
 )
+from freedom_ls.educator_interface.panels.learner.deadline_actions import (
+    RegistrationExtendDeadline,
+    RegistrationPauseCourse,
+    RegistrationResumeCourse,
+)
 from freedom_ls.learner_management.models import (
     CohortCourseRegistration,
     CohortMembership,
@@ -53,6 +61,8 @@ from freedom_ls.learner_management.queries import (
     closed_cohort_registration_pairs,
     cohorts_visible_to,
 )
+from freedom_ls.learner_progress.models import CourseProgress
+from freedom_ls.learner_progress.queries import course_progress_ids_for_users
 
 __all__ = [
     "LearnerCohortsPanel",
@@ -122,6 +132,10 @@ class RegistrationRow:
     can_reactivate: bool = False
     is_earlier_run: bool = False
     start_label: str = ""
+    # The learner's current record for this registration, set when the deadline actions
+    # apply to it: an unfinished current run, viewed by someone other than the learner.
+    course_progress_id: UUID | None = None
+    is_paused: bool = False
 
     @property
     def detail(self) -> str:
@@ -134,6 +148,22 @@ class RegistrationRow:
         if self.shared_by:
             parts.append(f"Shared by {self.shared_by}")
         return " · ".join(parts)
+
+    @property
+    def can_deactivate(self) -> bool:
+        return self.is_individual and self.is_active and not self.is_earlier_run
+
+    @property
+    def can_be_reactivated(self) -> bool:
+        return self.is_individual and not self.is_active and self.can_reactivate
+
+    @property
+    def has_actions(self) -> bool:
+        return (
+            self.can_deactivate
+            or self.can_be_reactivated
+            or self.course_progress_id is not None
+        )
 
     @property
     def badge(self) -> StatusBadge:
@@ -160,7 +190,38 @@ class LearnerRegistrationsPanel(Panel):
         return [
             DeactivateRegistrationAction(),
             ReactivateRegistrationAction(),
+            RegistrationExtendDeadline(),
+            RegistrationPauseCourse(),
+            RegistrationResumeCourse(),
         ]
+
+    def _deadline_records(
+        self,
+        learner: Learner,
+        registrations: list[LearnerCourseRegistration | CohortCourseRegistration],
+    ) -> dict[tuple[str, UUID], CourseProgress]:
+        """The learner's current record for each registration that minted it, keyed by the
+        registration's kind and id. Empty for the learner's own view of themselves."""
+        request = cast(OrganisationScopedRequest, self.request)
+        if request.user.pk == learner.user_id:
+            return {}
+        ids = course_progress_ids_for_users(
+            learner.site,
+            {
+                (learner.user_id, registration.course_id)
+                for registration in registrations
+            },
+        )
+        records = CourseProgress.objects.filter(
+            pk__in=ids.values(), completed_time__isnull=True
+        ).select_related("site")
+        by_registration: dict[tuple[str, UUID], CourseProgress] = {}
+        for record in records:
+            if record.learner_registration_id is not None:
+                by_registration[("individual", record.learner_registration_id)] = record
+            elif record.cohort_registration_id is not None:
+                by_registration[("cohort", record.cohort_registration_id)] = record
+        return by_registration
 
     def get_context_data(self) -> dict[str, object]:
         learner = cast(Learner, self.instance)
@@ -199,6 +260,10 @@ class LearnerRegistrationsPanel(Panel):
             )
         }
 
+        all_registrations = [*individual, *through_cohorts]
+        records = self._deadline_records(learner, all_registrations)
+        paused_ids = set(open_pauses_for(records.values(), timezone.now()))
+
         def row(
             registration: LearnerCourseRegistration | CohortCourseRegistration,
             via: str,
@@ -209,6 +274,12 @@ class LearnerRegistrationsPanel(Panel):
             else:
                 is_earlier_run = registration.pk in closed_cohort_registration_ids
                 restarted = False
+            kind = (
+                "individual"
+                if isinstance(registration, LearnerCourseRegistration)
+                else "cohort"
+            )
+            record = None if is_earlier_run else records.get((kind, registration.pk))
             return RegistrationRow(
                 registration.course,
                 via,
@@ -218,6 +289,8 @@ class LearnerRegistrationsPanel(Panel):
                 registration.course_id in available_course_ids and not is_earlier_run,
                 is_earlier_run,
                 str(RunStartReason.RESTARTED.label) if restarted else "",
+                record.pk if record else None,
+                record is not None and record.pk in paused_ids,
             )
 
         rows = [row(r, "Individual") for r in individual] + [

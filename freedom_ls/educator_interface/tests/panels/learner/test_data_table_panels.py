@@ -29,6 +29,7 @@ from freedom_ls.content_engine.factories import (
     CourseFactory,
 )
 from freedom_ls.content_engine.models import Course
+from freedom_ls.deadlines.factories import CoursePauseFactory
 from freedom_ls.educator_interface.tests.helpers import (
     QUERY_BUDGET,
     _card_summary,
@@ -64,6 +65,8 @@ from freedom_ls.learner_management.models import (
     LearnerCourseRegistration,
 )
 from freedom_ls.learner_management.role_assignment import assign_role
+from freedom_ls.learner_progress.factories import CourseProgressFactory
+from freedom_ls.learner_progress.models import CourseProgress
 from freedom_ls.organisations.factories import OrganisationFactory
 from freedom_ls.organisations.models import Organisation
 from freedom_ls.tests.panel_triggers import trigger_url
@@ -1175,3 +1178,84 @@ def test_a_cohort_admins_learner_courses_tab_stays_within_budget(
         response = client.get(url)
 
     assert response.status_code == 200
+
+
+def _footer_labels(row: lxml.html.HtmlElement) -> list[str]:
+    return [
+        " ".join(str(button.text_content()).split())
+        for button in row.cssselect("[data-item-footer] a, [data-item-footer] button")
+    ]
+
+
+@pytest.mark.django_db
+def test_the_current_run_row_shows_extend_and_pause_then_resume_once_paused(
+    staff_client: Client,
+) -> None:
+    learner = LearnerFactory(organisation=OrganisationFactory())
+    record = CourseProgressFactory(learner=learner, course=CourseFactory())
+
+    (row,) = _learner_page(staff_client, learner, "overview").cssselect(
+        "[data-testid='registration-row']"
+    )
+    assert "Extend deadline" in _footer_labels(row)
+    assert "Pause course" in _footer_labels(row)
+    assert "Resume course" not in _footer_labels(row)
+
+    CoursePauseFactory(course_progress=record)
+
+    (row,) = _learner_page(staff_client, learner, "overview").cssselect(
+        "[data-testid='registration-row']"
+    )
+    assert "Extend deadline" in _footer_labels(row)
+    assert "Resume course" in _footer_labels(row)
+    assert "Pause course" not in _footer_labels(row)
+
+
+@pytest.mark.django_db
+def test_an_earlier_run_row_shows_no_deadline_actions(staff_client: Client) -> None:
+    learner, _earlier = _restarted_individual_learner()
+    CourseProgressFactory(
+        learner=learner,
+        course=LearnerCourseRegistration.objects.get(
+            learner=learner, superseded_at__isnull=False
+        ).course,
+        learner_registration=LearnerCourseRegistration.objects.get(
+            learner=learner, superseded_at__isnull=False
+        ),
+    )
+
+    rows = _learner_page(staff_client, learner, "overview").cssselect(
+        "[data-testid='registration-row']"
+    )
+    (earlier_row,) = [row for row in rows if "Earlier run" in row.text_content()]
+    assert not earlier_row.cssselect("[data-item-footer]")
+
+
+@pytest.mark.django_db
+def test_a_row_without_a_record_shows_no_deadline_actions(
+    staff_client: Client,
+) -> None:
+    learner = LearnerFactory(organisation=OrganisationFactory())
+    record = CourseProgressFactory(learner=learner, course=CourseFactory())
+    CourseProgress.objects.filter(pk=record.pk).delete()
+
+    (row,) = _learner_page(staff_client, learner, "overview").cssselect(
+        "[data-testid='registration-row']"
+    )
+    assert "Extend deadline" not in _footer_labels(row)
+    assert "Pause course" not in _footer_labels(row)
+
+
+@pytest.mark.django_db
+def test_a_completed_course_row_shows_no_deadline_actions(
+    staff_client: Client,
+) -> None:
+    learner = LearnerFactory(organisation=OrganisationFactory())
+    CourseProgressFactory(
+        learner=learner, course=CourseFactory(), completed_time=timezone.now()
+    )
+
+    (row,) = _learner_page(staff_client, learner, "overview").cssselect(
+        "[data-testid='registration-row']"
+    )
+    assert "Extend deadline" not in _footer_labels(row)

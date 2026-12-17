@@ -54,12 +54,17 @@ from freedom_ls.educator_interface.tests.helpers import (
     _interface_url,
 )
 from freedom_ls.learner_management.factories import (
+    CohortCourseRegistrationFactory,
     CohortFactory,
     CohortMembershipFactory,
     LearnerFactory,
 )
 from freedom_ls.learner_management.learner_actions import restart_course
-from freedom_ls.learner_management.models import Cohort, Learner
+from freedom_ls.learner_management.models import (
+    Cohort,
+    Learner,
+    LearnerCourseRegistration,
+)
 from freedom_ls.learner_progress.factories import CourseProgressFactory
 from freedom_ls.learner_progress.models import CourseProgress
 from freedom_ls.organisations.factories import OrganisationFactory
@@ -1166,3 +1171,143 @@ def test_a_cohort_admin_of_another_cohort_gets_404_on_set_deadline(
 
     assert response.status_code == 404
     assert not LearnerDeadlineOverride.objects.exists()
+
+
+@dataclass
+class CardPage:
+    """A learner's Registrations card and the deadline actions on it."""
+
+    page: Page
+    registration: LearnerCourseRegistration
+
+    def url(self, action: str, registration_id: object | None = None) -> str:
+        learner = self.page.learner
+        pk = registration_id or self.registration.pk
+        return (
+            _interface_url(
+                learner.organisation.slug,
+                f"learners/{learner.pk}/__tabs/overview/__panels/registrations/"
+                f"__actions/{action}",
+            )
+            + f"?registration={pk}"
+        )
+
+
+def _card_page() -> CardPage:
+    page = _page()
+    return CardPage(
+        page, cast(LearnerCourseRegistration, page.record.learner_registration)
+    )
+
+
+def test_extend_from_the_card_writes_one_extension_on_the_current_record_with_two_registrations(
+    logged_in_client: Callable[[User], Client],
+) -> None:
+    extend = _extend_page()
+    card = CardPage(
+        extend.page,
+        cast(LearnerCourseRegistration, extend.page.record.learner_registration),
+    )
+    learner = card.page.learner
+    cohort = cast(Cohort, CohortFactory(organisation=card.page.organisation))
+    CohortMembershipFactory(cohort=cohort, learner=learner)
+    cohort_registration = CohortCourseRegistrationFactory(
+        cohort=cohort, course=card.page.record.course
+    )
+    cohort_record = cast(
+        CourseProgress,
+        CourseProgressFactory(
+            learner=learner,
+            course=card.page.record.course,
+            learner_registration=None,
+            cohort_registration=cohort_registration,
+        ),
+    )
+    client = _admin(card.page, logged_in_client)
+    url = card.url("registration_extend_deadline")
+    dialog = lxml.html.fromstring(
+        client.get(url, HTTP_HX_REQUEST="true").content.decode()
+    )
+    (state,) = dialog.cssselect("input[name=deadline_state]")
+
+    response = client.post(
+        url,
+        {
+            "deadline_state": state.get("value"),
+            "registration": str(card.registration.pk),
+            "target": "course",
+            "days": "5",
+        },
+        HTTP_HX_REQUEST="true",
+    )
+
+    assert response.status_code == 204
+    assert DeadlineExtension.objects.filter(course_progress=cohort_record).count() == 1
+    assert not DeadlineExtension.objects.filter(
+        course_progress=card.page.record
+    ).exists()
+
+
+def test_the_card_extend_dialog_offers_the_whole_course_and_the_time_limit_by_days(
+    logged_in_client: Callable[[User], Client],
+) -> None:
+    extend = _extend_page()
+    registration = cast(
+        LearnerCourseRegistration, extend.page.record.learner_registration
+    )
+    card = CardPage(extend.page, registration)
+    client = _admin(extend.page, logged_in_client)
+
+    dialog = lxml.html.fromstring(
+        client.get(
+            card.url("registration_extend_deadline"), HTTP_HX_REQUEST="true"
+        ).content.decode()
+    )
+
+    options = [
+        str(option.get("value"))
+        for option in dialog.cssselect("select[name=target] option")
+    ]
+    assert options == ["course", "time_limit"]
+    assert not dialog.cssselect("[name=requested_date]")
+
+
+def test_pause_and_resume_from_the_card_use_the_current_record(
+    logged_in_client: Callable[[User], Client],
+) -> None:
+    card = _card_page()
+    client = _admin(card.page, logged_in_client)
+    pause_url = card.url("registration_pause_course")
+    dialog = lxml.html.fromstring(
+        client.get(pause_url, HTTP_HX_REQUEST="true").content.decode()
+    )
+    (state,) = dialog.cssselect("input[name=deadline_state]")
+
+    response = client.post(
+        pause_url,
+        {
+            "deadline_state": state.get("value"),
+            "registration": str(card.registration.pk),
+        },
+        HTTP_HX_REQUEST="true",
+    )
+
+    assert response.status_code == 204
+    assert CoursePause.objects.filter(course_progress=card.page.record).count() == 1
+    resume = client.get(card.url("registration_resume_course"), HTTP_HX_REQUEST="true")
+    assert resume.status_code == 200
+
+
+def test_a_registration_of_another_learner_answers_404(
+    logged_in_client: Callable[[User], Client],
+) -> None:
+    card = _card_page()
+    stranger = _card_page()
+    client = _admin(card.page, logged_in_client)
+
+    response = client.get(
+        card.url("registration_extend_deadline", stranger.registration.pk),
+        HTTP_HX_REQUEST="true",
+    )
+
+    assert response.status_code == 404
