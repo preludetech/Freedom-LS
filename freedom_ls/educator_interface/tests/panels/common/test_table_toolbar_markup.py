@@ -85,8 +85,8 @@ APPLIED_FILTER: list[str] = [
     'path [d="M6 18L18 6M6 6l12 12" fill="none" stroke="currentColor" stroke-linecap="round" '
     'stroke-linejoin="round" stroke-width="1.5"]',
     'div [class="flex shrink-0 items-center gap-2"]',
-    'button [class="btn btn-secondary btn-sm" data-variant="secondary" type="button" '
-    'x-on:click="toggle"]',
+    'button [class="btn btn-secondary btn-sm table-sheet-trigger" data-variant="secondary" '
+    'type="button" x-on:click="toggle"]',
     'span [aria-hidden="true" class="inline-flex"]',
     "text: Filter",
     'svg [aria-hidden="true" class="inline size-5" data-icon="filter" height="24" viewbox="0 0 '
@@ -96,6 +96,23 @@ APPLIED_FILTER: list[str] = [
     "21v-6.568a2.25 2.25 0 0 0-.659-1.591L3.659 7.409A2.25 2.25 0 0 1 3 "
     '5.818V4.774c0-.54.384-1.006.917-1.096A48.3 48.3 0 0 1 12 3" fill="none" '
     'stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5"]',
+    'details [class="table-sheet-disclosure group"]',
+    'summary [class="panel-btn panel-btn-secondary panel-btn-sm list-none marker:hidden '
+    '[&::-webkit-details-marker]:hidden"]',
+    'span [aria-hidden="true" class="inline-flex"]',
+    "text: Filter",
+    'svg [aria-hidden="true" class="inline size-5" data-icon="filter" height="24" viewbox="0 0 '
+    '24 24" width="24" xmlns="http://www.w3.org/2000/svg"]',
+    'path [d="M12 3c2.755 0 5.455.232 8.083.678c.533.09.917.556.917 1.096v1.044a2.25 2.25 0 0 '
+    "1-.659 1.591l-5.432 5.432a2.25 2.25 0 0 0-.659 1.591v2.927a2.25 2.25 0 0 1-1.244 2.013L9.75 "
+    "21v-6.568a2.25 2.25 0 0 0-.659-1.591L3.659 7.409A2.25 2.25 0 0 1 3 "
+    '5.818V4.774c0-.54.384-1.006.917-1.096A48.3 48.3 0 0 1 12 3" fill="none" '
+    'stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5"]',
+    'svg [aria-hidden="true" class="inline size-4 shrink-0 transition-transform '
+    'group-open:rotate-180" data-icon="dropdown" height="24" viewbox="0 0 24 24" width="24" '
+    'xmlns="http://www.w3.org/2000/svg"]',
+    'path [d="m19.5 8.25l-7.5 7.5l-7.5-7.5" fill="none" stroke="currentColor" '
+    'stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5"]',
     'div [class="relative inline-block" x-data="dropdownMenu"]',
     'button [aria-haspopup="menu" aria-label="Sort" class="group/menu btn btn-secondary btn-sm" '
     'type="button" x-bind:aria-expanded="open" x-on:click="toggle" '
@@ -142,8 +159,8 @@ APPLIED_FILTER: list[str] = [
     'href="/educator/organisations/toolbar-org/cohorts?cohorts-inactive=1&cohorts-sort=created_at" '
     'hx-get="/educator/organisations/toolbar-org/cohorts?cohorts-inactive=1&cohorts-sort=created_at" '
     'hx-swap="outerHTML" hx-target="#cohorts-table" role="menuitem"] Created',
-    'dialog [aria-label="Filter" class="side-panel-dialog modal-backdrop-host bg-transparent '
-    'md:hidden" data-variant="bottom-sheet" id="cohorts-sheet" x-ref="panelDialog"]',
+    'dialog [aria-label="Filter" class="side-panel-dialog table-sheet modal-backdrop-host '
+    'bg-transparent md:hidden" data-variant="bottom-sheet" id="cohorts-sheet" x-ref="panelDialog"]',
     'div [class="side-panel-body bg-surface bottom-sheet overflow-y-auto overscroll-contain"]',
     'form [action="/educator/organisations/toolbar-org/cohorts" class="flex flex-col gap-4 p-4" '
     'hx-get="/educator/organisations/toolbar-org/cohorts" hx-swap="outerHTML" '
@@ -180,8 +197,6 @@ APPLIED_FILTER: list[str] = [
     'x-bind:disabled="running" x-on:click="close"] Cancel',
     'div [class="flex min-w-0 grow flex-wrap items-center justify-end gap-3"]',
     'button [class="btn btn-primary" data-variant="primary" type="submit"] Show results',
-    "style [] @media (scripting: none) { #cohorts-sheet { display: block; position: static; "
-    "opacity: 1; transform: none; } }",
 ]
 
 NO_FILTER_APPLIED: list[str] = [
@@ -234,8 +249,8 @@ NO_FILTER_APPLIED: list[str] = [
     'div [class="flex flex-wrap items-center gap-2 px-4 py-3 md:hidden" '
     'data-mobile-only="true" data-storage-key="cohorts-sheet" x-data="sidePanel"]',
     'div [class="flex shrink-0 items-center gap-2"]',
-    'button [class="btn btn-secondary btn-sm" data-variant="secondary" type="button" '
-    'x-on:click="toggle"]',
+    'button [class="btn btn-secondary btn-sm table-sheet-trigger" data-variant="secondary" '
+    'type="button" x-on:click="toggle"]',
     'span [aria-hidden="true" class="inline-flex"]',
     "text: Filter",
     'svg [aria-hidden="true" class="inline size-5" data-icon="filter" height="24" viewbox="0 0 '
@@ -245,6 +260,23 @@ NO_FILTER_APPLIED: list[str] = [
     "21v-6.568a2.25 2.25 0 0 0-.659-1.591L3.659 7.409A2.25 2.25 0 0 1 3 "
     '5.818V4.774c0-.54.384-1.006.917-1.096A48.3 48.3 0 0 1 12 3" fill="none" '
     'stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5"]',
+    'details [class="table-sheet-disclosure group"]',
+    'summary [class="panel-btn panel-btn-secondary panel-btn-sm list-none marker:hidden '
+    '[&::-webkit-details-marker]:hidden"]',
+    'span [aria-hidden="true" class="inline-flex"]',
+    "text: Filter",
+    'svg [aria-hidden="true" class="inline size-5" data-icon="filter" height="24" viewbox="0 0 '
+    '24 24" width="24" xmlns="http://www.w3.org/2000/svg"]',
+    'path [d="M12 3c2.755 0 5.455.232 8.083.678c.533.09.917.556.917 1.096v1.044a2.25 2.25 0 0 '
+    "1-.659 1.591l-5.432 5.432a2.25 2.25 0 0 0-.659 1.591v2.927a2.25 2.25 0 0 1-1.244 2.013L9.75 "
+    "21v-6.568a2.25 2.25 0 0 0-.659-1.591L3.659 7.409A2.25 2.25 0 0 1 3 "
+    '5.818V4.774c0-.54.384-1.006.917-1.096A48.3 48.3 0 0 1 12 3" fill="none" '
+    'stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5"]',
+    'svg [aria-hidden="true" class="inline size-4 shrink-0 transition-transform '
+    'group-open:rotate-180" data-icon="dropdown" height="24" viewbox="0 0 24 24" width="24" '
+    'xmlns="http://www.w3.org/2000/svg"]',
+    'path [d="m19.5 8.25l-7.5 7.5l-7.5-7.5" fill="none" stroke="currentColor" '
+    'stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5"]',
     'div [class="relative inline-block" x-data="dropdownMenu"]',
     'button [aria-haspopup="menu" aria-label="Sort" class="group/menu btn btn-secondary btn-sm" '
     'type="button" x-bind:aria-expanded="open" x-on:click="toggle" '
@@ -289,8 +321,8 @@ NO_FILTER_APPLIED: list[str] = [
     'text-muted" href="/educator/organisations/toolbar-org/cohorts?cohorts-sort=created_at" '
     'hx-get="/educator/organisations/toolbar-org/cohorts?cohorts-sort=created_at" '
     'hx-swap="outerHTML" hx-target="#cohorts-table" role="menuitem"] Created',
-    'dialog [aria-label="Filter" class="side-panel-dialog modal-backdrop-host bg-transparent '
-    'md:hidden" data-variant="bottom-sheet" id="cohorts-sheet" x-ref="panelDialog"]',
+    'dialog [aria-label="Filter" class="side-panel-dialog table-sheet modal-backdrop-host '
+    'bg-transparent md:hidden" data-variant="bottom-sheet" id="cohorts-sheet" x-ref="panelDialog"]',
     'div [class="side-panel-body bg-surface bottom-sheet overflow-y-auto overscroll-contain"]',
     'form [action="/educator/organisations/toolbar-org/cohorts" class="flex flex-col gap-4 p-4" '
     'hx-get="/educator/organisations/toolbar-org/cohorts" hx-swap="outerHTML" '
@@ -327,8 +359,6 @@ NO_FILTER_APPLIED: list[str] = [
     'x-bind:disabled="running" x-on:click="close"] Cancel',
     'div [class="flex min-w-0 grow flex-wrap items-center justify-end gap-3"]',
     'button [class="btn btn-primary" data-variant="primary" type="submit"] Show results',
-    "style [] @media (scripting: none) { #cohorts-sheet { display: block; position: static; "
-    "opacity: 1; transform: none; } }",
 ]
 
 
