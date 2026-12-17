@@ -31,5 +31,5 @@ def test_renaming_an_organisation_writes_a_record_changed_entry(mock_site_contex
     assert (entry.target_label, entry.organisation_id, entry.details["fields"]) == (
         "Acme Ltd",
         organisation.pk,
-        [{"field": "name", "label": "Name"}],
+        [{"field": "name", "label": "Name", "old": "Acme", "new": "Acme Ltd"}],
     )

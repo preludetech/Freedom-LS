@@ -432,3 +432,49 @@ def test_an_email_address_edit_takes_the_users_site_and_stores_no_address(
         address.user.site_id,
         False,
     )
+
+
+_NO_CONSENT_ROWS = {
+    "legal_consents-TOTAL_FORMS": "0",
+    "legal_consents-INITIAL_FORMS": "0",
+}
+
+
+@pytest.mark.django_db
+def test_a_user_admin_is_staff_flip_stores_old_and_new(staff_client):
+    user = UserFactory(staff=False)
+    url = reverse("admin:freedom_ls_accounts_user_change", args=[user.pk])
+
+    staff_client.post(
+        url,
+        {
+            "email": user.email,
+            "is_staff": "on",
+            "is_active": "on",
+            **_NO_CONSENT_ROWS,
+        },
+    )
+
+    entry = AuditLogEntry.objects.get(action="record.changed")
+    assert entry.details["fields"] == [
+        {"field": "is_staff", "label": "Is staff", "old": False, "new": True}
+    ]
+
+
+@pytest.mark.django_db
+def test_a_user_admin_name_change_stores_the_field_name_only(staff_client):
+    user = UserFactory(staff=False, first_name="Ann")
+    url = reverse("admin:freedom_ls_accounts_user_change", args=[user.pk])
+
+    staff_client.post(
+        url,
+        {
+            "email": user.email,
+            "first_name": "Bea",
+            "is_active": "on",
+            **_NO_CONSENT_ROWS,
+        },
+    )
+
+    entry = AuditLogEntry.objects.get(action="record.changed")
+    assert entry.details["fields"] == [{"field": "first_name", "label": "First name"}]

@@ -106,6 +106,7 @@ class SiteTimeZoneConfigAdminForm(ConstraintValidationFormMixin):
 
 @admin.register(SiteTimeZoneConfig)
 class SiteTimeZoneConfigAdmin(SiteAwareModelAdmin):
+    audit_value_fields = ("time_zone", "show_time_zone_to_learners")
     form = SiteTimeZoneConfigAdminForm
     list_display = ["time_zone", "show_time_zone_to_learners"]
     fields = ["time_zone", "show_time_zone_to_learners"]

@@ -109,3 +109,40 @@ def test_a_read_only_admin_denies_add_change_and_delete(
     mock_site_context: object, model_admin: ModelAdmin
 ) -> None:
     assert _permissions(model_admin) == (False, False, False)
+
+
+FORBIDDEN_NAME_PARTS = frozenset(
+    {"password", "token", "secret", "key", "hash", "template", "ip"}
+)
+
+
+def _allowlisted() -> list[tuple[ModelAdmin, str]]:
+    return [
+        (model_admin, name)
+        for model_admin in _registered_admins()
+        if isinstance(model_admin, AuditedAdminMixin)
+        for name in model_admin.audit_value_fields
+    ]
+
+
+def _allowlist_ids() -> list[str]:
+    return [
+        f"{type(model_admin).__qualname__}.{name}"
+        for model_admin, name in _allowlisted()
+    ]
+
+
+@pytest.mark.parametrize(("model_admin", "name"), _allowlisted(), ids=_allowlist_ids())
+def test_an_allowlisted_name_has_no_secret_looking_part(
+    model_admin: ModelAdmin, name: str
+) -> None:
+    assert not FORBIDDEN_NAME_PARTS.intersection(name.split("_"))
+
+
+@pytest.mark.parametrize(("model_admin", "name"), _allowlisted(), ids=_allowlist_ids())
+def test_an_allowlisted_name_is_a_concrete_field_of_the_model(
+    model_admin: ModelAdmin, name: str
+) -> None:
+    field = model_admin.model._meta.get_field(name)
+
+    assert field.concrete

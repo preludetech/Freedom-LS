@@ -19,6 +19,15 @@ STUB_ADMIN_PREFIX = "stub-admin/"
 class StubWidget(SiteAwareModel):
     name = models.CharField(max_length=120, verbose_name="widget name")
     colour = models.CharField(max_length=40, blank=True)
+    size = models.CharField(
+        max_length=10,
+        blank=True,
+        choices=[("s", "Small"), ("l", "Large")],
+    )
+    partner = models.ForeignKey(
+        "self", null=True, blank=True, on_delete=models.SET_NULL, related_name="+"
+    )
+    note = models.CharField(max_length=120, blank=True)
 
     class Meta:
         app_label = "freedom_ls_audit_log"
@@ -49,7 +58,8 @@ class StubPartInline(TabularInline):
 
 
 class StubWidgetAdmin(SiteAwareModelAdmin):
-    fields = ["name", "colour"]
+    fields = ["name", "colour", "size", "partner", "note"]
+    audit_value_fields = ("note", "size", "partner")
     inlines = [StubPartInline]
 
 

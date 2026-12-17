@@ -16,6 +16,11 @@ from freedom_ls.site_aware_models.models import get_cached_site
 
 @admin.register(SiteMessagingConfig)
 class SiteMessagingConfigAdmin(SiteAwareModelAdmin):
+    audit_value_fields = (
+        "learner_to_educator",
+        "learner_to_cohort_peer",
+        "learner_to_course_peer",
+    )
     form = SiteMessagingConfigForm
     list_display = ["__str__", *FLAG_NAMES]
     list_select_related = ["site"]

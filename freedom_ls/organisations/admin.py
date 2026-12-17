@@ -30,6 +30,7 @@ SUMMARIES_FIELD = "contributed_summaries"
 
 @admin.register(Organisation)
 class OrganisationAdmin(GuardedSiteAwareModelAdmin):
+    audit_value_fields = ("name",)
     form = OrganisationAdminForm
     list_display = ["name", "slug"]
     search_fields = ["name"]

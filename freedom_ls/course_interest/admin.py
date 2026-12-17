@@ -10,6 +10,7 @@ class CourseInterestAdmin(SiteAwareModelAdmin):
     """Read surface for expressed course interest. No actions -- the
     educator-facing panel this replaces was drill-down only."""
 
+    audit_value_fields = ("course",)
     form = CourseInterestAdminForm
     list_display = ["user", "course", "created_at"]
     list_select_related = ["user", "course"]

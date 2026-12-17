@@ -258,3 +258,75 @@ def test_a_delete_that_raises_leaves_no_entry(admin_client, widget, monkeypatch)
     admin_client.post(_delete_url(widget), {"post": "yes"})
 
     assert (_entries_for("record.deleted"), StubWidget.objects.count()) == ([], 1)
+
+
+def test_a_change_stores_old_and_new_for_an_allowlisted_field(admin_client, widget):
+    widget.note = "before"
+    widget.save()
+
+    admin_client.post(
+        _change_url(widget),
+        {"name": "Sprocket", "colour": "red", "note": "after", **_inline_payload()},
+    )
+
+    [entry] = _entries_for("record.changed")
+    assert entry.details["fields"] == [
+        {"field": "note", "label": "Note", "old": "before", "new": "after"}
+    ]
+
+
+def test_a_change_stores_only_the_name_for_a_field_off_the_allowlist(
+    admin_client, widget
+):
+    admin_client.post(
+        _change_url(widget),
+        {"name": "Sprocket", "colour": "blue", **_inline_payload()},
+    )
+
+    [entry] = _entries_for("record.changed")
+    assert entry.details["fields"] == [{"field": "colour", "label": "Colour"}]
+
+
+def test_a_create_stores_value_for_an_allowlisted_field(admin_client):
+    admin_client.post(
+        _add_url(),
+        {"name": "Sprocket", "colour": "red", "note": "hi", **_inline_payload()},
+    )
+
+    [entry] = _entries()
+    assert entry.details["fields"] == [
+        {"field": "name", "label": "Widget name"},
+        {"field": "colour", "label": "Colour"},
+        {"field": "note", "label": "Note", "value": "hi"},
+    ]
+
+
+def test_a_foreign_key_stores_the_related_objects_text(admin_client, widget):
+    other = StubWidget.objects.create(name="Gear")
+
+    admin_client.post(
+        _change_url(widget),
+        {
+            "name": "Sprocket",
+            "colour": "red",
+            "partner": str(other.pk),
+            **_inline_payload(),
+        },
+    )
+
+    [entry] = _entries_for("record.changed")
+    assert entry.details["fields"] == [
+        {"field": "partner", "label": "Partner", "old": None, "new": "Gear"}
+    ]
+
+
+def test_a_choice_stores_its_display_label(admin_client, widget):
+    admin_client.post(
+        _change_url(widget),
+        {"name": "Sprocket", "colour": "red", "size": "l", **_inline_payload()},
+    )
+
+    [entry] = _entries_for("record.changed")
+    assert entry.details["fields"] == [
+        {"field": "size", "label": "Size", "old": "", "new": "Large"}
+    ]

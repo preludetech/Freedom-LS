@@ -57,6 +57,8 @@ with contextlib.suppress(NotRegistered):
 
 @admin.register(EmailAddress)
 class SiteAwareEmailAddressAdmin(AuditedAdminMixin[EmailAddress], EmailAddressAdmin):
+    audit_value_fields = ("verified", "primary")
+
     def audit_site(self, obj: EmailAddress) -> Site | None:
         site: Site = obj.user.site
         return site
@@ -95,6 +97,11 @@ class LegalConsentInline(admin.TabularInline):
 
 @admin.register(SiteSignupPolicy)
 class SiteSignupPolicyAdmin(SiteAwareModelAdmin):
+    audit_value_fields = (
+        "allow_signups",
+        "require_name",
+        "require_terms_acceptance",
+    )
     list_display = [
         "site",
         "allow_signups",
@@ -141,6 +148,7 @@ class LegalConsentAdmin(SiteAwareModelAdmin):
 
 @admin.register(User)
 class UserAdmin(SiteAwareExportModelAdmin):
+    audit_value_fields = ("is_active", "is_staff", "is_superuser")
     resource_classes = [UserResource]
 
     # Forms loaded from `unfold.forms`

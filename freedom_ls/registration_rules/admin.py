@@ -133,6 +133,7 @@ class AttributeRuleConditionsInline(StackedInline):
 
 @admin.register(RegistrationRule)
 class RegistrationRuleAdmin(SiteAwareModelAdmin):
+    audit_value_fields = ("name", "is_enabled", "course")
     inlines = [AttributeRuleConditionsInline]
     list_display = [
         "name",

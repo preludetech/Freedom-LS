@@ -7,6 +7,7 @@ from freedom_ls.site_aware_models.admin import SiteAwareModelAdmin
 
 @admin.register(RecommendedCourse)
 class RecommendedCourseAdmin(SiteAwareModelAdmin):
+    audit_value_fields = ("course",)
     form = RecommendedCourseAdminForm
     list_display = ["user", "course", "created_at"]
     search_fields = ["user__email", "course__title"]

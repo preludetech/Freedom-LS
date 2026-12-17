@@ -468,6 +468,18 @@ class SiteDeadlineConfigForm(DeadlineConfigForm, ConstraintValidationFormMixin):
 class _DeadlineConfigAdmin(SiteAwareModelAdmin):
     """Attributes every deadline config admin shares. Not registered itself."""
 
+    audit_value_fields = (
+        "mark_overdue",
+        "close_items",
+        "end_course_access",
+        "notify_educators",
+        "learners_may_pause",
+        "grace_window",
+        "after_access_ended",
+        "max_pauses",
+        "max_pause_days",
+        "reminder_days_before",
+    )
     form = DeadlineConfigForm
     list_display = ["__str__", *CONFIG_FIELDS]
     list_filter = list(SWITCH_FIELDS)

@@ -26,6 +26,7 @@ from freedom_ls.site_aware_models.admin import SiteAwareModelAdmin
 class ListEntryAdmin(SiteAwareModelAdmin):
     """One admin for all three lists; ModelAdmin builds each list's form from ListEntryForm."""
 
+    audit_value_fields = ("name", "is_active")
     form = ListEntryForm
     # organisation first, so ListEntryForm.clean_name can read it.
     fields = ["organisation", "name", "is_active"]
