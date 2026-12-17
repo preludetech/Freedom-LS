@@ -62,7 +62,7 @@ Each course a learner is registered on carries:
 | --- | --- |
 | **Progress** | The share of the course's topics and quizzes the learner has completed, as a whole percentage. |
 | **Items** or **Items completed** | How many of the course's topics and quizzes the learner has completed, out of the total. |
-| **In progress**, **Not started** or **Complete** | The learner's status on the course, read from their progress. |
+| **In progress**, **Not started** or **Complete** | The learner's status on the course. **Not started** means nothing is recorded for them. Once they open a topic or sit a quiz they read **In progress**, even at 0%. |
 | **Last completed** | The most recent item the learner finished, and the date. A quiz attempt counts here even when it failed. |
 | A red or amber badge, such as **Failed most recent quiz** | An at-risk flag: a sign the learner may need your help. |
 
