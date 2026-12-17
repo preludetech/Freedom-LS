@@ -21,13 +21,13 @@ source_files:
   - freedom_ls/learner_interface/templates/learner_interface/partials/disturbance_note.html
   - freedom_ls/base/templates/partials/header_bar_user_menu.html
   - freedom_ls/base/templatetags/time_tags.py
-captured: 3111ab96e
+captured: cc2764d4c
 ---
 
 # How to leave a timed quiz
 
 Know what happens to your quiz attempt when you sign out or step away, and read how it ended.
-This example signs in as David Botha, a learner on the Crosswind Landings course.
+This example signs in as David Botha, a learner on the Timed Quiz Practice course.
 
 Part 2 of 3. Previous: [How to end a quiz attempt when the learner leaves](../author/set-quiz-disturbance.md).
 
@@ -65,16 +65,16 @@ when you leave.
 
 1. Open your course at its course page (see [How to open a course](open-a-course.md)).
 
-2. On the quiz's start page, read the notice under the quiz's details, then select **Start Form**. The page lists the quiz's questions and pages, and the notice says what happens if you leave.
+2. On the quiz's start page, read the notice under the quiz's details, then select **Start Form**. The page lists the quiz's questions and pages, and the notice says what happens if you leave. Your organisation's logo and name sit above the course outline.
 
-   ![The Crosswind theory quiz start page. The notice is outlined: If you sign out, or leave this quiz for more than 2 minutes 30 seconds, your attempt ends and is marked.](../images/learner-leave-a-timed-quiz-02.png)
+   ![The Auto-mark quiz start page. The notice is outlined: If you sign out, or leave this quiz for more than 2 minutes 30 seconds, your attempt ends and is marked.](../images/learner-leave-a-timed-quiz-02.png)
 
    *As David Botha: the notice sits under the quiz's questions and pages.*
 
 3. Answer the questions on the page. You do not need to select **Next** before you leave:
    **Leave and save** saves this page too.
 
-   ![The first page of the Crosswind theory quiz. The answer Yes is chosen and outlined.](../images/learner-leave-a-timed-quiz-03.png)
+   ![The first page of the Auto-mark quiz. The answer Yes is chosen and outlined.](../images/learner-leave-a-timed-quiz-03.png)
 
    *As David Botha: the counter at the top right shows 1 of 2 answered.*
 
@@ -89,7 +89,7 @@ when you leave.
 5. On the quiz's start page, select your initials at the top right, then select **Sign Out**.
    Your attempt ends now and your saved answers are marked.
 
-   ![The Crosswind theory quiz start page with Continue Form, and the user menu open. Sign Out is outlined.](../images/learner-leave-a-timed-quiz-05.png)
+   ![The Auto-mark quiz start page with Continue Form, and the user menu open. Sign Out is outlined.](../images/learner-leave-a-timed-quiz-05.png)
 
    *As David Botha: until you sign out or the time runs out, Continue Form takes you back to the quiz.*
 
@@ -98,21 +98,21 @@ when you leave.
 6. Sign in, and open the course from its card on your dashboard. In the course outline, select
    the quiz.
 
-   ![A course page with the course outline. The Crosswind theory quiz row is outlined.](../images/learner-leave-a-timed-quiz-06.png)
+   ![A course page with the course outline. The Auto-mark quiz row is outlined.](../images/learner-leave-a-timed-quiz-06.png)
 
    *As David Botha: an ended attempt counts in the course's progress.*
 
    On a phone: the outline is hidden. Select the **Open course outline** button, three lines
    beside the page name, then select the quiz.
 
-   ![The course outline open from the bottom of a phone screen, with Crosswind theory quiz outlined.](../images/learner-leave-a-timed-quiz-06-phone.png)
+   ![The course outline open from the bottom of a phone screen, with Auto-mark quiz outlined.](../images/learner-leave-a-timed-quiz-06-phone.png)
 
    *As David Botha, on a phone: the outline opens from the bottom of the screen.*
 
 7. On the quiz's results page, read the note under the result. It says how you left, when the
    attempt ended in your own time, and how it was scored.
 
-   ![Quiz passed. An outlined note reads: You signed out during the quiz at 13 Dec 2026, 12:15. Your quiz was marked with the answers you had saved.](../images/learner-leave-a-timed-quiz-07.png)
+   ![Quiz passed. An outlined note reads: You signed out during the quiz at 17 Dec 2026, 04:51. Your quiz was marked with the answers you had saved.](../images/learner-leave-a-timed-quiz-07.png)
 
    *As David Botha: the score counts only the saved answers, here 1 of 2.*
 
@@ -120,7 +120,7 @@ when you leave.
 
 8. On a quiz's start page, read the notice. This quiz fails an attempt you leave.
 
-   ![The Crosswind final check start page. The notice is outlined: your attempt ends and is failed with a score of 0. Finish and submit before you leave.](../images/learner-leave-a-timed-quiz-08.png)
+   ![The Limited auto-fail quiz start page. The notice is outlined: your attempt ends and is failed with a score of 0. Finish and submit before you leave.](../images/learner-leave-a-timed-quiz-08.png)
 
    *As David Botha: this quiz also has an attempt limit, shown above the notice.*
 

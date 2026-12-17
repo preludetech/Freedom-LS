@@ -32,7 +32,7 @@ captured: 6be80386d
 
 Read why a learner's quiz attempt ended when they left it, what made them leave, and when. This
 example signs in as Amara Okafor, an administrator at Your Brand, and reads David Botha's attempts
-on the Crosswind Landings course.
+on the Timed Quiz Practice course.
 
 Part 3 of 3. Previous: [How to leave a timed quiz](../learner/leave-a-timed-quiz.md).
 
@@ -87,9 +87,10 @@ A disturbed attempt is listed like any other, with its score and result.
 
 1. Open the attempt's quick view for an attempt the learner left (see [How to open a learner's quiz attempt](open-a-quiz-attempt.md)).
 
-2. In the quick view, select the **Open full page** icon at the top.
+2. In the quick view, select the **Open full page** icon at the top. Your organisation's logo
+   and name show under **Organisation** in the sidebar.
 
-   ![The quick view for Crosswind final check, attempt 1: Failed, 0/2, 0%. The Open full page icon is outlined.](../images/educator-review-a-disturbed-quiz-attempt-02.png)
+   ![The quick view for Limited auto-fail quiz, attempt 1: Failed, 0/2, 0%. The Open full page icon is outlined.](../images/educator-review-a-disturbed-quiz-attempt-02.png)
 
    *As Amara Okafor: the quick view shows the result and times, but not why the attempt ended.*
 
@@ -98,14 +99,14 @@ A disturbed attempt is listed like any other, with its score and result.
 
    ![The quick view as a sheet at the bottom of a phone screen. The Open full page icon is outlined.](../images/educator-review-a-disturbed-quiz-attempt-02-phone.png)
 
-   *As Amara Okafor, on a phone: the attempt list stays above the sheet.*
+   *As Amara Okafor, on a phone: the learner's course page stays above the sheet.*
 
 ## Read why it ended
 
 3. On the attempt's page, read **Completion reason**, **Triggered by** and **Disturbed at** in
    the **Summary**.
 
-   ![The Summary, outlined: Completion reason Disturbance: failed, Triggered by Away from the quiz, Disturbed at 13 Dec 2026, 10:18, and the attempt standing.](../images/educator-review-a-disturbed-quiz-attempt-03.png)
+   ![The Summary, outlined: Completion reason Disturbance: failed, Triggered by Away from the quiz, Disturbed at 17 Dec 2026, 02:55, and the attempt standing.](../images/educator-review-a-disturbed-quiz-attempt-03.png)
 
    *As Amara Okafor: David stayed away from the quiz past the timeout, and the attempt failed.*
 
@@ -129,7 +130,7 @@ A disturbed attempt is listed like any other, with its score and result.
 6. In the quick view, select the **Open full page** icon. The attempt's **Summary** shows
    **Disturbance: marked**.
 
-   ![The Summary of Crosswind theory quiz, attempt 1, outlined: Completion reason Disturbance: marked, Triggered by Signed out, Disturbed at 13 Dec 2026, 10:15.](../images/educator-review-a-disturbed-quiz-attempt-06.png)
+   ![The Summary of Auto-mark quiz, attempt 1, outlined: Completion reason Disturbance: marked, Triggered by Signed out, Disturbed at 17 Dec 2026, 02:51.](../images/educator-review-a-disturbed-quiz-attempt-06.png)
 
    *As Amara Okafor: David signed out, and the answers saved by then were marked.*
 
