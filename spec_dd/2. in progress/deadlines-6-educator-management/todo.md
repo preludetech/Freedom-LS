@@ -6,11 +6,11 @@ Checklist for taking this spec from idea to merged PR. Commands tick their own i
 ## 1. Spec
 
 - [x] (cmd) Run `/sdd:spec_from_idea` to research the idea and write the spec
-- [ ] (user) Review the spec and edit where needed; after substantial hand edits, run `/sdd:spec_review`
+- [x] (user) Review the spec and edit where needed; after substantial hand edits, run `/sdd:spec_review`
 
 ## 2. Plan
 
-- [ ] (cmd) Run `/sdd:plan_from_spec` to generate the implementation plan and QA plan
+- [x] (cmd) Run `/sdd:plan_from_spec` to generate the implementation plan and QA plan
 - [ ] (user) Review both plans and edit where needed
 
 ## 3. Implementation and QA
@@ -23,6 +23,7 @@ Checklist for taking this spec from idea to merged PR. Commands tick their own i
 ## 4. Documentation and pull request
 
 - [ ] (cmd) Run `/sdd:document` to run the project's documentation hooks
+- [ ] (cmd) Update `claude_plugins/fls-dev/skills/educator-interface/SKILL.md`: Placement rows for Set deadline, Extend deadline, Revoke, Pause course, Resume course, Edit deadlines, Extend for cohort and bulk Extend deadlines; the learner course page's panel list (new `deadlines` panel); the Courses tab link rule (links for `view_deadlines` holders); and the Visual checklist (spec "Documentation and downstream")
 - [ ] (cmd) Run `/sdd:make_pr_quickly` to open the pull request
 
 ## 5. Review
