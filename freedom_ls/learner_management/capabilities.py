@@ -54,6 +54,8 @@ if TYPE_CHECKING:
 
 VIEW_COURSE_QUESTIONS = "freedom_ls_content_engine.view_course_questions"
 MODERATE_QUIZ_MARKS = "freedom_ls_form_engine.moderate_quiz_marks"
+VIEW_DEADLINES = "freedom_ls_deadlines.view_deadlines"
+CHANGE_DEADLINES = "freedom_ls_deadlines.change_deadlines"
 
 
 def roles_granting(capability: str, site: Site) -> frozenset[str]:

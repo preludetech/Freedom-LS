@@ -25,6 +25,7 @@ from django.http import HttpRequest
 
 from freedom_ls.accounts.models import User
 from freedom_ls.content_engine.models import Course
+from freedom_ls.educator_interface.events import LEARNER_CHANGED
 from freedom_ls.educator_interface.panels.common.attempt_status import (
     AttemptStatusLines,
     attempt_status_lines,
@@ -32,6 +33,9 @@ from freedom_ls.educator_interface.panels.common.attempt_status import (
 from freedom_ls.educator_interface.panels.common.request import (
     OrganisationScopedRequest,
     OrganisationSectionConfig,
+)
+from freedom_ls.educator_interface.panels.learner.deadlines import (
+    LearnerCourseDeadlinesPanel,
 )
 from freedom_ls.educator_interface.panels.learner.extra_attempts_actions import (
     GiveExtraAttemptsOnCourse,
@@ -366,6 +370,7 @@ class LearnerCourseFiguresPanel(Panel):
     model = CourseProgress
     title = "Progress"
     template_name = "educator_interface/panels/learner_course_figures.html"
+    refresh_events = (LEARNER_CHANGED,)
 
     def get_context_data(self) -> dict[str, object]:
         return {
@@ -756,6 +761,7 @@ class LearnerCourseStack(PanelStack):
     title = "Learner course"
     children = {
         "figures": LearnerCourseFiguresPanel,
+        "deadlines": LearnerCourseDeadlinesPanel,
         "learning_time": LearnerCourseLearningTimePanel,
         "quizzes": LearnerCourseQuizResultsPanel,
         "extra_attempts": LearnerCourseExtraAttemptsPanel,
