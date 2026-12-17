@@ -479,8 +479,8 @@ class AddStaffMemberAction(ModalPanelAction):
             return self._lookup(ctx)
         return self._submit(ctx)
 
-    def _other_site_response(self, ctx: PanelContext) -> HttpResponse:
-        form = StaffEmailForm(ctx.request.POST)
+    def _other_site_response(self, ctx: PanelContext, email: str) -> HttpResponse:
+        form = StaffEmailForm({"email": email})
         form.is_valid()
         form.add_error("email", OTHER_SITE_MESSAGE)
         return self._email_step(ctx, form, status=422)
@@ -503,7 +503,7 @@ class AddStaffMemberAction(ModalPanelAction):
         try:
             user = lookup_user(organisation.site, email)
         except EmailInUseOnAnotherSite:
-            return self._other_site_response(ctx)
+            return self._other_site_response(ctx, email)
         return user
 
     def _fixed_person(self, ctx: PanelContext) -> User | None:
@@ -873,7 +873,7 @@ class AddStaffMemberAction(ModalPanelAction):
         except RoleChangeRefused as refused:
             return role_refusal_response(ctx, self, refused, name)
         except EmailInUseOnAnotherSite:
-            return self._other_site_response(ctx)
+            return self._other_site_response(ctx, email)
         return staff_member_changed_response(user, ctx)
 
 

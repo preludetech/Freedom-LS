@@ -188,6 +188,30 @@ def test_the_lookup_of_another_sites_address_shows_the_message_and_no_name(
 
 
 @pytest.mark.django_db
+def test_another_sites_address_typed_with_script_off_keeps_it_and_one_error(
+    admin_client, organisation
+):
+    """Without script the address arrives in `q` with the hidden `email`
+    empty; the refusal must not read that empty field as the address."""
+    User._base_manager.create(site=SiteFactory(), email="away@example.com")
+    page = _interface_url(organisation.slug, "staff")
+
+    response = _plain_post(
+        admin_client,
+        _add_staff_member_url(organisation),
+        {"step": "lookup", "email": "", "q": "away@example.com"},
+        page,
+    )
+
+    dialog = _open_dialog_form(response, page)
+    text = " ".join(dialog.text_content().split())
+    assert response.status_code == 422
+    assert "belongs to an account on another site" in text
+    assert "This field is required" not in text
+    assert dialog.cssselect("input[name='q']")[0].get("value") == "away@example.com"
+
+
+@pytest.mark.django_db
 def test_the_lookup_of_an_unknown_address_says_an_account_will_be_created(
     admin_client, organisation
 ):

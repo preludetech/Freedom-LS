@@ -177,7 +177,11 @@ def command(
     course = _get_course(site, course_slug)
     staffed = _cohort(site, organisation, staffed_cohort)
     second = _cohort(site, organisation, second_cohort)
-    admin = User.objects.get(email=ADMIN_EMAIL)
+    admin = User._base_manager.filter(site=site, email=ADMIN_EMAIL).first()
+    if admin is None:
+        raise click.ClickException(
+            f"No {ADMIN_EMAIL} on site '{site.name}'. Run create_demo_data --yes first."
+        )
 
     _pin_current_site(site)
     with _site_context(site), transaction.atomic():

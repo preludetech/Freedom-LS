@@ -32,6 +32,7 @@ empty_message (with form_title) replaces the form when there is no cohort to mov
                 class="w-full"
                 hx-get="{{ action_url }}"
                 hx-include="closest form"
+                hx-params="not csrfmiddlewaretoken"
                 hx-trigger="change"
                 hx-target="#app-modal-body"
                 hx-swap="innerHTML"

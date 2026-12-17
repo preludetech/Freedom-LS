@@ -2980,6 +2980,25 @@ def test_the_move_dialog_offers_a_refresh_submit_inside_noscript(
     assert button.text_content().strip() == "Show what changes"
 
 
+@pytest.mark.django_db
+def test_the_move_destination_preview_get_leaves_the_csrf_token_out_of_its_url(
+    staff_client: Client,
+):
+    """The picker's hx-get includes its form, which holds the CSRF token for
+    the plain POST; a token in a GET query lands in access logs."""
+    organisation = OrganisationFactory()
+    learner, source = _membership(organisation)
+    CohortFactory(organisation=organisation)
+
+    response = staff_client.get(
+        _move_url_from_learner(organisation, learner, source), HTTP_HX_REQUEST="true"
+    )
+
+    document = lxml.html.fromstring(response.content.decode())
+    (select,) = document.cssselect("select[name='destination'][hx-get]")
+    assert select.get("hx-params") == "not csrfmiddlewaretoken"
+
+
 def _autofocused_in_dialog(document: lxml.html.HtmlElement) -> list[str]:
     """What carries `autofocus` inside the dialog: "summary" for an error
     summary, else the tag name. The hidden discard prompt is not a focus
