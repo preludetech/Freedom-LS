@@ -16,13 +16,9 @@ source_files:
   - freedom_ls/messaging_policy/models.py
   - freedom_ls/messaging_policy/educator_panels.py
   - freedom_ls/educator_interface/panels/organisation_settings/config.py
-<<<<<<< HEAD
-captured: 6be80386d
-=======
   - freedom_ls/educator_interface/scoping.py
   - freedom_ls/base/templates/403_role_without_staff_member.html
-captured: f48fa60c5
->>>>>>> 708c208fe (user-manual-bugs-render-2026-12-13: refresh the user manual)
+captured: 6be80386d
 ---
 
 # About educator roles
