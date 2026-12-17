@@ -55,6 +55,7 @@ class OrganisationScopedRequest(HttpRequest):
     may_see_staff_roles: bool
     works_with_cohorts: bool
     capability_answers: dict[tuple[str, type[Model], object], bool]
+    _sees_site_level_entries: bool
 
 
 class OrganisationSectionConfig(SectionConfigBase):

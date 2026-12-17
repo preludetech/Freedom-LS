@@ -855,9 +855,10 @@ def test_a_force_deleted_learner_appears_in_their_own_organisations_audit_log(
 
     ours = _audit_log_rows(_get_document(staff_client, _audit_log_url(organisation)))
     theirs = _audit_log_rows(_get_document(staff_client, _audit_log_url(other)))
-    assert len(ours) == 1
-    assert "Learner force deleted" in " ".join(ours[0])
-    assert len(theirs) == 1
+    # Each organisation lists its own learner's deletion; the site-level user
+    # deletion shows in both to a site-level admin.
+    assert [len(ours), len(theirs)] == [2, 2]
+    assert "Learner force deleted" in " ".join(ours[0] + ours[1])
 
 
 def _give_extra_attempts_to(organisation: Organisation, quiz_title: str) -> Learner:
@@ -1013,7 +1014,7 @@ def test_the_audit_log_names_learners_in_one_query_however_many_entries_there_ar
         _give_extra_attempts_to(organisation, f"Quiz {index}")
     staff_client.get(_audit_log_url(organisation))
 
-    with django_assert_max_num_queries(18):
+    with django_assert_max_num_queries(19):
         response = staff_client.get(_audit_log_url(organisation))
 
     assert len(_audit_log_rows(lxml.html.fromstring(response.content))) == 3
@@ -1125,7 +1126,7 @@ def test_the_audit_log_names_applicants_in_one_query_however_many_entries_there_
         _application_entry(organisation, UserFactory())
     staff_client.get(_audit_log_url(organisation))
 
-    with django_assert_max_num_queries(18):
+    with django_assert_max_num_queries(19):
         response = staff_client.get(_audit_log_url(organisation))
 
     assert len(_audit_log_rows(lxml.html.fromstring(response.content))) == 3

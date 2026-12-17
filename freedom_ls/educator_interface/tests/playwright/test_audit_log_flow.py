@@ -5,7 +5,9 @@ cell stays at least 160px wide beside a long What cell and the table fits its
 card; at 375px the Filter
 sheet lists the actions under collapsed groups and filters to the ticked
 action; on desktop the toolbar "What" checklist narrows the log and sets the
-``audit_log-what`` URL parameter."""
+``audit_log-what`` URL parameter; a site-level admin sees a site-level entry
+marked "Site-wide" under a note, with no horizontal overflow at each QA
+viewport."""
 
 from __future__ import annotations
 
@@ -25,6 +27,10 @@ from freedom_ls.learner_management.models import Learner
 from freedom_ls.learner_management.role_assignment import assign_role
 from freedom_ls.organisations.factories import OrganisationFactory
 from freedom_ls.organisations.models import Organisation
+from freedom_ls.tests.playwright_helpers import (
+    QA_VIEWPORTS,
+    assert_no_horizontal_overflow,
+)
 
 from .helpers import interface_url
 
@@ -209,3 +215,34 @@ def test_audit_log_flow(
         page, "toolbar checklist did not set the what filter in the URL"
     ).to_have_url(re.compile(r"audit_log-what=cohort\.created"))
     expect(main.get_by_role("row"), "filtered log row count").to_have_count(3)
+
+
+def test_a_site_level_admin_sees_a_site_wide_entry_under_a_note(
+    live_server: LiveServer,
+    superuser_logged_in_page: Page,
+) -> None:
+    """A site-level entry shows in an organisation's log with the "Site-wide"
+    label and the note above the table, at phone, tablet and desktop widths."""
+    page = superuser_logged_in_page
+    organisation: Organisation = OrganisationFactory(name="Org A")
+    AuditLogEntryFactory(
+        target=organisation,
+        organisation=None,
+        action="cohort.created",
+        target_label="Site thing",
+    )
+    audit_log_url = interface_url(live_server, organisation.slug, "audit-log")
+    main = page.locator("#main-content")
+
+    for viewport in QA_VIEWPORTS:
+        page.set_viewport_size(viewport)
+        page.goto(audit_log_url)
+        where = f"at {viewport['width']}px"
+        expect(
+            main.get_by_test_id("audit-site-wide-note"), f"note missing {where}"
+        ).to_have_text("Site-wide entries show in every organisation's log.")
+        expect(
+            main.get_by_test_id("audit-site-wide").locator("visible=true"),
+            f"Site-wide label missing {where}",
+        ).to_have_text("Site-wide")
+        assert_no_horizontal_overflow(page)

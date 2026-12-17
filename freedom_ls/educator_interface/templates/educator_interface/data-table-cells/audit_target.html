@@ -26,3 +26,4 @@
         {% endif %}
     {% endwith %}
 {% endif %}
+{% if object.organisation_id is None %}<span class="text-muted text-sm" data-testid="audit-site-wide">Site-wide</span>{% endif %}

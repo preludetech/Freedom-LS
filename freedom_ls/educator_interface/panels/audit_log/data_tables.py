@@ -31,6 +31,7 @@ from freedom_ls.educator_interface.panels.audit_log.filters import (
     AuditActionFilter,
     AuditActorFilter,
 )
+from freedom_ls.educator_interface.panels.audit_log.scope import organisation_entries
 from freedom_ls.educator_interface.panels.audit_log.targets import (
     attach_person_subjects,
     link_person_subjects,
@@ -216,8 +217,7 @@ class AuditLogEntryTable(DataTable):
 
     @staticmethod
     def get_queryset(request: HttpRequest) -> QuerySet:
-        organisation = cast(OrganisationScopedRequest, request).organisation
-        return AuditLogEntry.objects.filter(organisation=organisation)
+        return organisation_entries(request)
 
     @classmethod
     def get_rows(
@@ -402,24 +402,36 @@ class OrganisationAuditLogTable(TargetedAuditLogEntryTable):
                 person_subjects=cls.names_person_subjects,
             )
             return page_obj
-        organisation = cast(OrganisationScopedRequest, request).organisation
-        run_ids = {row.run_id for row in summaries}
-        per_object = AuditLogEntry.objects.filter(
-            organisation=organisation, run_id__in=run_ids
-        ).exclude(action__in=SUMMARY_ACTIONS)
-        entries_by_run: dict[UUID, list[AuditLogEntry]] = {}
+        # A run's entries belong to its summary's own organisation (none, for
+        # a site-level summary), so a run that spans organisations never mixes them.
+        in_runs = Q()
+        for run_id, organisation_id in {
+            (row.run_id, row.organisation_id) for row in summaries
+        }:
+            in_runs |= Q(run_id=run_id, organisation_id=organisation_id)
+        per_object = AuditLogEntry.objects.filter(in_runs).exclude(
+            action__in=SUMMARY_ACTIONS
+        )
+        entries_by_run: dict[tuple[UUID, UUID | None], list[AuditLogEntry]] = {}
         for entry in per_object.annotate(
             position=Window(
                 RowNumber(),
-                partition_by=F("run_id"),
+                partition_by=[F("run_id"), F("organisation_id")],
                 order_by=[F("created_at").desc(), F("id").desc()],
             )
         ).filter(position__lte=RUN_ROWS_KEPT):
-            entries_by_run.setdefault(cast(UUID, entry.run_id), []).append(entry)
-        totals = dict(per_object.values_list("run_id").annotate(total=Count("pk")))
+            key = (cast(UUID, entry.run_id), entry.organisation_id)
+            entries_by_run.setdefault(key, []).append(entry)
+        totals = {
+            (run_id, organisation_id): total
+            for run_id, organisation_id, total in per_object.values_list(
+                "run_id", "organisation_id"
+            ).annotate(total=Count("pk"))
+        }
         for row in summaries:
-            row.run_entries = entries_by_run.get(row.run_id, [])
-            row.run_entry_total = totals.get(row.run_id, 0)
+            key = (row.run_id, row.organisation_id)
+            row.run_entries = entries_by_run.get(key, [])
+            row.run_entry_total = totals.get(key, 0)
             row.run_entries_more = row.run_entry_total - len(row.run_entries)
         _attach_people(
             request,

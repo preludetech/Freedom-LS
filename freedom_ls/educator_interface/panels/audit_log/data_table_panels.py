@@ -48,10 +48,14 @@ class HistoryPanel(DataTablePanel):
         return context
 
     def get_queryset(self, request: HttpRequest) -> QuerySet:
+        # A site-level entry belongs to no organisation, so no History tab lists it.
         return (
             super()
             .get_queryset(request)
-            .filter(subjects__contains=[subject_key(cast(Model, self.instance))])
+            .filter(
+                organisation__isnull=False,
+                subjects__contains=[subject_key(cast(Model, self.instance))],
+            )
         )
 
     def get_export_queryset(self, request: HttpRequest) -> QuerySet:

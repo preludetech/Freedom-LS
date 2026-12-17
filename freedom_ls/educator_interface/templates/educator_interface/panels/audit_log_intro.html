@@ -1,0 +1,8 @@
+{% comment %}
+The note at the top of the organisation's Audit log. Renders with intro
+(site_level): a site-level admin's log also lists the site's entries that
+belong to no organisation.
+{% endcomment %}
+{% if intro.site_level %}
+    <p class="px-4 sm:px-6 pt-3 text-sm text-muted" data-testid="audit-site-wide-note">Site-wide entries show in every organisation's log.</p>
+{% endif %}

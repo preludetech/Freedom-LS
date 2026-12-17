@@ -15,6 +15,9 @@ from freedom_ls.educator_interface.panels.audit_log.data_tables import (
     OrganisationAuditLogTable,
     _record_export,
 )
+from freedom_ls.educator_interface.panels.audit_log.scope import (
+    sees_site_level_entries,
+)
 from freedom_ls.educator_interface.panels.common.request import (
     OrganisationScopedRequest,
     OrganisationSectionConfig,
@@ -35,6 +38,11 @@ class AuditLogConfig(OrganisationSectionConfig, ListViewConfig):
     view_capability = "freedom_ls_audit_log.view_auditlogentry"
     # Entries are rows in a log, never pages of their own, so there is nothing to authorise per row.
     check_access_exempt_reason = "audit log entries have no instance pages"
+    intro_template_name = "educator_interface/panels/audit_log_intro.html"
+
+    @classmethod
+    def get_intro_context(cls, request: HttpRequest) -> dict[str, object]:
+        return {"site_level": sees_site_level_entries(request)}
 
     @classmethod
     def get_export_queryset(cls, request: HttpRequest) -> QuerySet:

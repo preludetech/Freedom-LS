@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 from collections.abc import Callable
-from typing import cast
 
 from panel_framework.filters import ChoiceFilter, TableFilter
 
@@ -12,10 +11,7 @@ from django.http import HttpRequest
 
 from freedom_ls.accounts.models import User
 from freedom_ls.audit_log.actions import audit_actions, audit_actions_by_group
-from freedom_ls.audit_log.models import AuditLogEntry
-from freedom_ls.educator_interface.panels.common.request import (
-    OrganisationScopedRequest,
-)
+from freedom_ls.educator_interface.panels.audit_log.scope import organisation_entries
 
 __all__ = [
     "AuditActionFilter",
@@ -27,8 +23,8 @@ class AuditActorFilter(TableFilter):
     """Narrows audit entries to one actor, or to the system.
 
     Choices are the users who acted in `entries`, the rows the viewer may
-    read, so no one outside them is named; without it, every entry of the
-    request's organisation. An entry whose actor was deleted keeps only a
+    read, so no one outside them is named; without it, every entry the request's
+    organisation shows. An entry whose actor was deleted keeps only a
     stored name, so it matches "System" no more than it matches any user.
     """
 
@@ -45,8 +41,7 @@ class AuditActorFilter(TableFilter):
     def get_choices(self, request: HttpRequest) -> list[tuple[str, str]]:
         entries: QuerySet
         if self._entries is None:
-            scoped = cast("OrganisationScopedRequest", request)
-            entries = AuditLogEntry.objects.filter(organisation=scoped.organisation)
+            entries = organisation_entries(request)
         else:
             entries = self._entries(request)
         actors = User.objects.filter(
