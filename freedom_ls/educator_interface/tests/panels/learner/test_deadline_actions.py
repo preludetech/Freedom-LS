@@ -8,6 +8,7 @@ from contextlib import AbstractContextManager
 from dataclasses import dataclass
 from datetime import UTC, date, datetime, timedelta
 from typing import TYPE_CHECKING, cast
+from uuid import uuid4
 
 import lxml.html
 import pytest
@@ -19,9 +20,23 @@ from freedom_ls.accounts.factories import UserFactory
 from freedom_ls.accounts.models import User
 from freedom_ls.audit_log.models import AuditLogEntry
 from freedom_ls.comms.models import Notification
-from freedom_ls.content_engine.factories import CourseFactory
-from freedom_ls.deadlines.factories import CoursePauseFactory
-from freedom_ls.deadlines.models import CoursePause
+from freedom_ls.content_engine.factories import (
+    ContentCollectionItemFactory,
+    CourseFactory,
+    TopicFactory,
+)
+from freedom_ls.content_engine.models import ContentCollectionItem
+from freedom_ls.deadlines.factories import (
+    CoursePauseFactory,
+    DeadlineExtensionFactory,
+)
+from freedom_ls.deadlines.forms import COURSE_DATE_MESSAGE
+from freedom_ls.deadlines.models import CoursePause, DeadlineExtension
+from freedom_ls.deadlines.resolver import (
+    CourseDeadlines,
+    ResolvedDeadline,
+    course_deadlines,
+)
 from freedom_ls.educator_interface.events import LEARNER_CHANGED
 from freedom_ls.educator_interface.panels.learner.deadline_actions import (
     STALE_MESSAGE,
@@ -362,3 +377,271 @@ def test_a_cohort_admin_pauses_and_resumes_a_learner_of_their_cohort(
             action__in=["course.paused", "course.resumed"]
         ).values_list("action", flat=True)
     ) == {"course.paused", "course.resumed"}
+
+
+# Extend deadline
+
+DUE = date(2026, 3, 20)
+
+
+@dataclass
+class ExtendPage:
+    """A learner course page whose course has a dated item and a time limit."""
+
+    page: Page
+    item: ContentCollectionItem
+
+    def url(self, action: str = "extend_deadline") -> str:
+        return f"{self.page.page_url}/__panels/deadlines/__actions/{action}"
+
+    def open(
+        self, client: Client, deadline: str | None = None
+    ) -> _MonkeyPatchedWSGIResponse:
+        action = "extend_deadline" if deadline is None else "extend_deadline_row"
+        suffix = "" if deadline is None else f"?deadline={deadline}"
+        return client.get(self.url(action) + suffix, HTTP_HX_REQUEST="true")
+
+    def state(self, client: Client) -> str:
+        dialog = lxml.html.fromstring(self.open(client).content.decode())
+        (field,) = dialog.cssselect("input[name=deadline_state]")
+        return str(field.get("value"))
+
+    def post(
+        self, client: Client, *, state: str | None = None, **fields: str
+    ) -> _MonkeyPatchedWSGIResponse:
+        if state is None:
+            state = self.state(client)
+        return client.post(
+            self.url(),
+            {"deadline_state": state, **fields},
+            HTTP_HX_REQUEST="true",
+        )
+
+    @property
+    def item_target(self) -> str:
+        return f"collection_item:{self.item.pk}"
+
+    def deadlines(self) -> CourseDeadlines:
+        return course_deadlines(self.page.record)
+
+
+def _extend_page(cohort: Cohort | None = None) -> ExtendPage:
+    organisation = cohort.organisation if cohort else OrganisationFactory()
+    learner = cast(Learner, LearnerFactory(organisation=organisation))
+    if cohort is not None:
+        CohortMembershipFactory(cohort=cohort, learner=learner)
+    course = CourseFactory(time_limit_days=30)
+    item = cast(
+        ContentCollectionItem,
+        ContentCollectionItemFactory(
+            collection_object=course,
+            child_object=TopicFactory(title="Lift"),
+            order=0,
+            due_date=DUE,
+        ),
+    )
+    record = cast(CourseProgress, CourseProgressFactory(learner=learner, course=course))
+    return ExtendPage(Page(organisation, learner, record), item)
+
+
+def _moved(before: ResolvedDeadline, after: ResolvedDeadline) -> timedelta:
+    assert before.due_at is not None
+    assert after.due_at is not None
+    return after.due_at - before.due_at
+
+
+@pytest.mark.parametrize("target", ["course", "time_limit", "item"])
+def test_each_target_kind_by_days_writes_one_extension_the_entry_and_the_notification(
+    logged_in_client: Callable[[User], Client],
+    django_capture_on_commit_callbacks: Callable[..., AbstractContextManager[list]],
+    target: str,
+) -> None:
+    extend = _extend_page()
+    client = _admin(extend.page, logged_in_client)
+    before = extend.deadlines()
+
+    with django_capture_on_commit_callbacks(execute=True):
+        response = extend.post(
+            client,
+            target=extend.item_target if target == "item" else target,
+            days="5",
+            reason="Ill",
+        )
+
+    assert response.status_code == 204
+    (extension,) = DeadlineExtension.objects.filter(course_progress=extend.page.record)
+    assert (extension.days, extension.reason) == (5, "Ill")
+    assert AuditLogEntry.unscoped.filter(action="deadline.extended").count() == 1
+    assert Notification.objects.filter(user=extend.page.learner.user).count() == 1
+    after = extend.deadlines()
+    item_moved = _moved(before.items[extend.item.pk], after.items[extend.item.pk])
+    limit_moved = _moved(before.time_limit, after.time_limit)
+    assert item_moved == (timedelta(days=5) if target != "time_limit" else timedelta(0))
+    assert limit_moved == (timedelta(days=5) if target != "item" else timedelta(0))
+
+
+def test_the_panel_shows_the_extension_row_and_the_reason_to_a_change_holder(
+    logged_in_client: Callable[[User], Client],
+) -> None:
+    extend = _extend_page()
+    client = _admin(extend.page, logged_in_client)
+    extend.post(client, target="time_limit", days="5", reason="Surgery")
+
+    text = _get_document(client, extend.page.page_url).text_content()
+
+    assert "Time limit" in text
+    assert "5 days" in text
+    assert "Surgery" in text
+
+
+def test_a_cohort_viewer_sees_the_extension_but_not_its_reason(
+    logged_in_client: Callable[[User], Client],
+) -> None:
+    cohort = CohortFactory(organisation=OrganisationFactory())
+    extend = _extend_page(cohort)
+    DeadlineExtensionFactory(
+        course_progress=extend.page.record, days=4, reason="Surgery"
+    )
+    client = _client(logged_in_client, "cohort_viewer", cohort)
+
+    document = _get_document(client, extend.page.page_url)
+
+    (table,) = document.cssselect("#learner_course_extensions-table")
+    assert "4 days" in table.text_content()
+    assert "Surgery" not in document.text_content()
+
+
+def test_a_date_for_an_item_becomes_the_right_number_of_days(
+    logged_in_client: Callable[[User], Client],
+) -> None:
+    extend = _extend_page()
+    client = _admin(extend.page, logged_in_client)
+
+    response = extend.post(
+        client, target=extend.item_target, requested_date=date(2026, 3, 25).isoformat()
+    )
+
+    assert response.status_code == 204
+    extension = DeadlineExtension.objects.get()
+    assert (extension.days, extension.requested_date) == (5, date(2026, 3, 25))
+
+
+def test_a_date_on_or_before_the_current_deadline_answers_422_with_the_service_message(
+    logged_in_client: Callable[[User], Client],
+) -> None:
+    extend = _extend_page()
+    client = _admin(extend.page, logged_in_client)
+
+    response = extend.post(
+        client, target=extend.item_target, requested_date=DUE.isoformat()
+    )
+
+    assert response.status_code == 422
+    assert "Pick a date after the current deadline." in response.content.decode()
+    assert not DeadlineExtension.objects.exists()
+
+
+def test_a_date_for_the_whole_course_is_a_form_error(
+    logged_in_client: Callable[[User], Client],
+) -> None:
+    extend = _extend_page()
+    client = _admin(extend.page, logged_in_client)
+
+    response = extend.post(
+        client, target="course", requested_date=date(2026, 4, 1).isoformat()
+    )
+
+    assert response.status_code == 422
+    assert COURSE_DATE_MESSAGE in response.content.decode()
+    assert not DeadlineExtension.objects.exists()
+
+
+def test_two_submits_of_the_same_dialog_add_one_extension(
+    logged_in_client: Callable[[User], Client],
+) -> None:
+    extend = _extend_page()
+    client = _admin(extend.page, logged_in_client)
+    state = extend.state(client)
+
+    first = extend.post(client, state=state, target="time_limit", days="2")
+    second = extend.post(client, state=state, target="time_limit", days="2")
+
+    assert (first.status_code, second.status_code) == (204, 422)
+    assert STALE_MESSAGE in second.content.decode()
+    assert DeadlineExtension.objects.count() == 1
+
+
+def test_the_preview_names_the_zone_on_both_values(
+    logged_in_client: Callable[[User], Client],
+) -> None:
+    SiteTimeZoneConfigFactory(time_zone="Africa/Johannesburg")
+    extend = _extend_page()
+    client = _admin(extend.page, logged_in_client)
+
+    response = extend.post(client, preview="1", target=extend.item_target, days="3")
+
+    assert response.status_code == 200
+    text = " ".join(
+        lxml.html.fromstring(response.content.decode()).text_content().split()
+    )
+    assert text == "Now: 20 Mar 2026, 23:59 SAST. After: 23 Mar 2026, 23:59 SAST."
+    assert not DeadlineExtension.objects.exists()
+
+
+def test_the_row_dialog_opens_on_its_row_and_a_stranger_id_is_404(
+    logged_in_client: Callable[[User], Client],
+) -> None:
+    extend = _extend_page()
+    client = _admin(extend.page, logged_in_client)
+
+    dialog = lxml.html.fromstring(
+        extend.open(client, str(extend.item.pk)).content.decode()
+    )
+    stranger = extend.open(client, str(uuid4()))
+
+    (selected,) = dialog.cssselect("select[name=target] option[selected]")
+    assert selected.get("value") == extend.item_target
+    assert stranger.status_code == 404
+
+
+def test_row_triggers_carry_distinct_accessible_names(
+    logged_in_client: Callable[[User], Client],
+) -> None:
+    extend = _extend_page()
+    client = _admin(extend.page, logged_in_client)
+
+    document = _get_document(client, extend.page.page_url)
+
+    names = [
+        element.get("aria-label")
+        for element in document.cssselect("#learner_course_deadlines-table button")
+        if "deadline" in (element.get("aria-label") or "")
+    ]
+    assert sorted(set(names)) == [
+        "Extend deadline for Lift",
+        "Extend deadline for Time limit",
+    ]
+
+
+def test_a_cohort_viewer_gets_no_extend_trigger(
+    logged_in_client: Callable[[User], Client],
+) -> None:
+    cohort = CohortFactory(organisation=OrganisationFactory())
+    extend = _extend_page(cohort)
+    client = _client(logged_in_client, "cohort_viewer", cohort)
+
+    document = _get_document(client, extend.page.page_url)
+
+    assert "Extend deadline" not in document.text_content()
+
+
+def test_a_cohort_admin_extends_for_a_learner_of_their_cohort(
+    logged_in_client: Callable[[User], Client],
+) -> None:
+    cohort = CohortFactory(organisation=OrganisationFactory())
+    extend = _extend_page(cohort)
+    client = _client(logged_in_client, "cohort_admin", cohort)
+
+    response = extend.post(client, target="time_limit", days="2")
+
+    assert response.status_code == 204

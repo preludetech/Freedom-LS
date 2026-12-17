@@ -12,6 +12,7 @@ from django.utils.datastructures import MultiValueDict
 from freedom_ls.accounts.models import User
 from freedom_ls.audit_log.models import REASON_LENGTH as AUDIT_REASON_LENGTH
 from freedom_ls.content_engine.models import Course
+from freedom_ls.deadlines.forms import check_extension_choice, extend_target_fields
 from freedom_ls.learner_management.learner_actions import LearnerEntry
 from freedom_ls.learner_management.models import (
     Cohort,
@@ -564,6 +565,30 @@ class ExtraAttemptsReasonForm(EducatorReasonForm):
                 required=False, label="Let them start now"
             )
         self.order_fields(["count", "start_now", "reason"])
+
+
+class ExtendDeadlineReasonForm(EducatorReasonForm):
+    """The reason dialog plus what to extend and by how much."""
+
+    def __init__(
+        self,
+        data: Mapping[str, str] | None = None,
+        *,
+        target_choices: Sequence[tuple[str, str]],
+        initial_target: str,
+        required: bool = False,
+        choices: Sequence[tuple[str, str]] = (),
+    ) -> None:
+        super().__init__(data, required=required, choices=choices)
+        self.fields.update(extend_target_fields(target_choices))
+        self.fields["target"].initial = initial_target
+        self.order_fields(["target", "days", "requested_date", "reason"])
+
+    def clean(self) -> dict[str, object]:
+        cleaned_data = super().clean() or {}
+        if not self.errors:
+            check_extension_choice(cleaned_data)
+        return cleaned_data
 
 
 class PauseCourseReasonForm(EducatorReasonForm):
