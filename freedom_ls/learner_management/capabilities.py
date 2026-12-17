@@ -4,7 +4,9 @@ question detail.
 
 It reads role assignments and the role config, never guardian rows, so a
 config change or a fresh grant takes effect immediately, with nothing to
-re-sync. `queries.py` reuses the private builders below to build the
+re-sync. Inside a read request the site and organisation levels are read once
+and a request sees the grants as they were when it first asked; a write, and
+code outside a request, read them afresh on every call. `queries.py` reuses the private builders below to build the
 queryset twin of each step, so the two can never disagree.
 """
 
@@ -18,6 +20,7 @@ from django.contrib.contenttypes.models import ContentType
 from django.contrib.sites.models import Site
 from django.db.models import CharField, Exists, Model, OuterRef, Q, QuerySet
 from django.db.models.functions import Cast
+from django.http import HttpRequest
 
 from freedom_ls.audit_log.types import JSONValue
 from freedom_ls.audit_log.writer import record_entry
@@ -187,6 +190,35 @@ def _load_role_grants(user: User, site: Site) -> RoleGrants:
     return RoleGrants(frozenset(site_roles), frozenset(organisation_roles))
 
 
+class _RoleGrantsRequest(HttpRequest):
+    """Typing-only view of a request that holds the role grants loaded during
+    it. Never instantiated; only used with cast()."""
+
+    role_grants: dict[tuple[int, int], RoleGrants]
+
+
+def _role_grants(user: User, site: Site) -> RoleGrants:
+    """The RoleGrants for `user` on `site`, loaded once per read request.
+
+    A read cannot change a grant, so a GET or HEAD keeps what it loaded. A
+    write loads afresh on every call: the staff actions grant, revoke or
+    deactivate and then ask can() again in the same POST. With no request,
+    or a stand-in that is not an HttpRequest, nothing is kept, so a grant
+    made between two calls always counts.
+    """
+    request = getattr(_thread_locals, "request", None)
+    if not isinstance(request, HttpRequest) or request.method not in ("GET", "HEAD"):
+        return _load_role_grants(user, site)
+    held = cast(_RoleGrantsRequest, request)
+    loaded = getattr(held, "role_grants", None)
+    if loaded is None:
+        loaded = held.role_grants = {}
+    key = (user.pk, site.pk)
+    if key not in loaded:
+        loaded[key] = _load_role_grants(user, site)
+    return loaded[key]
+
+
 def _granted_organisations(
     user: Holder, roles: frozenset[str]
 ) -> QuerySet[Organisation]:
@@ -215,6 +247,9 @@ def can(user: RequestUser, capability: str, scope: Model) -> bool:
     everything inside it -- nothing is written onto the children it covers,
     so a container built after the grant is covered just the same. `can`
     ignores the scope object's own is_active.
+
+    The site and organisation levels are read once per read request; a write
+    reads them afresh.
     """
     if not user.is_authenticated or not user.is_active:
         return False
@@ -225,7 +260,7 @@ def can(user: RequestUser, capability: str, scope: Model) -> bool:
     roles = roles_granting(capability, site)
     if not roles:
         return False
-    grants = _load_role_grants(user, site)
+    grants = _role_grants(user, site)
     if roles & grants.site_roles:
         return True
     organisation = _organisation_of(scope)

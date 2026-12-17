@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from collections.abc import Callable, Iterator
+from contextlib import contextmanager
 from types import ModuleType
 from typing import cast
 from unittest.mock import patch
@@ -10,6 +12,10 @@ import pytest
 
 from django.contrib.auth.models import AnonymousUser
 from django.contrib.sites.models import Site
+from django.db import connection
+from django.http import HttpRequest
+from django.test import RequestFactory
+from django.test.utils import CaptureQueriesContext
 
 from freedom_ls.accounts.factories import UserFactory
 from freedom_ls.audit_log.models import AuditLogEntry
@@ -29,10 +35,18 @@ from freedom_ls.learner_management.queries import (
 from freedom_ls.learner_management.queries import (
     VIEW_COURSE_QUESTIONS as QUERIES_VIEW_COURSE_QUESTIONS,
 )
+from freedom_ls.learner_management.role_assignment import set_staff_member_active
+from freedom_ls.learner_management.tests.scenario_world import World
 from freedom_ls.organisations.factories import OrganisationFactory
 from freedom_ls.role_based_permissions.loader import clear_caches
 from freedom_ls.role_based_permissions.types import SCOPE_OBJECT, Role, SiteRolesConfig
 from freedom_ls.role_based_permissions.utils import assign_object_role, assign_site_role
+from freedom_ls.site_aware_models.models import _CACHED_SITE_ATTR, _thread_locals
+from freedom_ls.tests.query_counts import (
+    OBJECT_GRANT_TABLE,
+    SITE_GRANT_TABLE,
+    queries_reading,
+)
 
 VIEW_COHORT = "freedom_ls_learner_management.view_cohort"
 ADD_COHORT = "freedom_ls_learner_management.add_cohort"
@@ -430,3 +444,154 @@ def test_a_cohort_grant_of_the_moderate_permission_does_not_pass_the_organisatio
 
 def test_the_queries_module_re_exports_the_moderate_quiz_marks_constant() -> None:
     assert QUERIES_MODERATE_QUIZ_MARKS == MODERATE_QUIZ_MARKS
+
+
+@contextmanager
+def _ambient(request: HttpRequest, site: Site) -> Iterator[None]:
+    """Make `request` the request in scope, then put back what was there."""
+    setattr(request, _CACHED_SITE_ATTR, site)
+    had_request = hasattr(_thread_locals, "request")
+    previous = getattr(_thread_locals, "request", None)
+    _thread_locals.request = request
+    try:
+        yield
+    finally:
+        if had_request:
+            _thread_locals.request = previous
+        else:
+            delattr(_thread_locals, "request")
+
+
+def _request(method: str) -> HttpRequest:
+    factory = RequestFactory()
+    builders: dict[str, Callable[[str], HttpRequest]] = {
+        "get": factory.get,
+        "head": factory.head,
+        "post": factory.post,
+    }
+    return builders[method]("/")
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("method", ["get", "head"])
+def test_a_read_request_loads_the_grants_once(
+    mock_site_context: Site, method: str
+) -> None:
+    organisation = OrganisationFactory()
+    cohort = CohortFactory(organisation=organisation)
+    learner = LearnerFactory(organisation=organisation)
+    user = UserFactory()
+    assign_object_role(user, cohort, "cohort_viewer")
+    StaffMember.objects.get_or_create(user=user, organisation=organisation)
+
+    with (
+        _ambient(_request(method), mock_site_context),
+        CaptureQueriesContext(connection) as captured,
+    ):
+        answers = [
+            can(user, VIEW_COHORT, cohort),
+            can(user, ADD_COHORT, cohort),
+            can(user, VIEW_COHORT, learner),
+            can(user, VIEW_ORGANISATION, organisation),
+        ]
+
+    assert answers == [True, False, False, False]
+    assert queries_reading(SITE_GRANT_TABLE, captured) <= 1
+    assert queries_reading(OBJECT_GRANT_TABLE, captured) <= 1
+
+
+@pytest.mark.django_db
+def test_a_write_re_asks_after_a_grant(mock_site_context: Site) -> None:
+    organisation = OrganisationFactory()
+    user = UserFactory()
+
+    with _ambient(_request("post"), mock_site_context):
+        before = can(user, VIEW_ORGANISATION, organisation)
+        assign_object_role(user, organisation, "organisation_admin")
+        after = can(user, VIEW_ORGANISATION, organisation)
+
+    assert (before, after) == (False, True)
+
+
+@pytest.mark.django_db
+def test_a_write_re_asks_after_a_staff_member_is_deactivated(
+    mock_site_context: Site,
+) -> None:
+    organisation = OrganisationFactory()
+    user = UserFactory()
+    assign_object_role(user, organisation, "organisation_admin")
+    staff_member = StaffMember.objects.get(user=user, organisation=organisation)
+    grantor = UserFactory(superuser=True)
+
+    with _ambient(_request("post"), mock_site_context):
+        before = can(user, VIEW_ORGANISATION, organisation)
+        set_staff_member_active(grantor, staff_member, False)
+        after = can(user, VIEW_ORGANISATION, organisation)
+
+    assert (before, after) == (True, False)
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("scope_kind", ["organisation", "cohort", "learner"])
+def test_an_organisation_admin_can_view_every_scope_inside_its_organisation_in_a_read_request(
+    mock_site_context: Site, scope_kind: str
+) -> None:
+    organisation = OrganisationFactory()
+    scopes = {
+        "organisation": organisation,
+        "cohort": CohortFactory(organisation=organisation),
+        "learner": LearnerFactory(organisation=organisation),
+    }
+    user = UserFactory()
+    assign_object_role(user, organisation, "organisation_admin")
+
+    with _ambient(_request("get"), mock_site_context):
+        answer = can(user, VIEW_COHORT, scopes[scope_kind])
+
+    assert answer is True
+
+
+@pytest.mark.django_db
+def test_two_users_in_one_read_request_get_their_own_answers(
+    mock_site_context: Site,
+) -> None:
+    organisation = OrganisationFactory()
+    admin = UserFactory()
+    assign_object_role(admin, organisation, "organisation_admin")
+    stranger = UserFactory()
+
+    with _ambient(_request("get"), mock_site_context):
+        answers = [
+            can(admin, VIEW_ORGANISATION, organisation),
+            can(stranger, VIEW_ORGANISATION, organisation),
+        ]
+
+    assert answers == [True, False]
+
+
+@pytest.mark.django_db
+def test_no_request_loads_afresh(world: World, without_request: None) -> None:
+    organisation = world.organisations["o1"]
+    user = world.role_holders["custom_bystander_o1"]
+
+    before = can(user, VIEW_ORGANISATION, organisation)
+    # Creating the grant needs a request to name the site; can() is asked with none.
+    with _ambient(_request("post"), world.site):
+        assign_object_role(user, organisation, "organisation_admin")
+    after = can(user, VIEW_ORGANISATION, organisation)
+
+    assert (before, after) == (False, True)
+
+
+@pytest.mark.django_db
+def test_a_request_that_is_not_an_http_request_loads_afresh(
+    mock_site_context: Site,
+) -> None:
+    organisation = OrganisationFactory()
+    user = UserFactory()
+
+    before = can(user, VIEW_ORGANISATION, organisation)
+    assign_object_role(user, organisation, "organisation_admin")
+    after = can(user, VIEW_ORGANISATION, organisation)
+
+    assert (before, after) == (False, True)
