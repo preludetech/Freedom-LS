@@ -190,11 +190,11 @@ Measured by horizontal overflow and visual review (JavaScript off), not by the p
 | Bug | Title | Status |
 |---|---|---|
 | B1 | Site header and footer stay focusable behind a server-opened dialog | **FIXED** (commit: eb8c500dd), verified in the browser |
-| B2 | A registration deactivated meanwhile answers a bare 404 instead of a refusal in the dialog | **UNRESOLVED**: needs a product decision (refusal in the dialog, or keep the 404) |
-| B3 | With JavaScript on, a table loses its sort and page when a dialog's success refreshes it | **UNRESOLVED**: older than this branch; needs a design decision in the panel framework package |
-| B4 | With JavaScript off, Add staff member lists search matches that cannot be picked | **UNRESOLVED**: needs a decision on how a match is picked without JavaScript |
+| B2 | A registration deactivated meanwhile answers a bare 404 instead of a refusal in the dialog | **FIXED** (commit: 5bbc9f3d0) — A registration deactivated meanwhile answers a bare 404 instead of a refusal in the dialog — after the fix: ![](screenshots/fixed/page-2026-12-17T03-40-50-149Z.png) |
+| B3 | With JavaScript on, a table loses its sort and page when a dialog's success refreshes it | **FIXED** (commit: package 247e6ba, pinned in 69dff15c6) — With JavaScript on, a table loses its sort and page when a dialog's success refreshes it — after the fix: ![](screenshots/fixed/page-2026-12-17T03-40-30-709Z.png) |
+| B4 | With JavaScript off, Add staff member lists search matches that cannot be picked | **FIXED** (commit: ecfe67aa6) — With JavaScript off, Add staff member lists search matches that cannot be picked — after the fix: ![](screenshots/fixed/page-2026-12-17T03-41-48-190Z.png) ![](screenshots/fixed/page-2026-12-17T03-42-11-922Z.png) ![](screenshots/fixed/page-2026-12-17T03-42-43-082Z.png) ![](screenshots/fixed/page-2026-12-17T03-42-45-102Z.png) |
 | B5 | Hand-written multi-step dialogs open with no focus inside them when JavaScript is off | **FIXED** (commit: 65cb0e3e8), verified in the browser |
-| — | Tests after the last fix | Passed: 20091 passed, 0 failed, 105 skipped |
+| — | Tests after the last fix | Passed: 22837 passed, 0 failed, 109 skipped |
 
 ## General notes
 
@@ -208,4 +208,4 @@ Measured by horizontal overflow and visual review (JavaScript off), not by the p
 - Missing success messages after Change role, Add staff member, Move, Change cohorts and Deactivate are already filed as a Decide item. JavaScript on shows none either. Pressing Enter in the Add staff member email box runs Search, not Next. This is also already filed as a Decide item.
 - All referenced screenshot files exist. No references were dropped.
 
-status: ok · reason: 5 bugs, 2 fixed and 3 unresolved; report rendered, screenshots verified
+status: ok · reason: 5 bugs, 5 fixed and 0 unresolved; report rendered, screenshots verified
