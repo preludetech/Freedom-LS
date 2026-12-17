@@ -35,14 +35,12 @@ Usage:
 """
 
 from dataclasses import dataclass
-from datetime import datetime
 from typing import cast
 
 import djclick as click
 
 from django.contrib.sites.models import Site
-from django.db import transaction
-from django.db.models import Model, QuerySet
+from django.db.models import Model
 from django.utils import timezone
 
 from freedom_ls.accounts.models import User
@@ -50,7 +48,6 @@ from freedom_ls.content_engine.models import ContentCollectionItem, Course, Topi
 from freedom_ls.form_engine.factories import QuestionAnswerFactory
 from freedom_ls.form_engine.models import (
     Form,
-    FormPage,
     FormProgress,
     FormQuestion,
     QuestionAnswer,
@@ -180,79 +177,54 @@ def _complete_course_parts(
         _complete_topic(record, _topic_placement(course, title))
 
 
-def _retired_rows(form: Form) -> list[tuple[QuerySet[Model], datetime]]:
-    """The form's retired pages, questions and options, each as a one-row queryset
-    and its retired_at, so they can be un-retired and put back exactly."""
-    rows: list[tuple[QuerySet[Model], datetime]] = []
-    querysets: list[QuerySet[Model]] = [
-        cast("QuerySet[Model]", FormPage._base_manager.filter(form=form)),
-        cast(
-            "QuerySet[Model]",
-            FormQuestion._base_manager.filter(form_page__form=form),
-        ),
-        cast(
-            "QuerySet[Model]",
-            QuestionOption._base_manager.filter(question__form_page__form=form),
-        ),
-    ]
-    for queryset in querysets:
-        for pk, retired_at in queryset.filter(retired_at__isnull=False).values_list(
-            "pk", "retired_at"
-        ):
-            rows.append((queryset.filter(pk=pk), retired_at))
-    return rows
-
-
 def _sit_quiz_before_retirement(
     user: User, course: Course, form: Form, overrides: QuizOverrides, site: Site
 ) -> FormProgress:
     """A completed sitting of `form` that was served and answered every row the
-    form has, retired ones included. Idempotent."""
+    form has, retired ones included. Idempotent.
+
+    Must run inside ``written_before_retirement`` when the form may be retired: a new
+    sitting is never served retired rows, so they have to be live while it is sat.
+    """
     record = _record_for(user, course)
     collection_item = next(
-        item for item in course.viewable_collection_items() if item.child == form
+        item for item in _placements(course) if item.child_id == form.pk
     )
     existing = latest_attempt(record, collection_item)
     if existing is not None and existing.completed_time is not None:
         return existing
 
-    with transaction.atomic():
-        retired = _retired_rows(form)
-        for queryset, _retired_at in retired:
-            queryset.update(retired_at=None)
-        form = Form.objects.get(pk=form.pk)
-        sitting = ensure_attempt(record, collection_item)
-        questions = FormQuestion._base_manager.filter(form_page__form=form).order_by(
-            "form_page__order", "order"
+    form = Form.objects.get(pk=form.pk)
+    sitting = ensure_attempt(record, collection_item)
+    questions = FormQuestion._base_manager.filter(form_page__form=form).order_by(
+        "form_page__order", "order"
+    )
+    for question in questions:
+        options = list(
+            QuestionOption._base_manager.filter(question=question).order_by("order")
         )
-        for question in questions:
-            options = list(
-                QuestionOption._base_manager.filter(question=question).order_by("order")
+        wanted = overrides.get(question.question)
+        if wanted is None:
+            chosen = [option for option in options if option.correct]
+        else:
+            chosen = [option for option in options if option.text in wanted]
+        if not chosen or (wanted is not None and len(chosen) != len(wanted)):
+            raise click.ClickException(
+                f"Could not pick options {wanted} for '{question.question}'."
             )
-            wanted = overrides.get(question.question)
-            if wanted is None:
-                chosen = [option for option in options if option.correct]
-            else:
-                chosen = [option for option in options if option.text in wanted]
-            if not chosen or (wanted is not None and len(chosen) != len(wanted)):
-                raise click.ClickException(
-                    f"Could not pick options {wanted} for '{question.question}'."
-                )
-            answer: QuestionAnswer | None = QuestionAnswer.objects.filter(
-                form_progress=sitting, question=question
-            ).first()
-            if answer is None:
-                answer = cast(
-                    QuestionAnswer,
-                    QuestionAnswerFactory(
-                        form_progress=sitting, question=question, site=site
-                    ),
-                )
-            answer.selected_options.set(chosen)
-        sitting.form = form
-        sitting.complete()
-        for queryset, retired_at in retired:
-            queryset.update(retired_at=retired_at)
+        answer: QuestionAnswer | None = QuestionAnswer.objects.filter(
+            form_progress=sitting, question=question
+        ).first()
+        if answer is None:
+            answer = cast(
+                QuestionAnswer,
+                QuestionAnswerFactory(
+                    form_progress=sitting, question=question, site=site
+                ),
+            )
+        answer.selected_options.set(chosen)
+    sitting.form = form
+    sitting.complete()
     sitting.refresh_from_db()
     return sitting
 

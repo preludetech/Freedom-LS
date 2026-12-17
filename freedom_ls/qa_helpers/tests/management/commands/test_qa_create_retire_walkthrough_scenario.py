@@ -4,6 +4,7 @@ named people on them, writes their work and retires part of the content with one
 from __future__ import annotations
 
 import re
+from dataclasses import dataclass
 from typing import cast
 
 import pytest
@@ -44,7 +45,7 @@ from freedom_ls.learner_management.models import (
     CohortMembership,
     Learner,
 )
-from freedom_ls.learner_progress.models import CourseProgress
+from freedom_ls.learner_progress.models import CourseProgress, TopicProgress
 from freedom_ls.qa_helpers.management.commands.qa_create_retire_walkthrough_scenario import (
     COHORT_LEARNERS,
     COHORT_NAME,
@@ -269,3 +270,91 @@ def test_the_fresh_learners_have_no_sitting(seeded: Course) -> None:
     emails = [email for email, _first, _last in FRESH_LEARNERS]
 
     assert FormProgress.objects.filter(user__email__in=emails).count() == 0
+
+
+@dataclass(frozen=True)
+class Snapshot:
+    """Everything a second run must leave as the first run left it."""
+
+    stamps: dict[tuple[str, object], object]
+    row_counts: dict[str, int]
+    work: dict[str, tuple[int, int, list[tuple[object, int, object]]]]
+
+
+def _snapshot() -> Snapshot:
+    owned = [
+        row
+        for course_id in (COURSE_ONE_ID, COURSE_TWO_ID, COURSE_THREE_ID)
+        for row in _rows_under(course_id)
+    ]
+    work = {}
+    for email in SEED_EMAILS:
+        records = CourseProgress._base_manager.filter(learner__user__email=email)
+        work[email] = (
+            TopicProgress._base_manager.filter(
+                course_progress__learner__user__email=email
+            ).count(),
+            FormProgress._base_manager.filter(user__email=email).count(),
+            sorted(
+                (
+                    record.course_id,
+                    record.progress_percentage,
+                    record.completed_time,
+                )
+                for record in records
+            ),
+        )
+    return Snapshot(
+        stamps={
+            (type(row).__name__, row.pk): type(row)
+            ._base_manager.get(pk=row.pk)
+            .retired_at
+            for row in owned
+        },
+        row_counts={
+            model.__name__: model._base_manager.count()
+            for model in (
+                Course,
+                Topic,
+                Form,
+                FormQuestion,
+                QuestionOption,
+                TopicProgress,
+                FormProgress,
+                CourseProgress,
+                CohortCourseRegistration,
+                CohortMembership,
+                Learner,
+                User,
+            )
+        },
+        work=work,
+    )
+
+
+@pytest.fixture
+def seeded_twice(unrelated_course: Course) -> tuple[Snapshot, Snapshot]:
+    call_command("qa_create_retire_walkthrough_scenario", "--site-name", "DemoDev")
+    first = _snapshot()
+    call_command("qa_create_retire_walkthrough_scenario", "--site-name", "DemoDev")
+    return first, _snapshot()
+
+
+@pytest.mark.django_db(transaction=True)
+def test_a_second_run_moves_no_stamp_and_creates_no_row(
+    seeded_twice: tuple[Snapshot, Snapshot],
+) -> None:
+    first, second = seeded_twice
+
+    assert second.stamps == first.stamps
+    assert second.row_counts == first.row_counts
+
+
+@pytest.mark.django_db(transaction=True)
+@pytest.mark.parametrize("email", SEED_EMAILS)
+def test_a_second_run_leaves_each_learners_work_as_it_was(
+    seeded_twice: tuple[Snapshot, Snapshot], email: str
+) -> None:
+    first, second = seeded_twice
+
+    assert second.work[email] == first.work[email]

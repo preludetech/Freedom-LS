@@ -61,6 +61,7 @@ from freedom_ls.qa_helpers.management.commands.qa_create_retired_content_scenari
     _placements,
     _sit_quiz_before_retirement,
 )
+from freedom_ls.qa_helpers.retirement import written_before_retirement
 from freedom_ls.qa_helpers.retirement_content import (
     BEFORE_YOU_DRIVE_ID,
     CHARGING_THE_BATTERY_ID,
@@ -171,37 +172,40 @@ def _complete_topics(
         _complete_topic(record, _placement(course, topic_id))
 
 
-def _seed_fresh_learner(
+def _enrol_fresh_learner(
     person: tuple[str, str, str],
-    content: SeedOwnedContent,
+    course: Course,
     site: Site,
     organisation: Organisation,
 ) -> User:
     email, first_name, last_name = person
-    course = content.course_two
     user, _created = _get_or_create_user(site, email, first_name, last_name)
     _register(user, course, site, organisation=organisation)
+    return user
+
+
+def _write_fresh_learner_work(user: User, course: Course) -> None:
     _complete_topics(_record_for(user, course), course, (RECEIVING_DELIVERIES_ID,))
     quiz = _stock_quiz(course)
     if FormProgress.objects.filter(user=user, form=quiz).exists():
         click.secho(
-            f"{email} already has a sitting of '{quiz.title}'; clear it with "
+            f"{user.email} already has a sitting of '{quiz.title}'; clear it with "
             "qa_clear_form_sittings before testing a first sitting.",
             fg="yellow",
         )
-    return user
 
 
-def _seed_cohort_learner(
-    spec: CohortLearner,
-    cohort: Cohort,
-    content: SeedOwnedContent,
-    site: Site,
-) -> tuple[User, FormProgress]:
+def _enrol_cohort_learner(spec: CohortLearner, cohort: Cohort, site: Site) -> User:
     user, _created = _get_or_create_user(
         site, spec.email, spec.first_name, spec.last_name
     )
     _add_member(user, cohort, site)
+    return user
+
+
+def _write_cohort_learner_work(
+    spec: CohortLearner, user: User, content: SeedOwnedContent, site: Site
+) -> FormProgress:
     _complete_topics(
         _record_for(user, content.course_one),
         content.course_one,
@@ -212,14 +216,13 @@ def _seed_cohort_learner(
         content.course_three,
         spec.course_three_topic_ids,
     )
-    sitting = _sit_quiz_before_retirement(
+    return _sit_quiz_before_retirement(
         user,
         content.course_two,
         _stock_quiz(content.course_two),
         _question_texts(spec.wrong_answers),
         site,
     )
-    return user, sitting
 
 
 def _print_records(user: User) -> None:
@@ -242,13 +245,19 @@ def command(site_name: str) -> None:
     cohort = _get_or_create_cohort(site, organisation)
     for course in content.courses:
         _register_cohort(cohort, course, site)
+    # Registrations create the progress records on commit, so they are made first.
     fresh = [
-        _seed_fresh_learner(person, content, site, organisation)
+        _enrol_fresh_learner(person, content.course_two, site, organisation)
         for person in FRESH_LEARNERS
     ]
-    seated = [
-        _seed_cohort_learner(spec, cohort, content, site) for spec in COHORT_LEARNERS
-    ]
+    members = [_enrol_cohort_learner(spec, cohort, site) for spec in COHORT_LEARNERS]
+    with written_before_retirement(content.courses):
+        for user in fresh:
+            _write_fresh_learner_work(user, content.course_two)
+        seated = [
+            (user, _write_cohort_learner_work(spec, user, content, site))
+            for spec, user in zip(COHORT_LEARNERS, members, strict=True)
+        ]
     retired_at = apply_shared_retirement(content)
 
     click.secho("\n--- Retire walkthrough QA data ---", fg="cyan", bold=True)

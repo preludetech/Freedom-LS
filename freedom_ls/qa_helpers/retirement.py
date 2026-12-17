@@ -8,7 +8,8 @@ the same uuid on another site is never read or stamped.
 
 from __future__ import annotations
 
-from collections.abc import Iterable, Sequence
+from collections.abc import Iterable, Iterator, Sequence
+from contextlib import contextmanager
 from dataclasses import dataclass
 from datetime import datetime
 from uuid import UUID
@@ -152,3 +153,39 @@ def retire(sets: Sequence[RetirementSet]) -> datetime:
         # After commit, so no reader caches the report from the rows before the stamp.
         transaction.on_commit(forget_reports)
     return stamp
+
+
+@contextmanager
+def written_before_retirement(courses: Sequence[Course]) -> Iterator[None]:
+    """Clear the courses' retire stamps while the caller writes learner work, then put
+    each row's own stamp back by pk before the transaction commits.
+
+    A new sitting is never served retired questions and only live items count towards
+    progress, so work recorded on retired content has to be written against the
+    content as it stood. No other connection sees the rows un-retired.
+
+    On exit each course whose stamps were restored is announced, so the records
+    written inside end where records written before the retirement end once the
+    retirement recalculates them. A course with nothing completable left keeps its
+    records as they are.
+
+    Rows the caller already holds still carry their old ``retired_at``, so re-fetch
+    them after entering.
+    """
+    with transaction.atomic():
+        stamps: list[tuple[Course, type[Model], list[tuple[UUID, datetime]]]] = []
+        for course in courses:
+            for rows in course_rows(course).rows:
+                retired = rows.filter(retired_at__isnull=False)
+                stamps.append(
+                    (course, rows.model, list(retired.values_list("pk", "retired_at")))
+                )
+                # updated_at untouched: the row is back as it was before commit.
+                retired.update(retired_at=None)
+        yield
+        for _course, model, pairs in stamps:
+            for pk, retired_at in pairs:
+                model._base_manager.filter(pk=pk).update(retired_at=retired_at)
+        _announce(
+            {course.pk: course for course, _model, pairs in stamps if pairs}.values()
+        )

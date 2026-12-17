@@ -3,6 +3,7 @@ reports, and leaves rows of other courses and sites alone."""
 
 from __future__ import annotations
 
+import json
 from collections.abc import Iterator
 from dataclasses import dataclass
 from datetime import datetime, timedelta
@@ -40,14 +41,20 @@ from freedom_ls.form_engine.models import (
 from freedom_ls.learner_management.factories import (
     CohortCourseRegistrationFactory,
     CohortFactory,
+    LearnerCourseRegistrationFactory,
 )
+from freedom_ls.learner_progress.models import CourseProgress, TopicProgress
 from freedom_ls.organisations.factories import OrganisationFactory
+from freedom_ls.qa_helpers.management.commands.qa_create_retired_content_scenario import (
+    _sit_quiz_before_retirement,
+)
 from freedom_ls.qa_helpers.retirement import (
     course_rows,
     option_rows,
     question_rows,
     retire,
     topic_rows,
+    written_before_retirement,
 )
 from freedom_ls.reports import screen_cache
 from freedom_ls.tests.factories import SiteFactory
@@ -134,6 +141,12 @@ def _updated_at(row: Model) -> datetime:
 
 def _retired_ats(rows: list[Model]) -> set[datetime | None]:
     return {_retired_at(row) for row in rows}
+
+
+def _registered_record(course: Course) -> CourseProgress:
+    """The record registering a learner creates on commit, as the app makes it."""
+    registration = LearnerCourseRegistrationFactory(course=course)
+    return CourseProgress._base_manager.get(learner_registration=registration)
 
 
 @pytest.fixture
@@ -257,3 +270,87 @@ def test_a_course_on_another_site_is_neither_stamped_nor_announced(
 
     assert _retired_ats(elsewhere.every_row()) == {None}
     assert announced == [built.course]
+
+
+@pytest.mark.django_db(transaction=True)
+def test_every_row_gets_its_own_stamp_back_after_the_block(
+    mock_site_context: Site,
+) -> None:
+    built = _build_course()
+    first = timezone.now() - timedelta(days=5)
+    second = timezone.now() - timedelta(days=2)
+    stamp_row(built.part_topic, first)
+    stamp_row(built.question, second)
+
+    with written_before_retirement([built.course]):
+        inside = _retired_ats([built.part_topic, built.question])
+
+    assert inside == {None}
+    assert _retired_at(built.part_topic) == first
+    assert _retired_at(built.question) == second
+    assert _retired_at(built.course) is None
+
+
+@pytest.mark.django_db(transaction=True)
+def test_a_completion_inside_the_block_is_recalculated_when_the_stamps_return(
+    mock_site_context: Site,
+) -> None:
+    course = cast(Course, CourseFactory())
+    first = cast(Topic, TopicFactory())
+    second = cast(Topic, TopicFactory())
+    ContentCollectionItemFactory(collection_object=course, child_object=first, order=0)
+    second_item = ContentCollectionItemFactory(
+        collection_object=course, child_object=second, order=1
+    )
+    record = _registered_record(course)
+    stamp_row(second)
+
+    with written_before_retirement([course]):
+        completion = TopicProgress._base_manager.create(
+            course_progress=record,
+            collection_item=second_item,
+            topic=second,
+            site_id=record.site_id,
+        )
+        completion.complete_time = timezone.now()
+        completion.save()
+        inside = CourseProgress._base_manager.get(pk=record.pk).progress_percentage
+
+    after = CourseProgress._base_manager.get(pk=record.pk).progress_percentage
+    assert inside == 50
+    assert after == 0
+
+
+@pytest.mark.django_db(transaction=True)
+def test_a_sitting_completed_inside_the_block_was_asked_the_retired_question(
+    mock_site_context: Site,
+) -> None:
+    built = _build_course()
+    QuestionOption._base_manager.filter(
+        pk__in=[built.option.pk, built.other_option.pk]
+    ).update(correct=True)
+    record = _registered_record(built.course)
+    stamp_row(built.question)
+    stamp_row(built.option)
+
+    with written_before_retirement([built.course]):
+        sitting = _sit_quiz_before_retirement(
+            record.learner.user, built.course, built.form, {}, mock_site_context
+        )
+
+    assert str(built.question.pk) in json.dumps(sitting.asked)
+    assert _retired_at(built.question) is not None
+
+
+@pytest.mark.django_db(transaction=True)
+def test_an_error_inside_the_block_leaves_the_stamps_as_they_were(
+    mock_site_context: Site,
+) -> None:
+    built = _build_course()
+    earlier = timezone.now() - timedelta(days=3)
+    stamp_row(built.part_topic, earlier)
+
+    with pytest.raises(RuntimeError), written_before_retirement([built.course]):
+        raise RuntimeError("seed failed")
+
+    assert _retired_at(built.part_topic) == earlier
