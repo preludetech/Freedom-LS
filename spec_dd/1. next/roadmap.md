@@ -16,6 +16,7 @@ Priority: 🐞 Bug · 🔴 Urgent · 🟠 High · 🟡 Medium · 🟢 Low · �
 - 🐞 Bug · `forced-site-name-for-host-based-site-lookup` (Tooling and operations)
 - 🐞 Bug · `qa-declaration-scenario-first-run-error` (Tooling and operations)
 - 🐞 Bug · `faster-test-runs-12-reliable-full-run-record` (Faster test runs)
+- 🔵 Tech debt · `cohort-admin-permission-query-cost` (Educator interface)
 
 ### Ready to start
 
@@ -54,7 +55,6 @@ Priority: 🐞 Bug · 🔴 Urgent · 🟠 High · 🟡 Medium · 🟢 Low · �
 - 🟢 Low · `lead-capture-forms` (Referral tracking and marketing)
 - 🟢 Low · `dev-site-bootstrap-command` (Tooling and operations)
 - 🟢 Low · `from-address-system-check` (Tooling and operations)
-- 🔵 Tech debt · `cohort-admin-permission-query-cost` (Educator interface)
 - ⚪ Priority not set · `educator-revision-analytics` (Learner interface features)
 - ⚪ Priority not set · `learner-interface-features-2-test-out` (Learner interface features)
 - ⚪ Priority not set · `learner-interface-features-5-protected-video` (Learner interface features)
@@ -87,10 +87,10 @@ Org admins manage learners, cohorts, registrations and staff. Parent: `educator-
 ### In progress
 
 - `deactivated-learner-self-registration` — **in progress** — A deactivated learner stays deactivated when they sign up for an open course; only staff reactivate them.
+- `cohort-admin-permission-query-cost` — **in progress** — A cohort admin's educator pages answer site and organisation role grants once per request, cutting their fixed query count.
 
 ### Ready to start
 
-- `cohort-admin-permission-query-cost` — **ready** — A cohort admin's educator pages answer site and organisation role grants once per request, cutting their fixed query count.
 - `organisation-switcher-initials-match-mark` — **ready** — Make the educator Organisation switcher draw the same initials (and no-letter icon) as `<c-organisation-mark>`.
 - `educator-interface-staff-invitations-and-cohort-staff` — **ready** — Staff page shows pending invitations and resends them; cohorts get a Staff tab anyone seeing the cohort can read.
 - `audit-log-coverage-gaps` — **ready** — The audit log also records Django admin edits, system admin role changes and report downloads, and marks where history starts.
