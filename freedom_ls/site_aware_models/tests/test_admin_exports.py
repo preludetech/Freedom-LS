@@ -1,4 +1,5 @@
-"""Tests for the shared CSV export format, widgets and resource base."""
+"""Tests for the shared CSV export format, widgets and resource base, and the
+audit entry an admin export writes."""
 
 from __future__ import annotations
 
@@ -10,6 +11,9 @@ from datetime import UTC, date, datetime
 import pytest
 from tablib import Dataset
 
+from django.urls import reverse
+
+from freedom_ls.audit_log.models import AuditLogEntry
 from freedom_ls.base.csv_safety import FORMULA_TRIGGERS
 from freedom_ls.site_aware_models.admin_exports import (
     FormulaSafeCSV,
@@ -17,6 +21,115 @@ from freedom_ls.site_aware_models.admin_exports import (
     IsoDateWidget,
     SpreadsheetBooleanWidget,
 )
+from freedom_ls.site_aware_models.tests.admin_export_stubs import StubExportRow
+
+pytestmark = [
+    pytest.mark.django_db,
+    pytest.mark.urls("freedom_ls.site_aware_models.tests.admin_export_stubs"),
+]
+
+
+@pytest.fixture
+def rows(mock_site_context) -> list[StubExportRow]:
+    return [
+        StubExportRow.objects.create(name="Sprocket", colour="red"),
+        StubExportRow.objects.create(name="Cog", colour="red"),
+        StubExportRow.objects.create(name="Gear", colour="blue"),
+    ]
+
+
+def _export_url(site: str = "stub_export_admin") -> str:
+    return reverse(f"{site}:freedom_ls_site_aware_models_stubexportrow_export")
+
+
+def _changelist_url(site: str = "stub_export_admin") -> str:
+    return reverse(f"{site}:freedom_ls_site_aware_models_stubexportrow_changelist")
+
+
+def _entry() -> AuditLogEntry:
+    return AuditLogEntry.objects.get(action="record.exported")
+
+
+def test_export_button_writes_the_count_filter_and_search_flag(staff_client, rows):
+    staff_client.get(_export_url(), {"colour": "red", "q": "Sprocket"})
+
+    assert _entry().details == {
+        "via": "django_admin",
+        "model": "stub export row",
+        "count": 1,
+        "filters": {"colour": "red"},
+        "search": True,
+    }
+
+
+def test_the_search_text_appears_nowhere_in_the_entry(staff_client, rows):
+    staff_client.get(_export_url(), {"q": "Sprocket"})
+
+    entry = _entry()
+    stored = [entry.details, entry.target_label, entry.description]
+    assert "Sprocket" not in str(stored)
+
+
+def test_a_parameter_that_is_not_a_declared_filter_is_not_stored(staff_client, rows):
+    staff_client.get(_export_url(), {"colour": "red", "email": "a@example.com"})
+
+    assert _entry().details["filters"] == {"colour": "red"}
+
+
+def test_the_entry_belongs_to_the_site_and_has_no_organisation(
+    staff_client, rows, mock_site_context
+):
+    staff_client.get(_export_url())
+
+    entry = _entry()
+    assert (entry.target_label, entry.organisation) == (
+        entry.site.name,
+        None,
+    )
+
+
+def test_the_entry_names_the_acting_user(staff_client, rows):
+    staff_client.get(_export_url())
+
+    assert _entry().actor is not None
+
+
+def test_the_export_action_writes_the_selected_row_count(staff_client, rows):
+    staff_client.post(
+        _changelist_url(),
+        {
+            "action": "export_admin_action",
+            "_selected_action": [str(rows[0].pk), str(rows[2].pk)],
+        },
+    )
+
+    assert _entry().details == {
+        "via": "django_admin",
+        "model": "stub export row",
+        "count": 2,
+        "filters": {},
+        "search": False,
+    }
+
+
+def test_an_export_of_zero_rows_still_writes(staff_client, mock_site_context):
+    staff_client.get(_export_url())
+
+    assert _entry().details["count"] == 0
+
+
+def test_a_read_only_export_admin_writes_too(staff_client, rows):
+    staff_client.get(_export_url("read_only_stub_export_admin"))
+
+    assert _entry().details["count"] == 3
+
+
+def test_the_description_gives_the_count_filters_search_and_where(staff_client, rows):
+    staff_client.get(_export_url(), {"colour": "red", "q": "o"})
+
+    assert _entry().description == (
+        "2 rows, filtered by colour=red, with a search in the Django admin"
+    )
 
 
 def _rows(body: str) -> list[list[str]]:

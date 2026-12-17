@@ -279,6 +279,22 @@ def _describe_export(entry: AuditLogEntry) -> str:
     return ", ".join(parts)
 
 
+def _describe_record_export(entry: AuditLogEntry) -> str:
+    """The row count, the filters and search that narrowed it, and where it
+    was made."""
+    count = int(entry.details.get("count", 0))
+    parts = [f"{count} {'row' if count == 1 else 'rows'}"]
+    filters = entry.details.get("filters")
+    if isinstance(filters, dict) and filters:
+        parts.append(
+            "filtered by "
+            + ", ".join(f"{name}={value}" for name, value in filters.items())
+        )
+    if entry.details.get("search"):
+        parts.append("with a search")
+    return ", ".join(parts) + _via_suffix(entry)
+
+
 #: Actions that summarise a bulk run rather than change one object.
 SUMMARY_ACTIONS = frozenset({"bulk_action.completed", "import.committed"})
 
@@ -452,6 +468,7 @@ FLS_AUDIT_ACTIONS: tuple[AuditAction, ...] = (
     AuditAction("record.created", "Record created", _describe_record_fields),
     AuditAction("record.changed", "Record changed", _describe_record_fields),
     AuditAction("record.deleted", "Record deleted", _describe_record_deleted),
+    AuditAction("record.exported", "Records exported", _describe_record_export),
 )
 
 

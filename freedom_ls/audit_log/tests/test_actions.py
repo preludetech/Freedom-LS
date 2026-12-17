@@ -514,3 +514,28 @@ def test_record_deleted_names_the_model_and_where_it_was_made(
     )
 
     assert entry.description == "widget deleted in the Django admin"
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize(
+    ("details", "expected"),
+    [
+        ({"count": 1}, "1 row"),
+        ({"count": 4, "via": "django_admin"}, "4 rows in the Django admin"),
+        (
+            {
+                "count": 2,
+                "filters": {"colour": "red", "size": "s"},
+                "search": True,
+                "via": "django_admin",
+            },
+            "2 rows, filtered by colour=red, size=s, with a search in the Django admin",
+        ),
+    ],
+)
+def test_record_exported_describes_the_rows_filters_and_search(
+    mock_site_context: object, details: dict[str, object], expected: str
+) -> None:
+    entry = AuditLogEntryFactory.build(action="record.exported", details=details)
+
+    assert entry.description == expected

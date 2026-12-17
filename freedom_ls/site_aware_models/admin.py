@@ -2,23 +2,27 @@ import contextlib
 
 from guardian.admin import GuardedModelAdmin
 from import_export.admin import ExportActionMixin
+from import_export.formats.base_formats import Format
 from unfold.admin import ModelAdmin, TabularInline
 from unfold.contrib.import_export.forms import ExportForm
 
 from django.contrib import admin
 from django.contrib.admin.exceptions import NotRegistered
+from django.contrib.admin.views.main import SEARCH_VAR
 from django.contrib.sites.models import Site
 from django.core.exceptions import ValidationError
-from django.db.models import Model
-from django.http import Http404, HttpRequest
+from django.db.models import Model, QuerySet
+from django.http import Http404, HttpRequest, HttpResponse
 from django.urls import reverse
 from django.utils.html import format_html
 from django.utils.safestring import SafeString
 
-from freedom_ls.audit_log.admin_hooks import AuditedAdminMixin
+from freedom_ls.audit_log.admin_hooks import VIA_DJANGO_ADMIN, AuditedAdminMixin
+from freedom_ls.audit_log.types import JSONValue
+from freedom_ls.audit_log.writer import acting_user, record_entry
 from freedom_ls.site_aware_models.admin_exports import FormulaSafeCSV
 from freedom_ls.site_aware_models.forms import ConstraintValidationFormMixin
-from freedom_ls.site_aware_models.models import SiteTimeZoneConfig
+from freedom_ls.site_aware_models.models import SiteTimeZoneConfig, get_cached_site
 
 with contextlib.suppress(NotRegistered):
     admin.site.unregister(Site)
@@ -68,6 +72,11 @@ class SiteAwareExportModelAdmin(ExportActionMixin, SiteAwareModelAdmin):
 
     The detail-page export button is off: it posts to the change view, which
     denies any user without change permission.
+
+    Each export writes one ``record.exported`` audit entry on the request's
+    site, whichever of the button or the action started it. The entry keeps
+    the filter values the changelist's declared filters accept and whether a
+    search was used, never the search text.
     """
 
     export_form_class = ExportForm
@@ -81,6 +90,45 @@ class SiteAwareExportModelAdmin(ExportActionMixin, SiteAwareModelAdmin):
     def has_export_permission(self, request: HttpRequest) -> bool:
         allowed: bool = self.has_view_permission(request)
         return allowed
+
+    def _do_file_export(
+        self,
+        file_format: Format,
+        request: HttpRequest,
+        queryset: QuerySet[Model],
+        **kwargs: object,
+    ) -> HttpResponse:
+        response: HttpResponse = super()._do_file_export(
+            file_format, request, queryset, **kwargs
+        )
+        site = get_cached_site(request)
+        if not isinstance(site, Site):
+            raise TypeError("an admin export needs a stored Site to record against")
+        record_entry(
+            action="record.exported",
+            actor=acting_user(request),
+            target=site,
+            target_label=site.name,
+            organisation=None,
+            details={
+                "via": VIA_DJANGO_ADMIN,
+                "model": str(self.model._meta.verbose_name),
+                "count": queryset.count(),
+                "filters": self._declared_filter_values(request),
+                "search": bool(request.GET.get(SEARCH_VAR)),
+            },
+        )
+        return response
+
+    def _declared_filter_values(self, request: HttpRequest) -> dict[str, JSONValue]:
+        """The query-string values the changelist's declared filters read, so a
+        hand-typed lookup never reaches an entry."""
+        expected = {
+            parameter
+            for filter_spec in self.get_changelist_instance(request).filter_specs
+            for parameter in filter_spec.expected_parameters()
+        }
+        return {name: value for name, value in request.GET.items() if name in expected}
 
 
 class GuardedSiteAwareModelAdmin(AuditedAdminMixin, ModelAdmin, GuardedModelAdmin):
