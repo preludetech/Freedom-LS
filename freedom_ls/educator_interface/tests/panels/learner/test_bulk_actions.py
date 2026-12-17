@@ -1473,9 +1473,6 @@ def test_the_learners_bar_promotes_four_actions_and_lists_the_rest_with_the_dest
     ]
 
 
-# bulk extend deadlines
-
-
 def _extendable(
     organisation: Organisation, course: Course, **fields: object
 ) -> Learner:
