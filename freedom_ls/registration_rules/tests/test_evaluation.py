@@ -14,6 +14,7 @@ from django.test.utils import CaptureQueriesContext
 from django.utils import timezone
 
 from freedom_ls.accounts.factories import UserFactory
+from freedom_ls.audit_log.models import AuditLogEntry
 from freedom_ls.comms.models import Notification
 from freedom_ls.content_engine.factories import CourseFactory
 from freedom_ls.content_engine.models import CourseAudience
@@ -44,6 +45,7 @@ if app_not_installed("freedom_ls.registration_rules"):
     pytest.skip("registration_rules not installed", allow_module_level=True)
 
 from freedom_ls.organisations.factories import OrganisationFactory
+from freedom_ls.registration_rules import evaluation
 from freedom_ls.registration_rules.evaluation import (
     EvaluationResult,
     RuleChanges,
@@ -1983,3 +1985,231 @@ def test_applying_stale_changes_leaves_a_superseded_row_alone(
         True,
         False,
     )
+
+
+def _rule_entries(action: str | None = None):
+    entries = AuditLogEntry.unscoped.exclude(action="bulk_action.completed")
+    return entries.filter(action=action) if action else entries
+
+
+def _summaries():
+    return AuditLogEntry.unscoped.filter(action="bulk_action.completed")
+
+
+@pytest.mark.django_db
+def test_registering_writes_an_entry_naming_the_rule(rule_run_for_one_learner):
+    # Arrange
+    rule, learner, _ = rule_run_for_one_learner
+
+    # Act
+    entry = _rule_entries().get()
+
+    # Assert
+    assert entry.action == "registration.added"
+    assert entry.actor is None
+    assert entry.organisation == rule.organisation
+    assert entry.target_object_id == str(learner.pk)
+    assert entry.details == {
+        "course": rule.course.title,
+        "rule": rule.name,
+        "rule_id": str(rule.pk),
+    }
+
+
+@pytest.mark.django_db
+def test_reactivating_writes_an_entry_naming_the_rule(
+    title_rule, job_title, unmatched_learner
+):
+    # Arrange
+    _rule_made_registration(
+        title_rule, unmatched_learner, is_active=False, is_retracted=True
+    )
+    LearnerHRAttributesFactory(learner=unmatched_learner, job_title=job_title)
+    drop_ambient_request()
+
+    # Act
+    evaluate_rule(title_rule.pk, title_rule.site_id)
+
+    # Assert
+    entry = _rule_entries().get()
+    assert entry.action == "registration.reactivated"
+    assert entry.actor is None
+    assert entry.details["rule_id"] == str(title_rule.pk)
+    assert entry.details["course"] == title_rule.course.title
+
+
+@pytest.mark.django_db
+def test_retracting_writes_an_entry_naming_the_rule(title_rule, unmatched_learner):
+    # Arrange
+    _rule_made_registration(title_rule, unmatched_learner)
+    drop_ambient_request()
+
+    # Act
+    evaluate_rule(title_rule.pk, title_rule.site_id)
+
+    # Assert
+    entry = _rule_entries().get()
+    assert entry.action == "registration.deactivated"
+    assert entry.actor is None
+    assert entry.details["rule"] == title_rule.name
+
+
+@pytest.mark.django_db
+def test_a_planned_reactivation_of_an_already_active_row_writes_nothing(
+    title_rule, unmatched_learner
+):
+    # Arrange
+    _rule_made_registration(
+        title_rule, unmatched_learner, is_active=True, is_retracted=True
+    )
+    drop_ambient_request()
+
+    # Act
+    result = apply_rule_changes(
+        title_rule, RuleChanges(reactivate=(unmatched_learner.pk,))
+    )
+
+    # Assert
+    assert result.reactivated == ()
+    assert AuditLogEntry.unscoped.count() == 0
+
+
+@pytest.mark.django_db
+def test_a_batch_that_raises_after_writing_entries_rolls_them_back(
+    mock_site_context, settings, monkeypatch
+):
+    # Arrange
+    settings.REGISTRATION_RULE_BATCH_SIZE = 2
+    rule = _enabled_rule()
+    LearnerFactory.create_batch(2, organisation=rule.organisation)
+    drop_ambient_request()
+    write_entry = evaluation.record_learner_entry
+    calls: list[int] = []
+
+    def write_then_fail(*args, **kwargs):
+        write_entry(*args, **kwargs)
+        calls.append(1)
+        if len(calls) == 2:
+            raise RuntimeError("the batch fails after writing")
+
+    monkeypatch.setattr(evaluation, "record_learner_entry", write_then_fail)
+
+    # Act
+    with pytest.raises(RuntimeError):
+        evaluate_rule(rule.pk, rule.site_id)
+
+    # Assert
+    assert AuditLogEntry.unscoped.count() == 0
+    assert _registrations_for(rule).count() == 0
+
+
+@pytest.mark.django_db
+def test_a_run_that_changes_nothing_writes_no_summary(title_rule, unmatched_learner):
+    # Arrange
+    drop_ambient_request()
+
+    # Act
+    evaluate_rule(title_rule.pk, title_rule.site_id)
+
+    # Assert
+    assert AuditLogEntry.unscoped.count() == 0
+
+
+@pytest.mark.django_db
+def test_a_run_shares_one_run_id_and_summarises_each_code(
+    title_rule, job_title, unmatched_learner, titled_learner
+):
+    # Arrange
+    leaving = LearnerFactory(organisation=title_rule.organisation)
+    _rule_made_registration(title_rule, leaving)
+    returning = LearnerFactory(organisation=title_rule.organisation)
+    LearnerHRAttributesFactory(learner=returning, job_title=job_title)
+    _rule_made_registration(title_rule, returning, is_active=False, is_retracted=True)
+    drop_ambient_request()
+
+    # Act
+    evaluate_rule(title_rule.pk, title_rule.site_id)
+
+    # Assert
+    run_ids = {entry.run_id for entry in AuditLogEntry.unscoped.all()}
+    assert len(run_ids) == 1
+    assert None not in run_ids
+    assert {
+        (entry.details["bulk_action"], entry.details["counts"]["changed"])
+        for entry in _summaries()
+    } == {
+        ("registration.added", 1),
+        ("registration.reactivated", 1),
+        ("registration.deactivated", 1),
+    }
+    assert {entry.reason for entry in _summaries()} == {title_rule.name}
+    assert {entry.actor for entry in _summaries()} == {None}
+
+
+@pytest.mark.django_db
+def test_a_learner_who_moved_is_counted_in_their_own_organisations_summary(
+    title_rule, unmatched_learner, other_organisation_rule
+):
+    # Arrange
+    _rule_made_registration(title_rule, unmatched_learner)
+    new_organisation = other_organisation_rule.organisation
+    _move_learner(unmatched_learner, new_organisation)
+    drop_ambient_request()
+
+    # Act
+    evaluate_rule(title_rule.pk, title_rule.site_id)
+
+    # Assert
+    entry = _rule_entries().get()
+    summary = _summaries().get()
+    assert entry.organisation == new_organisation
+    assert summary.organisation == new_organisation
+    assert summary.details["counts"]["changed"] == 1
+
+
+@pytest.mark.django_db
+def test_evaluating_a_learner_writes_entries_without_a_run_id(
+    title_rule, job_title, unmatched_learner
+):
+    # Arrange
+    LearnerHRAttributesFactory(learner=unmatched_learner, job_title=job_title)
+    drop_ambient_request()
+
+    # Act
+    evaluate_learner(unmatched_learner.pk, title_rule.site_id)
+
+    # Assert
+    entry = _rule_entries().get()
+    assert entry.action == "registration.added"
+    assert entry.run_id is None
+    assert not _summaries().exists()
+
+
+@pytest.mark.django_db
+def test_the_run_loads_its_learners_once_however_many_it_registers(
+    mock_site_context, settings
+):
+    # Arrange
+    settings.REGISTRATION_RULE_BATCH_SIZE = 50
+
+    small_rule, large_rule = _enabled_rule(), _enabled_rule()
+    LearnerFactory.create_batch(2, organisation=small_rule.organisation)
+    LearnerFactory.create_batch(7, organisation=large_rule.organisation)
+    drop_ambient_request()
+
+    def learner_loads(rule) -> int:
+        with CaptureQueriesContext(connection) as queries:
+            evaluate_rule(rule.pk, rule.site_id)
+        return sum(
+            1
+            for query in queries.captured_queries
+            if query["sql"].startswith("SELECT")
+            and 'JOIN "freedom_ls_organisations_organisation"' in query["sql"]
+            and 'FROM "freedom_ls_learner_management_learner"' in query["sql"]
+        )
+
+    # Act
+    small, large = learner_loads(small_rule), learner_loads(large_rule)
+
+    # Assert
+    assert (small, large) == (1, 1)

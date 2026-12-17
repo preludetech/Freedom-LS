@@ -122,6 +122,16 @@ def test_validate_action_names_the_valid_codes_for_an_unknown_one():
             "Algebra (self-registered)",
         ),
         (
+            "registration.added",
+            {"course": "Algebra", "rule": "Grade 10s"},
+            "Algebra by rule Grade 10s",
+        ),
+        (
+            "registration.deactivated",
+            {"course": "Algebra", "rule": "Grade 10s", "self_service": True},
+            "Algebra (self-registered)",
+        ),
+        (
             "application.approved",
             {"from": "submitted", "to": "approved"},
             "From submitted to approved",

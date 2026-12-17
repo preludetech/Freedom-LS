@@ -80,9 +80,11 @@ def record_learner_entry(
     reason: str = "",
     subjects: Iterable[Model] = (),
     details: Mapping[str, JSONValue] | None = None,
+    run_id: UUID | None = None,
 ) -> None:
     """Write an entry whose target is the learner, labelled by their user's
-    display name and scoped to their organisation."""
+    display name and scoped to their organisation. `run_id` ties it to a
+    bulk run's summary."""
     record_entry(
         action=action,
         actor=actor,
@@ -92,6 +94,7 @@ def record_learner_entry(
         subjects=subjects,
         reason=reason,
         details=details,
+        run_id=run_id,
     )
 
 

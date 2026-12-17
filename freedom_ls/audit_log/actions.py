@@ -185,7 +185,8 @@ def _describe_course(entry: AuditLogEntry) -> str:
     course = str(entry.details.get("course", ""))
     if entry.details.get("self_service"):
         return f"{course} (self-registered)"
-    return course
+    rule = entry.details.get("rule")
+    return f"{course} by rule {rule}" if rule else course
 
 
 def _describe_restart(entry: AuditLogEntry) -> str:

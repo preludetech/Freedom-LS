@@ -25,9 +25,11 @@ from django.db import IntegrityError, transaction
 from django.db.models import OuterRef, Q, QuerySet
 from django.utils import timezone
 
+from freedom_ls.audit_log.writer import RunSummaries
 from freedom_ls.course_recommendations.models import RecommendedCourse
 from freedom_ls.course_recommendations.queries import lock_users
 from freedom_ls.hr_attributes.models import OrganisationHRSettings
+from freedom_ls.learner_management.learner_actions import record_learner_entry
 from freedom_ls.learner_management.models import Learner, LearnerCourseRegistration
 from freedom_ls.learner_management.queries import (
     NOT_SUPERSEDED,
@@ -237,10 +239,55 @@ def _hand_overs(
     return taken
 
 
+def _record_rule_entries(
+    rule: RegistrationRule,
+    written: Sequence[tuple[str, Sequence[UUID]]],
+    run: RunSummaries | None,
+) -> None:
+    """One registration entry per row the rule wrote, as the system, naming the rule.
+
+    `written` pairs each action with the learners whose rows it wrote. The
+    learners load in one query, naming the site because a task has no request.
+    A learner who moved is recorded and counted under their own organisation.
+    """
+    learner_ids = {learner_id for _, ids in written for learner_id in ids}
+    if not learner_ids:
+        return
+    learners = {
+        learner.pk: learner
+        for learner in Learner._base_manager.filter(
+            pk__in=learner_ids, site_id=rule.site_id
+        ).select_related("user", "organisation", "site")
+    }
+    details = {
+        "course": rule.course.title,
+        "rule": rule.name,
+        "rule_id": str(rule.pk),
+    }
+    for action, ids in written:
+        for learner_id in ids:
+            learner = learners[learner_id]
+            record_learner_entry(
+                learner,
+                action,
+                None,
+                details=details,
+                run_id=run.run_id if run else None,
+            )
+            if run:
+                run.count(action, learner.organisation)
+
+
 def apply_rule_changes(
-    rule: RegistrationRule, changes: RuleChanges
+    rule: RegistrationRule,
+    changes: RuleChanges,
+    *,
+    run: RunSummaries | None = None,
 ) -> EvaluationResult:
-    """Write the changes, in learner-pk order, with explicit site ids throughout."""
+    """Write the changes, in learner-pk order, with explicit site ids throughout.
+
+    Each row written gets a registration entry, counted on `run` when given.
+    """
     # A course's organisations can change after the rule was saved; a learner the
     # course is no longer open to is skipped, not registered or reactivated.
     if rule.course.is_retired or not is_course_open_to_organisation(
@@ -276,13 +323,14 @@ def apply_rule_changes(
 
     # Reactivate. post_save announces registration.reactivated and notifies
     # nobody: a reactivation is news to integrators, not to the learner.
-    _set_is_active(
+    reactivated = _set_is_active(
         LearnerCourseRegistration._base_manager.filter(
             NOT_SUPERSEDED,
             site_id=rule.site_id,
             course_id=rule.course_id,
             learner_id__in=changes.reactivate,
             rule_registration__is_retracted=True,
+            is_active=False,
         ),
         True,
     )
@@ -321,10 +369,23 @@ def apply_rule_changes(
         site_id=rule.site_id,
         registration__in=[registration.pk for registration in retracted],
     ).update(is_retracted=True)
+    reactivated_ids = tuple(
+        sorted(registration.learner_id for registration in reactivated)
+    )
+    retracted_ids = tuple(sorted(registration.learner_id for registration in retracted))
+    _record_rule_entries(
+        rule,
+        [
+            ("registration.added", registered),
+            ("registration.reactivated", reactivated_ids),
+            ("registration.deactivated", retracted_ids),
+        ],
+        run,
+    )
     return EvaluationResult(
         registered=tuple(registered),
-        reactivated=changes.reactivate,
-        retracted=tuple(sorted(registration.learner_id for registration in retracted)),
+        reactivated=reactivated_ids,
+        retracted=retracted_ids,
     )
 
 
@@ -517,14 +578,20 @@ def _recommend_scope(rule: RegistrationRule, state: RuleState) -> list[int]:
     )
 
 
-def _register_step(rule: RegistrationRule, learner_ids: list[UUID]) -> EvaluationResult:
+def _register_step(
+    rule: RegistrationRule, learner_ids: list[UUID], run: RunSummaries | None
+) -> EvaluationResult:
     return apply_rule_changes(
         rule,
         classify_rule_changes(rule, RuleState.from_rule(rule), learner_ids=learner_ids),
+        run=run,
     )
 
 
-def _recommend_step(rule: RegistrationRule, user_ids: list[int]) -> EvaluationResult:
+def _recommend_step(
+    rule: RegistrationRule, user_ids: list[int], run: RunSummaries | None
+) -> EvaluationResult:
+    """Recommendations write no audit entries, so the run is unused."""
     return apply_recommendation_changes(
         rule,
         classify_recommendation_changes(
@@ -538,7 +605,8 @@ def _run_in_batches[PK: (UUID, int)](
     site_id: int,
     started_at: datetime,
     in_scope: Sequence[PK],
-    step: Callable[[RegistrationRule, list[PK]], EvaluationResult],
+    step: Callable[[RegistrationRule, list[PK], RunSummaries | None], EvaluationResult],
+    run: RunSummaries | None,
 ) -> EvaluationResult:
     result = EvaluationResult()
     for batch in itertools.batched(
@@ -555,7 +623,7 @@ def _run_in_batches[PK: (UUID, int)](
             )
             if rule is None or not rules_enabled_for(rule.organisation_id):
                 return result
-            result = result.merged_with(step(rule, list(batch)))
+            result = result.merged_with(step(rule, list(batch), run))
     # update(), not save(): a finished run is not an edit of the rule.
     RegistrationRule._base_manager.filter(pk=rule_id, site_id=site_id).update(
         last_evaluated_at=started_at
@@ -574,11 +642,21 @@ def evaluate_rule(rule_id: UUID, site_id: int) -> EvaluationResult:
     state = RuleState.from_rule(rule)
     if rule.outcome == RegistrationRule.Outcome.RECOMMEND:
         return _run_in_batches(
-            rule_id, site_id, started_at, _recommend_scope(rule, state), _recommend_step
+            rule_id,
+            site_id,
+            started_at,
+            _recommend_scope(rule, state),
+            _recommend_step,
+            None,
         )
-    return _run_in_batches(
-        rule_id, site_id, started_at, _register_scope(rule, state), _register_step
+    run = RunSummaries(rule.site)
+    result = _run_in_batches(
+        rule_id, site_id, started_at, _register_scope(rule, state), _register_step, run
     )
+    # After the batches, and even when a mid-run switch stopped them early:
+    # the batches that finished committed their entries.
+    run.write(actor=None, reason=rule.name)
+    return result
 
 
 def evaluate_learner(learner_id: UUID, site_id: int) -> EvaluationResult:
@@ -610,9 +688,11 @@ def evaluate_learner(learner_id: UUID, site_id: int) -> EvaluationResult:
         )
         for rule in switched_on(rules):
             if rule.outcome == RegistrationRule.Outcome.RECOMMEND:
-                result = result.merged_with(_recommend_step(rule, [learner.user_id]))
+                result = result.merged_with(
+                    _recommend_step(rule, [learner.user_id], None)
+                )
             else:
-                result = result.merged_with(_register_step(rule, [learner_id]))
+                result = result.merged_with(_register_step(rule, [learner_id], None))
     return result
 
 

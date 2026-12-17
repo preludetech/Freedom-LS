@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from datetime import UTC, datetime
 from typing import cast
+from uuid import uuid4
 
 import pytest
 import time_machine
@@ -41,6 +42,7 @@ from freedom_ls.learner_management.learner_actions import (
     move_between_cohorts,
     reactivate_cohort,
     reactivate_learner,
+    record_learner_entry,
     register_for_course,
     remove_from_cohort,
     self_register,
@@ -62,6 +64,25 @@ from freedom_ls.tests.audit_assertions import assert_entry
 from freedom_ls.tests.factories import SiteFactory
 from freedom_ls.tests.retire import retire
 from freedom_ls.webhooks.models import WebhookEvent
+
+
+@pytest.mark.django_db
+def test_a_learner_entry_carries_the_run_id_it_is_given(mock_site_context):
+    learner = LearnerFactory()
+    run_id = uuid4()
+
+    record_learner_entry(learner, "registration.added", None, run_id=run_id)
+
+    assert AuditLogEntry.unscoped.get().run_id == run_id
+
+
+@pytest.mark.django_db
+def test_a_learner_entry_has_no_run_id_by_default(mock_site_context):
+    learner = LearnerFactory()
+
+    record_learner_entry(learner, "registration.added", None)
+
+    assert AuditLogEntry.unscoped.get().run_id is None
 
 
 @pytest.mark.django_db
