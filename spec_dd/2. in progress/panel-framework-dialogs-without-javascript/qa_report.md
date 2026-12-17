@@ -194,7 +194,8 @@ Measured by horizontal overflow and visual review (JavaScript off), not by the p
 | B3 | With JavaScript on, a table loses its sort and page when a dialog's success refreshes it | **FIXED** (commit: package 247e6ba, pinned in 69dff15c6) — With JavaScript on, a table loses its sort and page when a dialog's success refreshes it — after the fix: ![](screenshots/fixed/page-2026-12-17T03-40-30-709Z.png) |
 | B4 | With JavaScript off, Add staff member lists search matches that cannot be picked | **FIXED** (commit: ecfe67aa6) — With JavaScript off, Add staff member lists search matches that cannot be picked — after the fix: ![](screenshots/fixed/page-2026-12-17T03-41-48-190Z.png) ![](screenshots/fixed/page-2026-12-17T03-42-11-922Z.png) ![](screenshots/fixed/page-2026-12-17T03-42-43-082Z.png) ![](screenshots/fixed/page-2026-12-17T03-42-45-102Z.png) |
 | B5 | Hand-written multi-step dialogs open with no focus inside them when JavaScript is off | **FIXED** (commit: 65cb0e3e8), verified in the browser |
-| — | Tests after the last fix | Passed: 22837 passed, 0 failed, 109 skipped |
+| — | With JavaScript off, the Search button in Add staff member sits flush against the email field | **FIXED** (commit: aa727dd5a) — With JavaScript off, the Search button in Add staff member sits flush against the email field — after the fix: ![](screenshots/fixed/page-2026-12-17T05-27-26-381Z.png) |
+| — | Tests after the last fix | Passed: targeted run over aa727dd5a, 3940 passed, 0 failed, 0 skipped |
 
 ## General notes
 
@@ -208,4 +209,4 @@ Measured by horizontal overflow and visual review (JavaScript off), not by the p
 - Missing success messages after Change role, Add staff member, Move, Change cohorts and Deactivate are already filed as a Decide item. JavaScript on shows none either. Pressing Enter in the Add staff member email box runs Search, not Next. This is also already filed as a Decide item.
 - All referenced screenshot files exist. No references were dropped.
 
-status: ok · reason: 5 bugs, 5 fixed and 0 unresolved; report rendered, screenshots verified
+status: ok · reason: 5 bugs and 1 follow-up layout fix, all fixed and 0 unresolved; report rendered, screenshots verified
