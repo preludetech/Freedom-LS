@@ -359,6 +359,7 @@ _BULK_ACTION_WEIGHTS: dict[str, tuple[str, str, str]] = {
         "Deactivating…",
     ),
     "ResendSetupEmailBulkAction": ("secondary", "primary", "Sending…"),
+    "ExtendDeadlineBulkAction": ("secondary", "primary", "Extending…"),
     "RegisterCohortForCourseBulkAction": ("secondary", "primary", "Registering…"),
     "DeactivateCohortRegistrationBulkAction": (
         "secondary",
@@ -401,6 +402,7 @@ def test_bulk_action_confirmation_title_is_a_question_naming_the_count(
         "cohort": Cohort(name="Cohort A"),
         "course": Course(title="Algebra"),
         "course_label": "Algebra",
+        "days": 3,
     }
 
     title = action_class().confirmation_title(count, cleaned_data)
