@@ -17,9 +17,11 @@ Checklist for taking this spec from idea to merged PR. Commands tick their own i
 
 - [x] (cmd) Run `/sdd:implement_plan` to execute the implementation plan
 - [ ] (user) Decide whether the learner course page keeps deadlines split across three panels ("Pause and policy", "Deadlines", "Extensions"; the spec has one Deadlines panel, split because the framework refreshes a data table panel's table only), then ask for a merge or leave it
-- [ ] (cmd) Run `/sdd:do_qa` to execute the QA plan
+- [x] (cmd) Run `/sdd:do_qa` to execute the QA plan
 - [ ] (cmd) Run `/sdd:qa_fix` to decide and fix what QA left open
 - [ ] (user) Review the QA report and ask for any further fixes
+- [ ] (user) Decide what to do about QA bug: bulk Extend deadlines loses a Reason typed while the form refreshes; the cause is in django-panel-framework's bulk picker (whole-form re-render on change, Confirm posts stale hidden copies, focus jumps to Cancel), so the fix is a package change (TDD: failing test first, then fix)
+- [ ] (user) Decide what to do about QA bug: the cohort Courses tab shows an empty Deadlines column to staff without `view_deadlines`; the QA plan says no column, the implementation plan chose an always-declared empty column, so pick one and fix the code or the QA plan (TDD: failing test first, then fix)
 
 ## 4. Documentation and pull request
 

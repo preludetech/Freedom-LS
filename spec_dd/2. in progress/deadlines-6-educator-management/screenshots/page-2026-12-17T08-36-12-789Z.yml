@@ -1,0 +1,228 @@
+- generic [active] [ref=f5e1]:
+  - banner [ref=f5e2]:
+    - link [ref=f5e3] [cursor=pointer]:
+      - /url: /
+      - img "FirstClass" [ref=f5e4]
+      - heading "FirstClass" [level=1] [ref=f5e5]
+    - navigation [ref=f5e6]:
+      - generic [ref=f5e7]:
+        - generic [ref=f5e8]:
+          - button "Notifications, none new" [ref=f5e9]
+          - status:
+            - generic [ref=f5e13]: Notifications, none new
+        - button "Open user menu for demodev@email.com" [ref=f5e15] [cursor=pointer]:
+          - generic [ref=f5e16]:
+            - generic [ref=f5e17]: Open user menu for demodev@email.com
+            - generic [aria-hidden] [ref=f5e18]: DE
+  - generic:
+    - status
+    - alert
+  - generic [ref=f5e20]:
+    - dialog "Course outline" [ref=f5e21]:
+      - generic [ref=f5e24]:
+        - generic [ref=f5e25]:
+          - paragraph [ref=f5e26]: Course outline
+          - paragraph [ref=f5e27]: Receiving Goods Basics
+          - generic [ref=f5e29]:
+            - progressbar "Progress for Receiving Goods Basics" [ref=f5e30]: 0%
+            - generic [ref=f5e31]: 0% complete
+        - navigation "Course outline" [ref=f5e32]:
+          - list [ref=f5e33]:
+            - listitem [ref=f5e34]:
+              - generic [ref=f5e35]:
+                - generic [ref=f5e36]: "1."
+                - generic [ref=f5e37]: In progress
+                - generic [ref=f5e41]: Checking a delivery
+            - listitem [ref=f5e43]:
+              - generic [ref=f5e44]:
+                - generic [ref=f5e45]: "2."
+                - generic [ref=f5e46]: Locked
+                - generic [ref=f5e50]: Callouts
+            - listitem [ref=f5e52]:
+              - generic [ref=f5e53]:
+                - generic [ref=f5e54]: "3."
+                - generic [ref=f5e55]: Locked
+                - generic [ref=f5e59]: Course Feedback Survey
+            - listitem [ref=f5e61]:
+              - generic [ref=f5e62]:
+                - generic [ref=f5e63]: "4."
+                - generic [ref=f5e64]: Locked
+                - generic [ref=f5e68]: Pictures
+            - listitem [ref=f5e70]:
+              - generic [ref=f5e71]:
+                - generic [ref=f5e72]: "5."
+                - generic [ref=f5e73]: Locked
+                - generic [ref=f5e77]: YouTube Videos
+            - listitem [ref=f5e79]:
+              - generic [ref=f5e80]:
+                - generic [ref=f5e81]: "6."
+                - generic [ref=f5e82]: Locked
+                - generic [ref=f5e86]: Markdown Tables
+            - listitem [ref=f5e88]:
+              - generic [ref=f5e89]:
+                - generic [ref=f5e90]: "7."
+                - generic [ref=f5e91]: Locked
+                - generic [ref=f5e95]: Code Snippets
+    - main [ref=f5e97]:
+      - generic [ref=f5e99]:
+        - navigation "Breadcrumb" [ref=f5e102]:
+          - list [ref=f5e103]:
+            - listitem [ref=f5e104]:
+              - link "Receiving Goods Basics" [ref=f5e105] [cursor=pointer]:
+                - /url: /courses/functionality-demo-show-end-with-topic/detail/
+            - listitem [ref=f5e106]:
+              - generic [aria-hidden] [ref=f5e107]: ">"
+              - generic "Checking a delivery" [ref=f5e108]
+        - heading "Checking a delivery" [level=1] [ref=f5e111]
+      - generic [ref=f5e113]:
+        - generic [ref=f5e114]:
+          - paragraph [ref=f5e115]: "A delivery is checked at the dock before it goes into stock:"
+          - list [ref=f5e116]:
+            - listitem [ref=f5e117]: compare the delivery note with the order
+            - listitem [ref=f5e118]: count the pallets and parcels
+            - listitem [ref=f5e119]: note any damage before you sign
+          - paragraph [ref=f5e120]: Receiving goods follows the same steps every time.
+          - heading "H1" [level=2] [ref=f5e121]
+          - heading "H2" [level=3] [ref=f5e122]
+          - heading "H3" [level=4] [ref=f5e123]
+          - heading "H4" [level=5] [ref=f5e124]
+          - heading "H5" [level=6] [ref=f5e125]
+          - heading "H6" [level=6] [ref=f5e126]
+          - list [ref=f5e127]:
+            - listitem [ref=f5e128]: an
+            - listitem [ref=f5e129]: ordered
+            - listitem [ref=f5e130]: list
+          - paragraph [ref=f5e131]: breakey break
+          - list [ref=f5e132]:
+            - listitem [ref=f5e133]: a
+            - listitem [ref=f5e134]: numbered
+            - listitem [ref=f5e135]: list
+          - heading "Custom components" [level=2] [ref=f5e136]
+          - paragraph [ref=f5e137]:
+            - text: These are defined using Cotton components. Add it to the
+            - code [ref=f5e138]: MARKDOWN_ALLOWED_TAGS
+            - text: setting.
+          - paragraph [ref=f5e139]: "To make a new component you need to: - make a new cotton component"
+          - figure "Route from the depot to three stops Expand" [ref=f5e141]:
+            - img "A route from the depot through three stops" [ref=f5e142]
+            - generic [ref=f5e144]:
+              - paragraph [ref=f5e145]:
+                - generic [ref=f5e146]: Route from the depot to three stops
+              - button "Expand" [ref=f5e147] [cursor=pointer]
+          - paragraph [ref=f5e151]: And a video.
+          - figure [ref=f5e152]:
+            - iframe [ref=f5e154]:
+              - generic [ref=f6e1]:
+                - generic "YouTube Video Player" [ref=f6e3]
+                - generic [ref=f6e5]:
+                  - generic:
+                    - generic:
+                      - generic [ref=f6e6] [cursor=pointer]
+                      - button "Play video" [ref=f6e10] [cursor=pointer]
+                      - button "Hide player controls" [ref=f6e12] [cursor=pointer]
+                      - generic [ref=f6e14]:
+                        - generic [ref=f6e21]:
+                          - generic [ref=f6e22]:
+                            - link "Getting Git 02 01 what is a graph" [ref=f6e23] [cursor=pointer]:
+                              - /url: https://www.youtube.com/watch?v=IjfSA3kMQP0
+                            - link "Prelude" [ref=f6e24] [cursor=pointer]:
+                              - /url: /channel/UC88j-XU_h22lqc5Ozftnk4w
+                          - generic [ref=f6e26]:
+                            - button [ref=f6e27] [cursor=pointer]
+                            - generic [ref=f6e29]:
+                              - generic: Prelude
+                              - generic: 26 subscribers
+                        - generic [ref=f6e30]:
+                          - button "Share" [ref=f6e33] [cursor=pointer]
+                          - link "Watch on YouTube" [ref=f6e44] [cursor=pointer]:
+                            - /url: https://www.youtube.com/watch?v=IjfSA3kMQP0
+                            - generic [ref=f6e45]: Watch on
+          - note "Callout" [ref=f5e155]:
+            - generic [ref=f5e161]:
+              - paragraph [ref=f5e162]: You can put normal markdown content in here.
+              - list [ref=f5e163]:
+                - listitem [ref=f5e164]: one
+                - listitem [ref=f5e165]: two
+                - listitem [ref=f5e166]: three
+          - figure [ref=f5e168]:
+            - iframe [ref=f5e170]
+            - generic [ref=f5e171]: Sample PDF Document
+          - link "Download the sample PDF" [ref=f5e174] [cursor=pointer]:
+            - /url: /media/content_engine/samplefe64073b-9aa0-4906-8c7c-294933da081c.pdf
+          - note "Proceed to next lesson" [ref=f5e178]:
+            - paragraph [ref=f5e185]: Next, we look at what to do when a delivery does not match its paperwork.
+        - button "Next" [ref=f5e188] [cursor=pointer]
+  - contentinfo [ref=f5e194]:
+    - generic [ref=f5e195]:
+      - paragraph [ref=f5e196]: © 2026 FirstClass
+      - navigation "Legal" [ref=f5e197]:
+        - link "Terms and Conditions" [ref=f5e198] [cursor=pointer]:
+          - /url: /accounts/legal/terms/
+        - link "Privacy Policy" [ref=f5e199] [cursor=pointer]:
+          - /url: /accounts/legal/privacy/
+  - generic [ref=f5e200] [cursor=pointer]: deadlines-6-educator-management
+  - list [ref=f5e202]:
+    - listitem [ref=f5e203]:
+      - link "Hide »" [ref=f5e204] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f5e205]:
+      - link "Toggle Theme" [ref=f5e206] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f5e209]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f5e210] [cursor=pointer]
+      - link "History /courses/functionality-demo-show-end-with-topic/1/" [ref=f5e211] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f5e212]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f5e213] [cursor=pointer]
+      - link "Versions Django 6.0.8" [ref=f5e214] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f5e215]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f5e216] [cursor=pointer]
+      - 'link "Time CPU: 529.18ms (646.04ms)" [ref=f5e217] [cursor=pointer]':
+        - /url: "#"
+    - listitem [ref=f5e218]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f5e219] [cursor=pointer]
+      - link "Settings" [ref=f5e220] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f5e221]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f5e222] [cursor=pointer]
+      - link "Headers" [ref=f5e223] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f5e224]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f5e225] [cursor=pointer]
+      - link "Request view_course_item" [ref=f5e226] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f5e227]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f5e228] [cursor=pointer]
+      - link "SQL 79 queries in 244.27ms" [ref=f5e229] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f5e230]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f5e231] [cursor=pointer]
+      - link "Static files 14 files used" [ref=f5e232] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f5e233]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f5e234] [cursor=pointer]
+      - link "Templates learner_interface/course_topic.html" [ref=f5e235] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f5e236]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f5e237] [cursor=pointer]
+      - link "Alerts" [ref=f5e238] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f5e239]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f5e240] [cursor=pointer]
+      - link "Cache 0 calls in 0.00ms" [ref=f5e241] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f5e242]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f5e243] [cursor=pointer]
+      - link "Signals 133 receivers of 15 signals" [ref=f5e244] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f5e245]:
+      - checkbox "Disable for next and successive requests" [checked] [ref=f5e246] [cursor=pointer]
+      - link "Community" [ref=f5e247] [cursor=pointer]:
+        - /url: "#"
+    - listitem [ref=f5e248]:
+      - checkbox "Enable for next and successive requests" [ref=f5e249] [cursor=pointer]
+      - generic [ref=f5e250]: Intercept redirects
+    - listitem [ref=f5e251]:
+      - checkbox "Enable for next and successive requests" [ref=f5e252] [cursor=pointer]
+      - generic [ref=f5e253]: Profiling
