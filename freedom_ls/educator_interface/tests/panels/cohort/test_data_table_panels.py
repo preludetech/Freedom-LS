@@ -28,6 +28,7 @@ from freedom_ls.educator_interface.tests.helpers import (
     _audit_log_rows,
     _audit_log_url,
     _card_summary,
+    _cohort_admin_with_history,
     _cohort_history_tab,
     _cohort_history_url,
     _cohort_page,
@@ -947,3 +948,26 @@ def test_a_cohort_history_tab_shows_no_scope_line(
     assert "Showing entries about the cohorts you administer." not in (
         history.content.decode()
     )
+
+
+#: Ceiling for a cohort admin's cohort History tab. A grants load per can()
+#: call, in place of one per read request, costs 61.
+COHORT_ADMIN_COHORT_HISTORY_BUDGET = 45
+
+
+@pytest.mark.django_db
+def test_a_cohort_admins_cohort_history_tab_stays_within_budget(
+    mock_site_context,
+    logged_in_client,
+    django_assert_max_num_queries: DjangoAssertNumQueries,
+) -> None:
+    client, _organisation, cohort, _learner = _cohort_admin_with_history(
+        logged_in_client
+    )
+    url = _cohort_history_url(cohort)
+    client.get(url)
+
+    with django_assert_max_num_queries(COHORT_ADMIN_COHORT_HISTORY_BUDGET):
+        response = client.get(url)
+
+    assert response.status_code == 200

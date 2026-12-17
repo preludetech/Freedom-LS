@@ -26,6 +26,7 @@ from freedom_ls.audit_log.writer import subject_key
 from freedom_ls.educator_interface.tests.helpers import (
     _audit_log_document,
     _audit_log_url,
+    _cohort_admin_with_history,
     _cohort_history_url,
     _export_audit_csv,
     _get_document,
@@ -47,6 +48,11 @@ from freedom_ls.learner_management.role_assignment import assign_role
 from freedom_ls.organisations.factories import OrganisationFactory
 from freedom_ls.organisations.models import Organisation
 from freedom_ls.tests.factories import SiteFactory
+from freedom_ls.tests.query_counts import (
+    OBJECT_GRANT_TABLE,
+    SITE_GRANT_TABLE,
+    queries_reading,
+)
 from freedom_ls.tests.site_context import site_context, streamed_without_ambient_request
 
 
@@ -324,6 +330,16 @@ TARGET_COLUMN = 5
 BUDGET = 11
 #: Queries of the learner History export of one entry.
 HISTORY_BUDGET = 13
+#: Ceiling for a cohort admin's learner History tab. A grants load per can()
+#: call, in place of one per read request, costs 54.
+COHORT_ADMIN_HISTORY_TAB_BUDGET = 40
+#: Ceiling for a cohort admin's learner History export, view and stream.
+#: A grants load per can() call, in place of one per read request, costs 44.
+COHORT_ADMIN_HISTORY_EXPORT_BUDGET = 30
+#: Reads of each grant table in the learner History export: one load for
+#: can(), and four from the queryset helpers in learner_management/queries.py,
+#: which query the grant tables themselves.
+EXPORT_GRANT_READS = 5
 
 
 def _entry_naming(
@@ -523,3 +539,57 @@ def test_the_learner_history_export_costs_a_cohort_admin_the_same_queries_for_3_
         _header, rows, _disposition = _export_audit_csv(client, url)
 
     assert len(rows) >= 25
+
+
+@pytest.mark.django_db
+def test_a_cohort_admins_learner_history_tab_stays_within_budget(
+    mock_site_context,
+    logged_in_client,
+    django_assert_max_num_queries: DjangoAssertNumQueries,
+) -> None:
+    client, _organisation, _cohort, learner = _cohort_admin_with_history(
+        logged_in_client
+    )
+    url = _history_export_url(learner)
+    client.get(url)
+
+    with django_assert_max_num_queries(COHORT_ADMIN_HISTORY_TAB_BUDGET):
+        response = client.get(url)
+
+    assert response.status_code == 200
+
+
+@pytest.mark.django_db
+def test_a_cohort_admins_learner_history_export_stays_within_budget(
+    mock_site_context,
+    logged_in_client,
+    django_assert_max_num_queries: DjangoAssertNumQueries,
+) -> None:
+    client, _organisation, _cohort, learner = _cohort_admin_with_history(
+        logged_in_client
+    )
+    url = _history_export_url(learner)
+    _export_audit_csv(client, url)
+
+    with django_assert_max_num_queries(COHORT_ADMIN_HISTORY_EXPORT_BUDGET):
+        _header, rows, _disposition = _export_audit_csv(client, url)
+
+    assert len(rows) == 1
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("table", [SITE_GRANT_TABLE, OBJECT_GRANT_TABLE])
+def test_the_learner_history_export_loads_a_cohort_admins_grants_once_for_can(
+    mock_site_context, logged_in_client, table: str
+) -> None:
+    client, _organisation, _cohort, learner = _cohort_admin_with_history(
+        logged_in_client
+    )
+    url = _history_export_url(learner)
+    _export_audit_csv(client, url)
+
+    with CaptureQueriesContext(connection) as captured:
+        _header, rows, _disposition = _export_audit_csv(client, url)
+
+    assert len(rows) == 1
+    assert queries_reading(table, captured) <= EXPORT_GRANT_READS

@@ -29,7 +29,11 @@ from freedom_ls.accounts.factories import UserFactory
 from freedom_ls.accounts.models import User
 from freedom_ls.audit_log.factories import AuditLogEntryFactory
 from freedom_ls.audit_log.models import AuditLogEntry
-from freedom_ls.audit_log.writer import record_entry, record_run_summary
+from freedom_ls.audit_log.writer import (
+    record_entry,
+    record_run_summary,
+    subject_key,
+)
 from freedom_ls.comms.factories import ConversationFactory, MessageFactory
 from freedom_ls.comms.models import Conversation
 from freedom_ls.content_engine.factories import (
@@ -729,6 +733,24 @@ def _cohort_admin_on(organisation: Organisation, *cohorts: Cohort) -> User:
     for cohort in cohorts:
         assign_role(grantor, educator, "cohort_admin", cohort)
     return educator
+
+
+def _cohort_admin_with_history(
+    logged_in_client: Callable[[User], Client],
+) -> tuple[Client, Organisation, Cohort, Learner]:
+    """A cohort admin's client, with the organisation, cohort and member
+    learner it covers and one audit entry about the learner and the cohort."""
+    organisation = cast(Organisation, OrganisationFactory())
+    cohort = cast(Cohort, CohortFactory(organisation=organisation))
+    learner = cast(Learner, LearnerFactory(organisation=organisation))
+    CohortMembershipFactory(cohort=cohort, learner=learner)
+    AuditLogEntryFactory(
+        target=learner,
+        organisation=organisation,
+        subjects=[subject_key(learner), subject_key(cohort)],
+    )
+    client = logged_in_client(_cohort_admin_on(organisation, cohort))
+    return client, organisation, cohort, learner
 
 
 def _resend_url(organisation: Organisation, learner: Learner) -> str:

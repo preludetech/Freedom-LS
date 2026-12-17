@@ -32,6 +32,7 @@ from freedom_ls.content_engine.models import Course
 from freedom_ls.educator_interface.tests.helpers import (
     QUERY_BUDGET,
     _card_summary,
+    _cohort_admin_with_history,
     _export_audit_csv,
     _history_entry,
     _history_export_url,
@@ -1152,3 +1153,24 @@ def test_the_history_scope_line_pads_like_the_card_header(
         return {c for c in element.get("class", "").split() if "px-" in c}
 
     assert padding(line) == padding(header)
+
+
+#: Ceiling for a cohort admin's learner Courses tab. A grants load per can()
+#: call, in place of one per read request, costs 64.
+COHORT_ADMIN_COURSES_TAB_BUDGET = 46
+
+
+@pytest.mark.django_db
+def test_a_cohort_admins_learner_courses_tab_stays_within_budget(
+    mock_site_context, logged_in_client, django_assert_max_num_queries
+) -> None:
+    client, organisation, _cohort, learner = _cohort_admin_with_history(
+        logged_in_client
+    )
+    url = _interface_url(organisation.slug, f"learners/{learner.pk}/__tabs/courses")
+    client.get(url)
+
+    with django_assert_max_num_queries(COHORT_ADMIN_COURSES_TAB_BUDGET):
+        response = client.get(url)
+
+    assert response.status_code == 200
