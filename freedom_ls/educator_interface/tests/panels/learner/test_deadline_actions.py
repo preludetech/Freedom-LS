@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import re
 from collections.abc import Callable
 from contextlib import AbstractContextManager
 from dataclasses import dataclass
@@ -29,9 +30,15 @@ from freedom_ls.content_engine.models import ContentCollectionItem
 from freedom_ls.deadlines.factories import (
     CoursePauseFactory,
     DeadlineExtensionFactory,
+    LearnerDeadlineOverrideFactory,
 )
 from freedom_ls.deadlines.forms import COURSE_DATE_MESSAGE
-from freedom_ls.deadlines.models import CoursePause, DeadlineExtension, ExtensionTarget
+from freedom_ls.deadlines.models import (
+    CoursePause,
+    DeadlineExtension,
+    ExtensionTarget,
+    LearnerDeadlineOverride,
+)
 from freedom_ls.deadlines.resolver import (
     CourseDeadlines,
     ResolvedDeadline,
@@ -615,7 +622,7 @@ def test_row_triggers_carry_distinct_accessible_names(
     names = [
         element.get("aria-label")
         for element in document.cssselect("#learner_course_deadlines-table button")
-        if "deadline" in (element.get("aria-label") or "")
+        if (element.get("aria-label") or "").startswith("Extend deadline")
     ]
     assert sorted(set(names)) == [
         "Extend deadline for Lift",
@@ -916,3 +923,246 @@ def test_a_cohort_admin_of_another_cohort_cannot_revoke_and_gets_404(
     assert response.status_code == 404
     extension.refresh_from_db()
     assert not extension.is_revoked
+
+
+def _set_url(extend: ExtendPage) -> str:
+    return extend.url("set_deadline")
+
+
+def _open_set(
+    client: Client, extend: ExtendPage, deadline: str
+) -> _MonkeyPatchedWSGIResponse:
+    return client.get(f"{_set_url(extend)}?deadline={deadline}", HTTP_HX_REQUEST="true")
+
+
+def _post_set(
+    client: Client, extend: ExtendPage, deadline: str, **fields: str
+) -> _MonkeyPatchedWSGIResponse:
+    return client.post(
+        _set_url(extend), {"deadline": deadline, **fields}, HTTP_HX_REQUEST="true"
+    )
+
+
+def test_the_set_deadline_dialog_shows_the_default_and_use_default_first(
+    logged_in_client: Callable[[User], Client],
+) -> None:
+    extend = _extend_page()
+    client = _admin(extend.page, logged_in_client)
+
+    response = _open_set(client, extend, str(extend.item.pk))
+
+    dialog = lxml.html.fromstring(response.content.decode())
+    assert "Deadline override" in dialog.text_content()
+    (default,) = dialog.cssselect("[data-testid=deadline-default]")
+    assert default.text_content() == "Default: 20 Mar 2026 (Course default)"
+    radios = dialog.cssselect("input[type=radio][name=choice]")
+    assert radios[0].get("value") == "default"
+    assert "Current setting" in dialog.text_content()
+
+
+def test_the_time_limit_dialog_has_no_time_field_and_names_the_relative_default(
+    logged_in_client: Callable[[User], Client],
+) -> None:
+    extend = _extend_page()
+    client = _admin(extend.page, logged_in_client)
+
+    dialog = lxml.html.fromstring(
+        _open_set(client, extend, "time_limit").content.decode()
+    )
+
+    assert not dialog.cssselect("input[name=due_time]")
+    (default,) = dialog.cssselect("[data-testid=deadline-default]")
+    assert default.text_content() == (
+        "Default: 30 days after registration (Course default)"
+    )
+
+
+def test_saving_a_fixed_date_sets_the_override_and_the_row_reads_this_learner(
+    logged_in_client: Callable[[User], Client],
+) -> None:
+    extend = _extend_page()
+    client = _admin(extend.page, logged_in_client)
+
+    response = _post_set(
+        client,
+        extend,
+        str(extend.item.pk),
+        choice="fixed",
+        due_date="2026-04-02",
+        reason="Illness",
+    )
+
+    assert response.status_code == 204
+    assert json.loads(response["HX-Trigger"])[LEARNER_CHANGED] == {
+        "ids": [str(extend.page.learner.pk)]
+    }
+    override = LearnerDeadlineOverride.objects.get()
+    assert (override.due_date, override.reason) == (date(2026, 4, 2), "Illness")
+    (row,) = [
+        row
+        for row in _get_document(client, extend.page.page_url).cssselect(
+            "#learner_course_deadlines-table tr"
+        )
+        if "Lift" in row.text_content()
+    ]
+    assert "2 Apr 2026" in row.text_content()
+    assert "This learner" in row.text_content()
+
+
+def test_the_dialog_opens_on_the_current_override_and_shows_its_reason(
+    logged_in_client: Callable[[User], Client],
+) -> None:
+    extend = _extend_page()
+    client = _admin(extend.page, logged_in_client)
+    _post_set(
+        client,
+        extend,
+        "time_limit",
+        choice="relative",
+        due_days_after_registration="5",
+        reason="Part time",
+    )
+
+    dialog = lxml.html.fromstring(
+        _open_set(client, extend, "time_limit").content.decode()
+    )
+
+    (checked,) = dialog.cssselect("input[name=choice][checked]")
+    assert checked.get("value") == "relative"
+    (days,) = dialog.cssselect("input[name=due_days_after_registration]")
+    assert days.get("value") == "5"
+    assert (
+        "Part time"
+        in dialog.cssselect("[data-testid=override-reason]")[0].text_content()
+    )
+
+
+def test_use_default_deletes_the_override(
+    logged_in_client: Callable[[User], Client],
+) -> None:
+    extend = _extend_page()
+    client = _admin(extend.page, logged_in_client)
+    _post_set(client, extend, str(extend.item.pk), choice="none")
+
+    response = _post_set(client, extend, str(extend.item.pk), choice="default")
+
+    assert response.status_code == 204
+    assert not LearnerDeadlineOverride.objects.exists()
+    assert (
+        AuditLogEntry.unscoped.filter(action="deadline_override.deleted").count() == 1
+    )
+
+
+def test_saving_the_same_value_closes_the_dialog_with_no_event_and_no_entry(
+    logged_in_client: Callable[[User], Client],
+) -> None:
+    extend = _extend_page()
+    client = _admin(extend.page, logged_in_client)
+    _post_set(client, extend, str(extend.item.pk), choice="none")
+
+    response = _post_set(client, extend, str(extend.item.pk), choice="none")
+
+    assert response.status_code == 204
+    assert LEARNER_CHANGED not in json.loads(response["HX-Trigger"])
+    assert (
+        AuditLogEntry.unscoped.filter(action__startswith="deadline_override").count()
+        == 1
+    )
+
+
+def test_a_fixed_choice_without_a_date_answers_422_with_the_field_error(
+    logged_in_client: Callable[[User], Client],
+) -> None:
+    extend = _extend_page()
+    client = _admin(extend.page, logged_in_client)
+
+    response = _post_set(
+        client, extend, str(extend.item.pk), choice="fixed", reason="Typed reason"
+    )
+
+    assert response.status_code == 422
+    content = response.content.decode()
+    assert "A fixed deadline needs a date." in content
+    assert "Typed reason" in content
+    assert not LearnerDeadlineOverride.objects.exists()
+
+
+def test_a_stranger_id_answers_404_on_get_and_post(
+    logged_in_client: Callable[[User], Client],
+) -> None:
+    extend = _extend_page()
+    client = _admin(extend.page, logged_in_client)
+    stranger = str(uuid4())
+
+    assert _open_set(client, extend, stranger).status_code == 404
+    assert _open_set(client, extend, "nonsense").status_code == 404
+    assert _post_set(client, extend, stranger, choice="none").status_code == 404
+    assert not LearnerDeadlineOverride.objects.exists()
+
+
+def test_set_deadline_triggers_carry_distinct_accessible_names(
+    logged_in_client: Callable[[User], Client],
+) -> None:
+    extend = _extend_page()
+    client = _admin(extend.page, logged_in_client)
+
+    document = _get_document(client, extend.page.page_url)
+
+    names = [
+        element.get("aria-label")
+        for element in document.cssselect("#learner_course_deadlines-table button")
+        if (element.get("aria-label") or "").startswith("Set deadline")
+    ]
+    assert sorted(set(names)) == [
+        "Set deadline for Lift",
+        "Set deadline for Time limit",
+    ]
+
+
+def test_a_cohort_viewer_sees_the_rows_and_the_pause_line_but_no_trigger_or_reason(
+    logged_in_client: Callable[[User], Client],
+) -> None:
+    cohort = CohortFactory(organisation=OrganisationFactory())
+    extend = _extend_page(cohort)
+    CoursePauseFactory(course_progress=extend.page.record, reason="Surgery")
+    LearnerDeadlineOverrideFactory(
+        course_progress=extend.page.record,
+        collection_item=extend.item,
+        kind="none",
+        due_days_after_registration=None,
+        reason="Illness",
+    )
+    client = _client(logged_in_client, "cohort_viewer", cohort)
+
+    document = _get_document(client, extend.page.page_url)
+    response = _post_set(client, extend, str(extend.item.pk), choice="default")
+
+    text = document.text_content()
+    assert "Lift" in text
+    assert "Paused since" in text
+    for hidden in (
+        "Pause course",
+        "Resume course",
+        "Extend deadline",
+        "Revoke",
+        "Set deadline",
+        "Surgery",
+        "Illness",
+    ):
+        assert not re.search(rf"\b{hidden}\b", text)
+    assert response.status_code == 403
+
+
+def test_a_cohort_admin_of_another_cohort_gets_404_on_set_deadline(
+    logged_in_client: Callable[[User], Client],
+) -> None:
+    organisation = OrganisationFactory()
+    own = CohortFactory(organisation=organisation)
+    other = CohortFactory(organisation=organisation)
+    extend = _extend_page(own)
+    client = _client(logged_in_client, "cohort_admin", other)
+
+    response = _post_set(client, extend, str(extend.item.pk), choice="none")
+
+    assert response.status_code == 404
+    assert not LearnerDeadlineOverride.objects.exists()

@@ -1,0 +1,16 @@
+{% comment %}
+One deadline's inheritance control. Context: label (the item's title or "Time limit"),
+default_text ("Default: <value> (<source>)") and form (a DeadlineValueForm, bound after a
+failed submit). The "Use default" choice comes first, and there is no separate Override
+button.
+{% endcomment %}
+<fieldset class="space-y-3" data-testid="deadline-override-fields">
+    <legend class="font-medium">{{ label }}</legend>
+    <p class="text-muted" data-testid="deadline-default">{{ default_text }}</p>
+    {% for field in form %}
+        <c-panel-form-field :field="field" />
+    {% endfor %}
+    {% if form.non_field_errors %}
+        <c-panel-callout tone="error">{{ form.non_field_errors }}</c-panel-callout>
+    {% endif %}
+</fieldset>

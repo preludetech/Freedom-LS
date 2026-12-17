@@ -1,0 +1,11 @@
+{% extends "panel_framework/modal/confirm.html" %}
+{% comment %}
+The dialog a SetDeadline GET returns. Context: learner_name, row_label, default_text,
+value_form (a DeadlineValueForm), current_reason (why the current override was set, or
+""), reason_form and refusal on a 422 re-render.
+{% endcomment %}
+
+{% block body %}
+    {% include "educator_interface/partials/deadline_override_fields.html" with label=row_label form=value_form %}
+    {% if current_reason %}<p class="text-muted" data-testid="override-reason">Reason given for the current setting: {{ current_reason }}</p>{% endif %}
+{% endblock body %}

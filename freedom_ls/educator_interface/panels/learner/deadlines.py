@@ -29,6 +29,7 @@ from freedom_ls.deadlines.resolver import (
 from freedom_ls.deadlines.self_pause import self_pause_decision
 from freedom_ls.educator_interface.events import LEARNER_CHANGED
 from freedom_ls.educator_interface.panels.learner.deadline_actions import (
+    SOURCE_LABELS,
     TIME_LIMIT_LABEL,
     TIME_LIMIT_PARAM,
     ExtendDeadline,
@@ -36,6 +37,7 @@ from freedom_ls.educator_interface.panels.learner.deadline_actions import (
     PauseCourse,
     ResumeCourse,
     RevokeExtension,
+    SetDeadline,
     extension_target_label,
     record_deadlines,
 )
@@ -59,12 +61,6 @@ __all__ = [
     "deadline_rows",
     "extension_rows",
 ]
-
-SOURCE_LABELS = {
-    DeadlineSource.CONTENT: "Course default",
-    DeadlineSource.COHORT_REGISTRATION: "Cohort",
-    DeadlineSource.LEARNER: "This learner",
-}
 
 NO_DEADLINE_TEXT = "No deadline"
 OVERDUE_BADGE = StatusBadge("error", "Overdue")
@@ -93,7 +89,7 @@ class DeadlineRow:
 
     @property
     def deadline_param(self) -> str:
-        """What a row's Extend deadline trigger sends to name this row."""
+        """What a row's Extend deadline and Set deadline triggers send to name this row."""
         if self.collection_item_id is None:
             return TIME_LIMIT_PARAM
         return str(self.collection_item_id)
@@ -210,7 +206,7 @@ class LearnerCourseDeadlinesPanel(DataTablePanel):
         )
 
     def get_actions(self) -> list[PanelAction]:
-        return [ExtendDeadline(), ExtendDeadlineForRow()]
+        return [ExtendDeadline(), ExtendDeadlineForRow(), SetDeadline()]
 
     def get_row_sequence(self, request: HttpRequest) -> Sequence[object]:
         record = cast(CourseProgress, self.instance)
