@@ -652,11 +652,14 @@ def test_a_role_outside_the_grantors_reach_is_the_403_fragment_and_writes_nothin
 
 
 @pytest.mark.django_db
-def test_a_cohort_role_is_checked_against_that_roles_own_cohorts(
+def test_an_offered_cohort_the_chosen_role_cannot_take_is_a_cohorts_error_at_422(
     admin_client, organisation, monkeypatch
 ):
+    """The checklist offers every cohort the grantor may give any role on, and
+    only script narrows it to the chosen role, so a mismatch is a mistake the
+    person can correct, not a forged request."""
     allowed = CohortFactory(organisation=organisation)
-    other = CohortFactory(organisation=organisation)
+    other = CohortFactory(organisation=organisation, name="Far group")
     target = UserFactory(email="ada@example.com")
     monkeypatch.setattr(
         "freedom_ls.educator_interface.panels.staff.actions.grantable_roles",
@@ -674,7 +677,13 @@ def test_a_cohort_role_is_checked_against_that_roles_own_cohorts(
         cohorts=str(other.pk),
     )
 
-    assert response.status_code == 403
+    document = lxml.html.fragment_fromstring(
+        response.content.decode(), create_parent="div"
+    )
+    (error,) = document.cssselect("fieldset[data-cohort-choice] p[role='alert']")
+    assert response.status_code == 422
+    assert "Far group" in error.text_content()
+    assert document.cssselect("input[name='role']")
     assert not ObjectRoleAssignment.objects.filter(user=target).exists()
 
 

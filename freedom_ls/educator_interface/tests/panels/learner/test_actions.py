@@ -6,6 +6,7 @@ import json
 import re
 from collections.abc import Callable
 from typing import TYPE_CHECKING, cast
+from urllib.parse import urlencode
 
 import lxml.html
 import pytest
@@ -851,7 +852,7 @@ def test_add_learner_post_answers_200_with_the_outcome_and_add_another(
     assert "Learner added" in document.cssselect("h2")[0].text_content()
     (again,) = [
         button
-        for button in document.cssselect("button[hx-get]")
+        for button in document.cssselect("[hx-get]")
         if button.text_content().strip() == "Add another"
     ]
     assert trigger_url(again) == _add_learners_list_url(organisation)
@@ -860,6 +861,42 @@ def test_add_learner_post_answers_200_with_the_outcome_and_add_another(
         user__email="new@example.com",
         user__first_name="Nia",
     ).exists()
+
+
+@pytest.mark.django_db
+def test_the_add_learner_result_without_javascript_closes_and_adds_another_by_link(
+    staff_client: Client,
+):
+    organisation = OrganisationFactory()
+    page = _interface_url(organisation.slug, "learners")
+    url = _add_learners_list_url(organisation)
+
+    response = staff_client.post(
+        url,
+        {
+            "email": "new@example.com",
+            "first_name": "Nia",
+            "last_name": "Okoye",
+            "next": page,
+        },
+    )
+
+    document = lxml.html.fromstring(response.content.decode())
+    (dialog,) = document.cssselect("#app-modal[open][data-server-open]")
+    (again,) = [
+        link
+        for link in dialog.cssselect("a[href]")
+        if link.text_content().strip() == "Add another"
+    ]
+    closes = [
+        link.get("href")
+        for link in dialog.cssselect("a[href]")
+        if link.text_content().strip() != "Add another"
+    ]
+    assert response.status_code == 200
+    assert again.get("href") == f"{url}?{urlencode({'next': page})}"
+    assert closes
+    assert set(closes) == {page}
 
 
 @pytest.mark.django_db

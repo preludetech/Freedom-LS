@@ -29,6 +29,8 @@ EDUCATOR_PYTHON_FILES = sorted(
 ACCOUNTS_MODAL_DIR = (
     Path(accounts.__file__).resolve().parent / "templates" / "accounts" / "modal"
 )
+# Every app's dialog templates, wherever the app puts its `modal/` directory.
+ALL_APP_DIALOGS = tuple(sorted(EDUCATOR_ROOT.parent.glob("*/templates/*/modal/*.html")))
 FRAMEWORK_TEMPLATES_DIR = Path(panel_framework.__file__).resolve().parent / "templates"
 FRAMEWORK_MODAL_HOST = (
     FRAMEWORK_TEMPLATES_DIR / "panel_framework" / "partials" / "modal_host.html"
@@ -138,9 +140,8 @@ def test_no_educator_dialog_hand_writes_what_a_component_owns(rule: str) -> None
 
 
 def test_every_dialog_form_that_posts_through_htmx_posts_plainly() -> None:
-    offenders = template_rules.dialog_forms_that_cannot_post_plainly(
-        (*DIALOGS, *sorted(ACCOUNTS_MODAL_DIR.glob("*.html")))
-    )
+    assert ACCOUNTS_MODAL_DIR in {path.parent for path in ALL_APP_DIALOGS}
+    offenders = template_rules.dialog_forms_that_cannot_post_plainly(ALL_APP_DIALOGS)
 
     assert offenders == []
 

@@ -10,6 +10,7 @@ from pytest_django.fixtures import SettingsWrapper
 
 from django.contrib.sites.models import Site
 from django.db.models import QuerySet
+from django.http import HttpResponse
 from django.test import Client
 
 from freedom_ls.accounts.factories import UserFactory
@@ -995,3 +996,40 @@ def test_an_inactive_learners_registration_post_is_refused_and_writes_nothing(
 
     assert response.status_code == 422
     assert not LearnerCourseRegistrationMessagingConfig.objects.exists()
+
+
+def _server_open_dialog(response: HttpResponse) -> lxml.html.HtmlElement:
+    document = lxml.html.fromstring(response.content.decode())
+    (dialog,) = document.cssselect("#app-modal[open][data-server-open]")
+    return dialog
+
+
+@pytest.mark.django_db
+def test_the_registration_dialog_opens_closes_and_saves_with_javascript_off(
+    staff_client: Client,
+) -> None:
+    registration = CohortCourseRegistrationFactory()
+    cohort = registration.cohort
+    page = _cohort_url(cohort, "__tabs/courses")
+    url = _cohort_url(cohort, COHORT_ROW_ACTION)
+
+    opened = staff_client.get(f"{url}?registration={registration.pk}&next={page}")
+    saved = staff_client.post(
+        url,
+        {
+            "registration": str(registration.pk),
+            "learner_to_course_peer": "open",
+            "next": page,
+        },
+    )
+
+    dialog = _server_open_dialog(opened)
+    (form,) = dialog.cssselect("form[method='post'][action]")
+    assert form.cssselect("input[name='csrfmiddlewaretoken']")
+    assert [i.get("value") for i in form.cssselect("input[name='next']")] == [page]
+    assert {a.get("href") for a in dialog.cssselect("a[href]")} == {page}
+    assert len(dialog.cssselect("a[href]")) == 2
+    assert saved.status_code == 303
+    assert saved["Location"] == page
+    row = CohortCourseRegistrationMessagingConfig.objects.get(registration=registration)
+    assert row.learner_to_course_peer == "open"

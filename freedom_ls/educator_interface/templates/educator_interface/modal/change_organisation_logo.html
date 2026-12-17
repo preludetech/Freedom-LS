@@ -7,7 +7,8 @@ OrganisationPreview: the stored logos, or the example organisation's) and
 example_is_stored. The drop zone wraps the native file input, which stays
 the keyboard and screen-reader path; dropping only hands the file to it.
 {% endcomment %}
-<c-modal-header>{{ form_title }}</c-modal-header>
+{% load return_url_tags %}{% panel_return_url as return_url %}
+<c-modal-header close_href="{{ return_url }}">{{ form_title }}</c-modal-header>
 
 <form method="post"
       action="{{ action_url }}"
@@ -18,6 +19,7 @@ the keyboard and screen-reader path; dropping only hands the file to it.
       enctype="multipart/form-data"
       hx-disabled-elt="find button[type='submit']">
     {% csrf_token %}
+    {% if return_url %}<input type="hidden" name="next" value="{{ return_url }}">{% endif %}
     {% for name, value in hidden_fields.items %}<input type="hidden" name="{{ name }}" value="{{ value }}">{% endfor %}
     <c-modal-body>
         {% include "panel_framework/partials/request_error.html" only %}
@@ -59,7 +61,7 @@ the keyboard and screen-reader path; dropping only hands the file to it.
         </section>
     </c-modal-body>
 
-    <c-modal-footer>
+    <c-modal-footer cancel_href="{{ return_url }}">
         {% for btn in submit_buttons %}
             <c-panel-button type="submit"
                       variant="{{ btn.variant }}"

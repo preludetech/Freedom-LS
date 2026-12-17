@@ -457,3 +457,22 @@ def test_change_and_remove_refuse_anyone_without_the_organisations_settings(
     assert client.get(_change_url(organisation, "logo")).status_code == 404
     assert _post(client, _remove_url(organisation, "logo"), {}).status_code == 404
     assert _stored_organisation(organisation).logo
+
+
+@pytest.mark.django_db
+def test_the_change_dialog_opened_without_javascript_closes_back_to_the_page(
+    staff_client: Client,
+) -> None:
+    organisation = OrganisationFactory()
+    page = _interface_url(organisation.slug, "organisation-settings/__tabs/profile")
+    field_name = LOGO_FIELD_NAMES[0]
+
+    response = staff_client.get(f"{_change_url(organisation, field_name)}?next={page}")
+
+    document = lxml.html.fromstring(response.content.decode())
+    (dialog,) = document.cssselect("#app-modal[open][data-server-open]")
+    (form,) = dialog.cssselect("form[method='post'][action]")
+    assert [i.get("value") for i in form.cssselect("input[name='next']")] == [page]
+    links = dialog.cssselect("a[href]")
+    assert len(links) == 2
+    assert {link.get("href") for link in links} == {page}

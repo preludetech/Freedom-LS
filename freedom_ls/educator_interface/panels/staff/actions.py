@@ -667,6 +667,23 @@ class AddStaffMemberAction(ModalPanelAction):
             return None
         return list(cohorts)
 
+    def _offered_misfits(
+        self, ctx: PanelContext, role: str, cohorts: list[Cohort]
+    ) -> list[str]:
+        """The names of the chosen cohorts `role` cannot be given on, when
+        each was offered for another role; empty when the role is not the
+        grantor's or a cohort was never offered, which only a forged request
+        sends."""
+        grantable = {g.role: g for g in self._grantable(ctx)}
+        if role not in grantable:
+            return []
+        allowed = set(grantable[role].cohorts or ())
+        offered = {c for g in grantable.values() for c in g.cohorts or ()}
+        misfits = [cohort for cohort in cohorts if cohort not in allowed]
+        if not all(cohort in offered for cohort in misfits):
+            return []
+        return [cohort.name for cohort in misfits]
+
     def _submit(self, ctx: PanelContext) -> HttpResponse:
         posted = self._posted(ctx)
         matched = self._match(ctx, posted.get("email", ""))
@@ -686,7 +703,16 @@ class AddStaffMemberAction(ModalPanelAction):
         cohorts = sorted(form.cleaned_data["cohorts"], key=lambda c: c.name)
         targets = [] if not role else self._targets(ctx, role, cohorts)
         if targets is None:
-            return denied_response(ctx, self)
+            misfits = self._offered_misfits(ctx, role, cohorts)
+            if not misfits:
+                return denied_response(ctx, self)
+            role_name = get_role_config(_organisation(ctx).site.name)[role].display_name
+            form.add_error(
+                "cohorts",
+                f"{role_name} can't be given on {join_prose(misfits)}. "
+                "Untick it or choose another role.",
+            )
+            return self._role_step(ctx, matched, form, status=422)
         email = cast(str, form.cleaned_data["email"])
         if not role:
             return self._submit_without_role(ctx, matched, email, form)

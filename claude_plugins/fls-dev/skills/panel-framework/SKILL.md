@@ -181,6 +181,14 @@ Rule: `Skill(panel-framework:dialogs-and-quick-view)`.
   registration that is already inactive shows "Registration already deactivated" with "Someone
   else already deactivated this registration, so nothing was changed."; Reactivate and Restart
   course refuse the same way.
+- Every dialog a trigger opens stays usable with JavaScript off, a result dialog included. Its
+  form posts plainly (`method="post"`, `action`, `{% csrf_token %}` and the hidden `next`); its
+  `<c-modal-header>` takes `close_href` and its `<c-modal-footer>` `cancel_href`, both
+  `{% panel_return_url %}`; a control that moves within the dialog ("Add another") is a link
+  with `hx-get` layered on.
+- A choice the dialog itself offers that does not fit the rest of the form (a cohort the chosen
+  role cannot be given on) is a field error at 422 naming what does not fit. The access-denied
+  dialog answers only a value the dialog never offered.
 - A list a person picks from with JavaScript on stays pickable with it off: inside `<noscript>`,
   each entry is a `<c-panel-button type="submit">` showing the entry's name and detail, and one
   press does what a click on the entry does with JavaScript on. The search matches in Add staff
@@ -216,8 +224,7 @@ FLS calls the same rule functions on its templates and code.
     field-error partial and the components the test lists.
   - `test_no_educator_module_sets_the_modal_trigger_template_by_hand`.
   - `test_every_dialog_form_that_posts_through_htmx_posts_plainly`: runs
-    `dialog_forms_that_cannot_post_plainly` over the educator dialogs and the accounts modal
-    templates. A dialog `<form hx-post>` with no `method="post"`, `action` or `{% csrf_token %}`
+    `dialog_forms_that_cannot_post_plainly` over every app's `modal/` templates. A dialog `<form hx-post>` with no `method="post"`, `action` or `{% csrf_token %}`
     fails it, because it cannot submit with JavaScript off.
 - `freedom_ls/base/tests/invariants/test_panel_action_placement.py` runs
   `panel_framework.testing.action_rules.add_actions_not_in_header` over every FLS `PanelAction`: an
@@ -256,6 +263,7 @@ page at every viewport. These items are FLS's:
 
 - No dialog body repeats its title, and a Deactivate dialog does not mention deleting.
 - With JavaScript off, every entry of a pick list in a dialog is a button, never plain text.
+- With JavaScript off, every dialog's × and Cancel return to the page it opened over.
 - A numbered list with per-entry actions (the course outline) is a data table: rows spaced by their
   cell padding only, the chevron and the small action button inside the row next to its text. A
   short editable list is an `EditableListPanel`.

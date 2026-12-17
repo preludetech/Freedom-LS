@@ -83,7 +83,7 @@ def test_add_learners_reports_each_address_and_refreshes_the_list(
 
     result = modal.get_by_test_id("add-learner-result")
     expect(result.get_by_text("Account created and setup email sent")).to_be_visible()
-    expect(modal.get_by_role("button", name="Add another", exact=True)).to_be_visible()
+    expect(modal.get_by_role("link", name="Add another", exact=True)).to_be_visible()
 
     modal.get_by_text("Close", exact=True).click()
 

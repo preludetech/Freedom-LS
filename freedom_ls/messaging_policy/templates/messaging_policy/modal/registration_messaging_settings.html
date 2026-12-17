@@ -3,12 +3,17 @@ The dialog for one course registration's messaging settings. Context: form,
 action_url, form_title, hidden_fields (the registration), rows (as
 messaging_settings_form.html), submit_buttons.
 {% endcomment %}
-<c-modal-header>{{ form_title }}</c-modal-header>
+{% load return_url_tags %}{% panel_return_url as return_url %}
+<c-modal-header close_href="{{ return_url }}">{{ form_title }}</c-modal-header>
 
-<form hx-post="{{ action_url }}"
+<form method="post"
+      action="{{ action_url }}"
+      hx-post="{{ action_url }}"
       hx-target="#app-modal-body"
       hx-swap="innerHTML"
       hx-disabled-elt="find button[type='submit']">
+    {% csrf_token %}
+    {% if return_url %}<input type="hidden" name="next" value="{{ return_url }}">{% endif %}
     {% for name, value in hidden_fields.items %}<input type="hidden" name="{{ name }}" value="{{ value }}">{% endfor %}
     <c-modal-body>
         {% include "panel_framework/partials/request_error.html" only %}
@@ -19,7 +24,7 @@ messaging_settings_form.html), submit_buttons.
             {% endfor %}
         </div>
     </c-modal-body>
-    <c-modal-footer>
+    <c-modal-footer cancel_href="{{ return_url }}">
         {% for btn in submit_buttons %}
             <c-panel-button type="submit" variant="{{ btn.variant }}" loading="true" loading_text="Saving…">{{ btn.label }}</c-panel-button>
         {% endfor %}
