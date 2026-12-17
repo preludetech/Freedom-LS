@@ -14,6 +14,7 @@ Priority: 🐞 Bug · 🔴 Urgent · 🟠 High · 🟡 Medium · 🟢 Low · �
 - 🐞 Bug · `user-manual-bugs-render-2026-12-16` (User manual)
 - 🟡 Medium · `deadlines-6-educator-management` (Deadlines)
 - 🟢 Low · `audit-log-coverage-gaps` (Educator interface)
+- ⚪ Priority not set · `update_content_from_repos-1-repo-ownership` (Content repos)
 
 ### Ready to start
 
@@ -63,7 +64,6 @@ Priority: 🐞 Bug · 🔴 Urgent · 🟠 High · 🟡 Medium · 🟢 Low · �
 - ⚪ Priority not set · `educator-interface-helptext-and-plugin-hygene-2-domain-knowledge-plugin` (Contextual help)
 - ⚪ Priority not set · `social-icon-component` (Tooling and operations)
 - ⚪ Priority not set · `mutation-testing-2-scoped-runs` (Mutation testing)
-- ⚪ Priority not set · `update_content_from_repos-1-repo-ownership` (Content repos)
 
 ### Waiting on a collision
 
@@ -539,9 +539,9 @@ Priority: ⚪ Priority not set
 
 Staff save course content straight from its git repos into a site, from the admin or the API. Parent: `update_content_from_repos`.
 
-### Ready to start
+### In progress
 
-- `update_content_from_repos-1-repo-ownership` — **ready** — Staff register content repos in the Django admin, and a save retires only its own repo's missing content.
+- `update_content_from_repos-1-repo-ownership` — **in progress** — Staff register content repos in the Django admin, and a save retires only its own repo's missing content.
 
 ### Blocked
 
