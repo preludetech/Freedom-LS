@@ -50,7 +50,9 @@ LEARNER_NAMES = (
     ("Sipho", "Ndlovu"),
     ("Aisha", "Patel"),
 )
-COHORT_NAMES = ("RPL Intake Feb 2027", "RPL Intake June 2026")
+# "2026.06.01" is as wide a word as a real cohort name holds, so the Cohorts
+# column cannot shrink below it.
+COHORT_NAMES = ("RPL Intake Feb 2027", "Cohort 2026.06.01")
 COURSE_TITLES = (
     "Introduction to Workplace Safety and Compliance Practice",
     "Advanced Logistics Operations and Supply Chain Management",
@@ -159,7 +161,8 @@ def test_course_registrations_show_every_name_and_email_whole(
 
 
 def _assert_table_fits_its_scroll_container(page: Page, url: str) -> None:
-    """At 1280x800 the Learner table is no wider than the box that scrolls it."""
+    """At 1280x800 the Learner table is no wider than the box that scrolls it,
+    and its last column ends inside the card's border."""
     page.set_viewport_size({"width": 1280, "height": 800})
     page.goto(url)
     table = page.locator("#main-content").get_by_role("table")
@@ -171,6 +174,18 @@ def _assert_table_fits_its_scroll_container(page: Page, url: str) -> None:
         }"""
     )
     assert overflow <= 0, f"Table is {overflow}px wider than its scroll container"
+    past_card_edge = table.evaluate(
+        """t => {
+            const card = t.closest('.panel-surface');
+            const inner = card.getBoundingClientRect().right
+                - parseFloat(getComputedStyle(card).borderRightWidth);
+            const last = t.querySelector('thead th:last-child');
+            return last.getBoundingClientRect().right - inner;
+        }"""
+    )
+    assert past_card_edge <= 0, (
+        f"The last column runs {past_card_edge:.2f}px past the card's edge"
+    )
 
 
 @requires_tailwind_bundle

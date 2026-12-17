@@ -13,7 +13,6 @@ in.
 - `panel-framework-dialogs-without-javascript`
 - `forced-site-name-for-host-based-site-lookup`
 - `faster-test-runs-12-reliable-full-run-record`
-- `learners-table-width-at-1280`
 
 ## Urgent
 

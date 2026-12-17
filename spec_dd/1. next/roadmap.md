@@ -19,7 +19,6 @@ Priority: 🐞 Bug · 🔴 Urgent · 🟠 High · 🟡 Medium · 🟢 Low · �
 
 ### Ready to start
 
-- 🐞 Bug · `learners-table-width-at-1280` (Educator interface)
 - 🟠 High · `learner-public-profile-2-profile-and-page` (Learner public profiles)
 - 🟠 High · `multi-step-course-applications-2-reviewers-and-inbox` (Multi-step course applications)
 - 🟠 High · `multi-step-course-applications-4-reopen-form` (Multi-step course applications)
@@ -91,7 +90,6 @@ Org admins manage learners, cohorts, registrations and staff. Parent: `educator-
 
 ### Ready to start
 
-- `learners-table-width-at-1280` — **ready** — The educator Learners table fits its card at 1280px: Courses gives up width, names and emails stay whole.
 - `organisation-switcher-initials-match-mark` — **ready** — Make the educator Organisation switcher draw the same initials (and no-letter icon) as `<c-organisation-mark>`.
 - `educator-interface-staff-invitations-and-cohort-staff` — **ready** — Staff page shows pending invitations and resends them; cohorts get a Staff tab anyone seeing the cohort can read.
 - `audit-log-coverage-gaps` — **ready** — The audit log also records Django admin edits, system admin role changes and report downloads, and marks where history starts.
