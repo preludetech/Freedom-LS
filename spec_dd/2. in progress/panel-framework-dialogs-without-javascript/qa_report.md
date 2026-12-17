@@ -165,6 +165,8 @@ During testing I also changed data through the UI. These changes were not made b
 | B1 | Add staff member's Cohorts checklist is hidden with JavaScript off | **FIXED** (commit: b2a4a5fb1). Re-driven with JavaScript off: the checklist shows, and adding Zephyrine Quillfeather as Cohort admin on Cohort 2025.03.04 completes. With JavaScript on, the checklist still hides until a cohort role is chosen. |
 | B2 | Conversation oversight trigger is a dead button with JavaScript off | **WONTFIX** — Conversation oversight trigger is a dead button with JavaScript off (reason: the user chose to keep the button that does nothing without JavaScript; Test 7 step 4 of `3. frontend_qa.md` now expects that, commit c38f51e3b) |
 | B3 | Shell navigation stacks open above the content on phone and tablet with JavaScript off | **FIXED** (commit: package be0a315 and 3f5cd7b, FLS pin 525e48693, tests 7402898a7) — Shell navigation stacks open above the content on phone and tablet with JavaScript off — after the fix: ![](screenshots/fixed/page-2026-12-17T11-14-20-968Z.png) ![](screenshots/fixed/page-2026-12-17T11-14-21-076Z.png) ![](screenshots/fixed/page-2026-12-17T11-14-21-905Z.png) ![](screenshots/fixed/page-2026-12-17T11-14-23-137Z.png) |
+| — | With JavaScript off on phone and tablet, the navigation's "Menu" has no open/closed cue | **FIXED** (commit: package 8dc4f10, FLS pin 73e6cf11d) — With JavaScript off on phone and tablet, the navigation's "Menu" has no open/closed cue — after the fix: ![](screenshots/fixed/page-2026-12-17T12-24-21-245Z.png) ![](screenshots/fixed/page-2026-12-17T12-24-45-559Z.png) ![](screenshots/fixed/page-2026-12-17T12-24-22-406Z.png) |
+| — | With JavaScript off on a phone, a table's filter sheet shows open in the page before the rows | **FIXED** (commit: package 51e13e6, FLS pin 73e6cf11d, tests d0fd8194f) — With JavaScript off on a phone, a table's filter sheet shows open in the page before the rows — after the fix: ![](screenshots/fixed/page-2026-12-17T12-24-21-245Z.png) ![](screenshots/fixed/page-2026-12-17T12-24-46-796Z.png) |
 | — | Test run after the fixes | **FIXED** (commit: b2a4a5fb1). Targeted tests over 8faecf3cc..HEAD (educator_interface, messaging_policy, qa_helpers): 4055 passed, 0 failed. |
 
 ## General notes
@@ -175,4 +177,4 @@ During testing I also changed data through the UI. These changes were not made b
 - The logo upload with JavaScript off still says "Drop an image here, or browse", and nothing names the chosen file before Save. No action is attached.
 - On mobile, the dialog buttons measure 32px tall in this mouse-pointer context. I noted it but did not treat it as a failure.
 
-status: ok · reason: 3 bugs: 2 fixed, 1 won't fix, 0 unresolved; report rendered, screenshots verified
+status: ok · reason: 3 bugs and 2 follow-up fixes: 4 fixed, 1 won't fix, 0 unresolved; report rendered, screenshots verified
