@@ -1,6 +1,6 @@
 # Configuration and Extension
 
-_Last updated: 2026-12-14_
+_Last updated: 2026-12-17_
 
 ## Summary
 
@@ -160,7 +160,7 @@ A deployment that has a good reason to accept one of these can silence it indivi
 | `ALLOW_SIGN_UPS` | Installation-wide signup toggle; a site's own signup policy takes precedence. |
 | `REQUIRE_NAME` | Installation-wide default for requiring a name at registration. |
 | `REQUIRE_TERMS_ACCEPTANCE` | Installation-wide default for requiring terms acceptance. |
-| `FORCE_SITE_NAME` | Pins the installation to one site instead of resolving by host. |
+| `FORCE_SITE_NAME` | Pins FLS's own pages to one site instead of resolving by host. Outside development, the admin and sign-in pages still find the site by host; see [multi-tenancy and isolation](./multi-tenancy-and-isolation.md). |
 | `TRUSTED_PROXY_IP_HEADER` | Header to trust for the client IP behind a reverse proxy. |
 | `REFERRAL_TRACKING_COOKIE_NAME` | Name of the signup attribution cookie. |
 | `REFERRAL_TRACKING_COOKIE_MAX_AGE_DAYS` | How long the attribution cookie, and so the first-touch window, lasts; defaults to 90 days. |
