@@ -80,14 +80,15 @@ After, on this worktree:
 - HEAD is `c355b9ad1`. The three commits since the record touch only spec and todo files.
 - `full_run_record.sh resolve --selector ".claude/ds/scripts/select_tests.sh --wide"` printed
   `tier: none` with `why: the branch holds no test-visible change`. It took 0.38s wall time.
+  That answer never reads the record. `resolve` checks the whole branch first, and this branch
+  holds only spec files, so it printed the same answer before this change.
 - Without a selector, `resolve` printed `tier: full` (`why: no tier selector`) in 0.16s. Only
   the selector run is the checkpoint's real answer.
 
 Not yet measured:
 
-- The minutes saved at a real `finish_worktree` after this lands. No full run was started for
-  this section, so there is no after-timing for a checkpoint that finds a record beyond the
-  resolver's 0.38s.
+- The "after" timing. It needs a branch with a test-visible change, where `resolve` reads the
+  record. No full run was started for this section, so nothing here shows the record saving time.
 - How many of the 5 of 7 no-record cases a record now prevents.
 
 ## Claude Code cloud sessions
