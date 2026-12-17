@@ -30,8 +30,8 @@ ends_on: attempt's quick view
 # How to open a learner's quiz attempt
 
 Open one of a learner's completed quiz attempts in a quick view, beside the learner's course. This
-example signs in as Amara Okafor, an organisation admin at Your Brand, and opens Jonah Pillay's
-second attempt at the Pre-flight Readiness Quiz.
+example signs in as Amara Okafor, an organisation admin at Your Brand, and opens Lerato Mokoena's
+second attempt at Aviation Safety Quiz A.
 
 ## Who this is for
 
@@ -92,21 +92,21 @@ says what each role covers.
    name in **Search** first. The eye icon beside the name opens the learner's quick view instead.
    The learner's page opens with tabs under their name.
 
-   ![The Learners page searched for Jonah. Jonah Pillay's name is outlined.](../images/educator-open-a-quiz-attempt-04.png)
+   ![The Learners page searched for Lerato, listing two learners. Lerato Mokoena's name is outlined.](../images/educator-open-a-quiz-attempt-04.png)
 
-   *As Amara Okafor: the row shows Jonah's courses, his progress and a Failed most recent quiz badge.*
+   *As Amara Okafor: the row shows Lerato's course, her progress and a Failed most recent quiz badge.*
 
    On a phone: each learner is a card instead of a table row. Select the learner's name at the top
    of their card.
 
-   ![The Learners list on a phone, searched for Jonah. The name Jonah Pillay on his card is outlined.](../images/educator-open-a-quiz-attempt-04-phone.png)
+   ![The Learners list on a phone, searched for Lerato. The name Lerato Mokoena on her card is outlined.](../images/educator-open-a-quiz-attempt-04-phone.png)
 
    *As Amara Okafor, on a phone: the card shows the learner's status, cohorts and courses.*
 
 5. On the learner's page, select the **Courses** tab. The **Courses** tab lists the courses the
    learner is registered for, with each course's status, progress and the last item completed.
 
-   ![Jonah Pillay's page on the Courses tab, with the tabs under his name. The Courses tab is outlined.](../images/educator-open-a-quiz-attempt-05.png)
+   ![Lerato Mokoena's page on the Overview tab, with the tabs under her name. The Courses tab is outlined.](../images/educator-open-a-quiz-attempt-05.png)
 
    *As Amara Okafor: the tabs sit under the learner's name.*
 
@@ -114,28 +114,28 @@ says what each role covers.
    instead. The learner's course page shows their progress and, under **Quiz results**, one row
    for each quiz.
 
-   ![The Courses tab listing Pre-flight Checks and a retired course. The name Pre-flight Checks is outlined.](../images/educator-open-a-quiz-attempt-06.png)
+   ![The Courses tab with one course, Aviation Safety Fundamentals. The course name is outlined.](../images/educator-open-a-quiz-attempt-06.png)
 
    *As Amara Okafor: each course shows its status, progress and the last item completed.*
 
 7. Under **Quiz results**, select the arrow beside the quiz's name. Its attempts open beneath it.
 
-   ![The Quiz results table listing four quizzes. The arrow beside Pre-flight Readiness Quiz is outlined.](../images/educator-open-a-quiz-attempt-07.png)
+   ![The Quiz results table listing four quizzes. The arrow beside Aviation Safety Quiz A is outlined.](../images/educator-open-a-quiz-attempt-07.png)
 
    *As Amara Okafor: each quiz shows its number of attempts, best and latest scores, pass mark and result.*
 
    On a phone: each quiz is a card, with its figures listed under its name. The arrow sits to the
    left of the quiz's name.
 
-   ![Quiz results on a phone, shown as cards. The arrow beside Pre-flight Readiness Quiz is outlined.](../images/educator-open-a-quiz-attempt-07-phone.png)
+   ![Quiz results on a phone, shown as cards. The arrow beside Aviation Safety Quiz A is outlined.](../images/educator-open-a-quiz-attempt-07-phone.png)
 
-   *As Amara Okafor, on a phone: Jonah has had 3 attempts, with a best score of 75%.*
+   *As Amara Okafor, on a phone: Lerato has had 3 attempts, with a best score of 75%.*
 
 8. Select the attempt you want, such as **Attempt 2**. The attempt's quick view opens beside the
    table. It shows the attempt's result, score, percentage, pass mark and when it started and
    ended.
 
-   ![The quick view for Pre-flight Readiness Quiz, attempt 2, outlined, showing Passed, 3/4 and 75%.](../images/educator-open-a-quiz-attempt-08.png)
+   ![The quick view for Aviation Safety Quiz A, attempt 2, outlined, showing Passed, 3/4 and 75%.](../images/educator-open-a-quiz-attempt-08.png)
 
    *As Amara Okafor: the quick view shows the result and times, but not the paper.*
 
