@@ -9,7 +9,6 @@ in.
 
 ## Bug
 
-- `deactivated-learner-self-registration`
 - `panel-framework-dialogs-without-javascript`
 
 ## Urgent

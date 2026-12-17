@@ -11,7 +11,6 @@ Priority: 🐞 Bug · 🔴 Urgent · 🟠 High · 🟡 Medium · 🟢 Low · �
 
 ### In progress
 
-- 🐞 Bug · `deactivated-learner-self-registration` (Educator interface)
 - 🐞 Bug · `panel-framework-dialogs-without-javascript` (Panel framework)
 
 ### Ready to start
@@ -75,41 +74,6 @@ None.
 None.
 
 ![Up next](roadmap_diagrams/up-next.svg)
-
-## Educator interface
-
-Priority: 🐞 Bug
-
-Org admins manage learners, cohorts, registrations and staff. Parent: `educator-interface-full-polish`.
-
-### In progress
-
-- `deactivated-learner-self-registration` — **in progress** — A deactivated learner stays deactivated when they sign up for an open course; only staff reactivate them.
-
-### Ready to start
-
-- `organisation-switcher-initials-match-mark` — **ready** — Make the educator Organisation switcher draw the same initials (and no-letter icon) as `<c-organisation-mark>`.
-- `educator-interface-staff-invitations-and-cohort-staff` — **ready** — Staff page shows pending invitations and resends them; cohorts get a Staff tab anyone seeing the cohort can read.
-- `audit-log-coverage-gaps` — **ready** — The audit log also records Django admin edits, system admin role changes and report downloads, and marks where history starts.
-- `bulk-run-audit-summary` — **ready** — Bulk actions write one run summary with folded per-object entries in the Audit log, and take an optional reason.
-- `admin-dashboard-signal-cards` — **ready** — The admin index shows signup, registration, application and interest cards: last 7 days against the previous 7, newest entries.
-- `staff-person-profile-by-email` — **ready** — Staff look up one person by email and see account, attribution, applications, interests, recommendations and registrations with progress.
-- `educator-interface-data-table-columns-and-filters` — **ready** — Data tables get a show and hide Columns control saved per user, and faster filter controls.
-
-### Blocked
-
-- `educator-interface-message-from-anywhere` — **blocked** by `educator-interface-staff-invitations-and-cohort-staff` — Educators start a conversation from the learner page header, the staff quick view and the cohort Staff tab.
-
-![Educator interface](roadmap_diagrams/educator-interface.svg)
-
-**Notes**
-- Decided: deactivate, never delete. Admins grant only their own level and below, inside their own scope. Only `site_admin` grants `site_admin`.
-- `admin-dashboard-signal-cards` and `staff-person-profile-by-email` are pull-ins from First-Class-LMS; `staff-person-profile-by-email` must settle its app and access first.
-- Access rules: anything outside the user's scope returns 404. An action the user has lost permission for returns 403 with a message. Controls the user can't use are hidden. No new dependencies.
-- `educator-interface-data-table-columns-and-filters` waits for the panel framework package and lands in it.
-- Collision shares code: both change the learner quick view and learner page.
-- Designs needed before `/sdd:spec_from_idea`: every columns, staff and message spec names its screens under Resources.
-- References: the mockups in `educator-interface-full-polish/Educator LMS Interface Design/` (layout only, not scope), and `brand-guidelines` and `fls-dev:panel-framework`.
 
 ## Panel framework
 
@@ -471,6 +435,37 @@ Reference parts, such as regulations, that learners consult at any time beside a
 - Assumed: a topic may sit in both a learning-path part and a reference part; only a whole part is barred from both lists of one course.
 - Out of scope: nesting deeper than part, then topics (planned later), PDFs and files, search, forms in reference.
 - References: `research_learner_player.md` and `research_educator_content.md` in the parent.
+
+## Educator interface
+
+Priority: 🟢 Low
+
+Org admins manage learners, cohorts, registrations and staff. Parent: `educator-interface-full-polish`.
+
+### Ready to start
+
+- `organisation-switcher-initials-match-mark` — **ready** — Make the educator Organisation switcher draw the same initials (and no-letter icon) as `<c-organisation-mark>`.
+- `educator-interface-staff-invitations-and-cohort-staff` — **ready** — Staff page shows pending invitations and resends them; cohorts get a Staff tab anyone seeing the cohort can read.
+- `audit-log-coverage-gaps` — **ready** — The audit log also records Django admin edits, system admin role changes and report downloads, and marks where history starts.
+- `bulk-run-audit-summary` — **ready** — Bulk actions write one run summary with folded per-object entries in the Audit log, and take an optional reason.
+- `admin-dashboard-signal-cards` — **ready** — The admin index shows signup, registration, application and interest cards: last 7 days against the previous 7, newest entries.
+- `staff-person-profile-by-email` — **ready** — Staff look up one person by email and see account, attribution, applications, interests, recommendations and registrations with progress.
+- `educator-interface-data-table-columns-and-filters` — **ready** — Data tables get a show and hide Columns control saved per user, and faster filter controls.
+
+### Blocked
+
+- `educator-interface-message-from-anywhere` — **blocked** by `educator-interface-staff-invitations-and-cohort-staff` — Educators start a conversation from the learner page header, the staff quick view and the cohort Staff tab.
+
+![Educator interface](roadmap_diagrams/educator-interface.svg)
+
+**Notes**
+- Decided: deactivate, never delete. Admins grant only their own level and below, inside their own scope. Only `site_admin` grants `site_admin`.
+- `admin-dashboard-signal-cards` and `staff-person-profile-by-email` are pull-ins from First-Class-LMS; `staff-person-profile-by-email` must settle its app and access first.
+- Access rules: anything outside the user's scope returns 404. An action the user has lost permission for returns 403 with a message. Controls the user can't use are hidden. No new dependencies.
+- `educator-interface-data-table-columns-and-filters` waits for the panel framework package and lands in it.
+- Collision shares code: both change the learner quick view and learner page.
+- Designs needed before `/sdd:spec_from_idea`: every columns, staff and message spec names its screens under Resources.
+- References: the mockups in `educator-interface-full-polish/Educator LMS Interface Design/` (layout only, not scope), and `brand-guidelines` and `fls-dev:panel-framework`.
 
 ## Contextual help
 
