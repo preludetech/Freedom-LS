@@ -363,7 +363,7 @@ The **course detail page** shows no deadline dates. Where the course has a time 
 
 ![Dashboard course card with a missed deadline](screenshots/learner_dashboard_card_overdue.png)
 
-Dates show in the learner's own time zone, taken from their browser; a site can choose to show the zone name as well, off by default. Whether a deadline is due today follows the site's time zone, the zone a date-only deadline ends its day in. Where a learner is registered for the same course through more than one [organisation](./multi-tenancy-and-isolation.md#organisations), each registration's own deadlines apply.
+Dates and times show in the learner's own time zone, taken from their browser; a site can choose to show the zone name as well, off by default. A deadline set as a date alone shows as that date, with no time, in every zone: a deadline due 18 Dec reads 18 Dec for every learner. It falls due at the end of that day in the site's time zone, and whether it is due today follows the site's time zone too. Where a learner is registered for the same course through more than one [organisation](./multi-tenancy-and-isolation.md#organisations), each registration's own deadlines apply.
 
 **Consequences are a policy staff set, and all are off by default except the Missed deadline mark.** Staff choose them for a whole site, an organisation, a course, a cohort or a single registration; see [admin interface](./admin-interface.md#deadline-policy). Until staff turn something on, a due date or time limit that has passed locks nothing and blocks nothing.
 

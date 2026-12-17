@@ -90,7 +90,7 @@ The flags on the 3.6, 3.3-tablet and 3.8 records were judged intended (an open m
 
 | Bug | Title | Status | Reason |
 |---|---|---|---|
-| B1 | A relative deadline shows one day late for a learner east of the site's time zone | UNRESOLVED | Product decision: whether a deadline's day ends in the site's zone (current, deliberate code) or the learner's, or whether the DemoDev site should be given a local time zone. |
+| B1 | A relative deadline shows one day late for a learner east of the site's time zone | **FIXED** (commit: fd2cf8634) — A relative deadline shows one day late for a learner east of the site's time zone — after the fix: ![](screenshots/fixed/page-2026-12-17T06-53-26-083Z.png) | Decided in /sdd:qa_fix: a deadline set as a date alone reads as its own date, with no time, in every zone; it still falls due at the end of that day in the site's zone. Checked at desktop in a UTC+9 browser (the DemoDev site is now UTC+2): the outline reads "13 Jan 2027" for an instant that is 14 Jan 06:59 there. |
 
 ## General notes
 
@@ -103,4 +103,4 @@ The flags on the 3.6, 3.3-tablet and 3.8 records were judged intended (an open m
 - 7.1: two seeded quiz titles read like tester labels ("Aviation Safety Quiz C (revised)" and "Aviation Safety Quiz D (item removed)"). The attempt review course slug is `qa-attempt-review-course`. Neither breaks the plan's no-"QA"-name check.
 - 3.8, 7.1: the `qa.role.a/b/c` staff rows in Your Brand are this run's own Test 4 users.
 
-status: ok · reason: report rendered, 1 bug documented (B1, UNRESOLVED at render)
+status: ok · reason: report rendered, 1 bug documented (B1, FIXED by /sdd:qa_fix); 0 unresolved
