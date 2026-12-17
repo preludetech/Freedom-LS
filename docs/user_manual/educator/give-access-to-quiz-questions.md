@@ -96,7 +96,7 @@ question detail without the role, and their views are logged the same way.
 
    *As Nadia Hassan, on a phone: the panel holds the same sections as the sidebar.*
 
-3. On the **Staff** page, find the staff member's row and select **Add role**. The eye icon beside their name opens a quick view instead. The **Add a role** dialog opens.
+3. On the **Staff** page, find the staff member's row and select **Add role**. A long list runs over several pages: type a name in the search box, or use the page numbers under the table. The eye icon beside their name opens a quick view instead. The **Add a role** dialog opens.
 
    ![The Staff list with a row per staff member. Add role on Hannah Weber's row is outlined.](../images/educator-give-access-to-quiz-questions-03.png)
 

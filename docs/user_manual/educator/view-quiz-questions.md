@@ -31,7 +31,7 @@ captured: 6be80386d
 
 Read a course's quiz questions and correct answers in the course's content. This example signs in
 as Hannah Weber, a Your Brand organisation admin who now holds **Question bank viewer**, and
-previews the Warm-up quiz in Aviation Weather Basics.
+previews the Module quiz in Workplace Communication.
 
 Part 2 of 2. Previous: [How to give access to quiz questions](give-access-to-quiz-questions.md).
 
@@ -69,37 +69,37 @@ page around it, such as a course's **Content** tab, is not logged.
 
 2. Under **Course content**, select the arrow beside a part to open it, if the quiz sits inside one. The quiz rows show **Preview**, not **Needs permission**.
 
-   ![The Course content table. Every row, quizzes included, has a Preview button. The arrow beside Clouds and fronts is outlined.](../images/educator-view-quiz-questions-02.png)
+   ![The Course content table. Tools and tone quiz has a Preview button. The arrow beside Giving feedback is outlined.](../images/educator-view-quiz-questions-02.png)
 
    *As Hannah Weber, with Question bank viewer: quiz rows show Preview, not Needs permission.*
 
    On a phone: each item is a card. The arrow sits to the left of the part's number.
 
-   ![The course content cards on a phone. The arrow beside Clouds and fronts is outlined.](../images/educator-view-quiz-questions-02-phone.png)
+   ![The course content cards on a phone. The arrow beside Giving feedback is outlined.](../images/educator-view-quiz-questions-02-phone.png)
 
-   *As Hannah Weber, on a phone: Weather and visibility quiz shows Preview on its card.*
+   *As Hannah Weber, on a phone: Preview sits under the type on each card that has one.*
 
 3. On the quiz's row, select **Preview**. A preview dialog opens.
 
-   ![Clouds and fronts opened to show Cloud types and Warm-up quiz. The Preview button on Warm-up quiz is outlined.](../images/educator-view-quiz-questions-03.png)
+   ![Giving feedback opened to show Inside the part and Module quiz. The Preview button on Module quiz is outlined.](../images/educator-view-quiz-questions-03.png)
 
    *As Hannah Weber: the rows inside a part are numbered 3.1, 3.2 and so on.*
 
    On a phone: **Preview** sits under the type on the quiz's card.
 
-   ![The Warm-up quiz card on a phone. Its Preview button is outlined.](../images/educator-view-quiz-questions-03-phone.png)
+   ![The Module quiz card on a phone. Its Preview button is outlined.](../images/educator-view-quiz-questions-03-phone.png)
 
    *As Hannah Weber, on a phone: the cards inside a part are numbered 3.1, 3.2 and so on.*
 
 4. In the dialog, scroll past the quiz's settings to **Quiz questions**. Each correct option is marked **Correct answer**.
 
-   ![The Warm-up quiz preview with Quiz questions outlined. Mercury, Two and Seven are each marked Correct answer.](../images/educator-view-quiz-questions-04.png)
+   ![The Module quiz preview with Quiz questions outlined. Mercury, Two and Seven are each marked Correct answer.](../images/educator-view-quiz-questions-04.png)
 
    *As Hannah Weber: Previous and Next step through the course's other items.*
 
    On a phone: the preview fills the screen. Scroll inside it to reach **Quiz questions**.
 
-   ![The Warm-up quiz preview filling a phone screen, with Quiz questions outlined.](../images/educator-view-quiz-questions-04-phone.png)
+   ![The Module quiz preview filling a phone screen, with Quiz questions outlined.](../images/educator-view-quiz-questions-04-phone.png)
 
    *As Hannah Weber, on a phone: Previous and Next stay at the foot of the screen.*
 
