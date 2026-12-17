@@ -1,11 +1,12 @@
 from __future__ import annotations
 
+from collections.abc import Sequence
 from functools import partial
 
 from unfold.decorators import action as unfold_action
 
 from django.contrib import admin
-from django.db.models import QuerySet
+from django.db.models import Model, QuerySet
 from django.http import HttpRequest, HttpResponse
 from django.shortcuts import redirect
 from django.urls import URLPattern, path, reverse
@@ -16,6 +17,7 @@ from freedom_ls.learner_management.queries import (
     all_cohorts_visible_to,
     can_view_cohort,
 )
+from freedom_ls.organisations.models import Organisation
 from freedom_ls.reports.models import GeneratedReport
 from freedom_ls.site_aware_models.admin import SiteAwareModelAdmin
 
@@ -43,6 +45,12 @@ class GeneratedReportAdmin(SiteAwareModelAdmin):
         "error_message",
     ]
     actions_list = ["generate_report_action"]
+
+    def audit_organisation(self, obj: GeneratedReport) -> Organisation | None:
+        return obj.cohort.organisation
+
+    def audit_subjects(self, obj: GeneratedReport) -> Sequence[Model]:
+        return [obj.cohort]
 
     def _visible_cohorts(self, request: HttpRequest) -> QuerySet[Cohort]:
         """Model-level report permissions say nothing about which cohorts a

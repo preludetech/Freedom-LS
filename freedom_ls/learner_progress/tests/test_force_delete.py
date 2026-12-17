@@ -421,6 +421,17 @@ def test_force_delete_writes_a_user_entry_and_a_learner_entry_per_organisation(
     assert AuditLogEntry.unscoped.count() == 3
 
 
+def test_force_delete_writes_no_generic_record_deleted_entry(
+    loaded_user: LoadedUser, request_for: HttpRequest, actor: User
+) -> None:
+    _delete(loaded_user, request_for, actor)
+
+    assert set(AuditLogEntry.unscoped.values_list("action", flat=True)) == {
+        "user.deleted",
+        "learner.removed",
+    }
+
+
 class _SecondDeleteFailedError(Exception):
     pass
 

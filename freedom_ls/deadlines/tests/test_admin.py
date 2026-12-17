@@ -15,6 +15,8 @@ from django.urls import NoReverseMatch, reverse
 from django.utils import timezone
 
 from freedom_ls.accounts.factories import UserFactory
+from freedom_ls.audit_log.models import AuditLogEntry
+from freedom_ls.audit_log.writer import subject_key
 from freedom_ls.content_engine.factories import (
     CourseFactory,
     TopicFactory,
@@ -26,8 +28,10 @@ from freedom_ls.content_engine.models import (
 )
 from freedom_ls.content_engine.tests.helpers import collection_item_for
 from freedom_ls.deadlines.admin import (
+    CohortCourseRegistrationDeadlineConfigAdmin,
     CoursePauseInline,
     DeadlineExtensionInline,
+    LearnerCourseRegistrationDeadlineConfigAdmin,
     ReadOnlyInline,
     _policy_value_text,
 )
@@ -37,12 +41,14 @@ from freedom_ls.deadlines.factories import (
     CourseDeadlineConfigFactory,
     CoursePauseFactory,
     DeadlineExtensionFactory,
+    LearnerCourseRegistrationDeadlineConfigFactory,
     LearnerDeadlineOverrideFactory,
     OrganisationDeadlineConfigFactory,
     SiteDeadlineConfigFactory,
 )
 from freedom_ls.deadlines.models import (
     CONFIG_FIELDS,
+    CohortCourseRegistrationDeadlineConfig,
     CourseDeadlineConfig,
     CoursePause,
     DeadlineExtension,
@@ -948,3 +954,55 @@ def test_a_course_config_saved_with_the_days_blank_stores_none_not_an_empty_list
     staff_client.post(url, {**INHERIT_POST, "course": course.pk})
 
     assert CourseDeadlineConfig.objects.get().reminder_days_before is None
+
+
+@pytest.mark.django_db
+def test_a_cohort_config_edit_writes_an_entry_under_the_cohort_and_its_organisation(
+    staff_client: Client, mock_site_context: Site
+) -> None:
+    config = CohortDeadlineConfigFactory()
+
+    staff_client.post(
+        reverse(
+            "admin:freedom_ls_deadlines_cohortdeadlineconfig_change", args=[config.pk]
+        ),
+        {**INHERIT_POST, "cohort": str(config.cohort.pk), "close_items": "on"},
+    )
+
+    entry = AuditLogEntry.objects.get(action="record.changed")
+    assert (entry.organisation, entry.subjects) == (
+        config.cohort.organisation,
+        [subject_key(config), subject_key(config.cohort)],
+    )
+
+
+@pytest.mark.django_db
+def test_a_cohort_registration_config_entry_belongs_to_the_registrations_cohort(
+    mock_site_context: Site,
+) -> None:
+    config = CohortCourseRegistrationDeadlineConfigFactory()
+    cohort = config.cohort_registration.cohort
+    model_admin = CohortCourseRegistrationDeadlineConfigAdmin(
+        CohortCourseRegistrationDeadlineConfig, admin.site
+    )
+
+    assert (
+        model_admin.audit_organisation(config),
+        list(model_admin.audit_subjects(config)),
+    ) == (cohort.organisation, [cohort])
+
+
+@pytest.mark.django_db
+def test_a_learner_registration_config_entry_belongs_to_the_learner(
+    mock_site_context: Site,
+) -> None:
+    config = LearnerCourseRegistrationDeadlineConfigFactory()
+    learner = config.learner_registration.learner
+    model_admin = LearnerCourseRegistrationDeadlineConfigAdmin(
+        LearnerCourseRegistrationDeadlineConfig, admin.site
+    )
+
+    assert (
+        model_admin.audit_organisation(config),
+        list(model_admin.audit_subjects(config)),
+    ) == (learner.organisation, [learner])

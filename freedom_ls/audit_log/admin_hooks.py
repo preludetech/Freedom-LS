@@ -9,7 +9,7 @@ Django's own `LogEntry`. It imports no admin module, which keeps
 from __future__ import annotations
 
 from collections.abc import Iterable, Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from typing import cast
 
 from django.contrib.admin import ModelAdmin
@@ -29,11 +29,11 @@ from freedom_ls.organisations.utils import organisation_of
 VIA_DJANGO_ADMIN = "django_admin"
 
 
-_STASH_ATTR = "_audit_stash"
+STASH_ATTR = "_audit_stash"
 
 
 @dataclass
-class _AuditStash:
+class AuditStash:
     """What `save_model` saw, kept on the object until `log_addition` runs:
     the form is not passed to the log hooks."""
 
@@ -84,10 +84,10 @@ def _inline_changes(message: str | list[object]) -> list[JSONValue]:
     return inlines
 
 
-def _stash_of(obj: Model) -> _AuditStash:
+def _stash_of(obj: Model) -> AuditStash:
     """An admin whose `save_model` never reaches this mixin leaves no stash;
     its entry then names no fields."""
-    stash: _AuditStash = getattr(obj, _STASH_ATTR, _AuditStash(changed=[]))
+    stash: AuditStash = getattr(obj, STASH_ATTR, AuditStash(changed=[]))
     return stash
 
 
@@ -104,7 +104,7 @@ def _field_label(obj: Model, name: str) -> str:
 
 
 def _field_entry(
-    obj: Model, name: str, action: str, stash: _AuditStash
+    obj: Model, name: str, action: str, stash: AuditStash
 ) -> dict[str, JSONValue]:
     entry: dict[str, JSONValue] = {"field": name, "label": _field_label(obj, name)}
     if name in stash.new:
@@ -145,6 +145,16 @@ class AuditedAdminMixin[ModelT: Model]:
         """True when the admin writes its own, more specific entry instead."""
         return False
 
+    def audit_changed_fields(self, obj: ModelT, changed: list[str]) -> list[str]:
+        """The changed field names an entry should name. An admin whose own
+        entry already records some of them drops those here."""
+        return changed
+
+    def audit_target_label(self, obj: ModelT) -> str:
+        """How the entry names `obj`. Override it where the object's text
+        holds personal data."""
+        return str(obj)
+
     def save_model(
         self, request: HttpRequest, obj: ModelT, form: ModelForm[ModelT], change: bool
     ) -> None:
@@ -160,8 +170,8 @@ class AuditedAdminMixin[ModelT: Model]:
         cast(ModelAdmin, super()).save_model(request, obj, form, change)
         setattr(
             obj,
-            _STASH_ATTR,
-            _AuditStash(changed=changed, old=old, new=_display_values(obj, kept)),
+            STASH_ATTR,
+            AuditStash(changed=changed, old=old, new=_display_values(obj, kept)),
         )
 
     def log_addition(
@@ -177,6 +187,9 @@ class AuditedAdminMixin[ModelT: Model]:
     ) -> LogEntry:
         result = cast(ModelAdmin, super()).log_change(request, obj, message)
         stash = _stash_of(obj)
+        stash = replace(
+            stash, changed=self.audit_changed_fields(obj, list(stash.changed))
+        )
         changed = stash.changed
         inlines = _inline_changes(message)
         if (changed or inlines) and not self.audit_skip_generic(
@@ -195,7 +208,7 @@ class AuditedAdminMixin[ModelT: Model]:
             request, cast(QuerySet[ModelT], objects)
         )
         for obj in objects:
-            self._write(request, obj, "record.deleted", stash=_AuditStash(changed=[]))
+            self._write(request, obj, "record.deleted", stash=AuditStash(changed=[]))
         return result
 
     def _write(
@@ -204,7 +217,7 @@ class AuditedAdminMixin[ModelT: Model]:
         obj: ModelT,
         action: str,
         *,
-        stash: _AuditStash,
+        stash: AuditStash,
         inlines: list[JSONValue] | None = None,
     ) -> None:
         fields: list[JSONValue] = [
@@ -222,7 +235,7 @@ class AuditedAdminMixin[ModelT: Model]:
             action=action,
             actor=acting_user(request),
             target=obj,
-            target_label=str(obj),
+            target_label=self.audit_target_label(obj),
             organisation=self.audit_organisation(obj),
             subjects=self.audit_subjects(obj),
             details=details,

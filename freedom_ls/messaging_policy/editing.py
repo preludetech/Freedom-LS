@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Mapping
 
+from django.contrib.sites.models import Site
 from django.db import transaction
 from django.db.models import Model
 
@@ -26,6 +27,7 @@ from freedom_ls.messaging_policy.models import (
     LearnerMessagingConfig,
     MessagingFlag,
     OrganisationMessagingConfig,
+    SiteMessagingConfig,
     is_role_list,
 )
 from freedom_ls.organisations.models import Organisation
@@ -54,6 +56,7 @@ KEEP_ROLES = KeepRoles()
 #: The row model for each kind of owner, and the field that points at the owner,
 #: which is also the noun the audit entry names the owner by.
 CONFIG_MODELS: dict[type[Model], tuple[type[Model], str]] = {
+    Site: (SiteMessagingConfig, "site"),
     Organisation: (OrganisationMessagingConfig, "organisation"),
     Cohort: (CohortMessagingConfig, "cohort"),
     Learner: (LearnerMessagingConfig, "learner"),
@@ -109,6 +112,8 @@ def _owner_name(owner: MessagingConfigOwner) -> str:
         return f"{owner.learner.user.display_name}'s {owner.course.title} registration"
     if isinstance(owner, CohortCourseRegistration):
         return f"{owner.cohort.name}'s {owner.course.title} registration"
+    if isinstance(owner, Site):
+        return owner.name
     return owner.name if isinstance(owner, Organisation | Cohort) else str(owner)
 
 

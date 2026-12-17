@@ -5,6 +5,7 @@ from __future__ import annotations
 from collections.abc import Callable
 from typing import NamedTuple, cast
 
+from django.contrib.sites.models import Site
 from django.db.models import Model
 
 from freedom_ls.learner_management.models import (
@@ -32,7 +33,8 @@ __all__ = [
 ORGANISATION_AND_SITE_EDUCATORS = "Organisation and site educators"
 
 type MessagingConfigOwner = (
-    Organisation
+    Site
+    | Organisation
     | Cohort
     | Learner
     | LearnerCourseRegistration
@@ -52,7 +54,8 @@ class InheritedValue(NamedTuple):
 def _site_and_settings_layers(
     owner: MessagingConfigOwner, flag: str
 ) -> dict[str, str | None]:
-    site_config = SiteMessagingConfig.objects.filter(site_id=owner.site_id).first()
+    site_id = owner.pk if isinstance(owner, Site) else owner.site_id
+    site_config = SiteMessagingConfig.objects.filter(site_id=site_id).first()
     return {
         "site": getattr(site_config, flag) if site_config else None,
         "settings": config.MESSAGING_DEFAULT_FLAGS[flag],

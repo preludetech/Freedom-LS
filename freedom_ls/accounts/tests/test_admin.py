@@ -478,3 +478,23 @@ def test_a_user_admin_name_change_stores_the_field_name_only(staff_client):
 
     entry = AuditLogEntry.objects.get(action="record.changed")
     assert entry.details["fields"] == [{"field": "first_name", "label": "First name"}]
+
+
+@pytest.mark.django_db
+def test_a_password_change_writes_record_changed_naming_password_with_no_value(
+    staff_client,
+):
+    user = UserFactory(staff=False)
+    new_password = secrets.token_urlsafe(16)
+
+    staff_client.post(
+        reverse("admin:freedom_ls_accounts_user_password_change", args=[user.pk]),
+        {  # pragma: allowlist secret
+            "usable_password": "true",  # pragma: allowlist secret
+            "password1": new_password,
+            "password2": new_password,
+        },
+    )
+
+    entry = AuditLogEntry.objects.get(action="record.changed")
+    assert entry.details["fields"] == [{"field": "password", "label": "Password"}]

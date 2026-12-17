@@ -60,6 +60,7 @@ from freedom_ls.learner_management.admin_forms import (
 )
 from freedom_ls.learner_progress.admin import CourseProgressAdmin
 from freedom_ls.learner_progress.models import CourseProgress
+from freedom_ls.organisations.models import Organisation
 from freedom_ls.site_aware_models.admin import (
     ReadOnlyAdminMixin,
     ReadOnlyInline,
@@ -521,8 +522,14 @@ class CourseDeadlineConfigAdmin(_DeadlineConfigAdmin):
 @admin.register(CohortDeadlineConfig)
 class CohortDeadlineConfigAdmin(_DeadlineConfigAdmin):
     subject_field = "cohort"
-    list_select_related = ["cohort"]
+    list_select_related = ["cohort__organisation"]
     search_fields = ["cohort__name"]
+
+    def audit_organisation(self, obj: CohortDeadlineConfig) -> Organisation | None:
+        return obj.cohort.organisation
+
+    def audit_subjects(self, obj: CohortDeadlineConfig) -> Sequence[models.Model]:
+        return [obj.cohort]
 
 
 @admin.register(CohortCourseRegistrationDeadlineConfig)
@@ -531,8 +538,21 @@ class CohortCourseRegistrationDeadlineConfigAdmin(
 ):
     cohort_registration_field = "cohort_registration"
     subject_field = "cohort_registration"
-    list_select_related = ["cohort_registration__cohort", "cohort_registration__course"]
+    list_select_related = [
+        "cohort_registration__cohort__organisation",
+        "cohort_registration__course",
+    ]
     search_fields = ["cohort_registration__cohort__name"]
+
+    def audit_organisation(
+        self, obj: CohortCourseRegistrationDeadlineConfig
+    ) -> Organisation | None:
+        return obj.cohort_registration.cohort.organisation
+
+    def audit_subjects(
+        self, obj: CohortCourseRegistrationDeadlineConfig
+    ) -> Sequence[models.Model]:
+        return [obj.cohort_registration.cohort]
 
 
 class LearnerRegistrationDeadlineConfigForm(
@@ -547,9 +567,20 @@ class LearnerCourseRegistrationDeadlineConfigAdmin(_DeadlineConfigAdmin):
     fields = ["learner_email", "organisation", "course", *CONFIG_FIELDS]
     list_select_related = [
         "learner_registration__learner__user",
+        "learner_registration__learner__organisation",
         "learner_registration__course",
     ]
     search_fields = ["learner_registration__learner__user__email"]
+
+    def audit_organisation(
+        self, obj: LearnerCourseRegistrationDeadlineConfig
+    ) -> Organisation | None:
+        return obj.learner_registration.learner.organisation
+
+    def audit_subjects(
+        self, obj: LearnerCourseRegistrationDeadlineConfig
+    ) -> Sequence[models.Model]:
+        return [obj.learner_registration.learner]
 
 
 # A user force delete takes these rows, though their admins refuse delete.

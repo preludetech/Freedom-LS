@@ -8,16 +8,22 @@ from unfold.forms import AdminPasswordChangeForm, UserChangeForm, UserCreationFo
 
 from django.contrib import admin
 from django.contrib.admin.exceptions import NotRegistered
+from django.contrib.admin.models import LogEntry
 from django.contrib.auth.admin import UserAdmin as DjangoUserAdmin
 from django.contrib.auth.models import Group
 from django.contrib.sites.models import Site
+from django.db import transaction
 from django.db.models import Model, QuerySet
 from django.http import HttpRequest, HttpResponse
 from django.urls import URLPattern, path
 from django.utils.decorators import method_decorator
 from django.views.decorators.debug import sensitive_post_parameters
 
-from freedom_ls.audit_log.admin_hooks import AuditedAdminMixin
+from freedom_ls.audit_log.admin_hooks import (
+    STASH_ATTR,
+    AuditedAdminMixin,
+    AuditStash,
+)
 from freedom_ls.site_aware_models.admin import (
     SiteAwareExportModelAdmin,
     SiteAwareModelAdmin,
@@ -43,6 +49,19 @@ USER_ERASURE_CASCADE_MODELS: set[type[Model]] = {LegalConsent}
 USER_ERASURE_UNLINKED_RECORDS: list[
     Callable[[Sequence[User]], tuple[type[Model], int]]
 ] = []
+
+
+def _changed_field_labels(message: str | list[object]) -> list[str]:
+    """The lower-cased field labels a change message names as changed."""
+    if isinstance(message, str):
+        return []
+    labels: list[str] = []
+    for item in message:
+        body = item.get("changed") if isinstance(item, dict) else None
+        if isinstance(body, dict):
+            labels.extend(str(label).lower() for label in body.get("fields", []))
+    return labels
+
 
 # Unregister Django's default Group
 with contextlib.suppress(NotRegistered):
@@ -160,7 +179,27 @@ class UserAdmin(SiteAwareExportModelAdmin):
     # Django's user admin owns the password change view; this admin does not
     # extend it, so the view and its `<id>/password/` route are wired here. The
     # change page's password row links to that route.
-    user_change_password = DjangoUserAdmin.user_change_password
+    def user_change_password(
+        self, request: HttpRequest, id: str, form_url: str = ""
+    ) -> HttpResponse:
+        # Django's view saves the new password and writes its log entry in
+        # separate steps, so the audit entry needs the same transaction.
+        with transaction.atomic():
+            response: HttpResponse = DjangoUserAdmin.user_change_password(
+                cast(DjangoUserAdmin, self), request, id, form_url
+            )
+        return response
+
+    def log_change(
+        self, request: HttpRequest, obj: User, message: str | list[object]
+    ) -> LogEntry:
+        # Django's password view logs through here without going through
+        # `save_model`, so nothing has stashed the changed field.
+        if not hasattr(obj, STASH_ATTR) and _changed_field_labels(message) == [
+            "password"
+        ]:
+            setattr(obj, STASH_ATTR, AuditStash(changed=["password"]))
+        return super().log_change(request, obj, message)
 
     list_display = [
         "email",

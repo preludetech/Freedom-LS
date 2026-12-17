@@ -253,6 +253,10 @@ class AnonymousApplicantAdmin(SiteAwareModelAdmin):
         "updated_at",
     ]
 
+    def audit_target_label(self, obj: AnonymousApplicant) -> str:
+        """No applicant data reaches an entry that outlives the erasure."""
+        return "Anonymous applicant"
+
     def has_add_permission(self, request: HttpRequest) -> bool:
         return False
 

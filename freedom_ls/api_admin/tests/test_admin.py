@@ -378,3 +378,30 @@ def test_a_revoked_keys_page_offers_no_actions(staff_client, mock_site_context):
     )
 
     assert response.context["actions_detail"] == []
+
+
+def test_an_issue_writes_only_the_api_key_issued_entry(issue):
+    # Act
+    issue()
+
+    # Assert
+    assert list(AuditLogEntry.unscoped.values_list("action", flat=True)) == [
+        "api_key.issued"
+    ]
+
+
+def test_a_rename_writes_a_record_changed_entry(
+    staff_client, change_url, mock_site_context
+):
+    # Arrange
+    key = ApiKeyFactory(name="Old name")
+
+    # Act
+    staff_client.post(change_url(key), {"name": "New name"})
+
+    # Assert
+    entry = AuditLogEntry.unscoped.get()
+    assert (entry.action, entry.details["fields"]) == (
+        "record.changed",
+        [{"field": "name", "label": "Name"}],
+    )

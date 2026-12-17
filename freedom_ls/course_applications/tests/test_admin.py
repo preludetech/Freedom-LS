@@ -15,6 +15,7 @@ from django.utils import timezone
 
 from freedom_ls.accounts.factories import UserFactory
 from freedom_ls.accounts.models import User
+from freedom_ls.audit_log.models import AuditLogEntry
 from freedom_ls.course_applications.admin import (
     AnonymousApplicantAdmin,
     CourseApplicationAdmin,
@@ -944,3 +945,16 @@ def test_claimed_applicant_delete_confirmation_says_a_superuser_can_force_delete
     body = response.content.decode()
     assert "a superuser can force delete that user" in body
     assert "which the admin can't erase" not in body
+
+
+def test_an_applicant_delete_stores_no_name_or_email_in_the_entry(staff_client):
+    applicant = AnonymousApplicantFactory(
+        email="erase.me@example.com", first_name="Zelda", last_name="Quimby"
+    )
+
+    staff_client.post(reverse(APPLICANT_DELETE, args=[applicant.pk]), {"post": "yes"})
+
+    entry = AuditLogEntry.objects.get(action="record.deleted")
+    stored = f"{entry.target_label} {entry.details} {entry.subjects}"
+    assert entry.target_label == "Anonymous applicant"
+    assert not any(personal in stored for personal in ("erase.me", "Zelda", "Quimby"))

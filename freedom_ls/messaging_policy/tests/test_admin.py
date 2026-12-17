@@ -13,6 +13,7 @@ from django.test import Client
 from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 
+from freedom_ls.audit_log.models import AuditLogEntry
 from freedom_ls.learner_management.tests.scenario_world import custom_role_config
 from freedom_ls.messaging_policy.factories import (
     SiteMessagingConfigFactory,
@@ -22,6 +23,7 @@ from freedom_ls.messaging_policy.forms import (
     SiteMessagingConfigForm,
 )
 from freedom_ls.messaging_policy.models import (
+    FLAG_LABELS,
     FLAG_NAMES,
     CohortCourseRegistrationMessagingConfig,
     CohortMessagingConfig,
@@ -239,3 +241,81 @@ def test_the_organisation_admin_page_carries_no_messaging_inline(
         "messagingconfig" in inline.opts.model._meta.model_name
         for inline in response.context["inline_admin_formsets"]
     )
+
+
+def _site_config_url(row: SiteMessagingConfig) -> str:
+    return reverse(
+        "admin:freedom_ls_messaging_policy_sitemessagingconfig_change", args=[row.pk]
+    )
+
+
+def test_a_flag_change_writes_a_site_level_messaging_config_entry(
+    staff_client: Client,
+) -> None:
+    row = SiteMessagingConfigFactory(
+        learner_to_educator="inherit", learner_to_cohort_peer="closed"
+    )
+
+    staff_client.post(
+        _site_config_url(row),
+        {
+            **POST_DATA,
+            "learner_to_educator": "open",
+            "offered_educator_roles": [USE_SETTINGS_DEFAULT],
+        },
+    )
+
+    entry = AuditLogEntry.objects.get(action="messaging_config.changed")
+    assert (entry.organisation, entry.details["owner"], entry.details["flags"]) == (
+        None,
+        "site",
+        [
+            {
+                "flag": "learner_to_educator",
+                "label": FLAG_LABELS["learner_to_educator"],
+                "old": "inherit",
+                "new": "open",
+            }
+        ],
+    )
+
+
+def test_a_flags_only_change_writes_no_record_changed_entry(
+    staff_client: Client,
+) -> None:
+    row = SiteMessagingConfigFactory(
+        learner_to_educator="inherit", learner_to_cohort_peer="closed"
+    )
+
+    staff_client.post(
+        _site_config_url(row),
+        {
+            **POST_DATA,
+            "learner_to_educator": "open",
+            "offered_educator_roles": [USE_SETTINGS_DEFAULT],
+        },
+    )
+
+    assert not AuditLogEntry.objects.filter(action="record.changed").exists()
+
+
+def test_a_roles_change_writes_record_changed_naming_only_the_roles_field(
+    staff_client: Client,
+) -> None:
+    row = SiteMessagingConfigFactory(
+        learner_to_educator="open",
+        learner_to_cohort_peer="closed",
+        learner_to_course_peer="inherit",
+        offered_educator_roles=None,
+    )
+
+    staff_client.post(
+        _site_config_url(row),
+        {**POST_DATA, "offered_educator_roles": ["cohort_admin"]},
+    )
+
+    entry = AuditLogEntry.objects.get(action="record.changed")
+    assert [item["field"] for item in entry.details["fields"]] == [
+        "offered_educator_roles"
+    ]
+    assert not AuditLogEntry.objects.filter(action="messaging_config.changed").exists()
