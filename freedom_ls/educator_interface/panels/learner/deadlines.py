@@ -8,6 +8,7 @@ from dataclasses import dataclass
 from datetime import datetime
 from typing import cast
 from uuid import UUID
+from zoneinfo import ZoneInfo
 
 from panel_framework.actions import PanelAction
 from panel_framework.panels import DataTablePanel, Panel
@@ -244,11 +245,11 @@ class ExtensionRow:
         return REVOKED_BADGE if self.extension.is_revoked else None
 
 
-def _revoked_text(extension: DeadlineExtension) -> str:
+def _revoked_text(extension: DeadlineExtension, zone: ZoneInfo) -> str:
     if extension.revoked_at is None:
         return ""
     who = extension.revoked_by.display_name if extension.revoked_by else "System"
-    return f"Revoked by {who}, {site_zone_text(extension.revoked_at)}"
+    return f"Revoked by {who}, {site_zone_text(extension.revoked_at.astimezone(zone))}"
 
 
 def extension_rows(
@@ -265,9 +266,11 @@ def extension_rows(
             set_by_label=(
                 extension.set_by.display_name if extension.set_by else "System"
             ),
-            granted_text=site_zone_text(extension.granted_at),
+            granted_text=site_zone_text(
+                extension.granted_at.astimezone(deadlines.zone)
+            ),
             reason=extension.reason if show_reasons else "",
-            revoked_text=_revoked_text(extension),
+            revoked_text=_revoked_text(extension, deadlines.zone),
         )
         for extension in deadlines.extensions
     ]
@@ -369,7 +372,7 @@ def pause_line(deadlines: CourseDeadlines, *, show_reason: bool) -> PauseLine | 
     if pause is None:
         return None
     return PauseLine(
-        since_text=f"Paused since {site_zone_text(pause.started_at)}",
+        since_text=f"Paused since {site_zone_text(pause.started_at.astimezone(deadlines.zone))}",
         resumes_text=(
             f"Resumes {display_date(pause.planned_resume_on)}"
             if pause.planned_resume_on
