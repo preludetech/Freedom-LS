@@ -20,7 +20,7 @@ source_files:
   - freedom_ls/educator_interface/templates/educator_interface/data-table-cells/audit_target.html
   - freedom_ls/role_based_permissions/roles.py
   - freedom_ls/learner_management/capabilities.py
-captured: f48fa60c5
+captured: 6be80386d
 ---
 
 # How to read the audit log

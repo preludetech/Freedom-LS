@@ -12,7 +12,7 @@ source_files:
   - freedom_ls/learner_management/capabilities.py
   - freedom_ls/messaging_policy/policy.py
   - freedom_ls/messaging_policy/models.py
-captured: 0fc2996ae
+captured: 6be80386d
 ---
 
 # About custom roles

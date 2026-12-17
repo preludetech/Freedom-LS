@@ -21,7 +21,7 @@ source_files:
   - freedom_ls/learner_management/queries.py
   - freedom_ls/learner_management/role_assignment.py
   - freedom_ls/messaging_policy/policy.py
-captured: 6432666cf
+captured: 6be80386d
 ---
 
 # How to read a learner's conversations

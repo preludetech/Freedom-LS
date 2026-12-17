@@ -43,7 +43,7 @@ source_files:
   - freedom_ls/learner_management/capabilities.py
   - freedom_ls/learner_management/queries.py
   - freedom_ls/learner_management/role_assignment.py
-captured: f2efc42e3
+captured: 6be80386d
 ---
 
 # How to message a learner

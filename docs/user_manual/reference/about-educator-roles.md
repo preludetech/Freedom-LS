@@ -16,7 +16,7 @@ source_files:
   - freedom_ls/messaging_policy/models.py
   - freedom_ls/messaging_policy/educator_panels.py
   - freedom_ls/educator_interface/panels/organisation_settings/config.py
-captured: f48fa60c5
+captured: 6be80386d
 ---
 
 # About educator roles

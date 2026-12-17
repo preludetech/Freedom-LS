@@ -26,7 +26,7 @@ source_files:
   - freedom_ls/role_based_permissions/roles.py
   - freedom_ls/learner_management/capabilities.py
   - freedom_ls/learner_management/queries.py
-captured: 6400c1112
+captured: 6be80386d
 ---
 
 # How to change your organisation's logos and bio
