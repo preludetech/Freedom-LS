@@ -1,6 +1,6 @@
 # Educator Interface
 
-_Last updated: 2026-12-15_
+_Last updated: 2026-12-17_
 
 ## Summary
 
@@ -59,7 +59,7 @@ Each control sits beside what it changes:
 - **Register for a course** from the Courses tab, and deactivate or reactivate a registration from its row on the Overview tab's Course registrations list. Any course that is not coming soon can be registered, but not one that is closed to the learner's organisation, which is refused with a message. Deactivating a registration keeps progress and says whether a cohort still gives access to the course.
 - **Restart a course**, from its row on the Courses tab, with a required **Reason**. The learner starts again from the beginning on a new run, and the earlier run is kept as it was (see [course runs](./learner-tracking.md#course-runs)). Only that learner's course is affected: their cohort and its other learners carry on unchanged. A restart cannot be undone, an earlier run cannot be restarted, deactivated or resumed, and a [retired](./content-editing-workflow.md#retiring-removed-content) course cannot be restarted. Restarting needs the same access as deactivating a course registration.
 - **Give or revoke extra attempts** at a quiz with an attempt limit, for the learner's current run, with a required **Reason**. A give raises the learner's limit and can also end the wait before their next attempt; a revoke removes only extra attempts the learner has not used. The quiz's own limit does not change, a restart starts the learner with none, and a quiz the learner has passed cannot be given more. It needs the same access as deactivating a course registration.
-- **Deactivate or reactivate** the learner, from the Settings tab. Deactivating removes access to this organisation's courses while keeping cohorts, registrations and progress, which return on reactivation. On the site's default organisation, a learner can undo a deactivation, of themselves or of a registration, by registering for an open course themselves.
+- **Deactivate or reactivate** the learner, from the Settings tab. Deactivating removes access to this organisation's courses while keeping cohorts, registrations and progress, which return on reactivation. Only staff reactivate a deactivated learner: a deactivated learner who tries to register for a course themselves is refused (see [Self-Registration](./learner-experience.md#self-registration)). A deactivated registration, on an active learner, is reactivated if the learner registers for that course themselves on the site's default organisation.
 - **Edit the name**, from the Settings tab. Only a site admin can. Email is the learner's login for every organisation, so it is changed in the [Django admin](./admin-interface.md).
 
 Cohort admins manage membership and course registrations within their own cohorts. Adding, deactivating and reactivating learners, and resending the account setup email, need an organisation admin or site admin. Learners are deactivated here, never deleted. Each action sends a [webhook](./webhooks.md) event.

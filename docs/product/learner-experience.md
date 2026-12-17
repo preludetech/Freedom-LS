@@ -1,6 +1,6 @@
 # Learner Experience
 
-_Last updated: 2026-12-14_
+_Last updated: 2026-12-17_
 
 ## Summary
 
@@ -194,6 +194,8 @@ When a visitor hits a dead link, is refused access to a page, submits a form the
 When a learner enrols in a free course from its detail page, they are registered and their progress record is created in a single step — no administrator action is needed for a free course.
 
 Access is enforced server-side: a learner cannot self-register for an application-gated course by guessing a URL. Attempting to do so routes them into the application flow instead. Administrator and cohort enrolment deliberately bypass this gate and work for any course regardless of access type.
+
+A learner whom staff have deactivated in an organisation cannot undo that by self-registering for a course through it. They are refused with a message saying their access through that organisation is paused and to contact the organisation to restore it. Only staff can reactivate a learner. An active learner whose registration for a course was deactivated gets that registration back by self-registering again.
 
 Content within a course is also gated consistently: a learner who is not entitled to a course's content is redirected to the course detail page rather than reaching item content directly.
 
