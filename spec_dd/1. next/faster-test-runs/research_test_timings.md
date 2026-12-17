@@ -62,6 +62,34 @@ setup. About 7s per test; the slowest two took 21s and 10s.
 - The First Class concrete project's `build-and-push.yml` splits its test run into a matrix of
   path groups and passes.
 
+## The full run a `finish_worktree` checkpoint repeats
+
+Spec `faster-test-runs-12-reliable-full-run-record`, measured on 2026-12-17.
+
+Before:
+
+- 5 of 7 feature worktrees reached `finish_worktree` with no `full_run_record_<branch>.txt`, so the
+  checkpoint resolved to `full` and ran the whole suite again.
+- A full run is 17,570 tests and took 1,483s (about 25 minutes) at 4 workers on a quiet machine.
+- Both figures come from `research_finish_worktree_reruns.md`, measured on 2026-11-21.
+
+After, on this worktree:
+
+- `full_run_record.sh run` now writes the record itself.
+  `.ds-work/full_run_record_faster-test-runs-12-reliable-full-run-record.txt` holds `11d04aa13`.
+- HEAD is `c355b9ad1`. The three commits since the record touch only spec and todo files.
+- `full_run_record.sh resolve --selector ".claude/ds/scripts/select_tests.sh --wide"` printed
+  `tier: none` with `why: the branch holds no test-visible change`. It took 0.38s wall time.
+- Without a selector, `resolve` printed `tier: full` (`why: no tier selector`) in 0.16s. Only
+  the selector run is the checkpoint's real answer.
+
+Not yet measured:
+
+- The minutes saved at a real `finish_worktree` after this lands. No full run was started for
+  this section, so there is no after-timing for a checkpoint that finds a record beyond the
+  resolver's 0.38s.
+- How many of the 5 of 7 no-record cases a record now prevents.
+
 ## Claude Code cloud sessions
 
 From the Claude Code documentation on 2026-11-21:
