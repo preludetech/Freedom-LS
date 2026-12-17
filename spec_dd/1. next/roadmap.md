@@ -13,7 +13,6 @@ Priority: 🐞 Bug · 🔴 Urgent · 🟠 High · 🟡 Medium · 🟢 Low · �
 
 - 🐞 Bug · `deactivated-learner-self-registration` (Educator interface)
 - 🐞 Bug · `panel-framework-dialogs-without-javascript` (Panel framework)
-- 🐞 Bug · `faster-test-runs-12-reliable-full-run-record` (Faster test runs)
 
 ### Ready to start
 
@@ -38,8 +37,10 @@ Priority: 🐞 Bug · 🔴 Urgent · 🟠 High · 🟡 Medium · 🟢 Low · �
 - 🟢 Low · `housekeeping-sentry-cron-checkin` (Tooling and operations)
 - 🟢 Low · `corporate-job-course-recommendations-4-educator-interface-screens` (Registration rules)
 - 🟢 Low · `corporate-job-course-recommendations-5-attribute-csv-import` (Registration rules)
+- 🟢 Low · `faster-test-runs-11-record-failed-full-runs` (Faster test runs)
 - 🟢 Low · `faster-test-runs-13-checkpoint-shared-paths` (Faster test runs)
 - 🟢 Low · `faster-test-runs-2-reuse-test-database` (Faster test runs)
+- 🟢 Low · `faster-test-runs-9-machine-wide-test-run-limit` (Faster test runs)
 - 🟢 Low · `reference-material-content-4-library-courses` (Reference material)
 - 🟢 Low · `admin-dashboard-signal-cards` (Educator interface)
 - 🟢 Low · `audit-log-coverage-gaps` (Educator interface)
@@ -67,7 +68,7 @@ Priority: 🐞 Bug · 🔴 Urgent · 🟠 High · 🟡 Medium · 🟢 Low · �
 
 ### Waiting on a collision
 
-- 🟢 Low · `faster-test-runs-9-machine-wide-test-run-limit` (Faster test runs): collides with in-progress `faster-test-runs-12-reliable-full-run-record`
+None.
 
 ### Needs work on main first
 
@@ -125,44 +126,6 @@ Gaps in the panel framework's dialogs and responses.
 - `panel-framework-close-and-toast-response` — **ready** — Panel actions get a built-in response that closes the dialog and shows a toast without swapping content.
 
 ![Panel framework](roadmap_diagrams/panel-framework.svg)
-
-## Faster test runs
-
-Priority: 🐞 Bug
-
-Cut the time and machine load of test runs so several worktrees can work at once. Parent: `faster-test-runs`.
-
-### In progress
-
-- `faster-test-runs-12-reliable-full-run-record` — **in progress** — Every full run writes its own record, or prints why it recorded nothing. Collides with `faster-test-runs-9-machine-wide-test-run-limit`.
-
-### Ready to start
-
-- `faster-test-runs-2-reuse-test-database` — **ready** — A pytest run reuses the test database and rebuilds it only when migrations change.
-- `faster-test-runs-13-checkpoint-shared-paths` — **ready** — A `finish_worktree` checkpoint tests main's change to a file the branch changed earlier as main's change.
-
-### Waiting on a collision
-
-- `faster-test-runs-9-machine-wide-test-run-limit` — **ready** — Test runs from every worktree share one CPU and memory limit, and a waiting run says so.
-
-### Blocked
-
-- `faster-test-runs-7-claude-cloud-test-runs` — **blocked** by `faster-test-runs-2-reuse-test-database`, `faster-test-runs-9-machine-wide-test-run-limit`, `faster-test-runs-11-record-failed-full-runs`, `faster-test-runs-12-reliable-full-run-record`, `faster-test-runs-13-checkpoint-shared-paths` — Fallback: a test run or SDD batch is handed to a Claude Code cloud session.
-- `faster-test-runs-11-record-failed-full-runs` — **blocked** by `faster-test-runs-12-reliable-full-run-record` — A failed full run records its failed tests, so the next checkpoint re-runs those, not the whole suite.
-
-![Faster test runs](roadmap_diagrams/faster-test-runs.svg)
-
-**Notes**
-- Every spec can start now and run in parallel, except `faster-test-runs-7-claude-cloud-test-runs` and the two below.
-- `faster-test-runs-11-record-failed-full-runs` extends the record `faster-test-runs-12-reliable-full-run-record` makes reliable; `faster-test-runs-13-checkpoint-shared-paths` changes the test selector.
-- Suggested order by saving: `faster-test-runs-2-reuse-test-database` first, then the rest.
-- `faster-test-runs-7-claude-cloud-test-runs` waits on the others because the owner wants it only if they are not enough.
-- Collision shares code: both may change the test runner.
-- Decision: generic `sdd` and `ds` plugins stay generic; project values reach them through per-project configuration.
-- Decision: no spec reduces what is tested without naming the test that still covers it.
-- Assumption: every spec reports its before and after timings against `faster-test-runs/research_test_timings.md`.
-- Out of scope: paid runners, squashing migrations, changes to the First Class workflow.
-- References: `faster-test-runs/research_test_timings.md`, `faster-test-runs/research_batch_test_load.md`, `faster-test-runs/research_finish_worktree_reruns.md`.
 
 ## Learner public profiles
 
@@ -456,6 +419,37 @@ Rules that register or recommend courses based on a learner's HR attributes. Par
 - Only `organisation_admin` and `site_admin` manage lists and rules. A preview lists the learners affected, not a count.
 - CSV import updates `Learner` attributes only, never `User` details. Open: an unknown list value becomes an error row (the default) or is created on confirm.
 - Out of scope: SCIM and SSO sync, custom attributes, rule-filled cohorts.
+
+## Faster test runs
+
+Priority: 🟢 Low
+
+Cut the time and machine load of test runs so several worktrees can work at once. Parent: `faster-test-runs`.
+
+### Ready to start
+
+- `faster-test-runs-2-reuse-test-database` — **ready** — A pytest run reuses the test database and rebuilds it only when migrations change.
+- `faster-test-runs-13-checkpoint-shared-paths` — **ready** — A `finish_worktree` checkpoint tests main's change to a file the branch changed earlier as main's change.
+- `faster-test-runs-9-machine-wide-test-run-limit` — **ready** — Test runs from every worktree share one CPU and memory limit, and a waiting run says so.
+- `faster-test-runs-11-record-failed-full-runs` — **ready** — A failed full run records its failed tests, so the next checkpoint re-runs those, not the whole suite.
+
+### Blocked
+
+- `faster-test-runs-7-claude-cloud-test-runs` — **blocked** by `faster-test-runs-2-reuse-test-database`, `faster-test-runs-9-machine-wide-test-run-limit`, `faster-test-runs-11-record-failed-full-runs`, `faster-test-runs-13-checkpoint-shared-paths` — Fallback: a test run or SDD batch is handed to a Claude Code cloud session.
+
+![Faster test runs](roadmap_diagrams/faster-test-runs.svg)
+
+**Notes**
+- Every spec can start now and run in parallel, except `faster-test-runs-7-claude-cloud-test-runs` and the two below.
+- `faster-test-runs-11-record-failed-full-runs` extends the record `faster-test-runs-12-reliable-full-run-record` makes reliable; `faster-test-runs-13-checkpoint-shared-paths` changes the test selector.
+- Suggested order by saving: `faster-test-runs-2-reuse-test-database` first, then the rest.
+- `faster-test-runs-7-claude-cloud-test-runs` waits on the others because the owner wants it only if they are not enough.
+- Collision shares code: both may change the test runner.
+- Decision: generic `sdd` and `ds` plugins stay generic; project values reach them through per-project configuration.
+- Decision: no spec reduces what is tested without naming the test that still covers it.
+- Assumption: every spec reports its before and after timings against `faster-test-runs/research_test_timings.md`.
+- Out of scope: paid runners, squashing migrations, changes to the First Class workflow.
+- References: `faster-test-runs/research_test_timings.md`, `faster-test-runs/research_batch_test_load.md`, `faster-test-runs/research_finish_worktree_reruns.md`.
 
 ## Reference material
 
