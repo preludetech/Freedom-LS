@@ -517,6 +517,26 @@ def test_the_policy_shows_the_limits_and_the_pauses_used(
     )
 
 
+def test_pauses_used_counts_staff_pauses_when_learners_may_not_pause(
+    logged_in_client: Callable[[User], Client],
+) -> None:
+    """Pauses used counts the record's pauses whatever the self-pause setting. It used
+    to read 0 on a course where learners may not pause, even after a staff pause."""
+    SiteDeadlineConfigFactory(learners_may_pause="off")
+    organisation = OrganisationFactory()
+    record = _record(_learner(organisation), CourseFactory())
+    CoursePauseFactory(
+        course_progress=record,
+        started_at=NOW - timedelta(days=10),
+        ended_at=NOW - timedelta(days=9),
+    )
+    client = _client_with_role(logged_in_client, "organisation_admin", organisation)
+
+    document = _get_document(client, _url(organisation, record))
+
+    assert _policy(document)["Pauses used"] == "1"
+
+
 def test_a_policy_with_no_limits_says_no_limit(
     logged_in_client: Callable[[User], Client],
 ) -> None:
